@@ -1,9 +1,9 @@
 // Wave 5 (Dec 24, bot reports zv291 covering manager, zv293 clerk on a shared tablet; council r123 #4, #5):
 //   1. Timesheets: the owner or a manager adds a missed clock-in (who, day, in, out, why). It is marked as added, with
-//      who and why, counts in hours, and shows in Pay period and its payroll file. A manager can't add or fix their own.
+//      who and why, counts in hours, and shows in Pay period and its payroll file. A manager's own waits for the owner's OK (wave 6).
 //   2. A manager's own "Forgot to clock in" reaches the owner (Asked of you), never their own list; once the owner fixes
 //      the time, "Waiting for the owner" goes away.
-//   3. Store mode: Clock in says "Clocking in as <name>. Not you?" with a way back to the PIN pad, and warns harder when
+//   3. Store mode: Clock in says "Using the app as <name>. Not you?" with a way back to the PIN pad, and warns harder when
 //      that person has no shift today. On a shared device, pay waits behind "Show my pay" and the card doesn't say
 //      "Only you... can see this". The clock-in step on the checklist matches the device (PIN or not).
 // Run: node tests/time-w5-test.js [screenshot folder]
@@ -67,7 +67,8 @@ const ok = (c, m) => {
   ok((await card.count()) === 1, 'Timesheets has "Add a missed clock-in" for a manager');
   await card.locator('summary').click();
   const opts = await card.locator('select[name=who] option').allInnerTexts();
-  ok(opts.includes('Alex (sample)') && !opts.includes('Jordan (sample)') && !opts.includes('Owner'), 'a manager can add for staff, not for themselves or the owner');
+  // wave 6 (council r124 A2): a manager may ask for their own; it waits for the owner's OK (tests/roles-w6-test.js)
+  ok(opts.includes('Alex (sample)') && opts[0] === 'Pick who' && !opts.includes('Owner'), 'a manager can add for staff, not the owner; Who starts empty');
   await card.locator('select[name=who]').selectOption({ label: 'Alex (sample)' });
   await card.locator('input[name=date]').fill(yest);
   await card.locator('input[name=in]').fill('09:00');
@@ -121,7 +122,7 @@ const ok = (c, m) => {
   });
   await go('manager', '#/timesheets', 1200);
   const jit = page.locator('main .item', { hasText: 'Jordan (sample)' }).first();
-  ok((await jit.locator('summary:has-text("Fix times")').count()) === 0 && /Your own time: the owner or another manager fixes it/.test(await jit.innerText()), 'a manager gets no Fix times on their own clock-in');
+  ok(/the owner OKs it before it counts in pay/.test(await jit.locator('form', { hasText: 'Save the fix' }).innerText().catch(() => '')) || /the owner OKs it before it counts in pay/.test(await jit.innerHTML()), 'a manager\'s Fix times on their own clock-in waits for the owner\'s OK');
   await go('owner', '#/timesheets', 1200);
   ok((await page.locator('main .item', { hasText: 'Jordan (sample)' }).first().locator('summary:has-text("Fix times")').count()) === 1, 'the owner can fix the manager\'s clock-in');
 
@@ -156,7 +157,7 @@ const ok = (c, m) => {
   await pad('1111');
   await page.waitForTimeout(600);
   const as = page.locator('main .clockas');
-  ok((await as.count()) === 1 && /Clocking in as Alex\. Not you\?/.test(await as.innerText()), 'Store mode, before Clock in: "Clocking in as Alex. Not you?"');
+  ok((await as.count()) === 1 && /Using the app as Alex\. Not you\?/.test(await as.innerText()), 'Store mode, before Clock in: "Using the app as Alex. Not you?"');
   ok(/has no shift today/.test(await as.innerText()) && /warn/.test((await as.getAttribute('class')) || ''), 'no shift today: a stronger warning');
   await shot('time-w5-notyou');
   await as.locator('button', { hasText: 'Enter my own PIN' }).tap();
@@ -166,13 +167,13 @@ const ok = (c, m) => {
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.sched[S.site].push({ id: 'w5s', date: SSApp.isoDay(new Date()), who: 'Alex (sample)', start: '00:00', end: '23:59' }); SSApp.save(true); });
   await pad('1111');
   await page.waitForTimeout(600);
-  ok(!/has no shift today/.test(await as.innerText().catch(() => '')) && /Not you\?/.test(await as.innerText().catch(() => '')), 'with a shift today: only "Clocking in as Alex. Not you?"');
+  ok(!/has no shift today/.test(await as.innerText().catch(() => '')) && /Not you\?/.test(await as.innerText().catch(() => '')), 'with a shift today: only "Using the app as Alex. Not you?"');
   await page.locator('main button.kioskin').tap();
   await page.waitForTimeout(600);
   ok((await page.locator('main .clockas').count()) === 0, 'after Clock in the line is gone');
   t = await main();
   ok(/Clock in with your PIN/.test(t) || !/tap your PIN on the store tablet/.test(t), 'Store mode checklist: the clock-in step says "with your PIN", not both ways');
-  await page.locator('main button', { hasText: /^Done$/ }).tap();
+  await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap();
   await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
 
@@ -181,7 +182,7 @@ const ok = (c, m) => {
   await go('staff', '#/clock', 1200);
   t = await main();
   ok(/No PIN needed/.test(t) && !/tap your PIN on the store tablet/.test(t), 'own phone: "No PIN needed" and the checklist no longer says to tap a PIN');
-  ok(/Clocking in as Alex\. Not you\?/.test(t) && (await page.locator('main .clockas button', { hasText: 'Sign out' }).count()) === 1, 'own phone: "Not you?" with Sign out');
+  ok(/Using the app as Alex\. Not you\?/.test(t) && (await page.locator('main .clockas button', { hasText: 'Sign out' }).count()) === 1, 'own phone: "Not you?" with Sign out');
 
   // Shared device: pay behind "Show my pay", no "Only you" promise
   await page.evaluate(() => localStorage.setItem('shop-steady-shared', '1'));

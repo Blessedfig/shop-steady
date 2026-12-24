@@ -10,3 +10,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Drawer counts: "Correct a count" is now "Correct this count" (also on late counts).
 - Settings: new Store rules tile (Store rules is still under Today too).
 - Money home: new This month / Last month switch.
+
+## Dec 24 (wave 6)
+- Store tablet: a person tapped in with a PIN now sees the app at their own level (a clerk sees the Front desk buttons, a manager the manager screens), not the level of the login the tablet is signed in with. A new "My hours and pay" link sits on the "Hi, <name>" card.

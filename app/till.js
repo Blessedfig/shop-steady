@@ -2435,9 +2435,21 @@
     A.save();
   }
   const fixesOf = x => (Array.isArray(x.fixes) ? x.fixes : []);
+  // Wave 6 (zv296 #7, zv302 #4, council r124 A2): a manager who corrects their own drawer count, or gives the reason or
+  // late count for a day they worked, is not blocked. The entry is marked own and stays flagged for the owner until the
+  // owner taps Seen (on Asked of you or Drawer counts).
+  const sameP = (a, b) => !!a && !!b && String(a).replace(/ \(sample\)$/, '') === String(b).replace(/ \(sample\)$/, '');
+  const ownOf = names => actor().tier !== 'owner' && names.some(n => sameP(n, actor().n));
+  const workedOn = d =>
+    (((S().shifts || {}).punches || {})[S().site] || [])
+      .filter(p => p.in && A.isoDay(new Date(p.in)) === d)
+      .map(p => p.who);
   function addFix(x, field, now, why) {
-    const was = field === 'in' ? x.inTotal : x.outTotal;
-    x.fixes = fixesOf(x).concat([{ at: new Date().toISOString(), by: actor().n, field, was, now, why }]);
+    const was = field === 'in' ? x.inTotal : x.outTotal,
+      own = ownOf([x.who, x.closedBy]);
+    x.fixes = fixesOf(x).concat([
+      Object.assign({ at: new Date().toISOString(), by: actor().n, field, was, now, why }, own ? { own: true } : {}),
+    ]);
     if (field === 'in') x.inTotal = now;
     else x.outTotal = now;
     x.expected = expected(x);
@@ -2607,6 +2619,8 @@
               h(
                 'li',
                 null,
+                ownChip(x),
+                S().tier === 'owner' && x.own && !x.seen ? seenBtn(x) : null,
                 'Corrected ' +
                   A.fmtTime(x.at) +
                   ' by ' +
@@ -2676,6 +2690,7 @@
                   was: x.amt,
                   now: n,
                   why: why.value.trim().slice(0, 140),
+                  ...(ownOf(workedOn(f.d)) ? { own: true } : {}),
                 },
               ]);
               x.amt = n;
@@ -2882,6 +2897,8 @@
                   h(
                     'li',
                     null,
+                    ownChip(f),
+                    S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
                     'Corrected ' +
                       A.fmtTime(f.at) +
                       ' by ' +
@@ -2935,9 +2952,112 @@
   function addMissFix(d, e) {
     const st = T();
     st.missFix = st.missFix || {};
-    st.missFix[d] = fixesFor(d).concat([Object.assign({ by: actor().n, at: new Date().toISOString() }, e)]);
+    st.missFix[d] = fixesFor(d).concat([
+      Object.assign({ by: actor().n, at: new Date().toISOString() }, e, ownOf(workedOn(d)) ? { own: true } : {}),
+    ]);
     A.save();
   }
+  // Own entries the owner has not seen yet: [{e (the entry), t (what happened)}].
+  function ownFlags() {
+    if (!T()) return [];
+    const out = [];
+    T().sessions.forEach(x =>
+      fixesOf(x)
+        .filter(f => f.own && !f.seen)
+        .forEach(f =>
+          out.push({
+            e: f,
+            t:
+              'corrected their own ' +
+              (f.field === 'in' ? 'count-in' : 'count-out') +
+              ' (' +
+              A.fmtTime(x.inAt) +
+              '): ' +
+              money(f.was) +
+              ' → ' +
+              money(f.now) +
+              ' (' +
+              f.why +
+              ')',
+          }),
+        ),
+    );
+    Object.keys(T().missFix || {}).forEach(d =>
+      fixesFor(d).forEach(f => {
+        if (f.own && !f.seen)
+          out.push({
+            e: f,
+            t:
+              (f.kind === 'late'
+                ? 'added a late count for a day they worked, ' + money(f.amt)
+                : 'gave the reason for a day they worked') +
+              ' (' +
+              dayName(d) +
+              '): ' +
+              f.why,
+          });
+        fixesOf(f)
+          .filter(g => g.own && !g.seen)
+          .forEach(g =>
+            out.push({
+              e: g,
+              t:
+                'corrected their own late count (' +
+                dayName(d) +
+                '): ' +
+                money(g.was) +
+                ' → ' +
+                money(g.now) +
+                ' (' +
+                g.why +
+                ')',
+            }),
+          );
+      }),
+    );
+    return out;
+  }
+  const seenBtn = e =>
+    h(
+      'button',
+      {
+        class: 'btn ghost sm',
+        type: 'button',
+        onclick: () => {
+          e.seen = { by: actor().n, at: new Date().toISOString() };
+          A.save();
+          toast('Marked seen. It stays on record.');
+          A.route();
+        },
+      },
+      'Seen',
+    );
+  const ownChip = e =>
+    e && e.own && !e.seen
+      ? h(
+          'span',
+          { class: 'chip amber ownflag' },
+          S().tier === 'owner' ? 'Their own drawer: for you to see' : 'Flagged for the owner',
+        )
+      : null;
+  // For Asked of you (knowhow.js): the owner's rows, each with Seen.
+  A.drawerOKRows = () =>
+    S().tier === 'owner' && S().till
+      ? ownFlags().map(o =>
+          h(
+            'li',
+            { class: 'okrow drawerflag' },
+            h('span', { class: 'small muted' }, String(o.e.by).replace(/ \(sample\)$/, '') + ' · ' + A.fmtTime(o.e.at)),
+            h('p', null, String(o.e.by).replace(/ \(sample\)$/, '') + ' ' + o.t + '.'),
+            h(
+              'div',
+              { class: 'row' },
+              seenBtn(o.e),
+              h('a', { class: 'small', href: '#/drawerlog' }, 'Drawer counts ›'),
+            ),
+          ),
+        )
+      : [];
   const dayName = d =>
     new Date(d + 'T12:00:00')
       .toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -3038,6 +3158,8 @@
                   h(
                     'li',
                     null,
+                    ownChip(f),
+                    S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
                     dayName(d) +
                       ': ' +
                       (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
