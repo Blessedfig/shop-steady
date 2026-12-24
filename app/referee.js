@@ -165,6 +165,12 @@
       h('button',{class:'btn',type:'button',onclick:() => { d.close(); d.remove(); }},'Close'));
     document.body.append(d); d.showModal ? d.showModal() : d.setAttribute('open','');
   }
+  // Wave 8 (zv316, zv318): starter rules in this store's words. Rules about books only, or Wisconsin's forms, are
+  // "off kind" for other stores. Rules an owner already kept are never touched.
+  const BOOK_RULES = ['agecontent', 'buyused', 'paidorder', 'group', 'online', 'spill'];
+  const isBook = () => !A.words || A.words().isBook;
+  const offKind = r => (!isBook() && BOOK_RULES.includes(r[0])) || (A.taxState && !A.taxState().wi && /Wisconsin/.test(r.slice(2).join(' ')));
+  const fitRule = r => isBook() || BOOK_RULES.includes(r[0]) ? r : r.map((t, i) => i < 2 || typeof t !== 'string' ? t : A.ownWords(t.replace(/^A book is/, 'Stock is').replace(/looks read/g, 'looks used')));
   let editing = null;
   function ruleForm(r, linked){
     const back = () => { editing = null; if (linked) location.hash = '#/rules'; else A.route(); }; // linked: opened from #/rules/<id>
@@ -194,7 +200,7 @@
     const mine = rules(), mgr = isMgr();
     if (editing){ const r = mine.find(x => x.id === editing); v.append(ruleForm(r)); return; }
     // Wave 5 (zv294, council r123 B14): #/rules/<starter id> opens that rule ready to write (from Ask or Need a decision?)
-    const sr = mgr && A.param() && R.RULES.find(x => x[0] === A.param());
+    const sr = mgr && A.param() && R.RULES.filter(x => x[0] === A.param()).map(fitRule)[0];
     if (sr){ const [sid, area, rule, you, store, broken] = sr, r = mine.find(x => x.sid === sid);
       v.append(ruleForm(r || {draft:true, id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}, true)); return; }
     if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
@@ -202,13 +208,18 @@
     for (const a in byArea){ v.append(h('h2',{class:'sect'}, a)); byArea[a].forEach(r => v.append(ruleCard(r, mgr))); }
     v.append(stepsCard());
     if (!mgr) return;
-    const left = R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]]);
-    if (left.length){
-      const box = h('div',{class:'card'}, h('h2',null,'Suggested rules'), h('p',{class:'small muted'},'Common small-store rules with the reasons written for the person following them. Keep one as it is, change the words, or skip it.'));
-      left.forEach(([sid, area, rule, you, store, broken]) => box.append(h('div',{class:'item'}, h('b',null, rule), h('p',{class:'small'}, 'Why it helps them: '+you),
+    const left = R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]]).map(fitRule);
+    // Wave 8 (zv316, zv318): book-only and Wisconsin-only rules wait in a closed box for other stores (still one tap away)
+    const fits = left.filter(r => !offKind(r)), far = left.filter(offKind);
+    const suggest = (box, list) => list.forEach(([sid, area, rule, you, store, broken]) => box.append(h('div',{class:'item'}, h('b',null, rule), h('p',{class:'small'}, 'Why it helps them: '+you),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button','aria-label':'Keep rule: '+rule,onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
           h('button',{class:'btn ghost sm',type:'button','aria-label':'Change the words of rule: '+rule,onclick:() => { const o = {id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; rules().push(o); editing = o.id; A.save(); A.route(); }},'Change the words'),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Skip rule: '+rule,onclick:() => { HB().rulesSkip[sid] = true; A.save(); A.route(); }},'Skip')))));
+    if (left.length){
+      const box = h('div',{class:'card'}, h('h2',null,'Suggested rules'), h('p',{class:'small muted'},'Common small-store rules with the reasons written for the person following them. Keep one as it is, change the words, or skip it.'));
+      suggest(box, fits);
+      if (far.length){ const more = h('details',null, h('summary',null, 'Rules written for bookstores or for Wisconsin ('+far.length+')'),
+        h('p',{class:'small muted'},'Left out above because they may not fit your store. Keep any that do.')); suggest(more, far); box.append(more); }
       v.append(box);
     }
     v.append(h('details',{class:'card'}, h('summary',null,'Write your own rule'), ruleForm(null)));

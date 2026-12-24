@@ -72,7 +72,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w4-thismonth.png') });
 
   // ---------- 8. one coverage figure ----------
-  await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 } }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 }, amount: 25000, rate: 9.25, years: 5, purpose: 3, set: { amount: true, rate: true, years: true, purpose: true } }; SSApp.save(true); });
   await go('#/loanready'); await page.waitForTimeout(1500);
   const lr = ((await txt()).match(/\$([\d.]+) a year for each \$1 of loan payments/) || [])[1];
   await go('#/loanpack'); await page.waitForTimeout(1500);

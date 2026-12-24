@@ -338,9 +338,10 @@
     return box;
   };
   // Quick start (start.js): add a person in one step, PIN and own-phone link included. Returns 'ok' or what to fix.
-  A.teamAdd = async ({n, tier, pin, email, rate, login}) => {
+  A.teamAdd = async ({n, tier, pin, email, rate, login, under16}) => {
     await ensure();
     const np = {id:uid(), n:String(n || '').trim().slice(0, 40), tier:tier || 'staff'}, em = String(email || '').trim().toLowerCase();
+    if (under16 && np.tier !== 'owner') np.under16 = true; // wave 8 (zv322 #5)
     if (!np.n) return 'Type a name';
     if (nameTaken(np.n)) return 'There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B"';
     if (em && !EMAIL.test(em)) return 'That email does not look right';
@@ -349,6 +350,22 @@
     np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()};
     team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save();
     A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; return 'ok';
+  };
+  // Wave 8 (zv317 #4, zv322 #4, council r125 G): Store mode sat under the closed "More on Today". With a helper on the
+  // team and no store tablet yet, the owner's Today shows this card until it is set up (or "Not now").
+  const TABLETHIDE = 'ss-tabletcard-hidden';
+  A.tabletDone = () => !!opts().tabletSet || punches().some(pu => pu.via === 'tablet');
+  A.tabletCard = () => {
+    if (S().tier !== 'owner' || sharedDevice() || !A.viewOn('kiosk') || A.tabletDone()) return null;
+    if (!team().some(p => p.tier !== 'owner' && !p.left && !/\(sample\)/.test(p.n))) return null;
+    try { if (localStorage.getItem(TABLETHIDE) === S().site) return null; } catch(e){ return null; }
+    const card = h('div',{class:'card soft tabletcard'}, h('h2',null,'📱 Set up the store tablet'),
+      h('p',null,'Your team clocks in there with their PIN. Money and pay stay locked on it.'),
+      h('ol',{class:'small'}, h('li',null,'On the tablet, open the app (send yourself the link) and sign in.'), h('li',null,'There, tap "Store mode on this device" on this same card.')),
+      h('div',{class:'row'}, h('a',{class:'btn',href:'#/kiosk'},'Store mode on this device'),
+        h('button',{class:'btn ghost',type:'button',onclick:e => A.copy(A.storeLink(), e.currentTarget)},'Copy the link'),
+        h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(TABLETHIDE, S().site); } catch(e){} card.remove(); }},'Not now')));
+    return card;
   };
   A.teamNow = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []).filter(p => !over(p));
   A.myClock = () => myClockCard(false);
@@ -646,14 +663,21 @@
         h('label',{class:'f'},'End', h('input',{type:'time',name:'end',value:lastShift.end || '15:00',required:true})),
         h('label',{class:'f'},'Who', h('select',{name:'who'})),
         h('div',{class:'dupwarn'}), h('button',{class:'btn',type:'submit'},'Add shift'));
-      // Who: people working that day; someone leaving is left out after their last day (zv276)
+      // Who: people working that day; someone leaving is left out after their last day (zv276).
+      // Wave 8 (zv319 #6): the owner can be on the schedule too (teaching a class, covering a day), with no wage.
       const whoFor = d => { const sel = f.querySelector('select[name=who]'), was = sel.value || lastShift.who, lv = was && person(was), wb = f.querySelector('.dupwarn');
-        sel.replaceChildren(h('option',{value:''},'Open shift (anyone can pick it up)'), ...active().filter(p => p.tier !== 'owner' && !pastLast(p, d)).map(p =>
-          h('option',{value:p.n,selected:p.n === was || null}, p.n+(p.leaving ? ' (last day '+fmtDay(p.leaving)+')' : ''))));
+        sel.replaceChildren(h('option',{value:''},'Open shift (anyone can pick it up)'), ...active().filter(p => !pastLast(p, d)).map(p =>
+          h('option',{value:p.n,selected:p.n === was || null}, p.n+(p.tier === 'owner' ? ownTag(p.n) : '')+(p.leaving ? ' (last day '+fmtDay(p.leaving)+')' : ''))));
         wb.textContent = ''; if (pastLast(lv, d)) wb.append(h('p',{class:'msg small',role:'status'}, was.replace(' (sample)','')+'\'s last day is '+fmtDay(lv.leaving)+', so this is an open shift.')); };
       whoFor(f.querySelector('select[name=date]').value);
+      if (savedNote){ f.querySelector('.dupwarn').append(h('p',{class:'msg small',role:'status'}, savedNote)); savedNote = ''; }
+      // Wave 8 (zv322 #1): a redraw (a sync, or after a refused shift) put Day and Who back, and the next add went on the
+      // wrong day as an open shift. Remember what is picked as it changes, so a redraw keeps it.
+      const picked = () => { const d = new FormData(f); return {date:d.get('date'), start:d.get('start'), end:d.get('end'), who:d.get('who')||null}; };
+      f.addEventListener('change', () => { lastShift = picked(); });
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f);
         const sh = {id:uid(), date:d.get('date'), start:d.get('start'), end:d.get('end'), who:d.get('who')||null};
+        lastShift = picked(); // a refused shift keeps Day, Who and times as picked
         if (sh.end <= sh.start) return toast('That shift ends before it starts ('+tShort(sh.start)+' to '+tShort(sh.end)+'). Check AM and PM.');
         const bad = sh.who && minorProblem(person(sh.who), sh, sched()); if (bad) return toast(bad);
         const lv = sh.who && person(sh.who), wbox0 = f.querySelector('.dupwarn');
@@ -671,15 +695,21 @@
         // the next shift starts from this one, on the next day (zv276): most weeks repeat the same hours
         const nextDay = days.find(d => d > sh.date && openDays(days).includes(d)) || sh.date;
         lastShift = {date:nextDay, start:sh.start, end:sh.end, who:sh.who};
-        const notice = Math.round((new Date(sh.date+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5), gap = sh.who && restProblem(sh.who, sched(), null, sh.id);
-        toast(gap ? 'Shift added. '+gap : notice >= 1 && notice < NOTICE_DAYS && sh.who ? 'Shift added with '+Math.max(0,notice)+' days\' notice. Check it works for '+sh.who+' (two weeks\' notice is kind when you can).' : 'Shift added'); A.route(); });
+        const notice = Math.round((new Date(sh.date+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5), own = sh.who && (person(sh.who) || {}).tier === 'owner', gap = sh.who && !own && restProblem(sh.who, sched(), null, sh.id);
+        // Wave 8 (zv322 #1): say what was saved, so a wrong day or person shows at once.
+        savedNote = 'Saved: '+(sh.who ? sh.who.replace(' (sample)','') : 'Open shift')+', '+DOW[new Date(sh.date+'T12:00:00').getDay()]+' '+fmtDay(sh.date)+', '+tShort(sh.start)+' to '+tShort(sh.end)+'.';
+        toast(gap ? savedNote+' '+gap : notice >= 1 && notice < NOTICE_DAYS && sh.who && !own ? savedNote+' Only '+Math.max(0,notice)+' days\' notice. Check it works for '+sh.who+' (two weeks\' notice is kind when you can).' : savedNote); A.route(); });
       v.append(f);
       // week totals against overtime
       const planned = {}; sched().filter(s => s.date >= wk && s.date < addDays(wk,7) && s.who).forEach(s => planned[s.who] = (planned[s.who]||0) + shiftMin(s));
-      const gaps = [...new Set(sched().filter(s => s.date >= addDays(wk,-1) && s.date < addDays(wk,7) && s.who).map(s => s.who))].map(n => restProblem(n, sched(), wk)).filter(Boolean);
+      // Wave 8 (zv322 #1): open shifts are hours too; count them on their own line so the week doesn't look smaller.
+      const openMin = sched().filter(s => s.date >= wk && s.date < addDays(wk,7) && !s.who).reduce((t, s) => t + shiftMin(s), 0);
+      const isOwn = n => (person(n) || {}).tier === 'owner';
+      const gaps = [...new Set(sched().filter(s => s.date >= addDays(wk,-1) && s.date < addDays(wk,7) && s.who && !isOwn(s.who)).map(s => s.who))].map(n => restProblem(n, sched(), wk)).filter(Boolean);
       const short = addDays(isoDay(new Date()), NOTICE_DAYS) > wk && wk >= weekStart(isoDay(new Date())) && Object.keys(planned).length;
       v.append(h('div',{class:'card'}, h('h2',null,'Planned hours this week'),
-        Object.keys(planned).length ? h('ul',null, Object.entries(planned).map(([n,m]) => h('li',null, n+': '+hrs(m)+' h', m > OT_WEEK*60 ? h('span',{class:'chip amber'},'over 40 h: overtime') : null))) : h('p',{class:'muted'},'Nothing planned yet.'),
+        Object.keys(planned).length || openMin ? h('ul',null, Object.entries(planned).map(([n,m]) => h('li',null, n+': '+hrs(m)+' h'+(isOwn(n) ? ownTag(n) : ''), m > OT_WEEK*60 && !isOwn(n) ? h('span',{class:'chip amber'},'over 40 h: overtime') : null)),
+          openMin ? h('li',{class:'openhrs'}, 'Unassigned (open shifts): '+hrs(openMin)+' h') : null) : h('p',{class:'muted'},'Nothing planned yet.'),
         gaps.length ? h('div',{class:'msg err'}, h('b',null,'Short rest between shifts. '), gaps.join(' ')) : null,
         short ? h('p',{class:'small muted'},'Good practice is to post the schedule two weeks ahead, so people can plan their lives. Wisconsin doesn\'t require it, but it keeps people around.') : null,
         h('div',{class:'row'},
@@ -940,6 +970,7 @@
       setPay(p, 'rate', n); A.save(); toast('Pay saved for '+p.n.replace(' (sample)','')+': '+money(n)+'/h.'); A.route(); });
     return f;
   }
+  const addDraft = {}; // Add someone, typed and not yet added (wave 8)
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
@@ -951,7 +982,9 @@
       v.append(clockSetup(logins));
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
       v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
-        h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) ? ' · '+money(rateOf(p))+'/h' : '')),
+        h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
+        // Wave 8 (zv322 #6): on the shared tablet each rate waits for a tap, like "Show my pay".
+        rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h') : null,
         p.leaving ? h('p',{class:'small'}, 'Works through '+fmtDay(p.leaving)+'. Their login, phone clock-in and PIN end after that day. ', h('button',{class:'linkbtn',type:'button',onclick:() => undoLeft(p)},'Not leaving after all'),
           ' · ', h('a',{href:'#/access/leave-'+leaveSlug(p.n)},'Keys and access')) : null,
         p.leaving ? goneShifts(p) : null,
@@ -988,13 +1021,20 @@
       const waits = teamAsks().filter(o => o.kind === 'add' && !o.done);
       if (waits.length && S().tier !== 'owner') v.append(h('div',{class:'card soft teamwait'}, h('b',null,'Waiting for the owner\'s OK'),
         h('ul',{class:'list'}, waits.map(o => h('li',null, o.t)))));
-      const f = h('form',{class:'card grid'}, h('h2',null,'Add someone'),
-        h('label',{class:'f'},'Name', h('input',{type:'text',name:'n',maxlength:'40',required:true})),
+      // Wave 8 (zv319 #5, zv315 #8): a redraw (a row's PIN or Under 16, or the slow invite after Add) emptied what was
+      // typed here, all but the box in use. It stays until that person is added (the PIN is never kept).
+      const kept = el => { const k = el.name, cb = el.type === 'checkbox';
+        if (addDraft[k] != null){ if (cb) el.checked = addDraft[k]; else el.value = addDraft[k]; }
+        const put = () => { addDraft[k] = cb ? el.checked : el.value; }; el.addEventListener('input', put); el.addEventListener('change', put); return el; };
+      const f = h('form',{class:'card grid addperson'}, h('h2',null,'Add someone'),
+        h('label',{class:'f'},'Name', kept(h('input',{type:'text',name:'n',maxlength:'40',required:true}))),
         // Wave 6 (zv296): nobody adds someone above their own level.
-        h('label',{class:'f'},'Role', h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id))))),
-        h('label',{class:'f'},'Hourly pay ($)', h('input',{type:'number',name:'rate',step:'0.25',min:'0'})),
-        h('label',{class:'f'},'First day (optional)', h('input',{type:'date',name:'start'})),
-        h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'})),
+        h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id)))))),
+        // Wave 8 (zv322 #5): "Under 16" was only on the row after adding.
+        h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16'})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
+        h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'number',name:'rate',step:'0.25',min:'0'}))),
+        h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
+        h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
         h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true})),
         ferr, h('button',{class:'btn',type:'submit'},'Add to team'));
@@ -1003,11 +1043,14 @@
       let said = false;
       f.addEventListener('invalid', e => { if (said) return; said = true; setTimeout(() => { said = false; });
         const n = e.target.name; bad(n === 'em' ? 'That email does not look right. Fix it, or leave it empty.' : n === 'pin' ? 'The PIN needs 4 to 6 digits.' : n === 'n' ? 'Type their name.' : 'Check the '+(n === 'rate' ? 'pay' : 'first day')+' box.'); }, true);
-      f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f);
+      f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f), sent = Object.assign({}, addDraft);
+        // what was typed after Add was tapped stays for the next person
+        const done = () => Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; });
         const np = {id:uid(), n:String(d.get('n')).trim(), tier:d.get('tier')};
         // Shifts and hours are kept under the name: a second "Sam" got the first Sam's hours and pay (stress test, Dec 24).
         if (!np.n) return bad('Type their name.');
         if (nameTaken(np.n)) return bad('There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B", so their hours and pay stay apart.');
+        if (d.get('u16') && np.tier !== 'owner') np.under16 = true;
         if (/^\d{4}-\d\d-\d\d$/.test(String(d.get('start') || ''))) np.start = String(d.get('start'));
         const em = String(d.get('em')||'').trim().toLowerCase();
         if (em && !EMAIL.test(em)) return bad('That email does not look right. Fix it, or leave it empty.');
@@ -1019,12 +1062,12 @@
         const rate = +d.get('rate') || 0, nm = np.n.replace(' (sample)',''), what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
           teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em});
-          A.save(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
+          A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
         setPay(np, 'rate', rate); if (em) setPay(np, 'email', em);
         if (S().tier !== 'owner') teamNote(what+' was added to the team.');
         A.save();
-        const L = await loginFor(np, em, logins); A.route(); toast('Added.'+L.msg);
+        const L = await loginFor(np, em, logins); done(); A.route(); toast('Added.'+L.msg);
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
       if (onServer()) v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
@@ -1034,7 +1077,7 @@
   }
 
   // ---------- store mode: shared tablet, PIN pad, clock in and out, checklist ----------
-  function setKiosk(on){ try { on ? localStorage.setItem('shop-steady-kiosk', S().site) : localStorage.removeItem('shop-steady-kiosk'); } catch(e){} document.body.classList.toggle('kiosk', !!on); }
+  function setKiosk(on){ if (on && !opts().tabletSet){ opts().tabletSet = A.isoDay(new Date()); A.save(); } try { on ? localStorage.setItem('shop-steady-kiosk', S().site) : localStorage.removeItem('shop-steady-kiosk'); } catch(e){} document.body.classList.toggle('kiosk', !!on); }
   const kioskOn = () => { try { return !!localStorage.getItem('shop-steady-kiosk'); } catch(e){ return false; } };
   function pinPad(onDone, label){
     let val = '';
@@ -1102,7 +1145,9 @@
   // Each step is one big row to tap. Anything wrong goes through one "Something's wrong" button, with a photo.
   const partNow = () => new Date().getHours() < 14 ? 'open' : 'close';
   let partPick = null; // this screen only, never saved
-  let lastShift = {}; // the shift just added, so adding a week of similar shifts is quick (this screen only)
+  let lastShift = {}; // the shift just added (or picked in the form), so adding a week of similar shifts is quick (this screen only)
+  const ownTag = n => /owner/i.test(n) ? ' (no wage)' : ' (owner, no wage)';
+  let savedNote = ''; // "Saved: who, day, time" shown once in the form after an add
   const PARTS = {open:'Opening', close:'Closing'};
   let tickQ = Promise.resolve(); // ticks tapped fast run in order, one at a time
   // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
@@ -1353,6 +1398,8 @@
           h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')),
         // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
         // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
+        // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the tablet and did not know how it locks.
+        MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Switch, after '+(+opts().lockMin || 5)+' minutes with no tap, or when the app is closed.') : null,
         open || !justTapped(tapped) ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); A.route(); }},'Enter my own PIN')),
         // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
         note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,

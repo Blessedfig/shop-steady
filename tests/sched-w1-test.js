@@ -79,7 +79,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/home'); await go('#/schedule');
   await fill(today, '15:00', '19:00', 'Jordan (sample)');
   const toastT = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' | '));
-  ok(/Shift added/.test(toastT) && !/two weeks/.test(toastT), 'a shift added for today says no two-weeks\'-notice line (' + toastT + ')');
+  ok(/Saved: /.test(toastT) && !/two weeks/.test(toastT), 'a shift added for today says no two-weeks\'-notice line (' + toastT + ')');
 
   // 4. timesheets flags and order
   await page.evaluate(() => { const s = SSApp.state(), site = s.site, T = SSApp.isoDay(new Date()), y = SSApp.addDays(T, -1);

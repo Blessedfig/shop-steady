@@ -143,7 +143,9 @@
     let fromBill = null; try { fromBill = JSON.parse(sessionStorage.getItem('ss-exp-prefill') || 'null'); sessionStorage.removeItem('ss-exp-prefill'); } catch(e){}
     if (fromBill && !pre){ form.date.value = fromBill.date || form.date.value; amt.value = fromBill.amt || ''; form.payee.value = fromBill.payee || ''; form.note.value = fromBill.note || '';
       if (D.EXP_CATS.includes(fromBill.cat)) cat.value = fromBill.cat;
-      pre = h('p',{class:'msg small'}, '🧾 From the bill you marked paid. Check the category and amount, add the receipt if you have one, then press Add expense.'); } else fromBill = null;
+      // Wave 8 (zv319 #1): Money's "Add stock bought" lands here, the one home for stock bought
+      pre = h('p',{class:'msg small'}, fromBill.from === 'stock' ? '📦 Stock bought: what you paid a supplier for things you resell. Type the amount and who you paid, then press Add expense. Money, the Weekly summary and Tax year all count it from here.'
+        : '🧾 From the bill you marked paid. Check the category and amount, add the receipt if you have one, then press Add expense.'); } else fromBill = null;
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
     if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = '📷 Receipt photo (the app reads it and fills in the rest)';
       form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);

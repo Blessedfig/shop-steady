@@ -217,6 +217,7 @@
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
+    if (isOwner() && A.tabletCard) add(A.tabletCard()); // wave 8: until the store tablet is set up
     if ((big || isOwner()) && A.quickJot) add(A.quickJot());
     add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
     later(); // the one-time "how much help?" choice and the end-of-day recap come after the main thing
@@ -264,7 +265,7 @@
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
       {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
-      {t:'Set up the store tablet: open the app there and tap Store mode', done:!!((x.punches && x.punches[site()]) || []).length},
+      {t:'Set up the store tablet: open the app there and tap Store mode', href:'#/kiosk', done:!!((x.punches && x.punches[site()]) || []).length || !!(A.tabletDone && A.tabletDone())},
       {t:'Download your first backup', href:'#/setup', done:!!S().lastExport}
     ].filter(Boolean);
   }
