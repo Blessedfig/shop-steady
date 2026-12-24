@@ -66,9 +66,12 @@ const inDays = n => new Date(Date.now() + n * 86400000).toISOString(), base = { 
 
   // E, F
   const list = [{ code:'cedar-7', billed_by:'stripe', state:'trial', trial_ends:inDays(5), paused:false }, { code:'maple-42', billed_by:'stripe', state:'paid', renews_at:inDays(12), paused:false }, { code:'oak-3', billed_by:'free', state:'free', paused:false }];
-  const h = await open({ store:'home', size:{ width:1280, height:900 }, reply:q => { if (q.action === 'set') Object.assign(list[0], { billed_by:'free', state:'free' }); return { on:true, test:true, amount:7900, currency:'usd', stores:list }; } });
+  const h = await open({ store:'home', size:{ width:1280, height:900 }, reply:q => { if (q.action === 'set') Object.assign(list[0], { billed_by:q.billed_by, state:q.billed_by === 'stripe' ? 'trial' : q.billed_by }); return { on:true, test:true, amount:7900, currency:'usd', stores:list }; } });
   ok(!h.sent.length, 'E. the home store never checks for a plan'); x = await h.go('#/billing'); await shot(h.page, 'billing-stores'); ok(/1 of 3 stores paying/.test(x) && /cedar-7/.test(x), 'E. its owner sees every store');
   await h.page.getByRole('button', { name:'Make it free' }).click(); await h.page.waitForTimeout(250); ok(h.sent.at(-1).code === 'cedar-7' && h.sent.at(-1).billed_by === 'free' && await h.page.getByRole('button', { name:'Stop being free' }).count() === 2, 'E. and can make one free');
+  await h.page.getByRole('button', { name:'Stop being free' }).first().click(); await h.page.waitForTimeout(250);
+  await h.page.getByRole('button', { name:'Shopify bills it' }).click(); await h.page.waitForTimeout(250); ok(h.sent.at(-1).code === 'cedar-7' && h.sent.at(-1).billed_by === 'shopify' && /Billed by Shopify/.test(await h.page.locator('main').innerText()), 'E. or mark one as billed by Shopify');
+  await h.page.getByRole('button', { name:'Bill it here instead' }).click(); await h.page.waitForTimeout(250); ok(h.sent.at(-1).billed_by === 'stripe', 'E. and undo it');
   const m = await open({ demo:true, store:'home' }); ok(/Free while we're testing/.test(await m.go('#/billing')) && !m.sent.length, 'F. the public demo shows no price and calls nothing');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + [...new Set(errs)].join(' | ') : '')); await b.close(); console.log(fails ? fails + ' failed' : 'All passed'); process.exit(fails ? 1 : 0);

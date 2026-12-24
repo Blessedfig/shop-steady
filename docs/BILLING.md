@@ -50,7 +50,7 @@ As the home store's owner, **Settings > Plan and billing** lists every store. Th
 - **Price:** run the setup tool with the new `--price`. New stores pay it; stores already paying keep their old price.
 - **A discount** (founding stores, for example): make a coupon and promotion code in Stripe. The payment page accepts codes.
 - **A refund:** give it in Stripe. To close the store too, cancel its plan there "immediately".
-- **Stores that come through Shopify's app store** must be billed by Shopify. Set `billed_by` to `shopify` for them; the Shopify charge itself isn't built here.
+- **Stores that come through Shopify's app store** must be billed by Shopify. In the home store, press **Shopify bills it** next to the store under Plan and billing, so it isn't charged twice. The Shopify charge itself isn't built here.
 - **Paid extras** (like records import) aren't built. They'd be a second price in Stripe.
 
 ## Tests

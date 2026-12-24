@@ -123,8 +123,9 @@
       b.stores.length ? null : h('p',{class:'muted'},'No other stores yet. Each one shows up here when its owner first opens the app.'),
       b.stores.map(r => h('div',{class:'item'}, h('div',null, h('b',null, r.code), ' · ' + (WORD[r.state] || r.state) + (when(r) ? ', ' + when(r) : '')),
         h('div',{class:'row'}, ['trial', 'trial-over'].includes(r.state) ? h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {trial_days:14})},'14 more free days') : null,
-          r.billed_by === 'free' ? h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {billed_by:'stripe'})},'Stop being free')
-            : r.billed_by === 'stripe' && ['trial', 'trial-over', 'ended'].includes(r.state) ? h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {billed_by:'free'})},'Make it free') : null))));
+          r.billed_by !== 'stripe' ? h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {billed_by:'stripe'})}, r.billed_by === 'free' ? 'Stop being free' : 'Bill it here instead')
+            : ['trial', 'trial-over', 'ended'].includes(r.state) ? [h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {billed_by:'free'})},'Make it free'),
+              h('button',{class:'btn ghost sm',type:'button',onclick:set(r, {billed_by:'shopify'})},'Shopify bills it')] : null))));
   }
 
   A.register({id:'billing', name:'Plan and billing', what:'Owner only. What the app costs your store, the next charge, receipts, and changing the card or canceling.', tiers:['owner'],
