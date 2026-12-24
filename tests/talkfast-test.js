@@ -90,6 +90,8 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
     await page.locator('details', { hasText: 'Ready Player One' }).getByRole('button', { name: 'Take it off' }).click();
     await page.waitForTimeout(150); ok(!/Ready Player One/.test(await txt()), tag + ': a book comes off');
     ok(await page.getByLabel('Customer name').inputValue() === 'Pat', tag + ': the name they said is filled in');
+    // without the customer order screen, a yes goes on the wants list (with it: further down)
+    await page.evaluate(() => { window.SSCustomerOrder = null; });
     await page.getByRole('button', { name: /save the order/ }).click();
     ok(await page.evaluate(() => location.hash === '#/fast' && !((SSApp.state().wants || {}).list || []).length), tag + ': no order without a way to reach them');
     await page.getByLabel('Phone or email').fill('555-0100'); await page.getByLabel('Phone or email').blur(); await page.waitForTimeout(250);
