@@ -1381,3 +1381,8 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
   body:not(.simple):not(.kiosk) main{padding-bottom:calc(76px + env(safe-area-inset-bottom) + 56px + 40px)}
   body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
 }
+
+/* Meeting notes (meetings.js): while it listens, the card is outlined in red so nobody in the room can miss it. */
+.card.meet-on{border:3px solid var(--red)}
+.meet-state .chip{font-size:.95rem}
+.meet-words{white-space:pre-wrap;overflow-wrap:anywhere}
