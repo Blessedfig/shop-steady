@@ -63,6 +63,7 @@
     const order = k => { const g = GROUPS[area] && GROUPS[area][groupOf(k)]; const i = g ? g.indexOf(k) : -1; return i < 0 ? 99 : i; };
     Object.keys(VIEWS).filter(k => k !== 'home' && !AREAS.some(a => a.id === k) && (A.listed(k) || (PROMOTE.includes(k) && A.viewOn(k))) && areaOf(k) === area)
       .filter(k => k !== 'modules' || isOwner())
+      .filter(k => k !== 'posguide' || !A.tileGate || !A.tileGate.posguide || A.tileGate.posguide()) // wave 4: not for a Square store
       .sort((a,b) => order(a) - order(b)).forEach(k => (out[groupOf(k)] = out[groupOf(k)] || []).push(k));
     for (const g in out) if (!out[g].length) delete out[g];
     return out;
@@ -78,7 +79,8 @@
   function needsList(){
     const out = [];
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
-    return out.filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)); }); // hiddenOk: a screen with no tile (e.g. Drawer counts)
+    // Wave 4 (zv286, council r122 #19): marked first (a leaver's keys and logins) goes to the top, above tax and the rest.
+    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)); }); // hiddenOk: a screen with no tile (e.g. Drawer counts)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
@@ -179,6 +181,7 @@
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
     const tops = () => { if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
     tops();
+    if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.goliveCard) A.goliveCard(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
@@ -190,7 +193,7 @@
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     let list = needsList();
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
-    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.unshift({t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -282,6 +285,7 @@
       if (A.simple()) return A.go('home');
       const a = AREAS.find(x => x.id === id);
       v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, a.t), headline(id) || h('h1',null,a.t)));
+      if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
       cards(v, id);

@@ -77,7 +77,10 @@
     const cf = (+o.profit || 0) + (+o.interest || 0) + (+o.dep || 0);
     const ds = (+o.debtYear || 0) + (+o.newYear || 0);
     const gcf = cf + (+o.otherIncome || 0) - (+o.living || 0), gds = ds + (+o.persDebt || 0);
-    return {cf:r2(cf), ds:r2(ds), store:known && ds > 0 ? cf / ds : null, gcf:r2(gcf), gds:r2(gds), global:known && gds > 0 && (o.living != null && o.living !== '') ? gcf / gds : null};
+    const store = known && ds > 0 ? cf / ds : null, global = known && gds > 0 && (o.living != null && o.living !== '') ? gcf / gds : null;
+    // lead: the one coverage figure both Get loan-ready and the lender package show first (wave 4, zv285: they showed
+    // 7.34 and 7.85 for the same numbers): the lower of the store's and the household's, as lenders read it.
+    return {cf:r2(cf), ds:r2(ds), store, gcf:r2(gcf), gds:r2(gds), global, lead:store == null ? null : global != null ? Math.min(store, global) : store};
   }
   // Score one factor: its steps are [threshold, share, label], checked in order; the first the value meets wins.
   function stepFor(f, v){
@@ -333,7 +336,7 @@
       const slow = m.over.sales == null || m.over.sales === '' ? N.slowMonth : null;
       return {sales, profit, interest, dep, debts, debtYr, payoff, payoffYr, living, L, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin, service, room, most, slow};
     };
-    const rate = () => { const y = A.books && A.books.compute && N.c && N.c.rate; return {r:y || 0.28, guess:!y}; };
+    const rate = () => { const y = A.books && A.books.compute && N.c && N.c.rate; return {r:y || (A.books && A.books.defaultRate ? A.books.defaultRate() : 0.29), guess:!y}; };
     let fast = 0; // slider drags redraw the loan card now and the other two once per frame
     const soon = () => { if (fast) return; fast = W.requestAnimationFrame(() => { fast = 0; drawOdds(); drawOpts(); }); };
 
@@ -353,10 +356,10 @@
         if (m.purpose === 4 && m.years < 15){ m.years = 20; save(); later(() => { drawLoan(); drawOdds(); drawOpts(); }); return; }
         drawOut(); later(() => { drawOdds(); drawOpts(); }); };
       function drawOut(){
-        const c2 = C(), cv = c2.cov, n = m.years * 12, tot = c2.pay * n - m.amount, best = cv.store != null ? Math.min(cv.store, cv.global != null ? cv.global : 9e9) : null;
+        const c2 = C(), cv = c2.cov, n = m.years * 12, tot = c2.pay * n - m.amount, best = cv.lead;
         const mostNow = c2.most(), tx = rate(); let y1 = 0; { let bal = m.amount; const i = m.rate / 1200; for (let k = 0; k < Math.min(12, n); k++){ const it = bal * i; y1 += it; bal -= c2.pay - it; } }
         const loss = c2.profit != null && c2.profit <= 0, yrs = m.years === 1 ? '1 year' : m.years + ' years';
-        fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : covD(best) + ' a year for each $1 of loan payments') + (mostNow != null ? ' · most you could borrow: about ' + usd(mostNow) : ''));
+        fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : covD(best) + ' a year for each $1 of loan payments' + (cv.global != null ? ', counting your household' : '')) + (mostNow != null ? ' · most you could borrow: about ' + usd(mostNow) : ''));
         const pts = [];
         pts.push(h('li', null, h('b', null, 'Payment: '), usd(c2.pay) + ' a month, ' + usd(c2.pay * 12) + ' a year. Total interest over ' + yrs + ': ' + usd(tot) + '.'));
         if (c2.payoff.length) pts.push(h('li', null, h('b', null, 'Before and after: '), 'the debts this pays off take about ' + usd(c2.payoffYr) + ' a year; this loan takes ' + usd(c2.pay * 12) + '. That is ' + (c2.payoffYr > c2.pay * 12 ? usd(c2.payoffYr - c2.pay * 12) + ' a year less going out.' : usd(c2.pay * 12 - c2.payoffYr) + ' a year more: stretch the years so it saves money.')));
@@ -676,7 +679,8 @@
           h('tbody', null, ...debts.map(d => h('tr', null, h('td', null, d.x.l.lender), h('td', null, d.x.l.kind), h('td', null, A.fmtDate(d.x.l.started)), h('td', {class:'num'}, usd(d.x.l.amount)),
             h('td', null, d.x.l.kind === 'capital' ? usd(d.x.l.fee) + ' fee' + (d.x.l.holdback ? ', ' + d.x.l.holdback + '% of sales' : '') : (+d.x.l.rate || 0) + '%'), h('td', {class:'num'}, usd(d.x.owed)), h('td', {class:'num'}, usd(d.year))))))) : h('p', null, 'No open business debts.')),
         h('section', null, h('h2', null, '6. Debt service coverage'), T([['Cash flow available', usd(cov.cf)], ['Existing payments, a year' + (payoff.length ? ' (after the payoff)' : ''), usd(debtYr)], ['New loan payments, a year', usd(pay * 12)],
-          ['Coverage, the store', cov.store == null ? '—' : covTxt(cov.store) + (cov.store >= 0 ? 'x' : ''), 'sub'], cov.global != null ? ['Coverage with household income and costs', covTxt(cov.global) + (cov.global >= 0 ? 'x' : ''), 'sub'] : null])),
+          ['Coverage' + (cov.global != null ? ', the lower of the two below' : ''), cov.lead == null ? '—' : covTxt(cov.lead) + (cov.lead >= 0 ? 'x (' + covD(cov.lead) + ' for each $1 of payments)' : ''), 'sub'],
+          cov.global != null ? ['Coverage, the store', covTxt(cov.store) + (cov.store >= 0 ? 'x' : '')] : null, cov.global != null ? ['Coverage with household income and costs', covTxt(cov.global) + (cov.global >= 0 ? 'x' : '')] : null])),
         !m.collat.length ? h('section', null, h('h2', null, '7. Collateral offered'), todo('Not listed yet (to follow).')) : h('section', null, h('h2', null, '7. Collateral offered'), h('table', null, h('thead', null, h('tr', null, ...['Item','Kind','Value','Owed on it'].map(x => h('th', null, x)))),
           h('tbody', null, ...m.collat.map(r => h('tr', null, h('td', null, r.what || ''), h('td', null, (D().advance[r.kind] || D().advance.other)[1]), h('td', {class:'num'}, usd(r.value)), h('td', {class:'num'}, usd(r.owed))))))),
         h('section', null, h('h2', null, '8. Business plan'), ...(plan.length ? plan.map(p => h('div', null, h('h3', null, p.t), h('p', null, m.plan[p.id]))) : [todo('Not written yet (to follow).')])),

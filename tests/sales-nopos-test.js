@@ -135,7 +135,7 @@ const done = () => {
   ok(m.src === 'typed' && m.sales === 475, 'this month\'s sales are the typed day (' + m.sales + ')');
   const salesIn = await statFor('Sales in'),
     spent = await statFor('Spent'),
-    left = (await statFor('Left')) || (await statFor('Short'));
+    left = (await statFor('Left')) || '-' + (await statFor('Short')); // wave 4: Short shows the amount short
   ok(num(salesIn) === 475 && Math.abs(num(salesIn) - num(spent) - num(left)) < 0.02, 'card: sales in - spent = left (' + [salesIn, spent, left].join(' / ') + ')');
   t = await txt();
   ok(/Sales you typed or brought in: 1 day/.test(t), 'the card says where sales come from');

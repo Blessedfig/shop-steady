@@ -233,6 +233,7 @@ mark.flag{background:var(--amber-soft);color:var(--ink);border-bottom:2px solid 
 body.kiosk .top, body.kiosk nav.side{display:none}
 body.kiosk .shell{grid-template-columns:1fr}
 .kioskcard{max-width:420px}
+.kioskmain{min-width:9.5rem}
 .pinpad{display:grid;gap:1rem;justify-items:center}
 .pinout{font:800 1.6rem/1.2 var(--display);letter-spacing:.3em;min-height:2.2rem;color:var(--ink)}
 .pinkeys{display:grid;grid-template-columns:repeat(3,72px);gap:.75rem}
@@ -325,7 +326,7 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
    Ask June buttons ride just above them, small, and the page leaves room so they never cover the last lines */
 @media (max-width:640px){
   body:not(.simple):not(.kiosk) nav.side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:29;background:var(--surface);border-top:1px solid var(--line);border-bottom:0;padding-bottom:max(.3rem,env(safe-area-inset-bottom));box-shadow:0 -6px 18px -12px rgba(20,50,35,.45)}
-  body:not(.simple):not(.kiosk) main{padding-bottom:170px}
+  body:not(.simple):not(.kiosk) main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
   body:not(.simple):not(.kiosk) .fab,body:not(.simple):not(.kiosk) .notefab{bottom:calc(76px + env(safe-area-inset-bottom))}
   .fab,.notefab{padding:.45rem .85rem;min-height:44px;font-size:.9rem}
   body.simple main{padding-bottom:110px}
@@ -778,6 +779,7 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .qs .qsdots{display:flex;flex-direction:row;gap:.4rem;list-style:none;padding:0;margin:0 0 .6rem}
 .qs .qsdots li{flex:1;display:block;height:6px;border-radius:3px;background:#E4DCCD}
 .qsdots li.done{background:#1B4332}.qsdots li.here{background:#D9A43A}
+.qsdots .qsdot{display:block;width:100%;height:28px;margin-top:-11px;padding:0;border:0;background:none;cursor:pointer}
 .qs h2{margin-top:1rem}.qs input,.qs select{width:100%}
 .qstypes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin:.5rem 0}
 .qstype{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.85rem 1rem;min-height:64px;border:2px solid #E4DCCD;border-radius:14px;background:#fff;font:inherit;font-weight:600;color:inherit;cursor:pointer}
@@ -815,7 +817,7 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .cftiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:.6rem 0}.cftiles .stat{padding:.6rem;min-height:0}.cftiles .stat b{font-size:1.1rem}
 .indepbig{font:800 1.6rem/1.2 var(--display);margin:0}.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:.6rem 0 .3rem}.meter i{display:block;height:100%;background:var(--calm);border-radius:6px}
 .indeparea summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;min-height:44px}
-body:has(.junefab:not([hidden])) main{padding-bottom:80px}
+/* (wave 4: the old 80px room for the ? button here won over the phone's 170px and let the buttons cover the last link) */
 /* The numbers beside each sitcom still (sitcom.js numbers()): headline, then labeled bars. Colors checked with the
    dataviz palette validator (CVD 7.6, so every bar also carries its words, its dollars and, for costs, a hatch). */
 .sc-nums{background:#fff;padding:.8rem .9rem .75rem;display:grid;gap:.55rem;border-top:2px solid rgba(26,42,34,.08)}
@@ -1081,7 +1083,7 @@ details > summary{min-height:44px}
 .helpq{min-width:44px;min-height:44px}
 a.crumb,.backhome,.view > a:first-child{min-height:44px;display:inline-flex;align-items:center}
 /* Room at the bottom so the Note button never covers the last card (PR 80) */
-@media (max-width:640px){main{padding-bottom:96px}}
+@media (max-width:640px){main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
 /* post mistake checker (social.js): warns, never blocks */
 .postcheck{border-left:4px solid var(--mustard);background:#FFFBEE;border-radius:8px;padding:.45rem .7rem;margin:.2rem 0}
 .postcheck ul{margin:.3rem 0 0;padding-left:1.1rem}.postcheck li{margin:.2rem 0}
@@ -1371,3 +1373,11 @@ form.askline .askline-ic{font-weight:800;color:var(--pine);opacity:.7}
 form.askline input{flex:1;min-width:0;border:0;background:transparent;font:inherit;padding:.5rem .2rem;outline:none;box-shadow:none}
 form.askline .askline-go{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--pine);color:#fff;font:inherit;font-weight:800;cursor:pointer}
 @media (max-width:640px){.brand .brand-store{font-size:1rem;max-width:11.5rem}.top .in .brand{min-width:0;flex:1 1 0}.top .in .topmore{flex-basis:100%}}
+/* Wave 4 (zv283, zv286): the floating 🧠 and ? buttons covered the last link on a screen ("Something here confusing?
+   Tell us", "Add to team"), on phones and at 200% zoom. Every page ends with room for them: where they sit from the
+   bottom, plus their height (56px), plus a gap. The phone and simple-mode rules above leave more. */
+main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px + 32px))}
+@media (max-width:640px){
+  body:not(.simple):not(.kiosk) main{padding-bottom:calc(76px + env(safe-area-inset-bottom) + 56px + 40px)}
+  body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
+}
