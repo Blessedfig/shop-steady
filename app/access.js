@@ -1054,6 +1054,7 @@
                 ' to do',
               href: '#/access/leave-' + slug(L.who),
               area: 'settings',
+              first: true, // wave 4 (zv286): a leaver's access steps lead Needs you until done
             });
         });
       if (isOwner()) {
