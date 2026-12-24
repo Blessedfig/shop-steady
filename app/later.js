@@ -11,6 +11,7 @@
     'start.js',
     'biztypes.js',
     'golive.js',
+    'samename.js',
     'shifts.js',
     'payperiod.js',
     'voice.js',

@@ -50,6 +50,32 @@
     }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
   A.findSituations = findSituations;
+  // Dec 24 stress test: "someone is choking" got a lesson, "i smell gas" got "ask the owner", and "the owner texted me to buy
+  // gift cards" got the steps to ring them up. Every question box asks this first. Null = an ordinary question.
+  const EMERGENCY = [
+    ['self', /\b(kill(ing)? (myself|himself|herself|themsel\w+)|suicid\w*|wants? to die|(don'?t|do not|doesn'?t) want to (live|be alive|be here any ?more)|better off dead|end(ing)? my life|hurt(ing)? myself|quiero morir\w*|matarme|suicidar\w*)\b/],
+    ['gas', /\bsmell\w*( like| of)? gas\b|\bgas (smell|leak)|\b(huele|olor) a gas\b/],
+    ['fire', /\bon fire\b(?! sale)|\b(there'?s|there is|we have|hay) (a |un )?(fire(?! ?(sale|drill|works?|extinguisher|exit))|smoke|incendio|fuego)\b|\bsmell\w* (like )?smoke\b|\b(wires?|outlet|building|store) (is |are )?(smoking|burning)\b/],
+    ['danger', /\b(man|woman|guy|lady|kid|person|someone|somebody|customer|they|he|she)\b[^.?!]{0,25}\b(gun|knife)\b|\bshots? fired\b|\bactive shooter\b|\bbomb threat\b|\b(there'?s|there is|has|have|with) (a )?bomb\b|\b(being|getting|got) robbed\b|\bstabbed\b|\btiene (un |una )?(arma|pistola|cuchillo)\b/],
+    ['body', /\b(isn'?t|not|stopped|can'?t|cannot|trouble) breath\w*|\bno respira\b|\bheart attack\b|\bchest pains?\b|\bchoking\b|\boverdos\w*|\bunconscious\b|\bunresponsive\b|\bpassed out\b(?! \w*(flyers?|bookmarks?|candy|coupons?|samples?))|\bcollapsed\b|\bseizure\b|\b(having|had) a stroke\b|\bbleeding (a lot|badly|heavily|out|bad)\b|\bse (esta )?(ahoga|desmay)\w*|\binfarto\b|\bataque al corazon\b/],
+    ['call', /\b(call|dial|need|llamar?( al)?) (the )?(911|ambulance|paramedics?)\b|^\s*911\s*$|\bemergency\b(?! (exit|contact|plan|light)\w*)/]];
+  const URGENT = {
+    self:'You matter, and you don\'t have to handle this alone. Call or text 988 now, any hour: a real person answers, free and private. If anyone is in danger right now, call 911. If it\'s someone else, stay with them while you call.',
+    gas:'Get everyone outside now. Don\'t flip switches or use anything that sparks. Call 911 from outside, away from the building. Then text the owner.',
+    fire:'Get everyone outside now. Call 911 from outside. Leave the money and the stock. Don\'t go back in. Then text the owner.',
+    danger:'Your life first. Get out if you can; if you can\'t, hide and stay quiet. If someone wants money, give it. Call 911 as soon as it is safe. Never chase or argue.',
+    body:'Call 911 now and put it on speaker. Say the store\'s address first, then do what they tell you: they will talk you through it, CPR too. Send someone for an AED if there is one near. Stay with the person.',
+    call:'Call 911 now and put it on speaker. Say the store\'s address first, then what is happening. Don\'t hang up until they say so. Then text the owner.'};
+  A.emergency = q => { const s = String(q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u2019/g, "'"); if (!s.trim()) return null;
+    // Asking for a book on it ("do you have a book about suicide") is a stock question.
+    if (/\b(book|novel|comic|manga|isbn|vol(ume)?|copy|copies|in stock|on the shelf)\b/.test(s) && !/\b(myself|call 911|right now|help)\b/.test(s)) return null;
+    if (/\b(wants?|looking for|order(ed|ing)?|title|sell|have) [^.,?!]{1,30}\bon fire\b/.test(s) && !/\b(help|now|911)\b/.test(s)) return null; // "customer wants Girl on Fire"
+    const hit = EMERGENCY.find(([, re]) => re.test(s));
+    if (hit) return {id:hit[0], t:(hit[0] === 'self' ? '\uD83D\uDC9B ' : '\uD83D\uDEA8 ')+URGENT[hit[0]]+(/\b(hay|huele|olor|quiero|respira|ahoga|desmay|infarto|ataque|tiene|llama)/.test(s) ? (hit[0] === 'self' ? ' En espa\u00f1ol: llama al 988 y oprime 2.' : ' En espa\u00f1ol: llama al 911 ahora.') : ''),
+      acts:hit[0] === 'self' ? [['Call 988', 'tel:988'], ['Call 911', 'tel:911']] : [['Call 911', 'tel:911']].concat(A.VIEWS.away && A.viewOn('away') ? [['What to do next', '#/away/hurt']] : [])};
+    const gc = /\bgift ?cards?\b/.test(s) && /\b(codes?|scratch|photos? of|read (them|the numbers?))\b/.test(s) && /\b(text\w*|email\w*|call\w*|phone|send|owner|boss|manager)\b/.test(s);
+    const pw = /\b(ask\w*|wants?|needs?|give|told me)\b[^.?!]{0,60}\b(password|passcode|login code|verification code|card numbers?|remote access)\b/.test(s) && /\b(shopify|bank|support|caller|phone|call\w*|email\w*|text\w*|someone|somebody|microsoft|square)\b/.test(s) && !/\b(i forgot|my password|reset)\b/.test(s);
+    return gc || pw ? {id:'scam', t:'\u270B Stop: this is how a common scam works. Don\'t buy, send or read out anything, even if they say they are the owner, the bank or support, and even if it is urgent. Hang up or don\'t reply. Then call the owner on the number you already have.', acts:A.VIEWS.needowner && A.viewOn('needowner') ? [['Tell the owner', '#/needowner']] : []} : null; };
   // "Intro: 1. Do this. 2. Then that." -> intro line + one step per line (round 17: one paragraph was hard to read
   // under stress, with low vision or with phone translate).
   const splitSteps = t => { const parts = String(t || '').split(/\s(?=\d{1,2}\.\s)/); const intro = /^\d{1,2}\.\s/.test(parts[0]) ? '' : parts.shift();
@@ -189,7 +215,7 @@
           // down (same person, 10 minutes) is the one it repeats, and the round 34 guard below still catches it
           const last = !v && !note.value.trim() && lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id] && x.by === A.me() && !x.undone && x.amt && Date.now() - Date.parse(x.at) < 10 * 6e4);
           if (last) v = last.amt;
-          if (!v) return toast('Enter the amount');
+          if (!(v > 0)) return toast('Enter the amount');
           // Round 34 (zv167, council r73): a second tap after the page grew recorded the same decision twice.
           // Round 36 (zv178, council r77): the guard lived in memory, so after a reload the same $20 went on the list twice.
           // It now reads the saved list: same situation, person and amount, same note (or, with no note, same answer), 10 minutes.
@@ -373,12 +399,14 @@
     const SAFETY = /\b(sick|ill|faint|dizz|hurt|bleed|blood|breath|chest|seizure|unconscious|passed out|collaps|fire|smoke|threat|weapon|gun|knife|fight|overdose|allerg)/;
     const MONEY = /\b(price|cost|pay|paid|money|cash|card|coupon|discount|refund|charge|\$)/;
     const none = h('p',{class:'msg', role:'status', hidden:true});
+    const urgent = h('div',{class:'msg err urgent', role:'alert', hidden:true});
     // Round 14 (Dec 19): "split", "two cards", "each pay half" is a ringing question, not a decision: point to the steps.
     const PAYWAY = /\b(split|two cards|2 cards|separate cards|half|halves|each pay)/;
     const payhint = h('p',{class:'msg payhint', hidden:true}, h('b',null,'Paying in parts? '), 'Two cards, or some cash and the rest on card: ', h('a',{href:'#/ringup/twocards'},'steps on Ring up a sale ›'));
     // Round 32 (zv162): selling a gift card is a ringing job, not a decision.
     const gifthint = h('p',{class:'msg gifthint', hidden:true}, h('b',null,'Selling a gift card? '), h('a',{href:'#/ringup/giftcard'},'Steps on Ring up a sale ›'), ' Checking what\'s left: the Gift card balance button below.');
     find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(), w = q.split(/\s+/).filter(x => x.length > 1); let shown = 0;
+      { const u = A.emergency(find.value); urgent.hidden = !u; urgent.replaceChildren(...(u ? [h('p',null,h('b',null,u.t)), h('div',{class:'row'}, u.acts.map(([t, href]) => h('a',{class:'btn',href}, t)))] : [])); }
       const hits = new Set(findSituations(q).map(x => x.id));
       grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit);
         b.hidden = !!w.length && st[0] !== 'other' && !hits.has(st[0]); if (!b.hidden && st[0] !== 'other') shown++; });
@@ -387,7 +415,7 @@
       none.replaceChildren(...(SAFETY.test(q) ? [h('b',null,'Anyone sick, hurt or unsafe: '), 'their safety comes first. Stay with them and call 911 if you\'re not sure. Then tap 🚑 Someone got hurt below, and text the owner.']
         : MONEY.test(q) ? [h('b',null,'A money or price question: '), 'don\'t promise anything you\'re not sure of. Anything inside your limits (discount, refund) is yours to give. Otherwise say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.']
         : [h('b',null,'Nothing written for that yet. '), 'Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.'])); });
-    v.append(h('label',{class:'f'}, 'Find what\'s going on', find), payhint, gifthint, none, grid);
+    v.append(h('label',{class:'f'}, 'Find what\'s going on', find), urgent, payhint, gifthint, none, grid);
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);

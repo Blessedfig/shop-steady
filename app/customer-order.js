@@ -236,7 +236,7 @@
       ' in and waiting for you at the counter. ' +
       (due
         ? 'The balance is ' + usd(due / 100) + ' plus tax. '
-        : here.every(o => cents(o.paid))
+        : here.every(o => cents(o.paid) && cents(o.price))
           ? 'Already paid for. '
           : '') +
       (coming.length ? 'Still on the way: ' + list(coming.map(what)) + '. ' : '') +
@@ -599,7 +599,9 @@
   }
 
   function cantForm(o) {
-    const back = checkCharge([o.paid || 0], taxPct(), 0).due,
+    // Deposits are rung with tax off (Ring up a sale), so only a fully paid order gets its tax back.
+    const full = +o.price > 0 && +o.paid >= +o.price,
+      back = checkCharge([o.paid || 0], full ? taxPct() : 0, 0).due,
       stop = (say, owe) =>
         change([o], say, x => {
           setStatus(x, 'Not coming');
@@ -628,7 +630,7 @@
             )
           : btn('Stop the order', () => stop('Order stopped')),
       ),
-      back > 0 ? h('p', { class: 'small muted' }, money(o.paid) + ' paid plus ' + taxPct() + '% tax.') : null,
+      back > 0 ? h('p', { class: 'small muted' }, full ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.' : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).') : null,
     );
   }
 

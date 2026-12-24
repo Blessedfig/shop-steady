@@ -728,6 +728,9 @@
     });
     return t;
   }
+  // Days typed and a bigger month total typed too: the days count, and a single one could hide a whole month's sales without
+  // a word (stress test, Dec 24). Tax year says so, and the owner can choose the month total instead.
+  const monthWins = (Y, site, k) => !!(Y.monthWins || {})[site + '|' + k] && typedFor(Y, k, site) != null;
   // Saves typed months (k -> amount, '' clears) for one location, moving an old list without a location along.
   function setTyped(Y, site, got, key) {
     key = key || 'salesTypedBy';
@@ -827,11 +830,12 @@
       const cut = s ? (s.first_day > k + '-01' ? s.first_day : k + '-01') : null,
         days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', site).filter(x => !cut || x.d < cut) : [],
         dayNet = Math.round(days.reduce((a, x) => a + x.net, 0) * 100) / 100,
-        dayTax = days.reduce((a, x) => a + (+x.tax || 0), 0);
+        daysCount = days.filter(x => !monthWins(Y, x.site, k)), // the owner may have said the month total counts instead
+        dayTax = daysCount.reduce((a, x) => a + (+x.tax || 0), 0);
       const spent = exp.filter(x => x.date.startsWith(k)),
         invBuy = spent.filter(x => rule(x.cat).how === 'cogs').reduce((a, x) => a + +x.amt, 0),
         stockTyped = typedFor(Y, k, site, null, 'stockTypedBy'),
-        daySites = new Set(days.map(x => x.site));
+        daySites = new Set(daysCount.map(x => x.site));
       const draws = spent.filter(x => x.cat === 'Owner draw or personal').reduce((a, x) => a + +x.amt, 0);
       const other = spent.reduce((a, x) => a + +x.amt, 0) - invBuy - draws;
       const loanPaid = LN.pays
@@ -850,8 +854,9 @@
         tax: monthTax(Y, k, site, daySites),
         days: days.length ? { n: days.length, net: dayNet, tax: dayTax } : null,
         // with days typed in one store, another store's typed month still adds in (All locations)
+        // Typed days replace the month's typed total for that store (zv278), unless the owner said the month total counts.
         sales: days.length
-          ? (s ? +s.net : 0) + dayNet + (typedFor(Y, k, site, daySites) || 0)
+          ? (s ? +s.net : 0) + daysCount.reduce((a, x) => a + x.net, 0) + (typedFor(Y, k, site, daySites) || 0)
           : typed != null
             ? +typed
             : s
@@ -1422,6 +1427,38 @@
     location.hash = '#/books';
   }
   const toStock = e => toMonths(e, 'Stock bought for');
+  function whichCounts(c, site, m, own) {
+    const days = A.daySales
+      .typed(m.k + '-01', m.k + '-32', site)
+      .filter(x => x.site === site)
+      .reduce((a, x) => a + x.net, 0);
+    const on = monthWins(c.Y, site, m.k);
+    if (own == null || (+own <= days && !on)) return null;
+    const pick = async () => {
+      const Y = await DB.year(c.y);
+      Y.monthWins = Object.assign({}, Y.monthWins, { [site + '|' + m.k]: !on });
+      delete Y.linked;
+      await DB.saveYear(c.y, Y);
+      toast(on ? 'The typed days count for ' + m.n + ' now.' : 'The month total counts for ' + m.n + ' now.');
+      A.route();
+    };
+    return h(
+      'div',
+      { class: 'small whichcounts' },
+      on
+        ? 'The month total you typed counts: ' + money(own) + '. '
+        : 'You also typed ' + money(own) + ' for the whole month. Only the typed days count now. ',
+      h(
+        'button',
+        {
+          class: 'linkbtn small',
+          type: 'button',
+          onclick: () => pick().catch(e => toast('Not saved: ' + A.plain(e.message))),
+        },
+        on ? 'Count the days instead' : 'Count the month total',
+      ),
+    );
+  }
   function monthly(box, c) {
     // Typed sales are for one store. With more than one and "All locations" picked, the boxes are for this store
     // (zv297 #6: they were hidden until a store was picked); the store can be changed above the table, and the
@@ -1518,6 +1555,7 @@
                       (A.registerKind && A.registerKind() === 'none' ? ' rung up or typed' : ' typed') +
                       (m.synced != null ? ', added to synced' : ''),
                   ),
+                  whichCounts(c, typeSite, m, mine[m.k]),
                 ]
               : [
                   inp,
@@ -2731,6 +2769,9 @@
         );
         f.addEventListener('submit', async e => {
           e.preventDefault();
+          const go = f.querySelector('button[type=submit]');
+          if (go && go.disabled) return; // a double tap saved the same equipment twice
+          if (go) go.disabled = true;
           const d = new FormData(f);
           const a = {
             name: String(d.get('name')).trim(),
@@ -2758,6 +2799,7 @@
             if (from) A.go('equipment');
             else A.route();
           } catch (err) {
+            if (go) go.disabled = false;
             toast(err.message || String(err));
           }
         });
