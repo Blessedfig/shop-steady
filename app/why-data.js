@@ -261,6 +261,7 @@
     notes:['Write it your way; the app tidies it up so it reads professionally.', 'records'],
     clock:['Your hours are your pay. Tapping in means nobody has to remember.', 'timeclock'],
     timesheets:['Fix missed punches now, while people remember, before payroll.', 'timeclock'],
+    myhours:['Check your own hours each week. A missed punch is easy to fix while you remember it.', 'timeclock'],
     payperiod:['Payday for the whole pay period in one place: everyone is paid right, with no adding up by hand.', 'timeclock'],
     kiosk:['One tablet, everyone\'s PIN: clocking in takes two seconds.', 'timeclock'],
     team:['Everyone in one place, with the right access and a PIN.', 'schedules'],

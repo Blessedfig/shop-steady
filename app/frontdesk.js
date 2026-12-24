@@ -745,6 +745,10 @@
     const notSent = why => { sendMsg.textContent = 'Not sent. '+why; sendMsg.hidden = false; };
     q.addEventListener('input', () => { sendMsg.hidden = true; });
     const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
+    // Wave 6 (zv302 #5): the person reading is never told to text themself. Parts of the line that name them are left out.
+    if (on.text){ const fn = String(A.me() || '').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''), parts = on.text.split(/\s*(?:[;,·\n]|\bor\b)\s*/i).filter(Boolean);
+      const keep = fn.length > 1 ? parts.filter(x => !new RegExp('\\b'+fn+'\\b', 'i').test(x)) : parts;
+      on.text = keep.length === parts.length ? on.text : keep.join(' · '); }
     if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
     // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
     // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.

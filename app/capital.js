@@ -282,6 +282,29 @@
   }
   // Fewer than 6 months in the books: say so instead of guessing a year.
   const shortTxt = N => 'Only ' + N.short + (N.short === 1 ? ' month' : ' months') + ' of sales in the books so far. That is not enough to make a year from yet: type your yearly numbers in 4. Your numbers (last year\'s tax return works), or wait until 6 months are in.';
+  // zv297 #3 (council r124 B15): a soft check before printing, never a block. A gross margin far outside the usual for
+  // this kind of store, or a coverage far above what stores show, usually means a number is missing (no shelf value,
+  // stock bought not logged). Says what to fill first. Rough usual margins: ABA ABACUS for bookstores; others a guess.
+  const USUAL = {bookstore:[38, 46, 'bookstore'], retail:[35, 55, 'shop'], cafe:[60, 75, 'café']};
+  function sanity(N, sales, cogs, cov, typed){
+    const t = (A.site() || {}).type, k = ((A.D.BUSINESS_TYPES || {})[t] || {}).base || t, u = USUAL[k];
+    const warn = [], first = [];
+    if (u && sales > 0 && cogs != null){
+      const gm = Math.round(100 * (1 - cogs / sales));
+      if (gm > u[1] + 15 || gm < u[0] - 15) warn.push('Gross margin shows ' + gm + '%. A ' + u[2] + ' usually keeps about ' + u[0] + '-' + u[1] + '% of each sale after the cost of the item.');
+    }
+    if (cov != null && cov > 10) warn.push('Coverage shows ' + cov.toFixed(1) + 'x. Most stores that borrow show about 1.25x to 3x.');
+    if (!warn.length) return null;
+    const c = !typed && N.c;
+    if (c && c.cogsSrc === 'purchases') first.push(['The Dec 31 shelf value (what the stock on hand cost you), on Tax year', '#/books']);
+    if (c && sales > 0 && cogs < sales * 0.15) first.push(['Every stock order you paid for this year, in Expenses', '#/expenses']);
+    if (c && c.monthsMissing && c.monthsMissing.length) first.push(['Sales for ' + c.monthsMissing.map(x => x.n).join(', ') + ', on Tax year', '#/books']);
+    if (typed) first.push(['Your typed numbers in 4. Your numbers on Get loan-ready', '#/loanready']);
+    if (!first.length) first.push(['Cost of goods sold and every month\'s sales, on Tax year', '#/books']);
+    return h('div', {class:'msg lr-sane noprint'}, h('p', null, h('b', null, 'These numbers look off. A lender will ask. '), ...warn.map(x => x + ' ')),
+      h('p', {class:'small'}, 'Fill these first:'), h('ol', {class:'small'}, ...first.map(([x, href]) => h('li', null, h('a', {href}, x)))),
+      h('p', {class:'small muted'}, 'You can still print it. Check the numbers first.'));
+  }
   // Yearly payment for one debt: typed, or the last 12 months of payments, or (Shopify Capital) its share of sales.
   function debtYear(x, m, sales){
     const t = m.pay[x.l.id]; if (t != null && t !== '') return +t * 12;
@@ -305,7 +328,7 @@
     const box = {loan:h('div', {class:'card', id:'lr-loan'}), odds:h('div', {class:'card', id:'lr-odds'}), opts:h('div', {class:'card', id:'lr-opts'})};
     v.append(h('p', {class:'small muted'}, 'From your own books. An estimate to prepare with, not a lending decision: only a lender can say yes. ' + whereKept()),
       ...(!N.c && N.short && !['sales','profit'].some(k => m.over[k] != null && m.over[k] !== '') ? [h('p', {class:'small'}, shortTxt(N))] : []),
-      pathCard(m), box.loan, box.odds, box.opts);
+      pathCard(m), box.sane = h('div'), box.loan, box.odds, box.opts);
 
     // live numbers used by all three cards
     const C = () => {
@@ -496,8 +519,10 @@
           h('li', null, 'Your own bank or credit union, where the store already has its account: history with a lender counts (factor above).'))));
     }
 
-    drawLoan(); drawOdds(); drawOpts();
-    numbersCard(v, N, m, val, () => { drawLoan(); drawOdds(); drawOpts(); });
+    const typedOver = () => ['sales','cogs','profit'].some(k => m.over[k] != null && m.over[k] !== '');
+    const drawSane = () => { const c = C(); fill(box.sane, sanity(N, c.sales, val('cogs', N.cogs), c.cov.lead, typedOver())); };
+    drawSane(); drawLoan(); drawOdds(); drawOpts();
+    numbersCard(v, N, m, val, () => { drawSane(); drawLoan(); drawOdds(); drawOpts(); });
     collatCard(v, m, () => { drawOdds(); });
     pfsCard(v, m, () => { drawLoan(); drawOdds(); drawOpts(); });
     checkCard(v, m);
@@ -536,7 +561,7 @@
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : N.short ? 'not enough months yet' : 'type them, or fill Tax year'))),
       ...(!N.c && N.short ? [h('p', {class:'small'}, shortTxt(N))] : []),
       h('table', {class:'lr-num'}, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'From the books'), h('th', null, 'Use instead'))), h('tbody', null,
-        row('Sales, a year', 'sales', N.sales), row('Cost of goods sold, a year', 'cogs', N.cogs), row('Profit before your draws, a year', 'profit', N.profit, 'Schedule C line 31: what the store kept'),
+        row('Sales, a year', 'sales', N.sales), row('Cost of goods sold, a year', 'cogs', N.cogs), row('Profit before your draws, a year', 'profit', N.profit, 'What the store kept after every cost'),
         row('Interest paid, a year', 'interest', N.interest, 'Added back: the payment already includes it'), row('Depreciation, a year', 'dep', N.dep, 'Added back: no cash left the store'),
         row('Loan payments now, a year', 'debtYear', null, 'Leave empty to add up the debts below'), row('Other debt payments, a year', 'otherDebtYear', null, 'Cards, Faire invoices on a plan, anything not in Loans and capital'),
         row('Other cash advances open', 'otherAdvances', null, 'Not Shopify Capital (that one is counted from Loans and capital)'),
@@ -641,9 +666,9 @@
     const val = (k, def) => m.over[k] != null && m.over[k] !== '' ? +m.over[k] : def;
     const site = A.site() || {}, name = site.name || 'The store', today = A.isoDay(new Date());
     const incl = h('input', {type:'checkbox', checked:!!m.packPfs}); incl.onchange = () => { m.packPfs = incl.checked; A.save(); draw(); };
-    const doc = h('div', {class:'lr-pack'});
+    const doc = h('div', {class:'lr-pack'}), sane = h('div', {class:'noprint'});
     v.append(h('div', {class:'card noprint'}, h('p', null, 'Check it, then print or save as PDF (in the print box, pick "Save as PDF"). Add your tax returns and bank statements behind it.'),
-      h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:() => W.print()}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready'))), doc);
+      h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:() => W.print()}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready'))), sane, doc);
     const T = (rows, cls) => h('table', {class:cls || ''}, h('tbody', null, ...rows.filter(Boolean).map(r => h('tr', {class:r[2] || ''}, h('td', null, r[0]), h('td', {class:'num'}, r[1])))));
     function draw(){
       const sales = val('sales', N.sales), cogs = val('cogs', N.cogs), profit = val('profit', N.profit), interest = val('interest', N.interest || 0), dep = val('dep', N.dep || 0);
@@ -666,6 +691,7 @@
       const plan = D().plan.filter(p => (m.plan[p.id] || '').trim());
       const P = D().pfs, pa = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), pl = P.liabs.reduce((s, [k]) => s + (+f[k] || 0), 0);
       const purpose = (PURPOSES.find(p => p[0] === m.purpose) || [0, ''])[1];
+      fill(sane, sanity(N, sales, cogs, cov.lead, typed));
       fill(doc, 
         h('header', {class:'lr-cover'}, h('h1', null, name), h('p', null, 'Loan request package · ' + A.fmtDate(today)),
           h('p', {class:'small'}, 'Prepared by the owner' + (typed || m.projected ? '' : ' from the store\'s own books') + '. Not audited or reviewed by an accountant. Tax returns and bank statements attached separately.')),
@@ -674,7 +700,7 @@
             payoff.length ? ['Debts it pays off', usd(payoff.reduce((a, d) => a + d.x.owed, 0)) + ' (payments of ' + usd(payoffYr) + ' a year stop)'] : null]),
           (m.plan.ask || '').trim() ? h('p', null, m.plan.ask) : todo('How the money will be spent, line by line, and how it pays back: add it in the business plan on Get loan-ready (quotes attached).')),
         h('section', null, h('h2', null, '3. Profit and loss'), h('p', {class:'small'}, src), !N.c && N.short && !typed && !m.projected ? todo(shortTxt(N)) : null,
-          T([['Sales', usd(sales)], ['Cost of goods sold', usd(cogs)], ['Gross profit', usd(sales - cogs), 'sub'], ...(lines.length ? lines.map(([k, v2]) => ['Expenses: Schedule C line ' + k, usd(v2)]) : opex != null ? [['Operating expenses', usd(opex)]] : []), ['Net profit', usd(profit), 'sub'],
+          T([['Sales', usd(sales)], ['Cost of goods sold', usd(cogs)], ['Gross profit', usd(sales - cogs), 'sub'], ...(lines.length ? lines.map(([k, v2]) => [(A.books.LINES && A.books.LINES[k]) || 'Other expenses', usd(v2)]) : opex != null ? [['Operating expenses', usd(opex)]] : []), ['Net profit', usd(profit), 'sub'],
             ['Add back interest', usd(interest)], ['Add back depreciation', usd(dep)], ['Cash flow available for debt', usd(cov.cf), 'sub'], N.draws && !typed ? ['Owner draws taken', usd(N.draws)] : null]),
           interest > 0 && !debts.length && !(+m.over.debtYear) && !(+m.over.otherDebtYear) ? todo('Note: interest was paid but no debts are listed. List the loan it was on so its payments are counted.') : null,
           N.last && N.prev && !typed && !m.projected ? h('p', {class:'small'}, 'This year so far: sales ' + usd(N.prev.salesTotal) + ', profit ' + usd(N.prev.profit) + ' (' + N.prev.months.filter(x => x.sales != null).length + ' months).') : null),

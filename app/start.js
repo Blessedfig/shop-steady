@@ -56,7 +56,9 @@
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
           st.type = type; A.fillSwitchers();
           // Then the three questions for how the store talks (storeway.js), on the same step.
-          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]), A.storeWay.form(() => go(1), 'Next')); return; }
+          // zv299 #7: say it's still setup, and what comes next, so three questions about lessons don't read as a lesson.
+          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]),
+            h('p',{class:'small qsway'}, 'Saved. Three quick questions about how your store talks. Then: '+STEPS.slice(1, -1).join(', ')+'.'), A.storeWay.form(() => go(1), 'Next')); window.scrollTo(0, 0); return; }
           go(1); }},'Next'), skip(0)));
     }
     else if (i === 1){

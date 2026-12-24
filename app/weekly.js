@@ -141,8 +141,11 @@
   // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
   async function yesterday(){
     const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
-    if (!s || !s.lines || !(s.net > 0)) return null;
     const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello';
+    if (!s || !s.lines || !(s.net > 0)){
+      // zv299 #4: no yesterday yet, but today typed in on Today's sales: show that, the same number Money shows
+      const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
+      return t.length && n > 0 ? {n:money(n).replace(/\.\d\d$/,''), label:'in sales today', sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
     // Next to the same day last week (Christian, Dec 9: one line, how yesterday went), so a slow Tuesday isn't compared to a Saturday.
     const wk = await sales(addDays(y, -7), addDays(today, -7)), day = new Date(y+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
     let vs = '';
@@ -167,7 +170,7 @@
 
   A.ownerHooks.push(v => { if ((!A.demo && !A.sb) || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
-    week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No Shopify sales synced for last week yet. ', h('a',{href:'#/shopify'},'Shopify'))); return; }
+    week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No sales in for last week yet. ', h('a',{href:'#/sales'},'Type them on Today\'s sales'), shopReg() ? [' or ', h('a',{href:'#/shopify'},'connect Shopify')] : null, '.')); return; }
       c.append(h('p',null, 'Sales '+money(a.s.net)+' · labor '+pct(a.l.cost, a.s.net)+' of sales · left over '+money(a.left)+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
       .catch(() => { c.lastChild.remove(); c.append(h('p',{class:'small muted'},'Could not load last week.')); }); });
 })();

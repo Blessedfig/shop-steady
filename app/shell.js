@@ -169,6 +169,7 @@
   function save(localOnly){
     try { localStorage.setItem(KEY, JSON.stringify(S)); full = false; }
     catch(e){ full = true; if (Date.now() - fullSaid > 60000){ fullSaid = Date.now(); try { window.SSApp.toast('This device\'s storage is full, so changes can\'t be kept on it. Stay online so they reach the shared copy, and free up space (Settings > Storage).'); } catch(_){} } }
+    if (window.SSApp && window.SSApp.onSaveName) window.SSApp.onSaveName();
     if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave();
     return !full;
   }
@@ -245,8 +246,22 @@
     : h('span',{class:'ic','aria-hidden':'true'}, emoji);
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   // Signed in, "View as" offers only your own level and below (the database says which level you have).
-  const myRank = () => window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4;
-  const clampTier = () => { if ((RANK[S.tier] || 1) > myRank()){ S.tier = window.SSApp.myRole; save(true); } };
+  // Wave 6 (zv296, council r124 A1): on the shared tablet the person tapped in with their PIN acts with their own level,
+  // never the login's (a manager tapped in on the owner's login could make themselves Owner and saw the owner's to-dos).
+  const tapTier = () => { if (!sharedTablet()) return null; const kw = whoNow(); if (!kw) return null;
+    const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
+    return p && RANK[p.tier] ? p.tier : 'staff'; };
+  let loginRole; // the login's level from the database (sync.js); SSApp.myRole reads lower while someone lower is tapped in
+  const roleNow = () => { const t = tapTier(); return t && loginRole && (RANK[t] || 1) < (RANK[loginRole] || 1) ? t : loginRole; };
+  const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
+  const rankTier = n => Object.keys(RANK).find(k => RANK[k] === n) || 'staff';
+  // Tapped in: the screens use that person's level; after Switch or the auto-lock the tablet's own level comes back.
+  function tapSync(){ if (!sharedTablet()) return; const kw = whoNow(), id = kw ? kw.id : '';
+    if (id === (S.tapId || '')) return;
+    if (id){ if (!S.tapId) S.ownTier = S.tier; S.tapId = id; S.tier = rankTier(myRank()); }
+    else { if (S.ownTier) S.tier = S.ownTier; delete S.tapId; delete S.ownTier; }
+    save(true); try { if (rendered) window.SSApp.fillSwitchers(); } catch(e){ /* not drawn yet */ } }
+  const clampTier = () => { tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
   const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
   const listed = v => viewOn(v) && !VIEWS[v].hidden;
@@ -272,6 +287,8 @@
   // name, and "owner@…" read as "Hi, owner" (Christian, Dec 9): an email is never a name. Then their own row on the team list.
   function firstName(){
     const A = window.SSApp, ok = n => (n = String(n || '').replace(/ \(sample\)$/,'').trim()) && !/@/.test(n) ? n.split(/\s+/)[0] : '';
+    // Wave 6 (zv296): on the shared tablet, the person tapped in (not the login: "Good afternoon, Olive" greeted the manager).
+    const kw = sharedTablet() && whoNow(); if (kw) return ok(kw.n);
     let n = ok(A.myName); if (n) return n;
     const em = String(A.myEmail || (/@/.test(A.myName || '') ? A.myName : '')).toLowerCase();
     const team = ((S.shifts || {}).team || {})[S.site] || [];
@@ -403,7 +420,7 @@
   const previewFrom = () => { const A = window.SSApp;
     if (A.myRole) return (RANK[A.myRole] || 1) > (RANK[S.tier] || 1) ? A.myRole : null;
     let f = null; try { f = sessionStorage.getItem(PREVKEY); } catch(e){}
-    return f && (RANK[f] || 0) > (RANK[S.tier] || 1) ? f : null; };
+    return f && (RANK[f] || 0) > (RANK[S.tier] || 1) && (RANK[f] || 0) <= myRank() ? f : null; };
   const sharedTablet = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
   $('tierSel').addEventListener('change', e => { const was = S.tier; S.tier = e.target.value; clampTier();
     try { if ((RANK[S.tier] || 1) < (RANK[was] || 1)){ if (!sessionStorage.getItem(PREVKEY) || (RANK[sessionStorage.getItem(PREVKEY)] || 0) < (RANK[was] || 1)) sessionStorage.setItem(PREVKEY, was); }
@@ -551,7 +568,8 @@
     // Wave 6: who is using the app, on every screen, with Switch (back to "Who's working?").
     if (wn) view.append(h('div',{class:'viewbar storeopen whobar',role:'status'}, h('b',null, String(wn.n).replace(' (sample)','')), h('span',{'aria-hidden':'true'},' · '),
       h('button',{class:'linkbtn whoswitch',type:'button','aria-label':'Switch person',onclick:lockNow},'Switch')));
-    if (!blocked && storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
+    // Wave 6: a clerk tapped in gets the lock card (with the way to a manager's PIN), not "not on for your level".
+    if (blocked ? wn && storeLocked(blocked) : storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
         h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
         h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
     let drawn = null; if (blocked) cantOpen(view, blocked); else drawn = (R[current] || R.home)(view);
@@ -815,8 +833,10 @@
     v.append(head('Can\'t open this here', x.t, null));
     // Store-type words (Dec 24): a book tool that starts off for this kind says so, and the owner can still turn it on.
     const bookOff = (btype().hideViews || []).includes(id) && !((S.mods[S.site] || {})['view:'+id] || {}).on;
-    const forBooks = bookOff || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
-    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+(/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase()+', so it starts off.') : null;
+    const forBooks = (bookOff && (!D.BIZ || !D.BIZ.BOOK_VIEWS || D.BIZ.BOOK_VIEWS.includes(id))) || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
+    const asA = (/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase();
+    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+asA+', so it starts off.')
+      : bookOff ? h('p',null, h('b',null,'Why it\'s off: '), 'this store is set up as '+asA+', which doesn\'t usually need it, so it starts off.') : null;
     if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
     else if (bookOff){
       const card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, x.t+' is switched off for this store'), why);
@@ -867,7 +887,12 @@
   const me = () => (whoNow() || {}).n || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeLink, whoNow, whoMs, tierHere, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeLink, whoNow, whoMs, tierHere, tapTier, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+
+  // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
+  // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.
+  Object.defineProperty(window.SSApp, 'myRole', {get:roleNow, set:v => { loginRole = v; }, enumerable:true, configurable:true});
+  Object.defineProperty(window.SSApp, 'loginRole', {get:() => loginRole, enumerable:true, configurable:true});
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
@@ -886,8 +911,14 @@
   }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
-  const gs = $('gateStore'), T = window.STUBE;
-  if (gs && T) gs.append(T.other ? 'Store code: '+T.code+'. ' : 'This sign-in is for '+D.SITES[0].name+'. ', h('a',{href:'store.html'},'Not your store?'));
+  // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
+  // store copy, so the last name the owner gave is kept on its own; no name known: no name shown.
+  const gs = $('gateStore'), T = window.STUBE, NAMEKEY = 'shop-steady-store-name';
+  const known = () => { const s = site(); if (s.named) try { localStorage.setItem(NAMEKEY, s.name); } catch(e){}
+    try { return localStorage.getItem(NAMEKEY) || ''; } catch(e){ return ''; } };
+  window.SSApp.onSaveName = known;
+  const nm = known();
+  if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
   let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {

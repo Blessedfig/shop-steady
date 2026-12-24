@@ -223,7 +223,18 @@
 
     // Your data is yours: one file with everything this device holds for every location (a backup you control,
     // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
-    const LOCAL_ONLY = ['tier', 'site', 'kioskWho', 'schedWeek', 'tsWeek', 'impactRange', 'cover', 'lastExport'];
+    const LOCAL_ONLY = [
+      'tier',
+      'site',
+      'kioskWho',
+      'tapId',
+      'ownTier',
+      'schedWeek',
+      'tsWeek',
+      'impactRange',
+      'cover',
+      'lastExport',
+    ];
     v.append(
       h(
         'div',
