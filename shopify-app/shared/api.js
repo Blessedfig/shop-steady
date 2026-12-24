@@ -3,19 +3,43 @@
 export const API = 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/pos-api';
 
 // One call to the backend. getToken = shopify.session.getSessionToken (Shopify signs it for our app and this store).
-export async function call(getToken, body, fetchFn) {
-  const f = fetchFn || fetch;
+// Christian, Dec 24 2026: "the buttons don't work often". Every call now gives an answer within seconds: a slow or
+// lost answer is cut off at 10 s, a dropped connection, a busy server (5xx) or a missing sign-in is tried once more,
+// and the screen always gets words to show (never an endless "Loading…").
+export const WAIT_MS = 10000;
+export async function call(getToken, body, fetchFn, waitMs) {
+  const f = fetchFn || fetch, wait = waitMs || WAIT_MS;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   let token = '';
-  try { token = await getToken(); } catch (e) { token = ''; }
-  if (!token) return { error: 'Shopify didn\'t give this button a sign-in. Close it and open it again.' };
-  let r;
-  try { r = await f(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) }); }
-  catch (e) { return { error: 'No internet right now. Write it down and try again in a minute.' }; }
-  let j = {};
-  try { j = await r.json(); } catch (e) { j = {}; }
-  if (r.status === 404 && !j.error) return { error: WORDS.off, off: true };
-  if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
-  return j;
+  for (let i = 0; i < 2 && !token; i++) {
+    try { token = await getToken(); } catch (e) { token = ''; }
+    if (!token && i === 0) await sleep(600);
+  }
+  if (!token) return { error: 'Shopify didn\'t give this button a sign-in. Close it and open it again.', retry: true };
+  let last = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await sleep(800);
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = null, timedOut = false;
+    const timeout = new Promise(res => { timer = setTimeout(() => { timedOut = true; if (ctl) ctl.abort(); res(null); }, wait); });
+    let r = null;
+    try {
+      r = await Promise.race([f(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined }), timeout]);
+    } catch (e) { r = null; }
+    clearTimeout(timer);
+    if (!r) { last = timedOut ? { error: 'The server is taking too long. Tap Try again.', retry: true } : { error: 'No internet right now. Tap Try again in a minute.', retry: true }; continue; }
+    let j = {};
+    try { j = await r.json(); } catch (e) { j = {}; }
+    if (r.status >= 500 && !j.error) { last = { error: 'The server hiccuped (' + r.status + '). Tap Try again.', retry: true }; continue; }
+    if (r.status === 404 && !j.error) return { error: WORDS.off, off: true };
+    if (r.status === 401 && j.error === 'signin' && !attempt) {
+      try { token = (await getToken()) || token; } catch (e) { /* keep the old one */ }
+      last = { error: WORDS.signin }; continue;
+    }
+    if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
+    return j;
+  }
+  return last;
 }
 export const WORDS = {
   off: 'This button\'s server isn\'t switched on yet. Tell the owner (Downtown Stube setup: the two GitHub secrets).',

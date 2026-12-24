@@ -1,0 +1,25 @@
+// call() in shopify-app/shared/api.js: every tap gets an answer (Christian, Dec 24 2026: "the buttons don't work often").
+import { call } from '../shopify-app/shared/api.js';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const tok = async () => 'T';
+const res = (status, body) => ({ status, ok: status < 400, json: async () => body });
+let n = 0;
+ok((await call(tok, {}, async () => (++n === 1 ? res(503, {}) : res(200, { fine: 1 })))).fine === 1 && n === 2, 'a busy server (503) is tried once more, then works');
+n = 0;
+let r = await call(tok, {}, async () => { n++; throw new Error('offline'); });
+ok(r.error && r.retry && n === 2, 'no internet: two tries, then words and a retry flag');
+n = 0;
+r = await call(tok, {}, () => { n++; return new Promise(() => {}); }, 50);
+ok(r.error && /too long/.test(r.error) && n === 2, 'a hung answer is cut off and tried once more, never endless loading');
+r = await call(tok, {}, async () => res(404, {}));
+ok(r.off === true, 'server not switched on: plain message');
+n = 0;
+r = await call(tok, {}, async () => (++n === 1 ? res(401, { error: 'signin' }) : res(200, { fine: 1 })));
+ok(r.fine === 1 && n === 2, 'a refused sign-in gets one fresh try with a new Shopify token');
+n = 0;
+r = await call(tok, {}, async () => { n++; return res(401, { error: 'signin' }); });
+ok(/sign-in/.test(r.error) && n === 2, 'refused twice: explained, no endless retry');
+let t = 0;
+r = await call(async () => (++t === 1 ? '' : 'T'), {}, async () => res(200, { fine: 1 }));
+ok(r.fine === 1 && t === 2, 'a missing Shopify sign-in is asked for once more');
+console.log(fails ? fails + ' failed' : 'all passed'); if (fails) process.exit(1);
