@@ -57,20 +57,20 @@ window.SSRegion = (function(){
         {q:'paying for papers in produce', src:'Dessureau 1922, p. 11', use:'barter and trade credit, then and now'}
       ],
       // Present-day speech. The research found dialect only at regional level (North Central English), and nothing on
-      // local humor, so every line waits for Christian. ok:false lines are never shown.
+      // local humor, so every line waited for Christian; he approved all 10 on Dec 6 2026. Use sparingly (Sam, Walt). ok:false lines are never shown.
       phrases:[
-        {say:'Come with?', src:'North Central dialect (Antigo regional culture and population studies, weak: region extrapolated to Antigo)', ok:false},
-        {say:'Bring it with.', src:'same', ok:false},
-        {say:'How goes it?', src:'same', ok:false},
+        {say:'Come with?', src:'North Central dialect (Antigo regional culture and population studies, weak: region extrapolated to Antigo)', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Bring it with.', src:'same', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'How goes it?', src:'same', ok:true, by:"Christian, Dec 6 2026"},
         // Wisconsin Englishes Project and Salmons, via the Midwest research doc (claude.ai/artifact/5vTSaTcU9qtbdTBe4zbqt1).
         // Grammar features first; never spell an accent; the strongest local voice goes to the warmest, smartest character.
-        {say:'Come here once.', note:'"once" as a softener (German mal)', src:'Wisconsin Englishes Project', ok:false},
-        {say:'Is the coffee on yet?', note:'"yet" meaning still', src:'Wisconsin Englishes Project', ok:false},
-        {say:'Can you borrow me a pen?', note:'"borrow" meaning lend', src:'Wisconsin Englishes Project', ok:false},
-        {say:'Ope.', note:'northern Wisconsin and Minnesota; a fit for Sam\'s fumbles', src:'Wisconsin Englishes Project', ok:false},
-        {say:'bubbler', note:'drinking fountain', src:'Wisconsin Englishes Project', ok:false},
-        {say:'golden birthday', src:'Wisconsin Englishes Project', ok:false},
-        {say:'sheepshead', note:'the card game', src:'Wisconsin Englishes Project', ok:false}
+        {say:'Come here once.', note:'"once" as a softener (German mal)', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Is the coffee on yet?', note:'"yet" meaning still', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Can you borrow me a pen?', note:'"borrow" meaning lend', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'Ope.', note:'northern Wisconsin and Minnesota; a fit for Sam\'s fumbles', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'bubbler', note:'drinking fountain', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'golden birthday', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"},
+        {say:'sheepshead', note:'the card game', src:'Wisconsin Englishes Project', ok:true, by:"Christian, Dec 6 2026"}
       ],
 
       lessons:{
@@ -92,13 +92,13 @@ window.SSRegion = (function(){
           now:'An hour and a phone video cost nothing, and they decide whether you reopen. Fifth Avenue has burned more than once: in 1891 the city\'s own records went up in the clerk\'s store because "the city did not own a safe" (Weekly News Item, Dec. 12, 1891).',
           tip:'If the store burned tonight, could you prove what was in it? A five-minute video of every shelf answers that.',
           steps:['Walk the store with your phone and record a video of every shelf, fixture and the back room. Redo it every year in early November, before the Christmas stock comes in.',
-            {t:'Make sure the app\'s data is backed up off-site.', href:'#/records'},
+            {t:'Keep a copy of the app\'s data outside the store: download it under Settings > Setup (once a month is a good habit).', href:'#/setup'},
             'Write down who to call: insurance agent and claim number, landlord, utilities, the furnace repair shop, alarm company, bank, key vendors. Keep a copy at home.',
             'Show every staff member the exits, the fire extinguisher, the power and water shut-offs and the furnace. In a cold snap, everyone should know what to do if the heat fails overnight and the pipes start to freeze.',
             'Use strong passwords and two-step sign-in on email, Shopify and the bank.']
         },
         records:{
-          tip:'In 1891 Antigo\'s city records burned because "the city did not own a safe." Every receipt you snap is in the app\'s safe, backed up off-site.'
+          tip:'In 1891 Antigo\'s city records burned because "the city did not own a safe." Every receipt you snap is kept in the app, not in the store. Hosted nightly backups aren\'t running yet (Sign-in safety > Backups shows when they are), so download a copy of your data now and then (Settings > Setup).'
         },
         cash:{
           now:'Add up one month of rent, heat, insurance, loan payments and payroll: that is the cushion to aim for. Here, March and April are the slowest months on every local measure, and the bills don\'t shrink with them. A cushion carries you to summer and the December rush.',

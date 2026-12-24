@@ -23,7 +23,8 @@
     {id:'building', t:'Your building', ic:'🏠', what:'Rooms, sizes and what each space is used for.'},
     {id:'hours', t:'Hours and routines', ic:'🕰️', what:'When you\'re open, and the jobs that happen every day or week.'},
     {id:'money', t:'Money settings', ic:'💰', what:'Targets the money screens use.'},
-    {id:'people', t:'People and vendors', ic:'🤝', what:'Who works here and who you buy from.'}
+    {id:'people', t:'People and vendors', ic:'🤝', what:'Who works here and who you buy from.'},
+    {id:'ai', t:'AI help', ic:'✳️', what:'Whether the app uses AI, or runs on plain rules and by-hand steps only.'}
   ];
   const FACTS = {
     // ---------- business ----------
@@ -64,31 +65,39 @@
     // ---------- people and vendors ----------
     'people.team':          {g:'people', t:'Team', kind:'number', see:'staff', linked:'#/team'},
     'people.logins':        {g:'people', t:'Who can sign in', kind:'number', see:'owner', linked:'#/logins'},
-    'vendors.list':         {g:'people', t:'Vendors', kind:'number', see:'lead', linked:'#/vendors'}
+    'vendors.list':         {g:'people', t:'Vendors', kind:'number', see:'lead', linked:'#/vendors'},
+
+    // ---------- AI help (Christian, Dec 18 2026: "we need an option for a non AI build and an AI built in") ----------
+    // built: the app's own AI helpers run (Ask, receipt and shelf photos, note tidy, phone robot...), on the store's AI key.
+    // off:   no AI anywhere. Every screen uses its by-hand path and plain rules; the server refuses AI calls too.
+    // own:   the app's AI helpers are off, but the owner's own Claude or ChatGPT may connect (Connect your AI, suggest-only).
+    'ai.help':              {g:'ai', t:'How the app uses AI', kind:'choice', opts:[['built','Built-in AI helps'],['off','No AI: plain rules and by-hand steps'],['own','Only my own AI, connected']], see:'staff', def:'built',
+                             help:'With no AI, every screen still works: you type or scan what the AI would have read, and Ask answers from your guides and rules. Your guides, lessons and rules stay current either way, because they are updated in the app itself.', say:['ai','artificial intelligence']}
   };
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
     'business.name':['handover','handbook','compare','website'],
-    'business.state':['compare','heading','opps','bizinfo','website'],
+    'business.state':['okay','easysetup','compare','heading','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.county':['compare','heading','opps'],
-    'business.city':['opps','bizinfo','website'],
-    'business.downtown':['opps'],
-    'business.street':['bizinfo','website'], 'business.zip':['bizinfo','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo','website'], 'business.year_started':['bizinfo'],
-    'building.ownership':['opps'],
+    'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website'],
+    'business.downtown':['opps','bizplan'],
+    'business.street':['okay','bizinfo','govpath','website'], 'business.zip':['okay','bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
+    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan'],
+    'building.ownership':['opps','building'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],
-    'building.total_sqft':['facts'],
+    'building.total_sqft':['facts','building'],
     'building.sqft_by_tax_use':['facts'],
     'building.shelf_ft':['compare'],
     'building.spaces':['compare'],
-    'hours.week':['handover','handbook','home','website'],
-    'routines.open':['checklists','kiosk','handover','handbook'],
-    'routines.close':['checklists','kiosk','handover','handbook'],
-    'money.margin_target':['listorder','tobuy'],
+    'hours.week':['easysetup','schedule','handover','handbook','home','aichats','bizplan','website'],
+    'routines.open':['checklists','kiosk','handover','handbook','bizplan'],
+    'routines.close':['checklists','kiosk','handover','handbook','bizplan'],
+    'money.margin_target':['listorder','tobuy','aichats'],
     'owner.hours_per_week':['heading'],
-    'people.team':['team','schedule','timesheets'],
-    'vendors.list':['vendors','checkin','listorder']
+    'people.team':['team','schedule','timesheets','bizplan'],
+    'vendors.list':['vendors','checkin','listorder','bizplan'],
+    'ai.help':['ask','shelf','wantbook','notes','phone','records','connectai','facts']
   };
   // Room and section kinds and uses (store_spaces). tax: what the use usually counts as for the tax split.
   const SPACE_KINDS = [['building','Building'],['floor','Floor'],['room','Room'],['section','Section'],['spot','Spot']];

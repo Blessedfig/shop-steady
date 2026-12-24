@@ -1,0 +1,250 @@
+// Cleaning and upkeep (#/upkeep): what's due, how to clean each thing, and the building's schedule.
+// Christian, Dec 6 2026: cleaning and maintenance know-how that doubles as the cleaning guide for the services app.
+// Content: upkeep-data.js (shared, no store in it). This file is the store-side screen:
+//   1. Due now: recurring upkeep that's due or late, one tap "Done" (who and when are logged), and its how-to.
+//   2. How to clean it: every technique guide, opening as a lesson (#/lesson/<id>), with "Add to the checklist" for
+//      managers on the daily ones.
+//   3. The schedule: every task with how often, last done and next; managers change how often or say "We don't have
+//      this" (gutters, gas...). Changes are this store's, kept in the shared doc 'upkeep':
+//      upkeep[site] = {done:{taskId:{d, by}}, hist:{taskId:[{d, by}]}, every:{taskId:days}, off:{taskId:true}}.
+// Also: "how?" next to a checklist step that matches a guide, a line on Today's checklist when upkeep is due, Things
+// that need you for managers, and the two technique diagrams (sweep path, mop path) drawn in SVG inside lessons.
+(function(){
+  const A = window.SSApp, U = window.SSUpkeepData; if (!A || !U) return;
+  const {h, head, toast, isoDay} = A;
+  const S = () => A.state();
+  const RANK = {staff:1, lead:2, manager:3, owner:4};
+  const rank = () => RANK[S().tier] || 1;
+  const isMgr = () => rank() >= 3;
+  // the store tablet: the person tapped in on "Who's working?" decides, not the tablet's login (wave 6)
+  const tabMgr = () => { if (!A.sharedTablet || !A.sharedTablet()) return isMgr(); const kw = A.whoNow && A.whoNow();
+    const p = kw && (((S().shifts || {}).team || {})[S().site] || []).find(x => (kw.id && x.id === kw.id) || x.n === kw.n);
+    return !!p && (RANK[p.tier] || 1) >= 3; };
+  const today = () => isoDay(new Date());
+  const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : 'other';
+  const X = () => { const s = S(); s.upkeep = s.upkeep || {}; const x = s.upkeep[s.site] = s.upkeep[s.site] || {};
+    x.done = x.done || {}; x.hist = x.hist || {}; x.every = x.every || {}; x.off = x.off || {}; x.left = x.left || {}; return x; };
+  const peek = () => ((S().upkeep || {})[S().site]) || {done:{}, hist:{}, every:{}, off:{}, left:{}};
+  const WHO = {staff:'Anyone', lead:'Shift lead', manager:'Manager', owner:'Owner', pro:'Book a pro'};
+  const tasks = () => U.TASKS.filter(t => U.fits(t, kind()));
+  const guides = () => U.GUIDES.filter(g => U.fits(g, kind()));
+  const fmt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return d; } };
+  const stat = (t, x) => U.status(t, ((x.done || {})[t.id] || {}).d || null, today(), (x.every || {})[t.id]);
+  // due or late tasks this person can see, most late first
+  function dueList(x){ x = x || peek();
+    return tasks().filter(t => !(x.off || {})[t.id]).map(t => ({t, s:stat(t, x)})).filter(o => o.s.state === 'due').sort((a, b) => b.s.late - a.s.late); }
+
+  function markDone(t){ const x = X(), e = {d:today(), by:A.me(), at:new Date().toISOString()};
+    x.done[t.id] = e; delete x.left[t.id]; (x.hist[t.id] = x.hist[t.id] || []).unshift(e); if (x.hist[t.id].length > 6) x.hist[t.id].length = 6;
+    A.save(true); toast('✓ ' + t.t); }
+
+  // ---------- diagrams: the path, nothing decorative (PURPOSE RULE) ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  function diagram(id){
+    const svg = sv('svg', {viewBox:'0 0 320 200', class:'up-pic', role:'img'});
+    const room = sv('rect', {x:10, y:10, width:300, height:170, rx:6, fill:'#f7f1e3', stroke:'#2f4f3a', 'stroke-width':3});
+    const door = sv('rect', {x:130, y:176, width:60, height:8, fill:'#c9832e'});
+    const label = (x, y, t, a) => { const e = sv('text', Object.assign({x, y, 'font-size':12, fill:'#2f4f3a', 'font-family':'system-ui, sans-serif'}, a || {})); e.textContent = t; return e; };
+    const defs = sv('defs', {}), mk = sv('marker', {id:'up-arr-' + id, viewBox:'0 0 10 10', refX:8, refY:5, markerWidth:6, markerHeight:6, orient:'auto'});
+    mk.append(sv('path', {d:'M0,0 L10,5 L0,10 z', fill:'#b5512a'})); defs.append(mk);
+    svg.append(defs, room, door, label(138, 196, 'door'));
+    const line = (d, extra) => sv('path', Object.assign({d, fill:'none', stroke:'#b5512a', 'stroke-width':3, 'stroke-linecap':'round', 'marker-end':'url(#up-arr-' + id + ')'}, extra || {}));
+    if (id === 'sweep'){
+      svg.setAttribute('aria-label', 'Sweeping path: start in the far corner, sweep along the walls, then sweep lanes across the room, each one moving toward a pile by the door.');
+      svg.append(label(16, 28, '1 start'));
+      svg.append(line('M20,40 L20,160'), line('M300,40 L300,160'));             // along the walls first
+      [40, 80, 120].forEach((y, i) => svg.append(line(i % 2 ? 'M290,' + y + ' L40,' + y : 'M40,' + y + ' L290,' + y, {'stroke-dasharray':'6 5'})));
+      svg.append(line('M60,150 L145,165'), line('M260,150 L175,165'));          // everything to one pile
+      svg.append(sv('circle', {cx:160, cy:165, r:8, fill:'#6b4f2a'}), label(176, 150, 'pile', {'font-weight':'bold'}));
+    } else if (id === 'mop'){
+      svg.setAttribute('aria-label', 'Mopping path: edge along the walls first, then figure-eight strokes in squares, starting in the far corner and backing toward the door.');
+      svg.append(sv('rect', {x:16, y:16, width:288, height:158, rx:4, fill:'none', stroke:'#7aa38a', 'stroke-width':4, 'stroke-dasharray':'2 6'}), label(22, 32, '1 edges'));
+      // a sideways 8 (two loops crossing in the middle), numbered in the order the squares are done
+      const eight = (cx, cy, n) => { svg.append(sv('path', {d:'M' + cx + ',' + cy + ' C' + (cx + 14) + ',' + (cy - 22) + ' ' + (cx + 38) + ',' + (cy - 22) + ' ' + (cx + 38) + ',' + cy +
+        ' C' + (cx + 38) + ',' + (cy + 22) + ' ' + (cx + 14) + ',' + (cy + 22) + ' ' + cx + ',' + cy + ' C' + (cx - 14) + ',' + (cy - 22) + ' ' + (cx - 38) + ',' + (cy - 22) + ' ' + (cx - 38) + ',' + cy +
+        ' C' + (cx - 38) + ',' + (cy + 22) + ' ' + (cx - 14) + ',' + (cy + 22) + ' ' + cx + ',' + cy, fill:'none', stroke:'#b5512a', 'stroke-width':2.5}),
+        label(cx - 46, cy - 14, String(n), {'font-weight':'bold', 'font-size':13})); };
+      eight(78, 72, 2); eight(166, 72, 3); eight(254, 72, 4); eight(254, 130, 5); eight(78, 130, 6);
+      svg.append(line('M112,150 L148,170'), label(196, 168, 'back out the door'));
+    } else return null;
+    return h('figure', {class:'up-fig'}, svg, h('figcaption', {class:'small muted'}, id === 'sweep' ? 'One pass, one pile: walls first, then lanes, all moving toward the door.' : 'Edges first, then figure 8s square by square, backing out the door.'));
+  }
+  A.upkeepDiagram = diagram;
+
+  // Wave 2 (zv267, council r120 B14): a closer with nobody above them on the clock marks a lead or owner job "left for
+  // the owner"; the job stays due, and its row says who left it and when.
+  const who = n => String(n || '').replace(/ \(sample\)$/, '');
+  const leftText = (x, t) => { const l = ((x || {}).left || {})[t.id];
+    return l && l.d === today() ? 'left for the owner by ' + who(l.by) + ' at ' + A.fmtTime(l.at) : ''; };
+  function markLeft(t){ X().left[t.id] = {d:today(), by:A.me(), at:new Date().toISOString()}; A.save(true); toast('Left for the owner: ' + t.t); }
+
+  // ---------- the screen ----------
+  function taskRow(t, x, redraw, pre){
+    const s = stat(t, x), last = (x.done || {})[t.id], own = (x.every || {})[t.id];
+    const n = U.everyOf(t, today(), own);
+    const sub = [U.everyLabel(n) + (t.season ? ' (' + U.seasonLabel(t.season) + ')' : ''), WHO[t.who] || '',
+      last ? 'last ' + fmt(last.d) + ' by ' + String(last.by || '').replace(/ \(sample\)$/, '') : 'not logged yet',
+      s.state === 'due' && s.late > 0 ? s.late + ' days late' : s.next && s.state !== 'due' ? 'next ' + fmt(s.next) : '', leftText(x, t)].filter(Boolean).join(' · ');
+    const chip = s.state === 'due' ? h('span', {class:'chip amber'}, 'Due') : s.state === 'new' ? h('span', {class:'chip grey'}, 'Not started') : s.state === 'soon' ? h('span', {class:'chip grey'}, 'Soon') : s.state === 'off' ? h('span', {class:'chip grey'}, 'Not in season') : h('span', {class:'chip calm'}, '✓');
+    const d = h('details', {class:'card up-task', id:(pre || 'up-') + t.id, 'data-task':t.id},
+      h('summary', null, h('b', null, t.t), ' ', chip, h('div', {class:'small muted'}, sub)));
+    if (t.why) d.append(h('p', {class:'small'}, t.why));
+    if (t.how) d.append(h('ol', {class:'small'}, t.how.map(x => h('li', null, x))));
+    const g = t.guide && window.SSBasicsData && SSBasicsData.lessons[t.guide];
+    const row = h('div', {class:'row'});
+    if (t.who !== 'pro' || isMgr()) row.append(h('button', {type:'button', class:'btn sm', onclick:() => { markDone(t); redraw(t.id); }}, t.who === 'pro' ? 'Done (booked and finished)' : 'Done'));
+    if (g) row.append(h('a', {class:'btn quiet sm', href:'#/lesson/' + g.id}, 'How to do it'));
+    d.append(row);
+    const src = (t.src || []).map(k => U.SRC[k]).filter(Boolean)[0];
+    if (src) d.append(h('p', {class:'small muted'}, 'Why this often: ' + src[0] + ' ', h('a', {href:src[2], target:'_blank', rel:'noopener'}, src[1])));
+    const hist = (x.hist || {})[t.id] || [];
+    if (hist.length > 1) d.append(h('p', {class:'small muted'}, 'Before: ' + hist.slice(1).map(e => fmt(e.d)).join(', ')));
+    // Wave 6 (zv304, council B14): on the store tablet a Front desk tap-in can't change or drop a safety check
+    // a tap-in lowers S.tier to that person's level (shell.js tapSync); the tablet's own level is kept in S.ownTier
+    if ((isMgr() || (RANK[S().ownTier] || 1) >= 3) && t.area === 'safety' && !tabMgr()) d.append(h('p', {class:'small muted up-locked'}, '🔒 How often and "We don\'t have this" on a safety check need a manager. ', h('a', {href:'#/kiosk'}, 'Tap in with a PIN')));
+    else if (isMgr()){
+      const opts = [1, 3, 7, 14, 30, 90, 182, 365];
+      const sel = h('select', {'aria-label':'How often: ' + t.t}, h('option', {value:''}, 'Suggested: ' + U.everyLabel(t.every)),
+        ...opts.map(o => h('option', {value:o, selected:own === o ? '' : null}, U.everyLabel(o))));
+      sel.addEventListener('change', () => { const x2 = X(); if (sel.value) x2.every[t.id] = Number(sel.value); else delete x2.every[t.id]; A.save(true); redraw(t.id); });
+      d.append(h('div', {class:'row up-mgr'}, h('label', {class:'small'}, 'How often here ', sel),
+        h('button', {type:'button', class:'btn quiet sm', onclick:() => { X().off[t.id] = true; A.save(true); toast('Taken off this store\'s list'); redraw(); }}, 'We don\'t have this')));
+    }
+    return d;
+  }
+
+  function guideCard(g){
+    const daily = g.part && isMgr() && A.checklistAdd;
+    const label = g.check || g.t;
+    const has = daily && A.checklistHas && A.checklistHas(g.part, label);
+    return h('div', {class:'card up-guide'},
+      h('a', {class:'up-guide-a', href:'#/lesson/' + g.id}, h('span', {class:'bas-ic', 'aria-hidden':'true'}, g.ic), h('div', null, h('b', null, g.t), h('div', {class:'small muted'}, g.gem))),
+      daily ? h('div', {class:'row'}, has ? h('span', {class:'chip calm'}, '✓ On the ' + (g.part === 'open' ? 'opening' : 'closing') + ' checklist')
+        : h('button', {type:'button', class:'btn quiet sm', onclick:() => { A.checklistAdd(g.part, label); toast('Added to the ' + (g.part === 'open' ? 'opening' : 'closing') + ' checklist'); A.route(); }},
+          '+ Add "' + label + '" to the ' + (g.part === 'open' ? 'opening' : 'closing') + ' checklist')) : null);
+  }
+
+  function view(v){
+    v.append(head('Today · everyone', 'Cleaning and upkeep', 'How to clean each thing properly, and what the building needs and when.'));
+    const body = h('div', {class:'grid'}); v.append(body);
+    const redraw = id => { body.replaceChildren(...draw());
+      const el = id && (document.getElementById('upy-' + id) || document.getElementById('up-' + id) || document.getElementById('upn-' + id) || document.getElementById('ups-' + id));
+      if (el){ for (let a = el; a; a = a.parentElement) if (a.tagName === 'DETAILS') a.open = true; el.scrollIntoView({block:'nearest'}); } };
+    // Wave 2 (zv266, zv267): "1 thing due for you" on the checklist opens #/upkeep/mine: that job first, the rest folded.
+    const mineMode = (A.param ? A.param() : '') === 'mine' && !isMgr();
+    const draw = () => {
+      const x = peek(), out = [], MAX = 5, yours = mineMode ? dueList(x).filter(o => mineTo(o.t)) : [];
+      const due = dueList(x).filter(o => !yours.includes(o));
+      out.push(h('h2', null, 'Due now'));
+      out.push(due.length ? h('div', {class:'grid'}, due.slice(0, MAX).map(o => taskRow(o.t, x, redraw)))
+        : h('p', {class:'msg small'}, '✓ Nothing due. The building\'s in good shape.'));
+      if (due.length > MAX) out.push(h('details', {class:'card'}, h('summary', null, h('span', {class:'small'}, due.length - MAX + ' more due')),
+        h('div', {class:'grid'}, due.slice(MAX).map(o => taskRow(o.t, x, redraw)))));
+      const fresh = tasks().filter(t => !(x.off || {})[t.id] && stat(t, x).state === 'new');
+      if (fresh.length) out.push(h('details', {class:'card up-new'}, h('summary', null, h('b', null, 'Not started yet'), h('span', {class:'small muted'}, ' · ' + fresh.length)),
+        h('p', {class:'small'}, 'Tap Done the next time each one gets done. From then on the app keeps the dates and tells you when it\'s due again.'),
+        h('div', {class:'grid'}, fresh.map(t => taskRow(t, x, redraw, 'upn-')))));
+      out.push(h('h2', null, 'How to clean it'));
+      out.push(h('p', {class:'small muted'}, 'The methods professional custodians use, a couple of minutes each. Tap one for the steps.'));
+      out.push(h('div', {class:'grid g2 up-guides'}, guides().map(guideCard)));
+      out.push(h('h2', null, 'The schedule'));
+      out.push(h('p', {class:'small muted'}, 'Everything the building needs and how often. Tap one to see how, log it, ' + (isMgr() ? 'or change how often it\'s done here.' : 'or find the steps.')));
+      const all = tasks().filter(t => !(x.off || {})[t.id]);
+      Object.entries(U.AREAS).forEach(([k, [ic, t]]) => { const list = all.filter(z => z.area === k); if (!list.length) return;
+        out.push(h('details', {class:'card up-area'}, h('summary', null, h('b', null, ic + ' ' + t), h('span', {class:'small muted'}, ' · ' + list.length)),
+          h('div', {class:'grid'}, list.map(z => taskRow(z, x, redraw, 'ups-'))))); });
+      const off = tasks().filter(t => (x.off || {})[t.id]);
+      if (off.length && isMgr()) out.push(h('details', {class:'card'}, h('summary', null, h('span', {class:'small'}, 'Taken off this store\'s list (' + off.length + ')')),
+        ...off.map(t => h('div', {class:'row'}, h('span', {class:'small'}, t.t), h('button', {type:'button', class:'btn quiet sm', onclick:() => { delete X().off[t.id]; A.save(true); redraw(t.id); }}, 'Put it back')))));
+      if (!mineMode) return out;
+      const top = [h('h2', null, 'Yours today'), yours.length ? h('div', {class:'grid'}, yours.map(o => { const r = taskRow(o.t, x, redraw, 'upy-'); r.open = true; return r; }))
+        : h('p', {class:'msg small'}, '✓ Nothing due for you. Thank you!')];
+      return top.concat(h('details', {class:'card up-rest'}, h('summary', null, h('b', null, 'Everything else'), h('span', {class:'small muted'}, ' · other people\'s jobs, how to clean, the schedule')), ...out));
+    };
+    redraw(mineMode ? '' : A.param ? A.param() : '');
+  }
+
+  A.register({id:'upkeep', name:'Cleaning and upkeep', what:'How to clean each thing properly (sweep, mop, dust, glass, restroom, kids\' area, mats, winter salt, books), and the building\'s upkeep schedule: smoke alarms, extinguishers, filters, leaks, lights, gutters, with who did it last.', tiers:['staff','lead','manager','owner'],
+    views:{upkeep:{t:'Cleaning and upkeep', ic:'🧹', render:view, area:'home', group:'Run the shift'}}});
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('upkeep')) t.modules.push('upkeep'); });
+
+  // "how?" next to a checklist step that matches a cleaning guide, when the store hasn't written its own how-to
+  const MATCH = [[/\bsweep/i, 'sweep'], [/\bmop/i, 'mop'], [/\bdust/i, 'dust'], [/glass|window|front door/i, 'glass'], [/restroom|bathroom|toilet/i, 'restroom'],
+    [/kids|play ?(forest|area)|toys/i, 'kidswipe'], [/vacuum/i, 'vacuum'], [/\bmats?\b/i, 'mats'], [/snow|salt|ice\b|shovel/i, 'winter']];
+  A.upkeepFor = task => { const m = MATCH.find(([re]) => re.test(String(task || ''))); return m ? '#/lesson/' + m[1] : null; };
+  const own = A.knowFor;
+  A.knowFor = task => (own && own(task)) || A.upkeepFor(task);
+
+  // Today's checklist: one line when upkeep is due (shifts.js shows it under the steps)
+  // Round 56 (zv261, council r119 #13): a first-week closer read smoke alarms and extinguishers (shift lead and owner
+  // jobs) as theirs to do before going home. The checklist line counts only the jobs this person's level does, and says
+  // plainly that the rest are not theirs.
+  const mineTo = t => t.who !== 'pro' && (RANK[t.who] || 1) <= rank();
+  // Wave 2 (zv267, council r120 B14): the "more for the shift lead or owner" part opens to list those jobs. Closing with
+  // nobody of a higher level on the clock, the closer marks each "Done" or "Left for the owner" (name and time kept).
+  let othersOpen = false; // the list stays open while the closer works down it (this device only)
+  const higherOn = () => { try { return (window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
+  // Wave 3 (zv277): each button names its job, a marked row folds to one line, a job marked Done tonight stays on the
+  // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
+  const doneText = (x, t) => { const d = ((x || {}).done || {})[t.id];
+    return d && d.d === today() ? 'done by ' + who(d.by) + (d.at ? ' at ' + A.fmtTime(d.at) : '') : ''; };
+  // numbered lines, not a list inside the list (the closing list counts its rows)
+  const howBox = t => { const ol = h('div', {class:'small up-howsteps', hidden:true}, t.how.map((x, i) => h('p', null, (i + 1) + '. ' + x)));
+    return h('div', {class:'up-how'}, h('button', {type:'button', class:'linkbtn small', 'aria-expanded':'false', 'aria-label':'How to do it: ' + t.t,
+      onclick:e => { ol.hidden = !ol.hidden; e.currentTarget.setAttribute('aria-expanded', String(!ol.hidden)); }}, 'How to do it'), ol); };
+  const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
+  // Wave 6 (zv304, council B14): a safety check due tonight shows on the closing list itself, with who may do it
+  const MAY = {staff:'Anyone', lead:'A shift lead, manager or owner', manager:'A manager or owner', owner:'The owner'};
+  function safetyBox(all, act){ const x = peek();
+    const due = all.filter(o => o.t.area === 'safety' && tonight(o)).map(o => o.t), done = tasks().filter(t => t.area === 'safety' && doneText(x, t) && !due.includes(t));
+    if (!due.length && !done.length) return null;
+    return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (due.length + done.length > 1 ? 's' : '') + ' due tonight'),
+      h('div', {class:'small'}, done.map(t => h('p', null, '✓ ' + t.t + ' · ' + doneText(x, t))).concat(due.map(t => h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) +
+        (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How and Done ›') : null)))),
+      due.some(t => !mineTo(t)) ? h('p', {class:'small muted'}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
+    const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
+    const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
+    // Wave 4 (zv284, council r122 #16): a 9 pm closer saw yearly and book-a-pro jobs every night. Pro jobs go to the
+    // owner, never the closing list; a job done every 3 months or less often shows only on the night it falls due.
+    // Rows keep the schedule's order, so a row marked Done stays where it was.
+    const order = tasks().map(t => t.id), others = all.filter(o => !isMgr() && !mineTo(o.t) && (part !== 'close' || tonight(o))).concat(doneOthers)
+      .sort((a, b) => order.indexOf(a.t.id) - order.indexOf(b.t.id)), rest = others.length;
+    if (!n && !rest) return null;
+    const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
+    const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
+      : '🧹 Cleaning and upkeep: ' + s(rest) + ' for ' + above + '.');
+    const safe = part === 'close' ? safetyBox(all, !higherOn()) : null; if (safe) line.firstChild.after(safe);
+    if (!rest) return line;
+    const act = part === 'close' && !higherOn();
+    const marked = o => doneText(peek(), o.t) || leftText(peek(), o.t);
+    // Wave 4 (zv284): "Nothing more before you leave" while the drawer, doors and clock out were still open. It counts the
+    // closing steps left first.
+    const stepsLeft = () => { const c = window.SSShifts && SSShifts.checkCount ? SSShifts.checkCount('close') : {done:0, total:0}; return Math.max(0, c.total - c.done); };
+    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'Lead jobs all marked; ' + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked ✓. Nothing more before you leave.')
+      : (n ? rest + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
+    const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
+    box.addEventListener('toggle', () => { othersOpen = box.open; });
+    const draw = () => { head.textContent = sum(); box.replaceChildren(head,
+      act ? h('p', {class:'small'}, 'You are closing and nobody above you is on the clock. For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
+        : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
+      h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
+        if (mk) return h('li', {class:'up-marked'}, '✓ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
+        // council r123 B17: the closer sees how to do it, what to see and hear, and what to do if it fails
+        return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
+          act && o.t.how ? howBox(o.t) : null,
+          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
+            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+    box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
+    draw(); line.append(box); return line; };
+
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('upkeep')) return [];
+    const safety = dueList().filter(o => o.t.area === 'safety' && o.s.late > 7);
+    return safety.length ? [{t:safety.length + ' safety check' + (safety.length > 1 ? 's' : '') + ' overdue (alarms, extinguishers, exits)', href:'#/upkeep', area:'home'}] : []; });
+
+  const help = () => A.addScreenTips && A.addScreenTips({upkeep:'Due now is what the building needs today. Tap Done when it\'s done (your name and the date are kept). How to clean it has the steps for each job.'});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', help); else help();
+
+  window.SSUpkeep = {dueList, diagram};
+})();

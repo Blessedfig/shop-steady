@@ -1,0 +1,10 @@
+Handle,Title,Vendor,Status,Variant Inventory Qty,Variant Price,Variant Compare At Price,Variant Taxable,Variant Barcode,Cost per item,Gift Card
+a-book,A Remainder Book,Book Depot,active,2,21.99,,false,9780000000011,4.00,false
+gift,Store Gift Card,The Store,active,5,25.00,,false,,,true
+low,Manga Vol. 3,Simon & Schuster,active,1,5.00,,true,9781974700001,6.00,false
+free,Free Thing,Various,active,3,0.00,,true,,,false
+dup1,Demon Slayer Vol 1,Simon & Schuster,active,4,9.99,,true,9781974700002,5.00,false
+dup2,Demon Slayer Vol 1 (old),Simon & Schuster,active,1,30.00,,true,9781974700002,5.00,false
+cmp,Mug,Fred & Friends,active,2,15.00,12.00,true,,,false
+gone,Old Book,Book Depot,active,0,0.00,,false,,,false
+fine,Fine Book,Hachette Book Group,active,3,18.99,,true,9780000000028,9.50,false

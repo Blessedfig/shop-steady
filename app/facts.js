@@ -145,7 +145,8 @@
   }
 
   // ---------- reading ----------
-  const siteName = s => (A.setupOf ? A.setupOf(s || site0()).name : '');
+  // A store not named yet has no name here (shell.js shows "Your store" as a placeholder only)
+  const siteName = s => { const o = A.setupOf ? A.setupOf(s || site0()) : null; return o && o.named !== false ? o.name : null; };
   const LINKED = {
     'business.name': s => siteName(s),
     'business.type': s => { const t = A.setupOf ? A.setupOf(s || site0()).type : ''; return ((A.D.BUSINESS_TYPES[t] || {}).name) || t; },
@@ -167,6 +168,15 @@
   }
   const get = (k, site) => info(k, site).val;
   const has = (k, site) => !['missing','default'].includes(info(k, site).src);
+  // The store's state for tax and permit wording (council r119 #6, zv255): Wisconsin text only for a Wisconsin store.
+  // No state typed yet keeps the Wisconsin text (the first store is there); any other state gets federal plus a neutral line.
+  function taxState(){
+    let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
+    const wi = !s || /^(wi|wis|wisc|wisconsin)$/i.test(s);
+    return {code:s.toUpperCase(), wi, name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
+      check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
+  }
+  A.taxState = taxState;
 
   // ---------- writing ----------
   const errText = e => A.plain(String((e && e.message) || e || '')).replace(/^fact-(type|range|unknown): /, '');
@@ -236,7 +246,7 @@
     if (!sb || A.demo) return false;
     const r = await sb.rpc('facts_read');
     if (r.error){ if (/could not find the function|schema cache|does not exist/i.test(r.error.message || '')){ live = false; return false; } throw r.error; }
-    const d = r.data || {}, facts = {};
+    const d = r.data || {}, facts = {}, wasLive = live, before = JSON.stringify([cache.facts, cache.spaces, cache.routines]);
     (d.facts || []).forEach(x => { (facts[x.site] = facts[x.site] || {})[x.key] = {val:x.val, source:x.source, at:x.at, by:x.by || null}; });
     // anything still waiting to go up stays on top of the server copy
     const wait = cache.pending.slice();
@@ -248,7 +258,13 @@
       if (op.fn === 'routine_save'){ const x = fromRoutine(Object.assign({}, a.p, {when_kind:a.p.when, space_id:a.p.zone || null, where_text:a.p.whereText, done_check:a.p.check})); cache.routines = cache.routines.filter(y => y.id !== x.id).concat([x]); }
       if (op.fn === 'space_remove') cache.spaces = cache.spaces.filter(y => y.id !== a.p_id);
       if (op.fn === 'routine_remove') cache.routines = cache.routines.filter(y => y.id !== a.p_id); });
-    keep(); return true;
+    keep();
+    // The screen may have been drawn from the older device copy (or before the facts arrived at all): draw it again,
+    // unless someone is typing (then the next screen change shows it). Playtest Dec 9: a saved checklist looked lost after reopening.
+    if (!wasLive || before !== JSON.stringify([cache.facts, cache.spaces, cache.routines])) setTimeout(() => {
+      const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.value;
+      const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.route(); } catch(e){ console.error(e); } } }, 0);
+    return true;
   }
   async function flush(){
     if (!sb || !cache.pending.length) return;
@@ -302,7 +318,7 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush().then(pull).catch(() => {}); });
     window.addEventListener('online', () => flush().then(pull).catch(() => {}));
   }
-  if (A.demo) document.addEventListener('DOMContentLoaded', () => { migrate().catch(() => {}); });
+  if (A.demo) A.afterAll(() => { migrate().catch(() => {}); });
 
   // ---------- "Where this is used" ----------
   function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v]).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
@@ -351,10 +367,11 @@
     const save = async () => {
       let v = inp.value.trim();
       v = v === '' ? null : f.kind === 'percent' ? +v / 100 : ['number','sqft','money'].includes(f.kind) ? +v : v;
-      try { await set(k, v); toast('Saved. Everything that uses it now has it.'); done && done(); } catch(e){ toast(e.message); }
+      try { await set(k, v); toast('Saved. Everything that uses it now has it.'); done && done(); } catch(e){ said(msg, e); }
     };
+    const msg = h('p',{class:'small savestate', role:'status'});
     inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
-    wrap.append(inp, f.kind === 'percent' ? h('span',{class:'small'},'%') : f.kind === 'sqft' ? h('span',{class:'small'},'sq ft') : null, h('button',{class:'btn sm', type:'button', onclick:save}, 'Save'));
+    wrap.append(inp, f.kind === 'percent' ? h('span',{class:'small'},'%') : f.kind === 'sqft' ? h('span',{class:'small'},'sq ft') : '', h('button',{class:'btn sm', type:'button', onclick:save}, 'Save'), msg);
     return wrap;
   }
   function hoursEditor(k, done){
@@ -366,9 +383,12 @@
       const sync = () => { w[d] = cb.checked ? [o.value || '10:00', c.value || '18:00'] : null; o.disabled = c.disabled = !cb.checked; };
       cb.onchange = o.onchange = c.onchange = sync;
       grid.append(h('label',{class:'checkrow'}, cb, name), o, c); });
-    return h('div',{class:'grid'}, grid, h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:async () => {
-      try { await set(k, w); toast('Hours saved. Checklists, the handbook and June use them now.'); done && done(); } catch(e){ toast(e.message); } }}, 'Save hours')));
+    const msg = h('p',{class:'small savestate', role:'status'});
+    return h('div',{class:'grid'}, grid, h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:async () => { msg.textContent = 'Saving…';
+      try { await set(k, w); msg.textContent = '✓ Saved'; toast('Hours saved. Checklists, the handbook and Ask a question use them now.'); done && done(); } catch(e){ said(msg, e); } }}, 'Save hours'), msg));
   }
+  // Wave 5 (zv294): every Save says how it went. A failure stays next to the button, not only in a passing toast.
+  const said = (el, e) => { el.textContent = 'Not saved: ' + e.message; toast('Not saved: ' + e.message); };
 
   // ---------- "Say it": typed or spoken sentences into fields, with plain rules (no AI) ----------
   const DAYIX = {mon:0, tue:1, wed:2, thu:3, fri:4, sat:5, sun:6};
@@ -380,7 +400,8 @@
   const DAYRE = '(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*';
   const TRE = '(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?';
   function parse(text, base){
-    const t = ' ' + String(text || '').replace(/\s+/g, ' ') + ' ', low = t.toLowerCase(), out = [];
+    // Wave 5 (zv294): "Sunday noon to 5pm" was read as closed on Sunday. Noon is 12 PM.
+    const t = ' ' + String(text || '').replace(/\s+/g, ' ').replace(/\b(?:12\s*)?(?:noon|midday)\b/gi, '12pm') + ' ', low = t.toLowerCase(), out = [];
     const add = (key, val, said) => { if (F[key] && !problem(key, val) && !out.some(x => x.key === key)) out.push({key, val, said:said.trim()}); };
     const numOf = s => +String(s).replace(/,/g, '');
     // square feet
@@ -394,15 +415,16 @@
       if (len > 0 && wid > 0 && len < 1000 && wid < 1000) out.push({space:{name:name.charAt(0).toUpperCase() + name.slice(1), kind:'room', len, wid, sqft:round1(len * wid),
         use:/apartment|airbnb|rental/i.test(name) ? 'rental' : /office/i.test(name) ? 'office' : /stock|back room|storage|basement|attic/i.test(name) ? 'stock' : /kitchen/i.test(name) ? 'kitchen' : 'sales'}, said:m[0].trim()}); }
     // hours: "Monday through Friday 10 to 6", "Saturday 10-4", "closed Sundays"
-    const w = Object.assign({}, base || get('hours.week') || {}); let hoursHit = [];
+    const had = base || get('hours.week'), w = Object.assign({}, had || {}); let hoursHit = [], spans = 0;
     const span = new RegExp(DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?\\s*(?:from\\s*)?' + TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE, 'gi');
     while ((m = span.exec(t))){ const a = dayKey(m[1]), b = m[2] ? dayKey(m[2]) : a; if (a == null || b == null) continue;
       const o = to24(m[3], m[4], m[5], false), c = to24(m[6], m[7], m[8], true, +o.slice(0, 2));
       for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
-      hoursHit.push(m[0]); }
+      hoursHit.push(m[0]); spans++; }
     const shut = new RegExp('closed\\s+(?:on\\s+)?' + DAYRE + '(?:\\s*(?:and|&|,)\\s*' + DAYRE + ')?', 'gi');
     while ((m = shut.exec(t))){ [m[1], m[2]].filter(Boolean).forEach(d => { const k = dayKey(d); if (k) w[k] = null; }); hoursHit.push(m[0]); }
-    if (hoursHit.length){ FD.DAYS.forEach(([d]) => { if (!(d in w)) w[d] = null; }); add('hours.week', w, hoursHit.join('; ')); }
+    // "closed Monday" alone, with no hours known yet, must not mark every other day closed
+    if (hoursHit.length && (spans || had)){ FD.DAYS.forEach(([d]) => { if (!(d in w)) w[d] = null; }); add('hours.week', w, hoursHit.join('; ')); }
     // margin
     if ((m = /(\d{1,2}(?:\.\d)?)\s*%\s*(?:gross\s*)?margin|margin\s*(?:target\s*)?(?:of|is|at|to)?\s*(?:at\s*least\s*)?(\d{1,2}(?:\.\d)?)\s*%/i.exec(t))) add('money.margin_target', +(m[1] || m[2]) / 100, m[0]);
     // place
@@ -435,7 +457,8 @@
         h('button',{class:'btn', type:'button', onclick:async () => { let n = 0;
           for (const {x, cb} of ticks){ if (!cb.checked || cb.disabled) continue;
             try { if (x.key) await set(x.key, x.val, {source:'voice'}); else await saveSpace(Object.assign({site:site0(), source:'voice'}, x.space)); n++; } catch(e){ toast(e.message); } }
-          if (n){ toast('Saved ' + n + '. Every screen that uses them has them now.'); ta.value = ''; done && done(); } }}, 'Save these'));
+          if (n){ toast('Saved ' + n + '. Every screen that uses them has them now.'); ta.value = ''; done && done(); }
+          else if (!ticks.some(t => t.cb.checked && !t.cb.disabled)) toast('Nothing saved: tick a line first.'); }}, 'Save these'));
     }
     ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(read, 500); });
     return h('div',{class:'card grid factsay'}, h('h2',null,'Tell the app in your own words'),
@@ -509,10 +532,11 @@
   // ---------- the screen ----------
   function view(v){
     if (A.param() === 'rooms') return roomsView(v);
-    v.append(head('This store · ' + siteName(), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
+    v.append(head('This store · ' + (siteName() || A.site().name), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
     if (!ready()) v.append(notReady());
-    const mine = rankNow(), open = {};
-    const draw = () => A.route();
+    const mine = rankNow(), open = openFacts;
+    // Wave 5 (zv294): "Add" opened the editor, and the next redraw closed it, so Add seemed to do nothing. Saving closes it.
+    const draw = () => { Object.keys(open).forEach(k => delete open[k]); A.route(); };
     // how much the app knows: warm, never a scold
     const told = Object.keys(F).filter(k => !F[k].linked && !F[k].secret && !(F[k].calc && F[k].kind === 'map') && canSee(k));
     const have = told.filter(k => has(k)).length;
@@ -528,18 +552,51 @@
       keys.forEach(k => { const f = F[k], x = info(k), slot = h('div');
         const value = f.secret ? h('span',{class:'muted'}, 'Kept private') : h('b',null, show(k, x.val));
         const link = k === 'building.spaces' && A.VIEWS.space && A.viewOn('space') ? '#/space' : f.linked;
-        const act = f.linked ? (A.viewOn((f.linked.match(/^#\/([a-z]+)/) || [])[1] || '') || f.linked.startsWith('#/facts') ? h('a',{class:'linkbtn small', href:link}, 'Open') : null)
-          : (canWrite(k) && !(x.src === 'rooms') ? h('button',{class:'linkbtn small', type:'button', 'aria-expanded':'false', onclick:e => { const on = !open[k]; open[k] = on; e.target.setAttribute('aria-expanded', String(on)); slot.replaceChildren(on ? editor(k, draw) : ''); }}, x.val == null ? 'Add' : 'Change') : null);
+        // Wave 4 (zv280): a fact kept on another screen names that screen and links to it ("Kept on its own screen" said neither)
+        const lid = (f.linked && (f.linked.match(/^#\/([a-z]+)/) || [])[1]) || '', lon = f.linked && (A.viewOn(lid) || f.linked.startsWith('#/facts'));
+        const where = lon && A.VIEWS[lid] && lid !== 'facts' ? A.VIEWS[lid].t : null;
+        const act = f.linked ? (lon ? h('a',{class:'linkbtn small', href:link, 'aria-label':(where ? 'Change it on ' + where : 'Open')}, where && x.src === 'linked' && LINKED[k] ? 'Change' : 'Open') : null)
+          : (canWrite(k) && !(x.src === 'rooms') ? h('button',{class:'linkbtn small', type:'button', 'aria-expanded':String(!!open[k]), onclick:e => { const on = !open[k]; open[k] = on; e.target.setAttribute('aria-expanded', String(on));
+            e.target.textContent = on ? 'Close' : x.val == null ? 'Add' : 'Change'; slot.replaceChildren(on ? editor(k, draw) : ''); const f = on && slot.querySelector('input,select'); if (f) f.focus(); }}, open[k] ? 'Close' : x.val == null ? 'Add' : 'Change') : null);
+        if (act && open[k] && !f.linked) slot.append(editor(k, draw));
         const u = usedBy(k).filter(y => y.id !== 'facts');
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, f.t), value, act),
-          h('p',{class:'small muted factmeta'}, SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
+          h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
           f.help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, f.help) : null, slot)); });
       v.append(card);
     });
     v.append(h('p',{class:'small muted'}, '🔒 Each fact shows only to the levels that need it: open hours and rooms to everyone, the margin target to shift leads and up, your own hours and whether you own the building to you only. Passwords, bank and card numbers never go here.'));
   }
+  const openFacts = {}; // editors open on Store facts, kept across a redraw
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
+
+  // ---------- AI help: one store setting every AI feature checks (fact ai.help; the Edge Functions check it too) ----------
+  const aiMode = () => { const v = get('ai.help'); return v === 'off' || v === 'own' ? v : 'built'; };
+  // The plan pays for the app's AI up to a monthly budget (supabase/functions/_shared/aimeter.mjs). When the server
+  // answers "ai-cap" this device remembers it for the rest of the month, so screens go straight to the by-hand way.
+  const month = () => new Date().toISOString().slice(0, 7), CAPKEY = 'shop-steady-ai-cap';
+  const capped = () => { try { return localStorage.getItem(CAPKEY) === month(); } catch(e){ return false; } };
+  const noNet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  A.ai = {
+    mode: aiMode,
+    builtIn: () => aiMode() === 'built',
+    // Built in AND reachable right now: online and inside this month's AI budget. Every AI button checks this, and
+    // every one of them has a by-hand way that works with no AI and no internet.
+    ready: () => aiMode() === 'built' && !noNet() && !capped(),
+    capped,
+    // why the by-hand way is showing, as the start of a sentence
+    why: () => aiMode() === 'built' && noNet() ? 'You\'re offline' : aiMode() === 'built' && capped() ? 'This month\'s AI help is used up' : 'This store runs without AI',
+    noteCap: () => { try { localStorage.setItem(CAPKEY, month()); } catch(e){} },
+    // the plain line a screen shows in place of its AI button
+    offLine: what => aiMode() === 'built' && noNet()
+      ? (what ? what + ' needs the internet. ' : '') + 'You\'re offline: do it by hand here, nothing is lost. It comes back when you\'re online.'
+      : aiMode() === 'built' && capped()
+      ? (what ? what + ' uses AI, and ' : '') + 'this month\'s AI help is used up (it comes back on the 1st). Do it by hand here; nothing is lost.'
+      : (what ? what + ' uses AI, and this store runs without the app\'s AI. ' : 'This store runs without the app\'s AI. ') +
+      (aiMode() === 'own' ? 'Use your own AI on Connect your AI, or do it by hand here.' : 'Do it by hand here; nothing is lost.'),
+    settingHref: '#/facts'
+  };
 
   A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
     routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
@@ -547,5 +604,5 @@
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],
     views:{facts:{t:'Store facts', ic:'🧱', render:view, min:'lead', area:'settings', group:'This store'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('facts')) t.modules.push('facts'); });
-  document.addEventListener('DOMContentLoaded', () => { if (A.addScreenTips) A.addScreenTips({facts:'Each thing about your store, told once. Change it here and every screen that uses it follows. "Also used by" shows where.'}); });
+  A.afterAll(() => { if (A.addScreenTips) A.addScreenTips({facts:'Each thing about your store, told once. Change it here and every screen that uses it follows. "Also used by" shows where.'}); });
 })();

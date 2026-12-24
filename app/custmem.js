@@ -27,14 +27,16 @@
   function M(){ const s = S(); s.custmem = s.custmem || {}; const m = s.custmem[site()] = s.custmem[site()] || {}; m.cards = m.cards || {}; m.imports = m.imports || [];
     if (A.demo && !m.seeded){ m.seeded = true; seed(m); } return m; }
   function seed(m){ // the sample store only: something to look at on the first visit
-    const list = custs(), a = list.find(c => /Sample Customer A/.test(c.n)), b = list.find(c => /Sample Customer B/.test(c.n)); if (!a) return;
-    m.cards[a.id] = {aka:['Manga kid (sample)'], likes:[{id:uid(), t:'Sample Manga'}], traits:['talker','friends'], tags:['Manga club (sample)'], pref:'text', owes:[],
-      notes:[{id:uid(), at:new Date().toISOString(), by:'Sample', t:'Reading the Sample Manga series, wants the next volume the day it lands (sample)'}],
-      watch:[{id:uid(), t:'Sample Manga', at:today(), status:'waiting', by:'Sample'}]};
+    const list = custs(), a = list.find(c => /Maya Thao/.test(c.n)), b = list.find(c => /Dale Kowalski/.test(c.n)); if (!a) return;
+    m.cards[a.id] = {aka:['Manga kid (sample)'], likes:[{id:uid(), t:'Spy x Family'}], traits:['talker','friends'], tags:['Manga club (sample)'], pref:'text', owes:[],
+      notes:[{id:uid(), at:new Date().toISOString(), by:'Sample', t:'Reading the Spy x Family series, wants the next volume the day it lands (sample)'}],
+      watch:[{id:uid(), t:'Spy x Family', at:today(), status:'waiting', by:'Sample'}]};
     if (b) m.cards[b.id] = {aka:[], likes:[{id:uid(), t:'Wisconsin history'}], traits:['gives'], tags:[], pref:'call', notes:[], watch:[],
-      owes:[{id:uid(), t:'Local History Sampler, $20 (sample)', at:today(), status:'open', by:'Sample'}]};
+      owes:[{id:uid(), t:'Northwoods Logging Days, $20 (sample)', at:today(), status:'open', by:'Sample'}]};
   }
   const peek = id => (A.demo ? M().cards : (((S().custmem || {})[site()] || {}).cards || {}))[id] || {};
+  // On the shared counter tablet, payment notes never show: customers stand right there (Christian, Dec 6).
+  const counter = () => !!(A.clockShared && A.clockShared());
   function card(id){ const c = M().cards[id] = M().cards[id] || {}; ['aka','likes','traits','notes','watch','tags','owes'].forEach(k => c[k] = c[k] || []); return c; }
   function custs(){ if (A.peopleData) { const P = A.peopleData(); return P.customers[site()] = P.customers[site()] || []; }
     const s = S(); s.people = s.people || {vendors:{}, customers:{}}; s.people.customers = s.people.customers || {}; return s.people.customers[site()] = s.people.customers[site()] || []; }
@@ -86,7 +88,7 @@
       ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
       ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
       ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
-      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...(k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t])];
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
     return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
   }
   function search(q){
@@ -119,7 +121,7 @@
     if (held) bits.push(held+' waiting for pickup'); if (open) bits.push(open+' on order');
     const w = (k.watch||[]).filter(x => x.status === 'waiting').length; if (w) bits.push(w+' notify-me');
     const ow = (k.owes||[]).filter(x => x.status === 'open').length, ck = (k.owes||[]).filter(x => x.status === 'check').length;
-    if (ow) bits.push('not paid: '+ow); if (ck) bits.push('old unpaid to check: '+ck);
+    if (!counter()){ if (ow) bits.push('not paid: '+ow); if (ck) bits.push('old unpaid to check: '+ck); }
     if (k.pref) bits.push(PREF[k.pref] || k.pref);
     (k.traits||[]).slice(0, 2).forEach(t => bits.push(((TRAITS[t]||{}).t || t).toLowerCase()));
     return bits.join(' · ');
@@ -135,7 +137,7 @@
     custs().forEach(c => (peek(c.id).watch||[]).forEach(w => { if (w.status !== 'waiting') return; const it = inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)); if (it) out.push({c, w, it}); }));
     return out;
   }
-  function tellText(c, what){ return 'Hi '+first(c.n)+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.'; }
+  function tellText(c, what){ return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n))+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.'; }
   function tellRow(c, w, what){
     const t = tellText(c, what), sms = c.phone && c.updates !== false ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
       mail = c.email && c.updates !== false ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('It\'s in')+'&body='+encodeURIComponent(t) : null;
@@ -144,6 +146,106 @@
       sms ? h('a',{class:'btn sm',href:sms,onclick:told},'Text '+first(c.n)) : null, mail ? h('a',{class:'btn ghost sm',href:mail,onclick:told},'Email') : null,
       h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'),
       h('button',{class:'btn quiet sm',type:'button',onclick:told}, sms || mail ? 'Told them' : 'Told them in person'));
+  }
+
+  // ---------- reading profile + keeping in touch (Christian, Dec 24 2026: "we should do it to a degree") ----------
+  // A light profile, only after the customer says OK: what they collect and already own, formats, what's not for them,
+  // and who they buy for, so the next order is easy and nobody sells them a volume they have. Fields only, never a recording,
+  // never the blocked topics above. They can hear back what we keep, or have it forgotten, any time.
+  // Staying in touch is separate: news and offers need their own yes (k.mail), and the app only drafts messages that a
+  // person sends from the store's phone or email. Nothing is ever sent on its own.
+  function prof(k){ const p = k.prof = k.prof || {}; ['collects','fmt','no','gifts'].forEach(x => p[x] = p[x] || []); return p; }
+  const profOk = id => !!(peek(id).prof || {}).ok;
+  const clean = t => String(t == null ? '' : t).trim().slice(0, 120);
+  // For other screens (a counter order, talk-to-order): add what was learned. Returns {ok} or {ok:false, why}.
+  function profileAdd(id, add){
+    add = add || {}; const k = card(id), p = prof(k);
+    if (!p.ok) return {ok:false, why:'no-ok'};
+    const all = [...(add.collects||[]).map(x => (x.s||'')+' '+(x.have||'')), ...(add.likes||[]), ...(add.fmt||[]), ...(add.no||[]), ...(add.gifts||[]).map(g => (g.who||'')+' '+(g.has||''))];
+    if (all.some(sensitive)) return {ok:false, why:'sensitive'};
+    const same = (a, b) => norm(a) === norm(b);
+    (add.collects||[]).forEach(x => { const sr = clean(x.s); if (!sr) return; const e = p.collects.find(y => same(y.s, sr)); if (e){ if (clean(x.have)) e.have = clean(x.have); } else p.collects.push({id:uid(), s:sr, have:clean(x.have)}); });
+    (add.likes||[]).forEach(t => { t = clean(t); if (t && !k.likes.some(y => same(y.t, t))) k.likes.push({id:uid(), t}); });
+    ['fmt','no'].forEach(f => (add[f]||[]).forEach(t => { t = clean(t); if (t && !p[f].some(y => same(y, t))) p[f].push(t); }));
+    (add.gifts||[]).forEach(g => { const who = clean(g.who); if (!who) return; const e = p.gifts.find(y => same(y.who, who)); if (e){ if (clean(g.has)) e.has = clean(g.has); } else p.gifts.push({id:uid(), who, has:clean(g.has)}); });
+    p.upd = today(); A.save(); return {ok:true};
+  }
+  // "What do you remember about me?" in plain words, to text or read to them.
+  function profText(c){
+    const k = peek(c.id), p = k.prof || {}, L = [];
+    const likes = String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).concat((k.likes||[]).map(x => x.t));
+    if ((p.collects||[]).length) L.push('You collect: '+p.collects.map(x => x.s+(x.have ? ' (you have '+x.have+')' : '')).join('; '));
+    if (likes.length) L.push('You like: '+likes.join(', '));
+    if ((p.fmt||[]).length) L.push('You prefer: '+p.fmt.join(', '));
+    if ((p.no||[]).length) L.push('Not for you: '+p.no.join(', '));
+    if ((p.gifts||[]).length) L.push('You buy for: '+p.gifts.map(g => g.who+(g.has ? ' (has '+g.has+')' : '')).join('; '));
+    const ord = (c.orders||[]).slice(0, 5).map(o => o.item+(o.at ? ' ('+A.fmtDate(o.at)+')' : ''));
+    if (ord.length) L.push('Your orders: '+ord.join('; '));
+    if ((k.watch||[]).some(w => w.status === 'waiting')) L.push('We\'ll tell you when these come in: '+k.watch.filter(w => w.status === 'waiting').map(w => w.t).join('; '));
+    L.push(k.mail && k.mail.ok ? 'You said yes to news and offers by '+(k.mail.how === 'text' ? 'text' : 'email')+'. Reply STOP any time.' : 'We only message you about your own orders.');
+    return 'Hi '+first(c.n)+', here\'s what '+A.site().name+' remembers so we can order ahead for you:\n'+L.join('\n')+'\nTell us anything to change or forget, and it\'s gone.';
+  }
+  // Forget them: everything this memory keeps, except a bill they still owe and the link to their Shopify record.
+  // Their name, phone and open orders stay in Customers, because the store still has to hand those orders over.
+  function forget(c){
+    const m = M(), k = m.cards[c.id] || {}, keep = {};
+    if ((k.owes||[]).some(x => !DONE.includes(x.status))) keep.owes = k.owes.filter(x => !DONE.includes(x.status));
+    if (k.shopId) keep.shopId = k.shopId;
+    keep.forgot = today();
+    m.cards[c.id] = keep; c.likes = ''; c.notes = ''; A.save();
+  }
+  // Time to check in: they said yes to news, their last order finished 30+ days ago, and nothing of theirs is open.
+  // A list to call or text by hand, never an automatic send.
+  function checkins(days){
+    days = days || 30; const now = Date.now();
+    return custs().filter(c => { const k = peek(c.id); if (!(k.mail && k.mail.ok) || c.updates === false) return false;
+      const os = c.orders || []; if (!os.length || os.some(o => OPEN.concat(HOLD).includes(o.status))) return false;
+      const last = os.map(o => o.at).filter(Boolean).sort().pop(); if (!last) return false;
+      const seen = k.mail.last || ''; if (seen && seen >= last && (now - new Date(seen+'T12:00:00')) / 864e5 < days) return false;
+      return (now - new Date(last+'T12:00:00')) / 864e5 >= days; });
+  }
+  const checkText = c => { const k = peek(c.id), p = k.prof || {}, s = (p.collects||[])[0];
+    return 'Hi '+first(c.n)+', it\'s '+A.site().name+'. '+(s ? 'Want us to order the next '+s.s+' for you?' : 'Anything you\'d like us to order in for you?')+' Reply STOP and we won\'t send these.'; };
+  // The mailing list: only people who said yes, as CSV for whatever newsletter tool the store uses.
+  function mailList(){ return custs().filter(c => { const k = peek(c.id); return k.mail && k.mail.ok; }).map(c => { const k = peek(c.id);
+    return [c.n, c.email || '', c.phone || '', k.mail.how || 'email', k.mail.ok].map(x => '"'+String(x).replace(/"/g,'""')+'"').join(','); }); }
+  function profileCard(c, k){
+    const p = prof(k), box = h('div',{class:'card'}, h('h2',null,'Reading profile'));
+    if (!p.ok){
+      box.append(h('p',{class:'small'}, 'Ask first: "Want me to remember what you collect and what you already have, so I can order ahead for you?"'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{ p.ok = today(); p.okBy = A.me(); A.save(); toast('Saved: they said OK'); A.route(); }}, 'They said yes'),
+          h('span',{class:'small muted'}, 'Until they do, only their orders and contact are kept.')));
+      return box;
+    }
+    const add = (f, t, extra) => { const r = profileAdd(c.id, {[f]: [extra ? Object.assign({}, extra) : t]}); if (!r.ok){ toast(r.why === 'sensitive' ? SENS_MSG : 'Not saved'); return false; } A.route(); return true; };
+    const row = (label, list, show, del, input) => h('div',null, h('p',{class:'small'}, h('b',null,label+': '), list.length ? list.map(x => h('span',{class:'chip'}, show(x), ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+show(x),onclick:()=>{ del(x); A.save(); A.route(); }},'×'))) : h('span',{class:'muted'},'nothing yet')), input);
+    const sIn = h('input',{type:'text',maxlength:'80','aria-label':'Series they collect',placeholder:'Series, e.g. JoJo Phantom Blood'}), hIn = h('input',{type:'text',maxlength:'40','aria-label':'Volumes they have',placeholder:'They have, e.g. 1-3, 5'});
+    const fIn = h('input',{type:'text',maxlength:'60','aria-label':'Format they prefer',placeholder:'e.g. hardcover, color, omnibus'});
+    const nIn = h('input',{type:'text',maxlength:'60','aria-label':'Not for them',placeholder:'e.g. horror, used copies'});
+    const gIn = h('input',{type:'text',maxlength:'60','aria-label':'Who they buy for',placeholder:'Who, e.g. grandson'}), ghIn = h('input',{type:'text',maxlength:'80','aria-label':'What that person has',placeholder:'What that person has'});
+    const btn = fn => h('button',{class:'btn sm',type:'button',onclick:fn},'Add');
+    box.append(
+      h('p',{class:'small muted'}, 'They said OK on '+A.fmtDate(p.ok)+(p.okBy ? ' ('+p.okBy+')' : '')+'. What they read, what they own, who they buy for: nothing else.'),
+      row('Collects', p.collects, x => x.s+(x.have ? ' (has '+x.have+')' : ''), x => p.collects = p.collects.filter(y => y !== x), h('div',{class:'quickjot'}, sIn, hIn, btn(()=>{ if (!sIn.value.trim()) return sIn.focus(); add('collects', null, {s:sIn.value, have:hIn.value}); }))),
+      row('Prefers', p.fmt, x => x, x => p.fmt = p.fmt.filter(y => y !== x), h('div',{class:'quickjot'}, fIn, btn(()=>{ if (!fIn.value.trim()) return fIn.focus(); add('fmt', fIn.value); }))),
+      row('Not for them', p.no, x => x, x => p.no = p.no.filter(y => y !== x), h('div',{class:'quickjot'}, nIn, btn(()=>{ if (!nIn.value.trim()) return nIn.focus(); add('no', nIn.value); }))),
+      row('Buys for', p.gifts, x => x.who+(x.has ? ' (has '+x.has+')' : ''), x => p.gifts = p.gifts.filter(y => y !== x), h('div',{class:'quickjot'}, gIn, ghIn, btn(()=>{ if (!gIn.value.trim()) return gIn.focus(); add('gifts', null, {who:gIn.value, has:ghIn.value}); }))),
+      h('p',{class:'small muted'}, 'Gift buyer not sure what they have? Ask for a photo of the shelf next time.'));
+    // what we remember + forget
+    const t = profText(c), sms = c.phone ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null;
+    box.append(h('details',null, h('summary',null,'What we remember about them'), h('pre',{class:'small',style:'white-space:pre-wrap'}, t),
+      h('div',{class:'row'}, sms ? h('a',{class:'btn ghost sm',href:sms},'Text it to '+first(c.n)) : null,
+        h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy'),
+        h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ forget(c); toast('Forgotten. Their open orders and contact stay so you can hand them over.'); A.route(); }},'Forget everything'))));
+    // news and offers: a separate yes
+    const mk = k.mail || {};
+    box.append(h('div',{class:'row'}, mk.ok
+      ? [h('span',{class:'chip calm'}, 'Yes to news by '+(mk.how === 'text' ? 'text' : 'email')+' ('+A.fmtDate(mk.ok)+')'), h('button',{class:'linkbtn small',type:'button',onclick:()=>{ k.mail = {off:today()}; A.save(); toast('Off the list'); A.route(); }},'Take them off')]
+      : [h('span',{class:'small'},'News and offers? Only if they say yes:'),
+         c.email ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ k.mail = {ok:today(), how:'email', by:A.me()}; A.save(); toast('On the email list'); A.route(); }},'Yes, by email') : null,
+         c.phone ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ k.mail = {ok:today(), how:'text', by:A.me()}; A.save(); toast('On the text list'); A.route(); }},'Yes, by text') : null,
+         !c.email && !c.phone ? h('span',{class:'small muted'},'Add a phone or email below first.') : null]));
+    return box;
   }
 
   // ---------- one search box ----------
@@ -247,6 +349,11 @@
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
     v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')));
     // traits: one tap each
+    // VIP (Dec 18 2026: "You guys get the VIP treatment"): a star so their asks are never dropped. It lists them first under
+    // VIPs on Who's this?, puts a star on their name, and an open order of theirs shows on the owner's list sooner.
+    v.append(h('div',{class:'row'}, h('button',{class:'btn sm '+(k.vip ? '' : 'quiet'),type:'button','aria-pressed':String(!!k.vip),
+      onclick:()=>{ k.vip = !k.vip; A.save(); toast(k.vip ? 'Marked VIP: their asks show first' : 'VIP star off'); A.route(); }}, k.vip ? '⭐ VIP' : '☆ Mark as VIP'),
+      h('span',{class:'small muted'}, k.vip ? 'Their asks show first, and any order of theirs not in after 3 days lands on your list.' : 'For your best regulars: their asks are never dropped.')));
     v.append(h('div',{class:'card'}, h('h2',null,'At a glance'),
       k.aka.length ? h('p',{class:'small'}, 'Also called: '+k.aka.join(', ')) : null,
       (c.phone || c.email) ? h('p',{class:'small'}, [c.phone, c.email].filter(Boolean).join(' · ')+(c.updates === false ? ' · asked for no order messages' : '')) : null,
@@ -267,7 +374,9 @@
     const past = orders.filter(o => !live.includes(o)); if (past.length) ordCard.append(h('details',null, h('summary',null, past.length+' earlier'), h('p',{class:'small'}, past.map(o => o.item+' ('+o.status+', '+A.fmtDate(o.at)+')').join(' · '))));
     ordCard.append(h('a',{class:'btn ghost sm',href:'#/customers'},'Start a special order'));
     v.append(ordCard);
-    // not paid yet
+    // not paid yet (hidden on the shared counter tablet)
+    if (counter()) v.append(h('p',{class:'card soft small'},'Payment notes stay off the shared counter tablet, where customers can see the screen. Open this card on your own phone to see them.'));
+    else {
     const oIn = h('input',{type:'text',maxlength:'120','aria-label':'What they owe for',placeholder:'e.g. Count of Monte Cristo, $18'});
     const addO = () => { const t = oIn.value.trim(); if (!t) return oIn.focus(); k.owes.unshift({id:uid(), t, at:today(), status:'open', by:A.me()}); A.save(); A.route(); };
     oIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addO(); } });
@@ -279,6 +388,7 @@
           x.status === 'check' ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ x.status = 'open'; x.checked = today(); A.save(); toast('Kept: still owed'); A.route(); }},'Still owed') : null,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ x.status = 'off'; x.offAt = today(); x.offBy = A.me(); A.save(); toast('Let go'); A.route(); }},'Let it go'))))) : h('p',{class:'muted'},'They don\'t owe anything.'),
       h('div',{class:'quickjot'}, oIn, h('button',{class:'btn sm',type:'button',onclick:addO},'Add'))));
+    }
     // notify me
     const wIn = h('input',{type:'text',maxlength:'120','aria-label':'Tell them when this comes in',placeholder:'e.g. Black Butler 4, or anything new by Junji Ito'});
     const addW = () => { const t = wIn.value.trim(); if (!t) return wIn.focus(); k.watch.unshift({id:uid(), t, at:today(), status:'waiting', by:A.me()}); A.save(); toast('We\'ll remind you when it\'s in'); A.route(); };
@@ -299,6 +409,7 @@
       h('div',{class:'row'}, String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).map(x => h('span',{class:'chip'}, x)),
         k.likes.map(x => h('span',{class:'chip'}, x.t, ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+x.t,onclick:()=>{ k.likes = k.likes.filter(y => y !== x); A.save(); A.route(); }},'×')))),
       h('div',{class:'quickjot'}, lIn, h('button',{class:'btn sm',type:'button',onclick:addL},'Add'))));
+    v.append(profileCard(c, k));
     // bought
     const pushLabel = !k.shopId ? 'Add them to Shopify' : k.tags.length ? 'Send their groups to Shopify as tags' : '';
     const bCard = h('div',{class:'card'}, h('h2',null,'What they bought'),
@@ -341,7 +452,7 @@
 
   // ---------- import: the old Google Sheet, Shopify's customer export, any CSV ----------
   function parseCsv(text){
-    const rows = []; let row = [], cell = '', q = false; text = String(text||'').replace(/^﻿/, '');
+    const rows = []; let row = [], cell = '', q = false; text = String(text||'').replace(/^\ufeff/, '');
     const tab = !/,/.test(text.split('\n')[0]) && /\t/.test(text.split('\n')[0]);
     for (let i = 0; i < text.length; i++){ const ch = text[i];
       if (q){ if (ch === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; continue; }
@@ -418,12 +529,12 @@
       const nNew = p.people.filter(x => !x.match).length, nOld = p.people.length - nNew, nOwe = p.people.filter(x => x.add.owes.length).length;
       out.append(h('p',null, h('b',null, p.people.length+' customers found: '+nNew+' new, '+nOld+' already here (their notes get added, nothing is doubled).')),
         h('p',{class:'small'}, 'Columns: '+p.cols.map(([x, k]) => x+' → '+({pref:'how to reach them',tags:'group',owes:'not paid',paid:'note (paid)',first:'first name',last:'last name',name:'name',aka:'nickname',email:'email',phone:'phone',notify:'notify me',wants:'note (what they asked for)',likes:'likes',spent:'note (total spent)',notes:'note',other:'note'})[k]).join(' · ')),
-        nOwe ? h('p',{class:'small'}, nOwe+' with something marked not paid. Old sheets hold years of records, so these come in as "check": on each card you choose Still owed, Paid or Let it go.') : null,
-        p.dropped ? h('p',{class:'small'}, p.dropped+' cell'+(p.dropped === 1 ? '' : 's')+' left out because they looked like health or other personal details.') : null,
-        p.left.length ? h('p',{class:'small muted'}, p.left.length+' row'+(p.left.length === 1 ? '' : 's')+' with no name left out.') : null,
+        nOwe ? h('p',{class:'small'}, nOwe+' with something marked not paid. Old sheets hold years of records, so these come in as "check": on each card you choose Still owed, Paid or Let it go.') : '',
+        p.dropped ? h('p',{class:'small'}, p.dropped+' cell'+(p.dropped === 1 ? '' : 's')+' left out because they looked like health or other personal details.') : '',
+        p.left.length ? h('p',{class:'small muted'}, p.left.length+' row'+(p.left.length === 1 ? '' : 's')+' with no name left out.') : '',
         h('div',{class:'list'}, p.people.slice(0, 8).map(x => h('div',{class:'item'}, h('b',null, x.n+(x.match ? ' (already here)' : '')),
           h('span',{class:'small muted'}, [x.add.phone, x.add.email, x.add.pref ? PREF[x.add.pref] : '', x.add.tags.join(', '), x.add.owes.length ? 'not paid: '+x.add.owes.join(', ') : '', x.add.likes.join(', '), x.add.notify.length ? 'notify: '+x.add.notify.join(', ') : '', x.add.notes.concat(x.add.wants).slice(0, 2).join(' · ')].filter(Boolean).join(' · '))))),
-        p.people.length > 8 ? h('p',{class:'small muted'},'…and '+(p.people.length - 8)+' more.') : null,
+        p.people.length > 8 ? h('p',{class:'small muted'},'…and '+(p.people.length - 8)+' more.') : '',
         h('button',{class:'btn',type:'button',onclick:()=>{ const r = runImport(p, from); if (r.err) return toast(r.err); toast('Brought in '+r.added+' new and updated '+r.merged); ta.value = ''; A.route(); }},'Bring them in'));
     };
     file.addEventListener('change', () => { const f0 = file.files && file.files[0]; if (!f0) return; if (f0.size > 5e6) return toast('That file is over 5 MB. Download just the customer tab.');
@@ -440,6 +551,9 @@
   // ---------- the lookup screen ----------
   function whois(v){
     v.append(head('Customers · '+A.site().name, 'Who\'s this?', 'Type anything you remember about them. Their card comes up with what they ordered, what they like and your notes.'));
+    v.append(h('details',{class:'card soft small policy'}, h('summary',null,'What we keep about customers, and why'),
+      h('p',null,'Only what helps us serve them: what they ordered, what they like, how they want to hear from us, and anything they still owe. Nothing about health, family, money troubles, religion or politics, and no gossip.'),
+      h('p',null,'Only the manager and owner can see these cards. Payment notes never show on the shared counter tablet. A customer who asks can see what we keep about them, and we take it off if they want. A reading profile (what they collect and own) starts only after they say OK, and news or offers only go to people who said yes to those, from a person, never automatically.')));
     if (!isMgr()){ v.append(h('div',{class:'card'}, 'Customer memory is for the store manager and the owner, so customers\' notes stay private. To find a special order, use ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const sb = searchBox(); v.append(h('div',{class:'card'}, sb.el));
     { const q = (location.hash.split('?')[1] || ''); if (q){ sb.inp.value = decodeURIComponent(q); sb.show(); } }
@@ -455,8 +569,23 @@
     const hits = shelfHits();
     if (hits.length) v.append(h('div',{class:'card'}, h('h2',null,'On the shelf for someone who asked'),
       h('div',{class:'list'}, hits.map(({c, w, it}) => h('div',{class:'item'}, h('b',null, c.n+': '+w.t), h('span',{class:'small muted'}, it.t+' · '+it.have+' on hand'), tellRow(c, w, it.t))))));
+    // time to check in: people who said yes to news, nothing open, last order 30+ days ago. You send it; the app never does.
+    const ck = checkins();
+    if (ck.length) v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Time to check in: '+ck.length), ' · they said yes to hearing from you'),
+      h('div',{class:'list'}, ck.map(c => { const t = checkText(c), k = peek(c.id), done = () => { k.mail.last = today(); A.save(); };
+        const sms = k.mail.how === 'text' && c.phone ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
+          mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('From '+A.site().name)+'&body='+encodeURIComponent(t.replace('Reply STOP and we won\'t send these.','Reply "stop" and we won\'t send these.')) : null;
+        return h('div',{class:'item'}, h('a',{href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,c.n)), h('span',{class:'small muted'}, t),
+          h('div',{class:'row'}, sms ? h('a',{class:'btn sm',href:sms,onclick:done},'Text') : null, mail && !sms ? h('a',{class:'btn sm',href:mail,onclick:done},'Email') : null,
+            h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ done(); A.route(); }},'Skip for now'))); })),
+      h('p',{class:'small muted'},'Nothing goes out on its own. Each message has a way to say stop; if they do, tap Take them off on their card.')));
+    const ml = mailList();
+    if (ml.length) v.append(h('div',{class:'row'}, h('span',{class:'small muted'}, ml.length+' said yes to news and offers.'),
+      h('button',{class:'linkbtn small',type:'button',onclick:e => { A.copy ? A.copy('name,email,phone,how,yes on\n'+ml.join('\n'), e.target) : null; toast('Mailing list copied (only people who said yes). Paste it into your newsletter tool.'); }},'copy the mailing list')));
+    const vips = custs().filter(c => peek(c.id).vip);
+    if (vips.length) v.append(h('div',{class:'card'}, h('h2',null,'⭐ VIPs'), h('div',{class:'list'}, vips.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,'⭐ '+c.n), h('span',{class:'small muted'}, summary(c) || 'Nothing open'))))));
     const list = custs(), recent = list.filter(c => (peek(c.id).notes||[]).length || (c.orders||[]).length).slice(-6).reverse();
-    if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,c.n), h('span',{class:'small muted'}, summary(c)))))));
+    if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,(peek(c.id).vip ? '⭐ ' : '')+c.n), h('span',{class:'small muted'}, summary(c)))))));
     v.append(h('p',{class:'small muted'}, list.length+' customers. Only you and your store manager see this screen.'+(A.custmemShared === false && A.sb ? ' Notes stay on this device until secure.sql has run again in Supabase (it adds customer memory to the private areas).' : '')));
     if (A.sb){ const st = h('p',{class:'small muted'}, M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
       const go = async btn => { if (btn) btn.disabled = true; try { const r = await pullShopify(); st.textContent = 'From Shopify: '+r.added+' new, '+r.linked+' matched to people already here.'; if (r.added || r.linked) setTimeout(() => A.route(), 1200); }
@@ -487,7 +616,7 @@
       const first2 = ta.value.trim().split(/\s+/).slice(0, 2).join(' '); who.textContent = first2 ? 'No match yet. Pick who it\'s about:' : 'Start with their name, or pick them below.';
       if (!first2) return;
       search(first2).slice(0, 4).forEach(({c}) => pick.append(h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ chosen = c; update(); }}, c.n)));
-      const nm = ta.value.trim().split(/\s+(wants|asked|likes|needs|is|was|-|:)\b|[,:\-]/i)[0].trim().slice(0, 40);
+      const nm = ta.value.trim().split(/\s+(wants|asked|likes|needs|is|was|-|:)\b|[,:-]/i)[0].trim().slice(0, 40);
       if (nm) pick.append(h('button',{class:'linkbtn small',type:'button',onclick:()=>{ const c2 = addCustomer(nm); if (c2){ chosen = c2; update(); } }},'+ New customer "'+nm+'"'));
     };
     ta.addEventListener('input', () => { chosen = null; update(); });
@@ -508,8 +637,10 @@
   function placeFab(){
     if (typeof document === 'undefined') return;
     const want = isMgr() && A.viewOn && A.viewOn('whois') && !(document.getElementById('app') || {}).hidden;
-    if (want && !fab){ fab = h('button',{class:'btn notefab noprint',type:'button','aria-label':'Quick customer note',onclick:openSheet},'🧠 Note'); document.body.append(fab); }
+    if (want && !fab){ fab = h('button',{class:'btn notefab roundfab noprint',type:'button','aria-label':'Quick customer note',title:'Quick customer note',onclick:openSheet},'🧠'); }
     if (!want && fab){ fab.remove(); fab = null; if (sheet){ sheet.remove(); sheet = null; } }
+    const dock = (!document.body.classList.contains('kiosk') && document.getElementById('topDock')) || document.body; // top bar, not over the page
+    if (fab && fab.parentNode !== dock) dock.prepend(fab);
   }
   if (window.addEventListener) window.addEventListener('hashchange', () => setTimeout(placeFab, 0));
   setTimeout(placeFab, 500);
@@ -518,7 +649,7 @@
   A.custWatchMatch = title => isMgr() ? watchMatch(title) : [];
   A.custTellRow = tellRow;
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
-  window.SSCustMem = {whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
+  window.SSCustMem = {profileAdd, profOk, profText, forget, checkins, checkText, mailList, vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
 
   A.register({id:'custmem', name:'Customer memory', what:'Find any customer from a scrap you remember (name, book, "talks a lot"), with their orders, notify-me list, likes, Shopify purchases and your notes. Imports your old sheet. Store manager and owner only.', tiers:['manager','owner'],
     views:{whois:{t:'Who\'s this?', ic:'🧠', render:whois, area:'grow', group:'Customers and community', min:'manager'}, regular:{t:'Customer memory', ic:'🧠', render:regular, hidden:true, area:'grow', min:'manager'}}});
@@ -527,6 +658,9 @@
   A.homeHooks.push(v => { if (!isMgr() || !A.viewOn('whois')) return; const sb = searchBox({noAdd:true});
     const n = shelfHits().length;
     v.append(h('div',{class:'card'}, h('h2',null,'Who\'s this?'), sb.el, n ? h('p',{class:'small'}, h('a',{href:'#/whois'}, n+' notify-me request'+(n === 1 ? ' is' : 's are')+' on the shelf: tell them')) : null)); });
+  // A VIP's special order still not in after 3 days, or still not ordered: on the owner's list.
+  function vipWaiting(){ return custs().filter(c => peek(c.id).vip).flatMap(c => (c.orders||[]).filter(o => OPEN.includes(o.status) && o.at && (Date.now() - new Date(o.at+'T12:00:00')) / 864e5 >= 3).map(o => ({c, o}))); }
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const w = vipWaiting(); return w.length ? [{t:'⭐ '+w.length+' VIP order'+(w.length === 1 ? '' : 's')+' waiting 3+ days ('+[...new Set(w.map(x => x.c.n))].slice(0, 3).join(', ')+')', href:'#/allin', area:'stock'}] : []; });
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const n = shelfHits().length; return n ? [{t:n+' customer'+(n === 1 ? '' : 's')+' to tell: what they asked for is on the shelf', href:'#/whois', area:'grow'}] : []; });
   if (A.addScreenTips) A.addScreenTips({whois:'Type any scrap: a name, a book they wanted, "talks a lot". Tap the card. Add a note on the spot; it\'s private to managers and you.', regular:'Everything about one customer. Tap a trait, add what they\'re waiting for, and jot a note while it\'s fresh.'});
 })();

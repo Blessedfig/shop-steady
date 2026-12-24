@@ -19,8 +19,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errs.push(m.text()); });
     await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     const view = async (tier, hash) => { await page.evaluate(o => { const A = window.SSApp; A.state().tier = o.tier; A.save(true); A.fillSwitchers && A.fillSwitchers(); if (location.hash === o.hash) A.route(); else location.hash = o.hash; }, { tier, hash }); await page.waitForTimeout(400); };
-    const txt = () => page.locator('main').innerText();
-    await view('owner', '#/settings'); let t = await txt(); ok(/Credits/.test(t), tag + ': Credits tile in Settings');
+    const txt = () => page.locator('main').textContent(); // "How it was built" is a closed <details>
+    await view('owner', '#/settings'); let t = await txt(); ok(!/Credits/.test(t), tag + ': Credits pulled from Settings (Dec 6)');
+    // Still there for an owner who switches it on under Modules.
+    await page.evaluate(() => { const S = window.SSApp.state(); S.mods = S.mods || {}; S.mods[S.site] = Object.assign({}, S.mods[S.site], {credits:{on:true, tiers:['staff','lead','manager','owner']}}); window.SSApp.save(true); });
     await view('owner', '#/credits'); t = await txt();
     const T = await page.evaluate(() => SSCreditsData.totals);
     ok(T.prompts > 0 && T.decisions > 0, tag + ': data loaded (' + T.prompts + ' prompts, ' + T.decisions + ' decisions)');

@@ -21,7 +21,11 @@ const force = args.includes('--force');
 const linkOnly = args.includes('--link-only');
 const only = args.filter(a => !a.startsWith('--'));
 const known = new Set(spec.images.map(i => i.id));
-for (const id of only) if (!known.has(id)) { console.error(`Unknown image "${id}". Known: ${[...known].join(', ')}`); process.exit(2); }
+for (const id of only)
+  if (!known.has(id)) {
+    console.error(`Unknown image "${id}". Known: ${[...known].join(', ')}`);
+    process.exit(2);
+  }
 
 const found = id => ['webp', 'png', 'jpg'].map(ext => `${id}.${ext}`).find(f => fs.existsSync(path.join(artDir, f)));
 
@@ -54,7 +58,10 @@ function link(id, file) {
     const p = path.join(root, page);
     const html = fs.readFileSync(p, 'utf8');
     const next = html.replaceAll(`assets/art/${id}.svg`, `assets/art/${file}`);
-    if (next !== html) { fs.writeFileSync(p, next); console.log(`  ${page}: now uses ${file}`); }
+    if (next !== html) {
+      fs.writeFileSync(p, next);
+      console.log(`  ${page}: now uses ${file}`);
+    }
   }
 }
 
@@ -64,9 +71,17 @@ for (const img of spec.images) {
   let file = found(img.id);
   if (!linkOnly && (force || !file)) {
     process.stdout.write(`Making ${img.id} (${img.size})... `);
-    try { await make(img); file = `${img.id}.webp`; console.log('done'); }
-    catch (e) { failed++; console.log(`failed: ${e.message}`); continue; }
+    try {
+      await make(img);
+      file = `${img.id}.webp`;
+      console.log('done');
+    } catch (e) {
+      failed++;
+      console.log(`failed: ${e.message}`);
+      continue;
+    }
   }
-  if (file) link(img.id, file); else if (linkOnly) console.log(`${img.id}: no finished file yet, keeping the placeholder`);
+  if (file) link(img.id, file);
+  else if (linkOnly) console.log(`${img.id}: no finished file yet, keeping the placeholder`);
 }
 process.exit(failed ? 1 : 0);
