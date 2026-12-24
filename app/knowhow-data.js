@@ -19,6 +19,7 @@
     ['close', '🌙', 'Closing'],
     ['problems', '🛟', 'When something goes wrong'],
     ['back', '🗂️', 'Back office'],
+    ['rental', '🛏️', 'Between guests (rentals)'],
   ];
   // [id, area, title, opening question, example answer, day, for, types, place (a PLACES id it usually happens at)]
   const STARTERS = [
@@ -27,7 +28,7 @@
     ['openchecks', 'open', 'The opening walk-around', 'What do you check on the floor before you open the door?', 'Walk every aisle, pick up anything on the floor, turn on the window lamp, check the bathroom has paper.', 1],
     ['greet', 'counter', 'Greeting people', 'How do you want people greeted when they walk in?', 'Look up and say hi within a few seconds, even if busy. Regulars by name.', 1],
     ['ringup', 'counter', 'Ringing up a sale', 'How do you ring up a sale here? Anything special about our register?', 'Scan the barcode. Used books: type the price on the sticker. Ask if they want a bag.', 1],
-    ['returns', 'counter', 'Returns and exchanges', 'What is our rule for returns? What do you say when someone wants one?', 'Receipt and 30 days: store credit. No receipt: look them up by name. Special orders can\'t come back.', 2],
+    ['returns', 'counter', 'Returns and exchanges', 'What is our rule for returns? What do you say when someone wants one?', 'Like new or unopened within 30 days: full refund. Longer, or it looks read: store credit. No receipt: look them up by name.', 2],
     ['discounts', 'counter', 'Discounts and rewards', 'Which discounts or rewards can staff give, and when?', 'Teachers get 10% with a school ID. Rewards card: scan it before the total.', 2],
     ['phone', 'counter', 'Answering the phone', 'How should the phone be answered, and what do people usually call about?', '"Thanks for calling (store name), this is ___." Most calls are hours, "do you have X", and order pickups.', 2],
     ['find', 'customers', 'Helping someone find a book', 'When someone asks for something, how do you help them find it?', 'Walk them to the section. If we don\'t have it, offer to order it and write it in Customer wants a book.', 1],
@@ -54,6 +55,9 @@
     ['schedule', 'back', 'Making the schedule', 'How do you build the schedule? What are the busy times?', 'Saturdays 10 to 2 need two people. Schedule posted two weeks ahead.', 10, 'manager'],
     ['money', 'back', 'The weekly money check', 'What numbers do you look at each week, and what are you looking for?', 'Sales vs same week last year, labor under 30% of sales, anything with no cost.', 14, 'owner'],
   ];
+  // Rentals (Dec 6 2026): the turnover questions from upkeep-data.js, for service and rental locations only, so the person
+  // who cleans the units can say how they do it and the app keeps it.
+  if (window.SSUpkeepData) SSUpkeepData.TURN_ASK.forEach(([id, q], i) => STARTERS.push([id, 'rental', ['Turnover between guests', 'Sheets and towels', 'What each unit should have', 'Things guests leave behind', 'Damage', 'Each unit\'s quirks', 'How long a turnover takes', 'Deep cleaning'][i], q, ['Windows open, photos of anything broken, strip the beds and start the wash, then kitchen, rooms, bathroom, mop every floor last.', 'Clean sets on the closet shelf in each unit, dirty in the laundry bag by the door. Two sets per bed. Warm wash.', 'Two spare rolls of toilet paper, coffee for two mornings, full hand soap, a spare set of sheets.', 'Bag it with the date and unit, photo it, tell the owner. Open food goes; sealed food stays if the owner says so.', 'A stain that won\'t come out, anything cracked, missing towels. Photo first, then text the owner.', 'Unit B: the lock sticks, pull the door toward you. Unit C: thermostat resets if unplugged.', 'About two hours. Laundry is the slow part.', 'Oven and under the beds every three months; windows in spring and fall.'][i], i < 3 ? 1 : 3, null, ['services']]));
   // Follow-ups, asked one at a time after the steps. [key, question, hint]
   const ASK = [
     ['steps', null, 'One step per line is easiest. Say it like you\'d tell a new person standing next to you.'],

@@ -29,7 +29,7 @@ const had = stores().find(s => s.code === code || (args.ref && s.ref === args.re
 if (had) stop('Already set up: ' + had.code + '. To bring it up to date, use tools/update-stores.mjs.');
 
 const APP = (process.env.APP_BASE || 'https://blessedfig.github.io/shop-steady/app/').replace(/\/?$/, '/'), LINK = APP + '?store=' + code;
-const FILES = ['setup', 'sync', 'private-areas', 'staff-safety', 'ask', 'morning-run', 'go-live-everything', 'social-hub'];
+const FILES = ['setup', 'sync', 'private-areas', 'staff-safety', 'ask', 'morning-run', 'go-live-everything'];
 const smtp = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'], mail = smtp.every(k => process.env[k]);
 const extra = Object.keys(process.env).filter(k => /^STORE_SECRET_[A-Z0-9_]+$/.test(k)).map(k => ({name:k.slice(13), value:process.env[k]}));
 

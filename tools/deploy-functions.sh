@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Puts every function in supabase/functions live in one store's project:  bash tools/deploy-functions.sh <project id>
-# Needs the Supabase CLI and SUPABASE_ACCESS_TOKEN. Used by the deploy workflow and tools/new-store.mjs.
+# Needs the Supabase CLI and SUPABASE_ACCESS_TOKEN. Used by the Go live workflow and tools/new-store.mjs.
 # Functions called by a timer, Shopify, Stripe, Twilio or a customer (no app sign-in) deploy with "Verify JWT" off;
 # each of them checks its own key or signature instead (see the top of each index.ts).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 REF="${1:?project id}"
-NOVERIFY=" pos-api mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook "
+NOVERIFY=" pos-api mailbox phone-line product-fix shopify-sync shopify-auth rewards stripe-webhook store-mcp claude-nightly "
 # --yes: the CLI now asks to confirm and can't ask in a workflow (Dec 22 2026 run #6 stopped there).
 # --remote=REF replaces --project-ref (deprecated, gone in CLI v4); it needs the "=", or the ref is read as a function name. One bad function no longer stops the rest.
 failed=""

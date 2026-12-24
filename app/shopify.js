@@ -98,7 +98,7 @@
           'In the Dev Dashboard, open the app\'s Settings and click Enable bulk queries (products and stock use them). Shopify may ask you to verify with your passkey.',
           'Come back here, type the address and tap Connect Shopify. Shopify shows Install app (with a "hasn\'t been reviewed" note, normal for your own app). Tap Install.']),
       h('h3',null,'If it comes back "took too long or was started twice"'),
-      h('p',{class:'small muted'},'The server could not save the sign-in check. Run supabase/server-access.sql once in Supabase > SQL Editor, then tap Connect again.'),
+      h('p',{class:'small muted'},'The server could not save the sign-in check, usually because the latest database update hasn\'t run. ', h('a',{href:'#/golive'},'Open Finish setup'),', then tap Connect again.'),
       h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.'));
   }
 

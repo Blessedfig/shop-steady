@@ -64,15 +64,31 @@
     const rentals = myIn.filter(x => x.kind === 'rent').reduce((a, x) => a + monthly(x), 0), otherMine = myIn.filter(x => x.kind !== 'rent').reduce((a, x) => a + monthly(x), 0);
     const fs = filing(d, y).best, kidsY = kidsFor(d, y).filter(k => k.mine).length;
     const t = taxYear(y, st.m * 12, (rentals + otherMine) * 12, fs, kidsY);
-    const setAside = Math.max(0, t.total) / 12;
+    // Two tax numbers, worked out once (round 55: owners saw $882 here and $2,647 on Taxes and didn't know which to save).
+    // steady = the year's tax over 12 months (the habit, and what a lender sees); catchUp = what's still owed (minus paid or
+    // withheld, from the Year-end plan) over the months left until April 15. Save the catch-up when it's higher.
+    const steady = Math.max(0, t.total) / 12, tw = taxWhen(c, y, t.total), setAside = tw.paid > 0 ? tw.catchUp : Math.max(steady, tw.catchUp);
     const myCosts = mine(d), basics = myCosts.reduce((a, x) => a + monthly(x), 0), support = myCosts.filter(x => x.support).reduce((a, x) => a + monthly(x), 0);
     const takeHome = st.m + rentals + otherMine - setAside;
     const pCosts = d.costs.filter(x => x.who === 'partner'), pBasics = pCosts.reduce((a, x) => a + monthly(x), 0);
     const pIncome = pIn.reduce((a, x) => a + monthly(x), 0), pFromMe = pIn.filter(x => x.fromMe).reduce((a, x) => a + monthly(x), 0);
-    return {d, st, y, fs, t, rentals, otherMine, setAside, basics, support, takeHome, left:takeHome - basics, pBasics, pIncome, pFromMe,
+    return {d, st, y, fs, t, rentals, otherMine, setAside, steady, tw, basics, support, takeHome, left:takeHome - basics, pBasics, pIncome, pFromMe,
       together:{inn:takeHome + pIncome - pFromMe, mine:basics - support, theirs:pBasics, left:takeHome + pIncome - pFromMe - (basics - support) - pBasics}};
   }
 
+  function taxWhen(c, y, total){
+    const plan = (c && c.Y && c.Y.plan) || {}, paid = (+plan.paid || 0) + (+plan.withheld || 0), owe = Math.max(0, total - paid);
+    const apr = new Date(y + 1, 3, 15), months = Math.max(1, Math.ceil((apr - new Date()) / (30.4 * 864e5)));
+    return {paid, owe, months, catchUp:owe / months, apr};
+  }
+  // Plain words for the tax to save now, the same on Real income and Taxes.
+  function taxLine(T){
+    const tw = T.tw, Y = tw.catchUp, Z = T.steady, mo = tw.months + ' month' + (tw.months === 1 ? '' : 's');
+    if (!Z && !tw.owe) return null;
+    if (Y > Z * 1.1) return h('p',{class:'taxline'}, h('b',null,'Save ' + usd(Y) + ' a month until April 15. '), 'You still owe about ' + usd(tw.owe) + ' for ' + T.y + '. Split over the ' + mo + ' left, that\'s ' + usd(Y) + '. After that, a typical month is about ' + usd(Z) + ' (this year\'s tax over 12 months). Saving late still pays the tax on time; the IRS may still charge a small underpayment penalty for quarters that were short (see Taxes).');
+    if (tw.paid > 0 && Y < Z * 0.9) return h('p',{class:'taxline'}, h('b',null,'Save ' + usd(Y) + ' a month until April 15. '), 'You\'ve already paid or had withheld ' + usd(tw.paid) + ', so only about ' + usd(tw.owe) + ' is left. That\'s less than the ' + usd(Z) + ' a typical month would be.');
+    return h('p',{class:'taxline small muted'}, 'Save about ' + usd(Z) + ' a month: this year\'s tax over 12 months.');
+  }
   // One year's tax with the Year-end plan's figures, plus the child tax credit. other = income besides store profit.
   function taxYear(y, profit, other, fs, kids, deps){
     if (!A.yearend) return {total:Math.max(0, profit + other) * 0.25, se:0, fed:0, wi:0, ctc:0, rough:true};
@@ -195,6 +211,8 @@
     v.append(h('div',{class:'tabs',role:'tablist'}, TABS.map(([k, l]) => h('button',{type:'button',role:'tab','aria-selected':String(tab === k),onclick:() => { d.tab = k; A.save(true); A.route(); }}, l))));
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
     const c = await storeYear(), T = totals(c);
+    // Get loan-ready reads this month's tax set-aside for the household coverage (owner-only, synced with the rest of this screen).
+    const tm = Math.round(T.steady); if (d.taxMonth !== tm){ d.taxMonth = tm; save(); }
     box.replaceChildren(...[].concat(({basics, income, together, taxes, life, whatif})[tab](T, c) || []).filter(Boolean));
     box.append(h('p',{class:'small muted'},'General information from public IRS and Wisconsin figures, to help you plan and to bring to a tax preparer. Not tax, legal or benefits advice. Only you (the owner) can see this screen.'));
   }
@@ -220,12 +238,12 @@
     return [
       h('div',{class:'card'}, h('h2',null,'What you really bring home'),
         h('div',{class:'grid g3'},
-          stat(usd(st.m), 'Store profit a month'), stat(usd(T.rentals + T.otherMine), 'Rentals and other income'), stat('-' + usd(T.setAside), 'Set aside for tax'),
+          stat(usd(st.m), 'Store profit a month'), stat(usd(T.rentals + T.otherMine), 'Rentals and other income'), stat('-' + usd(T.setAside), T.setAside > T.steady * 1.1 ? 'Set aside for tax until Apr 15' : 'Set aside for tax'),
           stat(usd(T.takeHome), 'Take-home a month', 'good'), stat('-' + usd(T.basics), 'Bare minimum'), stat(usd(T.left), T.left >= 0 ? 'Left each month' : 'Short each month', T.left >= 0 ? 'good' : 'warnc')),
         h('p',null, T.takeHome ? 'You bring home about ' + usd(T.takeHome) + ' a month after setting aside ' + usd(T.setAside) + ' for taxes. Against your ' + usd(T.basics) + ' bare minimum, ' +
-          (T.left >= 0 ? 'that leaves about ' + usd(T.left) + ' a month.' : 'you are about ' + usd(-T.left) + ' short each month.') : 'Add your store profit and other income below.'),
+          (T.left >= 0 ? 'that leaves about ' + usd(T.left) + ' a month' : 'you are about ' + usd(-T.left) + ' short each month') + (T.setAside > T.steady * 1.1 ? ' until April 15, while you catch up on the tax.' : '.') : 'Add your store profit and other income below.'), taxLine(T),
         h('p',{class:'small muted'}, 'Store profit comes from ' + (st.from === 'none' ? 'nowhere yet: type it below, or connect Shopify so Tax year has sales' : st.from) +
-          '. The tax set-aside is this year\'s estimate as ' + FSNAME[T.fs] + ' (Taxes tab), spread over 12 months. Rentals are counted for income tax only; ask a preparer if your short stays come with hotel-style services.'),
+          '. The tax set-aside comes from this year\'s estimate as ' + FSNAME[T.fs] + ' (Taxes tab). Rentals are counted for income tax only; ask a preparer if your short stays come with hotel-style services.'),
         h('div',{class:'row'},
           h('label',{class:'f'},'Store profit from', h('select',{onchange:e => { d.store.mode = e.target.value; save(); A.route(); }}, h('option',{value:'books',selected:d.store.mode !== 'typed'},'Tax year (Shopify sales and write-offs)'), h('option',{value:'typed',selected:d.store.mode === 'typed'},'My own number'))),
           h('label',{class:'f'},'My own monthly profit ($)', h('input',{type:'number',step:'50',value:String(d.store.typed ?? ''),style:'width:8rem',onchange:e => { d.store.typed = e.target.value === '' ? '' : +e.target.value; if (e.target.value !== '') d.store.mode = 'typed'; save(); A.route(); }})))),
@@ -327,8 +345,7 @@
   function taxes(T, c){
     const y = T.y, fs = T.fs, kids = kidsFor(T.d, y).filter(k => k.mine).length, other = (T.rentals + T.otherMine) * 12;
     const profit = T.st.m * 12, now = taxYear(y, profit, other, fs, kids);
-    const plan = (c && c.Y && c.Y.plan) || {}, paid = (+plan.paid || 0) + (+plan.withheld || 0), owe = Math.max(0, now.total - paid);
-    const apr = new Date(y + 1, 3, 15), months = Math.max(1, Math.ceil((apr - new Date()) / (30.4 * 864e5)));
+    const {paid, owe, months} = T.tw;
     const save1 = (dp, dx) => Math.max(0, now.total - taxYear(y, profit - (dp || 0), other, fs, kids, null).total + (dx ? 0 : 0));
     const retireTry = Math.round(Math.min(profit * 0.15, 15000) / 500) * 500, hsa = A.yearend ? A.yearend.T(y).hsa.self : 4400;
     const keepSave = amt => { if (!A.yearend) return 0; const b = A.yearend.taxFor(y, profit, fs, {other}), a = A.yearend.taxFor(y, profit, fs, {other, retire:amt}); return Math.max(0, b.total - a.total); };
@@ -341,7 +358,7 @@
     return [
       h('div',{class:'card'}, h('h2',null,'Your ' + y + ' tax, about'),
         h('div',{class:'grid g3'}, stat(usd(profit), 'Store profit for the year (at this pace)'), stat(usd(other), 'Rentals and other income'), stat(usd(now.total), 'Tax, about', 'warnc'),
-          stat(usd(paid), 'Paid or withheld so far'), stat(usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'), stat(usd(owe / months), 'Set aside a month until Apr 15')),
+          stat(usd(paid), 'Paid or withheld so far'), stat(usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'), stat(usd(owe / months), 'Set aside a month until Apr 15')), taxLine(T),
         A.yearend ? h('table',{class:'t'}, h('tbody',null,
           h('tr',null, h('td',null,'Self-employment tax (Social Security and Medicare)'), h('td',null, usd(now.se))),
           h('tr',null, h('td',null,'Federal income tax, as ' + FSNAME[fs]), h('td',null, usd(now.fed))),
@@ -464,6 +481,6 @@
   const stat = (v, l, cls) => h('div',{class:'stat' + (cls ? ' ' + cls : '')}, h('b',null,v), h('span',null,l));
 
   A.register({id:'household', name:'Household money', what:'Owner only. Your bare minimum each month, what you really bring home after tax, a partner\'s side with shareable charts, this year\'s tax, and how marriage, a new child or benefit limits change it.', tiers:['owner'],
-    views:{household:{t:'Household money', ic:'🏡', render:v => { view(v); }, min:'owner'}}});
+    views:{household:{t:'Household money', ic:'🏡', render:v => view(v), min:'owner'}}});
   A.household = {oweCost, loanCost, cardCost, scenario, totals, taxYear, filing, kidsFor, payoffMonths, slices, monthly, fpl};
 })();

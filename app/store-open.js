@@ -2,7 +2,7 @@
 // Codes come only from app/stores/ (our own list), so a link can never point the sign-in screen at someone else's server.
 (function(){
   const T = window.STUBE, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
-  const to = ['index.html','jot.html','rewards.html'].includes(q.get('to')) ? q.get('to') : 'index.html';
+  const to = ['index.html','jot.html','rewards.html','connect-ai.html'].includes(q.get('to')) ? q.get('to') : 'index.html';
   const asked = (q.get('store') || '').trim().toLowerCase();
   const say = t => { $('msg').textContent = t; $('msg').className = 'msg err'; $('msg').hidden = false; };
   // Has the store this device opens now ever been used here? (localStorage is already that store's own; see stores.js)
