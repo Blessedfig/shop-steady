@@ -1413,14 +1413,22 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') hideFlush();
   });
+  // Wave 8 (zv320 #3): with a real sign-in the owner's level comes a moment after the app opens, so the check
+  // waits for it (up to a minute) instead of giving up and leaving the box empty.
   A.afterAll(() => {
     let left = {};
     try {
       left = JSON.parse(localStorage.getItem(PEND) || '{}') || {};
     } catch (e) {}
-    if (!Object.keys(left).length || !isOwner()) return;
+    if (!Object.keys(left).length) return;
     Object.assign(pending, left);
-    flushMonths();
+    let tries = 0;
+    const go = () => {
+      if (isOwner()) return flushMonths();
+      if ((A.myRole && !A.demo) || ++tries > 60) return;
+      setTimeout(go, 1000);
+    };
+    go();
   });
   // "Type it here" and "Type your sales by month" land on the month table (zv297 #6).
   // toStock: the same, at the first empty "Stock bought" box (wave 7, zv308 F1).
@@ -1457,7 +1465,7 @@
           step: '0.01',
           min: '0',
           'aria-label': 'Sales typed for ' + m.n,
-          value: own != null ? String(own) : '',
+          value: pending[id] ? pending[id].v : own != null ? String(own) : '',
           placeholder: m.synced != null ? m.synced.toFixed(2) : '',
           style: 'width:6.5rem;min-width:6.5rem',
           oninput: e => {
@@ -1489,7 +1497,7 @@
               step: '0.01',
               min: '0',
               'aria-label': label + ' ' + m.n,
-              value: val != null ? String(val) : '',
+              value: pending[id2] ? pending[id2].v : val != null ? String(val) : '',
               placeholder: ph || '',
               style: 'width:6.5rem;min-width:6.5rem',
               oninput: e => {
@@ -1567,8 +1575,9 @@
                 ? money(m.days.tax)
                 : '—',
           ),
-          h('td', null, money(m.other)),
-          h('td', null, money(m.loanPaid)),
+          // wave 8 (zv320 #7): nothing is typed in these two; they come from Expenses and Loans and capital
+          h('td', null, h('a', { href: '#/expenses', title: 'Add these in Expenses' }, money(m.other))),
+          h('td', null, h('a', { href: '#/loans', title: 'Add these in Loans and capital' }, money(m.loanPaid))),
           h('td', null, net == null ? '—' : h('b', null, money(net))),
         );
       });
@@ -1647,6 +1656,15 @@
         'p',
         { class: 'small muted' },
         "Stock bought: what you paid suppliers that month for things you resell. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store's rate and says so.",
+      ),
+      h(
+        'p',
+        { class: 'small muted monthwhere' },
+        'Other costs and Loan payments are not typed here. Other costs: bills you add in ',
+        h('a', { href: '#/expenses' }, 'Expenses'),
+        ' (rent, pay, power). Loan payments: payments you log in ',
+        h('a', { href: '#/loans' }, 'Loans and capital'),
+        '. Tap a number to go there.',
       ),
       ask || !c.shopOn
         ? null
