@@ -33,7 +33,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if public.my_role() is distinct from 'owner' then raise exception 'Only the owner can change who has access'; end if;
   if p_role not in ('staff','lead','manager','owner') then raise exception 'Unknown role'; end if;
-  if p_role <> 'owner' and exists (select 1 from public.desk_members where email = lower(p_email) and role = 'owner')
+  if p_role <> 'owner' and exists (select 1 from public.desk_members where email = lower(trim(p_email)) and role = 'owner')
      and (select count(*) from public.desk_members where role = 'owner') = 1 then raise exception 'Keep at least one owner'; end if;
   insert into public.desk_members (email, role, name) values (lower(trim(p_email)), p_role, nullif(trim(coalesce(p_name,'')),''))
   on conflict (email) do update set role = excluded.role, name = coalesce(excluded.name, public.desk_members.name);
@@ -42,8 +42,8 @@ create or replace function public.remove_member(p_email text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if public.my_role() is distinct from 'owner' then raise exception 'Only the owner can change who has access'; end if;
-  if lower(p_email) = lower(coalesce(auth.jwt() ->> 'email','')) then raise exception 'You cannot remove yourself'; end if;
-  delete from public.desk_members where email = lower(p_email);
+  if lower(trim(p_email)) = lower(coalesce(auth.jwt() ->> 'email','')) then raise exception 'You cannot remove yourself'; end if;
+  delete from public.desk_members where email = lower(trim(p_email));
 end $$;
 revoke all on function public.list_members() from public, anon;
 revoke all on function public.set_member(text,text,text) from public, anon;
