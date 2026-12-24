@@ -4387,6 +4387,19 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
 
   const timed = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
   // Different books behind the words (Open Library "works"). null = lookup unreachable.
+  // Wave 9 (zv326 #2): say why the lookup failed. A block by the app's own security settings is not "no internet".
+  function downSay() {
+    const why = window.SSBookLookup && SSBookLookup.whyDown ? SSBookLookup.whyDown() : 'down';
+    if (why === 'blocked')
+      return (
+        "The book lookup was blocked by this app's security settings (" +
+        SSBookLookup.blockedHost() +
+        '). It is not your internet. Tell the owner it needs an app fix. Your words are fine.'
+      );
+    if (why === 'offline')
+      return 'No internet on this device right now. Your words are fine. Try again when it is back.';
+    return "The book lookup site isn't answering right now. Try again in a minute. Your words are fine.";
+  }
   async function olWorks(q) {
     try {
       const r = await timed(
@@ -4491,7 +4504,9 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       head(
         'Customers · ' + A.site().name,
         'Order a book for a customer',
-        'When they need it, what they asked for, then every way to get a new copy: price, margin and the day it gets here.',
+        // Wave 9 (zv326 #5): front-desk staff don't see the word "margin"; the owner and managers still do
+        'When they need it, what they asked for, then every way to get a new copy: ' +
+          (isMgr() ? 'price, margin and the day it gets here.' : 'price and the day it gets here.'),
       ),
     );
     if (A.viewOn && A.viewOn('talk'))
@@ -5055,7 +5070,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
             'p',
             { class: 'small' },
             d.down
-              ? "The book lookup can't be reached right now (no internet, or the lookup site is down). Your words are fine."
+              ? downSay()
               : "The lookup didn't find that one. It may be new, spelled differently, or not listed yet.",
           ),
           A.jotAdd
@@ -5515,7 +5530,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       redraw();
     });
     card.append(h('label', { class: 'f' }, "List price ($, printed on the book or the publisher's page)", listIn));
-    if (!d.list) card.append(hint('Type the list price to see margins.'));
+    if (!d.list)
+      card.append(hint(isMgr() ? 'Type the list price to see margins.' : 'Type the list price to see what to charge.'));
     const used = h('input', { type: 'checkbox', checked: !!d.usedOk });
     used.addEventListener('change', () => {
       d.usedOk = used.checked;
@@ -5543,7 +5559,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         const tags = [
           r.pick === o ? 'Recommended' : '',
           r.fastest === o ? 'Fastest' : '',
-          r.best === o ? 'Best margin' : '',
+          r.best === o ? (isMgr() ? 'Best margin' : 'Best for the store') : '',
         ].filter(Boolean);
         const fit = { ok: 'in time', tight: 'just in time', late: 'too late' }[o.fit] || '';
         const row = h(
@@ -5563,9 +5579,13 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
               ? [
                   'Arrives about ' + A.fmtDate(o.at) + (fit ? ' (' + fit + ')' : ''),
                   o.cost != null ? 'our cost ' + money(o.cost) + ' (' + o.src + ')' : 'cost: type it',
-                  'margin ' +
-                    pct(o.margin) +
-                    (o.ok === false && o.need ? ', charge ' + money(o.need) + ' for ' + pct(set.target || 0.5) : ''),
+                  isMgr()
+                    ? 'margin ' +
+                      pct(o.margin) +
+                      (o.ok === false && o.need ? ', charge ' + money(o.need) + ' for ' + pct(set.target || 0.5) : '')
+                    : o.ok === false && o.need
+                      ? 'charge ' + money(o.need)
+                      : '',
                   o.min ? 'order minimum $' + o.min : '',
                 ]
                   .filter(Boolean)
@@ -5641,8 +5661,12 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         h(
           'p',
           { class: 'small' },
-          h('b', null, 'No source reaches the ' + pct(set.target || 0.5) + ' margin. '),
-          'Options: charge the price shown, add a special-order fee, combine it with other books from the same publisher to reach a better discount, or let the owner take a thinner margin this time.',
+          ...(isMgr()
+            ? [
+                h('b', null, 'No source reaches the ' + pct(set.target || 0.5) + ' margin. '),
+                'Options: charge the price shown, add a special-order fee, combine it with other books from the same publisher to reach a better discount, or let the owner take a thinner margin this time.',
+              ]
+            : [h('b', null, 'Every way costs the store a lot. '), 'Say the price shown. Not sure? Ask the owner.']),
         ),
       );
     const choice = (d.choice && opts.find(o => o.id === d.choice)) || r.pick;
@@ -5694,7 +5718,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                   r.fastest.t +
                   ', about ' +
                   A.fmtDate(r.fastest.at) +
-                  (r.fastest.margin != null ? ' (margin ' + pct(r.fastest.margin) + ')' : '') +
+                  (r.fastest.margin != null && isMgr() ? ' (margin ' + pct(r.fastest.margin) + ')' : '') +
                   '. Offer both if speed matters to them.',
               )
             : null,
@@ -6462,7 +6486,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   if (A.addScreenTips)
     A.addScreenTips({
       wantbook:
-        'Ask when they need it first. Then type, paste or photograph what they asked for, pick the edition, and offer the fastest or the best-margin way. They say yes: it goes to the owner. They say no: tap why.',
+        'Ask when they need it first. Then type, paste or photograph what they asked for, pick the edition, and offer the fastest way or the one best for the store. They say yes: it goes to the owner. They say no: tap why.',
     });
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
