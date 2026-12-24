@@ -265,13 +265,14 @@
     const nextCard = () => window.SSJune ? SSJune.home() : window.SSRamp ? SSRamp.card() : null;
     const jot = () => A.quickJot ? A.quickJot() : null;
     const add = el => { if (el) v.append(el); };
+    // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
+    add(A.handoffCard ? A.handoffCard() : null);
     let mc = null;
     const starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
     else if (nx && nx.kind !== 'clear'){ add(nextCard()); add(jot()); }
     else add(jot());
     const below = starting ? null : A.myClock ? A.myClock() : null; if (below) mc = below;
-    const ho = A.handoffCard ? A.handoffCard() : null; if (ho) v.append(ho); // the last shift's note
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     if (below) v.append(below); // clock out and breaks, under the main thing
     const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);

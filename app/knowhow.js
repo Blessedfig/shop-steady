@@ -194,7 +194,7 @@
     const out = h('div',{class:'grid','aria-live':'polite'});
     const ask = () => { const t = q.value.trim(); if (!t) return; const hits = search(t);
       out.replaceChildren(...(hits.length ? hits.map(x => h('a',{class:'item knowhit',href:'#/know/'+x.id}, h('b',null,x.t), h('span',{class:'small muted'}, cut((x.steps || []).join(' '), 120)), placeName(x.where) ? h('span',{class:'small'},'📍 '+placeName(x.where)) : null))
-        : [h('div',{class:'msg'}, 'That one isn\'t written down yet. ', h('button',{class:'btn sm',type:'button',onclick:() => { A.knowAsk(t); out.replaceChildren(h('p',{class:'msg'},'Sent. The owner sees it on Teach your store, and the answer lands here.')); }},'Ask the owner to add it')), (A.readyAnswers && A.readyAnswers(t)) || ''])); }; // round 31 (zv157): readyAnswers gives null when nothing fits
+        : [h('div',{class:'msg'}, 'That one isn\'t written down yet. ', h('button',{class:'btn sm',type:'button',onclick:() => { A.knowAsk(t); out.replaceChildren(h('p',{class:'msg'},'Sent. The owner and managers see it under Asked of you on Today, and the answer lands here.')); }},'Ask the owner to add it')), (A.readyAnswers && A.readyAnswers(t)) || ''])); }; // round 31 (zv157): readyAnswers gives null when nothing fits
     v.append(h('form',{class:'card grid',onsubmit:e => { e.preventDefault(); ask(); }}, h('label',{class:'f'},'Ask how we do something', h('div',{class:'row'}, q, h('button',{class:'btn',type:'submit'},'Ask'), mic(q))), out));
     // Nothing yet (Christian, Dec 9 2026): one clear way in for the owner, talking first; plain words for everyone else.
     if (!r.length){
@@ -472,8 +472,51 @@
     return h('section',{class:'card grid hbsec'}, h('h2',null, h('span',{'aria-hidden':'true'},'🏪 '),'How we do it here'),
       ...WHEN.map(([w, t]) => { const xs = r.filter(x => x.when === w); return xs.length ? h('div',null, h('h3',null,t), h('ul',{class:'hblist'}, xs.map(x => h('li',null, h('a',{href:'#/know/'+x.id}, x.t), placeName(x.where) ? ' · '+placeName(x.where) : '')))) : null; })); };
 
-  // Owner's Today: one question, when there's something to ask (a staff question always shows).
-  A.ownerHooks.push(v => { if (!isMgr() || !A.viewOn('teach')) return; const x = nextUp(); if (!x) return;
+  // ---------- Asked of you (wave 1: zv259; council r119 items 2 and 11) ----------
+  // "I need the owner" said "the owner sees it on their list", but the list was one question at a time inside Teach
+  // your store, folded under More for the owner and nowhere for a manager. Now one card on Today for managers and the
+  // owner lists every open question (not their own), with Reply (the words go back under My questions) and Done.
+  // An ask: {id, site, q, by, at, done?, reply?, repliedBy?, repliedAt?}; done = 'reply' | 'closed' | 'dismissed' | a how-to id.
+  const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && a.by !== me());
+  A.askedOpen = () => (isMgr() ? openAsks() : []);
+  const urgentQ = a => /^TODAY: /.test(a.q);
+  function askRow(a){
+    const box = h('textarea',{rows:'2',maxlength:'600','aria-label':'Your reply to '+(a.by || 'them'),placeholder:'e.g. Yes, up to 20% off a bent cover. Write it on the receipt.'});
+    const form = h('form',{class:'grid askreply',hidden:true,onsubmit:e => { e.preventDefault(); const t = box.value.trim(); if (!t) return box.focus();
+      Object.assign(a, {reply:t.slice(0, 600), repliedBy:me(), repliedAt:now(), done:'reply'}); A.save(); toast('Sent. '+(a.by || 'They').replace(' (sample)','')+' sees your reply under My questions on I need the owner.'); A.route(); }},
+      box, h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Send reply'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { form.hidden = true; }},'Cancel')));
+    return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
+      h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)),
+      h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
+          A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
+        A.viewOn('teach') ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
+      form);
+  }
+  function askedCard(all){
+    const l = openAsks(); if (!l.length && !all) return null;
+    l.sort((x, y) => urgentQ(y) - urgentQ(x));
+    const shown = all ? l : l.slice(0, 3);
+    return h('section',{class:'card askedcard','aria-label':'Asked of you'},
+      h('h2',null, '✋ Asked of you ('+l.length+')'),
+      l.length ? h('p',{class:'small muted'}, 'Sent with I need the owner. Reply and it goes back to them; Done when it\'s handled.') : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
+      h('ul',{class:'asklist'}, shown.map(askRow)),
+      !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
+  }
+  A.askedCard = () => (isMgr() ? askedCard(false) : null);
+  function askedView(v){
+    v.append(head('Today', 'Asked of you', 'Questions the team sent with I need the owner. Reply, or mark them done.'));
+    if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }
+    v.append(askedCard(true));
+    const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);
+    if (past.length) v.append(h('section',{class:'card','aria-label':'Answered'}, h('h2',null,'Answered lately'),
+      h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h('span',null, a.q.replace(/^TODAY: /,'')),
+        h('span',{class:'small'}, a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
+  }
+
+  // Owner's Today: one training question (staff questions are on Asked of you, above).
+  A.ownerHooks.push(v => { if (!isMgr() || !A.viewOn('teach')) return; const x = nextUp(); if (!x || x.kind === 'ask') return;
     const k = 'shop-steady-teach-'+A.isoDay(new Date()); if (x.kind !== 'ask' && localStorage.getItem(k)) return;
     v.append(h('div',{class:'card'}, h('h2',null, x.kind === 'ask' ? '🙋 Your team asked something' : '🏪 One question for your training'),
       h('p',{class:'small'}, x.kind === 'ask' ? '“'+x.a.q+'”' : x.kind === 'why' ? 'Why do you "'+x.x.t+'" the way you do?' : x.s[3]),
@@ -491,6 +534,7 @@
 
   const help = {knowhow:'This store\'s own way of doing things. Ask a question at the top, or tap one to learn it: read it, pass the quick check, do it with help, then a manager signs you off.',
     teach:'Answer one question at a time, by typing or talking. Each answer becomes a lesson for your team. Start with the day-one jobs.',
+    asked:'Every question the team sent with I need the owner. Reply and they see your words under My questions; Done closes it.',
     capture:'One question per screen. Only the steps are needed; skip anything else and come back later.',
     dump:'Paste or say today\'s work, one thing per line. Each becomes a draft, and the app asks why later.',
     know:'Read it, pass the quick check, do it once with help, then a manager signs you off.'};
@@ -498,6 +542,7 @@
 
   A.register({id:'knowhow', name:'Teach your store', what:'The owner\'s know-how, captured one question at a time (type, talk or a quick list of the day\'s work), becomes lessons with a quick check, hands-on sign-offs, a "where" in the store, and answers June gives the team.', tiers:['staff','lead','manager','owner'],
     views:{knowhow:{t:'How we do it here', ic:'🏪', render:list, area:'people', group:'Training and files'}, know:{t:'How we do it here', ic:'🏪', render:lesson, hidden:true},
+      asked:{t:'Asked of you', ic:'✋', render:askedView, hidden:true, min:'manager', area:'home'},
       teach:{t:'Teach your store', ic:'🧑‍🏫', render:teach, min:'manager', area:'people', group:'Training and files'},
       capture:{t:'Teach your store', ic:'🧑‍🏫', render:capture, hidden:true, min:'manager'}, dump:{t:'Today\'s work, as a list', ic:'📝', render:dump, hidden:true, min:'manager'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('knowhow')) t.modules.push('knowhow'); });
