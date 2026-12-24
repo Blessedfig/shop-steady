@@ -29,3 +29,4 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 24 (wave 9)
 - Tax year > Sales by month: the "Other costs" column is now three boxes you can type in, Rent, Payroll and Other bills; bills in Expenses still show under each box as "In Expenses: $X".
+- Store tablet: the "Switch" button at the top (next to your name) now reads "Lock / switch person". Same place, same job.

@@ -98,7 +98,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 4. the owner tapped in: how it locks, and a fresh open locks ----------
   await go('#/kiosk', 900);
-  ok(/lock again when you tap Done or Switch, after 5 minutes with no tap, or when the app is closed/.test(await main()), 'the owner is told how the tablet locks');
+  ok(/lock again when you tap Done or Lock \/ switch person, after 5 minutes with no tap, or when the app is closed/.test(await main()), 'the owner is told how the tablet locks');
   await shot('tablet-w8-lockhow');
   await page.reload(); await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   ok(await page.evaluate(() => !!SSApp.whoNow()), 'a reload (same session) keeps the owner tapped in');

@@ -108,6 +108,9 @@
       const lvl = keep(h('select',{'aria-label':'Their level','data-k':'lvl'}, ['staff','lead','manager'].map(t => h('option',{value:t,selected:t === helper.lvl}, A.tierName(t)))));
       const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Their PIN, 4 to 6 digits'});
       const u16 = keep(h('input',{type:'checkbox','data-k':'u16',checked:!!helper.u16})); // wave 8 (zv322 #5)
+      const teen = keep(h('input',{type:'checkbox','data-k':'teen',checked:!!helper.teen})); // wave 9 (zv330 #2)
+      u16.addEventListener('change', () => { if (u16.checked){ teen.checked = false; helper.teen = false; } });
+      teen.addEventListener('change', () => { if (teen.checked){ u16.checked = false; helper.u16 = false; } });
       const em = keep(h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional','data-k':'em',value:helper.em || ''}));
       const pay = keep(h('input',{type:'number',min:'0',step:'0.25',inputmode:'decimal',placeholder:'15.00','aria-label':'Their hourly pay in dollars, optional','data-k':'pay',value:helper.pay || ''}));
       const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
@@ -115,13 +118,14 @@
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
         h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl),
         h('label',{class:'checkrow'}, u16, 'Under 16 (the schedule keeps to the hour limits for young workers)'),
+        h('label',{class:'checkrow'}, teen, '16 or 17 (we note it; check your state\'s rules for that age)'),
         h('label',{class:'f'},'Their PIN (they can change it later)', pin),
         h('label',{class:'f'},'Their email, if they\'ll use their own phone', em),
         h('label',{class:'f'},'Hourly pay in $ (optional)', pay),
         h('p',{class:'small muted'},'Only you and managers see pay. More people and sign-ins are under People › Team whenever you\'re ready.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
           const rate = pay.value.trim() === '' ? 0 : +pay.value; if (!(rate >= 0)){ e.target.disabled = false; return toast('Type the pay as a number, like 15.50, or leave it empty.'); }
-          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true, under16:u16.checked}); e.target.disabled = false;
+          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true, under16:u16.checked, teen:teen.checked}); e.target.disabled = false;
           if (r !== 'ok') return toast(r); Object.keys(helper).forEach(k => delete helper[k]); const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
           if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, () => go(3))); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
     }
