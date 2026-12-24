@@ -101,9 +101,21 @@
       put(KEY, Object.assign(prefs(), {push:kinds})); toast('Phone alerts are on, even with the app closed.'); A.route();
     } catch(e){ console.error(e); toast('Could not turn on phone alerts yet. The store\'s setup may not be finished (Settings > Finish setup).'); }
   }
+  // This device stops getting phone alerts: its row is deleted while the sign-in still works, and the browser drops the
+  // address, so even a row that could not be deleted leads nowhere (push-send removes those). Also run at sign-out, so
+  // the next person's phone, or a device that left the team, never shows the store's alerts. Never waits long.
+  A.pushStop = async () => {
+    const wait = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]);
+    try {
+      const reg = 'serviceWorker' in navigator && await wait(navigator.serviceWorker.getRegistration(), 2000);
+      const sub = reg && reg.pushManager && await wait(reg.pushManager.getSubscription(), 2000);
+      if (sub){ try { await wait(A.sb.from('push_subs').delete().eq('endpoint', sub.endpoint), 4000); } catch(e){ console.error(e); }
+        await wait(sub.unsubscribe(), 4000); }
+    } catch(e){ console.error(e); }
+    if (localStorage.getItem(KEY)) put(KEY, Object.assign(prefs(), {push:null}));
+  };
   async function pushOff(){
-    try { const sub = await pushSub(); if (sub){ await A.sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); } } catch(e){ console.error(e); }
-    put(KEY, Object.assign(prefs(), {push:null})); toast('Phone alerts off on this device'); A.route();
+    await A.pushStop(); toast('Phone alerts off on this device'); A.route();
   }
   function pushCard(lv){
     const mine = PUSH_KINDS.filter(([, , who]) => who.includes(lv)); if (!mine.length) return null;

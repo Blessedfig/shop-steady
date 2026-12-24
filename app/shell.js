@@ -118,6 +118,9 @@
     c.append(t);
     if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
   }
+  // Every name kept in this browser for this store. Object.keys(localStorage) only works in the home store: in any other
+  // store the storage is a wrapper (stores.js) and its keys are method names, so clean-ups quietly did nothing.
+  const storeKeys = st => { st = st || localStorage; const out = []; for (let i = 0; i < st.length; i++) out.push(st.key(i)); return out; };
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();
     document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && Date.now() - +t.dataset.at > 1500) t.remove(); }); });
@@ -248,9 +251,14 @@
   // Signed in, "View as" offers only your own level and below (the database says which level you have).
   // Wave 6 (zv296, council r124 A1): on the shared tablet the person tapped in with their PIN acts with their own level,
   // never the login's (a manager tapped in on the owner's login could make themselves Owner and saw the owner's to-dos).
-  const tapTier = () => { if (!sharedTablet()) return null; const kw = whoNow(); if (!kw) return null;
-    const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-    return p && RANK[p.tier] ? p.tier : 'staff'; };
+  const tapTier = () => { if (!sharedTablet()) return null; const kw = whoNow(); return kw ? levelOf(kw) : null; };
+  // The level of the person who typed their PIN. The Team list says it, but that list is a shared record a Front desk
+  // login can write to, so when the database can say too (kw.lvl, from check_pin_level) it is never more than that.
+  // Asked and the database knows of no level for them: manager and owner screens stay shut. Never asked (an older
+  // database, the demo): the Team list alone, as before.
+  const levelOf = kw => { const p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => kw.id ? x.id === kw.id : x.n === kw.n), t = p && RANK[p.tier] ? p.tier : 'staff';
+    if (!kw || kw.lvl === undefined) return t;
+    return rankTier(Math.min(RANK[t], RANK[kw.lvl] || RANK.lead)); };
   let loginRole; // the login's level from the database (sync.js); SSApp.myRole reads lower while someone lower is tapped in
   const roleNow = () => { const t = tapTier(); return t && loginRole && (RANK[t] || 1) < (RANK[loginRole] || 1) ? t : loginRole; };
   const myRank = () => { const t = tapTier(), r = window.SSApp && window.SSApp.myRole ? (RANK[window.SSApp.myRole] || 1) : 4; return t ? Math.min(r, RANK[t] || 1) : r; };
@@ -453,11 +461,15 @@
   // Store mode: the manager or owner who tapped in with their PIN, while it is still open (no lock since the last tap).
   function storeOpenFor(){ const kw = whoNow(); if (!kw) return null;
     const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-    return p && (p.tier === 'manager' || p.tier === 'owner') ? p : null; }
+    return p && RANK[levelOf(kw)] >= RANK.manager ? p : null; }
+  // May the person here change the login this device is signed in with (its password, its two-step code)? On the store
+  // tablet only someone tapped in at the login's own level or above: a clerk, or a manager on the owner's login, may not.
+  function loginIsMine(){ if (!sharedTablet()) return true; const A = window.SSApp, kw = whoNow(); if (!kw || !storeOpenFor()) return false;
+    return RANK[levelOf(kw)] >= (RANK[(A.mfa && A.mfa.listed_role) || loginRole] || 1); }
   // The level of the person at this device. On a shared tablet the login may be the owner's while a clerk is tapped in, so
   // a screen everyone can open, but that shows more to a manager, asks this and not the login. Nobody tapped in = staff.
   function tierHere(){ if (!sharedTablet()) return S.tier;
-    const kw = whoNow(), p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id), t = (p && p.tier) || 'staff';
+    const kw = whoNow(), t = kw ? levelOf(kw) : 'staff';
     return (RANK[t] || 1) < (RANK[S.tier] || 1) ? t : S.tier; }
   function storeLocked(v){
     if (!sharedTablet() || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
@@ -467,7 +479,9 @@
     if ((v === 'home' || (window.SSAreas && SSAreas.AREAS.some(a => a.id === v))) && S.tier !== 'staff') return true;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
     // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
-    return !(ok && v !== 'money');
+    // Sign-in safety and Connect your AI are open to every level on your own phone, but on the shared tablet they act on
+    // whoever's login it is signed in with, so they wait for a manager's or the owner's PIN too.
+    return !(ok && !['money', 'safety', 'connectai'].includes(v));
   }
   // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; the lock time with no tap,
   // a new PIN, Done or Switch closes it, and the screen goes back to "Who's working?".
@@ -575,8 +589,10 @@
       h('button',{class:'linkbtn whoswitch',type:'button','aria-label':'Switch person',onclick:lockNow},'Switch')));
     // Wave 6: a clerk tapped in gets the lock card (with the way to a manager's PIN), not "not on for your level".
     if (blocked ? wn && storeLocked(blocked) : storeLocked(current)){ view.append(h('div',{class:'card soft',role:'note'}, h('h2',null,'🔒 A manager opens this one'),
-        h('p',null,'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
-        h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'))); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
+        h('p',null, current === 'safety' || current === 'connectai' ? 'This tablet is the store tablet, so screens about its sign-in open only after a manager or the owner taps in with their PIN. For your own login, use your own phone.' : 'This tablet is the store tablet, so money, pay and team screens open only after a manager or the owner taps in with their PIN.'),
+        h('a',{class:'btn',href:'#/kiosk'},'Tap in with a PIN'),
+        // Marked as shared by mistake (not store mode): the way out stays here, behind a manager's PIN (shifts.js pinOff)
+        current === 'safety' && !kioskDev() && A.pinOff ? h('button',{class:'btn ghost sm sharedoff',type:'button',onclick:() => A.pinOff()}, 'Stop asking for a PIN on this device') : null)); main.append(view); lastHash = location.hash; window.scrollTo(0,0); return; }
     let drawn = null; if (blocked) cantOpen(view, blocked); else drawn = (R[current] || R.home)(view);
     // "?" explain-this on every title, and (guided mode) a first-time tip (ramp.js)
     if (!blocked && window.SSRamp && window.SSRamp.decorate) try { window.SSRamp.decorate(view, current); } catch(e){ console.error(e); }
@@ -898,7 +914,7 @@
   const me = () => (whoNow() || {}).n || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeLink, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeKeys, storeLink, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
   // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.
@@ -906,7 +922,8 @@
   Object.defineProperty(window.SSApp, 'loginRole', {get:() => loginRole, enumerable:true, configurable:true});
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
-  function gate(msg, err){ $('app').hidden = true; $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
+  function gate(msg, err){ $('app').hidden = true; if (!user) $('main').textContent = ''; // the last screen doesn't stay behind the sign-in
+    $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
   // The second step of two-step sign-in: only the code form shows until it is done (see safety.js).
   function mfaStep(on){ ['pwForm','codeForm'].forEach(id => { if ($(id)) $(id).hidden = on || (id === 'codeForm'); });
     const soft = $('sendBtn') && $('sendBtn').closest('.card'); if (soft) soft.hidden = on;
@@ -959,35 +976,69 @@
     } catch(err){ gate(/invalid|expired|code/i.test(err.message||'') ? 'That code did not match. Codes change every 30 seconds: type the one showing now.' : 'Could not check the code. Try again in a moment.', true); $('mfaCode').select(); }
   });
   $('mfaCancel').addEventListener('click', () => { mfaStep(false); sb.auth.signOut(); });
-  // Sign out: send anything not saved yet, then wipe this device's copy of the store (sync.js forget) so the next
-  // person on this phone or tablet, or whoever finds a lost one, can't read it. If changes can't be sent (offline),
-  // ask first: keeping the copy means they go out at the next sign-in.
-  $('signOut').addEventListener('click', async () => {
+  // Sign out: send anything not saved yet, then take this device's copy of the store off (sync.js wipe) so the next
+  // person on this phone or tablet can't read it. If changes can't be sent (offline), ask first: only those changes are
+  // kept aside, and they go out when the same person signs in here again. One way out for every sign-out button.
+  async function signOutHere(){
     const sy = window.SSApp.sync;
     if (sy && sy.flush){
       const left = await sy.flush();
-      if (left && !confirm(left+' change'+(left === 1 ? ' has' : 's have')+' not reached the shared copy yet (no connection?).\n\nOK: sign out and keep them on this device until you sign in again.\nCancel: stay signed in and try again when you\'re online.')) return;
-      if (!left){ try { await sy.forget(); sy.clearWho(); } catch(e){} }
+      if (left && !confirm(left+' change'+(left === 1 ? ' has' : 's have')+' not reached the shared copy yet (no connection?).\n\nOK: sign out and keep them on this device until you sign in again.\nCancel: stay signed in and try again when you\'re online.')) return false;
     }
-    // council r93: half-typed customer requests (names, phones) don't stay on a shared device after sign-out
-    try { Object.keys(localStorage).filter(k => k.startsWith('ss-jot-page-')).forEach(k => localStorage.removeItem(k)); } catch(e){}
-    sb.auth.signOut();
-  });
-  $('pwChange').addEventListener('click', () => { if (window.SSPw && user) SSPw.change(sb, user); });
+    if (window.SSApp.pushStop) await window.SSApp.pushStop(); // no more phone alerts on this device (notify.js)
+    if (sy && sy.wipe) try { await sy.wipe(); } catch(e){ console.error(e); }
+    await dropSignIn(); return true;
+  }
+  // With no internet Supabase keeps the sign-in and only reports an error: take it off this device ourselves.
+  async function dropSignIn(){
+    try { await sb.auth.signOut(); } catch(e){}
+    if (keptSignIn()){ try { await sb.auth.signOut({scope:'local'}); } catch(e){}
+      if (keptSignIn()){ storeKeys().filter(k => SIGNIN.test(k)).forEach(k => localStorage.removeItem(k)); location.reload(); } }
+  }
+  // The sign-in Supabase keeps in this browser. Still there with no session to use = it ran out and only needs the
+  // internet to renew, so the person is still signed in here as far as this device knows.
+  const SIGNIN = /^sb-.+-auth-token$/;
+  const keptSignIn = () => { try { return storeKeys().some(k => SIGNIN.test(k) && /refresh_token/.test(localStorage.getItem(k) || '')); } catch(e){ return true; } };
+  window.SSApp.signOutHere = signOutHere;
+  $('signOut').addEventListener('click', signOutHere);
+  // The server said this person is off the team (sync.js removedNow): the copy comes off, unsent changes with it.
+  const OFF_TEAM = 'This login is no longer on the store\'s team, so the store\'s records were taken off this device. Think that\'s a mistake? Ask the owner.';
+  let offMsg = '';
+  window.SSApp.removed = async () => { offMsg = OFF_TEAM; user = null;
+    if (window.SSApp.pushStop) await window.SSApp.pushStop();
+    try { await window.SSApp.sync.wipe({drop:true}); } catch(e){ console.error(e); }
+    gate(offMsg, true); await dropSignIn(); };
+  $('pwChange').addEventListener('click', () => { if (!loginIsMine()) return toast('This is the store tablet. Change your own password on your own phone.'); if (window.SSPw && user) SSPw.change(sb, user); });
   async function onSession(session){
+    const sy = window.SSApp.sync, here = localStorage.getItem('shop-steady-who');
     if (!session){
-      // signed out some other way (timed out, or 'sign out other devices' from another phone): wipe the copy if nothing is waiting to send
-      const sy = window.SSApp.sync;
-      if (user && sy && sy.waiting && !sy.waiting()) try { await sy.forget(); sy.clearWho(); } catch(e){}
-      user = null; mfaStep(false); gate(''); return; }
+      mfaStep(false);
+      // The sign-in ran out while there was no internet (or the server was down): it renews by itself, so keep everything.
+      if (here && keptSignIn()){ if (!user) gate('Can\'t reach the server right now, so your sign-in could not be renewed. The app opens by itself once you\'re back online. Everything on this device is kept.'); return; }
+      // Signed out: here, by the 12-hour limit, or from another phone ("Sign out other devices"). The copy comes off;
+      // changes that were never sent are kept aside for the same person (sync.js wipe).
+      user = null; gate(offMsg || '', !!offMsg);
+      if (here && sy && sy.wipe){ if (window.SSApp.pushStop) await window.SSApp.pushStop(); try { await sy.wipe(); } catch(e){ console.error(e); } }
+      return; }
     if (user && user.id === session.user.id) return;
-    const r = await sb.rpc('is_desk_member');
-    // No connection (a reload on bad wifi): the same person who used this device last opens their copy and works
-    // offline; it syncs once the connection is back. Signing them out here used to lock them out until the wifi came back.
-    const net = r.error && (navigator.onLine === false || /fetch|network|load failed|timed? ?out/i.test(r.error.message || ''));
-    const sy = window.SSApp.sync, mine = sy && sy.tag && localStorage.getItem('shop-steady-who') === sy.tag(session.user.email);
-    if (net && !mine){ gate('No connection right now. Sign-in needs the internet the first time on this device; try again when you\'re back online.', true); return; }
-    if (!net && (r.error || !r.data)){ gate(r.error ? 'Could not check access. Try reloading.' : 'This email is not on the staff list yet. Ask the owner to add you.', true); await sb.auth.signOut(); return; }
+    // Supabase says "signed in" twice at every start. Opening twice side by side mixed up unsent changes being put back.
+    if (opening === session.user.id) return; opening = session.user.id;
+    try { await openFor(session, sy, here); } finally { opening = null; }
+  }
+  let opening = null;
+  async function openFor(session, sy, here){
+    let r; try { r = await sb.rpc('is_desk_member'); } catch(e){ r = {error:e}; }
+    const mine = !!here && !!sy && !!sy.tag && here === sy.tag(session.user.email);
+    // Off the team: only a clear "no" counts. What this person left on this device goes with them.
+    if (!r.error && r.data === false){
+      if (mine) return window.SSApp.removed();
+      if (sy && sy.dropAside) sy.dropAside(session.user.email);
+      offMsg = 'This email is not on the staff list yet. Ask the owner to add you.'; gate(offMsg, true); await sb.auth.signOut(); return; }
+    // No connection (a reload on bad wifi) or a server problem: the same person who used this device last opens their copy
+    // and works offline; it syncs once the connection is back. Signing them out here used to lock them out until then.
+    if ((r.error || !r.data) && !mine){
+      const net = navigator.onLine === false || (r.error && /fetch|network|load failed|timed? ?out/i.test(r.error.message || ''));
+      gate(net ? 'No connection right now. Sign-in needs the internet the first time on this device; try again when you\'re back online.' : 'Could not check access. Try reloading in a minute.', true); return; }
     // Two-step sign-in: a login with an authenticator app set up types its code before the app opens.
     try { const {data:al} = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (al && al.nextLevel === 'aal2' && al.currentLevel !== 'aal2'){ gate(''); mfaStep(true); return; } } catch(e){}
@@ -996,7 +1047,9 @@
     if (location.hash && /access_token|error/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search+'#/home');
     window.SSApp.myEmail = (user.email || '').toLowerCase();
     $('whoEmail').textContent = user.email || ''; $('gate').hidden = true; $('app').hidden = false;
+    offMsg = '';
     if (window.SSApp.sync) try { await window.SSApp.sync.start(sb); } catch(e){ console.error(e); }
+    if (!user) return; // taken off the team while loading
     fillSwitchers(); route();
     // No pop-up over the first screen: the password ask waits as one quiet line on Today (A.pwLine).
     if (window.SSPw) SSPw.afterSignIn(sb, user, how, {nudge:(open, later) => { window.SSApp.pwNudge = {open, later}; if (!location.hash || /^#\/home\b/.test(location.hash)) route(); }});

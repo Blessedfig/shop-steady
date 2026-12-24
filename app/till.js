@@ -154,7 +154,7 @@
   const oldDrafts = new Set();
   const markDrafts = () => {
     try {
-      Object.keys(localStorage)
+      A.storeKeys()
         .filter(k => k.startsWith('ss-till-'))
         .forEach(k => oldDrafts.add(k));
     } catch (e) {}
@@ -213,8 +213,7 @@
   const actor = () => {
     const k = tapped();
     if (k) {
-      const p = teamHere().find(x => x.n === k.n);
-      return { n: k.n, tier: p ? p.tier : 'staff' };
+      return { n: k.n, tier: A.levelOf(k) };
     }
     return { n: A.me(), tier: S().tier };
   };
