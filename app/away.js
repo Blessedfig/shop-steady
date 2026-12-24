@@ -128,6 +128,11 @@
     return card;
   }
 
+  // Wave 6 (zv300 #6): the finished drawer count a logged cash refund went into (counted out later the same day), if any
+  const countedIn = x => { if (x.sit !== 'refund' || x.paid !== 'cash' || x.how !== 'full' || !x.ok) return null;
+    const ss = ((((S().till || {}).sites || {})[S().site]) || {}).sessions || [];
+    return ss.find(o => o.closeAt && o.closeAt > x.at && new Date(o.closeAt).toDateString() === new Date(x.at).toDateString() && (o.closingIn || !o.inAt || o.inAt <= x.at)) || null; };
+
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
     const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
@@ -143,10 +148,11 @@
       const out = h('div'), rh = {};
       // Round 19 (zv108, zv110, council r24): the over-limit result was wiped by the next redraw a few seconds later, so
       // "Send to the owner" vanished. The result is drawn from the saved entry, every time, until it's sent or undone.
-      const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '';
-        const undo = h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
+      const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '', cin = countedIn(entry);
+        // Wave 6 (zv300 #6): once a cash refund is in a finished drawer count, Undo would make that count wrong
+        const undo = cin ? h('span',{class:'small muted refundcounted'}, 'In the drawer count of '+hm(cin.closeAt)+', so it can\'t be undone here. A manager can correct the count on Drawer counts.') : h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
         if (key === 'refund' && entry.how === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
-        if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
+        if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? (cin || !(A.afterCountOut && A.afterCountOut()) ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it in cash. The drawer is already counted out today, so this refund is not in that count: tell the manager. ') : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           // council r92: a "yes" to a discount says how to put it on the register, with the number she typed
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
           return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), 'It\'s written down for the owner to see. Nobody needs to call anyone. ', reg, undo)); }
@@ -165,7 +171,7 @@
           // Round 36 (zv178, council r77): the guard lived in memory, so after a reload the same $20 went on the list twice.
           // It now reads the saved list: same situation, person and amount, same note (or, with no note, same answer), 10 minutes.
           const nt = note.value.trim(), prev = HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)));
-          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L, lim:L, how:rh.v || null, paid:rh.paid || null}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); };
+          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L, lim:L, how:rh.v || null, paid:rh.paid || null}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (entry.how !== 'elsewhere'){ amt.value = ''; note.value = ''; } }; // zv300 #5: the next case starts empty
           if (prev){ lastRes[id] = prev.id; showRes(prev);
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
@@ -371,7 +377,7 @@
           h('span',{class:'chip'+(x.undone ? ' grey' : x.ok === false ? ' amber' : '')}, x.undone ? 'Taken back' : x.ok === false ? (x.sent ? 'Not given · asked the owner ✓' : 'Not given · over the limit') : x.seen ? 'Owner saw it' : x.asked ? 'Asked the owner' : 'Written down'),
           !x.undone && pick === x.sit && lastRes[x.sit] === x.id ? h('span',{class:'small muted'},' · shown above') : null,
           !x.undone && x.ok === false && !x.sent && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { lastRes[x.sit] = x.id; pick = x.sit; jump = true; A.route(); }},' Send to the owner') : null,
-          !x.undone && x.amt && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo '+fmtLim(st[4], x.amt)+' ('+new Date(x.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+')', h('span',{class:'sr'},' '+(st[2] || x.sit))) : null); })),
+          !x.undone && x.amt && !(pick === x.sit && lastRes[x.sit] === x.id) ? countedIn(x) ? h('span',{class:'small muted'},' · in the drawer count') : h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo '+fmtLim(st[4], x.amt)+' ('+new Date(x.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+')', h('span',{class:'sr'},' '+(st[2] || x.sit))) : null); })),
       h('p',{class:'small muted'},'The owner sees these too.')));
     if (isMgr()) ownerPart(v);
   }

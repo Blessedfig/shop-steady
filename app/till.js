@@ -241,6 +241,25 @@
   // uses the team name ("Kayla"), so Home missed a count-out and Clock out missed an open drawer. On the signed-in
   // person's own clock (self), the login's name counts as theirs too.
   const isWho = (w, n, self) => !!w && (w === n || (!!self && w === A.me()));
+  // Wave 6 (zv302, council A7): one name per person on Drawer counts. A login name ("Max Ruiz") becomes the team name
+  // ("Max"): the signed-in person's own team name, or the one team member with that first name.
+  const oneName = n => {
+    const t = teamHere();
+    if (!n || t.some(p => p.n === n)) return n;
+    const m = n === A.me() && window.SSShifts && SSShifts.meName ? SSShifts.meName() : '';
+    if (m && t.some(p => p.n === m)) return m;
+    const f = t.filter(p => first(p.n) === first(n));
+    return f.length === 1 ? f[0].n : n;
+  };
+  // who clocked in on a day (team names): a late count or a reason belongs to them, not to whoever typed it
+  const workedOn = d => [
+    ...new Set(
+      (((S().shifts || {}).punches || {})[S().site] || [])
+        .filter(p => p.in && A.isoDay(new Date(p.in)) === d)
+        .map(p => oneName(p.who)),
+    ),
+  ];
+  const dayOwners = (d, by) => (workedOn(d).length ? workedOn(d) : [oneName(by)]);
   // Over or short at count-out: what to do, right where it shows (bot playtest round 2: "the screen that told me didn't
   // tell me what to do"), and a note the manager sees.
   // Round 20 (zv113, zv108, council r31): Day 5's "share today's numbers" had nowhere to go. Right after count-out the
@@ -1420,10 +1439,9 @@
             }
             if (!typed.has(sales) && sales.value.trim() === '' && document.activeElement !== sales)
               sales.value = String(posCash);
-            if (!typed.has(refunds) && (refunds.value.trim() === '' || amt(refunds) === 0 || crFilled)) {
-              refunds.value = '0';
-              outCard.querySelectorAll('.crfill').forEach(p => p.remove());
-            }
+            // Wave 6 (zv300, council A6): Shopify's figure only nets refunds on the orders in this window. A return is
+            // almost always for an older sale, so a cash refund logged in Need a decision? stays in its own box.
+            if (!typed.has(refunds) && !crFilled && refunds.value.trim() === '') refunds.value = '0';
             const mine = !isNaN(amt(sales)) && Math.abs(amt(sales) - posCash) > 0.009;
             fromPos.textContent =
               (sales.value.trim() === ''
@@ -1439,7 +1457,7 @@
               ' order' +
               (x.orders === 1 ? '' : 's') +
               (o.closingIn ? ' today' : ' since ' + A.fmtTime(o.inAt)) +
-              ', after change and cash refunds. Check it matches the register, then count.' +
+              ', after change. Refunds for older sales are not in it. Check it matches the register, then count.' +
               (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000
                 ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)'
                 : '');
@@ -1582,7 +1600,7 @@
       );
       // Wave 5 (zv289): a cash refund logged on Need a decision? had to be remembered at count-out. Cash refunds
       // logged since this drawer was counted in fill the box (still editable). Not with the app's own register (it
-      // fills both boxes), and a Shopify reading, already after cash refunds, puts it back to 0.
+      // fills both boxes). Wave 6 (zv300): a Shopify reading no longer puts it back to 0 (see till_cash above).
       const cr = own
         ? []
         : (((S().handbook || {})[S().site] || {}).awayLog || []).filter(
@@ -1604,7 +1622,7 @@
                 (cr.length > 1 ? 's' : '') +
                 ' logged in Need a decision? (' +
                 cr.map(x => money(x.amt) + ' at ' + A.fmtTime(x.at)).join(', ') +
-                '). Change it if the register says different.',
+                "). The register's cash sales leave out refunds for older sales, so they go here. Refunded a sale from this same shift? Take that one off.",
             ),
           );
       }
@@ -2375,6 +2393,33 @@
         h('a', { class: 'btn ghost sm', href: '#/till' }, 'Drawer: paid-out, drop or count out'),
       );
     if (o) return h('p', { class: 'small muted' }, o.who + ' has the cash drawer.');
+    // Wave 6 (zv304, council A10): after this person counted out today, no more "Count the drawer in first"
+    const mine = x => isWho(x, who, self) || (!!x && oneName(x) === oneName(who));
+    const done = st.sessions
+      .filter(x => x.closeAt && x.closeAt >= dayStart() && (mine(x.who) || mine(x.closedBy)))
+      .slice(-1)[0];
+    if (done)
+      return h(
+        'div',
+        { class: 'card tilldone' },
+        h('b', null, 'Drawer counted out ✓'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'At ' +
+            new Date(done.closeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
+            ': ' +
+            (Math.abs(done.diff || 0) < 0.005
+              ? 'balanced'
+              : money(Math.abs(done.diff)) + (done.diff > 0 ? ' over' : ' short')) +
+            (done.outNote ? ', note sent' : '') +
+            '. ' +
+            (done.toSafe > 0
+              ? money(done.toSafe) + ' to the safe, ' + money(done.left || 0) + ' stays in the drawer.'
+              : money(done.left || 0) + ' stays in the drawer.'),
+        ),
+        h('a', { class: 'btn ghost sm', href: '#/till' }, 'See the drawer'),
+      );
     return h(
       'div',
       { class: 'card' },
@@ -2508,6 +2553,20 @@
             },
             'No, ' + money(v) + ' is right',
           ),
+          // Wave 6 (zv301, council B16): the slip may be another one ($175.50 for $1,755): retype, never more guesses
+          h(
+            'button',
+            {
+              class: 'btn ghost sm oddretype',
+              type: 'button',
+              onclick: () => {
+                box.remove();
+                amt.value = '';
+                amt.focus();
+              },
+            },
+            'Let me retype',
+          ),
         ),
       );
     form.append(box);
@@ -2591,7 +2650,9 @@
           money(f.amt) +
           ' (' +
           f.why +
-          ') · added ' +
+          ')' +
+          (workedOn(f.d).length ? ' · worked by ' + workedOn(f.d).join(', ') : '') +
+          ' · added ' +
           A.fmtTime(f.at) +
           (f.want != null
             ? ' · should be ' +
@@ -2757,8 +2818,8 @@
       people = [
         ...new Set(
           all
-            .map(x => x.who)
-            .concat(lates.map(f => f.by))
+            .map(x => oneName(x.who))
+            .concat(lates.flatMap(f => dayOwners(f.d, f.by)))
             .concat(
               teamHere()
                 .filter(p => !p.left)
@@ -2769,8 +2830,8 @@
         .filter(Boolean)
         .sort(),
       who = A.param() && people.includes(A.param()) ? A.param() : '',
-      list = all.filter(x => !who || x.who === who).slice(0, 60),
-      lateList = lates.filter(f => !who || f.by === who);
+      list = all.filter(x => !who || oneName(x.who) === who).slice(0, 60),
+      lateList = lates.filter(f => !who || dayOwners(f.d, f.by).includes(who));
     const pick = h(
       'select',
       {
@@ -2822,7 +2883,7 @@
               'p',
               { class: 'muted' },
               who
-                ? 'No drawer counts by ' + who + ' yet.'
+                ? 'No drawer counts for ' + who + "'s shifts yet."
                 : // Wave 5 (zv291): "No drawer counted out yet" read as nothing ever counted; say what there is
                   (openSession()
                     ? 'No count-outs to list. ' + openSession().who + ' has the drawer counted in now. '
@@ -2831,7 +2892,7 @@
             ),
       ),
     );
-    const miss = missedCard();
+    const miss = missedCard(who);
     if (miss) v.append(miss);
     if (!who) v.append(weekCard());
     let day = '';
@@ -3120,12 +3181,12 @@
       ),
     );
   }
-  function missedCard() {
-    const list = missedCounts(),
+  function missedCard(who) {
+    const list = missedCounts().filter(x => !who || x.who.map(oneName).includes(who)),
       st = T(),
       // late counts sit in the list below with the shifts (wave 4); here only the reasons
       done = Object.keys(st.missFix || {})
-        .filter(d => fixesFor(d).some(f => f.kind !== 'late'))
+        .filter(d => fixesFor(d).some(f => f.kind !== 'late' && (!who || dayOwners(d, f.by).includes(who))))
         .sort()
         .reverse()
         .slice(0, 14);
