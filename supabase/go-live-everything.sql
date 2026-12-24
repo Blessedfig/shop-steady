@@ -6118,7 +6118,8 @@ alter table public.pay_links add column if not exists order_name text;
 alter table public.pay_links enable row level security;
 drop policy if exists pay_links_read on public.pay_links;
 create policy pay_links_read on public.pay_links for select to authenticated using (public.is_desk_member());
-revoke insert, update, delete on public.pay_links from anon, authenticated;
+revoke all on public.pay_links from anon, authenticated;
+grant select on public.pay_links to authenticated;
 
 -- ######################################################################
 -- okay.sql
