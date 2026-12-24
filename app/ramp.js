@@ -20,7 +20,7 @@
   // Done when a whole opening (or closing) list was ticked on one day, not one step (round 3: counting the drawer in
   // ticked "Open the store" before the store was opened).
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
-    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).length : 0;
+    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).filter(t => !SSShifts.stepOff(t)).length : 0;
     return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n)); };
   const lastExport = () => !!S().lastExport;
   const decided = () => (S().decisions || []).some(x => x.site === S().site);
@@ -243,7 +243,7 @@
     const on = k => A.VIEWS[k] && A.viewOn(k);
     const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
     return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),
-      h('ol',null, step(cash, 'Cash handling course', '#/cashtrain', 5), step(fd, 'Front desk basics', '#/course/frontdesk', 5),
+      h('ol',null, A.drawerOn() ? step(cash, 'Cash handling course', '#/cashtrain', 5) : null, step(fd, 'Front desk basics', '#/course/frontdesk', 5),
         h('li',null, 'Who to ask: '+(boss.length ? boss.join(' or ') : 'the owner')+'. ', on('needowner') ? h('a',{href:'#/needowner'},'I need the owner ›') : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { try { localStorage.setItem(FW(), new Date().toISOString()); } catch(e){} toast('Hidden. Training is under More on Home.'); A.route(); }},'Hide this'));
   }

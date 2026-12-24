@@ -130,7 +130,7 @@
   needs.push(() => { const n = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length; return n ? [{t:n+' item'+(n>1?'s':'')+' below the reorder point', href:'#/inventory', area:'stock'}] : []; });
   needs.push(() => { const n = (S().requests || []).filter(r => r.site === site() && r.status === 'open').length; return n ? [{t:n+' "we\'re out of" note'+(n>1?'s':'')+' from the counter', href:'#/out', area:'stock'}] : []; });
   needs.push(() => { const n = (S().receiving || []).filter(x => x.site === site() && x.status !== 'done').length; return n ? [{t:n+' shipment'+(n>1?'s':'')+' not checked in yet', href:'#/receiving', area:'stock'}] : []; });
-  needs.push(() => { const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
+  needs.push(() => { if (!A.drawerOn()) return []; const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
     const n = st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > (st.allow == null ? 5 : st.allow) && !x.note).length; return n ? [{t:n+' drawer count'+(n>1?'s':'')+' over or short', href:'#/till', area:'home'}] : []; });
   needs.push(() => { const today = isoDay(new Date()), n = (S().decisions || []).filter(x => x.site === site() && x.status === 'decided' && x.reviewAt && x.reviewAt <= today && !x.outcome).length;
     return n ? [{t:n+' decision'+(n>1?'s':'')+' to look back on', href:'#/decide', area:'grow'}] : []; });

@@ -103,7 +103,7 @@
   const hasCues = () => !!(window.SSBasicsData && window.SSBasicsData.lessons.greet);
 
   const courses = () => { const t = TR(), type = A.btype && A.btype().id;
-    return [CASH, ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
+    return [...(A.drawerOn() ? [CASH] : []), ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
   const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
   const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];

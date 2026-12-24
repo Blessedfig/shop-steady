@@ -549,6 +549,7 @@
   const expected = x => r2(x.inTotal + (x.sales || 0) - (x.refunds || 0) - sum(x, 'payout') - sum(x, 'drop'));
   // Store mode asks this before clocking someone out.
   A.tillHolds = (n, self) => {
+    if (!A.drawerOn()) return false; // no drawer to count: nothing stands between anyone and clocking out
     const o = openSession();
     return !!(o && isWho(o.who, n, self));
   };
@@ -2317,6 +2318,7 @@
   // Round 27 (zv139, council r52): cash taken after the drawer was counted out would make the next count over.
   // Returns the extra words for a deposit message, or '' while a drawer is open (or none was counted today).
   A.afterCountOut = () => {
+    if (!A.drawerOn()) return '';
     const t = (S().till && S().till.sites && S().till.sites[S().site]) || {},
       ss = t.sessions || [];
     if (ss.some(x => !x.closeAt)) return '';
@@ -2331,6 +2333,7 @@
   // Round 56 (zv261, council r119 #12): the money steps came at closing. Right after clock-in the clock card says the next
   // one: count the drawer in, with the cash training first when it isn't done (managers and owners skip the training).
   A.tillNext = (who, tier) => {
+    if (!A.drawerOn()) return null;
     const o = openSession(),
       st = T();
     if (o) return null;
@@ -2368,6 +2371,7 @@
   };
   // Wave 3 (zv274): clocked out with the drawer still counted in: the clock card says so until it is counted out.
   A.tillStillOpen = who => {
+    if (!A.drawerOn()) return null;
     const o = openSession();
     if (!o || !isWho(o.who, who, true)) return null;
     return h(
@@ -2378,6 +2382,7 @@
     );
   };
   A.tillCard = (who, self) => {
+    if (!A.drawerOn()) return null;
     const o = openSession(),
       st = T();
     if (o && isWho(o.who, who, self))
@@ -2988,13 +2993,26 @@
     );
   }
   A.tillSeedDemo = seedDemo;
+  // The way out for a store that doesn't count a drawer, where its owner meets the screen.
+  function drawerPage(v) {
+    drawer(v);
+    if (S().tier === 'owner')
+      v.append(
+        h(
+          'p',
+          { class: 'small muted nodrawer' },
+          "Don't count a drawer at this store? ",
+          h('a', { href: '#/setup' }, 'Switch it off on Set up this location ›'),
+        ),
+      );
+  }
   A.register({
     id: 'till',
     name: 'Cash drawer and safe',
     what: 'Count the drawer in and out each shift, paid-outs and safe drops, over or short per person, a safe log for managers, and cash training.',
     tiers: ['staff', 'lead', 'manager', 'owner'],
     views: {
-      till: { t: 'Cash drawer', ic: '💵', render: drawer },
+      till: { t: 'Cash drawer', ic: '💵', render: drawerPage },
       safe: { t: 'Safe log', ic: '🔐', render: safe, min: 'manager' },
       cashtrain: { t: 'Cash training', ic: '🎓', render: train, hidden: true },
       drawerlog: { t: 'Drawer counts', ic: '🧾', render: drawerLog, hidden: true, min: 'manager' },
@@ -3099,7 +3117,7 @@
       : null;
   // For Asked of you (knowhow.js): the owner's rows, each with Seen.
   A.drawerOKRows = () =>
-    S().tier === 'owner' && S().till
+    S().tier === 'owner' && S().till && A.drawerOn()
       ? ownFlags().map(o =>
           h(
             'li',
@@ -3372,6 +3390,7 @@
         : [];
     });
   A.ownerHooks.push(v => {
+    if (!A.drawerOn()) return;
     const st = T(),
       o = openSession(),
       bad = st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > st.allow && !x.note);

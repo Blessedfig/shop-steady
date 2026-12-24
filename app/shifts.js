@@ -1005,8 +1005,12 @@
   const clockAsked = {}; // one clock-in reminder per checklist day on this device
   const onClockAs = who => { const f = x => String(x || '').replace(' (sample)','').split(' ')[0].toLowerCase();
     return punches().some(p => !p.out && (whoOf(S().site, p) === who || f(whoOf(S().site, p)) === f(who))); };
+  // A store that doesn't count a drawer never sees those steps. Ticks are kept by a step's place in the list, so a step is
+  // passed over, not taken out: turning the drawer back on brings it back, and today's other ticks stay put.
+  const DRAWER_STEP = /\b(count|balance)\b.*\b(drawer|till)\b/i;
+  const stepOff = t => !A.drawerOn() && DRAWER_STEP.test(t);
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
-    return {done:L.filter((_,i) => done[part+i]).length, total:L.length}; }
+    return {done:L.filter((t,i) => !stepOff(t) && done[part+i]).length, total:L.filter(t => !stepOff(t)).length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
   // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept in the app.
   // Not every store has an alarm (Christian, Dec 11: "it's just a door code downstairs"), so the fields say "if any".
@@ -1048,7 +1052,7 @@
       if (b) b.textContent = doneText(k); if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
       card.querySelectorAll('.up-notyours').forEach(bx => bx.refresh && bx.refresh()); };
-    steps.forEach((task,i) => { const id = part+i, x = done[id];
+    steps.forEach((task,i) => { if (stepOff(task)) return; const id = part+i, x = done[id];
       // Round 56 (zv262, council r119 #3): a tap on the next step right after a tick was lost, because the tick redrew the
       // whole screen between finger-down and finger-up. A tick now changes only its own row and the counts, and ticks
       // tapped fast run one after another, in order. A save this device can't keep says so on the row.
@@ -1103,7 +1107,7 @@
     const upk = A.upkeepDueLine && A.upkeepDueLine(part); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
     // one way to say something is wrong, instead of a link under every step
     const box = h('div',{class:'wrongbox',hidden:true});
-    const pick = h('select',{'aria-label':'Which step'}, steps.map(t => h('option',{value:t},t)), h('option',{value:'Something else'},'Something else'));
+    const pick = h('select',{'aria-label':'Which step'}, steps.filter(t => !stepOff(t)).map(t => h('option',{value:t},t)), h('option',{value:'Something else'},'Something else'));
     const note = h('input',{type:'text',maxlength:'300',placeholder:'What happened? (optional)','aria-label':'What happened (optional)'});
     let photo = null;
     const photoBtn = h('button',{class:'btn ghost sm',type:'button',onclick:async () => { const p = await takePhoto(); if (p){ photo = p; photoBtn.textContent = '📷 Photo added ✓ (tap to retake)'; } }},'📷 Add a photo (it helps)');
@@ -1506,6 +1510,7 @@
     const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
   window.SSShifts = {meName:() => meName(), openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; const f = x => String(x || '').split(' ')[0].toLowerCase(); return punches().some(p => !p.out && (whoOf(S().site, p) === name || f(whoOf(S().site, p)) === f(name))); }, weekHours, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
+  window.SSShifts.stepOff = stepOff;
   window.SSShifts.fixText = fixText; // each fix on a punch, before and after (payperiod.js)
   window.SSShifts.awayIn = awayIn; // out sick and time off for a week, both sources, one per person and day (payperiod.js)
 

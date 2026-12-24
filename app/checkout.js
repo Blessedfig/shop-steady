@@ -164,7 +164,9 @@
                 'td',
                 { class: 'small muted' },
                 k === 'Cash'
-                  ? h('a', { href: '#/till' }, 'Should be in the drawer')
+                  ? A.viewOn('till')
+                    ? h('a', { href: '#/till' }, 'Should be in the drawer')
+                    : 'Cash you took in'
                   : k === 'Card'
                     ? 'Shopify pays this out to the bank'
                     : '',

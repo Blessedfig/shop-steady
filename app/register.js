@@ -369,7 +369,7 @@
       stat('Discounts', money(T.discounts)), stat('Refunds', money(T.refunded)))));
     const pays = Object.keys(T.pay || {});
     if (pays.length) v.append(h('div',{class:'card'}, h('h2',null,'How people paid'), h('table',{class:'tbl'}, h('tbody',null, pays.map(k => h('tr',null, h('td',null,k), h('td',null, h('b',null, money(T.pay[k]))),
-      h('td',{class:'small muted'}, k === 'Cash' ? h('a',{href:'#/till'}, 'Should be in the drawer') : k === 'Card' ? 'Your card company pays this to the bank' : '')))))));
+      h('td',{class:'small muted'}, k === 'Cash' ? A.viewOn('till') ? h('a',{href:'#/till'}, 'Should be in the drawer') : 'Cash you took in' : k === 'Card' ? 'Your card company pays this to the bank' : '')))))));
     if (kept){ v.append(hint('Receipts from this day are no longer kept one by one; the totals are.')); return; }
     const list = st.sales.filter(s => s.day === salesDay || (s.refunds || []).some(r => dayOf(new Date(r.at)) === salesDay)).slice().reverse();
     const box = h('div',{class:'card'}, h('h2',null,'Receipts (' + list.length + ')'));

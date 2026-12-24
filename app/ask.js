@@ -211,7 +211,9 @@
       href: '#/away',
       t: 'Need a decision?',
       say: () =>
-        "Count it again slowly, bill by bill. Still off? Don't add or take money to fix it: write what happened in the note on Cash drawer, and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
+        "Count it again slowly, bill by bill. Still off? Don't add or take money to fix it: write what happened in " +
+        (A.drawerOn() ? 'the note on Cash drawer' : 'the Note for next shift') +
+        ", and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
     },
     {
       re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
@@ -664,7 +666,9 @@
           : h(
               'div',
               { class: 'row' },
-              EXAMPLES.map(x => h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x)),
+              EXAMPLES.filter(x => A.drawerOn() || !/drawer/.test(x)).map(x =>
+                h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x),
+              ),
             ),
         h(
           'div',
