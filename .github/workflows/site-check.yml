@@ -68,6 +68,8 @@ jobs:
         run: |
           node shop-steady/tests/aimeter-test.mjs
           node shop-steady/tests/claude-nightly-test.mjs
+          node shop-steady/tests/okdrafts-test.mjs
+          node --experimental-strip-types --no-warnings shop-steady/tests/claude-nightly-fn-test.mjs
       - name: Connect your AI server (store-mcp)
         run: node --experimental-strip-types --no-warnings shop-steady/tests/store-mcp-test.mjs
       - name: Database files apply cleanly (twice, on a throwaway Postgres)

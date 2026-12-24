@@ -10,6 +10,10 @@
 //      vendor's draft order (the same as Add to order by hand). Undo while the order is a draft. manager and up
 //   🧾 Expense drafts read from receipt emails (Claude Haiku, nightly, inside the cap): fix the
 //      amount, date or category, OK puts it in Expenses. Undo takes it out again.               manager and up
+//   ✉️ Answers to supplier emails (plain rules first, Claude only when none fits): OK opens the answer in your own
+//      email with everything filled in. You press Send there. Paste any email to answer it by hand.   manager and up
+//   📣 One title a week worth telling people about, with what an ad would have to earn (free): OK makes it a social
+//      post draft. An ad is started and paid for by a person in Facebook, never here.                 manager and up
 //   🔧 Shopify fixes from the product fixer (its surest ones): OK sends it (owner), No dismisses. manager and up
 //   ✳️ Suggestions from someone's own AI: counted here, decided on Connect your AI.
 // Fix = OK with your changes, logged as a fix so the owner sees where Claude was off.
@@ -29,7 +33,9 @@
   const JOBS = {
     arrivals:{ic:'📦', t:'Boxes that have likely arrived', ok:'Check it in', no:'Not yet', what:'From shipping emails: shipped 3 or more days ago and not checked in yet.'},
     reorder:{ic:'🧺', t:'Reorder drafts', ok:'OK, add to the order', no:'No', what:'Sold in the last 30 days, down to 1 or less, not on order. Change any count first; 0 leaves it off.'},
-    receipts:{ic:'🧾', t:'Expenses from receipt emails', ok:'OK, add to Expenses', no:'Not an expense', what:'Claude read the email and filled these in. Check the amount against the email.'}
+    receipts:{ic:'🧾', t:'Expenses from receipt emails', ok:'OK, add to Expenses', no:'Not an expense', what:'Claude read the email and filled these in. Check the amount against the email.'},
+    replies:{ic:'✉️', t:'Emails to answer', ok:'Open in my email', no:'No answer needed', what:'The answer is written. Open it in your own email, read it once and press Send there. Nothing sends from here.'},
+    ads:{ic:'📣', t:'Tell people about it', ok:'OK, make it a post', no:'Not this one', what:'Once a week: something people already buy that you have plenty of. The post is free. An ad is up to you, and only you can start one.'}
   };
   const CONF = {high:['calm','Sure'], medium:['amber','Likely'], low:['grey','Check this']};
 
@@ -38,7 +44,7 @@
     const s = S();
     if (!s.okDemo){
       const t = new Date(), ago = n => isoDay(new Date(t.getTime() - n * 864e5));
-      s.okDemo = {cap:15, jobs:{arrivals:true, reorder:true, receipts:true}, spent:0.42, calls:31, log:[], items:[
+      s.okDemo = {cap:15, jobs:{arrivals:true, reorder:true, receipts:true, replies:true, ads:true}, spent:0.42, calls:31, log:[], items:[
         {id:1, job:'arrivals', min_rank:2, status:'waiting', confidence:'medium', made_at:t.toISOString(), title:'Box from Penguin Random House (PO-1042) has likely arrived (sample)',
           detail:'Shipped ' + day(ago(4)) + ' by UPS. Check it in when it\'s here. Special order for: Pat (sample). Tell them once it\'s checked in.', why:'It shipped 3 or more days ago and the order isn\'t checked in yet.',
           sources:[{t:'Shipping notice from Penguin Random House', href:'#/allin'}], payload:{po_number:'PO-1042', href:'#/receiving'}},
@@ -49,6 +55,17 @@
           detail:'shelf brackets · Paid ' + ago(2) + ' · Category: Supplies', why:'Read from an email from receipts@menards.com. Check the amount against the email before OK.',
           sources:[{t:'Email: Your Menards receipt (sample)'}], payload:{date:ago(2), amount:42.5, category:'Supplies', payee:'Menards', note:'shelf brackets'}}
       ]};
+      A.save(true);
+    }
+    if (!s.okDemo.items.some(i => i.job === 'replies')){ // also for a sample list made before these two existed
+      const at = new Date().toISOString();
+      s.okDemo.items.push(
+        {id:4, job:'replies', min_rank:3, status:'waiting', confidence:'medium', made_at:at, title:'Answer Dana Reed (sample)', detail:'They want your resale certificate and photos of your store.',
+          why:'Only the first lines of the email are kept here. Read the whole email before you send.', sources:[{t:'Email: Your wholesale application (sample)'}],
+          payload:{sender:'Dana Reed <dana@example.com>', subject:'Your wholesale application', body:'Thanks for applying! Could you please send your resale certificate and a photo of your storefront?', text:'', scam:false}},
+        {id:5, job:'ads', min_rank:3, status:'waiting', confidence:'medium', made_at:at, title:'Tell people about The Night Circus (sample)',
+          why:'6 sold in 90 days and 8 are on the shelf. A $20 ad pays for itself after 3 extra sales.', sources:[{t:'Live Shopify stock, price and cost'}],
+          payload:{title:'The Night Circus (sample)', price:18, cost:9, available:8, sold90:6, usd:20, days:4}});
       A.save(true);
     }
     return s.okDemo;
@@ -84,6 +101,7 @@
     return data;
   }
   async function undo(i){
+    if (i.job === 'ads' && i.result && i.result.post_id && !dropPost(i.result.post_id)){ toast('That post already went out, so it can\'t come back here.'); return false; }
     if (i.job === 'receipts' && i.result && i.result.exp_id){
       const s = S(); s.exp = (s.exp || []).filter(e => e.id !== i.result.exp_id); A.save();
     }
@@ -93,6 +111,7 @@
     }
     const {error} = await A.sb.rpc('ok_undo', {p_id:i.id});
     if (error){ toast(words(error.message)); return false; }
+    if (i.job === 'replies') await mailDone(i, false);
     return true;
   }
   const PLAN_DEMO = 15; // the AI a plan includes each month in the demo (live: ok_settings.plan_usd, set by us)
@@ -154,16 +173,66 @@
   }
   const restockLine = () => rank() >= 3 && A.viewOn('restock') ? h('p',{class:'small'}, '🔁 Want the whole restock at once? ', h('a',{href:'#/restock'}, 'Restock'), ' puts what sold on one ticked list.') : null;
 
+  // ---------- emails to answer ----------
+  // The email address book in the app stays the person's own: this only fills in a new message there.
+  const storeInfo = () => { const f = k => { try { return (A.facts && A.facts.get(k)) || ''; } catch(e){ return ''; } };
+    return {name:A.site().name, me:String((A.me && A.me()) || '').replace(/\s*\(.*$/, ''), address:f('business.street') && f('business.city') ? [f('business.street'), f('business.city'), [f('business.state'), f('business.zip')].filter(Boolean).join(' ')].filter(Boolean).join(', ') : ''}; };
+  const mailHref = (to, subject, text) => 'mailto:' + encodeURIComponent(to || '').replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(String(text).replace(/\n/g, '\r\n'));
+  // "dealt with" on the supplier's page too (catalog.js reads the same tick)
+  async function mailDone(i, done){ const id = i.payload && i.payload.mail_id; if (live() && id) await A.sb.from('vendor_mail').update({done}).eq('id', id); }
+  // r: from SSDrafts.reply. The box to change, what to do first, and the two ways out of the app.
+  function answerBox(r, onOpen){
+    const ta = h('textarea',{rows:'8', maxlength:'3000', 'aria-label':'Your answer'}, r.text);
+    const open = h('a',{class:'btn sm', href:mailHref(r.to, r.subject, r.text)}, 'Open in my email');
+    ta.addEventListener('input', () => { open.href = mailHref(r.to, r.subject, ta.value); });
+    open.addEventListener('click', () => { A.copy && r.text.length > 1500 && A.copy(ta.value); if (onOpen) onOpen(ta.value); });
+    const copy = h('button',{class:'btn ghost sm', type:'button', onclick:e => A.copy(ta.value, e.target)}, 'Copy');
+    return {ta, open, copy, el:h('div',null, h('p',{class:'small'}, 'To: ', r.to ? h('b',null, r.to) : 'add the address in your email', h('br'), 'Subject: ' + r.subject), ta,
+      r.todo.length ? h('ul',{class:'small'}, r.todo.map(t => h('li',null, t))) : null)};
+  }
+  const SCAM = '⚠️ This one asks for money details or a sign-in, or says bank details changed. Don\'t answer it. Call them on a number you already have, not one in the email.';
+  // Answer any email by hand: works with no AI and no internet. Nothing pasted is kept.
+  function pasteCard(){
+    if (rank() < 3 || !window.SSDrafts) return null;
+    const ta = h('textarea',{rows:'5', maxlength:'20000', 'aria-label':'The email you got', placeholder:'Paste the email here. The From and Subject lines help.'}), out = h('div',{class:'grid', role:'status'});
+    const go = h('button',{class:'btn sm', type:'button'}, 'Write my answer');
+    go.addEventListener('click', async () => {
+      const m = SSDrafts.parsePaste(ta.value); if (m.body.length < 10) return toast('Paste the email first');
+      let r = SSDrafts.reply(m, storeInfo()), note = r.known ? '' : 'This isn\'t one of the usual asks, so here is a start to finish yourself.';
+      if (r.scam) return out.replaceChildren(h('p',{class:'msg small'}, SCAM));
+      if (!r.known && live() && A.ai && A.ai.ready()){
+        go.disabled = true; go.textContent = 'Writing…';
+        try { const {data, error} = await A.sb.functions.invoke('claude-nightly', {body:{action:'reply', text:ta.value}});
+          if (!error && data && data.scam) return out.replaceChildren(h('p',{class:'msg small'}, SCAM));
+          if (!error && data && data.reply){ r = SSDrafts.reply(Object.assign({text:data.reply}, m), storeInfo()); note = 'Claude wrote this one. Fill in anything in [brackets] and check every fact.'; }
+        } catch(e){ /* the start above still works */ } finally { go.disabled = false; go.textContent = 'Write my answer'; }
+      }
+      const b = answerBox(r); out.replaceChildren(...[note ? h('p',{class:'small muted'}, note) : null, b.el, h('div',{class:'row'}, b.open, b.copy)].filter(Boolean));
+    });
+    return h('details',{class:'card'}, h('summary',null, '✉️ Got an email to answer? Paste it'), h('p',{class:'small muted'}, 'Works without AI or internet for the usual asks. What you paste isn\'t kept.'), ta, h('div',{class:'row'}, go), out);
+  }
+
+  // ---------- telling people ----------
+  function addPost(p, caption, usd){
+    const x = S().social = S().social || {}, id = uid(); x.posts = x.posts || [];
+    const nets = ((x.settings || {})[S().site] || {}).nets || {facebook:true, instagram:true};
+    x.posts.push({id, site:S().site, by:A.me ? A.me() : 'team', at:new Date().toISOString(), kind:'pick', item:p.title, caption, photo:null, nets:Object.keys(nets).filter(n => nets[n]), status:'waiting', note:'', boost:usd > 0 ? {usd, days:p.days || 4, need:SSDrafts.payback(p, usd).need} : null});
+    A.save(); return id;
+  }
+  function dropPost(id){ const x = S().social || {}, p = (x.posts || []).find(y => y.id === id); if (p && p.status === 'posted') return false;
+    if (p){ x.posts = x.posts.filter(y => y !== p); A.save(); } return true; }
+
   // ---------- one item ----------
   function itemCard(i, redraw){
     const J = JOBS[i.job] || {ic:'•', ok:'OK', no:'No'}, c = CONF[i.confidence] || CONF.medium, done = i.status !== 'waiting';
     const box = h('div',{class:'item'});
-    box.append(h('div',{class:'row'}, h('b',null, J.ic + ' ' + i.title), done ? h('span',{class:'chip ' + (i.status === 'ok' ? 'calm' : 'grey')}, i.status === 'ok' ? 'OK' : 'No') : h('span',{class:'chip ' + c[0]}, c[1])));
+    box.append(h('div',{class:'row'}, h('b',null, J.ic + ' ' + i.title), done ? h('span',{class:'chip ' + (i.status === 'ok' ? 'calm' : 'grey')}, i.status === 'ok' ? 'OK' : 'No') : i.job === 'replies' || i.job === 'ads' ? null : h('span',{class:'chip ' + c[0]}, c[1])));
     if (i.detail && i.job !== 'reorder') box.append(h('p',{class:'small', style:'white-space:pre-line'}, i.detail));
     if (i.why) box.append(h('p',{class:'small muted'}, 'Why: ' + i.why));
     if ((i.sources || []).length) box.append(h('p',{class:'small muted'}, 'From: ', ...i.sources.map((s, k) => [k ? ' · ' : '', s.href ? h('a',{href:s.href}, s.t) : s.t]).flat()));
     if (done){
       box.append(h('p',{class:'small muted'}, (i.status === 'ok' ? 'OK' : 'No') + (i.decided_by ? ' by ' + i.decided_by : '') + (i.decided_at ? ' · ' + when(i.decided_at) : '')));
+      if (i.status === 'ok' && i.job === 'replies') box.append(h('p',{class:'small muted'}, 'Undo puts it back on this list. It can\'t take back an email you sent.'));
       if (i.status === 'ok' && i.job !== 'arrivals') box.append(h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async () => { if (await undo(i)){ toast('Undone. It\'s waiting again.'); redraw(); } }}, 'Undo')));
       return box;
     }
@@ -191,6 +260,31 @@
       read = () => { const r = rec(); return r.amount !== +p.amount || r.date !== p.date || r.category !== p.category || r.payee !== (p.payee || '') ? {amount:r.amount, date:r.date, category:r.category, payee:r.payee} : null; };
     }
 
+    if (i.job === 'replies' && window.SSDrafts){
+      const p = i.payload || {}, no = h('button',{class:'btn ghost sm',type:'button'}, p.scam ? 'I took care of it' : J.no);
+      no.addEventListener('click', async () => { if (await decide(i, false)){ await mailDone(i, true); toast('Set aside. It won\'t come back.'); redraw(); } });
+      if (p.scam){ box.append(h('p',{class:'msg small'}, SCAM), h('div',{class:'row'}, no)); return box; }
+      if (p.body) box.append(h('details',{class:'small'}, h('summary',null, 'What they wrote'), h('p',null, p.body)));
+      const r = SSDrafts.reply(p, storeInfo());
+      const b = answerBox(r, async text => { if (await decide(i, true, text !== r.text ? {text:text.slice(0, 1200)} : null, {opened:true})){ await mailDone(i, true); toast('It\'s in your email. Read it once and press Send there.'); redraw(); } });
+      box.append(b.el, h('div',{class:'row'}, b.open, b.copy, no));
+      return box;
+    }
+    let ad = null;
+    if (i.job === 'ads' && window.SSDrafts){
+      const p = i.payload || {}, it = Object.assign({store:A.site().name}, p); let k = 0;
+      const ta = h('textarea',{rows:'4', maxlength:'1800', 'aria-label':'What the post says'}, SSDrafts.words(it, 0));
+      const usd = h('input',{type:'number', min:'0', max:'500', step:'5', value:String(p.usd || 20), 'aria-label':'Ad budget in dollars', style:'width:6em'}), pay = h('p',{class:'small', role:'status'});
+      const tell = () => { const n = +usd.value || 0, q = SSDrafts.payback(p, n);
+        pay.textContent = !n ? 'No ad: just the free post.' : q.need === null ? 'This doesn\'t leave enough to pay for an ad. Keep it to the free post.'
+          : 'Each sale leaves ' + money(q.each) + ' after its cost. The ad has to bring ' + q.need + ' extra sale' + (q.need > 1 ? 's' : '') + ' to pay for itself' + (q.fits ? '.' : ', and you only have ' + p.available + '. Spend less.'); };
+      usd.addEventListener('input', tell); tell();
+      box.append(ta, h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button',onclick:() => { ta.value = SSDrafts.words(it, ++k); }}, 'Say it another way')),
+        h('label',{class:'row small'}, 'If you run an ad, spend $', usd), pay);
+      const usual = ta.value; ad = () => ({caption:ta.value.trim(), usd:Math.max(0, Math.min(500, +usd.value || 0))});
+      read = () => { const a = ad(); return a.caption !== usual || a.usd !== +(p.usd || 20) ? a : null; };
+    }
+
     const okBtn = h('button',{class:'btn sm',type:'button'}, J.ok), noBtn = h('button',{class:'btn ghost sm',type:'button'}, J.no);
     okBtn.addEventListener('click', async () => {
       okBtn.disabled = true;
@@ -206,6 +300,12 @@
         } else if (i.job === 'reorder'){
           if (!live()){ await decide(i, true, fix); toast('Added to the vendor\'s order (sample: nothing real changes in the demo).'); }
           else { const x = await decide(i, true, fix); if (!x) return; const r = x.result || {}; toast('Added to ' + ((i.payload || {}).vendor || 'the vendor') + '\'s draft order' + (r.skipped ? ' (' + r.skipped + ' not in the title list yet, add those by hand)' : '') + '. It isn\'t sent until you send it.'); }
+        } else if (i.job === 'ads'){
+          const a = ad(); if (!a.caption) return toast('Write what the post says first.');
+          const id = addPost(i.payload || {}, a.caption, a.usd);
+          if (!(await decide(i, true, fix, {post_id:id}))){ dropPost(id); return; }
+          toast('It\'s a draft post. Add a photo, then it\'s ready to go out.');
+          if (A.viewOn('social')){ location.hash = '#/post/edit=' + id; return; }
         } else {
           if (!(await decide(i, true, fix))) return;
           if (i.payload && i.payload.href){ location.hash = i.payload.href; return; }
@@ -251,7 +351,7 @@
     card.append(h('p',null, h('b',null, money(b.spent || 0)), ' of ' + money(b.cap || 0) + ' this month · ' + (b.calls || 0) + ' AI calls'),
       h('div',{class:'meter', role:'img', 'aria-label':pct + '% of the cap used', style:'height:8px;background:var(--line,#ddd);border-radius:4px'}, h('div',{style:'height:8px;border-radius:4px;background:var(--accent,#2f5d50);width:' + pct + '%'})),
       h('p',{class:'small muted'}, (plan != null ? 'Your plan includes ' + money(plan) + ' of AI a month; you never pay Claude yourself or need a key. ' : '') +
-        'Every AI helper in the app counts here (Ask, reading photos and papers, note tidying, the phone line, these overnight drafts). Arrivals and reorder drafts are free plain checks. At the limit each helper switches to its by-hand way until the 1st; nothing stops working.'));
+        'Every AI helper in the app counts here (Ask, reading photos and papers, note tidying, the phone line, these overnight drafts). Arrivals, reorder drafts, ad ideas and the usual email answers are free plain checks. At the limit each helper switches to its by-hand way until the 1st; nothing stops working.'));
     if (rank() < 4) return card;
     const most = st.plan != null ? +st.plan : 500;
     const cap = h('input',{type:'number', min:'0', max:String(most), step:'1', value:String(st.cap), 'aria-label':'Monthly AI limit in dollars', style:'width:6em'});
@@ -272,7 +372,7 @@
         const {data, error} = await A.sb.rpc('ok_run_now'); if (error) return toast(error.message);
         const {data:r, error:e2} = await A.sb.functions.invoke('claude-nightly', {body:{action:'now'}});
         if (e2) await A.fnToast('claude-nightly', e2);
-        toast((data.arrivals || 0) + ' arrivals, ' + (data.reorder || 0) + ' reorder drafts' + (r ? ', ' + (r.made || 0) + ' expense drafts' + (r.why ? ' (' + r.why + ')' : '') : ''));
+        toast((data.arrivals || 0) + ' arrivals, ' + (data.reorder || 0) + ' reorder drafts, ' + (data.ads || 0) + ' ad ideas' + (r ? ', ' + (r.replies || 0) + ' email answers, ' + (r.made || 0) + ' expense drafts' + (r.why ? ' (' + r.why + ')' : '') : ''));
         redraw();
       } finally { run.disabled = false; run.textContent = 'Run tonight\'s checks now'; }
     });
@@ -294,7 +394,7 @@
   }
 
   function view(v){
-    v.append(head('Today', 'Waiting for your OK', 'Claude did the legwork overnight. Nothing here reaches your orders, expenses or Shopify until you tap OK.'));
+    v.append(head('Today', 'Waiting for your OK', 'Claude did the legwork overnight. Nothing here goes anywhere until you tap OK.'));
     const body = h('div',{class:'grid'}); v.append(body);
     const ui = {all:false};
     const redraw = async () => {
@@ -309,8 +409,9 @@
         out.push(h('div',{class:'card'}, h('h2',null, JOBS[k].ic + ' ' + JOBS[k].t + ' (' + mine.filter(i => i.status === 'waiting').length + ')'), h('p',{class:'small muted'}, JOBS[k].what), h('div',{class:'list'}, mine.map(i => itemCard(i, redraw)))));
       });
       const pl = postsLine(); if (pl) out.push(pl);
+      const ec = pasteCard(); if (ec) out.push(ec);
       const rl = restockLine(); if (rl) out.push(rl);
-      if (!waiting.length && !orders && !pl) out.push(h('div',{class:'card'}, h('h2',null,'Nothing waiting'), h('p',{class:'small'}, 'Each night Claude looks for boxes that have likely arrived, titles to reorder and receipt emails, and drafts them here. Check back in the morning.')));
+      if (!waiting.length && !orders && !pl) out.push(h('div',{class:'card'}, h('h2',null,'Nothing waiting'), h('p',{class:'small'}, 'Each night Claude looks for boxes that have likely arrived, titles to reorder, receipts and emails to answer, and drafts them here. Check back in the morning.')));
       const fc = fixCard(fx, d.fixes || 0, redraw); if (fc) out.push(fc);
       if (d.drafts) out.push(h('p',{class:'small'}, '✳️ ' + d.drafts + ' suggestion' + (d.drafts > 1 ? 's' : '') + ' from someone\'s own AI: ', h('a',{href:'#/connectai'}, 'decide on Connect your AI')));
       const cc = capCard(st, redraw); if (cc) out.push(cc);
@@ -321,7 +422,7 @@
     redraw();
   }
 
-  A.register({id:'okay', name:'Waiting for your OK', what:'Claude does the legwork overnight (boxes that have likely arrived, reorder drafts, expenses from receipt emails) and a person taps OK before anything reaches orders, expenses or Shopify. Logged, undoable, with a monthly cap.', tiers:['lead','manager','owner'],
+  A.register({id:'okay', name:'Waiting for your OK', what:'Claude does the legwork overnight (boxes that have likely arrived, reorder drafts, expenses from receipt emails, answers to supplier emails, one thing a week to advertise) and a person taps OK before anything reaches orders, expenses or Shopify. Emails and ads are drafts only: a person sends them and pays for them. Logged, undoable, with a monthly cap.', tiers:['lead','manager','owner'],
     views:{okay:{t:'Waiting for your OK', ic:'✅', render:view, min:'lead', area:'home', group:'Start here'}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('okay')) t.modules.push('okay'); });
 
@@ -329,7 +430,7 @@
   let n = null, at = 0;
   if (window.SSAreas) SSAreas.needs.push(() => {
     if (rank() < 2) return [];
-    if (!live()){ const d = S().okDemo; n = d ? d.items.filter(i => i.status === 'waiting' && i.min_rank <= rank()).length : 3; }
+    if (!live()){ const d = S().okDemo; n = d ? d.items.filter(i => i.status === 'waiting' && i.min_rank <= rank()).length : rank() > 2 ? 5 : 1; }
     else if (n === null || Date.now() - at > 5 * 60e3){ at = Date.now(); if (n === null) n = 0; load(false).then(d => { n = ((d && d.items) || []).filter(i => i.status === 'waiting').length; }); }
     return n ? [{t:n + ' thing' + (n > 1 ? 's' : '') + ' Claude drafted, waiting for your OK', href:'#/okay', area:'home'}] : [];
   });

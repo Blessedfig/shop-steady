@@ -315,7 +315,7 @@
     incidents:['A dated note of what happened and who was told not to come back is what lets the law back you up next time.', 'agelimit'],
     security:['Know what theft really costs, put cameras where they help, and watch what people do, not who they are: fewer losses without treating a single customer like a suspect.', 'security'],
     access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
-    okay:['The AI does the looking-up and the typing while you sleep, and you spend a minute saying yes or no in the morning: the hours come back, and nothing reaches an order, an expense or Shopify without a person\'s OK.', 'aiagent'],
+    okay:['The AI does the looking-up and the typing while you sleep, and you spend a minute saying yes or no in the morning: the hours come back, and nothing reaches an order, an expense, a supplier or a customer without a person\'s OK.', 'aiagent'],
     connectai:['Ask your own AI and get answers from the store\'s real records instead of guesses, without giving it the keys: it reads at your level and every change waits for a person.', 'aiagent'],
     ownerexit:['Whose name is on the deed, the bank, the state filing and the logins is the store\'s real ownership. Set it up right once, and when someone leaves, take them off every one so nobody is left holding a key to your business.', 'access'],
     logins:['Everyone signs in as themselves, at their level: nobody sees more than they need.', 'signin'],

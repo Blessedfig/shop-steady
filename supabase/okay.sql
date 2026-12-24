@@ -13,6 +13,10 @@
 --             and aren't on order. OK puts the lines on that vendor's draft order (the same as Add to order by hand).
 --   receipts  (Claude Haiku, every night, inside the cap) receipt and order-confirmation emails the mailbox kept turn
 --             into expense drafts. OK puts the expense in Expenses (the app does that, like Connect your AI's Accept).
+--   replies   (plain rules first, Claude only when no rule fits, inside the cap) a supplier's email that asks for
+--             something becomes a ready answer. OK opens it in the person's own email. Nothing here sends it.
+--   ads       (free, once a week) one title worth telling people about, with the words and how many extra copies an
+--             ad would have to sell to pay for itself. OK makes it a social post draft. Nothing here spends money.
 --   Shopify data flags come from the product fixer that already runs every hour (product-fix.sql). The OK list shows
 --   its surest fixes and sends OK/No through approve_fixes / dismiss_fixes, so there is one list of fixes, not two.
 --   Suggestions from someone's own AI (ai-connect.sql) are counted and linked, not copied.
@@ -34,7 +38,7 @@
 create table if not exists public.ok_settings (
   id         int primary key default 1 check (id = 1),
   cap_usd    numeric(8,2) not null default 15 check (cap_usd between 0 and 500),
-  jobs       jsonb not null default '{"arrivals":true,"reorder":true,"receipts":true}'::jsonb,
+  jobs       jsonb not null default '{"arrivals":true,"reorder":true,"receipts":true,"replies":true,"ads":true}'::jsonb,
   updated_at timestamptz not null default now(),
   updated_by text
 );
@@ -49,7 +53,7 @@ revoke all on public.ok_settings from anon, authenticated;
 create table if not exists public.ok_items (
   id          bigint generated always as identity primary key,
   site        text not null default 'main' check (site ~ '^[a-z0-9_-]{1,30}$'),
-  job         text not null check (job in ('arrivals','reorder','receipts')),
+  job         text not null check (job in ('arrivals','reorder','receipts','replies','ads')),
   ref         text not null unique check (length(ref) <= 120),     -- one item per thing found, so a rerun never repeats it
   title       text not null check (length(title) <= 200),
   detail      text check (length(detail) <= 1500),
@@ -64,6 +68,9 @@ create table if not exists public.ok_items (
   decided_at  timestamptz,
   result      jsonb                                                -- what OK did, for undo
 );
+-- a list made before email replies and ads (Dec 24 2026) only allowed the first three kinds
+alter table public.ok_items drop constraint if exists ok_items_job_check;
+alter table public.ok_items add constraint ok_items_job_check check (job in ('arrivals','reorder','receipts','replies','ads'));
 create index if not exists ok_items_waiting on public.ok_items (status, made_at desc);
 alter table public.ok_items enable row level security;
 revoke all on public.ok_items from anon, authenticated;
@@ -130,7 +137,7 @@ begin
   select jobs into j from public.ok_settings where id = 1;
   if jsonb_typeof(p -> 'jobs') = 'object' then
     select j || coalesce(jsonb_object_agg(k, to_jsonb((p -> 'jobs' ->> k)::boolean)), '{}'::jsonb) into j
-    from jsonb_object_keys(p -> 'jobs') k where k in ('arrivals','reorder','receipts');
+    from jsonb_object_keys(p -> 'jobs') k where k in ('arrivals','reorder','receipts','replies','ads');
   end if;
   update public.ok_settings set cap_usd = coalesce((p ->> 'cap')::numeric, cap_usd), jobs = j,
     updated_at = now(), updated_by = public.ok_me() where id = 1;
@@ -154,7 +161,7 @@ create or replace function public.ok_item_add(p jsonb) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare i bigint; r text := public.ai_clean(p ->> 'ref', 120);
 begin
-  if r is null or coalesce(p ->> 'job', '') not in ('arrivals','reorder','receipts') then raise exception 'bad-item'; end if;
+  if r is null or coalesce(p ->> 'job', '') not in ('arrivals','reorder','receipts','replies','ads') then raise exception 'bad-item'; end if;
   insert into public.ok_items (site, job, ref, title, detail, why, sources, confidence, payload, min_rank)
   values (coalesce(nullif(lower(p ->> 'site'), ''), 'main'), p ->> 'job', r,
           coalesce(public.ai_clean(p ->> 'title', 200), '(no title)'), left(nullif(trim(p ->> 'detail'), ''), 1500), public.ai_clean(p ->> 'why', 400),
@@ -240,16 +247,45 @@ begin
   return n;
 end $$;
 
+-- Weekly: one title worth an ad. Plain SQL, no AI. On the shelf now (4+), sold 2 or more in 90 days so people do want
+-- it, leaves at least 40% after its cost, enough copies that a $20 ad could pay for itself, not suggested in 8 weeks.
+create or replace function public.ok_job_ads() returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; need int;
+begin
+  if exists (select 1 from public.ok_items where job = 'ads' and (status = 'waiting' or made_at > now() - interval '6 days')) then return 0; end if;
+  select * into r from (
+    select v.product_id, max(v.product_title) as title, min(v.price) as price, max(c.cost) as cost, sum(v.available)::int as avail,
+           (select coalesce(sum(l.qty), 0)::int from public.shopify_order_lines l
+             where l.variant_id = any(array_agg(v.variant_id)) and l.day >= current_date - 90 and not l.cancelled) as sold
+    from public.shopify_variants v join public.shopify_costs c on c.inventory_item_id = v.inventory_item_id
+    where coalesce(v.status, 'ACTIVE') = 'ACTIVE' and coalesce(v.tracked, true) and v.product_id is not null and nullif(trim(v.product_title), '') is not null
+      and v.price > 0 and c.cost > 0 and v.price - c.cost >= v.price * 0.4
+    group by v.product_id) t
+  where avail >= 4 and sold >= 2 and ceil(20 / (price - cost)) <= avail
+    and not exists (select 1 from public.ok_items i where i.job = 'ads' and i.payload ->> 'product_id' = t.product_id::text and i.made_at > now() - interval '56 days')
+  order by least(avail, sold) * (price - cost) desc, title limit 1;
+  if r.product_id is null then return 0; end if;
+  need := ceil(20 / (r.price - r.cost));
+  return case when public.ok_item_add(jsonb_build_object('job', 'ads', 'ref', 'ad:' || r.product_id || ':' || to_char(now() at time zone 'America/Chicago', 'IYYY-IW'),
+    'min_rank', 3, 'confidence', 'medium', 'title', 'Tell people about ' || left(r.title, 150),
+    'why', r.sold || ' sold in 90 days and ' || r.avail || ' are on the shelf. A $20 ad pays for itself after ' || need || ' extra ' || case when need = 1 then 'sale.' else 'sales.' end,
+    'sources', jsonb_build_array(jsonb_build_object('t', 'Live Shopify stock, price and cost')),
+    'payload', jsonb_build_object('product_id', r.product_id, 'title', r.title, 'price', r.price, 'cost', r.cost, 'available', r.avail, 'sold90', r.sold, 'usd', 20, 'days', 4)))
+    is null then 0 else 1 end;
+end $$;
+
 -- the free nightly checks, as the owner set them (server key or the owner's "Run now")
 create or replace function public.ok_run_jobs() returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare j jsonb; a int := 0; r int := 0;
+declare j jsonb; a int := 0; r int := 0; d int := 0;
 begin
   select jobs into j from public.ok_settings where id = 1;
   if coalesce((j ->> 'arrivals')::boolean, true) then a := public.ok_job_arrivals(); end if;
   if coalesce((j ->> 'reorder')::boolean, true) then r := public.ok_job_reorder(); end if;
-  insert into public.ok_log (who, action, note) values (public.ok_me(), 'run', 'Free checks: ' || a || ' arrivals, ' || r || ' reorder drafts');
-  return jsonb_build_object('arrivals', a, 'reorder', r);
+  if coalesce((j ->> 'ads')::boolean, true) then d := public.ok_job_ads(); end if;
+  insert into public.ok_log (who, action, note) values (public.ok_me(), 'run', 'Free checks: ' || a || ' arrivals, ' || r || ' reorder drafts, ' || d || ' ads');
+  return jsonb_build_object('arrivals', a, 'reorder', r, 'ads', d);
 end $$;
 
 create or replace function public.ok_run_now() returns jsonb
@@ -385,6 +421,7 @@ revoke all on function public.ok_item_add(jsonb) from public, anon, authenticate
 revoke all on function public.ok_note(text, text) from public, anon, authenticated;
 revoke all on function public.ok_job_arrivals() from public, anon, authenticated;
 revoke all on function public.ok_job_reorder() from public, anon, authenticated;
+revoke all on function public.ok_job_ads() from public, anon, authenticated;
 revoke all on function public.ok_run_jobs() from public, anon, authenticated;
 revoke all on function public.ok_run_now() from public, anon;
 revoke all on function public.ok_list(boolean) from public, anon;

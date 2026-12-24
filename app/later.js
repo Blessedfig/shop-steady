@@ -58,6 +58,7 @@
     'access.js',
     'ownerexit.js',
     'connectai.js',
+    'okdrafts.js',
     'okay.js',
     'sitcom-data.js',
     'sitcom-episodes.js',

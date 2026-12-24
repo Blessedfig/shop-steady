@@ -247,8 +247,8 @@ delete global.window;
         .join(),
     }));
     ok(
-      st.n === before + 1 && st.w === '1waiting,2ok,3ok,9waiting',
-      tag + ' D. a second email about the same purchase is left for a person: ' + st.w,
+      st.n === before + 1 && st.w === '1waiting,2ok,3ok,4waiting,5waiting,9waiting',
+      tag + ' D. a second email about the same purchase , the email and the ad are left for a person: ' + st.w,
     );
     ok(!/sure ones/.test(await p.go('#/okay', 'lead')), tag + ' D. a shift lead has no "OK the sure ones"');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), tag + ' no sideways scroll');
