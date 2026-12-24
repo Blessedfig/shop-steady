@@ -13,12 +13,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const DB = { shopify_conn: [{ id: 1, shop: 'made-up.myshopify.com', access_token: 't', cron_key: 'timer-key', orders_at: '2026-12-24T00:00:00Z', checkout_from: 'x', full_at: new Date().toISOString(), scope: '' }],
   app_docs: [], shopify_order_lines: [], shopify_orders: [], shopify_sync_log: [], push_keys: [{ id: 1, public_key: 'pub', private_key: 'priv' }],
   desk_members: [{ email: 'owner@x', role: 'owner' }, { email: 'mgr@x', role: 'manager' }, { email: 'clerk@x', role: 'staff' }],
-  push_subs: [{ id: 1, email: 'owner@x', endpoint: 'https://p/owner', kinds: ['desk', 'orders'] }, { id: 2, email: 'mgr@x', endpoint: 'https://p/mgr-off', kinds: ['orders'] }, { id: 3, email: 'clerk@x', endpoint: 'https://p/clerk', kinds: ['desk'] }] };
+  push_subs: [{ id: 1, email: 'owner@x', endpoint: 'https://fcm.googleapis.com/owner', kinds: ['desk', 'orders'] }, { id: 2, email: 'mgr@x', endpoint: 'https://fcm.googleapis.com/mgr-off', kinds: ['orders'] }, { id: 3, email: 'clerk@x', endpoint: 'https://fcm.googleapis.com/clerk', kinds: ['desk'] }] };
 let clash = 0; // how many saves of the orders list lose the race to someone else first
 function from(table) {
   let rows = (DB[table] ||= []).slice(), patch = null; const eqs = [];
   const run = () => { if (patch) { if (table === 'app_docs' && clash > 0) { clash--; rows.forEach(r => r.version++); return { data: [], error: null }; } rows.forEach(r => Object.assign(r, patch)); } return { data: structuredClone(rows), error: null }; };
-  const q = { select: () => q, order: () => q, limit: () => q, eq(k, v) { eqs.push([k, v]); rows = rows.filter(r => r[k] === v); return q; }, in(k, v) { rows = rows.filter(r => v.includes(r[k])); return q; }, contains(k, v) { rows = rows.filter(r => v.every(x => r[k].includes(x))); return q; },
+  const q = { select: () => q, gte: () => q, ilike: () => q, order: () => q, limit: () => q, eq(k, v) { eqs.push([k, v]); rows = rows.filter(r => r[k] === v); return q; }, in(k, v) { rows = rows.filter(r => v.includes(r[k])); return q; }, contains(k, v) { rows = rows.filter(r => v.every(x => r[k].includes(x))); return q; },
     update(v) { patch = structuredClone(v); return q; }, delete: () => q, async upsert() { return { error: null }; }, async insert(v) { DB[table].push(structuredClone(v)); return { error: null }; },
     async single() { return { data: run().data[0] ?? null, error: null }; }, async maybeSingle() { return { data: run().data[0] ?? null, error: null }; }, then: (a, b) => Promise.resolve(run()).then(a, b) };
   return q;
@@ -84,7 +84,7 @@ const open = async id => (await pos({ action: 'track' })).open.find(o => o.id ==
 { __sent.length = 0;
   const one = { action: 'desk-ask', rid: 'q1', kind: 'ok', text: 'Dune 10% off? call 715-555-0100' };
   const r = await pos(one); await pos(one);
-  ok(r.ok && __sent.length === 1 && __sent[0][0] === 'https://p/owner', 'one question, one alert, only to the phone that ticked it; a repeat doesn\'t buzz again');
+  ok(r.ok && __sent.length === 1 && __sent[0][0] === 'https://fcm.googleapis.com/owner', 'one question, one alert, only to the phone that ticked it; a repeat doesn\'t buzz again');
   ok(/needs an OK/.test(__sent[0][1].title) && __sent[0][1].href === '#/desk' && !/0100/.test(__sent[0][1].body) && __sent[0][2].urgency === 'high', 'the alert says what it is about, opens the Desk screen, and carries no phone number');
   DB.push_subs[0].kinds = ['orders']; await pos({ ...one, rid: 'q2' }); ok(__sent.length === 1, 'unticked: no alert');
   DB.push_subs[0].kinds = ['desk']; pushDown = true; const d = await pos({ ...one, rid: 'q3' }); ok(d.ok && d.id, 'alerts down: the question still goes through');

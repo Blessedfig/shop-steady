@@ -24,7 +24,7 @@ ok(h.map(x => x.o.id + x.how).join() === '5isbn,4isbn,3isbn,2title,1edition,6isb
 h = scanHits([O(1, { title: 'Birthday book for Max' }), O(2, { title: 'Emma', isbn: '9780141439587' }), O(3, { title: 'Something', stage: 'told' })], { isbn: D, title: 'Dune' });
 ok(h.length === 1 && h[0].how === 'check' && h[0].o.id === 1, 'no match: offers the waiting order that has no ISBN, nothing else');
 ok(scanHits([O(2, { title: 'Emma', isbn: '9780141439587' })], { isbn: D, title: 'Dune' }).length === 0, 'no match and every order has an ISBN: nobody');
-ok(nextFor(O(1, { stage: 'request' }), true)[0][0] === 'here' && nextFor(O(1, { stage: 'request' }))[0][0] === 'ordered' && /All 3/.test(nextFor(O(1, { qty: 3 }), true)[0][1]), 'a scanned order offers "It came in"; the plain list keeps its first step');
+ok(nextFor(O(1, { stage: 'request' }), true)[0][0] === 'here' && !nextFor(O(1, { stage: 'request' })).length && /All 3/.test(nextFor(O(1, { qty: 3 }), true)[0][1]), 'a scanned order offers "It came in"; the plain list keeps its first step');
 ok(matesLine([O(1, { group: 'g' }), O(2, { group: 'g' }), O(3, { group: 'g', stage: 'here' }), O(4)], O(1, { group: 'g', name: 'Heidi' })) === 'Heidi has 1 more on the way and 1 already here.', 'says what else that customer is waiting for');
 { const got = []; let cb; const s = { scannerData: { current: { subscribe(f) { f({ data: 'old' }); cb = f; return () => { cb = null; }; } } } };
   const off = onScan(s, x => got.push(x)); cb({ data: 'new' }); cb({ data: 'new' }); cb({}); off();
@@ -34,7 +34,7 @@ ok(matesLine([O(1, { group: 'g' }), O(2, { group: 'g' }), O(3, { group: 'g', sta
 const DB = { shopify_conn: [{ id: 1, shop: 'made-up.myshopify.com' }], app_docs: [], shopify_variants: [{ product_title: 'Dune', variant_title: 'Default Title', barcode: D, sku: '' }], catalog_titles: [{ item_key: D2, title: 'Dune (old cover)' }] };
 let race = 0;
 globalThis.__sb2 = t => { let rows = (DB[t] ||= []).slice(), patch = null; const run = () => { if (patch && race > 0) { race--; rows.forEach(r => r.version++); return { data: [], error: null }; } if (patch) rows.forEach(r => Object.assign(r, patch)); return { data: structuredClone(rows), error: null }; };
-  const q = { select: () => q, order: () => q, limit(n) { rows = rows.slice(0, n); return q; }, eq(k, v) { rows = rows.filter(r => r[k] === v); return q; }, or(e) { const a = e.split(',').map(x => x.split('.eq.')); rows = rows.filter(r => a.some(([k, v]) => r[k] === v)); return q; },
+  const q = { select: () => q, gte: () => q, ilike: () => q, order: () => q, limit(n) { rows = rows.slice(0, n); return q; }, eq(k, v) { rows = rows.filter(r => r[k] === v); return q; }, or(e) { const a = e.split(',').map(x => x.split('.eq.')); rows = rows.filter(r => a.some(([k, v]) => r[k] === v)); return q; },
     update(v) { patch = structuredClone(v); return q; }, async insert(v) { DB[t].push(structuredClone(v)); return { error: null }; }, async single() { return { data: run().data[0] ?? null, error: null }; }, async maybeSingle() { return { data: run().data[0] ?? null, error: null }; }, then: (a, b) => Promise.resolve(run()).then(a, b) }; return q; };
 fs.writeFileSync(path.join(TMP, 'sb.mjs'), 'export const createClient = () => ({ from: globalThis.__sb2 });');
 fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared/orderrules.js'), path.join(TMP, 'rules.mjs'));
