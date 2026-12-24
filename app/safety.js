@@ -12,6 +12,8 @@
   const put = (el, ...kids) => { el.append(...kids.filter(k => k != null)); return el; }; // append() would print "null"
 
 
+  // On the store tablet with someone tapped in: their own level when it is lower than the login's.
+  const lower = t => { const w = A.tapTier && A.tapTier(); return w && (A.RANK[w] || 1) < (A.RANK[t] || 1) ? w : t; };
   function render(v){
     v.append(head('Your login', 'Sign-in safety', 'Keep the store\'s money, pay and people records safe, even if a password gets out.'));
     // Round 30 (zv154, council r63): "Turn it off under Sign-in safety" pointed here and there was no switch. First on the
@@ -29,14 +31,18 @@
         h('p',{class:'small muted'},'The demo has no real logins, so there is nothing to set up here.')));
       return;
     }
-    const sb = A.sb, listed = (A.mfa && A.mfa.listed_role) || A.myRole || 'staff', high = listed === 'owner' || listed === 'manager';
-    if (A.mfa && A.mfa.required && !A.mfa.done && high)
+    const sb = A.sb, listed = lower((A.mfa && A.mfa.listed_role) || A.myRole || 'staff'), mineToo = !A.loginIsMine || A.loginIsMine(), high = listed === 'owner' || listed === 'manager';
+    // A manager tapped in on a tablet that is signed in as the owner: this is the owner's login, so its password and
+    // two-step code are not theirs to change.
+    if (!mineToo) v.append(h('div',{class:'card notyourlogin'}, h('h2',null,'This tablet uses someone else\'s login'),
+      h('p',null,'It is signed in as '+(A.myEmail || 'another person')+'. Two-step sign-in and signing out other devices belong to that person, so they are not shown here. For your own login, open Sign-in safety on your own phone.')));
+    if (mineToo && A.mfa && A.mfa.required && !A.mfa.done && high)
       v.append(h('div',{class:'card warn',role:'alert'}, h('h2',null,'Finish this to open your '+A.tierName(listed)+' screens'),
         h('p',null,'The owner requires two-step sign-in for managers and the owner. Until this login has it, the app shows Staff screens only. Set it up below, then sign out and back in.')));
 
     // ---- two-step sign-in for this login ----
     const box = h('div',{class:'card'}, h('h2',null,'Two-step sign-in'), h('p',{class:'muted'},'Checking…'));
-    v.append(box);
+    if (mineToo) v.append(box);
     async function draw(){
       let f; try { const r = await sb.auth.mfa.listFactors(); if (r.error) throw r.error; f = r.data; }
       catch(e){ box.replaceChildren(h('h2',null,'Two-step sign-in'), h('p',{class:'msg err'},'Could not check your login right now. Check the connection and open this screen again.')); return; }
@@ -82,18 +88,21 @@
         setTimeout(() => code.focus(), 50);
       }
     }
-    draw();
+    if (mineToo) draw();
+
+    // ---- the store tablet went missing ----
+    if (listed === 'owner') v.append(tabletCard());
 
     // ---- owner: require it ----
     if (listed === 'owner') v.append(requireCard(sb));
 
     // ---- other devices ----
-    v.append(h('div',{class:'card'}, h('h2',null,'Signed in somewhere you shouldn\'t be?'),
-      h('p',null,'Lost a phone, or used a shared computer? Sign out every other device. This one stays signed in.'),
+    if (mineToo) v.append(h('div',{class:'card'}, h('h2',null,'Signed in somewhere you shouldn\'t be?'),
+      h('p',null,'Lost a phone, or used a shared computer? Sign out every other device. This one stays signed in. The others can take up to an hour to notice, and they need the internet to notice.'),
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{
         if (!confirm('Sign out every other phone, tablet and computer on this login?')) return;
         const {error} = await sb.auth.signOut({scope:'others'});
-        toast(error ? 'Could not do that right now: '+error.message : 'Done. Every other device is signed out.'); }}, 'Sign out other devices')),
+        toast(error ? 'Could not do that right now: '+error.message : 'Done. Every other device is signed out within the hour.'); }}, 'Sign out other devices')),
       helpNew() ? h('p',{class:'small muted'},'If you think someone knows your password, change it too (Password, at the top).') : null));
 
     // ---- stay signed in ----
@@ -116,18 +125,31 @@
 
     // ---- this device ----
     v.append(h('div',{class:'card'}, h('h2',null,'This device\'s copy'),
-      h('p',null,'So the app works without internet, this device keeps a copy of the store\'s records you can see. Signing out wipes it, and so does someone else signing in here.'),
+      h('p',null,'So the app works without internet, this device keeps a copy of the store\'s records you can see. It comes off when you sign out, when someone else signs in here, and when the app opens after this login was signed out or taken off the team. Without internet it stays, so nobody loses work.'),
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{
         const left = A.sync && A.sync.flush ? await A.sync.flush() : 0;
         if (left) return toast(left+' change'+(left === 1 ? ' is' : 's are')+' still waiting to send. Connect to the internet first, then try again.');
         if (!confirm('Wipe this device\'s copy and sign out? Everything stays safe in the shared copy; it loads again when you sign in.')) return;
-        try { await A.sync.forget(); A.sync.clearWho(); } catch(e){}
-        sb.auth.signOut(); }}, 'Wipe this device and sign out')),
-      helpNew() ? h('p',{class:'small muted'},'Lost a phone? Use "Sign out other devices" above from another device: the lost one is wiped the next time it opens the app.') : null));
+        await A.signOutHere(); }}, 'Wipe this device and sign out')),
+      helpNew() ? h('p',{class:'small muted'},'Lost a phone? Use "Sign out other devices" above from another device. The lost one loses its sign-in within about an hour, and the copy on it comes off the next time the app opens there with internet. Until then someone who can unlock the phone could still read that copy, so lock or erase the phone too (Find My on iPhone, Find Hub on Android).') : null));
 
     if (listed === 'owner') v.append(statusCard(sb), backupCard(sb), undoCard(sb), changesCard(sb));
   }
 
+  // Which login the store tablet uses: the one that recorded the newest clock-in made with a PIN.
+  function tabletLogin(){ const all = []; Object.values(((A.state().shifts || {}).punches) || {}).forEach(L => (L || []).forEach(p => {
+      if (p.via === 'tablet' && p.by) all.push([p.in, p.by]); if (p.outVia === 'tablet' && p.outBy) all.push([p.out, p.outBy]); }));
+    all.sort((a, b) => String(b[0]).localeCompare(String(a[0]))); return all[0] ? {email:all[0][1], at:all[0][0]} : null; }
+  function tabletCard(){
+    const t = tabletLogin(), own = !!t && t.email.toLowerCase() === String(A.myEmail || '').toLowerCase();
+    return h('div',{class:'card losttablet'}, h('h2',null,'Lost the store tablet?'),
+      t ? h('p',null,'The last clock-in with a PIN came from a tablet signed in as ', h('b',null, t.email), own ? ' (your own login).' : '.')
+        : h('p',null,'Nobody has clocked in with a PIN yet, so the app can\'t say which login the tablet uses. It is the email you typed when you set the tablet up.'),
+      own ? h('p',null,'You can\'t remove your own login, so use "Sign out other devices" below and change your password now. Then give the next tablet its own Front desk login, so a lost one never has your access.')
+        : h('p',null,'Remove that login under Team logins and the tablet is cut off at once: it can\'t load or change anything. The copy on it comes off the next time the app opens there with internet.'),
+      own ? null : h('p',{class:'small muted'},'For the new tablet, add a login with a different email. Adding the same email again could let the lost tablet back in.'),
+      h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/logins'},'Open Team logins')));
+  }
   const when = t => { if (!t) return 'never'; const d = new Date(t), hrs = (Date.now() - d) / 36e5;
     return hrs < 1 ? 'less than an hour ago' : hrs < 36 ? Math.round(hrs)+' hours ago' : Math.round(hrs / 24)+' days ago'; };
   const stamp = t => new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});

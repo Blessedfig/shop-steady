@@ -18,8 +18,7 @@
   const isMgr = () => rank() >= 3;
   // the store tablet: the person tapped in on "Who's working?" decides, not the tablet's login (wave 6)
   const tabMgr = () => { if (!A.sharedTablet || !A.sharedTablet()) return isMgr(); const kw = A.whoNow && A.whoNow();
-    const p = kw && (((S().shifts || {}).team || {})[S().site] || []).find(x => (kw.id && x.id === kw.id) || x.n === kw.n);
-    return !!p && (RANK[p.tier] || 1) >= 3; };
+    return !!kw && (RANK[A.levelOf(kw)] || 1) >= 3; };
   const today = () => isoDay(new Date());
   const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : 'other';
   const X = () => { const s = S(); s.upkeep = s.upkeep || {}; const x = s.upkeep[s.site] = s.upkeep[s.site] || {};

@@ -79,7 +79,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(s.role === 'manager' && s.login === 'owner', 'signed in as owner, Jordan tapped in: myRole reads manager, the login stays owner');
   await sw();
   s = await st();
-  ok(s.tier === 'owner' && s.role === 'owner', 'Switch: the tablet\'s own level (Owner) comes back');
+  // Security review, Dec 24 2026: this used to be Owner, so anyone at the counter had the owner's views after a Switch
+  ok(s.tier === 'staff' && s.role === 'staff' && s.login === 'owner', 'Switch: nobody tapped in reads as Front desk; the login itself stays owner');
   await page.evaluate(() => { SSApp.myRole = undefined; });
 
   // ---------- 2. Ask's daily limit is the owner's ----------

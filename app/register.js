@@ -137,7 +137,7 @@
     return (inv || []).filter(it => { const s = (it.t + ' ' + (it.a || '') + ' ' + (it.cat || '')).toLowerCase(); return words.every(w => s.includes(w)); }).slice(0, 8);
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
-  const $ = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
+  const $ = n => { n = +n || 0; return (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2); };
   // Plain-text receipt (copy into a text or email) and a printable one (receipt printer or paper).
   function receiptText(s, store){
     const L = [store || 'Receipt', s.no + ' · ' + new Date(s.at).toLocaleString(), ''];
@@ -150,7 +150,7 @@
     return L.join('\n');
   }
   function receiptHtml(s, store){
-    const rows = s.lines.map(l => '<tr><td>' + l.qty + ' × ' + esc(l.t) + '</td><td class="r">' + $(l.qty * l.price) + '</td></tr>').join('');
+    const rows = s.lines.map(l => '<tr><td>' + (+l.qty || 0) + ' × ' + esc(l.t) + '</td><td class="r">' + $(l.qty * l.price) + '</td></tr>').join('');
     const extra = (s.disc ? '<tr><td>Discount</td><td class="r">-' + $(s.disc) + '</td></tr>' : '') +
       '<tr><td>' + (s.exempt ? 'Tax exempt' : 'Tax (' + esc(s.rate) + '%)') + '</td><td class="r">' + $(s.tax) + '</td></tr>';
     return '<div class="rcpt"><h1>' + esc(store) + '</h1><p>' + esc(s.no) + '<br>' + esc(new Date(s.at).toLocaleString()) + '</p><table>' + rows +

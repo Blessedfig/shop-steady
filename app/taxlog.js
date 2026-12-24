@@ -92,10 +92,7 @@
   const actorTier = () => {
     const k = S().kioskWho;
     if (!k) return S().tier;
-    const sh = S().shifts || {},
-      team = (sh.team && sh.team[S().site]) || [];
-    const p = team.find(x => x.n === k.n);
-    return p ? p.tier : 'staff';
+    return A.levelOf(k);
   };
   const status = () => (MGR.includes(actorTier()) ? 'ok' : 'pending');
 

@@ -98,7 +98,7 @@
       cur = null;
     }
     try {
-      Object.keys(localStorage)
+      A.storeKeys()
         .filter(k => k.startsWith(DRAFT))
         .forEach(k => {
           const d = JSON.parse(localStorage.getItem(k) || 'null');

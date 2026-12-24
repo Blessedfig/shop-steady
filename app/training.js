@@ -17,7 +17,7 @@
   const TR = () => { const s = S(); const t = s.training = s.training || {}; t.edits = t.edits || {}; t.custom = t.custom || []; t.hidden = t.hidden || {}; t.done = t.done || {}; t.reasons = t.reasons || {}; return t; };
   const tapped = () => A.whoNow();
   const teamHere = () => ((S().shifts && S().shifts.team && S().shifts.team[S().site]) || []);
-  const actor = () => { const k = tapped(); if (k){ const p = teamHere().find(x => x.n === k.n); return {n:k.n, tier:p ? p.tier : 'staff'}; } return {n:A.me(), tier:S().tier}; };
+  const actor = () => { const k = tapped(); if (k) return {n:k.n, tier:A.levelOf(k)}; return {n:A.me(), tier:S().tier}; };
   const touch = () => { const k = S().kioskWho; if (k){ k.at = Date.now(); A.save(true); } };
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const isMgr = () => RANK[S().tier] >= 3 && (A.demo || !A.myRole || RANK[A.myRole] >= 3);

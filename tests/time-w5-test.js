@@ -175,7 +175,7 @@ const ok = (c, m) => {
   ok(/Clock in with your PIN/.test(t) || !/tap your PIN on the store tablet/.test(t), 'Store mode checklist: the clock-in step says "with your PIN", not both ways');
   await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap();
   await page.waitForTimeout(300);
-  await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
+  await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); SSApp.route(); }); // leaving store mode brings this device's own level back
 
   // Own phone: the clock screen and the checklist agree (no PIN), and "Not you?" is there too
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site].forEach(p => { if (!p.out) p.out = new Date().toISOString(); }); SSApp.save(true); });
