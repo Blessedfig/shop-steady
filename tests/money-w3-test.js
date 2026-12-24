@@ -43,8 +43,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let d = await dec();
   ok(d.all === 8450.75 && d[sites[0]] === 8450.75 && d[sites[1]] == null, 'an old typed month counts once: first store and All, not every store (' + JSON.stringify(d) + ')');
   await go('#/books');
-  ok(/Which store are you typing sales for\?/.test(await txt()) && !(await page.locator('input[aria-label="Sales typed for Dec"]').count()), 'All locations asks which store before typing');
-  await page.selectOption('main select:near(:text("Which store are you typing sales for?"))', sites[1]); await page.waitForTimeout(1000);
+  // wave 6 (zv297 #6): the boxes show for this store right away, with the store named above them
+  ok(/The boxes are for this store/.test(await txt()) && (await page.locator('input[aria-label="Sales typed for Dec"]').count()) === 1, 'All locations: boxes for this store, store named');
+  await page.selectOption('main select:near(:text("The boxes are for this store"))', sites[1]); await page.waitForTimeout(1000);
   ok(await page.evaluate(() => SSApp.state().booksSite) === sites[1], 'picking a store switches the Location');
   await page.fill('input[aria-label="Sales typed for Dec"]', '300'); await page.locator('input[aria-label="Sales typed for Dec"]').dispatchEvent('change'); await page.waitForTimeout(900);
   d = await dec();

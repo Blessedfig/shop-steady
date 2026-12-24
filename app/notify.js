@@ -33,6 +33,10 @@
     drawer: {who:MGR, items:() => { const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
       const allow = st.allow == null ? 5 : st.allow;
       return st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > allow && !x.note).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(x.diff > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(x.diff))+'.', href:'#/till'})); }},
+    orders: {who:LEAD, items:() => (window.SSTrace && SSTrace.trouble && A.viewOn('trace') ? SSTrace.trouble() : [])
+      .map(x => ({id:x.id+':'+x.verdict.code, title:'A customer order needs you', body:x.what+(x.who ? ' · '+x.who : '')+'. '+x.verdict.todo, href:'#/trace'}))
+      .concat((window.SSSaleAsk && SSSaleAsk.waiting && A.viewOn('trace') ? SSSaleAsk.waiting() : []).slice(0, 3)
+        .map(x => ({id:'sale:'+x.id, title:'Was this an order?', body:A.money(x.net)+' was rung up by hand and no order matches it. Who was it for?', href:'#/trace'})))},
     wants: {who:LEAD, items:() => (((S().wants || {}).list) || []).filter(x => x.site === site() && x.status === 'new')
       .map(x => ({id:x.id, title:'A customer wants…', body:x.text+(x.name ? ' · '+x.name : ''), href:'#/wants'}))}
   };
@@ -77,10 +81,10 @@
   }
 
   // ---------- alerts with the app closed (Web Push) ----------
-  const PUSH_KINDS = [['pickup','A special order is on the hold shelf',LEAD],['reports','A checklist step reported not done',MGR],['team','A new team post',MGR],['ownerq','Someone needs the owner',MGR]];
+  const PUSH_KINDS = [['orders','Each morning: customer orders in trouble (paid and not ordered, late, nobody told them)',LEAD],['pickup','A special order is on the hold shelf',LEAD],['reports','A checklist step reported not done',MGR],['team','A new team post',MGR],['ownerq','Someone needs the owner',MGR]];
   const pushOk = () => !A.demo && A.sb && 'serviceWorker' in navigator && 'PushManager' in window;
   // Called where the thing happens. Fire and forget: an alert that can't go out never blocks the work.
-  A.pushOut = (kind, title, body, href) => { if (!A.demo && A.sb) A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href}}).catch(() => {}); };
+  A.pushOut = (kind, title, body, href, to) => { if (!A.demo && A.sb) A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href, to}}).catch(() => {}); };
   const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
   const enc = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   async function pushSub(){ const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
@@ -118,7 +122,7 @@
     if (!LEAD.includes(lv)){ v.append(h('div',{class:'card'}, h('p',null,'Alerts are for shift leads, managers and the owner. Front desk counts show on the Home buttons.'))); return; }
     const on = p.on && supported() && Notification.permission === 'granted';
     const what = [MGR.includes(lv) ? 'A checklist step reported not done' : null, MGR.includes(lv) ? 'A new team post' : null,
-      MGR.includes(lv) ? 'A delivery the front desk checked in' : null, MGR.includes(lv) ? 'A cash drawer over or short' : null, 'A new "customer wants" note'].filter(Boolean);
+      MGR.includes(lv) ? 'A delivery the front desk checked in' : null, MGR.includes(lv) ? 'A cash drawer over or short' : null, 'A customer order in trouble: paid and not ordered, late, or nobody told them', 'A new "customer wants" note'].filter(Boolean);
     v.append(h('div',{class:'card'}, h('h2',null, on ? 'Alerts are on for this device' : 'Alerts are off for this device'),
       h('p',{class:'small muted'},'You get one when:'), h('ul',null, what.map(t => h('li',null,t))),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:p.morning !== false,onchange:e=>{ put(KEY, Object.assign(prefs(), {morning:e.target.checked})); toast(e.target.checked ? 'Morning summary on' : 'Morning summary off'); }}),

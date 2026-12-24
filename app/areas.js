@@ -34,12 +34,12 @@
     money:  {'How it\'s going':['sales','week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
     people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payperiod','payroll','payrollpaid','payrollsetup'],
-             'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
-    stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','mailwatch'],
+             'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum','meetings']},
+    stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['trace','neworder','restock','titles','orders','catalogs','pricing','receiving','allin','fast','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['socialhub','website','social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space','building'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
-    settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','scanner'], 'About this app':['credits']}
+    settings: {'This store':['easysetup','golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','scanner'], 'About this app':['credits']}
   };
   // Screens that live in another area but get a second tile here. Wave 5 (zv292, zv294): owners look in Settings for Store rules.
   const ALSO = {settings:{'This store':['rules']}};
@@ -99,7 +99,7 @@
     return out;
   }
   HEAD.home = () => { const w = wins();
-    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once '+(shopReg() ? 'Shopify sales come in.' : 'you type or ring them up.') : 'Here\'s the one next step. Everything else can wait a minute.'}; };
+    return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once '+(shopReg() ? 'Shopify sales come in or you type them.' : 'you type or ring them up.') : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',

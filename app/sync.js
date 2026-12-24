@@ -10,7 +10,7 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
   // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
   // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
@@ -90,9 +90,10 @@
   // Parts of the app with changes this device has not sent yet (for the offline banner).
   function mine(k){ const S = A.state();
     if (S[k] === undefined || same(S[k], base[k])) return false;
-    if ((k === 'setup' || k === 'mods') && A.myRole !== 'owner') return false;
-    if (PRIVATE.includes(k) && !(A.myRole === 'owner' || A.myRole === 'manager')) return false;
-    if (OWNER_ONLY.includes(k) && A.myRole !== 'owner') return false;
+    const role = A.loginRole || A.myRole; // the login's own level (a clerk tapped in on the owner's tablet still sends)
+    if ((k === 'setup' || k === 'mods') && role !== 'owner') return false;
+    if (PRIVATE.includes(k) && !(role === 'owner' || role === 'manager')) return false;
+    if (OWNER_ONLY.includes(k) && role !== 'owner') return false;
     return shareable(k); }
   const waiting = () => sb ? SHARED.filter(mine).length : 0;
   // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
@@ -219,7 +220,7 @@
     [...SHARED, 'catalog', 'loanready'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
     ver = {}; base = {}; saveVer();
-    try { localStorage.removeItem('shop-steady-facts'); } catch(e){}
+    try { localStorage.removeItem('shop-steady-facts'); Object.keys(localStorage).filter(k => k.startsWith('shop-steady-meeting-draft')).forEach(k => localStorage.removeItem(k)); } catch(e){} // the draft: a talk not saved yet (meetings.js)
     try { if (IDB.db) (await IDB.db).close(); } catch(e){}
     IDB.db = null;
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });
@@ -242,10 +243,11 @@
       applyRole(); throw r.error;
     }
     A.myRole = r.data || 'staff';
-    try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role:A.myRole})); } catch(e){}
+    const role = A.loginRole || A.myRole;
+    try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role})); } catch(e){}
     // nothing private stays on a staff phone (only when the database really says staff, not on a network error)
-    if (!(A.myRole === 'owner' || A.myRole === 'manager')){ const S = A.state(); PRIVATE.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
-    if (A.myRole !== 'owner'){ const S = A.state(); OWNER_ONLY.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
+    if (!(role === 'owner' || role === 'manager')){ const S = A.state(); PRIVATE.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
+    if (role !== 'owner'){ const S = A.state(); OWNER_ONLY.forEach(k => { delete S[k]; delete ver[k]; }); A.save(true); }
     try { const n = await sb.rpc('my_name'); A.myName = n.error ? null : n.data; } catch(e){ A.myName = null; }
     // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
     try { const m = await sb.rpc('mfa_status'); A.mfa = m.error ? null : m.data; } catch(e){ A.mfa = null; }

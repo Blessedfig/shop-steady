@@ -1368,7 +1368,11 @@
         h(
           'p',
           null,
-          h('a', { class: 'btn ghost sm', href: '#/wantbook' }, '⚡ Customer still here? Price it and get it ordered'),
+          h(
+            'a',
+            { class: 'btn ghost sm', href: A.viewOn('fast') ? '#/fast' : '#/wantbook' },
+            '⚡ Customer still here? Price it and get it ordered',
+          ),
         ),
       );
     const what = h('textarea', {

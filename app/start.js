@@ -56,7 +56,9 @@
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
           st.type = type; A.fillSwitchers();
           // Then the three questions for how the store talks (storeway.js), on the same step.
-          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]), A.storeWay.form(() => go(1), 'Next')); return; }
+          // zv299 #7: say it's still setup, and what comes next, so three questions about lessons don't read as a lesson.
+          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]),
+            h('p',{class:'small qsway'}, 'Saved. Three quick questions about how your store talks. Then: '+STEPS.slice(1, -1).join(', ')+'.'), A.storeWay.form(() => go(1), 'Next')); window.scrollTo(0, 0); return; }
           go(1); }},'Next'), skip(0)));
     }
     else if (i === 1){
@@ -113,6 +115,7 @@
       Q().done = true; A.save(true);
       const url = A.storeLink();
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
+        A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',

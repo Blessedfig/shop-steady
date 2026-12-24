@@ -88,7 +88,7 @@
       ...String(c.likes||'').split(/[,;]/).map(x => ['likes', x.trim()]), ...(k.likes||[]).map(x => ['likes', x.t]),
       ...(k.traits||[]).map(t => ['trait', (TRAITS[t] || {}).t || t]), ...(k.notes||[]).map(x => ['note', x.t]), c.notes ? ['note', c.notes] : null,
       ...(k.watch||[]).filter(x => x.status !== 'done').map(x => ['notify', x.t]), ...(c.orders||[]).map(o => ['order', o.item]),
-      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
+      ...wants.map(x => ['wants', x.title || x.text]), ...(k.bought||[]).map(x => ['bought', x.t]), ...(k.tags||[]).map(t => ['tag', t]), ...((k.prof||{}).collects||[]).map(x => ['likes', x.s]), ...((k.prof||{}).gifts||[]).map(x => ['note', 'buys for '+x.who]), ...(counter() ? [] : (k.owes||[]).filter(x => !DONE.includes(x.status)).map(x => ['owes', x.t]))];
     return out.filter(f => f && f[1]).map(([f, t]) => ({f, t:String(t), w:norm(t).split(' ').filter(Boolean)}));
   }
   function search(q){
@@ -146,6 +146,106 @@
       sms ? h('a',{class:'btn sm',href:sms,onclick:told},'Text '+first(c.n)) : null, mail ? h('a',{class:'btn ghost sm',href:mail,onclick:told},'Email') : null,
       h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'),
       h('button',{class:'btn quiet sm',type:'button',onclick:told}, sms || mail ? 'Told them' : 'Told them in person'));
+  }
+
+  // ---------- reading profile + keeping in touch (Christian, Dec 24 2026: "we should do it to a degree") ----------
+  // A light profile, only after the customer says OK: what they collect and already own, formats, what's not for them,
+  // and who they buy for, so the next order is easy and nobody sells them a volume they have. Fields only, never a recording,
+  // never the blocked topics above. They can hear back what we keep, or have it forgotten, any time.
+  // Staying in touch is separate: news and offers need their own yes (k.mail), and the app only drafts messages that a
+  // person sends from the store's phone or email. Nothing is ever sent on its own.
+  function prof(k){ const p = k.prof = k.prof || {}; ['collects','fmt','no','gifts'].forEach(x => p[x] = p[x] || []); return p; }
+  const profOk = id => !!(peek(id).prof || {}).ok;
+  const clean = t => String(t == null ? '' : t).trim().slice(0, 120);
+  // For other screens (a counter order, talk-to-order): add what was learned. Returns {ok} or {ok:false, why}.
+  function profileAdd(id, add){
+    add = add || {}; const k = card(id), p = prof(k);
+    if (!p.ok) return {ok:false, why:'no-ok'};
+    const all = [...(add.collects||[]).map(x => (x.s||'')+' '+(x.have||'')), ...(add.likes||[]), ...(add.fmt||[]), ...(add.no||[]), ...(add.gifts||[]).map(g => (g.who||'')+' '+(g.has||''))];
+    if (all.some(sensitive)) return {ok:false, why:'sensitive'};
+    const same = (a, b) => norm(a) === norm(b);
+    (add.collects||[]).forEach(x => { const sr = clean(x.s); if (!sr) return; const e = p.collects.find(y => same(y.s, sr)); if (e){ if (clean(x.have)) e.have = clean(x.have); } else p.collects.push({id:uid(), s:sr, have:clean(x.have)}); });
+    (add.likes||[]).forEach(t => { t = clean(t); if (t && !k.likes.some(y => same(y.t, t))) k.likes.push({id:uid(), t}); });
+    ['fmt','no'].forEach(f => (add[f]||[]).forEach(t => { t = clean(t); if (t && !p[f].some(y => same(y, t))) p[f].push(t); }));
+    (add.gifts||[]).forEach(g => { const who = clean(g.who); if (!who) return; const e = p.gifts.find(y => same(y.who, who)); if (e){ if (clean(g.has)) e.has = clean(g.has); } else p.gifts.push({id:uid(), who, has:clean(g.has)}); });
+    p.upd = today(); A.save(); return {ok:true};
+  }
+  // "What do you remember about me?" in plain words, to text or read to them.
+  function profText(c){
+    const k = peek(c.id), p = k.prof || {}, L = [];
+    const likes = String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).concat((k.likes||[]).map(x => x.t));
+    if ((p.collects||[]).length) L.push('You collect: '+p.collects.map(x => x.s+(x.have ? ' (you have '+x.have+')' : '')).join('; '));
+    if (likes.length) L.push('You like: '+likes.join(', '));
+    if ((p.fmt||[]).length) L.push('You prefer: '+p.fmt.join(', '));
+    if ((p.no||[]).length) L.push('Not for you: '+p.no.join(', '));
+    if ((p.gifts||[]).length) L.push('You buy for: '+p.gifts.map(g => g.who+(g.has ? ' (has '+g.has+')' : '')).join('; '));
+    const ord = (c.orders||[]).slice(0, 5).map(o => o.item+(o.at ? ' ('+A.fmtDate(o.at)+')' : ''));
+    if (ord.length) L.push('Your orders: '+ord.join('; '));
+    if ((k.watch||[]).some(w => w.status === 'waiting')) L.push('We\'ll tell you when these come in: '+k.watch.filter(w => w.status === 'waiting').map(w => w.t).join('; '));
+    L.push(k.mail && k.mail.ok ? 'You said yes to news and offers by '+(k.mail.how === 'text' ? 'text' : 'email')+'. Reply STOP any time.' : 'We only message you about your own orders.');
+    return 'Hi '+first(c.n)+', here\'s what '+A.site().name+' remembers so we can order ahead for you:\n'+L.join('\n')+'\nTell us anything to change or forget, and it\'s gone.';
+  }
+  // Forget them: everything this memory keeps, except a bill they still owe and the link to their Shopify record.
+  // Their name, phone and open orders stay in Customers, because the store still has to hand those orders over.
+  function forget(c){
+    const m = M(), k = m.cards[c.id] || {}, keep = {};
+    if ((k.owes||[]).some(x => !DONE.includes(x.status))) keep.owes = k.owes.filter(x => !DONE.includes(x.status));
+    if (k.shopId) keep.shopId = k.shopId;
+    keep.forgot = today();
+    m.cards[c.id] = keep; c.likes = ''; c.notes = ''; A.save();
+  }
+  // Time to check in: they said yes to news, their last order finished 30+ days ago, and nothing of theirs is open.
+  // A list to call or text by hand, never an automatic send.
+  function checkins(days){
+    days = days || 30; const now = Date.now();
+    return custs().filter(c => { const k = peek(c.id); if (!(k.mail && k.mail.ok) || c.updates === false) return false;
+      const os = c.orders || []; if (!os.length || os.some(o => OPEN.concat(HOLD).includes(o.status))) return false;
+      const last = os.map(o => o.at).filter(Boolean).sort().pop(); if (!last) return false;
+      const seen = k.mail.last || ''; if (seen && seen >= last && (now - new Date(seen+'T12:00:00')) / 864e5 < days) return false;
+      return (now - new Date(last+'T12:00:00')) / 864e5 >= days; });
+  }
+  const checkText = c => { const k = peek(c.id), p = k.prof || {}, s = (p.collects||[])[0];
+    return 'Hi '+first(c.n)+', it\'s '+A.site().name+'. '+(s ? 'Want us to order the next '+s.s+' for you?' : 'Anything you\'d like us to order in for you?')+' Reply STOP and we won\'t send these.'; };
+  // The mailing list: only people who said yes, as CSV for whatever newsletter tool the store uses.
+  function mailList(){ return custs().filter(c => { const k = peek(c.id); return k.mail && k.mail.ok; }).map(c => { const k = peek(c.id);
+    return [c.n, c.email || '', c.phone || '', k.mail.how || 'email', k.mail.ok].map(x => '"'+String(x).replace(/"/g,'""')+'"').join(','); }); }
+  function profileCard(c, k){
+    const p = prof(k), box = h('div',{class:'card'}, h('h2',null,'Reading profile'));
+    if (!p.ok){
+      box.append(h('p',{class:'small'}, 'Ask first: "Want me to remember what you collect and what you already have, so I can order ahead for you?"'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:()=>{ p.ok = today(); p.okBy = A.me(); A.save(); toast('Saved: they said OK'); A.route(); }}, 'They said yes'),
+          h('span',{class:'small muted'}, 'Until they do, only their orders and contact are kept.')));
+      return box;
+    }
+    const add = (f, t, extra) => { const r = profileAdd(c.id, {[f]: [extra ? Object.assign({}, extra) : t]}); if (!r.ok){ toast(r.why === 'sensitive' ? SENS_MSG : 'Not saved'); return false; } A.route(); return true; };
+    const row = (label, list, show, del, input) => h('div',null, h('p',{class:'small'}, h('b',null,label+': '), list.length ? list.map(x => h('span',{class:'chip'}, show(x), ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+show(x),onclick:()=>{ del(x); A.save(); A.route(); }},'×'))) : h('span',{class:'muted'},'nothing yet')), input);
+    const sIn = h('input',{type:'text',maxlength:'80','aria-label':'Series they collect',placeholder:'Series, e.g. JoJo Phantom Blood'}), hIn = h('input',{type:'text',maxlength:'40','aria-label':'Volumes they have',placeholder:'They have, e.g. 1-3, 5'});
+    const fIn = h('input',{type:'text',maxlength:'60','aria-label':'Format they prefer',placeholder:'e.g. hardcover, color, omnibus'});
+    const nIn = h('input',{type:'text',maxlength:'60','aria-label':'Not for them',placeholder:'e.g. horror, used copies'});
+    const gIn = h('input',{type:'text',maxlength:'60','aria-label':'Who they buy for',placeholder:'Who, e.g. grandson'}), ghIn = h('input',{type:'text',maxlength:'80','aria-label':'What that person has',placeholder:'What that person has'});
+    const btn = fn => h('button',{class:'btn sm',type:'button',onclick:fn},'Add');
+    box.append(
+      h('p',{class:'small muted'}, 'They said OK on '+A.fmtDate(p.ok)+(p.okBy ? ' ('+p.okBy+')' : '')+'. What they read, what they own, who they buy for: nothing else.'),
+      row('Collects', p.collects, x => x.s+(x.have ? ' (has '+x.have+')' : ''), x => p.collects = p.collects.filter(y => y !== x), h('div',{class:'quickjot'}, sIn, hIn, btn(()=>{ if (!sIn.value.trim()) return sIn.focus(); add('collects', null, {s:sIn.value, have:hIn.value}); }))),
+      row('Prefers', p.fmt, x => x, x => p.fmt = p.fmt.filter(y => y !== x), h('div',{class:'quickjot'}, fIn, btn(()=>{ if (!fIn.value.trim()) return fIn.focus(); add('fmt', fIn.value); }))),
+      row('Not for them', p.no, x => x, x => p.no = p.no.filter(y => y !== x), h('div',{class:'quickjot'}, nIn, btn(()=>{ if (!nIn.value.trim()) return nIn.focus(); add('no', nIn.value); }))),
+      row('Buys for', p.gifts, x => x.who+(x.has ? ' (has '+x.has+')' : ''), x => p.gifts = p.gifts.filter(y => y !== x), h('div',{class:'quickjot'}, gIn, ghIn, btn(()=>{ if (!gIn.value.trim()) return gIn.focus(); add('gifts', null, {who:gIn.value, has:ghIn.value}); }))),
+      h('p',{class:'small muted'}, 'Gift buyer not sure what they have? Ask for a photo of the shelf next time.'));
+    // what we remember + forget
+    const t = profText(c), sms = c.phone ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null;
+    box.append(h('details',null, h('summary',null,'What we remember about them'), h('pre',{class:'small',style:'white-space:pre-wrap'}, t),
+      h('div',{class:'row'}, sms ? h('a',{class:'btn ghost sm',href:sms},'Text it to '+first(c.n)) : null,
+        h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy'),
+        h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ forget(c); toast('Forgotten. Their open orders and contact stay so you can hand them over.'); A.route(); }},'Forget everything'))));
+    // news and offers: a separate yes
+    const mk = k.mail || {};
+    box.append(h('div',{class:'row'}, mk.ok
+      ? [h('span',{class:'chip calm'}, 'Yes to news by '+(mk.how === 'text' ? 'text' : 'email')+' ('+A.fmtDate(mk.ok)+')'), h('button',{class:'linkbtn small',type:'button',onclick:()=>{ k.mail = {off:today()}; A.save(); toast('Off the list'); A.route(); }},'Take them off')]
+      : [h('span',{class:'small'},'News and offers? Only if they say yes:'),
+         c.email ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ k.mail = {ok:today(), how:'email', by:A.me()}; A.save(); toast('On the email list'); A.route(); }},'Yes, by email') : null,
+         c.phone ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ k.mail = {ok:today(), how:'text', by:A.me()}; A.save(); toast('On the text list'); A.route(); }},'Yes, by text') : null,
+         !c.email && !c.phone ? h('span',{class:'small muted'},'Add a phone or email below first.') : null]));
+    return box;
   }
 
   // ---------- one search box ----------
@@ -309,6 +409,7 @@
       h('div',{class:'row'}, String(c.likes||'').split(/[,;]/).map(x => x.trim()).filter(Boolean).map(x => h('span',{class:'chip'}, x)),
         k.likes.map(x => h('span',{class:'chip'}, x.t, ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+x.t,onclick:()=>{ k.likes = k.likes.filter(y => y !== x); A.save(); A.route(); }},'×')))),
       h('div',{class:'quickjot'}, lIn, h('button',{class:'btn sm',type:'button',onclick:addL},'Add'))));
+    v.append(profileCard(c, k));
     // bought
     const pushLabel = !k.shopId ? 'Add them to Shopify' : k.tags.length ? 'Send their groups to Shopify as tags' : '';
     const bCard = h('div',{class:'card'}, h('h2',null,'What they bought'),
@@ -452,7 +553,7 @@
     v.append(head('Customers · '+A.site().name, 'Who\'s this?', 'Type anything you remember about them. Their card comes up with what they ordered, what they like and your notes.'));
     v.append(h('details',{class:'card soft small policy'}, h('summary',null,'What we keep about customers, and why'),
       h('p',null,'Only what helps us serve them: what they ordered, what they like, how they want to hear from us, and anything they still owe. Nothing about health, family, money troubles, religion or politics, and no gossip.'),
-      h('p',null,'Only the manager and owner can see these cards. Payment notes never show on the shared counter tablet. A customer who asks can see what we keep about them, and we take it off if they want.')));
+      h('p',null,'Only the manager and owner can see these cards. Payment notes never show on the shared counter tablet. A customer who asks can see what we keep about them, and we take it off if they want. A reading profile (what they collect and own) starts only after they say OK, and news or offers only go to people who said yes to those, from a person, never automatically.')));
     if (!isMgr()){ v.append(h('div',{class:'card'}, 'Customer memory is for the store manager and the owner, so customers\' notes stay private. To find a special order, use ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const sb = searchBox(); v.append(h('div',{class:'card'}, sb.el));
     { const q = (location.hash.split('?')[1] || ''); if (q){ sb.inp.value = decodeURIComponent(q); sb.show(); } }
@@ -468,6 +569,19 @@
     const hits = shelfHits();
     if (hits.length) v.append(h('div',{class:'card'}, h('h2',null,'On the shelf for someone who asked'),
       h('div',{class:'list'}, hits.map(({c, w, it}) => h('div',{class:'item'}, h('b',null, c.n+': '+w.t), h('span',{class:'small muted'}, it.t+' · '+it.have+' on hand'), tellRow(c, w, it.t))))));
+    // time to check in: people who said yes to news, nothing open, last order 30+ days ago. You send it; the app never does.
+    const ck = checkins();
+    if (ck.length) v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Time to check in: '+ck.length), ' · they said yes to hearing from you'),
+      h('div',{class:'list'}, ck.map(c => { const t = checkText(c), k = peek(c.id), done = () => { k.mail.last = today(); A.save(); };
+        const sms = k.mail.how === 'text' && c.phone ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
+          mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('From '+A.site().name)+'&body='+encodeURIComponent(t.replace('Reply STOP and we won\'t send these.','Reply "stop" and we won\'t send these.')) : null;
+        return h('div',{class:'item'}, h('a',{href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,c.n)), h('span',{class:'small muted'}, t),
+          h('div',{class:'row'}, sms ? h('a',{class:'btn sm',href:sms,onclick:done},'Text') : null, mail && !sms ? h('a',{class:'btn sm',href:mail,onclick:done},'Email') : null,
+            h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ done(); A.route(); }},'Skip for now'))); })),
+      h('p',{class:'small muted'},'Nothing goes out on its own. Each message has a way to say stop; if they do, tap Take them off on their card.')));
+    const ml = mailList();
+    if (ml.length) v.append(h('div',{class:'row'}, h('span',{class:'small muted'}, ml.length+' said yes to news and offers.'),
+      h('button',{class:'linkbtn small',type:'button',onclick:e => { A.copy ? A.copy('name,email,phone,how,yes on\n'+ml.join('\n'), e.target) : null; toast('Mailing list copied (only people who said yes). Paste it into your newsletter tool.'); }},'copy the mailing list')));
     const vips = custs().filter(c => peek(c.id).vip);
     if (vips.length) v.append(h('div',{class:'card'}, h('h2',null,'⭐ VIPs'), h('div',{class:'list'}, vips.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,'⭐ '+c.n), h('span',{class:'small muted'}, summary(c) || 'Nothing open'))))));
     const list = custs(), recent = list.filter(c => (peek(c.id).notes||[]).length || (c.orders||[]).length).slice(-6).reverse();
@@ -535,7 +649,7 @@
   A.custWatchMatch = title => isMgr() ? watchMatch(title) : [];
   A.custTellRow = tellRow;
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
-  window.SSCustMem = {vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
+  window.SSCustMem = {profileAdd, profOk, profText, forget, checkins, checkText, mailList, vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
 
   A.register({id:'custmem', name:'Customer memory', what:'Find any customer from a scrap you remember (name, book, "talks a lot"), with their orders, notify-me list, likes, Shopify purchases and your notes. Imports your old sheet. Store manager and owner only.', tiers:['manager','owner'],
     views:{whois:{t:'Who\'s this?', ic:'🧠', render:whois, area:'grow', group:'Customers and community', min:'manager'}, regular:{t:'Customer memory', ic:'🧠', render:regular, hidden:true, area:'grow', min:'manager'}}});
