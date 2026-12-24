@@ -283,7 +283,7 @@
         if (isOwner() && A.books && A.books.taxDue) {
           const tx = h('div', { class: 'setaside' });
           c.append(tx);
-          setAsideInto(tx);
+          setAsideInto(tx, back, name);
         }
         c.append(
           h(
@@ -389,20 +389,38 @@
       f = stFreq() || 'quarter',
       cur = stPeriod(t, f),
       prev = stPeriod(addDays(cur.from, -1), f);
-    const tax = p => r2(typed(p.from, p.to, 'all').reduce((a, x) => a + (+x.tax || 0), 0));
+    let est = false;
+    // wave 7 (zv308 F2): plus sales tax for months typed as a whole on Tax year (books.js keeps them)
+    const monthTax = p => {
+      let a = 0;
+      for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) {
+        const m = A.books && A.books.typedTax ? A.books.typedTax(d.slice(0, 7)) : null;
+        if (m) {
+          a += m.amt;
+          if (m.est) est = true;
+        }
+      }
+      return a;
+    };
+    const tax = p => r2(typed(p.from, p.to, 'all').reduce((a, x) => a + (+x.tax || 0), 0) + monthTax(p));
     const pt = prev.due >= t ? tax(prev) : 0,
       ct = tax(cur),
       nx = pt > 0 ? prev : cur;
-    return { f, chosen: !!stFreq(), total: r2(pt + ct), amt: pt > 0 ? pt : ct, due: nx.due, name: nx.name };
+    return { f, chosen: !!stFreq(), total: r2(pt + ct), amt: pt > 0 ? pt : ct, due: nx.due, name: nx.name, est };
   }
-  function setAsideInto(tx) {
+  // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
+  function setAsideInto(tx, back, name) {
     tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
-    const st = salesTaxHeld(),
-      state = A.taxState && A.taxState().wi ? 'the Wisconsin Department of Revenue' : 'the state';
+    const state = A.taxState && A.taxState().wi ? 'the Wisconsin Department of Revenue' : 'the state';
     A.books
       .taxDue()
-      .then(d => {
-        const inc = r2(Math.max(0, d.set || 0));
+      .then(async d => {
+        // months typed on Tax year this year carry sales tax too (books.js keeps it once a year is added up)
+        const ty = +today().slice(0, 4);
+        if (ty !== d.y) await A.books.compute(ty, 'all').catch(() => null);
+        const st = salesTaxHeld(),
+          inc = r2(Math.max(0, d.set || 0)),
+          known = !d.noSales && !d.unsure;
         const freq = h(
           'select',
           {
@@ -410,14 +428,27 @@
             onchange: e => {
               dutyA().salesTax = e.target.value;
               A.save();
-              setAsideInto(tx);
+              setAsideInto(tx, back, name);
             },
           },
           st.chosen ? null : h('option', { value: '' }, 'Pick how often'),
           FREQ.map(([k, l]) => h('option', { value: k, selected: st.chosen && st.f === k ? '' : null }, l)),
         );
+        const whose = back ? ' (all months still open, not just ' + name + ')' : '';
         tx.replaceChildren(
-          h('p', null, h('b', null, 'Set aside for tax: about ' + money(r2(st.total + inc)))),
+          h(
+            'p',
+            null,
+            h(
+              'b',
+              null,
+              d.noSales
+                ? 'Set aside for tax: unknown until sales are in'
+                : d.unsure
+                  ? 'Set aside for tax: ' + A.books.SUPPLIERS.replace(/^C/, 'c')
+                  : 'Set aside for tax' + whose + ': about ' + money(r2(st.total + inc)),
+            ),
+          ),
           h(
             'ul',
             { class: 'small' },
@@ -428,23 +459,38 @@
                 state +
                 '): ' +
                 money(st.total) +
-                (st.amt > 0 ? ', ' + money(st.amt) + ' of it for ' + st.name + ' due ' + A.fmtDate(st.due) : '') +
-                '.',
+                (st.amt > 0
+                  ? ', ' + money(st.amt) + ' of it for ' + st.name + ' due ' + A.fmtDate(st.due)
+                  : st.chosen
+                    ? '. Next return for ' + st.name + ' due ' + A.fmtDate(st.due)
+                    : '') +
+                '.' +
+                (st.est ? " Months typed with no sales tax use your store's rate." : ''),
             ),
             h(
               'li',
               null,
-              'Income tax for ' +
-                d.y +
-                ': about ' +
-                money(inc) +
-                (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
-                ', next payment due ' +
-                A.fmtDate(d.date) +
-                '. ',
+              'Income tax for ' + d.y + ': ',
+              known
+                ? 'about ' +
+                    money(inc) +
+                    (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
+                    ', next payment due ' +
+                    A.fmtDate(d.date) +
+                    '. '
+                : d.unsure
+                  ? [
+                      A.books.SUPPLIERS + '. ',
+                      h('a', { href: '#/books', onclick: A.books.toStock }, 'Add stock bought ›'),
+                      ' Next payment due ' + A.fmtDate(d.date) + '. ',
+                    ]
+                  : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
               h('a', { href: '#/books' }, 'Tax year'),
             ),
           ),
+          d.noSales
+            ? h('a', { class: 'btn sm', href: '#/books', onclick: A.books.toMonths }, 'Add sales by month')
+            : null,
           h(
             'label',
             { class: 'small' },
@@ -1065,6 +1111,32 @@
       setTimeout(() => (document.getElementById('salesimport') || { scrollIntoView() {} }).scrollIntoView(), 0);
   }
 
+  // Wave 7 (zv308 F3): months typed as a whole on Tax year are sales too. A line for them, or null.
+  async function monthsTyped(y) {
+    if (!A.books || !A.books.compute || !A.books.isOwner || !A.books.isOwner()) return null;
+    try {
+      const ms = (await A.books.compute(y, 'all')).months.filter(m => m.typed != null && !m.days);
+      if (!ms.length) return null;
+      const tx = r2(ms.reduce((a, m) => a + (m.tax ? m.tax.amt : 0), 0));
+      return h(
+        'p',
+        null,
+        'Typed as month totals on Tax year for ' +
+          y +
+          ': ' +
+          money(r2(ms.reduce((a, m) => a + m.typed, 0))) +
+          ' (' +
+          plural(ms.length, 'month') +
+          '), sales tax ' +
+          money(tx) +
+          (ms.some(m => m.tax && m.tax.est) ? ' (some at your store rate)' : '') +
+          '. ',
+        h('a', { href: '#/books', onclick: A.books.toMonths }, 'Tax year'),
+      );
+    } catch (e) {
+      return null;
+    }
+  }
   // ---------- Tax summary: what the typed days add up to for the year ----------
   function yearCard(y) {
     const c = h('div', { class: 'card' }, h('h2', null, 'Sales'));
@@ -1090,10 +1162,12 @@
           h('a', { href: '#/sales' }, "Today's sales"),
         ),
       );
+      monthsTyped(y).then(p => p && c.append(p));
       return c;
     }
     c.append(h('p', { class: 'small muted' }, 'Checking where sales come from…'));
-    shopOn().then(on => {
+    Promise.all([shopOn(), monthsTyped(y)]).then(([on, p]) => {
+      if (p) return c.lastChild.replaceWith(p);
       if (on) return c.remove();
       c.lastChild.remove();
       c.append(
@@ -1143,5 +1217,6 @@
     yearCard,
     parse,
     salesTaxHeld,
+    storeTaxPct,
   };
 })();
