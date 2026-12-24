@@ -608,40 +608,46 @@
       const clean = !again.length && !skipped && !p.twice;
       ready = { p, keep, again };
       pv.append(
-        h(
-          'p',
-          { class: 'msg' },
+        ...[
           h(
-            'b',
-            null,
-            plural(keep.length, 'day') + ', ' + money(total) + ' for the books' + (clean ? ', nothing doubled.' : '.'),
+            'p',
+            { class: 'msg' },
+            h(
+              'b',
+              null,
+              plural(keep.length, 'day') +
+                ', ' +
+                money(total) +
+                ' for the books' +
+                (clean ? ', nothing doubled.' : '.'),
+            ),
+            ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
           ),
-          ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
-        ),
-        p.used ? h('p', { class: 'small muted' }, p.used) : null,
-        again.length
-          ? h(
-              'p',
-              { class: 'small' },
-              plural(again.length, 'day') + ' already in. Saving asks before it replaces them.',
-            )
-          : null,
-        skipped
-          ? h(
-              'p',
-              { class: 'small' },
-              plural(skipped, 'day') + ' Shopify already has are left out, so nothing counts twice.',
-            )
-          : null,
-        p.twice
-          ? h('p', { class: 'small' }, plural(p.twice, 'date') + ' came twice in the paste: the last line is used.')
-          : null,
-        p.bad
-          ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
-          : null,
-        keep.length
-          ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
-          : null,
+          p.used ? h('p', { class: 'small muted' }, p.used) : null,
+          again.length
+            ? h(
+                'p',
+                { class: 'small' },
+                plural(again.length, 'day') + ' already in. Saving asks before it replaces them.',
+              )
+            : null,
+          skipped
+            ? h(
+                'p',
+                { class: 'small' },
+                plural(skipped, 'day') + ' Shopify already has are left out, so nothing counts twice.',
+              )
+            : null,
+          p.twice
+            ? h('p', { class: 'small' }, plural(p.twice, 'date') + ' came twice in the paste: the last line is used.')
+            : null,
+          p.bad
+            ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
+            : null,
+          keep.length
+            ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
+            : null,
+        ].filter(Boolean),
       );
     };
     function save() {
