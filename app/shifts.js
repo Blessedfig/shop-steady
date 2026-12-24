@@ -225,6 +225,18 @@
   const fixBtn = () => h('button',{class:'linkbtn timefixlink',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText ? A.startFixText('') : 'I forgot to clock in today.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Forgot to clock in, or clocked in late? Ask the owner or a manager to fix my time');
   // Wave 2 (zv270): on a device that asks for PINs, Home kept no way to the time fix. One line under the clock button.
   A.sharedClockLine = () => sharedDevice() && A.VIEWS.clock && A.viewOn('kiosk') ? h('p',{class:'small sharedfix'}, fixBtn()) : null;
+  // Wave 5 (zv291 #1): "Waiting for the owner" stayed after the time was fixed. A time fix counts as answered once
+  // one of this person's punches was fixed or added (by someone else) after the ask was sent.
+  const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(String(a.at || '').slice(0, 10), -7)
+    && ((pu.edits || []).some(e => e.at > a.at) || (pu.added && pu.added.at > a.at)));
+  const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && !a.done && !fixedSince(per, a));
+  // Wave 5 (zv293 #1, council r123 #5): "Not you?" at every clock-in, with a way out. A stronger warning with no shift today.
+  // out: the way out (a button), or null.
+  function notYou(per, out){
+    const first = per.n.replace(' (sample)','').split(' ')[0], noShift = !sched().some(s => s.date === today() && s.who === per.n);
+    return h('p',{class:'clockas'+(noShift ? ' msg warn' : ' small'),role:noShift ? 'alert' : null},
+      noShift ? h('b',null, first+' has no shift today. ') : null, 'Clocking in as '+first+'. Not you? ', out);
+  }
   // The card: where you stand and one big button. big = the Clock screen; otherwise the compact card on Today.
   function myClockCard(big){
     if (!myClockOn()) return null;
@@ -243,16 +255,20 @@
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, open ? (br ? '☕' : '🟢') : '⏱️'),
         h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+(exampleShift() ? ' · an example person' : ' · signed in as you')))),
       btns);
+    // On your own phone the way out is Sign out (the next person signs in as themselves).
+    const signOut = document.getElementById('signOut');
+    if (!open) btns.after(notYou(per, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { if (signOut && A.sb && !A.demo) signOut.click(); else toast('Sign out (in the menu), then sign in as yourself. No login of your own? Ask a manager.'); }},'Sign out')));
     // Round 56 (zv261, council r119 #12): right after clock-in, the next money step (count in, training first if needed).
     // Wave 3 (zv274): clocked out with the drawer still counted in, the card says so until it is counted out.
     const nxt = open ? (!br && A.tillNext ? A.tillNext(per.n, per.tier) : null) : A.tillStillOpen ? A.tillStillOpen(per.n) : null; if (nxt) card.append(nxt);
     // Round 29 (zv148): noticed at lunch she never clocked in at 9, and the clock card gave no way to get it fixed.
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
-    const waitFix = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && !a.done);
+    const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
     // Council r60: plain about the hours, the answer shows once the owner acts, and no second fix by accident.
     const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
-    if (waitFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.'));
-    else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Owner answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
+    if (waitFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), (self ? ' A manager can\'t fix their own time: the owner or another manager does it.' : ' Your hours here stay as they are until the owner fixes the time.')));
+    else if ((A.knowMine ? A.knowMine() : []).some(a => /^TIME FIX:/.test(a.q || '') && !a.done)) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Fixed'), ' Your time was fixed. Your hours show the new time.'));
+    else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
     if (!waitFix.length) card.append(h('p',{class:'small'}, fixBtn()));
     if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
     else card.append(h('details',{class:'small'}, h('summary',null,'Why this matters'), h('p',{class:'muted'}, WHY_CLOCK)));
@@ -389,16 +405,21 @@
   function myWeek(wk){
     const signedIn = !!A.myRole, me = signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI());
     if (!me) return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'), h('p',{class:'small muted'},'Ask a manager to link your sign-in to your name on the team list. Then your hours and pay show here.'));
-    const m = weekHours(S().site, wk)[me.n] || 0, rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m);
-    return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'),
+    const m = weekHours(S().site, wk)[me.n] || 0, rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m), fx = fixesWaiting(me);
+    const body = [
       // council r63: with a time fix waiting, the number is "so far, not final", never a bare $0.00
-      h('p',null, hrs(m)+' h worked this week'+(x.ot ? ' ('+hrs(x.ot)+' h overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+((A.knowMine ? A.knowMine() : []).some(a => /^TIME FIX:/.test(a.q || '') && !a.done) ? ' (so far, not final: a time fix is waiting)' : '')),
+      h('p',null, hrs(m)+' h worked this week'+(x.ot ? ' ('+hrs(x.ot)+' h overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
       // Round 30 (zv152): "0 h · about $0.00" with a time fix waiting and nothing said about it. Show the fix and today's punches.
-      (() => { const fx = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && !a.done);
-        return fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
-          fx[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : ''; })(),
+      fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
+          fx[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : '',
       (() => { const td = punches().filter(pu => mine(pu, me) && dayOf(pu.in) === today());
-        return td.length ? h('p',{class:'small'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })(),
+        return td.length ? h('p',{class:'small'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })()];
+    // Wave 5 (zv293 #2, council r123 #5): on a shared device the next person may be looking. Pay and hours wait for a
+    // tap, and the card doesn't promise "only you can see this".
+    if (sharedDevice()) return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'),
+      h('details',{class:'mypay'}, h('summary',null,'Show my pay'), ...body),
+      h('p',{class:'small muted'},'This is a shared device. Others near it can see this screen, so close it when you are done.'));
+    return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'), ...body,
       h('p',{class:'small muted'},'Only you, managers and the owner can see this.'));
   }
 
@@ -966,6 +987,10 @@
     } else if (A.ownerAsk) box.append(h('button',{class:'btn quiet sm',type:'button',onclick:() => A.ownerAsk('Opening alone: how do I get in (key or door code), is there an alarm, and who do I text?')}, '🙋 I need the owner'));
     return box;
   }
+  // Wave 5 (zv293 #5): "No PIN needed" above "or tap your PIN on the store tablet". The step says what this device does.
+  const PINSTEP = /\s*\(or tap your PIN on the store tablet\)/i;
+  const stepText = t => !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
+    : myClockOn() ? t.replace(PINSTEP, '') : t;
   function checklistCard(who){
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
@@ -1034,7 +1059,7 @@
       const lastCust = /^last customer/i.test(task) ? (() => { const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
         const at = hr && hr.close != null ? ' Closes at '+tShort(String(Math.floor(hr.close/60)).padStart(2,'0')+':'+String(hr.close%60).padStart(2,'0'))+'.' : '';
         return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until tomorrow."'); })() : null;
-      row.append(tick, h('span',null, h('span',null,task), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta));
+      row.append(tick, h('span',null, h('span',null,stepText(task)), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta));
       list.append(row); });
     card.append(list);
     const upk = A.upkeepDueLine && A.upkeepDueLine(part); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
@@ -1146,6 +1171,9 @@
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:'Clocked in. Saving…'}; toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
           h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); }},'Done')),
+        // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
+        // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
+        open ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); A.route(); }},'Enter my own PIN')),
         // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
         note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,
         // Wave 4 (zv279): after Clock in, the break button took Done's place, so a second tap started a break. Done stays
@@ -1210,10 +1238,12 @@
   function fixText(p){
     const E = p.edits || [], same = (a, b) => a && b && dayOf(a) === dayOf(b);
     const t = (iso, other) => !iso ? 'no clock-out' : same(iso, other) ? clockT(iso) : A.fmtTime(iso);
-    return E.map((e, i) => { const was = e.was || {}, now = i + 1 < E.length ? (E[i+1].was || {}) : {in:p.in, out:p.out}, ch = [];
+    // Wave 5 (zv291 #2): a missed clock-in added on Timesheets says who added it, when and why.
+    const ad = p.added ? ['Added (missed clock-in) by '+String(p.added.by || '?').replace(/ \(sample\)$/,'')+', '+A.fmtDate(p.added.at).replace(/, \d{4}$/,'')+(p.added.why ? ': '+p.added.why : '')] : [];
+    return ad.concat(E.map((e, i) => { const was = e.was || {}, now = i + 1 < E.length ? (E[i+1].was || {}) : {in:p.in, out:p.out}, ch = [];
       if (was.in !== now.in) ch.push('In '+t(was.in, now.in)+' → '+t(now.in, was.in));
       if (was.out !== now.out) ch.push((ch.length ? 'out ' : 'Out ')+t(was.out, now.out)+' → '+t(now.out, was.out));
-      return (ch.join('; ') || 'No time change')+', by '+String(e.by || '?').replace(/ \(sample\)$/,'')+', '+A.fmtDate(e.at).replace(/, \d{4}$/,'')+(e.why ? ': '+e.why : ''); });
+      return (ch.join('; ') || 'No time change')+', by '+String(e.by || '?').replace(/ \(sample\)$/,'')+', '+A.fmtDate(e.at).replace(/, \d{4}$/,'')+(e.why ? ': '+e.why : ''); }));
   }
   // Wave 3 (zv273, zv263 F4): Timesheets go one week at a time; payday needs the whole pay period (payperiod.js).
   function payPeriodLink(){
@@ -1221,6 +1251,41 @@
     if (!P.isSet()) return h('p',{class:'small pplink'}, 'Pay every two weeks or twice a month? ', h('a',{href:'#/payperiod'},'Set the pay schedule and see the whole pay period ›'));
     const per = P.duePeriod();
     return h('p',{class:'small pplink'}, h('a',{class:'btn ghost sm',href:'#/payperiod'}, 'Pay period '+A.fmtDate(per.start).replace(/, \d{4}$/,'')+' to '+A.fmtDate(per.end).replace(/, \d{4}$/,'')+' ›'), ' Hours, fixes and pay for payday, in one file.');
+  }
+
+  // A manager's own punch (the owner is not on the clock, so the owner fixes anyone's).
+  const selfPunch = p => { if (S().tier === 'owner') return false; const me = mePerson(); return !!me && mine(p, me); };
+  // Wave 5 (zv291 #2, council r123 #4): someone worked and never tapped in. The owner or a manager adds the punch
+  // (who, day, in, out, why); it is marked as added, with who added it and why, and counts like any other.
+  function addMissed(){
+    const me = S().tier === 'owner' ? null : mePerson();
+    const ppl = team().filter(p => p.tier !== 'owner' && !over(p) && !(me && p.id === me.id));
+    if (!ppl.length) return null;
+    const who = h('select',{name:'who','aria-label':'Who'}, ppl.map(p => h('option',{value:p.id}, p.n)));
+    const day = h('input',{type:'date',name:'date',required:true,max:today(),value:today(),'aria-label':'Day'});
+    const tin = h('input',{type:'time',name:'in',required:true,'aria-label':'Started'}), tout = h('input',{type:'time',name:'out',required:true,'aria-label':'Stopped'});
+    const why = h('input',{type:'text',name:'why',required:true,maxlength:'160',placeholder:'Forgot to clock in; worked 9 to 1','aria-label':'Why'});
+    const f = h('form',{class:'grid g2 addmissed'},
+      h('label',{class:'f'},'Who', who), h('label',{class:'f'},'Day', day),
+      h('label',{class:'f'},'Started', tin), h('label',{class:'f'},'Stopped', tout),
+      h('label',{class:'f'},'Why (kept with the record)', why),
+      h('button',{class:'btn sm',type:'submit'},'Add the clock-in'));
+    f.addEventListener('submit', e => { e.preventDefault();
+      const per = team().find(p => p.id === who.value), ni = new Date(day.value+'T'+tin.value), no = new Date(day.value+'T'+tout.value);
+      if (!per || !/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick who and the day');
+      if (day.value > today()) return toast('Only a day that has passed, or today.');
+      if (isNaN(ni) || isNaN(no) || no <= ni) return toast('The stop time has to be after the start time.');
+      if (no > new Date()) return toast('The stop time hasn\'t happened yet. Still working? They clock out as usual.');
+      if (!why.value.trim()) return toast('Say why. It is kept with the record.');
+      const clash = punches().find(pu => mine(pu, per) && new Date(pu.in) < no && (pu.out ? new Date(pu.out) : new Date()) > ni);
+      if (clash) return toast(per.n.replace(' (sample)','')+' already has a clock-in then ('+A.fmtTime(clash.in)+'). Use Fix times on it instead.');
+      const by = (A.me && A.me()) || S().tier, at = ni.toISOString(), to = no.toISOString();
+      punches().push({id:uid(), pid:per.id, who:per.n, in:at, out:to, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by, at:new Date().toISOString(), why:why.value.trim()}});
+      if (A.timeFixDone) A.timeFixDone(per.n, 'Added on Timesheets: '+dayName(day.value)+', '+clockT(at)+' to '+clockT(to)+'.');
+      const wk = tsWk || weekStart(today()); if (day.value < wk || day.value >= addDays(wk, 7)) tsWk = weekStart(day.value);
+      A.save(); toast('Added: '+per.n.replace(' (sample)','')+', '+dayName(day.value)+', '+clockT(at)+' to '+clockT(to)+'. It counts in pay and shows as added.'); A.route(); });
+    return h('details',{class:'card addmissedcard'}, h('summary',null, h('b',null,'Add a missed clock-in')),
+      h('p',{class:'small muted'}, 'Someone worked and never clocked in? Add the times here. It shows as added, with your name and why, on Timesheets, Pay period and the payroll file.'+(me ? ' Your own times are fixed by the owner or another manager.' : '')), f);
   }
 
   // ---------- timesheets (managers): hours, overtime, pay estimate, payroll CSV ----------
@@ -1264,7 +1329,7 @@
       const flags = recent.map(p => ({p, f:flagOf(p)})).filter(x => x.f);
       if (flags.length || missed.length) top.append(h('div',{class:'card tsflags'}, h('h2',null,'Check these before payroll'),
         h('ul',null, flags.map(x => h('li',null, h('b',null, whoOf(S().site, x.p)+': '), x.f+' ('+A.fmtTime(x.p.in)+'). '+(x.p.out ? '' : 'Those hours keep counting until it\'s fixed. ')+'Fix it under Clock-ins below.')),
-          missed.map(s => h('li',null, h('b',null, s.who+': '), 'Scheduled '+dayName(s.date)+' '+tShort(s.start)+' to '+tShort(s.end)+', never clocked in. If they did work, ask them to send a time fix. If not, nothing to do.')))));
+          missed.map(s => h('li',null, h('b',null, s.who+': '), 'Scheduled '+dayName(s.date)+' '+tShort(s.start)+' to '+tShort(s.end)+', never clocked in. If they did work, add it under Add a missed clock-in below. If not, nothing to do.')))));
       // Fixing a punch keeps the original times, who changed it, when and why (federal and Wisconsin time records).
       const local = iso => { if (!iso) return ''; const d = new Date(iso); return isoDay(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); };
       const fixForm = p => { const f = h('form',{class:'grid g2'},
@@ -1275,13 +1340,16 @@
         f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), ni = new Date(String(d.get('in'))), no = d.get('out') ? new Date(String(d.get('out'))) : null;
           if (isNaN(ni) || (no && (isNaN(no) || no <= ni))) return toast('The clock-out has to be after the clock-in.');
           (p.edits = p.edits || []).push({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:{in:p.in, out:p.out}, why:String(d.get('why')).trim()});
-          p.in = ni.toISOString(); p.out = no ? no.toISOString() : null; const b = onBreak(p); if (b && p.out) b.e = p.out; A.save(); toast('Saved. The original times are kept with the fix.'); A.route(); });
+          p.in = ni.toISOString(); p.out = no ? no.toISOString() : null; const b = onBreak(p); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.'); A.save(); toast('Saved. The original times are kept with the fix.'); A.route(); });
+        // Wave 5 (council r123 #4): a manager fixes others' times, never their own. The owner or another manager does that.
+        if (selfPunch(p)) return h('p',{class:'small muted ownfix'},'Your own time: the owner or another manager fixes it. Ask with ', h('a',{href:'#/needowner'},'I need the owner'), '.');
         return h('details',null, h('summary',null,'Fix times'), f); };
       const brkText = p => { const u = unpaidMin(p), n = (p.breaks||[]).length + (p.brk ? 1 : 0); return n ? ' · '+(u ? u+' min unpaid break' : 'paid break only') : ''; };
-      const VIA = {phone:'📱 own phone', tablet:'🔢 tablet PIN'};
+      const VIA = {phone:'📱 own phone', tablet:'🔢 tablet PIN', added:'✍️ added on Timesheets'};
       const viaText = p => { const a = VIA[p.via], b = p.out && VIA[p.outVia]; return a || b ? ' · '+(a || '?')+(b && b !== a ? ', out by '+b : '') : ''; };
+      top.append(addMissed());
       top.append(h('div',{class:'card'}, h('h2',null, thisWk ? 'Clock-ins this week' : 'Clock-ins, week of '+A.fmtDate(wk)),
-        recent.length ? h('div',{class:'list'}, recent.map(p => h('div',{class:'item'}, h('b',null,whoOf(S().site, p)), flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p)),
+        recent.length ? h('div',{class:'list'}, recent.map(p => h('div',{class:'item'}, h('b',null,whoOf(S().site, p)), flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p)),
           ...fixText(p).map(t => h('span',{class:'small fixline'}, 'Fixed: '+t)), fixForm(p)))) : h('p',{class:'muted'},(thisWk ? 'No one has clocked in yet this week.' : 'No one clocked in that week.')+' People clock in on Today on their own phone once their login is linked on Team, or with their PIN in Store mode.'),
         h('details',{class:'small'}, h('summary',null,'About these records'),
           h('p',{class:'small muted'},'Keep these for at least 3 years (federal and Wisconsin rules). Fixes keep the original times and the reason. Each time shows how it was recorded: on the person\'s own phone (their login) or with their PIN on the store tablet.'))));
