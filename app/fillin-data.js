@@ -51,11 +51,12 @@
       short:['Money in a store moves faster than a monthly statement. If margin slips because of a pile of discounts, or labor creeps up because of a slow month, the weekly numbers show it while you can still change the schedule or the order.',
         'Two numbers matter most here. Gross margin is what you keep from each sale after paying for the item. Labor as a % of sales is how much of every dollar goes to pay. Watch both next to the week before, not against perfection.'],
       good:[['Gross margin (books)', 'About 46.6% for a typical independent bookstore (ABACUS-18, 2018 data). This store aims for 50% on special orders.'],
-        ['Payroll as a share of sales', 'About 24% for a typical independent bookstore (same study). Running it yourself, it stays near 0%, and that is normal, not missing.'],
+        ['Payroll as a share of sales', 'About 24% for a typical independent bookstore (same study).', 'Running it yourself, it stays near 0%, and that is normal, not missing.'],
         ['Left over', 'Positive most weeks. One short week is noise; three in a row is a pattern worth a look.']],
-      // Store-type words (Dec 24, zv256): the bookstore figures above are shown only to a bookstore; other kinds see these
-      goodOther:[['Gross margin', 'Steady or rising next to your own weeks before. There is no checked figure for your kind of store here yet; the bookstore one (46.6%, ABACUS-18) is not yours.'],
-        ['Payroll as a share of sales', 'Steady next to your own weeks before. Running it yourself, it stays near 0%, and that is normal, not missing.'],
+      // Store-type words (Dec 24, zv256): the bookstore figures above are shown only to a bookstore; other kinds see these.
+      // Wave 8 (zv315 #10, zv318 #1, zv319 #8): no bookstore figure named at all. A third item shows only with no paid staff.
+      goodOther:[['Gross margin', 'Steady or rising next to your own weeks before. There is no checked figure for your kind of store here yet.'],
+        ['Payroll as a share of sales', 'Steady next to your own weeks before.', 'Running it yourself, it stays near 0%, and that is normal, not missing.'],
         ['Left over', 'Positive most weeks. One short week is noise; three in a row is a pattern worth a look.']],
       deep:['Why weekly and not monthly: a month is four chances to fix something you only see once. Weekly also matches how pay and schedules already run, Sunday to Saturday.',
         'Why gross margin before profit: profit has rent and insurance in it, which barely move. Margin moves with every discount, every vendor choice and every price, so it is the number your own decisions change.',
