@@ -422,7 +422,9 @@
     let f = null; try { f = sessionStorage.getItem(PREVKEY); } catch(e){}
     return f && (RANK[f] || 0) > (RANK[S.tier] || 1) && (RANK[f] || 0) <= myRank() ? f : null; };
   const sharedTablet = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
-  $('tierSel').addEventListener('change', e => { const was = S.tier; S.tier = e.target.value; clampTier();
+  // Wave 7 (zv311 #4): a level above yours (Owner for a tapped-in manager) is hidden; if it is picked anyway, say why.
+  $('tierSel').addEventListener('change', e => { const was = S.tier, want = e.target.value; S.tier = want; clampTier();
+    if (S.tier !== want) toast('You can view the app as '+tierName(S.tier)+' or below. That is your level here.');
     try { if ((RANK[S.tier] || 1) < (RANK[was] || 1)){ if (!sessionStorage.getItem(PREVKEY) || (RANK[sessionStorage.getItem(PREVKEY)] || 0) < (RANK[was] || 1)) sessionStorage.setItem(PREVKEY, was); }
       else if ((RANK[S.tier] || 1) >= (RANK[sessionStorage.getItem(PREVKEY)] || 0)) sessionStorage.removeItem(PREVKEY); } catch(err){}
     save(true); fillSwitchers(); go('home'); });
