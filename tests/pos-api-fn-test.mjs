@@ -48,8 +48,10 @@ globalThis.fetch = async url => {
 };
 // build the module with test imports
 const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/pos-api/index.ts'), 'utf8')
-  .replace('"npm:@supabase/supabase-js@2"', '"/tmp/pos-fake-sb.mjs"').replace('"../_shared/orderrules.js"', '"/tmp/pos-orderrules.mjs"');
+  .replace('"npm:@supabase/supabase-js@2"', '"/tmp/pos-fake-sb.mjs"').replace('"../_shared/orderrules.js"', '"/tmp/pos-orderrules.mjs"')
+  .replace('"../_shared/shopify-token.ts"', '"/tmp/pos-token.mts"');
 fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared/orderrules.js'), '/tmp/pos-orderrules.mjs');
+fs.copyFileSync(path.join(ROOT, 'supabase/functions/_shared/shopify-token.ts'), '/tmp/pos-token.mts');
 fs.writeFileSync('/tmp/pos-api.mts', src);
 await import('/tmp/pos-api.mts');
 

@@ -11,7 +11,7 @@
   const {h, head, toast, money} = A;
   const S = () => A.state();
   const isOwner = () => S().tier === 'owner' && (A.demo || A.myRole === 'owner');
-  const MSG = {connected:'Shopify is connected. The first sync starts now; products can take a few minutes.',
+  const MSG = {'bad-key':'This store isn\'t registered for the Shopify app yet. Ask Downtown Stube to switch it on.', connected:'Shopify is connected. The first sync starts now; products can take a few minutes.',
     'bad-signature':'Shopify\'s answer could not be verified. Try Connect again.', expired:'That approval took too long or was started twice. Tap Connect again.',
     'token-failed':'Shopify did not hand over access. Check the app\'s settings and try again.', 'not-configured':'The app\'s Shopify keys are not saved in Supabase yet (secrets SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, from the Shopify app\'s settings).'};
 
@@ -35,7 +35,7 @@
     box.textContent = '';
     if (sr.error){ box.append(h('div',{class:'card warn why'}, h('h2',null,'Shopify isn\'t set up in the database yet'),
       h('p',null,'Run supabase/go-live.sql (or shopify.sql) once in Supabase, then reload.', A.sqlLinks('go-live.sql')), h('p',{class:'small muted'}, sr.error.message))); return; }
-    box.append(statusCard(st));
+    box.append(statusCard(st)); const priv = await privacyCard(); if (priv) box.append(priv);
     if (!st || !st.connected) return;
     const [days, sellers, sum, changes, online, recent] = await Promise.all([
       A.sb.from('shopify_sales_day').select('*').order('day',{ascending:false}).limit(14),
@@ -73,6 +73,30 @@
     return h('p',{class:'small muted'},'Only an owner login can connect Shopify. This login is set as '+(A.myRole || 'staff')+' in the database. '
       +'If you are the owner, run this once in Supabase > SQL Editor with your sign-in email: update public.desk_members set role = \'owner\' where email = \'you@example.com\'; then reload the app.');
   }
+  // A store on the public Shopify app never types an address: Shopify installs the app from its own side, and a code
+  // from here says which store it belongs to (docs/SHOPIFY-HUB.md). The home store keeps its own private app.
+  const onPublicApp = () => !!(window.STUBE && STUBE.other);
+  function codeForm(){
+    const out = h('div',{'aria-live':'polite'}), b = h('button',{class:'btn',type:'button'},'Get a connect code');
+    b.onclick = () => busy(b, 'Getting a code…', async () => { const r = await call('shopify-link',{action:'code'});
+      out.replaceChildren(h('p',{style:'font-size:1.8rem;font-weight:700;letter-spacing:.08em;margin:.4rem 0'}, r.code), h('p',{class:'small muted'},'Works once, for the next '+r.minutes+' minutes. Only type it in your own Shopify admin.')); });
+    return h('div',null, h('ol',{class:'small'}, h('li',null,'In Shopify, install Downtown Stube from the Shopify App Store and open it.'), h('li',null,'Tap the button below for a code.'), h('li',null,'Type the code in Shopify, check it names your store, and press Yes, connect.')), h('div',{class:'row'}, b), out);
+  }
+  // Privacy requests that came through Shopify (supabase/shopify-link.sql). Shopify gives the store 30 days.
+  async function privacyCard(){
+    if (!isOwner()) return null;
+    const {data, error} = await A.sb.from('privacy_requests').select('*').order('got_at',{ascending:false}).limit(20);
+    if (error || !data || !data.length) return null;
+    const open = data.filter(x => !x.done_at), done = data.filter(x => x.done_at), c = h('div',{class:'card'}, h('h2',null,'Customer privacy requests'));
+    open.forEach(x => { const b = h('button',{class:'btn quiet sm',type:'button'},'Mark done');
+      b.onclick = () => busy(b, 'Saving…', async () => { const {error:e} = await A.sb.rpc('privacy_done',{p_id:x.id}); if (e) throw new Error(e.message); A.route(); });
+      c.append(h('div',{class:'item'}, h('p',null, h('b',null, x.kind === 'data' ? 'A customer asked what you have on them' : 'A customer asked to be deleted'), ' · answer by '+A.fmtDate(x.due_at)),
+        h('p',{class:'small'}, [x.who, x.note].filter(Boolean).join(' · ')),
+        x.kind === 'data' ? h('p',{class:'small muted'},'Save the file, read it, and send it to them yourself. Check it is really them first. Marking it done deletes it here.') : null,
+        h('div',{class:'row'}, x.held ? h('button',{class:'btn sm',type:'button',onclick:() => { const a = h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(x.held, null, 2)],{type:'application/json'})), download:'customer-data.json'}); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }},'Save the file') : null, b))); });
+    if (done.length) c.append(h('details',null, h('summary',{class:'small'}, done.length+' done'), done.map(x => h('p',{class:'small muted'}, A.fmtDate(x.done_at)+': '+(x.note || 'Answered a data request.')))));
+    return c;
+  }
   // Plain words first (Dec 10: ".myshopify.com address" was jargon for a new owner). Takes the shop's Shopify name,
   // a Shopify admin link (admin.shopify.com/store/NAME) or the old name.myshopify.com form; returns name.myshopify.com,
   // or '' for the shop's own web address (Shopify can't connect with that one).
@@ -86,6 +110,7 @@
   }
   A.shopAddress = shopAddress;
   function connectForm(shop){
+    if (onPublicApp()) return codeForm();
     const inp = h('input',{type:'text',value:(shop || '').replace(/\.myshopify\.com$/,''),placeholder:'Your shop\'s name in Shopify','aria-label':'Your shop\'s name in Shopify',autocomplete:'off'});
     const b = h('button',{class:'btn',type:'button'},'Connect Shopify');
     b.onclick = () => busy(b, 'Opening Shopify…', async () => { const sh = shopAddress(inp.value);

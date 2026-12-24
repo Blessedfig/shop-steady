@@ -7,6 +7,7 @@
 //                                 says no, the points go straight back.
 // "Verify JWT with legacy secret" must be OFF: "join" has no sign-in; this code checks the person for "redeem".
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { freshToken } from "../_shared/shopify-token.ts";
 
 const API = Deno.env.get("SHOPIFY_API_VERSION") ?? "2026-07";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -64,9 +65,9 @@ Deno.serve(async req => {
     });
     const { data: u } = await asUser.auth.getUser();
     if (!u?.user) return json({ error: "Sign in first" }, 401);
-    const { data: conn } = await admin.from("shopify_conn").select("shop, access_token, scope").eq("id", 1).single();
-    if (!conn?.access_token)
-      return json({ error: "The store has not connected Shopify yet. Ask at the counter." }, 409);
+    const { data: conn } = await admin.from("shopify_conn").select("*").eq("id", 1).single();
+    const token = await freshToken(admin, conn);
+    if (!token) return json({ error: "The store has not connected Shopify yet. Ask at the counter." }, 409);
     if (!/write_discounts/.test(conn.scope ?? ""))
       return json(
         { error: "The store needs to reconnect Shopify before rewards can be used. Ask at the counter." },
@@ -101,7 +102,7 @@ Deno.serve(async req => {
     try {
       const res = await fetch(`https://${conn.shop}/admin/api/${API}/graphql.json`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": conn.access_token },
+        headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
         body: JSON.stringify({
           query: `mutation($d: DiscountCodeBasicInput!) { discountCodeBasicCreate(basicCodeDiscount: $d) {
           codeDiscountNode { id } userErrors { field message } } }`,

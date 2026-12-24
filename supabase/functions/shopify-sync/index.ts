@@ -26,6 +26,7 @@
 // The access token lives only in shopify_conn (see supabase/shopify.sql) and in this function's memory.
 // "Verify JWT with legacy secret" must be OFF: the timer has no sign-in; this code checks the key or the person.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { freshToken } from "../_shared/shopify-token.ts";
 
 const API = Deno.env.get("SHOPIFY_API_VERSION") ?? "2026-07";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
@@ -113,6 +114,7 @@ Deno.serve(async req => {
     if (role !== "owner" && role !== "manager" && !deskOk) return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
+  if (conn) conn.access_token = await freshToken(admin, conn); // a public-app store's access lasts an hour
   if (!conn?.access_token || !conn.shop) return json({ error: "not-connected" }, 409);
   const log = (kind: string, ok: boolean, note: string) =>
     admin.from("shopify_sync_log").insert({ kind, ok, note: note.slice(0, 500) });

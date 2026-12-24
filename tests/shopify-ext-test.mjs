@@ -2,7 +2,7 @@
 // The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
 // screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
 // real iPad (shopify app dev).
-import { call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords } from '../shopify-app/shared/api.js';
+import { addressFor, API, call, optionLine, quoteView, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords } from '../shopify-app/shared/api.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
@@ -28,6 +28,12 @@ ok(got.auth === 'Bearer tok', 'sends Shopify\'s token as Bearer');
 ok(tileLine({ red: 1, amber: 2, open: [1, 2, 3] }) === '1 needs you now, 2 to check' && tileLine({ red: 0, amber: 0, open: [1] }) === '1 open, all on track' && /start to pickup/.test(tileLine({ error: 'x' })), 'tile words: alarms first, else open count');
 ok(/deposit \$10\.00 not paid/.test(orderLine({ name: 'Heidi', price: 20, deposit: 10, paid: false, stage: 'request' })) && /Faire #A1/.test(orderLine({ from: 'Faire', ref: 'A1', stage: 'ordered', due: '2026-12-22' })), 'order line: who, price, deposit paid or not, seller and order number');
 ok(NEXT.ordered[0][0] === 'here' && NEXT.here.some(n => n[0] === 'told') && !NEXT.done, 'next steps per stage; nothing after pickup');
+// two Shopify apps, one set of buttons: Shopify's token says which app it is for
+const tok = aud => 'x.' + Buffer.from(JSON.stringify({ aud })).toString('base64url') + '.y';
+ok(addressFor(tok('4e84bbde21553714b495dc1e67cae4a0'), 'https://hub') === API && addressFor('t', 'https://hub') === API, 'the home store\'s own app keeps calling its own server');
+ok(addressFor(tok('another-app'), 'https://hub') === 'https://hub' && addressFor(tok('another-app'), '') === '', 'the public app calls the hub, and nobody until it is set up');
+ok(/isn't set up/.test((await call(async () => tok('another-app'), {}, fake(200, {}))).error), 'not set up yet: says so, and sends nothing');
+ok(/connected to a store yet/.test((await call(async () => 't', {}, fake(409, { error: 'not-linked' }))).error), 'a shop with no store: says where to connect it');
 // return guide
 const ord = { name: '#1050', createdAt: '2026-10-01T10:00:00Z', openReturns: 0, paid: [{ gateway: 'gift_card', amount: 15 }, { gateway: 'shopify_payments', amount: 10 }],
   lines: [{ title: 'Dune', qty: 2, left: 2, price: 10 }, { title: 'Map', qty: 1, left: 0, price: 5 }, { title: 'Bookmark', qty: 1, left: 1, price: 5 }] };

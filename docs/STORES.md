@@ -37,9 +37,8 @@ No records are touched. To check: `select url from project_home;` shows the proj
 on first (`docs/BACKUPS.md`), because the merge changes the live database by itself.
 
 ## Not done yet
-- The Shopify POS buttons and the page inside Shopify admin still call the home store's `pos-api`. Before other stores can
-  use them, one address has to look up which store is asking and pass the call on. The same goes for Shopify's sign-in
-  address and its three privacy webhooks.
+- Other stores' Shopify shops connect through `shopify-hub` (docs/SHOPIFY-HUB.md). It is built and tested against stand-ins; the public app and
+  the hub's own project don't exist yet.
 - The browser helper (`extension/`) starts out pointed at the home store.
 - `tools/backup-db.mjs` copies the home store only. Other stores have Supabase's daily backups; a second copy elsewhere is not set up.
 - `new-store.mjs` has run only against stand-ins, never against Supabase itself. The first real run should be a test store.
