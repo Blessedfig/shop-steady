@@ -61,6 +61,8 @@ mobile/ios/
 !app/payperiod.js
 !app/payroll.js
 !app/restock.js
+!app/easysetup.js
+!tests/easysetup-test.js
 !app/customer-order.js
 !app/trace.js
 !app/phone.js

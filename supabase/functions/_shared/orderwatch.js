@@ -261,10 +261,7 @@ const window = {};
   const S = () => A.state();
   const today = () => isoDay(new Date());
   const people = () => A.peopleData();
-  const taxPct = () => {
-    const t = people().margin.taxPct;
-    return t == null ? 5.5 : +t;
-  };
+  const taxPct = () => A.salesTax() || 0;
   const store = () => A.site().name;
   const setStatus = (o, s) => {
     o.status = s;
@@ -545,6 +542,17 @@ const window = {};
         ),
       );
     }
+    if (A.salesTax() == null)
+      v.append(
+        h(
+          'p',
+          { class: 'msg small', role: 'note' },
+          'This store has no sales tax rate yet, so totals here leave tax out. ',
+          S().tier === 'owner'
+            ? h('a', { href: '#/easysetup' }, 'Set the rate')
+            : 'Go by the register, and ask the owner to set the rate.',
+        ),
+      );
     const lines = h('div', { class: 'grid' }),
       sum = h('div', { class: 'card soft', 'aria-live': 'polite' });
     const addLine = title => {
@@ -1763,6 +1771,8 @@ const window = {};
   // "Orders all in?" already warns about paid-not-ordered and cancelled orders, so this adds the other broken promises.
   const elsewhere = x => ['paid', 'cancelled'].includes(x.verdict.code);
   const trouble = () => waiting(all()).filter(x => x.verdict.level === 'red');
+  W.SSTrace.open = () => waiting(all());
+  W.SSTrace.card = itemCard;
   W.SSTrace.trouble = trouble; // notify.js: an alert on this device
   if (W.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {

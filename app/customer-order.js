@@ -257,10 +257,7 @@
   const S = () => A.state();
   const today = () => isoDay(new Date());
   const people = () => A.peopleData();
-  const taxPct = () => {
-    const t = people().margin.taxPct;
-    return t == null ? 5.5 : +t;
-  };
+  const taxPct = () => A.salesTax() || 0;
   const store = () => A.site().name;
   const setStatus = (o, s) => {
     o.status = s;
@@ -541,6 +538,17 @@
         ),
       );
     }
+    if (A.salesTax() == null)
+      v.append(
+        h(
+          'p',
+          { class: 'msg small', role: 'note' },
+          'This store has no sales tax rate yet, so totals here leave tax out. ',
+          S().tier === 'owner'
+            ? h('a', { href: '#/easysetup' }, 'Set the rate')
+            : 'Go by the register, and ask the owner to set the rate.',
+        ),
+      );
     const lines = h('div', { class: 'grid' }),
       sum = h('div', { class: 'card soft', 'aria-live': 'polite' });
     const addLine = title => {

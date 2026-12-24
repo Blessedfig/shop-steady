@@ -111,6 +111,49 @@
   }
   const dupExpense = p => (S().exp || []).some(e => e.date === p.date && Math.abs((+e.amt || 0) - (+p.amount || 0)) < 0.01);
 
+  // ---------- one tap for the sure ones ----------
+  // Only what Claude is sure of, only what stays inside the app and can be undone: reorder drafts go on a draft order
+  // (nothing is sent) and expenses go in Expenses. A likely double, an arrival, or anything less than sure is left.
+  const sure = i => i.status === 'waiting' && i.confidence === 'high' && (i.job === 'reorder' || (i.job === 'receipts' && +(i.payload || {}).amount > 0 && !!i.payload.date && !dupExpense(i.payload)));
+  async function okSure(list){
+    let n = 0;
+    for (const i of list){
+      if (!sure(i)) continue; // checked again: two emails about one purchase must not both go in
+      if (i.job === 'receipts'){
+        const id = addExpense(i.payload);
+        if (!(await decide(i, true, null, {exp_id:id}))){ const s = S(); s.exp = (s.exp || []).filter(e => e.id !== id); A.save(); continue; }
+      } else if (!(await decide(i, true, null))) continue;
+      n++;
+    }
+    return n;
+  }
+  function sureCard(list, redraw){
+    const mine = list.filter(sure); if (mine.length < 2 || rank() < 3) return null;
+    const r = mine.filter(i => i.job === 'reorder').length, e = mine.length - r;
+    const b = h('button',{class:'btn',type:'button'}, 'OK the ' + mine.length + ' sure ones');
+    b.addEventListener('click', async () => { b.disabled = true; const n = await okSure(mine);
+      toast(n + ' done. To undo one, tap Show the last 7 days.'); redraw(); });
+    return h('div',{class:'card'}, h('h2',null, mine.length + ' that Claude is sure of'),
+      h('p',{class:'small'}, [r ? r + ' reorder draft' + (r > 1 ? 's' : '') + ' go on the vendor\'s draft order' : '', e ? e + ' expense' + (e > 1 ? 's' : '') + ' ($' + mine.filter(i => i.job === 'receipts').reduce((t, i) => t + +i.payload.amount, 0).toFixed(2) + ') go in Expenses' : ''].filter(Boolean).join(', and ') + '. Nothing is sent or paid, and each one can be undone.'),
+      h('div',{class:'row'}, b));
+  }
+  // Customer orders that need a person right now, each with its next step as a button (trace.js, customer-order.js).
+  function ordersCard(){
+    if (!window.SSTrace || !SSTrace.open || !A.viewOn('trace')) return null;
+    let list = []; try { list = SSTrace.open().filter(x => x.verdict.level === 'red' || x.verdict.level === 'amber'); } catch(e){ return null; }
+    if (!list.length) return null;
+    list.sort((a, b) => (a.verdict.level === 'red' ? 0 : 1) - (b.verdict.level === 'red' ? 0 : 1));
+    return h('div',{class:'card'}, h('h2',null, '📝 Customer orders to act on (' + list.length + ')'),
+      h('p',{class:'small muted'}, 'The text is already written. You tap Send in your own messages, so it comes from the store.'),
+      h('div',{class:'list'}, list.slice(0, 5).map(x => SSTrace.card(x))),
+      list.length > 5 ? h('p',{class:'small'}, h('a',{href:'#/trace'}, 'See all ' + list.length)) : null);
+  }
+  function postsLine(){
+    const n = window.SSAreas ? SSAreas.needsList().filter(x => x.href === '#/social' && /waiting for your OK/.test(x.t)) : [];
+    return n.length ? h('div',{class:'card'}, h('h2',null, '📣 ' + n[0].t), h('div',{class:'row'}, h('a',{class:'btn sm',href:'#/social'}, 'Look at them'))) : null;
+  }
+  const restockLine = () => rank() >= 3 && A.viewOn('restock') ? h('p',{class:'small'}, '🔁 Want the whole restock at once? ', h('a',{href:'#/restock'}, 'Restock'), ' puts what sold on one ticked list.') : null;
+
   // ---------- one item ----------
   function itemCard(i, redraw){
     const J = JOBS[i.job] || {ic:'•', ok:'OK', no:'No'}, c = CONF[i.confidence] || CONF.medium, done = i.status !== 'waiting';
@@ -257,13 +300,17 @@
     const redraw = async () => {
       const [d, st, fx] = await Promise.all([load(ui.all), settings(), fixes()]), out = [];
       if (d.error){ body.replaceChildren(h('div',{class:'card'}, h('p',{class:'small'}, 'Couldn\'t load the list. The owner may need the database update (Setup guide below).'), h('p',{class:'small muted'}, d.error))); return; }
-      const items = d.items || [], waiting = items.filter(i => i.status === 'waiting');
-      out.push(h('p',{class:'msg small'}, '🔒 Claude drafts, you decide. It never sends, orders, pays, refunds or changes tax settings, and every step is logged. ' + (waiting.length ? waiting.length + ' waiting.' : 'All caught up.')));
+      const items = d.items || [], waiting = items.filter(i => i.status === 'waiting'), orders = ordersCard();
+      out.push(h('p',{class:'msg small'}, '🔒 Claude drafts, you decide. It never sends, orders, pays, refunds or changes tax settings, and every step is logged. ' + (waiting.length ? waiting.length + ' waiting.' : orders ? 'No drafts waiting.' : 'All caught up.')));
+      const sc = sureCard(items, redraw); if (sc) out.push(sc);
+      if (orders) out.push(orders);
       Object.keys(JOBS).forEach(k => {
         const mine = items.filter(i => i.job === k); if (!mine.length) return;
         out.push(h('div',{class:'card'}, h('h2',null, JOBS[k].ic + ' ' + JOBS[k].t + ' (' + mine.filter(i => i.status === 'waiting').length + ')'), h('p',{class:'small muted'}, JOBS[k].what), h('div',{class:'list'}, mine.map(i => itemCard(i, redraw)))));
       });
-      if (!waiting.length) out.push(h('div',{class:'card'}, h('h2',null,'Nothing waiting'), h('p',{class:'small'}, 'Each night Claude looks for boxes that have likely arrived, titles to reorder and receipt emails, and drafts them here. Check back in the morning.')));
+      const pl = postsLine(); if (pl) out.push(pl);
+      const rl = restockLine(); if (rl) out.push(rl);
+      if (!waiting.length && !orders && !pl) out.push(h('div',{class:'card'}, h('h2',null,'Nothing waiting'), h('p',{class:'small'}, 'Each night Claude looks for boxes that have likely arrived, titles to reorder and receipt emails, and drafts them here. Check back in the morning.')));
       const fc = fixCard(fx, d.fixes || 0, redraw); if (fc) out.push(fc);
       if (d.drafts) out.push(h('p',{class:'small'}, '✳️ ' + d.drafts + ' suggestion' + (d.drafts > 1 ? 's' : '') + ' from someone\'s own AI: ', h('a',{href:'#/connectai'}, 'decide on Connect your AI')));
       const cc = capCard(st, redraw); if (cc) out.push(cc);

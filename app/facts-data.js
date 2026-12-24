@@ -77,7 +77,7 @@
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
     'business.name':['handover','handbook','compare','website'],
-    'business.state':['compare','heading','opps','bizinfo','govpath','aichats','bizplan','website'],
+    'business.state':['easysetup','compare','heading','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.county':['compare','heading','opps'],
     'business.city':['opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],
@@ -90,7 +90,7 @@
     'building.sqft_by_tax_use':['facts'],
     'building.shelf_ft':['compare'],
     'building.spaces':['compare'],
-    'hours.week':['schedule','handover','handbook','home','aichats','bizplan','website'],
+    'hours.week':['easysetup','schedule','handover','handbook','home','aichats','bizplan','website'],
     'routines.open':['checklists','kiosk','handover','handbook','bizplan'],
     'routines.close':['checklists','kiosk','handover','handbook','bizplan'],
     'money.margin_target':['listorder','tobuy','aichats'],

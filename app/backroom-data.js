@@ -700,6 +700,7 @@
     // Newest screens (improvement pass, Dec 9): the "?" one-liner each was missing.
     modules:'Turn on only the parts this store uses. Off parts disappear from the menus; nothing is deleted.',
     whatittakes:'Pick a kind of business to see a normal day, the money and what trips new owners up.',
+    easysetup:'Answer the two questions, untick what you don\'t want, then tap Set it all up. Undo is on the same screen.',
     golive:'Ticks show what is already done. Do the top unticked step; each one says where to click.',
     rules:'Each store rule with its reason. Read the reason before you ask for an exception.',
     calls:'Pick the decision, write the reason and the numbers behind it, then share it the same way with everyone.',

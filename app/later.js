@@ -168,6 +168,7 @@
     'timing.js',
     'runweek.js',
     'storesim.js',
+    'easysetup.js',
   ];
   window.SSLater = LATER;
   let left = LATER.length;

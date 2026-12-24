@@ -1389,3 +1389,8 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
 .tracenow{font-size:1.05rem}
 .tracesteps{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.15rem;color:var(--muted)}
 .tracesteps .done{color:inherit;font-weight:600}
+
+/* Set it up for me (easysetup.js) */
+.plainlist{list-style:none;margin:0;padding:0;display:grid;gap:.9rem}
+.easyrule{font-weight:500;align-items:flex-start;padding:.35rem 0}
+.easyrule input{margin-top:.15rem}

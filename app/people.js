@@ -50,6 +50,9 @@
     return {m, price:+nice.toFixed(2), profit:+(nice - base).toFixed(2)};
   }
 
+  // The store's sales tax in percent, one answer for every screen. The home store's 5.5 is only the home store's:
+  // any other store has none until the owner types it (null), so nobody charges the wrong state's tax.
+  A.salesTax = () => { const t = P().margin.taxPct; return t != null ? +t : (window.STUBE && window.STUBE.other ? null : 5.5); };
   A.specialQuote = quote; A.peopleData = P; // used by quick notes (jot.js)
   A.custOrderItem = (c, o) => orderItem(c, o); // the customer memory card (custmem.js) shows the same order rows
 
@@ -259,7 +262,7 @@
     f.append(h('p',{class:'small muted'},'Example: a $20 cost at 45% margin is priced at $36.49. Margin is profit as a share of the price.'),
       h('h3',null,'Deposits on special orders'),
       h('label',{class:'f'},'No deposit for orders under ($)', h('input',{type:'number',name:'depUnder',min:'0',step:'1',value:String(r.under)})),
-      h('label',{class:'f'},'Sales tax (%)', h('input',{type:'number',name:'taxPct',min:'0',max:'20',step:'0.01',value:String(P().margin.taxPct == null ? 5.5 : P().margin.taxPct)})),
+      h('label',{class:'f'},'Sales tax (%)', h('input',{type:'number',name:'taxPct',min:'0',max:'20',step:'0.01',value:A.salesTax() == null ? '' : String(A.salesTax())})),
       h('label',{class:'f'},'Deposit on everything else (%)', h('input',{type:'number',name:'depPct',min:'0',max:'100',step:'5',value:String(Math.round(r.pct * 100))})),
       h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". Books the vendor won\'t take back are always paid in full.'),
       h('button',{class:'btn',type:'submit'},'Save pricing'));
