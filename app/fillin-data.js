@@ -15,7 +15,7 @@
   const SOURCES = {
     shopify: {ic:'🟢', name:'Shopify sales', what:'Every sale, what each item cost you, and how many orders.',
       act:{t:'Connect Shopify', href:'#/shopify'}, owner:true,
-      how:['On a computer, open the app as the owner (View as: Owner).', 'Money > Shopify, type your .myshopify.com address, tap Connect Shopify.',
+      how:['On a computer, open the app as the owner (View as: Owner).', 'Money > Shopify, type your shop\'s name in Shopify (the word after /store/ in the admin link), tap Connect Shopify.',
         'Shopify asks you to approve: tap Install. You come back here and the first sync starts.', 'After that, sales come in by themselves about every 15 minutes.'],
       fix:'Item costs come from Shopify too (each product\'s "Cost per item"). Lines with no cost are left out of the margin and flagged.'},
     history: {ic:'🗂️', name:'Older months from Shopify', what:'Months from before the connection, from Shopify\'s own "Sales over time" report.',
