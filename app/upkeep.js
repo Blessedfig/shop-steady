@@ -178,24 +178,33 @@
   // nobody of a higher level on the clock, the closer marks each "Done" or "Left for the owner" (name and time kept).
   let othersOpen = false; // the list stays open while the closer works down it (this device only)
   const higherOn = () => { try { return (window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
-  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList(); if (!all.length) return null;
-    const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length, rest = all.length - n;
-    const s = k => k + ' thing' + (k > 1 ? 's' : '');
+  // Wave 3 (zv277): each button names its job, a marked row folds to one line, a job marked Done tonight stays on the
+  // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
+  const doneText = (x, t) => { const d = ((x || {}).done || {})[t.id];
+    return d && d.d === today() ? 'done by ' + who(d.by) + (d.at ? ' at ' + A.fmtTime(d.at) : '') : ''; };
+  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
+    const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
+    const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
+    const others = all.filter(o => !isMgr() && !mineTo(o.t)).concat(doneOthers), rest = others.length;
+    if (!n && !rest) return null;
+    const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
     const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
-      : '🧹 Cleaning and upkeep: ' + s(rest) + ' due for the shift lead or owner.');
+      : '🧹 Cleaning and upkeep: ' + s(rest) + ' for ' + above + '.');
     if (!rest) return line;
-    const others = all.filter(o => !mineTo(o.t)), act = part === 'close' && !higherOn();
-    const sum = () => (n ? rest + ' more for the shift lead or owner. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.'
-      : others.every(o => leftText(peek(), o.t)) ? 'All marked. Nothing more before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
+    const act = part === 'close' && !higherOn();
+    const marked = o => doneText(peek(), o.t) || leftText(peek(), o.t);
+    const sum = () => act && others.every(marked) ? 'All ' + rest + ' marked ✓. Nothing more before you leave.'
+      : (n ? rest + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
     const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
     box.addEventListener('toggle', () => { othersOpen = box.open; });
     const draw = () => { head.textContent = sum(); box.replaceChildren(head,
       act ? h('p', {class:'small'}, 'You are closing and nobody above you is on the clock. For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
         : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
-      h('ul', {class:'up-others'}, others.map(o => { const lt = leftText(peek(), o.t);
-        return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '') + (lt ? ' · ' + lt : '')),
-          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', onclick:() => { markDone(o.t); A.route(); }}, 'Done') : null,
-            lt ? null : h('button', {type:'button', class:'btn quiet sm', onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+      h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
+        if (mk) return h('li', {class:'up-marked'}, '✓ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
+        return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
+          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
+            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
     draw(); line.append(box); return line; };
 
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('upkeep')) return [];

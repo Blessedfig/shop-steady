@@ -33,7 +33,7 @@
     home:   {'Start here':['okay','glance','duties','ramp','handbook','rules','handover'], 'Run the shift':['away','handoff','checklists','kiosk','till','pickup','checkin','out'], 'Coming up':['calendar'], 'Write it down':['notes','ask'], 'This device':['alerts']},
     money:  {'How it\'s going':['sales','week','compare','heading','cashflow','bills','yearend','household'], 'Books and taxes':['books','taxsum','taxlog','expenses','mileage','equipment','records','importrec'],
              'Loans and owner pay':['bizplan','loanready','loans','ownerpay'], 'Cash':['safe']},
-    people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payroll','payrollpaid','payrollsetup'],
+    people: {'Schedule and time clock':['schedule','timesheets','team'], 'Pay':['payperiod','payroll','payrollpaid','payrollsetup'],
              'Hiring':['hire'], 'Training and files':['training','skills','independence','hr'], 'Fair and clear':['calls'], 'Quests and bonuses':['quests'], 'Hear from the team':['teamvoice','voicesum']},
     stock:  {'Shelves':['inventory','stack','usedin','oneoff','intake','count','shelf','shopify','productfix','onlinestore'], 'Ordering':['titles','orders','catalogs','pricing','receiving','allin','talk','wantbook','listorder','tobuy','testbuys','orderlog','keepstock','trends','bookmix','buybudget','reinvest','mailwatch'],
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
@@ -96,7 +96,7 @@
     return {n:'', label:greeting()+'.', sub: w.length ? w.join(', ')+'. Nice work.' : isOwner() && A.quickStartLeft && A.quickStartLeft() ? 'One step to get your store going. Everything else can wait.' : isOwner() ? 'Here\'s what needs you today. Yesterday\'s sales show here once Shopify sales come in.' : 'Here\'s the one next step. Everything else can wait a minute.'}; };
   // Money: weekly.js replaces this with "left over so far this month" once Shopify sales come in.
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
-    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for this store.' : 'Nothing logged this month yet.',
+    return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out).length;
     let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; } catch(e){} // weekHours gives minutes

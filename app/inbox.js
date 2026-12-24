@@ -100,7 +100,7 @@
         key: 'shifts',
         x,
         at: x.at || x.date,
-        kind: 'Not done',
+        kind: x.kind === 'repair' ? 'Repair' : 'Not done',
         text: x.task + (x.note ? ' · ' + x.note : ''),
         by: x.by,
         href: '#/checklists',

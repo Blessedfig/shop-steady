@@ -153,6 +153,15 @@
   const personName = () => A.me();
   const mine = who => (K().people[who] = K().people[who] || {});
   const lvlOf = (who, t) => ((K().people[who] || {})[t] || {}).lvl || 0;
+  // Wave 3 (zv275): passing the Cash handling course is a different ladder from a lead's sign-off; say so on the row.
+  const first = n =>
+    String(n || '')
+      .split(' ')[0]
+      .toLowerCase();
+  const cashPassed = who => {
+    const tr = (S().till || {}).trained || {};
+    return !!tr[who] || Object.keys(tr).some(k => tr[k] && first(k) === first(who));
+  };
   function set(who, t, lvl) {
     mine(who)[t] = { lvl, at: new Date().toISOString(), by: personName() };
     A.save();
@@ -268,6 +277,9 @@
         h('span', { class: 'skillt' }, LV_ICON[lvl] + ' ' + title),
         levelBar(lvl),
         h('span', { class: 'small muted' }, LV[lvl]),
+        id === 'drawer' && lvl < 3 && cashPassed(who)
+          ? h('span', { class: 'small skillnext' }, 'Course passed ✓. Next: do it once with a lead watching')
+          : null,
       ),
       h('p', null, h('b', null, 'Why it helps you: '), whyYou),
       h('p', null, h('b', null, 'Why it matters to the store: '), whyStore),

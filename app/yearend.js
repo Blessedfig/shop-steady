@@ -438,12 +438,10 @@
       delete Y.linked;
       return B.DB.saveYear(y, Y).catch(e => toast('Not saved: ' + (e.message || e)));
     };
-    const thisYear = y === new Date().getFullYear();
-    const withSales = c.months.filter(m => m.sales != null).length;
     // zv263: one typed month against a whole year of costs, times 12, made a 10x tax guess. Stretch to 12 months only
-    // when every month so far has sales and it is before October; otherwise use the months that have data.
-    const canStretch = thisYear && withSales && withSales < 12 && !c.monthsMissing.length && new Date().getMonth() < 9;
-    const pace = canStretch ? (c.profit * 12) / withSales : c.profit;
+    // when every month so far has sales and it is before October (B.planProfit, shared with the tax headline).
+    const { withSales, canStretch, pace } = B.planProfit(c),
+      thisYear = y === new Date().getFullYear();
     const out = h('div', { class: 'grid' });
     box.append(settings(), out);
     if (!A.taxState().wi)
@@ -603,7 +601,8 @@
       c.hsaMax = (P.hsaFamily ? t.hsa.family : t.hsa.self) + (P.age50 ? 0 : 0);
       // The set-aside is the Tax year screen's own figure (profit x your tax rate there), so both screens agree.
       const setAside = Math.max(0, profit) * c.rate;
-      const paid = (+P.paid || 0) + (+P.withheld || 0),
+      // paid: what is recorded on Owner pay or typed here, plus wages withheld (B.taxPaid, the same for every screen)
+      const paid = B.taxPaid(Object.assign({}, c, { Y: Object.assign({}, c.Y, { plan: P }) })),
         owe = Math.max(0, setAside - paid);
       // savings goal: to the Jan 15 last estimate, and to the April filing date
       const jan = new Date(y + 1, 0, 15),
@@ -616,6 +615,7 @@
       out.append(
         card(
           'Where you stand for ' + y,
+          B.taxHeadFor(Object.assign({}, c, { Y: Object.assign({}, c.Y, { plan: P }) })),
           // Dec 10 check run: no sales in the app made this read as a loss year and "0¢ saved per $1".
           !withSales
             ? h(
@@ -672,6 +672,15 @@
               h('tr', null, h('td', null, 'Total by the brackets'), h('td', null, usd(now.total))),
             ],
           ),
+          now.total < setAside
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'The brackets come out lower than the set-aside. The set-aside uses your Tax year rate (' +
+                  Math.round(c.rate * 100) +
+                  '%), which keeps a cushion for state tax and a better year. Plan with the set-aside.',
+              )
+            : null,
           owe > 0
             ? h(
                 'p',
@@ -686,11 +695,7 @@
                   (y + 1) +
                   '. ',
                 today < jan
-                  ? 'To avoid an underpayment penalty, pay about ' +
-                      usd(Math.max(0, setAside * 0.9 - paid)) +
-                      ' by Jan 15 (the last estimated payment for ' +
-                      y +
-                      ').'
+                  ? 'Pay about ' + usd(owe) + ' of it by Jan 15 (the last estimated payment for ' + y + ').'
                   : '',
               )
             : h('p', null, 'What is paid already covers the estimate.'),

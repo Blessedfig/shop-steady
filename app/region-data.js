@@ -92,13 +92,13 @@ window.SSRegion = (function(){
           now:'An hour and a phone video cost nothing, and they decide whether you reopen. Fifth Avenue has burned more than once: in 1891 the city\'s own records went up in the clerk\'s store because "the city did not own a safe" (Weekly News Item, Dec. 12, 1891).',
           tip:'If the store burned tonight, could you prove what was in it? A five-minute video of every shelf answers that.',
           steps:['Walk the store with your phone and record a video of every shelf, fixture and the back room. Redo it every year in early November, before the Christmas stock comes in.',
-            {t:'Make sure the app\'s data is backed up off-site.', href:'#/records'},
+            {t:'Keep a copy of the app\'s data outside the store: download it under Settings > Setup (once a month is a good habit).', href:'#/setup'},
             'Write down who to call: insurance agent and claim number, landlord, utilities, the furnace repair shop, alarm company, bank, key vendors. Keep a copy at home.',
             'Show every staff member the exits, the fire extinguisher, the power and water shut-offs and the furnace. In a cold snap, everyone should know what to do if the heat fails overnight and the pipes start to freeze.',
             'Use strong passwords and two-step sign-in on email, Shopify and the bank.']
         },
         records:{
-          tip:'In 1891 Antigo\'s city records burned because "the city did not own a safe." Every receipt you snap is in the app\'s safe, backed up off-site.'
+          tip:'In 1891 Antigo\'s city records burned because "the city did not own a safe." Every receipt you snap is kept in the app, not in the store. Hosted nightly backups aren\'t running yet (Sign-in safety > Backups shows when they are), so download a copy of your data now and then (Settings > Setup).'
         },
         cash:{
           now:'Add up one month of rent, heat, insurance, loan payments and payroll: that is the cushion to aim for. Here, March and April are the slowest months on every local measure, and the bills don\'t shrink with them. A cushion carries you to summer and the December rush.',

@@ -15,6 +15,8 @@
   const setHidden = (id, on) => { const x = hidden(); if (on) x[id] = 1; else delete x[id]; try { localStorage.setItem(HIDE, JSON.stringify(x)); } catch(e){} };
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const forMe = l => (RANK[A.state().tier] || 1) >= (RANK[l.who] || 3) || !!(l.roles && l.roles[A.state().tier]);
+  // Wave 3 (zv275): a lesson written for managers can carry a tip for staff (tipStaff); staff see that one instead.
+  const tipOf = l => (l.tipStaff && (RANK[A.state().tier] || 1) < (RANK[l.who] || 3) ? l.tipStaff : l.tip);
   const learn = id => (window.SSLearnData || {})['lesson:'+id] || {};
   // Store-type words (Dec 24): lines about books in general read in this store's words; a bookstore's stay as written
   const ow = t => A.ownWords ? A.ownWords(t) : t;
@@ -24,7 +26,7 @@
     const x = learn(l.id), course = B.learnCourse && B.learnCourse[id], c = course && A.viewOn && A.viewOn('training') ? course : null;
     const box = h('details',{class:'card learnthis', 'data-lesson':l.id},
       h('summary',null, h('span',{class:'lt-ic','aria-hidden':'true'},'🎓'),
-        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional · '+l.min+' min'), h('span',{class:'lt-tip small'}, ow(l.tip)))));
+        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional · '+l.min+' min'), h('span',{class:'lt-tip small'}, ow(tipOf(l))))));
     let drawn = false;
     // the inside is drawn on first open, so the screen stays light until someone asks
     box.addEventListener('toggle', () => { if (!box.open || drawn) return; drawn = true;

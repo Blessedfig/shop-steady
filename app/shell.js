@@ -311,6 +311,8 @@
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.handoffCard ? A.handoffCard() : null);
+    // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
+    add(window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null);
     let mc = null;
     const starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
@@ -338,6 +340,7 @@
     const clock = VIEWS.clock && viewOn('kiosk');
     if (clock && (tablet || (window.SSApp.clockShared && window.SSApp.clockShared())) && !mc) tiles.unshift(tile('clock', '⏱️', 'Clock in or out', '#/clock'));
     v.append(h('div',{class:'bigtiles'}, tiles));
+    if (A.brokeCard) v.append(A.brokeCard()); // wave 3 (zv274): something broke goes to the owner as a repair (shifts.js)
     const sl = !mc && A.sharedClockLine ? A.sharedClockLine() : null; if (sl) v.append(sl); // PINs on: the time fix stays one tap from Home
     if (more.length) v.append(h('details',{class:'card later'}, h('summary',null, 'More: notes, training and your store\'s how-tos'), h('div',{class:'bigtiles'}, more)));
     if (waiting.length) v.append(h('details',{class:'card later'}, h('summary',null, waiting.length+' more buttons open up as your first days go'),
@@ -404,7 +407,8 @@
     let on = false; try { on = !!localStorage.getItem('shop-steady-kiosk'); } catch(e){}
     if (!on || !VIEWS[v] || v === 'kiosk' || v === 'clock') return false;
     const t = S.tier; let ok; S.tier = 'staff'; try { ok = viewOn(v); } finally { S.tier = t; }
-    if (ok) return false;
+    // Wave 3 (zv271): the Money page showed "spent this month" and totals by category to anyone at the counter.
+    if (ok && v !== 'money') return false;
     const kw = S.kioskWho; if (kw && Date.now() - kw.at < 120000){
       const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
       if (p && (p.tier === 'manager' || p.tier === 'owner')) return false; }
@@ -522,6 +526,8 @@
     if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); return; }
     if (el.tagName === 'SELECT') return;
     if (document.activeElement && document.activeElement !== document.body && document.activeElement !== el && main.contains(document.activeElement)) return; // they moved on
+    // The box showed up late and they are already typing in it: the older text must not go over the new.
+    if (n && document.activeElement === el && el.value && el.value !== el.defaultValue) return;
     // Text typed into the box after the last save (not the box that just saved) goes back in and still saves on leaving.
     if (c.mine && el.value !== c.v){ el.value = c.v; el.dataset.typing = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); }
     try { el.focus({preventScroll:true}); if (c.a != null) el.setSelectionRange(c.a, c.b);
