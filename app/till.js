@@ -594,6 +594,7 @@
     );
   }
   function drawer(v) {
+    if (MGR.includes(S().tier)) seedDemo(); // wave 1: the sample store had worked shifts but no drawer counts
     const st = T(),
       me = actor(),
       o = openSession();
@@ -1547,6 +1548,9 @@
               ),
             )
           : h('p', { class: 'muted' }, 'No finished shifts yet.'),
+        isMgr()
+          ? h('p', { class: 'small' }, h('a', { href: '#/drawerlog' }, 'All drawer counts, by day and person ›'))
+          : null,
       ),
     );
     if (isMgr()) {
@@ -2079,6 +2083,240 @@
     );
   };
 
+  // ---------- Drawer counts, by day and person (wave 1: zv259; council r119 item 10) ----------
+  // A manager couldn't review overs and shorts: Cash drawer's Recent shifts said "No finished shifts yet" in the sample
+  // store (it had worked shifts but no drawer counts: a seed gap, not an app bug; seedDemo fills it). This list shows each
+  // shift's count-in and count-out, over or short, who counted, the notes, and corrections. Corrections are added, never
+  // edited or removed: each one keeps the number it replaced, who changed it, when and why (x.fixes).
+  function seedDemo() {
+    const st = T();
+    if (!A.demo || st.seeded || st.sessions.length) return;
+    const pun = (((S().shifts || {}).punches || {})[S().site] || []).filter(p => p.out).slice(-8);
+    if (!pun.length) return;
+    st.seeded = true;
+    const offs = [0, -3.5, 0, 1, 0, -12, 0, 0];
+    pun.forEach((p, i) => {
+      const sales = r2(120 + ((i * 37) % 90) + 0.4 * i),
+        exp = r2(st.float + sales),
+        d = offs[i % offs.length],
+        out = r2(exp + d);
+      st.sessions.push({
+        id: uid(),
+        site: S().site,
+        who: p.who,
+        inAt: p.in,
+        inTotal: st.float,
+        inWant: st.float,
+        events: [],
+        sales,
+        refunds: 0,
+        outTotal: out,
+        expected: exp,
+        diff: d,
+        closeAt: p.out,
+        closedBy: p.who,
+        left: Math.min(out, st.float),
+        toSafe: r2(out - Math.min(out, st.float)),
+        via: 'sample',
+        ...(d < -5 ? { outNote: 'Counted twice, same number. Not sure why.' } : {}),
+      });
+    });
+    A.save();
+  }
+  const fixesOf = x => (Array.isArray(x.fixes) ? x.fixes : []);
+  function addFix(x, field, now, why) {
+    const was = field === 'in' ? x.inTotal : x.outTotal;
+    x.fixes = fixesOf(x).concat([{ at: new Date().toISOString(), by: actor().n, field, was, now, why }]);
+    if (field === 'in') x.inTotal = now;
+    else x.outTotal = now;
+    x.expected = expected(x);
+    x.diff = r2(x.outTotal - x.expected);
+    x.left = Math.min(x.outTotal, T().float);
+    x.toSafe = r2(x.outTotal - x.left);
+    A.save();
+  }
+  const offChip = (x, allow) =>
+    h(
+      'span',
+      { class: 'chip ' + (Math.abs(x.diff) < 0.005 ? 'calm' : Math.abs(x.diff) > allow ? 'red' : 'amber') },
+      Math.abs(x.diff) < 0.005 ? 'Balanced' : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short'),
+    );
+  function fixForm(x) {
+    const field = h(
+        'select',
+        { 'aria-label': 'Which count' },
+        h('option', { value: 'out' }, 'Count-out'),
+        h('option', { value: 'in' }, 'Count-in'),
+      ),
+      amt = h('input', {
+        type: 'number',
+        step: '0.01',
+        min: '0',
+        inputmode: 'decimal',
+        'aria-label': 'The right amount ($)',
+      }),
+      why = h('input', {
+        type: 'text',
+        maxlength: '140',
+        'aria-label': 'Why it changed',
+        placeholder: 'Why (e.g. found a $10 bill under the tray)',
+      });
+    return h(
+      'details',
+      { class: 'drawerfix' },
+      h('summary', { class: 'small' }, 'Correct a count'),
+      h(
+        'form',
+        {
+          class: 'grid',
+          onsubmit: e => {
+            e.preventDefault();
+            const v = r2(+amt.value);
+            if (amt.value.trim() === '' || !(v >= 0)) return amt.focus();
+            if (!why.value.trim()) {
+              why.focus();
+              return toast('Say why in a few words. The first number stays on record.');
+            }
+            addFix(x, field.value, v, why.value.trim().slice(0, 140));
+            toast('Correction added. The first number stays on record, with your name.');
+            A.route();
+          },
+        },
+        h('label', { class: 'f' }, 'Which count', field),
+        h('label', { class: 'f' }, 'The right amount ($)', amt),
+        h('label', { class: 'f' }, 'Why', why),
+        h('button', { class: 'btn sm', type: 'submit' }, 'Add the correction'),
+      ),
+    );
+  }
+  function drawerLog(v) {
+    v.append(
+      head(
+        'Cash · ' + A.site().name,
+        'Drawer counts',
+        'Every shift: counted in, counted out, over or short, and who counted.',
+      ),
+    );
+    if (!MGR.includes(S().tier)) {
+      v.append(A.needLevel('manager', 'Drawer counts'));
+      return;
+    }
+    seedDemo();
+    const st = T(),
+      all = st.sessions.filter(x => x.closeAt).reverse(),
+      people = [...new Set(all.map(x => x.who))].sort(),
+      who = A.param() && people.includes(A.param()) ? A.param() : '',
+      list = all.filter(x => !who || x.who === who).slice(0, 60);
+    const pick = h(
+      'select',
+      {
+        'aria-label': 'Whose counts',
+        onchange: e =>
+          (location.hash = '#/drawerlog' + (e.target.value ? '/' + encodeURIComponent(e.target.value) : '')),
+      },
+      h('option', { value: '' }, 'Everyone'),
+      people.map(n => h('option', { value: n, selected: n === who || null }, n)),
+    );
+    const tot = list.reduce((a, x) => a + (x.diff || 0), 0),
+      offN = list.filter(x => Math.abs(x.diff || 0) > st.allow).length;
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('label', { class: 'f' }, 'Show', pick),
+        list.length
+          ? h(
+              'p',
+              { class: 'small drawersum' },
+              list.length + ' shift' + (list.length > 1 ? 's' : '') + ' · net ',
+              h('b', null, Math.abs(tot) < 0.005 ? 'even' : money(Math.abs(tot)) + (tot > 0 ? ' over' : ' short')),
+              offN ? ' · ' + offN + ' past the ' + money(st.allow) + ' limit' : '',
+            )
+          : h('p', { class: 'muted' }, 'No drawer counted out yet. Each count-out on Cash drawer shows here.'),
+      ),
+    );
+    let day = '';
+    const box = h('div', { class: 'card drawerlog' });
+    list.forEach(x => {
+      const d = x.closeAt.slice(0, 10);
+      if (d !== day) {
+        day = d;
+        box.append(h('h3', null, A.fmtDate(d)));
+      }
+      const fx = fixesOf(x);
+      box.append(
+        h(
+          'div',
+          { class: 'item' },
+          h('b', null, x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt), ' ', offChip(x, st.allow)),
+          h(
+            'span',
+            { class: 'small' },
+            'Counted in ' +
+              money(x.inTotal) +
+              ' (by ' +
+              x.who +
+              ') · counted out ' +
+              money(x.outTotal) +
+              ' (by ' +
+              (x.closedBy || x.who) +
+              ') · should be ' +
+              money(x.expected),
+          ),
+          [
+            x.inNote && 'Count-in note: ' + x.inNote,
+            x.outNote && 'Count-out note: ' + x.outNote,
+            x.staffNote && x.who + ': ' + x.staffNote,
+            x.note,
+          ]
+            .filter(Boolean)
+            .map(t => h('p', { class: 'small' }, t)),
+          x.recountOut
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'Recounted by ' + x.recountOut.by + ': first count-out was ' + money(x.recountOut.was) + '.',
+              )
+            : null,
+          fx.length
+            ? h(
+                'ul',
+                { class: 'small muted drawerfixes' },
+                fx.map(f =>
+                  h(
+                    'li',
+                    null,
+                    'Corrected ' +
+                      A.fmtTime(f.at) +
+                      ' by ' +
+                      f.by +
+                      ': count-' +
+                      f.field +
+                      ' ' +
+                      money(f.was) +
+                      ' → ' +
+                      money(f.now) +
+                      ' (' +
+                      f.why +
+                      ')',
+                  ),
+                ),
+              )
+            : null,
+          fixForm(x),
+        ),
+      );
+    });
+    if (list.length) v.append(box);
+    v.append(
+      h(
+        'p',
+        { class: 'small muted' },
+        'Corrections never erase: the first number, who changed it and why stay on every shift.',
+      ),
+    );
+  }
+  A.tillSeedDemo = seedDemo;
   A.register({
     id: 'till',
     name: 'Cash drawer and safe',
@@ -2088,6 +2326,7 @@
       till: { t: 'Cash drawer', ic: '💵', render: drawer },
       safe: { t: 'Safe log', ic: '🔐', render: safe, min: 'manager' },
       cashtrain: { t: 'Cash training', ic: '🎓', render: train, hidden: true },
+      drawerlog: { t: 'Drawer counts', ic: '🧾', render: drawerLog, hidden: true, min: 'manager' },
     },
   });
   A.ownerHooks.push(v => {
