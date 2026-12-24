@@ -1,6 +1,16 @@
 // Shared by the Downtown Stube POS buttons: talking to the backend (Supabase Edge Function pos-api) and the plain-words
 // helpers the screens use. No Shopify or Preact imports here, so tests run it in Node.
+import { HUB } from './hub.js';
 export const API = 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/pos-api';
+// The same buttons ship in two Shopify apps: the home store's own private app, and the public app other stores install.
+// Shopify's token says which app it was made for ("aud"), so that decides the address. It is only a signpost: the
+// server checks the token's signature. The public app's calls go to shopify-hub, which finds the right store.
+const HOME_APP = '4e84bbde21553714b495dc1e67cae4a0';
+export function addressFor(token, hub = HUB) {
+  let aud = '';
+  try { aud = JSON.parse(atob(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aud || ''; } catch (e) { aud = ''; }
+  return aud && aud !== HOME_APP ? hub : API;
+}
 
 // One call to the backend. getToken = shopify.session.getSessionToken (Shopify signs it for our app and this store).
 export async function call(getToken, body, fetchFn) {
@@ -8,8 +18,10 @@ export async function call(getToken, body, fetchFn) {
   let token = '';
   try { token = await getToken(); } catch (e) { token = ''; }
   if (!token) return { error: 'Shopify didn\'t give this button a sign-in. Close it and open it again.' };
+  const to = addressFor(token);
+  if (!to) return { error: WORDS['not-configured'] };
   let r;
-  try { r = await f(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) }); }
+  try { r = await f(to, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) }); }
   catch (e) { return { error: 'No internet right now. Write it down and try again in a minute.' }; }
   let j = {};
   try { j = await r.json(); } catch (e) { j = {}; }
@@ -20,6 +32,8 @@ export const WORDS = {
   'not-configured': 'The store\'s server isn\'t set up for the POS buttons yet. Tell the owner.',
   signin: 'Shopify\'s sign-in for this button didn\'t check out. Close it and open it again.',
   'wrong-store': 'This button is connected to a different store. Tell the owner.',
+  'not-linked': 'This button isn\'t connected to a store yet. The owner connects it in Shopify admin > Apps > Downtown Stube.',
+  'store-down': 'Your store\'s server didn\'t answer. Write it down and try again in a minute.',
   busy: 'Someone saved at the same moment. Tap Save again.',
   'no-title': 'Type what they want first.',
   plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',

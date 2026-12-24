@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The public Shopify app's page inside Shopify admin, for stores other than the home store (docs/SHOPIFY-HUB.md).
+     The home store's own page is shopify-admin.html. App Bridge must be the first script. tools/shopify-hub.mjs setup fills in both values. -->
+<meta name="shopify-api-key" content="SET-BY-SETUP">
+<meta name="stube-hub" content="SET-BY-SETUP">
+<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+<script src="https://cdn.shopify.com/shopifycloud/polaris.js"></script>
+<title>Downtown Stube</title>
+</head>
+<body>
+<s-page heading="Downtown Stube">
+  <div id="page" aria-live="polite"><s-section><s-paragraph>Loading…</s-paragraph></s-section></div>
+</s-page>
+<script src="shopify-store.js"></script>
+</body>
+</html>

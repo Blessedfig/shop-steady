@@ -8,6 +8,9 @@
 // for this store (dest), and that it hasn't expired. No Supabase login is involved: the staff member is already signed
 // in to Shopify POS. Shopify's staff id (sub) is kept on saved requests as "POS staff <id>", never a name.
 //
+// Stores on the public Shopify app: their buttons call shopify-hub, which checks Shopify's token and passes the call here
+// with the key only the hub and this store hold (docs/SHOPIFY-HUB.md). The shop must still be this store's own.
+//
 // Actions (POST JSON):
 //   {action:"quote", text, isbn?, list?, typed?, usedOk?, needBy?}  -> what was asked, the editions found, the shelf
 //        count, every way to get it (cost with shipping, margin, arrival, in time?), the recommended one, the price to
@@ -27,6 +30,7 @@
 // Rules: supabase/functions/_shared/orderrules.js, generated from app/listorder.js + app/wantbook.js.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { LO, WB } from "../_shared/orderrules.js";
+import { freshToken, fromHub } from "../_shared/shopify-token.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -57,9 +61,13 @@ const PLAN_CACHE = new Map<string, { plan: string; until: number }>();
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  const secret = Deno.env.get("SHOPIFY_CLIENT_SECRET"), clientId = Deno.env.get("SHOPIFY_CLIENT_ID");
-  if (!secret || !clientId) return json({ error: "not-configured" }, 503);
-  const who = await verify((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""), secret, clientId);
+  let who: { shop: string; sub: string } | null;
+  if (req.headers.get("x-hub-key")) who = fromHub(req) ? { shop: req.headers.get("x-hub-shop") ?? "", sub: req.headers.get("x-hub-staff") ?? "" } : null;
+  else {
+    const secret = Deno.env.get("SHOPIFY_CLIENT_SECRET"), clientId = Deno.env.get("SHOPIFY_CLIENT_ID");
+    if (!secret || !clientId) return json({ error: "not-configured" }, 503);
+    who = await verify((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""), secret, clientId);
+  }
   if (!who) return json({ error: "signin" }, 401);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: conn } = await admin.from("shopify_conn").select("shop").eq("id", 1).single();
@@ -88,10 +96,10 @@ Deno.serve(async (req) => {
     return p;
   }
   async function planLive(): Promise<string> {
-    const { data: c } = await admin.from("shopify_conn").select("access_token").eq("id", 1).single();
-    if (!c?.access_token) return "free";
+    const { data: c } = await admin.from("shopify_conn").select("*").eq("id", 1).single(), token = await freshToken(admin, c);
+    if (!token) return "free";
     try {
-      const r = await fetch(`https://${who!.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": c.access_token },
+      const r = await fetch(`https://${who!.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
         body: JSON.stringify({ query: "{ currentAppInstallation { activeSubscriptions { name status } } }" }), signal: AbortSignal.timeout(8000) });
       const j = await r.json();
       // deno-lint-ignore no-explicit-any
@@ -231,8 +239,8 @@ Deno.serve(async (req) => {
   if (action === "order") {
     const id = String(body.id ?? "").replace(/\D/g, "").slice(0, 20);
     if (!id) return json({ error: "no-order" }, 400);
-    const { data: c } = await admin.from("shopify_conn").select("access_token").eq("id", 1).single();
-    if (!c?.access_token) return json({ error: "not-connected" }, 409);
+    const { data: c } = await admin.from("shopify_conn").select("*").eq("id", 1).single(), token = await freshToken(admin, c);
+    if (!token) return json({ error: "not-connected" }, 409);
     const money = "amountSet { shopMoney { amount } }";
     const Q = `query($id: ID!) { order(id: $id) { name createdAt displayFinancialStatus
       lineItems(first: 60) { nodes { title variantTitle sku quantity refundableQuantity originalUnitPriceSet { shopMoney { amount } } } }
@@ -241,7 +249,7 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     let o: any = null;
     try {
-      const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": c.access_token },
+      const r = await fetch(`https://${who.shop}/admin/api/2026-10/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
         body: JSON.stringify({ query: Q, variables: { id: "gid://shopify/Order/" + id } }), signal: AbortSignal.timeout(10000) });
       o = (await r.json())?.data?.order ?? null;
     } catch (_) { o = null; }

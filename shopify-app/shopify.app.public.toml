@@ -1,0 +1,34 @@
+# The PUBLIC Downtown Stube app, for stores other than the home store. shopify.app.toml is the home store's private app;
+# Shopify doesn't let that one be changed to public, so this is a second app with the same buttons (docs/SHOPIFY-HUB.md).
+# Everything marked SET-BY-SETUP is filled in by: node tools/shopify-hub.mjs --setup ...
+# Then: npx shopify app deploy --config public
+client_id = "SET-BY-SETUP"
+name = "Downtown Stube: Special Orders"
+application_url = "https://SET-BY-SETUP/shopify-store.html"
+embedded = true
+
+[access_scopes]
+# Only what the buttons use: counts and prices (Stock check), and orders with returns (Return guide). Shopify's review
+# turns down apps that ask for more than they show a use for. The rest is asked for later, by the feature that needs it.
+scopes = "read_products,read_inventory,read_locations,read_orders,read_returns"
+optional_scopes = [ "read_customers", "write_customers", "write_products", "write_inventory", "read_publications", "write_publications", "read_discounts", "write_discounts", "read_shopify_payments_accounts", "read_shopify_payments_payouts" ]
+use_legacy_install_flow = false
+
+[webhooks]
+api_version = "2026-10"
+
+[[webhooks.subscriptions]]
+topics = [ "app/uninstalled" ]
+uri = "https://SET-BY-SETUP.supabase.co/functions/v1/shopify-hub/webhooks"
+
+[[webhooks.subscriptions]]
+compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+uri = "https://SET-BY-SETUP.supabase.co/functions/v1/shopify-hub/webhooks"
+
+[auth]
+redirect_urls = [ "https://SET-BY-SETUP/shopify-store.html" ]
+
+[pos]
+embedded = true
+
+[build]
