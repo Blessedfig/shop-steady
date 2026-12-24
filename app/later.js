@@ -159,6 +159,7 @@
     'reinvest.js',
     'buybudget.js',
     'customer-order.js',
+    'sale-ask.js',
     'trace.js',
     'restock.js',
     'independence.js',

@@ -179,6 +179,11 @@
           phoned: o.phoned || '',
           lateTold: o.lateTold || null,
           owe: o.owe || null,
+          price: +o.price || 0,
+          sale: o.sale || '',
+          basket: o.basket || null,
+          group: o.grp || '',
+          rec: o,
           c,
           o,
         };
@@ -193,6 +198,12 @@
     if (x.orderedAt || x.status === 'special') return 'ordered';
     return ['new', 'request', 'buying'].includes(x.status) ? 'asked' : 'closed';
   }
+  // The Shopify button marks an order paid with a plain yes, and keeps the amounts beside it (deposit, or the full price).
+  function wantPaid(x) {
+    if (x.paid !== true) return +x.paid || 0;
+    const full = (+x.price || 0) * (+x.qty || 1);
+    return (x.paidFull ? full : +x.deposit || full) || full;
+  }
   function fromWants(wants) {
     return (wants || []).map(x => ({
       kind: 'want',
@@ -205,7 +216,11 @@
       hold: !!x.hold,
       ven: (x.pick && x.pick.t) || '',
       ref: x.ref || '',
-      paid: +x.paid || 0,
+      paid: wantPaid(x),
+      price: (+x.price || 0) * (+x.qty || 1),
+      sale: x.sale || '',
+      group: x.group || '',
+      rec: x,
       asked: day(x.at),
       orderedOn: day(x.orderedAt),
       hereOn: day(x.arrivedAt),
@@ -242,10 +257,27 @@
           ven: '',
           ref: '',
           paid: share[i] || 0,
+          price: (+l.price || +l.list || 0) * (+l.qty || 1),
+          sale: x.sale || '',
+          group: x.id,
+          rec: x,
           asked: day(x.at),
           needBy: x.needBy || '',
         }));
       });
+  }
+
+  // Every order in every location, open or finished, as saved: sale-ask.js checks the register's sales against them.
+  function everyOrder(docs) {
+    const people = (docs.people || {}).customers || {},
+      lists = docs.listorders || {},
+      at = (site, xs) => xs.map(x => Object.assign(x, { site }));
+    return Object.keys(people)
+      .flatMap(s => at(s, fromPeople(people[s])))
+      .concat(
+        Object.keys(lists).flatMap(s => at(s, fromLists((lists[s] || {}).lists))),
+        ((docs.wants || {}).list || []).flatMap(x => at(x.site, fromWants([x]))),
+      );
   }
 
   // Ties a customer's order to a vendor's row. The order number is proof; the title alone is a good guess and says so.
@@ -461,6 +493,47 @@
       ['Picked up', at >= 4, it.doneOn],
     ].filter(s => !(it.hold && (s[0] === 'Ordered' || s[0] === 'Shipped')));
   }
+  // One order of several books, at a glance: "did we order all four?" gets one line, then every book and where it is.
+  function glance(xs) {
+    const got = it => {
+      const r = it.row && it.sure ? it.row : null;
+      if (it.stage === 'closed') return ['closed', 'Not coming'];
+      if (it.stage === 'done') return ['ordered', 'Picked up' + (it.doneOn ? ' ' + nice(it.doneOn) : '')];
+      if (it.stage === 'told') return ['ordered', 'Here, and they know'];
+      if (it.stage === 'here') return ['ordered', 'Here'];
+      if (r && ['cancelled', 'stopped'].includes(r.state))
+        return ['no', r.state === 'cancelled' ? 'The seller cancelled it' : 'Stopped until it is paid'];
+      if (r)
+        return [
+          'ordered',
+          r.state === 'delivered'
+            ? 'Came in, not put aside yet'
+            : (r.state === 'shipped' ? 'On the way' : 'Ordered') + (r.eta ? ', due ' + nice(r.eta) : ''),
+        ];
+      if (it.stage === 'ordered')
+        return it.ref || it.phoned
+          ? ['ordered', 'Ordered' + (it.due ? ', due ' + nice(it.due) : '')]
+          : ['no', 'Marked as ordered, but no order number'];
+      return ['no', it.basket ? 'In a basket, not paid for' : 'Not ordered'];
+    };
+    const lines = xs.map(it => {
+        const [k, say] = got(it);
+        return { what: it.what, ok: k === 'ordered', off: k === 'closed', say };
+      }),
+      live = lines.filter(l => !l.off),
+      n = live.filter(l => l.ok).length;
+    return {
+      lines,
+      all: n === live.length,
+      say: !live.length
+        ? 'Nothing left on this order.'
+        : n === live.length
+          ? 'Yes, all ' + n + ' are ordered.'
+          : n
+            ? n + ' of ' + live.length + ' ordered. ' + (live.length - n) + ' still to order.'
+            : 'None of the ' + live.length + ' are ordered yet.',
+    };
+  }
   function boxSays(r) {
     const n = r.qty > 1 ? r.qty + ' copies' : '1 copy',
       from = r.ven + (r.order ? ' (order ' + r.order + ')' : ''),
@@ -573,7 +646,7 @@
       .slice(0, 5);
   }
 
-  W.SSTrace = { terms, near, sameTitle, boxLines, gather, search, steps, boxSays, waiting, whose };
+  W.SSTrace = { terms, near, sameTitle, boxLines, gather, search, steps, boxSays, waiting, whose, everyOrder, glance };
 
   // ==================== the screen ====================
   const A = W.SSApp;
@@ -659,6 +732,48 @@
       ),
       W.SSCustomerOrder && W.SSCustomerOrder.actions ? W.SSCustomerOrder.actions(it) : null,
     );
+  }
+  // Books ordered together are shown together: the count and every book first, then the ones that need a hand.
+  function orderCard(xs, everything) {
+    const mates = everything.filter(x => x.group === xs[0].group),
+      g = glance(mates),
+      fine = xs.filter(x => x.verdict.level === 'good'),
+      act = xs.filter(x => x.verdict.level !== 'good');
+    return h(
+      'div',
+      { class: 'item traceorder' },
+      h('b', null, (xs[0].who || 'No name written down') + ': ' + mates.length + ' ' + A.words().thing + 's'),
+      h('p', { class: 'tracenow' }, g.say),
+      h(
+        'ul',
+        { class: 'tracesteps' },
+        g.lines.map(l =>
+          h('li', { class: l.ok ? 'done' : '' }, (l.ok ? '✓ ' : l.off ? '– ' : '○ ') + l.what + ': ' + l.say),
+        ),
+      ),
+      act.map(it => itemCard(it, true)),
+      fine.length
+        ? h(
+            'details',
+            null,
+            h('summary', null, 'On track (' + fine.length + ')'),
+            fine.map(it => itemCard(it, true)),
+          )
+        : null,
+    );
+  }
+  // One entry per order, placed where its first (most urgent) book was.
+  function byOrder(xs, everything) {
+    const seen = new Set();
+    return xs
+      .map(it => {
+        const mates = it.group ? xs.filter(x => x.group === it.group) : [it],
+          many = it.group && everything.filter(x => x.group === it.group).length > 1;
+        if (it.group && seen.has(it.group)) return null;
+        if (it.group) seen.add(it.group);
+        return { it, level: it.verdict.level, card: () => (many ? orderCard(mates, everything) : itemCard(it, true)) };
+      })
+      .filter(Boolean);
   }
   function rowCard(r) {
     const cls = { delivered: 'amber', shipped: 'calm', ordered: 'grey', stopped: 'red', cancelled: 'red' }[r.state],
@@ -825,9 +940,10 @@
     const list = (t, xs, card) =>
       xs.length ? h('div', { class: 'grid' }, h('h2', null, t), h('div', { class: 'list' }, xs.map(card))) : null;
     function resting() {
-      const now = open.filter(x => x.verdict.level === 'red'),
-        next = open.filter(x => x.verdict.level === 'amber'),
-        fine = open.filter(x => x.verdict.level === 'good');
+      const units = byOrder(open, data.items),
+        now = units.filter(x => x.level === 'red'),
+        next = units.filter(x => x.level === 'amber'),
+        fine = units.filter(x => x.level === 'good');
       out.replaceChildren(
         ...[
           open.length
@@ -841,8 +957,9 @@
                   'No customer is waiting for anything right now. Orders show up here once they are saved with a name or a payment.',
                 ),
               ),
-          list('Needs help now', now, it => itemCard(it, true)),
-          list('Do these next', next, it => itemCard(it, true)),
+          list('Needs help now', now, u => u.card()),
+          W.SSSaleAsk ? W.SSSaleAsk.section() : null,
+          list('Do these next', next, u => u.card()),
           fine.length
             ? h(
                 'details',
@@ -851,7 +968,7 @@
                 h(
                   'div',
                   { class: 'list' },
-                  fine.map(it => itemCard(it, true)),
+                  fine.map(u => u.card()),
                 ),
               )
             : null,
@@ -884,6 +1001,34 @@
         .then(xs => (xs ? show(xs, A.haveAsOf ? A.haveAsOf(xs) : '') : local()))
         .catch(local);
     }
+    // "Did we order all four?" asked by name or by one of the titles: the whole order in one line, above the books
+    function glances(items) {
+      const ids = [...new Set(items.map(x => x.group).filter(Boolean))]
+        .map(g => data.items.filter(x => x.group === g))
+        .filter(xs => xs.length > 1)
+        .slice(0, 3);
+      return ids.length
+        ? h(
+            'div',
+            { class: 'grid' },
+            ids.map(xs => {
+              const g = glance(xs);
+              return h(
+                'div',
+                { class: 'card soft' },
+                h('b', null, (xs[0].who || 'No name written down') + ': ' + g.say),
+                h(
+                  'ul',
+                  { class: 'tracesteps' },
+                  g.lines.map(l =>
+                    h('li', { class: l.ok ? 'done' : '' }, (l.ok ? '✓ ' : l.off ? '– ' : '○ ') + l.what + ': ' + l.say),
+                  ),
+                ),
+              );
+            }),
+          )
+        : null;
+    }
     function draw() {
       const q = (last = inp.value.trim());
       clearTimeout(timer);
@@ -896,6 +1041,7 @@
       if (r.items.length || r.rows.length)
         return out.replaceChildren(
           ...[
+            glances(r.items),
             list(r.items.length === 1 ? 'One order fits' : r.items.length + ' orders fit', r.items.slice(0, 12), it =>
               itemCard(it),
             ),
@@ -1004,19 +1150,28 @@
   if (W.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
       if (!isMgr()) return [];
+      const sales = W.SSSaleAsk ? W.SSSaleAsk.waiting().length : 0;
       const n = trouble().filter(x => !elsewhere(x) && (x.kind === 'special' || x.row)).length;
-      return n
-        ? [
-            {
-              t:
-                n +
+      const need = t => ({ t, href: '#/trace', area: 'stock' });
+      return [
+        n
+          ? need(
+              n +
                 ' customer order' +
                 (n === 1 ? '' : 's') +
                 ' in trouble: late, stopped, owed money or nobody told them',
-              href: '#/trace',
-              area: 'stock',
-            },
-          ]
-        : [];
+            )
+          : null,
+        sales
+          ? need(
+              sales +
+                ' register sale' +
+                (sales === 1 ? '' : 's') +
+                ' with no order behind ' +
+                (sales === 1 ? 'it' : 'them') +
+                ': was a customer waiting for something?',
+            )
+          : null,
+      ].filter(Boolean);
     });
 })();

@@ -14,7 +14,7 @@
 // beyond what the caller sends (the app sends a book title, not a customer's name).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { ordersInTrouble } from "../_shared/orderwatch.js";
+import { ordersInTrouble, salesToName } from "../_shared/orderwatch.js";
 
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "https://blessedfig.github.io";
 const cors = {
@@ -68,6 +68,18 @@ async function sendAll(admin: Admin, keys: { public_key: string; private_key: st
   return sent;
 }
 
+// Hand-typed register sales that match no order (app/sale-ask.js). If they can't be read, the order alert still goes out.
+// deno-lint-ignore no-explicit-any
+async function unexplainedSales(admin: Admin, docs: Record<string, any>) {
+  const from = new Date(Date.now() - 4 * 864e5).toISOString();
+  const { data: lines, error } = await admin.from("shopify_order_lines").select("order_id, order_name, at, day, title, net, qty")
+    .is("variant_id", null).eq("cancelled", false).eq("source", "pos").gt("qty", 0).gte("at", from).limit(500);
+  if (error || !lines?.length) return 0;
+  const { data: orders } = await admin.from("shopify_orders").select("order_id, customer").in("order_id", [...new Set(lines.map((l) => l.order_id))]);
+  const who = new Map((orders ?? []).map((o) => [o.order_id, o.customer]));
+  return salesToName(docs, lines.map((l) => ({ ...l, receipt: l.order_name, customer: who.get(l.order_id) ?? "" })), Date.now());
+}
+
 // The morning look at every customer order, for the days nobody opens the app.
 async function ordersMorning(admin: Admin, key: string) {
   const { data: conn } = await admin.from("shopify_conn").select("cron_key").eq("id", 1).maybeSingle();
@@ -75,16 +87,19 @@ async function ordersMorning(admin: Admin, key: string) {
   const { data: docs, error } = await admin.from("app_docs").select("key, data").in("key", ["people", "wants", "listorders"]);
   if (error) return json({ error: "read" }, 500);
   const n = ordersInTrouble(Object.fromEntries((docs ?? []).map((d) => [d.key, d.data])), new Date().toISOString().slice(0, 10));
-  if (!n) return json({ sent: 0, trouble: 0 });
+  const sales = await unexplainedSales(admin, Object.fromEntries((docs ?? []).map((d) => [d.key, d.data])));
+  if (!n && !sales) return json({ sent: 0, trouble: 0, sales: 0 });
   const keys = await pushKeys(admin);
   if (!keys) return json({ error: "no-keys" }, 500);
   const payload = JSON.stringify({
-    title: n === 1 ? "1 customer order needs you" : `${n} customer orders need you`,
-    body: "Someone is counting on it. Open the app to see the next step.",
+    title: n ? (n === 1 ? "1 customer order needs you" : `${n} customer orders need you`) : "Was this an order?",
+    body: n
+      ? "Someone is counting on it. Open the app to see the next step."
+      : (sales === 1 ? "1 sale was" : `${sales} sales were`) + " rung up by hand with no order to match. Was someone waiting for something?",
     href: "#/trace",
     tag: "orders",
   });
-  return json({ sent: await sendAll(admin, keys, "orders", payload), trouble: n });
+  return json({ sent: await sendAll(admin, keys, "orders", payload), trouble: n, sales });
 }
 
 Deno.serve(async (req) => {

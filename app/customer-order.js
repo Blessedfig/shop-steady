@@ -113,6 +113,18 @@
       : '';
     if (r && (r.state === 'cancelled' || r.state === 'stopped'))
       return Object.assign({}, v, { code: r.state, now: v.now + late });
+    if (it.stage === 'asked' && it.basket)
+      return red(
+        'basket',
+        'In the ' +
+          (it.basket.ven || 'seller’s') +
+          ' basket' +
+          (isDay(it.basket.at) ? ' since ' + nice(it.basket.at) : '') +
+          ' and not paid for, so it is not ordered. Someone else can still buy it.' +
+          late,
+        'I am finishing your order today, and I will tell you when it is on its way.',
+        'Pay for it, then add the order number.',
+      );
     if (it.stage === 'asked') {
       if (paid) return Object.assign({}, v, { code: 'paid', now: v.now + late });
       const n = isDay(it.needBy) ? gap(today, it.needBy) : 99;
@@ -248,7 +260,18 @@
     );
   }
 
-  W.SSCustomerOrder = { checkCharge, spread, keepPromise, receiptText, hereText, lateText, isOut };
+  // ---------- the page to pay on ----------
+  // Where each seller keeps the basket (checked Dec 24 2026). A link to the exact copy, when there is one, wins.
+  const BASKETS = {
+    AbeBooks: 'https://www.abebooks.com/checkout/basket',
+    eBay: 'https://cart.ebay.com/',
+    Amazon: 'https://www.amazon.com/gp/cart/view.html',
+    ThriftBooks: 'https://www.thriftbooks.com/shopping-cart/',
+  };
+  const isLink = u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(String(u || ''));
+  const payLink = b => (b ? (isLink(b.url) ? b.url : BASKETS[b.ven] || '') : '');
+
+  W.SSCustomerOrder = { payLink, checkCharge, spread, keepPromise, receiptText, hereText, lateText, isOut };
 
   // ==================== the screens ====================
   const A = W.SSApp;
@@ -335,7 +358,39 @@
           'sm',
         ),
       );
-    if (it.stage === 'asked') row.push(btn('I ordered it', () => open(orderedForm(o, mates)), 'sm'));
+    if (it.stage === 'asked') {
+      const pay = payLink(o.basket);
+      if (pay)
+        row.push(
+          h(
+            'a',
+            {
+              class: 'btn sm',
+              href: pay,
+              target: '_blank',
+              rel: 'noopener',
+              // the page opens beside the app, and the order number box is waiting when they come back
+              onclick: () => open(orderedForm(o, mates)),
+            },
+            'Pay for this',
+          ),
+        );
+      else if (!o.basket && o.usedOk)
+        row.push(
+          h(
+            'a',
+            {
+              class: 'btn ghost sm',
+              href: 'https://www.abebooks.com/servlet/SearchResults?kn=' + encodeURIComponent(o.item),
+              target: '_blank',
+              rel: 'noopener',
+            },
+            'Find a used copy',
+          ),
+        );
+      row.push(btn('I ordered it', () => open(orderedForm(o, mates)), pay ? '' : 'sm'));
+      row.push(btn(o.basket ? 'Change the basket' : 'It’s in a basket', () => open(basketForm(o, mates))));
+    }
     if (it.stage === 'ordered') {
       if (!o.orderRef && !o.phoned) row.push(btn('Add the order number', () => open(orderedForm(o, mates)), 'sm'));
       if (it.verdict.code === 'late') row.push(btn('Tell them it’s late', () => open(lateForm(c, o, it, mates)), 'sm'));
@@ -376,6 +431,70 @@
     return row.length ? h('div', { class: 'grid' }, h('div', { class: 'row' }, row), box) : null;
   }
 
+  // Not ordered yet, but found: remember where, so whoever has the card can pay in one tap from any computer.
+  function basketForm(o, mates) {
+    const b = o.basket || {},
+      others = mates.filter(x => x !== o && statusOf(x) === 'To order'),
+      other = b.ven && !BASKETS[b.ven];
+    const f = h(
+      'form',
+      { class: 'card soft grid' },
+      h(
+        'label',
+        { class: 'f' },
+        'Whose basket is it in?',
+        h(
+          'select',
+          { name: 'ven' },
+          Object.keys(BASKETS).map(n => h('option', { selected: n === b.ven }, n)),
+          h('option', { value: '', selected: !!other }, 'Another seller'),
+        ),
+      ),
+      h(
+        'label',
+        { class: 'f' },
+        'Link to this copy (if you have it)',
+        h('input', { type: 'url', name: 'url', maxlength: '500', placeholder: 'https://', value: b.url || '' }),
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'A basket only shows on a computer signed in to the same account. A link to the copy opens anywhere.',
+      ),
+      others.length
+        ? h(
+            'fieldset',
+            { class: 'grid' },
+            h('legend', null, 'Also in that basket'),
+            others.map(x =>
+              h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', name: 'also', value: x.id }), x.item),
+            ),
+          )
+        : null,
+      h('button', { class: 'btn', type: 'submit' }, 'Save'),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f),
+        ven = String(d.get('ven')),
+        url = String(d.get('url')).trim(),
+        also = d.getAll('also');
+      if ((url && !isLink(url)) || (!url && !ven)) {
+        f.querySelector('[name=url]').focus();
+        return toast('Paste the page’s whole address. It starts with https://');
+      }
+      change([o].concat(others.filter(x => also.includes(x.id))), 'Saved. It stays red until it is paid for.', x => {
+        x.basket = {
+          ven: ven || new URL(url).hostname.replace(/^www\./, ''),
+          url: x === o || !ven ? url : (x.basket || {}).url || '',
+          at: (x.basket || {}).at || today(),
+          by: A.me(),
+        };
+      });
+    });
+    return f;
+  }
+
   function orderedForm(o, mates) {
     const others = mates.filter(x => x !== o && isOut(x) && !x.orderRef && !x.phoned);
     const f = h(
@@ -391,7 +510,13 @@
         'label',
         { class: 'f' },
         'Ordered from',
-        h('input', { type: 'text', name: 'ven', value: o.ven || '', maxlength: '60', required: true }),
+        h('input', {
+          type: 'text',
+          name: 'ven',
+          value: o.ven || (o.basket || {}).ven || '',
+          maxlength: '60',
+          required: true,
+        }),
       ),
       h(
         'label',
@@ -439,6 +564,7 @@
         const on = (x.when || {}).Ordered;
         setStatus(x, 'Ordered');
         if (on) x.when.Ordered = on;
+        x.basket = null;
         x.ven = String(d.get('ven')).trim();
         x.orderRef = ref;
         x.phoned = phoned;
@@ -492,6 +618,7 @@
             change([o], 'Back to not ordered. It stays red until you order one.', x => {
               setStatus(x, 'To order');
               x.orderRef = x.phoned = x.expected = '';
+              x.basket = null;
             }),
           'sm',
         ),
@@ -506,6 +633,10 @@
   }
 
   // ---------- taking the order ----------
+  let from = null; // the register sale this order was paid with (sale-ask.js), already rung up
+  function start(sale) {
+    from = sale;
+  }
   let saved = null; // {c, orders}: the order just saved, shown with its receipt text
   function form(v) {
     v.append(
@@ -541,9 +672,11 @@
         ),
       );
     }
+    const paidBy = from;
+    from = null;
     const lines = h('div', { class: 'grid' }),
       sum = h('div', { class: 'card soft', 'aria-live': 'polite' });
-    const addLine = title => {
+    const addLine = (title, price) => {
       const n = lines.children.length + 1,
         r = h(
           'div',
@@ -558,13 +691,42 @@
             'label',
             { class: 'f' },
             'Price $',
-            h('input', { type: 'number', name: 'price', step: '0.01', min: '0', inputmode: 'decimal' }),
+            h('input', {
+              type: 'number',
+              name: 'price',
+              step: '0.01',
+              min: '0',
+              inputmode: 'decimal',
+              value: price || '',
+            }),
           ),
         );
       lines.append(r);
       return r;
     };
-    addLine('');
+    // A title typed at the register is a line already; a blank "Custom sale" could be any number of books, so ask.
+    const paidByDeposit = !!paidBy && paidBy.lines.some(l => /deposit/i.test(l.t));
+    const known = paidBy ? paidBy.lines.filter(l => l.t) : [];
+    known.forEach(l =>
+      Array.from({ length: Math.min(l.qty, 20) }, () =>
+        addLine(l.t.replace(/^special order[^:]*:\s*/i, ''), /deposit/i.test(l.t) ? '' : (l.net / l.qty).toFixed(2)),
+      ),
+    );
+    if (known.length < (paidBy ? paidBy.lines.length : 1)) addLine('');
+    if (paidBy)
+      v.append(
+        h(
+          'div',
+          { class: 'card soft', role: 'status' },
+          h(
+            'p',
+            null,
+            h('b', null, money(paidBy.net) + ' already paid, receipt ' + (paidBy.name || 'with no number') + '. '),
+            'Write down who it was and each ' + A.words().thing + ' it was for.',
+          ),
+          paidBy.who ? null : h('p', { class: 'small' }, 'Not sure who? Ask whoever was on the register that day.'),
+        ),
+      );
     const f = h(
       'form',
       // data-keepopen: sync.js leaves the screen alone while an order is being typed
@@ -573,7 +735,15 @@
         'label',
         { class: 'f' },
         'Their name',
-        h('input', { type: 'text', name: 'n', required: true, maxlength: '60', autocomplete: 'off', list: 'co-names' }),
+        h('input', {
+          type: 'text',
+          name: 'n',
+          required: true,
+          maxlength: '60',
+          autocomplete: 'off',
+          list: 'co-names',
+          value: (paidBy && paidBy.who) || '',
+        }),
       ),
       h(
         'datalist',
@@ -613,8 +783,8 @@
           'select',
           { name: 'pay' },
           h('option', { value: '' }, 'Nothing yet'),
-          h('option', { value: 'full' }, 'In full'),
-          h('option', { value: 'part' }, 'A deposit'),
+          h('option', { value: 'full', selected: !!paidBy && !paidByDeposit }, 'In full'),
+          h('option', { value: 'part', selected: paidByDeposit }, 'A deposit'),
         ),
       ),
       sum,
@@ -635,6 +805,11 @@
       charged = h('input', { type: 'number', name: 'charged', step: '0.01', min: '0', inputmode: 'decimal' }),
       sale = h('input', { type: 'text', name: 'sale', maxlength: '30', autocomplete: 'off' }),
       dep = h('input', { type: 'number', name: 'dep', step: '0.01', min: '0', inputmode: 'decimal' });
+    if (paidBy) {
+      sale.value = paidBy.name;
+      dep.value = paidBy.net.toFixed(2);
+      if (paidBy.total) charged.value = paidBy.total.toFixed(2);
+    }
     let mode = null;
     function draw() {
       const prices = rows().map(x => x.price),
@@ -653,21 +828,25 @@
         );
       }
       ring.textContent =
-        k === 'full'
-          ? 'Ring up ' +
-            money(m.sub) +
-            ' before tax, with their name and each title. The register adds the tax. The total should be ' +
-            money(m.due) +
-            '.'
-          : !m.sub
-            ? 'The total with tax shows here.'
-            : 'Total ' + money(m.sub) + ' + ' + money(m.tax) + ' tax = ' + money(m.due) + '.';
+        k && paidBy && m.sub
+          ? 'These come to ' + money(m.sub) + ' + ' + money(m.tax) + ' tax = ' + money(m.due) + '.'
+          : k === 'full'
+            ? 'Ring up ' +
+              money(m.sub) +
+              ' before tax, with their name and each title. The register adds the tax. The total should be ' +
+              money(m.due) +
+              '.'
+            : !m.sub
+              ? 'The total with tax shows here.'
+              : 'Total ' + money(m.sub) + ' + ' + money(m.tax) + ' tax = ' + money(m.due) + '.';
       note.textContent = m.owed
         ? 'That is ' +
           money(m.owed) +
           ' too much: ' +
           m.why +
-          '. Fix it before they leave, or save and the app will keep reminding you.'
+          (paidBy
+            ? '. Save, and the app will keep reminding you until they have it back.'
+            : '. Fix it before they leave, or save and the app will keep reminding you.')
         : m.short
           ? 'That is ' + money(m.short) + ' less than it should be. Is a ' + A.words().thing + ' missing from the sale?'
           : '';
@@ -728,7 +907,7 @@
       const orders = xs.map((x, i) => ({
         id: uid(),
         grp,
-        at: today(),
+        at: paidBy ? paidBy.day : today(),
         by: A.me(),
         item: x.item,
         ven: '',
@@ -754,5 +933,5 @@
     v.append(f);
   }
 
-  Object.assign(W.SSCustomerOrder, { form, actions, taxPct });
+  Object.assign(W.SSCustomerOrder, { form, start, actions, taxPct });
 })();

@@ -34,7 +34,9 @@
       const allow = st.allow == null ? 5 : st.allow;
       return st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > allow && !x.note).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(x.diff > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(x.diff))+'.', href:'#/till'})); }},
     orders: {who:LEAD, items:() => (window.SSTrace && SSTrace.trouble && A.viewOn('trace') ? SSTrace.trouble() : [])
-      .map(x => ({id:x.id+':'+x.verdict.code, title:'A customer order needs you', body:x.what+(x.who ? ' · '+x.who : '')+'. '+x.verdict.todo, href:'#/trace'}))},
+      .map(x => ({id:x.id+':'+x.verdict.code, title:'A customer order needs you', body:x.what+(x.who ? ' · '+x.who : '')+'. '+x.verdict.todo, href:'#/trace'}))
+      .concat((window.SSSaleAsk && SSSaleAsk.waiting && A.viewOn('trace') ? SSSaleAsk.waiting() : []).slice(0, 3)
+        .map(x => ({id:'sale:'+x.id, title:'Was this an order?', body:A.money(x.net)+' was rung up by hand and no order matches it. Who was it for?', href:'#/trace'})))},
     wants: {who:LEAD, items:() => (((S().wants || {}).list) || []).filter(x => x.site === site() && x.status === 'new')
       .map(x => ({id:x.id, title:'A customer wants…', body:x.text+(x.name ? ' · '+x.name : ''), href:'#/wants'}))}
   };
