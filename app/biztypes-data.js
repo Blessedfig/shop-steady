@@ -148,7 +148,10 @@
   diner: {ic:'🍳', name:'Restaurant or diner', fam:'food', base:'cafe', depth:'starter', gov:'cafe', tiers:{staff:'Server', lead:'Shift lead', manager:'Manager', owner:'Owner'}, words:{thing:'dish', things:'dishes', place:'restaurant', ready:'your order is ready', job:'order'}, hide:BOOKISH, titles:{jot:'A customer order or request'},
     plan:{line:'A full kitchen, servers and the regulars who come at the same time every day.', hard:['Food and labor costs that creep up.', 'Kitchen staff turnover.'], vendors:[['A foodservice distributor', 'most of the kitchen, delivered weekly']]}},
   // Wave 5 (zv287, council r123 B16): one service kind with salon words. Book, shelf, Shopify-only and rental tools start off.
-  salon: {ic:'💇', name:'Salon, barber, spa or other service', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Stylist', lead:'Lead stylist', manager:'Manager', owner:'Owner'}, words:{thing:'appointment', things:'appointments', place:'salon', ready:'see you at your appointment', job:'appointment', who:'client', whos:'clients', service:'service', services:'services'}, hide:BOOKISH.concat(NO_SHELF, SHOPIFY_ONLY, ['staymoney']),
+  salon: {ic:'💇', name:'Salon, barber, spa or other service', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Stylist', lead:'Lead stylist', manager:'Manager', owner:'Owner'}, words:{thing:'appointment', things:'appointments', place:'salon', ready:'see you at your appointment', job:'appointment', who:'client', whos:'clients', service:'service', services:'services'}, hide:BOOKISH.concat(NO_SHELF, SHOPIFY_ONLY, ['staymoney', 'units', 'turnover']),
+    // zv299 #5: Today tiles a salon has no use for start hidden; opening one by a link offers the owner "Turn on".
+    // (Customer pickup stays: it is where saved client requests are found.)
+    hideViews:['downstairs', 'checkin'],
     plan:{line:'Appointments, chairs and the license every stylist needs.', hard:['No-shows and gaps in the book.', 'Chair rental vs employees.'], vendors:[['A beauty supply distributor', 'color, products to use and to sell']]}},
   fitness: {ic:'🏋️', name:'Fitness or yoga studio', fam:'here', base:'services', depth:'starter', gov:null, tiers:{staff:'Front desk', lead:'Instructor', manager:'Manager', owner:'Owner'}, words:{thing:'class', things:'classes', place:'studio', ready:'see you in class', job:'class'}, hide:BOOKISH.concat(NO_SHELF),
     plan:{line:'Classes on a schedule, memberships and the instructors who keep people coming.', hard:['Members who stop coming in month three.', 'Instructors as contractors vs employees.'], vendors:[]}},
@@ -177,11 +180,11 @@
   const out = {};
   ORDER.forEach(id => { const k = K[id], b = base[k.base] || base.retail;
     out[id] = Object.assign({}, b, k, {id, name:k.name || (base[id] && base[id].name) || id, tiers:k.tiers || b.tiers,
-      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:id === 'bookstore' ? [] : BOOK_VIEWS, titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
+      items:(k.words && k.words.things) || b.items, usesIsbn:id === 'bookstore', modules:b.modules, hide:k.hide || [], hideViews:(id === 'bookstore' ? [] : BOOK_VIEWS).concat(k.hideViews || []), titles:Object.assign(id === 'bookstore' ? {} : {jot:'Customer wants something'}, k.titles)}); });
   Object.keys(BT).forEach(id => delete BT[id]);
   ORDER.forEach(id => { BT[id] = out[id]; });
 
   // Teach your store: each kind's own starter jobs, in the STARTERS shape (types limits them to that kind).
   D.TYPE_JOBS = ORDER.flatMap(id => (K[id].jobs || []).map(j => [j[0], j[1], j[2], j[3], j[4], j[5], j[6], [id]]));
-  D.BIZ = {FAMILIES, CHECKED, BOOKISH};
+  D.BIZ = {FAMILIES, CHECKED, BOOKISH, BOOK_VIEWS};
 })();

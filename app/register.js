@@ -28,7 +28,7 @@
   const KEEP = 5000;
   const KINDS = {
     shopify:{ic:'🛍️', t:'Shopify POS', line:'Ring sales in Shopify POS. Sales, stock and customers come into this app every few minutes.'},
-    square:{ic:'⬛', t:'Square', line:'Coming next: sales and stock from Square, and card payments sent to the Square app. Until then, ring sales in Square and type the cash totals in the drawer count.'},
+    square:{ic:'⬛', t:'Square', line:'Ring sales in Square. Bring in Square\'s daily sales by pasting them on Today\'s sales (Bring in days from another register). A live link to Square is coming next.'},
     other:{ic:'🧮', t:'Another register or card machine', line:'Keep using it. At the end of a shift, type its cash total into the drawer count. Stock is counted in this app.'},
     none:{ic:'🧾', t:'No register: use this app', line:'Ring sales right here on a tablet or phone. Take cards on any card reader; this app keeps the receipt, the stock and the cash drawer.'}};
   const PAY = ['Cash', 'Card', 'Check', 'Gift card', 'Store credit', 'Other'];
@@ -217,7 +217,8 @@
   function settings(v){
     v.append(head('Owner · ' + store(), 'Your register', 'Which system rings up sales here. Everything else in the app (stock, staff, money, training) works the same with any of them.'));
     if (rank() < 4){ v.append(A.needLevel ? A.needLevel('owner', 'Choosing the register') : hint('Only the owner picks the register.')); return; }
-    const st = R(), cur = kind();
+    // zv303 #4: nothing is ticked until the owner picks (the app still treats an unpicked store as Shopify elsewhere)
+    const st = R(), cur = st.set.kind ? kind() : '';
     const pick = h('div',{class:'grid g2'});
     Object.keys(KINDS).forEach(k => { const x = KINDS[k], on = k === cur;
       pick.append(h('button',{class:'card' + (on ? ' good' : ''), type:'button', 'aria-pressed':on ? 'true' : 'false', style:'text-align:left;cursor:pointer;min-height:44px',
@@ -237,7 +238,8 @@
       h('label',{class:'f'}, 'Card reader', reader),
       hint('Staff see this name on the Card button ("Charge it on the Square Reader"). Any reader works; pick on fees. The Money area\'s card-fee lesson compares them.')));
     if (cur === 'none') v.append(h('div',{class:'card soft'}, h('div',{class:'row'}, h('a',{class:'btn', href:'#/sell'}, '🧾 Ring up a sale'), h('a',{class:'btn quiet', href:'#/receipts'}, 'Sales and returns'))));
-    if (cur === 'square') v.append(h('div',{class:'card warn'}, h('h2',null,'Square is next on the list'), h('p',null,'Until it\'s connected, ring sales in Square as usual. Type Square\'s cash total into the drawer count, and count stock in Inventory.')));
+    if (cur === 'square') v.append(h('div',{class:'card warn'}, h('h2',null,'Square is next on the list'), h('p',null,'Until it\'s connected, ring sales in Square as usual. Bring in Square\'s sales on Today\'s sales: paste Square\'s daily sales report, one day per line. Type Square\'s cash total into the drawer count, and count stock in Inventory.'),
+      h('div',{class:'row'}, h('a',{class:'btn', href:'#/sales/import'}, 'Bring in Square sales'))));
   }
 
   // ---------- Ring up a sale ----------

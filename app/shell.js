@@ -169,6 +169,7 @@
   function save(localOnly){
     try { localStorage.setItem(KEY, JSON.stringify(S)); full = false; }
     catch(e){ full = true; if (Date.now() - fullSaid > 60000){ fullSaid = Date.now(); try { window.SSApp.toast('This device\'s storage is full, so changes can\'t be kept on it. Stay online so they reach the shared copy, and free up space (Settings > Storage).'); } catch(_){} } }
+    if (window.SSApp && window.SSApp.onSaveName) window.SSApp.onSaveName();
     if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave();
     return !full;
   }
@@ -800,8 +801,10 @@
     v.append(head('Can\'t open this here', x.t, null));
     // Store-type words (Dec 24): a book tool that starts off for this kind says so, and the owner can still turn it on.
     const bookOff = (btype().hideViews || []).includes(id) && !((S.mods[S.site] || {})['view:'+id] || {}).on;
-    const forBooks = bookOff || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
-    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+(/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase()+', so it starts off.') : null;
+    const forBooks = (bookOff && (!D.BIZ || !D.BIZ.BOOK_VIEWS || D.BIZ.BOOK_VIEWS.includes(id))) || (st && !st.on && ((D.BIZ && D.BIZ.BOOKISH) || []).includes(x.mod) && (btype().hide || []).includes(x.mod) && !words().isBook);
+    const asA = (/^[aeiou]/i.test(btype().name || '') ? 'an ' : 'a ')+(btype().name || 'shop').toLowerCase();
+    const why = forBooks ? h('p',null, h('b',null,'Why it\'s off: '), 'it\'s made for bookstores (titles, ISBNs, publishers). This store is set up as '+asA+', so it starts off.')
+      : bookOff ? h('p',null, h('b',null,'Why it\'s off: '), 'this store is set up as '+asA+', which doesn\'t usually need it, so it starts off.') : null;
     if (x.min && (RANK[S.tier]||1) < RANK[x.min]) v.append(needLevel(x.min, x.t));
     else if (bookOff){
       const card = h('div',{class:'card warn why',id:'modoff'}, h('h2',null, x.t+' is switched off for this store'), why);
@@ -871,8 +874,14 @@
   }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
-  const gs = $('gateStore'), T = window.STUBE;
-  if (gs && T) gs.append(T.other ? 'Store code: '+T.code+'. ' : 'This sign-in is for '+D.SITES[0].name+'. ', h('a',{href:'store.html'},'Not your store?'));
+  // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
+  // store copy, so the last name the owner gave is kept on its own; no name known: no name shown.
+  const gs = $('gateStore'), T = window.STUBE, NAMEKEY = 'shop-steady-store-name';
+  const known = () => { const s = site(); if (s.named) try { localStorage.setItem(NAMEKEY, s.name); } catch(e){}
+    try { return localStorage.getItem(NAMEKEY) || ''; } catch(e){ return ''; } };
+  window.SSApp.onSaveName = known;
+  const nm = known();
+  if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
   let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {

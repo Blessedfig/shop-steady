@@ -10,3 +10,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Drawer counts: "Correct a count" is now "Correct this count" (also on late counts).
 - Settings: new Store rules tile (Store rules is still under Today too).
 - Money home: new This month / Last month switch.
+
+## Dec 24 (wave 6)
+- Salon, barber or spa stores only: Today no longer shows Going downstairs, Your units, Turnover between guests or Check in a delivery (they fit shops and rentals). Opening one by a link lets the owner turn it back on.
