@@ -13,6 +13,8 @@
     'shifts.js',
     'payperiod.js',
     'voice.js',
+    'heard-data.js',
+    'heard.js',
     'count.js',
     'people.js',
     'catalog.js',

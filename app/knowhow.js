@@ -171,6 +171,7 @@
       rec.onend = rec.onerror = () => { rec = null; b.textContent = label; b.disabled = false; box.focus(); };
       try { rec.start(); } catch(e){ rec = null; b.textContent = label; b.disabled = false; } }}, label);
     return b; }
+  A.talkButton = mic; // the same button on other screens (heard.js)
   const bar = (done, total, label) => h('div',null, h('div',{class:'trbar','aria-label':label}, h('span',{style:'width:'+Math.round(done/Math.max(1, total)*100)+'%'})), h('p',{class:'small muted'}, label));
 
   // ---------- the lesson, as staff see it ----------
