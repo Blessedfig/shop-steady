@@ -31,7 +31,7 @@
 
     if (i === 0){
       let type = here.type;
-      const name = h('input',{type:'text',maxlength:'60',value:/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo ? '' : here.name,placeholder:'Main Street Books','aria-label':'Business name'});
+      const name = h('input',{type:'text',maxlength:'60',value:!here.named || (/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo) ? '' : here.name,placeholder:'Main Street Books','aria-label':'Business name'});
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
       const fams = (D.BIZ && D.BIZ.FAMILIES) || [['', '']];
       const pick = h('div',{class:'bizpick',role:'radiogroup','aria-label':'What do you run?'});
@@ -80,8 +80,9 @@
         h('label',{class:'f'},'Their email, if they\'ll use their own phone', em),
         h('p',{class:'small muted'},'Pay rates, more people and sign-ins are under People › Team whenever you\'re ready.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
-          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value}); e.target.disabled = false;
-          if (r !== 'ok') return toast(r); toast('Added'); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
+          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, login:true}); e.target.disabled = false;
+          if (r !== 'ok') return toast(r); const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
+          if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, () => go(3))); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
     }
     else if (i === 3){
       const st = S().setup[here.id] = S().setup[here.id] || {};

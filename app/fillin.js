@@ -35,7 +35,7 @@
     shopCache = {at:Date.now(), x}; return x;
   }
   const team = () => ((S().shifts && S().shifts.team && S().shifts.team[site()]) || []);
-  const helpers = () => team().filter(p => p.tier !== 'owner');
+  const helpers = () => team().filter(p => p.tier !== 'owner' && !p.left);
   function clock(){
     const since = addDays(isoDay(new Date()), -14);
     const punches = ((S().shifts && S().shifts.punches && S().shifts.punches[site()]) || []).filter(p => String(p.in || '').slice(0,10) >= since);

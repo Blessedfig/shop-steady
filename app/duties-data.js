@@ -126,7 +126,7 @@
       why:'As a sole owner nobody withholds your tax. Paying a quarter at a time avoids the underpayment penalty and an April shock.',
       auto:'Owner pay works out what to set aside from your profit; recording the payment there ticks this.', next:'Paying stays yours (IRS Direct Pay or EFTPS). EFTPS can schedule all four at once: that is real automation, set up once a year.',
       steps:['Open Owner pay; note the amount.','Pay at irs.gov/payments (Direct Pay) or EFTPS, Form 1040-ES.','Record the payment on Owner pay.'], href:'#/ownerpay', url:'https://www.irs.gov/payments', urlT:'IRS: make a payment', src:['irsEst','dates2027']},
-    {id:'estwi', area:'taxes', every:'quarter', dates:Q_EST, t:'Wisconsin estimated tax (1-ES)', level:'half', detect:'estwi', show:c => c.owner,
+    {id:'estwi', area:'taxes', every:'quarter', dates:Q_EST, t:'Wisconsin estimated tax (1-ES)', level:'half', detect:'estwi', show:c => c.owner && c.wi !== false,
       why:'Same as federal, for the state: Wisconsin wants estimates when you\'ll owe $500 or more.',
       auto:'Recording it on Owner pay ticks this.', next:'My Tax Account can schedule payments ahead: set all four once a year.',
       steps:['Log in to My Tax Account.','Pay Form 1-ES estimated tax.','Record it on Owner pay.'], href:'#/ownerpay', url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['wiEst']},
@@ -186,7 +186,7 @@
       steps:['Open each source link below.','Note anything that changed.','Update Your answers if your filing schedule changed.'], href:'#/duties'},
 
     // ---------- every few years ----------
-    {id:'permit', area:'taxes', every:'years', n:2, t:'Renew the seller\'s permit', level:'hand', show:c => c.sells, ownDate:true,
+    {id:'permit', area:'taxes', every:'years', n:2, t:'Renew the seller\'s permit', level:'hand', show:c => c.sells && c.wi !== false, ownDate:true,
       why:'Selling without a current permit is against the law, and vendors ask for it.', auto:'A reminder, once you type the expiry date.', next:'The state mails a notice the month before; renewal is in My Tax Account.',
       steps:['Log in to My Tax Account.','Renew the permit ($10).','Send the new copy to vendors that ask.'], url:'https://tap.revenue.wi.gov/mta/', urlT:'WI DOR: My Tax Account', src:['permit']}
   ];

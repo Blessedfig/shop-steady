@@ -22,6 +22,9 @@
       A.save(); }
     return s.voice; }
   const me = () => A.me();
+  const MINEKEY = () => 'ss-mycheckins:'+me(); // per person on this device, so a shared tablet doesn't show one person's to the next
+  const mineIds = () => { try { return JSON.parse(localStorage.getItem(MINEKEY()) || '[]'); } catch(e){ return []; } };
+  const keepMine = id => { try { localStorage.setItem(MINEKEY(), JSON.stringify([id, ...mineIds()].slice(0, 20))); } catch(e){} };
   const here = list => list.filter(x => x.site === S().site);
 
   function customers(v){
@@ -59,8 +62,17 @@
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'anon'}), 'Anonymous'),
       h('button',{class:'btn ghost',type:'submit'},'Send check-in'));
     ci.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(ci), anon = !!d.get('anon');
-      V().checkins.push({id:uid(), site:S().site, at:isoDay(new Date()), score:+d.get('q0')||null, a:CHECKIN.slice(1).map((_,i) => String(d.get('q'+(i+1))||'').trim()), by:anon ? '' : me()}); A.save(); toast('Check-in sent'); A.route(); });
-    v.append(ci);
+      const rec = {id:uid(), site:S().site, at:isoDay(new Date()), score:+d.get('q0')||null, a:CHECKIN.slice(1).map((_,i) => String(d.get('q'+(i+1))||'').trim()), by:anon ? '' : me()};
+      V().checkins.push(rec); A.save(); keepMine(rec.id); toast('Check-in sent'); A.route(); });
+    // Round 56 (zv262, council r119): after "Check-in sent" the answers vanished and the page still said "Nothing yet".
+    // Your latest check-in shows with what you wrote (an anonymous one is known only on this device), the form folded below.
+    const last = here(V().checkins).filter(x => (x.by && x.by === me()) || mineIds().includes(x.id)).reverse().sort((a,b) => b.at.localeCompare(a.at))[0];
+    if (last){ v.append(h('div',{class:'card calm mycheckin',role:'status'}, h('h2',null,'Your check-in, '+A.fmtDate(last.at)),
+      h('dl',{class:'small'}, CHECKIN.flatMap((q,i) => { const ans = i === 0 ? (last.score ? last.score+' of 5' : '') : last.a[i-1];
+        return [h('dt',null,q), h('dd',null, ans || h('span',{class:'muted'},'Skipped'))]; })),
+      h('p',{class:'small muted'}, (last.by ? 'Sent with your name.' : 'Sent anonymously.')+' Managers see it in the voice summary.')));
+      v.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Send another check-in')), ci)); }
+    else v.append(ci);
     const list = here(V().staff).filter(x => isMgr() || x.by === me() || x.anon).sort((a,b) => b.at.localeCompare(a.at));
     v.append(h('div',{class:'card'}, h('h2',null, isMgr() ? 'Everything from the team' : 'Posts and answers'), list.length ? h('div',{class:'list'}, list.map(x => {
       const it = h('div',{class:'item'}, h('b',null,x.what), h('span',{class:'small muted'}, STAFF[x.kind]+' · '+(x.anon ? 'Anonymous' : x.by)+' · '+A.fmtDate(x.at)+' · ', h('span',{class:'chip '+(x.status==='open'?'amber':'calm')}, x.status==='open'?'Open':'Answered')), !isMgr() && x.by === me() && A.delivery ? A.delivery('voice', x) : null);

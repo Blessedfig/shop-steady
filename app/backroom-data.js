@@ -649,7 +649,7 @@
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
   const HELP = {
     ringup:'Pick cash or card, then follow the steps with the register (Shopify POS) in front of you. Stuck? The last section covers the usual snags.',
-    needowner:'Write the question, tick Needed today if a customer is waiting. It lands on the owner\'s list and the answer comes back under My questions on this page.',
+    needowner:'Write the question, tick Needed today if a customer is waiting. It lands under Asked of you on the owner\'s and managers\' Today, and the answer comes back under My questions on this page.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Take the receipt photo first: the app reads it and fills the form. Check the yellow fields, then Add expense.',
     keepstock:'Set how many of each series to keep. Reorders use these numbers.',
@@ -669,6 +669,7 @@
     mileage:'One line per business trip: date, where, why, miles.',
     taxsum:'Everything logged for the books, totaled for tax time.',
     safe:'Log each safe drop with the amount and your name.',
+    drawerlog:'Pick a person or Everyone. Each shift shows count-in, count-out, over or short and notes. Correct a count adds a line; the first number stays.',
     productfix:'Product data problems found in Shopify, with a fix for each. Nothing changes until you say OK.',
     checkout:'Every Shopify sale as it rings up. Payments stay in Shopify.',
     hire:'Hire step by step: pick how formal, then follow the steps from posting to first day.',
