@@ -1528,7 +1528,10 @@
         h(
           'ul',
           null,
-          dueDates(y).map(([q, d, span]) => {
+          dueDates(y).map(([q, d, span], qi) => {
+            // wave 8 (zv315): nothing is due for months before the store opened; unknown opening: no "was due"
+            const opened = A.books && A.books.openedFor ? A.books.openedFor(y) : '0000',
+              before = !!opened && A.books.taxDates(y)[qi].end <= opened;
             const due = nextBizDay(d),
               got = est.filter(x => x.q === q),
               gotAmt = r2(got.reduce((a, x) => a + x.amt, 0)),
@@ -1548,11 +1551,18 @@
                     (!hide && due < today() && gotAmt < share - 1
                       ? ' of about ' + money(share) + ', short about ' + money(r2(share - gotAmt))
                       : '')
-                  : due < today()
-                    ? ': no payment recorded yet' + (hide ? '' : ', about ' + money(share) + ' was due')
-                    : hide
-                      ? ''
-                      : ': about ' + money(share)),
+                  : before
+                    ? ': none due, the store was not open yet'
+                    : due < today()
+                      ? ': no payment recorded yet' +
+                        (hide
+                          ? ''
+                          : opened
+                            ? ', about ' + money(share) + ' was due'
+                            : '. Due only if the store was open then')
+                      : hide
+                        ? ''
+                        : ': about ' + money(share)),
             );
           }),
         ),

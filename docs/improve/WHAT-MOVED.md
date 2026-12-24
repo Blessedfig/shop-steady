@@ -19,3 +19,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Cash drawer (owner only): a "Check the drawer counts" card and the drawer days now come first; counting the drawer yourself is further down the same page.
 - Sign-in safety > Backups (owner): the GitHub buttons moved inside a "For your tech helper" fold; a "Download a copy now" button takes their place.
 - Today (owner): new "From your team" line and, after 2+ days away, "Changes while you were away" at the top. "Close the store" goes to the end of Needs you on a day nobody clocked in.
+
+## Dec 24 (wave 8)
+- Money: the "Add stock bought" link in the tax set-aside now opens Expenses with Inventory purchases picked (same place, same words). Tax year > Sales by month: the year to type for is now picked in the box heading.

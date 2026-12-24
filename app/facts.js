@@ -170,10 +170,19 @@
   const has = (k, site) => !['missing','default'].includes(info(k, site).src);
   // The store's state for tax and permit wording (council r119 #6, zv255): Wisconsin text only for a Wisconsin store.
   // No state typed yet keeps the Wisconsin text (the first store is there); any other state gets federal plus a neutral line.
+  // Wave 8 (zv315, zv318): the state's own name, to show beside tax numbers ("Taxes for: Texas"). picked: typed or chosen.
+  const US = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',
+    FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',
+    MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',
+    NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',
+    PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',
+    WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+  A.US_STATES = US;
   function taxState(){
     let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
     const wi = !s || /^(wi|wis|wisc|wisconsin)$/i.test(s);
-    return {code:s.toUpperCase(), wi, name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
+    return {code:s.toUpperCase(), wi, picked:!!s, label:wi ? 'Wisconsin' : US[s.toUpperCase()] || s,
+      name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
       check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
   }
   A.taxState = taxState;
