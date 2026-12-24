@@ -302,6 +302,7 @@
     checkup:['The gaps owners tend to miss, found before they find you.', 'decisions'],
     basics:['How business works, a few minutes at a time, from people who have been there.', 'decisions'],
     stories:['Real owners\' experience next to the textbook and the research.', 'decisions'],
+    meetings:['Everyone leaves knowing who does what and by when, and a hard talk has a fair record. It asks first, so nobody is recorded by surprise.', 'records'],
     hr:['One file per person. Medical papers stay out of it, by law and by respect.', 'medical'],
     rules:['Every rule with its reason, the same for everyone, so you always know where you stand and nobody has to be the bad guy.', 'fairness'],
     calls:['Bad news with a real reason and the numbers behind it is taken far better than a bare "no", and it keeps the decision about the store, not about the person.', 'fairness'],

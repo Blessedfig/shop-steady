@@ -1403,3 +1403,8 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
 .heardtext{white-space:pre-wrap;overflow-wrap:anywhere}
 .item.heardserious{border-color:var(--red)}
 .item>.chip{justify-self:start}
+
+/* Meeting notes (meetings.js): while it listens, the card is outlined in red so nobody in the room can miss it. */
+.card.meet-on{border:3px solid var(--red)}
+.meet-state .chip{font-size:.95rem}
+.meet-words{white-space:pre-wrap;overflow-wrap:anywhere}

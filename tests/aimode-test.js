@@ -16,7 +16,7 @@ const errs = [],
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 // 1. In code: every app file that calls an AI Edge Function checks A.ai, and every AI Edge Function asks ai_help_mode.
-const AI_FNS = ['ask', 'doc-import', 'note-polish', 'records-import', 'book-ai', 'hear-out'];
+const AI_FNS = ['ask', 'doc-import', 'note-polish', 'meeting-notes', 'records-import', 'book-ai', 'hear-out'];
 for (const f of fs.readdirSync(path.join(ROOT, 'app')).filter(f => f.endsWith('.js'))) {
   const s = read('app/' + f);
   const calls = AI_FNS.filter(fn => s.includes("invoke('" + fn + "'"));

@@ -88,6 +88,8 @@ jobs:
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
       - name: Every screen, every level, phone and computer
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
+      - name: Meeting notes (off by default, everyone says yes, HR talks stay on the device)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/meetings-test.js
       - name: Waiting for your OK screen
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/okay-test.js
       - name: Offline version of every screen (real service worker, network cut, all levels)
