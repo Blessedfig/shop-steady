@@ -204,7 +204,7 @@
             stat(money(m.spent + m.pay), 'Spent'),
             stat(money(Math.abs(out)), out >= 0 ? 'Left' : 'Short', out >= 0 ? 'good' : 'warnc'),
           ),
-          m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : null,
+          m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
           h('p', { class: 'small' }, srcLine(m), ' ', spentLine(m)),
         );
         if (isOwner() && A.books && A.books.compute) {
