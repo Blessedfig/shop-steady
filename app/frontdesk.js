@@ -20,26 +20,52 @@
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : ''; };
 
   // ---------- customer pickup ----------
+  // What is still owed on a customer order (Dec 17 owner round: the card showed $28 but not the $6 deposit, so staff
+  // would charge twice). One helper for the card, the done note and the toast, so they never disagree.
+  function due(o){
+    const price = Math.round((+o.price || 0) * 100), paid = Math.round((+o.paid || 0) * 100), m = c => A.money(c / 100);
+    if (!price) return {collect:'Price not set yet', note:paid ? 'they paid a '+m(paid)+' deposit: take it off the price' : 'no deposit'};
+    if (!paid) return {collect:'Collect '+m(price), note:'no deposit'};
+    if (paid > price) return {collect:'Collect $0.00', note:'they paid '+m(paid)+' already, overpaid '+m(paid - price)+': refund '+m(paid - price)};
+    return {collect:'Collect '+m(price - paid), note:'they paid a '+m(paid)+' deposit, total '+m(price)};
+  }
+  A.pickupDue = due;
   function pickup(v){
     v.append(head('Front desk', 'Customer pickup', 'Type part of their name or phone number.'));
     const q = h('input',{type:'search',placeholder:'Name or phone',autocomplete:'off','aria-label':'Customer name or phone',style:'font-size:1.2rem'});
+    if (A.pickupFind){ q.value = A.pickupFind; A.pickupFind = ''; } // jot.js "Fix it" on a phone that looks off (round 30)
     const out = h('div',{class:'list'});
+    let done = null;
     const draw = () => {
       const t = q.value.trim().toLowerCase(), digits = t.replace(/\D/g,'');
       let list = custs().filter(c => (c.orders||[]).some(o => OPEN.includes(o.status)));
-      if (t) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits)));
-      out.replaceChildren(...(list.length ? list.slice(0, 20).map(c => {
+      // Name, phone, or the book's title (round 3: an order under someone else's name in the household).
+      if (t) list = custs().filter(c => c.n.toLowerCase().includes(t) || (digits.length >= 3 && String(c.phone||'').replace(/\D/g,'').includes(digits))
+        || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
+      // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
+      const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
+      const reqCard = reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs, {redraw:draw, picked:(x, d) => { done = d ? {who:x.name || 'the customer', item:x.text, d} : null; }}))] : [];
+      // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
+      const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
+      out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
           orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(o.status === 'Arrived, customer told' ? 'calm' : 'grey')}, o.status === 'Arrived, customer told' ? 'Here, on hold' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
-            o.price ? h('span',{class:'small muted'},' · '+A.money(o.price)) : null,
+            o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
+            o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
             h('div',{class:'row'},
               o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
-              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); toast('Picked up. Ring it up on the register.'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
-      }) : [h('p',{class:'muted'}, t ? 'No customer found. Ask a shift lead to add them.' : 'No special orders waiting.')]));
+              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
+                toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
+      }) : t && !reqs.length && !done ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
+          h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
+            h('li',null, A.words().isBook ? 'The book\'s title (type it here).' : 'What they ordered (type it here).'), h('li',null,'The hold shelf: orders sit there by last name with a slip. If you find it, hand it over and ring it up.')),
+          h('p',{class:'small'}, 'Still nothing? Take their name and number and tell them the store will get back to them today. ', h('a',{href:'#/needowner'},'I need the owner ›')))]
+        : reqs.length ? [] : [h('p',{class:'muted'}, 'No '+A.words().sos+' waiting.')]),
+        h('p',{class:'small muted'}, 'Someone picking up for a friend? ', h('a',{href:'#/away/pickupother'},'What to check ›')));
     };
     q.addEventListener('input', draw); draw();
-    v.append(h('div',{class:'card'}, q, out), tip('Picked up only marks it here. Ring up the sale on the register as usual.'));
+    v.append(h('div',{class:'card'}, q, out), h('p',{class:'small muted'},'Picked up only marks it here. Then ring up the sale on the register: ', h('a',{href:'#/ringup'},'how to ring up a sale ›')));
     setTimeout(() => q.focus(), 50);
   }
 
@@ -48,62 +74,150 @@
     const id = A.param();
     if (!id){
       const open = ships().filter(x => x.status !== 'done');
+      // Boxes the vendors' emails say are coming (Are my orders all in? / Email watch), not started yet: they fill
+      // this list by themselves. Opening one starts its check-in with the list of what should be inside.
+      const AI = window.SSAllIn, exp = AI && AI.expected ? AI.expected() : [];
+      const startExp = e => { const nid = AI.startCheckIn(e.sh, e.lines, true); if (e.partial) { const r = ships().find(y => y.id === nid); if (r) r.partial = {size:e.size || 0}; A.save(); } return nid; };
       // scan any item from the box and the app opens the delivery it belongs to
       const findShip = code => { const c = norm(code), hit = open.find(x => x.lines.some(l => norm(l.code) === c));
-        if (hit) A.scanner.open('checkin/'+hit.id, code); else toast(open.length === 1 ? 'Not on that slip. Open the delivery and scan it there.' : 'That item is not on any expected delivery. Pick the shipment below.'); };
-      const carried = A.scanner.take(); if (carried){ const c = norm(carried), hit = open.find(x => x.lines.some(l => norm(l.code) === c)); if (hit){ A.scanner.open('checkin/'+hit.id, carried); return; } }
+        if (hit) return A.scanner.open('checkin/'+hit.id, code);
+        const e = exp.find(y => y.lines.some(l => norm(l.code) === c)); if (e) return A.scanner.open('checkin/'+startExp(e), code);
+        toast(open.length + exp.length === 1 ? 'Not on that slip. Open the delivery and scan it there.' : 'That item is not on any expected delivery. Pick the shipment below.'); };
+      const carried = A.scanner.take(); if (carried){ const c = norm(carried), hit = open.find(x => x.lines.some(l => norm(l.code) === c)); if (hit){ A.scanner.open('checkin/'+hit.id, carried); return; }
+        const e = exp.find(y => y.lines.some(l => norm(l.code) === c)); if (e){ A.scanner.open('checkin/'+startExp(e), carried); return; } }
       v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
       A.scanner.listen(v, findShip);
-      v.append(h('div',{class:'card'}, open.length ? h('div',{class:'list'}, open.map(x => { const exp = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0);
+      const lead = LEAD.includes(S().tier);
+      const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
-          h('div',{class:'small muted'}, got+' of '+exp+' checked in'+(x.desk ? ' · done by '+x.desk.by : ''))); }))
-        : h('p',{class:'muted'},'No deliveries expected. If a box came anyway, tell a shift lead.')));
+          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(bad ? ' · '+bad+' damaged' : '')+(x.desk ? ' · done by '+x.desk.by : ''))); };
+      const rowExp = e => h('button',{type:'button',class:'item',style:'display:block;width:100%;text-align:left;background:none;border:0;padding:.8rem;cursor:pointer;color:inherit;font:inherit',onclick:()=>{ location.hash = '#/checkin/'+startExp(e); }},
+        h('b',{style:'font-size:1.1rem'}, e.ven+(e.brand ? ' · '+e.brand : '')+(e.ref ? ' · '+e.ref : '')),
+        h('div',{class:'small muted'}, [e.delivered ? 'Delivered '+A.fmtDate(e.delivered) : e.eta ? 'Due '+e.eta : 'On its way',
+          e.units ? e.units+' item'+(e.units === 1 ? '' : 's')+' on the list' : 'no item list yet', e.tracking ? 'tracking '+e.tracking : ''].filter(Boolean).join(' · ')),
+        e.partial ? h('span',{class:'chip amber'}, 'Faire emails show only part of this order'+(e.size ? ' ('+e.size+' items in all)' : '')) : h('span',{class:'chip calm'},'From email'));
+      v.append(h('div',{class:'card'}, open.length || exp.length ? h('div',{class:'list'}, open.map(rowOpen), exp.map(rowExp))
+        : h('p',{class:'muted'}, lead ? 'No deliveries expected yet. They fill in from your vendor emails (Email watch).' : 'No deliveries expected right now.')));
+      // A box nobody expected (zero-experience test, Dec 10: this was a dead end). Anyone can start it: name who it's
+      // from, scan what's inside, and a manager matches it to an order later. Nothing is priced or sent to Shopify here.
+      // A visible label, not placeholder-only (round 9: 4 of 6 typed the sender twice; council check: WCAG 3.3.2, NN/g).
+      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off'});
+      const surprise = () => { const id = uid(), ven = from.value.trim() || 'Box with no order yet';
+        (S().receiving = S().receiving || []).unshift({id, site:S().site, ven, ref:'', eta:'', at:isoDay(new Date()), status:'arrived', surprise:true,
+          lines:[], charges:[], by:A.me()});
+        A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
+      v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length)}, h('summary',null, h('b',null,'A box nobody expected?')),
+        h('p',{class:'small'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
+        h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), h('div',{class:'row'}, big('Start checking it in', surprise))));
+      if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
+        'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
+        h('a',{href:'#/allin'},'Are my orders all in?'),'. Every product and quantity fills in, here too.')));
+      if (lead && window.SSMailWatch && !A.demo) window.SSMailWatch.pull().then(st => { if (st && st.added) A.route(); }, () => {});
       return;
     }
-    const x = ships().find(s => s.id === id);
+    let x = ships().find(s => s.id === id), editing = false;
     v.append(h('a',{class:'small',href:'#/checkin'},'← Other deliveries'));
     if (!x){ v.append(h('div',{class:'card'},'That delivery was not found.')); return; }
-    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), 'Scan each item. If it is damaged, tap + damaged on its line.'));
+    // started from a partial Faire email and the full order page was pasted since: bring in the products that were missing
+    if (x.fromArrival && x.partial && window.SSAllIn && window.SSAllIn.linesFor){ const full = window.SSAllIn.linesFor(x.fromArrival) || [];
+      if (full.length && !full.some(l => /^t:/.test(l.code))){ const have = new Set(x.lines.map(l => norm(l.code)));
+        x.lines = x.lines.filter(l => !(/^t:/i.test(l.code) && !(l.got||0)));
+        full.forEach(l => { if (!have.has(norm(l.code))) x.lines.push({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''}); });
+        delete x.partial; A.save(); } }
+    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap + damaged on its line. A manager matches it to an order.' : 'Scan each item. If it is damaged, tap + damaged on its line.'));
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
     const sf = A.scanner.field(code => checkIn(code), {style:'font-size:1.3rem'}), scan = sf.input;
     const box = h('div',{class:'list'});
     const so = (code, title) => { const c = norm(code), t = (title || titleOf(c) || '').toLowerCase(); const hits = [];
       custs().forEach(cu => (cu.orders||[]).forEach(o => { if (!OPEN.slice(0,2).includes(o.status)) return; const it = String(o.item||'').toLowerCase();
         if ((c && it.replace(/[\s-]/g,'').toUpperCase().includes(c)) || (t && t.length > 3 && (it.includes(t) || t.includes(it)))) hits.push({cu, o}); })); return hits; };
-    const draw = () => box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0);
-      return h('div',{class:'item'}, h('b',null, l.t || l.code || 'Item'), h('div',{class:'small muted'}, (l.got||0)+(l.qty ? ' of '+l.qty : '')+' in'+(l.bad ? ' · '+l.bad+' damaged' : '')),
-        short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
-        h('div',{class:'row'},
-          h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.got = (l.got||0) + 1; A.save(); draw(); }},'+1'),
-          h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ l.bad = (l.bad||0) + 1; A.save(); toast('Marked damaged. Set it aside for the manager.'); draw(); }},'+ damaged'),
-          l.bad ? h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage') : null,
-          (l.got||0) > 0 ? h('button',{class:'linkbtn small',type:'button',onclick:()=>{ l.got = Math.max(0, (l.got||0) - 1); A.save(); draw(); }},'undo') : null),
+    // Round 11 (council-backed, 5 of 6 testers): the line said "1 in · 1 damaged" (1 copy or 2?), undo sat next to +1
+    // and appeared under the finger. Now: plain words, big buttons with a gap, "− 1" kept at the far end (its space is
+    // kept even at 0 so nothing moves), and a running total. Damaged copies are some of the copies counted (got - bad
+    // = good, as receive.js and allin.js read it); + damaged on a line with no good copy left counts a new copy.
+    const cp = n => n+' cop'+(n === 1 ? 'y' : 'ies');
+    const plain = l => { const got = l.got||0, bad = Math.min(l.bad||0, got), good = got - bad;
+      const s = !got ? 'No copies counted yet' : cp(got)+': '+(!bad ? (got === 1 ? 'good' : good+' good') : !good ? (got === 1 ? 'damaged' : bad+' damaged') : good+' good, '+bad+' damaged');
+      return s+(l.qty ? ' · the slip says '+l.qty : ''); };
+    const totals = () => { const c = x.lines.reduce((a,l) => a + (l.got||0), 0), n = x.lines.filter(l => l.got).length, b = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0); return {c, n, b}; };
+    const sofar = h('p',{class:'small','aria-live':'polite',style:'margin:0 0 .5rem'});
+    // A sync from the server can swap in fresh copies of this delivery; a tap always changes the one in the app's state now
+    // (round 11: a +1 was lost on a fast reload).
+    const fresh = () => { x = ships().find(s => s.id === id) || x; };
+    const lineOf = l => x.lines.find(y => y === l) || x.lines.find(y => l.id ? y.id === l.id : norm(y.code) === norm(l.code)) || l;
+    const tap = (l, fn) => { fresh(); const ln = lineOf(l); fn(ln); A.save(); draw(); return ln; };
+    const tb = 'min-height:48px;min-width:4rem;padding:.8rem .9rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation';
+    const draw = () => { fresh(); const t = totals(), locked = x.desk && !editing;
+      sofar.textContent = 'So far: '+cp(t.c)+' on '+t.n+' line'+(t.n === 1 ? '' : 's')+(t.b ? ' ('+t.b+' damaged)' : '');
+      box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
+      // No title found (lookup down or an odd barcode): ask for the title on the cover, so the line means something to a
+      // person and the + damaged next to it is clearly for that book (rounds 2 to 8: "only barcodes, which one is it?").
+      const named = l.t ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
+        h('label',{class:'f small'}, 'Title on the cover', h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ tap(l, ln => { ln.t = t; }); } }})));
+      return h('div',{class:'item'}, named, l.t && l.code ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
+        x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
+        locked ? null : h('div',{class:'cibtns',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.4rem'},
+          h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; }); }},'+1'),
+          h('button',{class:'btn quiet cibad',type:'button',style:tb,'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)) ln.got = (ln.got||0) + 1; ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
+            toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'+ damaged'),
+          // the far end, quieter, and there (hidden) even at 0 so the buttons never move under a finger
+          h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
+            'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
+        !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage')) : null,
         (l.badPhotos||[]).length ? h('p',{class:'small muted'}, '📸 '+l.badPhotos.length+' damage photo'+(l.badPhotos.length > 1 ? 's' : '')+' for the vendor claim') : null); }));
+      drawDone(); };
     // Damage photos go to this device's photo store (with the receipts), and the line keeps their ids for the vendor claim.
     async function damagePhoto(l){ const d = await A.scanner.photo({max:1400}); if (!d) return;
       const pid = uid(); try { if (!A.photos) throw 0; await A.photos.put(pid, d); } catch(e){ return toast('The photo could not be saved on this device'); }
-      (l.badPhotos = l.badPhotos || []).push(pid); A.save(); toast('Photo saved for the claim'); draw(); }
-    function checkIn(raw){ const code = norm(raw); if (!code) return;
+      tap(l, ln => { (ln.badPhotos = ln.badPhotos || []).push(pid); }); toast('Photo saved for the claim'); }
+    function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true;
       let l = x.lines.find(y => norm(y.code) === code);
-      if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l); }
+      if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l);
+        // A barcode means nothing to a new person: find the title (bot playtest round 2, Dec 10).
+        if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); draw(); } }).catch(() => {}); }
+      // In a box with no slip, the one just scanned goes to the top, next to its + damaged (it used to sit at the bottom).
+      if (x.surprise && x.lines[0] !== l){ x.lines.splice(x.lines.indexOf(l), 1); x.lines.unshift(l); }
       l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
       const hits = so(code, l.t);
-      last.replaceChildren(document.createTextNode((!l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
-      last.className = 'msg big'+(!l.qty || l.got > l.qty ? ' err' : '');
+      last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
+      last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
-          h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived, customer told'; o.arrivedAt = new Date().toISOString(); A.save(); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
+          h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived, customer told'; o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
       draw(); }
+    // Done: a box with nothing counted asks first, in the page (round 11: Done took 0 items without a word), and after
+    // Done the screen says what was saved and how to change it (it said "Checked in ✓ (tap to redo)").
+    const doneBox = h('div',{class:'cidone'});
+    function finish(){ fresh(); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
+      const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
+      toast('Thanks! Checked in: '+cp(totals().c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; }
+    function drawDone(ask){ const t = totals();
+      if (ask) return doneBox.replaceChildren(h('div',{class:'card soft',role:'alert'}, h('p',null, h('b',null,'No copies counted yet. Finish anyway?')),
+        h('div',{class:'row'}, big('Finish', finish), big('Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
+      if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
+        h('div',{class:'row'}, big('Edit count', () => { editing = true; draw(); }, 'quiet'))));
+      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', () => { fresh(); if (!totals().c) return drawDone(true); finish(); }))); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
-    v.append(h('div',{class:'card'}, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
-      h('div',{class:'row'}, big('Everything on the slip is here', () => { x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
-      h('div',{class:'card'}, box),
-      h('div',{class:'row'}, big(x.desk ? 'Checked in ✓ (tap to redo)' : 'Done checking in', () => {
-        if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; A.save();
-        const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
-        toast('Thanks! '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; })),
-      tip('Shelve what came in. Damaged items go in the back for the manager to send back.'));
+    // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip). Round 12
+    // (4 of 6 bots, council-backed): a second identical "Who is it from?" field read as "it forgot", so once started the
+    // sender shows as plain text with a Change button; with no name yet it offers "Add who it's from".
+    const fromBox = x.surprise ? h('div',{class:'fromline'}) : null;
+    const drawFrom = edit => { if (!fromBox) return; const known = x.ven && x.ven !== 'Box with no order yet';
+      if (edit){ const inp = h('input',{type:'text',value:known ? x.ven : '',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off'});
+        const keep = () => { fresh(); x.ven = inp.value.trim() || 'Box with no order yet'; A.save(); const hd = v.querySelector('h1, h2'); if (hd) hd.textContent = x.ven; drawFrom(false); };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); keep(); } });
+        fromBox.replaceChildren(h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', inp), h('div',{class:'row'}, big('Save who it\'s from', keep, 'ghost')));
+        setTimeout(() => inp.focus(), 30); return; }
+      fromBox.replaceChildren(h('p',{class:'fromsaved'}, h('b',null,'From: '), known ? x.ven : 'not written yet', ' ',
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => drawFrom(true)}, known ? 'Change' : 'Add who it\'s from'))); };
+    drawFrom(false);
+    v.append(h('div',{class:'card'}, fromBox, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
+      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
+      h('div',{class:'card'}, sofar, box),
+      doneBox,
+      tip(x.surprise ? 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.'
+        : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
     setTimeout(() => scan.focus(), 50);
   }
 
@@ -141,9 +255,533 @@
         h('div',{class:'row'}, ['Ordered','Not reordering'].map(t => h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ r.status = t === 'Ordered' ? 'ordered' : 'skip'; r.doneBy = A.me(); r.doneAt = isoDay(new Date()); A.save(); A.route(); }}, t))))))));
   });
 
-  A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
-    views:{pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}}});
+  // Round 22 (zv119 dead end, council r35): "Do we have it?" Staff had no screen with our own count (Inventory is
+  // lead and up; Title search shows vendors). The store's stock list, read-only: count, section, price. The list
+  // can be off, so the answer always says to check the shelf. Council r35: shows only count, section and retail
+  // price (never cost or vendor), and nothing can be changed here.
+  const wordsOf = t => String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(the|a|an|of|and|vol|by)$/.test(w));
+  A.haveIt = q => { const inv = ((S().inv || {})[S().site]) || [], qw = wordsOf(q), code = String(q || '').replace(/[^0-9xX]/g, '');
+    if (!qw.length && code.length < 8) return [];
+    return inv.filter(it => it && it.t).map(it => { if (code.length >= 8 && [it.isbn, it.sku, it.code].some(c => c && String(c).replace(/[^0-9xX]/g, '') === code)) return {it, sc:99};
+      const tw = new Set(wordsOf(it.t + ' ' + (it.a || ''))); const hit = qw.filter(w => tw.has(w) || [...tw].some(y => y.length > 3 && y.startsWith(w) && w.length > 3)).length;
+      return {it, sc:hit / qw.length}; }).filter(r => r.sc >= 0.6).sort((a, b) => b.sc - a.sc).slice(0, 5).map(r => r.it); };
+  // Round 23 (zv123 BLOCKER, zv126, council r37): on a real store the stock list on this device was often empty. Every
+  // signed-in member can read Shopify's own stock (shopify_variants, kept by the sync), so ask it first.
+  // Round 24 (zv130): an empty Shopify table (not connected yet) answered "Not in our stock list" for everything.
+  // Check once that Shopify has any products before trusting a "none found".
+  // council r41: a "no" is re-checked after 5 minutes (so a fresh sync shows up), and the newest Shopify update is kept for a stale warning.
+  let liveHas = null, liveAt = 0, liveNewest = '';
+  const liveReady = async () => { if (liveHas || (liveHas === false && Date.now() - liveAt < 3e5)) return liveHas;
+    try { let qq = A.sb.from('shopify_variants').select('variant_id,updated_at'); if (qq.order) qq = qq.order('updated_at', {ascending:false});
+      const r = await qq.limit(1); liveHas = !r.error && !!(r.data && r.data.length); liveNewest = liveHas ? r.data[0].updated_at || '' : ''; } catch(e){ liveHas = false; }
+    liveAt = Date.now(); return liveHas; };
+  A.haveLiveReset = () => { liveHas = null; liveAt = 0; liveNewest = ''; };
+  A.haveLiveStale = () => (liveNewest && Date.now() - new Date(liveNewest) > 6 * 36e5 ? liveNewest : '');
+  A.haveLive = async q => { if (A.demo || !A.sb || !(await liveReady())) return null; const code = String(q || '').replace(/[^0-9xX]/g, ''), ws = wordsOf(q).filter(w => w.length > 2).slice(0, 4);
+    if (!ws.length && code.length < 8) return [];
+    const ors = [...(code.length >= 8 ? ['barcode.eq.'+code, 'sku.eq.'+code] : []), ...(ws.length ? ['product_title.ilike.%'+ws.join('%')+'%'] : [])].join(',');
+    try { const r = await A.sb.from('shopify_variants').select('product_title,variant_title,product_type,price,available,barcode,sku,updated_at').neq('status', 'ARCHIVED').or(ors).limit(8);
+      if (r.error) return null;
+      // council r37: an exact ISBN/barcode match first; each row keeps when Shopify last updated it
+      const exact = x => code.length >= 8 && [x.barcode, x.sku].some(c => String(c || '').replace(/[^0-9xX]/g, '') === code);
+      return (r.data || []).sort((a, b) => exact(b) - exact(a)).map(x => ({t:x.product_title + (x.variant_title && !/default/i.test(x.variant_title) ? ' ('+x.variant_title+')' : ''), cat:x.product_type || '', price:+x.price || 0, have:+x.available || 0, live:true, at:x.updated_at || ''})); } catch(e){ return null; } };
+  // "as of 2:05 PM", or the date and a warning when Shopify's numbers are more than 6 hours old
+  A.haveAsOf = rows => { const at = rows.map(x => x.at).filter(Boolean).sort().pop(); if (!at) return ''; const d = new Date(at), old = Date.now() - d > 6 * 36e5;
+    return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+': it may be out of date)' : ' (as of '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+')'; };
+  // Store-type words (Dec 24): read each time, so a store that changes its kind gets its own words
+  Object.defineProperty(A, 'REG_LOOKUP', {configurable:true, get:() => A.words().isBook ? 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.'
+    : 'On the register: tap Search at the top, type the '+A.words().name+', then tap the '+A.words().thing+': it shows how many are in stock.'});
+  A.haveLine = it => it.t+(it.a ? ' · '+it.a : '')+': '+((+it.have || 0) > 0 ? (+it.have)+' in stock' : '0 in stock on the list: check the shelf once')+(it.cat ? ' · '+it.cat : '')+(it.price ? ' · '+A.money(+it.price) : '');
+  function haveBox(){
+    const w = A.words(), wantOrder = w.dontHave+': order it';
+    const q = h('input',{type:'search',autocomplete:'off',placeholder:w.find,'aria-label':'Do we have it? '+w.find}), out = h('div',{role:'status'});
+    let seq = 0, timer = null;
+    const look = async () => { const t = q.value.trim(), my = ++seq; if (!t) return out.replaceChildren();
+      const live = await A.haveLive(t); if (my !== seq) return;
+      const r = live && live.length ? live : A.haveIt(t), any = (live && live.length) || ((S().inv || {})[S().site] || []).length || live;
+      const src = live && live.length ? 'From the register\'s stock count'+A.haveAsOf(live) : 'From the store\'s stock list';
+      out.replaceChildren(!any ? h('div',null, h('p',{class:'small'},'The app can\'t see how many we have yet (the owner can turn that on). Check on the register instead:'),
+          h('ol',{class:'small'}, h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'Take their name and number', '.')))
+        : r.length ? h('div',null, h('ul',{class:'list'}, r.map(it => h('li',null, h('b',null,it.t), h('span',{class:'small'}, A.haveLine(it).slice(it.t.length))))),
+            h('p',{class:'small muted'}, src+', not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
+        : h('div',null, h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'take their name and number', '.'),
+            live && A.haveLiveStale() ? h('p',{class:'small warn'},'The register\'s stock list was last updated '+A.fmtDate(A.haveLiveStale().slice(0, 10))+', so it may be out of date. '+A.REG_LOOKUP) : null)); };
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(look, 300); }); q.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); look(); } });
+    if (A.scanner) A.scanner.listen(q, code => { q.value = code; look(); });
+    return h('section',{class:'card soft','aria-label':'Do we have it?'}, h('h2',null,'🔎 Do we have it?'), h('label',{class:'f'}, w.find, q), out);
+  }
+  // "Customer wants...": one door at the counter for every kind of ask, so nobody has to pick between five buttons.
+  const WANTS = [['wantbook','📚','A book we don\'t have','Look it up, see how fast it can come, take their name.'],
+    ['away/refund','↩️','A refund or return','Checks what you can do on your own, and tells the owner.'],
+    ['jot/hold','🗂️','Hold something we have','On our shelf, kept behind the counter until a date. Not an order.'],
+    ['jot','✍️','Just jot it down','A title or idea to sort out later. Takes ten seconds.'],
+    ['out','📝','We ran out of something','It sold out or is running low. A manager reorders it.'],
+    ['custvoice','🗣️','A question, idea or complaint','Write it down so the owner hears it.']];
+  const digits = t => String(t || '').replace(/\D/g, '').slice(-10);
+  // Round 42 (zv199; zv193, zv195; council r88): a hold of one book and an order of another for the same customer was
+  // flagged "Possible duplicate", inviting a delete of the real hold. Same customer AND a title alike (or no title).
+  const DUPSTOP = new Set('a an and the of for to in on hold held order ordered get got wants want please copy copies new book books novel vol volume set series edition paperback hardcover'.split(' '));
+  const titleKey = (t, name) => { const nm = new Set(String(name || '').toLowerCase().split(/\s+/));
+    return String(t || '').toLowerCase().split(':')[0].replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !DUPSTOP.has(w) && !nm.has(w) && !/^\d{3,}$/.test(w)).join(' '); };
+  const near = (a, b) => { if (Math.abs(a.length - b.length) > 2) return false; const d = Array.from({length:b.length + 1}, (_, j) => j);
+    for (let i = 1; i <= a.length; i++){ let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++){ const t = d[j]; d[j] = Math.min(d[j] + 1, d[j-1] + 1, p + (a[i-1] === b[j-1] ? 0 : 1)); p = t; } } return d[b.length] <= 2; };
+  // Round 48 (zv225, council r102): "spy x family 12" and "13" were flagged as the same book. Different volume numbers
+  // with the rest of the title the same are different books ("12" = "012"; years and "x2" are not volumes).
+  const volsOf = t => (String(t || '').match(/(?<![\d.])\b\d{1,3}\b(?![\d.])/g) || []).map(Number);
+  const restOf = (t, name) => titleKey(String(t || '').replace(/(?<![\d.])\b\d{1,3}\b(?![\d.])/g, ' '), name);
+  // Round 49 (zv227, council r103): "jjk9" is volume 9 when another title has "jjk 7"; "v9", "vol9", "#9" always.
+  // Other glued letters+digits ("x2", "mp3") stay as they are.
+  const glue = (t, other) => String(t || '').replace(/\b(v|vol|volume|no)\.?(\d{1,3})\s*$/i, '$1 $2').replace(/\b([a-z]{2,})(\d{1,3})\s*$/i, (m, w, d) =>
+    new RegExp('\\b' + w + '\\s+\\d', 'i').test(String(other || '')) ? w + ' ' + d : m);
+  A.titlesAlike = (x0, y0) => { const x = {...x0, text:glue(x0.text, y0.text)}, y = {...y0, text:glue(y0.text, x0.text)};
+    const a = titleKey(x.text, x.name), b = titleKey(y.text, y.name); if (!a || !b) return true;
+    const va = volsOf(x.text), vb = volsOf(y.text);
+    if (va.length && vb.length && !va.some(n => vb.includes(n)) && restOf(x.text, x.name) === restOf(y.text, y.name)) return false;
+    if (a === b || a.includes(b) || b.includes(a) || near(a, b)) return true;
+    const wb = new Set(b.split(' ')); return a.split(' ').some(w => w.length >= 4 && wb.has(w)); };
+  const custMatch = (x, y) => y !== x && y.id !== x.id && y.site === x.site && y.status === 'new' &&
+    ((digits(x.contact).length >= 7 && digits(y.contact) === digits(x.contact)) || (x.name && y.name && String(x.name).trim().toLowerCase() === String(y.name).trim().toLowerCase()));
+  const allWants = () => (S().wants && S().wants.list) || [];
+  // council r89: one way to show a request's title: a hold reads "Hold: Babel" (older records saved "Hold Babel")
+  A.reqTitle = y => y.hold ? 'Hold: ' + String(y.text || '').replace(/^hold\s+(?=\S)/i, '') : String(y.text || '');
+  A.sameCustomer = x => allWants().filter(y => custMatch(x, y) && !(x.notDup || []).includes(y.id) && A.titlesAlike(x, y));
+  // Round 45 (zv213, zv208; council r94): the duplicate was only named after Save, in a toast that faded. While the
+  // name or phone and the words are typed, a line that stays says what this customer already has, before saving.
+  A.dupHint = (box, get) => {
+    const out = h('p',{class:'msg warn duphint',role:'status',hidden:true});
+    let t = null;
+    const check = () => { const [text, name, contact] = get(); const x = {id:'_new', text, name, contact, site:S().site, status:'new'};
+      const tw = (String(text || '').trim().length >= 4 && (String(name || '').trim() || digits(contact).length >= 7)) ? A.sameCustomer(x) : [];
+      if (!tw.length){ out.hidden = true; out.textContent = ''; return; }
+      const y = tw[0], who = y.name || name || 'This customer';
+      out.replaceChildren('⚠️ ', h('b',null, who+' already has '+A.reqTitle(y)), ' ('+(y.hold ? 'on hold' : 'not ordered yet')+')'+(tw.length > 1 ? ' +'+(tw.length - 1)+' more' : '')+'. Same one? ',
+        h('a',{href:'#/pickup'}, tw.length > 1 ? 'See them on Customer pickup ›' : 'See it on Customer pickup ›'));
+      out.hidden = false; };
+    box.addEventListener('input', () => { clearTimeout(t); t = setTimeout(check, 250); });
+    setTimeout(check, 0);
+    return out; };
+  // the same customer's other requests (different books): a calm line, not a warning
+  A.alsoForCustomer = x => allWants().filter(y => custMatch(x, y) && !A.titlesAlike(x, y));
+  // Round 23 (zv125): one with money on it or a hold is listed even with no name, so it can be found and fixed.
+  const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact || +x.paid > 0 || x.hold));
+  const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h('b',null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
+    // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
+    x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
+    h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
+    x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
+    A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate of: '+A.reqTitle(A.sameCustomer(x)[0])+(A.sameCustomer(x).length > 1 ? ' +'+(A.sameCustomer(x).length - 1)+' more' : ''),
+      act ? h('button',{class:'linkbtn small',type:'button',onclick:() => { A.sameCustomer(x).forEach(y => { x.notDup = (x.notDup || []).concat(y.id); y.notDup = (y.notDup || []).concat(x.id); }); A.save(); act.redraw(); }},' · Not the same') : null) : null,
+    act ? reqActions(x, act) : null)));
+  // Round 14 re-test (Dec 19, council r5): 3 of 3 new hires were stuck on a saved request: no late deposit, no "it's
+  // here", no amount owed. Staff can now add or fix the deposit and hand it over; both can be undone. Ordering it
+  // stays with the owner or a manager.
+  // council r101: the same fix form, opened straight away, for "Saved by you today"
+  A.reqEdit = (x, redraw) => { const b = reqActions(x, {redraw}); const e = b.querySelector('.reqeditbtn'); if (e) e.click(); return b; };
+  function reqActions(x, act){
+    const money2 = n => A.money(Math.round((+n || 0) * 100) / 100);
+    const box = h('div',{class:'reqact'});
+    const field = (label, val, save, btn) => { const i = h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':label,value:val != null ? String(val) : ''});
+      box.replaceChildren(h('label',{class:'f'}, label, i), h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => save(i.value)}, btn), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
+      setTimeout(() => i.focus(), 30); };
+    // Wave 2 (zv266, council r120): "It's here" on a request nobody ordered took it off the owner's order list with no
+    // check. A hold is our own book, so it goes straight on; a request asks first.
+    const askFirst = go => x.hold ? go() : box.replaceChildren(h('p',null,h('b',null,'This was never ordered. Is the '+(A.words().isBook ? 'book' : A.words().thing)+' really here?')),
+      h('p',{class:'small muted'},'Picked up, it comes off the owner\'s order list.'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:go},'Yes, mark picked up anyway'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'No, keep it on the list')));
+    // Round 19 (zv109, council r27): a duplicate or mistaken request had no way out. Remove keeps it for the owner
+    // (marked removed, who and when), with undo; a deposit on it is named first so money isn't lost track of.
+    const remove = () => { const was = x.status;
+      const other = A.sameCustomer ? A.sameCustomer(x)[0] : null;
+      const doIt = () => { Object.assign(x, {status:'removed', removedAt:new Date().toISOString(), removedBy:A.me()}, x.paid ? {depositNote: other && other.paid ? 'deposit kept on the other request' : 'had a deposit marked'} : {}); A.save(); act.redraw();
+        A.undoToast('Removed. The owner can still see it was removed.', () => { x.status = was; delete x.removedAt; delete x.removedBy; A.save(); act.redraw(); }); };
+      box.replaceChildren(h('p',{class:'small',role:'status'}, h('b',null,'Remove this request? '), x.paid ? 'It has a '+money2(x.paid)+' deposit marked. If it was saved twice, the money was taken once: keep the deposit on the other one.' : 'Use this for a mistake or one saved twice.'),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:doIt}, x.paid && other && other.paid ? 'Remove it: the deposit is on the other one' : 'Remove it'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Keep it'))); };
+    if (!(x.name && x.contact)){ const nm = h('input',{type:'text',maxlength:'80','aria-label':'Customer name',value:x.name || ''}), ph = h('input',{type:'tel',maxlength:'120','aria-label':'Phone or email',value:x.contact || ''});
+      box.append(h('p',{class:'small'}, h('span',{class:'chip amber'}, 'No '+[!x.name ? 'name' : '', !x.contact ? 'phone' : ''].filter(Boolean).join(' or ')), ' ',
+        h('button',{class:'btn sm',type:'button',onclick:() => { box.replaceChildren(h('div',{class:'grid g2'}, h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph)),
+          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { const was = {name:x.name, contact:x.contact}; x.name = nm.value.trim(); x.contact = ph.value.trim(); A.save(); act.redraw();
+            A.undoToast('Saved: '+[x.name, x.contact].filter(Boolean).join(', ')+'.', () => { Object.assign(x, was); A.save(); act.redraw(); }); }},'Save'), h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel'))); setTimeout(() => nm.focus(), 30); }}, 'Add name and phone'))); }
+    // Round 29 (zv147 "The Hobb", zv150 wrong phone, zv145; council r59): a saved hold or request can be fixed in place:
+    // title, name, phone, hold-until. The deposit stays as it is (its own button); every change is kept for the owner
+    // (who, when, what it was) and can be undone.
+    const edit = () => { const t = h('input',{type:'text',maxlength:'400','aria-label':'Book or item',value:x.text || ''}), nm = h('input',{type:'text',maxlength:'80','aria-label':'Customer name',value:x.name || ''}),
+        ph = h('input',{type:'tel',maxlength:'120','aria-label':'Phone or email',value:x.contact || ''}), un = x.hold ? h('input',{type:'date','aria-label':'Hold until',value:x.holdUntil || ''}) : null,
+        // Round 50 (zv227, zv231, zv233; council r105): a saved request could not become a full order (Day 4 wants a
+        // needed-by date and a deposit). Both can be added here, in the same pass, with the same history and undo.
+        nb = x.hold ? null : h('input',{type:'date','aria-label':'Needed by',value:x.needBy || ''}), dp = x.hold || +x.paid > 0 ? null : h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':'Deposit taken ($)',value:''});
+      box.replaceChildren(h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'},'Book or item', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : '', nb ? h('label',{class:'f'},'Needed by (makes it a full order)', nb) : '', dp ? h('label',{class:'f'},'Deposit taken ($), after ringing it on the register', dp) : ''),
+        x.paid ? h('p',{class:'small muted'}, 'The '+money2(x.paid)+' deposit stays on it.') : '',
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => {
+          if (!t.value.trim()) return toast('The book or item can\'t be empty.');
+          if (x.paid && !nm.value.trim()) return toast('A deposit was taken: keep the customer\'s name on it.');
+          const pv = ph.value.trim(); if (pv && !/@/.test(pv) && pv.replace(/\D/g, '').length < 7) return toast('That phone looks short: check the number (at least 7 digits), or type an email.');
+          const dv = dp ? Math.round((+dp.value || 0) * 100) / 100 : 0; if (dp && dp.value.trim() && !(dv > 0)) return toast('Type the deposit as an amount, like 10.');
+          if (dv > 0 && !nm.value.trim()) return toast('A deposit was taken: keep the customer\'s name on it.');
+          const was = {text:x.text, name:x.name, contact:x.contact, holdUntil:x.holdUntil, needBy:x.needBy, paid:x.paid};
+          const now = {text:t.value.trim(), name:nm.value.trim(), contact:ph.value.trim(), ...(un ? {holdUntil:un.value} : {}), ...(nb ? {needBy:nb.value} : {}), ...(dv > 0 ? {paid:dv} : {})};
+          const changed = Object.keys(now).filter(k => (now[k] || '') !== (was[k] || ''));
+          if (!changed.length) return act.redraw();
+          Object.assign(x, now); if (x.contact) delete x.noContact; if (changed.includes('contact')){ const dg = /@/.test(x.contact || '') ? 0 : String(x.contact || '').replace(/\s*(?:ext\.?|x)\s*\d+$/i, '').replace(/\D/g, '').length; if (dg && !(dg === 7 || dg === 10 || (dg === 11 && /^\D*1/.test(x.contact)))) x.phoneCheck = true; else delete x.phoneCheck; } // round 31 (zv155): the fix form checks the digits too
+          (x.edits = x.edits || []).push({at:new Date().toISOString(), by:A.me(), was:Object.fromEntries(changed.map(k => [k, was[k] || '']))}); A.save(); /* council r106: an older save pop-up for this request closes once it is fixed by hand */ document.querySelectorAll('.toast[data-saveid="' + x.id + '"]').forEach(t => t.remove()); act.redraw();
+          // council r59: undo puts back only what this edit changed (a later edit by someone else stays)
+          const back = () => { const e = x.edits[x.edits.length - 1]; if (!e) return; Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); };
+          A.undoToast('Fixed: '+[x.text, x.name, x.contact].filter(Boolean).join(' · ')+'.', back, 20000); }}, 'Save changes'),
+          h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
+      setTimeout(() => t.focus(), 30); };
+    if (x.phoneCheck) box.append(h('p',{class:'small'}, h('span',{class:'chip amber'},'Check this number'), ' '+x.contact+' doesn\'t have 7 or 10 digits. ', h('button',{class:'linkbtn',type:'button',onclick:edit},'Fix it')));
+    box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : 'Not ordered yet: the owner or a manager orders it.'),
+      h('div',{class:'row'},
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => field('Deposit taken ($)', x.paid || '', v => {
+          const was = x.paid; x.paid = Math.max(0, Math.round((+v || 0) * 100) / 100); A.save(); act.redraw();
+          A.undoToast('Deposit is now '+money2(x.paid)+'.', () => { x.paid = was; A.save(); act.redraw(); }); }, 'Save deposit')}, x.paid ? 'Change deposit' : 'Add deposit'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => askFirst(() => field('Price on the register ($)', x.price || '', v => {
+          const price = Math.round((+v || 0) * 100) / 100; if (!(price > 0)) return toast('Type the price the register shows first');
+          const was = {status:x.status, price:x.price, pickedAt:x.pickedAt, pickedBy:x.pickedBy};
+          Object.assign(x, {price, status:'done', pickedUp:true, pickedAt:new Date().toISOString(), pickedBy:A.me()}); A.save();
+          const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
+          A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }, 10000, 'Undo: picked up '+String(x.text || '').slice(0, 30)); }, 'Picked up: show what to collect'))}, 'It\'s here: picked up'),
+        h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or '+(A.words().isBook ? 'title' : 'item')),
+        h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove')),
+      x.edits && x.edits.length ? (() => { const e = x.edits[x.edits.length - 1];
+        // council r59: the old values stay on the entry, so the last fix can be put back at any time, not only for 20 seconds
+        return h('p',{class:'small muted'}, 'Fixed, last by '+(e.by || 'staff')+' '+A.fmtTime(e.at)+' (was: '+Object.values(e.was).filter(Boolean).join(' · ')+'). ',
+          h('button',{class:'linkbtn small',type:'button',onclick:() => { Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); toast('Put back as it was.'); }},'Put that back')); })() : '');
+    return box;
+  }
+  function cwant(v){
+    v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
+    const n = savedReqs().length;
+    if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
+    const w = A.words(), on = WANTS.filter(([k]) => A.VIEWS[k.split('/')[0]] && A.viewOn(k.split('/')[0]))
+      .map(([k, ic, t, sub]) => w.isBook ? [k, ic, t, sub] : k === 'wantbook' ? [k, '📦', w.dontHave, 'See how fast it can come, take their name.'] : k === 'jot' ? [k, ic, t, 'What they asked for, to sort out later. Takes ten seconds.'] : [k, ic, t, sub]);
+    v.append(haveBox());
+    v.append(h('div',{class:'bigtiles'}, on.map(([k, ic, t, sub]) => h('a',{class:'tile big',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},ic), h('b',null,t), h('span',{class:'small'},sub)))));
+    v.append(h('p',{class:'small muted'}, 'Found it above? Walk them to the shelf. '+(A.words().isBook ? 'A special order' : 'An order')+' waiting for them? Use Customer pickup.'));
+    // Saved requests (bot playtest round 2, Dec 10: "Saved requests wait under Customer wants", but nothing was listed).
+    const reqs = savedReqs();
+    if (reqs.length){
+      reqs.sort((a, b) => (a.needBy || '9') < (b.needBy || '9') ? -1 : 1);
+      v.append(h('section',{class:'card','aria-label':'Saved requests'}, h('h2',null,'Saved requests ('+reqs.length+')'),
+        h('p',{class:'small muted'},'Orders waiting to be looked up and ordered, and holds waiting on the shelf. Soonest needed first.'),
+        reqLines(reqs),
+        reqs.length > 12 ? h('p',{class:'small muted'},'And '+(reqs.length - 12)+' more in Notes.') : null));
+    }
+  }
+  // ---------- ring up a sale on the real register (Shopify POS) ----------
+  // Zero-experience test, Dec 10: the #1 blocker was "which button for cash?". Steps and button names follow Shopify's
+  // own help pages (checked below); the app never touches the sale, it only shows the way.
+  const POS_CHECKED = '2026-12-10';
+  const POS_SRC = [['Shopify Help: cash payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/cash-payments'], ['Shopify Help: discounts (checked Dec 19)','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/discount-management/applying-discounts'],
+    ['Shopify Help: card payments','https://help.shopify.com/en/manual/sell-in-person/shopify-pos/payment-management/card-payments']];
+  const DISC_CHECKED = '2026-12-19';
+  A.discountSteps = () => ring().discount.slice(1);
+  A.discountChecked = () => DISC_CHECKED;
+  const RING = {
+    start:['On the register (the Shopify POS app), scan each item\'s barcode, or search the title and tap it. Each one goes in the cart.',
+      'Check the cart with the customer: the right books, the right number of each.',
+      'Tap Checkout.'],
+    cash:['Tap Cash. The full total is already filled in.',
+      'They handed you more than the total? Tap one of the amounts under the Cash box, or tap the Cash box, type what they handed you, and tap Done.',
+      'Tap Accept. The screen shows the change to give back.',
+      'Leave their bills on top of the drawer, not inside, until the change is in their hand.',
+      'Count the change into their hand, starting from the total: say it ("That\'s $17.50... $18, $19, $20.") or show each bill and coin as you hand it over.',
+      'Ask "Would you like a receipt?" (or show them the screen and point), pick their answer, then tap Done.',
+      'Now put their bills in the drawer and close it.'],
+    card:['Tap Card.',
+      'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
+      'If it asks, they type their PIN. If the card fails or they cancel, you may need to type your own POS PIN again.',
+      'Tap Print if they want a paper receipt, then tap Done.'],
+    // Round 32 (zv162, council r67): selling a gift card was a dead end (six places tried). Starter steps from how the
+    // store does it today (a custom sale, a card-stock card, written down), marked for the owner to confirm.
+    // Round 44 (zv209; zv203 round 43; council r92): a discount got a "Yes, go ahead" and no way to put it on the register.
+    // Checked against Shopify Help (applying discounts) Dec 19 2026.
+    discount:['Check it\'s within your limit first (Need a decision? → A customer wants a discount).',
+      'On the register, tap the item in the cart.',
+      'Tap Apply custom discount, then Percentage.',
+      'Type the number (for 10% off, type 10) and tap Apply. Check the new total with the customer.',
+      'Wrong number? Tap the item again, then Edit custom discount, Clear, and Apply. Then do it again.',
+      'Whole sale instead of one item? In the cart tap ··· (More actions), then Apply discount, then Apply custom order discount, then Percentage.',
+      'No Apply custom discount button? Your login needs the "Apply custom discounts" permission in Shopify, which the owner turns on. Until then, don\'t give it: tell the owner on I need the owner.'],
+    giftsell:['Register has an Add gift card button? Use it, and skip the rest.',
+      'No button: tap Custom sale. Name it "Gift card". Type the amount.',
+      'Turn Charge taxes OFF. (A gift card is taxed when it is spent, not when it is sold.)',
+      'Tap Checkout and take the payment as usual (cash or card).',
+      'On a store gift card, write the amount, the date and your initials. Hand it over.',
+      'Write it on the owner\'s gift card list (amount, date, who bought it). Can\'t find the list? Tell the owner: "Sold a $__ gift card today."'],
+    // Round 6: "half cash, half card" had no steps anywhere.
+    split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
+    // Round 14 (Dec 19, council r6): two friends each paying half on their own card had no steps (only cash + card).
+    twocards:['Ring up all the items as usual, then tap Checkout.',
+      'Tap Split payment.',
+      'Tap Card. Type the first person\'s part (half the total, or what they tell you), then tap Accept.',
+      'The first person taps or inserts their card. Wait for Approved.',
+      'The register shows what is left. Tap Card again. Leave the amount as is: it is the exact rest.',
+      'The second person taps or inserts their card. Tap Done. Each can get a receipt.',
+      'Half of an odd total? One of them pays the extra cent.',
+      'Second card declined? Try it once more, or they pay that part another way (another card, or cash). The first part is already paid: don\'t ring it again.',
+      'No Split payment button? Ring two separate sales instead: put some items on each sale, or, for one item, use Custom sale twice ("Half of " and the title, half the price each). Tell the owner which you did.'],
+    // Round 13 (Dec 19, council): two new hires stuck on "ring up the deposit". Shopify POS's own partial payment
+    // (help.shopify.com, Multiple and partial payments), one action per line. Starter steps: the owner confirms them.
+    deposit:['Add the book to the cart. Not in the register? Tap Custom sale, type the title and the full price.',
+      'Tap Checkout.',
+      'Tap Split payment.',
+      'Tap how they pay (cash or card).',
+      'Type the deposit amount, then tap Accept.',
+      'Take the payment.',
+      'Tap Mark as partially paid, then confirm.',
+      'Add the customer (name and phone), then tap Done.',
+      'Write the deposit in this app (Deposit taken box on the order).',
+      'Cash deposit? It goes in the drawer like any sale. The register counts it, so the drawer still balances.',
+      'No Split payment button? The register isn\'t set up for it yet. Don\'t guess: take their name and number, and tell the owner.',
+      'No price yet (the book isn\'t found)? Tap Custom sale, name it "Deposit: " and the title, type just the deposit, turn tax off for it, take the payment, then Done.'],
+    depositPickup:['On the register, tap Orders.',
+      'Find their order. It says Partially paid.',
+      'Tap Collect payment. The amount is what is left.',
+      'Take the payment, then tap Done.',
+      'Mark it Picked up on Customer pickup in this app.',
+      'Deposit was rung on its own (a "Deposit:" custom sale)? Ring the book as usual, then take the deposit off with a discount for that exact amount. The app shows what to collect.'],
+    depositSetup:'Owner, once: on the register device, turn on Accept split payments and Allow split payments to be marked as partially paid (Settings, Checkout).',
+    stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
+      'Card declined twice? Keep it quiet and kind. Store rule: you may type the card in by hand on the register (tap Card, then the option to type the card in) with the customer there, or they pay cash, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
+      A.READER.short,
+      'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
+      'A big bill ($50 or $100) for a small sale? In the morning the drawer is short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
+      'Asked to break a big bill or give change in a special mix? Fine if the drawer can spare it. If it would use up the small bills the day needs, kindly say: "Sorry, I need to keep my small bills for change today."',
+      'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+  // Wave 4 (zv279, zv286; council r122 #18): a store on Square or another register got Shopify POS button names.
+  // Plain steps that fit any register: total, take the payment, receipt, count the change back. Shopify keeps RING.
+  const RING_ANY = {
+    start:['On the register, scan each item\'s barcode, or find it and add it. Each one goes on the sale.',
+      'Check the sale with the customer: the right items, the right number of each.',
+      'Read the total out loud, and ask how they want to pay.'],
+    cash:['Pick cash on the register.',
+      'Type what they handed you. The register shows the change to give back.',
+      'Leave their bills on top of the drawer, not inside, until the change is in their hand.',
+      'Count the change into their hand, starting from the total: say it ("That\'s $17.50... $18, $19, $20.") or show each bill and coin as you hand it over.',
+      'Ask "Would you like a receipt?" and give them one if they do.',
+      'Now put their bills in the drawer and close it.'],
+    card:['Pick card on the register.',
+      'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
+      'Wait for Approved. If it fails, try once more, or they pay another way.',
+      'Ask "Would you like a receipt?" and give them one if they do.'],
+    discount:['Check it\'s within your limit first (Need a decision? → A customer wants a discount).',
+      'Put the discount on the item, or on the whole sale, with the register\'s discount button.',
+      'Check the new total with the customer before they pay.',
+      'Can\'t find the discount button, or your login can\'t use it? Don\'t give it yet: tell the owner on I need the owner.'],
+    giftsell:['Register has a gift card button? Use it, and skip the rest.',
+      'No button: add a line named "Gift card" with the amount, and turn tax off for that line. (A gift card is taxed when it is spent, not when it is sold.)',
+      'Take the payment as usual (cash or card).',
+      'On a store gift card, write the amount, the date and your initials. Hand it over.',
+      'Write it on the owner\'s gift card list (amount, date, who bought it). Can\'t find the list? Tell the owner: "Sold a $__ gift card today."'],
+    split:['Ring up the items as usual.','Take the cash part first (say $20): pick cash and type only that amount.','The register shows what is left. Pick card for that part, and the customer taps or inserts.','Only the cash part goes in the drawer.'],
+    twocards:['Ring up all the items as usual.',
+      'Use the register\'s split payment, if it has one. Take the first person\'s part on their card.',
+      'The register shows what is left. Take the rest on the second card.',
+      'Half of an odd total? One of them pays the extra cent.',
+      'Second card declined? Try it once more, or they pay that part another way. The first part is already paid: don\'t ring it again.',
+      'No split payment? Ring two separate sales, with some items on each. Tell the owner which you did.'],
+    deposit:['Ring up a line named "Deposit: " and what it is for, with just the deposit amount. Turn tax off for it.',
+      'Take the payment as usual.',
+      'Write the deposit in this app (Deposit taken box on the order).',
+      'Cash deposit? It goes in the drawer like any sale, so the drawer still balances.'],
+    depositPickup:['Ring the item as usual.',
+      'Take the deposit off with a discount for that exact amount. The app shows what to collect.',
+      'Take the payment for the rest.',
+      'Mark it Picked up on Customer pickup in this app.'],
+    depositSetup:'Owner: check these steps fit your register, and change them in Store rules if not.',
+    stuck:['Wrong item on the sale? Take it off before they pay.',
+      'Card declined twice? Keep it quiet and kind. They can pay cash or another card, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
+      A.READER.short,
+      'The register won\'t open, or the internet is down? Write the sale on paper (item, price, cash or card) and tell a shift lead.',
+      RING.stuck[4], RING.stuck[5],
+      'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+  // Shopify POS (or not picked yet) keeps the Shopify steps exactly as they are
+  const shopifyReg = () => !A.registerKind || A.registerKind() === 'shopify';
+  const ring = () => shopifyReg() ? RING : RING_ANY;
+  // Make change (round 8, Dec 11: "numbers are hard", and $20 plus a quarter on a $15.25 total had no help). Type the
+  // total and what they handed you: it shows the change, which bills and coins, and the words to count it back.
+  // Christian, Dec 11: odd change is sometimes doable, but not if it uses up the small bills the whole day needs.
+  const SMALLBILLS = 'Protect the small bills: if breaking a big bill, or giving change in a special mix (all ones, lots of quarters), would empty the drawer\'s small bills, it\'s OK to kindly say: "Sorry, I need to keep my small bills for change today. I can give you $5s and $10s, or a card works too."';
+  const DENOMS = [[2000,'$20 bill'],[1000,'$10 bill'],[500,'$5 bill'],[100,'$1 bill'],[25,'quarter'],[10,'dime'],[5,'nickel'],[1,'penny']];
+  function changeFor(total, given){
+    const t = Math.round(total * 100), g = Math.round(given * 100);
+    if (!(t > 0) || !(g > 0)) return null;
+    if (g < t) return {short:(t - g) / 100};
+    let need = g - t; const parts = [], pieces = [];
+    DENOMS.forEach(([v, n]) => { const k = Math.floor(need / v); if (k){ parts.push(k+' '+(k > 1 ? (n === 'penny' ? 'pennies' : n+'s') : n)); for (let i = 0; i < k; i++) pieces.push(v); need -= k * v; } });
+    // count up from the total, smallest pieces first, the way the cash lesson teaches
+    let run = t; const steps = pieces.reverse().map(v => A.money((run += v) / 100));
+    // Why the odd amount? (Christian, Dec 11: "they give us odd amounts for a full 5 or 10 back, it's not intuitive")
+    const c = g - t; let extra = 0;
+    if (c > 0 && c % 500 === 0 && g % 500) extra = g % 500;
+    else if (c > 0 && c % 100 === 0 && g % 100) extra = g % 100;
+    return {change:c / 100, parts, steps, extra:extra / 100};
+  }
+  A.changeFor = changeFor;
+  function changeHelper(){
+    const num = l => h('input',{type:'number',step:'0.01',min:'0',inputmode:'decimal','aria-label':l});
+    const tot = num('Total on the register'), got = num('What they handed you'), out = h('div',{'aria-live':'polite'});
+    const draw = () => { const r = changeFor(+tot.value, +got.value);
+      out.replaceChildren(!r ? '' : r.short != null ? h('p',{class:'msg'}, 'That\'s '+A.money(r.short)+' less than the total. Ask for '+A.money(r.short)+' more.')
+        : h('div',{class:'msg'}, h('p',null, h('b',null,'Change: '+A.money(r.change)), r.change ? ' · give '+r.parts.join(', ') : ' · none, it\'s exact'),
+          r.steps.length ? h('p',null, 'Count it back (say it, or show each piece as you hand it over): "'+A.money(+tot.value)+'... '+r.steps.join('... ')+'."') : null,
+          r.extra ? h('p',null, h('b',null,'Why the odd amount? '), 'They added '+A.money(r.extra)+' so you can hand back an even '+A.money(r.change)+' instead of a pile of coins. Just give the '+(r.parts.length === 1 ? r.parts[0].replace(/^1 /,'') : A.money(r.change))+'.') : null,
+          h('p',{class:'small'}, 'Type exactly what they handed you on the register too, and it shows the same change.'))); };
+    tot.addEventListener('input', draw); got.addEventListener('input', draw);
+    // #/ringup/change opens it (round 20, zv114: the ? box now links here with the numbers filled in)
+    const pre = A.param() === 'change' ? (A.changePre || {}) : {}; if (pre.t) tot.value = String(pre.t); if (pre.g) got.value = String(pre.g); if (pre.t && pre.g) setTimeout(draw, 0);
+    return h('details',{class:'card',id:'change',open:A.param() === 'change' || null}, h('summary',null, h('b',null,'🧮 Work out the change')),
+      h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out,
+      h('p',{class:'small muted'}, SMALLBILLS));
+  }
+  function ringup(v){
+    const RING = ring(), shop = shopifyReg(), regName = A.registerKind && A.registerKind() === 'square' ? 'Square' : 'your register';
+    v.append(head('Front desk', 'Ring up a sale', shop ? 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.' : 'On '+regName+', step by step. This app doesn\'t take the payment; the register does.'));
+    // A store with no register rings up in this app (register.js); links to these steps still land somewhere useful.
+    if (A.registerKind && A.registerKind() === 'none' && A.viewOn('sell')) v.append(h('p',{class:'msg'}, h('b',null,'This store rings up sales in this app. '), h('a',{href:'#/sell'},'Ring up a sale here ›')));
+    // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
+    // One compact row of shortcuts; the sale itself is on the register, so leaving this page loses nothing (Back returns).
+    v.append(h('nav',{class:'row ringjump','aria-label':'Other counter jobs'},
+      h('a',{class:'btn ghost sm',href:'#/away/refund',onclick:() => { try { sessionStorage.setItem('ss-from-sale', String(Date.now())); } catch(e){} }},'↩️ Return or refund'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/giftcard'},'🎫 Sell a gift card'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/discount'},'🏷️ Discount')));
+    // Round 37 (zv182, zv176; council r78): a cash sale after the drawer was counted out had no steps anywhere.
+    if (A.afterCountOut && A.afterCountOut() && A.tillLateSteps) v.append(h('p',{class:'msg latesale',role:'note'}, h('b',null,'The drawer is already counted out today. '), 'Cash sale now? '+A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
+    const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,A.ownWords(t)))); // Store-type words (Dec 24)
+    const how = h('div');
+    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
+    const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both'],['twocards','💳+💳 Two cards']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1 1 40%',onclick:()=>pick(k)}, t));
+    v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
+      h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
+      changeHelper(),
+      h('details',{class:'card ringdeposit',id:'deposit',open:A.param() === 'deposit'}, h('summary',null, h('b',null,'Take a deposit ('+A.words().so+')')),
+        h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
+        h('h3',null,'Taking the deposit'), list(RING.deposit),
+        h('h3',null,'When they pick it up'), list(RING.depositPickup),
+        h('p',{class:'small muted'}, RING.depositSetup)),
+      h('details',{class:'card ringgift',id:'giftcard',open:A.param() === 'giftcard' || null}, h('summary',null, h('b',null,'🎫 Sell a gift card')),
+        h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
+        list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
+      h('details',{class:'card ringdiscount',id:'discount',open:A.param() === 'discount' || null}, h('summary',null, h('b',null,'🏷️ Take money off (a discount)')),
+        list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), shop ? h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.') : null),
+      h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
+      shop ? h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
+        POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)]))
+        : h('p',{class:'small muted ringany'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. These steps fit most registers. Button names differ, so the owner can add yours in Store rules.'));
+    pick(A.param() === 'twocards' ? 'twocards' : 'cash');
+    if (A.param() === 'discount') setTimeout(() => { const d = document.getElementById('discount'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+    if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+    if (A.param() === 'giftcard') setTimeout(() => { const d = document.getElementById('giftcard'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+    if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+  }
+  Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
 
+
+  // ---------- "I need the owner": one place for every question only the owner can answer ----------
+  // Round 4 bots (7 of 8): "Tell the owner" opened Team voice (gripes), which counted nowhere, and the button that did
+  // count was hidden on the challenge page. Now one Home tile: it goes on the owner's Teach your store list, pings
+  // managers, counts on the week challenge, and the answer comes back in How we do it here.
+  A.ownerAsk = (q, urgent, gap) => { // gap: the app had no answer for it (not counted against the person)
+    q = String(q || '').trim(); if (!q) return false;
+    // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
+    const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
+    if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
+    if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
+    if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
+    if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
+    return true;
+  };
+  // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
+  // written for them, with the date and the app's clock-in time; they pick the real start time, and it can't go with a blank.
+  A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';
+  // Round 33 (zv164, council r70): no PIN on the shared tablet meant no way to clock out. The stop time goes to the owner
+  // the same way, picked, never blank.
+  A.stopFixText = () => 'TIME FIX: I have no PIN for the shared tablet, so I could not clock out on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I stopped at __. Please add my end time.';
+  function needowner(v){
+    v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
+    const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
+    const urg = h('input',{type:'checkbox'});
+    // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
+    // so opening a ready answer and coming back loses nothing.
+    // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
+    const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null'); } catch(e){ return null; } })();
+    // Round 40 (zv175, zv179, zv185, zv194; council r83): a message the app wrote (a time fix) isn't "your unsent message"
+    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
+      // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
+      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back'); }},'Clear it'));
+    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
+    const keep = () => { try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify({q:q.value, urg:urg.checked, at:Date.now()})); else localStorage.removeItem(DK); } catch(e){} };
+    // Council r57: the start time is picked, not typed; "__" stays until it is.
+    const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
+    const startLab = h('span',null,'Your real start time'), startRow = h('label',{class:'f startfix',hidden:true}, startLab, startAt);
+    const fixShown = () => { const stop = /I stopped at/.test(q.value); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
+      startRow.hidden = !/I (started|stopped) at __/.test(q.value) && !startAt.value; };
+    startAt.addEventListener('input', () => { if (!startAt.value) return; const [hh, mm] = startAt.value.split(':').map(Number), t = ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM');
+      q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+t); keep(); });
+    q.addEventListener('input', fixShown);
+    urg.addEventListener('change', keep);
+    // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Round 23: it sits
+    // under the Send button (nothing moves above it), waits for a pause in typing, and only shows real topic matches.
+    const ready = h('div',{'aria-live':'polite'});
+    let rt = null;
+    // Council r40: a suggestion opens right here (tap to read the steps), so the page never changes under them.
+    const showReady = () => { const hits = A.findSituations && !/^\s*TIME FIX/.test(q.value) && !(dr && dr.app && q.value === dr.q) ? A.findSituations(q.value, 2).filter(x => x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
+      ready.replaceChildren(...(hits.length ? [h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Maybe already decided: '), 'tap to read it here. Your message stays.'),
+        ...hits.map(x => { const r = A.situationRule && A.situationRule(x.id);
+          return h('details',{class:'card soft'}, h('summary',null, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t),
+            r ? A.stepsEl(r.t) : null, h('a',{class:'small',href:'#/away/'+x.id},'Open the full answer (limits and buttons) ›')); }))] : [])); };
+    q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 700); });
+    if (q.value) showReady();
+    fixShown(); if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
+    const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
+    if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
+    // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
+    // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
+    v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
+      startRow,
+      h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return toast(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
+        const fix = /^TIME FIX:/.test(q.value.trim());
+        if (!A.ownerAsk(q.value, urg.checked)) return toast('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
+        // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
+        const cs = A.clockState ? A.clockState() : null;
+        if (fix && cs && !cs.in && /I started at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
+        else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
+      restored,
+      ready,
+      h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
+      h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.')));
+    if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question
+    const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
+    // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"
+    // Wave 2 (zv270): on a device that asks for PINs, your questions open with your PIN (shifts.js)
+    const gate = mine.length && A.pinGate ? A.pinGate('My questions ('+mine.length+')') : null;
+    if (gate) v.append(gate);
+    else if (mine.length){ seeAnswers(mine);
+      v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
+      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
+        a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
+          : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
+    // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
+    const reps = A.myReports ? A.myReports().slice(0, 10) : [];
+    if (reps.length) v.append(h('section',{class:'card','aria-label':'My reports'}, h('h2',null,'My reports ('+reps.length+')'),
+      h('p',{class:'small muted'},'What you sent with "Something\'s wrong" on the checklist or "Something broke". Managers see it on the checklist page, the owner in their Inbox.'),
+      h('ul',{class:'list'}, reps.map(r => h('li',null, h('span',null, r.task+(r.note && r.note !== r.task ? ' · '+r.note : '')), ' ', h('span',{class:'small muted'}, A.fmtTime(r.at)), ' ',
+        r.status === 'open' ? (A.delivery ? A.delivery('shifts', r) : h('span',{class:'chip amber'},'Open')) : h('span',{class:'chip calm'},'Handled'))))));
+  }
+  A.register({id:'frontdesk', name:'Front desk', what:'The everyday counter jobs in a few taps: customer pickups, checking in deliveries, and telling managers what ran out.', tiers:['staff','lead','manager','owner'],
+    views:{ringup:{t:'Ring up a sale', ic:'🧾', render:ringup}, pickup:{t:'Customer pickup', ic:'🛍️', render:pickup}, checkin:{t:'Check in a delivery', ic:'📦', render:checkin}, out:{t:'We\'re out of…', ic:'📝', render:out}, cwant:{t:'Customer wants…', ic:'🙋', render:cwant, hidden:true}, needowner:{t:'I need the owner', ic:'✋', render:needowner}}});
+
+  // Answers already looked at (per person, on this device), so a new answer stands out on Home.
+  const seenKey = () => 'ss-asks-seen:'+A.me();
+  const seenIds = () => { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch(e){ return []; } };
+  function seeAnswers(mine){ const ids = mine.filter(a => a.done).map(a => a.id || a.at); try { localStorage.setItem(seenKey(), JSON.stringify(ids.slice(0, 50))); } catch(e){} }
+  // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
+  A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
+    const seen = seenIds(), fresh = mine.filter(a => a.done && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done).length;
+    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:plural(wait, 'question waiting', 'questions waiting')} : null; };
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
   A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => o.status === 'Arrived, customer told').length, 0);

@@ -192,5 +192,5 @@ window.SSCompareData = (function(){
   ]};
   B.learnAt = Object.assign(B.learnAt || {}, {compare:['compare'], heading:['compare']});
   const add = () => { const A = window.SSApp; if (A && A.addScreenTips) A.addScreenTips({compare:'Your year next to stores like yours. Check "What\'s real" first, then read margin, profit and growth. Only you see this.', heading:'Three years out from your own trend: what\'s working, what to fix first, and other paths if you need one. Only you see this.'}); };
-  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+  if (window.SSApp && window.SSApp.afterAll) window.SSApp.afterAll(add); else add();
 })();

@@ -17,6 +17,27 @@
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
+-- ======================================================================
+-- Where this database lives. The timers below call this project's own server functions, so they need its web address.
+-- It used to be typed into each timer, which would have made every new store's timers call the first store.
+-- An older database already has its address inside its Shopify timer: it is carried over here, nothing to type.
+-- A new store's address is set by tools/new-store.mjs. Until there is an address, the timers do nothing.
+create table if not exists public.project_home (
+  id  int primary key default 1 check (id = 1),
+  url text not null check (url ~ '^https://[a-z0-9]{20}\.supabase\.co$')
+);
+alter table public.project_home enable row level security;
+revoke all on public.project_home from public, anon, authenticated;
+do $$ declare u text; begin
+  if to_regprocedure('public.shopify_tick()') is not null and not exists (select 1 from public.project_home) then
+    u := substring(pg_get_functiondef('public.shopify_tick()'::regprocedure) from 'https://[a-z0-9]{20}\.supabase\.co');
+    if u is not null then insert into public.project_home (id, url) values (1, u); end if;
+  end if;
+end $$;
+create or replace function public.fn_url(p_name text) returns text language sql stable security definer set search_path = public as $$
+  select url || '/functions/v1/' || p_name from public.project_home where id = 1 $$;
+revoke all on function public.fn_url(text) from public, anon, authenticated;
+
 create table if not exists public.shopify_conn (
   id           int primary key default 1 check (id = 1),
   shop         text,
@@ -163,9 +184,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify-sync',
+    url := public.fn_url('shopify-sync'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
