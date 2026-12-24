@@ -1801,13 +1801,20 @@
                           ? h(
                               'span',
                               { class: 'chip amber' },
-                              'Not given: over your ' +
-                                (x.lim && A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.lim) + ' ' : '') +
-                                'limit',
+                              x.how === 'ask'
+                                ? 'Not given: ask the owner'
+                                : 'Not given: over your ' +
+                                    (x.lim && A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.lim) + ' ' : '') +
+                                    'limit',
                             )
                           : '',
                         x.amt && x.ok === false ? ' ' : '',
-                        (x.amt ? (A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.amt) : '$' + (+x.amt).toFixed(2)) + ' · ' : '') +
+                        // Wave 9 (zv326 #1): a return shows its result and how they paid ("Full refund to their card: $18.99")
+                        (x.res
+                          ? (A.retLine ? A.retLine(x) : x.res + (x.amt ? ': $' + (+x.amt).toFixed(2) : '')) + ' · '
+                          : x.amt
+                            ? (A.fmtSitAmt ? A.fmtSitAmt(x.sit, x.amt) : '$' + (+x.amt).toFixed(2)) + ' · '
+                            : '') +
                           ((A.situationInfo && (A.situationInfo(x.sit) || {}).t) || x.sit) +
                           (x.note ? ' · ' + x.note : ''),
                         h(

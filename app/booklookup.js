@@ -278,6 +278,15 @@
   if (typeof window === 'undefined') return;
 
   // ---------- in the app ----------
+  // Wave 9 (zv326 #2): a lookup refused by the page's own Content-Security-Policy fails like "no internet". The browser
+  // reports the refusal, so the message can say what really happened: 'blocked', 'offline' or 'down'.
+  let blockedHost = '';
+  document.addEventListener('securitypolicyviolation', e => {
+    const u = String(e.blockedURI || '');
+    if (/^connect-src/.test(e.effectiveDirective || e.violatedDirective || '') && /googleapis\.com|openlibrary\.org/.test(u))
+      blockedHost = u.replace(/^https?:\/\//, '').split(/[/?#]/)[0];
+  });
+  const whyDown = () => (blockedHost ? 'blocked' : navigator.onLine === false ? 'offline' : 'down');
   const timed = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
   const getJson = (u, ms) =>
     timed(
@@ -339,5 +348,5 @@
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     return Object.assign(decide(ask, found, today), { ms: Date.now() - t0, down: down && !found.length });
   }
-  window.SSBookLookup = Object.assign({}, api, { find });
+  window.SSBookLookup = Object.assign({}, api, { find, whyDown, blockedHost: () => blockedHost });
 })();
