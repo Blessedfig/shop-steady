@@ -57,7 +57,14 @@
     const x = (S().stays || {})[site()] || {};
     return (x.inc || []).length ? {state:'ok', note:(x.inc || []).length+' stays brought in.'} : {state:'missing', note:'No Airbnb or Vrbo download brought in yet.'};
   }
-  const CHECK = {shopify, clock, team:teamSt, expenses, stays,
+  // Sales: Shopify when it is connected, else the days typed or brought in on Today's sales (daysales.js).
+  async function sales(){
+    const sh = await shopify(); if (A.daySales ? await A.daySales.shopOn() : sh.state === 'ok') return sh;
+    const n = A.daySales ? A.daySales.recent(45) : 0;
+    return n ? {state:'ok', note:'Typed or brought in: '+n+' day'+(n > 1 ? 's' : '')+' in the last six weeks. Connect Shopify any time; it takes over the days it has.'}
+      : {state:'missing', note:'Shopify isn\'t connected and no sales are typed yet.'};
+  }
+  const CHECK = {shopify, sales, clock, team:teamSt, expenses, stays,
     history:() => ({state:'optional', note:'Only for months before Shopify was connected.'}),
     bank:() => ({state:'optional', note:'Typed on that screen, a minute a week.'})};
 
@@ -80,7 +87,8 @@
         h('div',{class:'small'}, 'Fills: '+x.fills+'.'),
         x.note ? h('div',{class:'small muted'}, x.note) : null,
         x.state === 'missing' || x.state === 'optional' ? h('details',{class:'small'}, h('summary',null,'How'), h('ol',null, s.how.map(t => h('li',null,t))), s.fix ? h('p',{class:'muted'}, s.fix) : null) : null),
-      canAct ? (ownerOnly ? h('span',{class:'small muted'}, 'The owner does this one.') : h('a',{class:'btn sm', href:s.act.href}, s.act.t)) : null);
+      canAct ? h('div',{class:'row'}, ownerOnly ? (s.alt ? null : h('span',{class:'small muted'}, 'The owner does this one.')) : h('a',{class:'btn sm', href:s.act.href}, s.act.t),
+        s.alt && s.alt.href !== '#/'+here ? h('a',{class:'btn sm ghost', href:s.alt.href}, s.alt.t) : null) : null);
   }
   // The card itself. opts.title overrides the heading (weekly.js uses it for its empty state).
   function card(id, list, opts){
@@ -101,10 +109,11 @@
     const sec = D.sections[id]; if (!sec) return null;
     const expert = A.helpLevel && A.helpLevel() === 'expert', fold = folded()[id];
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
+    const good = sec.goodOther && A.words && !A.words().isBook ? sec.goodOther : sec.good; // Store-type words (Dec 24)
     const body = [
       ...sec.short.map(p => h('p',{class:'small'}, p)),
-      sec.good && sec.good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
-        h('table',{class:'tbl small'}, h('tbody',null, sec.good.map(([k, v]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null,v)))))) : null,
+      good && good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
+        h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null,v)))))) : null,
       h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),
         ...sec.deep.map(p => h('p',{class:'small'}, p)),
         sec.ev ? h('ul',{class:'whyev'}, sec.ev.map(([f, label, url]) => h('li',{class:'small'}, f, ' ', h('span',{class:'muted'},'Source: '), h('a',{href:url, target:'_blank', rel:'noopener'}, label)))) : null,
@@ -127,5 +136,5 @@
     status(id).then(list => { slot.append(card(id, list)); }).catch(() => {});
   }
 
-  A.fillIn = {decorate, status, card, whyCard, sections:D.sections, sources:D.sources, reset:() => { shopCache = null; }};
+  A.fillIn = {decorate, status, shopify, card, whyCard, sections:D.sections, sources:D.sources, reset:() => { shopCache = null; }};
 })();

@@ -1,0 +1,745 @@
+// Sales without Shopify (Christian, Dec 24 2026: "Sales without Shopify"; playtest zv263 F3, zv255 item 11).
+// Stores that ring up on Square, Clover, Lightspeed, a cash box or anything else type each day's sales here, or bring
+// in a day-by-day export. Every money screen then uses them:
+//   Today's sales  : one line per day (total taken in, cash, card, refunds, sales tax), editable, for manager and owner.
+//                    Kept in the private area 'cashflow' as cashflow[site].days = {'YYYY-MM-DD': {total, cash, card,
+//                    refunds, tax, at}}, so it syncs like the bills and the bank balance.
+//   Import         : paste or pick a .csv with a date and a total per line; a preview says how many days and dollars,
+//                    and a day that is already in is replaced only after asking.
+//   This month     : the card at the top of Money: sales in, spent (Expenses plus pay), what is left, and the owner's
+//                    tax set-aside, the same number as Tax year.
+// One source: Tax year adds the days up month by month (a month's own typed total still counts when it has no days),
+// the weekly summary and "Can I pay my bills?" read them too. Shopify stays first: a day Shopify has is never counted
+// twice. "For the books" = total - refunds - sales tax (sales tax is the state's money, not income).
+(function () {
+  const A = window.SSApp;
+  if (!A) return;
+  const { h, head, toast, money, isoDay, addDays } = A;
+  const S = () => A.state();
+  const isMgr = () => (A.RANK[S().tier] || 0) >= A.RANK.manager;
+  const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
+  const today = () => isoDay(new Date());
+  const r2 = n => Math.round(n * 100) / 100;
+  const whole = n => money(n).replace(/\.\d\d$/, '');
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+  // ---------- the days ----------
+  const box = site => {
+    const s = S();
+    s.cashflow = s.cashflow || {};
+    const c = (s.cashflow[site] = s.cashflow[site] || {});
+    c.days = c.days || {};
+    return c;
+  };
+  const daysOf = site => ((S().cashflow || {})[site] || {}).days || {};
+  const net = e => Math.max(0, r2((+e.total || 0) - (+e.refunds || 0) - (+e.tax || 0)));
+  const sitesOf = site => (site === 'all' ? Object.keys(S().cashflow || {}) : [site || S().site]);
+  // Typed days from `from` up to (not including) `to`, for one location or 'all', leaving out the days in `skip`.
+  function typed(from, to, site, skip) {
+    const out = [];
+    sitesOf(site).forEach(s =>
+      Object.entries(daysOf(s)).forEach(([d, e]) => {
+        if (d >= from && d < to && !(skip && skip.has(d))) out.push(Object.assign({}, e, { d, site: s, net: net(e) }));
+      }),
+    );
+    return out.sort((a, b) => a.d.localeCompare(b.d));
+  }
+  const sum = list => r2(list.reduce((a, x) => a + x.net, 0));
+
+  // ---------- Shopify first ----------
+  // The demo is a Shopify store unless Quick start was told "Something else, or nothing yet".
+  const demoShop = () => ((S().setup || {})[S().site] || {}).pos !== 'none';
+  async function shopOn() {
+    if (A.demo) return demoShop();
+    if (!A.fillIn || !A.fillIn.shopify) return false;
+    try {
+      return (await A.fillIn.shopify()).state === 'ok';
+    } catch (e) {
+      return false;
+    }
+  }
+  const shopCache = {};
+  // The days Shopify has sales for, and their total, from `from` up to `to`.
+  async function shopDays(from, to) {
+    const out = { net: 0, days: new Set() };
+    if (A.demo) {
+      if (!demoShop()) return out;
+      for (let d = from; d < to; d = addDays(d, 1)) {
+        const n = A.demoSales(d, addDays(d, 1)).net;
+        if (n) {
+          out.days.add(d);
+          out.net += n;
+        }
+      }
+      out.net = r2(out.net);
+      return out;
+    }
+    if (!A.sb) return out;
+    const key = from + '|' + to,
+      hit = shopCache[key];
+    if (hit && Date.now() - hit.at < 120000) return hit.out; // Money's card and headline ask at the same moment
+    try {
+      const r = await A.sb
+        .from('shopify_order_lines')
+        .select('day,net')
+        .gte('day', from)
+        .lt('day', to)
+        .eq('cancelled', false)
+        .limit(20000);
+      if (r.error) return out;
+      (r.data || []).forEach(x => {
+        out.days.add(String(x.day).slice(0, 10));
+        out.net += +x.net || 0;
+      });
+      shopCache[key] = { at: Date.now(), out };
+    } catch (e) {}
+    out.net = r2(out.net);
+    return out;
+  }
+  // Adds the typed days Shopify doesn't have to a sales total ({net, cogs, lines, days, ...} or null; weekly.js).
+  function mix(s, from, to) {
+    const t = typed(from, to, S().site, new Set((s && s.days) || []));
+    if (!t.length) return s;
+    const b = s || { net: 0, cogs: 0, covered: 0, missing: 0, orders: 0, lines: 0 },
+      tn = sum(t);
+    return Object.assign({}, b, {
+      net: r2(b.net + tn),
+      typedNet: tn,
+      typedDays: t.length,
+      shopLines: b.lines,
+      lines: b.lines + t.length,
+    });
+  }
+  // A usual week from the last 4 weeks of typed days (for "Can I pay my bills?"). 0 when none.
+  function weekly() {
+    const t = today(),
+      list = typed(addDays(t, -27), addDays(t, 1), S().site);
+    if (!list.length) return 0;
+    const span = Math.max(7, Math.round((new Date(t + 'T12:00:00') - new Date(list[0].d + 'T12:00:00')) / 864e5) + 1);
+    return Math.round((sum(list) / span) * 7);
+  }
+  const recent = n => typed(addDays(today(), -n), addDays(today(), 1), S().site).length;
+
+  // ---------- this month: one set of numbers for the Money card and its headline ----------
+  async function thisMonth() {
+    const t = today(),
+      from = t.slice(0, 8) + '01',
+      to = addDays(t, 1),
+      site = S().site;
+    const sh = await shopDays(from, to),
+      ty = typed(from, to, site, sh.days),
+      tn = sum(ty);
+    const ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date < to),
+      spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0));
+    const payExp = ex.some(x => x.cat === 'Payroll'),
+      pay = payExp || !A.laborBetween ? 0 : r2(A.laborBetween(from, t));
+    const sales = r2(sh.net + tn),
+      src = sh.days.size && ty.length ? 'both' : sh.days.size ? 'shopify' : ty.length ? 'typed' : null;
+    return {
+      from,
+      sales,
+      src,
+      typedDays: ty.length,
+      shopDays: sh.days.size,
+      spent,
+      nExp: ex.length,
+      pay,
+      payExp,
+      left: r2(sales - spent - pay),
+    };
+  }
+  const srcLine = m =>
+    m.src === 'shopify'
+      ? 'Sales from Shopify.'
+      : m.src === 'typed'
+        ? 'Sales you typed or brought in: ' + plural(m.typedDays, 'day') + '.'
+        : m.src === 'both'
+          ? 'Sales from Shopify, plus ' + plural(m.typedDays, 'typed day') + ' Shopify does not have.'
+          : 'No sales in yet this month.';
+  const spentLine = m =>
+    'Spent: ' +
+    money(m.spent) +
+    ' in Expenses (bills you logged as expenses count here)' +
+    (m.pay ? ', plus about ' + money(m.pay) + ' pay from the time clock' : m.payExp ? '; pay is in Expenses' : '') +
+    '.';
+  function monthCard(v) {
+    if (!isMgr()) return;
+    const c = h(
+      'div',
+      { class: 'card thismonth' },
+      h('h2', null, 'This month'),
+      h('p', { class: 'small muted' }, 'Adding it up…'),
+    );
+    v.append(c);
+    const stat = (val, label, cls) =>
+      h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('b', null, val), h('span', null, label));
+    thisMonth()
+      .then(async m => {
+        c.lastChild.remove();
+        const out = m.sales - m.spent - m.pay;
+        c.append(
+          h(
+            'div',
+            { class: 'grid g3' },
+            stat(m.src ? money(m.sales) : '—', 'Sales in'),
+            stat(money(m.spent + m.pay), 'Spent'),
+            stat(m.src ? money(out) : '—', out >= 0 ? 'Left' : 'Short', m.src ? (out >= 0 ? 'good' : 'warnc') : ''),
+          ),
+          h('p', { class: 'small' }, srcLine(m), ' ', spentLine(m)),
+        );
+        if (isOwner() && A.books && A.books.compute) {
+          const tx = h('p', { class: 'small' });
+          c.append(tx);
+          try {
+            const y = new Date().getFullYear(),
+              b = await A.books.compute(y);
+            tx.append(
+              'Set aside for tax for ' +
+                y +
+                ' so far: about ' +
+                money(Math.max(0, b.profit) * b.rate) +
+                ', the same as ',
+              h('a', { href: '#/books' }, 'Tax year'),
+              '.',
+            );
+          } catch (e) {
+            tx.remove();
+          }
+        }
+        c.append(
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'a',
+              { class: 'btn sm', href: '#/sales' },
+              m.src === 'shopify' ? 'Type a day Shopify missed' : "Add today's sales",
+            ),
+            h('a', { class: 'btn sm ghost', href: '#/sales/import' }, 'Bring in from another register'),
+          ),
+        );
+      })
+      .catch(() => {
+        c.lastChild.remove();
+        c.append(h('p', { class: 'small muted' }, 'Could not add up this month.'));
+      });
+  }
+  A.areaTop = A.areaTop || {};
+  A.areaTop.money = monthCard;
+  // Money's headline says the same "left" as the card (it used to subtract item costs instead, and the two disagreed).
+  if (window.SSAreas)
+    window.SSAreas.headline('money', () => {
+      if ((!A.demo && !A.sb) || !isMgr()) return null;
+      return thisMonth().then(m =>
+        m.src
+          ? {
+              n: whole(m.left),
+              label: m.left >= 0 ? 'left so far this month' : 'short so far this month',
+              sub: 'Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '.',
+            }
+          : null,
+      );
+    });
+
+  // ---------- Today's sales ----------
+  const FIELDS = [
+    ['total', 'Total taken in ($)', 'Everything customers paid that day, sales tax included.'],
+    ['cash', 'Of which cash ($)', ''],
+    ['card', 'Of which card ($)', ''],
+    ['refunds', 'Refunds ($)', 'Money given back that day.'],
+    ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
+  ];
+  function form(d) {
+    const e = daysOf(S().site)[d];
+    const inp = (k, label, help) =>
+      h(
+        'label',
+        { class: 'f' },
+        label,
+        h('input', {
+          type: 'number',
+          name: k,
+          step: '0.01',
+          min: '0',
+          inputmode: 'decimal',
+          value: e && e[k] != null ? String(e[k]) : '',
+        }),
+        help ? h('span', { class: 'small muted' }, help) : null,
+      );
+    const f = h(
+      'form',
+      {
+        class: 'card',
+        onsubmit: ev => {
+          ev.preventDefault();
+          const fd = new FormData(f),
+            day = String(fd.get('d') || '');
+          if (!/^\d{4}-\d\d-\d\d$/.test(day)) return toast('Pick the day first.');
+          if (day > today()) return toast('That day has not happened yet.');
+          const x = {};
+          for (const [k] of FIELDS) {
+            const v = String(fd.get(k) || '').trim();
+            if (v !== '') x[k] = r2(+v);
+          }
+          if (x.total == null || !(x.total >= 0)) return toast('Type the total taken in.');
+          x.at = new Date().toISOString();
+          const was = daysOf(S().site)[day];
+          box(S().site).days[day] = x;
+          A.save();
+          const off = x.cash != null && x.card != null && Math.abs(x.cash + x.card - x.total) > 0.01;
+          toast(
+            (was ? 'Changed. ' : 'Saved. ') +
+              money(net(x)) +
+              ' for the books on ' +
+              A.fmtDate(day) +
+              '.' +
+              (off
+                ? ' Cash and card add up to ' +
+                  money(x.cash + x.card) +
+                  ', not ' +
+                  money(x.total) +
+                  ': fix it if that was a typo.'
+                : ''),
+          );
+          location.hash = '#/sales';
+          A.route();
+        },
+      },
+      h('h2', null, e ? 'Change ' + A.fmtDate(d) : 'Sales for one day'),
+      h(
+        'label',
+        { class: 'f' },
+        'Day',
+        h('input', {
+          type: 'date',
+          name: 'd',
+          value: d,
+          max: today(),
+          onchange: ev => {
+            location.hash = '#/sales/' + ev.target.value;
+          },
+        }),
+      ),
+      FIELDS.map(([k, l, hp]) => inp(k, l, hp)),
+      h(
+        'p',
+        { class: 'small muted' },
+        'For the books = total - refunds - sales tax. One line per day: saving the same day again changes it.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
+        e
+          ? h(
+              'button',
+              {
+                class: 'btn ghost',
+                type: 'button',
+                onclick: () => {
+                  const site = S().site,
+                    old = daysOf(site)[d];
+                  delete box(site).days[d];
+                  A.save();
+                  location.hash = '#/sales';
+                  A.route();
+                  A.undoToast(A.fmtDate(d) + ' taken out.', () => {
+                    box(site).days[d] = old;
+                    A.save();
+                    A.route();
+                  });
+                },
+              },
+              'Take this day out',
+            )
+          : null,
+      ),
+    );
+    return f;
+  }
+  function list() {
+    const all = typed('0000', '9999', S().site),
+      t = today(),
+      mo = typed(t.slice(0, 8) + '01', addDays(t, 1), S().site);
+    if (!all.length)
+      return h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Days typed so far'),
+        h('p', { class: 'muted' }, 'None yet. Type today above, or bring in earlier days below.'),
+      );
+    const name = new Date(t + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' });
+    return h(
+      'div',
+      { class: 'card' },
+      h('h2', null, 'Days typed so far'),
+      h(
+        'p',
+        null,
+        name + ' so far: ',
+        h('b', null, money(sum(mo))),
+        ' for the books, from ' + plural(mo.length, 'day') + '.',
+      ),
+      h(
+        'div',
+        { class: 'tablewrap' },
+        h(
+          'table',
+          { class: 't' },
+          h(
+            'thead',
+            null,
+            h(
+              'tr',
+              null,
+              ['Day', 'Total', 'Refunds', 'Sales tax', 'For the books'].map(x => h('th', null, x)),
+            ),
+          ),
+          h(
+            'tbody',
+            null,
+            all
+              .slice(-40)
+              .reverse()
+              .map(x =>
+                h(
+                  'tr',
+                  null,
+                  h('td', null, h('a', { href: '#/sales/' + x.d }, A.fmtDate(x.d))),
+                  h('td', null, money(x.total)),
+                  h('td', null, x.refunds ? money(x.refunds) : '—'),
+                  h('td', null, x.tax ? money(x.tax) : '—'),
+                  h('td', null, h('b', null, money(x.net))),
+                ),
+              ),
+          ),
+        ),
+      ),
+      all.length > 40 ? h('p', { class: 'small muted' }, 'The last 40 days. Tax year has every month.') : null,
+    );
+  }
+
+  // ---------- import: paste or a .csv from another register ----------
+  function rowsOf(text) {
+    const lines = String(text || '')
+      .replace(/\r/g, '')
+      .split('\n')
+      .filter(l => l.trim());
+    if (!lines.length) return [];
+    const f = lines[0],
+      cnt = c => f.split(c).length - 1,
+      sep = cnt('\t') ? '\t' : cnt(';') > cnt(',') ? ';' : ',';
+    return lines.map(l => {
+      const out = [];
+      let cur = '',
+        q = false;
+      for (let i = 0; i < l.length; i++) {
+        const c = l[i];
+        if (q) {
+          if (c === '"' && l[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (c === '"') q = false;
+          else cur += c;
+        } else if (c === '"') q = true;
+        else if (c === sep) {
+          out.push(cur.trim());
+          cur = '';
+        } else cur += c;
+      }
+      out.push(cur.trim());
+      return out;
+    });
+  }
+  function dateOf(s) {
+    s = String(s || '').trim();
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\b/);
+    if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
+    if (/[a-z]{3}/i.test(s) && /\d{4}/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d)) return isoDay(d);
+    }
+    return null;
+  }
+  function amt(s) {
+    s = String(s == null ? '' : s).trim();
+    if (!s) return null;
+    const neg = /^\(.*\)$/.test(s) || /^-/.test(s),
+      n = parseFloat(s.replace(/[^\d.]/g, ''));
+    return isNaN(n) ? null : r2(neg ? -n : n);
+  }
+  // Which column is which: by the header names, or date, total, cash, card, refunds, tax in that order.
+  function parse(text) {
+    const rows = rowsOf(text);
+    const out = { days: {}, bad: 0, twice: 0, used: '' };
+    if (!rows.length) return out;
+    let c,
+      body = rows;
+    if (dateOf(rows[0][0])) c = { d: 0, total: 1, cash: 2, card: 3, refunds: 4, tax: 5, gross: -1, netc: -1 };
+    else {
+      const hd = rows[0].map(x =>
+          x
+            .toLowerCase()
+            .replace(/[^a-z ]/g, '')
+            .trim(),
+        ),
+        f = re => hd.findIndex(x => re.test(x));
+      c = {
+        d: f(/^(date|day|business date|sales date|business day)$/),
+        total: f(/^(total|total collected|total sales|amount|amount collected|grand total|total taken in)$/),
+        gross: f(/^(gross sales|gross|sales)$/),
+        netc: f(/^net sales$/),
+        cash: f(/^cash( sales| payments)?$/),
+        card: f(/^(card|cards|card sales|card payments|credit card|credit cards|credit)$/),
+        refunds: f(/^(refunds?|returns?)$/),
+        tax: f(/^(sales tax|tax|taxes|tax collected|sales tax collected)$/),
+      };
+      if (c.d < 0) c.d = f(/date|day/);
+      body = rows.slice(1);
+      const nm = i => '"' + rows[0][i] + '"';
+      out.used =
+        c.total >= 0
+          ? 'Total from ' + nm(c.total) + '.'
+          : c.gross >= 0
+            ? 'Sales from ' + nm(c.gross) + (c.tax >= 0 ? ' plus tax from ' + nm(c.tax) : '') + '.'
+            : c.netc >= 0
+              ? 'Sales from ' + nm(c.netc) + ' (refunds are already out of it).'
+              : '';
+    }
+    const at = (r, i) => (i >= 0 && i < r.length ? amt(r[i]) : null);
+    body.forEach(r => {
+      const d = c.d >= 0 ? dateOf(r[c.d]) : null,
+        tax = at(r, c.tax);
+      let total = at(r, c.total),
+        refunds = at(r, c.refunds);
+      if (total == null && at(r, c.gross) != null) total = r2(at(r, c.gross) + (tax || 0));
+      if (total == null && at(r, c.netc) != null) {
+        total = r2(at(r, c.netc) + (tax || 0));
+        refunds = null;
+      }
+      if (!d || total == null || total < 0) {
+        if (/\d/.test(r.join(''))) out.bad++;
+        return;
+      }
+      if (out.days[d]) out.twice++;
+      const x = { total };
+      if (at(r, c.cash) != null) x.cash = at(r, c.cash);
+      if (at(r, c.card) != null) x.card = at(r, c.card);
+      if (refunds) x.refunds = Math.abs(refunds);
+      if (tax) x.tax = tax;
+      out.days[d] = x;
+    });
+    return out;
+  }
+  function importCard(open) {
+    const ta = h('textarea', {
+      rows: '6',
+      'aria-label': 'Paste the days here',
+      placeholder: 'Date, Total\n2026-12-01, 412.50\n2026-12-02, 388.00',
+    });
+    const fi = h('input', {
+      type: 'file',
+      accept: '.csv,.txt,text/csv,text/plain',
+      'aria-label': 'Sales by day file (.csv)',
+    });
+    const pv = h('div', { class: 'importpv', role: 'status' });
+    let ready = null;
+    const check = async () => {
+      ready = null;
+      pv.replaceChildren();
+      const p = parse(ta.value),
+        ds = Object.keys(p.days).sort();
+      if (!ta.value.trim()) return;
+      if (!ds.length)
+        return pv.append(
+          h(
+            'p',
+            { class: 'msg err' },
+            'No days found. Each line needs a date (like 2026-12-01 or 12/1/2026) and a total.',
+          ),
+        );
+      const sh = await shopDays(ds[0], addDays(ds[ds.length - 1], 1)),
+        have = daysOf(S().site);
+      const keep = ds.filter(d => !sh.days.has(d)),
+        again = keep.filter(d => have[d]),
+        skipped = ds.length - keep.length,
+        total = r2(keep.reduce((a, d) => a + net(p.days[d]), 0));
+      const clean = !again.length && !skipped && !p.twice;
+      ready = { p, keep, again };
+      pv.append(
+        h(
+          'p',
+          { class: 'msg' },
+          h(
+            'b',
+            null,
+            plural(keep.length, 'day') + ', ' + money(total) + ' for the books' + (clean ? ', nothing doubled.' : '.'),
+          ),
+          ' ' + A.fmtDate(ds[0]) + (ds.length > 1 ? ' to ' + A.fmtDate(ds[ds.length - 1]) : '') + '.',
+        ),
+        p.used ? h('p', { class: 'small muted' }, p.used) : null,
+        again.length
+          ? h(
+              'p',
+              { class: 'small' },
+              plural(again.length, 'day') + ' already in. Saving asks before it replaces them.',
+            )
+          : null,
+        skipped
+          ? h(
+              'p',
+              { class: 'small' },
+              plural(skipped, 'day') + ' Shopify already has are left out, so nothing counts twice.',
+            )
+          : null,
+        p.twice
+          ? h('p', { class: 'small' }, plural(p.twice, 'date') + ' came twice in the paste: the last line is used.')
+          : null,
+        p.bad
+          ? h('p', { class: 'small muted' }, plural(p.bad, 'line') + ' had no date or total and are skipped.')
+          : null,
+        keep.length
+          ? h('button', { class: 'btn', type: 'button', onclick: save }, 'Save ' + plural(keep.length, 'day'))
+          : null,
+      );
+    };
+    function save() {
+      if (!ready) return;
+      let { keep } = ready;
+      const { p, again } = ready;
+      if (
+        again.length &&
+        !confirm(plural(again.length, 'day') + ' already in will be replaced with the new numbers. Replace them?')
+      )
+        keep = keep.filter(d => !again.includes(d));
+      if (!keep.length) return toast('Nothing saved.');
+      const b = box(S().site),
+        at = new Date().toISOString();
+      keep.forEach(d => (b.days[d] = Object.assign({}, p.days[d], { at, via: 'import' })));
+      A.save();
+      toast(plural(keep.length, 'day') + ' saved.');
+      location.hash = '#/sales';
+      A.route();
+    }
+    ta.addEventListener('input', check);
+    fi.addEventListener('change', async () => {
+      const f = fi.files[0];
+      if (!f) return;
+      ta.value = await f.text();
+      check();
+    });
+    return h(
+      'details',
+      { class: 'card', open: open ? '' : null, id: 'salesimport' },
+      h('summary', null, h('b', null, 'Bring in days from another register')),
+      h(
+        'ol',
+        { class: 'small' },
+        h('li', null, 'In Square, Clover, Lightspeed or your spreadsheet, export sales by day (.csv).'),
+        h('li', null, 'Pick the file, or copy the rows and paste them below.'),
+        h('li', null, 'Check the line that says how many days and dollars, then Save.'),
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Each line needs a date and a total. Cash, card, refunds and sales tax are used when there is a column for them.',
+      ),
+      h('label', { class: 'f' }, 'Pick the file', fi),
+      h('label', { class: 'f' }, 'Or paste the rows', ta),
+      pv,
+    );
+  }
+
+  function view(v) {
+    v.append(
+      head(
+        'Store manager and owner',
+        "Today's sales",
+        'What the register took in, one line a day. Money, Tax year and the weekly summary add it up.',
+      ),
+    );
+    if (!isMgr()) return v.append(A.needLevel('manager', "Today's sales"));
+    const p = A.param() || '',
+      d = /^\d{4}-\d\d-\d\d$/.test(p) && p <= today() ? p : today();
+    const note = h('div');
+    v.append(note, form(d), list(), importCard(p === 'import'));
+    shopOn().then(on => {
+      if (on)
+        note.append(
+          h(
+            'p',
+            { class: 'msg' },
+            'Shopify is connected: the days it has come from Shopify and never count twice. Type a day here only if Shopify missed it, like a second register or a day before you connected.',
+          ),
+        );
+    });
+    if (p === 'import')
+      setTimeout(() => (document.getElementById('salesimport') || { scrollIntoView() {} }).scrollIntoView(), 0);
+  }
+
+  // ---------- Tax summary: what the typed days add up to for the year ----------
+  function yearCard(y) {
+    const c = h('div', { class: 'card' }, h('h2', null, 'Sales'));
+    const list = typed(y + '-01-01', y + 1 + '-01-01', 'all'),
+      add = k => r2(list.reduce((a, x) => a + (+x[k] || 0), 0));
+    if (list.length) {
+      c.append(
+        h(
+          'p',
+          null,
+          'Typed or brought in for ' +
+            y +
+            ': ' +
+            money(sum(list)) +
+            ' for the books (' +
+            plural(list.length, 'day') +
+            '), sales tax collected ' +
+            money(add('tax')) +
+            ', refunds ' +
+            money(add('refunds')) +
+            '. ',
+          h('a', { href: '#/sales' }, "Today's sales"),
+        ),
+      );
+      return c;
+    }
+    c.append(h('p', { class: 'small muted' }, 'Checking where sales come from…'));
+    shopOn().then(on => {
+      if (on) return c.remove();
+      c.lastChild.remove();
+      c.append(
+        h('p', null, 'No sales are in the app for ' + y + ' yet.'),
+        h(
+          'div',
+          { class: 'row' },
+          h('a', { class: 'btn sm', href: '#/sales' }, 'Type your sales instead'),
+          h('a', { class: 'btn sm ghost', href: '#/shopify' }, 'Connect Shopify'),
+        ),
+      );
+    });
+    return c;
+  }
+
+  A.register({
+    id: 'daysales',
+    name: "Today's sales",
+    what: 'Type each day\'s sales, or bring them in from another register, so Money, Tax year and "Can I pay my bills?" work without Shopify.',
+    tiers: ['manager', 'owner'],
+    views: { sales: { t: "Today's sales", ic: '💵', render: view, min: 'manager' } },
+  });
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => {
+    if (t.modules && !t.modules.includes('daysales')) t.modules.push('daysales');
+  });
+  A.afterAll(() => {
+    if (A.addScreenTips)
+      A.addScreenTips({
+        sales:
+          'Pick the day, type the total, then cash, card, refunds and sales tax if you have them. Save. Many days at once? Bring them in from another register below.',
+      });
+    const B = window.SSBasicsData;
+    if (B) B.learnAt = Object.assign(B.learnAt || {}, { sales: ['cash'] });
+  });
+  A.daySales = { typed, net, mix, weekly, recent, shopOn, shopDays, thisMonth, yearCard, parse };
+})();

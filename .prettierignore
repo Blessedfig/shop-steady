@@ -39,6 +39,7 @@ mobile/ios/
 !app/counter-data.js
 !app/counter-rules-data.js
 !app/cues-data.js
+!app/daysales.js
 !app/decide.js
 !app/events.js
 !app/fix.js

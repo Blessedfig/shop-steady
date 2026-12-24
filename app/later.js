@@ -40,6 +40,7 @@
     'away.js',
     'decide.js',
     'weekly.js',
+    'daysales.js',
     'frontdesk.js',
     'jot.js',
     'phone.js',
