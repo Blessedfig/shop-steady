@@ -52,7 +52,7 @@
     if (/^http:\/\//i.test(v)) return 'https://' + v.slice(7);
     if (/^(www\.)?[a-z0-9-]+\.[a-z]{2,}(\/\S*)?$/i.test(v)) return 'https://' + v;
     const n = NETS[net]; if (!n || !n.base) return '';
-    const handle = v.replace(/^@/, ''); if (!/^[\w.\-]{1,60}$/.test(handle)) return '';
+    const handle = v.replace(/^@/, ''); if (!/^[\w.-]{1,60}$/.test(handle)) return '';
     return n.base + handle + (net === 'instagram' || net === 'pinterest' ? '/' : '');
   }
 
@@ -183,7 +183,7 @@
     const box = h('div',{class:'card'}, h('h2',null,'Your accounts'));
     if (!cards.length) box.append(hint(can().controls ? 'Add your accounts under Owner controls below, and each gets an Open button here.' : 'The owner hasn\'t added the store\'s accounts yet.'));
     else box.append(h('div',{class:'grid g3'}, cards));
-    if (!conn.length && can().controls) box.append(hint(live() && notSetUp ? 'Live followers, posts and comments aren\'t set up yet: that is a one-time step (docs/SOCIAL-HUB.md). Everything else here works now.' : live() ? 'Live followers, posts and comments show here once Facebook, Instagram or Pinterest is connected (Social posts › Accounts › Advanced). Messages always open in Meta\'s inbox: Meta only lets apps it has reviewed read them.' : 'In the live app, connected accounts show their followers, posts and comments here.'));
+    if (!conn.length && can().controls) box.append(hint(live() && notSetUp ? 'Live followers, posts and comments aren\'t set up yet. Ask your helper (whoever set up the app) to connect Facebook once. Everything else here works now.' : live() ? 'Live followers, posts and comments show here once Facebook, Instagram or Pinterest is connected (Social posts › Accounts, for whoever set up the app). Messages always open in Meta\'s inbox: Meta only lets apps it has reviewed read them.' : 'In the live app, connected accounts show their followers, posts and comments here.'));
     return box;
   }
 
@@ -276,7 +276,7 @@
     return h('div',{class:'card'}, h('h2',null,'🎥 Video and going live'),
       hint('Short videos reach the most new people right now. Film one thing at a time: unboxing a delivery, a staff pick in 30 seconds, the shop at opening. Keep faces of customers and kids out unless they said yes.'),
       h('div',{class:'row'}, list.map(([k, t, url]) => h('a',{class:'btn ghost sm',href:url,target:'_blank',rel:'noopener'}, NETS[k].ic + ' ' + NETS[k].t + ': ' + t))),
-      hint('Going live: put it on the store calendar first, so it shows under Ideas and people can be told. The store camera or OBS streams with the stream key each network gives you; keep keys out of the app and off shared notes.'),
+      hint('Going live: put it on the store calendar first, so it shows under Ideas and people can be told. To go live, open the Facebook, Instagram or YouTube app on the phone and tap Live. If a network gives you a secret code for a camera, keep it out of the app and off shared notes.'),
       A.viewOn('calendar') ? h('a',{class:'btn sm',href:'#/calendar'},'📅 Plan a live stream') : null);
   }
 
@@ -329,7 +329,7 @@
         const l = (logins || []).find(z => (z.name || '').toLowerCase() === n.toLowerCase() || z.email === n.toLowerCase());
         if (x.team.some(t => t.who.toLowerCase() === (l ? l.name || l.email : n).toLowerCase())) return toast('Already on the list');
         const m = {who:l ? (l.name || l.email) : n, email:l ? l.email : (/@/.test(n) ? n.toLowerCase() : ''), reply:false, post:false, site:false}; x.team.push(m); save(m); A.route(); }},'Add')),
-      live() ? hint('For the store tablet, also add the tablet\'s own login, so the live numbers load there.') : null);
+      live() ? hint('For the store tablet, also add the tablet\'s own login, so the live numbers load there.') : '');
 
     // account addresses
     box.append(h('h3',null,'Your accounts'), hint('Paste the address of each page, or just the @name. Each gets an Open button.'));

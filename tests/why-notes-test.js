@@ -64,13 +64,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set({ sb: 'notables', tier: 'owner', hash: '#/shopify' });
   await page.waitForTimeout(300);
   t = await txt();
-  ok(/isn't set up in the database yet/.test(t) && /Open the SQL Editor/.test(t), 'Shopify with no tables says run go-live.sql, with links');
+  ok(/isn't set up in the database yet/.test(t) && /Open Finish setup/.test(t) && /SQL Editor/.test(t), 'Shopify with no tables points to Finish setup, with the by-hand SQL link');
 
-  // 5. Module switched off: says so, with Modules link for the owner.
+  // 5. Module switched off: says so and what it does; the owner turns it on right there (wave 2, zv268).
   await page.evaluate(() => { const A = window.SSApp, S = A.state(); S.mods[S.site] = S.mods[S.site] || {}; S.mods[S.site].weekly = { on: false, tiers: ['manager', 'owner'] }; A.save(true); });
   await set({ A: { demo: true, myRole: null }, sb: 'none', tier: 'owner', hash: '#/week' });
   t = await txt();
-  ok(/switched off for this store/.test(t) && await page.locator('a[href="#/modules"]', { hasText: 'Open Modules' }).count() === 1, 'module off: explains, links to Modules');
+  ok(/switched off for this store/.test(t) && /What it does/.test(t) && await page.locator('main button', { hasText: /^Turn on / }).count() === 1, 'module off: explains, with a Turn on button for the owner');
   await page.evaluate(() => { const A = window.SSApp, S = A.state(); delete S.mods[S.site].weekly; A.save(true); });
 
   // 6. A function error that means a missing key turns into words + a Supabase link.
@@ -82,8 +82,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     A.myRole = 'manager'; const m = await A.fnErr('ask', err);
     return { a, nf, m };
   });
-  ok(/ANTHROPIC_API_KEY/.test(r.a.msg) && /functions\/secrets$/.test(r.a.fix), 'missing AI key: names the secret, links to Supabase secrets');
-  ok(/not deployed/.test(r.nf.msg) && /\/functions$/.test(r.nf.fix), 'function not deployed: says so, links to Functions');
+  ok(!/ANTHROPIC_API_KEY|Supabase/.test(r.a.msg) && /ANTHROPIC_API_KEY/.test(r.a.fixText) && /functions\/secrets$/.test(r.a.fix), 'missing AI key: plain words; the secret name is on the owner\'s fix link');
+  ok(/switched on/.test(r.nf.msg) && /\/functions$/.test(r.nf.fix), 'function not deployed: says so, links to Functions');
   ok(/Ask the owner/.test(r.m.msg) && !r.m.fix, 'a manager is told to ask the owner, no Supabase link');
 
   // 7. Every owner/manager screen at every level: no crash, and nothing silently lands on Home.

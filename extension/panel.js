@@ -466,7 +466,7 @@
       h('div', { class: 'row' }, fillBtn, undoBtn), res));
     if (filled) {
       const got = filled.flatMap(x => x.filled), miss = filled.flatMap(x => x.skipped);
-      res.append(got.length ? h('ul', { class: 'list' }, got.map(g => h('li', null, h('span', { class: 'k' }, (BIZ.find(b => b[0] === g.key) || [, g.key])[1]), h('span', { class: 'v small' }, g.label)))) : h('p', { class: 'small' }, 'Nothing matched on this page.'));
+      res.append(got.length ? h('ul', { class: 'list' }, got.map(g => h('li', null, h('span', { class: 'k' }, (BIZ.find(b => b[0] === g.key) || [null, g.key])[1]), h('span', { class: 'v small' }, g.label)))) : h('p', { class: 'small' }, 'Nothing matched on this page.'));
       if (miss.length) res.append(h('p', { class: 'small muted' }, 'Left alone: ' + miss.map(m => m.label + ' (' + m.why + ')').join('; ')));
     }
     // Copy one detail at a time, for boxes the filler did not recognise.

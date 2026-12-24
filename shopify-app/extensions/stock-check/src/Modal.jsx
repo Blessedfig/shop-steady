@@ -29,6 +29,11 @@ function Modal() {
     if (e) { setErr(e); return; }
     setItems(rows);
   }
+  // Christian, Dec 22 2026: finish in one go. "They want it" puts it in the sale and closes, no going back to search.
+  async function sell(it) {
+    try { await shopify.cart.addLineItem(it.id, 1); shopify.toast.show('Added to the sale: ' + it.title); window.close(); }
+    catch (e) { setErr('Couldn\'t add it. Scan it on the main screen instead.'); }
+  }
   useEffect(() => {
     const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data){ setQ(String(d.data)); look(String(d.data)); } });
     return () => { if (typeof off === 'function') off(); };
@@ -48,8 +53,14 @@ function Modal() {
             <s-stack direction="block" gap="base">
               {items.map(it => (
                 <s-box padding="small">
-                  <s-heading>{it.title}</s-heading>
-                  <s-text>{money(it.price) + ' · ' + hereWords(it)}</s-text>
+                  <s-stack direction="inline" gap="base">
+                    {it.img ? <s-image src={it.img} alt={it.title} inlineSize="64px" /> : null}
+                    <s-stack direction="block" gap="small">
+                      <s-heading>{it.title}</s-heading>
+                      <s-text>{money(it.price) + ' · ' + hereWords(it)}</s-text>
+                      {it.id && it.here !== 0 && shopify.cart ? <s-button onClick={() => sell(it)}>They want it: add to the sale</s-button> : null}
+                    </s-stack>
+                  </s-stack>
                 </s-box>
               ))}
               {!items.length || items.every(it => !(it.here > 0)) ? <s-text>Not here? Use the Customer order button to order it for them.</s-text> : null}

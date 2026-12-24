@@ -1,66 +1,343 @@
 // Setup: the owner names each location, picks its business type (bookstore, retail, café, services...)
 // and can rename the role tiers. The business type sets the default words and which modules start on.
-(function(){
-  const A = window.SSApp; if (!A) return;
-  const {h, head, D, toast} = A;
+(function () {
+  const A = window.SSApp;
+  if (!A) return;
+  const { h, head, D, toast } = A;
   const S = () => A.state();
 
-  function setup(v){
-    const here = A.site();
-    v.append(head('Owner · '+here.name, 'Set up this location', 'Pick what kind of business this is and the names your team uses. You can change these any time.'));
-    if (A.tier().id !== 'owner'){ v.append(h('div',{class:'card'},'Only the owner can change setup.')); return; }
+  // Wave 4 (zv279, zv285; council r122 #10-11): what was typed here is kept until Save, even when the screen redraws
+  // (a pick of business type was lost when the name was typed after it). The type itself saves the moment it's picked.
+  const drafts = {};
+  const draftOf = id => (drafts[id] = drafts[id] || { tiers: {} });
+  // One place that sets a location's kind: Setup, the banner on Today and Money, and Business details use it.
+  function setSiteType(id, type, name) {
+    const st = (S().setup[id] = S().setup[id] || {});
+    if (!D.BUSINESS_TYPES[type]) return;
+    if (st.type !== type && S().mods[id]) delete S().mods[id]; // modules follow the new type's defaults
+    st.type = type;
+    if (name) st.name = String(name).trim().slice(0, 60);
+    A.save();
+    A.fillSwitchers();
+  }
+  A.setSiteType = setSiteType;
+  // Words someone typed ("Hardware store", "coffee and gifts") to one of the app's kinds, or null. First match wins.
+  const WORDS = [
+    ['carlot', /used.?car|car lot|auto (sales|dealer)/],
+    ['bookstore', /\bbook|manga|comics? and books/],
+    ['cafe', /coffee|caf[eé]|espresso|tea ?(house|shop)/],
+    ['bakery', /baker|pastr|donut/],
+    ['diner', /restaurant|diner|grill|pizz|eatery/],
+    ['games', /\bgames?\b|hobby|comic/],
+    ['hardware', /hardware/],
+    ['thrift', /thrift|consign|resale|second.?hand/],
+    ['florist', /florist|flower/],
+    ['pets', /\bpets?\b|pet (store|shop|supply)/],
+    ['boutique', /boutique|cloth|apparel|fashion/],
+    ['gift', /\bgifts?\b/],
+    ['salon', /salon|barber|hair|nails?\b|\bspa\b|massage|esthetic|lash|brow|tattoo/],
+    ['fitness', /fitness|\bgym\b|yoga|pilates/],
+    ['autorepair', /auto repair|car repair|mechanic|garage/],
+    ['daycare', /child ?care|day ?care|preschool/],
+    ['lawn', /lawn|landscap/],
+    ['contractor', /contractor|handyman|remodel/],
+    ['cleaning', /clean/],
+    ['stays', /airbnb|vrbo|short.?term|vacation rental/],
+  ];
+  A.typeFromWords = text => {
+    const t = String(text || '').toLowerCase();
+    const hit = t && WORDS.find(([id, re]) => D.BUSINESS_TYPES[id] && re.test(t));
+    return hit ? hit[0] : null;
+  };
+  // the kinds, grouped like Quick start, for a <select>
+  const typeOptions = cur =>
+    ((D.BIZ && D.BIZ.FAMILIES) || [['', '']]).map(([f, label]) => {
+      const ids = Object.keys(D.BUSINESS_TYPES).filter(id => (D.BUSINESS_TYPES[id].fam || '') === f);
+      const opts = ids.map(id => h('option', { value: id, selected: id === cur }, D.BUSINESS_TYPES[id].name));
+      return label ? h('optgroup', { label }, opts) : opts;
+    });
+  A.typeOptions = typeOptions;
 
-    const form = h('form',{class:'card grid'});
-    form.append(h('h2',null,'The basics'),
-      h('label',{class:'f'},'Location name', h('input',{type:'text',name:'name',value:here.name,maxlength:'60',required:true})),
-      h('label',{class:'f'},'Business type',
-        h('select',{name:'type'}, Object.entries(D.BUSINESS_TYPES).map(([id,t]) => h('option',{value:id,selected:id===here.type},t.name)))),
-      h('p',{class:'small muted'},'The business type sets the role names below and which modules start switched on. Changing it keeps your data.'));
+  // A location nobody has named or given a kind yet (zv285: the second location started as "Second location", an
+  // "Another kind of service" with rental tools). Owner only, on Today and Money, until it's answered.
+  const unset = id => {
+    const o = S().setup[id] || {};
+    return !A.setupOf(id).named || (!A.demo && id !== D.SITES[0].id && !D.BUSINESS_TYPES[o.type]);
+  };
+  A.siteUnset = unset;
+  A.siteSetupBanner = v => {
+    const here = A.site();
+    if (S().tier !== 'owner' || !unset(here.id)) return;
+    const name = h('input', {
+      type: 'text',
+      maxlength: '60',
+      value: here.named ? here.name : '',
+      placeholder: 'For example: Main Street Gifts',
+      'aria-label': 'Name of this location',
+    });
+    const kind = h('select', { 'aria-label': 'What kind of business it is' }, typeOptions(here.type));
+    const save = () => {
+      const n = name.value.trim();
+      if (!n) {
+        name.focus();
+        return toast('Type its name first.');
+      }
+      setSiteType(here.id, kind.value, n);
+      toast('Saved. ' + n + ' is set up as: ' + D.BUSINESS_TYPES[kind.value].name + '.');
+      A.route();
+    };
+    name.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        save();
+      }
+    });
+    v.append(
+      h(
+        'div',
+        { class: 'card soft sitesetup', role: 'region', 'aria-label': 'Set up this location' },
+        h('h2', null, "This location isn't set up yet: name and kind"),
+        h(
+          'p',
+          { class: 'small' },
+          'Right now it shows as "' +
+            here.name +
+            '", ' +
+            D.BUSINESS_TYPES[here.type].name.toLowerCase() +
+            '. The kind sets the words, the checklists and which tools show.',
+        ),
+        h('label', { class: 'f' }, 'Its name', name),
+        h('label', { class: 'f' }, 'What kind of business it is', kind),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: save }, 'Save')),
+      ),
+    );
+  };
+
+  function setup(v) {
+    const here = A.site(),
+      dr = draftOf(here.id);
+    v.append(
+      head(
+        'Owner · ' + here.name,
+        'Set up this location',
+        'Pick what kind of business this is and the names your team uses. You can change these any time.',
+      ),
+    );
+    if (A.tier().id !== 'owner') {
+      v.append(h('div', { class: 'card' }, 'Only the owner can change setup.'));
+      return;
+    }
+    if (D.SITES.length > 1)
+      v.append(
+        h(
+          'p',
+          { class: 'msg' },
+          h('b', null, 'You are changing: ' + here.name + '. '),
+          'Pick another store at the top to set that one up.',
+        ),
+      );
+
+    const form = h('form', { class: 'card grid' });
+    const keep = (inp, set) => inp.addEventListener('input', () => set(inp.value));
+    const nameIn = h('input', {
+      type: 'text',
+      name: 'name',
+      value: dr.name != null ? dr.name : here.named ? here.name : '',
+      placeholder: here.named ? '' : here.name,
+      maxlength: '60',
+      required: true,
+    });
+    keep(nameIn, x => (dr.name = x));
+    const typeSel = h(
+      'select',
+      {
+        name: 'type',
+        onchange: e => {
+          const t = e.target.value;
+          setSiteType(here.id, t);
+          toast(
+            'Saved: ' +
+              here.name +
+              ' is a ' +
+              D.BUSINESS_TYPES[t].name.toLowerCase() +
+              '. Role names and tools follow it.',
+          );
+          A.route();
+        },
+      },
+      typeOptions(here.type),
+    );
+    form.append(
+      h('h2', null, 'The basics'),
+      h('label', { class: 'f' }, 'Location name', nameIn),
+      h('label', { class: 'f' }, 'Business type', typeSel),
+      h(
+        'p',
+        { class: 'small muted' },
+        'The business type saves as soon as you pick it. It sets the role names below and which modules start switched on. Changing it keeps your data.',
+      ),
+    );
 
     const typeDefaults = D.BUSINESS_TYPES[here.type].tiers || {};
-    form.append(h('h2',null,'What you call each role'),
-      h('p',{class:'small muted'},'Leave a box empty to use the usual name for this business type.'));
-    D.TIERS.forEach(t => form.append(h('label',{class:'f'}, 'Role '+(D.TIERS.indexOf(t)+1)+' (usual name: '+(typeDefaults[t.id]||t.name)+')',
-      h('input',{type:'text',name:'tier-'+t.id,value:here.tiers[t.id]||'',maxlength:'30',placeholder:typeDefaults[t.id]||t.name}))));
-    form.append(h('button',{class:'btn',type:'submit'},'Save setup'));
+    form.append(
+      h('h2', null, 'What you call each role'),
+      h('p', { class: 'small muted' }, 'Leave a box empty to use the usual name for this business type.'),
+    );
+    D.TIERS.forEach(t => {
+      const inp = h('input', {
+        type: 'text',
+        name: 'tier-' + t.id,
+        value: dr.tiers[t.id] != null ? dr.tiers[t.id] : here.tiers[t.id] || '',
+        maxlength: '30',
+        placeholder: typeDefaults[t.id] || t.name,
+      });
+      keep(inp, x => (dr.tiers[t.id] = x));
+      form.append(
+        h(
+          'label',
+          { class: 'f' },
+          'Role ' + (D.TIERS.indexOf(t) + 1) + ' (usual name: ' + (typeDefaults[t.id] || t.name) + ')',
+          inp,
+        ),
+      );
+    });
+    form.append(h('button', { class: 'btn', type: 'submit' }, 'Save setup'));
     form.addEventListener('submit', e => {
-      e.preventDefault(); const f = new FormData(form), tiers = {};
-      D.TIERS.forEach(t => { const val = String(f.get('tier-'+t.id)||'').trim(); if (val) tiers[t.id] = val; });
-      const changedType = f.get('type') !== here.type;
-      S().setup[here.id] = {name:String(f.get('name')).trim() || here.name, type:f.get('type'), tiers};
-      if (changedType && S().mods[here.id]) delete S().mods[here.id]; // modules follow the new type's defaults
-      A.save(); A.fillSwitchers(); toast('Setup saved'); A.route();
+      e.preventDefault();
+      const f = new FormData(form),
+        tiers = {};
+      D.TIERS.forEach(t => {
+        const val = String(f.get('tier-' + t.id) || '').trim();
+        if (val) tiers[t.id] = val;
+      });
+      const name = String(f.get('name')).trim();
+      if (!name && !here.named) return toast('Type a name for this location first.');
+      setSiteType(here.id, f.get('type'), name || here.name);
+      S().setup[here.id].tiers = tiers; // keeps quick start, register and other answers saved with it
+      A.save();
+      delete drafts[here.id];
+      toast('Setup saved');
+      A.route();
     });
     v.append(form);
 
     // Your data is yours: one file with everything this device holds for every location (a backup you control,
     // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
-    const LOCAL_ONLY = ['tier','site','kioskWho','schedWeek','tsWeek','impactRange','cover','lastExport'];
-    v.append(h('div',{class:'card grid'}, h('h2',null,'Download all your data'),
-      h('p',{class:'small muted'},'One file with your schedules, time clock, checklists, customers, special orders, vendors, receiving, cash logs, expenses, events and notes. Keep it with your backups. It is yours if you ever stop using Downtown Stube.'),
-      h('p',{class:'small muted'},'It holds staff and customer details, so store it somewhere private, like an encrypted drive or your password manager\'s file vault.'),
-      h('div',{class:'row'}, h('button',{class:'btn ghost',type:'button',onclick:()=>{
-        const out = {}; Object.keys(S()).filter(k => !LOCAL_ONLY.includes(k)).forEach(k => out[k] = S()[k]);
-        A.download('downtown-stube-data-'+A.isoDay(new Date())+'.json','application/json', JSON.stringify({app:'Downtown Stube', exported:new Date().toISOString(), by:A.me(), data:out}, null, 1));
-        S().lastExport = new Date().toISOString(); A.save(true); A.route();
-      }},'Download all data (.json)')),
-      S().lastExport ? h('p',{class:'small'},'Last downloaded on this device: '+A.fmtTime(S().lastExport)) : h('p',{class:'small'},'Not downloaded on this device yet. Once a month is a good habit.')));
+    const LOCAL_ONLY = ['tier', 'site', 'kioskWho', 'schedWeek', 'tsWeek', 'impactRange', 'cover', 'lastExport'];
+    v.append(
+      h(
+        'div',
+        { class: 'card grid' },
+        h('h2', null, 'Download all your data'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'One file with your schedules, time clock, checklists, customers, special orders, vendors, receiving, cash logs, expenses, events and notes. Keep it with your backups. It is yours if you ever stop using Downtown Stube.',
+        ),
+        h(
+          'p',
+          { class: 'small muted' },
+          "It holds staff and customer details, so store it somewhere private, like an encrypted drive or your password manager's file vault.",
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              class: 'btn ghost',
+              type: 'button',
+              onclick: () => {
+                const out = {};
+                Object.keys(S())
+                  .filter(k => !LOCAL_ONLY.includes(k))
+                  .forEach(k => (out[k] = S()[k]));
+                A.download(
+                  'downtown-stube-data-' + A.isoDay(new Date()) + '.json',
+                  'application/json',
+                  JSON.stringify(
+                    { app: 'Downtown Stube', exported: new Date().toISOString(), by: A.me(), data: out },
+                    null,
+                    1,
+                  ),
+                );
+                S().lastExport = new Date().toISOString();
+                A.save(true);
+                A.route();
+              },
+            },
+            'Download all data (.json)',
+          ),
+        ),
+        S().lastExport
+          ? h('p', { class: 'small' }, 'Last downloaded on this device: ' + A.fmtTime(S().lastExport))
+          : h('p', { class: 'small' }, 'Not downloaded on this device yet. Once a month is a good habit.'),
+      ),
+    );
 
     // Demo only. Signed in, this would replace the shop's shared records (customers, schedule, expenses) for everyone.
-    if (A.demo) v.append(h('div',{class:'card'}, h('h2',null,'Sample data'),
-      h('p',{class:'small muted'},'The demo keeps everything in this browser only. Starting over puts the made-up sample data back.'),
-      h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>{
-        const keep = {site:S().site};
-        Object.keys(S()).forEach(k => delete S()[k]); Object.assign(S(), A.fresh(), keep);
-        A.save(); A.fillSwitchers(); toast('Sample data restored'); A.route();
-      }},'Start over with sample data'))));
+    if (A.demo)
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'Sample data'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'The demo keeps everything in this browser only. Starting over puts the made-up sample data back.',
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: () => {
+                  const keep = { site: S().site };
+                  Object.keys(S()).forEach(k => delete S()[k]);
+                  Object.assign(S(), A.fresh(), keep);
+                  A.save();
+                  A.fillSwitchers();
+                  toast('Sample data restored');
+                  A.route();
+                },
+              },
+              'Start over with sample data',
+            ),
+          ),
+        ),
+      );
   }
 
-  A.ownerHooks.push(v => { const last = A.state().lastExport, days = last ? (Date.now() - new Date(last)) / 864e5 : 999;
+  A.ownerHooks.push(v => {
+    const last = A.state().lastExport,
+      days = last ? (Date.now() - new Date(last)) / 864e5 : 999;
     if (A.demo || days < 31) return;
-    v.append(h('div',{class:'card'}, h('h2',null,'Back up your data'), h('p',null, last ? 'Your last download from this device was '+Math.floor(days)+' days ago. ' : 'You haven\'t downloaded a copy of your data on this device yet. '),
-      h('a',{href:'#/setup'},'Download it under Setup'))); });
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Back up your data'),
+        h(
+          'p',
+          null,
+          last
+            ? 'Your last download from this device was ' + Math.floor(days) + ' days ago. '
+            : "You haven't downloaded a copy of your data on this device yet. ",
+        ),
+        h('a', { href: '#/setup' }, 'Download it under Setup'),
+      ),
+    );
+  });
 
-  A.register({id:'setup', name:'Setup', what:'Location name, business type and role names.', tiers:['owner'],
-    views:{setup:{t:'Setup', ic:'⚙️', render:setup}}});
+  A.register({
+    id: 'setup',
+    name: 'Setup',
+    what: 'Location name, business type and role names.',
+    tiers: ['owner'],
+    views: { setup: { t: 'Setup', ic: '⚙️', render: setup } },
+  });
 })();

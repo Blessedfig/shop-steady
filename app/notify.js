@@ -5,8 +5,10 @@
 //                         a drawer count over or short.
 //   Shift leads and up:   a new "customer wants" note.
 //   Morning summary:      once a day, the first check after 8 AM: what needs you today (the Today list).
-// It works while the app is open or in the background. Alerts when the app is fully closed need a push server
-// (Web Push keys and a Supabase function), which is a later step.
+// It works while the app is open or in the background. With the app fully closed (Dec 6): "Phone alerts with the app
+// closed" subscribes this device to Web Push (push_subs, supabase/push.sql), and the device where something happens
+// calls the push-send function (A.pushOut) for three things: a special order on the hold shelf, a step reported
+// not done, a new team post.
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast, isoDay} = A;
@@ -23,7 +25,7 @@
   const site = () => S().site;
   const WATCH = {
     reports: {who:MGR, items:() => (((S().shifts || {}).reports) || []).filter(r => r.site === site() && r.status === 'open')
-      .map(r => ({id:r.id, title:'Step not done', body:r.task+(r.by ? ' · reported by '+r.by.replace(' (sample)','') : ''), href:'#/checklists'}))},
+      .map(r => ({id:r.id, title:r.kind === 'repair' ? 'Something broke' : 'Step not done', body:r.task+(r.by ? ' · reported by '+r.by.replace(' (sample)','') : ''), href:'#/checklists'}))},
     team: {who:MGR, items:() => (((S().voice || {}).staff) || []).filter(x => x.site === site() && x.status === 'open')
       .map(x => ({id:x.id, title:'New team post', body:x.what, href:'#/teamvoice'}))},
     delivery: {who:MGR, items:() => (S().receiving || []).filter(x => x.site === site() && x.status !== 'done' && x.desk)
@@ -31,12 +33,16 @@
     drawer: {who:MGR, items:() => { const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
       const allow = st.allow == null ? 5 : st.allow;
       return st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > allow && !x.note).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(x.diff > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(x.diff))+'.', href:'#/till'})); }},
+    orders: {who:LEAD, items:() => (window.SSTrace && SSTrace.trouble && A.viewOn('trace') ? SSTrace.trouble() : [])
+      .map(x => ({id:x.id+':'+x.verdict.code, title:'A customer order needs you', body:x.what+(x.who ? ' · '+x.who : '')+'. '+x.verdict.todo, href:'#/trace'}))
+      .concat((window.SSSaleAsk && SSSaleAsk.waiting && A.viewOn('trace') ? SSSaleAsk.waiting() : []).slice(0, 3)
+        .map(x => ({id:'sale:'+x.id, title:'Was this an order?', body:A.money(x.net)+' was rung up by hand and no order matches it. Who was it for?', href:'#/trace'})))},
     wants: {who:LEAD, items:() => (((S().wants || {}).list) || []).filter(x => x.site === site() && x.status === 'new')
       .map(x => ({id:x.id, title:'A customer wants…', body:x.text+(x.name ? ' · '+x.name : ''), href:'#/wants'}))}
   };
 
   async function show(n){
-    const opts = {body:n.body, tag:n.tag || n.id, icon:'icons/icon-192.png', badge:'icons/favicon-32.png', data:{href:n.href || '#/home'}};
+    const opts = {body:n.body, tag:n.tag || n.id, icon:'icons/icon-192.png?v=lit', badge:'icons/favicon-32.png?v=lit', data:{href:n.href || '#/home'}};
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg){ await reg.showNotification(n.title, opts); return; } } catch(e){}
     try { const x = new Notification(n.title, opts); x.onclick = () => { window.focus(); location.hash = opts.data.href; x.close(); }; } catch(e){}
   }
@@ -74,13 +80,49 @@
     A.route();
   }
 
+  // ---------- alerts with the app closed (Web Push) ----------
+  const PUSH_KINDS = [['orders','Each morning: customer orders in trouble (paid and not ordered, late, nobody told them)',LEAD],['pickup','A special order is on the hold shelf',LEAD],['reports','A checklist step reported not done',MGR],['team','A new team post',MGR],['ownerq','Someone needs the owner',MGR]];
+  const pushOk = () => !A.demo && A.sb && 'serviceWorker' in navigator && 'PushManager' in window;
+  // Called where the thing happens. Fire and forget: an alert that can't go out never blocks the work.
+  A.pushOut = (kind, title, body, href, to) => { if (!A.demo && A.sb) A.sb.functions.invoke('push-send', {body:{action:'send', kind, title, body, href, to}}).catch(() => {}); };
+  const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+  const enc = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  async function pushSub(){ const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+  async function pushOn(kinds){
+    if (!pushOk()) return toast('Sign in on this device first. On iPhone or iPad, add the app to the Home Screen first.');
+    const r = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (r !== 'granted') return toast('Alerts are blocked for this app. Allow notifications in the device settings, then try again.');
+    try {
+      const {data, error} = await A.sb.functions.invoke('push-send', {body:{action:'key'}}); if (error || !data || !data.key) throw error || new Error('no key');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64(data.key)});
+      const row = {endpoint:sub.endpoint, p256dh:enc(sub.getKey('p256dh')), auth:enc(sub.getKey('auth')), kinds, device:(navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'this device'};
+      const {error:e2} = await A.sb.from('push_subs').upsert(row, {onConflict:'endpoint'}); if (e2) throw e2;
+      put(KEY, Object.assign(prefs(), {push:kinds})); toast('Phone alerts are on, even with the app closed.'); A.route();
+    } catch(e){ console.error(e); toast('Could not turn on phone alerts yet. The store\'s setup may not be finished (Settings > Finish setup).'); }
+  }
+  async function pushOff(){
+    try { const sub = await pushSub(); if (sub){ await A.sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); } } catch(e){ console.error(e); }
+    put(KEY, Object.assign(prefs(), {push:null})); toast('Phone alerts off on this device'); A.route();
+  }
+  function pushCard(lv){
+    const mine = PUSH_KINDS.filter(([, , who]) => who.includes(lv)); if (!mine.length) return null;
+    const p = prefs(), on = !!(p.push && p.push.length), pick = new Set(on ? p.push : mine.map(([k]) => k));
+    const boxes = mine.map(([k, t]) => h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:pick.has(k),onchange:e => { e.target.checked ? pick.add(k) : pick.delete(k); if (on) pushOn([...pick]); }}), t));
+    return h('div',{class:'card'}, h('h2',null, on ? 'Phone alerts are on, even with the app closed' : 'Phone alerts with the app closed'),
+      h('p',{class:'small muted'}, 'For the few things that can\'t wait. Only you choose them, for this device only.'), ...boxes,
+      h('div',{class:'row'}, on ? h('button',{class:'btn quiet',type:'button',onclick:pushOff},'Turn phone alerts off')
+        : h('button',{class:'btn',type:'button',disabled:!pushOk(),onclick:() => pushOn([...pick])},'🔔 Turn on phone alerts')),
+      pushOk() ? null : h('p',{class:'small muted'}, A.demo ? 'Not in the demo: these need a signed-in login.' : 'This browser can\'t get alerts with the app closed. On iPhone or iPad, add the app to the Home Screen first (Share > Add to Home Screen).'));
+  }
+
   function view(v){
     v.append(head('This device', 'Alerts', 'Get a notification on this device when something new needs you, and a short summary each morning.'));
     const p = prefs(), lv = level();
     if (!LEAD.includes(lv)){ v.append(h('div',{class:'card'}, h('p',null,'Alerts are for shift leads, managers and the owner. Front desk counts show on the Home buttons.'))); return; }
     const on = p.on && supported() && Notification.permission === 'granted';
     const what = [MGR.includes(lv) ? 'A checklist step reported not done' : null, MGR.includes(lv) ? 'A new team post' : null,
-      MGR.includes(lv) ? 'A delivery the front desk checked in' : null, MGR.includes(lv) ? 'A cash drawer over or short' : null, 'A new "customer wants" note'].filter(Boolean);
+      MGR.includes(lv) ? 'A delivery the front desk checked in' : null, MGR.includes(lv) ? 'A cash drawer over or short' : null, 'A customer order in trouble: paid and not ordered, late, or nobody told them', 'A new "customer wants" note'].filter(Boolean);
     v.append(h('div',{class:'card'}, h('h2',null, on ? 'Alerts are on for this device' : 'Alerts are off for this device'),
       h('p',{class:'small muted'},'You get one when:'), h('ul',null, what.map(t => h('li',null,t))),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:p.morning !== false,onchange:e=>{ put(KEY, Object.assign(prefs(), {morning:e.target.checked})); toast(e.target.checked ? 'Morning summary on' : 'Morning summary off'); }}),
@@ -88,7 +130,8 @@
       h('div',{class:'row'}, on ? h('button',{class:'btn quiet',type:'button',onclick:()=>{ put(KEY, Object.assign(prefs(), {on:false})); toast('Alerts off on this device'); A.route(); }},'Turn alerts off')
         : h('button',{class:'btn',type:'button',onclick:turnOn},'🔔 Turn on alerts'),
         on ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>show({id:'test', title:'Test alert', body:'This is how alerts look on this device.', href:'#/alerts'})},'Send a test') : null),
-      h('p',{class:'small muted'},'Alerts come while the app is open or in the background. On iPhone and iPad, add the app to the Home Screen first (Share > Add to Home Screen). Nothing leaves the store\'s own data.')));
+      h('p',{class:'small muted'},'These come while the app is open or in the background. On iPhone and iPad, add the app to the Home Screen first (Share > Add to Home Screen). Nothing leaves the store\'s own data.')));
+    const pc = pushCard(lv); if (pc) v.append(pc);
   }
 
   A.register({id:'alerts', name:'Alerts', what:'Notifications on each person\'s own device when something new needs them, and a morning summary.', tiers:['lead','manager','owner'],
