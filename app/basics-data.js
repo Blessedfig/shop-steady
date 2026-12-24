@@ -268,7 +268,7 @@
     short:['A disaster plan answers three questions: how do we keep people safe, how do we prove what we lost, and how do we keep the business running while closed.',
       'The cheapest protection is records stored somewhere other than the store: a video of the shelves, your policy, your data backups and your key contacts.'],
     steps:['Walk the store with your phone and record a video of every shelf, fixture and the back room. Redo it every year before the holidays.',
-      {t:'Make sure the app\'s data is backed up off-site.', href:'#/records'},
+      {t:'Keep a copy of the app\'s data outside the store: download it under Settings > Setup (once a month is a good habit).', href:'#/setup'},
       'Write down who to call: insurance agent and claim number, landlord, utilities, alarm company, bank, key vendors. Keep a copy at home.',
       'Show every staff member the exits, the fire extinguisher and the power and water shut-offs.',
       'Use strong passwords and two-step sign-in on email, Shopify and the bank.'],

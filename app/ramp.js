@@ -210,7 +210,9 @@
     // 2. The checklist the time of day calls for.
     const hrs = A.handbook && A.handbook.todayHours(), now = new Date(), m = now.getHours()*60 + now.getMinutes();
     if (A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
-      if (part){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', href:'#/checklists'}; } }
+      // Wave 3 (zv275): a new clerk with no shift at 4 PM was told to close the store. Below manager, the closing card is
+      // for whoever closes today (shifts.js); the list stays one tap away on Checklists.
+      if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', href:'#/checklists'}; } }
     // 3. What needs you (managers and up).
     if (!A.simple() && window.SSAreas){ const n = SSAreas.needsList(); if (n.length) return {kind:'need', kicker:'Needs you', t:n[0].t, href:n[0].href, more:n.length - 1}; }
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.
@@ -223,6 +225,27 @@
     // 4. Today's part of the weekly rhythm.
     const r = rhythmToday(); if (r.length) return {kind:'rhythm', kicker:'Today\'s job', t:r[0].t, href:r[0].href || '', rhythm:r[0], more:r.length - 1};
     return {kind:'clear', kicker:'All caught up', t:'Nothing waiting right now.', why:'Help a customer, face a shelf, or read how this store runs.', href:'#/handbook'};
+  }
+  // ---------- "Your first week" (wave 3, zv275; council r121: short, dismissible) ----------
+  // A clerk new to the store (no Cash handling or Front desk basics yet, or a first clock-in this week) gets three
+  // numbered steps at the top of Home: the two courses and who to ask. A first-days plan already does this job.
+  const FW = () => 'ss-firstweek-hide:'+A.me();
+  function firstWeek(){
+    if (S().tier !== 'staff') return null;
+    try { if (localStorage.getItem(FW())) return null; } catch(e){}
+    const p = myPlan(); if (p && !status(p).finished) return null;
+    const me = A.me(), c = {who:me}, cash = cashOk(c), fd = trained('frontdesk')(c), site = S().site;
+    const ins = (((S().shifts || {}).punches || {})[site] || []).filter(x => window.SSShifts && first(SSShifts.whoOf(site, x)) === first(me)).map(x => x.in).sort();
+    const recent = ins.length && Date.now() - new Date(ins[0]) < 7 * 864e5;
+    if (cash && fd && !recent) return null;
+    const team = (((S().shifts || {}).team || {})[site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
+    const boss = ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => nm(x).toLowerCase() === x.tier ? 'the '+x.tier : nm(x)+' ('+x.tier+')');
+    const on = k => A.VIEWS[k] && A.viewOn(k);
+    const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
+    return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),
+      h('ol',null, step(cash, 'Cash handling course', '#/cashtrain', 5), step(fd, 'Front desk basics', '#/course/frontdesk', 5),
+        h('li',null, 'Who to ask: '+(boss.length ? boss.join(' or ') : 'the owner')+'. ', on('needowner') ? h('a',{href:'#/needowner'},'I need the owner ›') : null)),
+      h('button',{class:'linkbtn small',type:'button',onclick:() => { try { localStorage.setItem(FW(), new Date().toISOString()); } catch(e){} toast('Hidden. Training is under More on Home.'); A.route(); }},'Hide this'));
   }
   function card(){
     let x; try { x = nextUp(); } catch(e){ console.error(e); return null; }
@@ -375,12 +398,12 @@
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
     quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Everything coming up, on Today and in one list.',
-    team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.',
+    team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.', payperiod:'Check each person\'s hours, fixes and days off for the pay period, then download one file for payroll.',
     logins:'Who can sign in, and at what level.', access:'Every account, key and code, who can get in, and where each one is kept. Never the password itself. Someone leaving? Make their checklist here.', setup:'The store\'s name, type and role names, and a download of all your data.',
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
     taxlog:'Log mileage, receipts and write-offs as they happen.', vendorsetup:'Open a new vendor account, step by step.', catalogs:'Load vendor title lists so Title search covers them.',
-    schedule:'Your shifts and hours. Managers and the owner tap a day to change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
+    schedule:'Your shifts and hours. No shifts? Ask the owner or a manager. Managers tap a day to change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
     week:'Last week\'s sales, costs and what was left over.', hr:'One file per person. Medical papers stay out of the app.',
     ask:'Ask anything about the store or the app. It answers from the store\'s own records.', alerts:'Get a notice on this device when something needs you.'
   });
@@ -511,6 +534,6 @@
   A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
 
   A.helpLevel = mode; A.setHelpLevel = setMode; // guides.js reads this: full steps (new) or a short checklist (expert)
-  window.SSRamp = {fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
+  window.SSRamp = {firstWeek, fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
   A.register({id:'handover', views:{ramp:{t:'First days', ic:'🧭', render:rampView, area:'home', group:'Start here'}}});
 })();
