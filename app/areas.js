@@ -41,6 +41,8 @@
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
     settings: {'This store':['golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','scanner'], 'About this app':['credits']}
   };
+  // Screens that live in another area but get a second tile here. Wave 5 (zv292, zv294): owners look in Settings for Store rules.
+  const ALSO = {settings:{'This store':['rules']}};
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
@@ -65,6 +67,7 @@
       .filter(k => k !== 'modules' || isOwner())
       .filter(k => k !== 'posguide' || !A.tileGate || !A.tileGate.posguide || A.tileGate.posguide()) // wave 4: not for a Square store
       .sort((a,b) => order(a) - order(b)).forEach(k => (out[groupOf(k)] = out[groupOf(k)] || []).push(k));
+    for (const g in ALSO[area] || {}) ALSO[area][g].forEach(k => { if (VIEWS[k] && A.listed(k) && !(out[g] = out[g] || []).includes(k)) out[g].push(k); });
     for (const g in out) if (!out[g].length) delete out[g];
     return out;
   }

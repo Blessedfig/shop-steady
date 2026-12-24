@@ -1044,6 +1044,8 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* wave 5 (zv289): label.f's display beat [hidden], so I need the owner always showed the start-time field */
+.startfix[hidden]{display:none}
 /* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
 .bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
 .bas-more>summary{list-style:none;cursor:pointer;margin:.25rem 0;display:inline-flex}

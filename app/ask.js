@@ -58,7 +58,7 @@
       [/\bgift[- ]?(wrap\w*|receipt)|\bwrap (it|this|them|a gift)\b/i, 'giftwrap'],
       [/\b(film|filming|video|tiktok|youtube|vlog|photo ?shoot|take (photos|pictures))\b/i, 'filming'],
       [/\b(raffle|sponsor\w*|fundraiser|silent auction)\b|\bdonat\w*\b(?!.*\bbooks?\b)/i, 'donation'],
-    ].map(([re, id]) => ({ re, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
+    ].map(([re, id]) => ({ re, sit: id, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
     ...[
       [
         /\b(lost|missing|can'?t find)\b.*\b(child|kid|son|daughter|boy|girl|toddler)\b|\b(child|kid)\b.*\b(lost|missing)\b/i,
@@ -87,6 +87,7 @@
       ],
     ].map(([re, id]) => ({
       re,
+      sit: id,
       href: '#/away/' + id,
       t: 'Need a decision?',
       say: () => ruleSay(id),
@@ -240,8 +241,9 @@
     /\b(?:can|may|could|is it ok(?:ay)?|are (?:we|they) allowed to|should (?:we|i))\b[^?.!]{0,50}?\b(?:leave|put up|post|hang|bring|eat|drink|smoke|vape|film|record|park|borrow|lend|advertise|sell (?:their|his|her|my)|trade|donate|plug|sleep|nurse|sit)(?:s|ing)?\b|\bdo (?:we|you|they) (?:buy|trade|sell|carry|allow|let|do consign|consign|take donations)\b|\b(?:are|is) (?:customers?|people|kids|they|someone|anyone) allowed to\b|\b(?:what'?s|what is) (?:our|the|the store'?s) (?:policy|rule)\b|\bpolicy (?:on|about|for)\b/i;
   const howto = q => {
     const l = word(q) || HOWTO.find(x => x.re.test(q));
-    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe
-    return l && POLICY.test(q) && !/^#\/away\//.test(l.href || '') ? Object.assign({}, l, { maybe: true }) : l;
+    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe.
+    // Wave 5: the refund answer is not a rule about the asked thing ("do we buy used comics… store credit?").
+    return l && POLICY.test(q) && !l.sit ? Object.assign({}, l, { maybe: true }) : l;
   };
   // Wave 4 (zv282, council r122): "how do I do a return" got the rule (can I?) before the steps (how do I?). A "how"
   // question about a register job links Guide me in Shopify POS first and the owner's rule second.
