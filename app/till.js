@@ -232,7 +232,8 @@
       .split(' ')[0]
       .toLowerCase();
   const trained = n =>
-    !!T() && (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
+    !!T() &&
+    (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
   // Wave 3 (#22): the owner marks the team name as trained; on your own login, your team name counts too.
   const trainedNow = n =>
@@ -1946,7 +1947,9 @@
       .sort((a, b) => a.at.localeCompare(b.at))
       .slice(-1)[0];
     const since = lastCount ? lastCount.at : '';
-    const inSince = drops.filter(d => d.at > since).reduce((a, d) => a + (sf.checked[d.id] ? sf.checked[d.id].amt : d.amt), 0), // what was really in the envelope
+    const inSince = drops
+        .filter(d => d.at > since)
+        .reduce((a, d) => a + (sf.checked[d.id] ? sf.checked[d.id].amt : d.amt), 0), // what was really in the envelope
       outSince = sf.log
         .filter(e => e.at > since && (e.k === 'deposit' || e.k === 'out'))
         .reduce((a, e) => a + e.amt, 0);

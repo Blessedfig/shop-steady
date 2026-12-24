@@ -240,7 +240,7 @@ const window = {};
       ' in and waiting for you at the counter. ' +
       (due
         ? 'The balance is ' + usd(due / 100) + ' plus tax. '
-        : here.every(o => cents(o.paid))
+        : here.every(o => cents(o.paid) && cents(o.price))
           ? 'Already paid for. '
           : '') +
       (coming.length ? 'Still on the way: ' + list(coming.map(what)) + '. ' : '') +
@@ -603,7 +603,9 @@ const window = {};
   }
 
   function cantForm(o) {
-    const back = checkCharge([o.paid || 0], taxPct(), 0).due,
+    // Deposits are rung with tax off (Ring up a sale), so only a fully paid order gets its tax back.
+    const full = +o.price > 0 && +o.paid >= +o.price,
+      back = checkCharge([o.paid || 0], full ? taxPct() : 0, 0).due,
       stop = (say, owe) =>
         change([o], say, x => {
           setStatus(x, 'Not coming');
@@ -632,7 +634,15 @@ const window = {};
             )
           : btn('Stop the order', () => stop('Order stopped')),
       ),
-      back > 0 ? h('p', { class: 'small muted' }, money(o.paid) + ' paid plus ' + taxPct() + '% tax.') : null,
+      back > 0
+        ? h(
+            'p',
+            { class: 'small muted' },
+            full
+              ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.'
+              : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).',
+          )
+        : null,
     );
   }
 
@@ -1532,6 +1542,14 @@ const window = {};
     const full = (+x.price || 0) * (+x.qty || 1);
     return (x.paidFull ? full : +x.deposit || full) || full;
   }
+  // A request closed with money taken on it: the money is owed back, and stays red on Where is it until it is given
+  // (stress test, Dec 24: "Can't get it" made a $5 deposit disappear).
+  function closeWant(x, status, why) {
+    x.status = status;
+    const paid = wantPaid(x);
+    if (paid > 0 && !x.owe)
+      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+  }
   function fromWants(wants) {
     return (wants || []).map(x => ({
       kind: 'want',
@@ -1545,6 +1563,7 @@ const window = {};
       ven: (x.pick && x.pick.t) || '',
       ref: x.ref || '',
       paid: wantPaid(x),
+      owe: x.owe || null,
       price: (+x.price || 0) * (+x.qty || 1),
       sale: x.sale || '',
       group: x.group || '',
@@ -2061,6 +2080,26 @@ const window = {};
           : null,
         trackLink(it.row),
       ),
+      it.kind === 'want' && it.owe && !it.owe.doneAt
+        ? h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                it.rec.owe = Object.assign({}, it.rec.owe, { doneAt: isoDay(new Date()), by: A.me() });
+                A.save();
+                A.route();
+                A.undoToast(money(it.rec.owe.amt) + ' refund marked as given', () => {
+                  delete it.rec.owe.doneAt;
+                  A.save();
+                  A.route();
+                });
+              },
+            },
+            'Refund given',
+          )
+        : null,
       W.SSCustomerOrder && W.SSCustomerOrder.actions ? W.SSCustomerOrder.actions(it) : null,
     );
   }
@@ -2479,6 +2518,7 @@ const window = {};
   const trouble = () => waiting(all()).filter(x => x.verdict.level === 'red');
   W.SSTrace.open = () => waiting(all());
   W.SSTrace.card = itemCard;
+  A.closeWant = closeWant; // jot.js, wantbook.js: a request stopped with money on it
   W.SSTrace.trouble = trouble; // notify.js: an alert on this device
   if (W.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
