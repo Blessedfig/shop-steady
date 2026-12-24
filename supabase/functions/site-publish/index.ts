@@ -67,6 +67,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: role } = await asUser.rpc("my_role");
+  if (!role) return json({ error: "no-site" }, 403); // left the team: a social team row left behind doesn't count
   const { data: team } = await admin.from("social_team").select("active, can_site").eq("site", p.site).eq("email", email).maybeSingle();
   if (!allowed(role, team)) return json({ error: "no-site" }, 403);
   const { data: cfg } = await admin.from("site_settings").select("repo, branch, token").eq("site", p.site).maybeSingle();
@@ -77,6 +78,6 @@ Deno.serve(async (req) => {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
   const next = merge(cur.json, p.edits, today);
   if ("error" in next) return json({ ok: false, error: next.error });
-  const r = await save(fetch, cfg, cur.sha, next, email);
+  const r = await save(fetch, cfg, cur.sha, next);
   return json(r);
 });

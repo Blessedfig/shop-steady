@@ -35,10 +35,10 @@ export async function load(fetch, cfg) {
   if (j.error) return { error: j.error };
   try { return { sha: j.sha, json: JSON.parse(unb64(j.content)) }; } catch { return { error: 'site.json is not valid JSON' }; }
 }
-// Save it (one commit). Returns {ok, url} or {ok:false, error}.
-export async function save(fetch, cfg, sha, json, who) {
+// Save it (one commit). The message names nobody: the website's repository, and its history, can be public. Returns {ok, url} or {ok:false, error}.
+export async function save(fetch, cfg, sha, json) {
   const h = { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
-  const body = { message: 'Home page settings from the store app (' + String(who || 'owner').slice(0, 60) + ')', content: b64(JSON.stringify(json, null, 2) + '\n'), sha, branch: cfg.branch };
+  const body = { message: 'Home page settings from the store app', content: b64(JSON.stringify(json, null, 2) + '\n'), sha, branch: cfg.branch };
   const j = await read(await fetch(`${GITHUB}/repos/${cfg.repo}/contents/site.json`, { method: 'PUT', headers: h, body: JSON.stringify(body) }));
   return j.error ? { ok: false, error: j.error } : { ok: true, url: (j.commit && j.commit.html_url) || '' };
 }
@@ -47,8 +47,9 @@ export function check(b) {
   if (!/^[a-z0-9_-]{1,30}$/.test(String(b && b.site || ''))) return { error: 'bad-site' };
   return { site: b.site, edits: { order: b.order, hidden: b.hidden, notice: b.notice } };
 }
-// Who may publish: the owner, or someone on the store's social team with "may change the website".
-export const allowed = (role, teamRow) => role === 'owner' || !!(teamRow && teamRow.active && teamRow.can_site);
+// Who may publish: the owner, or someone on the store's social team with "may change the website". role is empty for
+// someone who no longer works here, and then the social team row doesn't count.
+export const allowed = (role, teamRow) => !!role && (role === 'owner' || !!(teamRow && teamRow.active && teamRow.can_site));
 
 // ---------- "Is it up?" look (council r113, Dec 21) ----------
 // The app's content policy only lets the page talk to itself and the database, so every check of an outside site
