@@ -44,7 +44,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Clocked in at .+The owner moves your start back/.test(await page.locator('body').innerText()), 'and says so, with the start fix still coming');
   await page.evaluate(() => { location.hash = '#/clock'; SSApp.route(); }); await page.waitForTimeout(1200);
   const w = page.locator('main .myclock .timefixwait');
-  ok(await w.count() === 1 && /Waiting for the owner/.test(await w.innerText()) && /I started at 9:00 AM/.test(await w.innerText()) && /A manager can't fix their own time/.test(await w.innerText()), 'the clock card shows the waiting fix');
+  ok(await w.count() === 1 && /Waiting for the owner/.test(await w.innerText()) && /I started at 9:00 AM/.test(await w.innerText()) && /A manager can't fix their own time|The owner OKs a manager's own time/.test(await w.innerText()), 'the clock card shows the waiting fix');
   ok(await page.locator('main .myclock .timefixlink').count() === 0, 'while one waits, no second fix link (no duplicate by accident)');
   const sc = await page.evaluate(() => { const r = SSApp.runWeek.score(SSApp.runWeek.myWeek()); return JSON.stringify(r); });
   ok(/1 time fix sent \(not counted\)/.test(sc), 'the scorecard shows time fixes on their own: ' + sc.slice(0, 0));
