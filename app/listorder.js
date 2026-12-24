@@ -2129,7 +2129,7 @@
   }
   function custFor(x) {
     const list = customers();
-    let c = list.find(y => norm(y.n) === norm(x.cust));
+    let c = A.custMatch(list, x.cust, x.contact);
     if (!c && A.peopleData) {
       c = {
         id: uid(),
@@ -2139,7 +2139,7 @@
         bday: '',
         likes: '',
         consent: false,
-        notes: '',
+        notes: A.custTwinNote(list, x.cust),
         orders: [],
         since: today(),
       };
@@ -2690,7 +2690,7 @@
       if (!rows.length) return toast('No books found in that sheet');
       const have = new Set(
         Q()
-          .filter(x => !x.gone)
+          .filter(x => !x.gone && !x.placed) // already ordered is not "already here": a new sheet may want it again
           .map(x => (x.isbn || x.title) + '|' + (x.forWho || '') + '|' + (x.src || '')),
       );
       let n = 0;

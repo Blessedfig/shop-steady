@@ -14,7 +14,7 @@
 
   // ---------- what the app can see ----------
   // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla" (bot playtest Dec 10). Match the first name too.
-  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && A.samePerson(k, who)));
   const trained = id => c => byName(((S().training || {}).done || {})[id], c.who);
   const cashOk = c => byName((S().till || {}).trained, c.who);
   // Done when a whole opening (or closing) list was ticked on one day, not one step (round 3: counting the drawer in
@@ -157,7 +157,7 @@
   const first = s => String(s || '').toLowerCase().split(/[ @]/)[0];
   // The plan for the person using the app: their name, or (demo, or a shared tablet with no name) the level being viewed.
   function myPlan(){ const list = plans().filter(p => !p.closed); if (!list.length) return null;
-    const me = first(A.me()); const byName = list.find(p => first(p.who) === me); if (byName) return byName;
+    const byName = list.find(p => A.samePerson(p.who, A.me())); if (byName) return byName;
     if (!A.myRole || A.demo) return list.find(p => p.tier === S().tier) || null;
     return null; }
   // A view this person can open (unlisted screens like #/course/x count when the module is on).
@@ -235,7 +235,7 @@
     try { if (localStorage.getItem(FW())) return null; } catch(e){}
     const p = myPlan(); if (p && !status(p).finished) return null;
     const me = A.me(), c = {who:me}, cash = cashOk(c), fd = trained('frontdesk')(c), site = S().site;
-    const ins = (((S().shifts || {}).punches || {})[site] || []).filter(x => window.SSShifts && first(SSShifts.whoOf(site, x)) === first(me)).map(x => x.in).sort();
+    const ins = (((S().shifts || {}).punches || {})[site] || []).filter(x => window.SSShifts && A.samePerson(SSShifts.whoOf(site, x), me)).map(x => x.in).sort();
     const recent = ins.length && Date.now() - new Date(ins[0]) < 7 * 864e5;
     if (cash && fd && !recent) return null;
     const team = (((S().shifts || {}).team || {})[site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
@@ -370,18 +370,22 @@
   // The key is the team id when the login is linked, else a short fingerprint of the email (never the email itself:
   // this area is shared with every staff phone).
   const fp = t => { let x = 5381; for (const c of t) x = (x * 33 + c.charCodeAt(0)) >>> 0; return 'e' + x.toString(36); };
-  const whoKey = () => { const tapped = A.whoNow();
-    if (tapped) return tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase();
-    if (!A.demo && A.myPay && A.myPay.id) return 'p' + A.myPay.id;
-    if (!A.demo && A.myEmail) return fp(String(A.myEmail).trim().toLowerCase());
-    return String(A.me() || '').trim().toLowerCase(); };
+  // Wave 8 (zv317, zv318): a sign-in has two keys (its email, and its team id once linked; the team id also loads a
+  // moment later). A choice saved under one was "not chosen yet" under the other, so a second device asked again.
+  // It is read under any of them and saved under all of them.
+  const whoKeys = () => { const tapped = A.whoNow();
+    if (tapped) return [tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase()];
+    const out = [];
+    if (!A.demo && A.myPay && A.myPay.id) out.push('p' + A.myPay.id);
+    if (!A.demo && A.myEmail) out.push(fp(String(A.myEmail).trim().toLowerCase()));
+    return out.length ? out : [String(A.me() || '').trim().toLowerCase()]; };
   const modes = () => { const s = S(); s.ramp = s.ramp || {}; return (s.ramp.modes = s.ramp.modes || {}); };
-  const myMode = () => { const k = whoKey(), m = k && ((S().ramp || {}).modes || {})[k]; return m && m.m || null; };
+  const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); return k ? all[k].m : null; };
   const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
   const chosen = () => !!(myMode() || myPlan() || localMode());
   function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
-  function setMode(m){ const p = myPlan(); if (p) p.mode = m; const k = whoKey(); if (k) modes()[k] = {m, at:new Date().toISOString()}; A.save();
+  function setMode(m){ const p = myPlan(); if (p) p.mode = m; const at = new Date().toISOString(); whoKeys().forEach(k => { if (k) modes()[k] = {m, at}; }); A.save();
     if (!shared()) try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
   // One line per screen: what it is for and the first thing to do. "?" shows it; guided mode shows it once by itself.
   const HELP = Object.assign({}, ...Object.entries(TIPS).map(([k, v]) => ({[k.slice(2)]:v})), {

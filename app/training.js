@@ -26,8 +26,8 @@
   const BUILT = [
     {id:'frontdesk', ic:'🛎️', t:'Front desk basics', for:'staff', min:5, lessons:[
       ['Greet everyone', 'Say hello to each person within a few seconds of them coming in, even if you are busy. Eye contact and a smile are enough while you finish what you are doing.', "Someone who has been noticed is easier to help, kinder to you, and far less likely to slip something into a bag. Two seconds of hello makes the rest of your shift calmer.", "Regulars come back to the store where someone looked up. A hello is also the cheapest theft deterrent there is."],
-      ['Customer pickup', 'Open Customer pickup, type part of their name or phone number and you will see what is waiting. Hand it over, ring it up on the register, then tap Picked up.', "Tapping Picked up means nobody calls them tomorrow asking if they still want it, and nobody asks you where the book went.", "Paid-for orders leave the hold shelf, and the pickup list stays true."],
-      ['Check in a delivery', 'Open Check in a delivery, pick the shipment that matches the packing slip and scan each item. Tap + damaged for anything bent, torn or wet and set it aside. Tap Done checking in when the box is empty.', "The box only gets checked once. Whatever you catch now, the vendor credits. Whatever you miss turns into someone hunting for a book that never came.", "Vendors only credit shortages and damage reported soon after delivery. This step is real money."],
+      ['Customer pickup', 'Open Customer pickup, type part of their name or phone number and you will see what is waiting. Hand it over, ring it up on the register, then tap Picked up.', "Tapping Picked up means nobody calls them tomorrow asking if they still want it, and nobody asks you where their order went.", "Paid-for orders leave the hold shelf, and the pickup list stays true."],
+      ['Check in a delivery', 'Open Check in a delivery, pick the shipment that matches the packing slip and scan each item. Tap + damaged for anything bent, torn or wet and set it aside. Tap Done checking in when the box is empty.', "The box only gets checked once. Whatever you catch now, the vendor credits. Whatever you miss turns into someone hunting for something that never came.", "Vendors only credit shortages and damage reported soon after delivery. This step is real money."],
       ['We\'re out of…', 'When something runs out or runs low, scan it or type it in We\'re out of… and tap Out or Running low. Tick "A customer asked" if someone wanted it. The manager sees the list.', "Five seconds now means next time a customer asks, you get to say \"it's right here\" instead of apologizing.", "Empty shelves are sales nobody sees you lose. This list is how they get seen."],
       ['When you are not sure', 'Use Ask a question in the app, or ask the shift lead. It is always fine to tell a customer "Let me find out for you."', "Nobody expects you to know everything in your first weeks. A wrong guess is what gets you in trouble; \"let me find out\" never does.", "One wrong promise costs more than one minute of a customer waiting."]],
       quiz:[
@@ -106,7 +106,10 @@
     return [CASH, ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
   const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
-  const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : c.id === 'cash' ? (S().till && S().till.trained && S().till.trained[n]) : (TR().done[c.id] || {})[n];
+  // A pass is saved under the name used that day: the login ("Kayla Berg") on a phone, the team name ("Kayla") on the
+  // tablet. A pass on someone's own phone never showed for the manager (stress test, Dec 24), so both count as theirs.
+  const passIn = (o, n) => { if (!o) return null; if (o[n]) return o[n]; const k = Object.keys(o).find(x => o[x] && A.samePerson(x, n)); return k ? o[k] : null; };
+  const passed = (c, n) => c.id === 'knowhow' ? (d => d.total && d.passed === d.total)(A.knowDone(n)) : passIn(c.id === 'cash' ? S().till && S().till.trained : TR().done[c.id], n);
 
   // ---------- the why behind each step ----------
   // Each course's evidence theme in why-data.js (the deep layer: reasoning, research, sources).

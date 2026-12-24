@@ -3098,7 +3098,8 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'declined';
+                  A.closeWant(x, 'declined', 'they changed their mind');
+                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.why = x.why || 'other';
                   x.doneBy = A.me();
                   x.doneAt = today();
@@ -3114,7 +3115,8 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'skip';
+                  A.closeWant(x, 'skip', 'we did not order it');
+                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.doneBy = A.me();
                   x.doneAt = today();
                   A.save();

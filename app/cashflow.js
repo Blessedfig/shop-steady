@@ -100,11 +100,11 @@
       mins = 0;
     const noRate = [];
     Object.entries(sh.weekHours(S().site, wk)).forEach(([n, m]) => {
-      const p = team.find(q => q.n === n);
+      const p = team.find(q => sh.keyOf(q) === n);
       if (!m || (p && p.tier === 'owner')) return;
       const rate = (p && pay[p.id] && +pay[p.id].rate) || (p && +p.rate) || 0;
       mins += m;
-      if (!rate) return noRate.push(n);
+      if (!rate) return noRate.push(p ? p.n : n);
       sum += sh.payFor ? sh.payFor(rate, m).pay : (rate * m) / 60;
     });
     return { amt: Math.round(sum * 1.11), hrs: Math.round(mins / 6) / 10, noRate };

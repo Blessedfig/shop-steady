@@ -1925,7 +1925,7 @@
     }
     const list = (P.customers[S().site] = P.customers[S().site] || []);
     const nm = (x.name || 'Walk-in (no name)').trim();
-    let c = list.find(y => y.n.toLowerCase() === nm.toLowerCase());
+    let c = A.custMatch(list, nm, x.contact);
     if (!c) {
       c = {
         id: uid(),
@@ -1935,7 +1935,7 @@
         bday: '',
         likes: '',
         consent: false,
-        notes: 'Added from a quick note',
+        notes: ['Added from a quick note', A.custTwinNote(list, nm)].filter(Boolean).join('. '),
         orders: [],
         since: isoDay(new Date()),
       };
@@ -2244,7 +2244,8 @@
             act(
               "Can't get it",
               () => {
-                x.status = 'skip';
+                A.closeWant(x, 'skip', 'we could not get it');
+                if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                 x.doneBy = A.me();
                 x.doneAt = isoDay(new Date());
                 A.save();

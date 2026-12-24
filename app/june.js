@@ -81,6 +81,7 @@
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
+    { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.

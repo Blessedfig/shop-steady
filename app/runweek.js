@@ -22,7 +22,7 @@
 
   // ---------- what the app can see ----------
   // Training and the till save the full name ("Kayla Berg"); a plan may say "Kayla". Match on the first name too.
-  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && first(k) === first(who)));
+  const byName = (o, who) => !!o && (!!o[who] || Object.keys(o).some(k => o[k] && A.samePerson(k, who)));
   const trained = id => c => byName((((S().training || {}).done || {})[id]), c.who);
   const cashOk = c => byName(((S().till || {}).trained), c.who);
   // A whole list ticked on one day (same rule as ramp.js).
@@ -33,18 +33,18 @@
   };
   // A drawer counted in and out by this person (it used to tick when the screen was only opened).
   const drawerDone = c => {
-    const f = x => String(x || '').split(' ')[0].toLowerCase(), t = (S().till && S().till.sites && S().till.sites[S().site]) || {};
-    return (t.sessions || []).some(x => x.closeAt && f(x.who) === f(c.plan.who));
+    const t = (S().till && S().till.sites && S().till.sites[S().site]) || {};
+    return (t.sessions || []).some(x => x.closeAt && A.samePerson(x.who, c.plan.who));
   };
   // Round 25 (zv133, council r44): "Take an order" ticked when the screen was opened, with the order still unfinished.
   // Now it ticks once this person saved a customer order (from the order form or the Today box, with a date or deposit).
   const okc = c => /@/.test(c || '') || String(c || '').replace(/\D/g, '').length >= 7;
-  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact))));
+  const orderSaved = c => ((S().wants || {}).list || []).some(x => x.site === S().site && A.samePerson(x.by, c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold && (x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact))));
   // Round 41 (6 bots, council r86): a counter request with the title, name and a real phone or email is taking an order too.
   // Round 47 (zv222, zv219; council r99): the tick said nothing about what ticked it, so a quick request read as a full
   // order, and a tick that went away gave no reason. The job now says which request ticked it, how many full orders
   // (needed-by date and deposit) count toward the Day 4 check, and why it is not ticked.
-  const mineW = c => ((S().wants || {}).list || []).filter(x => x.site === S().site && first(x.by) === first(c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold);
+  const mineW = c => ((S().wants || {}).list || []).filter(x => x.site === S().site && A.samePerson(x.by, c.who) && x.status !== 'declined' && x.status !== 'removed' && !x.hold);
   const isOrd = x => x.via === 'order request' || +x.paid > 0 || !!x.needBy || (x.text && x.name && okc(x.contact));
   // Round 51 (zv235, zv238; council r107): the line named the first request that ticked (not the full one) and always said
   // the date and deposit were missing. It now names a full order first, says what the named request has, and only what's missing.
@@ -162,7 +162,7 @@
   function drawerStats(p) {
     const t = S().till; if (!t || !t.sites) return null;
     const st = t.sites[S().site] || {}, allow = st.allow == null ? 5 : st.allow;
-    const mine = (st.sessions || []).filter(x => x.closeAt && first(x.who) === first(p.who) && x.closeAt.slice(0, 10) >= p.start);
+    const mine = (st.sessions || []).filter(x => x.closeAt && A.samePerson(x.who, p.who) && x.closeAt.slice(0, 10) >= p.start);
     // Round 35 (zv174, council r75): an honest over or short count with a note written is a pass (the training says to
     // record it honestly; scoring it a fail teaches people to fudge).
     // Council r75: a real reason (15+ characters), and only up to 4x the limit; shown apart from "within", never merged.
@@ -329,7 +329,7 @@
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => save(true) }, 'Passed'), h('button', { class: 'btn quiet sm', type: 'button', onclick: () => save(false) }, 'Not yet')));
   }
   function soloCard(p) {
-    const w = wk(p), s = w.solo || {}, dr = drawerStats(p), lastDiff = dr && dr.n ? (() => { const t = S().till.sites[S().site].sessions.filter(x => x.closeAt && first(x.who) === first(p.who)); return t[t.length - 1].diff; })() : null;
+    const w = wk(p), s = w.solo || {}, dr = drawerStats(p), lastDiff = dr && dr.n ? (() => { const t = S().till.sites[S().site].sessions.filter(x => x.closeAt && A.samePerson(x.who, p.who)); return t[t.length - 1].diff; })() : null;
     const callsToday = w.asks.filter(a => a.day === DAYS.length - 1).length;
     const calls = h('input', { type: 'number', min: '0', value: String(s.calls != null ? s.calls : callsToday) });
     const diff = h('input', { type: 'number', step: '0.01', value: s.diff != null ? String(s.diff) : lastDiff != null ? String(lastDiff) : '' });
@@ -572,7 +572,7 @@
   function certView(v) {
     const p = findPlan(); const w = p && wk(p);
     if (!p || !(w.solo && w.solo.ok)) { v.append(head('Training', 'Certificate', 'The certificate comes after the solo day passes.'), h('a', { class: 'btn', href: '#/runweek' + (p ? '/' + p.id : '') }, 'Back to the week')); return; }
-    const sc = score(p), signed = (A.skills ? A.skills.TASKS.filter(t => Math.max(...[p.who].concat(A.skills.people().filter(n => first(n) === first(p.who))).map(n => A.skills.levelOf(n, t[0]))) >= 3).map(t => t[1]) : []);
+    const sc = score(p), signed = (A.skills ? A.skills.TASKS.filter(t => Math.max(...[p.who].concat(A.skills.people().filter(n => A.samePerson(n, p.who))).map(n => A.skills.levelOf(n, t[0]))) >= 3).map(t => t[1]) : []);
     v.append(h('div', { class: 'card rw-cert' }, h('p', { class: 'eyebrow' }, A.site().name),
       h('h1', null, 'Ran the store alone'), h('p', { class: 'rw-head' }, p.who),
       h('p', null, 'Learned the store in a week with no experience required, passed ' + sc.np + ' of 7 daily checks, and ran a full day alone on ' + A.fmtDate(w.solo.at.slice(0, 10)) + '.'),

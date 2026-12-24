@@ -70,7 +70,7 @@ ok(!/Blessed|Antigo|Fig Tree/.test(fs.readFileSync(path.join(ROOT, 'app', 'bizpl
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   await page.waitForFunction(() => window.SSBizPlan && window.SSBizPlanData && SSApp.capital && SSApp.books, null, { timeout: 15000 });
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; if (SSApp.setHelpLevel) SSApp.setHelpLevel('new');
-    (S.loanready = {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 2400 }, amount: 25000, rate: 9.25, years: 5, purpose: 3 };
+    (S.loanready = {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 2400 }, amount: 25000, rate: 9.25, years: 5, purpose: 3, set: { amount: true, rate: true, years: true, purpose: true } };
     SSApp.save(true); location.hash = '#/bizplan'; });
   await page.waitForSelector('text=Who is it for?', { timeout: 10000 });
   const txt = () => page.innerText('main');

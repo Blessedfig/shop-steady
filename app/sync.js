@@ -72,6 +72,24 @@
     return clone(l === undefined ? r : l); // both changed the same thing: this device's edit wins
   }
 
+  // Dec 24 stress test (cash drawer, vendors, social posts, shipments, meetings): an open form holds the record it was drawn
+  // from. A sync used to swap in fresh copies while the redraw waited for the person to stop typing, so the form then
+  // wrote to a copy nobody kept: "Balanced" or "Saved" showed and nothing was stored. Bring the newer data INTO the
+  // records already in use, matched by id, so what a form holds stays the real record.
+  function adopt(cur, next){
+    if (cur === next) return cur;
+    if (isObj(cur) && isObj(next)){
+      Object.keys(cur).forEach(k => { if (!(k in next)) delete cur[k]; });
+      Object.keys(next).forEach(k => { cur[k] = adopt(cur[k], next[k]); });
+      return cur; }
+    if (Array.isArray(cur) && Array.isArray(next)){
+      const have = new Map(), ck = keysOf(cur.map(x => isObj(x) ? x : {id:null})), nk = keysOf(next.map(x => isObj(x) ? x : {id:null}));
+      cur.forEach((x, i) => { if (isObj(x)) have.set(ck[i], x); });
+      const out = next.map((x, i) => { const h = isObj(x) && have.get(nk[i]); if (h) have.delete(nk[i]); return h ? adopt(h, x) : x; });
+      cur.length = 0; out.forEach(x => cur.push(x)); return cur; }
+    return next;
+  }
+
   // First sync on a device: keep what is already on it (for example a Team voice post made before syncing existed)
   // by adding its records to the shared copy. Sample records from the demo are left out, and for plain settings the
   // shared copy wins.
@@ -131,7 +149,7 @@
       const row = remote[k]; if (!row) continue;
       if (ver[k] === row.version) continue;
       const merged = ver[k] == null ? mergeFirst(S[k], row.data) : merge(base[k], S[k], row.data);
-      if (!same(merged, S[k])){ S[k] = merged; changed = true; }
+      if (!same(merged, S[k])){ S[k] = adopt(S[k], merged); changed = true; }
       base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
     }
     // The demo's made-up records never stay in a real store, even if an older device synced them up (shell.js).
@@ -165,11 +183,11 @@
             if (pun){
               punchFixed[k] = true;
               const mineNow = clone(S[k]); mineNow.punches = clone(row.data.punches || {});
-              S[k] = merge(base[k], mineNow, row.data); S[k].punches = clone(row.data.punches || {});
+              S[k] = adopt(S[k], merge(base[k], mineNow, row.data)); S[k].punches = clone(row.data.punches || {});
               base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
               toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
             }
-            S[k] = clone(row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+            S[k] = adopt(S[k], clone(row.data)); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;
           }
           if (error && !/fetch|network|load failed|timed? ?out|jwt|auth|not-member/i.test(error.message || '') && error.code !== 'PGRST301'){
@@ -181,7 +199,7 @@
           // someone else saved first: get theirs, merge, try again
           const {data:row, error:e2} = await readOne(k);
           if (e2) throw e2;
-          S[k] = merge(base[k], S[k], row.data); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
+          S[k] = adopt(S[k], merge(base[k], S[k], row.data)); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
           if (tries === 3) stuck = k; // four people saving this area at the same moment: keep it here and try again shortly
         }
       }
@@ -343,9 +361,13 @@
   // Wave 7 (zv306 #2): Team logins said nothing of who added a login or when. Kept with pay (managers and the owner).
   const loginLog = () => { const s = A.state(); s.pay = s.pay || {}; return (s.pay.logins = s.pay.logins || {}); };
   function addedBy(email){ const L = loginLog(); if (L[email]) return; L[email] = {by:(A.me && A.me()) || A.myEmail || 'The owner', at:new Date().toISOString()}; A.save(); }
+  // Adding an email that already signs in used to change that person's level and name without a word (stress test, Dec 24).
+  async function hasLogin(email){ const {data} = await sb.rpc('list_members'); return (data || []).find(m => String(m.email).toLowerCase() === email) || null; }
+  const hadSay = m => 'Nothing changed: '+(m.name || m.email)+' already signs in as '+(NAMES()[m.role] || m.role)+'. To change their level, use the list on Team logins.';
   async function makeLogin({email, role, name}){
     email = String(email || '').trim().toLowerCase();
     if (!sb) return {error:'offline', step:'login'};
+    { const had = await hasLogin(email); if (had && had.role !== (role || 'staff')) return {error:hadSay(had), step:'login'}; }
     const {error} = await sb.rpc('set_member', {p_email:email, p_role:role || 'staff', p_name:String(name || '')});
     if (error) return {error:error.message, step:'login'};
     addedBy(email);
@@ -430,6 +452,7 @@
       h('button',{class:'btn',type:'submit'},'Add'));
     f.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(f), email = String(d.get('email')).trim().toLowerCase();
       const name = String(d.get('name')||'');
+      { const had = await hasLogin(email); if (had) return toast(hadSay(had)); }
       if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); addedBy(email); toast('Added'); return A.route(); }
       const r = await makeLogin({email, role:String(d.get('role')), name});
       if (r.step === 'login') return toast(r.error);

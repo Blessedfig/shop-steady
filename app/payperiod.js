@@ -124,13 +124,13 @@
           ot = 0,
           pay = 0;
         byWeek.forEach(by => {
-          const x = T.payFor(rate, by[p.n] || 0);
+          const x = T.payFor(rate, T.hoursOf(by, p));
           reg += x.reg;
           ot += x.ot;
           pay += x.pay;
         });
-        const mine = punches.filter(pu => T.whoOf(site(), pu) === p.n);
-        const out = outs.filter(o => o.who === p.n),
+        const mine = punches.filter(pu => T.whoKey(site(), pu) === T.keyOf(p));
+        const out = outs.filter(o => T.awayFor(o, p)),
           off = out.reduce((t, o) => t + (+o.hours || 0), 0);
         pay += off * rate;
         return {
