@@ -234,6 +234,7 @@ async function morning() {
   await save();
   ok(!(await orders()).length, 'no needed-by answer, no order');
   await page.fill('input[name=need]', await day(1));
+  await page.fill('input[name=staffnote]', 'her bike is on hook 3');
   await page.selectOption('select[name=pay]', 'full');
   ok(
     /Ring up \$43\.96 before tax/.test(await txt()) && /should be \$46\.38/.test(await txt()),
@@ -248,6 +249,7 @@ async function morning() {
   await save();
   await page.waitForSelector('text=Saved for Robin Example');
   ok(/Lantern Saga 4 \$7\.99/.test(await txt()), 'the order text is ready to send');
+  ok(!/hook 3/.test(await page.content()), 'the staff note is not in anything written for the customer');
   await shot('2-saved');
   let os = await orders();
   ok(
@@ -258,6 +260,7 @@ async function morning() {
   await page.evaluate(() => (location.hash = '#/trace'));
   await page.waitForSelector('text=Needs help now');
   const card = n => page.locator('main .item.trace', { hasText: 'Lantern Saga ' + n });
+  ok(/Staff note: her bike is on hook 3/.test(await card(1).innerText()), 'staff see the note on the order');
   ok(
     /We owe them \$2\.55/.test(await card(1).innerText()) &&
       /nothing shows it was ordered/.test(await card(2).innerText()),

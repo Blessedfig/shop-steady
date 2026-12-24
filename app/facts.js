@@ -170,10 +170,19 @@
   const has = (k, site) => !['missing','default'].includes(info(k, site).src);
   // The store's state for tax and permit wording (council r119 #6, zv255): Wisconsin text only for a Wisconsin store.
   // No state typed yet keeps the Wisconsin text (the first store is there); any other state gets federal plus a neutral line.
+  // Wave 8 (zv315, zv318): the state's own name, to show beside tax numbers ("Taxes for: Texas"). picked: typed or chosen.
+  const US = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',
+    FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',
+    MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',
+    NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',
+    PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',
+    WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+  A.US_STATES = US;
   function taxState(){
     let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
     const wi = !s || /^(wi|wis|wisc|wisconsin)$/i.test(s);
-    return {code:s.toUpperCase(), wi, name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
+    return {code:s.toUpperCase(), wi, picked:!!s, label:wi ? 'Wisconsin' : US[s.toUpperCase()] || s,
+      name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
       check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
   }
   A.taxState = taxState;
@@ -321,7 +330,8 @@
   if (A.demo) A.afterAll(() => { migrate().catch(() => {}); });
 
   // ---------- "Where this is used" ----------
-  function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v]).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
+  // Wave 8 (zv317): only tools this store has on (no "Order a book for a customer" in a fabric shop)
+  function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v] && (!A.viewOn || A.viewOn(v))).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
   function usedLine(k, here){
     const u = usedBy(k).filter(x => x.id !== here); if (!u.length) return null;
     return h('p',{class:'small muted factused'}, h('span',{'aria-hidden':'true'},'🔗 '), 'Also used by ', u.map((x, i) => [i ? (i === u.length - 1 ? ' and ' : ', ') : '', A.viewOn(x.id) ? h('a',{href:'#/'+x.id}, x.t) : x.t]), '. Change it once and they all follow.');
@@ -560,10 +570,12 @@
             e.target.textContent = on ? 'Close' : x.val == null ? 'Add' : 'Change'; slot.replaceChildren(on ? editor(k, draw) : ''); const f = on && slot.querySelector('input,select'); if (f) f.focus(); }}, open[k] ? 'Close' : x.val == null ? 'Add' : 'Change') : null);
         if (act && open[k] && !f.linked) slot.append(editor(k, draw));
         const u = usedBy(k).filter(y => y.id !== 'facts');
-        card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, f.t), value, act),
+        // Wave 8 (zv317): book-trade words (SAN, a bookstore example) only for a bookstore
+        const book = A.words().isBook, lbl = !book && f.tAny ? f.tAny : f.t, help = !book && f.helpAny ? f.helpAny : f.help;
+        card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, lbl), value, act),
           h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
-          f.help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, f.help) : null, slot)); });
+          help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
       v.append(card);
     });
     v.append(h('p',{class:'small muted'}, '🔒 Each fact shows only to the levels that need it: open hours and rooms to everyone, the margin target to shift leads and up, your own hours and whether you own the building to you only. Passwords, bank and card numbers never go here.'));

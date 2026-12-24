@@ -72,7 +72,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w4-thismonth.png') });
 
   // ---------- 8. one coverage figure ----------
-  await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 } }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 }, amount: 25000, rate: 9.25, years: 5, purpose: 3, set: { amount: true, rate: true, years: true, purpose: true } }; SSApp.save(true); });
   await go('#/loanready'); await page.waitForTimeout(1500);
   const lr = ((await txt()).match(/\$([\d.]+) a year for each \$1 of loan payments/) || [])[1];
   await go('#/loanpack'); await page.waitForTimeout(1500);
@@ -88,8 +88,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Count the stock around Dec 31 and type the total/.test(t), 'it says what to do instead: type the year-end count');
   ok(/Sales tax collected 2026: \$49\.50/.test(t), 'typed sales tax collected shows on Tax year');
   const rates = await page.evaluate(async () => { const c = await SSApp.books.compute(2026); return { books: c.rate, ripple: Math.round(Ripple.taxRate(Object.assign({}, Ripple.DEFAULTS)).all * 100) / 100 }; });
-  ok(rates.books === rates.ripple && rates.books === 0.29, 'one tax rate: Tax year and the Hire calculator both use 29% (' + JSON.stringify(rates) + ')');
-  ok(/Tax figures use 29%/.test(t), 'Tax year says 29%');
+  ok(rates.books === rates.ripple && rates.books === 0.28, 'one tax rate: Tax year and the Hire calculator both use 28% (' + JSON.stringify(rates) + ')');
+  ok(/Tax figures use 28%/.test(t), 'Tax year says 28% (half of self-employment tax comes off before income tax)');
   await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2026); Y.rate = 0.31; await SSApp.books.DB.saveYear(2026, Y); });
   await go('#/ripple/hire'); await page.waitForTimeout(1500);
   t = await txt();

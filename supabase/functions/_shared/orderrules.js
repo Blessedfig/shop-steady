@@ -1186,6 +1186,11 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       );
     v.append(rulesCard());
   }
+  // The order behind this list was scanned in at the counter before anyone marked the book bought.
+  const cameAlready = x =>
+    !!x.fromWant &&
+    x.lines.some(l => l.do === 'order' && !l.placed) &&
+    ((S().wants || {}).list || []).some(w => w && w.id === x.fromWant && w.arrivedAt);
   function startCard() {
     const names = customers().map(c => c.n);
     const ta = h('textarea', {
@@ -1287,6 +1292,14 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         'div',
         { class: 'card' },
         h('h2', null, 'The whole list'),
+        cameAlready(x)
+          ? h(
+              'p',
+              { class: 'soft' },
+              h('b', null, "This book already came in. Don't buy it again. "),
+              'Someone marked it here at the counter. You can mark this list finished.',
+            )
+          : null,
         h(
           'p',
           null,
@@ -3337,7 +3350,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     };
     let m;
     if ((m = cut(/\b(?:by|before|for|needs? it (?:by|for))\s+christmas(?:\s+eve)?\b/i))) {
-      out.needBy = ahead(11, /eve/i.test(m[0]) ? 23 : 22);
+      // the 22nd leaves room to wrap; once that has passed, the day itself, never next year's
+      const eve = /eve/i.test(m[0]),
+        t0 = iso(d0).slice(5);
+      out.needBy = ahead(11, eve ? (t0 > '12-23' ? 24 : 23) : t0 > '12-22' ? 25 : 22);
       out.needWords = 'before Christmas';
     } else if (
       (m = cut(
@@ -3799,7 +3815,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       st = stageOf(x),
       out = [];
     const since = t => (t ? now - Date.parse(t) : 0);
-    const todayIso = new Date(now).toISOString().slice(0, 10);
+    // the store's own date: by UTC a Midwest evening is already tomorrow
+    const todayIso = new Date(now).toLocaleDateString('en-CA', { timeZone: s.tz || 'America/Chicago' });
     const who = x.name ? ' for ' + x.name : '';
     if (x.paid && (st === 'request' || st === 'buying') && since(x.paidAt || x.at) > (+s.alarmHours || 24) * HOUR)
       out.push({
@@ -3818,8 +3835,15 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         level: 'amber',
         t: 'Waiting ' + Math.floor(since(x.at) / DAY) + " days for the owner's OK" + who + '.',
       });
+    // rung up, but no finished sale has come back from Shopify: they backed out, or it was paid some other way
+    if (x.cartAt && !x.paid && ['request', 'buying', 'ordered'].includes(st) && since(x.cartAt) > HOUR)
+      out.push({
+        k: 'cart',
+        level: 'amber',
+        t: 'Rung up' + who + ', but no payment seen. Check the receipts before ordering it.',
+      });
     const due = x.pick && x.pick.at;
-    if (st === 'ordered' && due && LO.addDays(due, 3) < todayIso)
+    if (st === 'ordered' && /^\d{4}-\d\d-\d\d$/.test(due || '') && LO.addDays(due, 3) < todayIso)
       out.push({
         k: 'late',
         level: 'amber',
@@ -3867,6 +3891,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   }
   // Moving an order along (from the POS button or the app). Returns the fields to set, or null if that move isn't allowed.
   const MOVES = {
+    cart: ['request', 'buying', 'ordered'],
     paid: ['request', 'buying', 'ordered'],
     ordered: ['request', 'buying'],
     here: ['ordered', 'buying'],
@@ -3877,15 +3902,113 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   function move(x, to, whenIso, extra) {
     const st = stageOf(x),
       e = extra || {};
-    if (!MOVES[to] || !MOVES[to].includes(st)) return null;
+    // the book itself was scanned: it is here, even if nobody ever marked it ordered
+    const found = to === 'here' && e.scan && (st === 'request' || st === 'buying');
+    if (!found && (!MOVES[to] || !MOVES[to].includes(st))) return null;
+    // in the cart is not paid: the finished sale says that (paidFromSales), or a person does
+    if (to === 'cart') return { cartAt: whenIso, cartTitle: String(e.title || '').slice(0, 200) };
     if (to === 'paid') return { paid: true, paidAt: whenIso };
     if (to === 'ordered')
       return { status: 'special', orderedAt: whenIso, ref: String(e.ref || x.ref || '').slice(0, 60) };
-    if (to === 'here') return { arrivedAt: whenIso };
+    if (to === 'here') {
+      const ch = { arrivedAt: whenIso };
+      if (found) Object.assign(ch, { status: 'special', orderedAt: x.orderedAt || whenIso });
+      // an order taken by title learns its ISBN from the scan; one with another ISBN keeps it, and what came is noted
+      const got = LO.isbn13(e.isbn || '');
+      if (got && !x.isbn) ch.isbn = got;
+      else if (got && got !== LO.isbn13(x.isbn)) ch.gotIsbn = got;
+      return ch;
+    }
     if (to === 'told') return { toldAt: whenIso };
     if (to === 'picked') return { pickedAt: whenIso };
     if (to === 'cancel') return { cancelledAt: whenIso, why: String(e.why || 'other').slice(0, 20) };
     return null;
+  }
+  // ---------- undo a wrong tap ----------
+  // Each tap on the board keeps what it changed (old and new values) under that tap's own id, so it can be put back.
+  // Only while nothing has happened to the order since: an undo must never wipe out a newer step.
+  const UNDOABLE = ['ordered', 'here', 'told', 'picked', 'paid'];
+  function applyMove(x, ch, entry) {
+    const e = Object.assign({}, entry);
+    if (e.m && UNDOABLE.includes(e.to))
+      e.chg = Object.fromEntries(Object.keys(ch).map(k => [k, [x[k] === undefined ? null : x[k], ch[k]]]));
+    // approved or placed in the app after this tap: these change, and the tap can't be undone any more
+    if (e.chg && ch.status) ['doneAt', 'placedBy', 'list'].forEach(k => (e.chg[k] = [x[k] ?? null, x[k] ?? null]));
+    Object.assign(x, ch);
+    e.st = stageOf(x);
+    // undo is offered for a day: after that the old values are dropped, so the shared list stays small
+    x.log = (Array.isArray(x.log) ? x.log : [])
+      .map(l => {
+        if (!l || !l.chg || Date.parse(e.at) - Date.parse(l.at) < DAY) return l;
+        const { chg: _chg, ...rest } = l;
+        return rest;
+      })
+      .concat(e)
+      .slice(-20);
+  }
+  const canUndo = (x, e) =>
+    !!(e && e.chg && !e.undone) &&
+    (e.to === 'paid' ? !x.sale : stageOf(x) === e.st) &&
+    Object.entries(e.chg).every(([k, [, now]]) => (x[k] ?? null) === now);
+  // 'ok' (also when it was already undone), 'gone' = no such tap, 'moved-on' = something newer happened to the order
+  function undoMove(x, m, whenIso, by) {
+    const e = (x && Array.isArray(x.log) ? x.log : []).find(l => l && l.m === m && l.chg);
+    if (!e) return 'gone';
+    if (e.undone) return 'ok';
+    if (!canUndo(x, e)) return 'moved-on';
+    Object.entries(e.chg).forEach(([k, [old]]) => {
+      if (old === null) delete x[k];
+      else x[k] = old;
+    });
+    e.undone = whenIso;
+    x.log = x.log.concat({ to: 'undo', of: e.to, at: whenIso, by: by || '' }).slice(-20);
+    return 'ok';
+  }
+  // The last few taps that can still be put back, newest first.
+  function recentMoves(list, now, site) {
+    const out = [];
+    (list || [])
+      .filter(x => x && (!site || x.site === site))
+      .forEach(x =>
+        (Array.isArray(x.log) ? x.log : []).forEach(e => {
+          if (canUndo(x, e) && now - Date.parse(e.at) < DAY) out.push({ x, to: e.to, m: e.m, at: e.at });
+        }),
+      );
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 12);
+  }
+  // Finished register sales -> the orders they paid for. lines = [{title, qty, at, order, cancelled, status, tag}]; tag is
+  // the hidden order id the Customer order button put on the line ("id" or "id:full"). A line that lost its tag is matched by
+  // its exact title, and only when one order fits. Marks those orders paid and returns how many; the same sale twice is fine.
+  function paidFromSales(list, lines) {
+    let n = 0;
+    (lines || []).forEach(l => {
+      if (!l || l.cancelled || !(l.qty > 0) || l.status !== 'PAID') return;
+      const [id, full] = String(l.tag || '').split(':'),
+        title = String(l.title || '').slice(0, 200);
+      const open = (list || []).filter(x => x && !x.paid && !['done', 'closed'].includes(stageOf(x)));
+      // someone already tapped Deposit paid: keep the sale's number, so that tap can no longer be undone
+      const byHand = id && (list || []).find(o => o && o.id === id && o.paid && !o.sale);
+      if (byHand && l.order) {
+        byHand.sale = String(l.order).slice(0, 30);
+        n++; // so it is saved
+      }
+      let x = id ? (list || []).find(o => o && o.id === id && !o.paid && stageOf(o) !== 'closed') : null;
+      if (!id && /^Special order/.test(title)) {
+        const near = open.filter(o => {
+          const gap = Date.parse(l.at) - Date.parse(o.cartAt);
+          return o.cartAt && o.cartTitle === title && gap > -5 * 60000 && gap < 12 * HOUR;
+        });
+        if (near.length === 1) x = near[0];
+      }
+      if (!x) return;
+      Object.assign(x, { paid: true, paidAt: l.at, sale: String(l.order || '').slice(0, 30) });
+      if (full === 'full' || (!id && /^Special order \(paid in full\)/.test(title))) x.paidFull = true;
+      x.log = (Array.isArray(x.log) ? x.log : [])
+        .concat({ to: 'paid', at: l.at, by: 'Sale ' + (l.order || '') })
+        .slice(-20);
+      n++;
+    });
+    return n;
   }
   // ---------- plans (the Shopify App Store listing) ----------
   // Christian approved Dec 19: Stock check free in every plan; Special orders $14 = tracker + alarm; Pro $29 adds the
@@ -3931,10 +4054,12 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       .trim()
       .slice(0, n);
   // phone numbers and emails are taken out of anything the counter types (a first name is all the desk needs)
+  // (a 13-digit ISBN is not a phone number); scrubbed first, cut after, so half a number can't slip through
   const deskScrub = t =>
-    deskClip(t, 300)
+    deskClip(t, 2000)
       .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
-      .replace(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone]');
+      .replace(/(^|\D)(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '$1[phone]')
+      .slice(0, 300);
   function deskTidy(doc, now) {
     const d = doc && typeof doc === 'object' ? doc : {};
     d.list = Array.isArray(d.list) ? d.list : [];
@@ -4101,6 +4226,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     alarmsFor,
     track,
     MOVES,
+    applyMove,
+    undoMove,
+    recentMoves,
+    paidFromSales,
     move,
     PLANS,
     planOf,
@@ -6067,7 +6196,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 type: 'button',
                 onclick: () => {
                   A.closeWant(x, 'declined', 'they changed their mind');
-                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.why = x.why || 'other';
                   x.doneBy = A.me();
                   x.doneAt = today();
@@ -6084,7 +6214,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 type: 'button',
                 onclick: () => {
                   A.closeWant(x, 'skip', 'we did not order it');
-                  if (x.owe) toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.doneBy = A.me();
                   x.doneAt = today();
                   A.save();
@@ -6430,6 +6561,8 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
   // ends a book too: "after god one through ten platinum end one" is two series.
   function readStretch(text, out, comma) {
     let t = ' ' + text.replace(/\s+/g, ' ').trim() + ' ';
+    // "volume twenty one" is 21, not 20 and 1
+    t = t.replace(/\b(twenty|thirty|forty|fifty)[ -](one|two|three|four|five|six|seven|eight|nine)\b/gi, (m, a, b) => numOf(a.toLowerCase()) + numOf(b.toLowerCase()));
     // "death note all in one after god 1": naming the edition ends that book. The words become a mark (\u0003one) so the "one"
     // in "all in one" isn't read as volume 1.
     for (const [k, re] of EDITIONS.slice(0, 2)) {
@@ -6475,6 +6608,8 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
       // "2 copies of X", "two of X": how many, not which one
       if (n && !said && (/^cop(?:y|ies)$/.test(after) || (after === 'of' && bare && !isDigits(w)))) {
         if (lead) { flush(lead); lead = null; }
+        else if (!bare && !clean(at + 2)) { name.push('\u0001' + n); i = at + 1; continue; } // "Dune two copies"
+        else if (!bare) flush([]); // "the hobbit and one copy of emma": the book before is finished, keep it
         name = ['\u0001' + n];
         while (/^(?:copies|copy|of)$/.test(clean(i + 1))) i++;
         continue;

@@ -584,7 +584,7 @@
             ]
           ],
           "numbers": {
-            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $450.",
+            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $650.",
             "rows": [
               [
                 "plain",
@@ -594,7 +594,7 @@
               [
                 "bad",
                 "Underpayment penalty if it is all paid in April",
-                450
+                650
               ]
             ],
             "note": "Example. The IRS charges interest-style penalties on late estimated tax, about 7% a year in recent years.",

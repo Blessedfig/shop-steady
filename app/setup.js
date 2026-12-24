@@ -5,6 +5,55 @@
   if (!A) return;
   const { h, head, D, toast } = A;
   const S = () => A.state();
+  // Your data is yours: one file with everything the store has saved (a backup you control,
+  // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
+  // Wave 7 (zv314 #1): also the Download button on Sign-in safety > Backups.
+  const LOCAL_ONLY = [
+    'tier',
+    'site',
+    'kioskWho',
+    'tapId',
+    'ownTier',
+    'schedWeek',
+    'tsWeek',
+    'impactRange',
+    'cover',
+    'lastExport',
+  ];
+  // One zip with everything the store has saved (takeout.js). Says {ok, text}: a download with parts missing is not ok.
+  A.downloadAll = async say => {
+    const out = {};
+    Object.keys(S())
+      .filter(k => !LOCAL_ONLY.includes(k))
+      .forEach(k => (out[k] = S()[k]));
+    try {
+      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say });
+      const a = h('a', {
+        href: URL.createObjectURL(r.blob),
+        download: 'downtown-stube-data-' + A.isoDay(new Date()) + '.zip',
+      });
+      document.body.append(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 60000);
+      if (r.missing.length)
+        return {
+          ok: false,
+          text:
+            'Downloaded, but not complete: ' +
+            r.missing.length +
+            (r.missing.length > 1 ? ' parts' : ' part') +
+            ' would not download. READ-ME.txt in the file names them. Try again on a good connection.',
+        };
+      S().lastExport = new Date().toISOString();
+      A.save(true);
+      return { ok: true, text: 'Downloaded. Keep the file somewhere private, with your records.' };
+    } catch (err) {
+      return { ok: false, text: 'That did not work: ' + ((err && err.message) || err) + '. Nothing was downloaded.' };
+    }
+  };
 
   // Wave 4 (zv279, zv285; council r122 #10-11): what was typed here is kept until Save, even when the screen redraws
   // (a pick of business type was lost when the name was typed after it). The type itself saves the moment it's picked.
@@ -58,6 +107,11 @@
       return label ? h('optgroup', { label }, opts) : opts;
     });
   A.typeOptions = typeOptions;
+  // "a gift shop", "an auto repair shop", "another kind of shop" (wave 8, zv317: "an another kind of shop")
+  A.aKind = id => {
+    const n = ((D.BUSINESS_TYPES[id] || {}).name || 'shop').toLowerCase();
+    return (/^another\b/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a ') + n;
+  };
 
   // A location nobody has named or given a kind yet (zv285: the second location started as "Second location", an
   // "Another kind of service" with rental tools). Owner only, on Today and Money, until it's answered.
@@ -69,14 +123,18 @@
   A.siteSetupBanner = v => {
     const here = A.site();
     if (S().tier !== 'owner' || !unset(here.id)) return;
+    // Wave 8 (zv321): what is typed and picked here stays until Save, even when Today redraws
+    const dr = draftOf(here.id);
     const name = h('input', {
       type: 'text',
       maxlength: '60',
-      value: here.named ? here.name : '',
+      value: dr.bname != null ? dr.bname : here.named ? here.name : '',
       placeholder: 'For example: Main Street Gifts',
       'aria-label': 'Name of this location',
     });
-    const kind = h('select', { 'aria-label': 'What kind of business it is' }, typeOptions(here.type));
+    name.addEventListener('input', () => (dr.bname = name.value));
+    const kind = h('select', { 'aria-label': 'What kind of business it is' }, typeOptions(dr.bkind || here.type));
+    kind.addEventListener('change', () => (dr.bkind = kind.value));
     const save = () => {
       const n = name.value.trim();
       if (!n) {
@@ -84,6 +142,8 @@
         return toast('Type its name first.');
       }
       setSiteType(here.id, kind.value, n);
+      delete dr.bname;
+      delete dr.bkind;
       toast('Saved. ' + n + ' is set up as: ' + D.BUSINESS_TYPES[kind.value].name + '.');
       A.route();
     };
@@ -156,13 +216,7 @@
         onchange: e => {
           const t = e.target.value;
           setSiteType(here.id, t);
-          toast(
-            'Saved: ' +
-              here.name +
-              ' is a ' +
-              D.BUSINESS_TYPES[t].name.toLowerCase() +
-              '. Role names and tools follow it.',
-          );
+          toast('Saved: ' + here.name + ' is ' + A.aKind(t) + '. Role names and tools follow it.');
           A.route();
         },
       },
@@ -250,20 +304,7 @@
       ),
     );
 
-    // Your data is yours: one file with everything the store has saved (takeout.js) (a backup you control,
-    // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
-    const LOCAL_ONLY = [
-      'tier',
-      'site',
-      'kioskWho',
-      'tapId',
-      'ownTier',
-      'schedWeek',
-      'tsWeek',
-      'impactRange',
-      'cover',
-      'lastExport',
-    ];
+    // Your data is yours: one zip with everything the store has saved (A.downloadAll, above).
     const says = h('p', { class: 'small', role: 'status' });
     v.append(
       h(
@@ -289,46 +330,14 @@
               class: 'btn ghost',
               type: 'button',
               onclick: async e => {
-                const btn = e.currentTarget,
-                  out = {};
-                Object.keys(S())
-                  .filter(k => !LOCAL_ONLY.includes(k))
-                  .forEach(k => (out[k] = S()[k]));
+                const btn = e.currentTarget;
                 btn.disabled = true;
-                try {
-                  const r = await window.SSTakeout.build({
-                    sb: A.demo ? null : A.sb,
-                    state: out,
-                    by: A.me(),
-                    say: t => (says.textContent = t),
-                  });
-                  const a = h('a', {
-                    href: URL.createObjectURL(r.blob),
-                    download: 'downtown-stube-data-' + A.isoDay(new Date()) + '.zip',
-                  });
-                  document.body.append(a);
-                  a.click();
-                  setTimeout(() => {
-                    URL.revokeObjectURL(a.href);
-                    a.remove();
-                  }, 60000);
-                  if (r.missing.length) {
-                    says.textContent =
-                      'Downloaded, but not complete: ' +
-                      r.missing.length +
-                      (r.missing.length > 1 ? ' parts' : ' part') +
-                      ' would not download. READ-ME.txt in the file names them. Try again on a good connection.';
-                    return;
-                  }
-                  S().lastExport = new Date().toISOString();
-                  A.save(true);
+                const r = await A.downloadAll(t => (says.textContent = t));
+                btn.disabled = false;
+                says.textContent = r.text;
+                if (r.ok) {
                   toast('Downloaded everything');
                   A.route();
-                } catch (err) {
-                  says.textContent =
-                    'That did not work: ' + ((err && err.message) || err) + '. Nothing was downloaded.';
-                } finally {
-                  btn.disabled = false;
                 }
               },
             },

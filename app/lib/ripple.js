@@ -14,6 +14,7 @@
 (function () {
   // ---------- 2026 figures (federal and Wisconsin), checked Nov 2026 ----------
   const RATES = {
+    // Figures that change each January. The app uses the newest row that has started.
     year: 2026,
     ss: 0.062,
     ssBase: 184500,
@@ -47,6 +48,24 @@
       [7.65, '7.65%: top bracket'],
     ],
   };
+  const YEARS = {
+    2026: { ssBase: 184500, std: 16100, s179: 2560000, irs: 0.07, cuts: [12400, 50400, 105700, 201775] },
+    2027: { ssBase: 192300, std: 16600, s179: 2640000, irs: 0.08, cuts: [12800, 52025, 109125, 208325] }, // SSA and Rev. Proc. 2026 releases, checked Dec 24 2026
+  };
+  RATES.year = Math.max(2026, Math.min(2027, new Date().getFullYear()));
+  {
+    const y = YEARS[RATES.year],
+      d = n => '$' + n.toLocaleString('en-US'),
+      c = y.cuts;
+    RATES.ssBase = y.ssBase;
+    RATES.std = y.std;
+    RATES.s179 = y.s179;
+    RATES.irs = y.irs;
+    RATES.fed[0][1] = '10%: taxable income up to ' + d(c[0]) + ' (single)';
+    RATES.fed[1][1] = '12%: ' + d(c[0]) + ' to ' + d(c[1]) + ' (single)';
+    RATES.fed[2][1] = '22%: ' + d(c[1]) + ' to ' + d(c[2]) + ' (single)';
+    RATES.fed[3][1] = '24%: ' + d(c[2]) + ' to ' + d(c[3]);
+  }
   const DEFAULTS = {
     fed: 12,
     wi: 5.3,
@@ -92,15 +111,26 @@
   // what $1 of business expense saves in tax for an owner of a sole-member LLC (Schedule C)
   // s.combined: the owner's own rate typed on Tax year (books.js); it wins, split in the same shares.
   function taxRate(s) {
-    const fed = (s.fed / 100) * (s.qbi ? 1 - RATES.qbi : 1),
-      wi = s.wi / 100,
+    // Half of self-employment tax comes off income before income tax is figured
+    const half = s.se ? 1 - RATES.se / 2 : 1,
+      fed = (s.fed / 100) * (s.qbi ? 1 - RATES.qbi : 1) * half,
+      wi = (s.wi / 100) * half,
       se = s.se ? RATES.se : 0,
       all = fed + wi + se;
     if (s.combined != null && all > 0) {
       const k = +s.combined / all;
-      return { all: +s.combined, fed: fed * k, wi: wi * k, se: se * k, typed: true };
+      return {
+        all: +s.combined,
+        fed: fed * k,
+        wi: wi * k,
+        se: se * k,
+        inc: ((fed + wi) * k) / half,
+        half,
+        typed: true,
+      };
     }
-    return { all, fed, wi, se };
+    // inc: what $1 of a personal deduction (health premiums) saves: income tax only, so no self-employment tax effect
+    return { all, fed, wi, se, inc: (fed + wi) / half, half };
   }
   const PER = { week: 52, month: 12, year: 1 };
   const PER_T = { week: 'a week', month: 'a month', year: 'a year' };
@@ -138,7 +168,16 @@
       sliders: [
         ['raise', 'Raise per hour', 0.25, 5, 0.25, 1, '$'],
         ['rate', 'Their pay now, per hour', RATES.minWage, 30, 0.25, 13, '$', 'Wisconsin minimum wage is $7.25'],
-        ['hours', 'Hours a week', 4, 50, 1, 25, 'hrs', 'Past 40 hours, every hour is paid at 1.5 times'],
+        [
+          'hours',
+          'Hours a week',
+          4,
+          50,
+          1,
+          25,
+          'hrs',
+          'Past 40 hours a week, every extra hour is paid at 1.5 times. Some states, like California, also require it after 8 hours in a day.',
+        ],
         ['people', 'People getting it', 1, 15, 1, 1, ''],
         ['weeks', 'Weeks worked a year', 10, 52, 1, 50, 'wks'],
       ],
@@ -160,7 +199,16 @@
         'A new person costs more than their wage. See the full cost, the write-off, and how much more the store has to sell to carry them.',
       sliders: [
         ['rate', 'Hourly pay', RATES.minWage, 30, 0.25, 13, '$'],
-        ['hours', 'Hours a week', 4, 50, 1, 20, 'hrs', 'Past 40 hours, every hour is paid at 1.5 times'],
+        [
+          'hours',
+          'Hours a week',
+          4,
+          50,
+          1,
+          20,
+          'hrs',
+          'Past 40 hours a week, every extra hour is paid at 1.5 times. Some states, like California, also require it after 8 hours in a day.',
+        ],
         ['weeks', 'Weeks worked a year', 4, 52, 1, 50, 'wks'],
         ['train', 'Training hours (paid, one time)', 0, 80, 1, 16, 'hrs'],
         [
@@ -361,7 +409,9 @@
     bits.push(
       x.suta > 0.005
         ? 'Wisconsin unemployment ' + $$(x.suta / perDiv)
-        : 'Wisconsin unemployment $0 (only the first $14,000 is taxed, ' + s.suta + '%)',
+        : 'Wisconsin unemployment $0 (only the first $14,000 is taxed, ' +
+            s.suta +
+            "%; another state: use your state's rate notice)",
     );
     return bits.join('; ');
   }
@@ -669,8 +719,8 @@
           ]),
         ],
         learn: [
-          'Before the first paycheck: register with the Wisconsin Department of Revenue (withholding) and Workforce Development (unemployment), file a new-hire report within 20 days, and collect a W-4, WT-4 and I-9.',
-          'Wisconsin minimum wage is $7.25. Overtime is 1.5 times past 40 hours in a workweek.',
+          "Before the first paycheck, register with your state's tax and unemployment agencies (in Wisconsin: Department of Revenue and Workforce Development) and collect a W-4, your state's form (WT-4 in Wisconsin) and an I-9. Report the new hire to your state within 20 days, or sooner if your state says so.",
+          "Wisconsin's minimum wage is $7.25. Many states and some cities are higher, so check yours. Overtime is 1.5 times past 40 hours in a workweek, and some states, like California, add daily overtime.",
           'The unemployment taxes stop once the person passes $7,000 (federal) and $14,000 (Wisconsin) for the year.',
           'A payroll service handles withholding, deposits and filings. It is a write-off too.',
         ],
@@ -1067,7 +1117,16 @@
       sliders: [
         ['price', 'Price', 50, 50000, 50, 1200, '$'],
         ['biz', 'Business use', 0, 100, 5, 100, '%'],
-        ['life', 'Years it lasts', 1, 39, 1, 7, 'yrs', 'Shelving and fixtures 7, computers 5, store improvements 15'],
+        [
+          'life',
+          'Years it lasts',
+          1,
+          39,
+          1,
+          7,
+          'yrs',
+          'Store shelving, displays, registers and computers usually 5, office furniture 7, store improvements 15',
+        ],
         ['saves', 'Money it saves or earns a month', 0, 5000, 10, 100, '$'],
         ['monthly', 'Running cost a month', 0, 2000, 5, 0, '$'],
       ],
@@ -1075,7 +1134,8 @@
         const tr = taxRate(s),
           basis = (v.price * v.biz) / 100,
           nowSave = basis * tr.all,
-          spreadFirst = basis / v.life / 2,
+          // IRS tables: double-declining for lives up to 10 years, half a year the first year = 1/life; longer lives straight line
+          spreadFirst = v.life <= 10 ? basis / Math.max(v.life, 1) : basis / v.life / 2,
           spreadSave = spreadFirst * tr.all;
         const netMo = v.saves - v.monthly,
           afterMo = netMo * (1 - tr.all),
@@ -1369,7 +1429,7 @@
             'Write it all off this year',
             '-' + $$(r.nowSave),
             (r.minis
-              ? 'At $2,500 or less, the de minimis rule lets you expense it like supplies. '
+              ? 'At $2,500 or less per item or invoice, the de minimis rule lets you expense it like supplies, if you choose that rule on your tax return for the year and expense it in your own books. '
               : 'Section 179 (and federal bonus depreciation) let you count it all in the year you start using it. ') +
               'Business share ' +
               v.biz +
@@ -1389,7 +1449,7 @@
               v.life +
               ' years counts about ' +
               $$(r.spreadFirst) +
-              ' the first year (half a year), more later. Better if you expect higher profits ahead.',
+              ' the first year, then the rest over the following years. Better if you expect higher profits ahead.',
             'tax',
             2,
           ),
@@ -1431,7 +1491,9 @@
         learn: [
           'Section 179 for ' +
             RATES.year +
-            ": up to $2,560,000 a year, and it can't create a loss. Wisconsin follows Section 179 but not bonus depreciation.",
+            ': up to $' +
+            RATES.s179.toLocaleString('en-US') +
+            " a year, and it can't create a loss. Wisconsin follows Section 179 but not bonus depreciation.",
           'A vehicle needs more than 50% business use for Section 179 or bonus, and cars have yearly caps.',
           'If you sell it later, the depreciation you took can come back as income.',
           'Add it on the Equipment list so the books count it right.',
@@ -2158,7 +2220,6 @@
         fee = s.cardFee / 100,
         rate = tr.all,
         after = p => p * (1 - rate);
-      const inc = s.fed / 100 + s.wi / 100; // a personal charity deduction saves income tax only, not self-employment tax
       const opts = [];
       const discCash = v.units * v.disc * (1 - fee);
       opts.push({
@@ -2173,7 +2234,7 @@
               $$(v.cost - v.disc * (1 - fee)) +
               ', but that loss lowers your tax. '
             : 'Still above cost, so each sale makes a little. ') +
-          'Cash comes back now and frees the shelf. Selling below cost is legal; it just counts as a lower profit.',
+          "Cash comes back now and frees the shelf. Wisconsin generally bans selling below cost, but clearance sales, damaged goods and matching a direct competitor's price are exceptions: run it as a real clearance sale and say so. Other states have their own rules. The loss just counts as a lower profit.",
       });
       const holdCash = ((v.units * v.chance) / 100) * v.price * (1 - fee),
         carry = C * 0.015 * v.months;
@@ -2224,23 +2285,26 @@
         cash: 0,
         res: after(-C),
         why:
-          'For your LLC the simplest way: the cost stays in cost of goods sold, so it still saves the full ' +
+          'If you bought it this year, the cost stays in cost of goods sold, so it saves the full ' +
           pct(rate, 0) +
-          '. There is no extra deduction at the price; that is only for corporations. Counts in your community impact report.',
+          ". If it was already in stock on January 1, use 'Donate it, taken on your personal return' instead. There is no extra deduction at the selling price. Counts in your community impact report.",
       });
       opts.push({
         k: 'donateA',
         ic: '📝',
         t: 'Donate it, taken on your personal return',
         cash: 0,
-        res: -C + C * inc * (s.itemize ? 1 : 0),
+        res: -C + C * (s.fed / 100) * (s.itemize ? 1 : 0),
         why:
           (s.itemize
-            ? 'Cost removed from the business and deducted on Schedule A: saves income tax only (' +
-              pct(inc, 0) +
-              '), not self-employment tax, so it is worth less than the line above.'
-            : 'Only helps if you itemize. Most owners take the standard deduction ($16,100 single in 2026), so this saves nothing.') +
-          ' Only stock bought in an earlier year can go this way.',
+            ? 'Cost removed from the business and deducted on Schedule A: saves federal income tax (about ' +
+              pct(s.fed / 100, 0) +
+              '), not self-employment tax, and only on the part of your yearly gifts above 0.5% of your adjusted gross income (new in 2026). Wisconsin may give a small credit.'
+            : 'Only helps if you itemize. Most owners take the standard deduction ($' +
+              RATES.std.toLocaleString('en-US') +
+              ' single in ' +
+              RATES.year +
+              '), so this saves nothing.') + ' Only stock bought in an earlier year can go this way.',
       });
       opts.push({
         k: 'toss',
@@ -2319,7 +2383,7 @@
       visuals: [cmp],
       learn: [
         'Results are after tax: a loss lowers your tax at your combined rate, so a markdown below cost often still beats a write-off because cash comes back.',
-        'Wisconsin sales tax: charge it on the markdown price. A free giveaway with no sale has no sales tax.',
+        'Wisconsin sales tax: charge it on the markdown price. A free giveaway has no sales tax for the customer. But if you bought the item tax-free to resell, you usually owe Wisconsin use tax on what you paid for it. Two exceptions: it comes free with a required purchase of a taxable item, or you donate it to a qualifying charity (keep a statement from them).',
         'Damaged books from most publishers can be returned or "stripped" for credit; ask before throwing them out.',
         'Log giveaways and donations as write-offs in the app so the year-end count and the books match.',
       ],
@@ -2328,7 +2392,7 @@
 
   // ---------- proof to keep: what backs up each decision, captured when it happens, not at year end ----------
   // Each item: [what to keep, why it matters]. The app shows what a missing record could cost if the IRS or Wisconsin asks.
-  const AUDIT = { penalty: 0.2, interest: 0.07 }; // accuracy-related penalty (IRC 6662) and the IRS underpayment rate, about 7% a year in 2026
+  const AUDIT = { penalty: 0.2, interest: RATES.irs }; // accuracy-related penalty (IRC 6662) and the IRS underpayment rate: about 7% a year in 2026, 8% in early 2027
   const PROOF = {
     raise: [
       [
@@ -2350,7 +2414,7 @@
         'Tell you how much to withhold. Without them you must withhold as single with no adjustments.',
       ],
       [
-        'I-9, with ID seen within 3 days of starting',
+        'I-9, with ID seen within 3 business days of the first day of work',
         'Required by federal law for every hire. Missing forms carry fines per person, separate from taxes.',
       ],
       [
@@ -2413,10 +2477,13 @@
       ['Fixture receipts', 'Prove the fixtures you deduct now or depreciate.'],
     ],
     event: [
-      ['Receipts for every cost', 'No receipt, no deduction. Under $75 a note can do, but receipts are safer.'],
+      [
+        'Receipts for every cost',
+        "No receipt, no deduction. The IRS exception for costs under $75 is in its travel, gift and car rules, so don't count on it here.",
+      ],
       [
         'Author or performer agreement, and a W-9 before you pay them',
-        'Paying a person $2,000 or more in 2026 ($600 for Wisconsin) means a 1099; without a W-9 you may have to hold back 24% of the payment.',
+        'Paying a person $2,000 or more in 2026 ($2,100 in 2027; $600 for Wisconsin) means a 1099; without a W-9 you may have to hold back 24% of the payment.',
       ],
       ['Event sales in Shopify (tag the day)', 'Shows the event was for the business.'],
       ['A photo or flyer', 'Shows it promoted the store, which is what makes it advertising.'],
@@ -2515,7 +2582,9 @@
               $$(tax) +
               ' more tax. If it comes up in an audit two years later, add the 20% accuracy penalty (' +
               $$(pen) +
-              ') and about 7% a year interest (' +
+              ') and about ' +
+              pct(AUDIT.interest, 0) +
+              ' a year interest (' +
               $$(int) +
               '): about ' +
               $$(tax + pen + int) +
@@ -2525,7 +2594,7 @@
       h(
         'p',
         { class: 'rp-fine' },
-        'Keep records at least 3 years after you file (7 for losses, payroll records 4). A photo in the app counts.',
+        'Keep records at least 4 years after you file (the IRS usually has 3 years, Wisconsin 4; 6 if you left off more than 25% of your income, 7 if you claim a bad debt). Keep equipment records until at least 4 years after the return for the year you sell it. A photo in the app counts.',
       ),
     );
   }

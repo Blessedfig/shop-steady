@@ -8,6 +8,9 @@
 //                       team    (a new team post)                       manager and owner; with to:"owner", the
 //                                                                       owner alone (a post meant only for them)
 //                       ownerq  (someone needs the owner)               manager and owner
+//                       desk    (Send to desk in Shopify POS)            manager and owner
+//   {action:"desk", id, kind, text}  -> {sent}  a new question from the counter, sent on by pos-api (header x-sync-key).
+//                     Phone numbers and emails were already taken out of the text.
 //   {action:"orders"}  -> {sent}  the database's morning timer (header x-sync-key, see push.sql): counts the customer
 //                     orders in trouble with the app's own rules (app/customer-order.js) and tells the people who
 //                     turned on the "orders" alert (shift lead and up). A count only, never a name or a title.
@@ -27,7 +30,8 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const RANK: Record<string, number> = { staff: 1, lead: 2, manager: 3, owner: 4 };
-const MIN: Record<string, number> = { pickup: 2, orders: 2, reports: 3, team: 3, ownerq: 3 };
+const MIN: Record<string, number> = { pickup: 2, orders: 2, reports: 3, team: 3, ownerq: 3, desk: 3 };
+const DESK: Record<string, string> = { ok: "The counter needs an OK", stuck: "Someone at the counter is stuck", return: "A return needs you", price: "A price question", other: "A question from the counter" };
 const cut = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 const sameText = (a: string, b: string) => {
@@ -78,7 +82,8 @@ async function sendAll(admin: Admin, keys: { public_key: string; private_key: st
   let sent = 0;
   for (const s of (subs ?? []).filter((s) => ok.has(s.email) && pushHost(s.endpoint))) {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600, urgency: "normal" });
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
+        kind === "desk" ? { TTL: 1800, urgency: "high" } : { TTL: 6 * 3600, urgency: "normal" }); // a customer is standing there
       sent++;
       await admin.from("push_subs").update({ last_ok: new Date().toISOString() }).eq("id", s.id);
     } catch (e) {
@@ -103,10 +108,17 @@ async function unexplainedSales(admin: Admin, docs: Record<string, any>) {
   return salesToName(docs, lines.map((l) => ({ ...l, receipt: l.order_name, customer: who.get(l.order_id) ?? "" })), Date.now());
 }
 
+// A question from the counter, to whoever ticked it on their own device.
+// deno-lint-ignore no-explicit-any
+async function deskAsk(admin: Admin, body: any) {
+  const keys = await pushKeys(admin);
+  if (!keys) return json({ error: "no-keys" }, 500);
+  const payload = JSON.stringify({ title: DESK[String(body.kind)] ?? DESK.other, body: cut(body.text, 140), href: "#/desk", tag: "desk-" + cut(body.id, 40) });
+  return json({ sent: await sendAll(admin, keys, "desk", payload) });
+}
+
 // The morning look at every customer order, for the days nobody opens the app.
-async function ordersMorning(admin: Admin, key: string) {
-  const { data: conn } = await admin.from("shopify_conn").select("cron_key").eq("id", 1).maybeSingle();
-  if (!conn?.cron_key || !sameText(key, conn.cron_key)) return json({ error: "bad-key" }, 401);
+async function ordersMorning(admin: Admin) {
   const { data: docs, error } = await admin.from("app_docs").select("key, data").in("key", ["people", "wants", "listorders"]);
   if (error) return json({ error: "read" }, 500);
   const n = ordersInTrouble(Object.fromEntries((docs ?? []).map((d) => [d.key, d.data])), new Date().toISOString().slice(0, 10));
@@ -131,7 +143,12 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const timer = req.headers.get("x-sync-key");
-  if (timer) return ordersMorning(admin, timer);
+  if (timer) {
+    const { data: conn } = await admin.from("shopify_conn").select("cron_key").eq("id", 1).maybeSingle();
+    if (!conn?.cron_key || !sameText(timer, conn.cron_key)) return json({ error: "bad-key" }, 401);
+    const b = await req.json().catch(() => ({}));
+    return b?.action === "desk" ? deskAsk(admin, b) : ordersMorning(admin);
+  }
   const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });

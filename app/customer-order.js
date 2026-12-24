@@ -630,7 +630,15 @@
             )
           : btn('Stop the order', () => stop('Order stopped')),
       ),
-      back > 0 ? h('p', { class: 'small muted' }, full ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.' : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).') : null,
+      back > 0
+        ? h(
+            'p',
+            { class: 'small muted' },
+            full
+              ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.'
+              : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).',
+          )
+        : null,
     );
   }
 
@@ -818,6 +826,13 @@
       A.words().isBook
         ? h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', name: 'used' }), 'Used copies are OK')
         : null,
+      // A note typed into the item's name went out in the customer's text (Dec 24).
+      h(
+        'label',
+        { class: 'f' },
+        'Note for staff (optional, never sent to them)',
+        h('input', { type: 'text', name: 'staffnote', maxlength: '200', autocomplete: 'off' }),
+      ),
       h(
         'label',
         { class: 'f' },
@@ -864,6 +879,7 @@
     if (isDay(d0.needBy)) fill('need', d0.needBy);
     fill('norush', !!d0.norush);
     fill('used', !!d0.usedOk);
+    fill('staffnote', String(d0.why || '').slice(0, 200));
     fill('pay', d0.pay);
     if (d0.pay === 'part' && +d0.dep > 0) dep.value = (+d0.dep).toFixed(2);
     let mode = null;
@@ -971,7 +987,7 @@
         ship: +x.found.ship || 0,
         cond: String(x.found.cond || '').slice(0, 30), // of a used copy, as the customer agreed to it
         expect: isDay(x.found.due) ? x.found.due : '',
-        note: String(d0.why || '').slice(0, 200),
+        note: val('staffnote').slice(0, 200),
         price: x.price,
         paid: paid[i],
         status: 'To order',

@@ -21,7 +21,9 @@
   const isMgr = () => RANK[S().tier] >= RANK.manager;
   const isLead = () => RANK[S().tier] >= RANK.lead;
   // Everyone on the team reads these pages: a code or a combination typed here is refused, like on Keys and access.
-  const hasCode = v => !!(window.SSAccess && window.SSAccess.looksSecret(v)) || /\b(alarm|safe|code|pin|combo\w*)\b[^.\n]{0,20}\b\d{4,6}\b/i.test(String(v || ''));
+  const hasCode = v =>
+    !!(window.SSAccess && window.SSAccess.looksSecret(v)) ||
+    /\b(alarm|safe|code|pin|combo\w*)\b[^.\n]{0,20}\b\d{4,6}\b/i.test(String(v || ''));
   const guide = (id, label) => {
     try {
       return A.guide ? A.guide(id, label) : null;
@@ -1282,7 +1284,10 @@
               'aria-label': c.role + ': name and phone',
               placeholder: 'Name and phone',
               onchange: e => {
-                if (hasCode(e.target.value)) return toast('Not saved: that looks like a code. Everyone on the team can read this page. Write who has it, not the code itself.');
+                if (hasCode(e.target.value))
+                  return toast(
+                    'Not saved: that looks like a code. Everyone on the team can read this page. Write who has it, not the code itself.',
+                  );
                 c.name = e.target.value.trim();
                 A.save();
               },
@@ -1357,7 +1362,10 @@
               maxlength: '1000',
               onchange: e => {
                 const a = e.target.value.trim();
-                if (hasCode(a)) return toast('Not saved: that looks like a code. Everyone on the team can read this page. Write who has it, not the code itself.');
+                if (hasCode(a))
+                  return toast(
+                    'Not saved: that looks like a code. Everyone on the team can read this page. Write who has it, not the code itself.',
+                  );
                 const y = hb.know.find(k => k.q === q);
                 if (y) y.a = a;
                 else hb.know.push({ id: uid(), q, a });

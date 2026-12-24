@@ -90,7 +90,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow[S.site].days = {}; SSApp.save(true); });
 
   // ---------- 1b. one set-aside figure: Money = Tax year (all stores) ----------
-  await setYear("Y.salesTypedBy = { [site]: { '2026-08': 30000, '2026-09': 30000, '2026-10': 30000, '2026-11': 30000 } };");
+  // wave 7: with stock bought typed too (with none, the tax bill is held back: tests/tax-w7-test.js)
+  await setYear("Y.salesTypedBy = { [site]: { '2026-08': 30000, '2026-09': 30000, '2026-10': 30000, '2026-11': 30000 } }; Y.stockTypedBy = { [site]: { '2026-08': 16000, '2026-09': 16000, '2026-10': 16000, '2026-11': 16000 } };");
   await go('#/money', 2200);
   const moneyInc = num(((await page.locator('.setaside').innerText()).match(/Income tax for 2026: about (\$[\d,.]+)/) || [])[1]);
   await page.evaluate(() => { SSApp.state().booksSite = 'all'; SSApp.save(true); });
@@ -110,7 +111,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(d2.quarters[0].paid === 500 && d2.quarters[1].paid === 0 && d2.quarters[1].suggest > 0, 'each quarter: paid or not, with a suggested amount');
   await go('#/books', 1800);
   t = await txt();
-  ok(/No payment is recorded for Jun 15 or Sep 15\. About \$[\d,]+ was due for each\. Recorded for Apr 15: \$500\./.test(t), 'Tax year names the two missed quarters and the one paid');
+  ok(/No payment is recorded for Jun 15 or Sep 15\. About \$[\d,]+ was due for each\. Recorded for Apr 15: \$500( of about \$[\d,]+)?\./.test(t), 'Tax year names the two missed quarters and the one paid');
   await go('#/ownerpay', 2000);
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();
@@ -144,7 +145,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => (document.activeElement.getAttribute('aria-label') || '').startsWith('Sales typed for')), 'and puts the cursor in the first empty month');
 
   // ---------- 4. lender package: plain names and a soft warning ----------
-  await setYear("Y.salesTypedBy = { [site]: Object.fromEntries(['01','02','03','04','05','06','07','08','09','10','11'].map(m => ['2026-' + m, 22000])) }; delete Y.begInv; delete Y.endInv;");
+  await setYear("Y.salesTypedBy = { [site]: Object.fromEntries(['01','02','03','04','05','06','07','08','09','10','11'].map(m => ['2026-' + m, 22000])) }; delete Y.begInv; delete Y.endInv; delete Y.stockTypedBy;");
   await page.evaluate(() => { const S = SSApp.state(); S.exp = (S.exp || []).filter(x => !String(x.date).startsWith('2026'));
     S.exp.push({ id: 'w6a', site: S.site, date: '2026-03-02', cat: 'Utilities', amt: 900, status: 'ok' }, { id: 'w6b', site: S.site, date: '2026-03-03', cat: 'Inventory purchases', amt: 450, status: 'ok' });
     const m = (S.loanready = S.loanready || {})[S.site]; if (m) m.over = {}; SSApp.save(true); });

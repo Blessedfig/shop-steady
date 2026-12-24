@@ -53,7 +53,7 @@
 
   // The store's sales tax in percent, one answer for every screen. The home store's 5.5 is only the home store's:
   // any other store has none until the owner types it (null), so nobody charges the wrong state's tax.
-  A.salesTax = () => { const t = P().margin.taxPct; return t != null ? +t : (window.STUBE && window.STUBE.other ? null : 5.5); };
+  A.salesTax = () => { const t = P().margin.taxPct; return t != null ? +t : ((window.STUBE && window.STUBE.other) || (A.taxState && !A.taxState().wi) ? null : 5.5); };
   A.specialQuote = quote; A.peopleData = P; // used by quick notes (jot.js)
   A.custOrderItem = (c, o) => orderItem(c, o); // the customer memory card (custmem.js) shows the same order rows
 
@@ -211,7 +211,7 @@
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
-      (due > 0 ? 'The balance is '+money(due)+'. ' : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
+      (due > 0 ? 'The balance is '+money(due)+(A.salesTax() === 0 ? '. ' : ' plus tax. ') : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
   }
   function contactRow(c, o){
     const t = pickupText(c, o), mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order is in')+'&body='+encodeURIComponent(t) : null,

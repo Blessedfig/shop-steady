@@ -634,7 +634,15 @@ const window = {};
             )
           : btn('Stop the order', () => stop('Order stopped')),
       ),
-      back > 0 ? h('p', { class: 'small muted' }, full ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.' : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).') : null,
+      back > 0
+        ? h(
+            'p',
+            { class: 'small muted' },
+            full
+              ? money(o.paid) + ' paid plus ' + taxPct() + '% tax.'
+              : 'Their ' + money(o.paid) + ' deposit (no tax was charged on it).',
+          )
+        : null,
     );
   }
 
@@ -822,6 +830,13 @@ const window = {};
       A.words().isBook
         ? h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', name: 'used' }), 'Used copies are OK')
         : null,
+      // A note typed into the item's name went out in the customer's text (Dec 24).
+      h(
+        'label',
+        { class: 'f' },
+        'Note for staff (optional, never sent to them)',
+        h('input', { type: 'text', name: 'staffnote', maxlength: '200', autocomplete: 'off' }),
+      ),
       h(
         'label',
         { class: 'f' },
@@ -868,6 +883,7 @@ const window = {};
     if (isDay(d0.needBy)) fill('need', d0.needBy);
     fill('norush', !!d0.norush);
     fill('used', !!d0.usedOk);
+    fill('staffnote', String(d0.why || '').slice(0, 200));
     fill('pay', d0.pay);
     if (d0.pay === 'part' && +d0.dep > 0) dep.value = (+d0.dep).toFixed(2);
     let mode = null;
@@ -975,7 +991,7 @@ const window = {};
         ship: +x.found.ship || 0,
         cond: String(x.found.cond || '').slice(0, 30), // of a used copy, as the customer agreed to it
         expect: isDay(x.found.due) ? x.found.due : '',
-        note: String(d0.why || '').slice(0, 200),
+        note: val('staffnote').slice(0, 200),
         price: x.price,
         paid: paid[i],
         status: 'To order',
@@ -1539,7 +1555,8 @@ const window = {};
   function closeWant(x, status, why) {
     x.status = status;
     const paid = wantPaid(x);
-    if (paid > 0 && !x.owe) x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
+    if (paid > 0 && !x.owe)
+      x.owe = { amt: paid, why: why || 'the order was stopped', at: new Date().toISOString().slice(0, 10) };
   }
   function fromWants(wants) {
     return (wants || []).map(x => ({
@@ -1643,7 +1660,9 @@ const window = {};
     const today = data.today || new Date().toISOString().slice(0, 10);
     const rows = boxLines(data.groups, data.receiving, today);
     const special = fromPeople(data.customers),
-      lists = fromLists(data.lists);
+      came = fromWants(data.wants).filter(w => ['here', 'told', 'done'].includes(w.stage)),
+      // approved but never bought, and the book came anyway: it is here, not "never ordered"
+      lists = fromLists(data.lists).filter(l => !came.some(w => w.id === l.want));
     // a want that became a special order is one order, not two
     const wants = fromWants(data.wants).filter(
       w =>
@@ -2091,6 +2110,7 @@ const window = {};
             'Refund given',
           )
         : null,
+      it.o && it.o.note ? h('p', { class: 'small muted' }, 'Staff note: ' + it.o.note) : null,
       W.SSCustomerOrder && W.SSCustomerOrder.actions ? W.SSCustomerOrder.actions(it) : null,
     );
   }

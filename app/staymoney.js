@@ -176,7 +176,7 @@
   const S = () => A.state();
   const isOwner = () => S().tier === 'owner';
   const X = site => { const s = S(); site = site || s.site; s.stays = s.stays || {}; const x = s.stays[site] = s.stays[site] || {};
-    x.inc = x.inc || []; x.map = x.map || {}; x.units = x.units || []; x.alloc = x.alloc || []; x.imports = x.imports || []; x.sales = x.sales || {}; x.rates = x.rates || {state:5, county:0.5, city:''}; x.split = x.split || 'nights'; return x; };
+    x.inc = x.inc || []; x.map = x.map || {}; x.units = x.units || []; x.alloc = x.alloc || []; x.imports = x.imports || []; x.sales = x.sales || {}; x.rates = x.rates || (!A.taxState || A.taxState().wi ? {state:5, county:0.5, city:''} : {state:'', county:'', city:''}); x.split = x.split || 'nights'; return x; };
   const turnUnits = () => (((S().upkeep || {})[S().site]) || {}).units || [];
   const units = () => { const x = X(), all = x.units.slice(); turnUnits().forEach(u => { if (!all.includes(u)) all.push(u); }); return all; };
   const pct = n => Math.round((n || 0) * 100) + '%';
@@ -300,12 +300,12 @@
     const inp = (k, lbl) => h('label', {class:'f'}, lbl, h('input', {type:'number', step:'0.01', min:'0', max:'20', value:x.rates[k] === '' ? '' : String(x.rates[k]), placeholder:k === 'city' ? 'Ask the city clerk' : '',
       onchange:e => { X().rates[k] = e.target.value === '' ? '' : +e.target.value; A.save(); A.route(); }}));
     return h('details', {class:'card'}, h('summary', null, h('b', null, 'Stay taxes: ' + money(t.tax) + ' collected this period' + (t.taxMe ? ', ' + money(t.taxMe) + ' is yours to send in' : ''))),
-      h('p', null, 'Airbnb and Vrbo collect the Wisconsin taxes on stays booked through them and send them in for you. You only collect and file tax yourself on stays booked directly (cash, check, a friend), or where a platform\'s file says "Stay tax you remit".'),
+      A.taxState && !A.taxState().wi ? h('p', null, 'Airbnb and Vrbo collect some stay taxes in many places, but not all. Ask your state\'s tax department and your city or county which taxes apply, the rates, and which ones you send in yourself. The notes below are Wisconsin\'s.') : h('p', null, 'Airbnb and Vrbo collect the Wisconsin taxes on stays booked through them and send them in for you. You only collect and file tax yourself on stays booked directly (cash, check, a friend), or where a platform\'s file says "Stay tax you remit".'),
       h('ul', {class:'small'},
-        h('li', null, 'Wisconsin sales tax 5%, plus Langlade County\'s 0.5%, on stays under a month, cleaning fee included. ', h('a', {href:'https://www.revenue.wi.gov/Pages/TaxPro/2021/Homeowners-and-Individuals-Selling-Short-Term-Lodging.aspx', target:'_blank', rel:'noopener'}, 'Wisconsin DOR'), ' · ', h('a', {href:'https://www.airbnb.com/help/article/2337', target:'_blank', rel:'noopener'}, 'What Airbnb collects in Wisconsin')),
+        h('li', null, 'Wisconsin sales tax 5%, plus Langlade County\'s 0.5%, on stays under a month, cleaning fee included. ', h('a', {href:'https://www.revenue.wi.gov/DOR%20Publications/pb219.pdf', target:'_blank', rel:'noopener'}, 'Wisconsin DOR'), ' · ', h('a', {href:'https://www.airbnb.com/help/article/2337', target:'_blank', rel:'noopener'}, 'What Airbnb collects in Wisconsin')),
         h('li', null, 'Antigo has a city room tax (the city runs a Hotel/Motel Room Tax Commission). The platform that collects the sales tax also owes the room tax. Ask the City Clerk for the rate and whether you must register; type it below. ', h('a', {href:'https://www.antigo-city.org/city-council/', target:'_blank', rel:'noopener'}, 'City of Antigo')),
         h('li', null, 'Renting rooms to tourists in Wisconsin also needs a tourist rooming house license. ', h('a', {href:'https://datcp.wi.gov/Pages/Programs_Services/TouristRoomingHouses.aspx', target:'_blank', rel:'noopener'}, 'DATCP: Tourist rooming houses')),
-        h('li', null, 'Income tax: short stays with hotel-like services often go on Schedule C, not E. Ask your accountant which fits; the download below has what they need. ', h('a', {href:'https://www.irs.gov/taxtopics/tc415', target:'_blank', rel:'noopener'}, 'IRS Topic 415'))),
+        h('li', null, 'Income tax: short stays with hotel-like services often go on Schedule C, not E. Ask your accountant which fits; the download below has what they need. ', h('a', {href:'https://www.irs.gov/publications/p527', target:'_blank', rel:'noopener'}, 'IRS Publication 527'))),
       h('div', {class:'grid g3'}, inp('state', 'State %'), inp('county', 'County %'), inp('city', 'City room tax %')),
       h('p', {class:'small muted'}, 'Used for direct bookings only: ' + rate + '% in all. Rates last checked Dec 6 2026; the city rate is yours to confirm.')); }
 

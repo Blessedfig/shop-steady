@@ -155,6 +155,7 @@ mobile/ios/
 !tests/claude-nightly-fn-test.mjs
 !tests/okdrafts-test.mjs
 !tests/takeout-test.js
+!tests/seams196-test.js
 !tests/phone-line-fn-test.mjs
 !tests/phone-line-test.mjs
 !tests/product-fix-fn-test.mjs

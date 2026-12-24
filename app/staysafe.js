@@ -202,7 +202,7 @@
       h('div',{class:'nosign-s'}, 'Firearms and other weapons are not allowed in this store.'),
       h('div',{class:'nosign-n'}, storeName()))));
     v.append(h('div',{class:'row noprint'}, h('button',{class:'btn', type:'button', onclick:() => window.print()}, '🖨️ Print'), h('a',{class:'btn ghost', href:'#/safetyplan'}, 'Back to the plan')));
-    if (helpNew()) v.append(h('p',{class:'small muted noprint'}, 'The sign prints at 5 x 7 inches; check the printed size with a ruler. It doesn\'t cover guns left in cars in your lot (Wis. Stat. 943.13).'));
+    if (helpNew()) v.append(h('p',{class:'small muted noprint'}, 'This is Wisconsin\'s sign; other states set their own wording and size. It prints at 5 x 7 inches; check the printed size with a ruler. It doesn\'t cover guns left in cars in your lot (Wis. Stat. 943.13).'));
   }
 
   // ---------- Incident and trespass log ----------
