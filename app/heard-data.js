@@ -132,7 +132,7 @@
     wages: {
       t: 'Pay that is missing or wrong',
       re: any(
-        /not (been |getting |get )?paid|(don'?t|doesn'?t) (get )?paid (for|until|on time|overtime)|never (got |been |get )?paid|didn'?t (get )?(paid|pay (me|us))|(wasn'?t|haven'?t been|hasn'?t|won'?t|doesn'?t|refus\w* to) (paid|pay (me|us))|unpaid|off the clock|wage theft|under the table|below minimum wage|less than minimum wage/,
+        /(hours|check|paycheck|punches) (don'?t|doesn'?t|didn'?t) (match|add up)|not (been |getting |get )?paid|(don'?t|doesn'?t) (get )?paid (for|until|on time|overtime)|never (got |been |get )?paid|didn'?t (get )?(paid|pay (me|us))|(wasn'?t|haven'?t been|hasn'?t|won'?t|doesn'?t|refus\w* to) (paid|pay (me|us))|unpaid|off the clock|wage theft|under the table|below minimum wage|less than minimum wage/,
         /(missing|short|wrong|late) (pay|paycheck|check)(?! ?(in|out))|(missing|short|wrong) (my )?hours on my (check|pay\w*)|(pay|paycheck|my check) (is|was|came) (up )?(short|wrong|late|missing)|(pay)?check bounced|shorted (me|my|us)/,
         /(took|takes?|taking|deduct\w*|dock\w*)[^.!?]{0,30} (out of|from) (my|our) (pay|check|paychecks?|wages|tips)|dock(ed|s|ing)? (me|my|our)/,
         /(took|takes?|taking|kept|keeps?|keeping|pocket\w*|skimm?\w*|stole|steals?) (some of |all of |all |part of )?(my|our|the|her|his) tips?|(my|our) tips? (is|are|were|was|went|go) (missing|gone|short|to (him|her|the (owner|manager)))/,

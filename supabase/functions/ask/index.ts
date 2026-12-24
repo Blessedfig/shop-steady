@@ -166,9 +166,8 @@ Deno.serve(async req => {
         ? ["shifts", "till", "inv", "people", "notes", "receiving", "voice", "handbook", "knowhow"]
         : ["shifts", "till", "inv", "handbook", "knowhow"];
   const { data: docs } = await db
-    .from("app_docs")
-    .select("key,data")
-    .in("key", [...keys, "setup"]);
+    // read_docs() hides what this person may not see; reading the table directly would leave whole areas out for staff
+    .rpc("read_docs", { p_keys: [...keys, "setup"] });
   const parts: string[] = [];
   // deno-lint-ignore no-explicit-any
   const docOf = (k: string) => (docs ?? []).find((d: any) => d.key === k)?.data;
