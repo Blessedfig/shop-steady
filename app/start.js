@@ -15,11 +15,14 @@
   const real = p => !/\(sample\)/.test(p.n);
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
 
+  // Wave 4 (zv280): a step already done can be opened again (tap its dot, or its name on the last screen)
   function dots(i){
     return h('ol',{class:'qsdots','aria-label':'Step '+(i+1)+' of '+STEPS.length}, STEPS.map((t, k) =>
-      h('li',{class:k < i ? 'done' : k === i ? 'here' : '', 'aria-current':k === i ? 'step' : null}, h('span',{class:'sr'}, t+(k < i ? ' (done)' : '')))));
+      h('li',{class:k < i ? 'done' : k === i ? 'here' : '', 'aria-current':k === i ? 'step' : null},
+        k < i ? h('button',{type:'button',class:'qsdot',title:'Change: '+t,'aria-label':'Change step '+(k+1)+': '+t+' (done)',onclick:() => go(k)}) : h('span',{class:'sr'}, t))));
   }
   function go(i){ Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
+  const reopen = () => h('p',{class:'small qsreopen'}, 'Change a step: ', STEPS.slice(0, -1).map((t, k) => [k ? ' · ' : '', h('button',{class:'linkbtn',type:'button',onclick:() => go(k)}, t)]));
   const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
 
   function view(v){
@@ -28,6 +31,7 @@
     const i = Math.min(Q().step || 0, STEPS.length - 1), here = A.site();
     const card = h('div',{class:'card qs'}, dots(i), h('span',{class:'eyebrow'}, 'Step '+(i+1)+' of '+STEPS.length+' · '+STEPS[i]));
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your business running')), card);
+    if (i > 0 && i < STEPS.length - 1) card.append(h('p',{class:'small'}, h('button',{class:'linkbtn qsback',type:'button',onclick:() => go(i - 1)},'‹ Back to '+STEPS[i - 1])));
 
     if (i === 0){
       let type = here.type;
@@ -104,11 +108,11 @@
       const url = A.storeLink();
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
         h('ol',{class:'qsnext'},
-          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
+          h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',
             h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy(url, e.target)},'Copy the link')),
           h('li',null, h('b',null,'Tell your team about the link at the bottom of every screen. '), '"Something here confusing?" sends you a note, so you find out what to explain or fix.')),
-        h('div',{class:'row'}, h('a',{class:'btn',href:'#/home'},'Go to Today')));
+        h('div',{class:'row'}, h('a',{class:'btn',href:'#/home'},'Go to Today')), reopen());
     }
   }
 

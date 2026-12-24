@@ -144,6 +144,9 @@
   };
   // The signed-in person's own name on the team list (linked on the Team screen), else the sample person for this level.
   const meName = () => { const me = A.myRole && A.myPay && team().find(p => p.id === A.myPay.id); return me ? me.n : whoAmI(); };
+  // Wave 4 (zv286): previewing a lower level ("View as") shows a sample person's shift: say it's an example, not yours.
+  const exampleShift = () => !!(A.previewFrom && A.previewFrom() && !(A.myRole && A.myPay && team().some(p => p.id === A.myPay.id)));
+  const shiftLabel = () => exampleShift() ? 'Example: a '+String(A.tierName(S().tier)).toLowerCase()+' person\'s shift: ' : null;
   const mine = (pu, per) => per && (pu.pid ? pu.pid === per.id : pu.who === per.n);
   const openPunch = per => punches().find(pu => !pu.out && mine(pu, per));
 
@@ -230,7 +233,7 @@
     const sch = sched().filter(s => s.date === today() && s.who === per.n);
     const act = (fn, msg) => () => { if (!tapOnce()) return; const err = fn(); if (err) return toast(err); toast(msg); A.route(); };
     const status = open ? (br ? 'On break since '+clockT(br.s) : 'Clocked in since '+clockT(open.in)) : 'You are clocked out';
-    const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? 'Your shift: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
+    const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? (shiftLabel() || 'Your shift: ')+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
     const btns = h('div',{class:'row myclock-btns'},
       open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const bye = 'Clocked out. Thanks, '+per.n.split(' ')[0]+'!', err = clockOut(per, 'phone');
                if (err === DRAWER) return drawerAsk(btns, per, 'phone', () => { toast(bye); A.route(); }); if (err) return toast(err); toast(bye); A.route(); }},'Clock out')
@@ -238,7 +241,7 @@
       open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, open ? (br ? '☕' : '🟢') : '⏱️'),
-        h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+' · signed in as you'))),
+        h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+(exampleShift() ? ' · an example person' : ' · signed in as you')))),
       btns);
     // Round 56 (zv261, council r119 #12): right after clock-in, the next money step (count in, training first if needed).
     // Wave 3 (zv274): clocked out with the drawer still counted in, the card says so until it is counted out.
@@ -1320,7 +1323,8 @@
     if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:'You: in since '+clockT(o.in)} : {t:'Tap to clock in', hot:true}; }
     const n = punches().filter(p => !p.out).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
   A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
-    if (sh.length) return 'Your shift today: '+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ');
+    if (sh.length) return (shiftLabel() || 'Your shift today: ')+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ');
+    if (exampleShift()) return '';
     const per = mePerson(), o = per && openPunch(per); return o ? 'On the clock since '+clockT(o.in) : 'No shift for you today'; };
   if (A.demo && !ready2()) ensure().then(() => { if (A.simple() && /^#\/(home)?$|^$/.test(location.hash)) A.route(); });
 })();

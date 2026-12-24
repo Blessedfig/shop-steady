@@ -63,6 +63,7 @@
     const order = k => { const g = GROUPS[area] && GROUPS[area][groupOf(k)]; const i = g ? g.indexOf(k) : -1; return i < 0 ? 99 : i; };
     Object.keys(VIEWS).filter(k => k !== 'home' && !AREAS.some(a => a.id === k) && (A.listed(k) || (PROMOTE.includes(k) && A.viewOn(k))) && areaOf(k) === area)
       .filter(k => k !== 'modules' || isOwner())
+      .filter(k => k !== 'posguide' || !A.tileGate || !A.tileGate.posguide || A.tileGate.posguide()) // wave 4: not for a Square store
       .sort((a,b) => order(a) - order(b)).forEach(k => (out[groupOf(k)] = out[groupOf(k)] || []).push(k));
     for (const g in out) if (!out[g].length) delete out[g];
     return out;
@@ -179,6 +180,7 @@
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
     const tops = () => { if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
     tops();
+    if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.goliveCard) A.goliveCard(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
@@ -282,6 +284,7 @@
       if (A.simple()) return A.go('home');
       const a = AREAS.find(x => x.id === id);
       v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, a.t), headline(id) || h('h1',null,a.t)));
+      if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
       cards(v, id);

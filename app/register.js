@@ -424,7 +424,8 @@
            receipts:{t:'Sales and returns', ic:'📒', render:salesView, min:'manager', area:'money', group:'How it\'s going'}}});
   if (A.addScreenTips) A.addScreenTips({register:'Pick where sales ring up. "No register" turns on Ring up a sale.', sell:'Scan, take the money, Next customer. Card? Charge the reader first, then tap Paid.', receipts:'Open a receipt to return items or void a sale rung by mistake.'});
   // One "Ring up a sale" button on Home: this screen for a store with no register, the register's own steps for the rest.
-  if (A.tileGate) { A.tileGate.sell = () => kind() === 'none'; A.tileGate.ringup = () => kind() !== 'none'; }
+  if (A.tileGate) { A.tileGate.sell = () => kind() === 'none'; A.tileGate.ringup = () => kind() !== 'none';
+    A.tileGate.posguide = () => kind() === 'shopify'; } // wave 4 (zv279): no Shopify guide for a Square or other register
   // Owner home: until a register is picked, one card asks (stores already on Shopify can just tap Shopify).
   if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => rank() >= 4 && A.viewOn('register') && !R().set.kind ? [{t:'Pick where your sales ring up (Shopify, Square, another register, or this app)', href:'#/register', area:'money'}] : []);
   A.ownerHooks.push(v => { if (R().set.kind || window.SSAreas || !A.viewOn('register')) return;
