@@ -296,6 +296,36 @@
         { class: 'card', id: 'drawerswitch' },
         h('h2', null, 'Cash drawer'),
         h('label', { class: 'checkrow' }, dw, 'We count a cash drawer at the start and end of a shift'),
+        A.setTillQuick
+          ? h(
+              'p',
+              null,
+              h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: () => {
+                    const on = !(A.drawerOn() && A.tillQuick());
+                    if (on) A.setDrawer(true);
+                    A.setTillQuick(on, on ? 100 : 0);
+                    toast(
+                      on
+                        ? 'Quick close is on. Change the $100 under Drawer settings on Cash drawer.'
+                        : 'Back to counting in and out.',
+                    );
+                    A.route();
+                  },
+                },
+                A.drawerOn() && A.tillQuick() ? 'Quick close is on. Go back to full counts' : 'Use quick close instead',
+              ),
+              h(
+                'span',
+                { class: 'small muted' },
+                ' Leave $100 in the drawer, put the rest in a dated envelope, type one number.',
+              ),
+            )
+          : null,
         h(
           'p',
           { class: 'small muted' },

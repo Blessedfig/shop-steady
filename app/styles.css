@@ -822,7 +822,7 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .cftable{border-collapse:collapse;margin-top:.4rem}.cftable td,.cftable th{padding:.25rem .8rem .25rem 0;text-align:left;border-bottom:1px solid var(--line)}
 .cfevents,.cfbills{list-style:none;padding:0;margin:0}.cfevents li,.cfbills li{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .cfsug{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}.cfsug p{width:100%;margin:0}
-.cfadd{margin-top:.8rem;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end}
+.cfadd{margin-top:.8rem;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end}.cfadd input,.cfadd select{width:100%;min-width:0}
 .cfchart .cfmark{font-weight:700;fill:var(--ink)}
 .cftiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:.6rem 0}.cftiles .stat{padding:.6rem;min-height:0}.cftiles .stat b{font-size:1.1rem}
 .indepbig{font:800 1.6rem/1.2 var(--display);margin:0}.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:.6rem 0 .3rem}.meter i{display:block;height:100%;background:var(--calm);border-radius:6px}
@@ -1528,3 +1528,23 @@ button.pcchip{cursor:pointer}
 .thismonth .seg{margin-bottom:.4rem}
 .thismonth .nosales{margin:0;align-self:center;font-weight:600}
 .up-howsteps p{margin:.2rem 0}
+
+/* Where your money is, My day (moneymap.js, myday.js). In and out colors pass the color-blind check together. */
+.mmap{display:block;width:100%;max-width:640px;height:auto;margin:.6rem auto}
+.mmap text{font-family:inherit;fill:var(--ink)}.mmap .mcol{font-size:10.5px;font-weight:700;opacity:.75}
+.mmap .mname{font-size:11px;font-weight:600}.mmap .mamt{font-size:12.5px;font-weight:700}
+.mmap .mname,.mmap .mamt{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.mband.in{fill:#1d7fa8;opacity:.28}.mband.out{fill:#c0562a;opacity:.28}.mband:hover{opacity:.55}
+.mnode.in{fill:#1d7fa8}.mnode.out{fill:#c0562a}.mdot.mi{background:#1d7fa8}.mdot.mo{background:#c0562a}.mnode.own{fill:var(--ink)}
+.mdot{display:inline-block;width:.7rem;height:.7rem;border-radius:3px;flex:none}
+.mbig{font:700 1.9rem/1.15 var(--display);margin:.1rem 0 .3rem}
+.mmaptop{justify-content:space-between;align-items:center}.mmaptop h2{margin:0}.mmaptop select{width:auto}
+.mreason summary{display:flex;align-items:center;gap:.5rem;min-height:44px;border-bottom:1px solid var(--line);cursor:pointer}.mwhat{flex:1;min-width:0}
+.mlines,.mlist{list-style:none;padding:0;margin:0}
+.mlines li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.2rem .8rem;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.mlines li>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.mlines select{flex-basis:100%}
+.macct{padding:.7rem 0;border-bottom:1px solid var(--line)}.macctop{display:flex;align-items:center;gap:.8rem;margin-bottom:.4rem}.mbal{flex:none;display:flex;align-items:center;gap:.3rem}.mbal input{width:7.5rem;text-align:right}
+.mbar{height:.8rem;border-radius:999px;background:var(--line);overflow:hidden;margin:.4rem 0}.mbar i{display:block;height:100%;background:#1d7fa8}.mbar i.over{background:#c0562a}
+.mtable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.mtable th,.mtable td{padding:.45rem .6rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.mtable th:first-child{text-align:left}
+.cfadd+.msg{margin-top:.7rem}
+.quicksay{font-weight:700;margin:0}.quicksay:empty{display:none}
