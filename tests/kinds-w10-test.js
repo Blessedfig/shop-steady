@@ -92,7 +92,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!opts.includes('Food and ingredients'), '3. a hardware store does not');
 
   // ---------- 4. the saved tax rate on coming back to step 1 ----------
-  await page.evaluate(async () => { const S = SSApp.state(); S.setup.main.quick = { step: 0 }; SSApp.setStoreTax(7.875, 'main'); await SSApp.facts.set('business.state', 'MN', { site: 'main' }); SSApp.save(true); });
+  await page.evaluate(async () => { const S = SSApp.state(); S.setup.main.quick = { step: 0 }; await SSApp.facts.set('business.state', 'MN', { site: 'main' }); SSApp.setStoreTax(7.875, 'main'); SSApp.save(true); /* the state first: a new state drops the old state's rate */ });
   await go('#/start');
   const rate = page.locator('main input[aria-label^="Sales tax rate"]');
   ok(await rate.inputValue() === '7.875' && await rate.isVisible(), '4. Minnesota: the saved rate 7.875 shows on step 1');
