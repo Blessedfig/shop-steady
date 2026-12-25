@@ -21,7 +21,7 @@
       uncomfortable:'creepy harass number stalking flirt', ownerphone:'cell cellphone personal private mobile owner boss number call text home address', bathroom:'bathroom restroom toilet washroom lavatory loo potty pee',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
-      favor:'charge charger charging phone battery outlet plug bag backpack purse coat jacket umbrella stroller keep leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', paidorder:'paid deposit took money order custom sale promised', orderin:'came in arrived delivered special order who is it for hold shelf pickup', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
+      favor:'charge charger charging phone battery outlet plug bag backpack purse coat jacket umbrella stroller keep leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', kidalone:'mom dad mother father parent parents dropped left unattended unaccompanied alone kid kids children dropped unsupervised babysit babysitting', kidwild:'running climbing jumping yelling wild loud screaming throwing touching kid children toddler bratty', kidclosing:'closing closed close pick up late kid still', kidhello:'bored busy entertain distract toddler children play', registerdown:'frozen tablet down crashed', paidorder:'paid deposit took money order custom sale promised', orderin:'came in arrived delivered special order who is it for hold shelf pickup', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
       spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
   // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
   // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
@@ -35,7 +35,13 @@
   // answers need their own key word before they can match at all.
   const FAV = /\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpacks?|purses?|coats?|jackets?|umbrellas?|strollers?|leave|left|behind|counter(?![- ]?offer)|hold on to|keep(?! the change)|watch (my|their|her|his))\b/i; // round 26 (zv137): bag, keep, counter (not "keep the change", "counter-offer")
   // "charge" alone, or "charge my phone", is the favor; "I did not charge them" is not (CI: starters11 + needowner23)
-  const NEED = {favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
+  // The four child answers need a child in the question, and breaking or losing one goes to its own answer.
+  const KID = /\b(kids?|child|children|toddlers?|babysit\w*|boys?|girls?|teens?|teenagers?|unattended|unaccompanied)\b/i, KID_OTHER = /\b(br[eo]ke\w*|smash\w*|shatter\w*|lost|missing|steal\w*|stole\w*|shoplift\w*|hurt|bleed\w*)\b/i;
+  const kid = extra => ({test:q => KID.test(q) && !KID_OTHER.test(q) && extra.test(q)});
+  const NEED = {kidalone:kid(/\b(alone|unattended|unaccompanied|unsupervised|without|no (parents?|adults?|grown)|by (him|her|them)sel\w*|dropp\w* off|left|babysit\w*|watch)\b/i),
+    kidwild:kid(/\b(run\w*|climb\w*|jump\w*|yell\w*|scream\w*|wild|loud|throw\w*|touch\w*|grab\w*|brat\w*|behav\w*|misbehav\w*|crazy)\b/i),
+    kidclosing:kid(/\b(clos\w*|pick(ed)? up|lock\w* up)\b/i), kidhello:kid(/\b(bored|busy|entertain\w*|distract\w*|occup\w*|play|while (their|the|his|her))\b/i),
+    favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
   function findSituations(q, min){
     const qs = qwords(q); if (!qs.length) return [];
     return R.SITUATIONS.filter(s => s[0] !== 'other' && !(NEED[s[0]] && !NEED[s[0]].test(q))).map(s => {

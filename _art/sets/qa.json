@@ -2777,5 +2777,85 @@
    "gaze"
   ],
   "note": "Augustus's granddaughter matches her sheet: three pigtails, four-leaf clover clip, patch on her left knee. Sam holds the far-side knob of the open door; the near-side knob is the second one seen. Margot's raised hand has four fingers and a thumb. Augustus reads at the shelves with his cane."
+ },
+ "sitcom-kidsbusy-1": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Granddaughter matches her sheet: three pigtails, clover clip, patch on her left knee. Sam holds the card in one hand and the pencil in the other; the card has plain shapes. Augustus has a book and his cane."
+ },
+ "sitcom-kidsalone-1": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "June holds the phone to her ear; Sam has the keys in one hand and the other on his chest. The girl sits on a low chair in front of the counter with an open book and looks up at June."
+ },
+ "sitcom-custbroke-1": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt has the broom in one hand, the other open. The mug pieces lie clear of the girl, who holds Augustus's hand. Margot has one flat hand and a clipboard."
+ },
+ "sitcom-smalllosses-1": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt holds the shoebox in both hands: cracked mug, bent book, snack packet. Margot has one open hand and a sheet of five plain bars. No words."
  }
 }

@@ -3485,6 +3485,54 @@
       "prompt": "Winter morning before opening. Camera D, the back room. Walt: sitting on a plain wooden crate in front of the receiving table, facing Sam, his cream mug in one hand, holding a second plain mug out to Sam in the other; gentle: leaning in a little, shoulders relaxed, soft eyes, mouth closed. Sam: sitting on the wooden chair by the small desk, turned toward Walt, both hands reaching to take the offered mug; tired but grateful: shoulders low, eyelids heavy, a small real smile starting, eyes on Walt. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
       "camera": "shop-D",
       "storyboard": true
+    },
+    {
+      "id": "sitcom-kidsbusy-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "walt"
+      ],
+      "where": "kidsbusy lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera A, the store's main room looking to the front windows. Sam crouches at the left to a small child's height, offering a small card of plain picture shapes in one hand and a pencil in the other, solemn as if handing over a badge. The child stands facing him, reaching for the card, thrilled. Walt stands at the right end of the counter beside Augustus, who reads an open book with his cane in the other hand; Walt is relieved, leaning on the counter. A shelf of glass ornaments is well above the child's reach. The child is Augustus's granddaughter and matches her own character sheet. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A"
+    },
+    {
+      "id": "sitcom-kidsalone-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "june"
+      ],
+      "where": "kidsalone lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter dusk through the front windows, store lights on. Camera A, the store's main room looking to the front windows. A small child sits safely on a low chair beside the front of the counter with an open picture book, calm, in plain view of the windows. June stands behind the counter at the right, warm and calm, holding the store phone to her ear with one hand. Sam stands at the left in his coat, worried and kind, a ring of keys in one hand. The child is Augustus's granddaughter and matches her own character sheet. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A"
+    },
+    {
+      "id": "sitcom-custbroke-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot"
+      ],
+      "where": "custbroke lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter morning. Camera A, the store's main room looking to the front windows. A cream mug lies in a few large pieces on the floor beside a low shelf. Walt stands at the left with a broom in one hand and his other palm open and low, gentle, smiling at a small child who stands well back from the pieces holding Augustus's hand. Margot stands at the right, quietly pleased, looking at how low the shelf is, one hand flat at the height of the shelf, a clipboard in the other. The child is Augustus's granddaughter and matches her own character sheet. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A"
+    },
+    {
+      "id": "sitcom-smalllosses-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot"
+      ],
+      "where": "smalllosses lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter evening after closing. Camera A, the store's main room looking to the front windows. Walt stands at the left of the counter, sheepish, holding an open shoebox in both hands with a cracked mug, a bent book and a plain snack packet inside. Margot stands at the right of the counter, kind but firm, one open hand held out, a short plain sheet of blank bars in her other hand. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A"
     }
   ],
   "settings": {

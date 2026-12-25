@@ -62,6 +62,7 @@ mobile/ios/
 !app/mailwatch.js
 !app/neighbors-data.js
 !app/wisdom-data.js
+!app/kidstore-data.js
 !app/notes.js
 !app/opportunities.js
 !app/opps-data.js

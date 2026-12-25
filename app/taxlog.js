@@ -15,6 +15,7 @@
   // Write-offs and giveaways, grouped by how an accountant usually treats them. Managers and owners only.
   //   group: promo = advertising and promotion (at cost), charity = charitable gift (at cost, keep the letter),
   //          loss = inventory loss (usually through cost of goods sold), sales = discounts (lower sales, not an expense),
+  //          personal = taken home by the owner (not a write-off: its cost comes out of purchases, IRS Pub. 334),
   //          giftcard = donated gift cards (no cost until redeemed; track what is still out).
   const REASONS = {
     promo: { l: 'Free samples, candy or promo items', g: 'promo' },
@@ -27,6 +28,7 @@
     stolen: { l: 'Stolen or missing', g: 'loss' },
     expired: { l: 'Expired or spoiled', g: 'loss' },
     used: { l: 'Used in the store', g: 'loss' },
+    personal: { l: 'Taken home (for you or family)', g: 'personal' },
     donated: { l: 'Donated (older entry)', g: 'charity' },
     giveaway: { l: 'Given away (older entry)', g: 'promo' },
   };
@@ -36,6 +38,7 @@
     loss: 'Inventory losses (at cost)',
     sales: 'Discounts and comps (retail value, reduces sales)',
     giftcard: 'Gift cards donated (face value still out)',
+    personal: 'Taken home by the owner (at cost, not a write-off)',
   };
   const rl = k => (REASONS[k] || { l: k }).l;
   const canWriteOff = () => MGR.includes(actorTier()); // write-offs, giveaways and trips: store manager or owner only
@@ -617,6 +620,8 @@
         stolen: 'Usually goes through cost of goods sold. Lower the Shopify count.',
         expired: 'Usually goes through cost of goods sold.',
         used: 'Supplies taken from stock for the store.',
+        personal:
+          'Not a write-off. What it cost comes out of what the store bought to sell. In Wisconsin you may also owe use tax on that cost.',
       };
       const q = sel => f.querySelector(sel);
       function show() {

@@ -94,6 +94,7 @@
     'counter-rules-data.js',
     'neighbors-data.js',
     'wisdom-data.js',
+    'kidstore-data.js',
     'basics.js',
     'learn-data.js',
     'learnkit.js',
