@@ -339,10 +339,10 @@
           note:'Example numbers. NIOSH: for people working alone, the worst risk is that help comes late.',
           src:[['NIOSH on lone workers','https://cdc.gov/niosh/bulletin/2024/lone-workers.html']]},
         learn:'Tap Going downstairs before you go, and keep a stranger in front of you, because the basement is the one place nobody can see you.', step:1}]},
-    'lesson:kidsback': {ep:'Show Me the Secret Room', trope:'The kid who wanders off', scenes:[
+    'lesson:kidsback': {ep:'Where the Boxes Live', trope:'The kid who wanders off', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-kidsback-1',
-        feel:{sam:'eager to help: crouched to a kid\'s eye level by the back-room door, pointing down the hall', margot:'warm but firm: hand raised gently, smiling at the kid, glancing at the parent by the shelves'},
-        say:[['sam','Want to see the secret room? Come on!', 30], ['margot','Let\'s get your dad first. We all go together.', 72]],
+        feel:{sam:'eager to help: crouched to a kid\'s eye level, one hand on the open back-room door', margot:'warm but firm: one hand raised gently, smiling at Sam, while grandpa looks up from his book by the shelves'},
+        say:[['sam','Want to see where the boxes live? Come on!', 25], ['margot','Let\'s get your grandpa first. We all go together.', 60]],
         numbers:{head:'Youth groups\' rule: never one adult alone with a child.', unit:'adults',
           rows:[['good','Adults at every Scouting activity',2],['bad','Adults alone with a child, out of sight',1]],
           note:'Scouting America bans one-on-one contact between adults and youth, in person or online.',
