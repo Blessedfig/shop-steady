@@ -111,7 +111,7 @@ const server = async k => ((await B.q('select data from app_docs where key=$1', 
     const after = ((await server('shifts')) || {}).checks || {}, local = await F.evaluate(() => SSApp.state().shifts.checks || {});
     const keys = o => Object.entries(o).flatMap(([d, v]) => Object.keys(v).map(x => d + '/' + x)).sort().join(',');
     ok(keys(after) === keys(local) && keys(after) !== keys(before || {}), 'fast-clock device: checklist tick kept and saved (' + keys(after).slice(-60) + ')');
-    ok(toasts.some(t => /clock looks wrong/.test(t)), 'fast-clock device: told plainly the clock-in did not save (' + toasts.slice(-2).join(' | ').slice(0, 120) + ')');
+    ok(toasts.some(t => /clock looks wrong|waits for the owner or a manager to OK it/i.test(t)), 'fast-clock device: told plainly the time needs an OK or did not save (' + toasts.slice(-2).join(' | ').slice(0, 120) + ')');
     await ctx.close(); }
 
   await br.close(); await B.pool.end();
