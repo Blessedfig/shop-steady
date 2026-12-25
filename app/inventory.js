@@ -107,7 +107,7 @@
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   function expenses(v){
-    v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Home.'));
+    v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Today.'));
     const D = A.D, ex = S().exp;
     const cat = h('select',{name:'cat'}, D.EXP_CATS.map(c => h('option',null,c)));
     const amt = h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true});

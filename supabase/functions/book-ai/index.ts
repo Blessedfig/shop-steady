@@ -243,7 +243,7 @@ Deno.serve(async (req) => {
   {
     const { data: aiMode, error: aiErr } = await admin.rpc("ai_help_mode", { p_site: "main" });
     if (!aiErr && aiMode != null && aiMode !== "built")
-      return json({ error: "ai-off", hint: "This store runs without the app's AI (Settings > Your store, once > AI help)." }, 403);
+      return json({ error: "ai-off", hint: "This store runs without the app's AI (Settings > Store facts > AI help)." }, 403);
   }
 
   // The store's knowledge database (owner loads it on the screen). Kept in memory for 10 minutes.
@@ -296,7 +296,7 @@ Deno.serve(async (req) => {
       ];
       photos.forEach((p, i) => { content.push({ type: "text", text: `Photo ${i + 1}: ${p.slot}` }, { type: "image", source: { type: "base64", media_type: p.mime, data: p.b64 } }); });
       const hints = ["title", "author", "publisher", "year", "edition", "numberLine", "binding", "jacket", "signed"].filter((k) => typed[k]).map((k) => `${k}: ${clip(typed[k], 200)}`);
-      content.push({ type: "text", text: "Identify and classify this book from the photos, using only the knowledge reference above. Photos labelled \"Other\" may show the rear board, edges, endpapers or anything laid in." +
+      content.push({ type: "text", text: "Identify and classify this book from the photos, using only the knowledge reference above. Photos labeled \"Other\" may show the rear board, edges, endpapers or anything laid in." +
         (hints.length ? "\n\nStaff typed these (may be wrong; the photos win):\n" + hints.join("\n") : "") });
       // deno-lint-ignore no-explicit-any
       const params: any = {

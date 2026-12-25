@@ -5946,7 +5946,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       return {
         why:
           code === 'scope'
-            ? 'Shopify needs one more permission for pay links. The owner taps Connect again once in Settings > Shopify.'
+            ? 'Shopify needs one more permission for pay links. The owner taps Connect again once in Stock > Shopify.'
             : code === 'not-connected'
               ? "Shopify isn't connected to the app yet."
               : (data && data.hint) || "Shopify didn't answer.",

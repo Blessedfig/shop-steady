@@ -84,7 +84,7 @@
     {id:'their', t:'Their side: trusted, not watched', ic:'🌱', lv:'light', who:'sam',
       say:'Honestly, the rules made me less nervous. If something went missing, I had my photos. Nobody could just blame the new kid.',
       why:'People do their best work when they know the rules protect them too, and when they can see how trust (and pay) grows.',
-      steps:['Explain why each rule protects them, not just you','Tell them what "great" looks like and when pay goes up','Start their first-days plan (Home › Start here)'],
+      steps:['Explain why each rule protects them, not just you','Tell them what "great" looks like and when pay goes up','Start their first-days plan (Today › Start here)'],
       tool:'their'}
   ];
 

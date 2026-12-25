@@ -355,7 +355,7 @@
               h(
                 'p',
                 { class: 'small muted' },
-                'Nothing in the title catalog. Add it under Stock › Titles, then match it here.',
+                'Nothing in the title catalog. Add it under Stock › Title search, then match it here.',
               ),
             ]),
       );

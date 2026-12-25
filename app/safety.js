@@ -153,7 +153,7 @@
   const when = t => { if (!t) return 'never'; const d = new Date(t), hrs = (Date.now() - d) / 36e5;
     return hrs < 1 ? 'less than an hour ago' : hrs < 36 ? Math.round(hrs)+' hours ago' : Math.round(hrs / 24)+' days ago'; };
   const stamp = t => new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
-  const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Store setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training'}[k] || k);
+  const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training'}[k] || k);
   // Wave 7 (zv314 #2, #7): plain words for the owner; the file name and SQL link are for a tech helper.
   const safekeepMissing = (card, title) => card.replaceChildren(h('h2',null,title),
     h('p',null,'Not on yet. It turns on with one setup step that your tech helper (or you, under Finish setup) can do.'),

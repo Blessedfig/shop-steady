@@ -28,7 +28,7 @@
   ];
   const FACTS = {
     // ---------- business ----------
-    'business.name':        {g:'business', t:'Store name', kind:'text', see:'staff', linked:'#/setup', help:'The name customers know. Change it under Store setup.'},
+    'business.name':        {g:'business', t:'Store name', kind:'text', see:'staff', linked:'#/setup', help:'The name customers know. Change it under Setup.'},
     'business.type':        {g:'business', t:'Kind of business', kind:'text', see:'staff', linked:'#/setup', help:'Sets the role names and which parts of the app start on.'},
     'business.store_type':  {g:'business', t:'Kind of store, in your words', kind:'text', see:'staff', help:'For example: Independent bookstore with manga and local history', helpAny:'For example: Fabric and quilting shop with classes', say:['kind of store','store type']},
     'business.year_started':{g:'business', t:'Year you started', kind:'number', see:'staff', min:1800, max:2100, say:['started in','opened in','year started']},

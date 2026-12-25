@@ -81,7 +81,7 @@
       quiz:[
       ['An item will not scan. What do you do?', ['Guess the price','Search for it by title or type the barcode','Give it away'], 1]]},
     {id:'ordering', ic:'🗂️', t:'Ordering from vendors', for:'manager', min:4, lessons:[
-      ['What to reorder', 'Check the "Out or running low" list on Home and the reorder hints on the Shopify screen. Customer requests come first.', "Customer requests first means part of every order already has a buyer waiting. That's money back fast, and a customer who tells their friends.", "Cash spent on stock that sits is cash the store can't use for anything else."],
+      ['What to reorder', 'Check the "Out or running low" list on Today and the reorder hints on the Shopify screen. Customer requests come first.', "Customer requests first means part of every order already has a buyer waiting. That's money back fast, and a customer who tells their friends.", "Cash spent on stock that sits is cash the store can't use for anything else."],
       ['Placing orders', 'Use the vendor\'s own site or rep. Add the order in Receiving so the front desk can check it in when it comes.', "If it's in Receiving, the front desk can check it in without you there. You don't become the bottleneck on your day off.", "Every expected box is tracked, so short shipments get caught."],
       ['Finishing a delivery', 'After the front desk checks a box in, open it in Receiving, review short and damaged items, and finish it so costs and stock are right.', "Your cost and stock numbers are only as good as this step. Skip it and every margin and reorder number you look at later is wrong.", "Costs feed the books and taxes; stock counts feed every reorder."]],
       quiz:[

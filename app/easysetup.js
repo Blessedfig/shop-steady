@@ -362,7 +362,7 @@
           h(
             'p',
             { class: 'small muted' },
-            'If some days differ, set the usual hours now and fix those days later in Your store, once.',
+            'If some days differ, set the usual hours now and fix those days later in Store facts.',
           ),
         );
       }

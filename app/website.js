@@ -202,7 +202,7 @@
     frame.srcdoc = p.html;
     return h('div',{class:'card',id:'nosite'}, h('h2',null,'No website yet? Start with one simple page'),
       hint('Most people look you up to check three things: are you open, where are you, and how do they reach you. This page answers those from your store facts, and nothing private goes on it.'),
-      p.missing.length ? h('p',{class:'small'}, h('b',null,'Still missing: '), p.missing.join(', ') + '. ', h('a',{href:'#/facts'},'Add them in Your store, once ›')) : null,
+      p.missing.length ? h('p',{class:'small'}, h('b',null,'Still missing: '), p.missing.join(', ') + '. ', h('a',{href:'#/facts'},'Add them in Store facts ›')) : null,
       h('p',{class:'small'}, h('b',null,'What customers will see:')), frame,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => A.download('index.html', 'text/html', p.html)},'Download the page'),
         may.controls ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { const s = document.getElementById('websetup'); if (s){ s.open = true; s.scrollIntoView({behavior:'smooth'}); } }},'I already have one') : null),
