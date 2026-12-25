@@ -13,7 +13,7 @@
   const shopReg = () => !A.usesShopify || A.usesShopify(); // Wave 5 (zv287): Shopify links only for a Shopify POS store
   const MGR = ['manager','owner'];
   const isMgr = () => MGR.includes(S().tier) && (A.demo || MGR.includes(A.myRole));
-  const PAYROLL = 1 + A.PAYROLL_TAX, RENT = 'Rent or mortgage', SKIP_EXP = ['Inventory purchases','Payroll','Payroll taxes',RENT];
+  const PAYROLL = 1 + A.PAYROLL_TAX, RENT = 'Rent or mortgage', COGS_EXP = ['Inventory purchases','Food and ingredients'], SKIP_EXP = COGS_EXP.concat(['Payroll','Payroll taxes',RENT]);
   const weekStart = iso => { const d = new Date(iso+'T12:00:00'); return addDays(iso, -d.getDay()); }; // Sunday, like the timesheets
   const pct = (a, b) => b ? Math.round(1000*a/b)/10+'%' : '—';
 
@@ -79,7 +79,7 @@
     const s = await sales(wk), l = labor(wk), rent = rentShare(wk), o = other(wk) + rent.amt;
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
-      s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === 'Inventory purchases').reduce((a, x) => a + (+x.amt || 0), 0);
+      s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && COGS_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
       s.cogsFrom = 'exp'; }
     const gross = s ? s.net - s.cogs : null;
     return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};

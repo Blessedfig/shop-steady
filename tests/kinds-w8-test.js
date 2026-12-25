@@ -38,14 +38,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1. Today setup card ----------
   await page.evaluate(() => { const S = SSApp.state(); S.setup.main = { name: '' }; SSApp.save(true); SSApp.fillSwitchers(); });
   await go('#/home');
-  const opts = await page.evaluate(() => [...document.querySelectorAll('main .sitesetup select option')].map(o => o.value));
+  const opts = await page.evaluate(() => [...document.querySelectorAll('main .sitesetup .qstype')].map(o => o.dataset.kind));
   const all = await page.evaluate(() => Object.keys(SSApp.D.BUSINESS_TYPES));
   ok(opts.length === all.length && all.every(k => opts.includes(k)) && opts.includes('salon') && opts.includes('autorepair'), '1. the Today card lists every kind Quick start has (' + opts.length + ')');
   await page.fill('main .sitesetup input', 'Happy Paws');
-  await page.selectOption('main .sitesetup select', 'salon');
+  await page.locator('main .sitesetup .qstype[data-kind=salon]').click();
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(300);
-  ok(await page.inputValue('main .sitesetup input') === 'Happy Paws' && await page.inputValue('main .sitesetup select') === 'salon', '1. a redraw keeps the typed name and the picked kind');
-  await page.locator('main .sitesetup button').click(); await page.waitForTimeout(300);
+  ok(await page.inputValue('main .sitesetup input') === 'Happy Paws' && await page.getAttribute('main .sitesetup .qstype[data-kind=salon]', 'aria-checked') === 'true', '1. a redraw keeps the typed name and the picked kind');
+  await page.locator('main .sitesetup .sitesave').click(); await page.waitForTimeout(300);
   ok(await page.evaluate(() => { const s = SSApp.setupOf('main'); return s.name === 'Happy Paws' && s.type === 'salon'; }), '1. Save keeps both');
 
   // ---------- 6. header ----------

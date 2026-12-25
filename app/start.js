@@ -11,7 +11,6 @@
   const isOwner = () => S().tier === 'owner';
   const Q = () => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.quick = st.quick || {step:0}; return st.quick; };
   const STEPS = ['Your store', 'You', 'A helper', 'Your register', 'Done'];
-  const TYPE_ICON = {bookstore:'📚', retail:'🛍️', cafe:'☕', services:'🧹'};
   const real = p => !/\(sample\)/.test(p.n);
   const helper = {}; // step 3, typed and not yet added
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
@@ -41,12 +40,8 @@
         return t.base === 'bookstore' || id === 'bookstore' ? 'Main Street Books' : 'Main Street ' + p.charAt(0).toUpperCase() + p.slice(1); };
       const name = h('input',{type:'text',maxlength:'60',value:!here.named || (/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo) ? '' : here.name,placeholder:phFor(type),'aria-label':'Business name'});
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
-      const fams = (D.BIZ && D.BIZ.FAMILIES) || [['', '']];
-      const pick = h('div',{class:'bizpick',role:'radiogroup','aria-label':'What do you run?'});
-      const typeBtn = (id, t) => { const b = h('button',{type:'button',class:'qstype',role:'radio','aria-checked':String(id === type),onclick:() => { type = id; name.placeholder = phFor(id); pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b))); }},
-          h('span',{class:'ic','aria-hidden':'true'}, t.ic || TYPE_ICON[id] || '🏪'), t.name, t.depth === 'starter' ? h('span',{class:'small muted'},'Starter version') : null); return b; };
-      fams.forEach(([f, label]) => { const ids = Object.keys(D.BUSINESS_TYPES).filter(id => (D.BUSINESS_TYPES[id].fam || '') === f); if (!ids.length) return;
-        pick.append(h('h3',{class:'bizfam'}, label), h('div',{class:'qstypes'}, ids.map(id => typeBtn(id, D.BUSINESS_TYPES[id])))); });
+      // Wave 10 (zv337, zv333): the tiles are shared with Today's setup card (setup.js); the pick is checked and said
+      const pick = A.kindPicker(type, id => { type = id; name.placeholder = phFor(id); });
       // Wave 8 (zv315 #5, zv318 #2; council r125 B): which state, for tax. Another state
       // asks its sales tax rate here (optional); with none, tax screens say "can't tell yet", never Wisconsin's rate.
       // Wave 9 (zv323, council r126 A): a new store picks its state (no Wisconsin default); a store with one keeps it.
@@ -58,10 +53,12 @@
       const rate = h('input',{type:'number',min:'0',max:'20',step:'0.01',inputmode:'decimal',placeholder:'like 6.25','aria-label':'Sales tax rate (%), optional',value:saved != null ? String(saved) : ''});
       const hint = h('div');
       const suggest = () => hint.replaceChildren((rate.value === '' && stPick.value && A.taxSuggest && A.taxSuggest(n => { rate.value = String(n); suggest(); }, stPick.value)) || '');
-      const rateBox = h('label',{class:'f',style:['WI', ''].includes(stPick.value) ? 'display:none' : null},'Sales tax rate, state and local together (%)', rate,
+      // Wave 10 (zv337): a saved rate shows when you come back, even while the state isn't saved yet
+      const noRate = () => ['WI', ''].includes(stPick.value) && !(saved != null && (stPick.value === '' || !ts.picked));
+      const rateBox = h('label',{class:'f',style:noRate() ? 'display:none' : null},'Sales tax rate, state and local together (%)', rate,
         h('span',{class:'small muted'},'Optional. Leave it empty if you don\'t know yet.'), hint);
       rate.addEventListener('input', suggest); suggest();
-      stPick.addEventListener('change', () => { rateBox.style.display = ['WI', ''].includes(stPick.value) ? 'none' : ''; suggest(); });
+      stPick.addEventListener('change', () => { rateBox.style.display = noRate() ? 'none' : ''; suggest(); });
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'),
         h('p',{class:'small'}, 'Not open yet? ', h('a',{href:'#/whatittakes'},'See what it takes to run one'), ' before you set anything up.'), pick,
         h('p',{class:'small muted'},'This picks the words the app uses, today\'s checklist and which tools start switched on. You can change it later under Setup.'),
@@ -144,7 +141,10 @@
       if (A.trial) A.trial.setupDone();
       Q().done = true; A.save(true);
       const url = A.storeLink();
+      const kindName = (D.BUSINESS_TYPES[here.type] || {}).name;
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
+        // Wave 10 (zv337): say which kind it was set up as, with a way to change it
+        kindName ? h('p',{class:'qskind'}, h('b',null,'Set up as: '), kindName+'. ', h('button',{class:'linkbtn',type:'button',onclick:() => go(0)},'Change')) : '',
         A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(A.aKind ? A.aKind(here.type) : 'your '+A.word('place'))+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),

@@ -106,10 +106,14 @@
     try { await R.save(x, data); x.receipt = true; A.save(); toast('Receipt saved'); } catch(e){ toast(e.message || String(e)); } }
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
+  // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
+  const FOOD = 'Food and ingredients';
+  A.expCats = () => A.D.EXP_CATS.filter(c => c !== FOOD || (A.words && A.words().kind === 'food') || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
   function expenses(v){
     v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Home.'));
     const D = A.D, ex = S().exp;
-    const cat = h('select',{name:'cat'}, D.EXP_CATS.map(c => h('option',null,c)));
+    const cat = h('select',{name:'cat'}, A.expCats().map(c => h('option',null,c)));
+    const where = h('span',{class:'small muted',hidden:true}, 'Food cost (cost of goods). Money counts it the week you pay. Tax year counts it in cost of goods sold, less food still on hand at year end.');
     const amt = h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true});
     const meal = h('select',{name:'meal'}, h('option',{value:''},'Pick one'), MEALS.map(m => h('option',{value:m.k}, m.t)));
     const share = h('p',{class:'small'});
@@ -121,14 +125,14 @@
     // A location with rental units (staymoney.js): which unit this was for, so Rental money shows profit per unit.
     const units = A.stayUnits ? A.stayUnits() : [];
     const unitBox = units.length ? h('label',{class:'f'},'Which unit', h('select',{name:'unit'}, h('option',{value:''},'Shared by all units'), units.map(u => h('option',null,u)))) : null;
-    const upd = () => { const isMeal = cat.value === 'Meals (business)'; mealBox.hidden = !isMeal; meal.required = isMeal;
+    const upd = () => { const isMeal = cat.value === 'Meals (business)'; mealBox.hidden = !isMeal; meal.required = isMeal; where.hidden = cat.value !== FOOD;
       const m = MEALS.find(o => o.k === meal.value), a = +amt.value || 0;
       share.textContent = !m ? 'Pick who it was for: it decides how much counts.' : (m.share === 1 ? 'All of it counts' : m.share ? 'Half counts' : 'None of it counts') +
         (a ? ' (' + money(a * m.share) + ' of ' + money(a) + ').' : '.') + ' ' + m.need; };
     [cat, meal, amt].forEach(el => el.addEventListener('input', upd));
     const form = h('form',{class:'card grid'},
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true})),
-      h('label',{class:'f'},'Category', cat),
+      h('label',{class:'f'},'Category', cat, where),
       h('label',{class:'f'},'Amount ($)', amt),
       mealBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),

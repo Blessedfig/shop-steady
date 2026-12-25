@@ -34,3 +34,4 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 25 (wave 10)
 - Settings (owner): new "Backups and download" tile next to Sign-in safety. It opens the backup status, Download everything, Undo a wipe and Recent changes in one place; they also stay where they were (Sign-in safety, Set up this location). Undo a wipe: each copy now has a "See it" button next to "Put this back".
+- Today, "This location isn't set up yet" card (owner): the kind is now picked from the same tiles as Quick start, not a drop-down list. Save is still at the bottom.

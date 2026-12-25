@@ -242,7 +242,7 @@
     note: '',
   };
   async function read(image) {
-    const cats = A.D.EXP_CATS.slice();
+    const cats = A.expCats ? A.expCats() : A.D.EXP_CATS.slice();
     if (A.demo) {
       await new Promise(r => setTimeout(r, 400));
       const d = JSON.parse(JSON.stringify(DEMO));

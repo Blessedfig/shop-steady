@@ -60,7 +60,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // 2. the same kinds on the welcome card and in Quick start
   await page.evaluate(() => { const S = SSApp.state(); S.setup = { main: { name: '' } }; SSApp.save(); location.hash = '#/home'; SSApp.route(); });
   await page.waitForTimeout(500);
-  const card = await page.$$eval('.sitesetup select option', os => os.map(o => o.textContent));
+  const card = await page.$$eval('.sitesetup .qstype', bs => bs.map(x => x.childNodes[1].textContent));
   await go('#/start');
   const qs = await page.$$eval('.qstype', bs => bs.map(x => x.childNodes[1].textContent));
   ok(card.length > 10 && JSON.stringify(card) === JSON.stringify(qs), '2. welcome card and Quick start list the same ' + card.length + ' kinds');
