@@ -427,7 +427,9 @@
         "walt"
       ],
       "where": "Property lesson, scene 2 (The den)",
-      "prompt": "Augustus sits in his wingback chair by the fire, telling a story with a dry, deadpan face and a faint kind twinkle, glass in hand. Walt sits on the edge of the other chair, chin on his fist, listening earnestly, waiting for the point. Placement, left to right: Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+      "prompt": "Augustus sits in his wingback chair by the fire, telling a story with a dry, deadpan face and a faint kind twinkle, glass in hand. Walt sits on the edge of the other chair, chin on his fist, listening earnestly, waiting for the point. Placement, left to right: Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-cash-1",
@@ -440,7 +442,8 @@
       ],
       "where": "Cash lesson, scene 1 (Cold open)",
       "prompt": "A blizzard outside the shop window; the shop is cozy and empty. Walt, June and Sam sit on the floor around an upturned crate playing cards by lamplight. Walt looks worried, June looks calm and friendly with a soft closed-mouth smile, and Sam happily hugs a big fluffy throw pillow. Placement, left to right: Walt, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
-      "redrawn": "2026-12-04: June's sly glance changed to a calm, friendly closed smile"
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-cash-2",
@@ -486,7 +489,9 @@
         "walt"
       ],
       "where": "Loans lesson, scene 2 (The den)",
-      "prompt": "Augustus leans back in his wingback chair by the fire, deadpan and dry, gesturing slowly with one hand as if describing something long ago. Walt, across from him, holds his mug in both hands with a guilty, sheepish look, like he has done exactly this. Placement, left to right: Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+      "prompt": "Augustus leans back in his wingback chair by the fire, deadpan and dry, gesturing slowly with one hand as if describing something long ago. Walt, across from him, holds his mug in both hands with a guilty, sheepish look, like he has done exactly this. Placement, left to right: Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-writeoffs-1",
@@ -562,7 +567,9 @@
         "walt"
       ],
       "where": "Incometax lesson, scene 2 (The monster)",
-      "prompt": "In Margot's high-rise office, Margot sits at her walnut desk with a calculator and a blank notepad, dividing something with a flourish, poised and confident. Walt sits across from her, leaning in, eyes wide with dawning relief. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+      "prompt": "In Margot's high-rise office, Margot sits at her walnut desk with a calculator and a blank notepad, dividing something with a flourish, poised and confident. Walt sits across from her, leaning in, eyes wide with dawning relief. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-ownerpay-1",
@@ -597,7 +604,9 @@
         "walt"
       ],
       "where": "Ownerpay lesson, scene 2 (The den)",
-      "prompt": "Augustus, in his wingback chair by the fire, leans forward toward Walt with a warm fatherly hand on Walt's shoulder, sincere for once, a gentle smile under the beard. Walt looks back at him, touched and a little teary. Placement, left to right: Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly."
+      "prompt": "Augustus, in his wingback chair by the fire, leans forward toward Walt with a warm fatherly hand on Walt's shoulder, sincere for once, a gentle smile under the beard. Walt looks back at him, touched and a little teary. Placement, left to right: Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-theft-1",
@@ -656,7 +665,8 @@
       ],
       "where": "Shrink lesson, scene 2 (Hi, welcome in!)",
       "prompt": "The shop door has just opened with a little bell. Sam, behind the counter facing the door, waves a huge warm welcome. June, coming in through the door, smiles with her mouth closed and looks at Sam with one eyebrow raised, amused. Walt, by a shelf, nods approvingly with his mug. Placement, left to right: Sam, then June (any others between or behind them). Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, and holds no more things than two hands can; draw hands simply and clearly.",
-      "redrawn": "2026-12-04: June's eye roll changed to a raised eyebrow; desktop monitor replaced by the register tablet"
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-disaster-1",
@@ -1581,7 +1591,8 @@
       ],
       "where": "Why story \"community\" (Excellent coffee)",
       "prompt": "In the shop's reading nook with two armchairs. Margot stands with her arms folded, by-the-book and composed. Augustus sits in an armchair with his cane across his knees, deadpan. Walt stands beside them proudly holding up a steaming coffee pot in one hand and a mug in the other. Placement, left to right: Margot, then Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing.",
-      "redrawn": "2026-12-04: Margot's crossed arms relaxed; one hand on the chair back"
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-story-cashbuffer",
@@ -2235,7 +2246,8 @@
           "june"
         ],
         "Winter afternoon. Camera D, the back room. Walt: at the near end of the receiving table holding a crushed, dented cardboard shipping box in both hands, turned to carry it out; his cream mug on the receiving table; grumpy and hasty: frowning, lips pushed out. June: on the far side of the receiving table, one hand raised toward Walt to say stop, her phone in the other hand; alarmed but kind: eyes wide, mouth open mid-word. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture."
-      ]
+      ],
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json"
     },
     {
       "id": "sitcom-guide-posgear",
@@ -2484,7 +2496,9 @@
         "margot"
       ],
       "where": "Interview lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Afternoon. Camera D, the back room. A candidate: a plain made-up young adult in a neat sweater, standing in front of the receiving table mid-handshake with Walt, confident grin. Walt beams mid-handshake, his other hand already holding out the store key ring toward the candidate. Margot stands just to the right of them holding up a clipboard score sheet with five blank lines, eyebrows raised over her glasses, by the book. Walt's cream mug sits on the receiving table. Placement, left to right: the candidate, then Walt, then Margot. Everyone plays to each other, nobody looks at the viewer."
+      "prompt": "Afternoon. Camera D, the back room. A candidate: a plain made-up young adult in a neat sweater, standing in front of the receiving table mid-handshake with Walt, confident grin. Walt beams mid-handshake, his other hand already holding out the store key ring toward the candidate. Margot stands just to the right of them holding up a clipboard score sheet with five blank lines, eyebrows raised over her glasses, by the book. Walt's cream mug sits on the receiving table. Placement, left to right: the candidate, then Walt, then Margot. Everyone plays to each other, nobody looks at the viewer.",
+      "redrawn": "2026-12-25 on the locked set; blocking and body language per storyboards.json",
+      "storyboard": true
     },
     {
       "id": "sitcom-oneboss-1",
