@@ -2917,7 +2917,7 @@
         "margot"
       ],
       "where": "Kids and closed rooms lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Winter afternoon. Camera B in the middle room by the back-room door. Sam crouches to a small child's eye level by the door, pointing down the hall; eager to help: wide grin. Margot stands to the right, one hand raised gently, smiling warmly at the child, glancing toward a parent browsing the shelves in the background. The child is seen from behind, only a small figure in a winter hat. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
+      "prompt": "Winter afternoon. Camera B in the middle room by the back-room door. Sam crouches to the eye level of Augustus's granddaughter by the open door, one hand on the knob; eager to help: wide grin. She faces him, both fists under her chin, thrilled. Margot stands behind her, one hand raised gently, smiling at Sam. Augustus stands at the right-hand shelves with an open book and his cane, looking up toward the girl. The girl matches her own character sheet. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture for speech balloons. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. No words, letters or numbers anywhere in the picture."
     },
     {
       "id": "sitcom-protect-1",
@@ -3297,9 +3297,10 @@
         "walt",
         "june"
       ],
-      "where": "Who the store is for lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Morning. Camera C at the counter. Walt stands behind the counter on the left, both arms open wide over a countertop crowded with one of everything: a lamp, a teapot, a stack of plain books, a fishing lure box, a garden trowel, a folded quilt; proud: chest up, big closed smile. June stands on the customer side on the right, lifting one plain book out of the middle of the pile with both hands; curious: head tilted, eyebrows raised, no pencil. Walt and June look at each other.",
-      "camera": "C"
+      "where": "whofor lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter morning. Camera C, at the counter. Walt: behind the counter, both arms open wide over the crowded countertop. In front of him sit a table lamp, a teapot, a small open tackle box of fishing lures, a garden trowel and a folded quilt, side by side; his cream mug sits at the end of the row; proud: chest up, eyebrows high, big closed smile, eyes on June. June: customer side of the counter, holding up one plain closed book in both hands that she has just pulled out from under the tackle box; curious and amused: head tilted, one eyebrow up, small closed-mouth smile, eyes on Walt, her yellow pencil tucked behind her right ear. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
     },
     {
       "id": "sitcom-myweek-1",
@@ -3309,21 +3310,23 @@
         "walt",
         "margot"
       ],
-      "where": "Which business gets your week lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Late afternoon. Camera C at the counter. Walt stands behind the counter on the left, both hands flat on the countertop on either side of five separate rings of keys laid in a row; worn out: shoulders low, eyebrows up in the middle. Margot stands on the customer side on the right, holding a pen in one hand over a plain notepad ruled into two empty columns, the other hand steadying the pad; calm: small closed smile. Walt and Margot look at each other.",
-      "camera": "C"
+      "where": "myweek lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Late winter afternoon. Camera C, at the counter. Walt: behind the counter, both hands flat on the countertop, with five separate small rings of plain keys laid in a neat row on the countertop in front of him; his cream mug sits on the counter; worn out: shoulders low, eyebrows up in the middle, mouth slightly open, eyes on Margot. Margot: customer side of the counter, resting a plain notepad on the countertop with one hand, its page split by one line into two empty columns, a pen in her other hand; calm and warm: upright, head tilted, eyebrows slightly raised, small closed smile, eyes on Walt. Placement, left to right: Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
     },
     {
       "id": "sitcom-neighbors-1",
       "size": "1536x1024",
       "setting": "shop",
       "cast": [
-        "walt",
-        "augustus"
+        "augustus",
+        "walt"
       ],
-      "where": "Other local businesses lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Morning. Camera C at the counter. Walt stands behind the counter on the left, arms folded; stubborn: chin down, eyebrows low, mouth closed. Augustus stands on the customer side on the right in a winter coat, one hand holding a small plain paper bag by its top, the other hand resting on the countertop, his body already half turned toward the door; calm: small closed smile, one eyebrow raised. Walt and Augustus look at each other.",
-      "camera": "C"
+      "where": "neighbors lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter morning. Camera C, at the counter. Augustus: customer side of the counter near the front window in his navy blazer with a plain gray wool scarf, one hand holding a small plain paper bag by its top, the other hand on his walnut cane, already half turned toward the front door; calm: small closed smile, one eyebrow raised, looking back at Walt. Walt: behind the counter, arms folded; his cream mug sits on the counter; stubborn: chin down, eyebrows low, mouth closed. Placement, left to right: Augustus, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
     },
     {
       "id": "sitcom-circles-1",
@@ -3333,9 +3336,155 @@
         "walt",
         "june"
       ],
-      "where": "The hard side of a small town lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Late afternoon. Camera C at the counter. Walt stands behind the counter on the left, leaning on both forearms beside two empty plain mugs; worn out: shoulders low, eyebrows up in the middle, small closed smile. June stands on the customer side on the right, holding one small plain cardboard box against her side with one arm, the other hand resting on the countertop; sympathetic: head tilted, eyebrows raised, mouth closed. Walt and June look at each other.",
-      "camera": "C"
+      "where": "circles lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Late winter afternoon. Camera C, at the counter. Walt: behind the counter, leaning on both forearms on the countertop beside two empty plain mugs, one of them his cream mug; worn out: shoulders low, eyebrows up in the middle, small tired closed smile. June: customer side of the counter, holding one small plain cardboard box against her side with one arm, the other hand resting on the countertop; sympathetic: head tilted, eyebrows raised, mouth closed, her yellow pencil tucked behind her right ear. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-paidfirst-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "walt"
+      ],
+      "where": "paidfirst lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera C, at the counter. June: customer side of the counter, tilting a clear glass jar toward Walt in both hands so he can see one single plain bill lying at the bottom; curious: head tilted, one eyebrow up, small closed-mouth smile, her yellow pencil tucked behind her right ear. Walt: behind the counter, holding up a clipboard in one hand whose blank page is filled with a dozen plain check marks, other hand resting on the countertop; his cream mug sits on the counter; proud, just starting to deflate: chest up, eyebrows rising, eyes on the jar. Placement, left to right: June, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-slowmonth-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "augustus"
+      ],
+      "where": "slowmonth lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon, heavy snow on Main Street, no customers. Camera A, the store's main room looking to the front windows. Walt: sitting on a stool beside the new releases table in the empty store, his cream mug held in both hands in his lap, looking up at Augustus; gloomy: shoulders low, eyebrows up in the middle, mouth turned down. Augustus: standing beside him, one hand on his walnut cane, the other holding a closed plain green ledger book out to Walt; calm and kind: still, small closed-mouth smile, one eyebrow raised. Placement, left to right: Walt, then Augustus. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-lettinggo-1",
+      "size": "1536x1024",
+      "setting": "margot",
+      "cast": [
+        "margot",
+        "walt"
+      ],
+      "where": "lettinggo lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera A, Margot's office. Margot: sitting behind the walnut desk, one plain blank sheet of paper lying in front of her on the desk, one open palm resting beside it, the other hand holding a pen; patient and serious: upright, head tilted, soft eyes over her glasses, mouth closed. Walt: standing in front of the desk beside the visitor chair, holding a short plain list low in one hand, the other hand rubbing the back of his neck; second thoughts: shoulders low, eyebrows up in the middle, eyes on the sheet on the desk. Placement, left to right: Margot, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "margot-A",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-lookback-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "june",
+        "walt",
+        "sam"
+      ],
+      "where": "lookback lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter evening after closing, dark windows. Camera B, looking back at the reading nook. June: standing at the left end of the staff picks table, her tablet in one hand with the screen toward herself, a small round wind-up timer in her other hand; brisk and friendly: head tilted, eyebrows up, closed-mouth smile, her yellow pencil tucked behind her right ear. Walt: standing behind the staff picks table, his cream mug in one hand, the other hand flat on top of his own bald head; it dawns on him: eyebrows high, mouth open, eyes on Sam. Sam: standing at the right end of the staff picks table, holding up one empty clear plastic sleeve that paper cups came in, one hand at each end; honest and a little sheepish: shoulders slightly up, small lopsided smile, eyes on Walt. Placement, left to right: June, then Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-B",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-howlong-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam"
+      ],
+      "where": "howlong lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera A, the store's main room looking to the front windows. Walt: in front of the fiction shelves, a yellow tape measure in one hand, his cream mug raised in the other; a wooden toolbox sits on the floor by his boots; confident: chest up, chin high, big closed smile. Sam: holding one long plain wooden shelf board upright beside him with both hands, its bottom end on the floor; innocent and curious: eyebrows up, head tilted, mouth slightly open mid-question. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-realnumber-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "margot"
+      ],
+      "where": "realnumber lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera A, the store's main room looking to the front windows. Walt: standing by the fiction shelves, hugging a tall armful of plain closed books against his chest with both arms; his cream mug sits on the new releases table; alarmed: eyebrows high, mouth open, shoulders up. Margot: facing him, leather portfolio under one arm, the other hand held out with an open palm up, ready to take a book back; calm and warm: upright, head tilted, one eyebrow raised, small closed smile. Placement, left to right: Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-adviser-1",
+      "size": "1536x1024",
+      "setting": "roscoe",
+      "cast": [
+        "roscoe",
+        "walt"
+      ],
+      "where": "adviser lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter afternoon. Camera A, Roscoe's office. Roscoe: standing behind the glossy desk, both hands flat on the desktop, leaning forward toward Walt; friendly doubt: one eyebrow high, lips pursed, eyes on Walt. Walt: sitting in the right client chair, holding a shiny blank folded brochure up in both hands; dazzled: eyes wide, eyebrows up, big hopeful smile. Placement, left to right: Roscoe, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "roscoe-A",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-cooldown-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "sam",
+        "walt"
+      ],
+      "where": "cooldown lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Evening, desk lamp on. Camera D, the back room. Sam: standing in front of the receiving table, holding a stack of four plain handwritten-looking pages of blank bars in both hands; worried: eyebrows up, eyes wide, mouth slightly open. Walt: sitting on the wooden chair at the small desk, turned toward Sam, one small plain note card in one hand and his cream mug in the other; two crumpled paper balls lie on the floor by the chair; calm: shoulders down, soft eyes, small relieved closed smile. Placement, left to right: Sam, then Walt. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-D",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-staffmissing-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "staffmissing lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter evening at closing, dark windows. Camera C, at the counter. Walt: behind the counter beside the open cash drawer, holding up one small plain blank receipt slip in one hand, the other hand on his chest; his cream mug sits on the counter; relieved: shoulders dropping, eyebrows up, small closed smile, eyes on June. June: behind the counter beside Walt, a short neat stack of plain bills in one hand, the other hand flat on the edge of the open cash drawer; steady and kind: head tilted, soft closed-mouth smile, her yellow pencil tucked behind her right ear. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-whodoes-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "augustus",
+        "june"
+      ],
+      "where": "whodoes lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter morning. Camera A, the store's main room looking to the front windows. Walt: standing at the left end of the staff picks table, holding a long plain sheet of blank bars in one hand, his cream mug in the other; sure of himself: chin up, eyebrows raised, eyes on June. Augustus: standing behind the staff picks table between them, both hands resting on top of his walnut cane; deadpan: perfectly still, heavy lids, one eyebrow slightly raised, looking at Walt. June: standing at the right end of the staff picks table, holding an equally long plain sheet of blank bars in both hands; sure of herself: one eyebrow up, closed-mouth smile, eyes on Walt, her yellow pencil tucked behind her right ear. Placement, left to right: Walt, then Augustus, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-A",
+      "storyboard": true
+    },
+    {
+      "id": "sitcom-struggling-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "sam"
+      ],
+      "where": "struggling lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter morning before opening. Camera D, the back room. Walt: sitting on a plain wooden crate in front of the receiving table, facing Sam, his cream mug in one hand, holding a second plain mug out to Sam in the other; gentle: leaning in a little, shoulders relaxed, soft eyes, mouth closed. Sam: sitting on the wooden chair by the small desk, turned toward Walt, both hands reaching to take the offered mug; tired but grateful: shoulders low, eyelids heavy, a small real smile starting, eyes on Walt. Placement, left to right: Walt, then Sam. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-D",
+      "storyboard": true
     }
   ],
   "settings": {

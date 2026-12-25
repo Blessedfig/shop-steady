@@ -21,7 +21,6 @@
   function add({ exec, simple, at, advice, ...lesson }) {
     lesson.min = lesson.min || 3;
     lesson.who = 'manager';
-    lesson.comic = false; // drafts: no comic is written until Christian picks which lessons to keep
     lesson.checked = '2026-12-25';
     lesson.sources = lesson.ev.map(e => e[2]);
     lesson.deep = lesson.deep || [];
@@ -1023,4 +1022,275 @@
     });
     C.sources.push(COOLING, DARK);
   }
+
+  // The opening scenes. Each picture shows the lesson's own step (PURPOSE RULE), and each number comes from that
+  // lesson's `ev` or `numbers`. Letting go, missing money and struggling stay kind: nobody in them is the joke.
+  // A lesson Christian drops takes its scene with it.
+  const SC = window.SSSitcomData;
+  if (!SC) return;
+  const url = (id, i = 0) => B.lessons[id].ev[i][2];
+  function scene(id, ep, trope, { title = 'Cold open', numbers, src, ...rest }) {
+    if (!B.lessons[id]) return;
+    numbers.src = src ? [[src[0], url(id, src[1])]] : [];
+    const s = { at: 'now', title, art: `sitcom-${id}-1`, ...rest, numbers };
+    SC.SCENES['lesson:' + id] = { ep, trope, scenes: [s] };
+  }
+
+  scene('paidfirst', 'Seven Yeses', 'The sure thing', {
+    feel: {
+      june: 'amused doubt: holding up a glass jar with one bill in it',
+      walt: 'proud: one arm on the counter, showing off a full page of check marks',
+    },
+    say: [
+      ['walt', "Seven people said they'd buy a fifty-dollar puzzle!", 59],
+      ['june', 'How many put money down?', 31],
+      ['walt', 'One. And that was me.', 59],
+    ],
+    numbers: {
+      head: 'People say they will pay more than they do.',
+      unit: '%',
+      big: 'About 21% more',
+      rows: [['bad', 'is what people said they would pay, over what they really paid', 21]],
+      note: 'Across 77 studies. The gap was wider for specialty goods.',
+    },
+    src: ['Schmidt & Bijmolt, 2020', 0],
+    learn: "June's rule: ask for something real, like a deposit, a preorder or a pickup day, before you order.",
+    step: 3,
+  });
+
+  scene('slowmonth', 'Same as Last February', 'The end of the world', {
+    feel: {
+      walt: 'deflated: slumped on a stool with his mug in both hands',
+      augustus: "kind and patient: holding out last year's sales book",
+    },
+    say: [
+      ['walt', "February's half of December. The town has turned on me.", 33],
+      ['augustus', 'How was last February?', 62],
+      ['walt', 'Half of December.', 33],
+    ],
+    numbers: {
+      head: 'Bookstores drop by almost half after Christmas.',
+      unit: '%',
+      big: '45% to 49%',
+      rows: [
+        ['plain', 'drop in U.S. bookstore sales from December to February, in each of the last three winters', 49],
+      ],
+      note: 'Your store may swing more or less. Your own last year is the better yardstick.',
+    },
+    src: ['Census Bureau, from the St. Louis Fed', 0],
+    learn: "Augustus's rule: put this month next to the same month last year before you decide something is wrong.",
+    step: 1,
+  });
+
+  scene('lettinggo', 'Six Complaints', 'He said, she said', {
+    feel: {
+      margot: 'calm and fair: pen in hand, looking up at Walt',
+      walt: 'uneasy: rubbing the back of his neck over the list he brought',
+    },
+    say: [
+      ['walt', 'I have six complaints about the new part-timer, Margot.', 66],
+      ['margot', 'Who told you each one?', 31],
+      ['walt', 'It was all one person.', 66],
+    ],
+    numbers: {
+      head: 'If it does come to that, say the real reason.',
+      unit: '%',
+      rows: [
+        ['good', 'Filed a claim after a full explanation', 1.7],
+        ['bad', 'Filed a claim after no explanation', 20.3],
+      ],
+      note: '996 Ohio workers who were fired or laid off. It shows the two go together, not that one causes the other.',
+    },
+    src: ['Lind and others, 2000 (Ohio State summary)', 0],
+    learn:
+      "Margot's rule: check every complaint yourself, and cross out what you can't back up, before you decide anything.",
+    step: 2,
+  });
+
+  scene('lookback', 'Fifteen Minutes', 'I told you so', {
+    feel: {
+      june: 'in charge: tablet under one hand, wind-up timer in the other',
+      walt: 'caught out: hand on his head, mouth open',
+      sam: 'cheerful: holding up an empty cup sleeve',
+    },
+    say: [
+      ['june', 'Last question. What one thing do we change next time?', 20],
+      ['sam', 'Cups. We ran out of cups.', 72],
+      ['walt', "That's what I said last year!", 47],
+    ],
+    numbers: {
+      head: 'A short look back makes the next one better.',
+      unit: '%',
+      big: '21% to 25% better',
+      rows: [['good', 'on average for teams that talked it over afterward', 25]],
+      note: 'Across 46 samples. The talks took about 18 minutes.',
+    },
+    src: ['Tannenbaum & Cerasoli, 2013', 0],
+    learn: "June's rule: write down the one change, who will do it and by when, or you'll learn it again next year.",
+    step: 5,
+  });
+
+  scene('howlong', 'Two Weekends, Tops', 'The home repair', {
+    feel: {
+      walt: 'sure of himself: chin up, tape measure on his hip',
+      sam: 'eager: hugging a heavy board taller than he is',
+    },
+    say: [
+      ['walt', 'New shelves will take two weekends, tops.', 20],
+      ['sam', 'How long did the last ones take?', 57],
+      ['walt', 'We finished them at Easter. I started at Halloween.', 20],
+    ],
+    numbers: {
+      head: 'A big job runs longer than it feels like it will.',
+      unit: 'days',
+      rows: [
+        ['plain', 'What they expected', 34],
+        ['bad', 'What it took', 56],
+      ],
+      note: 'Students finishing a big school project, not store owners.',
+    },
+    src: ['Buehler, Griffin & Ross, 1994', 0],
+    learn: "Sam's rule: find the last job like this one, and let how long it really took be your guess.",
+    step: 1,
+  });
+
+  scene('realnumber', 'Down Forty Percent', 'The false alarm', {
+    feel: {
+      walt: 'panicked: clutching a stack of cookbooks he is about to clear out',
+      margot: 'steady and warm: open hand, folder under her arm',
+    },
+    say: [
+      ['walt', 'Cookbooks are down forty percent! Clear the shelf!', 23],
+      ['margot', 'Forty percent of what?', 67],
+      ['walt', 'Five. We sold three.', 23],
+    ],
+    numbers: {
+      head: 'Small counts jump around by luck alone.',
+      unit: 'sales',
+      rows: [
+        ['plain', 'A low month', 4],
+        ['plain', 'A usual month', 9],
+        ['plain', 'A high month', 15],
+      ],
+      note: 'For something that sells about 9 a month with nothing going on. This is our own arithmetic, not a study.',
+    },
+    learn: 'Margot\'s rule: say the number with its count, like "down 40%, from 5 sales to 3," before you act on it.',
+    step: 1,
+  });
+
+  scene('adviser', 'Never Been Wrong', 'The smooth talker', {
+    feel: {
+      roscoe: 'friendly doubt: both hands on the desk, one eyebrow up',
+      walt: 'dazzled: beaming over a shiny brochure',
+    },
+    say: [
+      ['walt', "This fellow says he's never once been wrong, Roscoe.", 78],
+      ['roscoe', "Did you call anyone he's helped?", 50],
+      ['walt', "He said they're too busy being rich.", 78],
+    ],
+    numbers: {
+      head: 'Sounding sure is not the same as being right.',
+      unit: 'out of 3',
+      big: '2 in 3',
+      rows: [['bad', 'would hire the overconfident adviser, though both were right equally often', 2]],
+      note: 'A study of college students choosing between two made-up advisers.',
+    },
+    src: ['Price & Stone, 2004 (Wake Forest summary)', 0],
+    learn: "Roscoe's rule: call two owners they have worked with, and ask what changed in dollars or hours.",
+    step: 4,
+  });
+
+  scene('cooldown', 'Four Pages', 'The angry letter', {
+    feel: {
+      sam: 'worried: holding all four pages of the first draft',
+      walt: 'calm again: mug in one hand, one small card in the other',
+    },
+    say: [
+      ['walt', 'I answered that review. Four pages.', 76],
+      ['sam', 'You sent four pages?', 29],
+      ['walt', 'No, I went and breathed a while. Now it says, "Sorry, I\'ll fix it."', 76],
+    ],
+    numbers: {
+      head: 'Calming down works. Letting it all out does not.',
+      unit: 'studies',
+      rows: [['good', 'taken together: calming the body lowered anger, and venting did not', 154]],
+      note: 'With 10,189 people in all. Jogging tended to raise anger.',
+    },
+    src: ['Kjaervik & Bushman, 2024', 0],
+    learn: "Walt's rule: read it again when you're calm, and cut everything that isn't a fact or a next step.",
+    step: 5,
+  });
+
+  scene('staffmissing', 'The Second Count', "The mystery that wasn't", {
+    feel: {
+      walt: 'relieved: hand on his chest, holding up one small receipt',
+      june: 'steady and kind: counting the drawer with him',
+    },
+    say: [
+      ['walt', "The drawer's forty dollars short. Who do I ask?", 38],
+      ['june', 'Ask the drawer first. Count it again with me.', 60],
+      ['walt', 'Here it is. One refund, rung up twice.', 38],
+    ],
+    numbers: {
+      head: "You can't tell by someone's face.",
+      unit: '%',
+      rows: [
+        ['plain', 'How often people tell a lie from the truth', 54],
+        ['plain', 'Flipping a coin', 50],
+      ],
+      note: 'Police and judges did no better. So count and check the records before you suspect anyone.',
+    },
+    src: ['Bond & DePaulo, 2006', 3],
+    learn: "June's rule: count again with a second person and look for a mistake before you wonder about a person.",
+    step: 1,
+  });
+
+  scene('whodoes', 'The Store That Got Done Twice', 'Keeping score', {
+    feel: {
+      walt: 'sure of himself: holding out a long list',
+      augustus: 'deadpan: both hands on his cane, between them',
+      june: 'just as sure: holding a list exactly as long',
+    },
+    say: [
+      ['walt', 'I did most of the work this month.', 24],
+      ['june', 'Funny. So did I.', 74],
+      ['augustus', "Then the store got done twice. Write each other's list first.", 49],
+    ],
+    numbers: {
+      head: 'Add up what each person claims and you get more than all of it.',
+      unit: 'percent',
+      rows: [
+        ['plain', 'All the work there was', 100],
+        ['bad', 'What teams of three claimed', 104],
+        ['bad', 'What teams of six claimed', 114],
+      ],
+      note: 'A contest with more than 325 museum visitors. Thinking about the others first lowered it.',
+    },
+    src: ['Schroeder, Caruso & Epley, 2016', 0],
+    learn: "Augustus's rule: write down what the other person did before you write down your own.",
+    step: 2,
+  });
+
+  scene('struggling', 'Two Mugs', 'The quiet scene', {
+    title: 'Before opening',
+    feel: {
+      walt: 'gentle: leaning in, holding out a second mug',
+      sam: 'tired but grateful: reaching for it',
+    },
+    say: [
+      ['walt', "You've been late three times. That isn't like you.", 33],
+      ['walt', 'How are you doing?', 33],
+      ['sam', 'Not great. Thanks for asking.', 71],
+    ],
+    numbers: {
+      head: 'Learning how to ask may help.',
+      unit: '%',
+      big: '18% less',
+      rows: [['good', 'work-related sick leave after managers had four hours of training on how to talk about it', 18]],
+      note: 'One fire service in Australia and only 44 managers. One of its two ways of counting found no clear drop.',
+    },
+    src: ['Milligan-Saville and others, 2017 (UNSW summary)', 1],
+    learn: "Walt's rule: say what you saw, ask how they are, and then wait, even if it gets quiet.",
+    step: 3,
+  });
 })();
