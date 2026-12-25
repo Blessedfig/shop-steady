@@ -27,8 +27,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(400);
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
-  // the register answer comes late ($0: nothing synced yet), after the person typed
-  await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; const later = () => new Promise(r => setTimeout(() => r({ data: { cash: 0, orders: 0 }, error: null }), 900));
+  // the register answer comes late ($0: no cash sale yet; wave 10: synced_to says Shopify is connected), after the person typed
+  await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; const later = () => new Promise(r => setTimeout(() => r({ data: { cash: 0, orders: 0, synced_to: new Date().toISOString() }, error: null }), 900));
     const c = { select() { return c; }, eq() { return c; }, neq() { return c; }, or() { return c; }, order() { return c; }, limit: () => Promise.resolve({ data: [], error: null }), then: f => Promise.resolve({ data: [], error: null }).then(f) };
     SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc: later, from: () => c }); SSApp.demo = false; SSApp.route(); });
   await page.waitForTimeout(100);

@@ -1264,13 +1264,17 @@
   const OPEN_F = [['key','How you get in: which door, key or door code (where the key is, or who has it)'],['panel','Alarm: where the panel is and how many seconds you have, or "No alarm"'],
     ['code','How you get any code (from the owner in person; codes are never written in the app)'],['text','Who to text if something is wrong, and their number'],
     ['solo','If you can\'t get in (or an alarm goes off)']];
+  // Wave 10 (zv336 #4): on the store tablet with nobody tapped in, a customer at the counter could read the owner's and
+  // managers' cell numbers. They show once someone taps their name and PIN.
+  const pinHide = () => !!(A.sharedTablet && A.sharedTablet() && !A.whoNow());
+  A.pinHideNote = () => h('p',{class:'small muted pinhid'}, 'Who to text: their numbers show after you tap your name and PIN. ', h('a',{href:'#/kiosk'},'Tap in ›'));
   function openingAlone(){
-    const all = X().openNote = X().openNote || {}, n = all[S().site] || {}, has = OPEN_F.some(([k]) => n[k]);
+    const all = X().openNote = X().openNote || {}, n = all[S().site] || {}, has = OPEN_F.some(([k]) => n[k]), hid = pinHide() && !!n.text;
     const box = h('details',{class:'card soft openalone',open:!has || null}, h('summary',null, h('b',null,'🔑 Opening alone')));
-    if (has) box.append(h('dl',{class:'small'}, OPEN_F.filter(([k]) => n[k]).flatMap(([k, t]) => [h('dt',null,t), h('dd',null,n[k])])), h('p',{class:'small muted'},'For staff only: never give these numbers to customers.'));
+    if (has) box.append(h('dl',{class:'small'}, OPEN_F.filter(([k]) => n[k] && !(hid && k === 'text')).flatMap(([k, t]) => [h('dt',null,t), h('dd',null,n[k])])), hid ? A.pinHideNote() : h('p',{class:'small muted'},'For staff only: never give these numbers to customers.'));
     else box.append(h('p',{class:'small'}, isMgr() ? 'Write this once so anyone can open alone: how they get in (key or door code), any alarm, how they get the code, who to text.'
       : 'The owner hasn\'t written this down yet. Don\'t open alone without it: text the owner or a manager now, and tap "I need the owner" so it gets written down.'));
-    if (isMgr()){ const ins = OPEN_F.map(([k, t]) => h('label',{class:'f'}, t, h('input',{maxlength:'200',value:n[k] || ''}))); box.append(...ins,
+    if (isMgr() && !pinHide()){ const ins = OPEN_F.map(([k, t]) => h('label',{class:'f'}, t, h('input',{maxlength:'200',value:n[k] || ''}))); box.append(...ins,
       h('button',{class:'btn sm',type:'button',onclick:() => { all[S().site] = Object.fromEntries(OPEN_F.map(([k], i) => [k, ins[i].querySelector('input').value.trim()]));
         if (/\b\d{4,}\b/.test(all[S().site].code)) { all[S().site].code = ''; toast('Saved, but not the code itself: keep codes out of the app.'); } else toast('Saved. Everyone opening sees it here.'); A.save(); A.route(); }}, 'Save'));
     } else if (A.ownerAsk) box.append(h('button',{class:'btn quiet sm',type:'button',onclick:() => A.ownerAsk('Opening alone: how do I get in (key or door code), is there an alarm, and who do I text?')}, '🙋 I need the owner'));
@@ -1314,7 +1318,10 @@
       const doTick = async (e, want) => {
         // Read today's ticks fresh: the shared copy may have changed since this screen was drawn (someone else ticked it).
         const now = X().checks[key] = X().checks[key] || {}; id = idNow();
-        if (!want){ delete now[id]; return saved(); }
+        // Wave 10 (zv336 #3): a mis-tap took a done step off with no word. Say so, with Undo.
+        if (!want){ const was = now[id], wid = id; delete now[id]; const okU = saved();
+          if (okU && was && A.undoToast) A.undoToast('Unticked: '+task+'.', () => { const n2 = X().checks[key] = X().checks[key] || {}; if (!n2[wid]){ n2[wid] = was; saved(); if (!row.isConnected) A.route(); } }, 10000);
+          return okU; }
         if (now[id]){ e.target.checked = true; paint(); return toast('Already ticked by '+String(now[id].by || 'someone').replace(' (sample)','')); } // the first person keeps the credit
         // A clock step does the real thing (round 3: ticking "Clock out" left a person on the clock, and their pay with it).
         const ck = /\bclock in\b/i.test(task) ? 'in' : /\bclock out\b/i.test(task) ? 'out' : null;
@@ -1869,7 +1876,7 @@
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
     const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
-  window.SSShifts = {meName:() => meName(), openNote:() => Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}), openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, weekHours, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {meName:() => meName(), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, weekHours, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
   window.SSShifts.fixText = fixText; // each fix on a punch, before and after (payperiod.js)

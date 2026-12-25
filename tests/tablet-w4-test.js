@@ -145,7 +145,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     window.__demo = SSApp.demo; window.__sb = SSApp.sb;
     const stub = () => new Proxy(function () {}, { get: (t, k) => k === 'then' ? undefined : stub(), apply: () => stub() });
     SSApp.demo = false;
-    SSApp.sb = new Proxy({}, { get: (t, k) => k === 'rpc' ? (n => new Promise(r => setTimeout(() => r({ data: n === 'till_cash' ? { cash: 0, orders: 0 } : null }), 900))) : stub() });
+    SSApp.sb = new Proxy({}, { get: (t, k) => k === 'rpc' ? (n => new Promise(r => setTimeout(() => r({ data: n === 'till_cash' ? { cash: 0, orders: 0, synced_to: new Date().toISOString() } : null }), 900))) : stub() });
     SSApp.route();
   });
   await page.waitForTimeout(150);
