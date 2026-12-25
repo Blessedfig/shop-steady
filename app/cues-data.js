@@ -1080,6 +1080,16 @@
           ],
         },
         {
+          t: "If the change doesn't work",
+          list: [
+            "Say what part of the job still isn't getting done, and ask what else might help. Federal guidance says to look at another change before giving up.",
+            "You can hold everyone to the same standard. The store doesn't have to drop an essential part of the job or lower a standard that applies to everyone.",
+            "If nothing works in this job, look at an open job they could do. That's the last resort under the federal rules.",
+            'Write down what you tried, the dates and how it went. Stick to the work, not the condition.',
+            "Before you end someone's job over this, call a lawyer. Wisconsin's law covers small stores the federal one doesn't, and we haven't confirmed how it treats each of these steps.",
+          ],
+        },
+        {
           t: 'Why kindness here is also good business',
           p: [
             'People often hide conditions at work for fear of being treated differently, and hiding is draining (Brohan et al., 2012). An employee who feels safe telling you is one who stays, and the fix is often free.',
