@@ -14,7 +14,10 @@ const kind = process.argv[2] || 'lived';
   await p.evaluate(WEEK => {
     const A = SSApp, S = A.state(), D = A.D, site = S.site, today = A.isoDay(new Date()), day = n => A.addDays(today, n);
     const seed = JSON.parse(JSON.stringify(D.SEED));
-    const strip = o => JSON.parse(JSON.stringify(o).replace(/ ?\(sample\)/gi, ''));
+    // Wave 10 (zv335): the demo's monthly bills carry note "Sample". Left in, the app's sample clean-up (shell.js
+    // scrubSamples) took 34 of 61 seeded expenses out at the first sign-in, which the change log rightly showed as
+    // "a lot was taken out of Expenses" at seed time. Give them a plain note instead.
+    const strip = o => JSON.parse(JSON.stringify(o).replace(/ ?\(sample\)/gi, '').replace(/"(note|by|who|from)":"Sample"/g, '"$1":"Monthly bill"'));
     S.inv = strip(seed.inv); S.exp = strip(seed.exp).map((e, i) => Object.assign({id:'e-seed-' + i}, e));
     S.setup[site] = Object.assign(S.setup[site] || {}, {name:'Pine Street Books', type:'bookstore', quick:{step:4, done:true}});
     const team = [{id:'p-own', n:'Olive', tier:'owner'}, {id:'p-max', n:'Max', tier:'manager'}, {id:'p-sam', n:'Sam', tier:'staff'}, {id:'p-kay', n:'Kayla', tier:'staff'}];

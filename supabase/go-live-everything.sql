@@ -6203,7 +6203,8 @@ grant execute on function public.ai_log_list() to authenticated;
 -- What it adds on top of lockdown.sql (undo copies) and secure.sql (no wipe-outs by staff):
 --   1. A change log (audit_log) of who changed what and when: every shared-area save, every login or level change,
 --      every change to store facts, books, papers, vendors, receipts and connections. It records WHICH record and
---      WHICH fields changed, never the contents (no pay amounts, notes or tokens are copied into it).
+--      WHICH fields changed, never the contents (no pay amounts, notes or tokens are copied into it). For a shared area
+--      it keeps the size and, since Dec 25 2026, how many records it held and their dollar total, before and after.
 --      Nobody can edit or remove log rows from the app; only the owner can read it (audit_recent()).
 --   2. Delete and empty-table guards: shared areas, their undo copies and the change log can't be deleted, and the
 --      core tables can't be emptied (TRUNCATE), not even with the server key or from the SQL Editor by accident.
@@ -6235,6 +6236,11 @@ create table if not exists public.audit_log (
   size_after  int,
   note    text
 );
+-- Wave 10 (zv335): "a lot was taken out" did not say what. Records and dollars before and after (counts, never contents).
+alter table public.audit_log add column if not exists n_before int;
+alter table public.audit_log add column if not exists n_after int;
+alter table public.audit_log add column if not exists amt_before numeric;
+alter table public.audit_log add column if not exists amt_after numeric;
 create index if not exists audit_log_at on public.audit_log (at desc);
 create index if not exists audit_log_tbl on public.audit_log (tbl, at desc);
 alter table public.audit_log enable row level security;
@@ -6256,20 +6262,46 @@ begin
 end $$;
 revoke all on function public.audit_write(text,text,text,text[],int,int,text) from public, anon, authenticated;
 
--- shared areas (app_docs): one line per save, with the size before and after
+-- How many records a shared area holds, and their dollar total: {"n":61,"amt":19950.5}. A record is an object in a
+-- list; lists inside a record are part of it (a customer's orders). Folders ({"main":[...]}) are looked into, 5 deep.
+-- The app counts the same way (safety.js tally()).
+create or replace function public.doc_tally(d jsonb, depth int default 0) returns jsonb
+language plpgsql immutable set search_path = public as $$
+declare n bigint := 0; amt numeric := 0; x jsonb; sub jsonb;
+begin
+  if d is null or depth > 5 then return jsonb_build_object('n', 0, 'amt', 0); end if;
+  if jsonb_typeof(d) = 'array' then
+    select count(*) filter (where jsonb_typeof(e) = 'object'),
+           coalesce(sum(case when jsonb_typeof(e -> 'amt') = 'number' then (e ->> 'amt')::numeric
+                             when jsonb_typeof(e -> 'amount') = 'number' then (e ->> 'amount')::numeric end), 0)
+      into n, amt from jsonb_array_elements(d) e;
+    for x in select e from jsonb_array_elements(d) e where jsonb_typeof(e) = 'array' loop
+      sub := public.doc_tally(x, depth + 1); n := n + (sub ->> 'n')::bigint; amt := amt + (sub ->> 'amt')::numeric;
+    end loop;
+  elsif jsonb_typeof(d) = 'object' then
+    for x in select v from jsonb_each(d) t(k, v) where jsonb_typeof(v) in ('array', 'object') loop
+      sub := public.doc_tally(x, depth + 1); n := n + (sub ->> 'n')::bigint; amt := amt + (sub ->> 'amt')::numeric;
+    end loop;
+  end if;
+  return jsonb_build_object('n', n, 'amt', amt);
+end $$;
+revoke all on function public.doc_tally(jsonb, int) from public, anon;
+
+-- shared areas (app_docs): one line per save, with the size, records and dollars before and after
 create or replace function public.audit_app_docs() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare b int; a int; why text;
+declare b int; a int; why text; tb jsonb; ta jsonb;
 begin
   if tg_op = 'UPDATE' and old.data is not distinct from new.data then return null; end if;
   b := case when tg_op = 'INSERT' then null else length(old.data::text) end;
   a := length(new.data::text);
+  tb := case when tg_op = 'INSERT' then null else public.doc_tally(old.data) end;
+  ta := public.doc_tally(new.data);
   if b > 4000 and a < b / 2 then why := 'big removal'; end if;
-  if current_setting('stube.restoring', true) = 'on' then
-    perform public.audit_write('app_docs', 'restore', new.key, null, b, a, 'put back an earlier copy');
-  else
-    perform public.audit_write('app_docs', lower(tg_op), new.key, null, b, a, why);
-  end if;
+  if current_setting('stube.restoring', true) = 'on' then why := 'put back an earlier copy'; end if;
+  insert into public.audit_log (actor, role, tbl, op, ref, size_before, size_after, note, n_before, n_after, amt_before, amt_after)
+  values (public.actor(), public.my_role(), 'app_docs', case when current_setting('stube.restoring', true) = 'on' then 'restore' else lower(tg_op) end,
+          left(new.key, 200), b, a, why, (tb ->> 'n')::int, (ta ->> 'n')::int, (tb ->> 'amt')::numeric, (ta ->> 'amt')::numeric);
   return null;
 end $$;
 drop trigger if exists zz_audit on public.app_docs;
@@ -6316,10 +6348,12 @@ begin
 end $$;
 
 -- The owner reads the log (newest first), optionally for one table or area.
+drop function if exists public.audit_recent(int,text,text);
 create or replace function public.audit_recent(p_limit int default 100, p_tbl text default null, p_ref text default null)
-returns table (at timestamptz, actor text, role text, tbl text, op text, ref text, fields text[], size_before int, size_after int, note text)
+returns table (at timestamptz, actor text, role text, tbl text, op text, ref text, fields text[], size_before int, size_after int, note text,
+               n_before int, n_after int, amt_before numeric, amt_after numeric)
 language sql stable security definer set search_path = public as $$
-  select l.at, l.actor, l.role, l.tbl, l.op, l.ref, l.fields, l.size_before, l.size_after, l.note
+  select l.at, l.actor, l.role, l.tbl, l.op, l.ref, l.fields, l.size_before, l.size_after, l.note, l.n_before, l.n_after, l.amt_before, l.amt_after
     from public.audit_log l
    where public.my_role() = 'owner'
      and (p_tbl is null or l.tbl = p_tbl) and (p_ref is null or l.ref = p_ref)
@@ -6360,6 +6394,9 @@ end $$;
 
 -- 3. Longer undo -----------------------------------------------------------------------------------------------------
 alter table public.app_docs_history add column if not exists pinned boolean not null default false;
+-- why a copy is kept longer: 'big removal' (it was replaced by a much smaller save) or 'restore' (it was there before
+-- the owner put back an earlier copy). Wave 10 (zv335).
+alter table public.app_docs_history add column if not exists why text;
 
 create or replace function public.app_docs_keep()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -6367,8 +6404,9 @@ declare big boolean; was text := coalesce(current_setting('stube.allow_delete', 
 begin
   if old.data is distinct from new.data then
     big := length(old.data::text) > 4000 and length(new.data::text) < length(old.data::text) / 2;
-    insert into public.app_docs_history (key, version, data, saved_at, saved_by, replaced_by, pinned)
-    values (old.key, old.version, old.data, old.updated_at, old.updated_by, public.actor(), big);
+    insert into public.app_docs_history (key, version, data, saved_at, saved_by, replaced_by, pinned, why)
+    values (old.key, old.version, old.data, old.updated_at, old.updated_by, public.actor(), big,
+            case when current_setting('stube.restoring', true) = 'on' then 'restore' when big then 'big removal' end);
     perform set_config('stube.allow_delete', 'on', true);
     -- keep: the newest 15; for 14 days the first and the last copy replaced each day; big-removal copies for 60 days.
     -- And so nobody can push the good copies out by saving junk over and over (Dec 24 2026): for 60 days the first copy
@@ -6392,16 +6430,29 @@ begin
   return new;
 end $$;
 
--- the owner's list of copies, also saying which ones a big removal replaced (doc_history() stays as it was)
+-- the owner's list of copies, also saying which ones a big removal replaced (doc_history() stays as it was), how many
+-- records each holds and their dollar total, so an empty copy never looks like the good one (zv335)
+drop function if exists public.doc_copies(text);
 create or replace function public.doc_copies(p_key text)
-returns table (id bigint, version bigint, saved_at timestamptz, saved_by text, replaced_at timestamptz, replaced_by text, size int, pinned boolean)
+returns table (id bigint, version bigint, saved_at timestamptz, saved_by text, replaced_at timestamptz, replaced_by text, size int, pinned boolean,
+               why text, records int, amt numeric)
 language sql stable security definer set search_path = public as $$
-  select h.id, h.version, h.saved_at, h.saved_by, h.replaced_at, h.replaced_by, pg_column_size(h.data), h.pinned
-    from public.app_docs_history h
+  select h.id, h.version, h.saved_at, h.saved_by, h.replaced_at, h.replaced_by, pg_column_size(h.data), h.pinned,
+         h.why, (t ->> 'n')::int, (t ->> 'amt')::numeric
+    from public.app_docs_history h, lateral public.doc_tally(h.data) t
    where h.key = p_key and public.my_role() = 'owner'
    order by h.id desc $$;
 revoke all on function public.doc_copies(text) from public, anon;
 grant execute on function public.doc_copies(text) to authenticated;
+
+-- one copy's contents (p_id), or the area as it is now (p_id null), for the owner's "See it" before putting one back
+create or replace function public.doc_peek(p_key text, p_id bigint default null) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.my_role() is distinct from 'owner' then null
+              when p_id is null then (select d.data from public.app_docs d where d.key = p_key)
+              else (select h.data from public.app_docs_history h where h.id = p_id and h.key = p_key) end $$;
+revoke all on function public.doc_peek(text, bigint) from public, anon;
+grant execute on function public.doc_peek(text, bigint) to authenticated;
 
 -- which areas have copies (for the owner's Undo picker)
 create or replace function public.doc_history_keys()
@@ -6412,7 +6463,8 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.doc_history_keys() from public, anon;
 grant execute on function public.doc_history_keys() to authenticated;
 
--- restore marks itself in the change log; the copy it replaces is kept, so a restore can be undone too
+-- restore marks itself in the change log; the copy it replaces is kept (for 60 days, marked 'restore'), so a restore
+-- can be undone too
 create or replace function public.restore_doc(p_id bigint) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare h public.app_docs_history; v bigint;
@@ -6423,6 +6475,8 @@ begin
   perform set_config('stube.restoring', 'on', true);
   update public.app_docs set data = h.data, version = version + 1, updated_at = now(), updated_by = public.actor()
    where key = h.key returning version into v;
+  update public.app_docs_history set pinned = true
+   where id = (select max(x.id) from public.app_docs_history x where x.key = h.key and x.why = 'restore');
   perform set_config('stube.restoring', '', true);
   return v;
 end $$;

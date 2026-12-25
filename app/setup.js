@@ -19,18 +19,24 @@
     'impactRange',
     'cover',
     'lastExport',
+    'lastTry',
   ];
   // One zip with everything the store has saved (takeout.js). Says {ok, text}: a download with parts missing is not ok.
-  A.downloadAll = async say => {
-    const out = {};
+  // Wave 10 (zv335 #2, council r127 B): a part that fails is named and kept in lastTry, so "Try that part again"
+  // fetches only it. Only a complete download (or the missing part fetched after) counts as the last download.
+  const partName = x => (x === '*' ? 'records' : String(x).replace(/[_-]/g, ' '));
+  const partsOf = f => f.tables.map(partName).concat(f.buckets.map(b => partName(b) + ' files'));
+  A.downloadAll = async (say, again) => {
+    const out = {},
+      only = again && S().lastTry && S().lastTry.failed;
     Object.keys(S())
       .filter(k => !LOCAL_ONLY.includes(k))
       .forEach(k => (out[k] = S()[k]));
     try {
-      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say });
+      const r = await window.SSTakeout.build({ sb: A.demo ? null : A.sb, state: out, by: A.me(), say, only });
       const a = h('a', {
         href: URL.createObjectURL(r.blob),
-        download: 'downtown-stube-data-' + A.isoDay(new Date()) + '.zip',
+        download: 'downtown-stube-data-' + A.isoDay(new Date()) + (only ? '-missing-part' : '') + '.zip',
       });
       document.body.append(a);
       a.click();
@@ -38,18 +44,29 @@
         URL.revokeObjectURL(a.href);
         a.remove();
       }, 60000);
-      if (r.missing.length)
+      const failed = r.failed || { tables: [], buckets: [] },
+        names = partsOf(failed);
+      if (r.missing.length) {
+        S().lastTry = { at: new Date().toISOString(), failed: names.length ? failed : { tables: ['*'], buckets: [] } };
+        A.save(true);
         return {
           ok: false,
+          parts: names,
           text:
-            'Downloaded, but not complete: ' +
-            r.missing.length +
-            (r.missing.length > 1 ? ' parts' : ' part') +
-            ' would not download. READ-ME.txt in the file names them. Try again on a good connection.',
+            'Not complete, so this is not a full copy yet. ' +
+            (names.length ? 'This part would not download: ' + names.join(', ') + '. ' : '') +
+            'Tap "Try that part again" on a good connection.',
         };
+      }
       S().lastExport = new Date().toISOString();
+      delete S().lastTry;
       A.save(true);
-      return { ok: true, text: 'Downloaded. Keep the file somewhere private, with your records.' };
+      return {
+        ok: true,
+        text: only
+          ? 'Got the missing part. Keep both files together: together they are a full copy.'
+          : 'Downloaded. Keep the file somewhere private, with your records.',
+      };
     } catch (err) {
       return { ok: false, text: 'That did not work: ' + ((err && err.message) || err) + '. Nothing was downloaded.' };
     }
@@ -305,51 +322,7 @@
     );
 
     // Your data is yours: one zip with everything the store has saved (A.downloadAll, above).
-    const says = h('p', { class: 'small', role: 'status' });
-    v.append(
-      h(
-        'div',
-        { class: 'card grid' },
-        h('h2', null, 'Download all your data'),
-        h(
-          'p',
-          { class: 'small muted' },
-          'One file with every record the store has saved, plus photos, receipts, business papers and other uploads. Passwords, PINs and the keys to other services are left out. Do it on a computer if you can: it may be large. It is yours if you ever stop using Downtown Stube.',
-        ),
-        h(
-          'p',
-          { class: 'small muted' },
-          "It holds staff and customer details and your business papers, so store it somewhere private, like an encrypted drive or your password manager's file vault.",
-        ),
-        h(
-          'div',
-          { class: 'row' },
-          h(
-            'button',
-            {
-              class: 'btn ghost',
-              type: 'button',
-              onclick: async e => {
-                const btn = e.currentTarget;
-                btn.disabled = true;
-                const r = await A.downloadAll(t => (says.textContent = t));
-                btn.disabled = false;
-                says.textContent = r.text;
-                if (r.ok) {
-                  toast('Downloaded everything');
-                  A.route();
-                }
-              },
-            },
-            'Download everything (.zip)',
-          ),
-        ),
-        says,
-        S().lastExport
-          ? h('p', { class: 'small' }, 'Last downloaded on this device: ' + A.fmtTime(S().lastExport))
-          : h('p', { class: 'small' }, 'Not downloaded on this device yet. Once a month is a good habit.'),
-      ),
-    );
+    v.append(A.downloadCard());
 
     // Demo only. Signed in, this would replace the shop's shared records (customers, schedule, expenses) for everyone.
     if (A.demo)
@@ -387,6 +360,64 @@
         ),
       );
   }
+
+  // The download card: on Setup and on Backups and download (safety.js). The status line names the last COMPLETE
+  // download; a try with a part missing says which part and offers to fetch just that part.
+  A.downloadCard = () => {
+    const says = h('p', { class: 'small', role: 'status' }),
+      last = S().lastExport,
+      t = S().lastTry,
+      open = t && (!last || t.at > last) ? t : null;
+    const run = again => async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const r = await A.downloadAll(x => (says.textContent = x), again);
+      btn.disabled = false;
+      if (r.ok) toast(again ? 'Got the missing part' : 'Downloaded everything');
+      A.route();
+      if (!r.ok) setTimeout(() => toast(r.text), 50);
+    };
+    return h(
+      'div',
+      { class: 'card grid downloadcard' },
+      h('h2', null, 'Download all your data'),
+      h(
+        'p',
+        { class: 'small muted' },
+        'One file with every record the store has saved, plus photos, receipts, business papers and other uploads. Passwords, PINs and the keys to other services are left out. Do it on a computer if you can: it may be large. It is yours if you ever stop using Downtown Stube.',
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        "It holds staff and customer details and your business papers, so store it somewhere private, like an encrypted drive or your password manager's file vault.",
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn ghost', type: 'button', onclick: run(false) }, 'Download everything (.zip)'),
+        open ? h('button', { class: 'btn sm', type: 'button', onclick: run(true) }, 'Try that part again') : null,
+      ),
+      says,
+      h(
+        'p',
+        { class: 'small' },
+        last
+          ? 'Last complete download on this device: ' + A.fmtTime(last)
+          : 'No complete download on this device yet. Once a month is a good habit.',
+      ),
+      open
+        ? h(
+            'p',
+            { class: 'small msg err' },
+            'The try on ' +
+              A.fmtTime(open.at) +
+              ' was not complete, so it does not count. Missing: ' +
+              partsOf(open.failed).join(', ') +
+              '.',
+          )
+        : null,
+    );
+  };
 
   A.ownerHooks.push(v => {
     const last = A.state().lastExport,

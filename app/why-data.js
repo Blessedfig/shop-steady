@@ -313,6 +313,7 @@
     away:['The owner already decided the everyday calls, so you can say yes without waiting, and the owner gets to be off for real.', 'fairness'],
     credits:['See who shaped this app and why: every rule behind these screens came from a working store owner, so the way it works is how a real store runs.', ''],
     safety:['A second sign-in step makes a stolen password far less useful.', 'signin'],
+    backups:['A copy kept somewhere else is what gets a store running again after a wipe, a fire or a hacked login.', 'records'],
     downstairs:['One tap before you go down means that if something goes wrong, your phone notices and somebody can come.', 'lonework'],
     safetyplan:['Where the exits, the first aid and the panic button are, and the store\'s rules, so nobody has to think in the moment.', 'lonework'],
     safetyprint:['One page on the wall that says what to do and where to go, filled in with this building\'s own exits and hide room, so a scared person can follow it.', 'lonework'],

@@ -36,7 +36,7 @@
     ask:'ask', knowhow:'train', training:'train', lesson:'train',
     expenses:'paper', taxlog:'paper', timesheets:'paper', bills:'paper', mileage:'paper',
     schedule:'sched', checklists:'sched', social:'social',
-    setup:'overhead', start:'overhead', shopify:'overhead', scanner:'overhead', logins:'overhead', safety:'overhead',
+    setup:'overhead', start:'overhead', shopify:'overhead', scanner:'overhead', logins:'overhead', safety:'overhead', backups:'overhead',
     productfix:'overhead', modules:'overhead', bizinfo:'overhead', access:'overhead'};
 
   // ---------- the math (no browser needed; tests/timing-test.js runs it) ----------

@@ -185,7 +185,7 @@ const save = async (r, n) => {
     'the button downloads a zip that opens: ' + dl.suggestedFilename(),
   );
   await page.waitForTimeout(500);
-  ok(/Last downloaded on this device/.test(await page.locator('main').innerText()), 'and the screen says when');
+  ok(/Last complete download on this device/.test(await page.locator('main').innerText()), 'and the screen says when');
   // signed in, with one part failing
   await page.evaluate(() => {
     SSApp.demo = false;
@@ -197,8 +197,8 @@ const save = async (r, n) => {
   [dl] = await Promise.all([page.waitForEvent('download'), btn.click()]);
   await page.waitForTimeout(400);
   ok(
-    /not complete: 1 part would not download/.test(await page.locator('main').innerText()),
-    'signed in with a failing part: the screen says it is not complete',
+    /not complete, so it does not count\. Missing: vendors/.test(await page.locator('main').innerText()),
+    'signed in with a failing part: the screen says it is not complete and names the part',
   );
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

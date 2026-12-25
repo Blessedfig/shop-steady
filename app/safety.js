@@ -152,7 +152,33 @@
   }
   const when = t => { if (!t) return 'never'; const d = new Date(t), hrs = (Date.now() - d) / 36e5;
     return hrs < 1 ? 'less than an hour ago' : hrs < 36 ? Math.round(hrs)+' hours ago' : Math.round(hrs / 24)+' days ago'; };
-  const stamp = t => new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  // Wave 10 (zv335 #3): store time (the app's clock, D.TIMEZONE), not this device's zone or UTC. "Dec 24, 8:22 PM CST".
+  const stamp = t => { const d = new Date(t); if (isNaN(d)) return '';
+    try { return d.toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZone:A.D.TIMEZONE || 'America/Chicago', timeZoneName:'short'}); }
+    catch(e){ return d.toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); } };
+  A.storeTime = stamp;
+  // What a shared area holds: records (objects in a list; a list inside a record is part of it), their dollar total and
+  // the newest few. Counts the same way as doc_tally() in supabase/safekeep.sql.
+  const recs = (d, depth, out) => { if (!d || typeof d !== 'object' || depth > 5) return out;
+    if (Array.isArray(d)) d.forEach(x => Array.isArray(x) ? recs(x, depth + 1, out) : x && typeof x === 'object' && out.push(x));
+    else Object.values(d).forEach(v => recs(v, depth + 1, out));
+    return out; };
+  const amtOf = x => typeof x.amt === 'number' ? x.amt : typeof x.amount === 'number' ? x.amount : null;
+  const dayOf = x => String(x.date || x.day || x.at || x.in || x.made || x.added || '');
+  function tally(d){ const all = recs(d, 0, []), with$ = all.filter(x => amtOf(x) !== null);
+    return {n:all.length, has:with$.length > 0, amt:with$.reduce((t, x) => t + amtOf(x), 0),
+      newest:all.slice().sort((a, b) => dayOf(b).localeCompare(dayOf(a))).slice(0, 3)}; }
+  const NOUN = {exp:['expense','expenses'], inv:['item','items'], notes:['note','notes'], people:['record','records']};
+  const many = (n, k) => { const w = NOUN[k] || ['record','records']; return Number(n).toLocaleString()+' '+(n === 1 ? w[0] : w[1]); };
+  const holds = (s, k) => many(s.n, k)+(s.has ? ' ('+A.money(s.amt)+')' : '');
+  const recLine = x => [dayOf(x) ? (/T/.test(dayOf(x)) ? stamp(dayOf(x)) : A.fmtDate(dayOf(x).slice(0, 10))) : '',
+    String(x.note || x.cat || x.name || x.n || x.who || x.title || x.t || x.id || '').slice(0, 60), amtOf(x) !== null ? A.money(amtOf(x)) : ''].filter(Boolean).join(' · ');
+  // One change-log line for a shared area, in counts: "12 expenses removed, $832.50". '' when the log has no counts.
+  const counted = r => { const b = r.n_before, a = r.n_after, k = r.ref; if (a == null) return '';
+    const $ = (r.amt_before != null && r.amt_after != null && +r.amt_before !== +r.amt_after) ? ', '+A.money(Math.abs(r.amt_before - r.amt_after)) : '';
+    if (r.op === 'restore') return 'now '+many(a, k)+(r.amt_after ? ' ('+A.money(r.amt_after)+')' : '');
+    if (b == null) return a ? many(a, k)+' added' : '';
+    return a < b ? many(b - a, k)+' removed'+$ : a > b ? many(a - b, k)+' added'+$ : $ ? 'amounts changed by '+$.slice(2) : ''; };
   const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Store setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training'}[k] || k);
   // Wave 7 (zv314 #2, #7): plain words for the owner; the file name and SQL link are for a tech helper.
   const safekeepMissing = (card, title) => card.replaceChildren(h('h2',null,title),
@@ -162,7 +188,7 @@
   const plainRef = ref => { const parts = String(ref || '').replace(/^[\w-]+:/, '').split('.');
     const first = AREA(parts[0]); return (first.charAt(0).toUpperCase() + first.slice(1)).replace(/_/g, ' ') + (parts.length > 1 ? ': '+parts.slice(1).join(' ').replace(/_/g, ' ') : ''); };
   const plainWho = a => a === 'server' ? 'the app\'s server' : /^db:|^postgres$|^supabase/.test(String(a || '')) ? 'a setup step' : String(a || 'someone');
-  A.changeWords = {plainRef, plainWho};
+  A.changeWords = {plainRef, plainWho, counted};
 
   // ---- backups: when the last good one was ----
   // Wave 7 (zv314 #1): the owner reads one plain line and a Download button. Tool names, secrets and file paths
@@ -192,29 +218,67 @@
   }
 
   // ---- undo a wipe: earlier copies of each shared area ----
+  // Wave 10 (zv335 #1, council r127 B): an owner put back an empty copy with no look first and lost every expense.
+  // Each copy says what it holds; "See it" shows the copy and what is there now; the confirm says Now and After, and
+  // warns in one line when the copy has far fewer records. What is there now is kept as its own copy (restore_doc).
   function undoCard(sb){
     const card = h('div',{class:'card undowipe'}, h('h2',null,'Undo a wipe'));
     const pick = h('select',{'aria-label':'Area to look at'}, h('option',{value:''},'Choose an area…'));
     const list = h('div',{class:'list'});
-    card.append(h('p',null,'If a schedule, list or record area was wiped or messed up, put back an earlier copy. The copy it replaces is kept too, so this can be undone.'), pick, list);
-    sb.rpc('doc_history_keys').then(({data, error}) => {
+    card.append(h('p',null,'If a schedule, list or record area was wiped or messed up, put back an earlier copy. What is there now is saved as its own copy first, so this can be undone.'), pick, list);
+    const keys = sb.rpc('doc_history_keys').then(({data, error}) => {
       if (error) return safekeepMissing(card, 'Undo a wipe');
       if (!(data || []).length) return list.replaceChildren(h('p',{class:'small muted'},'No earlier copies yet. They build up as people save.'));
       data.forEach(r => pick.append(h('option',{value:r.key}, AREA(r.key)+' ('+r.copies+' copies)')));
     });
-    pick.addEventListener('change', async () => {
-      const k = pick.value; list.replaceChildren(); if (!k) return;
+    const peek = async (k, id) => { const r = await sb.rpc('doc_peek', {p_key:k, p_id:id == null ? null : id}); if (r.error) throw r.error; return tally(r.data); };
+    const side = (title, t, k) => h('div',{class:'peekside'}, h('b',null, title+': '+holds(t, k)),
+      t.n ? h('ul',{class:'small'}, t.newest.map(x => h('li',null, recLine(x) || 'a record'))) : h('p',{class:'small muted'},'Empty: nothing in it.'));
+    async function seeIt(k, c, box){
+      box.replaceChildren(h('p',{class:'small muted'},'Opening…'));
+      try { const [was, now] = await Promise.all([peek(k, c.id), peek(k, null)]);
+        box.replaceChildren(side('This copy', was, k), side('Now', now, k)); }
+      catch(e){ box.replaceChildren(h('p',{class:'small muted'},'Can\'t show it yet: one more setup step (supabase/safekeep.sql) turns this on.')); }
+    }
+    async function putBack(k, c, box){
+      let was = null, now = null; try { [was, now] = await Promise.all([peek(k, c.id), peek(k, null)]); } catch(e){}
+      const far = was && now && now.n > 0 && was.n < now.n / 2;
+      if (was && now) box.replaceChildren(side('This copy', was, k), side('Now', now, k));
+      const q = (far ? '⚠ This copy has far fewer records than now: '+many(was.n, k)+' instead of '+many(now.n, k)+'.\n\n' : '')
+        +'Put '+AREA(k)+' back to the copy from '+stamp(c.replaced_at)+'?\n'
+        +(was && now ? 'Now: '+holds(now, k)+'. After: '+holds(was, k)+'.\n' : '')
+        +'What is there now is saved as its own copy first, so you can undo this.';
+      if (!confirm(q)) return;
+      const r = await sb.rpc('restore_doc', {p_id:c.id});
+      if (r.error) return toast('Could not put it back: '+r.error.message);
+      toast(AREA(k)+' is back to the copy from '+stamp(c.replaced_at)+'. What was there is kept as "before a put-back".');
+      if (A.sync) A.sync.pull().catch(() => {});
+      show(k);
+    }
+    const close = (a, b) => Math.abs(new Date(a) - new Date(b)) < 1500;
+    async function show(k, at){
+      list.replaceChildren(); if (!k) return;
       const {data, error} = await sb.rpc('doc_copies', {p_key:k});
       if (error) return list.replaceChildren(h('p',{class:'msg err'}, A.plain ? A.plain(error.message) : error.message));
-      list.replaceChildren(...(data || []).slice(0, 40).map(c => h('div',{class:'item'},
-        h('b',null, 'As of '+stamp(c.replaced_at)), h('span',{class:'small muted'}, ' saved by '+(c.saved_by || '?')+', replaced by '+(c.replaced_by || '?')+' · '+Math.max(1, Math.round(c.size / 1024))+' KB'+(c.pinned ? ' · before a big removal' : '')),
-        h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async()=>{
-          if (!confirm('Put '+AREA(k)+' back to how it was on '+stamp(c.replaced_at)+'? Changes since then in this area are replaced (and kept as a copy you can return to).')) return;
-          const r = await sb.rpc('restore_doc', {p_id:c.id});
-          if (r.error) return toast('Could not put it back: '+r.error.message);
-          toast(AREA(k)+' is back to '+stamp(c.replaced_at)+'.');
-          if (A.sync) A.sync.pull().catch(() => {}); }}, 'Put this back')))));
-    });
+      let open = null;
+      list.replaceChildren(...(data || []).slice(0, 40).map(c => {
+        const box = h('div',{class:'peek'}), has = c.records != null;
+        const label = c.why === 'restore' ? ' · before a put-back' : c.pinned && (!has || c.records > 0) ? ' · before a big removal' : '';
+        const row = h('div',{class:'item'},
+          h('b',null, 'As of '+stamp(c.replaced_at)),
+          h('span',{class:'small muted'}, ' '+(has ? (c.records ? holds({n:c.records, has:+c.amt !== 0, amt:+c.amt || 0}, k) : 'empty') : Math.max(1, Math.round(c.size / 1024))+' KB')
+            +label+' · saved by '+plainWho(c.saved_by || '?')+', replaced by '+plainWho(c.replaced_by || '?')),
+          h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => seeIt(k, c, box)},'See it'),
+            h('button',{class:'btn ghost sm',type:'button',onclick:() => putBack(k, c, box)},'Put this back')), box);
+        if (at && !open && close(c.replaced_at, at)){ open = row; seeIt(k, c, box); }
+        return row; }));
+      if (open) open.scrollIntoView({block:'start'});
+    }
+    pick.addEventListener('change', () => show(pick.value));
+    // From Recent changes: open the area and the copy that change replaced
+    card.showChange = async (k, at) => { await keys;
+      if (![...pick.options].some(o => o.value === k)) pick.append(h('option',{value:k}, AREA(k)));
+      pick.value = k; card.scrollIntoView({block:'start'}); show(k, at); };
     return card;
   }
 
@@ -230,7 +294,7 @@
       const rows = (data || []).filter(r => !onlyBig || r.note || r.tbl !== 'app_docs');
       const flag = r => r.note === 'big removal' || r.tbl === 'desk_members' || r.tbl === 'security_settings' || r.op === 'delete';
       const what = r => TBL[r.tbl] !== undefined ? (TBL[r.tbl] || plainRef(r.ref)) : String(r.tbl || '').replace(/_/g, ' ');
-      const toUndo = () => { const u = document.querySelector('main .undowipe'); if (u) u.scrollIntoView({block:'start'}); };
+      const toUndo = r => { const u = document.querySelector('main .undowipe'); if (u && u.showChange) u.showChange(r.ref, r.at); else if (u) u.scrollIntoView({block:'start'}); };
       card.replaceChildren(h('h2',null,'Recent changes'),
         h('p',{class:'small muted'},'Who changed what, newest first. Contents are never copied here. Logins, removals and big wipes are marked.'),
         h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:onlyBig,onchange:e => draw(e.target.checked)}), 'Only the important ones'),
@@ -238,9 +302,9 @@
           h('b',null, (flag(r) ? '⚠ ' : '')+what(r)+' '+(OP[r.op] || r.op)),
           h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+plainWho(r.actor)
             +(r.tbl !== 'app_docs' && r.ref ? ' · '+plainRef(r.ref) : '')
-            +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r) : r.note ? ' · '+r.note : '')
+            +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r)+(counted(r) ? ': '+counted(r) : '') : (r.note ? ' · '+r.note : '')+(r.tbl === 'app_docs' && counted(r) ? ' · '+counted(r) : ''))
             +(r.fields && r.fields.length ? ' · '+r.fields.map(f => String(f).replace(/_/g, ' ')).join(', ') : '')),
-          r.note === 'big removal' ? h('button',{class:'linkbtn small',type:'button',onclick:toUndo},'See it and put it back ›') : null))) : h('p',{class:'small muted'},'Nothing yet.'));
+          r.note === 'big removal' ? h('button',{class:'linkbtn small',type:'button',onclick:() => toUndo(r)},'See it and put it back ›') : null))) : h('p',{class:'small muted'},'Nothing yet.'));
     };
     draw(true);
     return card;
@@ -316,6 +380,17 @@
   };
   A.backupNoteReset = () => { bk = null; };
 
+  // Wave 10 (zv335 #4): owners looked for backups in Settings and found nothing. One place for the backup status, the
+  // download, undo copies and recent changes (the same cards stay on Sign-in safety too).
+  function backups(v){
+    v.append(head('Settings', 'Backups and download', 'Keep a copy of the store\'s records, and put back an earlier copy if something was wiped.'));
+    const live = !A.demo && A.sb && A.myRole === 'owner';
+    if (live) v.append(backupCard(A.sb));
+    else v.append(h('div',{class:'card'}, h('h2',null,'Backups'), h('p',null,'Nightly backups run only once you sign in for real. Until then, download a copy below.')));
+    if (A.downloadCard) v.append(A.downloadCard());
+    if (live) v.append(undoCard(A.sb), changesCard(A.sb));
+  }
+
   A.register({id:'safety', name:'Sign-in safety', what:'Two-step sign-in, signing out other devices, and what the database protects.', tiers:['staff','lead','manager','owner'],
-    views:{safety:{t:'Sign-in safety', ic:'🛡️', render}}});
+    views:{safety:{t:'Sign-in safety', ic:'🛡️', render}, backups:{t:'Backups and download', ic:'💾', render:backups, min:'owner'}}});
 })();

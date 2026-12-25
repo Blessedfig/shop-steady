@@ -119,6 +119,7 @@
       'Your store data from Downtown Stube',
       'Made ' + r.at + ' by ' + r.by,
       '',
+      r.only ? 'PART FILE: only the parts that would not download last time. Keep it with the first file.\n' : '',
       r.missing.length
         ? 'NOT COMPLETE. These parts would not download, so try again before you rely on this file:\n' +
           r.missing.map(x => '  - ' + x).join('\n')
@@ -142,23 +143,33 @@
       '',
     ].join('\n');
 
-  // o: {sb, state (plain object), by, now, say(text)} -> {blob, missing, counts, old}. sb null (the demo): the device's copy only.
+  // o: {sb, state (plain object), by, now, say(text), only} -> {blob, missing, counts, failed}. sb null (the demo): the device's
+  // copy only. Wave 10 (zv335 #2): failed = {tables, buckets} names the parts that would not download, and
+  // only = {tables, buckets} (from an earlier failed) downloads just those, for "Try that part again".
   async function build(o) {
+    const only = o.only || null,
+      failed = { tables: [], buckets: [] },
+      fail = (k, x) => failed[k].includes(x) || failed[k].push(x);
     const z = zip(o.now),
       missing = [],
       counts = [],
       say = o.say || (() => {}),
       why = e => String((e && e.message) || e || 'no answer').slice(0, 120);
     const at = (o.now || new Date()).toISOString();
-    z.add(
-      'this-device.json',
-      JSON.stringify({ app: 'Downtown Stube', exported: at, by: o.by, data: o.state }, null, 1),
-    );
+    if (!only)
+      z.add(
+        'this-device.json',
+        JSON.stringify({ app: 'Downtown Stube', exported: at, by: o.by, data: o.state }, null, 1),
+      );
     if (o.sb) {
       say('Asking what there is…');
       const list = await o.sb.rpc('takeout_parts');
-      if (list.error) missing.push('Records: ' + why(list.error));
-      const tables = list.error ? [] : list.data || [];
+      if (list.error) {
+        missing.push('Records: ' + why(list.error));
+        failed.tables.push('*');
+      }
+      const all = (only && only.tables) || [],
+        tables = (list.error ? [] : list.data || []).filter(x => !only || all.includes('*') || all.includes(x.t));
       for (let i = 0; i < tables.length; i++) {
         const { t } = tables[i],
           size = page(t),
@@ -186,23 +197,28 @@
           }
         } catch (e) {
           missing.push(t + ' (' + got + ' of ' + tables[i].n + ' downloaded): ' + why(e));
+          fail('tables', t);
         }
         try {
           if (rows.length) z.add('records/' + t + '.json', JSON.stringify(rows, null, 1));
           counts.push([t, rows.length + (pic ? ' (' + pics + ' pictures)' : '')]);
         } catch (e) {
           missing.push(t + ': ' + why(e));
+          fail('tables', t);
         }
       }
       // uploads, folder by folder
-      for (const b of BUCKETS) {
+      for (const b of BUCKETS.filter(x => !only || (only.buckets || []).includes(x))) {
         const store = o.sb.storage.from(b);
         let n = 0;
         const walk = async dir => {
           for (let offset = 0; ; offset += 100) {
             const l = await store.list(dir, { limit: 100, offset, sortBy: { column: 'name', order: 'asc' } });
             if (l.error) {
-              if (!/not found/i.test(why(l.error))) missing.push('files/' + b + '/' + dir + ': ' + why(l.error));
+              if (!/not found/i.test(why(l.error))) {
+                missing.push('files/' + b + '/' + dir + ': ' + why(l.error));
+                fail('buckets', b);
+              }
               return;
             }
             for (const x of l.data || []) {
@@ -220,6 +236,7 @@
                 n++;
               } catch (e) {
                 missing.push('files/' + b + '/' + p + ': ' + why(e));
+                fail('buckets', b);
               }
             }
             if ((l.data || []).length < 100) return;
@@ -229,12 +246,13 @@
           for (const top of BUCKET_TOPS[b] || ['']) await walk(top);
         } catch (e) {
           missing.push('files/' + b + ': ' + why(e));
+          fail('buckets', b);
         }
         counts.push(['files/' + b, n]);
       }
     }
-    z.add('READ-ME.txt', readme({ at, by: o.by, missing, counts }));
-    return { blob: z.done(), missing, counts };
+    z.add('READ-ME.txt', readme({ at, by: o.by, missing, counts, only }));
+    return { blob: z.done(), missing, counts, failed };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = { zip, picture, crc32, build };

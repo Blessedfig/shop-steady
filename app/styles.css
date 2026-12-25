@@ -1528,3 +1528,7 @@ button.pcchip{cursor:pointer}
 .thismonth .seg{margin-bottom:.4rem}
 .thismonth .nosales{margin:0;align-self:center;font-weight:600}
 .up-howsteps p{margin:.2rem 0}
+/* Undo a wipe: what a copy holds next to what is there now (wave 10, zv335) */
+.undowipe .peek{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem;margin:.3rem 0 .6rem}
+.undowipe .peek:empty{display:none}
+.undowipe .peekside ul{margin:.2rem 0 0;padding-left:1.1rem}

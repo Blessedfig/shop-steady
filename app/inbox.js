@@ -372,7 +372,9 @@
             (OP[r.op] || r.op) +
             ' ' +
             (TBL[r.tbl] || W.plainRef(r.ref)) +
-            (r.note === 'big removal' ? ' (a lot was taken out)' : ''),
+            (r.note === 'big removal' ? ' (a lot was taken out)' : '') +
+            // wave 10 (zv335 #3): say what changed, in counts
+            (r.tbl === 'app_docs' && W.counted && W.counted(r) ? ': ' + W.counted(r) : ''),
           href: '#/safety',
           kind: 'settings',
         }));
@@ -479,27 +481,29 @@
           h('label', { class: 'f' }, 'Who', whoPick),
         ),
         from
-          ? h('p', { class: 'small' }, 'You were last here ' + A.fmtTime(from) + '. Newer changes are marked New.')
+          ? h(
+              'p',
+              { class: 'small' },
+              'You were last here ' + (A.storeTime || A.fmtTime)(from) + '. Newer changes are marked New.',
+            )
           : null,
         list.length
           ? h(
               'ul',
               { class: 'list changelist' },
-              list
-                .slice(0, 200)
-                .map(c =>
+              list.slice(0, 200).map(c =>
+                h(
+                  'li',
+                  { class: 'item' },
                   h(
-                    'li',
-                    { class: 'item' },
-                    h(
-                      'span',
-                      { class: 'small muted' },
-                      (from && c.at >= from ? '🆕 New · ' : '') + c.by + ' · ' + A.fmtTime(c.at),
-                    ),
-                    h('p', null, c.t),
-                    h('a', { class: 'small', href: c.href }, 'Open ›'),
+                    'span',
+                    { class: 'small muted' },
+                    (from && c.at >= from ? '🆕 New · ' : '') + c.by + ' · ' + (A.storeTime || A.fmtTime)(c.at), // store time (zv335)
                   ),
+                  h('p', null, c.t),
+                  h('a', { class: 'small', href: c.href }, 'Open ›'),
                 ),
+              ),
             )
           : h(
               'p',

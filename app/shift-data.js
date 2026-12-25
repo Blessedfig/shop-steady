@@ -411,7 +411,7 @@
     skills:['skills'], training:['skills','checklist'], quests:['skills']});
   // More existing lessons on their screens (coverage audit, second pass)
   Object.entries({mileage:['writeoffs','records'], buyhistory:['orderonce'], orders:['takeorder','allin'], customers:['regulars'], titles:['listorder'],
-    pricing:['listorder'], vendors:['contracts','papers'], catalogs:['keepmin'], hr:['hiring','records'], safety:['disaster'], logins:['disaster'],
+    pricing:['listorder'], vendors:['contracts','papers'], catalogs:['keepmin'], hr:['hiring','records'], safety:['disaster'], backups:['disaster','records'], logins:['disaster'],
     phone:['takeorder'], notes:['takeorder','findout'], inventory:['shrink','keepmin'], checkout:['drawer','shrink'], voicesum:['trends','outlist'],
     shipment:['checkin','damage'], hirecand:['hiring'], hrfile:['hiring','records'], purchases:['orderonce','writeoffs'], payrollpaid:['ownerpay','hiring'],
     kiosk:['clockin'], decision:['cash'], opp:['help']})
