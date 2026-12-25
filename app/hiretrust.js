@@ -897,7 +897,7 @@
     const t = T(),
       c = t.cands.find(x => x.id === A.param());
     if (!c) {
-      v.append(h('div', { class: 'card' }, "That candidate isn't here any more."));
+      v.append(h('div', { class: 'card' }, "That candidate isn't here anymore."));
       return;
     }
     c.scores = c.scores || {};

@@ -344,7 +344,7 @@
   function regular(v){
     if (!isMgr()){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'Customer memory is for the store manager and the owner. Special orders and pickups are under ', h('a',{href:'#/customers'},'Customers'), '.')); return; }
     const c = byId(A.param());
-    if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here any more. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
+    if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here anymore. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
     migrate(c); const k = card(c.id);
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
     v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')));

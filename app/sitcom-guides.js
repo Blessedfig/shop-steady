@@ -429,7 +429,7 @@
       30
      ]
     ],
-    "learn": "Lunar Distribution carries DC comics and many manga lines for comic shops and bookstores."
+    "learn": "Lunar Distribution carries DC Comics and many manga lines for comic shops and bookstores."
    }
   ]
  },

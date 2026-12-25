@@ -14,7 +14,7 @@ What it does:
   save: an order with its costs, new catalog items, vendor terms. You check and change every line, then press the save button.
   An order confirmation becomes a *sent* order in the app (so receiving can check it in), and those items come off your open order.
 - **Fill vendor forms (owner only).** On a new-account form, press *Fill this form* and it types your business details
-  (legal name, DBA, EIN, seller's permit, SAN, contact, address) into the **empty** boxes it recognises, outlines each one in gold,
+  (legal name, DBA, EIN, seller's permit, SAN, contact, address) into the **empty** boxes it recognizes, outlines each one in gold,
   and **never presses Submit**. *Undo* puts the boxes back. Password, card, bank and Social Security boxes are never touched.
   The details come from your signed-in owner account (app: Settings > Business details), are not stored in the extension,
   and every use is listed in the app with the website it was for.

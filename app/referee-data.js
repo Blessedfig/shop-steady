@@ -159,7 +159,7 @@
       'Nobody can blame the store for a lost bag it never took.',
       'Not a discipline rule.'],
     // Round 13 (Dec 19): a box for someone who isn't the store (an upstairs guest, a neighbour). Starter; owner confirms.
-    ['notours', 'Customers', 'A driver wants you to sign for a package that isn\'t for the store (an upstairs guest, a neighbour, a tenant): 1. Don\'t sign for it unless the owner has said staff may. 2. Ask the driver to deliver it to the person, or to leave their usual notice. 3. If the owner says yes: sign with your name, write the person\'s name on it, keep it behind the counter, and text the owner. 4. Never open it, and never hand it to anyone but that person or the owner.',
+    ['notours', 'Customers', 'A driver wants you to sign for a package that isn\'t for the store (an upstairs guest, a neighbor, a tenant): 1. Don\'t sign for it unless the owner has said staff may. 2. Ask the driver to deliver it to the person, or to leave their usual notice. 3. If the owner says yes: sign with your name, write the person\'s name on it, keep it behind the counter, and text the owner. 4. Never open it, and never hand it to anyone but that person or the owner.',
       'You never take on someone else\'s package without the owner\'s OK.',
       'A signed-for box is the store\'s problem if it goes missing.',
       'Not a discipline rule.'],
@@ -190,7 +190,7 @@
       'You never have to say no or yes on the spot.',
       'The owner picks which causes to give to, and nothing is promised by accident.',
       'Not a discipline rule.'],
-    ['lockout', 'Safety', 'Can\'t get in (key, lockbox or code won\'t work): don\'t force anything. Text the owner and the manager (numbers on Opening alone, which you can read on your phone from outside), and wait somewhere safe. Put a "Opening soon" note on the door if you have one.',
+    ['lockout', 'Safety', 'Can\'t get in (key, lockbox or code won\'t work): don\'t force anything. Text the owner and the manager (numbers on Opening alone, which you can read on your phone from outside), and wait somewhere safe. Put an "Opening soon" note on the door if you have one.',
       'Being locked out is never your fault, and you have a next step.',
       'A forced door costs a lock and a day; a late opening costs an hour.',
       'Not a discipline rule.'],
