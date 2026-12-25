@@ -253,13 +253,7 @@
   const NEUTRAL =
     'https://www.kellogg.northwestern.edu/faculty/research/detail/2022/when-and-why-staying-out-of-it-backfires-in';
   const ONEVOICE = 'https://www.apa.org/news/press/releases/2006/05/popular-opinion';
-  const TRAITS = 'https://sciencedaily.com/releases/1998/03/980319071139.htm';
   const RUMOR = 'https://time.com/archive/6932819/qa-how-to-combat-gossip/';
-  const KIN = 'https://link.springer.com/content/pdf/10.1007/s11199-023-01352-2.pdf';
-  const PEWSOCIAL =
-    'https://www.pewresearch.org/wp-content/uploads/sites/20/2025/11/PI_2025.11.20_Social-Media-Use_REPORT.pdf';
-  const DISCORD = 'https://www.emarketer.com/content/discord-s-us-audience-skews-heavily-male';
-  const TALK = 'https://www.sciencedaily.com/releases/2019/05/190503100814.htm';
   const HIDING = 'https://www.hbs.edu/ris/Publication%20Files/27-011_c6254e6d-ceb1-45b3-a266-efec393d2f4d.pdf';
   const HIDDEN = 'https://www.howtogeek.com/841380/how-to-hide-a-comment-on-your-post-on-facebook/';
   const DELETING = 'https://ideas.repec.org/p/hal/journl/hal-04740675.html';
@@ -269,6 +263,8 @@
   const REVIEWRULE = 'https://www.law.cornell.edu/cfr/text/16/465.7';
   const SERVING =
     'https://closup.umich.edu/sites/closup/files/2026-04/MPPS%20Spring%202025%20Resident%20Recruitment%20Final_0.pdf';
+  const CREDIT = 'https://sk.sagepub.com/ency/edvol/embed/processes/chpt/idiosyncrasy-credit';
+  const LONGDRIVE = 'https://www.atu.edu/business/jbao/fall2005/EdwardsJBAOF2005.pdf';
   const STOCK =
     'https://experts.umn.edu/en/publications/small-town-consumers-disconfirmation-of-expectations-and-satisfac/';
 
@@ -289,13 +285,12 @@
       'You win the long game with a store that works. Stay out of feuds, keep good stock and good service, and let thousands of ordinary, civil visits speak for you.',
     ],
     steps: [
-      'Before you join anything, go and listen: city and county meetings, business groups, public events. Write down who works well together and who avoids whom.',
+      'Before you join anything, go and listen: city and county meetings, business groups, public events. Learn who gets along, who people listen to, and what the town is proud of.',
       'Pick a chat length you can keep on your worst day. Five minutes of real attention is plenty. Everyone who works here uses the same limit.',
       'Say it warmly at the start: "I\'ve got five minutes before I get back to these boxes. How are you?"',
       'Pick one sentence for feuds and say the same words to both sides: "I like you both, and I don\'t carry stories."',
       "Get to know people in at least three circles that don't overlap, so no single one can shut you out.",
       'Post a short comment rule on your page, and check new comments every day. Answer complaints. Hide abuse.',
-      'Upset someone? Put it right the same week, in private, before it becomes a story.',
       'Think a rumor is hurting you? Compare your sales with the same weeks last year before you act.',
     ],
     firm: 'Never spread a story about anyone, at the counter or online, and never turn people against another shop.',
@@ -348,7 +343,6 @@
         list: [
           "Enjoy the attention, and don't count on it lasting. Plan your money for the drop after the opening rush.",
           'Hold off on big promises, instant best friends and private stories.',
-          'When someone pokes to see how you react, "I\'ll think about that" is a complete answer.',
         ],
       },
       {
@@ -358,8 +352,7 @@
           "Joining can read as taking a side. If two groups in town don't get along, a seat at one table may look like a vote against the other. You often can't see that until you have watched for a while.",
         ],
         list: [
-          'Notice who sits together, who leaves early, who never comes, and whose ideas get talked down.',
-          'Ask easy questions: "How long has this been going? Who got it started?"',
+          "Find out what the town is proud of or lives on: a big employer, a founding family, a team, a festival. Don't joke about it or knock it. For many people it is their paycheck or their family.",
           'Asked to join early? "I\'m still learning my way around, so I\'m going to everything this year and joining nothing yet."',
           "When you do join, say what for, like the parade or the street lights. Keep going to the other group's open events.",
           "Don't turn your notes into stories. What you learn is for your own good judgment.",
@@ -369,11 +362,7 @@
         t: 'Why the room is half empty',
         p: [
           "An empty meeting doesn't prove nobody cares. In a 2025 survey of Michigan local governments, about half of the officials said residents don't have time to run or serve. A quarter said possible candidates worry about being harassed. In places that called themselves rural, it was 21%.",
-          'So being short on time is the bigger reason, and fear of being punished for it is a real one too. Some people who care a lot will only tell you in private.',
-        ],
-        list: [
-          "Give people small ways to help that don't put their name on a side: drop off a prize, hang a poster, vote on a book.",
-          "Don't repeat in public what someone told you in private, even to praise them.",
+          'So being short on time is the bigger reason, and fear of being punished for it is a real one too. Some people who care a lot will only tell you in private, so keep it private.',
         ],
       },
       {
@@ -382,9 +371,7 @@
           'Any group can do this: a club, a family, a team, a table of regulars. Judge what people do, not what kind of person you think they are.',
         ],
         list: [
-          "A smile doesn't tell you where you stand. Watch what people do over a few months.",
           'Standing matters. People want to be known for the event they ran or the help they gave. Embarrass someone in public, or step on their event, and it can cost you more than a business mistake.',
-          'Give credit out loud. Thank the person who ran the event by name.',
           'Punishment is quiet. People just stop coming in.',
           "Stay off the sore spots: marriages, parenting, who wasn't invited and why someone left a group.",
           "Loud isn't the same as many. One person repeating an opinion can make it seem almost as common as if several people held it. Plenty of people stay out of all this and just want a good store.",
@@ -393,22 +380,28 @@
       {
         t: 'Who carries the news in your town',
         p: [
-          'A few people in every town keep everyone connected, through family, church, clubs, school or Facebook. Your name travels through them. Find out who they are in yours.',
-          'It is often women who do this work. In a Dutch survey of parents, 70% of mothers did all four family-tie jobs it asked about, against 5% of fathers. In the U.S., 60% of women use Facebook every day, against 44% of men. Doing the connecting is not the same as tearing people down: when researchers recorded everyday talk, women and men passed on negative gossip about equally.',
-          'So plan for two groups:',
+          'A few people in every town keep everyone connected, through family, church, clubs, school, work or Facebook. Your name travels through them. Find out who people listen to in yours, whoever that is.',
         ],
         list: [
-          'The connectors: give them something true and easy to repeat, like a new event or a kind thing another shop did.',
-          'The people who stay out of it: they may never see your posts. Reach them with a good sign, posters, a game night, or texts and a Discord group they choose to join. Discord leans male in the U.S., about 48 million men to 33 million women.',
-          "Couples who share one account: don't mention an order or a gift in a message there. It could spoil a surprise.",
+          'Give the connectors something true and easy to repeat, like a new event or a kind thing another shop did.',
+          'Speak first. Post steadily and kindly about the store, so people meet you there before they hear about you from someone else.',
+          'Many people never see your posts. Reach them with a good sign, posters, a game night, or texts and a Discord group they choose to join.',
+        ],
+      },
+      {
+        t: 'When "local" is not enough',
+        p: [
+          "Some people support the shops that support their cause, the way they support it. You can't back everything, so decide early, before anyone asks. Pick one or two causes that fit your store and set a yearly amount.",
+        ],
+        list: [
+          'To the rest, the same kind no: "I pick two a year, and this year\'s are set. I\'d be glad to hang your poster."',
+          'If a cause splits the town, read "How the town sees your business" before you take it on.',
         ],
       },
       {
         t: 'Staying neutral without looking sneaky',
         p: [
           'Neutral works when it is a rule people can see. In studies about public arguments, people who stayed out of it were trusted less when it looked like a strategy. So say your rule out loud, and treat both sides the same: one poster each, two weeks each.',
-          'Going silent and avoiding everyone is not neutral. When a rumor starts, nobody will know you well enough to speak up.',
-          'Listeners also tend to pin what you say about others on you. Call someone dishonest, and a little of it sticks to you.',
         ],
       },
       {
@@ -433,12 +426,22 @@
         list: [
           'Leave up and answer: a wrong price, a late order, a rude moment, "I didn\'t like it." Answer once, politely, then offer a private message or a call.',
           "Hide or remove: threats, slurs, cursing at people, someone's private details, spam, and attacks on a customer, a worker or another shop.",
-          'A false claim about the store: answer once with the fact and proof. Hide it if they keep posting it.',
           'On Facebook, a hidden comment can still be seen by the person who wrote it and their friends. In a small town that can be a lot of people, so remove a real threat or private details instead of hiding them.',
           'Save a screenshot before you hide or remove anything. Report a threat to the police.',
           'A rule you can post: "Complaints are welcome here and we\'ll answer. We remove threats, slurs, private details, spam and attacks on people."',
-          'Use the rule the same way for friends and critics. If a friend attacks someone on your behalf, hide that too.',
           "Reviews are different. If your own website shows reviews, a federal rule says you can't hold back the bad ones and let people think they are seeing them all.",
+        ],
+      },
+      {
+        t: 'Turning down a customer who is not worth it',
+        p: [
+          "You don't need every sale. If someone is rude or demanding again and again, and the order barely earns anything, you can say no to the next one. Finish what you already promised first, then be polite and final.",
+        ],
+        list: [
+          'They show up long before you open: "Good morning! We open at 10. Your books that came in are set aside, and I\'ll have them ready then."',
+          "They want another rush order: \"I can't promise that date, so I'm going to say no to this one. I don't want to let you down.\"",
+          'Judge the behavior and the order, never who the person is. The law bars turning people away for things like race, religion or disability.',
+          "Be sure it isn't your mistake. If you missed a date you promised, make it right first.",
         ],
       },
       {
@@ -449,13 +452,14 @@
           'A complaint in the comments: "I\'m sorry that happened. I\'d like to fix it. Can you message me or stop in?"',
           'Someone runs down another shop: "They\'ve always been good to me. How\'s your week been?"',
           'Whose side are you on? "Nobody\'s. I like you both."',
-          'Someone tells you who is talking about you: "Thanks for looking out for me. I\'ll leave it there."',
         ],
       },
       {
         t: 'The long game',
         p: [
           'There will be a new story next month. A store that is open, stocked and pleasant outlasts it. In a survey of three small Midwestern towns, selection and having things in stock were where local stores fell furthest short, so that is where you can win people no matter who is talking.',
+          "Being the best choice nearby protects you, up to a point. Some people who don't like you will still come if the other choice is a long drive. It protects you less if it is a short drive or easy to buy online. In one small phone survey in Butte, Montana, 60 of 80 people shopped in other cities, most often ones 90 miles or more away, and 40 of those 60 could have found the items at home.",
+          'Some people can speak bluntly or bend a small custom, and the town shrugs. They earned that first, by fitting in and being good at what they do. Researchers call it idiosyncrasy credit. Earn trust first, spend it slowly, and remember it can run out.',
           'Goodwill still counts. In 30 small Iowa towns, serving the town and being supported back was the best sign of a successful store. Earn it from many people, and keep enough cash to ride out a bad season.',
         ],
       },
@@ -481,30 +485,6 @@
         'some',
       ],
       [
-        'In a Dutch survey of 5,476 parents, 69.8% of mothers in mother-father homes did all four family-tie jobs, against 4.8% of fathers.',
-        'Sex Roles, 2023',
-        KIN,
-        'some',
-      ],
-      [
-        '60% of U.S. women and 44% of men use Facebook every day. In rural areas it is 57% of adults.',
-        'Pew Research Center, 2025',
-        PEWSOCIAL,
-        'some',
-      ],
-      [
-        'Discord had about 48.0 million men and 33.1 million women in the U.S. in September 2026.',
-        'eMarketer, citing Comscore',
-        DISCORD,
-        'some',
-      ],
-      [
-        'In recordings of 467 people, women did more neutral gossip than men, and there was no difference in negative gossip.',
-        'ScienceDaily research summary, 2019',
-        TALK,
-        'some',
-      ],
-      [
         'People need more evidence to believe someone has improved than to believe they have gotten worse.',
         "Klein & O'Brien, Social Cognition, 2016 (Chicago Booth summary)",
         BADSTICKS,
@@ -520,12 +500,6 @@
         'One person repeating an opinion can make it seem almost as common as if several people held it.',
         'American Psychological Association release on a set of experiments',
         ONEVOICE,
-        'some',
-      ],
-      [
-        'Listeners tend to pin the traits you describe in others on you.',
-        'Skowronski, Carlston, Mae & Crawford, 1998 (summary)',
-        TRAITS,
         'some',
       ],
       [
@@ -577,6 +551,18 @@
         'some',
       ],
       [
+        'People who fit in with a group and show skill first are given more room to go against it later. The idea dates from 1958.',
+        'Hollander, idiosyncrasy credit (SAGE encyclopedia entry)',
+        CREDIT,
+        'some',
+      ],
+      [
+        'In a phone survey in Butte, Montana, 60 of 80 people shopped in other cities, most often Missoula and Bozeman. 40 of those 60 said they could have found the items at home.',
+        'Edwards, 2005',
+        LONGDRIVE,
+        'thin',
+      ],
+      [
         'In three small Midwestern towns, local stores fell furthest short of what shoppers expected on selection and stock.',
         'University of Minnesota publication page',
         STOCK,
@@ -599,12 +585,13 @@
       ['Other local businesses, and how your town works', '#/lesson/neighbors'],
       ['Talkers and shoppers', '#/lesson/talkers'],
       ['Reviews', '#/lesson/reviews'],
+      ['How the town sees your business', '#/lesson/townsees'],
+      ['An upset customer', '#/lesson/upset'],
     ],
     unsure: [
       'The study of lost status was about loyalty programs, not chats at a counter. The Australian towns and the 12 interviews are small samples from particular places.',
-      'We found no study that compares who runs the social ties in one U.S. region with another, or that shows those ties making or breaking a small store.',
       'The comment studies used ads, news sites and online tests, not small-town shops, where people may know who wrote the comment. We found no study that tested removing against answering in a town like that.',
-      'The Michigan numbers are what officials think about running for office or serving on boards, not what residents said. Listening for a year before you join is advice from owners, not research.',
+      'The Michigan numbers are what officials think about running for office or serving on boards, not what residents said. Listening for a year, posting steadily and picking causes early are advice from owners, not research.',
       'Five minutes, three circles and "the same week" are our rules of thumb, not research.',
     ],
     mentor: { lead: 'roscoe', say: 'Never win a feud with a town. You still have to buy groceries there.', add: null },

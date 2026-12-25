@@ -125,9 +125,9 @@ window.SSRegion = (function(){
         },
         // One small-town Midwest owner's account (Christian, Dec 25 2026), seen kept apart from heard. The town is not named.
         circles:{
-          addP:{'What owners say, and what research shows':['From one store owner in a small Midwest town. Seen first-hand: visitors who want long talks and don\'t buy, anger when that time is cut back, rumors that fade when a new one comes along, and local meetings with few people in the seats. This owner went to the public meetings and groups for about a year and a half and mostly listened. What they saw: joining one group can make you look like the other side to a group that doesn\'t get along with it.',
-            'The same owner\'s opinion, not tested: people stay out because getting involved gets punished, and readers go to the comments on a post first, so they take bad ones down right away. Research backs acting fast on abuse. For a fair complaint, it points to answering instead.',
-            'Heard from several people there, not checked: groups quietly pulling friends and relatives away from a shop after a falling-out. Several people telling the same story is a good reason to plan for it. It doesn\'t prove each case, and it doesn\'t describe everyone in town.']}
+          addP:{'What owners say, and what research shows':['From one store owner in a small Midwest town. Seen first-hand: visitors who want long talks and don\'t buy, anger when that time is cut back, and rumors that fade when a new one comes along. This owner listened at local meetings for about a year and a half, and saw that joining one group can put you on the other side of another.',
+            'What has worked for this owner: a steady, friendly page, getting to know people in every group, and a nice store. Some people who had stayed away started coming back.',
+            'This owner\'s opinion and what others said, not checked: people stay out because getting involved gets punished, some groups quietly pull friends and relatives away from a shop, and most towns have loyalties nobody writes down. That is a reason to plan. It doesn\'t prove each case or describe everyone.']}
         },
         property:{
           now:'Rent or a mortgage is usually your biggest fixed cost, and an old building adds repair bills on top. Most Fifth Avenue storefronts are brick from the 1890s to the 1910s, rebuilt after the fires. A roof, furnace or wall that old is a bill someone pays, and the lease or the deed decides who.'
