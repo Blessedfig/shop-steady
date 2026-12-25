@@ -90,9 +90,15 @@
   const today = () => new Intl.DateTimeFormat('en-CA', {timeZone:'America/Chicago'}).format(new Date());
 
   // live look at the site, kept for this visit
-  let look = null, lookFor = '', looking = false, setup = null;
-  async function check(){
-    const c = web(); if (looking || !c.url) return; looking = true;
+  let look = null, lookFor = '', looking = null, setup = null;
+  // One look at a time, and everyone who asks meanwhile waits for that same look. (It used to answer "done" at once to a
+  // second asker; Social media hub, redrawn while a look was on its way, then asked again without end and froze the app.)
+  function check(){
+    if (!web().url) return Promise.resolve();
+    return looking || (looking = lookNow().finally(() => { looking = null; }));
+  }
+  async function lookNow(){
+    const c = web();
     const out = {at:Date.now()};
     if (A.demo){ Object.assign(out, {status:'up', up:true, ms:380, json:SAMPLE, last:{at:new Date(Date.now() - 2 * 864e5).toISOString(), msg:'Book jar: $525 given'}}); }
     else {
@@ -104,7 +110,7 @@
       out.up = out.status === 'up';
       if (live() && A.myRole && A.myRole !== 'staff') try { const r = await A.sb.rpc('site_settings_get', {p_site:site()}); setup = r.error ? null : r.data; } catch(e){}
     }
-    look = out; lookFor = c.url; looking = false;
+    look = out; lookFor = c.url;
   }
 
   // Up / not answering / answered with an error / turned the check away / couldn't check: never "down" unless it is.
