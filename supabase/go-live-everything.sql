@@ -4857,26 +4857,29 @@ end $$;
 -- able to make themselves the owner. Nothing is refused: what isn't theirs to change keeps its old value.
 --   staff, shift lead : people already on the list stay as they were (only the leaving-checklist mark may change). Someone new is staff.
 --   store manager     : can't make anyone owner, or change or remove an owner. Their own entry can't be taken off or renamed (a
---                       login that isn't linked is known by that name), and its old "rate" stays.
+--                       login that isn't linked is known by that name), and its old "rate" stays. A new manager needs the owner's OK
+--                       (the app asks), so someone added or raised to manager here is a shift lead or keeps their level, unless
+--                       the list has no manager or owner yet.
 create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text[]) returns jsonb language sql immutable as $$
   with o as (select e.value p, e.i, e.value ->> 'id' id, lower(trim(e.value ->> 'n')) nm from jsonb_array_elements(case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end) with ordinality e(value, i)),
   n as (select distinct on (coalesce(e.value ->> 'id', '#' || e.i)) e.value p, e.i, e.value ->> 'id' id, lower(trim(e.value ->> 'n')) nm
         from jsonb_array_elements(case when jsonb_typeof(nl) = 'array' then nl else '[]'::jsonb end) with ordinality e(value, i)
         where jsonb_typeof(e.value) = 'object' order by coalesce(e.value ->> 'id', '#' || e.i), e.i),
+  first as (select not exists (select 1 from o where o.p ->> 'tier' in ('manager','owner') and coalesce(o.p ->> 'left', '') in ('', 'false')) yes),
   held as (select o.*, n.p np, n.i ni from o left join n on n.id = o.id or (o.id is null and n.id is null and n.nm = o.nm)),
   x as (
     select coalesce(h.ni::numeric, h.i + 0.5) ord,
       case when r < 3 or h.p ->> 'tier' = 'owner' then h.p || coalesce((select jsonb_build_object('accessList', h.np -> 'accessList') where h.np ? 'accessList'), '{}'::jsonb)
-           else (case when h.np ->> 'tier' = 'owner' then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
+           else (case when h.np ->> 'tier' = 'owner' or (h.np ->> 'tier' = 'manager' and h.p ->> 'tier' is distinct from 'manager' and not first.yes) then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
                 - (case when h.id = any(mine) then 'rate' else '' end)
                 || case when h.id = any(mine) and h.p ? 'rate' then jsonb_build_object('rate', h.p -> 'rate') else '{}'::jsonb end
                 || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end end p
-    from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h
+    from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h, first
    where h.np is not null or r < 3 or h.p ->> 'tier' = 'owner'
     union all
     -- new people; the same person sent back under a new id is not new
-    select n.i, case when r < 3 then (n.p - 'rate') || '{"tier":"staff"}'::jsonb when n.p ->> 'tier' = 'owner' then n.p || '{"tier":"manager"}'::jsonb else n.p end
-    from n where not exists (select 1 from o where o.id = n.id or (o.id is null and n.id is null and o.nm = n.nm))
+    select n.i, case when r < 3 then (n.p - 'rate') || '{"tier":"staff"}'::jsonb when n.p ->> 'tier' in ('owner','manager') then n.p || jsonb_build_object('tier', case when first.yes then 'manager' else 'lead' end) else n.p end
+    from n, first where not exists (select 1 from o where o.id = n.id or (o.id is null and n.id is null and o.nm = n.nm))
       and not (r < 3 and exists (select 1 from held h where h.np is null and h.nm = n.nm)))
   select coalesce(jsonb_agg(p order by ord), '[]'::jsonb) from x $$;
 

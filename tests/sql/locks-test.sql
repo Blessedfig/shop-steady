@@ -219,6 +219,10 @@ do $$ declare w text; d jsonb; team jsonb := public.t_doc('shifts') #> '{team,ma
   perform public.t_save('shifts', public.t_team('{"tier":"owner"}', 'm1')); perform public.t_is(public.t_tier('m1'), 'manager', 'a manager made themselves owner');
   perform public.t_save('shifts', public.t_team('{"tier":"staff"}', 'o1')); perform public.t_is(public.t_tier('o1'), 'owner', 'a manager demoted the owner');
   perform public.t_save('shifts', public.t_team('{"tier":"lead"}', 'p2')); perform public.t_is(public.t_tier('p2'), 'lead', 'a manager sets a level');
+  perform public.t_save('shifts', public.t_team('{"tier":"manager"}', 'p2')); perform public.t_is(public.t_tier('p2'), 'lead', 'a manager made another manager');
+  perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', (public.t_read('shifts') #> '{team,main}') || '[{"id":"nm","n":"Nia","tier":"manager"}]')); perform public.t_is(public.t_tier('nm'), 'lead', 'a manager added another manager');
+  perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', (select jsonb_agg(value) from jsonb_array_elements(public.t_read('shifts') #> '{team,main}') where value ->> 'id' <> 'nm')));
+  perform public.t_is(public.team_keep('[{"id":"p1","n":"Kay","tier":"staff"}]', '[{"id":"p1","n":"Kay","tier":"staff"},{"id":"m9","n":"Max","tier":"manager"}]', 3, '{}') -> 1 ->> 'tier', 'manager', 'the first manager on a new list');
   perform public.t_be('owner');
   perform public.t_save('shifts', public.t_team('{"tier":"staff"}', 'p2')); perform public.t_is(public.t_tier('p2'), 'staff', 'the owner sets a level');
 end $$;
