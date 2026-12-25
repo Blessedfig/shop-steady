@@ -18,10 +18,16 @@
     'https://www.pewresearch.org/social-trends/2018/05/22/how-urban-suburban-and-rural-residents-interact-with-their-neighbors/';
   const FTC =
     'https://www.ftc.gov/advice-guidance/competition-guidance/guide-antitrust-laws/dealings-competitors/price-fixing';
+  const MIX = 'https://ideas.repec.org/a/eee/jbvent/v29y2014i1p152-173.html';
   const KEY = 'lesson:neighbors';
 
   // Files a lesson under its id, with its source list and "The research behind it" built from `ev`.
-  const STRENGTH = { strong: 'strong evidence', some: 'some evidence' };
+  const STRENGTH = {
+    strong: 'strong evidence',
+    some: 'some evidence',
+    thin: 'thin evidence',
+    official: 'official rule',
+  };
   function add(lesson) {
     lesson.sources = lesson.ev.map(e => e[2]);
     lesson.deep.push({
@@ -140,7 +146,7 @@
       {
         t: "Don't lean on one friend",
         p: [
-          'A study of 23 companies found that close business ties helped up to a point. Past that point, they could cut a company off from outside news and leave it exposed when something changed. Know several owners, and keep a second supplier.',
+          'A study of 23 companies found that close business ties helped up to a point. Past that point, they could cut a company off from outside news and leave it exposed when something changed. Across 61 samples of small firms, owners with a wide mix of contacts tended to do better. Know several owners in different lines of work, and keep a second supplier.',
         ],
       },
     ],
@@ -180,6 +186,12 @@
         'Zhao & Epley, Psychological Science, 2022 (Stanford summary)',
         ASK,
         'some',
+      ],
+      [
+        'Across 61 samples, owners with stronger networks tended to have better-performing small firms. The link was modest, and a wide mix of contacts mattered most.',
+        'Stam, Arzlanian & Elfring, Journal of Business Venturing, 2014',
+        MIX,
+        'strong',
       ],
       [
         'Close ties between companies helped up to a point, then could cut them off from outside information.',
@@ -244,8 +256,9 @@
   // people: no real person, shop or group, and nothing that could identify one. What owners report is kept apart from
   // what research shows.
   const NEWCOMERS = 'https://phys.org/news/2023-02-small-rural-communities-shun-newcomers.pdf';
-  const GOSSIP =
-    'https://www.uwlax.edu/globalassets/offices-services/urc/jur-online/archived/2016/pride.connor.cst.pdf';
+  const GOSSIP = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8487731/';
+  const SLOWANGER =
+    'https://economics.mit.edu/research/publications/slow-anger-and-fast-forgive-cooperation-uncertain-world';
   const STATUS =
     'https://www.marketingcenter.de/sites/mcm/files/downloads/research/lmm/literature/wagner_et._al_2009_jm_does_customer_demotation_jeopardize_loyalty.pdf';
   const BADSTICKS =
@@ -407,13 +420,13 @@
       {
         t: 'If a circle turns on you',
         list: [
-          "Check that it is real. A slow January isn't a boycott.",
-          'Own your part, if there is one.',
+          'Check that it is real. Compare with the same month last year, and ask two other shops how theirs is going.',
+          'Own your part.',
           'Talk to one calm person, face to face: "I heard I may have upset some people. I\'d like to put it right if I can." Don\'t ask who said what.',
           'Correct a false fact once, with proof. If it is only an opinion about you, let it go.',
           "Don't fight back in public. No names, no screenshots, no asking friends to pick a side.",
           'Bring in people from outside the circle: nearby towns, visitors, schools, online orders.',
-          'Be just as polite to the people who are cold to you, every single time.',
+          'Let the first slight go. If it happens again, say one small, calm thing, once. Then go straight back to friendly.',
         ],
       },
       {
@@ -458,16 +471,16 @@
         t: 'The long game',
         p: [
           'There will be a new story next month. A store that is open, stocked and pleasant outlasts it. In a survey of three small Midwestern towns, selection and having things in stock were where local stores fell furthest short, so that is where you can win people no matter who is talking.',
-          "Being the best choice nearby protects you, up to a point. Some people who don't like you will still come if the other choice is a long drive. It protects you less if it is a short drive or easy to buy online. In one small phone survey in Butte, Montana, 60 of 80 people shopped in other cities, most often ones 90 miles or more away, and 40 of those 60 could have found the items at home.",
-          'Some people can speak bluntly or bend a small custom, and the town shrugs. They earned that first, by fitting in and being good at what they do. Researchers call it idiosyncrasy credit. Earn trust first, spend it slowly, and remember it can run out.',
-          'Goodwill still counts. In 30 small Iowa towns, serving the town and being supported back was the best sign of a successful store. Earn it from many people, and keep enough cash to ride out a bad season.',
+          "Being the best choice nearby protects you, up to a point. Some people who don't like you will still come if the other choice is a long drive. It protects you less if it is a short drive or easy to buy online. In one small survey in Butte, Montana, 60 of 80 people shopped in other cities, mostly 90 miles or more away.",
+          'Some people can speak bluntly or bend a small custom, and the town shrugs. They earned that first, by fitting in and being good at what they do. Earn trust first, spend it slowly, and remember it can run out.',
+          'Goodwill still counts. In 30 small Iowa towns, serving the town and being supported back was the best sign of a successful store. It is not a guarantee, so earn it from many people and keep enough cash to ride out a bad season.',
         ],
       },
       {
         t: 'What owners say, and what research shows',
         p: [
-          'In a small study, 10 of 12 people from rural Wisconsin towns said gossip can ruin a reputation whether or not it is true, and 8 said it can hurt a business. They also said gossip brings in customers and gets sick neighbors help.',
-          'We found no study that measured what a quiet boycott costs a small-town store. Take the risk seriously, and check your own numbers before you blame it.',
+          'For ten days, 309 Dutch adults reported the gossip they told and heard, 5,284 times. It was split about evenly between good, bad and neutral, and people mostly believed what they heard. So a good word about your store travels too.',
+          'We found no study that measured what a quiet boycott costs a small-town store. Check your own numbers before you blame one.',
         ],
       },
     ],
@@ -569,9 +582,15 @@
         'some',
       ],
       [
-        'Of 12 people from rural Wisconsin towns, 10 said gossip can ruin a reputation whether or not it is true.',
-        'Pride, UW-La Crosse student study, 2016',
+        'In 5,284 gossip reports from 309 Dutch adults, 36% were negative, 33% positive and 31% neutral. Listeners rated 63% of what they heard as definitely true.',
+        'Dores Cruz and others, Philosophical Transactions of the Royal Society B, 2021',
         GOSSIP,
+        'some',
+      ],
+      [
+        'In a repeated game where moves could be misread, players who let a first bad move pass, and who forgave after answering one, did well.',
+        'Fudenberg, Rand & Dreber (lab test, 384 volunteers)',
+        SLOWANGER,
         'some',
       ],
       [
@@ -589,7 +608,7 @@
       ['An upset customer', '#/lesson/upset'],
     ],
     unsure: [
-      'The study of lost status was about loyalty programs, not chats at a counter. The Australian towns and the 12 interviews are small samples from particular places.',
+      'The study of lost status was about loyalty programs, not chats at a counter. The Australian towns are a small sample, and the test about letting a slight go was a lab game, not a shop.',
       'The comment studies used ads, news sites and online tests, not small-town shops, where people may know who wrote the comment. We found no study that tested removing against answering in a town like that.',
       'The Michigan numbers are what officials think about running for office or serving on boards, not what residents said. Listening for a year, posting steadily and picking causes early are advice from owners, not research.',
       'Five minutes, three circles and "the same week" are our rules of thumb, not research.',

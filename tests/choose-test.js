@@ -78,6 +78,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // the hard side of a small town: behavior only, and no town named next to what an owner has heard
   const hard = await page.evaluate(() => { const R = window.SSRegion, was = R.current(); R.set('midwest'); const s = JSON.stringify(R.REGIONS.midwest.lessons.circles); R.set(was); return s; });
   ok(/Seen first-hand/.test(hard) && /not checked/.test(hard) && !/Antigo|\b(women|men|ladies|narciss\w*)\b/i.test(hard), 'what owners saw and what they heard stay apart, with no town or kind of person blamed');
+  ok(await page.evaluate(() => !/undefined/.test(JSON.stringify(['neighbors', 'circles'].map(i => window.SSBasicsData.lessons[i].deep)))), 'every source in the town lessons names how strong it is');
   await view('staff', '#/lesson/neighbors');
   t = await txt();
   ok(/name a local shop/.test(t) && !/Write down five local owners/.test(t), 'staff get their own part of the local businesses lesson, not the steps');
