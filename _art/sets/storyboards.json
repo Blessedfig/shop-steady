@@ -5937,6 +5937,336 @@
      "pose": "sit"
     }
    ]
+  },
+  {
+   "id": "sitcom-loans-2",
+   "set": "den",
+   "cam": "A",
+   "title": "Loans: the best and the worst",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "sitting in the left red wingback chair, holding his cream mug in both hands, looking from one paper to the other",
+     "feel": "sheepish: shoulders up, guilty half smile, eyebrows raised in the middle",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting back in the right wingback chair by the globe, holding up two blank papers side by side, a crisp flat cream sheet on the left and a crumpled coffee-stained sheet on the right; his cane leaning on the chair arm",
+     "feel": "deadpan: half-lidded eyes, flat mouth, one eyebrow slightly up",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-ownerpay-2",
+   "set": "den",
+   "cam": "A",
+   "title": "Owner pay: the savings book",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "sitting in the left red wingback chair, reaching out one open hand to take the little booklet, his cream mug in his other hand resting on his knee",
+     "feel": "touched and unsure: soft eyes, eyebrows up in the middle, small smile",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "leaning forward in the right wingback chair by the globe, holding out a small pine-green savings booklet with a plain blank cover to Walt in one hand, his other hand on top of his cane",
+     "feel": "sincere: warm eyes, small closed-mouth smile, leaning in",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-property-2",
+   "set": "den",
+   "cam": "A",
+   "title": "Property: the first building",
+   "when": "evening, fire lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      225
+     ],
+     "face": 340,
+     "does": "sitting on the edge of the left red wingback chair, chin resting on one fist, his other hand on his knee; his cream mug on the round table",
+     "feel": "listening hard: eyebrows up, eyes on the key, waiting for the point",
+     "screen": [
+      0.36,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "augustus",
+     "at": [
+      455,
+      220
+     ],
+     "face": 200,
+     "does": "sitting back in the right wingback chair by the globe, dangling one big old iron building key from two fingers of one raised hand, his other hand resting on top of his cane",
+     "feel": "deadpan storyteller: half-lidded eyes, flat mouth, a faint kind twinkle",
+     "screen": [
+      0.72,
+      0.8,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-incometax-2",
+   "set": "margot",
+   "cam": "A",
+   "title": "Income tax: divide by four",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      120,
+      65
+     ],
+     "face": 90,
+     "does": "sitting in her chair behind the walnut desk, a small plain desk calculator under one hand, her other hand sweeping open over four equal small stacks of blank paper slips laid out in a row on the desk",
+     "feel": "warm and commanding: closed-mouth smile, chin level, eyebrows slightly up",
+     "screen": [
+      0.36,
+      0.5,
+      0.32
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      275,
+      235
+     ],
+     "face": 200,
+     "does": "sitting in the front visitor chair, leaning in toward the four little stacks, one hand on the edge of the desk, his cream mug in his other hand",
+     "feel": "dawning relief: eyes wide, eyebrows up, mouth softening into a smile",
+     "screen": [
+      0.8,
+      0.86,
+      0.42
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-cash-1",
+   "set": "shop",
+   "cam": "A",
+   "title": "Cash: snowed in",
+   "when": "winter evening, heavy blizzard outside both front windows, green pendant lamps lit",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      262
+     ],
+     "face": 0,
+     "does": "sitting on a stool at the left end of the staff picks table, which is being used as a card table, holding a fan of plain playing cards in one hand and his cream mug in the other",
+     "feel": "worried: eyebrows up in the middle, mouth pulled to one side",
+     "screen": [
+      0.2,
+      0.86,
+      0.44
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "june",
+     "at": [
+      262,
+      248
+     ],
+     "face": 90,
+     "does": "sitting on a stool on the far side of the staff picks table, laying one plain playing card down on the table with one hand, holding a fan of cards in the other",
+     "feel": "calm and friendly: soft closed-mouth smile, relaxed shoulders, eyes on Walt",
+     "screen": [
+      0.42,
+      0.72,
+      0.4
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "sam",
+     "at": [
+      345,
+      262
+     ],
+     "face": 180,
+     "does": "sitting on a stool at the right end of the staff picks table, hugging a big plaid throw pillow against his chest with both arms, his cards face down on the table",
+     "feel": "cozy and curious: big grin, eyebrows up, leaning toward June",
+     "screen": [
+      0.63,
+      0.86,
+      0.5
+     ],
+     "pose": "sit"
+    }
+   ]
+  },
+  {
+   "id": "sitcom-shrink-2",
+   "set": "shop",
+   "cam": "A",
+   "title": "Shrink: welcome in",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      185,
+      235
+     ],
+     "face": 0,
+     "does": "standing in the aisle on the left beside the tables, his cream mug in one hand, his other thumb hooked in his suspenders, looking at Sam",
+     "feel": "fond pride: closed-mouth smile, eyebrows up, chest out",
+     "screen": [
+      0.26,
+      0.84,
+      0.46
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      300,
+      70
+     ],
+     "face": 90,
+     "does": "stepping in through the open green front door in her usual outfit, tablet held against her side, the brass bell above the door still swinging",
+     "feel": "amused: closed-mouth smile, one eyebrow raised, looking over at Sam",
+     "screen": [
+      0.49,
+      0.66,
+      0.38
+     ]
+    },
+    {
+     "name": "sam",
+     "at": [
+      385,
+      130
+     ],
+     "face": 180,
+     "does": "standing at the door end of the counter, one arm up in a big friendly wave to June, his other hand flat on the counter top",
+     "feel": "delighted: huge open smile, eyebrows high, leaning toward the door",
+     "screen": [
+      0.68,
+      0.74,
+      0.52
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-story-community",
+   "set": "shop",
+   "cam": "B",
+   "title": "Why story: where the town meets",
+   "when": "winter afternoon",
+   "who": [
+    {
+     "name": "margot",
+     "at": [
+      170,
+      440
+     ],
+     "face": 90,
+     "does": "standing at the left side of the red wingback chair in the reading nook, a slim folder held against her chest with one arm, her other arm relaxed at her side",
+     "feel": "composed: closed-mouth smile, eyebrows level, upright posture",
+     "screen": [
+      0.44,
+      0.61,
+      0.36
+     ]
+    },
+    {
+     "name": "augustus",
+     "at": [
+      130,
+      455
+     ],
+     "face": 20,
+     "does": "sitting in the red wingback chair in the reading nook, both hands folded on top of his cane",
+     "feel": "content: half-lidded eyes, small knowing smile, looking up at Walt",
+     "screen": [
+      0.535,
+      0.57,
+      0.26
+     ],
+     "pose": "sit"
+    },
+    {
+     "name": "walt",
+     "at": [
+      80,
+      440
+     ],
+     "face": 160,
+     "does": "standing by the small round side table between the two armchairs, the glass coffee pot in one hand and his cream mug in the other, both held up as if offering a cup",
+     "feel": "proud host: big warm smile, cheeks round, chest out",
+     "screen": [
+      0.66,
+      0.61,
+      0.34
+     ]
+    }
+   ]
   }
  ]
 }

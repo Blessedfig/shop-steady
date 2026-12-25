@@ -245,8 +245,8 @@
   "retouched": "Dec 25 2026: dark corners or edge strips painted out; looked at again in full"
  },
  "sitcom-story-community": {
-  "date": "2026-12-04",
-  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
   "passed": [
    "hands",
    "sheet",
@@ -262,7 +262,8 @@
    "no_text",
    "gaze"
   ],
-  "fixed": "Margot's crossed arms relaxed; one hand on the chair back"
+  "note": "Reading corner: Margot standing with folio, Augustus in the red chair with both hands on the brass knob, Walt with press pot and mug.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
  },
  "sitcom-guide-stripe": {
   "date": "2026-12-25",
@@ -328,8 +329,8 @@
   "retouched": "Dec 25 2026: dark corners or edge strips painted out; looked at again in full"
  },
  "sitcom-cash-1": {
-  "date": "2026-12-04",
-  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
   "passed": [
    "hands",
    "sheet",
@@ -345,11 +346,12 @@
    "no_text",
    "gaze"
   ],
-  "fixed": "June's sly glance changed to a calm, friendly closed smile"
+  "note": "Shop camera B in a snowstorm: Walt, June, Sam play cards at the front table, blank card faces, Sam hugs the pillow; feet line up with their stools.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
  },
  "sitcom-shrink-2": {
-  "date": "2026-12-04",
-  "by": "Claude (comic-world thread), shown to Christian, approved Dec 4",
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
   "passed": [
    "hands",
    "sheet",
@@ -365,7 +367,8 @@
    "no_text",
    "gaze"
   ],
-  "fixed": "June's eye roll changed to a raised eyebrow; desktop monitor replaced by the register tablet"
+  "note": "Shop camera B, day: Walt nods at left, June comes through the open door (one clear pane), Sam at the counter waves, thumb side right.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
  },
  "sitcom-guide-prhss": {
   "date": "2026-12-25",
@@ -1585,7 +1588,7 @@
   ]
  },
  "sitcom-pickup-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-25",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1601,7 +1604,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "retouched": "Dec 25 2026: hooked cane changed to the straight brass-knob cane on Augustus's sheet; nothing else touched"
  },
  "sitcom-findout-1": {
   "date": "2026-12-25",
@@ -1624,7 +1628,7 @@
   "retouched": "Dec 25 2026: missing clock hands drawn in; looked at again in full"
  },
  "sitcom-listorder-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-25",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1640,7 +1644,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "retouched": "Dec 25 2026: hooked cane changed to the straight brass-knob cane on Augustus's sheet; nothing else touched"
  },
  "sitcom-orderonce-1": {
   "date": "2026-12-25",
@@ -1683,7 +1688,7 @@
   "retouched": "Dec 25 2026: missing clock hands drawn in; looked at again in full"
  },
  "sitcom-trends-1": {
-  "date": "2026-12-05",
+  "date": "2026-12-25",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1699,7 +1704,8 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "retouched": "Dec 25 2026: hooked cane changed to the straight brass-knob cane on Augustus's sheet; nothing else touched"
  },
  "sitcom-shelfphoto-1": {
   "date": "2026-12-05",
@@ -1917,7 +1923,7 @@
   "retouched": "Dec 25 2026: missing clock hands drawn in; looked at again in full"
  },
  "sitcom-guide-damaged": {
-  "date": "2026-12-05",
+  "date": "2026-12-25",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -1933,7 +1939,9 @@
    "continuity",
    "no_text",
    "gaze"
-  ]
+  ],
+  "note": "Back room camera D with time clock and card rack: Walt carries the crushed taped box, June behind the table holds up a palm, phone in the other hand; feet level with the back legs.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
  },
  "sitcom-rewards-1": {
   "date": "2026-12-25",
@@ -2218,7 +2226,7 @@
   "note": "Redrawn once: Walt bald crown + glasses on top per sheet."
  },
  "sitcom-interview-1": {
-  "date": "2026-12-07",
+  "date": "2026-12-25",
   "by": "Claude triple-check",
   "passed": [
    "hands",
@@ -2235,7 +2243,8 @@
    "no_text",
    "gaze"
   ],
-  "note": "Redrawn once: candidate made distinct from Sam."
+  "note": "Back room camera D with time clock and card rack: candidate shakes hands with Walt, keys in his other hand, Margot with score sheet; green cross painted on the first-aid box.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
  },
  "sitcom-oneboss-1": {
   "date": "2026-12-25",
@@ -2548,5 +2557,89 @@
   ],
   "note": "Walt by staff picks scowls, aiming the pistol scanner at a book, mug on table; June beside him, tablet under arm, palm up toward the swing door; hands 5 fingers, no pencil, set B matches.",
   "retouched": "Dec 25 2026: dark corners or edge strips painted out; looked at again in full"
+ },
+ "sitcom-loans-2": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Den set: Walt left with mug, Augustus right holding a clean page and a crumpled page; both hands 5 fingers, brass-knob cane against his chair.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
+ },
+ "sitcom-ownerpay-2": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Den set: Augustus right hands Walt a green passbook, other hand on his cane; Walt palm up, mug in the other hand.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
+ },
+ "sitcom-property-2": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Den set: Augustus right holds up an old iron key; Walt left, chin on hand, mug on the table.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
+ },
+ "sitcom-incometax-2": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Margot office set: four paper stacks on the desk, both palms open, calculator; Walt in the client chair with mug.",
+  "fixed": "Dec 25 2026: redrawn on the locked set; the older still showed the wrong room or was missing the time clock"
  }
 }

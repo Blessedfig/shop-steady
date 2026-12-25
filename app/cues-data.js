@@ -1792,7 +1792,7 @@
               margot: 'by the book: holding up a score sheet with five questions, eyebrows raised over her glasses',
             },
             say: [
-              ['walt', "Great handshake. You're hired!", 25],
+              ['walt', "Great handshake. You're hired!", 47],
               ['margot', 'Score the answers, Walt. Same five questions for everyone.', 72],
             ],
             numbers: {

@@ -231,7 +231,7 @@
   if (SC) Object.assign(SC.SCENES, {
     'lesson:watch': {ep:'The Mayor of Main Street', trope:'The over-eager new hire', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-shrink-2',
-        say:[['sam','Hi! Welcome in! Let me know if I can help!', 22], ['walt','He greets everybody like they\'re the mayor.', 80], ['june','Good. Nobody pockets a book from the mayor\'s friend.', 52]],
+        say:[['sam','Hi! Welcome in! Let me know if I can help!', 74], ['walt','He greets everybody like they\'re the mayor.', 20], ['june','Good. Nobody pockets a book from the mayor\'s friend.', 50]],
         numbers:{head:'Shoplifters say they get caught about once in 49 thefts. A hello stops more than watching ever catches.',
           rows:[['bad','Thefts that get caught (of 49)',1],['plain','Thefts that get away (of 49)',48]],
           note:'Offenders\' own estimate, from an advocacy group that publishes no method. The direction matches the research: prevention beats catching.',
