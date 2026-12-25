@@ -92,6 +92,7 @@
     'stock-data.js',
     'choose-data.js',
     'counter-rules-data.js',
+    'neighbors-data.js',
     'basics.js',
     'learn-data.js',
     'learnkit.js',
