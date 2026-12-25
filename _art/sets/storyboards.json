@@ -6480,6 +6480,84 @@
      ]
     }
    ]
+  },
+  {
+   "id": "sitcom-whofor-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Who the store is for: something for everybody",
+   "when": "winter morning",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      125
+     ],
+     "face": 20,
+     "does": "behind the counter, both arms open wide over the crowded countertop. In front of him sit a table lamp, a teapot, a small open tackle box of fishing lures, a garden trowel and a folded quilt, side by side; his cream mug sits at the end of the row",
+     "feel": "proud: chest up, eyebrows high, big closed smile, eyes on June",
+     "screen": [
+      0.42,
+      0.76,
+      0.42
+     ]
+    },
+    {
+     "name": "june",
+     "at": [
+      480,
+      190
+     ],
+     "face": 0,
+     "does": "customer side of the counter, holding up one plain closed book in both hands that she has just pulled out from under the tackle box",
+     "feel": "curious and amused: head tilted, one eyebrow up, small closed-mouth smile, eyes on Walt, her yellow pencil tucked behind her right ear",
+     "screen": [
+      0.7,
+      0.92,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom-myweek-1",
+   "set": "shop",
+   "cam": "C",
+   "title": "Which business gets your week: five sets of keys",
+   "when": "late winter afternoon",
+   "who": [
+    {
+     "name": "walt",
+     "at": [
+      552,
+      125
+     ],
+     "face": 20,
+     "does": "behind the counter, both hands flat on the countertop, with five separate small rings of plain keys laid in a neat row on the countertop in front of him; his cream mug sits on the counter",
+     "feel": "worn out: shoulders low, eyebrows up in the middle, mouth slightly open, eyes on Margot",
+     "screen": [
+      0.4,
+      0.76,
+      0.42
+     ]
+    },
+    {
+     "name": "margot",
+     "at": [
+      480,
+      190
+     ],
+     "face": 0,
+     "does": "customer side of the counter, resting a plain notepad on the countertop with one hand, its page split by one line into two empty columns, a pen in her other hand",
+     "feel": "calm and warm: upright, head tilted, eyebrows slightly raised, small closed smile, eyes on Walt",
+     "screen": [
+      0.68,
+      0.92,
+      0.6
+     ]
+    }
+   ]
   }
  ]
 }

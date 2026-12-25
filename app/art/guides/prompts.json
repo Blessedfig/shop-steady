@@ -3297,9 +3297,10 @@
         "walt",
         "june"
       ],
-      "where": "Who the store is for lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Morning. Camera C at the counter. Walt stands behind the counter on the left, both arms open wide over a countertop crowded with one of everything: a lamp, a teapot, a stack of plain books, a fishing lure box, a garden trowel, a folded quilt; proud: chest up, big closed smile. June stands on the customer side on the right, lifting one plain book out of the middle of the pile with both hands; curious: head tilted, eyebrows raised, no pencil. Walt and June look at each other.",
-      "camera": "C"
+      "where": "whofor lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Winter morning. Camera C, at the counter. Walt: behind the counter, both arms open wide over the crowded countertop. In front of him sit a table lamp, a teapot, a small open tackle box of fishing lures, a garden trowel and a folded quilt, side by side; his cream mug sits at the end of the row; proud: chest up, eyebrows high, big closed smile, eyes on June. June: customer side of the counter, holding up one plain closed book in both hands that she has just pulled out from under the tackle box; curious and amused: head tilted, one eyebrow up, small closed-mouth smile, eyes on Walt, her yellow pencil tucked behind her right ear. Placement, left to right: Walt, then June. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
     },
     {
       "id": "sitcom-myweek-1",
@@ -3309,9 +3310,10 @@
         "walt",
         "margot"
       ],
-      "where": "Which business gets your week lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
-      "prompt": "Late afternoon. Camera C at the counter. Walt stands behind the counter on the left, both hands flat on the countertop on either side of five separate rings of keys laid in a row; worn out: shoulders low, eyebrows up in the middle. Margot stands on the customer side on the right, holding a pen in one hand over a plain notepad ruled into two empty columns, the other hand steadying the pad; calm: small closed smile. Walt and Margot look at each other.",
-      "camera": "C"
+      "where": "myweek lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Late winter afternoon. Camera C, at the counter. Walt: behind the counter, both hands flat on the countertop, with five separate small rings of plain keys laid in a neat row on the countertop in front of him; his cream mug sits on the counter; worn out: shoulders low, eyebrows up in the middle, mouth slightly open, eyes on Margot. Margot: customer side of the counter, resting a plain notepad on the countertop with one hand, its page split by one line into two empty columns, a pen in her other hand; calm and warm: upright, head tilted, eyebrows slightly raised, small closed smile, eyes on Walt. Placement, left to right: Walt, then Margot. Everyone plays to each other, nobody looks at the viewer. Staged like a 1980s TV sitcom set: wide, evenly lit, everyone fully in frame, room at the top of the picture. Hands: every person has exactly two arms and two hands with five fingers each, each hand attached to its own arm with the thumb on the correct side, and holds no more things than two hands can; draw hands simply and clearly. Depth: be exact about who is in front of and who is behind each counter, desk or table; nobody passes through furniture and nothing floats. Props are built and held like the real thing. No words, letters or numbers anywhere in the picture.",
+      "camera": "shop-C",
+      "storyboard": true
     },
     {
       "id": "sitcom-neighbors-1",
