@@ -171,7 +171,9 @@
       for (const k in SHARED) {
         const x = FX.info(SHARED[k], sid);
         if (!['missing', 'default'].includes(x.src)) p[k] = x.val;
-        else if (!first) p[k] = ''; // another store never shows the first store's address or kind
+        else if (!first)
+          p[k] = ''; // another store never shows the first store's address or kind
+        else if (k === 'state' && !live()) p[k] = ''; // wave 10: the demo's sample "WI" is not this store's state
       }
     } else if (!first) PER.forEach(k => (p = Object.assign({}, p, { [k]: '' })));
     // The store's name is one fact: the one typed in Quick start or Setup (zv255: it never reached this screen)

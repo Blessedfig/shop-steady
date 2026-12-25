@@ -1631,8 +1631,9 @@
           ' (federal ' +
             money(paid('fed')) +
             ', ' +
-            (ts.wi ? 'Wisconsin ' : 'state ') +
-            money(paid('wi')) +
+            (ts.noIncome && !paid('wi')
+              ? 'no state income tax in ' + ts.label
+              : (ts.wi ? 'Wisconsin ' : 'state ') + money(paid('wi'))) +
             (noSales || unsure ? ')' : ') · '),
           noSales || unsure ? null : h('b', null, 'still to cover about ' + money(owe)),
         ),
@@ -1683,7 +1684,7 @@
           ts.wi
             ? "Pay federal at irs.gov/payments (Direct Pay or your IRS Online Account, Form 1040-ES) and Wisconsin at revenue.wi.gov (My Tax Account, Form 1-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year; Wisconsin when $500 or more. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. EFTPS no longer takes payments from individuals. Your accountant can give you the four amounts."
             : "Pay federal at irs.gov/payments (Direct Pay or your IRS Online Account, Form 1040-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. EFTPS no longer takes payments from individuals. Your accountant can give you the four amounts. " +
-                ts.check,
+                (ts.noIncome ? 'Federal only: ' + ts.label + ' has no state income tax.' : ts.check),
         ),
       );
       const nextQ = (dueDates(y).find(([, d]) => nextBizDay(d) >= today()) || dueDates(y)[3])[0];
@@ -1699,7 +1700,8 @@
             'select',
             { name: 'to' },
             h('option', { value: 'fed' }, 'IRS (1040-ES)'),
-            h('option', { value: 'wi' }, ts.wi ? 'Wisconsin (1-ES)' : 'Your state'),
+            // wave 10 (zv334 #2): a state with no income tax gets no state line
+            ts.noIncome ? null : h('option', { value: 'wi' }, ts.wi ? 'Wisconsin (1-ES)' : 'Your state'),
           ),
         ),
         h(

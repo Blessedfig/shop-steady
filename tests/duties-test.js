@@ -17,7 +17,10 @@ const iso = d => { const x = new Date(d); return x.getFullYear() + '-' + String(
 const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); };
 const A = { state: () => state, isoDay: iso, addDays, uid: (() => { let i = 0; return () => 'id' + (++i); })(), me: () => 'Owner', save: () => {}, route: () => {},
   h: () => ({}), head: () => ({}), toast: () => {}, fmtDate: d => d, money: n => '$' + n, register: () => {}, D: { BUSINESS_TYPES: {} }, demo: true, VIEWS: {}, viewOn: () => true,
-  site: () => ({ name: 'Test', type: 'bookstore' }) };
+  site: () => ({ name: 'Test', type: 'bookstore' }),
+  // wave 10: no state is assumed; this part tests a Wisconsin store (facts.js gives Wisconsin's last-day due date)
+  taxState: () => ({ wi: true, code: 'WI', picked: true }), salesDueDay: () => (A.taxState && A.taxState().wi ? 'last' : '') };
+const WI_STATE = A.taxState;
 const ctx = { window: { SSApp: A }, console, Date, Set, Object, Array, String, Math, JSON, RegExp, Number, isFinite, Infinity, location: { hash: '' } };
 ctx.window.window = ctx.window; vm.createContext(ctx);
 ['duties-data.js', 'duties.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', f), 'utf8'), ctx));
@@ -60,7 +63,7 @@ const so = D.duties().find(x => x.id === 'salestaxother');
 ok(so && D.dueDates(so, '2027-01-01', '2027-12-31').length === 0 && D.setupNeeded().some(s => s.q === 'salesDay'), 'Another state: no sales tax date until the owner picks the day');
 state.duties.s1.a.salesDay = '20';
 ok(D.dueDates(so, '2027-01-01', '2027-02-28').join() === '2027-01-20,2027-02-22', 'Another state, due the 20th: dates follow the answer');
-delete state.duties.s1.a.salesDay; delete A.taxState;
+delete state.duties.s1.a.salesDay; A.taxState = WI_STATE;
 state.duties.s1.a.owners = 'more';
 ok(D.duties().some(x => x.id === 'f1065') && !D.duties().some(x => x.id === 'return'), 'An LLC with two owners: Form 1065 by March 15, not a Schedule C');
 delete state.duties.s1.a.owners; state.duties.s1.a.entity = 'corp';

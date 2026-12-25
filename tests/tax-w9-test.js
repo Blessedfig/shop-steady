@@ -33,8 +33,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const S = SSApp.state(); S.setup[S.site] = Object.assign({}, S.setup[S.site], { type: 'cafe', pos: 'none', quick: { done: true } }); SSApp.fillSwitchers(); SSApp.setStoreTax(null); SSApp.save(true); });
 
   // ---------- 1. Wisconsin text only for Wisconsin ----------
+  // wave 10 (council r127 A): the demo store has Wisconsin saved; with no state saved no store is Wisconsin
   let ts = await page.evaluate(() => SSApp.taxState());
-  ok(ts.wi && !ts.picked, 'the home store with no state keeps Wisconsin (' + ts.label + ')');
+  ok(ts.wi && ts.picked, 'the demo store has Wisconsin saved (' + ts.label + ')');
+  await page.evaluate(() => SSApp.facts.set('business.state', null));
+  ts = await page.evaluate(() => SSApp.taxState());
+  ok(!ts.wi && !ts.picked, 'the home store with no state saved is not Wisconsin (' + ts.label + ')');
   ts = await page.evaluate(() => { STUBE.other = true; const t = SSApp.taxState(); STUBE.other = false; return t; });
   ok(!ts.wi && !ts.picked && ts.name === 'your state', 'another store with no state saved is "your state", not Wisconsin');
   await page.evaluate(() => SSApp.facts.set('business.state', 'MN'));
@@ -115,7 +119,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/#\/duties\/answers/.test(await page.evaluate(() => location.hash)) && /What day of the next month is your sales tax due\?/.test(await txt()), 'the Owner duties link opens Your answers with the due-day question');
   await page.evaluate(() => SSApp.facts.set('business.state', 'AK'));
   await go('#/money', 2800);
-  ok(/Due date: your state's tax department sets it\./.test(await page.locator('.setaside').innerText()), 'a state with no known site: "your state\'s tax department sets it"');
+  ok(/Due date: confirm with your state's tax department, then pick the day on Owner duties\./.test(await page.locator('.setaside').innerText()), 'a state with no known site: "confirm with your state\'s tax department"');
 
   // ---------- 5. Business details ----------
   await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); const S = SSApp.state(); S.bizDemo = Object.assign({}, S.bizDemo || {}, { state: '' }); SSApp.save(true); });

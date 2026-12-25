@@ -247,7 +247,8 @@
     const rules = R
       ? ruleList(R.RULES, have, hb.rulesSkip, {
           books: books(),
-          state: fact('business.state') || (otherStore() ? '' : 'WI'),
+          // wave 10 (zv331 #3): Wisconsin rules only for a store saved as in Wisconsin (no default state)
+          state: A.taxState && A.taxState().wi ? 'WI' : '',
         })
       : [];
     const ask = {

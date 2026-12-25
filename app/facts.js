@@ -162,7 +162,12 @@
     if (f.linked) return {val:undefined, src:'linked'};
     if (ready() && CALC[k]){ const v = CALC[k](s); if (v !== undefined) return {val:v, src:'rooms'}; }
     if (ready()){ const x = (store().facts[s] || {})[k]; if (x && x.val != null) return {val:x.val, src:x.source || 'typed', at:x.at, by:x.by}; }
-    else if (LEGACY[k]){ const v = LEGACY[k](); if (v != null) return {val:v, src:'legacy'}; }
+    else {
+      // Wave 10 (zv331): a change still waiting to be sent counts before the server copy has loaded
+      const w = cache.pending.filter(op => op.fn === 'fact_set' && op.args.p_site === s && op.args.p_key === k).pop();
+      if (w) return w.args.p_val == null ? {val:undefined, src:'missing'} : {val:w.args.p_val, src:w.args.p_source || 'typed'};
+      if (LEGACY[k]){ const v = LEGACY[k](); if (v != null) return {val:v, src:'legacy'}; }
+    }
     if (f.def !== undefined) return {val:f.def, src:'default'};
     return {val:undefined, src:'missing'};
   }
@@ -178,12 +183,18 @@
     PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',
     WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
   A.US_STATES = US;
-  // Wave 9 (zv323, zv324): only the home store falls back to Wisconsin. Another store with no state saved is "your state".
+  // Wave 10 (zv331, zv334, zv337; council r127 A): no store falls back to Wisconsin, the home store included (an empty
+  // store opened without a store code is the "home store" too). With no state saved: "your state" until one is picked.
+  // States with no state income tax (IRS Tax Tip 2023-20; New Hampshire's interest and dividends tax ended Jan 1, 2025,
+  // revenue.nh.gov). Sources: docs/improve/state-tax-sources.md
+  const NO_INCOME = ['AK','FL','NH','NV','SD','TN','TX','WA','WY'];
   function taxState(){
     let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
-    const wi = s ? /^(wi|wis|wisc|wisconsin)$/i.test(s) : !(window.STUBE && window.STUBE.other);
-    return {code:s.toUpperCase(), wi, picked:!!s, label:wi ? 'Wisconsin' : US[s.toUpperCase()] || s,
-      name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : 'federal and your state',
+    const wi = /^(wi|wis|wisc|wisconsin)$/i.test(s), code = wi ? 'WI' : s.toUpperCase(), label = wi ? 'Wisconsin' : US[code] || s;
+    const noInc = NO_INCOME.includes(code);
+    return {code, wi, picked:!!s, label, noIncome:noInc,
+      name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : noInc ? 'federal only (' + label + ' has no state income tax)' : 'federal and your state',
+      fedTax:wi ? 'federal and Wisconsin' : noInc ? 'federal' : 'federal and your state',
       check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
   }
   A.taxState = taxState;
@@ -197,10 +208,9 @@
       c = ((s.cashflow || {})[site] || {}).taxPct, o = ((s.people || {}).margin || {}).taxPct;
     return [r, c, o].map(num).find(x => x != null) ?? null;
   };
-  // The rate to use: the saved one, else Wisconsin's 5.5% for the home store only (the first store's own rate).
-  // Any other store has none until the owner types or confirms it (null: "can't tell yet").
-  A.salesTax = site => { const t = A.storeTax(site);
-    return t != null ? t : !(window.STUBE && window.STUBE.other) && taxState().wi ? 5.5 : null; };
+  // The rate to use: the saved one. Wave 10 (council r127 A): no store gets a guessed rate, Wisconsin's 5.5% included;
+  // with none saved it is null ("can't tell yet") until the owner types or confirms it.
+  A.salesTax = site => A.storeTax(site);
   // n = null clears it everywhere.
   A.setStoreTax = (n, site) => {
     const s = A.state(); site = site || s.site;
@@ -230,8 +240,19 @@
     RI:'https://tax.ri.gov', SC:'https://dor.sc.gov', SD:'https://dor.sd.gov', TN:'https://www.tn.gov/revenue',
     TX:'https://comptroller.texas.gov', UT:'https://tax.utah.gov', VT:'https://tax.vermont.gov', VA:'https://www.tax.virginia.gov',
     WA:'https://dor.wa.gov', WV:'https://tax.wv.gov', WI:'https://www.revenue.wi.gov', WY:'https://revenue.wyo.gov'};
-  A.stateTaxHelp = code => { code = String(code || '').toUpperCase();
-    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || ''}; };
+  // Wave 10 (council r127 A): the day of the next month sales tax is due, only where read on the state's own site
+  // (most filers; 'last' = the month's last day). Any other state: "confirm with your state". Checked 2026-12-25;
+  // sources in docs/improve/state-tax-sources.md
+  const DUE = {WI:{day:'last', url:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx'},
+    TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/'},
+    TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
+    ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'}};
+  const DUE_CHECKED = 'Dec 25, 2026';
+  A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code];
+    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '',
+      due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? DUE_CHECKED : null}; };
+  // The store's sales tax due day from its saved state ('' when not verified for that state).
+  A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));
@@ -248,6 +269,9 @@
     const r = await sb.rpc(fn, args); if (r.error) throw r.error; return r.data; }
   const offline = e => navigator.onLine === false || /failed to fetch|network|load failed/i.test(String((e && e.message) || e));
   async function send(op){
+    // Wave 10 (zv331): the store facts not loaded yet (sign-in still loading): keep it waiting, like offline, and show
+    // it meanwhile (info); start() sends it once the server copy is in
+    if (!sb || !live){ cache.pending.push(op); keep(); return op.args.p && op.args.p.id; }
     try { return await call(op.fn, op.args); }
     catch(e){ if (offline(e)){ cache.pending.push(op); keep(); return op.args.p && op.args.p.id; } throw e; }
   }
@@ -256,10 +280,13 @@
     if (!f || f.linked || (f.calc && f.kind === 'map')) throw new Error(f ? f.t + ' is changed on its own screen.' : 'Unknown fact ' + k);
     if (v === '' || (typeof v === 'number' && !isFinite(v))) v = null;
     const why = problem(k, v); if (why) throw new Error(why);
-    if (!canWrite(k)) throw new Error(f.see === 'owner' ? 'Only the owner can change ' + f.t.toLowerCase() + '.' : 'A store manager or the owner can change this.');
+    // Wave 10 (zv331): a change made while the facts still load waits (send) instead of being refused; the server checks the level too
+    if (!(ready() || sb) || rankNow() < Math.max(3, RANK[f.see] || 3)) throw new Error(f.see === 'owner' ? 'Only the owner can change ' + f.t.toLowerCase() + '.' : 'A store manager or the owner can change this.');
     const st = store(), by = st.facts[s] = st.facts[s] || {}, before = by[k];
     if (v == null) delete by[k]; else by[k] = {val:v, source:o.source || 'typed', at:new Date().toISOString(), by:A.myEmail || null};
     keep();
+    // Wave 10: a store that moves to another state drops the old state's sales tax rate (it was for the old state)
+    if (k === 'business.state' && before && before.val && v && String(before.val).toUpperCase() !== String(v).toUpperCase() && A.setStoreTax) A.setStoreTax(null, s);
     if (A.demo) return true;
     try { await send({fn:'fact_set', args:{p_site:s, p_key:k, p_val:v, p_source:o.source || 'typed'}}); return true; }
     catch(e){ if (before) by[k] = before; else delete by[k]; keep(); throw new Error(errText(e)); }
@@ -375,7 +402,7 @@
   async function start(client){
     sb = client;
     // a staff login never keeps a copy of facts above its level (for example after a manager used this phone)
-    try { await flush(); await pull(); } catch(e){ /* offline: the device copy keeps working */ live = !!(cache.rank); }
+    try { await flush(); await pull(); await flush(); } catch(e){ /* offline: the device copy keeps working */ live = !!(cache.rank); }
     if (live){ const n = await migrate().catch(() => 0); if (n) toast('Moved ' + n + ' store fact' + (n === 1 ? '' : 's') + ' into one place. See Store facts.'); }
     setInterval(() => { if (document.visibilityState === 'visible') pull().catch(() => {}); }, 60000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush().then(pull).catch(() => {}); });
