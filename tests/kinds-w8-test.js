@@ -77,7 +77,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const fitsTxt = await page.evaluate(() => { const b = [...document.querySelectorAll('main .card')].find(x => /Suggested rules/.test(x.textContent)); if (!b) return ''; const c = b.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent; });
   ok(fitsTxt && !/Book club|ISBN|used books|looks read/.test(fitsTxt), '2. salon rules: no book-only rules in the main suggestions');
   ok(/looks used/.test(fitsTxt), '2. the return rule says "looks used" for a salon');
-  ok(/Rules written for bookstores or for Wisconsin \(\d+\)/.test(t), '2. they wait in a closed box, still one tap away');
+  ok(/Rules written for bookstores or for another state \(\d+\)/.test(t), '2. they wait in a closed box, still one tap away');
   // outside Wisconsin, the S-211 rule waits in the box too (no state typed keeps Wisconsin's, as the rest of the app)
   await page.evaluate(() => SSApp.facts.set('business.state', 'MN', { site: 'main' })); await go('#/rules');
   ok(!/S-211/.test(await page.evaluate(() => { const b = [...document.querySelectorAll('main .card')].find(x => /Suggested rules/.test(x.textContent)); const c = b.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent; })), '2. a Minnesota store: no S-211 rule in the main suggestions');

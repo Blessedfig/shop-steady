@@ -60,3 +60,22 @@ Pages were read with an automated fetcher. Some show a cached copy from an earli
 
 Totals: 46 entries in BASE (45 states + DC), all confirmed on official sites. No value changed. LA and SD were added. HI, NM, UT, VA and MD are still left out.
 DOR has 50 links (every state but AK, plus DC). Two existing links moved (IA, PA), 29 were added and none were removed.
+
+## Sales tax due day (wave 10, `DUE` in `app/facts.js`)
+
+Checked on 2026-12-25 on each state's own site. Only these states get a due day without the owner picking one; every other state says "confirm with your state" until the owner picks the day on Owner duties.
+The day is the day of the month after the filing period (monthly, quarterly or yearly). A weekend moves it to the next working day.
+
+| State | day | official source URL | what it says |
+|---|---|---|---|
+| WI | last day | https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx | returns due by the last day of the month after the period; early monthly filers by the 20th (guidance dated Mar 11, 2026) |
+| TX | 20th | https://comptroller.texas.gov/taxes/sales/ | "For monthly filers, reports are due on the 20th of the month following the reporting month"; quarterly Apr 20, Jul 20, Oct 20, Jan 20; yearly Jan 20 |
+| TN | 20th | https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html | "20th day of the month following the end of the reporting period"; quarterly Jan 20, Apr 20, Jul 20, Oct 20; annually Jan 20 |
+| ME | 15th | https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates | "Returns are due no later than the 15th of the month" after the period |
+
+## States with no state income tax (wave 10, `NO_INCOME` in `app/facts.js`)
+
+AK, FL, NH, NV, SD, TN, TX, WA, WY. Estimated tax lines say "federal only (<State> has no state income tax)".
+- IRS Tax Tip 2023-20, https://www.irs.gov/newsroom/many-taxpayers-may-be-able-to-file-their-state-tax-return-using-irs-free-file : "Alaska, Florida, New Hampshire, Nevada, South Dakota, Tennessee, Texas, Washington and Wyoming don't have a state income tax" (checked 2026-12-25).
+- New Hampshire: https://www.revenue.nh.gov/news-and-media/repeal-nh-interest-and-dividends-tax-now-effect : House Bill 2 "repealed the Interest and Dividends Tax, effective January 1, 2025" (posted Jan 23, 2025). So NH taxes neither wages nor interest and dividends now.
+- Washington taxes some capital gains, not wages. Re-check this list each December.

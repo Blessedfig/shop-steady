@@ -515,8 +515,9 @@
   };
   // The day of the next month it is due: the owner's answer on Owner duties, else Wisconsin's last day. null = another
   // state, not answered yet: the money is held to the end of that month, and no due date is shown.
+  // Wave 10 (council r127 A): the state's own day only where it was read on that state's site (A.salesDueDay, facts.js).
   const stDay = () =>
-    (((S().duties || {})[S().site] || {}).a || {}).salesDay || (!A.taxState || A.taxState().wi ? 'last' : null);
+    (((S().duties || {})[S().site] || {}).a || {}).salesDay || (A.salesDueDay && A.salesDueDay()) || null;
   // The filing period that holds day t: from, to (the day after), due (stDay of the next month; a weekend moves on).
   function stPeriod(t, f) {
     const day = stDay(),
@@ -586,24 +587,35 @@
     return h(
       'span',
       null,
-      ' Due date: ',
+      ' Due date: confirm with ',
       x.site
-        ? [
-            h(
-              'a',
-              { href: x.site, target: '_blank', rel: 'noopener' },
-              (x.label || 'your state') + "'s tax department",
-            ),
-            ' sets it.',
-          ]
-        : "your state's tax department sets it.",
-      ' ',
-      h('a', { href: '#/duties/answers' }, 'Pick the day on Owner duties'),
+        ? h('a', { href: x.site, target: '_blank', rel: 'noopener' }, (x.label || 'your state') + "'s tax department")
+        : "your state's tax department",
+      ', then ',
+      h('a', { href: '#/duties/answers' }, 'pick the day on Owner duties'),
+      '.',
+    );
+  }
+  // Wave 10 (council r127 A): a due day the owner didn't pick comes from the state's own site: say which, and when checked.
+  function dueSource(ts) {
+    const own = (((S().duties || {})[S().site] || {}).a || {}).salesDay,
+      x = A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {};
+    if (own || !x.dueUrl) return null;
+    return h(
+      'span',
+      { class: 'small muted' },
+      ' Due day from ',
+      h('a', { href: x.dueUrl, target: '_blank', rel: 'noopener' }, x.label + "'s tax site"),
+      ', checked ' + x.dueChecked + '. ',
+      h('a', { href: '#/duties/answers' }, 'Change the day'),
       '.',
     );
   }
   // The rate question, where a sales tax figure can't be worked out (wave 8, council r125 B).
-  function rateAsk() {
+  // Wave 10 (zv331 #1): also on Money with a rate saved (cur), to change it; the state rate is the hint.
+  function rateAsk(cur) {
+    const ts = A.taxState ? A.taxState() : {},
+      base = A.stateTaxHelp ? A.stateTaxHelp(ts.code).base : null;
     const inp = h('input', {
       type: 'number',
       step: '0.01',
@@ -611,7 +623,8 @@
       max: '20',
       inputmode: 'decimal',
       'aria-label': 'Your sales tax rate (%)',
-      placeholder: '6.25',
+      placeholder: base ? String(base) + '+' : '6.25',
+      value: cur != null ? String(cur) : '',
       style: 'width:6rem',
     });
     return [
@@ -623,7 +636,7 @@
         h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save'),
       ),
       // wave 9: the state base rate to start from, saved only on a tap
-      (A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || null,
+      (cur == null && A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || null,
     ];
   }
   // Wave 8 (zv319 #1): "Add stock bought" opens Expenses with Inventory purchases picked, the one home for stock
@@ -705,14 +718,18 @@
                         ' of it for ' +
                         st.name +
                         (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
-                      : st.chosen && st.dayKnown
-                        ? '. Next return for ' + st.name + ' due ' + A.fmtDate(st.due)
+                      : st.dayKnown
+                        ? '. Next return for ' +
+                          st.name +
+                          ' due ' +
+                          A.fmtDate(st.due) +
+                          (st.chosen ? '' : ' (if you file every quarter)')
                         : st.chosen
                           ? '. Next return is for ' + st.name
-                          : '') +
+                          : '. Next return is for ' + st.name + ' (if you file every quarter)') +
                     '.' +
                     (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
-                  st.dayKnown ? null : dueHelp(ts),
+                  st.dayKnown ? dueSource(ts) : dueHelp(ts),
                 ),
             h(
               'li',
@@ -760,9 +777,9 @@
               '. ',
             h('a', { href: '#/bizinfo' }, 'Change the state'),
           ),
-          // wave 9: a state base rate to start from, saved only when the owner taps it
-          // wave 9 follow-up: taxSuggest is null for a state with no sure rate; '' so append doesn't print "null"
-          (rate == null && !st.unknown && A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || '',
+          // wave 10 (zv331 #1): the full local rate can be typed here any time (the state rate is only a hint);
+          // with the "can't tell yet" line the same box is already above
+          st.unknown ? '' : h('p', { class: 'small' }, rateAsk(rate)),
         );
       })
       .catch(() => tx.remove());

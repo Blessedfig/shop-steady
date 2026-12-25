@@ -45,8 +45,9 @@
       // Wave 8 (zv315 #5, zv318 #2; council r125 B): which state, for tax. Another state
       // asks its sales tax rate here (optional); with none, tax screens say "can't tell yet", never Wisconsin's rate.
       // Wave 9 (zv323, council r126 A): a new store picks its state (no Wisconsin default); a store with one keeps it.
-      const ts = A.taxState ? A.taxState() : {wi:true, code:''}, US = A.US_STATES || {WI:'Wisconsin'};
-      const mine = ts.wi ? 'WI' : ts.code;
+      // Wave 10 (zv331, zv334, zv337; council r127 A): only a saved state is picked; nothing starts as Wisconsin.
+      const ts = A.taxState ? A.taxState() : {code:'', picked:false}, US = A.US_STATES || {WI:'Wisconsin'};
+      const mine = ts.picked ? ts.code : '';
       const stPick = h('select',{'aria-label':'State the store is in'}, mine ? null : h('option',{value:'', selected:''}, 'Pick your state'),
         Object.keys(US).map(k => h('option',{value:k, selected:mine === k ? '' : null}, US[k])));
       const saved = A.storeTax ? A.storeTax(here.id) : null;
@@ -54,11 +55,13 @@
       const hint = h('div');
       const suggest = () => hint.replaceChildren((rate.value === '' && stPick.value && A.taxSuggest && A.taxSuggest(n => { rate.value = String(n); suggest(); }, stPick.value)) || '');
       // Wave 10 (zv337): a saved rate shows when you come back, even while the state isn't saved yet
-      const noRate = () => ['WI', ''].includes(stPick.value) && !(saved != null && (stPick.value === '' || !ts.picked));
+      const noRate = () => !stPick.value && saved == null;
       const rateBox = h('label',{class:'f',style:noRate() ? 'display:none' : null},'Sales tax rate, state and local together (%)', rate,
         h('span',{class:'small muted'},'Optional. Leave it empty if you don\'t know yet.'), hint);
       rate.addEventListener('input', suggest); suggest();
-      stPick.addEventListener('change', () => { rateBox.style.display = noRate() ? 'none' : ''; suggest(); });
+      stPick.addEventListener('change', () => { rateBox.style.display = noRate() ? 'none' : '';
+        if (mine && stPick.value !== mine && saved != null && rate.value === String(saved)) rate.value = ''; // the old state's rate
+        suggest(); });
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'),
         h('p',{class:'small'}, 'Not open yet? ', h('a',{href:'#/whatittakes'},'See what it takes to run one'), ' before you set anything up.'), pick,
         h('p',{class:'small muted'},'This picks the words the app uses, today\'s checklist and which tools start switched on. You can change it later under Setup.'),
@@ -70,8 +73,11 @@
           const st = S().setup[here.id] = S().setup[here.id] || {};
           const code = stPick.value, r = rate.value.trim();
           if (!code){ stPick.focus(); return toast('Pick your state first. It sets your sales tax and tax dates.'); }
-          if (code !== 'WI' && r !== '' && +r >= 0 && +r <= 20 && A.setStoreTax) A.setStoreTax(+r, here.id);
-          if (A.facts && (A.demo || A.facts.ready()) && (code !== mine || !ts.picked)) A.facts.set('business.state', code, {site:here.id}).catch(e => toast(e.message || String(e)));
+          if (r !== '' && !(+r >= 0 && +r <= 20)){ rate.focus(); return toast('Type the rate as a percent, like 7.25, or leave it empty.'); }
+          // Wave 10 (zv331): saved even before the store facts have loaded (facts.js keeps it waiting, then sends it).
+          // The state first: a new state drops the old state's rate, then the rate typed here is saved.
+          if (A.facts && code !== mine) A.facts.set('business.state', code, {site:here.id}).catch(e => toast(e.message || String(e)));
+          if (r !== '' && A.setStoreTax) A.setStoreTax(+r, here.id);
           if (name.value.trim()) st.name = name.value.trim();
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
           st.type = type; A.fillSwitchers();

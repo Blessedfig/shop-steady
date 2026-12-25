@@ -52,13 +52,17 @@
     const pay = (S().payroll || {}).settings || {}, type = (A.site && A.site().type) || '';
     const yes = (k, dflt) => (a[k] || dflt) === 'yes';
     const rentalsGuess = (st && (st.inc || []).length) || (units && units.length) || g.type === 'stays' ? 'yes' : 'no';
-    const entity = a.entity || (g.entity === 'sole' ? 'sole' : g.entity === 'llc' || g.entity === 'have' ? 'llc' : 'llc');
+    // Wave 10 (zv334 #5; council r127 A): an entity nobody gave (not here, not on Start a business) is a guess. Until
+    // it is confirmed, LLC, partnership and S-corp duties stay out, so a guess never sets a date.
+    const given = a.entity || (g.entity === 'sole' ? 'sole' : g.entity === 'llc' || g.entity === 'have' ? 'llc' : ''),
+      entity = given || 'sole';
     const month = +(a.llcMonth || 0);
     const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
       staff:yes('staff', g.hire === 'yes' || pay.anchor ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
       llc:entity === 'llc', owner:entity !== 'corp' && entity !== 'ccorp', scorp:entity === 'corp', multi:entity === 'llc' && a.owners === 'more', llcQ:month ? Math.ceil(month / 3) : 0,
-      salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!A.taxState || A.taxState().wi};
-    c.salesDay = a.salesDay || (c.wi ? 'last' : '');
+      salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given};
+    // the state's own day only where read on its site (facts.js); else none until the owner picks it
+    c.salesDay = a.salesDay || (A.salesDueDay ? A.salesDueDay() : '');
     c.building = yes('building', c.rentals ? 'yes' : 'no') || c.rentals;
     return c;
   }
@@ -144,8 +148,9 @@
     if (c.llc && c.wi !== false && !c.llcQ && !d.off.llc) out.push({t:'Which month was the LLC formed? (for the annual report date)', need:'answer', q:'llcMonth'});
     if (c.sells && c.salesTax === 'unsure' && !d.off.salestax) out.push({t:'How often do you file sales tax? Until you say, the list uses quarterly dates, which is a guess. You may owe a return every month, so check your state sales tax account.', need:'answer', q:'salesTax',
       help:c.wi ? 'It\'s on your My Tax Account home page, or the letter that came with your seller\'s permit.' : 'It\'s in your state sales tax account, or the letter that came with your permit.'});
-    if (c.sells && !c.salesDay && !d.off.salestaxother) out.push({t:'What day is your sales tax due? Your state sets it. Some, like Texas, want it by the 20th.', need:'answer', q:'salesDay',
+    if (c.sells && !c.salesDay && !d.off.salestaxother) out.push({t:'What day is your sales tax due? Confirm it with your state: it sets the day.', need:'answer', q:'salesDay',
       help:'Look it up in your state sales tax account.'});
+    if (c.entityGuess) out.push({t:'How is the business set up (LLC, just you, S-corp)? Until you say, LLC and corporation dates are left out.', need:'answer', q:'entity'});
     return out;
   }
 
@@ -297,14 +302,27 @@
     return h('section',{class:'card','aria-label':'Add your own duty'}, h('h2',null,'Add your own recurring duty'), h('p',{class:'small muted'}, 'For anything that comes back on a schedule and isn\'t listed. It joins the agenda and stacks up if missed, like the others.'), f);
   }
 
+  // Wave 10 (zv334 #3): the due-day question follows the saved state; a day only where read on the state's own site
+  function dayQuestion(){
+    const ts = A.taxState ? A.taxState() : {}, x = A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {}, q = 'What day of the next month is your sales tax due?';
+    if (ts.wi) return q + ' (Wisconsin: the last day, or the 20th if the state calls you an early monthly filer. From its tax site, checked ' + x.dueChecked + '.)';
+    if (x.due) return q + ' (' + x.label + ': the ' + (x.due === 'last' ? 'last day' : x.due + 'th') + ', from its tax site, checked ' + x.dueChecked + '.)';
+    return q + ' (Confirm it with ' + (ts.picked ? x.label || ts.label : 'your state') + '\'s tax department.)';
+  }
   function answersView(v){
     const a = ST().a, c = ctx();
     v.append(h('p',{class:'small muted'}, 'These decide which duties show and their dates. The app guesses from your other screens until you answer.'));
     DD.QUESTIONS.forEach(([k, q, opts]) => {
       if (k === 'llcMonth' && (!c.llc || c.wi === false)) return; if (k === 'owners' && !c.llc) return; if ((k === 'salesTax' || k === 'salesDay' || k === 'shopifyFiles') && !c.sells) return;
+      // Wave 10 (zv334 #5): an answer the owner never gave shows as a guess to confirm, not as their answer
+      const guess = a[k] == null;
       const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'owners' ? 'one' : k === 'salesDay' ? c.salesDay : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
-      v.append(h('div',{class:'card dtq'}, h('b',null, q), h('div',{class:'seg',role:'group','aria-label':q}, opts.map(([val, l]) =>
-        h('button',{type:'button','aria-pressed':String(String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l)))));
+      const ql = k === 'salesDay' ? dayQuestion() : q, gl = guess && cur !== '' && !(k === 'entity' && c.entityGuess) ? (opts.find(o => String(o[0]) === String(cur)) || [])[1] : '';
+      const note = k === 'entity' && c.entityGuess ? 'Not answered yet. Until you say, LLC and corporation dates are left out.'
+        : gl ? (k === 'salesDay' ? 'From your state\'s tax site: ' : 'Guessed: ') + gl + '. Confirm it: tap your answer.' : '';
+      v.append(h('div',{class:'card dtq'}, h('b',null, ql), note ? h('p',{class:'small dtguess'}, note) : null,
+        h('div',{class:'seg',role:'group','aria-label':ql}, opts.map(([val, l]) =>
+        h('button',{type:'button','aria-pressed':String(!(guess && note) && String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l)))));
     });
   }
 

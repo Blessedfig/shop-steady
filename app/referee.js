@@ -218,7 +218,7 @@
     if (left.length){
       const box = h('div',{class:'card'}, h('h2',null,'Suggested rules'), h('p',{class:'small muted'},'Common small-store rules with the reasons written for the person following them. Keep one as it is, change the words, or skip it.'));
       suggest(box, fits);
-      if (far.length){ const more = h('details',null, h('summary',null, 'Rules written for bookstores or for Wisconsin ('+far.length+')'),
+      if (far.length){ const more = h('details',null, h('summary',null, 'Rules written for bookstores or for another state ('+far.length+')'),
         h('p',{class:'small muted'},'Left out above because they may not fit your store. Keep any that do.')); suggest(more, far); box.append(more); }
       v.append(box);
     }

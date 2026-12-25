@@ -439,7 +439,9 @@
       if (first)
         out.note =
           (r < 1 ? Math.round(r * 100) + '% bonus (bought before Jan 20, 2025). ' : '') +
-          'Wisconsin does not allow bonus depreciation, so its figure is regular depreciation.';
+          (A.taxState().wi
+            ? 'Wisconsin does not allow bonus depreciation, so its figure is regular depreciation.'
+            : 'The second figure is without bonus depreciation. Some states do not allow it; check yours.');
       return out;
     }
     out.fed = out.wi = regular(basis, a, y);
@@ -1390,9 +1392,10 @@
             Math.round(c.rate * 100) +
             '% for ' +
             (A.payroll && A.payroll.mode() === 'salary'
-              ? A.taxState().fedAnd +
+              ? A.taxState().fedTax +
                 ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)'
-              : 'self-employment, ' + A.taxState().fedAnd + ' tax together') +
+              : 'self-employment and ' + A.taxState().fedTax + ' income tax together') +
+            (A.taxState().noIncome ? ' (' + A.taxState().label + ' has no state income tax)' : '') +
             '. Ask your accountant for your own rate and change it here:',
         ),
         h(
@@ -1437,9 +1440,7 @@
             y +
             ' are due Apr 15, Jun 15 and Sep 15, and Jan 15 ' +
             (y + 1) +
-            ' (' +
-            A.taxState().fedAnd +
-            ').',
+            (A.taxState().noIncome ? ', ' + A.taxState().fedAnd + '.' : ' (' + A.taxState().fedAnd + ').'),
         ),
       ),
     );
@@ -2447,9 +2448,14 @@
             ),
             row(
               'Bonus depreciation',
-              '100% for things bought after Jan 19, 2025. Wisconsin does not allow it',
+              A.taxState().wi
+                ? '100% for things bought after Jan 19, 2025. Wisconsin does not allow it'
+                : '100% for things bought after Jan 19, 2025. Some states do not allow it; check yours',
               c.depFed !== c.depWi
-                ? 'Wisconsin depreciation differs by ' + money(c.depFed - c.depWi) + ' this year'
+                ? (A.taxState().wi ? 'Wisconsin depreciation' : 'Without bonus, depreciation') +
+                    ' differs by ' +
+                    money(c.depFed - c.depWi) +
+                    ' this year'
                 : '',
             ),
             row('Business meals', '50%', ''),
@@ -2497,7 +2503,9 @@
         h(
           'p',
           { class: 'small muted' },
-          'Limits change every year. These were checked in November 2026 (IRS and Wisconsin Department of Revenue). 1099 list: guessed from Expenses paid by check, cash or account; ask each one for a W-9.',
+          'Limits change every year. These were checked in November 2026 (IRS' +
+            (A.taxState().wi ? ' and Wisconsin Department of Revenue' : '') +
+            '). 1099 list: guessed from Expenses paid by check, cash or account; ask each one for a W-9.',
         ),
       ),
     );
@@ -2574,7 +2582,9 @@
             c.depFed.toFixed(2),
             'Federal (incl. Section 179 ' + c.used179.toFixed(2) + ')',
           ],
-          ['Depreciation', 'Wisconsin', c.depWi.toFixed(2), 'Wisconsin (no bonus depreciation)'],
+          A.taxState().wi
+            ? ['Depreciation', 'Wisconsin', c.depWi.toFixed(2), 'Wisconsin (no bonus depreciation)']
+            : ['Depreciation', 'No bonus', c.depWi.toFixed(2), 'Without bonus depreciation (some states)'],
           [
             'Inventory loss',
             'in 42',
@@ -2630,7 +2640,7 @@
             'Business %',
             'Method',
             'Federal ' + y,
-            'Wisconsin ' + y,
+            (A.taxState().wi ? 'Wisconsin ' : 'Without bonus ') + y,
             'Note',
           ],
           ...c.dep.map(d => [
@@ -3092,7 +3102,19 @@
           card(
             'Equipment list · ' + c.y,
             rows.length
-              ? tbl(['Item', 'In service', 'Cost', 'Method', 'Federal ' + c.y, 'Wisconsin ' + c.y, '', ''], rows)
+              ? tbl(
+                  [
+                    'Item',
+                    'In service',
+                    'Cost',
+                    'Method',
+                    'Federal ' + c.y,
+                    (A.taxState().wi ? 'Wisconsin ' : 'Without bonus ') + c.y,
+                    '',
+                    '',
+                  ],
+                  rows,
+                )
               : h(
                   'p',
                   { class: 'muted' },
@@ -3103,7 +3125,7 @@
               { class: 'small' },
               'This year: federal ' +
                 money(c.depFed) +
-                ' · Wisconsin ' +
+                (A.taxState().wi ? ' · Wisconsin ' : ' · without bonus ') +
                 money(c.depWi) +
                 ' · Section 179 used ' +
                 money(c.used179) +

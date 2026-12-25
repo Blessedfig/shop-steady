@@ -1493,7 +1493,11 @@
             RATES.year +
             ': up to $' +
             RATES.s179.toLocaleString('en-US') +
-            " a year, and it can't create a loss. Wisconsin follows Section 179 but not bonus depreciation.",
+            " a year, and it can't create a loss. " +
+            // wave 10 (zv331 #3): Wisconsin's rule only for a Wisconsin store
+            (!window.SSApp || !SSApp.taxState || SSApp.taxState().wi
+              ? 'Wisconsin follows Section 179 but not bonus depreciation.'
+              : 'Some states follow Section 179 but not bonus depreciation; check yours.'),
           'A vehicle needs more than 50% business use for Section 179 or bonus, and cars have yearly caps.',
           'If you sell it later, the depreciation you took can come back as income.',
           'Add it on the Equipment list so the books count it right.',
@@ -2594,7 +2598,9 @@
       h(
         'p',
         { class: 'rp-fine' },
-        'Keep records at least 4 years after you file (the IRS usually has 3 years, Wisconsin 4; 6 if you left off more than 25% of your income, 7 if you claim a bad debt). Keep equipment records until at least 4 years after the return for the year you sell it. A photo in the app counts.',
+        'Keep records at least 4 years after you file (the IRS usually has 3 years, ' +
+          (!window.SSApp || !SSApp.taxState || SSApp.taxState().wi ? 'Wisconsin 4' : 'your state sets its own') +
+          '; 6 if you left off more than 25% of your income, 7 if you claim a bad debt). Keep equipment records until at least 4 years after the return for the year you sell it. A photo in the app counts.',
       ),
     );
   }

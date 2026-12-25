@@ -49,6 +49,10 @@ window.APP_DATA = {
   // Modules the owner can switch on per location and per role (Modules screen). Feature files add their own with SSApp.register.
   MODULES: {},
   SEED: {
+    // Wave 10 (council r127 A): the sample store is in Wisconsin, saved like any owner would (state and its 5.5% rate).
+    // Nothing else falls back to Wisconsin: a new store starts with no state and no rate.
+    facts: {facts: {main: {'business.state': {val:'WI', source:'typed'}}, stays: {'business.state': {val:'WI', source:'typed'}}}, migrated: {}, spaces: [], routines: []},
+    people: {margin: {taxPct: 5.5}},
     inv: {
       main: [
         {isbn:'9780000000101', t:'Little Women', a:'Louisa May Alcott', cat:'Fiction', cond:'new', have:2, min:3, sold30:9, cost:10.80, price:18.00, vendor:'Penguin Random House (direct)', lead:4, src:'stock'},

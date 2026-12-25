@@ -151,7 +151,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const sel = page.locator('select[aria-label="State the store is in"]');
   ok(/Which state is it in\?/.test(t) && await sel.inputValue() === 'TX', 'Quick start step 1 asks the state (TX picked)');
   await sel.selectOption('WI');
-  ok(await page.locator('input[aria-label="Sales tax rate (%), optional"]').isHidden(), 'Wisconsin: no rate box');
+  // wave 10 (zv331): every state has the rate box; Wisconsin's own rate is no longer assumed
+  ok(await page.locator('input[aria-label="Sales tax rate (%), optional"]').isVisible(), 'Wisconsin: the rate box shows too');
   await page.locator('.card.qs button.btn:has-text("Next")').first().click(); await page.waitForTimeout(800);
   ok(await page.evaluate(() => SSApp.taxState().wi && SSApp.facts.get('business.state') === 'WI'), 'Next saves Wisconsin');
 
