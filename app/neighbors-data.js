@@ -290,7 +290,7 @@
     who: 'manager',
     checked: '2026-12-25',
     gem: "Be warm, brief and the same with everyone, and never let the store depend on one group's approval.",
-    now: 'A small town can be friendly to your face while a rival circle steers people away from your store. It can cost you real sales, and nobody will announce it.',
+    now: 'A small town can be friendly to your face while a rival circle steers people away from your store. Owners in small towns say it can cost you sales. That makes sense, but we found no study that measured it.',
     tip: 'Decide today how many minutes you can chat on your worst day. That is your limit for everyone.',
     short: [
       'New owners get sized up. The early rush of attention is partly a test of your limits, your temper and whose side you will take. What you do in those months is what people expect later.',
