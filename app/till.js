@@ -8,6 +8,11 @@
 //   - Only someone who passed Cash training can count a drawer in.
 //   - Safe log (store manager and owner): drops waiting to be checked, deposits to the bank, other money out and
 //     safe counts. It is a private area in the database (supabase/private-areas.sql), so staff phones never get it.
+//   - Quick close (Christian, Dec 24 2026: a full count "takes a lot out of a shift"; "keeping it at 100 ... honor
+//     system locking it"): the owner or manager can switch it on. Nobody counts in. At closing the float stays in the
+//     drawer, the rest goes in a dated envelope, and one typed amount is checked against the register's cash. The
+//     float itself is counted once a week, and a full count is one tap away. It saves a normal finished shift
+//     (quick: true), so Drawer counts, the Safe log and over/short all keep working.
 // Shopify POS does its own cash tracking too; this keeps the per-person record and the paper trail around it.
 (function () {
   const A = window.SSApp;
@@ -470,7 +475,12 @@
       'details',
       { class: 'small recountout' },
       h('summary', null, 'Typed it wrong? Recount (until ' + A.fmtTime(end.toISOString()) + ')'),
-      h('label', { class: 'f' }, 'What the drawer really holds ($)', box),
+      h(
+        'label',
+        { class: 'f' },
+        o.quick ? 'The envelope plus what stays in the drawer, together ($)' : 'What the drawer really holds ($)',
+        box,
+      ),
       h(
         'button',
         {
@@ -694,7 +704,9 @@
       head(
         'Cash · ' + A.site().name,
         'Cash drawer',
-        'Count in at the start of your shift, count out at the end. One person per drawer per shift.',
+        isQuick()
+          ? 'At closing: leave ' + money(st.float) + ', put the rest in an envelope, type one number.'
+          : 'Count in at the start of your shift, count out at the end. One person per drawer per shift.',
       ),
     );
     // Wave 7 (zv306 #7): the owner comes here to check, not to count. The review (every count, by day) leads;
@@ -959,6 +971,19 @@
       // Round 53 (zv245 and zv228, zv230, zv234, zv236; council r109): people counted the drawer and ran a shift
       // clocked out (unpaid time). One button clocks in right here and stays on the drawer; a shared PIN tablet
       // goes to the clock page instead.
+      if (isQuick()) {
+        const done = prev && prev.closeAt >= dayStart();
+        if (!done) v.append(quickCard(st, me, prev));
+        else
+          v.append(
+            h(
+              'details',
+              { class: 'card' },
+              h('summary', null, 'Closing again today? Another shift, another envelope'),
+              quickCard(st, me, prev),
+            ),
+          );
+      }
       const SH = window.SSShifts;
       const outNow = () => !!(SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock);
       const clockHere = () => {
@@ -1247,7 +1272,8 @@
             keepLabel(null);
           });
       }
-      if (fresh)
+      // with quick close nobody counts in
+      if (fresh && !isQuick())
         v.append(
           h(
             'details',
@@ -1256,7 +1282,7 @@
             card,
           ),
         );
-      else v.append(card);
+      else if (!isQuick()) v.append(card);
     } else {
       const mine = o.who === me.n;
       v.append(
@@ -1481,7 +1507,7 @@
             .concat(dayStart())
             .sort()
             .pop()
-        : o.inAt;
+        : o.cashFrom || o.inAt;
       if (own) {
         // Sales rung up in this app (register.js, "No register") fill both boxes in by themselves.
         const c = A.registerCash(cashFrom);
@@ -1662,6 +1688,7 @@
             o.diff = r2(tot - o.expected);
             o.closeAt = new Date().toISOString();
             o.closedBy = me.n;
+            st.floatAt = o.closeAt; // everything was counted, the money left behind too
             dropDraft('ss-till-out-' + o.id);
             justFinished = o.id;
             if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
@@ -1879,6 +1906,7 @@
     );
     if (isMgr()) {
       v.append(
+        quickOffer(st),
         h(
           'details',
           { class: 'card' },
@@ -1923,23 +1951,325 @@
     }
   }
 
-  // ---------- safe (manager and owner) ----------
-  function safe(v) {
-    v.append(
-      head(
-        'Cash · ' + A.site().name,
-        'Safe log',
-        'Every dollar into and out of the safe, with who and when. Only the store manager and owner see this.',
+  // ---------- quick close ----------
+  const isQuick = () => T().mode === 'quick';
+  A.tillQuick = isQuick;
+  A.setTillQuick = (on, float) => {
+    const st = T();
+    st.mode = on ? 'quick' : 'full';
+    if (float > 0) st.float = r2(float);
+    A.save();
+  };
+  const asMoney = i => {
+    const t = String(i.value || '').replace(/[$,\s]/g, '');
+    return t === '' ? 0 : /^\d*\.?\d+$|^\d+\.$/.test(t) ? r2(+t) : NaN;
+  };
+  const DAY = 864e5;
+  // The register's cash counts from the last close. After a gap (closed days, a missed close) it counts from this
+  // morning, because the register total only reaches back two days, and the screen says so.
+  function quickFrom(prev) {
+    const last = prev && prev.closeAt,
+      start = dayStart();
+    if (last && Date.now() - new Date(last) < 47 * 36e5) return { at: last, gap: false };
+    return { at: start, gap: !!last };
+  }
+  const lastFloatCount = st => st.floatAt || '';
+  function quickCard(st, me, prev) {
+    const from = quickFrom(prev),
+      had = prev && prev.left != null ? prev.left : st.float,
+      due = !lastFloatCount(st) || Date.now() - new Date(lastFloatCount(st)) >= 7 * DAY,
+      regKind = A.registerKind ? A.registerKind() : 'shopify',
+      own = regKind === 'none' && !!A.registerCash;
+    const box = (name, label, more) =>
+      h(
+        'input',
+        Object.assign(
+          { type: 'text', inputmode: 'decimal', name, autocomplete: 'off', oninput: touch, 'aria-label': label },
+          more,
+        ),
+      );
+    const env = box('env', 'Cash in the envelope ($)', { class: 'qenv', placeholder: '$' }),
+      sales = box('qsales', 'Cash sales on the register ($)'),
+      refunds = box('qrefunds', 'Cash refunds given ($)'),
+      paid = box('qpaid', 'Paid out of the drawer ($)'),
+      float = box('qfloat', 'What the ' + money(st.float) + ' really counted to ($)'),
+      note = h('input', {
+        type: 'text',
+        name: 'qnote',
+        maxlength: '300',
+        oninput: touch,
+        'aria-label': 'Note for the manager',
+      }),
+      say = h('p', { class: 'small muted', 'aria-live': 'polite' }, ''),
+      result = h('p', { class: 'quicksay', role: 'status' }, '');
+    let posCash = null,
+      asked = -1;
+    const want = () => r2(had + asMoney(sales) - asMoney(refunds) - asMoney(paid) - st.float);
+    const left = () => (due && float.value.trim() !== '' ? asMoney(float) : st.float);
+    const off = () => r2(asMoney(env) + left() - st.float - want());
+    const bad = () => [env, sales, refunds, paid, float].find(i => isNaN(asMoney(i)));
+    const draw = () => {
+      if (env.value.trim() === '' || sales.value.trim() === '' || bad()) return (result.textContent = '');
+      const d = off();
+      result.textContent =
+        'The envelope should hold about ' +
+        money(Math.max(0, want())) +
+        '. ' +
+        (Math.abs(d) < 0.005
+          ? 'It matches.'
+          : 'You are ' +
+            money(Math.abs(d)) +
+            (d > 0 ? ' over' : ' short') +
+            (Math.abs(d) <= st.allow + 0.004 ? ', within the store’s limit.' : '.'));
+    };
+    [env, sales, refunds, paid, float].forEach(i => i.addEventListener('input', draw));
+    const since = 'since ' + (from.at === dayStart() ? 'this morning' : A.fmtTime(from.at));
+    if (own) {
+      const c = A.registerCash(from.at);
+      posCash = c.sales;
+      sales.value = c.sales.toFixed(2);
+      if (c.refunds) refunds.value = c.refunds.toFixed(2);
+      say.textContent = 'Filled from the sales rung up in this app ' + since + '.';
+    } else if (!A.demo && A.sb && regKind === 'shopify') {
+      say.textContent = 'Asking the register for its cash…';
+      A.sb.rpc('till_cash', { p_from: from.at, p_to: new Date().toISOString() }).then(
+        r => {
+          const x = r && !r.error && r.data;
+          if (!x) return (say.textContent = 'Type it from the register’s own end-of-day screen.');
+          posCash = r2(+x.cash || 0);
+          if (sales.value.trim() === '') sales.value = posCash.toFixed(2);
+          say.textContent = 'The register says ' + money(posCash) + ' in cash ' + since + ', after change.';
+          draw();
+        },
+        () => (say.textContent = 'No connection. Type it from the register’s own end-of-day screen.'),
+      );
+    } else say.textContent = 'From the register’s end-of-day screen, ' + since + '.';
+    const f = h(
+      'form',
+      { class: 'grid quickform' },
+      h('label', { class: 'f' }, 'Cash in the envelope ($)', env),
+      h('label', { class: 'f' }, 'Cash sales on the register ($)', sales),
+      say,
+      h(
+        'details',
+        null,
+        h('summary', { class: 'small' }, 'Gave a cash refund, or paid something out of the drawer?'),
+        h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
+        h('label', { class: 'f' }, 'Paid out of the drawer ($), receipt in the envelope', paid),
+      ),
+      due
+        ? h(
+            'div',
+            { class: 'msg' },
+            h('b', null, 'Once a week: count the ' + money(st.float) + ' too. '),
+            'It is the only money nobody has checked since the last count.',
+            h('label', { class: 'f' }, 'It counted to ($)', float),
+          )
+        : null,
+      result,
+      h('label', { class: 'f' }, 'Note (needed if off by more than ' + money(st.allow) + ')', note),
+      h('button', { class: 'btn', type: 'submit' }, 'Drawer closed and locked'),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const b = bad();
+      if (b) {
+        b.focus();
+        return toast('Can’t read "' + b.value + '" as money. Type just the number, like 86.50');
+      }
+      if (env.value.trim() === '') {
+        env.focus();
+        return toast('Type what is in the envelope (0 if nothing).');
+      }
+      if (sales.value.trim() === '') {
+        sales.focus();
+        return toast('Add the cash sales from the register first.');
+      }
+      const d = off(),
+        big = Math.abs(d) > st.allow + 0.004;
+      if (big && asked !== d) {
+        asked = d;
+        env.focus();
+        return toast(
+          money(Math.abs(d)) +
+            (d > 0 ? ' over' : ' short') +
+            '. Count the envelope once more. Same number? Write a note and tap again, or do a full count.',
+        );
+      }
+      if (big && !note.value.trim()) {
+        note.focus();
+        return toast('Write a few words in the note. "Don’t know why" is fine.');
+      }
+      const now = new Date().toISOString(),
+        s = asMoney(sales),
+        kept = left(),
+        paidOut = asMoney(paid),
+        o = {
+          id: uid(),
+          site: S().site,
+          who: me.n,
+          quick: true,
+          inAt: from.at > dayStart() ? from.at : dayStart(),
+          cashFrom: from.at,
+          inTotal: had,
+          inWant: had,
+          events: paidOut
+            ? [{ id: uid(), k: 'payout', amt: paidOut, note: 'Typed at quick close', at: now, by: me.n }]
+            : [],
+          sales: s,
+          refunds: asMoney(refunds),
+          outTotal: r2(kept + asMoney(env)),
+          left: kept,
+          toSafe: asMoney(env),
+          closeAt: now,
+          closedBy: me.n,
+        };
+      o.expected = expected(o);
+      o.diff = r2(o.outTotal - o.expected);
+      if (note.value.trim()) o.outNote = note.value.trim();
+      if (posCash != null && Math.abs(s - posCash) > 0.009)
+        o.salesFlag = 'Cash sales typed as ' + money(s) + '; the register said ' + money(posCash) + '.';
+      if (due && float.value.trim() !== '') {
+        o.floatCounted = true;
+        st.floatAt = now;
+      }
+      st.sessions.push(o);
+      justFinished = o.id;
+      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+      A.save();
+      A.route();
+    });
+    return h(
+      'div',
+      { class: 'card grid quickclose' },
+      h('h2', null, 'Quick close'),
+      h(
+        'ol',
+        null,
+        h('li', null, 'Leave ' + money(st.float) + ' in the drawer and lock it. Small bills and coins first.'),
+        h('li', null, 'Put the rest in an envelope. Write the date, the amount and your initials.'),
+        h('li', null, 'Type the envelope’s amount here, and put it in the safe.'),
+      ),
+      from.gap
+        ? h(
+            'p',
+            { class: 'msg warn' },
+            'The last close was ' +
+              A.fmtDate(prev.closeAt.slice(0, 10)) +
+              ', so this counts today’s sales only. Cash left from a day nobody closed will show as over: say so in the note.',
+          )
+        : null,
+      f,
+      h(
+        'details',
+        { class: 'small' },
+        h('summary', null, 'When a full count is worth it'),
+        h(
+          'ul',
+          null,
+          h(
+            'li',
+            null,
+            'Two people used the same drawer. A full count at the change-over shows whose shift a shortage belongs to.',
+          ),
+          h('li', null, 'The envelope doesn’t match the register.'),
+          h('li', null, 'Someone new is on the register. It protects them as much as the store.'),
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              st.sessions.push({
+                id: uid(),
+                site: S().site,
+                who: me.n,
+                inAt: from.at > dayStart() ? from.at : dayStart(),
+                cashFrom: from.at,
+                inTotal: had,
+                inWant: had,
+                fromQuick: true,
+                events: [],
+              });
+              A.save();
+              location.hash = '#/till/out';
+              A.route();
+            },
+          },
+          'Do a full count instead',
+        ),
       ),
     );
-    if (!MGR.includes(S().tier)) {
-      v.append(h('div', { class: 'card' }, 'Only the store manager and owner see the safe.'));
-      return;
-    }
-    const st = T(),
-      sf = SAFE(),
-      me = actor().n;
-    // drops come from the drawer: mid-shift drops and the deposit envelope at count-out
+  }
+  // Offered to the owner and manager, never switched on for them.
+  function quickOffer(st) {
+    const amt = h('input', {
+      type: 'number',
+      min: '1',
+      step: '1',
+      value: String(isQuick() ? st.float : 100),
+      'aria-label': 'Always leave in the drawer, dollars',
+    });
+    return h(
+      'details',
+      { class: 'card quickoffer' },
+      h(
+        'summary',
+        null,
+        h('b', null, isQuick() ? 'Quick close is on' : 'Full counts taking too long? Try quick close'),
+      ),
+      h(
+        'p',
+        null,
+        'Nobody counts in. At closing you leave a set amount, put the rest in a dated envelope and type one number. The app checks it against the register’s cash.',
+      ),
+      h(
+        'p',
+        { class: 'small' },
+        h('b', null, 'What you give up: '),
+        'a shortage inside the amount left behind stays hidden until it is counted, so the app asks for that once a week. And with two people on one drawer, you can’t tell whose shift it was.',
+      ),
+      h('label', { class: 'f' }, 'Always leave in the drawer ($)', amt),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              if (!(+amt.value > 0)) return toast('Type how much stays in the drawer.');
+              A.setTillQuick(true, +amt.value);
+              toast('Quick close is on, leaving ' + money(+amt.value) + '.');
+              A.route();
+            },
+          },
+          isQuick() ? 'Save the amount' : 'Use quick close',
+        ),
+        isQuick()
+          ? h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: () => {
+                  A.setTillQuick(false);
+                  toast('Back to counting in and out.');
+                  A.route();
+                },
+              },
+              'Go back to full counts',
+            )
+          : null,
+      ),
+    );
+  }
+
+  // ---------- safe (manager and owner) ----------
+  // Every envelope on its way to the bank: mid-shift drops, and the deposit envelope at the end of a shift.
+  function envelopes(st) {
     const drops = [];
     st.sessions.forEach(x => {
       x.events
@@ -1956,6 +2286,10 @@
           what: 'End of shift deposit envelope',
         });
     });
+    return drops;
+  }
+  // What should be in the safe: the last full count, plus envelopes since, minus deposits and money taken out since.
+  function safeBalance(st, sf, drops) {
     const lastCount = sf.log
       .filter(e => e.k === 'count')
       .sort((a, b) => a.at.localeCompare(b.at))
@@ -1967,7 +2301,49 @@
       outSince = sf.log
         .filter(e => e.at > since && (e.k === 'deposit' || e.k === 'out'))
         .reduce((a, e) => a + e.amt, 0);
-    const bal = r2((lastCount ? lastCount.amt : 0) + inSince - outSince);
+    return { lastCount, bal: r2((lastCount ? lastCount.amt : 0) + inSince - outSince) };
+  }
+  // For the money map (moneymap.js): cash waiting for the bank, envelopes nobody has opened yet, and the last deposit.
+  A.tillTrail = () => {
+    if (!MGR.includes(S().tier)) return null;
+    const st = T(),
+      sf = SAFE(),
+      drops = envelopes(st),
+      deposits = sf.log.filter(e => e.k === 'deposit').map(e => e.at);
+    return {
+      waiting: Math.max(0, safeBalance(st, sf, drops).bal),
+      unchecked: drops.filter(d => !sf.checked[d.id]).length,
+      last: deposits.sort().slice(-1)[0] || '',
+      float: st.float,
+    };
+  };
+  A.tillDeposit = (amt, note) => {
+    SAFE().log.push({
+      id: uid(),
+      k: 'deposit',
+      amt: r2(amt),
+      note: note || '',
+      at: new Date().toISOString(),
+      by: actor().n,
+    });
+  };
+  function safe(v) {
+    v.append(
+      head(
+        'Cash · ' + A.site().name,
+        'Safe log',
+        'Every dollar into and out of the safe, with who and when. Only the store manager and owner see this.',
+      ),
+    );
+    if (!MGR.includes(S().tier)) {
+      v.append(h('div', { class: 'card' }, 'Only the store manager and owner see the safe.'));
+      return;
+    }
+    const st = T(),
+      sf = SAFE(),
+      me = actor().n;
+    const drops = envelopes(st),
+      { lastCount, bal } = safeBalance(st, sf, drops);
     v.append(
       h(
         'div',
@@ -2452,6 +2828,13 @@
         ),
       );
     const href = trained(who) || trained(A.me()) || MGR.includes(tier) ? '#/till' : '#/cashtrain'; // team name or login name
+    if (isQuick() && href === '#/till')
+      return h(
+        'p',
+        { class: 'tillnext' },
+        h('b', null, 'At closing: '),
+        h('a', { href }, 'leave ' + money(st.float) + ', the rest in an envelope ›'),
+      );
     return h(
       'p',
       { class: 'tillnext' },
@@ -2544,13 +2927,15 @@
         'p',
         { class: 'small muted' },
         trained(who)
-          ? 'Count the drawer in first: it should hold ' + money(st.float) + '.'
+          ? isQuick()
+            ? 'No count-in here. At closing, leave ' + money(st.float) + ' and put the rest in an envelope.'
+            : 'Count the drawer in first: it should hold ' + money(st.float) + '.'
           : 'Take the cash training first (about 5 minutes).',
       ),
       h(
         'a',
         { class: 'btn ghost sm', href: trained(who) ? '#/till' : '#/cashtrain' },
-        trained(who) ? 'Count the drawer in' : 'Cash training',
+        trained(who) ? (isQuick() ? 'Quick close' : 'Count the drawer in') : 'Cash training',
       ),
     );
   };

@@ -230,6 +230,10 @@
   async function view(v) {
     v.append(head('Stock · ' + A.site().name, 'Buying budget', 'What sold comes back first. Then you see what is left to spend on new stock, and what that spending really does.'));
     if (!isMgr()) { v.append(h('div', { class: 'card' }, 'A manager or the owner plans the buying money.')); return; }
+    // The owner's set amount for the month (moneymap.js) leads: it is a limit, the rest of this screen is a suggestion.
+    const sm = A.stockMoney && A.stockMoney();
+    if (sm && sm.set) v.append(h('p', { class: sm.left < 0 ? 'msg warn' : 'msg' }, h('b', null, sm.left < 0 ? whole(-sm.left) + ' over your stock money this month. ' : whole(sm.left) + ' of your stock money left this month. '),
+      'The owner set ' + whole(sm.given) + '. ', h('a', { href: '#/moneymap' }, 'See it ›')));
     const set = B();
     const out = h('div', null, h('p', { class: 'small muted' }, 'Adding up what sold…')); v.append(out);
     const [sd] = await Promise.all([soldRows(+set.days || 30), slowShare()]);

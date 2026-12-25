@@ -689,6 +689,8 @@
     ownerpay:'Pay yourself on a schedule and set aside the tax first.',
     payrollsetup:'Set up payroll once: the provider, pay schedule and each person\'s pay.',
     yearend:'What to do before Dec 31 to lower this year\'s taxes, in order.',
+    moneymap:'Money in, each account, and money out by reason. Load the file your bank gives you, or let the app use its own records.',
+    myday:'What you sold today, and extra sales you logged with a receipt.',
     household:'Your own bare minimum, what you really bring home after tax, a partner\'s side, and how marriage or a child changes it.',
     socialhub:'Every social account and the website in one spot: what to post, comments to answer, and who on the team may post or answer.',
     website:'Your store page for customers: hours, address and links from Store facts. No website yet? Start a simple one here.',
