@@ -651,6 +651,7 @@
     used: 'loss',
     discount: 'sales',
     giftcard: 'giftcard',
+    personal: 'personal',
   };
 
   // Older expenses have no id: key them by what they are, so a change to one never touches another.
@@ -922,12 +923,13 @@
     const woCost = g => wo.filter(x => WO[x.why] === g).reduce((a, x) => a + (x.qty || 1) * (+x.cost || 0), 0);
     const promo = woCost('promo'),
       charity = woCost('charity'),
-      loss = woCost('loss');
+      loss = woCost('loss'),
+      personal = woCost('personal'); // stock taken home: its cost leaves purchases and is never a deduction (IRS Pub. 334)
     // Donated stock stays in cost of goods sold (it is simply not on the shelf at year end). For a one-owner LLC that
     // saves more than moving it to Schedule A: it also lowers self-employment tax, and Schedule A helps only if you
     // itemize. There is no second deduction for it. Accountant to confirm.
     const stockTyped = months.reduce((a, m) => a + m.stockExtra, 0),
-      purchases = rows.filter(r => r.how === 'cogs').reduce((a, r) => a + +r.x.amt, 0) + stockTyped - promo;
+      purchases = rows.filter(r => r.how === 'cogs').reduce((a, r) => a + +r.x.amt, 0) + stockTyped - promo - personal;
     if (site === 'all') {
       taxMemo[ys] = {};
       months.forEach(m => m.tax && (taxMemo[ys][m.k] = m.tax));

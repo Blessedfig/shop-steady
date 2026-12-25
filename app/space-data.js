@@ -163,7 +163,7 @@
     {id:'events', t:'Events and book-club room', ic:'🎤', min:150, from:['kitchen','storage','event'], hours:0,
       earn:'Brings people in at hours you choose to staff. Can rent by the hour to clubs and classes.', cost:'Chairs, a table, light. Low to medium.', check:'Change of use to assembly: ask the building inspector. About 1 person per 15 sq ft with tables and chairs.'},
     {id:'kids', t:'Kids\' reading corner', ic:'🧸', min:40, from:['sales','storage'], hours:0,
-      earn:'Parents stay longer; kids ask to come back.', cost:'A rug, low shelves, a bin. Low.', check:'Must be where the counter and parents can see it.'},
+      earn:'Gives kids something to do while parents shop. Nobody has measured what it earns in a small shop, so start small.', cost:'A rug, low shelves, a bin. Low.', check:'Must be where the counter and parents can see it.'},
     {id:'lounge', t:'Reading lounge (manga corner)', ic:'🛋️', min:60, from:['sales','event'], hours:0,
       earn:'Longer stays and a reason to choose you over online. Keep it in the counter\'s view.', cost:'Two to four seats. Low.', check:'Keep 36 in walkways around it.'},
     {id:'makers', t:'Local makers wall (consignment)', ic:'🧺', min:30, from:['sales','entry'], hours:0,

@@ -26,7 +26,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   };
   const txt = () => page.locator('main').innerText();
 
-  const d = await page.evaluate(() => { const B = window.SSBasicsData, E = window.SSEvidence, LD = window.SSLearnData, ids = ['whofor', 'myweek', 'neighbors', 'circles', 'paidfirst', 'slowmonth', 'lettinggo', 'lookback', 'howlong', 'realnumber', 'adviser', 'cooldown', 'staffmissing', 'whodoes', 'struggling'];
+  const d = await page.evaluate(() => { const B = window.SSBasicsData, E = window.SSEvidence, LD = window.SSLearnData, ids = ['whofor', 'myweek', 'neighbors', 'circles', 'paidfirst', 'slowmonth', 'lettinggo', 'lookback', 'howlong', 'realnumber', 'adviser', 'cooldown', 'staffmissing', 'whodoes', 'struggling', 'kidsbusy', 'kidsalone', 'custbroke', 'smalllosses'];
     return { counters: ids.concat('pivot').every(i => B.lessons[i].counter.every(c => c.length === 2 && c[0] && c[1])),
       extras: ids.every(i => LD['lesson:' + i] && LD['lesson:' + i].exec && LD['lesson:' + i].simple), compare: B.learnAt.compare, near: ['events', 'social'].map(v => B.learnAt[v]),
       levels: ids.map(i => E.backing('lesson:' + i, { ev: B.lessons[i].ev, ch: 'choose' })).map(x => x.level + (x.unchecked.length ? '!' : '')) }; });
@@ -36,7 +36,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(d.near.every(a => a.includes('neighbors') && a.length > 1), 'the local businesses lesson joins Events and Social posts next to their own lessons');
   ok(d.levels.every(l => !/!|none/.test(l)), 'every source is a graded record: ' + d.levels.join(' '));
 
-  for (const id of ['whofor', 'myweek', 'pivot', 'neighbors', 'circles', 'paidfirst', 'slowmonth', 'lettinggo', 'lookback', 'howlong', 'realnumber', 'adviser', 'cooldown', 'staffmissing', 'whodoes', 'struggling']) {
+  for (const id of ['whofor', 'myweek', 'pivot', 'neighbors', 'circles', 'paidfirst', 'slowmonth', 'lettinggo', 'lookback', 'howlong', 'realnumber', 'adviser', 'cooldown', 'staffmissing', 'whodoes', 'struggling', 'kidsbusy', 'kidsalone', 'custbroke', 'smalllosses']) {
     await view('owner', '#/lesson/' + id);
     ok(await page.locator('.bas-counter').isVisible(), id + ': the counter-rule shows without opening anything');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': fits a phone');
