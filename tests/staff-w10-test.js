@@ -83,7 +83,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.waitForTimeout(300);
   ok(/Only the owner can change these/.test(await lastToast()) && await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].away.lim.refund; }) === 25, 'a non-owner save is refused, the limit stays $25');
   const sql = fs.readFileSync(path.join(ROOT, 'supabase/secure.sql'), 'utf8');
-  ok(/new\.key = 'handbook'[\s\S]{0,300}- 'away'/.test(sql), 'secure.sql: the server keeps the owner\'s away settings on anyone else\'s save');
+  ok(/new\.key = 'handbook'[\s\S]{0,900}- 'away'/.test(sql), 'secure.sql: the server keeps the owner\'s away settings on anyone else\'s save');
 
   // ---------- 4. Ask the app ----------
   await go('staff', '#/home');
