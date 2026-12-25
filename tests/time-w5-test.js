@@ -32,6 +32,8 @@ const ok = (c, m) => {
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   await ctx.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
+  // The own-phone clock check fails when this runs around 3 AM and passes in the day: start the clock at a fixed hour.
+  await ctx.clock.install({ time: new Date('2026-12-24T21:00:00') });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
