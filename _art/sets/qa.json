@@ -2717,5 +2717,45 @@
    "gaze"
   ],
   "note": "Walt leans on folded forearms, one hand on top; two mugs. June one hand on counter, box under the other arm, pencil under her headband."
+ },
+ "sitcom-whofor-1": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt's two open hands, thumbs up, one per sleeve; June both hands on one plain book. Lamp, teapot, tackle box, trowel, quilt and mug all sit on the counter; no words."
+ },
+ "sitcom-myweek-1": {
+  "date": "2026-12-25",
+  "by": "Claude triple-check",
+  "passed": [
+   "hands",
+   "sheet",
+   "heights",
+   "hand_direction",
+   "depth",
+   "props",
+   "feel",
+   "no_pointing",
+   "set",
+   "blocking",
+   "continuity",
+   "no_text",
+   "gaze"
+  ],
+  "note": "Walt both hands flat, five key rings in a row; Margot pen in right hand, left hand steadying the notepad, lines only. Set C matches."
  }
 }

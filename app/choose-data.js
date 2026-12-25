@@ -71,15 +71,14 @@
     'lesson:myweek': {exec:['Hours next to money, for each business.','Grow one, hold one, pause one.','Check again in 90 days.','Judge seasonal work on the whole year.'],
       simple:[{t:'List each business you run.'},{t:'Write the hours each one took this week.'},{t:'Write what each one leaves you in a month.'},{t:'Pick one to grow and one to pause.'},{t:'If one is seasonal, use the whole year.'},{t:'Look again in 90 days.'}]}
   });
-  // One comic still each. The pictures aren't drawn yet, so the lesson shows the script card until they are.
+  // One comic still each.
   const SC = window.SSSitcomData;
   if (SC) {
-    SC.PENDING = [...(SC.PENDING || []), 'sitcom-whofor-1', 'sitcom-myweek-1'];
     Object.assign(SC.SCENES, {
       'lesson:whofor': {ep:'Something for Everybody', trope:'Trying to please everyone', scenes:[
         {at:'now', title:'Cold open', art:'sitcom-whofor-1',
-          feel:{walt:'proud: arms wide in front of a table crowded with one of everything', june:'curious: holding up a single book from the middle of the pile'},
-          say:[['walt','Now there\'s something here for everybody!', 30], ['june','Great. Where would a mystery reader look?', 70], ['walt','...Under the fishing lures.', 30]],
+          feel:{walt:'proud: arms wide over a counter crowded with one of everything', june:'curious: holding up a book from under the tackle box'},
+          say:[['walt','Now there\'s something here for everybody!', 47], ['june','Great. Where would a mystery reader look?', 78], ['walt','...Under the fishing lures.', 47]],
           numbers:{head:'One small-town store chose to carry far less.', unit:' titles',
             rows:[['good','Titles at The Painted Porch, Bastrop, Texas',1000]],
             note:'The owner\'s own count. One store\'s choice, not a target for yours.',
@@ -88,7 +87,7 @@
       'lesson:myweek': {ep:'Five Mondays', trope:'Too many jobs at once', scenes:[
         {at:'now', title:'Cold open', art:'sitcom-myweek-1',
           feel:{walt:'worn out: five sets of keys spread on the counter in front of him', margot:'calm: pen over a notepad with two columns'},
-          say:[['walt','Five businesses, Margot. Five!', 30], ['margot','Which one pays you best for an hour?', 70], ['walt','The one I never have time for.', 30]],
+          say:[['walt','Five businesses, Margot. Five!', 43], ['margot','Which one pays you best for an hour?', 75], ['walt','The one I never have time for.', 43]],
           numbers:{head:'An example: the bigger business can pay less for each hour.', unit:'$',
             rows:[['bad','$24,000 a year at 40 hours a week: about $12 an hour',12],['good','$9,000 a year at 6 hours a week: about $29 an hour',29]],
             note:'Example numbers, rounded. Put in your own under "Tell me more".',
