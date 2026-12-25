@@ -642,10 +642,8 @@
     ],
   };
 
-  // The stills aren't drawn yet, so each lesson shows its script card until they are (prompts: art/guides/prompts.json).
   const SC = window.SSSitcomData;
   if (!SC) return;
-  SC.PENDING.push('sitcom-neighbors-1', 'sitcom-circles-1');
   SC.SCENES[KEY] = {
     ep: 'The Ten-Minute Visit',
     trope: 'The reluctant guest',
@@ -656,12 +654,12 @@
         art: 'sitcom-neighbors-1',
         feel: {
           walt: 'stubborn: arms folded behind the counter',
-          augustus: 'calm: coat on, a small paper bag in one hand, already half turned to the door',
+          augustus: 'calm: scarf on, a small paper bag in one hand, already half turned to the door',
         },
         say: [
-          ['walt', "I don't do small talk, Augustus.", 30],
-          ['augustus', 'Then buy something, say thanks, and leave.', 70],
-          ['walt', "...That's networking? I've been great at it for years.", 30],
+          ['walt', "I don't do small talk, Augustus.", 70],
+          ['augustus', 'Then buy something, say thanks, and leave.', 32],
+          ['walt', "...That's networking? I've been great at it for years.", 70],
         ],
         numbers: {
           head: 'Owners who met other owners every month brought in more.',
@@ -689,9 +687,9 @@
           june: 'sympathetic: a small box of stock under one arm, eyebrows up',
         },
         say: [
-          ['walt', 'Monday I gave them three hours. Today I had ten minutes.', 30],
-          ['june', 'So who got mad?', 70],
-          ['walt', 'Everybody who got the three hours.', 30],
+          ['walt', 'Monday I gave them three hours. Today I had ten minutes.', 48],
+          ['june', 'So who got mad?', 72],
+          ['walt', 'Everybody who got the three hours.', 48],
         ],
         numbers: {
           head: 'Taking something away costs more than never giving it.',
