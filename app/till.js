@@ -232,7 +232,8 @@
       .split(' ')[0]
       .toLowerCase();
   const trained = n =>
-    !!T() && (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => first(k) === first(n) && first(n)));
+    !!T() &&
+    (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
   // Wave 3 (#22): the owner marks the team name as trained; on your own login, your team name counts too.
   const trainedNow = n =>
@@ -689,7 +690,31 @@
         'Cash drawer',
         'Count in at the start of your shift, count out at the end. One person per drawer per shift.',
       ),
-      h('p', { class: 'small' }, 'Ringing up a sale? ', h('a', { href: '#/ringup' }, 'Step by step on the register ›')),
+    );
+    // Wave 7 (zv306 #7): the owner comes here to check, not to count. The review (every count, by day) leads;
+    // counting the drawer yourself stays below. #/till/out and #/till/late still go straight to the count.
+    if (S().tier === 'owner' && !/^#\/till\/./.test(location.hash))
+      v.append(
+        h(
+          'div',
+          { class: 'card ownerreview' },
+          h('h2', null, 'Check the drawer counts'),
+          h('p', { class: 'small' }, 'Every count by day: who counted, and over or short.'),
+          h('a', { class: 'btn', href: '#/drawerlog' }, 'See all drawer counts ›'),
+          h('p', { class: 'small muted' }, 'Counting the drawer yourself? That is further down.'),
+        ),
+        weekCard(true),
+      );
+    v.append(
+      h(
+        'p',
+        { class: 'small' },
+        'Ringing up a sale? ',
+        h('a', { href: '#/ringup' }, 'Step by step on the register ›'),
+        // Wave 7 (zv312 #1): a refund starts on the register, not as a Paid out
+        ' Customer wants a refund? ',
+        h('a', { href: '#/away/refund', class: 'tillrefund' }, 'Do it on the register first ›'),
+      ),
       words(),
     );
     // Round 56 (zv259, council r119 #12): managers and owners are not asked to take the cash training.
@@ -767,7 +792,8 @@
           // upset customer about change had no way in from here.
           h(
             'details',
-            { class: 'tillclose' },
+            // Wave 7 (zv312 #2): a closer at 5:45 PM only saw the opening steps open. After 2 PM this one is open.
+            { class: 'tillclose', open: new Date().getHours() >= 14 || null },
             h('summary', null, 'Closing up right now, with no time for the training?'),
             h(
               'ol',
@@ -815,6 +841,31 @@
                 },
               },
               'I did the paper count and told the owner',
+            ),
+            // Wave 7 (zv312 #2): no time even to count (a line, a ride waiting): the drawer goes in the safe uncounted
+            h(
+              'p',
+              { class: 'small tillsafe' },
+              h('b', null, 'No time to count at all? '),
+              "Don't count it. Put the whole drawer in the safe and lock it. Then tap this, so the owner counts it tomorrow:",
+            ),
+            h(
+              'button',
+              {
+                class: 'btn ghost sm safeuncounted',
+                type: 'button',
+                onclick: e => {
+                  T();
+                  const t = S().till;
+                  t.paperCloses = t.paperCloses || [];
+                  t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
+                  if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                  A.save();
+                  e.target.disabled = true;
+                  e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
+                },
+              },
+              'The drawer is in the safe, not counted',
             ),
           ),
           h(
@@ -1276,6 +1327,17 @@
         f.addEventListener('submit', e => {
           e.preventDefault();
           const d = new FormData(f);
+          // Wave 7 (zv312 #1): a paid-out for a refund leaves the sale on the books and the item out of stock
+          if (
+            k === 'payout' &&
+            /\b(refund\w*|return\w*|money back)\b/i.test(String(d.get('note') || '')) &&
+            !confirm(
+              'Is this a refund? Do it on the register instead (Return), so the sale comes off and the item goes back in stock. A cash refund done there is counted at count-out. Log it as a paid-out anyway?',
+            )
+          ) {
+            location.hash = '#/away/refund';
+            return;
+          }
           o.events.push({
             id: uid(),
             k,
@@ -1348,6 +1410,7 @@
       let posCash = null,
         crFilled = false, // refunds box filled from Need a decision? (wave 5)
         warned = false,
+        dupWarned = -1,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
       const outCard = h(
         'div',
@@ -1478,6 +1541,19 @@
             if (sales.value.trim() === '') {
               sales.focus();
               return toast('Add the cash sales from the register first');
+            }
+            // Wave 7 (zv312 #1): the same refund in Paid out and in Cash refunds given counts twice
+            const rf = amt(refunds) || 0,
+              dup = rf > 0 && o.events.find(e => e.k === 'payout' && Math.abs(e.amt - rf) < 0.005);
+            if (dup && dupWarned !== rf) {
+              dupWarned = rf;
+              refunds.focus();
+              return toast(
+                money(rf) +
+                  ' is in Paid out' +
+                  (dup.note ? ' ("' + dup.note + '")' : '') +
+                  ' and in Cash refunds given. The same refund? Then it counts twice: clear Cash refunds given. Two different ones? Tap Finish my drawer again.',
+              );
             }
             // A typed figure that isn't the register's would make a short drawer look balanced.
             if (posCash != null && Math.abs(amt(sales) - posCash) > 0.009 && !warned) {
@@ -1648,7 +1724,12 @@
               h(
                 'li',
                 null,
-                x.who + ' · ' + A.fmtDate(x.at.slice(0, 10)) + ' ' + A.fmtTime(x.at) + ' ',
+                x.who +
+                  ' · ' +
+                  A.fmtDate(x.at.slice(0, 10)) +
+                  ' ' +
+                  A.fmtTime(x.at) +
+                  (x.uncounted ? ' · in the safe, not counted: count it out here ' : ' '),
                 // council r48: the owner clears each one once the paper is counted
                 h(
                   'button',
@@ -1866,7 +1947,9 @@
       .sort((a, b) => a.at.localeCompare(b.at))
       .slice(-1)[0];
     const since = lastCount ? lastCount.at : '';
-    const inSince = drops.filter(d => d.at > since).reduce((a, d) => a + d.amt, 0),
+    const inSince = drops
+        .filter(d => d.at > since)
+        .reduce((a, d) => a + (sf.checked[d.id] ? sf.checked[d.id].amt : d.amt), 0), // what was really in the envelope
       outSince = sf.log
         .filter(e => e.at > since && (e.k === 'deposit' || e.k === 'out'))
         .reduce((a, e) => a + e.amt, 0);
@@ -3208,25 +3291,30 @@
         ? h(
             'ul',
             { class: 'small muted missdone' },
-            done.map(d =>
-              fixesFor(d)
-                .filter(f => f.kind !== 'late')
-                .map(f =>
-                  h(
-                    'li',
-                    null,
-                    ownChip(f),
-                    S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
-                    dayName(d) +
-                      ': ' +
-                      (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
-                      ' · by ' +
-                      String(f.by).replace(/ \(sample\)$/, '') +
-                      ', ' +
-                      A.fmtTime(f.at),
-                  ),
+            done.map(d => {
+              // Wave 7 (zv306 #5): the reason stays "count pending" until someone adds a late count.
+              // It sits on the reason's own row, so a fixed day is still one line in the list.
+              const pending = !fixesFor(d).some(f => f.kind === 'late'),
+                rs = fixesFor(d).filter(f => f.kind !== 'late');
+              return rs.map((f, i) =>
+                h(
+                  'li',
+                  pending && i === rs.length - 1 ? { class: 'pending', 'data-day': d } : null,
+                  ownChip(f),
+                  S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
+                  dayName(d) +
+                    ': ' +
+                    (f.kind === 'late' ? 'late count ' + money(f.amt) + ' (' + f.why + ')' : 'reason: ' + f.why) +
+                    ' · by ' +
+                    String(f.by).replace(/ \(sample\)$/, '') +
+                    ', ' +
+                    A.fmtTime(f.at),
+                  pending && i === rs.length - 1
+                    ? [' ', h('span', { class: 'chip amber' }, 'Count pending'), ' ', remindBtn(d), missForm(d, 'late')]
+                    : '',
                 ),
-            ),
+              );
+            }),
           )
         : null,
     );
@@ -3256,13 +3344,35 @@
   A.tillMissedCounts = missedCounts;
   // Wave 5 (zv291): yesterday was listed nowhere when nobody worked. One line for each of the last 7 days: counted,
   // missing, a reason or late count, or nobody clocked in.
-  function weekCard() {
+  function weekCard(away) {
     const st = T(),
       today = A.isoDay(new Date()),
       day = t => A.isoDay(new Date(t)),
       miss = new Set(missedCounts().map(x => x.d)),
       pun = ((S().shifts || {}).punches || {})[S().site] || [],
       rows = [];
+    // Wave 7 (zv314 #4): today first, then the 7 days before it.
+    const o = openSession(),
+      nowWho = [
+        ...new Set(pun.filter(p => p.in && day(p.in) === today).map(p => String(p.who).replace(/ \(sample\)$/, ''))),
+      ],
+      outsNow = st.sessions.filter(x => x.closeAt && day(x.closeAt) === today),
+      [tk, tc, tt] = outsNow.length
+        ? ['Counted', 'calm', outsNow.length + ' shift' + (outsNow.length > 1 ? 's' : '') + ' so far']
+        : o
+          ? ['Counted in', 'calm', String(o.who).replace(/ \(sample\)$/, '') + ' has the drawer now.']
+          : nowWho.length
+            ? ['Not counted yet', '', nowWho.join(', ') + ' clocked in. Count it in or out on Cash drawer.']
+            : ['Nobody clocked in yet', '', 'No drawer needed until someone works.'];
+    rows.push(
+      h(
+        'li',
+        { class: 'todayrow', 'data-day': today },
+        h('b', null, 'Today '),
+        h('span', { class: 'chip ' + tc }, tk),
+        h('span', { class: 'small' }, ' ' + tt),
+      ),
+    );
     for (let i = 1; i <= 7; i++) {
       const d = A.addDays(today, -i),
         outs = st.sessions.filter(x => x.closeAt && day(x.closeAt) === d),
@@ -3282,9 +3392,14 @@
           .filter(Boolean)
           .join(', ');
       } else if (why.length) {
-        [k, c, t] = ['Reason given', 'calm', why[why.length - 1].why];
+        // Wave 7 (zv306 #5, zv314 #6): a reason is not a count. It stays "count pending", off the Today list.
+        [k, c, t] = ['Reason given, count pending', 'amber', why[why.length - 1].why];
       } else if (miss.has(d)) {
-        [k, c, t] = ['Missing', 'amber', who.join(', ') + ' worked, nobody counted. Fix it above.'];
+        [k, c, t] = [
+          'Missing',
+          'amber',
+          who.join(', ') + ' worked, nobody counted. ' + (away ? 'Fix it on Drawer counts.' : 'Fix it above.'),
+        ];
       } else if (who.length) {
         [k, c, t] = ['No count', '', who.join(', ') + ' worked.'];
       } else {
@@ -3297,10 +3412,47 @@
           h('b', null, dayName(d) + ' '),
           h('span', { class: 'chip ' + c }, k),
           h('span', { class: 'small' }, ' ' + t),
+          why.length && !outs.length && !late.length ? remindBtn(d) : null,
         ),
       );
     }
-    return h('div', { class: 'card drawerweek' }, h('h2', null, 'Last 7 days'), h('ul', { class: 'list small' }, rows));
+    return h(
+      'div',
+      { class: 'card drawerweek' },
+      h('h2', null, 'Today and the last 7 days'),
+      h('ul', { class: 'list small' }, rows),
+    );
+  }
+  // Wave 7 (zv314 #6): "Remind me to count it" on a reason-only day. The reminder sits on this person's Cash drawer
+  // card under More on Today (never on the Needs you list) until a late count is added.
+  const reminders = () => {
+    const st = T(),
+      me = actor().n;
+    return Object.keys(st.countLater || {})
+      .filter(d => (st.countLater[d] || []).includes(me) && !fixesFor(d).some(f => f.kind === 'late'))
+      .sort();
+  };
+  function remindBtn(d) {
+    const st = T(),
+      me = actor().n,
+      on = ((st.countLater || {})[d] || []).includes(me);
+    return on
+      ? h('span', { class: 'chip grey remindon' }, 'Reminder set')
+      : h(
+          'button',
+          {
+            class: 'linkbtn small remindbtn',
+            type: 'button',
+            onclick: () => {
+              st.countLater = st.countLater || {};
+              st.countLater[d] = (st.countLater[d] || []).concat([me]);
+              A.save();
+              toast('Reminder set. It shows on the Cash drawer card under More on Today until a late count is added.');
+              A.route();
+            },
+          },
+          'Remind me to count it',
+        );
   }
   // Wave 3 (zv274): someone clocked out with the drawer still counted in (or it was counted in on an earlier day).
   // First on Today, for everyone, until someone counts it out.
@@ -3381,6 +3533,14 @@
         { class: 'card' },
         h('h2', null, 'Cash drawer'),
         h('p', null, o ? o.who + ' has the drawer since ' + A.fmtTime(o.inAt) + '.' : 'No drawer open.'),
+        reminders().map(d =>
+          h(
+            'p',
+            { class: 'small remindline' },
+            '⏰ Count ' + dayName(d) + ' (a reason was given, the count is pending). ',
+            h('a', { href: '#/drawerlog' }, 'Add a late count ›'),
+          ),
+        ),
         bad.length
           ? h(
               'p',

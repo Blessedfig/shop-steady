@@ -20,7 +20,18 @@
     'https://www.ftc.gov/advice-guidance/competition-guidance/guide-antitrust-laws/dealings-competitors/price-fixing';
   const KEY = 'lesson:neighbors';
 
-  const lesson = {
+  // Files a lesson under its id, with its source list and "The research behind it" built from `ev`.
+  const STRENGTH = { strong: 'strong evidence', some: 'some evidence' };
+  function add(lesson) {
+    lesson.sources = lesson.ev.map(e => e[2]);
+    lesson.deep.push({
+      t: 'The research behind it',
+      list: lesson.ev.map(([finding, who, , strength]) => `${finding} (${who}; ${STRENGTH[strength]})`),
+    });
+    B.lessons[lesson.id] = lesson;
+  }
+
+  add({
     id: 'neighbors',
     ch: 'store',
     ic: '🤝',
@@ -193,6 +204,7 @@
       ['Store calendar', '#/calendar'],
       ['Events', '#/events'],
       ['Teach your store', '#/teach'],
+      ['The hard side of a small town', '#/lesson/circles'],
     ],
     unsure: [
       'We found no study that says which store customs are fixed and which belong to one town. The split above is our reading of studies on whole societies and whole states.',
@@ -201,14 +213,7 @@
       'One visit a week, five owners and two weeks are our rules of thumb, not research.',
     ],
     mentor: { lead: 'augustus', say: 'I never once regretted being the first to say hello.', add: null },
-  };
-  lesson.sources = lesson.ev.map(e => e[2]);
-  const STRENGTH = { strong: 'strong evidence', some: 'some evidence' };
-  lesson.deep.push({
-    t: 'The research behind it',
-    list: lesson.ev.map(([finding, who, , strength]) => `${finding} (${who}; ${STRENGTH[strength]})`),
   });
-  B.lessons.neighbors = lesson;
   B.learnAt = B.learnAt || {};
   ['events', 'social'].forEach(view => {
     B.learnAt[view] = [...(B.learnAt[view] || []), 'neighbors'];
@@ -235,10 +240,292 @@
     ],
   };
 
-  // The still isn't drawn yet, so the lesson shows the script card until it is (prompt: art/guides/prompts.json).
+  // "The hard side of a small town" (Christian, Dec 25 2026: the first version underplayed it). Behavior, never types of
+  // people: no real person, shop or group, and nothing that could identify one. What owners report is kept apart from
+  // what research shows.
+  const NEWCOMERS = 'https://phys.org/news/2023-02-small-rural-communities-shun-newcomers.pdf';
+  const GOSSIP =
+    'https://www.uwlax.edu/globalassets/offices-services/urc/jur-online/archived/2016/pride.connor.cst.pdf';
+  const STATUS =
+    'https://www.marketingcenter.de/sites/mcm/files/downloads/research/lmm/literature/wagner_et._al_2009_jm_does_customer_demotation_jeopardize_loyalty.pdf';
+  const BADSTICKS =
+    'https://www.chicagobooth.edu/media-relations-and-communications/press-releases/the-moral-tipping-point-why-its-hard-to-shake-a-bad-impression';
+  const NEUTRAL =
+    'https://www.kellogg.northwestern.edu/faculty/research/detail/2022/when-and-why-staying-out-of-it-backfires-in';
+  const ONEVOICE = 'https://www.apa.org/news/press/releases/2006/05/popular-opinion';
+  const TRAITS = 'https://sciencedaily.com/releases/1998/03/980319071139.htm';
+  const RUMOR = 'https://time.com/archive/6932819/qa-how-to-combat-gossip/';
+  const KIN = 'https://link.springer.com/content/pdf/10.1007/s11199-023-01352-2.pdf';
+  const PEWSOCIAL =
+    'https://www.pewresearch.org/wp-content/uploads/sites/20/2025/11/PI_2025.11.20_Social-Media-Use_REPORT.pdf';
+  const DISCORD = 'https://www.emarketer.com/content/discord-s-us-audience-skews-heavily-male';
+  const TALK = 'https://www.sciencedaily.com/releases/2019/05/190503100814.htm';
+  const STOCK =
+    'https://experts.umn.edu/en/publications/small-town-consumers-disconfirmation-of-expectations-and-satisfac/';
+
+  add({
+    id: 'circles',
+    ch: 'store',
+    ic: '🌪️',
+    t: 'The hard side of a small town: circles, rumors and your time',
+    min: 6,
+    who: 'manager',
+    checked: '2026-12-25',
+    gem: "Be warm, brief and the same with everyone, and never let the store depend on one group's approval.",
+    now: 'A small town can be friendly to your face while a rival circle steers people away from your store. It can cost you real sales, and nobody will announce it.',
+    tip: 'Decide today how many minutes you can chat on your worst day. That is your limit for everyone.',
+    short: [
+      'New owners get sized up. The early rush of attention is partly a test of your limits, your temper and whose side you will take. What you do in those months is what people expect later.',
+      'Set limits on day one. Taking time away makes people angrier than never giving it. In one study, customers who lost a special status ended up less loyal than customers who never had it.',
+      'You win the long game with a store that works. Stay out of feuds, keep good stock and good service, and let thousands of ordinary, civil visits speak for you.',
+    ],
+    steps: [
+      'Pick a chat length you can keep on your worst day. Five minutes of real attention is plenty. Everyone who works here uses the same limit.',
+      'Say it warmly at the start: "I\'ve got five minutes before I get back to these boxes. How are you?"',
+      'Pick one sentence for feuds and say the same words to both sides: "I like you both, and I don\'t carry stories."',
+      "Get to know people in at least three circles that don't overlap, so no single one can shut you out.",
+      'Upset someone? Put it right the same week, in private, before it becomes a story.',
+      'Think a rumor is hurting you? Compare your sales with the same weeks last year before you act.',
+    ],
+    firm: 'Never spread a story about anyone, at the counter or online, and never turn people against another shop.',
+    counter: [
+      [
+        'You have already been giving some people hours.',
+        "Change it once, for everyone. Say why, offer something fixed like a monthly coffee hour, and don't slide back.",
+      ],
+      [
+        'A person who sends you lots of business wants more time.',
+        'Set a time for it, like coffee before you open. Keep the counter limit the same for all.',
+      ],
+      [
+        'Someone seems lonely or in trouble, not just chatty.',
+        'Give them the time, or help them reach someone who can help. The limit is for small talk.',
+      ],
+      [
+        'A false claim could do real harm, like "that place isn\'t clean."',
+        'Answer fast and once, with proof, best of all from someone neutral. Never name who said it.',
+      ],
+      [
+        'You really were in the wrong.',
+        'Apologize once, in private, and keep it short. Then act better, and let time do the rest.',
+      ],
+    ],
+    roles: {
+      staff:
+        "Same warm hello and same time limit for everyone. Don't repeat what one customer says about another person or shop.",
+      lead: 'Step in when someone is stuck in a long chat: "Can I borrow you for a minute?"',
+      manager:
+        'Keep the same limit the owner keeps. If you give an hour and the owner gives five minutes, people will compare you.',
+      owner: 'You set the limit and the tone. If you gossip, your staff will too.',
+    },
+    pro: 'If people are working together to spread false claims about your store, talk to a lawyer before you say anything about it. Laws differ by state, and it is hard to prove. Keep dated notes. People are free to shop somewhere else.',
+    deep: [
+      {
+        t: 'The first months: being sized up',
+        p: [
+          'A researcher interviewed 89 people in two small Australian towns. Some newcomers were worn down by complaints, rumors and people who questioned every plan. One new catering business got fake bookings, reports to the council and rumors about its hygiene. It survived by finding customers outside the town.',
+          'Bad impressions stick. People need more proof that someone has improved than that someone has gotten worse. So start steady:',
+        ],
+        list: [
+          "Enjoy the attention, and don't count on it lasting. Plan your money for the drop after the opening rush.",
+          'Hold off on big promises, instant best friends and private stories.',
+          'When someone pokes to see how you react, "I\'ll think about that" is a complete answer.',
+        ],
+      },
+      {
+        t: 'How circles work',
+        p: [
+          'Any group can do this: a club, a family, a team, a table of regulars. Judge what people do, not what kind of person you think they are.',
+        ],
+        list: [
+          "A smile doesn't tell you where you stand. Watch what people do over a few months.",
+          'Standing matters. People want to be known for the event they ran or the help they gave. Embarrass someone in public, or step on their event, and it can cost you more than a business mistake.',
+          'Give credit out loud. Thank the person who ran the event by name.',
+          'Punishment is quiet. People just stop coming in.',
+          "Stay off the sore spots: marriages, parenting, who wasn't invited and why someone left a group.",
+          "Loud isn't the same as many. One person repeating an opinion can make it seem almost as common as if several people held it. Plenty of people stay out of all this and just want a good store.",
+        ],
+      },
+      {
+        t: 'Who carries the news in your town',
+        p: [
+          'A few people in every town keep everyone connected, through family, church, clubs, school or Facebook. Your name travels through them. Find out who they are in yours.',
+          'It is often women who do this work. In a Dutch survey of parents, 70% of mothers did all four family-tie jobs it asked about, against 5% of fathers. In the U.S., 60% of women use Facebook every day, against 44% of men. Doing the connecting is not the same as tearing people down: when researchers recorded everyday talk, women and men passed on negative gossip about equally.',
+          'So plan for two groups:',
+        ],
+        list: [
+          'The connectors: give them something true and easy to repeat, like a new event or a kind thing another shop did.',
+          'The people who stay out of it: they may never see your posts. Reach them with a good sign, posters, a game night, or texts and a Discord group they choose to join. Discord leans male in the U.S., about 48 million men to 33 million women.',
+          "Couples who share one account: don't mention an order or a gift in a message there. It could spoil a surprise.",
+        ],
+      },
+      {
+        t: 'Staying neutral without looking sneaky',
+        p: [
+          'Neutral works when it is a rule people can see. In studies about public arguments, people who stayed out of it were trusted less when it looked like a strategy. So say your rule out loud, and treat both sides the same: one poster each, two weeks each.',
+          'Going silent and avoiding everyone is not neutral. When a rumor starts, nobody will know you well enough to speak up.',
+          'Listeners also tend to pin what you say about others on you. Call someone dishonest, and a little of it sticks to you.',
+        ],
+      },
+      {
+        t: 'If a circle turns on you',
+        list: [
+          "Check that it is real. A slow January isn't a boycott.",
+          'Own your part, if there is one.',
+          'Talk to one calm person, face to face: "I heard I may have upset some people. I\'d like to put it right if I can." Don\'t ask who said what.',
+          'Correct a false fact once, with proof. If it is only an opinion about you, let it go.',
+          "Don't fight back in public. No names, no screenshots, no asking friends to pick a side.",
+          'Bring in people from outside the circle: nearby towns, visitors, schools, online orders.',
+          'Be just as polite to the people who are cold to you, every single time.',
+        ],
+      },
+      {
+        t: 'Words you can use',
+        list: [
+          'A visitor settles in to talk: "I love hearing this, but I have to get back to work. Can I find you something first?"',
+          'You used to have more time: "I did, and I miss it. I\'m keeping it short with everyone now so the store gets done."',
+          'Someone runs down another shop: "They\'ve always been good to me. How\'s your week been?"',
+          'Whose side are you on? "Nobody\'s. I like you both."',
+          'Someone tells you who is talking about you: "Thanks for looking out for me. I\'ll leave it there."',
+        ],
+      },
+      {
+        t: 'The long game',
+        p: [
+          'There will be a new story next month. A store that is open, stocked and pleasant outlasts it. In a survey of three small Midwestern towns, selection and having things in stock were where local stores fell furthest short, so that is where you can win people no matter who is talking.',
+          'Goodwill still counts. In 30 small Iowa towns, serving the town and being supported back was the best sign of a successful store. Earn it from many people, and keep enough cash to ride out a bad season.',
+        ],
+      },
+      {
+        t: 'What owners say, and what research shows',
+        p: [
+          'In a small study, 10 of 12 people from rural Wisconsin towns said gossip can ruin a reputation whether or not it is true, and 8 said it can hurt a business. They also said gossip brings in customers and gets sick neighbors help.',
+          'We found no study that measured what a quiet boycott costs a small-town store. Take the risk seriously, and check your own numbers before you blame it.',
+        ],
+      },
+    ],
+    ev: [
+      [
+        'Interviews with 89 people in two small Queensland towns found some newcomers and their businesses undermined with rumors, complaints and fake bookings.',
+        'Saleena Ham, 2023',
+        NEWCOMERS,
+        'some',
+      ],
+      [
+        'Customers who lost a special status ended up less loyal than customers who never had it.',
+        'Wagner and others, Journal of Marketing, 2009',
+        STATUS,
+        'some',
+      ],
+      [
+        'In a Dutch survey of 5,476 parents, 69.8% of mothers in mother-father homes did all four family-tie jobs, against 4.8% of fathers.',
+        'Sex Roles, 2023',
+        KIN,
+        'some',
+      ],
+      [
+        '60% of U.S. women and 44% of men use Facebook every day. In rural areas it is 57% of adults.',
+        'Pew Research Center, 2025',
+        PEWSOCIAL,
+        'some',
+      ],
+      [
+        'Discord had about 48.0 million men and 33.1 million women in the U.S. in September 2026.',
+        'eMarketer, citing Comscore',
+        DISCORD,
+        'some',
+      ],
+      [
+        'In recordings of 467 people, women did more neutral gossip than men, and there was no difference in negative gossip.',
+        'ScienceDaily research summary, 2019',
+        TALK,
+        'some',
+      ],
+      [
+        'People need more evidence to believe someone has improved than to believe they have gotten worse.',
+        "Klein & O'Brien, Social Cognition, 2016 (Chicago Booth summary)",
+        BADSTICKS,
+        'some',
+      ],
+      [
+        'People who stayed out of a public argument were trusted less when it looked like a strategy.',
+        'Kellogg School research summary, 2022',
+        NEUTRAL,
+        'some',
+      ],
+      [
+        'One person repeating an opinion can make it seem almost as common as if several people held it.',
+        'American Psychological Association release on a set of experiments',
+        ONEVOICE,
+        'some',
+      ],
+      [
+        'Listeners tend to pin the traits you describe in others on you.',
+        'Skowronski, Carlston, Mae & Crawford, 1998 (summary)',
+        TRAITS,
+        'some',
+      ],
+      [
+        'To fight a rumor, answer quickly with solid evidence, ideally from a trusted neutral person. "No comment" feeds it.',
+        'Rumor researcher Nicholas DiFonzo, interview in TIME',
+        RUMOR,
+        'some',
+      ],
+      [
+        'In three small Midwestern towns, local stores fell furthest short of what shoppers expected on selection and stock.',
+        'University of Minnesota publication page',
+        STOCK,
+        'some',
+      ],
+      [
+        'Of 12 people from rural Wisconsin towns, 10 said gossip can ruin a reputation whether or not it is true.',
+        'Pride, UW-La Crosse student study, 2016',
+        GOSSIP,
+        'some',
+      ],
+      [
+        'Across 30 small Iowa towns, serving the town and being supported back was the strongest sign of success.',
+        'Kilkenny, Nalbarte & Besser, 1999',
+        IOWA,
+        'some',
+      ],
+    ],
+    links: [
+      ['Other local businesses, and how your town works', '#/lesson/neighbors'],
+      ['Talkers and shoppers', '#/lesson/talkers'],
+    ],
+    unsure: [
+      'The study of lost status was about loyalty programs, not chats at a counter. The Australian towns and the 12 interviews are small samples from particular places.',
+      'We found no study that compares who runs the social ties in one U.S. region with another, or that shows those ties making or breaking a small store.',
+      'Five minutes, three circles and "the same week" are our rules of thumb, not research.',
+    ],
+    mentor: { lead: 'roscoe', say: 'Never win a feud with a town. You still have to buy groceries there.', add: null },
+  });
+  ['customers', 'social'].forEach(view => {
+    B.learnAt[view] = [...(B.learnAt[view] || []), 'circles'];
+  });
+  window.SSShiftLearn['lesson:circles'] = {
+    exec: [
+      'Same warm hello, same short time, for everyone.',
+      "Don't carry stories or take sides.",
+      'Know people in at least three circles.',
+      'Check your sales before you blame a rumor.',
+      'Good stock and service outlast gossip.',
+    ],
+    simple: [
+      { t: 'Pick how long you can chat. Five minutes is fine.' },
+      { t: 'Use the same time for every person.' },
+      { t: 'Do not repeat stories about people.' },
+      { t: 'Do not take sides.' },
+      { t: 'If you upset someone, say sorry soon and in private.' },
+      { t: 'If you hear a rumor, look at your sales before you act.' },
+    ],
+  };
+
+  // The stills aren't drawn yet, so each lesson shows its script card until they are (prompts: art/guides/prompts.json).
   const SC = window.SSSitcomData;
   if (!SC) return;
-  SC.PENDING.push('sitcom-neighbors-1');
+  SC.PENDING.push('sitcom-neighbors-1', 'sitcom-circles-1');
   SC.SCENES[KEY] = {
     ep: 'The Ten-Minute Visit',
     trope: 'The reluctant guest',
@@ -266,6 +553,36 @@
         learn:
           "Augustus's rule: one short visit a week where you buy something, because owners send customers to people they know.",
         step: 2,
+      },
+    ],
+  };
+  SC.SCENES['lesson:circles'] = {
+    ep: 'Three Hours on Monday',
+    trope: 'The favor that became a rule',
+    scenes: [
+      {
+        at: 'now',
+        title: 'Cold open',
+        art: 'sitcom-circles-1',
+        feel: {
+          walt: 'worn out: leaning on the counter beside two empty mugs',
+          june: 'sympathetic: a small box of stock under one arm, eyebrows up',
+        },
+        say: [
+          ['walt', 'Monday I gave them three hours. Today I had ten minutes.', 30],
+          ['june', 'So who got mad?', 70],
+          ['walt', 'Everybody who got the three hours.', 30],
+        ],
+        numbers: {
+          head: 'Taking something away costs more than never giving it.',
+          unit: '%',
+          rows: [['bad', 'Drop in spending by department store customers who lost a special status', 18]],
+          note: 'About 18%, from a loyalty program study. A chat at the counter is different, so take the direction, not the size.',
+          src: [['Wagner and others, 2009', STATUS]],
+        },
+        learn:
+          "June's rule: give everyone the same few minutes from the first day, because time you take back feels like a snub.",
+        step: 1,
       },
     ],
   };

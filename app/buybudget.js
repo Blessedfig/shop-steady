@@ -29,9 +29,10 @@
     let sales = 0, cogsAll = 0, cogsNew = 0, usedSold = 0, full = 0, est = 0;
     const lines = [];
     (input.sold || []).forEach(s => {
-      const qty = Math.max(0, +s.qty || 0); if (!qty) return;
+      const qty = Math.max(0, +s.qty || 0);
+      if (!qty && !(s.idle && (targetFor(s.title) || {}).keep > 0)) return; // idle: on the keep list, no sale lately (restock.js)
       const net = +s.net || 0, min = isGame(s) ? m.game : m.book;
-      const costKnown = +s.cost > 0, cost = costKnown ? +s.cost : r2((net / qty) * (1 - min));
+      const costKnown = +s.cost > 0, cost = costKnown ? +s.cost : r2((qty ? net / qty : +s.price || 0) * (1 - min));
       sales += net; cogsAll += cost * qty;
       if (isUsed(s)) { usedSold += qty; return; }
       cogsNew += cost * qty; if (!costKnown) est++;
@@ -473,5 +474,8 @@
     views: { buybudget: { t: 'Buying budget', ic: '🧮', render: view } } });
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && t.modules.includes('reinvest') && !t.modules.includes('buybudget')) t.modules.push('buybudget'); });
   if (A.addScreenTips) A.addScreenTips({ buybudget: 'Top: this month\'s buying money from real sales. Restock what sold comes first; the rest is free for new stock. Move the sliders to see break-even and cash.' });
-  W.SSBuyBudget = Object.assign({}, PURE, { soldRows });
+  // The month's money rules as set on this screen, and the already-ordered checks, for the one-list Restock screen (restock.js)
+  const money30 = () => { const b = B(); return { margins: rules(), cashRoom: cashRoom(), growPct: +b.grow, salesAdj: +b.adj, holdPct: +b.hold, committed: committedNow().total,
+    debtPay: b.debtEvery === 'week' ? Math.round(+b.debtPay * 52 / 12) : +b.debtPay }; };
+  W.SSBuyBudget = Object.assign({}, PURE, { soldRows, money30, targetFor, guard, queuedFor });
 })();

@@ -24,10 +24,12 @@
 --   book-intake.sql  old and rare books: private photo storage and the owner's knowledge file (Dec 9)
 --   duties.sql    owner duties and the owner's own to-dos: owner only (Dec 9)
 --   till-cash.sql the cash Shopify POS took during a drawer shift, one total, for the count-out (Dec 9)
+--   custom-sales.sql hand-typed register sales of the last days, to ask about the ones with no order (Dec 24)
 --   buybudget.sql what sold in the last N days with cost and what's left, for the Buying budget (Dec 10)
 --   booklookup.sql fast book lookup cache + customer pay links for special orders (Dec 11)
 --   okay.sql      "Waiting for your OK": Claude's nightly drafts, action log, undo, monthly AI cap (Dec 20)
 --   household.sql the owner's own money area, owner only (Dec 20)
+--   team-voice.sql  what staff say to the store and the answers, in a private table (Dec 24)
 begin;
 
 -- ######################################################################
@@ -4612,7 +4614,7 @@ declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); d date := (now()
         lim int; used int;
 begin
   if not public.is_desk_member() then raise exception 'not-member'; end if;
-  lim := case p_kind when 'note-polish' then 60 when 'doc-import' then 40 when 'shelf' then 250 else 20 end; -- shelf: one photo per shelf, a whole store is a few hundred
+  lim := case p_kind when 'note-polish' then 60 when 'doc-import' then 40 when 'order-listen' then 100 when 'shelf' then 250 else 20 end; -- shelf: one photo per shelf, a whole store is a few hundred
   if public.my_role() = 'owner' then lim := lim * 2; end if;
   select n into used from public.ai_usage where email = me and day = d and kind = p_kind;
   if coalesce(used, 0) >= lim then return jsonb_build_object('ok', false, 'limit', lim, 'used', coalesce(used, 0)); end if;
@@ -5274,7 +5276,7 @@ create table if not exists public.setup_applied (
 );
 alter table public.setup_applied enable row level security;
 revoke all on public.setup_applied from anon, authenticated;
-insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-09', now())
+insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-24', now())
   on conflict (id) do update set db_version = excluded.db_version, applied_at = excluded.applied_at;
 
 -- Owner only. Says yes/no for each step; never returns a token, key or address book entry.
@@ -5309,7 +5311,10 @@ grant execute on function public.setup_status() to authenticated;
 -- Phone alerts that arrive with the app closed (Web Push), Dec 6 2026. Running it again is safe.
 --   push_subs : one row per device a person turned alerts on for. Each person sees and changes only their own rows.
 --               kinds = which alerts that device wants: pickup (a special order is on the hold shelf),
---               reports (a checklist step reported not done), team (a new team post).
+--               reports (a checklist step reported not done), team (a new team post), ownerq (someone needs the
+--               owner), orders (each morning: customer orders in trouble).
+--   orders_morning_tick : the morning timer. It asks the push-send function to look at every customer order, so a
+--               paid order nobody placed reaches a phone even on a day nobody opens the app (Dec 24).
 --   push_keys : the store's Web Push key pair. Made by the push-send function the first time it runs, so nobody
 --               has to paste a key. No one signed in can read it; only the server (service role) can.
 
@@ -5319,12 +5324,16 @@ create table if not exists public.push_subs (
   endpoint   text not null unique check (endpoint ~ '^https://' and length(endpoint) <= 1000),
   p256dh     text not null check (length(p256dh) <= 200),
   auth       text not null check (length(auth) <= 100),
-  kinds      text[] not null default array['pickup','reports','team']::text[]
-             check (kinds <@ array['pickup','reports','team']::text[]),
+  kinds      text[] not null default array['pickup','reports','team']::text[],
   device     text check (length(device) <= 80),
   created_at timestamptz not null default now(),
   last_ok    timestamptz
 );
+-- Named, so a new kind can be added to a table that already exists. (ownerq was missing here: a manager turning on
+-- phone alerts with every box ticked was refused.)
+alter table public.push_subs drop constraint if exists push_subs_kinds_check;
+alter table public.push_subs add constraint push_subs_kinds_check
+  check (kinds <@ array['pickup','reports','team','ownerq','orders']::text[]);
 alter table public.push_subs enable row level security;
 revoke all on public.push_subs from anon;
 grant select, insert, update, delete on public.push_subs to authenticated;
@@ -5343,6 +5352,27 @@ alter table public.push_keys enable row level security;
 revoke all on public.push_keys from anon, authenticated;
 grant select, insert on public.push_keys to service_role;
 grant select, update, delete on public.push_subs to service_role;
+
+-- 8:05 AM Central in winter, 9:05 in summer. Uses the same key as the Shopify timer; without a Shopify connection it
+-- does nothing, and the app's own alerts still work.
+create or replace function public.orders_morning_tick() returns void
+language plpgsql security definer set search_path = public as $$
+declare k text;
+begin
+  select cron_key into k from public.shopify_conn where id = 1;
+  if k is null or public.fn_url('') is null then return; end if;
+  perform net.http_post(
+    url := public.fn_url('push-send'),
+    headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
+    body := '{"action":"orders"}'::jsonb, timeout_milliseconds := 60000);
+end $$;
+revoke all on function public.orders_morning_tick() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'orders-morning';
+    perform cron.schedule('orders-morning', '5 14 * * *', 'select public.orders_morning_tick()');
+  end if;
+end $$;
 
 
 -- ######################################################################
@@ -6057,6 +6087,28 @@ revoke all on function public.till_cash(timestamptz, timestamptz) from public, a
 grant execute on function public.till_cash(timestamptz, timestamptz) to authenticated;
 
 -- ######################################################################
+-- custom-sales.sql
+-- ######################################################################
+-- "Was this an order?" (Dec 24 2026, app/sale-ask.js): register sales typed in by hand in the last days, so the app can
+-- ask about the ones that match no customer order. Whoever rang it up is the one who remembers, so every signed-in
+-- member may see these few lines (they are on the paper receipt too); all other sales stay manager and owner only.
+-- No new timer and no call from the register: the lines come from the Shopify sync that already runs.
+create or replace function public.custom_sales(p_days int default 14)
+returns table (order_id text, receipt text, at timestamptz, day date, title text, net numeric, qty int, customer text,
+  total numeric, only_custom boolean)
+language sql stable security definer set search_path = public as $$
+  select l.order_id::text, l.order_name, l.at, l.day, l.title, l.net, l.qty, o.customer, o.total,
+    not exists (select 1 from public.shopify_order_lines x where x.order_id = l.order_id and x.variant_id is not null and x.qty > 0)
+  from public.shopify_order_lines l left join public.shopify_orders o on o.order_id = l.order_id
+  where public.my_role() is not null
+    and l.variant_id is null and not l.cancelled and l.qty > 0 and l.net > 0 and coalesce(l.source, '') = 'pos'
+    and l.day >= current_date - least(greatest(coalesce(p_days, 14), 1), 31)
+  order by l.at desc limit 500;
+$$;
+revoke all on function public.custom_sales(int) from public, anon;
+grant execute on function public.custom_sales(int) to authenticated;
+
+-- ######################################################################
 -- buybudget.sql
 -- ######################################################################
 -- Buying budget (Dec 10 2026): what sold at the register in the last N days, per item, with its cost and what is left,
@@ -6139,6 +6191,10 @@ grant select on public.pay_links to authenticated;
 --             and aren't on order. OK puts the lines on that vendor's draft order (the same as Add to order by hand).
 --   receipts  (Claude Haiku, every night, inside the cap) receipt and order-confirmation emails the mailbox kept turn
 --             into expense drafts. OK puts the expense in Expenses (the app does that, like Connect your AI's Accept).
+--   replies   (plain rules first, Claude only when no rule fits, inside the cap) a supplier's email that asks for
+--             something becomes a ready answer. OK opens it in the person's own email. Nothing here sends it.
+--   ads       (free, once a week) one title worth telling people about, with the words and how many extra copies an
+--             ad would have to sell to pay for itself. OK makes it a social post draft. Nothing here spends money.
 --   Shopify data flags come from the product fixer that already runs every hour (product-fix.sql). The OK list shows
 --   its surest fixes and sends OK/No through approve_fixes / dismiss_fixes, so there is one list of fixes, not two.
 --   Suggestions from someone's own AI (ai-connect.sql) are counted and linked, not copied.
@@ -6160,7 +6216,7 @@ grant select on public.pay_links to authenticated;
 create table if not exists public.ok_settings (
   id         int primary key default 1 check (id = 1),
   cap_usd    numeric(8,2) not null default 15 check (cap_usd between 0 and 500),
-  jobs       jsonb not null default '{"arrivals":true,"reorder":true,"receipts":true}'::jsonb,
+  jobs       jsonb not null default '{"arrivals":true,"reorder":true,"receipts":true,"replies":true,"ads":true}'::jsonb,
   updated_at timestamptz not null default now(),
   updated_by text
 );
@@ -6175,7 +6231,7 @@ revoke all on public.ok_settings from anon, authenticated;
 create table if not exists public.ok_items (
   id          bigint generated always as identity primary key,
   site        text not null default 'main' check (site ~ '^[a-z0-9_-]{1,30}$'),
-  job         text not null check (job in ('arrivals','reorder','receipts')),
+  job         text not null check (job in ('arrivals','reorder','receipts','replies','ads')),
   ref         text not null unique check (length(ref) <= 120),     -- one item per thing found, so a rerun never repeats it
   title       text not null check (length(title) <= 200),
   detail      text check (length(detail) <= 1500),
@@ -6190,6 +6246,9 @@ create table if not exists public.ok_items (
   decided_at  timestamptz,
   result      jsonb                                                -- what OK did, for undo
 );
+-- a list made before email replies and ads (Dec 24 2026) only allowed the first three kinds
+alter table public.ok_items drop constraint if exists ok_items_job_check;
+alter table public.ok_items add constraint ok_items_job_check check (job in ('arrivals','reorder','receipts','replies','ads'));
 create index if not exists ok_items_waiting on public.ok_items (status, made_at desc);
 alter table public.ok_items enable row level security;
 revoke all on public.ok_items from anon, authenticated;
@@ -6256,7 +6315,7 @@ begin
   select jobs into j from public.ok_settings where id = 1;
   if jsonb_typeof(p -> 'jobs') = 'object' then
     select j || coalesce(jsonb_object_agg(k, to_jsonb((p -> 'jobs' ->> k)::boolean)), '{}'::jsonb) into j
-    from jsonb_object_keys(p -> 'jobs') k where k in ('arrivals','reorder','receipts');
+    from jsonb_object_keys(p -> 'jobs') k where k in ('arrivals','reorder','receipts','replies','ads');
   end if;
   update public.ok_settings set cap_usd = coalesce((p ->> 'cap')::numeric, cap_usd), jobs = j,
     updated_at = now(), updated_by = public.ok_me() where id = 1;
@@ -6280,7 +6339,7 @@ create or replace function public.ok_item_add(p jsonb) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare i bigint; r text := public.ai_clean(p ->> 'ref', 120);
 begin
-  if r is null or coalesce(p ->> 'job', '') not in ('arrivals','reorder','receipts') then raise exception 'bad-item'; end if;
+  if r is null or coalesce(p ->> 'job', '') not in ('arrivals','reorder','receipts','replies','ads') then raise exception 'bad-item'; end if;
   insert into public.ok_items (site, job, ref, title, detail, why, sources, confidence, payload, min_rank)
   values (coalesce(nullif(lower(p ->> 'site'), ''), 'main'), p ->> 'job', r,
           coalesce(public.ai_clean(p ->> 'title', 200), '(no title)'), left(nullif(trim(p ->> 'detail'), ''), 1500), public.ai_clean(p ->> 'why', 400),
@@ -6366,16 +6425,45 @@ begin
   return n;
 end $$;
 
+-- Weekly: one title worth an ad. Plain SQL, no AI. On the shelf now (4+), sold 2 or more in 90 days so people do want
+-- it, leaves at least 40% after its cost, enough copies that a $20 ad could pay for itself, not suggested in 8 weeks.
+create or replace function public.ok_job_ads() returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; need int;
+begin
+  if exists (select 1 from public.ok_items where job = 'ads' and (status = 'waiting' or made_at > now() - interval '6 days')) then return 0; end if;
+  select * into r from (
+    select v.product_id, max(v.product_title) as title, min(v.price) as price, max(c.cost) as cost, sum(v.available)::int as avail,
+           (select coalesce(sum(l.qty), 0)::int from public.shopify_order_lines l
+             where l.variant_id = any(array_agg(v.variant_id)) and l.day >= current_date - 90 and not l.cancelled) as sold
+    from public.shopify_variants v join public.shopify_costs c on c.inventory_item_id = v.inventory_item_id
+    where coalesce(v.status, 'ACTIVE') = 'ACTIVE' and coalesce(v.tracked, true) and v.product_id is not null and nullif(trim(v.product_title), '') is not null
+      and v.price > 0 and c.cost > 0 and v.price - c.cost >= v.price * 0.4
+    group by v.product_id) t
+  where avail >= 4 and sold >= 2 and ceil(20 / (price - cost)) <= avail
+    and not exists (select 1 from public.ok_items i where i.job = 'ads' and i.payload ->> 'product_id' = t.product_id::text and i.made_at > now() - interval '56 days')
+  order by least(avail, sold) * (price - cost) desc, title limit 1;
+  if r.product_id is null then return 0; end if;
+  need := ceil(20 / (r.price - r.cost));
+  return case when public.ok_item_add(jsonb_build_object('job', 'ads', 'ref', 'ad:' || r.product_id || ':' || to_char(now() at time zone 'America/Chicago', 'IYYY-IW'),
+    'min_rank', 3, 'confidence', 'medium', 'title', 'Tell people about ' || left(r.title, 150),
+    'why', r.sold || ' sold in 90 days and ' || r.avail || ' are on the shelf. A $20 ad pays for itself after ' || need || ' extra ' || case when need = 1 then 'sale.' else 'sales.' end,
+    'sources', jsonb_build_array(jsonb_build_object('t', 'Live Shopify stock, price and cost')),
+    'payload', jsonb_build_object('product_id', r.product_id, 'title', r.title, 'price', r.price, 'cost', r.cost, 'available', r.avail, 'sold90', r.sold, 'usd', 20, 'days', 4)))
+    is null then 0 else 1 end;
+end $$;
+
 -- the free nightly checks, as the owner set them (server key or the owner's "Run now")
 create or replace function public.ok_run_jobs() returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare j jsonb; a int := 0; r int := 0;
+declare j jsonb; a int := 0; r int := 0; d int := 0;
 begin
   select jobs into j from public.ok_settings where id = 1;
   if coalesce((j ->> 'arrivals')::boolean, true) then a := public.ok_job_arrivals(); end if;
   if coalesce((j ->> 'reorder')::boolean, true) then r := public.ok_job_reorder(); end if;
-  insert into public.ok_log (who, action, note) values (public.ok_me(), 'run', 'Free checks: ' || a || ' arrivals, ' || r || ' reorder drafts');
-  return jsonb_build_object('arrivals', a, 'reorder', r);
+  if coalesce((j ->> 'ads')::boolean, true) then d := public.ok_job_ads(); end if;
+  insert into public.ok_log (who, action, note) values (public.ok_me(), 'run', 'Free checks: ' || a || ' arrivals, ' || r || ' reorder drafts, ' || d || ' ads');
+  return jsonb_build_object('arrivals', a, 'reorder', r, 'ads', d);
 end $$;
 
 create or replace function public.ok_run_now() returns jsonb
@@ -6511,6 +6599,7 @@ revoke all on function public.ok_item_add(jsonb) from public, anon, authenticate
 revoke all on function public.ok_note(text, text) from public, anon, authenticated;
 revoke all on function public.ok_job_arrivals() from public, anon, authenticated;
 revoke all on function public.ok_job_reorder() from public, anon, authenticated;
+revoke all on function public.ok_job_ads() from public, anon, authenticated;
 revoke all on function public.ok_run_jobs() from public, anon, authenticated;
 revoke all on function public.ok_run_now() from public, anon;
 revoke all on function public.ok_list(boolean) from public, anon;
@@ -6668,5 +6757,193 @@ end $$;
 
 revoke all on function public.social_team_site(text, text, boolean), public.site_settings_get(text), public.site_settings_save(text, text, text, text) from public, anon;
 grant execute on function public.social_team_site(text, text, boolean), public.site_settings_get(text), public.site_settings_save(text, text, text, text) to authenticated;
+
+-- ######################################################################
+-- team-voice.sql
+-- ######################################################################
+-- Team voice (Dec 24 2026): what staff say to the store, kept where only the right people can read it.
+-- Until now every post sat in the shared 'voice' area, which every signed-in phone downloads, so a gripe with a name on
+-- it reached every coworker's device even though the screen hid it. New posts go in their own table instead.
+-- Who can read what:
+--   the person who wrote it   their own posts and the answers (by login, or by a private key kept on their device)
+--   store manager             posts sent to "manager and owner"
+--   owner                     all of them, including "owner only" (a manager is not told those exist)
+--   everyone on the team      only "You said, we did": a line the manager or owner writes, with no names
+-- A post without a name stores no login, no name and no time of day, only the date. The table is left out of the change
+-- log on purpose, because the log would record who sent it. Nobody reads or writes the table directly: only through
+-- the functions here. Running it again is safe.
+
+create table if not exists public.team_voice (
+  id        uuid primary key default gen_random_uuid(),
+  site      text not null default 'main',
+  day       date not null default (now() at time zone 'America/Chicago')::date,
+  kind      text not null check (kind in ('idea','concern','want','gripe','question','praise','checkin')),
+  topic     text not null default 'other',
+  said      text not null check (length(said) between 1 and 4000),
+  fix       text check (fix is null or length(fix) <= 600),
+  often     text check (often is null or often in ('once','some','always')),
+  score     int check (score is null or score between 1 and 5),
+  serious   text check (serious is null or serious in ('threat','harass','unfair','danger','wages','theft','self')),
+  to_who    text not null default 'both' check (to_who in ('both','owner')),
+  guess     jsonb not null default '{}'::jsonb,   -- what the sorting suggested (cost, undo, helps, fit, rule)
+  by_email  text,
+  by_name   text,
+  key_hash  text,                                 -- fingerprint of the key on the writer's device
+  status    text not null default 'open' check (status in ('open','answered','settled')),
+  passed_on date,                                 -- sent up to the owner
+  pass_note text,
+  seen_on   date,
+  answer    jsonb,                                -- {outcome, why, by, day, again}
+  thread    jsonb not null default '[]'::jsonb,   -- what was said before the latest answer
+  board     text check (board is null or length(board) <= 300),
+  board_on  date
+);
+create index if not exists team_voice_site_day on public.team_voice (site, day desc);
+alter table public.team_voice enable row level security;
+revoke all on public.team_voice from anon, authenticated;
+-- no policies on purpose: with row level security on and no policy, the web can't reach the table at all
+
+create or replace function public.voice_day() returns date language sql stable as $$
+  select (now() at time zone 'America/Chicago')::date $$;
+
+create or replace function public.voice_hash(p_key text) returns text language sql immutable as $$
+  select case when length(coalesce(p_key, '')) >= 20 then encode(sha256(convert_to(p_key, 'UTF8')), 'hex') end $$;
+
+-- may this login read this post as the store? owner: all; manager: not the owner-only ones
+create or replace function public.voice_can(p_to text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.my_role() = 'owner' or (public.role_rank(public.my_role()) >= 3 and p_to = 'both') $$;
+revoke all on function public.voice_can(text) from public, anon, authenticated;
+
+create or replace function public.voice_send(p jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare anon boolean := coalesce((p ->> 'anon')::boolean, false); shared boolean := coalesce((p ->> 'shared')::boolean, false);
+        st text := coalesce(nullif(left(p ->> 'site', 40), ''), 'main'); new_id uuid; n int;
+begin
+  if not public.is_desk_member() then raise exception 'not-member'; end if;
+  if length(trim(coalesce(p ->> 'said', ''))) = 0 then raise exception 'Write something first'; end if;
+  select count(*) into n from public.team_voice where site = st and day = public.voice_day();
+  if n >= 300 then raise exception 'Too many posts today. Please tell someone in person.'; end if;
+  insert into public.team_voice (site, kind, topic, said, fix, often, score, serious, to_who, guess, by_email, by_name, key_hash)
+  values (st, coalesce(p ->> 'kind', 'idea'), left(coalesce(nullif(p ->> 'topic', ''), 'other'), 20), left(trim(p ->> 'said'), 4000),
+          nullif(left(trim(coalesce(p ->> 'fix', '')), 600), ''), nullif(p ->> 'often', ''), (p ->> 'score')::int,
+          nullif(p ->> 'serious', ''), case when p ->> 'to' = 'owner' then 'owner' else 'both' end,
+          case when jsonb_typeof(p -> 'guess') = 'object' and length((p -> 'guess')::text) < 600 then p -> 'guess' else '{}'::jsonb end,
+          -- a shared store tablet has one login for everybody, so there the name is who tapped in and no login is kept
+          case when not anon and not shared then lower(auth.jwt() ->> 'email') end,
+          case when not anon then left(case when shared then coalesce(p ->> 'name', 'Store tablet') else coalesce(public.my_name(), p ->> 'name') end, 80) end,
+          public.voice_hash(p ->> 'key'))
+  returning id into new_id;
+  return new_id;
+end $$;
+revoke all on function public.voice_send(jsonb) from public, anon;
+grant execute on function public.voice_send(jsonb) to authenticated;
+
+-- one post as the app reads it. The writer never sees the sorting; the store never sees the login or the key.
+create or replace function public.voice_json(v public.team_voice, p_store boolean) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', v.id, 'day', v.day, 'kind', v.kind, 'topic', v.topic, 'said', v.said, 'fix', v.fix,
+      'often', v.often, 'score', v.score, 'serious', v.serious, 'to', v.to_who, 'by', v.by_name, 'status', v.status,
+      'seen', v.seen_on, 'answer', v.answer, 'thread', v.thread)
+    || case when p_store then jsonb_build_object('guess', v.guess, 'passed', v.passed_on, 'pass_note', v.pass_note, 'board', v.board) else '{}'::jsonb end $$;
+revoke all on function public.voice_json(public.team_voice, boolean) from public, anon, authenticated;
+
+create or replace function public.voice_is_mine(v public.team_voice, p_keys text[], p_shared boolean) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_desk_member() and (
+    (not coalesce(p_shared, false) and v.by_email is not null and v.by_email = lower(auth.jwt() ->> 'email'))
+    or (v.key_hash is not null and v.key_hash in (select public.voice_hash(k) from unnest(p_keys) k))) $$;
+revoke all on function public.voice_is_mine(public.team_voice, text[], boolean) from public, anon, authenticated;
+
+create or replace function public.voice_mine(p_site text, p_keys text[], p_shared boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(public.voice_json(v, false) order by v.day desc, v.id), '[]'::jsonb)
+    from public.team_voice v where v.site = p_site and v.day > public.voice_day() - 365 and public.voice_is_mine(v, p_keys, p_shared) $$;
+revoke all on function public.voice_mine(text, text[], boolean) from public, anon;
+grant execute on function public.voice_mine(text, text[], boolean) to authenticated;
+
+create or replace function public.voice_list(p_site text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  return (select coalesce(jsonb_agg(public.voice_json(v, true) order by v.day desc, v.id), '[]'::jsonb)
+    from public.team_voice v where v.site = p_site and v.day > public.voice_day() - 365 and public.voice_can(v.to_who));
+end $$;
+revoke all on function public.voice_list(text) from public, anon;
+grant execute on function public.voice_list(text) to authenticated;
+
+create or replace function public.voice_seen(p_ids uuid[]) returns void
+language sql security definer set search_path = public as $$
+  update public.team_voice set seen_on = public.voice_day() where id = any(p_ids) and seen_on is null and public.voice_can(to_who) $$;
+revoke all on function public.voice_seen(uuid[]) from public, anon;
+grant execute on function public.voice_seen(uuid[]) to authenticated;
+
+-- every answer needs a reason, so a "no" always comes with its why
+create or replace function public.voice_answer(p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v public.team_voice;
+begin
+  select * into v from public.team_voice where id = p_id for update;
+  if v.id is null or not public.voice_can(v.to_who) then raise exception 'not-found'; end if;
+  -- the person it is about may be the manager, so only the owner closes these
+  if v.serious in ('threat','harass','unfair','wages','theft') and public.my_role() <> 'owner' then raise exception 'The owner answers this one'; end if;
+  if coalesce(p ->> 'outcome', '') not in ('doing','trying','talk','notnow','no') then raise exception 'Pick an answer'; end if;
+  if length(trim(coalesce(p ->> 'why', ''))) < 10 then raise exception 'Say why, in a sentence'; end if;
+  update public.team_voice set
+    thread = case when v.answer is null then v.thread else v.thread || jsonb_build_array(v.answer || '{"who":"store"}'::jsonb) end,
+    answer = jsonb_build_object('outcome', p ->> 'outcome', 'why', left(trim(p ->> 'why'), 1000), 'by', public.my_name(),
+                                'day', public.voice_day(), 'again', nullif(p ->> 'again', '')::date),
+    status = 'answered', seen_on = coalesce(seen_on, public.voice_day()),
+    board = coalesce(nullif(left(trim(coalesce(p ->> 'board', '')), 300), ''), board),
+    board_on = case when nullif(trim(coalesce(p ->> 'board', '')), '') is not null then public.voice_day() else board_on end
+  where id = p_id;
+end $$;
+revoke all on function public.voice_answer(uuid, jsonb) from public, anon;
+grant execute on function public.voice_answer(uuid, jsonb) to authenticated;
+
+create or replace function public.voice_pass(p_id uuid, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.team_voice set passed_on = public.voice_day(), pass_note = nullif(left(trim(coalesce(p_note, '')), 600), '')
+   where id = p_id and public.voice_can(to_who);
+  if not found then raise exception 'not-found'; end if;
+end $$;
+revoke all on function public.voice_pass(uuid, text) from public, anon;
+grant execute on function public.voice_pass(uuid, text) to authenticated;
+
+-- the writer: "that settles it", or "not yet", which opens it again and sends it up to the owner
+create or replace function public.voice_reply(p_id uuid, p_keys text[], p_shared boolean, p_settled boolean, p_text text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v public.team_voice; t text := nullif(left(trim(coalesce(p_text, '')), 1000), '');
+begin
+  select * into v from public.team_voice where id = p_id for update;
+  if v.id is null or not public.voice_is_mine(v, p_keys, p_shared) then raise exception 'not-found'; end if;
+  if v.answer is null then raise exception 'Not answered yet'; end if;
+  if p_settled then update public.team_voice set status = 'settled' where id = p_id; return; end if;
+  if t is null then raise exception 'Say what is still wrong'; end if;
+  update public.team_voice set status = 'open', passed_on = public.voice_day(), answer = null,
+    thread = v.thread || jsonb_build_array(v.answer || '{"who":"store"}'::jsonb, jsonb_build_object('who', 'team', 'text', t, 'day', public.voice_day()))
+  where id = p_id;
+end $$;
+revoke all on function public.voice_reply(uuid, text[], boolean, boolean, text) from public, anon;
+grant execute on function public.voice_reply(uuid, text[], boolean, boolean, text) to authenticated;
+
+-- the writer can take a post back until someone at the store has opened it
+create or replace function public.voice_takeback(p_id uuid, p_keys text[], p_shared boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.team_voice v where v.id = p_id and v.seen_on is null and v.answer is null and public.voice_is_mine(v, p_keys, p_shared);
+  if not found then raise exception 'Someone has already read this one, so it can''t be taken back.'; end if;
+end $$;
+revoke all on function public.voice_takeback(uuid, text[], boolean) from public, anon;
+grant execute on function public.voice_takeback(uuid, text[], boolean) to authenticated;
+
+create or replace function public.voice_board(p_site text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('day', x.board_on, 't', x.board) order by x.board_on desc), '[]'::jsonb)
+    from (select board_on, board from public.team_voice where site = p_site and board is not null and public.is_desk_member()
+          order by board_on desc limit 12) x $$;
+revoke all on function public.voice_board(text) from public, anon;
+grant execute on function public.voice_board(text) to authenticated;
+
 
 commit;

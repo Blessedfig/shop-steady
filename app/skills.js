@@ -160,7 +160,7 @@
       .toLowerCase();
   const cashPassed = who => {
     const tr = (S().till || {}).trained || {};
-    return !!tr[who] || Object.keys(tr).some(k => tr[k] && first(k) === first(who));
+    return !!tr[who] || Object.keys(tr).some(k => tr[k] && A.samePerson(k, who));
   };
   function set(who, t, lvl) {
     mine(who)[t] = { lvl, at: new Date().toISOString(), by: personName() };

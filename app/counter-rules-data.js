@@ -54,16 +54,16 @@
         ],
         [
           "You can't pay the full amount by the due date.",
-          'File on time anyway. Call the Department of Revenue at (608) 266-2776 before the due date and ask how to pay the rest.',
+          "File on time anyway. Call your state's tax department before the due date and ask how to pay the rest. In Wisconsin, that's the Department of Revenue at (608) 266-2776.",
         ],
       ],
     },
     insurance: {
-      firm: "Never go without workers' compensation once you hire.",
+      firm: "Never go without workers' compensation once your state says you need it. The safest plan is to have it before the first shift.",
       counter: [
         [
           'Only your own things were damaged, barely over your deductible.',
-          "Ask your agent if a claim could raise your premium. Paying it yourself may cost less, but then you can't write it off.",
+          'Ask your agent if a claim could raise your premium. Pay it yourself and the part under your deductible may be a write-off, but not the part insurance would have paid.',
         ],
         [
           'The premium is more than the store can pay.',
@@ -331,7 +331,7 @@
         ],
         [
           'A slow stretch drops your income for a few months.',
-          'Check BadgerCare now. It looks at your income month by month, not at the whole year.',
+          "In Wisconsin, check BadgerCare now. It looks at your income month by month, not at the whole year. In another state, check that state's Medicaid program and ask how it counts income.",
         ],
       ],
     },
@@ -347,7 +347,7 @@
         ],
         [
           'The premiums are for your staff, not your family.',
-          'Keep them off your personal return. Ask your tax preparer about a QSEHRA or the small business health credit.',
+          "Don't count them in your own health write-off. They're a store expense, like wages. Ask your tax preparer about a QSEHRA or the small business health credit.",
         ],
       ],
     },
@@ -1256,6 +1256,10 @@
           'You land between 1.10 and 1.25.',
           "Don't give up yet. Ask an SBA lender about a small loan, or try a smaller amount or a longer term.",
         ],
+        [
+          'The loan is to buy a store or buy out a partner.',
+          "SBA wants at least 1.25 for your first store or a partner's share, and 1.15 to add a store. Work on the price or the amount first.",
+        ],
       ],
     },
     fivecs: {
@@ -1334,11 +1338,15 @@
       counter: [
         [
           "The lender says the guarantee can't be limited.",
-          'Ask them to cover this loan only and strike "all debts". Then ask a credit union if it would waive the guarantee.',
+          'Ask them to cover this loan only and strike "all debts". On a regular loan, ask a credit union if it would waive the guarantee.',
+        ],
+        [
+          'It is an SBA loan and you own 20% or more.',
+          "You have to sign a full guarantee, and the lender can't waive it. Compare a regular loan before you sign.",
         ],
         [
           'You and your spouse own the house together.',
-          "Don't settle it with the loan officer alone. Ask a Wisconsin lawyer what your signature puts at risk.",
+          "Don't settle it with the loan officer alone. Ask a lawyer in your state what your signature puts at risk.",
         ],
         [
           'You already signed one.',

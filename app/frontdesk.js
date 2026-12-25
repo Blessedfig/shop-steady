@@ -14,7 +14,10 @@
   const custs = () => { const p = S().people; return (p && p.customers && p.customers[S().site]) || []; };
   const ships = () => (S().receiving || []).filter(x => x.site === S().site);
   const REQ = () => { const s = S(); if (!Array.isArray(s.requests)) s.requests = []; return s.requests; };
-  const OPEN = ['To order','Ordered','Arrived, customer told'];
+  // Every status that means "not finished". 'Arrived' and 'Customer told' (set on Customers, Orders all in? and Where is
+  // it?) were missing here, so Pickup said "Not found" for a book sitting on the hold shelf (Dec 24).
+  const HERE = ['Arrived','Customer told','Arrived, customer told'], OPEN = ['To order','Ordered'].concat(HERE);
+  const TOLD = o => o.status !== 'Arrived' && HERE.includes(o.status);
   const big = (t, onclick, cls) => h('button',{class:'btn '+(cls||''),type:'button',style:'min-height:3rem;font-size:1.05rem',onclick}, t);
   const tip = t => h('p',{class:'small muted'}, t);
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : ''; };
@@ -48,14 +51,14 @@
       // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
       const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
-        const orders = (c.orders||[]).filter(o => o.status !== 'Picked up');
+        const orders = (c.orders||[]).filter(o => OPEN.includes(o.status));
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
-          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(o.status === 'Arrived, customer told' ? 'calm' : 'grey')}, o.status === 'Arrived, customer told' ? 'Here, on hold' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
+          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
             o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
             o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
             h('div',{class:'row'},
-              o.status !== 'Arrived, customer told' ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
-              big('Picked up', () => { o.status = 'Picked up'; o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
+              !TOLD(o) ? big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet') : null,
+              big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
                 toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : t && !reqs.length && !done ? [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". Try:')),
           h('ol',{class:'small'}, h('li',null,'Their phone number, or just the last name.'), h('li',null,'Another name in the household: "Could it be under your husband\'s, wife\'s or parent\'s name?"'),
@@ -183,7 +186,7 @@
       last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
-          h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived, customer told'; o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
+          h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived'; (o.when = o.when || {}).Arrived = isoDay(new Date()); o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
       draw(); }
     // Done: a box with nothing counted asks first, in the page (round 11: Done took 0 items without a word), and after
     // Done the screen says what was saved and how to change it (it said "Checked in ✓ (tap to redo)").
@@ -701,6 +704,9 @@
   // Round 33 (zv164, council r70): no PIN on the shared tablet meant no way to clock out. The stop time goes to the owner
   // the same way, picked, never blank.
   A.stopFixText = () => 'TIME FIX: I have no PIN for the shared tablet, so I could not clock out on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I stopped at __. Please add my end time.';
+  // Wave 7 (zv311 #1): a send looked like it didn't go: suggestions could still pop up after the tap. Now a send stops
+  // them, and a "Sent ✓" line stays under the button for a minute.
+  let sentAt = 0;
   function needowner(v){
     v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
     const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
@@ -755,12 +761,13 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return notSent(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim());
         let ok = false; try { ok = A.ownerAsk(q.value, urg.checked); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
-        if (!ok) return notSent('Write the question first.'); try { localStorage.removeItem(DK); } catch(e){} A.route();
+        if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
         if (fix && cs && !cs.in && /I started at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       sendMsg,
+      Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under My questions below.') : null,
       restored,
       h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),
@@ -796,7 +803,7 @@
     return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:plural(wait, 'question waiting', 'questions waiting')} : null; };
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
-  A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => o.status === 'Arrived, customer told').length, 0);
+  A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => HERE.includes(o.status)).length, 0);
     return n ? {t:plural(n, 'on the hold shelf', 'on the hold shelf'), hot:true} : null; };
   A.badges.checkin = () => { const n = ships().filter(x => x.status !== 'done' && !x.desk).length; return n ? {t:plural(n, 'delivery due', 'deliveries due'), hot:true} : null; };
   A.badges.out = () => { const n = REQ().filter(r => r.site === S().site && r.status === 'open').length; return n ? {t:plural(n, 'on the list', 'on the list')} : null; };

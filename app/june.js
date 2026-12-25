@@ -81,6 +81,7 @@
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
+    { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
@@ -110,6 +111,9 @@
       return {t:(any && title ? 'Not in our stock list ("'+title+'").\n1. Check the shelf where it would go, once.\n2. Not there? '+notHere
         : 'To see if we have '+W.a+':\n1. '+(A.REG_LOOKUP || 'Look it up on the register (search the title, check the count).')+'\n2. Check the shelf where it should be.\n3. Not here? '+notHere), acts}; }
     if (/\b(this screen|what is this|what'?s this|where am i)\b/.test(s)) return screenReply(here);
+    // Wave 7 (zv309 #1): "when i work this week how many hours" got the store's hours. "I / my" means your own schedule.
+    if (/\bmy (hours|shifts?|schedule)\b|\bwhen (do |am |will )?i (work|start|on)\b|\bhow many hours (do|did|have|will) i\b|\b(do|am) i work\b/.test(s) && A.myShiftsText){
+      const t = A.myShiftsText(); if (t) return {t, acts:[['My hours and pay','#/myhours']].concat(A.VIEWS.schedule ? [['My schedule','#/schedule']] : [])}; }
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
     // sure" with the closest few. (Round 17: "dog in a vest" got Dog Man books; round 18: "what's left" got gift cards.)
@@ -125,6 +129,13 @@
       const n = A.handoffNotes ? A.handoffNotes()[0] : null;
       return {t:n ? 'The newest note is from '+n.by+', '+A.fmtTime(n.at)+'. A new note also shows at the top of Today until you tap Got it.'
         : 'No notes yet. When someone leaves one, it shows at the top of Today until you tap Got it.', acts:[['🔁 Read or leave a note','#/handoff']]}; }
+    // Wave 7 (zv306 #1): "what did Max change", "what changed while I was away" open the Changes list.
+    { const m = s.match(/\bwhat (?:did|has) ([a-z]+) (?:change|changed|do|done)\b|\bwhat(?:'s| has)? changed\b|\bwho changed\b|\bchanges? (?:while|since)\b|\bwhile i was (?:away|gone|out)\b/);
+      if (m && A.VIEWS.changes && A.RANK[S().tier] >= A.RANK.manager && A.changesList){
+        const who = m[1] && !/^(you|i|we|they|someone|anyone|anybody|staff|people|the)$/.test(m[1]) ? m[1] : '', n = A.changesList().filter(c => !who || c.by.split(' ')[0].toLowerCase() === who).length;
+        const nm = who ? who.charAt(0).toUpperCase() + who.slice(1) : '';
+        return {t:'🕘 Changes: '+(who ? nm+' made '+n+' change'+(n === 1 ? '' : 's')+' on record.' : n+' change'+(n === 1 ? '' : 's')+' on record.')+'\nTime fixes, pay and PINs, people added, notes, drawer reasons and store rules, with who and when, newest first.',
+          acts:[['🕘 Changes'+(who ? ' by '+nm : ''), '#/changes'+(who ? '/'+encodeURIComponent(nm) : '')]]}; } }
     // Wave 6 (zv302 #2, council r124 B12): "time fix" and "what did staff ask" mean Asked of you (a manager's list).
     if (/\btime[- ]?fix(es)?\b|\b(staff|team|clerks?|employees?|someone|anyone|anybody|people)\b[^?.!]{0,20}\b(asked|ask|sent|requests?|questions?)\b|\basked (of )?(me|you)\b|\b(fix|change)(es)? (to|in|on) (their|his|her|the) (hours|times?|punch\w*|clock\w*)\b/.test(s)){
       if (A.askedOpen && A.RANK[S().tier] >= A.RANK.manager){ const n = A.askedOpen().length;

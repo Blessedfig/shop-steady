@@ -33,7 +33,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Cash training first/.test(t), 'untrained: the training card shows');
   const d1 = page.locator('main details.tillclose').first();
   ok(/Closing up right now, with no time for the training\?/.test(await d1.innerText()), 'it offers "Closing up right now…"');
-  await d1.locator('summary').click(); await page.waitForTimeout(200);
+  if (!(await d1.evaluate(x => x.open))) await d1.locator('summary').click(); // open by itself after 2 PM (wave 7)
+  await page.waitForTimeout(200);
   t = await d1.innerText();
   ok(/Do not guess/.test(t) && /write each number on paper/.test(t) && /Tell the owner/.test(t), 'closing steps without the app count: paper, lock away, tell the owner');
   ok(await page.locator('main a[href="#/away/wrongchange"]').count() >= 1, 'a wrong-change link sits right there');
@@ -59,7 +60,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.demo = window.__real.demo; SSApp.sb = window.__real.sb; });
   ok(/Never pay from your own pocket/.test(await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; S.tier = 'staff'; S.till.sites[S.site].sessions = []; SSApp.save(true); SSApp.route(); return document.querySelector('main').innerText; })), 'the wrong-change steps are right on the lock screen');
   // the paper route ticks the closing step and the owner sees a paper count to check
-  await page.locator('main details.tillclose summary').first().click(); await page.waitForTimeout(150);
+  const d3 = page.locator('main details.tillclose').first(); if (!(await d3.evaluate(x => x.open))) await d3.locator('summary').click(); // open by itself after 2 PM (wave 7)
+  await page.waitForTimeout(150);
   ok(await page.locator('main a[href="#/cashtrain"]').count() >= 2, 'the closing steps offer the 5-minute training as the faster way');
   await page.locator('main button.paperdone').click(); await page.waitForTimeout(200);
   ok(/closing checklist step is ticked/.test(await page.locator('main button.paperdone').innerText()), 'paper count done: it says the step is ticked');

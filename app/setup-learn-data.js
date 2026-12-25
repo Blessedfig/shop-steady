@@ -134,9 +134,10 @@
     independence:['handoff','checklist'],
     testbuys:['trends','keepmin'],
     trial:['pivot'],
-    golive:['shopifyconnect','disaster'],
+    golive:['shopifyconnect','disaster'], easysetup:['shopifyconnect'],
     storeway:['greet','teamvoice'],
-    glance:['allin','bills']
+    glance:['allin','bills'],
+    changes:['access']
   });
   if (B.tipAt) ['govpath','shopify','scanner','ripple','golive','storeway','glance'].forEach(k => delete B.tipAt[k]);
 

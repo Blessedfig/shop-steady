@@ -90,7 +90,7 @@ const BOOK = /\bbooks?\b|\bISBN\b|special order/i;
     // Benchmarks: the weekly "what good looks like" doesn't pass the bookstore figure off as theirs
     await go('#/week', 'owner');
     s = await page.evaluate(() => [...document.querySelectorAll('main [class*=fillwhy] table')].map(x => x.textContent).join(' '));
-    ok(!/Gross margin \(books\)|typical independent bookstore/.test(s) && /not yours/.test(s), t + ': weekly "what good looks like" names the bookstore figure as not theirs');
+    ok(!/Gross margin \(books\)|typical independent bookstore/.test(s) && !/ABACUS|46\.6/.test(s) && /no checked figure/.test(s), t + ': weekly "what good looks like" names no bookstore figure (wave 8)');
     // Learn this on the counter screens: lines about books in general read in this store's words
     await go('#/jot');
     const lt = await page.evaluate(() => { const d = document.querySelector('main .learnthis'); if (d) d.open = true; return d ? d.innerText : ''; });

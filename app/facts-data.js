@@ -30,7 +30,7 @@
     // ---------- business ----------
     'business.name':        {g:'business', t:'Store name', kind:'text', see:'staff', linked:'#/setup', help:'The name customers know. Change it under Store setup.'},
     'business.type':        {g:'business', t:'Kind of business', kind:'text', see:'staff', linked:'#/setup', help:'Sets the role names and which parts of the app start on.'},
-    'business.store_type':  {g:'business', t:'Kind of store, in your words', kind:'text', see:'staff', help:'For example: Independent bookstore with manga and local history', say:['kind of store','store type']},
+    'business.store_type':  {g:'business', t:'Kind of store, in your words', kind:'text', see:'staff', help:'For example: Independent bookstore with manga and local history', helpAny:'For example: Fabric and quilting shop with classes', say:['kind of store','store type']},
     'business.year_started':{g:'business', t:'Year you started', kind:'number', see:'staff', min:1800, max:2100, say:['started in','opened in','year started']},
     'business.phone':       {g:'business', t:'Store phone', kind:'text', see:'staff', say:['phone','number is']},
     'business.website':     {g:'business', t:'Website', kind:'text', see:'staff', say:['website','site is']},
@@ -40,7 +40,7 @@
     'business.zip':         {g:'business', t:'ZIP', kind:'text', see:'staff', say:['zip']},
     'business.county':      {g:'business', t:'County', kind:'text', see:'staff', say:['county']},
     'business.downtown':    {g:'business', t:'Inside the downtown district?', kind:'choice', opts:YN, see:'staff', def:'unsure', say:['downtown']},
-    'business.legal':       {g:'business', t:'Legal name, EIN, seller\'s permit, SAN', kind:'text', see:'owner', linked:'#/bizinfo', secret:true, help:'Kept in Business details, owner only, for vendor forms.'},
+    'business.legal':       {g:'business', t:'Legal name, EIN, seller\'s permit, SAN', tAny:'Legal name, EIN, seller\'s permit', kind:'text', see:'owner', linked:'#/bizinfo', secret:true, help:'Kept in Business details, owner only, for vendor forms.'},
 
     // ---------- building ----------
     'building.ownership':   {g:'building', t:'Do you own or rent the building?', kind:'choice', opts:[['own','We own it'],['rent','We rent or lease it'],['unsure','Not sure']], see:'owner', def:'unsure', say:['own the building','rent the building','lease']},
@@ -77,12 +77,12 @@
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
     'business.name':['handover','handbook','compare','website'],
-    'business.state':['compare','heading','opps','bizinfo','govpath','aichats','bizplan','website'],
+    'business.state':['okay','easysetup','compare','heading','opps','bizinfo','govpath','aichats','bizplan','website','start'],
     'business.county':['compare','heading','opps'],
-    'business.city':['opps','bizinfo','govpath','aichats','bizplan','website'],
+    'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],
-    'business.street':['bizinfo','govpath','website'], 'business.zip':['bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan'],
+    'business.street':['okay','bizinfo','govpath','website'], 'business.zip':['okay','bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
+    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan','books'],
     'building.ownership':['opps','building'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],
@@ -90,7 +90,7 @@
     'building.sqft_by_tax_use':['facts'],
     'building.shelf_ft':['compare'],
     'building.spaces':['compare'],
-    'hours.week':['schedule','handover','handbook','home','aichats','bizplan','website'],
+    'hours.week':['easysetup','schedule','handover','handbook','home','aichats','bizplan','website'],
     'routines.open':['checklists','kiosk','handover','handbook','bizplan'],
     'routines.close':['checklists','kiosk','handover','handbook','bizplan'],
     'money.margin_target':['listorder','tobuy','aichats'],

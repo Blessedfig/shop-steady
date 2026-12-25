@@ -123,6 +123,11 @@ window.SSRegion = (function(){
             'Keep it humble. Acting like you know better, or showing off, can cost you. Ask people what they think and talk about the work.',
             'Take price questions at face value. Being careful with money isn\'t an insult to your store. Say the price plainly, offer a lower-cost choice if you have one, and don\'t push.']}
         },
+        // One small-town Midwest owner's account (Christian, Dec 25 2026), seen kept apart from heard. The town is not named.
+        circles:{
+          addP:{'What owners say, and what research shows':['From one store owner in a small Midwest town. Seen first-hand: visitors who want long talks and don\'t buy, anger when that time is cut back, and rumors that fade when a new one comes along.',
+            'Heard from several people there, not checked: groups quietly pulling friends and relatives away from a shop after a falling-out. Several people telling the same story is a good reason to plan for it. It doesn\'t prove each case, and it doesn\'t describe everyone in town.']}
+        },
         property:{
           now:'Rent or a mortgage is usually your biggest fixed cost, and an old building adds repair bills on top. Most Fifth Avenue storefronts are brick from the 1890s to the 1910s, rebuilt after the fires. A roof, furnace or wall that old is a bill someone pays, and the lease or the deed decides who.'
         }

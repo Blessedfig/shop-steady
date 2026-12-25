@@ -64,6 +64,12 @@
   async function sales(){
     const sh = await shopify(); if (A.daySales ? await A.daySales.shopOn() : sh.state === 'ok') return sh;
     const n = A.daySales ? A.daySales.recent(45) : 0;
+    // wave 7 (zv308 F3): whole months typed on Tax year count as sales too
+    if (!n && A.books && A.books.isOwner && A.books.isOwner()) try {
+      const y = new Date().getFullYear(), Y = await A.books.DB.year(y),
+        k = Array.from({length:12}, (_, i) => y+'-'+String(i+1).padStart(2, '0')).filter(m => A.books.typedFor(Y, m, 'all') != null).length;
+      if (k) return {state:'ok', note:'Typed as month totals on Tax year: '+k+' month'+(k > 1 ? 's' : '')+' of '+y+'.'};
+    } catch(e){}
     return n ? {state:'ok', note:(A.registerKind && A.registerKind() === 'none' ? 'Rung up here, typed or brought in: ' : 'Typed or brought in: ')+n+' day'+(n > 1 ? 's' : '')+' in the last six weeks.'+(shopReg() ? ' Connect Shopify any time; it takes over the days it has.' : '')}
       : {state:'missing', note:shopReg() ? 'Shopify isn\'t connected and no sales are typed yet.' : 'No sales are typed yet.'};
   }
@@ -113,14 +119,16 @@
     const sec = D.sections[id]; if (!sec) return null;
     const expert = A.helpLevel && A.helpLevel() === 'expert', fold = folded()[id];
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
-    const good = sec.goodOther && A.words && !A.words().isBook ? sec.goodOther : sec.good; // Store-type words (Dec 24)
+    const other = sec.goodOther && A.words && !A.words().isBook, good = other ? sec.goodOther : sec.good; // Store-type words (Dec 24)
+    const ev = other ? sec.evOther : sec.ev; // wave 8 (zv315 #10): the bookstore study only for a bookstore
+    const solo = !helpers().length; // wave 8 (zv315 #10): "running it yourself" lines only when nobody else is on the team
     const body = [
       ...(!shopReg() && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, p)),
       good && good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
-        h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null,v)))))) : null,
+        h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v, alone]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null, alone && solo ? v+' '+alone : v)))))) : null,
       h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),
         ...sec.deep.map(p => h('p',{class:'small'}, p)),
-        sec.ev ? h('ul',{class:'whyev'}, sec.ev.map(([f, label, url]) => h('li',{class:'small'}, f, ' ', h('span',{class:'muted'},'Source: '), h('a',{href:url, target:'_blank', rel:'noopener'}, label)))) : null,
+        ev ? h('ul',{class:'whyev'}, ev.map(([f, label, url]) => h('li',{class:'small'}, f, ' ', h('span',{class:'muted'},'Source: '), h('a',{href:url, target:'_blank', rel:'noopener'}, label)))) : null,
         th),
       h('p',{class:'small'}, h('button',{class:'linkbtn small', type:'button', onclick:() => { setFolded(id, !fold); A.route(); }}, fold ? 'Show the tip open again' : 'Fold this to one line'))];
     if (expert || fold) return h('details',{class:'small fillwhy-mini'}, h('summary',null, '💡 Why '+sec.t+' is here'), h('p',{class:'small'}, sec.tip), ...body);

@@ -40,6 +40,8 @@ const ok = (c, m) => {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
+  // The test edits today's clock-out to 7:30 PM, which the app only takes once that time has passed: start the clock in the evening.
+  await ctx.clock.install({ time: new Date('2026-12-24T21:00:00') });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));

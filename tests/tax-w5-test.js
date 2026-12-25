@@ -58,6 +58,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(Y['2026-07'] == null && Y['2026-11'] === 14000, 'the failed month is not kept, the others are untouched');
 
   // ---------- 1b. money owed: one figure and date everywhere ----------
+  // wave 7: stock bought typed too (with none, the tax bill is held back: tests/tax-w7-test.js)
+  await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2026); Y.stockTypedBy = { [SSApp.state().site]: { '2026-08': 1500, '2026-09': 1500, '2026-10': 1500, '2026-11': 1500 } }; await SSApp.books.DB.saveYear(2026, Y); });
   const due = await page.evaluate(async () => (await SSApp.books.taxDue()));
   ok(due.amount > 0 && due.date === '2027-01-15', 'tax is owed for Jan 15 (' + due.amount + ')');
   const want = '$' + due.amount.toLocaleString('en-US');

@@ -500,6 +500,7 @@
   function chargeFor(o, list, target) {
     const l = +list || 0;
     if (!o || o.cost == null) return l;
+    if (o.ok && l) return l; // a cent of rounding ($6.00 on $11.99) is on target: don't add a dollar for it
     const need = LO.priceFor(o.cost, target || 0.5);
     if (need <= l) return l;
     return Math.ceil(need) - 0.01 >= need ? Math.ceil(need) - 0.01 : Math.ceil(need) + 0.99;
@@ -947,6 +948,116 @@
   }
   const allows = (plan, feature) => !!(PLANS[plan] || PLANS.free).has.includes(feature);
 
+  // ---------- the desk station (Christian, Dec 20 2026) ----------
+  // "Most of the front desk people would be communicating through that": the counter iPad sends a question to the
+  // desk (a computer, or the owner's phone when there's no computer), the desk answers, and the answer pops up on the
+  // iPad with a one-tap next step. Kept in the shared area 'posdesk' = {list:[ask...], names:{staffId:name}}.
+  // Legal check (docs/DESK-STATION-LEGAL.md): no customer phone/email in here (first name only), nothing recorded,
+  // kept DESK_KEEP_DAYS then deleted, staff told on the screen that the store keeps these.
+  const DESK_KINDS = {
+    ok: 'OK needed',
+    stuck: "I'm stuck",
+    return: 'Return or refund',
+    price: 'Price question',
+    other: 'Question',
+  };
+  const DESK_QUICK = {
+    ok: ['Yes, go ahead', 'No, sorry', 'Call me'],
+    stuck: ['Open Help me on the iPad', 'Coming over', 'Call me'],
+    return: ['Store credit is OK', 'Full refund is OK', 'No return on this one', 'Call me'],
+    price: ['Charge the sticker price', 'Take 10% off', 'Call me'],
+    other: ['Yes', 'No', 'Call me'],
+  };
+  const DESK_KEEP_DAYS = 90,
+    DESK_LATE_MIN = 5,
+    DESK_MAX = 400;
+  const deskClip = (x, n) =>
+    String(x == null ? '' : x)
+      .replace(/[\u0000-\u001f]/g, ' ')
+      .trim()
+      .slice(0, n);
+  // phone numbers and emails are taken out of anything the counter types (a first name is all the desk needs)
+  const deskScrub = t =>
+    deskClip(t, 300)
+      .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
+      .replace(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone]');
+  function deskTidy(doc, now) {
+    const d = doc && typeof doc === 'object' ? doc : {};
+    d.list = Array.isArray(d.list) ? d.list : [];
+    const cut = now - DESK_KEEP_DAYS * DAY;
+    d.list = d.list.filter(a => a && Date.parse(a.at) >= cut).slice(-DESK_MAX);
+    return d;
+  }
+  // a new question from the counter; returns the saved ask
+  function deskAsk(doc, q, now, id) {
+    const d = deskTidy(doc, now),
+      kind = DESK_KINDS[q && q.kind] ? q.kind : 'other';
+    const a = {
+      id: String(id || 'd' + now.toString(36) + Math.random().toString(36).slice(2, 6)),
+      kind,
+      text: deskScrub(q && q.text) || DESK_KINDS[kind],
+      ref: deskClip(q && q.ref, 60),
+      staff: deskClip(q && q.staff, 30),
+      device: deskClip(q && q.device, 60),
+      at: new Date(now).toISOString(),
+      status: 'open',
+    };
+    d.list.push(a);
+    if (d.list.length > DESK_MAX) d.list.splice(0, d.list.length - DESK_MAX);
+    return a;
+  }
+  // the desk's answer; null if the ask is gone or already answered (the first answer wins)
+  function deskAnswer(doc, id, ans, now) {
+    const d = deskTidy(doc, now),
+      a = d.list.find(x => x.id === id);
+    if (!a || a.status !== 'open') return null;
+    Object.assign(a, {
+      status: 'answered',
+      answer: deskClip(ans && ans.text, 300) || 'Seen',
+      by: deskClip(ans && ans.by, 40),
+      answeredAt: new Date(now).toISOString(),
+    });
+    return a;
+  }
+  // what the counter gets back for the asks it sent: only those ids, only what it needs
+  function deskReplies(doc, ids) {
+    const want = new Set((ids || []).map(String));
+    return ((doc && doc.list) || [])
+      .filter(a => a && want.has(a.id))
+      .map(a => ({
+        id: a.id,
+        kind: a.kind,
+        text: a.text,
+        status: a.status,
+        answer: a.answer || '',
+        by: a.by || '',
+        at: a.answeredAt || '',
+      }));
+  }
+  // the desk's list: open first (oldest first, "late" after DESK_LATE_MIN minutes), then today's answered ones
+  function deskBoard(doc, now) {
+    const list = ((doc && doc.list) || []).filter(Boolean),
+      names = (doc && doc.names) || {};
+    const who = a => names[a.staff] || (a.staff ? 'Staff ' + String(a.staff).slice(-4) : 'The counter');
+    const open = list
+      .filter(a => a.status === 'open')
+      .map(a => Object.assign({}, a, { who: who(a), mins: Math.max(0, Math.floor((now - Date.parse(a.at)) / 60000)) }))
+      .map(a => Object.assign(a, { late: a.mins >= DESK_LATE_MIN }))
+      .sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const day = new Date(now).toISOString().slice(0, 10);
+    const done = list
+      .filter(a => a.status === 'answered' && String(a.answeredAt || '').slice(0, 10) === day)
+      .map(a => Object.assign({}, a, { who: who(a) }))
+      .reverse();
+    return { open, done, late: open.filter(a => a.late).length };
+  }
+  // Answering from a phone off the clock is work (FLSA: hourly staff are paid for it). Owners and salaried managers aren't
+  // clocked, so the note shows only for someone hourly who isn't clocked in.
+  const deskWorkNote = (hourly, clockedIn) =>
+    hourly && !clockedIn
+      ? "You're off the clock. Answering counts as paid work time: add the minutes to your hours."
+      : '';
+
   let justSaved = null; // the request just saved, for one tap to the owner
   const NEED = [
     ['today', 'Today', 0],
@@ -1020,6 +1131,17 @@
   }
 
   const api = {
+    DESK_KINDS,
+    DESK_QUICK,
+    DESK_KEEP_DAYS,
+    DESK_LATE_MIN,
+    deskScrub,
+    deskTidy,
+    deskAsk,
+    deskAnswer,
+    deskReplies,
+    deskBoard,
+    deskWorkNote,
     STAGES,
     stageOf,
     alarmsFor,
@@ -2924,7 +3046,7 @@
       const row = h(
         'div',
         { class: 'item' },
-        h('b', null, x.title || x.text),
+        h('b', null, (x.title || x.text) + (x.qty > 1 ? ' × ' + x.qty : '')),
         h(
           'span',
           { class: 'small' },
@@ -2976,7 +3098,9 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'declined';
+                  A.closeWant(x, 'declined', 'they changed their mind');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.why = x.why || 'other';
                   x.doneBy = A.me();
                   x.doneAt = today();
@@ -2992,7 +3116,9 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
-                  x.status = 'skip';
+                  A.closeWant(x, 'skip', 'we did not order it');
+                  if (x.owe)
+                    toast('Give back ' + A.money(x.owe.amt) + '. It stays on Where is it until you tap Refund given.');
                   x.doneBy = A.me();
                   x.doneAt = today();
                   A.save();
@@ -3136,6 +3262,7 @@
       at: today(),
       by: A.me(),
       cust: x.name || 'Counter customer',
+      contact: x.contact || '',
       needBy: x.needBy || '',
       paid: +x.paid || 0,
       lines: [line],

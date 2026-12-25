@@ -3324,6 +3324,18 @@
       "where": "Other local businesses lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
       "prompt": "Morning. Camera C at the counter. Walt stands behind the counter on the left, arms folded; stubborn: chin down, eyebrows low, mouth closed. Augustus stands on the customer side on the right in a winter coat, one hand holding a small plain paper bag by its top, the other hand resting on the countertop, his body already half turned toward the door; calm: small closed smile, one eyebrow raised. Walt and Augustus look at each other.",
       "camera": "C"
+    },
+    {
+      "id": "sitcom-circles-1",
+      "size": "1536x1024",
+      "setting": "shop",
+      "cast": [
+        "walt",
+        "june"
+      ],
+      "where": "The hard side of a small town lesson, cold open (sitcom still; balloons are added in the app, never in the art)",
+      "prompt": "Late afternoon. Camera C at the counter. Walt stands behind the counter on the left, leaning on both forearms beside two empty plain mugs; worn out: shoulders low, eyebrows up in the middle, small closed smile. June stands on the customer side on the right, holding one small plain cardboard box against her side with one arm, the other hand resting on the countertop; sympathetic: head tilted, eyebrows raised, mouth closed. Walt and June look at each other.",
+      "camera": "C"
     }
   ],
   "settings": {

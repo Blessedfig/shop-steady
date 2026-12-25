@@ -40,6 +40,8 @@ const ok = (c, m) => {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
+  // On a Friday or Saturday payday has passed and the running period shows instead of the empty one: start the clock on a Thursday.
+  await ctx.clock.install({ time: new Date('2026-12-24T21:00:00') });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
@@ -99,7 +101,8 @@ const ok = (c, m) => {
   await page.click('main button:has-text("Save the pay schedule")');
   await page.waitForTimeout(500);
   t = await page.locator('main').textContent();
-  ok(/Set by you on .*\. To change it, ask the owner\./.test(t), 'the manager sees who set it and who changes it');
+  // Wave 7 (zv311 #3): until the owner confirms it, whoever set it can still change it.
+  ok(/Set by you on .*\. Not confirmed by the owner yet: you can still change it below\./.test(t), 'the manager sees who set it and that they can still change it');
   ok(!/Only the owner can change/.test(t), 'the old line is gone');
   ok(/No clock-ins in .*Was the time clock in use then\?/.test(t), 'an empty period asks if the time clock was in use');
   await go('#/payperiod', 'owner');

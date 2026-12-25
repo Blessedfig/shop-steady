@@ -277,7 +277,9 @@
         h(
           'p',
           { class: 'small muted' },
-          'Driving for the business: bank, post office, picking up stock, a book fair. Not your commute from home to the store.',
+          'Driving for the business: bank, post office, picking up stock, ' +
+            (A.words().isBook ? 'a book fair' : 'a trade show') +
+            '. Not your commute from home to the store.',
         ),
         h(
           'div',

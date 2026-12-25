@@ -25,8 +25,9 @@
     {name:'Amazon Business', covers:'Supplies and fill-in products', how:'Amazon Business account', terms:'Pay at order', lead:2}
   ];
 
-  function P(){ const s = S(); s.people = s.people || {vendors:{}, customers:{}, margin:{tiers:[[50,0.45],[200,0.35],[500,0.28],[1e9,0.22]], ship:0}};
-    s.people.vendors = s.people.vendors || {}; s.people.customers = s.people.customers || {}; // partial saved data (a synced copy without one of them)
+  function P(){ const s = S(); s.people = s.people || {};
+    s.people.vendors = s.people.vendors || {}; s.people.customers = s.people.customers || {};
+    if (!s.people.margin || !s.people.margin.tiers) s.people.margin = Object.assign({tiers:[[50,0.45],[200,0.35],[500,0.28],[1e9,0.22]], ship:0}, s.people.margin); // partial saved data (a synced copy without one of them)
     const site = S().site;
     if (!s.people.vendors[site]){ const list = (A.site().type === 'bookstore' ? BOOK_VENDORS : []).concat(GENERAL_VENDORS);
       s.people.vendors[site] = list.map(v => Object.assign({id:uid(), status:'Applying', contact:'', email:'', phone:'', min:'', notes:''}, v)); }
@@ -50,6 +51,9 @@
     return {m, price:+nice.toFixed(2), profit:+(nice - base).toFixed(2)};
   }
 
+  // The store's sales tax in percent, one answer for every screen. The home store's 5.5 is only the home store's:
+  // any other store has none until the owner types it (null), so nobody charges the wrong state's tax.
+  A.salesTax = () => { const t = P().margin.taxPct; return t != null ? +t : (window.STUBE && window.STUBE.other ? null : 5.5); };
   A.specialQuote = quote; A.peopleData = P; // used by quick notes (jot.js)
   A.custOrderItem = (c, o) => orderItem(c, o); // the customer memory card (custmem.js) shows the same order rows
 
@@ -110,6 +114,7 @@
   function customersView(v){
     v.append(head('Customers · '+A.site().name, 'Customers and special orders', 'Regulars, what they like, birthdays, and special orders priced with your margin rules.'));
     if (A.guide) v.append(A.guide('orderin', 'How ordering a book in works'));
+    if (A.VIEWS.neworder && A.viewOn('neworder')) v.append(h('p',null, h('a',{class:'btn',href:'#/neworder'},'+ Take a customer order'), ' ', h('a',{class:'btn ghost',href:'#/trace'},'Every order and its next step')));
     if (A.VIEWS.listorder && A.viewOn('listorder')) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/listorder'},'🎁 A whole list? Order a customer\'s list')));
     const list = customers();
     // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
@@ -182,7 +187,7 @@
   // Bookseller practice (Nov 2026 research): take full prepayment when the vendor won't take the item back,
   // a deposit otherwise; tell the customer the day it arrives; log "left a message" apart from "spoke to them";
   // remind weekly; hold about 30 days, then a last reminder before it goes on the shelf.
-  const STEPS = ['To order','Ordered','Arrived','Customer told','Picked up','Back to stock'];
+  const STEPS = ['To order','Ordered','Arrived','Customer told','Picked up','Back to stock','Not coming'];
   const OPEN = ['To order','Ordered'], HOLD = ['Arrived','Customer told'];
   const HOLD_DAYS = 30;
   const statusOf = o => o.status === 'Arrived, customer told' ? 'Customer told' : o.status; // older records
@@ -206,7 +211,7 @@
   function pickupText(c, o){
     const store = A.site().name, due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+c.n.split(' ')[0])+', good news from '+store+': '+o.item+' is in and waiting for you at the counter. '+
-      (due > 0 ? 'The balance is '+money(due)+'. ' : 'It is already paid for. ')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
+      (due > 0 ? 'The balance is '+money(due)+'. ' : +o.price > 0 ? 'It is already paid for. ' : o.paid ? 'We have your '+money(o.paid)+' deposit and will go over the balance with you. ' : '')+'We\'ll hold it for '+HOLD_DAYS+' days. Thank you!';
   }
   function contactRow(c, o){
     const t = pickupText(c, o), mail = c.email ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Your order is in')+'&body='+encodeURIComponent(t) : null,
@@ -228,9 +233,13 @@
     const st = statusOf(o), w = waited(o), due = Math.max(0, +(o.price - (o.paid||0)).toFixed(2));
     const flag = HOLD.includes(st) && w >= HOLD_DAYS ? h('span',{class:'chip red'},'Held '+w+' days: last reminder, then shelve')
       : HOLD.includes(st) && w >= 7 ? h('span',{class:'chip amber'},'Waiting '+w+' days: remind them') : null;
-    const setStatus = s2 => { o.status = s2; (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
+    const setStatus = s2 => { o.status = s2;
+      // Stopped with money taken on it: owed back until Refund given (Where is it). Moving it on again clears it.
+      if ((s2 === 'Not coming' || s2 === 'Back to stock') && +o.paid > 0 && !o.owe) o.owe = {amt:+o.paid, why:'the order was stopped', at:isoDay(new Date())};
+      else if (o.owe && !o.owe.doneAt && s2 !== 'Not coming' && s2 !== 'Back to stock') delete o.owe;
+      (o.when = o.when || {})[s2] = isoDay(new Date()); A.save(); A.route(); };
     return h('div',{class:'item'}, h('b',null,o.item),
-      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : ', paid in full') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
+      h('span',{class:'small muted'}, o.ven+' · '+money(o.price)+' · '+(o.paid ? 'paid '+money(o.paid)+(due > 0 ? ', '+money(due)+' due' : +o.price > 0 ? ', paid in full' : ', price not set yet') : 'nothing paid yet')+' · ordered '+A.fmtDate(o.at)+(o.noret ? ' · non-returnable' : '')),
       flag,
       h('div',{class:'row'}, STEPS.map(s2 => h('button',{class:'btn sm '+(st===s2?'':'quiet'),type:'button','aria-pressed':String(st===s2),onclick:()=>setStatus(s2)}, s2))),
       OPEN.includes(st) ? h('label',{class:'f small'},'Their order number (so "Are my orders all in?" can follow it)', h('input',{type:'text',maxlength:'40',value:o.orderRef||'',placeholder:'From the order email',
@@ -258,11 +267,12 @@
     f.append(h('p',{class:'small muted'},'Example: a $20 cost at 45% margin is priced at $36.49. Margin is profit as a share of the price.'),
       h('h3',null,'Deposits on special orders'),
       h('label',{class:'f'},'No deposit for orders under ($)', h('input',{type:'number',name:'depUnder',min:'0',step:'1',value:String(r.under)})),
+      h('label',{class:'f'},'Sales tax (%)', h('input',{type:'number',name:'taxPct',min:'0',max:'20',step:'0.01',value:A.salesTax() == null ? '' : String(A.salesTax())})),
       h('label',{class:'f'},'Deposit on everything else (%)', h('input',{type:'number',name:'depPct',min:'0',max:'100',step:'5',value:String(Math.round(r.pct * 100))})),
       h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". Books the vendor won\'t take back are always paid in full.'),
       h('button',{class:'btn',type:'submit'},'Save pricing'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100)));
-      P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });
+      P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); P().margin.taxPct = Math.min(20, Math.max(0, +d.get('taxPct') || 0)); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });
     v.append(f);
   }
 
