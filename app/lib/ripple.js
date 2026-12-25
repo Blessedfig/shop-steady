@@ -2648,6 +2648,8 @@
     }
     if (st.people && vals.raise) vals.raise.people = Math.min(15, st.people);
     if (st.avgDay && vals.loan) vals.loan.sales = Math.round((st.avgDay * 30) / 100) * 100;
+    // sales a month from the store's own books win over a 30-day average (wave 10, zv333 #4)
+    if (st.monthSales && vals.loan) vals.loan.sales = Math.round(st.monthSales / 500) * 500;
     if (vals.future) {
       if (st.rate) vals.future.rate = Math.max(RATES.minWage, Math.round(st.rate * 4) / 4);
       if (st.people) vals.future.workers = Math.min(30, st.people);

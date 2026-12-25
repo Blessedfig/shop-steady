@@ -257,8 +257,11 @@
   // The loan the owner asked for: only what they set on Get loan-ready (m.set), never the sliders' starting values
   // (wave 8, zv320 #1: a $25,000 request went into the package untyped). Older copies count a value moved off the start.
   const START = () => ({amount:25000, rate:r2(D().prime.rate + 2), years:5, purpose:3});
+  // Wave 10 (zv333 #1): once the amount is set, the rate, years and use showing beside it on Get loan-ready are the
+  // owner's too ($30,000 at the 9.25% and 5 years shown printed "not set yet").
   function asked(m){ const st = START(), o = {}; m.set = m.set || {};
-    Object.keys(st).forEach(k => { o[k] = m[k] != null && m[k] !== '' && (m.set[k] || m[k] !== st[k]) ? m[k] : null; }); return o; }
+    const has = k => m[k] != null && m[k] !== '' && (m.set[k] || m[k] !== st[k]), amt = has('amount');
+    Object.keys(st).forEach(k => { o[k] = m[k] != null && m[k] !== '' && (amt || has(k)) ? m[k] : null; }); return o; }
   // The year the numbers come from: the owner picks; last full year when it has data (wave 8, zv320 #3)
   function yearPick(m, N){
     if (!N.years || !N.years.length) return null;
@@ -282,12 +285,15 @@
       let c = null, scale = 1;
       // A year is never made from fewer than 6 months (one December times 12 is not a year); when it is scaled, every
       // line is scaled the same way so the P&L adds up, and the package says so.
+      // Wave 10 (zv333 #1, council r127 C): a past year with every month since opening filled is that year's Tax year,
+      // as it is (one source of figures per year), never scaled; the package says how many months it covers.
+      const whole = cc => !!cc && filled(cc) > 0 && !cc.monthsMissing.length && filled(cc) >= 12 - (cc.preOpen || 0);
       const use = yy => { const cc = byY[yy], n = filled(cc); out.year = yy;
-        if (yy < y && n >= 10){ c = cc; out.src = 'Tax year ' + yy + (n < 12 ? ' (' + n + ' months of sales)' : ''); }
+        if (yy < y && (n >= 10 || whole(cc))){ c = cc; out.src = 'Tax year ' + yy + (n < 12 ? ' (' + n + ' months of sales' + (cc.preOpen ? ', open from ' + A.fmtDate(A.books.openedFor(yy)) : '') + ')' : ''); }
         else if (n >= 6){ c = cc; scale = 12 / n; out.scaled = true; out.src = 'Tax year ' + yy + (yy === y ? ' so far' : '') + ', scaled to 12 months (' + n + ' months in)'; }
         else if (n >= 1) out.short = n; };
       if (want && byY[want] && filled(byY[want])) use(+want);
-      else if (filled(last) >= 10) use(y - 1);
+      else if (filled(last) >= 10 || whole(last)) use(y - 1);
       else use(y);
       if (c){
         out.months = filled(c); out.sales = c.salesTotal * scale; out.cogs = c.cogs * scale; out.profit = c.profit * scale; out.interest = c.loanInt * scale; out.dep = c.depFed * scale; // de minimis items are expensed as supplies: cash did leave, so they aren't added back
@@ -411,8 +417,8 @@
       const covAt = (py, pr) => { const c2 = coverage({profit:pr != null ? pr : profit, interest, dep, debtYear:debtYr, newYear:py, otherIncome, living, persDebt}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
       const capital = (N.loans || []).filter(x => x.l.kind === 'capital').length + (+m.over.otherAdvances || 0);
       // Margin: typed or booked cost of goods. None at all (a service business) uses 45% so a sales drop isn't treated as all profit.
-      const cg = val('cogs', N.cogs), service = cg != null && +cg === 0;
-      const margin = sales && cg != null && !service ? clamp(1 - cg / sales, 0.05, 0.95) : 0.45;
+      const cg = val('cogs', N.cogs), service = cg != null && +cg === 0, guess = !(sales && cg != null) || service;
+      const margin = !guess ? clamp(1 - cg / sales, 0.05, 0.95) : 0.45;
       // Stress test: coverage if sales fall by `drop` (0.15 = 15%) and the lost sales take their margin with them.
       const stressAt = (py, drop) => sales != null && profit != null && !gone.length ? covAt(py, profit - sales * drop * margin) : null;
       // The most you could borrow at 1.25: the lower of what the store and the household can carry. One helper for every card.
@@ -420,7 +426,7 @@
       const most = yrs => room == null ? null : Math.max(0, maxLoan(room / 12, m.rate, yrs || m.years));
       // A slowest month from the books only describes the books: hide it when sales are typed over.
       const slow = m.over.sales == null || m.over.sales === '' ? N.slowMonth : null;
-      return {sales, profit, interest, dep, debts, debtYr, payoff, payoffYr, living, L, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin, service, room, most, slow, gone};
+      return {sales, profit, interest, dep, debts, debtYr, payoff, payoffYr, living, L, otherIncome, persDebt, pay, cov, bank, cushion, covAt, stressAt, capital, margin, service, guess, room, most, slow, gone};
     };
     const rate = () => { const y = A.books && A.books.compute && N.c && N.c.rate; return {r:y || (A.books && A.books.defaultRate ? A.books.defaultRate() : 0.29), guess:!y}; };
     let fast = 0; // slider drags redraw the loan card now and the other two once per frame
@@ -428,7 +434,7 @@
 
     function drawLoan(){
       const sl = (label, key, min, max, step, fmt) => { const r = h('input', {type:'range', min:String(min), max:String(max), step:String(step), value:String(m[key]), 'aria-label':label, 'aria-valuetext':fmt(m[key])}), o = h('output', null, fmt(m[key]));
-        r.addEventListener('input', () => { m[key] = +r.value; o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', () => { m.set = m.set || {}; m.set[key] = true; save(); });
+        r.addEventListener('input', () => { m[key] = +r.value; m.set = m.set || {}; m.set[key] = true; o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', () => { m.set = m.set || {}; m.set[key] = true; save(); });
         // the amount also takes typing: a slider is too coarse on a phone ($1,000 to $350,000)
         let box2 = null;
         if (key === 'amount'){ box2 = h('input', {type:'number', inputmode:'numeric', min:String(min), max:String(max), step:'500', value:String(m[key]), 'aria-label':'Amount in dollars', class:'lr-amt'});
@@ -463,7 +469,7 @@
           'interest on money spent on the business is usually deductible. In year one that is about ' + usd(y1) + ', worth about ' + usd(y1 * tx.r) + ' in tax at ' + Math.round(tx.r * 100) + '%' + (tx.guess ? ' (a guess: set your rate in Tax year)' : '') + '. Paying back the loan itself is not deductible. Check with your tax preparer.'));
         pts.push(h('li', null, h('b', null, m.purpose === 2 ? 'Pays for itself: ' : m.purpose === 4 ? 'Against rent: ' : 'To pay for itself: '),
           m.purpose === 2 ? 'by costing less each year than the debts it replaces.' : m.purpose === 4 ? 'a building payment replaces rent. Compare ' + usd(c2.pay) + ' a month with the rent you pay now; lenders count the rent you stop paying.' :
-          'what it buys has to bring about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at ' + (c2.service ? 'a 45% margin (a guess for a service business)' : 'your ' + Math.round(c2.margin * 100) + '% margin') + '.'));
+          'what it buys has to bring about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at ' + (c2.service ? 'a 45% margin (a guess for a service business)' : c2.guess ? 'a 45% margin (a guess: no sales and cost of goods yet)' : 'your ' + Math.round(c2.margin * 100) + '% margin') + '.'));
         const s15 = cv.cf > 0 ? c2.stressAt(c2.pay * 12, 0.15) : null, s20 = cv.cf > 0 ? c2.stressAt(c2.pay * 12, 0.2) : null;
         if (s15 != null) pts.push(h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, ' + covD(s15) + ' for each $1 of payments; 20% lower, ' + covD(s20) + '. ' +
           (s20 >= 1.25 ? 'Still covered with room to spare.' : s20 >= 1 ? 'Still covered in a bad year, but tight.' : s15 >= 1 ? 'Covered if sales fall 15%, not if they fall 20%.' : 'A bad year would leave the payment uncovered: borrow less or wait.')));
