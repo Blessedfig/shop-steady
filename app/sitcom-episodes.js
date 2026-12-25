@@ -828,7 +828,7 @@
             "src": [
               [
                 "NRF National Retail Security Survey 2017",
-                "https://cdn.nrf.com/sites/default/files/2018-10/NRSS-Industry-Research-Survey-2017.pdf"
+                "https://nrf.com/research/national-retail-security-survey-2017"
               ]
             ]
           },
@@ -947,7 +947,7 @@
             ]
           ],
           "numbers": {
-            "head": "Miss the cancel date on a $89-a-month lease and it can cost you four extra years.",
+            "head": "Miss the cancel date on an $89-a-month lease and it can cost you four extra years.",
             "rows": [
               [
                 "good",

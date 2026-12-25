@@ -676,7 +676,7 @@
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '6. Your personal financial statement'), h('span', {class:'small muted'}, A.plansShared ? ' · owner only' : ' · stays on this device')),
       h('p', {class:'small'}, 'Lenders ask every owner for this (SBA uses Form 413, dated within 90 days). It is yours, not the store\'s: only you (the owner) can open it, never managers or staff. Household costs and other income here feed the household coverage above.'),
       h('label', {class:'f'}, 'As of ', asOf), h('div', {class:'grid'}, grp('What you own', P.assets), grp('What you owe', P.liabs), grp('Income, a year', P.income), grp('Household, a year', P.yearly), grp('Could come due', P.contingent)), nw,
-      h('p', {class:'small muted'}, 'SBA Form 413: ', h('a', {href:'https://www.sba.gov/managing-business/forms/small-business-forms/financial-assistance-forms/personal-financial-statement', target:'_blank', rel:'noopener'}, 'sba.gov')));
+      h('p', {class:'small muted'}, 'SBA Form 413: ', h('a', {href:'https://www.sba.gov/document/sba-form-413-personal-financial-statement', target:'_blank', rel:'noopener'}, 'sba.gov')));
     showNw(); v.append(d);
   }
   // ---------- 7. Checklists ----------

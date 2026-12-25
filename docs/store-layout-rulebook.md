@@ -157,7 +157,7 @@ Much of what layout does is **subconscious**. Shoppers don't decide to turn righ
 
 **Rule 19. Include a counter section no higher than 36 inches and at least 36 inches long.**
 - **Why it works:** Customers who use wheelchairs, and kids, need to be able to pay.
-- **Evidence: Legal requirement (ADA 904.4)** ([ADA.gov](https://archive.ada.gov/reachingout/l3salescounter.html)).
+- **Evidence: Legal requirement (ADA 904.4)** ([ADA.gov](https://www.access-board.gov/ada/chapter/ch09/)).
 - **How to apply:** Check this before reusing an old restaurant bar or counter as the checkout.
 
 ### Atmosphere
