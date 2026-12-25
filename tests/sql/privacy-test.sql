@@ -87,6 +87,9 @@ begin
   if (d -> 'main' -> 'away' -> 'lim' ->> 'refund') is distinct from '25' or (d -> 'main' -> 'away' ->> 'on')::boolean then raise exception 'a manager changed the owner''s settings: %', d; end if;
   if jsonb_array_length(d -> 'main' -> 'awayLog') is distinct from 1 then raise exception 'a manager''s decision log was lost: %', d; end if;
   if d -> 'b' ? 'away' then raise exception 'a manager added owner settings for a new location: %', d; end if;
+  perform public.save_doc('handbook', '{"b":{"awayLog":[]}}', (select version from public.read_docs(array['handbook'])));
+  select data into d from public.read_docs(array['handbook']);
+  if (d -> 'main' -> 'away' -> 'lim' ->> 'refund') is distinct from '25' then raise exception 'a manager dropped the owner''s settings by leaving the location out: %', d; end if;
 end $$;
 -- the owner still sees everything
 set local role authenticated;

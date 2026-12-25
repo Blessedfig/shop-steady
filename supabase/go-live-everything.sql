@@ -5013,9 +5013,11 @@ begin
   end if;
   -- the owner's settings on Need a decision? (limits, I'm away, who's in charge) are the owner's alone (Dec 25):
   -- anyone else's save keeps them as they were (the app hides the forms too)
-  if new.key = 'handbook' and jsonb_typeof(new.data) = 'object' then
-    for s in select key from jsonb_each(new.data) where jsonb_typeof(value) = 'object' loop
-      new.data := jsonb_set(new.data, array[s], ((new.data -> s) - 'away')
+  if new.key = 'handbook' then
+    if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
+    -- also a location left out of the save, so leaving it out isn't a way around the limits
+    for s in select z.k from (select key k from jsonb_each(new.data) where jsonb_typeof(value) = 'object' union select key from jsonb_each(was) where jsonb_typeof(value) = 'object' and value ? 'away') z loop
+      new.data := jsonb_set(new.data, array[s], ((case when jsonb_typeof(new.data -> s) = 'object' then new.data -> s else '{}'::jsonb end) - 'away')
         || coalesce((select jsonb_build_object('away', was -> s -> 'away') where jsonb_typeof(was -> s) = 'object' and was -> s ? 'away'), '{}'::jsonb));
     end loop;
   end if;
