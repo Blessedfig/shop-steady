@@ -631,8 +631,8 @@
   // This is the lesson for the write-off form itself, so it is the one that screen offers first.
   B.learnAt.taxlog = ['smalllosses', ...(B.learnAt.taxlog || [])];
 
-  // Cold opens (sitcom.js), PENDING until the pictures are drawn and checked. Each shows the step it teaches. The child
-  // in them has no name or look yet: that is Christian's pick.
+  // Cold opens (sitcom.js). Each picture shows the step it teaches. The child is Augustus's granddaughter, and she has no
+  // name yet: that is Christian's pick.
   const SC = window.SSSitcomData;
   if (!SC) return;
   function scene(id, ep, trope, { src, numbers, ...rest }) {
@@ -645,7 +645,7 @@
   scene('kidsbusy', 'The Inspector', 'The kid who runs the place', {
     feel: {
       sam: 'crouched to a small child’s height, holding out a card and a pencil like an official badge',
-      walt: 'relieved: at the counter, helping the grown-up at last',
+      walt: 'relieved: leaning on the counter while Augustus finally gets to read',
     },
     say: [
       ['sam', 'Inspector, I need five things found. Can you do it?', 30],
@@ -665,7 +665,7 @@
 
   scene('kidsalone', 'Who Are You Here With?', 'The unexpected guest', {
     feel: {
-      june: 'warm and calm: leaning on the counter, phone within reach, a small child on the stool beside it',
+      june: 'warm and calm: on the phone at the counter, a small child reading on the chair in front of it',
       sam: 'worried: holding his car keys',
     },
     say: [
@@ -687,7 +687,7 @@
   scene('custbroke', 'Bull in the Mug Shop', 'The crash from the next aisle', {
     feel: {
       walt: 'gentle: broom in hand, one palm out to say it is all right',
-      margot: 'quietly pleased: noting the shelf height on her clipboard',
+      margot: 'quietly pleased: showing the height of the low shelf with one flat hand',
     },
     say: [
       ['walt', 'Is everybody OK? Accidents happen.', 32],
@@ -711,7 +711,7 @@
   scene('smalllosses', 'The Shoebox of Sorrows', 'The box nobody opens', {
     feel: {
       walt: 'sheepish: holding out a shoebox with a cracked mug, a stale snack and a bent book',
-      margot: 'kind but firm: one finger up, a short list in her other hand',
+      margot: 'kind but firm: one open hand, a sheet of plain bars in the other',
     },
     say: [
       ['walt', 'The mug was twenty dollars. I wrote it off twice.', 30],
