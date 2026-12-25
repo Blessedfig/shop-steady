@@ -18,7 +18,7 @@ do $$ declare hd text; begin
   foreach hd in array array['', '{}', 'junk', '{"x-store-pass":""}', '{"x-store-pass":null}', '{"x-store-pass":"guess"}'] loop
     perform set_config('request.headers', hd, true);
     if public.my_role() is not null or public.is_desk_member() or public.is_manager() or public.is_owner() then raise exception 'an AI app was let in with headers %', hd; end if;
-    if exists (select 1 from public.read_docs(array['exp','shifts','pay'])) or exists (select 1 from public.app_docs) then raise exception 'an AI app read records directly'; end if;
+    if exists (select 1 from public.read_docs(array['exp','shifts','pay'])) or exists (select 1 from public.read_new_docs('{"exp":null,"shifts":null}')) or exists (select 1 from public.app_docs) then raise exception 'an AI app read records directly'; end if;
     if exists (select 1 from storage.objects) then raise exception 'an AI app saw files directly'; end if;
     if (public.ai_check() ->> 'ok')::boolean then raise exception 'an AI app passed the check directly'; end if;
     begin perform public.save_doc('exp', '[]', 1); raise exception 'saved'; exception when others then if sqlerrm = 'saved' then raise exception 'an AI app saved records directly'; end if; end;

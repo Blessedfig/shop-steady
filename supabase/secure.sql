@@ -734,6 +734,17 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.read_docs(text[]) from public, anon;
 grant execute on function public.read_docs(text[]) to authenticated;
 
+-- The same reading, for the check every 30 seconds: p_have is {area: the version this device has, or null}. An area whose
+-- version is the same comes back without its contents, so an unchanged store costs a few hundred bytes, not every record.
+create or replace function public.read_new_docs(p_have jsonb) returns table(key text, data jsonb, version bigint)
+language sql stable security definer set search_path = public as $$
+  select d.key, case when d.version::text is distinct from p_have ->> d.key then public.mask_doc(d.key, d.data) end, d.version from public.app_docs d
+  where public.is_desk_member() and p_have ? d.key
+    and (not public.private_doc(d.key) or public.role_rank(public.my_role()) >= 3)
+    and (not public.owner_doc(d.key) or public.my_role() = 'owner') $$;
+revoke all on function public.read_new_docs(jsonb) from public, anon;
+grant execute on function public.read_new_docs(jsonb) to authenticated;
+
 drop policy if exists "members read app data" on public.app_docs;
 create policy "members read app data" on public.app_docs for select to authenticated
   using (public.is_desk_member()

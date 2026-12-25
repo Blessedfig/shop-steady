@@ -129,7 +129,19 @@
 
   // Reads go through read_docs() (supabase/secure.sql part 6): a Front desk login gets its areas without item costs or
   // other people's finished clock hours. Before that file has run, the plain table read is used.
-  let maskedRead = null;
+  let maskedRead = null, newRead = null;
+  // Only what changed: the server gets the version this device has of each area and leaves out the contents of the ones
+  // that are the same (read_new_docs(), supabase/secure.sql). The check every 30 seconds used to download every area again.
+  // Same rules about who may read what as read_docs(), which is used until that function is in the database.
+  async function readNew(have){
+    if (newRead !== false){
+      const r = await sb.rpc('read_new_docs', {p_have:have});
+      if (!r.error && Array.isArray(r.data)){ newRead = true; return r; }
+      if (r.error && !/could not find the function|schema cache|does not exist/i.test(r.error.message || '')) return r;
+      newRead = false;
+    }
+    return readDocs(SHARED);
+  }
   async function readDocs(keys){
     if (maskedRead !== false){
       const r = await sb.rpc('read_docs', {p_keys:keys});
@@ -142,7 +154,8 @@
   async function readOne(k){ const r = await readDocs([k]); if (r.error) return r; const row = (r.data || [])[0]; return row ? {data:row} : {error:{message:'not found'}}; }
   async function pull(first){
     await whenReady();
-    const mark = epoch, {data, error} = await readDocs(SHARED);
+    const have = Object.fromEntries(SHARED.map(k => [k, ver[k] == null ? null : ver[k]]));
+    const mark = epoch, {data, error} = await readNew(have);
     if (error) throw error;
     if (mark !== epoch) return false; // signed out while this was on its way: nothing goes back on the device
     // Someone taken off the team gets an empty answer, not an error: ask, and take the copy off this device if so.
@@ -151,7 +164,8 @@
     (data || []).forEach(row => remote[row.key] = row);
     for (const k of SHARED){
       const row = remote[k]; if (!row) continue;
-      if (ver[k] === row.version) continue;
+      if (have[k] === row.version) continue; // the same (its contents were left out)
+      if ((ver[k] == null ? null : ver[k]) !== have[k]) continue; // saved from here while this was on its way: this answer is older
       const merged = ver[k] == null ? mergeFirst(S[k], row.data) : merge(base[k], S[k], row.data);
       if (!same(merged, S[k])){ S[k] = adopt(S[k], merged); changed = true; }
       base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
@@ -344,25 +358,25 @@
       if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
     }
     if (off.length){ off.forEach(k => { delete S[k]; delete ver[k]; delete base[k]; }); if (!S.inv) S.inv = {}; if (!S.exp) S.exp = []; saveVer(); A.save(true); await IDB.del(off); }
-    try { const n = await sb.rpc('my_name'); A.myName = n.error ? null : n.data; } catch(e){ A.myName = null; }
+    // Asked side by side: one at a time these were some 16 waits on the server before the first screen could show.
+    // Nothing is read or sent until every answer is in (pull and push wait for `ready`).
+    const answer = async fn => { try { const r = await sb.rpc(fn); return r.error ? null : r.data; } catch(e){ return null; } };
+    const yes = async (fn, k) => { const g = await sb.rpc(fn, {k}); if (g.error && /fetch|network|load failed/i.test(g.error.message || '')) throw g.error; return !g.error && g.data === true; };
+    const both = async (...asks) => (await Promise.all(asks)).every(Boolean);
+    const gates = Promise.all([
+      both(yes('private_doc', 'hr'), yes('private_doc', 'decisions')),
+      yes('owner_doc', 'payroll'), yes('owner_doc', 'duties'),
+      yes('private_doc', 'opps'), yes('private_doc', 'handmoney'), yes('private_doc', 'custmem'), yes('private_doc', 'compare'),
+      both(yes('owner_doc', 'household'), yes('private_doc', 'household')),
+      both(yes('owner_doc', 'loanready'), yes('private_doc', 'loanready')),
+      yes('private_doc', 'stays')]); // rental money waits for supabase/rentals.sql
+    gates.catch(() => {}); // a lost connection is thrown where the answers are used, below
+    [A.myName, A.mfa, A.myPay] = await Promise.all([answer('my_name'), answer('mfa_status'), answer('my_pay')]); // my_pay: this person's own pay rate, if a manager linked their sign-in on the Team screen
     // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
-    try { const m = await sb.rpc('mfa_status'); A.mfa = m.error ? null : m.data; } catch(e){ A.mfa = null; }
     if (A.mfa && A.mfa.required && !A.mfa.done && (A.mfa.listed_role === 'owner' || A.mfa.listed_role === 'manager'))
       A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
-    // this person's own pay rate, if a manager linked their sign-in on the Team screen
-    try { const p = await sb.rpc('my_pay'); A.myPay = p.error ? null : p.data; } catch(e){ A.myPay = null; }
-    const yes = async (fn, k) => { const g = await sb.rpc(fn, {k}); if (g.error && /fetch|network|load failed/i.test(g.error.message || '')) throw g.error; return !g.error && g.data === true; };
-    gateOk = (await yes('private_doc', 'hr')) && (await yes('private_doc', 'decisions'));
-    ownerGateOk = await yes('owner_doc', 'payroll');
-    dutiesOk = await yes('owner_doc', 'duties');
-    oppsOk = await yes('private_doc', 'opps');
-    hmOk = await yes('private_doc', 'handmoney');
-    cmOk = await yes('private_doc', 'custmem');
-    lateOk = await yes('private_doc', 'compare');
-    hhOk = (await yes('owner_doc', 'household')) && (await yes('private_doc', 'household'));
-    planOk = (await yes('owner_doc', 'loanready')) && (await yes('private_doc', 'loanready'));
+    [gateOk, ownerGateOk, dutiesOk, oppsOk, hmOk, cmOk, lateOk, hhOk, planOk, stOk] = await gates;
     A.custmemShared = cmOk; A.plansShared = planOk && ownerGateOk;
-    stOk = await yes('private_doc', 'stays'); // rental money waits for supabase/rentals.sql
     A.staysShared = stOk;
     applyRole(); ready = true;
   }
@@ -428,7 +442,8 @@
     status('Connecting…');
     try { await init(); } catch(e){}
     applyRole();
-    try { status('Loading…'); await pull(true); await push(); }
+    // The first screen shows as soon as the records are in; sending what waited on this device goes on behind it.
+    try { status('Loading…'); await pull(true); push(); }
     catch(e){ status(/app_docs|save_doc|schema cache/.test(e.message||'') ? 'Shared saving is not set up yet' : 'Working offline for now: changes are kept here and sync later', true); }
     if (A.facts) A.facts.start(sb).catch(() => {}); // store facts have their own tables (facts.js, supabase/facts.sql)
     if (removedDone) return;
