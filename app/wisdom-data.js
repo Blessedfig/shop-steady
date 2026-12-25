@@ -1,30 +1,24 @@
 // Eleven lessons for the judgment calls an owner makes (Christian, Dec 25 2026: "we probably need some new lessons",
 // drawn from the Peterson Academy psychology and business lectures, plus staff theft from the app review). DRAFTS until
 // he has read them. Same lesson fields as neighbors-data.js, plus `counter` and `firm` (counter-rules-data.js).
-//   - Own words only: no transcript, slide or long passage. `lecture` credits where the idea came up.
-//   - A claim is here only if its study was checked. Advice that is just common sense says so in `unsure`.
+//   - Own words only: no transcript, slide or long passage.
+//   - "A lecturer said it" is never the reason for a line (Christian, Dec 25). Each fact rests on its own study or
+//     official page in `ev`. Everything else is listed in `advice` and shown as general advice, not research.
 //   - Study records (grade, how far each carries to a small store) are in evidence-data.js.
 (function () {
   const B = window.SSBasicsData;
   if (!B) return;
   const LAW = 'https://www.dwd.wisconsin.gov/er/laborstandards/wages.htm';
   const DEDUCT = 'https://dwd.wisconsin.gov/er/laborstandards/wagededuction.htm';
-  const ANGER = 'https://batten.virginia.edu/research/anger-damns-the-innocent/';
+  const ANGER = 'https://www.psychologicalscience.org/journals/psychological-science/0956797621994770/';
   const SOLID = 'strong evidence',
     SOME = 'some evidence',
     OFFICIAL = 'official rule';
 
   window.SSShiftLearn = window.SSShiftLearn || {};
   B.learnAt = B.learnAt || {};
-  const COURSE = {
-    social: 'Keith Campbell, Social Psychology',
-    wealth: 'Keith Campbell, The Psychology of Wealth',
-    mistakes: 'Cooper and Tao, Successful Mistakes in Business',
-    ideas: 'Roy Baumeister, Big Ideas in Psychology 1',
-    clinic: 'Robert Pihl, Introduction to Abnormal Psychology 2',
-  };
   // Files a lesson under its id: its source list, "The research behind it", the quick tips and the simple steps.
-  function add({ exec, simple, at, lecture, ...lesson }) {
+  function add({ exec, simple, at, advice, ...lesson }) {
     lesson.min = lesson.min || 3;
     lesson.who = 'manager';
     lesson.comic = false; // drafts: no comic is written until Christian picks which lessons to keep
@@ -35,14 +29,7 @@
       t: 'The research behind it',
       list: lesson.ev.map(([finding, who, , strength]) => `${finding} (${who}; ${strength})`),
     });
-    if (lecture) {
-      lesson.deep.push({
-        t: 'Where the idea came from',
-        p: [
-          `${COURSE[lecture[0]]}, lecture ${lecture[1]} (Peterson Academy). We checked it against the studies above.`,
-        ],
-      });
-    }
+    lesson.deep.push({ t: 'General advice, not research', list: advice });
     B.lessons[lesson.id] = lesson;
     window.SSShiftLearn['lesson:' + lesson.id] = { exec, simple: simple.map(t => ({ t })) };
     (at || []).forEach(view => {
@@ -56,9 +43,8 @@
     ic: '💵',
     t: 'Will they really pay for it?',
     at: ['buybudget'],
-    lecture: ['social', '4 at 10:16'],
     gem: 'Before you stock something new, get five people to put money down or name a date.',
-    now: 'People say "I\'d buy that" to be nice. They go home, and you own the stock.',
+    now: 'People say "I\'d buy that" and mean it kindly. If they never come back, you own the stock.',
     tip: 'Next time someone says you should carry something, ask, "Want me to order you one?"',
     short: [
       'A kind word costs nothing, so it tells you very little. A deposit, a preorder or a date on the calendar costs something, so it tells you a lot.',
@@ -111,9 +97,11 @@
       ['Buying budget', '#/buybudget'],
       ['Who the store is for', '#/lesson/whofor'],
     ],
-    unsure: [
-      'The studies measured price, not whether people came back to buy. Five yeses is our rule of thumb, not research.',
+    advice: [
+      'Asking for a deposit or a date, and five yeses as the goal, are our rules of thumb.',
+      "Trusting your own sales over what people say is common sense. We didn't look for a study of it.",
     ],
+    unsure: ['The studies measured price, not whether people came back to buy.'],
     exec: [
       'A nice word is not a sale.',
       'Ask for a deposit or a date.',
@@ -135,7 +123,6 @@
     ic: '🌨️',
     t: "A slow month: what it is and what it isn't",
     at: ['compare'],
-    lecture: ['social', '3 at 24:39'],
     gem: 'Compare with the same month last year before you decide what a slow month means.',
     now: 'A normal dip can feel like the town turning on you. A real problem can look like a normal dip. The two need different answers.',
     tip: 'Look up this month last year before you change anything.',
@@ -181,6 +168,9 @@
       ['Can I pay my bills?', '#/cashflow'],
       ['Circles, rumors and your time', '#/lesson/circles'],
     ],
+    advice: [
+      'The list of plain causes, asking two other shops and asking someone you trust are common sense, not a tested checklist.',
+    ],
     unsure: [
       'The numbers are for bookstores across the whole country, and other kinds of stores have other seasons. Your own last year is better.',
     ],
@@ -206,13 +196,12 @@
     t: 'Before you let someone go, check the facts',
     min: 5,
     at: ['hr'],
-    lecture: ['mistakes', '7 at 4:04'],
     gem: 'Check each complaint against the records and hear their side before you decide.',
     now: "A wrong firing costs you a good worker, and it can cost you a claim. Being sure isn't the same as having checked.",
     tip: 'Thinking about letting someone go? Write the reasons down today, and check each one tomorrow.',
     short: [
       'Complaints often reach you through one person. The schedule, the sales and the messages may say something else.',
-      'If it is time, do it in a short, private talk with the real reason. People take a hard answer better than no answer.',
+      'If it is time, do it in a short, private talk with the real reason. In one large study, people who got a full reason filed far fewer claims than people who got none.',
     ],
     steps: [
       'Write each complaint on its own line, with a date.',
@@ -264,13 +253,13 @@
     ev: [
       [
         'Among 996 Ohio workers who were fired or laid off, 20.3% of those given no explanation filed a claim, against 1.7% of those given a full one.',
-        'Lind and others (Ohio State summary)',
+        'Lind, Greenberg, Scott & Welchans, 2000 (figures from the Ohio State summary)',
         'https://news.osu.edu/bad-treatment-at-termination---/',
         SOME,
       ],
       [
         'In six studies, people took an angry denial as a sign of guilt, but the wrongly accused were the angrier ones.',
-        'DeCelles and others, 2021 (University of Virginia summary)',
+        'DeCelles, Adams, Howe & John, Psychological Science, 2021',
         ANGER,
         SOME,
       ],
@@ -287,9 +276,12 @@
       ['If someone tells you about a disability', '#/lesson/disclose'],
       ['Money or stock is missing', '#/lesson/staffmissing'],
     ],
+    advice: [
+      'Checking each complaint line by line, a short talk, the words to say and the time of day are common practice.',
+    ],
     unsure: [
       "The Ohio study is from the 1990s and can't prove that explaining is what kept claims down.",
-      'The words to say and the time of day are common practice, not research. This is not legal advice.',
+      'This is not legal advice.',
     ],
     exec: [
       'One complaint per line, with a date.',
@@ -315,12 +307,11 @@
     t: 'Look back for 15 minutes',
     min: 2,
     at: ['events'],
-    lecture: ['mistakes', '1 at 24:21'],
     gem: 'After something big, spend 15 minutes on what happened and change one thing.',
     now: 'The same mix-up at every event costs you every time. A short talk right after is the cheapest fix you have.',
     tip: 'Had a big day? Before everyone forgets, ask, "What one thing would we change?"',
     short: [
-      'Memory fades fast and flatters us. In one study of online bettors, only about 4 in 100 knew within 10% what they had won or lost that month, and most thought they had lost less.',
+      'Memory can flatter us. In one study of online bettors, only about 4 in 100 knew within 10% what they had won or lost that month, and most thought they had lost less.',
       'So write down what you expect before, and look at the real numbers after.',
     ],
     steps: [
@@ -342,7 +333,7 @@
       staff: 'Say what you saw, even when it is small. You were closer to it than the owner was.',
       lead: 'Write down problems while they happen, so the talk is short.',
       manager: 'Keep it to 15 minutes and one change. Ask the quiet people first.',
-      owner: 'Go last. Once you give your view, people tend to stop giving theirs.',
+      owner: 'Go last. In three studies, teams talked less when a boss who felt powerful did most of the talking.',
     },
     ev: [
       [
@@ -357,11 +348,18 @@
         'https://pubmed.ncbi.nlm.nih.gov/34914407/',
         SOME,
       ],
+      [
+        'In three studies, leaders who felt powerful talked more, their teams shared less, and the teams did worse.',
+        'Tost, Gino & Larrick, Academy of Management Journal, 2013',
+        'https://scholars.duke.edu/publication/860175',
+        SOME,
+      ],
     ],
     links: [
       ['Events', '#/events'],
       ['Is that number real?', '#/lesson/realnumber'],
     ],
+    advice: ['Writing down what you expect, asking the quiet people first and changing only one thing are our advice.'],
     unsure: [
       'Most of the look-back studies were outside shops. The betting study is about gamblers, so take the point and not the size.',
     ],
@@ -387,9 +385,8 @@
     t: 'How long will it really take?',
     min: 2,
     at: ['decide'],
-    lecture: ['social', '3 at 48:45'],
     gem: 'Start from how long the last job like it took, not from how long this one feels.',
-    now: "Remodels, new product lines and websites run late, and the rent doesn't wait for them.",
+    now: "Remodels, new product lines and websites can run late, and the rent doesn't wait for them.",
     tip: 'Before you promise a date, look up how long it took last time.',
     short: [
       'When we plan, we picture it going well. We forget the late delivery and the sick day, though we had both last time.',
@@ -431,6 +428,9 @@
       ['Plan a decision', '#/decide'],
       ['Can I pay my bills?', '#/cashflow'],
     ],
+    advice: [
+      'Working out the rent, telling people the later date and counting back from a hard date are common sense.',
+    ],
     unsure: ['The study was about students and school projects. We did not find one on small-store remodels.'],
     exec: [
       'Find the last job like it.',
@@ -453,7 +453,6 @@
     ic: '🔎',
     t: 'Is that number real?',
     at: ['compare'],
-    lecture: ['mistakes', '5 at 14:17'],
     gem: 'Ask three things first: does it fit what I see, was it counted the same way, and how many sales is it?',
     now: "You get more numbers every month. A wrong one can make you drop a good product or chase a problem that isn't there.",
     tip: 'See a number that shocks you? Find out how it was counted before you act.',
@@ -473,7 +472,7 @@
       ['You already trust it and keep checking anyway.', 'Decide. More checking can turn into a way to put it off.'],
       [
         'It says what you hoped it would.',
-        'Check that one twice. We question bad news and wave the good news through.',
+        'Check that one twice. People tend to question bad news and wave good news through.',
       ],
     ],
     roles: {
@@ -485,8 +484,14 @@
     numbers: [['Sells 9 a month on average', 'About 4 to 15 in a given month, from luck alone']],
     ev: [
       [
+        'In three experiments, people needed less proof for news they wanted. Those given a bad health result were more likely to test again and doubt the test.',
+        'Ditto & Lopez, 1992',
+        'https://scilit.com/publications/c3ca8beeade0e1940c14a9d5f57ded6c',
+        SOME,
+      ],
+      [
         'When eBay gave small sellers a page of their own numbers in a random test, their revenue rose 3.6% on average.',
-        'NBER working paper 31089',
+        'Bar-Gill, Brynjolfsson & Hak, Management Science, 2024',
         'https://www.nber.org/papers/w31089',
         SOME,
       ],
@@ -495,8 +500,13 @@
       ['How you compare', '#/compare'],
       ['A slow month', '#/lesson/slowmonth'],
     ],
+    advice: [
+      'The three questions are general advice. We found no study that tested them as a set.',
+      'Waiting two or three more months is our rule of thumb.',
+    ],
     unsure: [
-      "The range of 4 to 15 is our own arithmetic (a 95% range for a steady seller), not a study. The three questions come from the lecturers' experience.",
+      'The eBay test shows that looking at your own numbers can help. It did not test these questions.',
+      'The range of 4 to 15 is our own arithmetic (a 95% range for a steady seller), not a study.',
     ],
     exec: [
       'Does it fit what I see?',
@@ -520,13 +530,12 @@
     t: 'Does this adviser really know?',
     min: 2,
     at: ['vendors'],
-    lecture: ['mistakes', '6 at 23:02'],
     gem: 'Ask what matters most, what they tried that failed, and why they might be wrong.',
     now: 'Marketers, consultants and online experts all sell to small stores, and sounding sure is the easy part.',
     tip: 'Before you pay for advice, ask, "What did you try that didn\'t work?"',
     short: [
-      "We like people who sound certain, and we pay them for it. But how sure someone sounds doesn't tell you how often they're right.",
-      'People who have done the work can say it in plain words, and they remember what went wrong.',
+      "People lean toward advisers who sound certain, even when those advisers aren't right any more often.",
+      'So ask about the work itself, and talk to stores they have already helped.',
     ],
     steps: [
       'Ask, "What\'s the one thing that matters most for a store like mine?"',
@@ -553,7 +562,7 @@
     ev: [
       [
         'Two made-up advisers were right equally often. Two thirds of the students would hire the overconfident one.',
-        'Price & Stone (Wake Forest University summary)',
+        'Price & Stone, Journal of Behavioral Decision Making, 2004 (figures from the Wake Forest summary)',
         'https://news.wfu.edu/2001/10/15/wfu-study-finds-preference-for-overconfident-financial-advisors/',
         SOME,
       ],
@@ -562,7 +571,10 @@
       ['Free and low-cost help', '#/lesson/help'],
       ['Contracts', '#/lesson/contracts'],
     ],
-    unsure: ["The three questions come from the lecturers' experience, not from a study. The study used students."],
+    advice: [
+      'The three questions, calling two owners and starting with one small job are general advice. No study tested them.',
+    ],
+    unsure: ['The study used college students and made-up stock advisers, not store owners.'],
     exec: [
       'Sure is not the same as right.',
       'What matters most? What failed? Why might you be wrong?',
@@ -585,7 +597,6 @@
     t: 'Angry? Cool down before you answer',
     min: 2,
     at: ['social'],
-    lecture: ['ideas', '4 at 17:02'],
     gem: "Slow your breathing first. Write the answer if it helps, but don't send it until you're calm.",
     now: 'One hot answer to a customer, a worker or another shop can follow you for years.',
     tip: 'Feel your face get hot? Step away and take ten slow breaths before you say anything.',
@@ -619,14 +630,20 @@
       staff: 'You may always say, "Let me get someone to help," and step back. Nobody will be mad at you for it.',
       lead: 'See someone getting heated? Take over the counter: "I\'ve got this one."',
       manager: "Don't write anyone up on the day you are angry.",
-      owner: 'Your mood sets the mood of the store. Go outside before you go out front.',
+      owner: 'Your mood can rub off on the team. Go outside before you go out front.',
     },
     ev: [
       [
         "Across 154 studies and 10,189 people, calming the body lowered anger and venting didn't. Jogging tended to raise it.",
-        'Kjaervik & Bushman, 2024 (Ohio State summary)',
-        'https://news.osu.edu/breathe-dont-vent-turning-down-the-heat-is-key-to-managing-anger/',
+        'Kjaervik & Bushman, Clinical Psychology Review, 2024',
+        'https://www.eurekalert.org/news-releases/1037926',
         SOLID,
+      ],
+      [
+        'When a leader was in a good mood, the group was too, and worked together better than groups whose leader was in a bad mood.',
+        'The contagious leader, Journal of Applied Psychology, 2005',
+        'https://pubmed.ncbi.nlm.nih.gov/15769239/',
+        SOME,
       ],
     ],
     links: [
@@ -634,9 +651,11 @@
       ['Reviews', '#/lesson/reviews'],
       ['Take a day off', '#/lesson/dayoff'],
     ],
-    unsure: [
-      'Ten breaths and ten minutes are our rules of thumb. The studies covered many ways to calm down, such as slow breathing and relaxing muscles.',
+    advice: [
+      'Ten breaths and ten minutes are our rules of thumb.',
+      "Writing an answer you don't send is common advice. We did not check a study of it.",
     ],
+    unsure: ['The studies covered many ways to calm down, such as slow breathing and relaxing muscles.'],
     exec: [
       'Say you will come back to it.',
       'Walk away. Breathe slowly.',
@@ -660,10 +679,10 @@
     min: 5,
     at: ['incidents'],
     gem: 'Count again, save the records and look for a mistake before you suspect a person.',
-    now: 'Accuse the wrong person and you lose them, and maybe the rest of the team. Look away and it can go on for years.',
+    now: 'Accuse the wrong person and you can lose them and the trust of the team. Look away and it goes on: a typical workplace fraud ran 12 months before anyone caught it.',
     tip: "Drawer short? Count it again with a second person, and don't say a name out loud.",
     short: [
-      'Most short drawers have a dull reason: wrong change, a refund rung twice, a missed payout. Rule those out first.',
+      'Many short drawers have a dull reason: wrong change, a refund rung twice, a missed payout. Rule those out first.',
       "If it keeps happening, let the records lead you: who was on, what was rung, what the camera shows. A nervous face isn't proof. People guess right about lying only about half the time.",
     ],
     steps: [
@@ -726,20 +745,20 @@
     ],
     ev: [
       [
-        'Of 2,402 workplace fraud cases from 143 countries, 43% came to light through a tip.',
-        'Association of Certified Fraud Examiners report, 2026 (Brady Ware summary)',
-        'https://bradyware.com/2026-acfe-fraud-report-insights/',
+        'Of 2,402 workplace fraud cases from 143 countries, 43% came to light through a tip. The typical case ran 12 months first.',
+        'Association of Certified Fraud Examiners, Report to the Nations, 2026',
+        'https://www.acfe.com/en-us/-/media/files/acfe/pdfs/rttn/2026/2026-report-to-the-nations.pdf',
         SOME,
       ],
       [
-        'In a survey of large chains, outside theft was 36% of losses, staff theft 29% and mistakes 27%.',
-        'National Retail Federation survey, reported by C-Store Dive',
-        'https://www.cstoredive.com/news/retail-shrink-theft-changed-little-in-2022-nrf/694999/',
+        'In a survey of 177 retail brands, outside theft was 36% of losses, staff theft 29% and mistakes 27%.',
+        'National Retail Federation, National Retail Security Survey, 2023',
+        'https://info.apprissretail.com/hubfs/Resource-Center/2023.038-national-retail-security-survey-report-2023.pdf',
         SOME,
       ],
       [
         'In six studies, people took an angry denial as a sign of guilt, but the wrongly accused were the angrier ones.',
-        'DeCelles and others, 2021 (University of Virginia summary)',
+        'DeCelles, Adams, Howe & John, Psychological Science, 2021',
         ANGER,
         SOME,
       ],
@@ -767,9 +786,13 @@
       ['Theft, insurance and write-offs', '#/lesson/theft'],
       ['Before you let someone go', '#/lesson/lettinggo'],
     ],
+    advice: [
+      'The steps, one person per drawer and two people counting are common practice. We did not check a study of them.',
+      'No figure says how many short drawers are honest mistakes in a small store. Checking first is the fair way either way.',
+    ],
     unsure: [
       "We found no count of staff theft in small stores. The chain numbers are for very big stores, so don't assume yours is the same.",
-      'The steps are common practice, not research. This is not legal advice, and other states have other pay rules.',
+      'This is not legal advice, and other states have other pay rules.',
     ],
     exec: [
       'Count again with a second person.',
@@ -793,13 +816,12 @@
     ch: 'people',
     ic: '👫',
     t: "Who's really doing the most around here?",
-    lecture: ['wealth', '6 at 13:03'],
     gem: 'Write down what the other person did before you list your own work.',
-    now: 'Couples and partners run many small stores. You see all of your own work and little of theirs, and that turns into resentment.',
+    now: 'Running the store with a spouse or a partner? You see all of your own work and little of theirs, and that can turn into resentment.',
     tip: 'Feeling like you do it all? Write down three things your partner did this week. Then talk.',
     short: [
       'Nobody has to be lying. You were there for every hour you worked, and you missed most of theirs.',
-      'Shared jobs cause a lot of it. When a job belongs to both of you, it can end up belonging to nobody. One name on each job settles that.',
+      'Shared jobs can make it worse. People tend to put in less when nobody can tell who did what. One name on each job helps with that.',
     ],
     steps: [
       'Pick a time once a month when nobody is hungry or closing up.',
@@ -833,18 +855,23 @@
     ev: [
       [
         'In a contest with more than 325 museum visitors, teams of three claimed 104% of the work between them, and teams of six claimed 114%. Thinking about the others first lowered it.',
-        'Schroeder, Caruso & Epley, 2016 (UCLA Anderson summary)',
-        'https://anderson-review.ucla.edu/overclaiming-credit/',
+        'Schroeder, Caruso & Epley, Journal of Experimental Psychology: Applied, 2016 (figures from the UCLA Anderson summary)',
+        'https://escholarship.org/uc/item/4ps6948f',
         SOME,
+      ],
+      [
+        "Across 78 studies, people put in somewhat less effort in a group than alone. The gap went away when each person's part could be seen just as well both ways.",
+        'Karau & Williams, 1993',
+        'https://scispace.com/pdf/social-loafing-a-meta-analytic-review-and-theoretical-22g4ic0jro.pdf',
+        SOLID,
       ],
     ],
     links: [
       ['Which business gets your week', '#/lesson/myweek'],
       ['When an owner leaves', '#/ownerexit'],
     ],
-    unsure: [
-      'The gap was small in small teams, and the study was a contest, not a marriage or a store. Once a month and one name per job are advice, not research.',
-    ],
+    advice: ['Trading lists once a month is our advice. No study tested it on couples who run a store.'],
+    unsure: ['The gap was small in small teams, and the study was a contest, not a marriage or a store.'],
     exec: [
       'List their work first, then yours.',
       'Trade lists once a month.',
@@ -867,9 +894,8 @@
     t: 'Someone on your team is struggling',
     min: 4,
     at: ['hr'],
-    lecture: ['clinic', '4 at 43:03'],
     gem: 'Say what you noticed, ask how they are, and listen. You can help without knowing what is wrong.',
-    now: "In a small store you'll often notice before anyone else does. Most people want to say something and don't know how.",
+    now: "In a small store you may be the first to notice. You don't need the perfect words, only a private minute.",
     tip: 'Someone not acting like themselves? Ask today, in private: "You\'ve seemed quiet this week. How are you doing?"',
     short: [
       'Look for a change, not a type of person: late when they never are, snapping at people, giving up on things they liked. It may be money, family, health or a bad week.',
@@ -909,7 +935,7 @@
         "Worried about someone you work with? Ask how they are, and tell the owner or manager if you think they aren't safe.",
       lead: "Notice changes. Pass on a worry in private, and never talk about someone's health with the team.",
       manager: 'Have the talk yourself if you know them best. Tell the owner only what they need to know.',
-      owner: 'Talk about your own hard weeks now and then. It lets people know they can.',
+      owner: 'Talk about your own hard weeks now and then, if you want to.',
     },
     pro: "For the person: their doctor, a counselor, or 988. For you, before you ask for a doctor's note or send someone home over their health: an employment lawyer.",
     deep: [
@@ -932,7 +958,7 @@
       ],
       [
         'When fire service managers had four hours of training on talking with staff about mental health, work-related sick leave fell 18% over six months. It rose 10% where they had none.',
-        'Milligan-Saville and others, 2017 (University of New South Wales summary)',
+        'Milligan-Saville and others, Lancet Psychiatry, 2017 (figures from the University of New South Wales summary)',
         'https://www.unsw.edu.au/newsroom/news/2017/10/training-managers-can-improve-workers--mental-health',
         SOME,
       ],
@@ -954,8 +980,9 @@
       ['HR files', '#/hr'],
       ['Take a day off', '#/lesson/dayoff'],
     ],
+    advice: ['What to say, offering one real thing and checking in again are common practice, not tested in stores.'],
     unsure: [
-      'The training trial was in one fire service in Australia with 88 managers, not a store. We found no study of small stores.',
+      'The training trial was in one fire service in Australia, and only 44 managers were in the sick leave count. One of its two ways of counting found no clear drop. We found no study of small stores.',
       "The federal disability law starts at 15 workers. Wisconsin's own law covers a store with even one.",
     ],
     exec: [
