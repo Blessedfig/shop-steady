@@ -55,6 +55,13 @@
       qb: 'Inventory Asset',
       why: 'Stock you resell counts when it sells, through cost of goods sold, not the day you buy it.',
     },
+    // Wave 10 (zv334): food kinds log the food and drink they make and sell here; it is cost of goods, like stock
+    'Food and ingredients': {
+      how: 'cogs',
+      line: 'Part III 36',
+      qb: 'Cost of Goods Sold',
+      why: 'Food and drink you make and sell. It counts through cost of goods sold, less food still on hand at year end.',
+    },
     Supplies: {
       how: 'full',
       line: '22',
@@ -1941,7 +1948,9 @@
             row(
               '+ Inventory bought',
               c.purchases,
-              'Expenses marked Inventory purchases (Receiving adds these)' +
+              'Expenses marked Inventory purchases' +
+                (A.words().kind === 'food' ? ' or Food and ingredients' : '') +
+                ' (Receiving adds these)' +
                 (c.stockTyped ? ', plus ' + money(c.stockTyped) + ' more typed as Stock bought by month' : '') +
                 (c.promo
                   ? ', minus ' +

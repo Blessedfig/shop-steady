@@ -107,6 +107,41 @@
       return label ? h('optgroup', { label }, opts) : opts;
     });
   A.typeOptions = typeOptions;
+  // Wave 10 (zv337, zv333): the kinds as tiles, the same full list in Quick start and on Today. A native list showed
+  // only the first 12 on a tablet. The picked tile gets a check, and a line under the tiles says it out loud.
+  A.kindPicker = (cur, onPick) => {
+    const T = D.BUSINESS_TYPES;
+    const said = h('p', { class: 'small kindsaid', 'aria-live': 'polite' }, T[cur] ? 'Picked: ' + T[cur].name : '');
+    const pick = h('div', { class: 'bizpick', role: 'radiogroup', 'aria-label': 'What do you run?' });
+    const btn = id => {
+      const t = T[id];
+      const b = h(
+        'button',
+        {
+          type: 'button',
+          class: 'qstype',
+          role: 'radio',
+          'data-kind': id,
+          'aria-checked': String(id === cur),
+          onclick: () => {
+            pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+            said.textContent = 'Picked: ' + t.name;
+            onPick(id);
+          },
+        },
+        h('span', { class: 'ic', 'aria-hidden': 'true' }, t.ic || '🏪'),
+        t.name,
+        t.depth === 'starter' ? h('span', { class: 'small muted' }, 'Starter version') : null,
+      );
+      return b;
+    };
+    ((D.BIZ && D.BIZ.FAMILIES) || [['', '']]).forEach(([f, label]) => {
+      const ids = Object.keys(T).filter(id => (T[id].fam || '') === f);
+      if (ids.length)
+        pick.append(label ? h('h3', { class: 'bizfam' }, label) : '', h('div', { class: 'qstypes' }, ids.map(btn)));
+    });
+    return h('div', null, pick, said);
+  };
   // "a gift shop", "an auto repair shop", "another kind of shop" (wave 8, zv317: "an another kind of shop")
   A.aKind = id => {
     const n = ((D.BUSINESS_TYPES[id] || {}).name || 'shop').toLowerCase();
@@ -133,8 +168,9 @@
       'aria-label': 'Name of this location',
     });
     name.addEventListener('input', () => (dr.bname = name.value));
-    const kind = h('select', { 'aria-label': 'What kind of business it is' }, typeOptions(dr.bkind || here.type));
-    kind.addEventListener('change', () => (dr.bkind = kind.value));
+    // Wave 10 (zv337): the same tiles as Quick start, every kind, with the picked one checked
+    const kind = { value: dr.bkind || here.type };
+    const tiles = A.kindPicker(kind.value, id => (dr.bkind = kind.value = id));
     const save = () => {
       const n = name.value.trim();
       if (!n) {
@@ -168,8 +204,9 @@
             '. The kind sets the words, the checklists and which tools show.',
         ),
         h('label', { class: 'f' }, 'Its name', name),
-        h('label', { class: 'f' }, 'What kind of business it is', kind),
-        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: save }, 'Save')),
+        h('h3', null, 'What kind of business it is'),
+        tiles,
+        h('div', { class: 'row' }, h('button', { class: 'btn sitesave', type: 'button', onclick: save }, 'Save')),
       ),
     );
   };
@@ -391,7 +428,9 @@
   A.ownerHooks.push(v => {
     const last = A.state().lastExport,
       days = last ? (Date.now() - new Date(last)) / 864e5 : 999;
-    if (A.demo || days < 31) return;
+    // Wave 10 (zv337): signed in, the backup reminder is one line on Today until nightly backups run (safety.js), not
+    // another card on Money as well
+    if (A.demo || days < 31 || (A.sb && A.backupLine)) return;
     v.append(
       h(
         'div',

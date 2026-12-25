@@ -186,6 +186,9 @@
           : !kind.name || /^Another kind/.test(kind.name)
             ? 'Fabric and quilting shop'
             : kind.name;
+    // Wave 10 (zv333): the kind picked in Quick start or on Today fills an empty "Kind of store" box (tap Save to keep it)
+    if (!p.store_type && (A.state().setup[sid] || {}).type && kind.name && !/^Another kind/.test(kind.name))
+      p = Object.assign({}, p, { store_type: kind.name });
     const helpOf = (k, help) =>
       k === 'seller_permit' && !ts.wi
         ? "The number on the seller's permit or sales tax license your state gave you. Vendors ask for it with your state's resale certificate."
