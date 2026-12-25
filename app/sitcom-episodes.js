@@ -489,7 +489,7 @@
             ],
             [
               "june",
-              "A $100 write-off still costs you about $60.",
+              "A $100 write-off still costs you about $65.",
               70
             ],
             [
@@ -499,20 +499,20 @@
             ]
           ],
           "numbers": {
-            "head": "A $100 write-off saves you about $41. The other $59 is still yours to pay.",
+            "head": "A $100 write-off saves you about $35. The other $65 is still yours to pay.",
             "rows": [
               [
                 "good",
                 "Tax saved on a $100 business expense",
-                41
+                35
               ],
               [
                 "bad",
                 "What the $100 still costs you",
-                59
+                65
               ]
             ],
-            "note": "Example for a single-member LLC owner: 22% federal income tax, about 5.3% Wisconsin and the 15.3% self-employment tax. Your rates may differ.",
+            "note": "Example for a single-member LLC owner: 22% federal income tax, about 5.3% Wisconsin and the 15.3% self-employment tax, after the 20% business income deduction. Your rates may differ.",
             "src": [
               [
                 "IRS: self-employment tax",
@@ -520,7 +520,7 @@
               ]
             ]
           },
-          "learn": "A write-off saves your tax rate on the cost, not the cost: a $100 expense still costs about $60. Only spend because the store needs it.",
+          "learn": "A write-off saves your tax rate on the cost, not the cost: a $100 expense still costs about $65. Only spend because the store needs it.",
           "step": 3
         },
         {

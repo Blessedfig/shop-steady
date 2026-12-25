@@ -108,7 +108,14 @@
         slider('Profit you expect this year', 0, 200000, 1000, 40000, dollars), slider('Set-aside rate', 10, 40, 1, 28, pct, 'A rough share for federal, Wisconsin and self-employment tax; the Year-end plan figures yours exactly')],
       ([profit, rate]) => { const se = profit*0.9235*0.153, all = profit*rate/100;
         return [row('Self-employment tax alone', usd(se)), row('Set aside for the year', usd(all), 'total'), row('Each quarter', usd(all/4)), row('Each week', usd(all/52), 'good'),
-          h('p',{class:'small'}, 'Moving '+usd(all/52)+' into a tax savings account every week means April is just a transfer. Safe and simple: pay last year\'s total tax in four equal parts, and there\'s no penalty.')]; })
+          h('p',{class:'small'}, 'Moving '+usd(all/52)+' into a tax savings account every week means April is just a transfer. Safe and simple: pay last year\'s total tax in four equal parts, and there\'s no penalty.')]; }),
+    // two businesses: what each one pays for an hour of the owner's time, over a whole year (so seasons even out)
+    week: () => sandbox('What an hour of your time earns', [
+        slider('First business: left over in a year, after its costs', 0, 100000, 500, 24000, dollars), slider('First business: your hours in a normal week', 1, 80, 1, 40, v => v+' hr'),
+        slider('Second business: left over in a year, after its costs', 0, 100000, 500, 9000, dollars), slider('Second business: your hours in a normal week', 1, 80, 1, 6, v => v+' hr')],
+      ([p1, h1, p2, h2]) => { const a = p1/(h1*52), b = p2/(h2*52), gap = Math.abs(a - b), $ = v => '$'+v.toFixed(2);
+        return [row('First business, for each hour', $(a), a > b ? 'good' : ''), row('Second business, for each hour', $(b), b > a ? 'good' : ''),
+          h('p',{class:'small'}, gap < 1 ? 'They pay you about the same for an hour. Pick by which one can grow, or which one you\'d miss.' : 'The '+(a > b ? 'first' : 'second')+' one pays you more for each hour today. That doesn\'t mean more hours there would earn the same: try a few extra hours for a month and see.')]; })
   };
   function calcFor(kind){
     if (!kind) return null;
@@ -140,18 +147,24 @@
   // the lesson as plain text, for the "Ask about this" assistant
   function lessonText(l){
     const st = o => typeof o === 'string' ? o : o.t;
-    return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), ...(l.numbers || []).map(([k, v]) => k+': '+v),
+    return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), l.firm ? 'Never break this part: '+l.firm : '', ...(l.counter || []).map(([w, i]) => 'When to break this rule: '+w+' Instead: '+i), ...(l.numbers || []).map(([k, v]) => k+': '+v),
       l.pro ? 'When to get a professional: '+l.pro : '', ...(l.unsure || []).map(x => 'Not confirmed: '+x),
       ...(l.deep || []).map(d => d.t+': '+(d.p || []).join(' ')+(d.list ? ' '+d.list.join('; ') : ''))].filter(Boolean).join('\n'); }
   // The gem: a lesson's own one-liner if it has one, else the first sentence of its 30-second version.
   function gemOf(l){ if (l.gem) return l.gem; const t = (l.short || [])[0] || l.now || ''; const m = t.match(/^.*?[.!?](\s|$)/); return (m ? m[0] : t).trim(); }
+  // The counter-rule (counter-rules-data.js): when this lesson's rule is wrong, and what to do instead. Always open.
+  // The firm part (law, safety, honesty) comes first, so nobody reads the card as leave to break that.
+  function counterCard(l){
+    return h('div',{class:'card bas-counter'}, h('h2',null, l.firm ? 'When to do it differently' : 'When to break this rule'),
+      l.firm && h('p',{class:'bas-firm'}, h('b',null,'This part never bends: '), l.firm),
+      h('dl',null, l.counter.map(([when, instead]) => [h('dt',null, when), h('dd',null, h('b',null,'Instead: '), instead)]).flat())); }
   function lessonBody(l){
     const out = h('div',{class:'bas-lesson grid'});
     // Simple steps (learnkit.js, optional): plain words, one step at a time, no pictures or jokes
     const key = 'lesson:'+l.id, sw = A.learnSwitch && A.learnSwitch(key, () => A.route());
     if (sw) out.append(sw);
     if (A.learnSimpleOn && A.learnSimpleOn(key) && myRank() >= (RANK[l.who] || 3)){
-      out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), A.learnEnd(key, l.t, () => lessonText(l)));
+      out.append(A.learnSimple(key, l.t, k => { doneOf(l.id)[k] = true; A.save(true); }), l.counter ? counterCard(l) : '', A.learnEnd(key, l.t, () => lessonText(l)));
       return out; }
     // Gem first (Christian, Dec 6): the point in one line, the steps, one comic strip. Everything else, every bit of
     // the depth, sits one tap below under "Tell me more"; nothing is cut.
@@ -165,6 +178,7 @@
     out.append(h('div',{class:'card bas-gem'}, h('span',{class:'eyebrow'},'In one line'), h('p',{class:'bas-gem-t'}, gemOf(l)),
       h('h2',null,'Do this'), progressBar(l), stepList(l),
       l.pic && A.upkeepDiagram ? A.upkeepDiagram(l.pic) : null)); // a technique diagram (cleaning guides), only where the picture shows the method
+    if (l.counter) out.append(counterCard(l));
     if (part) out.append(h('div',{class:'gpart'}, h('div',null, h('b',null,'Your part'), h('p',{class:'small'}, part))));
     put('now');
     const more = h('details',{class:'bas-more'}, h('summary',{class:'btn ghost'}, 'Tell me more: why, the numbers, the stories and the deep parts'));

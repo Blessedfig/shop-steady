@@ -49,15 +49,15 @@
   const B = window.SSBasicsData; if (!B) return;
   B.lessons.connectai = {id:'connectai', checked:'2026-12-06', ch:'setup', ic:'✳️', t:'Ask your own AI about the store', min:4, who:'staff',
     now:'Your own Claude or ChatGPT can answer "what\'s on today?", "what needs reordering?" and "who\'s this customer?" from the store\'s real records, as you, at your level.',
-    tip:'Ask it plain questions, the way you\'d ask a coworker. If it wants to change something, it leaves a suggestion; tap Accept here when it\'s right.',
+    tip:'Ask it plain questions, the way you\'d ask a coworker. If it wants to change something, it leaves a suggestion, and a shift lead or manager taps Accept when it\'s right.',
     short:['You already ask an AI for help. Connected to the store, it stops guessing: it looks up today\'s schedule, the reorder list, a customer\'s special order or this month\'s expenses, and answers from the records.',
-      'It sees only what your login sees, and it can\'t change the store by itself. Anything it wants to add (a customer note, an order line, an expense) waits here until a person taps Accept. The owner can turn it off, or keep every AI at a lower level.'],
+      'It sees only what your login sees, and it can\'t change the store by itself. Anything it wants to add (a customer note, an order line, an expense) waits here until a shift lead or up taps Accept (a manager or the owner for an expense). The owner can turn it off, or keep every AI at a lower level.'],
     steps:['Owner: turn on AI connections on this screen (once).',
       'Pick Claude or ChatGPT below and follow its steps; it takes about two minutes.',
       'When the Downtown Stube page opens, sign in with your store email and tap Allow.',
       'Ask it "What\'s on today?" to check it works.',
-      'Check Waiting for you here when it says it saved a suggestion; Accept or Dismiss.'],
-    numbers:[['What your AI can see', 'Only what your login can see'], ['Changes it can make by itself', 'None: it suggests, a person accepts'], ['Suggestions a day per person', 'Up to 60']],
+      'When it says it saved a suggestion, tell your lead. Leads and up open Waiting for you here and tap Accept or Dismiss.'],
+    numbers:[['What your AI can see', 'Only what your login can see'], ['Changes it can make by itself', 'None: it suggests, a lead or up accepts'], ['Suggestions a day per person', 'Up to 60']],
     roles:{staff:'Ask about today, titles and store facts; jot what customers want through it.', lead:'Use it for the reorder list and to find a customer\'s order fast.',
       manager:'Log receipts by photo and check spending; accept the team\'s suggestions here.', owner:'Turn it on, choose the highest level an AI may act at, and look at the log now and then.'},
     deep:[
@@ -75,8 +75,8 @@
   B.learnAt = Object.assign(B.learnAt || {}, {connectai:['connectai']});
   // simple steps + executive summary (learnkit.js; learn-data.js merges SSBackroomLearn)
   window.SSBackroomLearn = Object.assign(window.SSBackroomLearn || {}, {'lesson:connectai': {
-    exec:['Owner turns it on once and picks the highest level an AI may use.','Each person adds the store to their own Claude or ChatGPT and taps Allow.','The AI reads at your level; it never changes records by itself.','Its suggestions wait here: Accept or Dismiss.'],
-    simple:[{t:'Open Connect your AI.'},{t:'Pick Claude or ChatGPT.'},{t:'Copy the address. Paste it in your AI app.'},{t:'Sign in with your store email. Tap Allow.'},{t:'Ask: What\'s on today?'},{t:'Come back here. Accept or Dismiss what it suggested.'}]}});
+    exec:['Owner turns it on once and picks the highest level an AI may use.','Each person adds the store to their own Claude or ChatGPT and taps Allow.','The AI reads at your level; it never changes records by itself.','Its suggestions wait here for a shift lead or up to Accept or Dismiss.'],
+    simple:[{t:'Open Connect your AI.'},{t:'Pick Claude or ChatGPT.'},{t:'Copy the address. Paste it in your AI app.'},{t:'Sign in with your store email. Tap Allow.'},{t:'Ask: What\'s on today?'},{t:'Did it save a suggestion? Tell your lead. Leads tap Accept or Dismiss here.'}]}});
   // Cold open. Reuses the drawn, QA-checked still sitcom-guide-helper (Sam ready to run, June at the screen): same two
   // characters in the same places, so the balloons sit where the picture puts them.
   const SC = window.SSSitcomData;

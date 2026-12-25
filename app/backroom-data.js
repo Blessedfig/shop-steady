@@ -132,7 +132,7 @@
       'Look at the list once a month: drop what stopped selling, raise what keeps running out.'],
     numbers:[['Volume 1 missing','Nobody can start the series, so every later volume stalls too'],
       ['Keep numbers','Only raise reorders when the shelf plus what\'s coming falls below them']],
-    roles:{lead:'Change a number when you see a series keep running out. Say why in the note.',
+    roles:{lead:'Change a number when you see a series keep running out. Tell the manager why.',
       manager:'Review the list monthly with sales next to it.',
       owner:'Decide what counts as Core. That\'s the store\'s taste, and it shows on the shelf.'},
     deep:[

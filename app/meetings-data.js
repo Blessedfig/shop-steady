@@ -98,6 +98,21 @@
       'Read the notes the same day and fix what is wrong.',
       'Keep the short version: what was decided, who does what, and by when.',
     ],
+    firm: 'Never listen in on a talk you are not part of, and stop when anyone says no.',
+    counter: [
+      [
+        'Asking for a yes would stop someone from telling you about a problem.',
+        'Leave the app off and just listen. Write down what they said by hand the same day.',
+      ],
+      [
+        'It is a complaint, a warning or a firing.',
+        'Type a clear summary instead: what was said and done, who was there, and what happens next.',
+      ],
+      [
+        'It is a two-minute talk with one thing to do.',
+        'Skip the notes. Put the job straight on the list, with a name and a date.',
+      ],
+    ],
     numbers: [
       ['People who must agree under Wisconsin law', '1'],
       ['People who must agree in this app', 'Everyone'],
