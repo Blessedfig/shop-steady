@@ -90,5 +90,7 @@ Older short names (`custmem.js`, `allin.js`) stay: renaming them would break his
 
 ## Commits and pull requests
 
+- Changed a file in `app/`? Last step before the push, and again after a merge: `node tools/stamp-release.mjs`. It raises the
+  release number and stamps the files, so phones open the app from their own copy and still get every new release.
 - One idea per pull request. Clean-up pull requests say "no behavior change" and prove it with green tests.
 - Commit messages: a short line in the present tense ("Format the server functions"), then why, if it isn't obvious.
