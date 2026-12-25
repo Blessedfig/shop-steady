@@ -149,6 +149,7 @@
       grid = 0,
       costs = 0;
     const payExp = ex.some(x => x.cat === 'Payroll'),
+      stockExp = r2(ex.filter(x => x.cat === 'Inventory purchases').reduce((a, x) => a + (+x.amt || 0), 0)),
       ld = payExp || !A.laborDetail ? null : A.laborDetail(from, end),
       pay = ld ? r2(ld.cost) : 0;
     let sales = r2(sh.net + tn),
@@ -173,8 +174,13 @@
       } catch (e) {}
     // wave 9 (zv325 #2, council r126 B): with no Shopify and most days of the month not typed, a "short" figure is a
     // month of bills against a few days of sales. Count the days with no sales so far (today counts once it is typed).
-    const of = Math.round((new Date(end + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5) + 1,
-      have = new Set(ty.map(x => x.d)).size + sh.days.size,
+    // Wave 10 (zv331 #7, zv334 #6): count from the day the store opened, or else its first day with sales, not from
+    // the 1st: on opening day there is nothing missing to say.
+    const opened = A.books && A.books.openedFor ? A.books.openedFor(+t.slice(0, 4)) : (S().tax || {}).opened,
+      day1 = opened || Object.keys(Object.assign({}, rungOf(site), daysOf(site))).sort()[0] || t,
+      start = day1 > from ? day1 : from,
+      of = start > end ? 0 : Math.round((new Date(end + 'T12:00:00') - new Date(start + 'T12:00:00')) / 864e5) + 1,
+      have = new Set(ty.filter(x => x.d >= start).map(x => x.d)).size + [...sh.days].filter(x => x >= start).length,
       of2 = back || ty.some(x => x.d === t) ? of : of - 1,
       gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     return {
@@ -193,6 +199,7 @@
       grid,
       costs,
       nExp: ex.length,
+      stockExp,
       pay,
       payExp,
       // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
@@ -228,6 +235,10 @@
         ' typed on Tax year and the rest'
       : '') +
     ' in Expenses (bills you logged as expenses count here)' +
+    // wave 10 (zv337 #3): this card is money out, so stock counts the day it is paid; Tax year counts it when it sells
+    (m.stockExp
+      ? ', with ' + money(m.stockExp) + ' stock bought, counted the day you paid (Tax year counts it when it sells)'
+      : '') +
     (m.pay
       ? ', plus about ' + money(m.pay) + ' staff pay from the time clock (' + A.payTax(m.pay) + ')'
       : m.payExp
@@ -716,9 +727,14 @@
                     '. '
                 : d.unsure
                   ? [
-                      A.books.SUPPLIERS + '. ',
-                      h('a', { href: '#/expenses', onclick: toStockExp }, 'Add stock bought ›'),
-                      ' Next payment due ' + A.fmtDate(d.date) + '. ',
+                      // wave 10 (zv331 #2, zv335 #5; council r127 E): exactly what is missing, and a figure labelled rough
+                      A.books.SUPPLIERS + '. ' + (d.why ? d.why.t + ' ' : ''),
+                      d.why && d.why.href === '#/books'
+                        ? h('a', { href: '#/books' }, d.why.a)
+                        : h('a', { href: '#/expenses', onclick: toStockExp }, 'Add stock bought ›'),
+                      ' ' +
+                        (A.books.roughSay ? A.books.roughSay(d) : 'Next payment due ' + A.fmtDate(d.date) + '.') +
+                        ' ',
                     ]
                   : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
               h('a', { href: '#/books' }, 'Tax year'),
@@ -786,6 +802,23 @@
   // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
   const KEEP = ['returned', 'netIn'];
   const isNetDay = e => !!e && (e.netIn || e.returned != null);
+  // Wave 10 (zv334 #1): cash and card have tips in them (wave 8 rule), so they should add up to total + tips. Cash and
+  // card that add up to the total alone are read as tips on top (said on save). Anything else gets one soft line.
+  function ccOff(x) {
+    if (x.cash == null || x.card == null || !(x.total >= 0)) return '';
+    const cc = r2(x.cash + x.card),
+      want = r2(x.total + (x.tips || 0)),
+      gap = r2(cc - want);
+    if (Math.abs(gap) <= 0.01 || (x.tips && Math.abs(cc - x.total) <= 0.01)) return '';
+    return (
+      'Cash + card is ' +
+      money(Math.abs(gap)) +
+      (gap < 0 ? ' less' : ' more') +
+      ' than ' +
+      (x.tips ? 'total + tips' : 'the total') +
+      '. Check?'
+    );
+  }
   function form(d) {
     const e = daysOf(S().site)[d],
       rung = rungOf(S().site)[d],
@@ -813,6 +846,16 @@
     const taxSay = h('p', { class: 'small taxest', 'aria-live': 'polite' }),
       noTax = h('input', { type: 'checkbox', name: 'noTax', checked: (dr ? dr.noTax : e && e.noTax) ? '' : null });
     const taxBox = h('div', null, taxSay, h('label', { class: 'small' }, noTax, ' No sales tax on any of it'));
+    const ccSay = h('p', { class: 'small warnc ccoff', 'aria-live': 'polite' });
+    const ccUpd = () => {
+      const x = {};
+      ['total', 'cash', 'card', 'tips'].forEach(k => {
+        const v = f.querySelector('input[name=' + k + ']').value.trim();
+        if (v !== '') x[k] = r2(+v);
+      });
+      ccSay.textContent = ccOff(x);
+      ccSay.hidden = !ccSay.textContent;
+    };
     const taxUpd = () => {
       const tb = f.querySelector('input[name=tax]'),
         x = {
@@ -892,7 +935,7 @@
           const both = x.cash != null && x.card != null,
             cc = both ? r2(x.cash + x.card) : 0,
             apart = both && x.tips && Math.abs(cc - x.total) <= 0.01,
-            off = both && !apart && Math.abs(cc - x.total - (x.tips || 0)) > 0.01;
+            off = ccOff(x);
           toast(
             (was ? 'Changed. ' : 'Saved. ') +
               money(net(x)) +
@@ -910,14 +953,12 @@
                   money(x.tips) +
                   ' in tips is on top of them.'
                 : off
-                  ? ' Cash and card add up to ' +
-                    money(cc) +
-                    (x.tips ? '. With the tips in them they would be ' : ', not the total ') +
-                    money(r2(x.total + (x.tips || 0))) +
-                    '. Check the numbers.'
+                  ? ' ' + off
                   : ''),
           );
-          location.hash = '#/sales';
+          // wave 10 (zv334 #4): typing several past days, the form moves on to the next day not typed yet, not today
+          const nx = addDays(day, 1);
+          location.hash = day < today() && !daysOf(S().site)[nx] ? '#/sales/' + nx : '#/sales';
           A.route();
         },
       },
@@ -969,6 +1010,7 @@
           )
         : null,
       FIELDS.map(([k, l, hp]) => (k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp))),
+      ccSay,
       isNetDay(e)
         ? h(
             'p',
@@ -1014,6 +1056,7 @@
       ),
     );
     f.addEventListener('input', taxUpd);
+    f.addEventListener('input', ccUpd);
     // keep what is typed with this day (not the Day box itself: changing it opens the other day)
     f.addEventListener('input', ev => {
       if (ev.target.name === 'd') return;
@@ -1023,6 +1066,7 @@
       drafts[dk] = o;
     });
     taxUpd();
+    ccUpd();
     return f;
   }
   function list() {

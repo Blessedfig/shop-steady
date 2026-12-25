@@ -13,7 +13,7 @@
   const shopReg = () => !A.usesShopify || A.usesShopify(); // Wave 5 (zv287): Shopify links only for a Shopify POS store
   const MGR = ['manager','owner'];
   const isMgr = () => MGR.includes(S().tier) && (A.demo || MGR.includes(A.myRole));
-  const PAYROLL = 1 + A.PAYROLL_TAX, SKIP_EXP = ['Inventory purchases','Payroll','Payroll taxes'];
+  const PAYROLL = 1 + A.PAYROLL_TAX, RENT = 'Rent or mortgage', SKIP_EXP = ['Inventory purchases','Payroll','Payroll taxes',RENT];
   const weekStart = iso => { const d = new Date(iso+'T12:00:00'); return addDays(iso, -d.getDay()); }; // Sunday, like the timesheets
   const pct = (a, b) => b ? Math.round(1000*a/b)/10+'%' : '—';
 
@@ -47,32 +47,42 @@
   const shiftMin = s => { const t = x => { const [a, b] = String(x || '0:0').split(':').map(Number); return a*60 + (b || 0); };
     let d = t(s.end) - t(s.start); if (d <= 0) d += 1440; return d; };
   function labor(wk, lo, hi){
-    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, est:0, estHours:0, estWho:[], noPay:[]};
+    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, est:0, estHours:0, estWho:[], noPay:[], noPayP:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     let cost = 0, min = 0; const unknown = [];
     Object.entries(byWho).forEach(([n, m]) => { const p = team.find(x => sh.keyOf(x) === n), rate = p && pay[p.id] ? +pay[p.id].rate || 0 : 0;
       min += m; if (!rate && p && p.tier !== 'owner') unknown.push(p.n); cost += sh.payFor(rate, m).pay * PAYROLL; });
     if (A.payroll) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
-    let est = 0, estMin = 0; const estWho = [], noPay = [], P = sh.plan;
+    let est = 0, estMin = 0; const estWho = [], noPay = [], noPayP = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);
     if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && +P.rateOf(p) > 0).forEach(p => {
       const m = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi).reduce((a, s) => a + shiftMin(s), 0);
-      if (!m){ noPay.push(p.n); return; }
+      if (!m){ noPay.push(p.n); noPayP.push(p); return; }
       est += sh.payFor(+P.rateOf(p), m).pay * PAYROLL; estMin += m; estWho.push(p.n); });
-    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:Object.keys(byWho).map(n => (team.find(x => sh.keyOf(x) === n) || {n}).n), est, estHours:estMin/60, estWho, noPay};
+    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:Object.keys(byWho).map(n => (team.find(x => sh.keyOf(x) === n) || {n}).n), est, estHours:estMin/60, estWho, noPay, noPayP};
   }
   function other(wk){
     const end = addDays(wk, 7);
     return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && !SKIP_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
   }
+  // Wave 10 (zv337 #3): rent is for the month, so a week takes its share of the rent logged in that month (each day
+  // 1/days-in-month), not the whole month in the week it was paid. {amt, of: rent logged in those months}.
+  function rentShare(wk){
+    const ex = (S().exp || []).filter(x => x.site === S().site && x.cat === RENT), byMo = {}; let amt = 0;
+    ex.forEach(x => { const k = String(x.date || '').slice(0, 7); byMo[k] = (byMo[k] || 0) + (+x.amt || 0); });
+    const of = new Set();
+    for (let i = 0; i < 7; i++){ const d = addDays(wk, i), k = d.slice(0, 7); if (!byMo[k]) continue;
+      const dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(); amt += byMo[k] / dim; of.add(k); }
+    return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0)};
+  }
   async function week(wk){
-    const s = await sales(wk), l = labor(wk), o = other(wk);
+    const s = await sales(wk), l = labor(wk), rent = rentShare(wk), o = other(wk) + rent.amt;
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
       s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === 'Inventory purchases').reduce((a, x) => a + (+x.amt || 0), 0);
       s.cogsFrom = 'exp'; }
     const gross = s ? s.net - s.cogs : null;
-    return {wk, s, l, o, gross, left: s ? gross - l.cost - o : null};
+    return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
   }
 
   // noShop: Shopify isn't connected, so the sales rows say so instead of showing $0.00 (Christian, Dec 9 2026).
@@ -95,12 +105,12 @@
       h('tbody',null,
         r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
         r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
-        r(a.s && a.s.cogsFrom === 'exp' ? 'Stock bought (Expenses)' : 'Cost of items sold', sh(m(a.s && a.s.cogs), m(b.s && b.s.cogs))),
+        r(a.s && a.s.cogsFrom === 'exp' ? 'Stock bought this week (Expenses)' : 'Cost of items sold', sh(m(a.s && a.s.cogs), m(b.s && b.s.cogs))),
         r('Gross profit', sh(gp(a), gp(b))),
         r('Gross margin', sh(gm(a), gm(b))),
         row('Labor ('+Math.round(a.l.hours)+' h)', lab(a), lab(b)),
         r('Labor as % of sales', sh(a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—'), true),
-        row('Other costs (Expenses)', m(a.o), m(b.o)),
+        row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
         noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, left(a)), h('td',{class:'muted'}, h('b',null,m(b.left))))));
   }
   // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
@@ -127,19 +137,49 @@
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
     if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about 11% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
-    if (a.l.noPay.length) out.push([names(a.l.noPay)+(a.l.noPay.length > 1 ? ' have' : ' has')+' hourly pay but no clock-ins or shifts this week, so that pay is not in Left over. ', h('a',{href:'#/schedule'},'Add shifts'), ' or ', h('a',{href:'#/timesheets'},'fix hours'), '.']);
+    if (a.l.noPay.length) out.push([names(a.l.noPay)+(a.l.noPay.length > 1 ? ' have' : ' has')+' hourly pay but no clock-ins or shifts this week, so that pay is not in Left over. ', h('a',{href:'#/schedule'},'Add shifts'), ' or ', h('a',{href:'#/timesheets'},'fix hours'), '.', hoursBox(a)]);
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
     if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. '+(A.words().isBook ? 'In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.' : 'Check it next to your own weeks before (the app has no checked payroll figure for your kind of store yet).'));
-    out.push('Rent, utilities and other monthly bills count only in the week you log them in Expenses.');
+    // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
+    if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
+    if (a.rent.amt) out.push('Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent logged for the month.');
+    out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it is logged in. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }
 
+  // Wave 10 (zv337 #4): from "pay missing", type the hours each person worked that week. Saved as added clock-ins (the
+  // same kind as "Add a missed clock-in" on Timesheets), marked as typed here, up to 8 hours a day from the week's
+  // Sunday at 9:00. Only days that are over. Your own hours go through Timesheets (they wait for the owner's OK).
+  function hoursBox(a){
+    const ppl = a.l.noPayP || [], sh = window.SSShifts, last = addDays(isoDay(new Date()), -1);
+    const days = [0,1,2,3,4,5,6].map(i => addDays(a.wk, i)).filter(d => d <= last);
+    if (!ppl.length || !days.length) return null;
+    const me = S().tier !== 'owner' && sh && sh.meName ? sh.meName() : null;
+    const row = p => { const own = me && A.samePerson && A.samePerson(me, p.n), nm = p.n.replace(' (sample)', '');
+      if (own) return h('p',{class:'small'}, nm+': your own hours go on ', h('a',{href:'#/timesheets'},'Timesheets'), ' (they wait for the owner\'s OK).');
+      const inp = h('input',{type:'number',min:'0',max:'80',step:'0.25',inputmode:'decimal','aria-label':'Hours '+nm+' worked that week'});
+      const save = () => {
+        const hrs = Math.round((+inp.value || 0) * 4) / 4, n = days.length;
+        if (!(hrs > 0)) return A.toast('Type the hours '+nm+' worked that week.');
+        const cap = Math.min(80, n * 12); if (hrs > cap) return A.toast('That is more than '+cap+' hours in the '+n+' day'+(n > 1 ? 's' : '')+' so far. Check the number.');
+        const X = S().shifts; X.punches = X.punches || {}; const list = X.punches[S().site] = X.punches[S().site] || [];
+        const per = Math.max(8, Math.ceil(hrs / n * 4) / 4), by = (A.me && A.me()) || S().tier, at = new Date().toISOString(),
+          why = 'Hours typed on the Weekly summary: '+hrs+' h for the week of '+A.fmtDate(a.wk)+', not real clock times';
+        let left = hrs * 60;
+        for (const d of days){ if (left <= 0) break; const m = Math.min(left, per * 60), tin = new Date(d+'T09:00:00');
+          list.push({id:A.uid(), pid:p.id, who:p.n, in:tin.toISOString(), out:new Date(tin.getTime() + m * 60000).toISOString(), brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by, at, why}});
+          left -= m; }
+        A.save(); A.toast('Saved: '+hrs+' h for '+nm+'. It shows on Timesheets as added, typed here, and counts in pay.'); A.route(); };
+      return h('div',{class:'row weekhrs'}, h('label',{class:'small'}, nm+': hours worked ', inp), h('button',{class:'btn sm',type:'button',onclick:save},'Save hours')); };
+    return h('details',{class:'weekhrsbox'}, h('summary',null,'Type their hours for this week'),
+      h('p',{class:'small muted'},'For when nobody clocked in. Each total is saved as added clock-ins (up to 8 hours a day), marked as typed here.'), ppl.map(row));
+  }
   // Wave 8 (zv315 #3, zv316 #6, zv318 #6, zv319 #4, zv321 #9): open on this week if it has anything in, else the newest
   // week that does (up to 8 back), else last week. Scheduled pay alone doesn't count as something in.
   async function startWeek(){
     const cur = weekStart(isoDay(new Date()));
     for (let i = 0; i < 9; i++){ const wk = addDays(cur, -7*i);
-      try { const a = await week(wk); if ((a.s && a.s.lines) || a.l.clockHours || a.o) return wk; } catch(e){ break; } }
+      try { const a = await week(wk); if ((a.s && a.s.lines) || a.l.clockHours || a.o - a.rent.amt > 0.005) return wk; } catch(e){ break; } }
     return addDays(cur, -7);
   }
   async function view(v){

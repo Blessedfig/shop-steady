@@ -182,7 +182,7 @@ const done = () => {
   await go('#/week/2026-12-20', 'manager');
   t = await txt();
   ok(/Sales\s+\$1,610\.00/.test(t), 'Weekly summary sales = the typed days of that week');
-  ok(/Stock bought \(Expenses\)\s+\$100\.00/.test(t), 'with no item costs, stock bought stands in for them');
+  ok(/Stock bought this week \(Expenses\)\s+\$100\.00/.test(t), 'with no item costs, stock bought stands in for them');
   ok(!/Connect Shopify or type your sales/.test(t), 'no "Connect Shopify" in the sales rows once days are typed');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'sales-weekly.png') });
   await page.evaluate(() => {

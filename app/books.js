@@ -53,7 +53,8 @@
       how: 'cogs',
       line: 'Part III 36',
       qb: 'Inventory Asset',
-      why: 'Stock you resell counts when it sells, through cost of goods sold, not the day you buy it.',
+      // wave 10 (zv337 #3): Money and the weekly summary are cash: they take stock the week it is paid
+      why: 'For tax, stock you resell counts when it sells (cost of goods sold). Money and the weekly summary count it the week you pay.',
     },
     Supplies: {
       how: 'full',
@@ -838,6 +839,48 @@
     return resale && !own && c.salesTotal > 0 && c.cogs < c.salesTotal * 0.1;
   }
   const SUPPLIERS = "Can't tell yet: add what you paid suppliers";
+  // Wave 10 (zv331 #2, zv335 #5; council r127 E): what exactly is missing behind SUPPLIERS, and where to fix it.
+  function supWhat(c) {
+    const sup = c.rows.filter(r => r.x.cat === 'Supplies').reduce((a, r) => a + +r.x.amt, 0);
+    if (c.cogsSrc === 'books')
+      return {
+        t:
+          'Stock sold works out to ' +
+          usd(c.cogs) +
+          ' (Jan 1 shelf ' +
+          usd(c.beg.v) +
+          ' + stock bought ' +
+          usd(c.purchases) +
+          ' - ' +
+          (c.end.soFar ? 'latest shelf value ' : 'Dec 31 shelf ') +
+          usd(c.end.v) +
+          '), under a tenth of your sales. Check the shelf values and stock bought.',
+        a: 'Check them on Tax year ›',
+        href: '#/books',
+      };
+    if (!(c.purchases > 0))
+      return {
+        t:
+          'No stock bought is logged for ' +
+          c.y +
+          '.' +
+          (sup > 0
+            ? ' ' + usd(sup) + ' is logged as Supplies: if that was stock you resell, change it to Inventory purchases.'
+            : ''),
+        a: 'Add stock bought ›',
+        href: '#/expenses',
+      };
+    return {
+      t:
+        'Stock bought logged: ' +
+        usd(c.purchases) +
+        ', under a tenth of your ' +
+        usd(c.salesTotal) +
+        ' sales. Add the rest of what you paid suppliers.',
+      a: 'Add stock bought ›',
+      href: '#/expenses',
+    };
+  }
 
   // One tax rate for the whole app (wave 4, zv280: Hire someone said 29%, Tax year 28%). Not typed on Tax year: the
   // rate the Ripple calculators work out from the owner's brackets (lib/ripple.js; about 29% at 12% federal, 5.3%
@@ -1511,6 +1554,21 @@
     location.hash = '#/books';
   }
   const toStock = e => toMonths(e, 'Stock bought for');
+  // wave 10: to the Jan 1 / Dec 31 shelf value boxes on Tax year
+  function toShelf(e) {
+    const el = document.querySelector('main input[name="beg"]') || document.querySelector('main input[name="end"]');
+    if (!el) return;
+    if (e && e.preventDefault) e.preventDefault();
+    el.scrollIntoView({ block: 'center' });
+    el.focus();
+  }
+  const roughSay = d =>
+    d.rough == null
+      ? ''
+      : 'Rough, from sales minus logged costs: about ' +
+        usd(d.rough) +
+        (d.pastYear ? ' for ' + d.y : ' by ' + A.fmtDate(d.date)) +
+        '. Too high while supplier costs are missing.';
   function whichCounts(c, site, m, own) {
     const days = A.daySales
       .typed(m.k + '-01', m.k + '-32', site)
@@ -3704,6 +3762,9 @@
       amount,
       noSales,
       unsure,
+      // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
+      why: unsure ? supWhat(c) : null,
+      rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paid)) : null,
       missed,
       askOpen,
       opened,
@@ -3805,11 +3866,16 @@
         h(
           'span',
           { class: 'small' },
-          ' Your stock bought is under a tenth of your sales, so profit and the tax on it show far too high. ',
-          h('a', { href: '#/books', onclick: toStock }, 'Add stock bought by month ›'),
-          ' (or log each supplier bill in ',
-          h('a', { href: '#/expenses' }, 'Expenses'),
-          ').',
+          ' ' + d.why.t + ' ',
+          d.why.href === '#/books'
+            ? h('a', { href: '#/books', onclick: toShelf }, d.why.a)
+            : [
+                h('a', { href: '#/books', onclick: toStock }, 'Add stock bought by month ›'),
+                ' (or log each supplier bill in ',
+                h('a', { href: '#/expenses' }, 'Expenses'),
+                ').',
+              ],
+          ' ' + roughSay(d),
         ),
       );
     return h(
@@ -3930,6 +3996,7 @@
     cogsLow,
     toStock,
     SUPPLIERS,
+    roughSay,
     LINES,
     toMonths,
     taxHeadFor,

@@ -115,12 +115,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     return { toast: await page.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' ')), total: await page.evaluate(() => { const S = SSApp.state(); return ((S.daysales || {}).sites || {}); }) };
   };
   let r = await day('170', '310');
-  ok(/add up to the total, \$480\.00, so the \$72\.00 in tips is on top/.test(r.toast) && !/Check the numbers/.test(r.toast), '4. cash + card = total without tips: read back, no warning (' + r.toast.slice(0, 120) + ')');
+  ok(/add up to the total, \$480\.00, so the \$72\.00 in tips is on top/.test(r.toast) && !/Check\?/.test(r.toast), '4. cash + card = total without tips: read back, no warning (' + r.toast.slice(0, 120) + ')');
   ok(await page.evaluate(() => { const S = SSApp.state(); const f = Object.values(S).find(v => v && typeof v === 'object' && v[S.site] && v[S.site].days && v[S.site].days['2026-12-23']); return f ? f[S.site].days['2026-12-23'].total : null; }) === 480, '4. the total stays $480');
   r = await day('170', '382');
   ok(!/Cash and card add up/.test(r.toast), '4. cash + card = total + tips: nothing to say');
   r = await day('100', '100');
-  ok(/Check the numbers/.test(r.toast), '4. neither way adds up: "Check the numbers"');
+  ok(/Cash \+ card is \$\d[\d,.]* (less|more) than total \+ tips\. Check\?/.test(r.toast), '4. neither way adds up: one soft "Check?" line (wave 10)');
 
   // ---------- 5. help choice under every key ----------
   const hl = await page.evaluate(() => {
