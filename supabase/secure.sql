@@ -335,6 +335,60 @@ end $$;
 create or replace function public.team_map(t jsonb) returns jsonb language sql immutable as $$
   select case jsonb_typeof(t) when 'object' then t when 'array' then jsonb_build_object('main', t) else '{}'::jsonb end $$;
 
+-- Small jobs and extra sales that can end up on a pay run (area 'quests'): done and extra are what people say they did.
+--   below manager : adds their own, waiting for a check, at the points, bonus or cut the store set. Nothing checked changes or
+--                   goes away, and the list of jobs and the settings stay as they are (a new store's first list may be added).
+--   store manager : checks them. The cut (settings.<store>.cut) is the owner's.
+create or replace function public.quests_keep(o jsonb, n jsonb, r int) returns jsonb language plpgsql immutable as $$
+declare s text; k text; f text; todo text; a jsonb; b jsonb; x jsonb; p jsonb; q jsonb; was jsonb; out jsonb[];
+        os jsonb := case when jsonb_typeof(o -> 'settings') = 'object' then o -> 'settings' else '{}'::jsonb end;
+        ns jsonb := case when jsonb_typeof(n -> 'settings') = 'object' then n -> 'settings' else '{}'::jsonb end;
+        ol jsonb := case when jsonb_typeof(o -> 'list') = 'array' then o -> 'list' else '[]'::jsonb end;
+begin
+  if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  if r < 3 then ns := ns || os; end if;
+  for s in select jsonb_object_keys(ns) loop
+    if jsonb_typeof(ns -> s) = 'object' then ns := ns || jsonb_build_object(s, ((ns -> s) - 'cut') || case when os -> s ? 'cut' then jsonb_build_object('cut', os -> s -> 'cut') else '{}'::jsonb end); end if;
+  end loop;
+  for s in select jsonb_object_keys(os) loop
+    if os -> s ? 'cut' and not ns ? s then ns := ns || jsonb_build_object(s, os -> s); end if;
+  end loop;
+  if n ? 'settings' or ns <> '{}'::jsonb then n := n || jsonb_build_object('settings', ns); end if;
+  if r >= 3 then return n; end if;
+  if ol <> '[]'::jsonb then n := n || jsonb_build_object('list', ol);
+  elsif jsonb_typeof(n -> 'list') = 'array' then
+    select coalesce(jsonb_agg(value), '[]'::jsonb) into ol from jsonb_array_elements(n -> 'list')
+     where value ->> 'id' like 'qs-%' and case when jsonb_typeof(value -> 'bonus') = 'number' then (value ->> 'bonus')::numeric <= 3 else not value ? 'bonus' end;
+    n := n || jsonb_build_object('list', ol);
+  end if;
+  foreach k in array array['done','extra'] loop
+    a := case when jsonb_typeof(o -> k) = 'array' then o -> k else '[]'::jsonb end; b := case when jsonb_typeof(n -> k) = 'array' then n -> k else '[]'::jsonb end;
+    if a = b then continue; end if;
+    if k = 'done' then f := 'status'; todo := 'waiting'; else f := 'st'; todo := 'wait'; end if; out := '{}';
+    select coalesce(jsonb_object_agg(value ->> 'id', value), '{}'::jsonb) into was from jsonb_array_elements(a) where jsonb_typeof(value) = 'object' and coalesce(value ->> 'id', '') <> '';
+    for x in select z.value from (select distinct on (value ->> 'id') value, i from jsonb_array_elements(b) with ordinality e(value, i)
+                                   where jsonb_typeof(value) = 'object' and coalesce(value ->> 'id', '') <> '' order by value ->> 'id', i) z order by z.i loop
+      p := was -> (x ->> 'id');
+      if p is not null and (p = x or p ->> f is distinct from todo) then out := array_append(out, p); continue; end if;
+      x := (x - array['okBy','okAt','checkedBy','checkedAt']) || jsonb_build_object(f, todo);
+      if p is not null then x := x || jsonb_build_object('by', p -> 'by') || case when p ? 'pid' then jsonb_build_object('pid', p -> 'pid') else '{}'::jsonb end; end if;
+      if k = 'done' then
+        select value into q from jsonb_array_elements(ol) where value ->> 'id' = x ->> 'qid' limit 1;
+        x := x || jsonb_build_object('pts', coalesce(p -> 'pts', q -> 'pts', '0'::jsonb), 'bonus', coalesce(p -> 'bonus', q -> 'bonus', '0'::jsonb));
+      else
+        q := ns -> (x ->> 'site') -> 'cut';
+        x := x || jsonb_build_object('pct', coalesce(p -> 'pct', case when q ->> 'on' = 'true' then q -> 'pct' end, '0'::jsonb));
+      end if;
+      out := array_append(out, x);
+    end loop;
+    -- checked ones that went missing go back; one still waiting may be taken back by whoever logged it
+    select out || coalesce(array_agg(y.value order by y.i), '{}') into out from jsonb_array_elements(a) with ordinality y(value, i)
+     where y.value ->> f is distinct from todo and not exists (select 1 from unnest(out) z(v) where z.v ->> 'id' = y.value ->> 'id');
+    n := n || jsonb_build_object(k, to_jsonb(out));
+  end loop;
+  return n;
+end $$;
+
 create or replace function public.app_docs_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare r int := public.role_rank(public.my_role()); was jsonb := '{}'::jsonb; o int; n int; s text; ot jsonb; nt jsonb; mine text[]; names text[]; own jsonb; pun jsonb; ask jsonb := '{}'::jsonb; me text; em text;
@@ -405,6 +459,7 @@ begin
       nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
     new.data := new.data || jsonb_build_object('people', nt);
   end if;
+  if new.key = 'quests' then new.data := public.quests_keep(was, new.data, r); end if;
   return new;
 end $$;
 drop trigger if exists app_docs_guard on public.app_docs;
