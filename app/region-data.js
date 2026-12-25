@@ -125,7 +125,8 @@ window.SSRegion = (function(){
         },
         // One small-town Midwest owner's account (Christian, Dec 25 2026), seen kept apart from heard. The town is not named.
         circles:{
-          addP:{'What owners say, and what research shows':['From one store owner in a small Midwest town. Seen first-hand: visitors who want long talks and don\'t buy, anger when that time is cut back, and rumors that fade when a new one comes along.',
+          addP:{'What owners say, and what research shows':['From one store owner in a small Midwest town. Seen first-hand: visitors who want long talks and don\'t buy, anger when that time is cut back, rumors that fade when a new one comes along, and local meetings with few people in the seats. This owner went to the public meetings and groups for about a year and a half and mostly listened. What they saw: joining one group can make you look like the other side to a group that doesn\'t get along with it.',
+            'The same owner\'s opinion, not tested: people stay out because getting involved gets punished, and readers go to the comments on a post first, so they take bad ones down right away. Research backs acting fast on abuse. For a fair complaint, it points to answering instead.',
             'Heard from several people there, not checked: groups quietly pulling friends and relatives away from a shop after a falling-out. Several people telling the same story is a good reason to plan for it. It doesn\'t prove each case, and it doesn\'t describe everyone in town.']}
         },
         property:{

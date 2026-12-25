@@ -260,6 +260,15 @@
     'https://www.pewresearch.org/wp-content/uploads/sites/20/2025/11/PI_2025.11.20_Social-Media-Use_REPORT.pdf';
   const DISCORD = 'https://www.emarketer.com/content/discord-s-us-audience-skews-heavily-male';
   const TALK = 'https://www.sciencedaily.com/releases/2019/05/190503100814.htm';
+  const HIDING = 'https://www.hbs.edu/ris/Publication%20Files/27-011_c6254e6d-ceb1-45b3-a266-efec393d2f4d.pdf';
+  const HIDDEN = 'https://www.howtogeek.com/841380/how-to-hide-a-comment-on-your-post-on-facebook/';
+  const DELETING = 'https://ideas.repec.org/p/hal/journl/hal-04740675.html';
+  const COMMENTRULE = 'https://eprints.whiterose.ac.uk/id/eprint/170127/3/Manuscript%20PandM.pdf';
+  const NASTY =
+    'https://www.niemanlab.org/2019/01/it-doesnt-take-a-ton-of-nasty-comments-to-sink-a-readers-perception-of-a-news-site/';
+  const REVIEWRULE = 'https://www.law.cornell.edu/cfr/text/16/465.7';
+  const SERVING =
+    'https://closup.umich.edu/sites/closup/files/2026-04/MPPS%20Spring%202025%20Resident%20Recruitment%20Final_0.pdf';
   const STOCK =
     'https://experts.umn.edu/en/publications/small-town-consumers-disconfirmation-of-expectations-and-satisfac/';
 
@@ -268,7 +277,7 @@
     ch: 'store',
     ic: '🌪️',
     t: 'The hard side of a small town: circles, rumors and your time',
-    min: 6,
+    min: 8,
     who: 'manager',
     checked: '2026-12-25',
     gem: "Be warm, brief and the same with everyone, and never let the store depend on one group's approval.",
@@ -280,10 +289,12 @@
       'You win the long game with a store that works. Stay out of feuds, keep good stock and good service, and let thousands of ordinary, civil visits speak for you.',
     ],
     steps: [
+      'Before you join anything, go and listen: city and county meetings, business groups, public events. Write down who works well together and who avoids whom.',
       'Pick a chat length you can keep on your worst day. Five minutes of real attention is plenty. Everyone who works here uses the same limit.',
       'Say it warmly at the start: "I\'ve got five minutes before I get back to these boxes. How are you?"',
       'Pick one sentence for feuds and say the same words to both sides: "I like you both, and I don\'t carry stories."',
       "Get to know people in at least three circles that don't overlap, so no single one can shut you out.",
+      'Post a short comment rule on your page, and check new comments every day. Answer complaints. Hide abuse.',
       'Upset someone? Put it right the same week, in private, before it becomes a story.',
       'Think a rumor is hurting you? Compare your sales with the same weeks last year before you act.',
     ],
@@ -304,6 +315,14 @@
       [
         'A false claim could do real harm, like "that place isn\'t clean."',
         'Answer fast and once, with proof, best of all from someone neutral. Never name who said it.',
+      ],
+      [
+        'You need to join one group now, for a permit, a booth or a grant.',
+        "Join, and say why out loud. Then go to the other group's next open event too, and be just as friendly.",
+      ],
+      [
+        'A harsh comment is about your store, and part of it is true.',
+        'Leave it up. Thank them, say what you will fix, and offer to talk in private. Taking it down can look like hiding it.',
       ],
       [
         'You really were in the wrong.',
@@ -330,6 +349,31 @@
           "Enjoy the attention, and don't count on it lasting. Plan your money for the drop after the opening rush.",
           'Hold off on big promises, instant best friends and private stories.',
           'When someone pokes to see how you react, "I\'ll think about that" is a complete answer.',
+        ],
+      },
+      {
+        t: 'Listen before you join',
+        p: [
+          'You can go to nearly everything without belonging to any of it. Sit in on city and county meetings, business group meetings and public events, and mostly listen. Some owners do this for a year or more before they pick close friends or join a group.',
+          "Joining can read as taking a side. If two groups in town don't get along, a seat at one table may look like a vote against the other. You often can't see that until you have watched for a while.",
+        ],
+        list: [
+          'Notice who sits together, who leaves early, who never comes, and whose ideas get talked down.',
+          'Ask easy questions: "How long has this been going? Who got it started?"',
+          'Asked to join early? "I\'m still learning my way around, so I\'m going to everything this year and joining nothing yet."',
+          "When you do join, say what for, like the parade or the street lights. Keep going to the other group's open events.",
+          "Don't turn your notes into stories. What you learn is for your own good judgment.",
+        ],
+      },
+      {
+        t: 'Why the room is half empty',
+        p: [
+          "An empty meeting doesn't prove nobody cares. In a 2025 survey of Michigan local governments, about half of the officials said residents don't have time to run or serve. A quarter said possible candidates worry about being harassed. In places that called themselves rural, it was 21%.",
+          'So being short on time is the bigger reason, and fear of being punished for it is a real one too. Some people who care a lot will only tell you in private.',
+        ],
+        list: [
+          "Give people small ways to help that don't put their name on a side: drop off a prize, hang a poster, vote on a book.",
+          "Don't repeat in public what someone told you in private, even to praise them.",
         ],
       },
       {
@@ -380,10 +424,29 @@
         ],
       },
       {
+        t: 'Comments on your posts',
+        p: [
+          'People judge a page partly by its comments. In tests on news sites, a page where three out of four comments were nasty made readers think less of the whole site, and putting polite comments first did not fix it. So look every day, and act the same day.',
+          'Fast does not mean deleting everything. Ask one question: is this about the store, or is it an attack? A complaint gets an answer. Abuse gets hidden. In one draft study, hiding abusive comments on ads raised trust and sales, and the researchers did not count product complaints as abuse.',
+          'Taking down a fair complaint can cost you more than the complaint. In four studies, people who saw someone ask "Why did you delete my comment?" were less willing to forgive the business. Giving a specific reason softened that.',
+        ],
+        list: [
+          'Leave up and answer: a wrong price, a late order, a rude moment, "I didn\'t like it." Answer once, politely, then offer a private message or a call.',
+          "Hide or remove: threats, slurs, cursing at people, someone's private details, spam, and attacks on a customer, a worker or another shop.",
+          'A false claim about the store: answer once with the fact and proof. Hide it if they keep posting it.',
+          'On Facebook, a hidden comment can still be seen by the person who wrote it and their friends. In a small town that can be a lot of people, so remove a real threat or private details instead of hiding them.',
+          'Save a screenshot before you hide or remove anything. Report a threat to the police.',
+          'A rule you can post: "Complaints are welcome here and we\'ll answer. We remove threats, slurs, private details, spam and attacks on people."',
+          'Use the rule the same way for friends and critics. If a friend attacks someone on your behalf, hide that too.',
+          "Reviews are different. If your own website shows reviews, a federal rule says you can't hold back the bad ones and let people think they are seeing them all.",
+        ],
+      },
+      {
         t: 'Words you can use',
         list: [
           'A visitor settles in to talk: "I love hearing this, but I have to get back to work. Can I find you something first?"',
           'You used to have more time: "I did, and I miss it. I\'m keeping it short with everyone now so the store gets done."',
+          'A complaint in the comments: "I\'m sorry that happened. I\'d like to fix it. Can you message me or stop in?"',
           'Someone runs down another shop: "They\'ve always been good to me. How\'s your week been?"',
           'Whose side are you on? "Nobody\'s. I like you both."',
           'Someone tells you who is talking about you: "Thanks for looking out for me. I\'ll leave it there."',
@@ -472,6 +535,48 @@
         'some',
       ],
       [
+        'Hiding abusive comments on ads raised trust and buying. The gain reversed when the platform showed people that attacks on the brand had been hidden.',
+        'Park & De Freitas, Harvard Business School working paper, 2026',
+        HIDING,
+        'some',
+      ],
+      [
+        'Seeing that a business deleted a comment made onlookers less forgiving. A specific explanation softened it.',
+        'Liao and others, Psychology & Marketing, 2024 (abstract)',
+        DELETING,
+        'some',
+      ],
+      [
+        'People asked to follow a posted rule against abusive language wrote less angry complaints and forgave more.',
+        'Christodoulides, Gerrath & Siamagka, Psychology & Marketing, 2021',
+        COMMENTRULE,
+        'some',
+      ],
+      [
+        'When 75% of the comments were uncivil, readers thought less of a news site, even with civil comments first.',
+        'Center for Media Engagement, reported by Nieman Lab, 2019',
+        NASTY,
+        'some',
+      ],
+      [
+        'A hidden Facebook comment can still be seen by the person who wrote it and their friends.',
+        'How-To Geek guide',
+        HIDDEN,
+        'some',
+      ],
+      [
+        "Reviews shown on your own site can't be held back for being negative. Abusive, private, clearly false, fake or unrelated ones can, if the test is the same for all.",
+        'Federal Trade Commission rule, 16 CFR 465.7',
+        REVIEWRULE,
+        'official',
+      ],
+      [
+        "51% of Michigan local governments said residents don't have time to run or serve. 25% said possible candidates worry about harassment (21% in rural places).",
+        'University of Michigan, Michigan Public Policy Survey, spring 2025',
+        SERVING,
+        'some',
+      ],
+      [
         'In three small Midwestern towns, local stores fell furthest short of what shoppers expected on selection and stock.',
         'University of Minnesota publication page',
         STOCK,
@@ -493,10 +598,13 @@
     links: [
       ['Other local businesses, and how your town works', '#/lesson/neighbors'],
       ['Talkers and shoppers', '#/lesson/talkers'],
+      ['Reviews', '#/lesson/reviews'],
     ],
     unsure: [
       'The study of lost status was about loyalty programs, not chats at a counter. The Australian towns and the 12 interviews are small samples from particular places.',
       'We found no study that compares who runs the social ties in one U.S. region with another, or that shows those ties making or breaking a small store.',
+      'The comment studies used ads, news sites and online tests, not small-town shops, where people may know who wrote the comment. We found no study that tested removing against answering in a town like that.',
+      'The Michigan numbers are what officials think about running for office or serving on boards, not what residents said. Listening for a year before you join is advice from owners, not research.',
       'Five minutes, three circles and "the same week" are our rules of thumb, not research.',
     ],
     mentor: { lead: 'roscoe', say: 'Never win a feud with a town. You still have to buy groceries there.', add: null },
@@ -509,14 +617,20 @@
       'Same warm hello, same short time, for everyone.',
       "Don't carry stories or take sides.",
       'Know people in at least three circles.',
+      'Go and listen before you join.',
+      'Answer complaints. Hide abuse.',
       'Check your sales before you blame a rumor.',
       'Good stock and service outlast gossip.',
     ],
     simple: [
+      { t: 'Go to town meetings and events. Listen first.' },
+      { t: 'Wait before you join a group.' },
       { t: 'Pick how long you can chat. Five minutes is fine.' },
       { t: 'Use the same time for every person.' },
       { t: 'Do not repeat stories about people.' },
       { t: 'Do not take sides.' },
+      { t: 'Read the comments on your posts every day.' },
+      { t: 'Answer complaints. Hide threats and mean attacks on people.' },
       { t: 'If you upset someone, say sorry soon and in private.' },
       { t: 'If you hear a rumor, look at your sales before you act.' },
     ],
