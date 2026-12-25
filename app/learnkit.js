@@ -189,7 +189,7 @@
         field(
           'Renews on',
           h('input', { name: 'renews_on', type: 'date' }),
-          'You get a reminder on Home 60 days before.',
+          'You get a reminder on Today 60 days before.',
         ),
         field(
           'Where the paper is',

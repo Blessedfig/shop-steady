@@ -90,9 +90,15 @@
   const today = () => new Intl.DateTimeFormat('en-CA', {timeZone:'America/Chicago'}).format(new Date());
 
   // live look at the site, kept for this visit
-  let look = null, lookFor = '', looking = false, setup = null;
-  async function check(){
-    const c = web(); if (looking || !c.url) return; looking = true;
+  let look = null, lookFor = '', looking = null, setup = null;
+  // One look at a time, and everyone who asks meanwhile waits for that same look. (It used to answer "done" at once to a
+  // second asker; Social media hub, redrawn while a look was on its way, then asked again without end and froze the app.)
+  function check(){
+    if (!web().url) return Promise.resolve();
+    return looking || (looking = lookNow().finally(() => { looking = null; }));
+  }
+  async function lookNow(){
+    const c = web();
     const out = {at:Date.now()};
     if (A.demo){ Object.assign(out, {status:'up', up:true, ms:380, json:SAMPLE, last:{at:new Date(Date.now() - 2 * 864e5).toISOString(), msg:'Book jar: $525 given'}}); }
     else {
@@ -104,7 +110,7 @@
       out.up = out.status === 'up';
       if (live() && A.myRole && A.myRole !== 'staff') try { const r = await A.sb.rpc('site_settings_get', {p_site:site()}); setup = r.error ? null : r.data; } catch(e){}
     }
-    look = out; lookFor = c.url; looking = false;
+    look = out; lookFor = c.url;
   }
 
   // Up / not answering / answered with an error / turned the check away / couldn't check: never "down" unless it is.
@@ -202,7 +208,7 @@
     frame.srcdoc = p.html;
     return h('div',{class:'card',id:'nosite'}, h('h2',null,'No website yet? Start with one simple page'),
       hint('Most people look you up to check three things: are you open, where are you, and how do they reach you. This page answers those from your store facts, and nothing private goes on it.'),
-      p.missing.length ? h('p',{class:'small'}, h('b',null,'Still missing: '), p.missing.join(', ') + '. ', h('a',{href:'#/facts'},'Add them in Your store, once ›')) : null,
+      p.missing.length ? h('p',{class:'small'}, h('b',null,'Still missing: '), p.missing.join(', ') + '. ', h('a',{href:'#/facts'},'Add them in Store facts ›')) : null,
       h('p',{class:'small'}, h('b',null,'What customers will see:')), frame,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => A.download('index.html', 'text/html', p.html)},'Download the page'),
         may.controls ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { const s = document.getElementById('websetup'); if (s){ s.open = true; s.scrollIntoView({behavior:'smooth'}); } }},'I already have one') : null),

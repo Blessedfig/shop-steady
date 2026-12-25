@@ -32,6 +32,8 @@ const ok = (c, m) => {
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   await ctx.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
+  // Late evening of today, so the screens don't change with the hour the test is run.
+  await ctx.clock.install({ time: new Date(new Date().setHours(21, 0, 0, 0)) });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));

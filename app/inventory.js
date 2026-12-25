@@ -110,7 +110,7 @@
   const FOOD = 'Food and ingredients';
   A.expCats = () => A.D.EXP_CATS.filter(c => c !== FOOD || (A.words && A.words().kind === 'food') || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
   function expenses(v){
-    v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Home.'));
+    v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Today.'));
     const D = A.D, ex = S().exp;
     const cat = h('select',{name:'cat'}, A.expCats().map(c => h('option',null,c)));
     const where = h('span',{class:'small muted',hidden:true}, 'Food cost (cost of goods). Money counts it the week you pay. Tax year counts it in cost of goods sold, less food still on hand at year end.');

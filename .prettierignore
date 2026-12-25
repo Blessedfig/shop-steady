@@ -99,6 +99,10 @@ mobile/ios/
 !app/yearend.js
 !app/lib/code128.js
 !app/lib/minutes.js
+!app/lib/bankfile.js
+!app/moneymap.js
+!app/myday.js
+!tests/moneymap-test.js
 !app/lib/fixrules.js
 !app/lib/idle.js
 !app/lib/pw.js

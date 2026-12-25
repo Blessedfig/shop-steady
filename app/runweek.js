@@ -105,7 +105,7 @@
       tasks: [
         T('wpol', 'Store policies', 'Returns, holds and discounts, the way this store does them.', '#/course/policies', 3, { auto: trained('policies') }),
         T('wexp', 'Log a receipt', 'Snap it; the app fills the form and you check it.', '#/expenses', 5, { visit: true }),
-        T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/reorder', 15, { visit: true }),
+        T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/inventory', 15, { visit: true }),
         // Round 16 (zv96, zv97 BLOCKER, council r14): staff don't see sales on Today; cash sales are on the drawer count-out.
         numbersTask(),
       ] },

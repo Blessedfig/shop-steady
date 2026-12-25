@@ -288,7 +288,7 @@ Deno.serve(async req => {
       return json(
         {
           error: "scope",
-          hint: "Shopify needs one more permission for pay links: Settings > Shopify > Connect again.",
+          hint: "Shopify needs one more permission for pay links: Stock > Shopify > Connect again.",
         },
         409,
       );

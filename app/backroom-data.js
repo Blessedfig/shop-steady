@@ -138,9 +138,9 @@
     deep:[
       {t:'Why numbers beat gut feel', p:['A keep number turns "I think we need more" into a rule everyone can follow, even a new hire. It also stops overbuying: if three copies are already coming, a keep of 2 means order none.']},
       {t:'When the count is wrong', p:['Keep numbers only work if the shelf count is right. If books come in but never get counted into Shopify, the app thinks the shelf is empty and keeps suggesting more. That\'s why checking in deliveries matters (see Orders all in?).']}],
-    ev:[['In a simulation of store replenishment, unrecorded stock loss as small as 1% of average demand made the inventory record wrong enough to disrupt reordering; about 17% of shopper demand was lost to empty shelves.', 'Kang & Gershwin, MIT, "Information inaccuracy in inventory systems" (2004)', 'https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf', 'some']],
+    ev:[['In a simulation of store replenishment, unrecorded stock loss as small as 1% of average demand made the inventory record wrong enough to disrupt reordering; about 17% of shopper demand was lost to empty shelves.', 'Kang & Gershwin, MIT, "Information inaccuracy in inventory systems" (2004)', 'https://dspace.mit.edu/handle/1721.1/36193', 'some']],
     links:[['Keep in stock','#/keepstock'],['What will sell','#/trends']],
-    sources:['https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf'],
+    sources:['https://dspace.mit.edu/handle/1721.1/36193'],
     unsure:['That volume 1 sells the rest of a series is booksellers\' experience, not a study we found. The Core rule (3+ sold, or asked for) is this store\'s own.']},
 
   trends: {ch:'backroom', ic:'📈', t:'What will sell: your own customers first, the charts second', min:3, who:'lead',
@@ -229,9 +229,9 @@
       owner:'If the receiving step keeps getting skipped, make it someone\'s named job.'},
     deep:[
       {t:'Why records drift without check-in', p:['When stock comes in but isn\'t counted, the system thinks you have less than you do and keeps suggesting more. When stock goes missing without a record, it thinks you have more, and never reorders. Either way the shelf and the screen stop agreeing.']}],
-    ev:[['Even when unrecorded stock loss is as small as 1% of average demand, the record error grows large enough to disrupt replenishment; at that rate about 17% of demand was lost to out-of-stocks in the simulation, and larger losses can freeze reordering entirely.', 'Kang & Gershwin, MIT (2004)', 'https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf', 'some']],
+    ev:[['Even when unrecorded stock loss is as small as 1% of average demand, the record error grows large enough to disrupt replenishment; at that rate about 17% of demand was lost to out-of-stocks in the simulation, and larger losses can freeze reordering entirely.', 'Kang & Gershwin, MIT (2004)', 'https://dspace.mit.edu/handle/1721.1/36193', 'some']],
     links:[['Orders all in?','#/allin'],['Receiving','#/receiving'],['Report damage','#/damage']],
-    sources:['https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf'],
+    sources:['https://dspace.mit.edu/handle/1721.1/36193'],
     unsure:['The simulation is about stock going missing; boxes that arrive but never get counted cause the mirror-image error. Both break the same thing: the record no longer matches the shelf.']},
 
   regulars: {ch:'backroom', ic:'🧠', t:'Remembering regulars (without a memory test)', min:3, who:'manager',
@@ -319,7 +319,7 @@
     deep:[
       {t:'Why the app doesn\'t just let an AI read everything', p:['A pile of chat text is hard to trust and hard to find things in. A fact the app knows its place for (open hours, a vendor minimum, a step in closing) is used by every screen that needs it, and you checked it on the way in.']},
       {t:'Keeping your private life private', p:['Chats that look personal (health, family, relationships, faith) and picture prompts are hidden from the list by default and never leave your device. You can show them if the sort got one wrong. The chat text itself is never saved; only the lines you keep, with where they came from.']},
-      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labelled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']},
+      {t:'Make your AI answer for the store', p:['Give the AI a short store card (name, kind of store, town, hours) in a project\'s instructions, and ask it to end useful answers with labeled lines (FACT:, ROUTINE:, VENDOR:, TOWN:, CUSTOMER:, POST:, IDEA:). Paste those lines into the app and it files them with plain rules.']},
       {t:'Ask business questions in a tested shape', p:['Tested side by side on the same January-sales question, a bare question got generic ideas and a coupon that broke the margin rule. Giving the AI a role, your facts, the goal and what you won\'t give up, and asking it to rank moves by money per hour of your time, show the math on any discount and mark its guesses, got answers you could act on. The setup card on Bring in your AI chats builds that question for you.']}],
     links:[['Bring in your AI chats','#/aichats'],['Ideas and town notes','#/ideas'],['Teach your store','#/teach']],
     sources:['https://help.openai.com/en/articles/7260999-how-can-i-export-my-data-from-chatgpt','https://support.claude.com/en/articles/9450526-how-can-i-export-my-data','https://support.google.com/gemini/answer/16920332'],
@@ -575,7 +575,7 @@
         numbers:{head:'A box that never gets checked in makes the app think the shelf is empty.',
           rows:[['good','Checked in the day it came: count right, customer told',0],['bad','Sat in the back: reordered again at $9 each, 5 books',45]],
           note:'Example numbers. In an MIT simulation, records off by just 1% of demand lost about 17% of sales to empty shelves.',
-          src:[['Kang & Gershwin, MIT (2004)','https://dspace.mit.edu/bitstream/handle/1721.1/74618/2-854-fall-2004/contents/lecture-notes/kang_gershwin_04.pdf']]},
+          src:[['Kang & Gershwin, MIT (2004)','https://dspace.mit.edu/handle/1721.1/36193']]},
         learn:'An order is done when the box is checked in, counted into Shopify, and the waiting customer is told, because an uncounted box makes the app reorder it. Orders all in? shows only what\'s left.', step:2}
     ]},
     'lesson:regulars': {ep:'The Name Game', trope:'Forgetting someone\'s name', scenes:[
@@ -689,6 +689,8 @@
     ownerpay:'Pay yourself on a schedule and set aside the tax first.',
     payrollsetup:'Set up payroll once: the provider, pay schedule and each person\'s pay.',
     yearend:'What to do before Dec 31 to lower this year\'s taxes, in order.',
+    moneymap:'Money in, each account, and money out by reason. Load the file your bank gives you, or let the app use its own records.',
+    myday:'What you sold today, and extra sales you logged with a receipt.',
     household:'Your own bare minimum, what you really bring home after tax, a partner\'s side, and how marriage or a child changes it.',
     socialhub:'Every social account and the website in one spot: what to post, comments to answer, and who on the team may post or answer.',
     website:'Your store page for customers: hours, address and links from Store facts. No website yet? Start a simple one here.',

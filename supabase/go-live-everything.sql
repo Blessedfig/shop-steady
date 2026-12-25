@@ -4857,26 +4857,29 @@ end $$;
 -- able to make themselves the owner. Nothing is refused: what isn't theirs to change keeps its old value.
 --   staff, shift lead : people already on the list stay as they were (only the leaving-checklist mark may change). Someone new is staff.
 --   store manager     : can't make anyone owner, or change or remove an owner. Their own entry can't be taken off or renamed (a
---                       login that isn't linked is known by that name), and its old "rate" stays.
+--                       login that isn't linked is known by that name), and its old "rate" stays. A new manager needs the owner's OK
+--                       (the app asks), so someone added or raised to manager here is a shift lead or keeps their level, unless
+--                       the list has no manager or owner yet.
 create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text[]) returns jsonb language sql immutable as $$
   with o as (select e.value p, e.i, e.value ->> 'id' id, lower(trim(e.value ->> 'n')) nm from jsonb_array_elements(case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end) with ordinality e(value, i)),
   n as (select distinct on (coalesce(e.value ->> 'id', '#' || e.i)) e.value p, e.i, e.value ->> 'id' id, lower(trim(e.value ->> 'n')) nm
         from jsonb_array_elements(case when jsonb_typeof(nl) = 'array' then nl else '[]'::jsonb end) with ordinality e(value, i)
         where jsonb_typeof(e.value) = 'object' order by coalesce(e.value ->> 'id', '#' || e.i), e.i),
+  first as (select not exists (select 1 from o where o.p ->> 'tier' in ('manager','owner') and coalesce(o.p ->> 'left', '') in ('', 'false')) yes),
   held as (select o.*, n.p np, n.i ni from o left join n on n.id = o.id or (o.id is null and n.id is null and n.nm = o.nm)),
   x as (
     select coalesce(h.ni::numeric, h.i + 0.5) ord,
       case when r < 3 or h.p ->> 'tier' = 'owner' then h.p || coalesce((select jsonb_build_object('accessList', h.np -> 'accessList') where h.np ? 'accessList'), '{}'::jsonb)
-           else (case when h.np ->> 'tier' = 'owner' then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
+           else (case when h.np ->> 'tier' = 'owner' or (h.np ->> 'tier' = 'manager' and h.p ->> 'tier' is distinct from 'manager' and not first.yes) then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
                 - (case when h.id = any(mine) then 'rate' else '' end)
                 || case when h.id = any(mine) and h.p ? 'rate' then jsonb_build_object('rate', h.p -> 'rate') else '{}'::jsonb end
                 || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end end p
-    from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h
+    from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h, first
    where h.np is not null or r < 3 or h.p ->> 'tier' = 'owner'
     union all
     -- new people; the same person sent back under a new id is not new
-    select n.i, case when r < 3 then (n.p - 'rate') || '{"tier":"staff"}'::jsonb when n.p ->> 'tier' = 'owner' then n.p || '{"tier":"manager"}'::jsonb else n.p end
-    from n where not exists (select 1 from o where o.id = n.id or (o.id is null and n.id is null and o.nm = n.nm))
+    select n.i, case when r < 3 then (n.p - 'rate') || '{"tier":"staff"}'::jsonb when n.p ->> 'tier' in ('owner','manager') then n.p || jsonb_build_object('tier', case when first.yes then 'manager' else 'lead' end) else n.p end
+    from n, first where not exists (select 1 from o where o.id = n.id or (o.id is null and n.id is null and o.nm = n.nm))
       and not (r < 3 and exists (select 1 from held h where h.np is null and h.nm = n.nm)))
   select coalesce(jsonb_agg(p order by ord), '[]'::jsonb) from x $$;
 
@@ -4909,6 +4912,60 @@ end $$;
 -- the team list by location. An old flat list is the first location's.
 create or replace function public.team_map(t jsonb) returns jsonb language sql immutable as $$
   select case jsonb_typeof(t) when 'object' then t when 'array' then jsonb_build_object('main', t) else '{}'::jsonb end $$;
+
+-- Small jobs and extra sales that can end up on a pay run (area 'quests'): done and extra are what people say they did.
+--   below manager : adds their own, waiting for a check, at the points, bonus or cut the store set. Nothing checked changes or
+--                   goes away, and the list of jobs and the settings stay as they are (a new store's first list may be added).
+--   store manager : checks them. The cut (settings.<store>.cut) is the owner's.
+create or replace function public.quests_keep(o jsonb, n jsonb, r int) returns jsonb language plpgsql immutable as $$
+declare s text; k text; f text; todo text; a jsonb; b jsonb; x jsonb; p jsonb; q jsonb; was jsonb; out jsonb[];
+        os jsonb := case when jsonb_typeof(o -> 'settings') = 'object' then o -> 'settings' else '{}'::jsonb end;
+        ns jsonb := case when jsonb_typeof(n -> 'settings') = 'object' then n -> 'settings' else '{}'::jsonb end;
+        ol jsonb := case when jsonb_typeof(o -> 'list') = 'array' then o -> 'list' else '[]'::jsonb end;
+begin
+  if jsonb_typeof(n) is distinct from 'object' then n := '{}'::jsonb; end if;
+  if r < 3 then ns := ns || os; end if;
+  for s in select jsonb_object_keys(ns) loop
+    if jsonb_typeof(ns -> s) = 'object' then ns := ns || jsonb_build_object(s, ((ns -> s) - 'cut') || case when os -> s ? 'cut' then jsonb_build_object('cut', os -> s -> 'cut') else '{}'::jsonb end); end if;
+  end loop;
+  for s in select jsonb_object_keys(os) loop
+    if os -> s ? 'cut' and not ns ? s then ns := ns || jsonb_build_object(s, os -> s); end if;
+  end loop;
+  if n ? 'settings' or ns <> '{}'::jsonb then n := n || jsonb_build_object('settings', ns); end if;
+  if r >= 3 then return n; end if;
+  if ol <> '[]'::jsonb then n := n || jsonb_build_object('list', ol);
+  elsif jsonb_typeof(n -> 'list') = 'array' then
+    select coalesce(jsonb_agg(value), '[]'::jsonb) into ol from jsonb_array_elements(n -> 'list')
+     where value ->> 'id' like 'qs-%' and case when jsonb_typeof(value -> 'bonus') = 'number' then (value ->> 'bonus')::numeric <= 3 else not value ? 'bonus' end;
+    n := n || jsonb_build_object('list', ol);
+  end if;
+  foreach k in array array['done','extra'] loop
+    a := case when jsonb_typeof(o -> k) = 'array' then o -> k else '[]'::jsonb end; b := case when jsonb_typeof(n -> k) = 'array' then n -> k else '[]'::jsonb end;
+    if a = b then continue; end if;
+    if k = 'done' then f := 'status'; todo := 'waiting'; else f := 'st'; todo := 'wait'; end if; out := '{}';
+    select coalesce(jsonb_object_agg(value ->> 'id', value), '{}'::jsonb) into was from jsonb_array_elements(a) where jsonb_typeof(value) = 'object' and coalesce(value ->> 'id', '') <> '';
+    for x in select z.value from (select distinct on (value ->> 'id') value, i from jsonb_array_elements(b) with ordinality e(value, i)
+                                   where jsonb_typeof(value) = 'object' and coalesce(value ->> 'id', '') <> '' order by value ->> 'id', i) z order by z.i loop
+      p := was -> (x ->> 'id');
+      if p is not null and (p = x or p ->> f is distinct from todo) then out := array_append(out, p); continue; end if;
+      x := (x - array['okBy','okAt','checkedBy','checkedAt']) || jsonb_build_object(f, todo);
+      if p is not null then x := x || jsonb_build_object('by', p -> 'by') || case when p ? 'pid' then jsonb_build_object('pid', p -> 'pid') else '{}'::jsonb end; end if;
+      if k = 'done' then
+        select value into q from jsonb_array_elements(ol) where value ->> 'id' = x ->> 'qid' limit 1;
+        x := x || jsonb_build_object('pts', coalesce(p -> 'pts', q -> 'pts', '0'::jsonb), 'bonus', coalesce(p -> 'bonus', q -> 'bonus', '0'::jsonb));
+      else
+        q := ns -> (x ->> 'site') -> 'cut';
+        x := x || jsonb_build_object('pct', coalesce(p -> 'pct', case when q ->> 'on' = 'true' then q -> 'pct' end, '0'::jsonb));
+      end if;
+      out := array_append(out, x);
+    end loop;
+    -- checked ones that went missing go back; one still waiting may be taken back by whoever logged it
+    select out || coalesce(array_agg(y.value order by y.i), '{}') into out from jsonb_array_elements(a) with ordinality y(value, i)
+     where y.value ->> f is distinct from todo and not exists (select 1 from unnest(out) z(v) where z.v ->> 'id' = y.value ->> 'id');
+    n := n || jsonb_build_object(k, to_jsonb(out));
+  end loop;
+  return n;
+end $$;
 
 create or replace function public.app_docs_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -4988,6 +5045,7 @@ begin
       nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
     new.data := new.data || jsonb_build_object('people', nt);
   end if;
+  if new.key = 'quests' then new.data := public.quests_keep(was, new.data, r); end if;
   return new;
 end $$;
 drop trigger if exists app_docs_guard on public.app_docs;
@@ -5258,6 +5316,17 @@ language sql stable security definer set search_path = public as $$
     and (not public.owner_doc(d.key) or public.my_role() = 'owner') $$;
 revoke all on function public.read_docs(text[]) from public, anon;
 grant execute on function public.read_docs(text[]) to authenticated;
+
+-- The same reading, for the check every 30 seconds: p_have is {area: the version this device has, or null}. An area whose
+-- version is the same comes back without its contents, so an unchanged store costs a few hundred bytes, not every record.
+create or replace function public.read_new_docs(p_have jsonb) returns table(key text, data jsonb, version bigint)
+language sql stable security definer set search_path = public as $$
+  select d.key, case when d.version::text is distinct from p_have ->> d.key then public.mask_doc(d.key, d.data) end, d.version from public.app_docs d
+  where public.is_desk_member() and p_have ? d.key
+    and (not public.private_doc(d.key) or public.role_rank(public.my_role()) >= 3)
+    and (not public.owner_doc(d.key) or public.my_role() = 'owner') $$;
+revoke all on function public.read_new_docs(jsonb) from public, anon;
+grant execute on function public.read_new_docs(jsonb) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
 create policy "members read app data" on public.app_docs for select to authenticated

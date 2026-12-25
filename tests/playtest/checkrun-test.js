@@ -23,7 +23,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.screenshot({ path: OUT + '/kiosk-ask.png' });
   t = await go('week');
   ok(!/A manager opens this one/.test(t), 'Money screens still open after only looking at Store mode');
-  await go('kiosk'); await page.getByText('Make this the store tablet', { exact: true }).click(); await page.waitForTimeout(800);
+  await go('kiosk'); await page.getByText('Use my login on this tablet anyway', { exact: true }).click(); await page.waitForTimeout(800);
+  // nobody has a manager PIN yet: it asks for one first
+  if (await page.locator('.mgrpin').count()){ await page.fill('.mgrpin input[name=pin]', '4821'); await page.click('.mgrpin [type=submit]'); await page.waitForTimeout(1500); }
   ok(!!(await page.evaluate(() => localStorage.getItem('shop-steady-kiosk'))), 'Make this the store tablet turns store mode on');
   await page.evaluate(() => localStorage.removeItem('shop-steady-kiosk')); await page.reload(); await page.waitForTimeout(3000);
   // 2 trends: no "null"

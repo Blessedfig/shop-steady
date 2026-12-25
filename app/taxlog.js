@@ -1309,7 +1309,7 @@
     what: 'Mileage log (managers and owner), receipt photos, stock write-offs and notes for the books, logged during shifts. Year-end summary and QuickBooks-ready export.',
     tiers: ['lead', 'manager', 'owner'],
     views: {
-      taxlog: { t: 'Log it for the books', ic: '🗂️', render: logView },
+      taxlog: { t: 'Tax records', ic: '🗂️', render: logView },
       mileage: { t: 'Mileage log', ic: '🚗', render: mileage, min: 'manager' },
       taxsum: { t: 'Tax summary', ic: '📒', render: summary, min: 'owner' },
     },

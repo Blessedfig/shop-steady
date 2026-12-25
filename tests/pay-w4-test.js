@@ -40,6 +40,9 @@ const ok = (c, m) => {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
+  // The shifts it makes end at 8 PM, and the last pay period stops being the one to pay after its payday (a Thursday):
+  // run on a Wednesday at 9 PM, whatever the real day is.
+  await ctx.clock.install({ time: new Date(2026, 11, 23, 21) });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));

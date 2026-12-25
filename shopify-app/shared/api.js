@@ -54,7 +54,7 @@ export const WORDS = {
   busy: 'Someone saved at the same moment. Tap Save again.',
   'no-title': 'Say or type what they want first.',
   plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',
-  'not-found': 'That order isn\'t on the list any more. Close this and open it again.',
+  'not-found': 'That order isn\'t on the list anymore. Close this and open it again.',
   'moved-on': 'Something newer happened to that order, so this can\'t be undone here. Fix it in the Downtown Stube app.',
   'bad-code': 'That barcode didn\'t read right. Scan the one on the back cover again.',
   'bad-move': 'That step doesn\'t fit where this order is. Close this and open it again.',

@@ -117,9 +117,11 @@ async function handle(req: Request): Promise<Response> {
   const rid = String(body.rid ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 24);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }); // YYYY-MM-DD, store time
 
+  // one shared area of the app, read-only. Areas a screen needs together are read side by side, so a tap waits once.
+  const readDoc = (key: string) => must(admin.from("app_docs").select("data").eq("key", key).maybeSingle());
   // the store's own ordering settings (vendors open, discounts, shipping, margin target, statement words) from the app
   async function settings() {
-    const { data } = await must(admin.from("app_docs").select("data").eq("key", "listorders").maybeSingle());
+    const { data } = await readDoc("listorders");
     const all = (data?.data ?? {}) as Record<string, { set?: Record<string, unknown> }>;
     const site = all.main ? "main" : Object.keys(all)[0] || "main";
     const set = Object.assign({ target: 0.5, channels: {} }, all[site]?.set ?? {});
@@ -309,8 +311,8 @@ async function handle(req: Request): Promise<Response> {
 
   // the page inside Shopify admin: what's waiting on the owner (customer orders from POS and the app), read-only
   if (action === "summary") {
-    const { site } = await settings();
-    const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
+    const [{ site, set }, { data: row }, { data: po }] = await Promise.all([settings(), readDoc("wants"),
+      admin.from("app_docs").select("data").eq("key", "posopen").maybeSingle()]);
     // deno-lint-ignore no-explicit-any
     const list = ((row?.data as any)?.list ?? []).filter((x: any) => x && x.site === site);
     // deno-lint-ignore no-explicit-any
@@ -320,8 +322,7 @@ async function handle(req: Request): Promise<Response> {
     const since = new Date(Date.now() - 30 * 86400000).toISOString(), recent = list.filter((x: any) => String(x.at) >= since);
     // deno-lint-ignore no-explicit-any
     const declined = recent.filter((x: any) => x.status === "declined").length;
-    const { set } = await settings(), board = WB.track(list, Date.now(), set, site);
-    const { data: po } = await admin.from("app_docs").select("data").eq("key", "posopen").maybeSingle();
+    const board = WB.track(list, Date.now(), set, site);
     // deno-lint-ignore no-explicit-any
     const opened = ((po?.data as any)?.list ?? [])[0] ?? null;
     return json({ open, last30: { asked: recent.length, declined }, alarms: board.open.filter((r: { alarms: unknown[] }) => r.alarms.length).slice(0, 30).map((r: unknown) => ({ ...card(r), contact: "" })), count: board.count, plan: myPlan, opened });
@@ -409,8 +410,7 @@ async function handle(req: Request): Promise<Response> {
   }
 
   async function boardNow() {
-    const { site, set } = await settings();
-    const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
+    const [{ site, set }, { data: row }] = await Promise.all([settings(), readDoc("wants")]);
     // deno-lint-ignore no-explicit-any
     const list = (row?.data as any)?.list ?? [], board = WB.track(list, Date.now(), set, site);
     // staff said paid: does a Shopify sale say so too? (only asked when there is one to check)

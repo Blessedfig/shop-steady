@@ -219,6 +219,10 @@ do $$ declare w text; d jsonb; team jsonb := public.t_doc('shifts') #> '{team,ma
   perform public.t_save('shifts', public.t_team('{"tier":"owner"}', 'm1')); perform public.t_is(public.t_tier('m1'), 'manager', 'a manager made themselves owner');
   perform public.t_save('shifts', public.t_team('{"tier":"staff"}', 'o1')); perform public.t_is(public.t_tier('o1'), 'owner', 'a manager demoted the owner');
   perform public.t_save('shifts', public.t_team('{"tier":"lead"}', 'p2')); perform public.t_is(public.t_tier('p2'), 'lead', 'a manager sets a level');
+  perform public.t_save('shifts', public.t_team('{"tier":"manager"}', 'p2')); perform public.t_is(public.t_tier('p2'), 'lead', 'a manager made another manager');
+  perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', (public.t_read('shifts') #> '{team,main}') || '[{"id":"nm","n":"Nia","tier":"manager"}]')); perform public.t_is(public.t_tier('nm'), 'lead', 'a manager added another manager');
+  perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', (select jsonb_agg(value) from jsonb_array_elements(public.t_read('shifts') #> '{team,main}') where value ->> 'id' <> 'nm')));
+  perform public.t_is(public.team_keep('[{"id":"p1","n":"Kay","tier":"staff"}]', '[{"id":"p1","n":"Kay","tier":"staff"},{"id":"m9","n":"Max","tier":"manager"}]', 3, '{}') -> 1 ->> 'tier', 'manager', 'the first manager on a new list');
   perform public.t_be('owner');
   perform public.t_save('shifts', public.t_team('{"tier":"staff"}', 'p2')); perform public.t_is(public.t_tier('p2'), 'staff', 'the owner sets a level');
 end $$;
@@ -506,6 +510,27 @@ do $$ declare p jsonb; begin
   perform public.t_is(public.t_try(format('select public.rewards_save_program(%L)', p || '{"rewards":[{"id":"x","kind":"amount","value":5}]}')) like 'Each reward needs%', true, 'a reward for no points');
   perform public.t_be('owner'); perform public.t_is(public.t_try(format('select public.rewards_save_program(%L)', p)) like 'A dollar reward can be at most $500%', true, 'a huge reward by the owner');
 end $$;
+-- quests and extra sales: staff log them, a manager checks them, the owner sets the cut
+select public.t_be('owner');
+do $$ declare base jsonb := '{"list":[{"id":"q1","site":"main","pts":10,"bonus":2,"on":true}],"settings":{"main":{"seeded":true,"cut":{"on":true,"pct":5}}},"done":[{"id":"d0","site":"main","qid":"q1","by":"Kay","status":"ok","pts":10,"bonus":2}],"extra":[{"id":"e0","site":"main","by":"Kay","amt":20,"pct":5,"st":"ok","okBy":"Max"},{"id":"e1","site":"main","by":"Kay","pid":"p1","amt":10,"pct":5,"st":"wait"}]}'; d jsonb; w text; begin
+  perform public.t_is(public.t_save('quests', base), 'ok', 'the owner sets up quests');
+  foreach w in array array['kay','lead'] loop
+    perform public.t_be(w); d := public.t_doc('quests');
+    d := jsonb_set(d, '{settings,main,cut,pct}', '30'); d := jsonb_set(d, '{list,0,bonus}', '500'); d := jsonb_set(d, '{extra,0,amt}', '9000'); d := jsonb_set(d, '{extra,1}', (d #> '{extra,1}') || '{"st":"ok","okBy":"Max","pct":90,"by":"Eve"}');
+    d := jsonb_set(d, '{extra}', (d -> 'extra') || jsonb_build_array(jsonb_build_object('id', 'n-' || w, 'site', 'main', 'by', 'Kay', 'amt', 12, 'pct', 80, 'st', 'ok', 'okBy', 'Max')));
+    d := jsonb_set(d, '{done}', jsonb_build_array(jsonb_build_object('id', 'dn-' || w, 'site', 'main', 'qid', 'q1', 'by', 'Kay', 'status', 'ok', 'bonus', 900, 'pts', 900)));
+    perform public.t_is(public.t_save('quests', d), 'ok', 'the save itself goes through'); d := public.t_doc('quests');
+    perform public.t_is(d #>> '{settings,main,cut,pct}', '5', w || ' changed the cut'); perform public.t_is(d #>> '{list,0,bonus}', '2', w || ' changed a bonus');
+    perform public.t_is((select string_agg((value ->> 'st') || (value ->> 'amt') || (value ->> 'pct') || (value ->> 'by') || coalesce(value ->> 'okBy', '-'), ' ' order by value ->> 'id') from jsonb_array_elements(d -> 'extra') where value ->> 'id' in ('e0','e1','n-' || w)), 'ok205KayMax wait105Kay- wait125Kay-', w || ' checked extra sales');
+    perform public.t_is((select string_agg((value ->> 'status') || (value ->> 'bonus'), ' ' order by value ->> 'id') from jsonb_array_elements(d -> 'done') where value ->> 'id' in ('d0','dn-' || w)), 'ok2 waiting2', w || ' checked quests or lost one');
+  end loop;
+  -- one still waiting can be taken back; a manager checks, but doesn't set the cut
+  d := jsonb_set(d, '{extra}', (select jsonb_agg(value) from jsonb_array_elements(d -> 'extra') where value ->> 'id' <> 'n-kay')); perform public.t_be('kay');
+  perform public.t_is(public.t_save('quests', d), 'ok', 'undo'); perform public.t_is(public.t_doc('quests') -> 'extra' @> '[{"id":"n-kay"}]', false, 'an extra sale could not be taken back');
+  perform public.t_be('mgr'); d := public.t_doc('quests'); d := jsonb_set(jsonb_set(d, '{settings,main,cut,pct}', '30'), '{extra,1}', (d #> '{extra,1}') || '{"st":"ok","okBy":"Max"}');
+  perform public.t_is(public.t_save('quests', d), 'ok', 'a manager checks one'); d := public.t_doc('quests');
+  perform public.t_is((d #>> '{extra,1,st}') || (d #>> '{settings,main,cut,pct}'), 'ok5', 'a manager checks, and the cut stays the owner''s');
+end $$;
 -- a clock with years of punches on it still saves quickly (a save over 8 seconds is cut off by Supabase, and then nothing syncs)
 reset role; select set_config('request.jwt.claims', '', true);
 update public.app_docs set data = jsonb_set(data, '{punches,main}', (select jsonb_agg(jsonb_build_object('id', 'y' || i, 'pid', case i % 2 when 0 then 'p1' else 'm1' end, 'who', case i % 2 when 0 then 'Kay' else 'Max' end,
@@ -518,4 +543,4 @@ select public.t_clock('kay', 'p1', 'Kay'); select public.t_clock('mgr', 'm1', 'M
 do $$ begin perform public.t_is(jsonb_array_length(public.t_doc('shifts') #> '{punches,main}'), 12002, 'punches kept'); end $$;
 rollback;
 \o
-\echo 'Locks check passed: vendors, store rules, paid hours, levels, PINs, own pay and time, private posts and counts, undo copies, rewards.'
+\echo 'Locks check passed: vendors, store rules, paid hours, levels, PINs, own pay and time, private posts and counts, undo copies, rewards, quests.'

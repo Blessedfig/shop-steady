@@ -191,3 +191,13 @@ Content
 ## Changing the look
 
 If the style or a character changes, update `prompts.json` first, make a new lineup, get it approved, replace `ref-lineup.png`, then redraw. Mentor pictures used by the lessons badge also carry face points (`face:[x,y]` at 720x480) in `app/basics-data.js`; update them when a mentor picture is redrawn.
+
+## Small misses the Dec 25 2026 check found
+
+Look for these on every new picture, before it is saved:
+- [ ] The store's round wall clock and the back-room time clock both have two hands. ChatGPT often leaves them off.
+- [ ] No black rounded corners, dark top line or white strip down a side. They come from saving a screenshot of ChatGPT's viewer; crop inside the picture.
+- [ ] Augustus's walnut cane has a straight shaft and a round brass knob, never a crook handle.
+- [ ] June has her yellow pencil behind her right ear.
+- [ ] The back room shows both the time clock and the broom closet when that wall is in view.
+- [ ] The storefront is the locked one (`set-shop-E.webp`): hanging wooden sign on an iron bracket, no yellow sign board.

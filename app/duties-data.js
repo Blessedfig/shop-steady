@@ -29,7 +29,7 @@
   const SRC = {
     irsEst:{t:'IRS: estimated taxes (Form 1040-ES due dates)', u:'https://www.irs.gov/faqs/estimated-tax'},
     dates2027:{t:'2027 federal due dates incl. weekend/holiday moves (TaxAct summary of the IRS calendar)', u:'https://blog.taxact.com/important-tax-dates-and-deadlines-2027/'},
-    wiEst:{t:'WI DOR: estimated tax for individuals (Form 1-ES)', u:'https://www.revenue.wi.gov/Pages/FAQS/ise-estpay.aspx'},
+    wiEst:{t:'WI DOR: estimated tax for individuals (Form 1-ES)', u:'https://www.revenue.wi.gov/Pages/FAQS/pcs-estpay.aspx'},
     wiSales:{t:'WI DOR: sales tax returns are due the last day of the month after the period (early monthly filers: the 20th)', u:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx'},
     wiAnnual:{t:'WI DOR: annual sales tax filers (ST-12 due January 31, even with nothing to report)', u:'https://www.revenue.wi.gov/Pages/ISE/annualfiler.aspx'},
     wiFreq:{t:'WI DOR: filing frequency changes', u:'https://www.revenue.wi.gov/Pages/Businesses/Filing-Frequency-Changes.aspx'},
@@ -44,7 +44,7 @@
     f941:{t:'IRS: Form 941 due the last day of the month after each quarter', u:'https://www.irs.gov/forms-pubs/about-form-941'},
     wiUI:{t:'WI DWD: quarterly unemployment wage report (UCT-101)', u:'https://dwd.wisconsin.gov/uitax/'},
     schedC:{t:'IRS: Schedule C (sole owner or single-member LLC) goes with your Form 1040, due April 15', u:'https://www.irs.gov/forms-pubs/about-schedule-c-form-1040'},
-    roomTax:{t:'WI DOR: short-term lodging and room tax', u:'https://www.revenue.wi.gov/Pages/TaxPro/2021/Homeowners-and-Individuals-Selling-Short-Term-Lodging.aspx'},
+    roomTax:{t:'WI DOR: short-term lodging and room tax', u:'https://www.revenue.wi.gov/DOR%20Publications/pb219.pdf'},
     llcTax:{t:'IRS: how an LLC is taxed (two or more owners = partnership, Form 1065)', u:'https://www.irs.gov/businesses/small-businesses-self-employed/limited-liability-company-llc'},
     irsRecords:{t:'IRS: how long to keep records', u:'https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records'}
   };
@@ -92,7 +92,7 @@
     {id:'orders', area:'store', every:'week', due:{wd:1}, t:'Order day: reorders and customers\' special orders', level:'half', show:c => c.sells,
       why:'One sitting a week means bigger orders, fewer shipping charges, and no customer\'s book forgotten.',
       auto:'"To buy" builds one list per vendor from what sold, what\'s low and what customers asked for.', next:'Placing orders stays yours: vendors have no ordering API the app may use, and the app never buys.',
-      steps:['Open To buy.','Go vendor by vendor; order on their site.','Mark each list ordered.'], href:'#/tobuy'},
+      steps:['Open the Running order list.','Go vendor by vendor; order on their site.','Mark each list ordered.'], href:'#/tobuy'},
     {id:'customers', area:'store', every:'week', due:{wd:2}, t:'Customers: call back, hold-shelf, special orders that are late', level:'half', show:c => c.sells,
       why:'A customer who hears from you before they have to ask comes back.',
       auto:'Which box is whose matches arrivals to waiting orders and writes the text for you.', next:'Texting stays one tap per person (no texting service is connected).',

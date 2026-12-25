@@ -319,12 +319,12 @@
             [
               "augustus",
               "I bought my first building in 1962. Best and worst thing I ever did.",
-              30
+              70
             ],
             [
               "walt",
               "Should I buy mine, or keep renting?",
-              70
+              30
             ]
           ],
           "learn": "Put the lease end date, or the property tax due dates, in the calendar six months ahead.",
@@ -349,12 +349,12 @@
             [
               "june",
               "That habit just paid the rent. Let's make it automatic.",
-              72
+              50
             ],
             [
               "sam",
               "What habit? Can I have one?",
-              50
+              75
             ]
           ],
           "numbers": {
@@ -460,12 +460,12 @@
             [
               "augustus",
               "My best loan, I almost refused. My worst, I said yes to in a minute.",
-              30
+              70
             ],
             [
               "walt",
               "How do you tell them apart?",
-              70
+              30
             ]
           ],
           "learn": "Before you take an advance, ask the SBDC or WWBIC (both free). A microloan may cost far less.",
@@ -701,12 +701,12 @@
             [
               "augustus",
               "The store will eat everything you feed it, Walt.",
-              35
+              70
             ],
             [
               "walt",
               "So how much do I take? And when?",
-              70
+              30
             ]
           ],
           "learn": "Open an IRA or SEP-IRA and set a small monthly contribution.",
@@ -828,7 +828,7 @@
             "src": [
               [
                 "NRF National Retail Security Survey 2017",
-                "https://cdn.nrf.com/sites/default/files/2018-10/NRSS-Industry-Research-Survey-2017.pdf"
+                "https://nrf.com/research/national-retail-security-survey-2017"
               ]
             ]
           },
@@ -843,12 +843,12 @@
             [
               "sam",
               "Hi! Welcome in!",
-              30
+              74
             ],
             [
               "june",
               "One hello at the door stops a lot of shoplifting. Want to know why?",
-              62
+              50
             ]
           ],
           "learn": "Keep the counter where you can see the door and greet everyone who comes in. Count one section a week.",
@@ -947,7 +947,7 @@
             ]
           ],
           "numbers": {
-            "head": "Miss the cancel date on a $89-a-month lease and it can cost you four extra years.",
+            "head": "Miss the cancel date on an $89-a-month lease and it can cost you four extra years.",
             "rows": [
               [
                 "good",

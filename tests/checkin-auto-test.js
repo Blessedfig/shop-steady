@@ -50,6 +50,8 @@ const ok = (c, m) => {
       contentType: types[path.extname(f)] || 'application/octet-stream',
     });
   });
+  // The sample emails are from December 2026 and a box stops being expected 21 days after it shipped: run on December 14.
+  await ctx.clock.install({ time: new Date('2026-12-14T18:00:00Z') });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));

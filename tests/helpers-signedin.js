@@ -53,6 +53,7 @@ async function open(db, o){
       case 'private_doc': return j(PRIV.includes(a.k));
       case 'owner_doc': return j(OWN.includes(a.k));
       case 'read_docs': return j(!role ? [] : a.p_keys.filter(x => db.docs[x] && (!PRIV.includes(x) || k >= 3) && (!OWN.includes(x) || k >= 4)).map(x => ({key:x, data:db.docs[x].data, version:db.docs[x].version})));
+      case 'read_new_docs': return j(!role ? [] : Object.keys(a.p_have).filter(x => db.docs[x] && (!PRIV.includes(x) || k >= 3) && (!OWN.includes(x) || k >= 4)).map(x => ({key:x, data:db.docs[x].version === a.p_have[x] ? null : db.docs[x].data, version:db.docs[x].version})));
       case 'save_doc': { if (!role) return j({code:'P0001', message:'not-member'}, 400); const d = db.docs[a.p_key], v = d ? d.version : 0;
         if (d && v !== (a.p_base || 0)) return j(-v); db.docs[a.p_key] = {data:a.p_data, version:v + 1}; db.saves.push(a.p_key); return j(v + 1); }
       case 'pins_who': return j(role ? Object.fromEntries(Object.values(db.pins || {}).map(x => [x, true])) : null);

@@ -157,7 +157,7 @@
     }
     if (key === 'identity'){
       const nm = (A.site() || {}).name, st = fact('business.store_type'), city = fact('business.city'), state = fact('business.state'), yo = yearsOpen();
-      add([nm, st].filter(Boolean).join(': ') || 'Name the store in Store setup.', '#/facts', 'Store facts');
+      add([nm, st].filter(Boolean).join(': ') || 'Name the store in Store facts.', '#/facts', 'Store facts');
       if (city || state) add('In ' + [city, state].filter(Boolean).join(', ') + (fact('business.downtown') === 'yes' ? ', downtown' : ''), '#/facts', 'Store facts');
       add(yo != null ? 'Open ' + (yo === 0 ? 'less than a year' : yo + (yo === 1 ? ' year' : ' years')) + ' (since ' + fact('business.year_started') + ')' : 'Year you started: not filled in yet', '#/facts', 'Store facts');
     }

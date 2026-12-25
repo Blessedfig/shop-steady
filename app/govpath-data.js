@@ -100,7 +100,7 @@
     plain:{t:'WisDOT: Plain Dealing (Buyer\'s Guide MV2872)', u:'https://www.wisconsindot.gov/Pages/dmv/dlr-agents/tips-tls-dlr/plaindealingindex.aspx'},
     ftcCar:{t:'FTC: dealer\'s guide to the Used Car Rule', u:'https://www.ftc.gov/business-guidance/resources/dealers-guide-used-car-rule'},
     ui:{t:'WI DWD: who must pay unemployment tax', u:'https://www.dwd.wisconsin.gov/ui201/t1201.htm'},
-    newhire:{t:'WI DWD: new hire reporting', u:'https://dwd.wisconsin.gov/dwd/publications/ui/newhire.htm'},
+    newhire:{t:'WI DWD: new hire reporting', u:'https://dwd.wisconsin.gov/uinh/'},
     wc:{t:'WI DWD: worker\'s compensation for employers', u:'https://dwd.wisconsin.gov/wc/employers/'},
     i9:{t:'USCIS: Form I-9', u:'https://www.uscis.gov/i-9'},
     secondhand:{t:'Wis. Stat. 134.71: secondhand article dealers', u:'https://docs.legis.wisconsin.gov/document/statutes/134.71'},

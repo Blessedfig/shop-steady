@@ -45,7 +45,7 @@
     now:'An empty spot you notice is a sale the store can still make next time. Said out loud and not written down, it\'s forgotten by closing.',
     tip:'The moment you see a gap or a customer asks for something we\'re out of, scan it or type it here. Tick "A customer asked" if one did.',
     short:['Nearly half of empty shelves come from ordering, not from the warehouse: nobody told the person who orders. This screen is how you tell them, in two taps.',
-      'Managers see the list on Home and when they order, with the customer-asked ones marked, because those sell first.'],
+      'Managers see the list on Today and when they order, with the customer-asked ones marked, because those sell first.'],
     steps:['Scan the item, or a neighbor of the gap, or type the title.',
       'Tick "A customer asked for it" if one did.',
       'Tap Out, or Running low if one or two are left.',
@@ -408,7 +408,7 @@
   });
   Object.assign(B.learnAt, {social:['reviews'], compare:['compare','pivot'],
     rewards:['rewards','regulars'], teamvoice:['teamvoice'], events:['events'], calendar:['events'], impact:['events'],
-    skills:['skills'], training:['skills','checklist'], quests:['skills']});
+    skills:['skills'], training:['skills','checklist'], quests:['skills'], myday:['skills']});
   // More existing lessons on their screens (coverage audit, second pass)
   Object.entries({mileage:['writeoffs','records'], buyhistory:['orderonce'], orders:['takeorder','allin'], customers:['regulars'], titles:['listorder'],
     pricing:['listorder'], vendors:['contracts','papers'], catalogs:['keepmin'], hr:['hiring','records'], safety:['disaster'], backups:['disaster','records'], logins:['disaster'],
@@ -422,7 +422,7 @@
   // had a one-time tip). The folded Learn this card replaces the tip there, so the same lesson never shows twice.
   const ONSCREEN = {loans:['loans','cash'], expenses:['writeoffs','records'], books:['writeoffs','records'], equipment:['writeoffs'],
     taxlog:['theft','writeoffs'], yearend:['incometax','writeoffs'], ownerpay:['ownerpay','incometax'], household:['ownerpay','incometax'], payroll:['hiring'],
-    payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], safe:['cash','drawer'],
+    payrollsetup:['hiring'], team:['hiring'], hire:['hiring'], count:['shrink'], week:['cash'], cashflow:['cash','bills'], moneymap:['cash','bills'], safe:['cash','drawer'],
     bizinfo:['structure','licenses'], records:['records'], importrec:['records'], vendorsetup:['contracts'], opps:['help'], decide:['cash'],
     taxsum:['salestax','incometax']};
   Object.entries(ONSCREEN).forEach(([view, ids]) => { if (!B.learnAt[view]) B.learnAt[view] = ids; if (B.tipAt) delete B.tipAt[view]; });

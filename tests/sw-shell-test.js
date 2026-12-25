@@ -32,5 +32,8 @@ const pages = fs.readdirSync(APP).filter(f => f.endsWith('.html')).map(f => fs.r
 for (const f of fs.readdirSync(APP).filter(f => f.endsWith('.js') && !['sw.js', 'config.example.js'].includes(f))) {
   if (!once.has(f) && !once.has('./' + f) && !pages.includes('src="' + f)) { console.log('never loaded:', f); bad++; }
 }
+// The release is stamped (app/sw.js trusts a device's copy only when it matches): a forgotten stamp would leave phones on old files.
+const stamp = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../tools/stamp-release.mjs'), '--check'], { encoding: 'utf8' });
+if (stamp.status) { console.log(stamp.stderr.trim()); bad++; }
 console.log(`${shell.length} offline files checked, ${bad} problems`);
 process.exit(bad ? 1 : 0);

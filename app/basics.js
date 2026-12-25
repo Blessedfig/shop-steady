@@ -320,7 +320,7 @@
     if (myRank() >= RANK.manager){
       const a = ANS(), list = active(a), asked = list.filter(c => status(c, a) !== 'ask').length, gaps = A.checkupGaps();
       v.append(h('a',{class:'card bas-checkcard', href:'#/checkup'}, h('span',{class:'bas-now-ic','aria-hidden':'true'},'🩺'),
-        h('div',null, h('b',null,'What am I missing?'), h('div',{class:'small'}, !asked ? 'A two-minute checkup: one tap per question. We\'ll show what to look at first.' : gaps.length ? gaps.length+' thing'+(gaps.length === 1 ? '' : 's')+' to look at'+(gaps[0].level === 'urgent' ? ', starting with '+gaps[0].t.toLowerCase() : '')+'. '+(list.length - asked ? (list.length - asked)+' questions left.' : '') : asked < list.length ? (list.length - asked)+' questions left.' : 'Nothing missing right now. 🎉'))));
+        h('div',null, h('b',null,'What am I missing?'), h('div',{class:'small'}, !asked ? 'A 2-minute checkup: one tap per question. We\'ll show what to look at first.' : gaps.length ? gaps.length+' thing'+(gaps.length === 1 ? '' : 's')+' to look at'+(gaps[0].level === 'urgent' ? ', starting with '+gaps[0].t.toLowerCase() : '')+'. '+(list.length - asked ? (list.length - asked)+' questions left.' : '') : asked < list.length ? (list.length - asked)+' questions left.' : 'Nothing missing right now. 🎉'))));
     }
     // One clear next step (like a game's next objective), then the chapters folded up until you want them.
     const mine = Object.values(L).filter(forMe), gapL = myRank() >= RANK.manager ? A.checkupGaps().map(g => CHECKS.find(c => c.id === g.id).lesson) : [];
