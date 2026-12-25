@@ -43,10 +43,14 @@
   const pad = n => String(n).padStart(2,'0');
   const isoDay = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
-  const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); };
-  const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); };
+  // Kept, not made anew for every date and price: building one of these is the slow part, and a busy screen asks hundreds of times.
+  const DAY_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',year:'numeric'});
+  const TIME_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const MONEY_FMT = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : DAY_FMT.format(d); };
+  const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : TIME_FMT.format(d); };
   // $1,800.00 with thousands commas, the same way on every screen (en-US, whatever the device's language).
-  const money = n => (n < 0 ? '-$' : '$') + Math.abs(+n || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const money = n => (n < 0 ? '-$' : '$') + MONEY_FMT.format(Math.abs(+n || 0));
   const uid = () => Math.random().toString(36).slice(2,9);
   // Demo only: believable daily sales for a small-town bookstore, the same numbers every time for a given day, so the
   // demo's Money, weekly summary and tax year look like a real store instead of $0. Never used once signed in.
