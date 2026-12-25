@@ -2,9 +2,12 @@
 // hire-your-child, home office, family car and discount math against hand-worked examples, and that every lesson is
 // complete and links to real lessons and sliders. Run: node tests/family-money-test.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
-const win = {}; const ctx = vm.createContext({window: win, document: {}, console});
-const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, {filename: f});
-['app/lib/ripple.js', 'app/lib/ripple-owner.js', 'app/lib/ripple-family.js', 'app/basics-data.js', 'app/basics-owner-data.js', 'app/basics-family-data.js'].forEach(load);
+// The figures follow the calendar, so each load runs on a fixed day.
+const inYear = y => { class Day extends Date { constructor(...a) { a.length ? super(...a) : super(y + '-06-15T12:00:00'); } }
+  const window = {}; return {window, ctx: vm.createContext({window, document: {}, console, Date: Day})}; };
+const {window: win, ctx} = inYear(2026);
+const load = (f, c) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), typeof c === 'object' ? c : ctx, {filename: f});
+['app/lib/ripple.js', 'app/lib/ripple-owner.js', 'app/lib/ripple-family.js', 'app/basics-data.js', 'app/basics-owner-data.js', 'app/basics-family-data.js'].forEach(f => load(f));
 const R = win.Ripple, F = R.family, K = R.KINDS, B = win.SSBasicsData;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ': got ' + a + ', expected ' + b + ' ± ' + tol);
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok', name); };
@@ -33,6 +36,14 @@ t('S-corp or corporation loses the payroll breaks', () => {
 t('over the standard deduction: child must file, owes federal tax', () => {
   const r = K.kidpay.calc({rate: 15, hours: 30, weeks: 50, age: 16, sole: 1, roth: 0, yrs: 10, ret: 6}, S); // $22,500
   assert.ok(r.kid.mustFile); near(r.kid.fed, (22500 - 16100) * 0.10, 0.01);
+});
+t('January 1 switches the sliders to the 2027 figures', () => {
+  const y27 = inYear(2027); ['app/lib/ripple.js', 'app/lib/ripple-owner.js', 'app/lib/ripple-family.js'].forEach(f => load(f, y27.ctx));
+  const R7 = y27.window.Ripple, F7 = R7.family;
+  assert.strictEqual(F7.FAM.std, 16600); assert.strictEqual(F7.FAM.ctc, 2300); near(F7.fedTax(20000), 1280 + 7200 * 0.12, 0.01);
+  const r = R7.KINDS.kidpay.calc({rate: 15, hours: 30, weeks: 50, age: 16, sole: 1, roth: 0, yrs: 10, ret: 6}, S);
+  near(r.kid.fed, (22500 - 16600) * 0.10, 0.01);
+  near(R7.KINDS.carmiles.calc({biz: 1000, total: 12000, ops: 0, interest: 0, price: 0, park: 0}, S).std, 760, 0.01);
 });
 t('Roth capped at $7,500 and at earnings', () => {
   assert.strictEqual(K.kidpay.calc({rate: 20, hours: 30, weeks: 50, age: 17, sole: 1, roth: 100, yrs: 1, ret: 0}, S).roth, 7500);

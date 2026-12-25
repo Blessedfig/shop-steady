@@ -15,22 +15,31 @@
   const $c = n => R.ui.$$(n, true);
 
   // ---------- figures, checked 2026-12-13 against the pages in SOURCES ----------
+  // Figures that change each January. The app uses the newest row that has started.
+  const YEARS = {
+    2026: {std:16100, depExtra:450, ctc:2200, ctcRefund:1700, mile:{jan:0.725, jul:0.76}, // 72.5 cents to June 30, 76 cents from July 1 (IRS mid-year change)
+      fed:[[12400, 0.10], [50400, 0.12], [105700, 0.22], [201775, 0.24], [256225, 0.32], [640600, 0.35], [Infinity, 0.37]]},
+    // IRS Rev. Proc. 2026-35, checked Dec 24 2026. The 2027 mileage rate was not out yet: the last 2026 rate stands in and the text says so.
+    2027: {std:16600, depExtra:500, ctc:2300, ctcRefund:1800, mile:{jan:0.76, jul:0.76, wait:true},
+      fed:[[12800, 0.10], [52025, 0.12], [109125, 0.22], [208325, 0.24], [264550, 0.32], [661375, 0.35], [Infinity, 0.37]]}
+  };
+  const YEAR = Math.max(2026, Math.min(2027, new Date().getFullYear())), Y = YEARS[YEAR];
   const FAM = {
-    checked: '2026-12-13', year: 2026,
-    std: 16100,                       // 2026 federal standard deduction, single (IRS, Rev. Proc. 2025-32 as amended by the 2025 tax law)
-    depExtra: 450,                    // a dependent's standard deduction = earned income + $450, up to the regular amount
-    fed: [[12400, 0.10], [50400, 0.12], [105700, 0.22], [201775, 0.24], [256225, 0.32], [640600, 0.35], [Infinity, 0.37]], // 2026 single
-    wiKidFree: 13000,                 // ROUGH: wages a single Wisconsin filer can earn before owing state tax (sliding standard deduction); flagged
+    checked: '2026-12-24', year: YEAR,
+    std: Y.std,                       // federal standard deduction, single
+    depExtra: Y.depExtra,             // a dependent's standard deduction = earned income + this, up to the regular amount
+    fed: Y.fed,                       // single brackets
+    wiKidFree: 13960,                 // 2026 Wisconsin standard deduction, single, income up to $20,119 (a dependent gets no $700 exemption); above that it shrinks, so this is rough
     wiLow: 0.035,                     // Wisconsin lowest bracket
     fica: 0.0765, futa: 0.006, futaBase: 7000,
     kidFicaUnder: 18, kidFutaUnder: 21, kidWiUiUnder: 18, // parent's sole proprietorship (incl. a one-owner LLC) or a partnership of only the parents
-    ira: 7500,                        // 2026 IRA limit (a child can put in up to what they earned)
-    mile: {jan: 0.725, jul: 0.76},    // 2026 business mileage: 72.5 cents Jan 1-Jun 30, 76 cents from Jul 1 (IRS mid-year change)
+    ira: 7500,                        // 2026 and 2027 IRA limit (a child can put in up to what they earned)
+    mile: Y.mile,                     // business mileage rate, first and second half of the year
     autoCap: {bonus: 20300, plain: 12300, y2: 19800, y3: 11900, later: 7160}, // 2026 first-year car depreciation limits (Rev. Proc. 2026-15)
     simple: {rate: 5, max: 300},      // simplified home office: $5 a square foot, up to 300 square feet
     homeLife: 39,                     // a home office is depreciated over 39 years
     salesTax: 0.055,                  // Wisconsin 5% + most counties' 0.5%
-    ctc: 2200, ctcRefund: 1700,       // 2026 child tax credit per child, refundable part
+    ctc: Y.ctc, ctcRefund: Y.ctcRefund, // child tax credit per child, refundable part
     dcap: 7500,                       // dependent care assistance an employer can give tax-free, from 2026
     cdcc: {one: 3000, two: 6000, top: 0.5, low: 0.2}, // child and dependent care credit: expense caps, 50% top rate from 2026, 20% floor
     trumpEmployer: 2500,              // a business can put up to $2,500 a year tax-free into an employee's or their dependent's Trump account
@@ -106,7 +115,7 @@
       learn:['Real work only: shelving, cleaning, scanning, photos for listings, social posts. Chores at home don\'t count.',
         'Reasonable pay: what you\'d pay someone else for that job. Pay above that gets taken back in an audit.',
         'Keep a time sheet, pay on a schedule into an account in the child\'s name, file a W-2. The money is the child\'s.',
-        'Wisconsin lets a parent employ their own child of any age in non-hazardous work under the parent\'s supervision, with no work permit.',
+        'If the parents own the whole business, federal law lets their child under 16 work any hours in non-hazardous jobs; with any other owner the normal child-labor rules apply. Wisconsin asks for the parent\'s direct supervision and no work permit. Other states have their own rules.',
         'The payroll tax breaks hold for a parent\'s sole proprietorship, a one-owner LLC taxed that way, or a partnership owned only by the child\'s parents. An S-corp or corporation loses them.',
         'Under '+$$(FAM.std)+' a year, your child usually owes no federal income tax and their income stays out of the family\'s BadgerCare and Marketplace count.']};
     },
@@ -142,7 +151,7 @@
       return {say, chain:[
         step('📐','Simple way', $$(r.capS), '$'+FAM.simple.rate+' × '+Math.min(v.sq, FAM.simple.max)+' sq ft'+(v.sq > FAM.simple.max ? ' (capped at '+FAM.simple.max+')' : '')+'. No receipts for home costs, no depreciation to pay back when you sell.', r.best === 'simple' ? 'good' : 'cost', 0),
         step('🧾','Real-cost way (Form 8829)', $$(r.capR), pct(r.share, 1)+' of '+$$(v.housing + v.util + v.ins)+' in home costs'+(r.dep ? ' + '+$$(r.dep)+' depreciation' : '')+'.'+(r.carry > 1 ? ' '+$$(r.carry)+' over your profit carries to next year.' : ''), r.best === 'real' ? 'good' : 'cost', 0),
-        step('✂️','Tax saved', $$(r.save), 'It comes off the store\'s profit, so it saves income tax AND self-employment tax ('+pct(r.tr.all, 1)+').', 'save', 1),
+        step('✂️','Tax saved', $$(r.save), 'For a sole owner it comes off the store\'s profit, so it saves income tax AND self-employment tax ('+pct(r.tr.all, 1)+'). An S-corp owner can\'t take it; ask your preparer about having the company repay you.', 'save', 1),
         v.own && r.best === 'real' ? step('🔁','When you sell the house', $$(r.dep)+'/yr', 'Depreciation you took (or could have) is taxed back at up to 25% when you sell. The simple way has none.', 'bad', 2) : null
       ], visuals:[cmp('Write-off each way', [{l:'Simple ($5/sq ft)', v:r.capS, t:'t-mustard'}, {l:'Real costs', v:r.capR, t:'t-pine'}])],
       learn:['Used ONLY for the business, and regularly. A guest bed or the kids\' homework in the room breaks it.',
@@ -158,7 +167,7 @@
 
   // =============== carmiles: a family car used for the store ===============
   R.add('carmiles', {kind:{t:'Family car for the store', ic:'🚗', periodic:false,
-    intro:'Bank runs, supply pickups, book buys, deliveries: miles driven for the store are a write-off, the commute from home to the store is not. Compare the mileage rate with your real car costs, and see what the log is worth.',
+    intro:'Bank runs, supply pickups, book buys, deliveries: miles driven for the store are a write-off, the commute from home to the store usually is not. Compare the mileage rate with your real car costs, and see what the log is worth.',
     sliders:[['biz','Business miles a year',0,30000,100,3000,'mi','Store to bank, supplier, post office, customer, estate sale. Not home to store'],
       ['total','All miles on the car a year',1000,50000,500,12000,'mi'],
       ['ops','Gas, oil, repairs, tires, insurance, registration a year',0,15000,100,4500,'$'],
@@ -178,12 +187,12 @@
       if (!v.biz) return {say:'No business miles logged, no car write-off. Start a mileage log today: date, from, to, why, miles.', chain:[], visuals:[]};
       const say = v.biz+' business miles ('+pct(r.share, 0)+' of the car\'s use) is a '+$$(r.std)+' write-off at the mileage rate, or '+$$(r.actual)+' with real costs. The better one saves about '+$$(r.save)+' in tax. Each business mile you log is worth about '+$c(r.perMile)+'.';
       return {say, chain:[
-        step('🛣️','Mileage rate way', $$(r.std), v.biz+' miles × about '+Math.round(r.rate*1000)/10+' cents (72.5 to June 30, 76 from July 1, 2026), plus parking, tolls and the business share of loan interest.', r.best === 'std' ? 'good' : 'cost', 0),
+        step('🛣️','Mileage rate way', $$(r.std), v.biz+' miles × about '+Math.round(r.rate*1000)/10+' cents ('+(FAM.mile.wait ? 'the last 2026 rate: check irs.gov for the 2027 one' : '72.5 to June 30, 76 from July 1, 2026')+'), plus parking, tolls and the business share of loan interest.', r.best === 'std' ? 'good' : 'cost', 0),
         step('🧾','Real-cost way', $$(r.actual), pct(r.share, 1)+' of '+$$(v.ops + v.interest)+' in car costs'+(r.dep ? ' + '+$$(r.dep)+' depreciation'+(r.over ? '' : ' (50% business or less: slow depreciation only)') : '')+'.', r.best === 'actual' ? 'good' : 'cost', 0),
         step('✂️','Tax saved', $$(r.save), 'Business miles come off the store\'s profit: income tax AND self-employment tax ('+pct(r.tr.all, 1)+').', 'save', 1),
-        step('📓','What the log is worth', $c(r.perMile)+'/mile', 'No log, no write-off: miles rebuilt from memory in April usually don\'t survive an audit.', 'good', 2)
+        step('📓','What the log is worth', $c(r.perMile)+'/mile', 'Filling it in once a week is fine. Miles rebuilt from memory in April often don\'t survive an audit.', 'good', 2)
       ], visuals:[cmp('Write-off each way', [{l:'Mileage rate', v:r.std, t:'t-mustard'}, {l:'Real costs', v:r.actual, t:'t-pine'}])],
-      learn:['Home to the store is commuting: never business, even with books in the trunk. Store to the bank, post office, supplier or a customer is.',
+      learn:['Home to the store is commuting, not business, even with books in the trunk, unless your home office qualifies as your main place of business. Store to the bank, post office, supplier or a customer is.',
         'Use the mileage rate the first year you use a car for business and you can switch to real costs later. Use real costs the first year and you can\'t switch that car to the per-mile rate later.',
         'Real costs need every receipt and the business share; the mileage rate needs only the log.',
         'A car used 50% or less for business gets only slow depreciation, and big first-year write-offs come back as income if business use later drops to 50% or less.',
@@ -223,7 +232,7 @@
         v.fee ? step('🎟️','Membership fee', '-'+$$(v.fee), 'A business expense: after tax it really costs about '+$$(r.feeNet)+'. Break-even spend: '+$$(v.disc ? v.fee/(v.disc/100) : 0)+' a year at '+v.disc+'%.', 'cost', 0) : null,
         r.cash ? step('💳','Card cash back', $$(r.cash), 'On business purchases it is treated as a price cut, not income: you write off what you paid minus it. Pay the card in full, or interest eats it.', 'good', 1) : null,
         v.early ? step('⏩','Pay early', $$(r.earlySave), v.early+'% for paying '+v.days+' days sooner is like earning '+pct(r.earlyRate, 0)+' a year on that cash. Worth it whenever you have the cash and no debt costs more.', r.earlyRate > 0.1 ? 'good' : 'cost', 1) : null,
-        r.resaleTax ? step('📄','Resale certificate', $$(r.resaleTax), 'Sales tax you shouldn\'t pay on stock you resell (Wisconsin S-211 on file with the vendor). Your customer pays it when it sells.', 'good', 1) : null,
+        r.resaleTax ? step('📄','Resale certificate', $$(r.resaleTax), 'Sales tax you shouldn\'t pay on stock you resell, figured at Wisconsin\'s usual 5.5% (Wisconsin S-211 on file with the vendor; other states have their own form and rate). Your customer pays it when it sells.', 'good', 1) : null,
         step('✂️','Tax on what you saved', '-'+$$(Math.max(0, r.gain)*r.tr.all), 'Spending less also means a smaller write-off, so the saving is taxed at your rate. A saving still beats a write-off every time.', 'tax', 2),
         step('💡','Store keeps a year', $$(r.after), 'After the fee, cash back, early pay, resale certificate and taxes.', r.after > 0 ? 'good total' : 'bad', 3)
       ], visuals:[cmp('What $100 does', [{l:'$100 discount', v:100, t:'t-pine'}, {l:'$100 more write-off', v:100*r.tr.all, t:'t-mustard'}])],

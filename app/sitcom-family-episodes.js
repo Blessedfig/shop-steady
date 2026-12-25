@@ -37,9 +37,9 @@
         say:[['walt','Driving to the store is business. I bring books in the trunk!', 28], ['margot','That\'s a commute with luggage. The bank run counts. Log it.', 72]],
         numbers:{head:'3,000 logged business miles in 2026 save about $627 in tax. The commute saves nothing.',
           rows:[['plain','3,000 business miles × about 74 cents (72.5 to June, 76 from July)',2228],['good','Tax saved (income + self-employment + Wisconsin)',627],['bad','Home to the store, every day',0]],
-          note:'Store to the bank, post office, supplier or a customer counts; home to the store never does. No log kept as you drive, no write-off.',
+          note:'Store to the bank, post office, supplier or a customer counts; home to the store does not, unless your home office qualifies as your main place of business. Without a log you can lose the write-off.',
           src:[['IRS 2026 mileage rate','https://www.irs.gov/newsroom/irs-sets-2026-business-standard-mileage-rate-at-725-cents-per-mile-up-25-cents'],['EY: July 1, 2026 rate change','https://taxnews.ey.com/news/2026-1707-irs-adjusts-some-federal-mileage-rates-effective-july-1-2026']]},
-        learn:'Log every business trip as you drive: date, from, to, why, miles. Home to the store is a commute, always.', step:2}]},
+        learn:'Log every business trip as you drive: date, from, to, why, miles. Home to the store is a commute, unless your home office is your main place of business.', step:2}]},
     'lesson:ownerperks': {ep:'The Write-Off Spree', trope:'The get-rich-quick scheme', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-ownerperks-1',
         say:[['sam','I bought a $900 shelf we don\'t need. For the write-off!', 28], ['june','That saved $253 and cost $647. Business pricing saves real dollars.', 72]],
