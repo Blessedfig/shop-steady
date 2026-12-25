@@ -275,6 +275,18 @@
           'time',
         );
     });
+    // Wave 10 (zv332 #4): sick and time-off records, and shift adds and removes (shifts.js keeps the log)
+    const OUT = { sick: 'out sick', off: 'off', other: 'out' };
+    ((x.away || {})[site] || []).forEach(r =>
+      add(
+        r.at,
+        r.by,
+        'Marked ' + bare(r.who) + ' ' + (OUT[r.why] || 'out') + ' on ' + dayOf(r.date),
+        '#/timesheets',
+        'time',
+      ),
+    );
+    ((x.log || {})[site] || []).forEach(l => add(l.at, l.by, l.t, '#/schedule', 'time'));
     team.forEach(p => {
       if (p.added) add(p.added.at, p.added.by, 'Added ' + bare(p.n) + ' to the team', '#/team', 'people');
       if (p.pinSet && !(p.added && Math.abs(new Date(p.pinSet.at) - new Date(p.added.at)) < 6e4))

@@ -255,7 +255,7 @@
   // What staff ask while the owner is away. kind: limit (owner sets a number), rule (a house rule answers it),
   // ask (goes to the person in charge), emergency (call order). lim: the limit key in away settings.
   const SITUATIONS = [
-    ['refund', '🧾', 'A customer wants a refund or return', 'limit', 'refund', 'Refunds without a receipt up to'],
+    ['refund', '🧾', 'A customer wants a refund or return', 'limit', 'refund', 'Refunds and returns up to (with or without a receipt)'],
     ['discount', '🏷️', 'A customer wants a discount', 'limit', 'discount', 'Discounts up to (%)'],
     ['comp', '🎁', 'Make something right (free item, waive a fee)', 'limit', 'comp', 'Make-it-right up to'],
     ['special', '📚', 'Special order with no deposit', 'limit', 'special', 'Special orders with no deposit up to'],

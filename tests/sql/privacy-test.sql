@@ -63,6 +63,23 @@ begin
   insert into public.push_subs (endpoint, p256dh, auth) values ('https://push.test/desk', 'k', 'a');
   select count(*) into n from public.push_subs; if n <> 1 then raise exception 'staff should see only their own device, saw %', n; end if;
 end $$;
+-- Dec 25 (wave 10): a manager's save can't change the owner's Need a decision? settings, but the rest of the save stands
+reset role;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
+insert into public.desk_members (email, role) values ('mgr@test.local','manager') on conflict (email) do update set role = excluded.role;
+delete from public.app_docs where key = 'handbook';
+insert into public.app_docs (key, data, version) values ('handbook', '{"main":{"away":{"on":false,"lim":{"refund":25}},"awayLog":[]}}', 1);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"mgr@test.local","sub":"00000000-0000-0000-0000-000000000003"}', true);
+do $$
+declare d jsonb;
+begin
+  perform public.save_doc('handbook', '{"main":{"away":{"on":true,"charge":"Mo","lim":{"refund":500}},"awayLog":[{"id":"w1"}]},"b":{"away":{"on":true}}}', 1);
+  select data into d from public.read_docs(array['handbook']);
+  if (d -> 'main' -> 'away' -> 'lim' ->> 'refund') is distinct from '25' or (d -> 'main' -> 'away' ->> 'on')::boolean then raise exception 'a manager changed the owner''s settings: %', d; end if;
+  if jsonb_array_length(d -> 'main' -> 'awayLog') is distinct from 1 then raise exception 'a manager''s decision log was lost: %', d; end if;
+  if d -> 'b' ? 'away' then raise exception 'a manager added owner settings for a new location: %', d; end if;
+end $$;
 -- the owner still sees everything
 set local role authenticated;
 select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);

@@ -2427,6 +2427,13 @@
     if (!ss.some(x => x.closeAt && x.closeAt >= today)) return '';
     return ' The drawer is already counted out today: ring it on the register, but put the cash in an envelope (name, amount, date) next to the deposit envelope, not in the drawer. Then add it on Cash drawer under "Sold something for cash after counting out?"';
   };
+  // Wave 10 (zv338 #1, council r127 F): a cash refund by someone who can't take cash from the drawer yet.
+  // 'train': not cash-trained (managers and owners skip it); 'count': nobody counted the drawer in today.
+  A.cashRefundBlock = () => {
+    if (!A.drawerOn()) return null;
+    if (!isMgr() && !trainedNow(actor().n)) return 'train';
+    return openSession() || A.afterCountOut() ? null : 'count';
+  };
   A.tillLateSteps = () => {
     const ss = (T().sessions || []).filter(x => x.closeAt);
     return lateText(ss[ss.length - 1]);

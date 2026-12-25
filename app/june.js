@@ -81,6 +81,8 @@
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
+    // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
+    const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;
@@ -122,7 +124,7 @@
     if (/\b(share|send|tell|say)\b.*\b(today'?s |the day'?s |day'?s )?numbers\b|\b(today'?s|the day'?s) (numbers|sales)\b/.test(s)){ const w = A.runWeek && (A.runWeek.DAYS[4].tasks || []).find(x => x.id === 'wnum');
       return {t:w ? w.why : A.drawerOn() ? 'Today\'s cash sales are on Cash drawer when you count out.' : 'Ask a manager: they see today\'s sales on Today.', acts:A.viewOn('till') ? [['Cash drawer','#/till']] : []}; }
     if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b(?!.*\b(number|phone|cell|address)\b)|\b(close early|called in sick)\b/.test(s)))
-      return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask.', acts:[['Need a decision?','#/away'], ['Store rules','#/rules']]};
+      return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask. Not on the list? Send it to the owner.', acts:[['Need a decision?','#/away']].concat(toOwner, [['Store rules','#/rules']])};
     // Wave 5 (zv290, zv292, zv294; council r123 B12): handoff notes and store rules got a customer answer from one word
     // ("coworker", "leave", "change"). They are app screens, so they are answered here first.
     if (A.VIEWS.handoff && A.viewOn('handoff') && /\b(notes?|hand-?offs?)\b/.test(s) && /\b(shift|coworkers?|co-workers?|anyone|anybody|someone|somebody|left me|for me|next person|last person|hand-?offs?)\b/.test(s)){
@@ -196,7 +198,7 @@
       const loc = !sure && A.askLocal && A.askLocal(q);
       // council r61: a "maybe" match is never the answer: say there's no rule yet, put it on the owner's list, offer it as related
       if (loc && loc.maybe){ if (A.knowAsk) A.knowAsk(q);
-        return {t:'Nothing is written about this yet, so don\'t guess. It\'s on the owner\'s list now. If a customer is waiting, say: '+(A.SAFE_SAY || '"Let me check with the owner and get back to you."'), acts:[['I need the owner','#/needowner']].concat(loc.href ? [['Maybe related (not an answer): '+loc.t, loc.href]] : [])}; }
+        return {t:'Nothing is written about this yet, so don\'t guess. It\'s on the owner\'s list now. If a customer is waiting, say: '+(A.SAFE_SAY || '"Let me check with the owner and get back to you."'), acts:(toOwner.length ? toOwner : [['I need the owner','#/needowner']]).concat(loc.href ? [['Maybe related (not an answer): '+loc.t, loc.href]] : [])}; }
       if (loc){ const m = /^#\/away\/(\w+)$/.exec(loc.href || ''), sit = m && A.situationInfo && A.situationInfo(m[1]);
         const viaRule = sit && sit.kind === 'rule' && ruleReply(sit);
         return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }
@@ -207,7 +209,7 @@
         // Wave 6 (zv298 #2, council r124 B13): I need the owner comes first, and guides that share no real word with the
         // question (damaged shipment, keep in stock) are left out, so the way to the owner stays on the screen.
         const close = screenHits(q).concat(all.filter(fits).map(x => [x.ic+' '+x.t, '#/away/'+x.id])).slice(0, 3);
-        const need = A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [];
+        const need = toOwner.length ? toOwner : A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [];
         const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
         return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length ? ' Closest screens:' : ''), acts:need.concat(close).slice(0, 4), list:rel}; }
     }
@@ -221,7 +223,7 @@
     if (!A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready())) return askAI(q);
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
       acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
-        : [['I need the owner','#/needowner'], ['How this store runs','#/handbook']]};
+        : (toOwner.length ? toOwner : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']])};
   }
   // Wave 5 (council r123 B12): screens whose name or how-to line shares words with the question, best first.
   function screenHits(q){
@@ -340,19 +342,19 @@
   // No title, no bubbles, no chips: typing and sending opens the full conversation in the sheet with the answer.
   function askLine(){
     setTimeout(placeFab, 0);
-    const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask anything, like "what\'s next?"','aria-label':'Ask a question',enterkeyhint:'send',autocomplete:'off'});
-    return h('form',{class:'askline',role:'search','aria-label':'Ask a question',onsubmit:e => { e.preventDefault(); const q = input.value.trim(); input.value = ''; input.blur(); openSheet(q || null); }},
+    const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask the app, like "what\'s next?"','aria-label':'Ask the app',enterkeyhint:'send',autocomplete:'off'});
+    return h('form',{class:'askline',role:'search','aria-label':'Ask the app',onsubmit:e => { e.preventDefault(); const q = input.value.trim(); input.value = ''; input.blur(); openSheet(q || null); }},
       h('span',{class:'askline-ic','aria-hidden':'true'},'?'), input, h('button',{class:'askline-go',type:'submit','aria-label':'Ask'},'→'));
   }
   function openSheet(q){
     if (!sheet){
-      sheet = h('div',{class:'chat junesheet',role:'dialog','aria-label':'Ask a question',hidden:true});
+      sheet = h('div',{class:'chat junesheet',role:'dialog','aria-label':'Ask the app',hidden:true});
       document.body.append(sheet);
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !sheet.hidden) closeSheet(); });
     }
     const where = curView(), VI = A.VIEWS[where] || {};
     const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
-    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',null,'Ask a question'), h('span',{class:'small muted'},'About this store, this screen or the app')),
+    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',null,'Ask the app'), h('span',{class:'small muted'},'The app answers. To reach the owner, use I need the owner.')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input');
