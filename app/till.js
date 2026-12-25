@@ -387,13 +387,16 @@
               '. Write what might have happened below. The owner sees this shift with or without a note.',
           )
         : '',
-      h(
-        'ol',
-        { class: 'small' },
-        h('li', null, 'Count it again, bill by bill. A miscount is the most common cause.'),
-        h('li', null, "Still off? Don't add your own money or take any out to make it match."),
-        h('li', null, 'Write what might have happened. Small differences happen; the note is what matters.'),
-      ),
+      // Wave 10 (zv336 #6): within the limit the count is done and fine, so no "count it again" steps.
+      Math.abs(x.diff || 0) > (T().allow || 0) + 0.004
+        ? h(
+            'ol',
+            { class: 'small' },
+            h('li', null, 'Count it again, bill by bill. A miscount is the most common cause.'),
+            h('li', null, "Still off? Don't add your own money or take any out to make it match."),
+            h('li', null, 'Write what might have happened. Small differences happen; the note is what matters.'),
+          )
+        : h('p', { class: 'small muted' }, 'Know why? A short note helps the owner. Not needed.'),
       x.staffNote || x.outNote
         ? h('p', { class: 'small' }, '✓ Your note: ' + (x.staffNote || x.outNote))
         : h(
@@ -1496,7 +1499,9 @@
             p_to: new Date().toISOString(),
           })
           .then(r => {
-            const x = r && !r.error && r.data;
+            // Wave 10 (zv332 #1, council r127 D): with no Shopify orders ever synced (not connected) the answer is a
+            // made-up $0. No reading then: the box stays empty to type, with no "register says" line or warning.
+            const x = r && !r.error && r.data && r.data.synced_to ? r.data : null;
             if (!x) {
               fromPos.textContent =
                 'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.';

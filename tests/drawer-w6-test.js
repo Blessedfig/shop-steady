@@ -54,7 +54,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // count-out with Shopify connected: the register says $0.00 (no POS refund in this window)
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; window.__demo = SSApp.demo; window.__sb = SSApp.sb;
     const stub = () => new Proxy(function () {}, { get: (t, k) => k === 'then' ? undefined : stub(), apply: () => stub() });
-    SSApp.demo = false; SSApp.sb = new Proxy({}, { get: (t, k) => k === 'rpc' ? (n => new Promise(r => setTimeout(() => r({ data: n === 'till_cash' ? { cash: 0, orders: 0 } : null }), 500))) : stub() }); });
+    SSApp.demo = false; SSApp.sb = new Proxy({}, { get: (t, k) => k === 'rpc' ? (n => new Promise(r => setTimeout(() => r({ data: n === 'till_cash' ? { cash: 0, orders: 0, synced_to: new Date().toISOString() } : null }), 500))) : stub() }); });
   await go('#/till'); await page.waitForTimeout(1200);
   const rf = await page.locator('main input[name="refunds"]').inputValue(), said = await page.locator('main p[aria-live]').first().innerText();
   ok(rf === '18.99', 'after the Shopify reading, Cash refunds given keeps the logged $18.99: ' + rf);

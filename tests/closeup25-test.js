@@ -53,7 +53,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0].closingIn === true; }), 'the count-in made at closing is marked as a closing count');
   // round 26 (council r48): a closing count asks the register for the whole day, from midnight
-  await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; window.__from = null; SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc: (n, a) => { window.__from = a.p_from; return Promise.resolve({ data: { cash: 13.35, orders: 2 }, error: null }); } }); SSApp.demo = false; SSApp.route(); });
+  await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; window.__from = null; SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc: (n, a) => { window.__from = a.p_from; return Promise.resolve({ data: { cash: 13.35, orders: 2, synced_to: new Date().toISOString() }, error: null }); } }); SSApp.demo = false; SSApp.route(); });
   await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const f = new Date(window.__from); return f.getHours() === 0 && f.getMinutes() === 0; }), 'the closing count takes the register cash from midnight: ' + (await page.evaluate(() => window.__from)));
   ok(/13\.35 cash on 2 orders today/.test(await page.locator('main').innerText()), 'and says "today"');
