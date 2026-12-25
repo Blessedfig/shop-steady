@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   const as = (tier, name) => page.evaluate(([t, n]) => { SSApp.state().tier = t; SSApp.myName = n; }, [tier, name || null]);
   const go = async (tier, hash, name) => { await as(tier, name); await page.evaluate(hh => { location.hash = hh; SSApp.route(); }, hash); await page.waitForTimeout(500); };
-  const ask = (tier, q) => page.evaluate(async ([t, q]) => { SSApp.state().tier = t; const r = await SSJune.answer(q); return { t: r.t, acts: (r.acts || []).map(a => [a[0], typeof a[1] === 'string' ? a[1] : 'fn']), list: (r.list || []).map(x => x.t) }; }, [tier, q]);
+  const ask = (tier, q) => page.evaluate(async ([t, q]) => { SSApp.state().tier = t; const r = await SSJune.answer(q); return { t: r.t, acts: (r.acts || []).map(a => [a[0], typeof a[1] === 'string' ? a[1] : (a[1] && a[1].href) || 'fn']), list: (r.list || []).map(x => x.t) }; }, [tier, q]);
   const hrefs = r => r.acts.map(a => a[1]).join(' ');
   const main = () => page.locator('main').innerText();
   // A sample owner with a first name, and Max the manager (login "Max", team list "Max Ruiz")

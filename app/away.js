@@ -94,6 +94,8 @@
     return h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Ready answer on Need a decision?')),
       ...hits.map(x => h('a',{class:'btn ghost',href:'#/away/'+x.id,style:'display:flex;min-height:3rem;font-size:1.1rem;text-align:left;justify-content:flex-start;margin:.25rem 0'}, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t+' ›'))); };
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager && (A.demo || !A.myRole || A.RANK[A.myRole] >= A.RANK.manager);
+  // Wave 10 (zv332 #7, council r127 F): limits, I'm away and who's in charge are the owner's alone (the server keeps them too)
+  const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const HB = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {};
     x.away = x.away || {}; x.away.lim = Object.assign({}, R.LIMIT_DEFAULTS, x.away.lim || {}); x.awayLog = Array.isArray(x.awayLog) ? x.awayLog : []; x.contacts = x.contacts || []; return x; };
   const AW = () => HB().away;
@@ -102,6 +104,14 @@
   const owner = () => AW().who || 'The owner';
   const inCharge = () => AW().charge || 'the person in charge';
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
+  // Wave 10 (zv338 #1, council r127 F): a clerk who can't take cash from the drawer yet gets one instruction: who to
+  // fetch (a manager or the owner on the clock, else the person in charge). Or, when trained: count the drawer in first.
+  const fetchWho = () => { let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
+    const m = on.find(p => A.RANK[p.tier] >= A.RANK.manager && !A.samePerson(p.n, A.me())), c = AW().charge;
+    return m ? m.n : c && !A.samePerson(c, A.me()) ? c : 'a manager or the owner'; };
+  const cashSay = () => { const b = A.cashRefundBlock && A.cashRefundBlock();
+    return b === 'train' ? 'Get '+fetchWho()+' to hand over the cash.' : b === 'count' ? 'Count the drawer in first (Cash drawer), then hand over the cash.' : ''; };
+  A.refundCashSay = cashSay;
   // Round 42 (zv200, council r87): Saved by you today showed a 12% discount as "$12.00". One way to show a decision's amount.
   A.fmtSitAmt = (sit, v) => fmtLim((R.SITUATIONS.find(s => s[0] === sit) || [])[4], v);
   // Wave 9 (zv326 #1, council r126 E): one plain result line for a return, from the store's rule and the answers:
@@ -143,7 +153,9 @@
       // Wave 5 (zv289): how they paid, so a cash refund reaches the drawer count-out
       ['paid','How did they pay?',[['cash','Cash'],['card','Card'],['gift','Gift card or store credit']]]];
     // How to actually do it on the register (round 5: "it says store credit but not how").
-    const how = h('p',{class:'small'}, h('b',null,'On the register: '), 'Orders → find the sale (name, date or receipt number) → Return → pick the item → refund it to store credit or a gift card, or the way they paid. No sale to find? Sell them a gift card for the amount, and write why in the note below.');
+    // Wave 10 (zv338 #3): only the steps for the answer given, so a full refund doesn't read like store credit.
+    const how = v => h('p',{class:'small regsteps'}, h('b',null,'On the register: '), 'Orders → find the sale (name, date or receipt number) → Return → pick the item → '
+      + (v === 'full' ? 'refund it '+(RET_TO[q.paid] || 'the way they paid')+'.' : 'refund it to store credit or a gift card. No sale to find? Sell them a gift card for the amount, and write why in the note below.'));
     // Wave 9 (zv326 #1): the answers are saved with the decision, in short words the owner can read
     const ANS = {here:{yes:'bought here', unsure:'not sure it was bought here', else:'bought somewhere else'}, cond:{new:'like new', used:'looks used'},
       when:{in:'in the last '+days+' days', old:'longer ago or not sure'}, rec:{yes:'receipt or found', gift:'gift receipt', no:'no receipt'}, paid:{cash:'paid cash', card:'paid by card', gift:'paid by gift card or store credit'}};
@@ -169,15 +181,17 @@
       // Not sure it was bought here and no receipt: the rule doesn't decide it ("Not sure? Ask the owner.")
       st.v = q.here === 'unsure' && q.rec === 'no' ? 'ask' : full ? 'full' : 'credit'; pinSay();
       if (st.v === 'ask') return out.replaceChildren(h('div',{class:'msg warn'}, h('b',null,'Ask the owner first. '),
-        'Nobody can tell if it was bought here, and the store rule doesn\'t decide that. Don\'t give money or store credit yet. Say kindly: "Let me check with the owner. Can I take your number?" Then type the amount below and tap Check and tell the owner.'), how);
+        'Nobody can tell if it was bought here, and the store rule doesn\'t decide that. Don\'t give money or store credit yet. Say kindly: "Let me check with the owner. Can I take your number?" Then type the amount below and tap Check and tell the owner.'));
       // Round 33 (zv165, council r71): "Store credit." read as a go-ahead before the amount was checked ($28 over a $25
       // limit). The answer names the limit first, and over it goes to the owner.
-      const upto = st.lim ? ' if it\'s '+fmtLim('refund', st.lim)+' or less' : '';
-      out.replaceChildren(st.lim ? h('p',{class:'msg warn refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Don\'t give it yet: type the amount below and send it to the owner. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
+      const upto = st.lim ? ' if it\'s '+fmtLim('refund', st.lim)+' or less' : '', cash = full && q.paid === 'cash' ? cashSay() : '';
+      // Wave 10 (zv332 #3): one limit line, not "yours to decide" next to "don't give it yet"
+      out.replaceChildren(st.lim ? h('p',{class:'small refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Type the amount below: it goes to the owner first. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
         h('div',{class:'msg'}, h('b',null, full ? 'Full refund, '+({cash:'in cash', card:'back to their card', gift:'back to the gift card or store credit'}[q.paid] || 'the way they paid')+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another book. ' : 'Store credit'+upto+'. '),
         full ? (fit.except ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
-          : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'), how,
-        h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
+          : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'),
+        cash ? h('p',{class:'msg warn cashfetch'}, h('b',null, cash)) : '', how(st.v),
+        full ? '' : h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
     };
     // Wave 7 (zv312 #1): a closer logged a cash refund as a Paid out, so the sale stayed on the books. Register first.
     const order = h('ol',{class:'small retorder'}, h('li',null,'Answer the questions below: they say refund or store credit.'),
@@ -217,10 +231,10 @@
         // Wave 6 (zv300 #6): once a cash refund is in a finished drawer count, Undo would make that count wrong
         const undo = cin ? h('span',{class:'small muted refundcounted'}, 'In the drawer count of '+hm(cin.closeAt)+', so it can\'t be undone here. A manager can correct the count on Drawer counts.') : h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
         if (key === 'refund' && entry.how === 'elsewhere') return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
-        if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? (!A.drawerOn() ? 'Yes, refund it in cash, on the register. ' : cin || !(A.afterCountOut && A.afterCountOut()) ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it in cash. The drawer is already counted out today, so this refund is not in that count: tell the manager. ') : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
+        if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? (!A.drawerOn() ? 'Yes, refund it in cash, on the register. ' : !cin && cashSay() ? 'Yes, refund it in cash. '+cashSay()+' ' : cin || !(A.afterCountOut && A.afterCountOut()) ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it in cash. The drawer is already counted out today, so this refund is not in that count: tell the manager. ') : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           // council r92: a "yes" to a discount says how to put it on the register, with the number she typed
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
-          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', 'It\'s written down for the owner to see. Nobody needs to call anyone. ', reg, undo)); }
+          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), ' Nobody needs to call anyone. ', reg, undo)); }
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'chip calm',role:'status'},'Sent to the owner ✓ (needed today)')
           : (() => { const ph = h('input',{type:'tel',autocomplete:'off',placeholder:'If they\'ll leave it',value:phoneDrafts[entry.id] || '',oninput:() => { phoneDrafts[entry.id] = ph.value; }});
@@ -228,9 +242,12 @@
               entry.phone = ph.value.trim(); entry.sent = new Date().toISOString(); delete phoneDrafts[entry.id]; A.save();
               const askd = entry.how === 'ask' ? ' asked. The store rule doesn\'t decide this one.' : ' asked, over the '+fmtLim(key, L)+' limit.';
               A.ownerAsk(t+': '+fmtLim(key, v)+askd+' Not given yet.'+(entry.ans ? ' ('+entry.ans+')' : '')+(n ? ' '+n : '')+(entry.phone ? ' Customer: '+entry.phone : ''), true); showRes(entry); }}, 'Send to the owner (needed today)')); })();
-        out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)), sendBox, h('p',null, undo)); };
+        out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
+          h('p',{class:'small sentok'}, '✓ On the owner\'s list since '+hm(entry.at)+'.'+(entry.sent ? '' : ' Need their answer today? Send it now:')), sendBox, h('p',null, undo)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))) showRes(e); }
-      box.append(h('p',null, L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
+      // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks
+      box.append(h('p',null, L && isMgr() && !isOwner() ? 'You\'re a manager: up to '+fmtLim(key, L)+' is yours to approve, yours or a clerk\'s. More than that, the owner decides.'
+        : L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:e => { let v = +amt.value || 0;
           // zv300 #5 empties the boxes after each log, so a second tap lands on an empty box: the case just written
@@ -242,7 +259,7 @@
           // Round 36 (zv178, council r77): the guard lived in memory, so after a reload the same $20 went on the list twice.
           // It now reads the saved list: same situation, person and amount, same note (or, with no note, same answer), 10 minutes.
           const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)));
-          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (entry.how !== 'elsewhere'){ amt.value = ''; note.value = ''; } }; // zv300 #5: the next case starts empty
+          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); setTimeout(() => out.scrollIntoView({block:'nearest', behavior:'smooth'}), 30); if (entry.how !== 'elsewhere'){ amt.value = ''; note.value = ''; } }; // zv300 #5: the next case starts empty
           if (prev){ lastRes[id] = prev.id; showRes(prev);
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'), out);
@@ -366,7 +383,7 @@
       h('div',{class:'grid g2'}, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('label',{class:'f'}, s[5], h('input',{type:'number',min:'0',name:s[4],value:String(a.lim[s[4]])})))),
       h('label',{class:'f'},'Closing early', h('select',{name:'early'}, [['ask','Ask the person in charge first'],['yes','They can decide (safety or no cover)'],['no','Stay open on posted hours']].map(([k, t]) => h('option',{value:k,selected:a.lim.early === k}, t)))),
       h('button',{class:'btn sm',type:'submit'},'Save limits'));
-    f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0)); a.lim.early = String(d.get('early')); a.limAt = new Date().toISOString(); A.save(); toast('Saved'); A.route(); });
+    f.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(f); R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0)); a.lim.early = String(d.get('early')); a.limAt = new Date().toISOString(); A.save(); toast('Saved'); A.route(); });
 
     const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? '🌙 You\'re away' : 'Going away?'),
       h('p',{class:'small muted'},'A newborn, a sick day, a trip, or a manager out: switch this on and everyone sees who\'s in charge and that the app answers first.'),
@@ -377,10 +394,17 @@
       h('label',{class:'f'},'Reach you for', h('select',{name:'reach'}, [['emergency','Emergencies only'],['over','Emergencies, and anything over the limits'],['none','Nothing: the person in charge decides']].map(([k, t]) => h('option',{value:k,selected:(a.reach || 'emergency') === k}, t)))),
       h('label',{class:'f'},'Number for emergencies (optional)', h('input',{type:'tel',name:'phone',maxlength:'30',value:a.phone || '',autocomplete:'off'})),
       h('button',{class:'btn sm',type:'submit'},'Save'));
-    w.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(w);
+    w.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(w);
       Object.assign(a, {on:!!d.get('on'), until:String(d.get('until') || ''), who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), at:new Date().toISOString(), by:A.me()});
       A.save(); toast(a.on ? 'Everyone sees it on Today. Go rest.' : 'Welcome back.'); A.route(); });
     v.append(ready(), f, w, review());
+  }
+  // Wave 10 (zv332 #3, #7): a manager sees what they may approve, not the owner's settings form
+  function mgrPart(v){
+    const a = AW();
+    v.append(h('div',{class:'card mylimits'}, h('h2',null,'What you can approve yourself'),
+      h('ul',{class:'list'}, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('li',null, s[5].replace(/ \(%\)$/, '')+': '+fmtLim(s[4], a.lim[s[4]])))),
+      h('p',{class:'small muted'}, 'The owner sets these, and who\'s in charge. More than a limit: tap the situation above and it goes to the owner.')), review());
   }
   // Before you go: what the stand-in can answer from, built from what's already in the app.
   function ready(){
@@ -453,7 +477,7 @@
           !x.undone && x.ok === false && !x.sent && !(pick === x.sit && lastRes[x.sit] === x.id) ? h('button',{class:'linkbtn small',type:'button',onclick:() => { lastRes[x.sit] = x.id; pick = x.sit; jump = true; A.route(); }},' Send to the owner') : null,
           !x.undone && x.amt && !(pick === x.sit && lastRes[x.sit] === x.id) ? countedIn(x) ? h('span',{class:'small muted'},' · in the drawer count') : h('button',{class:'linkbtn small',type:'button',onclick:() => { x.undone = new Date().toISOString(); A.save(); A.route(); }},' Undo '+fmtLim(st[4], x.amt)+' ('+new Date(x.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+')', h('span',{class:'sr'},' '+(st[2] || x.sit))) : null); })),
       h('p',{class:'small muted'},'The owner sees these too.')));
-    if (isMgr()) ownerPart(v);
+    if (isOwner()) ownerPart(v); else if (isMgr()) mgrPart(v);
   }
   // The card on Today (and the Front desk home) while the owner is away; for the owner, what waits for them.
   function card(){

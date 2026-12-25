@@ -31,3 +31,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Tax year > Sales by month: the "Other costs" column is now three boxes you can type in, Rent, Payroll and Other bills; bills in Expenses still show under each box as "In Expenses: $X".
 - Store tablet: the "Switch" button at the top (next to your name) now reads "Lock / switch person". Same place, same job.
 - Finish setup (owner): the GitHub, Supabase and key steps moved into a "For your tech helper" fold at the bottom; the Today card counts only the steps the owner does. The backups warning moved off Timesheets and Payroll to one line on Today with "Download a copy now"; Bills and accounts shows plain "+ Credit card / Loan / Supplier on terms / Utility" buttons for stores other than the home bookstore; Business details has a new "Day the store opened" box under Year started.
+
+## Dec 25 (wave 10)
+- Need a decision? (managers): the owner's settings (Your limits, Going away, Who's in charge) no longer show; a manager sees "What you can approve yourself" instead. Today's "Ask a question" line now reads "Ask the app".

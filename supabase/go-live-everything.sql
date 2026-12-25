@@ -4954,6 +4954,14 @@ begin
       new.data := new.data || jsonb_build_object('pendOK', pun);
     end if;
   end if;
+  -- the owner's settings on Need a decision? (limits, I'm away, who's in charge) are the owner's alone (Dec 25):
+  -- anyone else's save keeps them as they were (the app hides the forms too)
+  if new.key = 'handbook' and jsonb_typeof(new.data) = 'object' then
+    for s in select key from jsonb_each(new.data) where jsonb_typeof(value) = 'object' loop
+      new.data := jsonb_set(new.data, array[s], ((new.data -> s) - 'away')
+        || coalesce((select jsonb_build_object('away', was -> s -> 'away') where jsonb_typeof(was -> s) = 'object' and was -> s ? 'away'), '{}'::jsonb));
+    end loop;
+  end if;
   -- a manager's own pay: only the owner sets it (Team hides the button too)
   if new.key = 'pay' and r = 3 then
     if jsonb_typeof(new.data) is distinct from 'object' then new.data := '{}'::jsonb; end if;
