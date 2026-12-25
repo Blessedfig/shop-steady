@@ -1643,10 +1643,12 @@
             // wave 8 (zv315): nothing is due for months before the store opened; unknown opening: no "was due"
             const opened = A.books && A.books.openedFor ? A.books.openedFor(y) : '0000',
               before = !!opened && A.books.taxDates(y)[qi].end <= opened;
+            // wave 10 (zv333 #3): the year is spread over the payments due after opening, so the lines add up to it
+            const nOpen = Math.max(1, A.books.taxDates(y).filter(x => !(opened && x.end <= opened)).length);
             const due = nextBizDay(d),
               got = est.filter(x => x.q === q),
               gotAmt = r2(got.reduce((a, x) => a + x.amt, 0)),
-              share = r2(setAside / 4),
+              share = before ? 0 : r2(setAside / nOpen),
               hide = noSales || unsure;
             return h(
               'li',

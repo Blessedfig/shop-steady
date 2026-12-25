@@ -940,8 +940,12 @@
       taxEst = months.some(m => m.tax && m.tax.est),
       taxUnknown = months.some(m => m.tax && m.tax.unknown),
       shopOn = A.daySales ? await A.daySales.shopOn() : true;
+    // Wave 10 (zv333 #7): months before the store opened are not missing; they had no sales to type.
+    const opened = openedFor(y),
+      openK = opened ? opened.slice(0, 7) : '',
+      preOpen = months.filter(m => m.k < openK).length;
     const salesTotal = months.reduce((a, m) => a + (m.sales || 0), 0),
-      monthsMissing = months.filter(m => m.sales == null && m.k <= isoDay(new Date()).slice(0, 7));
+      monthsMissing = months.filter(m => m.sales == null && m.k <= isoDay(new Date()).slice(0, 7) && m.k >= openK);
     // inventory: Dec 31 of last year and this year (a count beats the automatic Shopify value)
     const near = d => {
       const at = inv.filter(r => r.as_of === d);
@@ -1051,6 +1055,7 @@
       stockTyped,
       shopOn,
       monthsMissing,
+      preOpen,
       salesErr,
       shopSynced,
       beg,
@@ -1878,6 +1883,14 @@
     return out;
   }
 
+  // Wave 10 (zv333 #9): inventory numbers typed but not saved yet, kept across a redraw of the screen (a sync or the
+  // year's numbers arriving), so Save keeps what was typed. Cleared once saved.
+  const invDraft = {};
+  const keepDraft = (key, el) => {
+    if (invDraft[key] != null) el.value = invDraft[key];
+    el.addEventListener('input', () => (invDraft[key] = el.value));
+    return el;
+  };
   function cogsCard(box, c) {
     const y = c.y;
     const inp = (name, val, label) =>
@@ -1885,7 +1898,10 @@
         'label',
         { class: 'f' },
         label,
-        h('input', { type: 'number', name, step: '0.01', min: '0', value: val != null ? String(val) : '' }),
+        keepDraft(
+          y + name,
+          h('input', { type: 'number', name, step: '0.01', min: '0', value: val != null ? String(val) : '' }),
+        ),
       );
     const f = h(
       'form',
@@ -1900,6 +1916,8 @@
             await saveY(c, Y => {
               Y.begInv = b === '' ? null : +b;
               Y.endInv = en === '' ? null : +en;
+              delete invDraft[y + 'beg'];
+              delete invDraft[y + 'end'];
             })
           )
             toast('Saved');
@@ -2046,13 +2064,13 @@
         'label',
         { class: 'f' },
         'Date',
-        h('input', { type: 'date', name: 'd', value: curYear() + '-12-31', required: true }),
+        keepDraft('countD', h('input', { type: 'date', name: 'd', value: curYear() + '-12-31', required: true })),
       ),
       h(
         'label',
         { class: 'f' },
         'Total at cost ($)',
-        h('input', { type: 'number', name: 'v', step: '0.01', min: '0', required: true }),
+        keepDraft('countV', h('input', { type: 'number', name: 'v', step: '0.01', min: '0', required: true })),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save count'),
     );
@@ -2061,6 +2079,8 @@
       const d = new FormData(f);
       try {
         await DB.addCount(String(d.get('d')), +d.get('v'), 'Physical count');
+        delete invDraft.countD;
+        delete invDraft.countV;
         toast('Count saved');
         A.route();
       } catch (err) {
@@ -3468,35 +3488,28 @@
       books: {
         t: 'Tax year',
         ic: '🧮',
-        render: v => {
-          yearView(v);
-        },
+        // wave 10 (zv333 #9): return the drawing, so a redraw puts typed numbers back once the boxes exist
+        render: v => yearView(v),
         min: 'owner',
       },
       purchases: {
         t: 'Each purchase',
         ic: '🧾',
-        render: v => {
-          purchasesView(v);
-        },
+        render: v => purchasesView(v),
         min: 'owner',
         hidden: true,
       },
       equipment: {
         t: 'Equipment',
         ic: '🪑',
-        render: v => {
-          equipmentView(v);
-        },
+        render: v => equipmentView(v),
         min: 'owner',
         hidden: true,
       },
       loans: {
         t: 'Loans and capital',
         ic: '🏦',
-        render: v => {
-          loansView(v);
-        },
+        render: v => loansView(v),
         min: 'owner',
         hidden: true,
       },
@@ -3515,20 +3528,46 @@
       .then(c => {
         c0.lastChild.remove();
         // Dec 10 check run: with no sales in the app (Shopify not connected), "profit" was just costs with a minus sign.
+        // Wave 10 (zv333 #7): an empty new year with last year in the books says so, with a way to it
         if (!c.months.some(m => m.sales != null))
-          return c0.append(
-            h(
-              'p',
-              null,
-              'No sales are in the app yet, so there is no profit to show. Costs written off so far: ' +
-                money(c.deductions + c.cogs) +
-                '. ',
-              h('a', { href: '#/shopify' }, 'Connect Shopify'),
-              ' and sales fill in by themselves, or ',
-              h('a', { href: '#/sales' }, 'type your sales instead'),
-              '.',
-            ),
-          );
+          return compute(c.y - 1, 'all')
+            .catch(() => null)
+            .then(p => {
+              if (p && p.salesTotal > 0)
+                return c0.append(
+                  h(
+                    'p',
+                    null,
+                    'No ' + c.y + ' sales yet; ' + p.y + ' has ' + money(p.salesTotal) + '. ',
+                    h(
+                      'a',
+                      {
+                        href: '#/books',
+                        onclick: () => {
+                          S().booksYear = p.y;
+                          A.save(true);
+                        },
+                      },
+                      'Open ' + p.y,
+                    ),
+                    ' · ',
+                    h('a', { href: '#/sales' }, 'Type ' + c.y + ' sales'),
+                  ),
+                );
+              c0.append(
+                h(
+                  'p',
+                  null,
+                  'No sales are in the app yet, so there is no profit to show. Costs written off so far: ' +
+                    money(c.deductions + c.cogs) +
+                    '. ',
+                  h('a', { href: '#/shopify' }, 'Connect Shopify'),
+                  ' and sales fill in by themselves, or ',
+                  h('a', { href: '#/sales' }, 'type your sales instead'),
+                  '.',
+                ),
+              );
+            });
         // Wave 8 (zv318 #4): the same answer as Money's set-aside, never "can't tell yet" above and a figure here
         const low = cogsLow(c);
         c0.append(
@@ -3603,13 +3642,15 @@
     const P = Object.assign({ mode: 'pace', profitTyped: '' }, c.Y.plan || {}),
       withSales = c.months.filter(m => m.sales != null).length;
     // Stretch to 12 months only when every month so far has sales and it is before October (zv263).
-    const canStretch =
-      c.y === new Date().getFullYear() &&
-      withSales &&
-      withSales < 12 &&
-      !c.monthsMissing.length &&
-      new Date().getMonth() < 9;
-    const pace = canStretch ? (c.profit * 12) / withSales : c.profit;
+    // A store that opened this year stretches only to the months it is open (wave 10, zv333 #3).
+    const open = 12 - (c.preOpen || 0),
+      canStretch =
+        c.y === new Date().getFullYear() &&
+        withSales &&
+        withSales < open &&
+        !c.monthsMissing.length &&
+        new Date().getMonth() < 9;
+    const pace = canStretch ? (c.profit * open) / withSales : c.profit;
     return {
       withSales,
       canStretch,
@@ -3672,27 +3713,32 @@
     const set = Math.max(0, planProfit(c).profit) * c.rate,
       paid = taxPaid(c),
       noSales = !(c.salesTotal > 0),
-      unsure = !noSales && cogsLow(c);
-    const amount = noSales || unsure ? null : Math.max(0, Math.round((set * n.q) / 4 - paid)),
+      unsure = !noSales && cogsLow(c),
+      opened = openedFor(n.y),
+      // wave 10 (zv333 #3): the year's tax is spread over the payments due after opening, so they add up to the year
+      open = taxDates(n.y).map(x => !(opened && x.end <= opened)),
+      nOpen = Math.max(1, open.filter(Boolean).length),
+      share = q => (open[q - 1] ? set / nOpen : 0),
+      byNow = open.slice(0, n.q).filter(Boolean).length;
+    const amount = noSales || unsure ? null : Math.max(0, Math.round((set * byNow) / nOpen - paid)),
       when = A.fmtDate(n.date);
     // zv287: earlier payments this year that went by with nothing recorded paid. zv297 #2 (council r124 A4): each
     // quarter on its own, so recording one payment never hides the others still missing. A total typed on Year-end
     // plan with no payment recorded here can't be split by quarter, so it names none.
     const t = isoDay(new Date()),
-      opened = openedFor(n.y),
       recs = ((S().payroll || {}).est || []).filter(x => x.y === n.y),
       quarters = taxDates(n.y).map(x =>
         Object.assign({}, x, {
           paid: Math.round(recs.filter(r => r.q === 'Q' + x.q).reduce((a, r) => a + (+r.amt || 0), 0) * 100) / 100,
           past: x.date < t,
           // wave 8 (zv315): the store was not open yet in the months this payment is for
-          before: !!opened && x.end <= opened,
-          suggest: Math.round(set / 4),
+          before: !open[x.q - 1],
+          suggest: Math.round(share(x.q)),
         }),
       ),
       due = quarters.filter(x => x.past && !x.before),
       // wave 9 (council r126 B): the owner may have paid outside the app ("I paid it" on the line)
-      gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid && !saidPaid(x)) : [],
+      gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid) : [],
       // with no opening day, ask for it rather than say payments were missed
       missed = opened ? gone : [],
       askOpen = opened ? [] : gone,
@@ -3737,28 +3783,116 @@
           : 'For ' + c.y + ': what is paid covers it so far (estimate).';
     return d;
   }
-  // Wave 9 (zv328 #3, council r126 B): a payment with nothing recorded may have been paid outside the app. "I paid it"
-  // keeps that answer per payment (S().tax.paidOut['2025-Q1']), so the line stops calling it missed; Record a payment
-  // (Owner pay) is still where the amount goes.
-  const saidPaid = x => !!((S().tax || {}).paidOut || {})[x.y + '-Q' + x.q];
+  // Wave 10 (zv333 #2, council r127 C): "I paid it" asks which payment, the day and the amount, and saves it as an
+  // Owner pay payment record, the one place the tax figures read. First it looks for a record already there for another
+  // quarter or year near that due day (a Jan 15 payment saved under the new year), so nothing is counted twice.
+  const estRecs = () => {
+    const s = S();
+    s.payroll = s.payroll || {};
+    return (s.payroll.est = s.payroll.est || []);
+  };
+  function nearRecs(x) {
+    const near = (d, due) => d >= A.addDays(due, -45) && d <= A.addDays(due, 45);
+    // a record whose own due day is far from the day it was paid, but near this payment's due day
+    return estRecs().filter(r => {
+      const own = taxDates(+r.y)[+String(r.q).slice(1) - 1];
+      return !(r.y === x.y && r.q === 'Q' + x.q) && near(r.date, x.date) && !(own && near(r.date, own.date));
+    });
+  }
   function iPaidIt(list) {
-    return h(
-      'button',
-      {
-        class: 'btn sm ghost',
-        type: 'button',
-        onclick: () => {
-          const s = S();
-          s.tax = s.tax || {};
-          s.tax.paidOut = Object.assign({}, s.tax.paidOut);
-          list.forEach(x => (s.tax.paidOut[x.y + '-Q' + x.q] = true));
-          A.save();
-          toast('Noted as paid. Add the amounts on Owner pay so the tax figures use them.');
-          A.route();
+    const box = h('span', { class: 'ipaid' });
+    const btn = h('button', { class: 'btn sm ghost', type: 'button', onclick: () => form() }, 'I paid it');
+    function form() {
+      const ts = A.taxState ? A.taxState() : {},
+        pick = h(
+          'select',
+          { 'aria-label': 'Which payment' },
+          list.map((x, i) => h('option', { value: String(i) }, 'Q' + x.q + ' ' + x.y + ', due ' + dayOf(x))),
+        ),
+        day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: isoDay(new Date()) }),
+        amt = h('input', { type: 'number', step: '0.01', min: '0.01', 'aria-label': 'Amount paid ($)' }),
+        to = h(
+          'select',
+          { 'aria-label': 'Paid to' },
+          h('option', { value: 'fed' }, 'IRS'),
+          h('option', { value: 'wi' }, ts.wi ? 'Wisconsin' : 'Your state'),
+        ),
+        found = h('span', { class: 'small', style: 'display:block' });
+      const x = () => list[+pick.value];
+      const done = t => {
+        A.save();
+        toast(t);
+        A.route();
+      };
+      // a record already there near this due day: say so first, and move it instead of adding a second one
+      const look = () => {
+        const near = nearRecs(x());
+        amt.placeholder = x().suggest > 0 ? String(x().suggest) : '';
+        found.replaceChildren(
+          ...near.map(r =>
+            h(
+              'span',
+              { style: 'display:block' },
+              'Already recorded: ' +
+                usd(+r.amt) +
+                ' on ' +
+                A.fmtDate(r.date) +
+                ', saved for ' +
+                r.q +
+                ' ' +
+                r.y +
+                '. Is that this payment? ',
+              h(
+                'button',
+                {
+                  class: 'btn sm',
+                  type: 'button',
+                  onclick: () => {
+                    r.y = x().y;
+                    r.q = 'Q' + x().q;
+                    done('Moved to Q' + x().q + ' ' + x().y + '. Nothing is counted twice.');
+                  },
+                },
+                'Yes, it is for Q' + x().q,
+              ),
+            ),
+          ),
+        );
+      };
+      pick.onchange = look;
+      const save = h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            const v = Math.round(+amt.value * 100) / 100;
+            if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
+            if (!(v > 0)) return toast('Type the amount you paid.');
+            estRecs().push({ id: uid(), y: x().y, q: 'Q' + x().q, to: to.value, date: day.value, amt: v });
+            done('Saved on Owner pay: ' + usd(v) + ' for Q' + x().q + ' ' + x().y + '.');
+          },
         },
-      },
-      'I paid it',
-    );
+        'Save payment',
+      );
+      box.replaceChildren(
+        h(
+          'span',
+          { class: 'row small', style: 'display:flex' },
+          h('label', { class: 'f' }, 'Which one', pick),
+          h('label', { class: 'f' }, 'Day paid', day),
+          h('label', { class: 'f' }, 'Amount ($)', amt),
+          h('label', { class: 'f' }, 'To', to),
+          save,
+        ),
+        found,
+        h('span', { class: 'small muted' }, 'Paid more than one? Save each one. All payments: '),
+        h('a', { class: 'small', href: '#/ownerpay' }, 'Owner pay'),
+      );
+      look();
+    }
+    box.append(btn);
+    return box;
   }
   // The last year's (or the year picked on Tax year, when earlier) payments with no payment recorded: {y, missed,
   // each, owed} or null. Money home shows it in one line; the lender package lists it as tax possibly owed.

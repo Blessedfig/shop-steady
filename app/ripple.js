@@ -88,8 +88,28 @@
     toast('Recorded in your write-offs. Add the photo or letter there, and lower the count in Shopify.');
     if (A.VIEWS.taxlog && A.viewOn('taxlog')) setTimeout(() => A.go('taxlog'), 400);
   }
+  // Wave 10 (zv333 #4): margin and sales a month from the Tax year books (this year once 3 months are in, else last
+  // year), so the sliders start where Get loan-ready does. Owner only; Shopify's figures are used when the books have none.
+  async function booksNums() {
+    if (!isOwner() || !A.books || !A.books.compute) return {};
+    const y = new Date().getFullYear(),
+      n = c => (c ? c.months.filter(m => m.sales != null).length : 0);
+    try {
+      let c = await A.books.compute(y, 'all');
+      if (n(c) < 3) {
+        const last = await A.books.compute(y - 1, 'all');
+        if (n(last) > n(c)) c = last;
+      }
+      if (!n(c) || !(c.salesTotal > 0)) return {};
+      const o = { monthSales: c.salesTotal / n(c) };
+      if (c.cogs > 0 && !(A.books.cogsLow && A.books.cogsLow(c))) o.margin = 100 * (1 - c.cogs / c.salesTotal);
+      return o;
+    } catch (e) {
+      return {};
+    }
+  }
   async function setup() {
-    const sh = await loadShop(),
+    const sh = Object.assign({}, await loadShop(), await booksNums()),
       tp = teamPay();
     // A rate the owner typed on Tax year is the one rate everywhere (wave 4, zv280: 29% here, 28% there).
     let combined = null;
@@ -166,11 +186,11 @@
           h(
             'p',
             { class: 'small muted' },
-            'From Shopify: ' +
+            'From your books and Shopify: ' +
               [
                 sh.avgDay ? 'average day ' + A.money(sh.avgDay) : '',
                 sh.avgSale ? 'average sale ' + A.money(sh.avgSale) : '',
-                sh.margin ? 'margin ' + Math.round(sh.margin) + '% this year' : '',
+                sh.margin ? 'margin ' + Math.round(sh.margin) + '%' : '',
               ]
                 .filter(Boolean)
                 .join(', ') +
