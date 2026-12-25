@@ -182,7 +182,7 @@
       saves = r2(ded * rate);
     const head =
       how === 'cogs'
-        ? 'Counts when it sells, through cost of goods sold'
+        ? 'For tax, counts when it sells (cost of goods sold). Money and the weekly summary count it the week you pay'
         : how === 'asset'
           ? 'Counts over years, on the Equipment list'
           : how === 'none'
