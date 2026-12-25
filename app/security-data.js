@@ -5,8 +5,9 @@
 // RULES:
 //   - Every number comes from a source read on its own page on CHECKED (records below, graded like evidence-data.js).
 //     Where we found nothing, the text says "our estimate" or "our read", never a made-up figure.
-//   - Who steals: taught as BEHAVIOR, never looks. The research (Dabney 2004) is why: what people do predicted theft;
-//     age, sex and race did not. Survey patterns (Blanco 2008) are shown so nobody carries the usual stereotype around,
+//   - Who steals: taught as BEHAVIOR, never looks. The research (Dabney 2004) is why: what people do was the better guide.
+//     Some groups did differ in that one store (men stole more than women, ages 35 to 54 most; University of Florida
+//     release, 2005), so never write "age and sex did not predict it". Survey patterns (Blanco 2008) are shown so nobody carries the usual stereotype around,
 //     not so anyone watches a group.
 //   - Industry numbers (NRF, LPRC) come from big chains and their loss-prevention staff, and NRF has had to retract a
 //     claim (Dec 2023). Shown next to police data (Council on Criminal Justice) and labeled.
@@ -43,11 +44,11 @@
   const R = {}; ROWS.forEach(r => { R[r[0]] = r; });
   // Lesson "ev" rows point at records by address so the strength box matches them (records in evidence-data.js too).
   const OLD = {
-    dabney2004:['Watched on camera for a year, 8.5% of 1,365 drugstore shoppers stole. What they did predicted it; age, sex and race did not.', 'Dabney, Hollinger & Dugan, Justice Quarterly, 2004', 'https://ojp.gov/ncjrs/virtual-library/abstracts/who-actually-steals-study-covertly-observed-shoplifters'],
+    dabney2004:['Watched on camera for a year, 8.5% of 1,365 drugstore shoppers stole. What they did was a better guide than who they were. Men stole more than women, and people 35 to 54 stole most.', 'Dabney, Hollinger & Dugan, Justice Quarterly, 2004', 'https://ojp.gov/ncjrs/virtual-library/abstracts/who-actually-steals-study-covertly-observed-shoplifters'],
     hayes2011:['In a randomized trial across 47 stores, public-view camera monitors, camera domes and locked "keeper" boxes all reduced theft opportunity.', 'Hayes & Downs, Security Journal, 2011', 'https://www.ojp.gov/ncjrs/virtual-library/abstracts/controlling-retail-theft-cctv-domes-cctv-public-view-monitors-and'],
     hayes2016:['Active shoplifters said attentive, friendly staff put them off most; busy, distracted moments are when they strike.', 'Univ. of Florida Loss Prevention Research Team (Read Hayes), UF News, 2016', 'https://archive.news.ufl.edu/articles/2016/02/the-science-of-stealing.html'],
     nrf2023:['Shrink averaged 1.6% of sales in 2022; theft by outsiders and staff together was about 65% of it (177 retail brands, mostly large chains).', 'National Retail Federation, National Retail Security Survey 2023', 'https://nrf.com/media-center/press-releases/shrink-accounted-over-112-billion-industry-losses-2022-according-nrf'],
-    faulkner2001:['In 460 convenience-store robberies, clerks who resisted were more likely to be hurt.', 'Faulkner, Hendricks & Landsittel, American Journal of Industrial Medicine, 2001', 'https://stacks.cdc.gov/view/cdc/198839'],
+    faulkner2001:['In 460 convenience-store robberies (not shoplifting), clerks who resisted were more likely to be hurt.', 'Faulkner, Hendricks & Landsittel, American Journal of Industrial Medicine, 2001', 'https://stacks.cdc.gov/view/cdc/198839'],
     welsh2009:['Across public-area camera studies, crime fell 16% on average, mostly in parking lots (-51%).', 'Welsh & Farrington, Justice Quarterly, 2009', 'https://ojp.gov/ncjrs/virtual-library/abstracts/public-area-cctv-and-crime-prevention-update-systematic-review-and'],
     anzretail2024:['In 22 large retailers, crime cost 0.88% of revenue; staff thefts were fewer but much bigger per case.', '2022 ANZ Retail Crime Study, Security Journal, 2024', 'https://link.springer.com/article/10.1057/s41300-024-00208-5']
   };
@@ -67,7 +68,7 @@
 
   // Who steals: what the research says, in the order a new person needs it.
   const WHO = [
-    {t:'There\'s no "look"', p:'Watched on hidden camera for a year, what shoppers did predicted theft. Their age, sex and race didn\'t, and the people the store caught didn\'t match the people who really stole.', id:'dabney2004'},
+    {t:'Looks can\'t tell you', p:'Watched on hidden camera for a year in one drugstore, what shoppers did was a better guide than who they were, and the people the store caught didn\'t match the people who really stole.', id:'dabney2004'},
     {t:'It\'s more common than you\'d guess, and not who you\'d guess', p:'About 1 in 9 adults say they have shoplifted at some point. It was more common among men, people 18 to 29, and people with MORE education and income, not less. The strongest links were to impulse problems and addiction, which you can\'t see either.', id:'blanco2008'},
     {t:'Most of it is opportunity', p:'Much shoplifting is unplanned and done by younger people when a chance shows up: a busy counter, a corner nobody sees. Organized crews are a small share, despite the headlines.', id:'clarke2003'},
     {t:'You won\'t catch most of it, so don\'t try to', p:'Shoplifters say they are caught about once in 49 thefts (an advocacy group\'s figure, no method published). That\'s why prevention (greeting, sightlines, counting) beats catching.', id:'nasp'},
@@ -151,7 +152,7 @@
     watch: {ch:'security', ic:'👀', t:'Watch what people do, not who they are', min:3, who:'staff',
       now:'Most theft is a chance taken in a busy moment. A hello and being nearby takes the chance away, and never costs you a good customer.',
       tip:'Greet everyone in the first few seconds. If something looks off, offer help and stay close. Never accuse, chase or grab.',
-      short:['There is no "look" to a shoplifter. In a year of hidden-camera study, what people did predicted theft and their age, sex and race did not. Surveys find it\'s more common among people with more education and income, not less.',
+      short:['You can\'t pick out a shoplifter by looks. In a year of hidden-camera study at one drugstore, about 1 shopper in 12 stole, and what people did was a better guide than who they were. Some groups did differ (men stole more than women, and people 35 to 54 the most), but not enough to point at a person. Surveys find it\'s more common among people with more education and income, not less.',
         'So you watch behavior: someone watching you more than the shelves, slipping something small and pricey out of sight, lingering in the corner you can\'t see. Any one of those alone means nothing. The answer to all of them is the same: be friendly and be near.'],
       steps:['Greet everyone in the first few seconds, with eye contact. Teens too.',
         'If something looks off, walk over and offer help: "Can I help you find something?" Stay nearby. That\'s it.',
@@ -160,11 +161,11 @@
       roles:{staff:'Greet, stay near, never confront. Tell the person in charge.', lead:'Keep the counter staffed in busy moments, and save the clip if something happens.', manager:'Look at the counts, not at "types" of people, to decide where to watch.'},
       deep:[{t:'What to watch for', list:BEHAVIORS},
         {t:'What is NOT a sign', list:NOT_SIGNS},
-        {t:'Why not chase?', p:['Wisconsin law does let a store hold a suspected shoplifter in a reasonable way for a reasonable time. But clerks who confront people get hurt, the wrong person gets stopped, and one bad stop can cost more than a year of theft. The store\'s rule is the Safety course\'s: you come first.']}],
+        {t:'Why not chase?', p:['Wisconsin law does let a store hold a suspected shoplifter in a reasonable way for a reasonable time. But clerks who confront people get hurt, the wrong person gets stopped, and one bad stop can cost more than a year of theft. The injury study below is about robberies, not shoplifting, so read it as a caution. The store\'s rule is the Safety course\'s: you come first.']}],
       ev:ev(['dabney2004','blanco2008','hayes2016','riteaid2023','faulkner2001']),
       links:[['Cameras and security','#/security'],['Shrink: where stock disappears','#/lesson/shrink']],
-      sources:['https://docs.legis.wisconsin.gov/document/statutes/943.50(3)'],
-      unsure:['The hidden-camera study was in one drugstore; the survey is self-reported. Both point the same way, and both say looks don\'t tell you anything.'],
+      sources:['https://docs.legis.wisconsin.gov/document/statutes/943.50(3)','https://archive.news.ufl.edu/articles/2005/08/study-shows-shoplifters-more-readily-identified-by-behavior-not-race.html'],
+      unsure:['The hidden-camera study was in one drugstore; the survey is self-reported. Both found some differences by sex and age, so looks aren\'t meaningless across a crowd. They just can\'t tell you about the person in front of you.'],
       mentor:{lead:'augustus', say:'Forty years behind a counter and I never once guessed a thief by his coat. I guessed them by where they kept looking. Say hello and they look somewhere else.', add:{id:'roscoe', say:'The law lets you hold someone. The law also lets them sue you if you\'re wrong. Let it walk, save the tape.'}}},
 
     cameras: {ch:'security', ic:'📹', t:'Cameras that actually help', min:4, who:'manager',
@@ -264,7 +265,7 @@
 
   // Extras for the Simple-steps view and executive summary (learn-data.js merges window.SSSecurityLearn).
   window.SSSecurityLearn = {
-    'lesson:watch': {exec:['There is no "look" to a shoplifter: behavior predicts theft, appearance doesn\'t.', 'A friendly hello to everyone and staying nearby is the best-supported cheap defense.', 'Never accuse, chase, grab or search anyone. Tell the person in charge.'],
+    'lesson:watch': {exec:['You can\'t pick out a shoplifter by looks. What people do is the better guide.', 'A friendly hello to everyone and staying nearby is the best-supported cheap defense.', 'Never accuse, chase, grab or search anyone. Tell the person in charge.'],
       simple:[{t:'Say hello to every person who comes in.'}, {t:'If someone hides an item, walk over and say: "Can I help you find something?"'}, {t:'Do not follow them out. Do not touch them.'}, {t:'Tell the manager the time and what you saw.'}]},
     'lesson:cameras': {exec:['Door camera facing in, with a screen people can see, is the first camera.', 'Then the register and each corner the counter can\'t see.', 'Video only, no sound. Never in restrooms, changing rooms or break areas.', 'Local recorder, strong password, updates on, own login per person.'],
       simple:[{t:'Stand at the counter. Write down each place you cannot see.'}, {t:'Put a camera at the front door, facing in.'}, {t:'Put a screen by the door that shows the camera.'}, {t:'Turn off sound on every camera.'}, {t:'Change the password on the recorder.'}]},

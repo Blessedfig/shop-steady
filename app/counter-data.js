@@ -28,7 +28,7 @@
       now: 'Your drawer count has your name on it. A few habits keep it right to the penny, and keep you out of the one trick that empties drawers.',
       tip: "Leave the customer's bill on top of the drawer until their change is in their hand. If anything gets confusing, close the drawer and start over.",
       short: [
-        "Most drawer shortages aren't theft by staff. They're a quick count, a bill that went in the wrong slot, or a customer who talks fast and keeps changing what they want until the cashier loses track.",
+        "A short drawer often isn't theft by staff. It can be a quick count, a bill that went in the wrong slot, or a customer who talks fast and keeps changing what they want until the cashier loses track.",
         'So slow it down: say the amount out loud (or show it on the register screen the customer can see, or on paper), keep their bill on the ledge until the change is in their hand, count the change back into their hand, and never make change for anything but a sale. The moment it gets confusing, shut the drawer and start the sale again.',
       ],
       steps: [
