@@ -163,7 +163,8 @@
         { class: 'small muted' },
         'Estimates for learning and planning, not tax advice. Uses ' +
           Ripple.RATES.year +
-          ' federal and Wisconsin figures. Deciding for real? ',
+          (A.taxState().wi ? ' federal and Wisconsin figures.' : ' federal figures and the state rate you type.') +
+          ' Deciding for real? ',
         h('a', { href: '#/decide' }, 'Plan it in Decisions'),
         ' and check the final numbers with your accountant.',
       ),

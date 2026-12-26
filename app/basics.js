@@ -19,6 +19,14 @@
   const {h, head} = A;
   const S = () => A.state();
   const L = D.lessons;
+  // State layer (wave 12, a03/a04): a lesson's Wisconsin-only lines sit in l.wi and show only for a Wisconsin store;
+  // any other store keeps the plain lines. Redone when the store's state changes (facts.js fires ss-facts).
+  const plainOf = {}, inWI = () => !!(A.taxState && A.taxState().wi);
+  const stateLayer = () => { const wi = inWI();
+    for (const k in L){ const l = L[k]; if (!l || !l.wi) continue;
+      if (!plainOf[k]) plainOf[k] = Object.fromEntries(Object.keys(l.wi).map(f => [f, l[f]]));
+      Object.assign(l, wi ? l.wi : plainOf[k]); } };
+  stateLayer(); document.addEventListener('ss-facts', stateLayer);
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const myRank = () => RANK[S().tier] || 1;
   const usd = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
@@ -105,7 +113,7 @@
           h('p',{class:'small'}, share < 1 ? 'You are insured for '+Math.round(share*100)+'% of what the policy expects, so every claim is cut to that share, even small ones. Raising the limit to '+usd(need)+' usually costs far less than one cut claim.' : 'You are insured enough: claims are paid in full, minus your deductible, up to the limit.')]; }),
     // quarterly estimates: what to set aside
     estimate: () => sandbox('Your quarterly tax payments', [
-        slider('Profit you expect this year', 0, 200000, 1000, 40000, dollars), slider('Set-aside rate', 10, 40, 1, 28, pct, 'A rough share for federal, Wisconsin and self-employment tax; the Year-end plan figures yours exactly')],
+        slider('Profit you expect this year', 0, 200000, 1000, 40000, dollars), slider('Set-aside rate', 10, 40, 1, 28, pct, 'A rough share for federal, ' + (inWI() ? 'Wisconsin' : 'state') + ' and self-employment tax; the Year-end plan figures yours exactly')],
       ([profit, rate]) => { const se = profit*0.9235*0.153, all = profit*rate/100;
         return [row('Self-employment tax alone', usd(se)), row('Set aside for the year', usd(all), 'total'), row('Each quarter', usd(all/4)), row('Each week', usd(all/52), 'good'),
           h('p',{class:'small'}, 'Moving '+usd(all/52)+' into a tax savings account every week means April is just a transfer. Safe and simple: pay last year\'s total tax in four equal parts, and there\'s no penalty.')]; })
@@ -181,7 +189,7 @@
     const fold = (cls, title, sub, ...kids) => h('details',{class:'card gbox '+cls}, h('summary',null, h('b',null, title), h('span',{class:'small muted'}, ' · '+sub)), ...kids);
     if (l.numbers && l.numbers.length) more.append(fold('bas-numcard', '📊 The real numbers', l.numbers.length+' facts', h('div',{class:'bas-nums'}, l.numbers.map(([k, v]) => row(k, v)))));
     if (l.proof && l.proof.length) more.append(fold('bas-proof', '🔒 Proof to keep', l.proof.length+' things', h('ul',{class:'small'}, l.proof.map(x => h('li',null,x))), h('p',{class:'small muted'},'Why: if insurance, a lender or the IRS ever asks, this is what makes the answer "yes". Snap it into Business records or Expenses.')));
-    if (l.pro) more.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help in Wisconsin →')));
+    if (l.pro) more.append(fold('bas-pro', '🧑‍⚖️ When to get a professional', 'and free help', h('p',{class:'small'}, l.pro), h('a',{class:'small', href:'#/lesson/help'},'Free and low-cost help' + (inWI() ? ' in Wisconsin' : '') + ' →')));
     const st = A.storyCard && A.storyCard({lesson:l.id}); if (st) more.append(st);
     put('end', more);
     if (l.deep && l.deep.length){
@@ -233,14 +241,14 @@
       why:'Older buildings must be rebuilt to today\'s code, which can cost far more than the building sells for.'},
     {id:'lease', lesson:'property', t:'Know your lease', if:a => a.space === 'rent', q:'Do you know when your lease ends and who pays for repairs?', o:YN, gap:['no','unsure'], level:'later',
       why:'A surprise roof bill or rent jump is easier to plan for a year ahead.'},
-    {id:'permit', lesson:'salestax', t:'Seller\'s permit', q:'Do you have a Wisconsin seller\'s permit?', o:YN, gap:['no','unsure'], level:'urgent',
+    {id:'permit', lesson:'salestax', t:'Seller\'s permit', get q(){ return 'Do you have a ' + (inWI() ? 'Wisconsin' : 'state') + ' seller\'s permit?'; }, o:YN, gap:['no','unsure'], level:'urgent',
       why:'Selling taxable goods without one can mean back tax and penalties.', auto:() => guideDone('permit') ? 'yes' : null},
     {id:'salestax', lesson:'salestax', t:'Sales tax due dates', q:'Do you know how often you file sales tax, and is the next due date on your calendar?', o:YN, gap:['no','unsure'], level:'soon',
       why:'Late returns cost interest even when you owe nothing.', auto:() => { const a = ((S().duties || {})[S().site] || {}).a || {}; // roadmap step 2: already answered on Money or Owner duties
         return ['month','quarter','year'].includes(a.salesTax) && (a.salesDay || (A.salesDueDay && A.salesDueDay())) ? 'yes' : null; }},
     {id:'bank', lesson:'structure', t:'Separate business bank account', q:'Does the business have its own bank account, used only for the business?', o:YN, gap:['no','unsure'], level:'soon',
       why:'Mixing money weakens your LLC\'s protection and makes taxes harder.'},
-    {id:'annual', lesson:'structure', t:'LLC annual report', q:'Did you file your LLC\'s annual report with Wisconsin DFI this year?', o:[['yes','Yes'],['no','No'],['unsure','Not sure'],['na','Not an LLC']], gap:['no','unsure'], level:'soon',
+    {id:'annual', lesson:'structure', t:'LLC annual report', get q(){ return 'Did you file your LLC\'s annual report with ' + (inWI() ? 'Wisconsin DFI' : 'your state') + ' this year?'; }, o:[['yes','Yes'],['no','No'],['unsure','Not sure'],['na','Not an LLC']], gap:['no','unsure'], level:'soon',
       why:'A missed report can end the LLC, and its protection with it.'},
     {id:'estimates', lesson:'incometax', t:'Quarterly tax payments', q:'Are you paying estimated income tax each quarter?', o:[['yes','Yes'],['no','No'],['unsure','Not sure'],['na','No profit yet']], gap:['no','unsure'], level:'soon',
       why:'Skipping them means a big April bill plus an underpayment penalty.'},
@@ -250,9 +258,9 @@
     {id:'apr', lesson:'loans', t:'True cost of each loan', if:a => a.loans === 'yes', q:'Do you know the yearly rate (APR) of each one?', o:YN, gap:['no','unsure'], level:'soon',
       why:'Fast-repaid advances can cost 30% a year or more; paying the priciest first saves real money.'},
     {id:'wc', lesson:'hiring', t:'Workers\' comp', if:a => team() > 0 || a.hire === 'yes', q:'Do you have workers\' compensation insurance?', o:YN, gap:['no','unsure'], level:'urgent',
-      why:'Wisconsin requires it once you pay $500 in a quarter or have 3 employees.', seen:() => team() ? 'You have '+team()+' '+(team() === 1 ? 'person' : 'people')+' on the Team.' : null},
+      get why(){ return inWI() ? 'Wisconsin requires it once you pay $500 in a quarter or have 3 employees.' : 'Most states require it once you have staff; check your state\'s rule.'; }, seen:() => team() ? 'You have '+team()+' '+(team() === 1 ? 'person' : 'people')+' on the Team.' : null},
     {id:'hire', lesson:'hiring', t:'Planning to hire', if:() => team() === 0, q:'Are you planning to hire anyone in the next few months?', o:[['yes','Yes'],['no','No']], gap:[]},
-    {id:'ui', lesson:'hiring', t:'Unemployment insurance account', if:() => team() > 0, q:'Are you registered with Wisconsin for unemployment insurance and withholding?', o:YN, gap:['no','unsure'], level:'soon',
+    {id:'ui', lesson:'hiring', t:'Unemployment insurance account', if:() => team() > 0, get q(){ return 'Are you registered with ' + (inWI() ? 'Wisconsin' : 'your state') + ' for unemployment insurance and withholding?'; }, o:YN, gap:['no','unsure'], level:'soon',
       why:'Required once you pay $1,500 in a quarter; coverage counts back to January 1.'},
     {id:'crime', lesson:'theft', t:'Employee theft coverage', if:() => team() > 0, q:'Does your insurance cover theft by an employee (crime coverage)?', o:YN, gap:['no','unsure'], level:'later',
       why:'Most property policies don\'t; it\'s usually a cheap add-on.'},
@@ -338,7 +346,7 @@
     });
     const T = tips(), off = h('label',{class:'checkrow small'}, h('input',{type:'checkbox', checked:!T.off, onchange:e => { T.off = !e.target.checked; A.save(true); }}), 'Show a one-line tip the first time I open a screen where a lesson helps (for example Loans or the Cash drawer)');
     v.append(h('div',{class:'card'}, off, h('button',{class:'linkbtn small', type:'button', onclick:() => { T.seen = {}; A.save(true); A.toast('Tips will show again.'); }}, 'Show tips I\'ve already seen again')),
-      h('p',{class:'small muted'}, NOTE+' Wisconsin and federal rules, checked '+fmtDay(D.checked)+'.'));
+      h('p',{class:'small muted'}, NOTE+(inWI() ? ' Wisconsin and federal rules' : ' Federal rules (check your state\'s own)')+', checked '+fmtDay(D.checked)+'.'));
   }
 
   // ---------- tips on the screen where they matter (once each) ----------

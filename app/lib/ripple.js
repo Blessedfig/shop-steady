@@ -108,6 +108,17 @@
   const pct = (n, d) => (n * 100).toLocaleString('en-US', { maximumFractionDigits: d == null ? 1 : d }) + '%';
   const num = n => Math.round(n).toLocaleString('en-US');
   const cap = (amt, base) => Math.min(Math.max(amt, 0), base);
+  // Wave 12 (a02): Wisconsin figures only for a Wisconsin store (the store's state: SSApp.taxState, facts.js). Any other
+  // state reads "your state", and its income tax and unemployment rates stay blank (counted as 0) until the owner types them.
+  const ST = () => (window.SSApp && SSApp.taxState ? SSApp.taxState() : { wi: true, label: 'Wisconsin' });
+  const stName = cap1 => (ST().wi ? 'Wisconsin' : cap1 ? 'Your state' : 'your state');
+  function forState(s) {
+    const t = ST(),
+      touched = s.touched || [];
+    if (!touched.includes('wi')) s.wi = t.wi ? DEFAULTS.wi : t.noIncome ? 0 : null;
+    if (!touched.includes('suta')) s.suta = t.wi ? DEFAULTS.suta : null;
+    return s;
+  }
   // what $1 of business expense saves in tax for an owner of a sole-member LLC (Schedule C)
   // s.combined: the owner's own rate typed on Tax year (books.js); it wins, split in the same shares.
   function taxRate(s) {
@@ -408,10 +419,12 @@
     );
     bits.push(
       x.suta > 0.005
-        ? 'Wisconsin unemployment ' + $$(x.suta / perDiv)
-        : 'Wisconsin unemployment $0 (only the first $14,000 is taxed, ' +
-            s.suta +
-            "%; another state: use your state's rate notice)",
+        ? stName() + ' unemployment ' + $$(x.suta / perDiv)
+        : s.suta == null
+          ? 'your state unemployment: not counted until you type its rate in Your numbers'
+          : ST().wi
+            ? 'Wisconsin unemployment $0 (only the first $14,000 is taxed, ' + s.suta + '%)'
+            : 'your state unemployment $0 (past the yearly wage cap)',
     );
     return bits.join('; ');
   }
@@ -561,9 +574,11 @@
         ],
         learn: [
           'Overtime: a raise costs 1.5 times as much on any hours past 40 in a workweek (federal law and Wisconsin).',
-          'Federal unemployment (0.6%) stops after the first $7,000 a person earns in a year, and Wisconsin unemployment (' +
-            s.suta +
-            '% for a new employer) after $14,000. A raise late in the year often adds nothing there.',
+          'Federal unemployment (0.6%) stops after the first $7,000 a person earns in a year, and ' +
+            (ST().wi
+              ? 'Wisconsin unemployment (' + s.suta + '% for a new employer) after $14,000.'
+              : "your state's after its own yearly cap.") +
+            ' A raise late in the year often adds nothing there.',
           'Your own pay as the owner (draws) is not a wage and is not deductible. Wages you pay staff are.',
           'A raise also raises holiday and paid time off pay, and the gap to anyone paid a little more. Think about the whole team.',
           'Compare it with losing the person: hiring and training someone new takes weeks of pay and your time.',
@@ -1605,7 +1620,8 @@
           'Borrow for something that earns it back (holiday stock that sells, equipment that saves time), not to cover a gap that will come back.',
           'Shopify Capital has no interest rate on paper, but the fee over a short payback can equal a high yearly rate.',
           'Track each payment on the Loans screen so the write-off is right.',
-          'Wisconsin and SBA micro-loans and local revolving-loan funds often cost less; ask your bank or the county economic development office.',
+          (ST().wi ? 'Wisconsin and SBA' : 'SBA') +
+            ' micro-loans and local revolving-loan funds often cost less; ask your bank or the county economic development office.',
         ],
       };
     },
@@ -2628,7 +2644,7 @@
   function mount(el, opts) {
     opts = Object.assign({}, CFG, opts || {});
     const kinds = opts.only ? [opts.only] : (opts.kinds || TABS).filter(k => KINDS[k]);
-    const s = Object.assign({}, DEFAULTS, { cardFee: RATES.cardFee, itemize: false }, opts.settings || {});
+    const s = forState(Object.assign({}, DEFAULTS, { cardFee: RATES.cardFee, itemize: false }, opts.settings || {}));
     const st = opts.store || {},
       touched = new Set(s.touched || []);
     // the store's own margin and average sale win, unless the owner typed their own
@@ -2929,8 +2945,11 @@
           pct(t.all, 1) +
           '): federal ' +
           pct(t.fed, 1) +
-          ', Wisconsin ' +
-          pct(t.wi, 1) +
+          (s.wi == null
+            ? t.typed
+              ? ''
+              : ', your state not counted (type its rate below)'
+            : ', ' + stName() + ' ' + pct(t.wi, 1)) +
           (s.se ? ', self-employment ' + pct(t.se, 1) : '') +
           '.' +
           (t.typed ? ' This is the rate you typed on Tax year: change it there.' : '');
@@ -3021,12 +3040,14 @@
             numIn('Average sale ($)', 'avgSale', 1, 500, 1, st.avgSale ? 'From your Shopify sales.' : null),
             numIn("Workers' comp ($ per $100 of pay)", 'wc', 0, 10, 0.05, "On your policy's declarations page."),
             numIn(
-              'Wisconsin unemployment rate (%)',
+              stName(true) + ' unemployment rate (%)',
               'suta',
               0,
               12,
               0.05,
-              'New employers start at 3.05%. DWD mails your rate each December.',
+              ST().wi
+                ? 'New employers start at 3.05%. DWD mails your rate each December.'
+                : "Your state's unemployment office mails your rate. Not counted until you type it.",
             ),
             numIn('Card fee (% of each sale)', 'cardFee', 0, 6, 0.1, null),
           ),
@@ -3034,7 +3055,18 @@
             'div',
             { class: 'rp-g2' },
             sel('Federal tax bracket', 'fed', RATES.fed),
-            sel('Wisconsin tax bracket', 'wi', RATES.wi),
+            ST().wi
+              ? sel('Wisconsin tax bracket', 'wi', RATES.wi)
+              : numIn(
+                  'Your state income tax rate (%)',
+                  'wi',
+                  0,
+                  15,
+                  0.1,
+                  ST().noIncome
+                    ? ST().label + ' has no state income tax.'
+                    : "From last year's state return. Not counted until you type it.",
+                ),
           ),
           chk(
             "I take owner's draws from a sole-member LLC (self-employment tax applies to profit, so every write-off also saves 14.1%)",
@@ -3048,7 +3080,10 @@
             { class: 'rp-fine' },
             'Estimates for learning and planning, not tax advice. ' +
               RATES.year +
-              ' federal and Wisconsin figures. Your accountant has the final numbers.',
+              (ST().wi
+                ? ' federal and Wisconsin figures.'
+                : " federal figures; your state's part is the rate you type.") +
+              ' Your accountant has the final numbers.',
           ),
         ),
       );
@@ -3075,6 +3110,7 @@
     DEFAULTS,
     AUDIT,
     taxRate,
+    forState,
     payYear,
     employerCost,
     use,
