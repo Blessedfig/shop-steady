@@ -200,6 +200,30 @@ const cutUp = x => {
   await page.getByText('I can’t hear anything yet').waitFor({ timeout: 20000 });
   ok(true, 'screen: and then it says so');
   ok(!page.errs.length, 'screen: no errors ' + page.errs.join(' | '));
+  await page.context().close();
+
+  // Stop tapped while the microphone is still starting, and then the start fails: the microphone must not stay on
+  page = await open();
+  const left = await page.evaluate(async () => {
+    let track;
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async o => {
+      const s = await real(o);
+      track = s.getTracks()[0];
+      await new Promise(z => setTimeout(z, 300));
+      return s;
+    };
+    AudioWorklet.prototype.addModule = () => Promise.reject(new Error('no'));
+    const m = SSHearing.listen(
+      () => {},
+      () => {},
+      async () => '',
+    );
+    m.stop('');
+    await new Promise(z => setTimeout(z, 1500));
+    return track.readyState;
+  });
+  ok(left === 'ended', 'screen: Stop during a slow start lets go of the microphone');
   await b.close();
   done();
 })();

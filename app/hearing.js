@@ -167,6 +167,8 @@
             : 'The microphone would not start. Use the 🎤 on the keyboard instead.',
         );
       }
+      // stopped while it was still asking for the microphone: let go of it at once
+      if (!on) return off();
       try {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         await ctx.audioWorklet.addModule('./hear-worklet.js');
@@ -179,6 +181,7 @@
         stream.getTracks()[0].addEventListener('ended', () => stop('Something else took the microphone.'));
         if (!on) off();
       } catch (e) {
+        off();
         stop('', true);
       }
     })();
