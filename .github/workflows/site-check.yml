@@ -86,6 +86,8 @@ jobs:
           python3 -m http.server 8765 >/dev/null 2>&1 &
           sleep 1
           NODE_PATH="$PWD/node_modules" node shop-steady/tests/a11y.js
+      - name: Talk on the phone, ring it up on the register (app screen to pos-api to the POS screen to the cart)
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/till-test.js /tmp/posb/node_modules
       - name: Every screen, every level, phone and computer
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/e2e-smoke.js
       - name: Meeting notes (off by default, everyone says yes, HR talks stay on the device)

@@ -128,7 +128,7 @@ async function handle(req: Request): Promise<Response> {
       return WB.planOf(subs, "free");
     } catch (_) { return "free"; }
   }
-  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", fast: "quote", saveall: "quote", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", fast: "quote", saveall: "quote", till: "quote", "till-done": "quote", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
   const myPlan = await plan();
   if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
   if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
@@ -176,10 +176,29 @@ async function handle(req: Request): Promise<Response> {
     return json({ items: rows.map((x) => ({ title: x.product_title + (x.variant_title && x.variant_title !== "Default Title" ? " · " + x.variant_title : ""), price: Number(x.price), here: Number(x.available ?? 0), code: x.barcode || x.sku || "" })) });
   }
 
+  // orders talked in on a phone (app #/fast, "Send to the register") and waiting to be rung up
+  if (action === "till") {
+    const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
+    // deno-lint-ignore no-explicit-any
+    return json({ list: FO.tillOpen(row?.data).slice(0, 20).map((x: any) => ({ id: x.id, at: x.at, by: x.by, name: x.name, contact: x.contact, needBy: x.needBy, norush: !!x.norush, cond: x.cond, paid: x.paid, count: x.count, total: x.total, today: x.today, fix: x.fix ?? {} })) });
+  }
+  if (action === "till-done") {
+    const out = await editWants((doc) => { const e = FO.tillDone(doc, clip(body.id, 40), rid, new Date().toISOString()); return e ? { error: e } : { ok: true }; });
+    // deno-lint-ignore no-explicit-any
+    return (out as any).error ? json(out, 409) : json(out);
+  }
+
   if (action === "fast") {
     const t0 = Date.now(), text = String(body.text ?? "").replace(/[^\S\n]+/g, " ").slice(0, 1500);
-    if (!text.trim()) return json({ error: "no-title" }, 400);
+    if (!text.trim() && !body.till) return json({ error: "no-title" }, 400);
     const { set } = await settings();
+    // deno-lint-ignore no-explicit-any
+    let from: any = null;
+    if (body.till) {
+      const { data: row } = await must(admin.from("app_docs").select("data").eq("key", "wants").maybeSingle());
+      from = FO.tillOpen(row?.data).find((x: { id: string }) => x.id === body.till);
+      if (!from) return json({ error: "gone" }, 409);
+    }
     // only the fields a person can change on a line, by the line's own key
     const fix: Record<string, unknown> = {};
     for (const [k, f] of Object.entries((body.fix ?? {}) as Record<string, Record<string, unknown>>).slice(0, 80)) {
@@ -188,7 +207,7 @@ async function handle(req: Request): Promise<Response> {
       fix[k.slice(0, 200)] = { off: !!f.off, orderAll: !!f.orderAll, cover: !!f.cover, qty: Number(f.qty) || 0, list: Number(f.list) || 0, pick: clip(f.pick, 30), isbn: clip(f.isbn, 20), typed };
     }
     const live = Object.fromEntries(Object.entries((body.live ?? {}) as Record<string, unknown>).filter(([k, v]) => /^\d{1,20}$/.test(k) && typeof v === "number").slice(0, 80));
-    const ans = await FO.answer(text, FO.dbReader(admin), { today, set, fix, live, needBy: body.needBy != null ? clip(body.needBy, 10) : null, usedOk: body.usedOk != null ? !!body.usedOk : null,
+    const ans = await FO.answer(from ? FO.tillAsks(from, text, today) : text, FO.dbReader(admin), { today, set, fix, live, needBy: body.needBy != null ? clip(body.needBy, 10) : null, usedOk: body.usedOk != null ? !!body.usedOk : null,
       find: body.find ? bookList : null, key: Deno.env.get("GOOGLE_BOOKS_KEY") ?? "" });
     const target = LO.marginOf({}, set).target;
     return json({ ...ans, target, statement: Object.assign({}, WB.STATEMENT, set.statement ?? {}), ms: Date.now() - t0 });
@@ -207,7 +226,17 @@ async function handle(req: Request): Promise<Response> {
       // deno-lint-ignore no-explicit-any
       .map((x: any) => ({ ...x, deposit: declined ? 0 : FO.depositOf(x.price, share) * x.qty, ...(declined ? { status: "declined", why: ["slow", "price", "used", "elsewhere", "browsing", "other"].includes(why) ? why : "other" } : {}) }));
     if (!list.length) return json({ error: "no-title" }, 400);
+    const till = clip(body.till, 40);
     const out = await editWants((doc) => {
+      if (till) { // talked in on a phone: ring it once, and keep what the register screen doesn't show
+        // deno-lint-ignore no-explicit-any
+        const e = ((doc as any).till ?? []).find((x: any) => x && x.id === till), gone = FO.tillDone(doc, till, rid, when);
+        if (gone) return { error: gone };
+        // deno-lint-ignore no-explicit-any
+        const was = doc.list.find((x: any) => x && rid && x.rid === rid), src = e.done ? { site: was?.site, why: was?.note, cond: was?.pick?.cond } : e;
+        // deno-lint-ignore no-explicit-any
+        list.forEach((x: any) => { x.via = "phone, then Shopify POS"; if (src.site) x.site = src.site; if (src.why) x.note = clip(src.why, 200); if (x.pick?.used) x.pick.cond = clip(src.cond, 30); });
+      }
       const old = rid ? doc.list.filter((x) => x && x.rid === rid) : [];
       // already saved and moved on (paid, ordered, declined): leave it. Still just a request: this is the newer version of it.
       if (old.some((x) => x.paid || x.status !== "request")) return { ok: true, ids: old.map((x) => x.id) };

@@ -7,7 +7,10 @@ Five buttons, an order-screen guide that sit on the Shopify POS home screen, plu
   the day it gets here, with one total and the words to say. All on the shelf: one tap puts them in the sale. Something to order:
   their name, then the customer taps yes on their own screen (deposit or paid in full). Shelf books go in the cart as real
   products and each ordered book as a custom sale with its title and ISBN; the orders are saved to the store's list. The next
-  tap is Checkout. Rules: `app/fastorder.js` (pos-api `fast`, `saveall`). No AI. Deploy pos-api before this extension.
+  tap is Checkout. **From a phone** (Dec 26): talk the order into the app (Listen for an order), tap Send to the register, and it
+  waits at the top of this button: one tap fills it with today's stock and prices, no keyboard (pos-api `till`, `till-done`; it
+  waits in the shared `wants` area as `till`). One scanned or typed book shows price and count at once, like Stock check.
+  Rules: `app/fastorder.js` (pos-api `fast`, `saveall`). No AI. Deploy pos-api before this extension.
 - **Special orders**: every customer order from ask to pickup. The tile shows how many need someone now. Red alarm when
   a customer **paid a deposit and nobody ordered it**, or the date they needed it passed; amber when the seller is late,
   it's here but nobody told them, or it wasn't picked up. One tap: I ordered it (with order number), It came in, I told

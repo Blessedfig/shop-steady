@@ -53,6 +53,7 @@ export const WORDS = {
   'wrong-store': 'This button is connected to a different store. Tell the owner.',
   busy: 'Someone saved at the same moment. Tap Save again.',
   'no-title': 'Say or type what they want first.',
+  gone: 'Somebody already rang that one up, or took it back. Go back to see what is waiting.',
   plan: 'Your Downtown Stube plan doesn\'t include this button. The owner can change the plan in Shopify admin > Apps > Downtown Stube.',
   'not-found': 'That order isn\'t on the list any more. Close this and open it again.',
   'bad-move': 'That step doesn\'t fit where this order is. Close this and open it again.',
@@ -134,6 +135,12 @@ export function liveCounts(variants, lines) {
   return out;
 }
 export const bookCount = t => many(t.pull + t.get, 'book');
+// An order talked in on a phone, waiting to be rung up: [who, what]. A different day is said, so an old one stands out.
+export function tillLine(x, now) {
+  const at = new Date(x.at), t = now ? new Date(now) : new Date(), same = at.toDateString() === t.toDateString();
+  const h = at.getHours(), time = (h % 12 || 12) + ':' + String(at.getMinutes()).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
+  return { name: x.name || 'No name', detail: [many(x.count, 'item'), money(x.total), x.needBy ? 'needs it by ' + day(x.needBy) : '', 'sent ' + (same ? '' : DAY[at.getDay()] + ' ') + time + (x.by ? ' by ' + x.by : '')].filter(Boolean).join(' · ') };
+}
 
 // ---------- Special orders board ----------
 // The next step for an order at each stage: [move, button words]. Money never moves here: the deposit is rung in POS.

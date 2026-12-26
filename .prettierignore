@@ -147,6 +147,7 @@ mobile/ios/
 !tests/customer-order-test.js
 !tests/sale-ask-test.js
 !tests/trace-test.js
+!tests/till-test.js
 !tests/trends-test.js
 !tests/wantbook-test.js
 !app/okdrafts.js
