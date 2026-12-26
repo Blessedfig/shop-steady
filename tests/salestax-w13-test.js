@@ -1,7 +1,8 @@
 // Run: node tests/salestax-w13-test.js
 // Sales tax periods tell one story (Dec 26 anchor 2 playtests a02, a04, a05, a06, a07):
 //   1. 2+ past periods not paid and none ever saved: one question, "Already filed these before using the app?";
-//      Mark them paid (day unknown, amount collected, Undo) or No; after that, unpaid ones add to the set-aside
+//      Mark them paid (w14: a checklist, then "Mark these N paid"; day unknown, amount collected, Undo) or No;
+//      unpaid ones add to the set-aside (w14: while it is asked too)
 //   2. Periods are listed from the day the store opened (Apr 2025: Q2 2025 on), not from this year
 //   3. Every period name has its year, the save message too
 //   4. A state typed in full ("Texas") gets its due day (the 20th)
@@ -73,8 +74,9 @@ const ok = T.ok;
   ok((await page.locator('.stbefore').count()) === 1, '1. the "Already filed these before using the app?" question shows');
   ok(/Already filed these before using the app\? Mark them paid/.test(await page.locator('.stbefore').innerText()), '1. its words');
   await page.locator('.setaside').screenshot({ path: '/tmp/salestax-w13-ask.png' });
-  ok((await page.locator('.stlate').count()) === 0, '1. no "+ $X from earlier periods" while it is asked');
+  ok((await page.locator('.stlate').innerText().catch(() => '')) === '+ $232.50 from earlier periods not marked paid.', '1. w14: unpaid periods count while it is asked too');
   await page.locator('.stbefore button:has-text("Mark them paid")').click();
+  await page.locator('.stbefore button:has-text("Mark these 4 paid")').click();
   await page.waitForTimeout(2500);
   let rec = await page.evaluate(() => { const S = SSApp.state(); return S.duties[S.site].stPaid; });
   ok(rec.length === 4 && rec.every(x => x.d === '' && x.before) && rec[0].amt === 82.5, '1. one tap: 4 past periods marked paid, day unknown, amount collected (' + rec.map(x => x.from + ':' + x.amt).join(' ') + ')');
@@ -86,7 +88,7 @@ const ok = T.ok;
   rec = await page.evaluate(() => { const S = SSApp.state(); return [S.duties[S.site].stPaid.length, !!S.duties[S.site].stAsked]; });
   ok(rec[0] === 0 && !rec[1], '1. Undo takes them all off and asks again (' + rec + ')');
   ok((await page.locator('.stbefore').count()) === 1, '1. the question is back');
-  // No: they stay Not paid and count in the set-aside on their own line
+  // No: they stay Not paid and count in the set-aside on their own line (w14: before the answer too)
   const before = await page.locator('.setaside p b').first().innerText();
   await page.locator('.stbefore button:has-text("No")').click();
   await page.waitForTimeout(2500);
@@ -95,7 +97,7 @@ const ok = T.ok;
   ok(late === '+ $232.50 from earlier periods not marked paid.', '1. "' + late + '"');
   const after = await page.locator('.setaside p b').first().innerText();
   const num = x => +((x.match(/\$([\d,.]+)/) || [0, '0'])[1].replace(/,/g, ''));
-  ok(Math.abs(num(after) - num(before) - 232.5) < 0.01, '1. the set-aside grows by about $232.50 (' + before + ' -> ' + after + ')');
+  ok(Math.abs(num(after) - num(before)) < 0.01, '1. w14: the set-aside is the same after No (' + before + ' -> ' + after + ')');
 
   // ---------- 3. the save message has the year ----------
   const q2 = lst.locator('tbody tr').first();

@@ -680,13 +680,13 @@
   const stAskNow = () => !stAsked() && !stPaid().length && stUnpaid().length >= 2;
   function stBefore(redo) {
     if (!stAskNow()) return '';
-    const done = yes => {
+    // yes: the periods ticked (w14, a06: one tap marked 7 quarters, $19.8k, paid; now a checklist first)
+    const done = (yes, picked) => {
       const s = S();
       s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
       const d = (s.duties[s.site] = s.duties[s.site] || {}),
-        un = stUnpaid(),
         add = yes
-          ? un.map(p => ({
+          ? picked.map(p => ({
               id: A.uid(),
               from: p.from,
               to: p.to,
@@ -701,7 +701,7 @@
       A.save();
       redo();
       if (yes)
-        A.undoToast('Marked ' + add.length + ' periods paid.', () => {
+        A.undoToast('Marked ' + add.length + (add.length === 1 ? ' period' : ' periods') + ' paid.', () => {
           const ids = add.map(x => x.id),
             e = S().duties[S().site];
           e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
@@ -710,14 +710,42 @@
           redo();
         });
     };
-    return h(
-      'p',
-      { class: 'stbefore small' },
+    const box = h('p', { class: 'stbefore small' });
+    const pick = () => {
+      const un = stUnpaid(),
+        boxes = un.map(() => h('input', { type: 'checkbox', checked: '' })),
+        go = h('button', { class: 'btn sm', type: 'button' });
+      const count = () => {
+        const n = boxes.filter(b => b.checked).length;
+        go.textContent = 'Mark ' + (n === 1 ? 'this 1' : 'these ' + n) + ' paid';
+        go.disabled = !n;
+      };
+      boxes.forEach(b => (b.onchange = count));
+      go.onclick = () =>
+        done(
+          true,
+          un.filter((p, i) => boxes[i].checked),
+        );
+      count();
+      box.replaceChildren(
+        'Untick any you did not file:',
+        h(
+          'span',
+          { class: 'stpick', style: 'display:block' },
+          ...un.map((p, i) => h('label', { style: 'display:block' }, boxes[i], ' ' + p.name + ': ' + money(p.tax.amt))),
+        ),
+        go,
+        ' ',
+        h('button', { class: 'linkbtn small', type: 'button', onclick: () => done(false) }, 'No, none of them'),
+      );
+    };
+    box.append(
       'Already filed these before using the app? ',
-      h('button', { class: 'btn sm', type: 'button', onclick: () => done(true) }, 'Mark them paid'),
+      h('button', { class: 'btn sm', type: 'button', onclick: pick }, 'Mark them paid'),
       ' ',
       h('button', { class: 'linkbtn small', type: 'button', onclick: () => done(false) }, 'No'),
     );
+    return box;
   }
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
   function salesTaxHeld() {
@@ -916,27 +944,55 @@
       sessionStorage.setItem('ss-exp-prefill', JSON.stringify({ cat: 'Inventory purchases', from: 'stock' }));
     } catch (e) {}
   }
+  // w14 (a02, a05, a06): the one set-aside sum, for Money, the Tax year card and the lender package. Sales tax not
+  // paid (every open period, past due ones too) + income tax for the year - estimated payments recorded = left.
+  async function taxOwed() {
+    const d = await A.books.taxDue();
+    // months typed on Tax year this year carry sales tax too (books.js keeps it once a year is added up)
+    const ty = +today().slice(0, 4);
+    if (ty !== d.y) await A.books.compute(ty, 'all').catch(() => null);
+    // w13 (a02): earlier years' typed months too, back to the year the store opened (at most 3)
+    for (let y = Math.max(+openedDay().slice(0, 4) || ty, ty - 3); y < ty; y++)
+      if (y !== d.y) await A.books.compute(y, 'all').catch(() => null);
+    const late = stUnpaid(),
+      lateAmt = r2(late.reduce((a, p) => a + p.tax.amt, 0)),
+      st = salesTaxHeld(),
+      inc = r2(Math.max(0, d.set || 0)),
+      paid = r2(Math.min(inc, Math.max(0, d.paid || 0))),
+      sales = r2(st.total + lateAmt);
+    return { d, st, late, lateAmt, sales, inc, paid, known: !d.noSales && !d.unsure, left: r2(sales + inc - paid) };
+  }
+  // The sum in parts, each part a link to its box (on Money; elsewhere all go to Money).
+  function owedParts(o, here) {
+    // plain links in the sentence; on Money they open and scroll to the box instead of going anywhere
+    const go = sel => e => {
+      const el = document.querySelector(sel);
+      if (!el) return;
+      e.preventDefault();
+      if (el.tagName === 'DETAILS') el.open = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    const part = (t, sel) => h('a', { href: '#/money', onclick: here ? go(sel) : null }, t);
+    return h(
+      'p',
+      { class: 'small saparts' },
+      part(money(o.sales) + ' sales tax not paid', '.setaside .stlist'),
+      ' + ',
+      part(money(o.inc) + ' income tax for ' + o.d.y, '.taxblock'),
+      o.paid > 0 ? [' − ', part(money(o.paid) + ' estimated tax paid', '.taxblock')] : '',
+      ' = ' + money(o.left) + ' still to set aside.',
+    );
+  }
   // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
   function setAsideInto(tx, back, name) {
+    saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
     tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
     const ts = A.taxState ? A.taxState() : { wi: true, label: 'Wisconsin' },
       state = ts.wi ? 'the Wisconsin Department of Revenue' : ts.picked ? ts.label + "'s tax department" : 'the state',
       rate = storeTaxPct(S().site);
-    A.books
-      .taxDue()
-      .then(async d => {
-        // months typed on Tax year this year carry sales tax too (books.js keeps it once a year is added up)
-        const ty = +today().slice(0, 4);
-        if (ty !== d.y) await A.books.compute(ty, 'all').catch(() => null);
-        // w13 (a02): earlier years' typed months too, back to the year the store opened (at most 3)
-        for (let y = Math.max(+openedDay().slice(0, 4) || ty, ty - 3); y < ty; y++)
-          if (y !== d.y) await A.books.compute(y, 'all').catch(() => null);
-        // w13 (a05, a06): past periods still not paid count too, once the "already filed?" question is answered
-        const late = stAskNow() ? [] : stUnpaid(),
-          lateAmt = r2(late.reduce((a, p) => a + p.tax.amt, 0));
-        const st = salesTaxHeld(),
-          inc = r2(Math.max(0, d.set || 0)),
-          known = !d.noSales && !d.unsure;
+    taxOwed()
+      .then(o => {
+        const { d, st, lateAmt, inc, known } = o;
         const freq = h(
           'select',
           {
@@ -959,14 +1015,19 @@
               'b',
               null,
               d.noSales
-                ? 'Set aside for tax: unknown until sales are in'
+                ? o.sales > 0 && !st.unknown
+                  ? 'Set aside for tax: at least ' +
+                    money(o.sales) +
+                    ' (sales tax not paid; income tax unknown until sales are in)'
+                  : 'Set aside for tax: unknown until sales are in'
                 : d.unsure
                   ? 'Set aside for tax: ' + A.books.SUPPLIERS.replace(/^C/, 'c')
                   : st.unknown
                     ? "Set aside for tax: can't tell yet: type your sales tax rate"
-                    : 'Set aside for tax' + whose + ': about ' + money(r2(st.total + inc + lateAmt)),
+                    : 'Set aside for tax' + whose + ': about ' + money(o.left),
             ),
           ),
+          known && !st.unknown ? owedParts(o, true) : '',
           h(
             'ul',
             { class: 'small' },
@@ -1055,6 +1116,7 @@
               (ts.wi || ts.picked ? ts.label : 'your state') +
               (rate == null ? ', no sales tax rate yet' : ', sales tax ' + rate + '%') +
               '. ',
+            rateSaidNow(rate) ? h('b', { class: 'ratesaid' }, 'Saved: ' + rate + '%. ') : '',
             h('a', { href: '#/bizinfo' }, 'Change the state'),
           ),
           // wave 10 (zv331 #1): the full local rate can be typed here any time (the state rate is only a hint);
@@ -1625,15 +1687,22 @@
       x.taxEst = true;
     });
   }
+  // w14 (a02): "Saved: 7.25%" stays on the card a minute, and the set-aside redraws at once (not only on a reload)
+  let rateSaid = null,
+    saRedo = null;
   function saveRate(site, v) {
     const n = +v;
     if (v === '' || !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.25');
     A.setStoreTax(n, site);
     fillAsked(site, n);
     A.save();
-    toast('Saved. Sales tax ' + n + '%.');
+    rateSaid = { site, n: A.storeTax(site), at: Date.now() };
+    toast('Saved: ' + rateSaid.n + '%');
     A.route();
+    if (saRedo) saRedo();
   }
+  const rateSaidNow = rate =>
+    rateSaid && rateSaid.site === S().site && rateSaid.n === rate && Date.now() - rateSaid.at < 60e3;
   // Takes the sales tax out of each day's total at the store's rate (the answer is kept per store: box(site).importTax).
   function taxOut(p, pct) {
     Object.values(p.days).forEach(x => {
@@ -2032,5 +2101,7 @@
     stPeriod,
     stPeriods,
     storeTaxPct,
+    taxOwed,
+    owedParts,
   };
 })();

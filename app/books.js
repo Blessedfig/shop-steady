@@ -1397,6 +1397,8 @@
           stat(
             low ? "Can't tell yet" : money(set),
             (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
+              // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
+              ', income tax only' +
               // the payment line above is for all stores; say so when this is one store's share
               (c.site !== 'all' && A.D.SITES.length > 1 ? ', this store only' : ''),
           ),
@@ -3717,12 +3719,16 @@
                   money(c.profit) +
                   ' · write-offs ' +
                   money(c.deductions + c.cogs) +
-                  ' · income tax to set aside about ' +
-                  money(Math.max(0, planProfit(c).profit) * c.rate) +
-                  ' (estimate, not tax advice; the full set-aside with sales tax is on Money). ',
+                  ' (estimate, not tax advice). ',
             h('a', { href: '#/books' }, 'Open'),
           ),
         );
+        // w14 (a05): the set-aside here is Money's one sum, in the same parts
+        if (!low && A.daySales && A.daySales.taxOwed)
+          A.daySales
+            .taxOwed()
+            .then(o => o.known && !o.st.unknown && c0.append(A.daySales.owedParts(o)))
+            .catch(() => {});
       })
       .catch(() => {
         c0.lastChild.remove();
