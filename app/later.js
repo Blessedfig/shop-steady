@@ -42,6 +42,8 @@
     'hiretrust.js',
     'rightfit-data.js',
     'rightfit.js',
+    'knowme-data.js',
+    'knowme.js',
     'referee-data.js',
     'referee.js',
     'away.js',

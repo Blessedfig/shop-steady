@@ -75,7 +75,7 @@ The app's screens are grouped the way people find them, in five areas (`app/area
 | **People**                   | `shifts.js`, `people.js`, `hr.js`, `hiretrust.js`, `rightfit.js`, `training.js`, `skills.js`, `voice.js`, `meetings.js`, `independence.js`                                                                                   |
 | **Stock**                    | `inventory.js`, `catalog.js`, `orders.js`, `receive.js`, `allin.js`, `keepstock.js`, `reorder.js`, `listorder.js`, `count.js`, `shelf.js`, `trends.js`, `fix.js` + `lib/fixrules.js`, `shopify.js`, `checkout.js`, `scan.js` |
 | **Grow**                     | `social.js`, `events.js`, `rewards.js` (staff side) + `rewards.html`/`rewards-app.js` (customer app), `phone.js`, `custmem.js` ("Who's this?")                                                                               |
-| **Settings and setup**       | `setup.js`, `start.js`, `facts.js`, `space.js`, `bizinfo.js`, `papers.js`, `access.js`, `safety.js`, `records.js`, `mailwatch.js`, `trial.js`                                                                                |
+| **Settings and setup**       | `setup.js`, `start.js`, `facts.js`, `space.js`, `bizinfo.js`, `papers.js`, `access.js`, `safety.js`, `records.js`, `mailwatch.js`, `trial.js`, `knowme.js` (the owner's Big Five, this device only)                          |
 | **Hand-over and learning**   | `takeover.js`, `ramp.js`, `guides.js`, `basics.js`, `learnkit.js`, `knowhow.js`, `why.js`, `backing.js`, `stories.js`, `sitcom.js`, `credits.js`                                                                             |
 
 **Short names, decoded:** `custmem` = customer memory, `allin` = "are my orders all in?", `listorder` = order a

@@ -39,7 +39,7 @@
              'Vendors':['vendors','vendorsetup'], 'Theft and cameras':['security']},
     grow:   {'Customers and community':['whois','customers','phone','custvoice','events','impact'], 'Get the word out':['socialhub','website','social','post'], 'Plans':['decide','ripple','opps'], 'Your space':['space','building'], 'More':[]},
     learn:  {'Lessons':['basics','checkup','stories'], 'Why it works':['why','backing']},
-    settings: {'This store':['easysetup','golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','scanner'], 'About this app':['credits']}
+    settings: {'This store':['easysetup','golive','start','setup','storeway','facts','bizinfo','papers','govpath','modules','logins','access','ownerexit','connectai','safety','scanner'], 'You':['knowme'], 'About this app':['credits']}
   };
   // Screens that live in another area but get a second tile here. Wave 5 (zv292, zv294): owners look in Settings for Store rules.
   const ALSO = {settings:{'This store':['rules']}};

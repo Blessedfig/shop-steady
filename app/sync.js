@@ -238,7 +238,7 @@
     [...SHARED, 'catalog', 'loanready'].forEach(k => { delete S[k]; });
     Object.assign(S, {inv:{}, exp:[], setup:{}, mods:{}}); // the empty shape a brand-new device starts with (shell.js fresh())
     ver = {}; base = {}; saveVer();
-    try { localStorage.removeItem('shop-steady-facts'); Object.keys(localStorage).filter(k => k.startsWith('shop-steady-meeting-draft')).forEach(k => localStorage.removeItem(k)); } catch(e){} // the draft: a talk not saved yet (meetings.js)
+    try { localStorage.removeItem('shop-steady-facts'); Object.keys(localStorage).filter(k => k.startsWith('shop-steady-meeting-draft') || k.startsWith('ss-knowme-')).forEach(k => localStorage.removeItem(k)); } catch(e){} // the draft: a talk not saved yet (meetings.js); knowme: the owner's own answers (knowme.js)
     try { if (IDB.db) (await IDB.db).close(); } catch(e){}
     IDB.db = null;
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });

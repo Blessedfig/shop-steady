@@ -1534,3 +1534,7 @@ button.pcchip{cursor:pointer}
 .fitjob[aria-pressed="true"]{border-color:var(--sky);background:var(--sky-soft);box-shadow:inset 0 0 0 1px var(--sky)}
 .fitrow{display:grid;grid-template-columns:1fr auto;gap:.2rem .6rem;padding:.35rem 0}
 .fitrow .bar,.fitrow .muted{grid-column:1/-1}
+/* Know yourself (knowme.js): five answers, big enough to tap one after another */
+.kmscale{display:grid;gap:.5rem}
+.kmscale .btn[aria-pressed="true"]{background:var(--sky-soft);border-color:var(--sky)}
+#km-q h2:focus{outline:none}

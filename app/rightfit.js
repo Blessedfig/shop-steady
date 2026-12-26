@@ -342,6 +342,16 @@
     const f = cfg(),
       job = jobOf(f.job);
     v.append(pick(f));
+    if (A.knowMe && A.tierHere() === 'owner' && A.knowMe.status() !== 'done')
+      v.append(
+        h(
+          'p',
+          { class: 'small' },
+          'Hiring to work beside you? ',
+          h('a', { href: '#/knowme' }, 'Take 20 quick questions about yourself first'),
+          '.',
+        ),
+      );
     if (!job) return;
     v.append(freedom(f, job), person(job, f), counts(job), tests(f, job), sideBySide(job));
   }
