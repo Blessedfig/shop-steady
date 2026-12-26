@@ -162,6 +162,8 @@ mobile/ios/
 !tests/trends-test.js
 !tests/wantbook-test.js
 !app/okdrafts.js
+!app/firststock.js
+!app/firststock-data.js
 !supabase/functions/claude-nightly/reply.mjs
 !tests/claude-nightly-fn-test.mjs
 !tests/okdrafts-test.mjs
@@ -171,6 +173,7 @@ mobile/ios/
 !tests/phone-line-test.mjs
 !tests/product-fix-fn-test.mjs
 !tests/social-post-test.mjs
+!tests/firststock-test.js
 !tools/art-prompt.js
 !tools/build-facts-sql.js
 !tools/emote-prompt.js

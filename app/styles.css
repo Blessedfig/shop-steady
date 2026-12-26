@@ -1569,3 +1569,13 @@ button.pcchip{cursor:pointer}
 .mtable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.mtable th,.mtable td{padding:.45rem .6rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.mtable th:first-child{text-align:left}
 .cfadd+.msg{margin-top:.7rem}
 .quicksay{font-weight:700;margin:0}.quicksay:empty{display:none}
+
+/* Choosing what to sell (firststock.js) */
+.fs-q{padding:.7rem 0;border-top:1px solid var(--line)}
+.fs-q p{margin:.2rem 0 .4rem}
+.fs-q .chip{margin-left:.5rem}
+.fs-add{align-items:flex-end}
+.fs-add .f{flex:1 1 14rem}
+.fs-compare th[scope=row]{text-align:left;font-weight:600;min-width:11rem}
+.fs-compare td,.fs-compare th{padding:.4rem .6rem}
+.fs-say{background:var(--calm-soft);padding:.6rem .8rem;border-radius:12px;margin:.6rem 0}
