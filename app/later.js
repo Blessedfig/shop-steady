@@ -157,6 +157,7 @@
     'booklookup.js',
     'wantbook.js',
     'fastorder.js',
+    'sellers.js',
     'listen.js',
     'fastscreen.js',
     'usedin.js',

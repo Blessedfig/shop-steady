@@ -1506,6 +1506,10 @@ button.pcchip{cursor:pointer}
 .fastask{margin:0;padding-left:1.2rem;display:grid;gap:.35rem;font-size:1.05rem}
 .fastlive:empty{display:none}
 .fastout summary{cursor:pointer;min-height:44px}
+.sellers{display:grid;gap:.5rem;margin:.5rem 0}
+.seller{border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;display:grid;gap:.4rem}
+.seller.on{border:2px solid var(--pine)}
+.seller.off{border-style:dashed}
 /* Council r123 #9 (zv292): the 🧠 Note and ? buttons sit in the top bar, not over the page. The store tablet has no
    top bar, so there they stay in the corner. */
 .topdock{display:flex;align-items:center;gap:.4rem}

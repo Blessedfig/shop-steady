@@ -92,10 +92,10 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
     ok(await page.getByLabel('Customer name').inputValue() === 'Pat', tag + ': the name they said is filled in');
     // without the customer order screen, a yes goes on the wants list (with it: further down)
     await page.evaluate(() => { window.SSCustomerOrder = null; });
-    await page.getByRole('button', { name: /save the order/ }).click();
+    await page.getByRole('button', { name: /save (the order|it)/ }).click();
     ok(await page.evaluate(() => location.hash === '#/fast' && !((SSApp.state().wants || {}).list || []).length), tag + ': no order without a way to reach them');
     await page.getByLabel('Phone or email').fill('555-0100'); await page.getByLabel('Phone or email').blur(); await page.waitForTimeout(250);
-    await page.getByRole('button', { name: /save the order/ }).click(); await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /save (the order|it)/ }).click(); await page.waitForTimeout(250);
     const s = await page.evaluate(() => ({ w: SSApp.state().wants.list, h: location.hash }));
     ok(s.w.length === 1 && s.w[0].title === 'After God, Vol. 2' && s.w[0].name === 'Pat' && s.h === '#/wantbook' && /Waiting for an OK/.test(await txt()), tag + ': saved on the owner\'s list, waiting for an OK');
     // one button, a long talk, one decision
@@ -115,18 +115,18 @@ const run = (t, x) => FO.answer(t, FO.listReader(INV), Object.assign({ today: DA
     const box = () => page.locator('details', { hasText: 'After God' });
     if (!(await box().evaluate(x => x.open))) await box().locator('summary').click();
     // a used copy needs its condition and their yes to it
-    const used = await box().locator('select option').evaluateAll(o => (o.find(x => /abe|used/i.test(x.value + x.textContent)) || {}).value);
-    ok(!!used, tag + ': used sellers are offered once they say used is fine');
-    await box().locator('select').selectOption(used); await page.waitForTimeout(250);
+    const used = box().locator('.seller', { hasText: '(used)' }).first();
+    ok(await used.isVisible(), tag + ': used sellers are offered once they say used is fine');
+    await used.getByRole('button', { name: 'Use this' }).click(); await page.waitForTimeout(250);
     if (!(await box().evaluate(x => x.open))) await box().locator('summary').click();
-    await box().getByLabel('Our cost with shipping').fill('11'); await box().getByLabel('Our cost with shipping').blur(); await page.waitForTimeout(300);
+    await used.getByLabel(/Our cost with shipping/).fill('11'); await used.getByLabel(/Our cost with shipping/).blur(); await page.waitForTimeout(300);
     t = await txt();
     ok(/Your call/.test(t) && /misses 50%/.test(t) && /best we can do is \$11/.test(t), tag + ': misses the margin: the best we can do, and his call');
-    ok(await page.getByRole('button', { name: /save the order/ }).isDisabled(), tag + ': a used copy waits for their OK');
+    ok(await page.getByRole('button', { name: /save (the order|it)/ }).isDisabled(), tag + ': a used copy waits for their OK');
     if (OUT) await page.screenshot({ path: path.join(OUT, 'listen-' + tag + '.png'), fullPage: true });
     await page.getByRole('button', { name: 'Very good' }).click(); await page.waitForTimeout(250);
     await page.getByLabel('They said this condition is OK').check(); await page.waitForTimeout(250);
-    await page.getByRole('button', { name: /save the order/ }).click(); await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /save (the order|it)/ }).click(); await page.waitForTimeout(200);
     const o = await page.evaluate(() => ({ x: window.__order, w: ((SSApp.state().wants || {}).list || []).length, left: SSApp.state() && JSON.stringify(SSApp.state()).includes('Duluth') }));
     ok(o.x && o.x.n === 'Dana' && o.x.contact === '555-0100' && o.x.norush && o.x.items.length === 1 && o.x.items[0].cond === 'Very good' && o.x.items[0].cost === 11 && !o.w, tag + ': handed to the customer order screen once, filled in');
     ok(!o.left, tag + ': the talk itself is not saved');
