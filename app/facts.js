@@ -190,7 +190,9 @@
   const NO_INCOME = ['AK','FL','NH','NV','SD','TN','TX','WA','WY'];
   function taxState(){
     let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
-    const wi = /^(wi|wis|wisc|wisconsin)$/i.test(s), code = wi ? 'WI' : s.toUpperCase(), label = wi ? 'Wisconsin' : US[code] || s;
+    // Fixw13 (a04): "Texas" typed in full counts as TX, so its no-income-tax flag applies
+    const byName = Object.keys(US).find(k => US[k].toLowerCase() === s.toLowerCase());
+    const wi = /^(wi|wis|wisc|wisconsin)$/i.test(s), code = wi ? 'WI' : byName || s.toUpperCase(), label = wi ? 'Wisconsin' : US[code] || s;
     const noInc = NO_INCOME.includes(code);
     return {code, wi, picked:!!s, label, noIncome:noInc,
       name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : noInc ? 'federal only (' + label + ' has no state income tax)' : 'federal and your state',

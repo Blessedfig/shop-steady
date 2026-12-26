@@ -73,9 +73,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 7. one tax line everywhere ----------
   await page.evaluate(() => { const S = SSApp.state(); S.booksLocal.years[2026].salesTypedBy = { main: { '2026-12': 45000 } };
     S.booksLocal.years[2026].stockTypedBy = { main: { '2026-12': 5000 } }; SSApp.save(true); }); // wave 7: stock bought too
-  const line = async () => { const m = (await txt()).match(/Pay about (\$[\d,]+) by (Jan 15, 2027) \(estimate\)/); return m ? m[1] : null; };
+  const line = async () => { const m = (await txt()).match(/(?:Pay about|Next payment: about) (\$[\d,]+) by (Jan 15, 2027) \(estimate/); return m ? m[1] : null; };
   const due = await page.evaluate(async () => (await SSApp.books.taxDue()).text);
-  ok(/^Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\)(: \$[\d,]+ for this payment and \$[\d,]+ for earlier ones)?$/.test(due), 'the shared line: ' + due);
+  ok(/^(Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\)(: \$[\d,]+ for this payment and \$[\d,]+ for earlier ones)?|Next payment: about \$[\d,]+ by Jan 15, 2027 \(estimate, if the earlier ones were paid\))$/.test(due), 'the shared line: ' + due);
   const want = due.match(/\$[\d,]+/)[0], got = {};
   for (const [k, hs] of [['Tax year', '#/books'], ['Year-end plan', '#/yearend'], ['Tax summary', '#/taxsum'], ['Owner pay', '#/ownerpay']]) { await go(hs); got[k] = await line(); }
   ok(Object.values(got).every(x => x === want), 'Tax year, Year-end plan, Tax summary and Owner pay all say ' + want + ' by Jan 15 (' + JSON.stringify(got) + ')');
@@ -88,7 +88,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!/pay about \$[\d,]+ by Jan 15 \(the last/.test(await txt()) || (await txt()).includes('Pay about ' + want + ' of it by Jan 15'), 'Year-end savings goal uses the same amount');
   await page.evaluate(() => localStorage.setItem('stube-quickstart-hidden', SSApp.state().site)); // a store already running
   await go('#/home'); await page.waitForTimeout(800);
-  ok(new RegExp('Pay about \\' + want + ' by Jan 15').test(await page.locator('.needs').innerText().catch(() => '')), 'Today (owner) shows the Jan 15 line in Needs you');
+  ok(new RegExp('Income tax estimate: (pay|next payment) about \\' + want + ' by Jan 15').test(await page.locator('.needs').innerText().catch(() => '')), 'Today (owner) shows the Jan 15 line in Needs you');
   await go('#/home', 'manager'); await page.waitForTimeout(500);
   ok(!/by Jan 15, 2027 \(estimate\)/.test(await txt()), 'not shown to a manager');
 
@@ -102,7 +102,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     SSApp.save(true); });
   await go('#/cashflow'); await page.waitForTimeout(800);
   t = await page.locator('main').evaluate(x => x.textContent);
-  ok(/Estimated income tax \(estimate\)/.test(t) && /Counts the estimated income tax: Pay about/.test(t), 'the Jan 15 estimated tax is in the forecast');
+  ok(/Estimated income tax \(estimate\)/.test(t) && /Counts the estimated income tax\. (Pay|Next payment:) about/.test(t), 'the Jan 15 estimated tax is in the forecast');
   ok(/City utility/.test(t), 'a Bills-screen account with a due date is a bill here');
   ok(/From last week on the time clock \(8 hours\)/.test(t), 'payroll comes from the time clock when nothing is scheduled');
   const pay = await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(q => q.tier !== 'owner'), r = ((S.pay && S.pay.people) || {})[p.id];

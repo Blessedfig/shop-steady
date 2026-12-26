@@ -455,7 +455,7 @@
           ? h(
               'p',
               { class: 'small' },
-              'Counts the estimated income tax: ' + o.tax.text + '. ',
+              'Counts the estimated income tax. ' + o.tax.text + '. ',
               h('a', { href: '#/ownerpay' }, 'Owner pay'),
             )
           : null,
