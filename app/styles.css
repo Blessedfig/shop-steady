@@ -207,6 +207,7 @@ mark.flag{background:var(--amber-soft);color:var(--ink);border-bottom:2px solid 
 .flab{font-size:.88rem;font-weight:600;color:var(--muted)}
 .checkrow{display:flex;gap:.6rem;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
 .checkrow input{width:1.3rem;height:1.3rem;accent-color:var(--sky);flex:none}
+.leavestep{cursor:default}.leavestep input{cursor:pointer} /* wave 11: only the box ticks a leaving step */
 .about summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:44px;display:list-item;padding-top:.6rem}
 .about[open]>div{margin-top:.5rem}
 .stickybar{position:sticky;bottom:0;z-index:5;background:linear-gradient(transparent,var(--bg) 30%);padding:1rem 0 .5rem;display:flex;gap:.6rem;flex-wrap:wrap}
