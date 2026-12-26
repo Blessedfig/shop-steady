@@ -47,6 +47,9 @@
   function bizDay(iso){ let d = iso; for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !holidays(+d.slice(0,4)).has(d)) return d; d = addDays(d, 1); } return d; }
 
   // ---------- what applies ----------
+  // Wave 11 (zv341 #2): "Anyone on payroll?" is guessed from the team list: people (not owners) with a pay rate
+  const paidStaff = () => { const pp = ((S().pay || {}).people) || {};
+    return (((S().shifts || {}).team || {})[S().site] || []).filter(p => p.tier !== 'owner' && !p.left && +((pp[p.id] || {}).rate != null ? pp[p.id].rate : p.rate) > 0).length; };
   function ctx(){
     const a = ST().a, g = ((S().govpath || {}).a) || {}, st = (S().stays || {})[S().site], units = ((S().upkeep || {})[S().site] || {}).units;
     const pay = (S().payroll || {}).settings || {}, type = (A.site && A.site().type) || '';
@@ -58,7 +61,7 @@
       entity = given || 'sole';
     const month = +(a.llcMonth || 0);
     const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
-      staff:yes('staff', g.hire === 'yes' || pay.anchor ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
+      staff:yes('staff', g.hire === 'yes' || pay.anchor || paidStaff() ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
       llc:entity === 'llc', owner:entity !== 'corp' && entity !== 'ccorp', scorp:entity === 'corp', multi:entity === 'llc' && a.owners === 'more', llcQ:month ? Math.ceil(month / 3) : 0,
       salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given};
     // the state's own day only where read on its site (facts.js); else none until the owner picks it
@@ -319,7 +322,7 @@
       const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'owners' ? 'one' : k === 'salesDay' ? c.salesDay : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
       const ql = k === 'salesDay' ? dayQuestion() : q, gl = guess && cur !== '' && !(k === 'entity' && c.entityGuess) ? (opts.find(o => String(o[0]) === String(cur)) || [])[1] : '';
       const note = k === 'entity' && c.entityGuess ? 'Not answered yet. Until you say, LLC and corporation dates are left out.'
-        : gl ? (k === 'salesDay' ? 'From your state\'s tax site: ' : 'Guessed: ') + gl + '. Confirm it: tap your answer.' : '';
+        : gl ? (k === 'salesDay' ? 'From your state\'s tax site: ' : 'Guessed: ') + (k === 'staff' && cur === 'yes' && paidStaff() ? 'yes, ' + paidStaff() + (paidStaff() === 1 ? ' person' : ' people') + ' with pay rates' : gl) + '. Confirm it: tap your answer.' : '';
       v.append(h('div',{class:'card dtq'}, h('b',null, ql), note ? h('p',{class:'small dtguess'}, note) : null,
         h('div',{class:'seg',role:'group','aria-label':ql}, opts.map(([val, l]) =>
         h('button',{type:'button','aria-pressed':String(!(guess && note) && String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l)))));
