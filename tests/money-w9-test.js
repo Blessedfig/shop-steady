@@ -103,14 +103,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Tax: no estimated payment recorded for 2025/.test(await page.locator('.lr-missing').innerText().catch(() => '')), 'package: the missing list names it, with "I paid it"');
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
-  ok(await line.count() === 1 && /2025 estimated tax: no payment recorded for Apr 15, Jun 16, Sep 15 or Jan 15/.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
-  ok(await line.locator('button:has-text("I paid it")').count() === 1 && await line.locator('a[href="#/books"]').count() === 1, 'the line has "I paid it" and a link to Tax year');
+  // wave 12 (a05, a06): nothing recorded for 2025 at all: "not recorded yet", not missed
+  ok(await line.count() === 1 && /2025 estimated tax: Apr 15, Jun 16, Sep 15 and Jan 15 \(about \$[\d,]+ each\): not recorded yet\. Already paid\?/.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
+  ok(await line.locator('button:has-text("Record it")').count() === 1 && await line.locator('a[href="#/books"]').count() === 1, 'the line has "Record it" and a link to Tax year');
   if (OUT) await line.screenshot({ path: path.join(OUT, 'money-w9-missed.png') });
   // wave 10 (zv333 #2): "I paid it" asks which payment, the day and the amount, and saves an Owner pay record each
-  await line.locator('button:has-text("I paid it")').click(); await page.waitForTimeout(300);
-  ok(await line.locator('select[aria-label="Which payment"]').count() === 1, '"I paid it" asks which payment, nothing hidden yet');
+  await line.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
+  ok(await line.locator('select[aria-label="Which payment"]').count() === 1, '"Record it" asks which payment, nothing hidden yet');
   for (let i = 0; i < 4; i++){ const l2 = page.locator('main .taxmissedpast'); if (!await l2.count()) break;
-    if (!await l2.locator('select[aria-label="Which payment"]').count()) await l2.locator('button:has-text("I paid it")').click();
+    if (!await l2.locator('select[aria-label="Which payment"]').count()) await l2.locator('.ipaid button').first().click();
     await l2.locator('input[aria-label="Day you paid"]').fill('2025-06-01'); await l2.locator('input[aria-label="Amount paid ($)"]').fill('100');
     await l2.locator('button:has-text("Save payment")').click(); await page.waitForTimeout(2000); }
   ok(await page.locator('main .taxmissedpast').count() === 0, 'each payment saved: the line goes away');

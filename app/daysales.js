@@ -143,6 +143,37 @@
       return null;
     }
   };
+  // Wave 12 (a05, a07): one staff pay figure for a month, for Money and Tax year alike. A pay run marked paid is in
+  // Expenses on its payday; the time clock estimates the days no paid run covers. A Payroll expense typed by hand
+  // can't say which days it paid, so it stands for the whole month (no estimate), as before.
+  // {cost, est, estWho, noPay, runs: paid runs in the month, gaps: [[from, to], ...] the estimate is for}
+  function monthPay(from, end, site) {
+    site = site || S().site;
+    const out = { cost: 0, est: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
+      ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date <= end && x.cat === 'Payroll');
+    if (ex.some(x => !/^payroll:/.test(x.src || '')) || !A.laborDetail || site !== S().site) return out;
+    const runs = ((S().payroll || {}).runs || [])
+      .filter(r => r.site === site && r.status === 'paid' && r.start <= end && r.end >= from)
+      .sort((a, b) => (a.start < b.start ? -1 : 1));
+    let d = from;
+    runs.forEach(r => {
+      if (r.start > d) out.gaps.push([d, addDays(r.start, -1) < end ? addDays(r.start, -1) : end]);
+      if (r.end >= d) d = addDays(r.end, 1);
+    });
+    if (d <= end) out.gaps.push([d, end]);
+    out.runs = ex.length;
+    const lds = out.gaps.map(([a, b]) => laborSafe(a, b)).filter(Boolean);
+    lds.forEach(ld => {
+      out.cost = r2(out.cost + ld.cost);
+      out.est = r2(out.est + ld.est);
+      out.estWho = [...new Set(out.estWho.concat(ld.estWho))];
+    });
+    // no pay in any of the days: paid hours or a schedule estimate in one part counts
+    out.noPay = lds.length
+      ? lds[0].noPay.filter(n => lds.every(ld => ld.noPay.includes(n)) && !out.estWho.includes(n))
+      : [];
+    return out;
+  }
   async function thisMonth(back) {
     const t = today(),
       first = t.slice(0, 8) + '01',
@@ -159,8 +190,8 @@
       costs = 0;
     const payExp = ex.some(x => x.cat === 'Payroll'),
       stockExp = r2(ex.filter(x => x.cat === 'Inventory purchases').reduce((a, x) => a + (+x.amt || 0), 0)),
-      ld = payExp || !A.laborDetail ? null : laborSafe(from, end),
-      pay = ld ? r2(ld.cost) : 0;
+      ld = monthPay(from, end, site),
+      pay = ld.cost;
     let sales = r2(sh.net + tn),
       src = sh.days.size && ty.length ? 'both' : sh.days.size ? 'shopify' : ty.length ? 'typed' : null;
     // zv297 #1, zv301 #3 (council r124 A4): with no days typed, a whole month typed on Tax year > Sales by month counts
@@ -212,9 +243,12 @@
       pay,
       payExp,
       // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
-      payEst: ld ? r2(ld.est) : 0,
-      estWho: ld ? ld.estWho : [],
-      noPay: ld ? ld.noPay : [],
+      payEst: ld.est,
+      estWho: ld.estWho,
+      noPay: ld.noPay,
+      // wave 12 (a07): pay runs marked paid are in Expenses; pay is the estimate for the other days
+      payRuns: ld.runs,
+      payGaps: ld.gaps,
       left: r2(sales - spent - pay),
     };
   }
@@ -249,12 +283,21 @@
       ? ', with ' + money(m.stockExp) + ' stock bought, counted the day you paid (Tax year counts it when it sells)'
       : '') +
     (m.pay
-      ? ', plus about ' + money(m.pay) + ' staff pay from the time clock (' + A.payTax(m.pay) + ')'
+      ? ', plus about ' +
+        money(m.pay) +
+        ' staff pay from the time clock (' +
+        A.payTax(m.pay) +
+        ')' +
+        (m.payRuns ? ', an estimate for the days no paid pay run covers (' + runGaps(m.payGaps) + ')' : '')
       : m.payExp
         ? '; pay is in Expenses'
         : '') +
     '.' +
     (payNote(m) ? ' ' + payNote(m) : '');
+  // "Dec 1 to 5 and Dec 20 to 26"
+  const short = d => new Date(d + 'T12:00:00').toLocaleString('en-US', { month: 'short', day: 'numeric' });
+  const runGaps = g =>
+    names((g || []).map(([a, b]) => (a === b ? short(a) : short(a) + ' to ' + short(b).replace(/^\w+ /, ''))));
   // wave 8 (zv322 #2, zv315 #2): the same note as the weekly summary when pay is a schedule estimate or missing
   const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
   const payNote = m =>
@@ -276,7 +319,9 @@
     (m.grid ? money(m.grid) + ' stock bought typed on Tax year + ' : '') +
     (m.costs ? money(m.costs) + ' bills typed on Tax year + ' : '') +
     money(m.pay) +
-    ' staff pay (' +
+    ' staff pay' +
+    (m.payRuns ? ' estimated for days outside paid pay runs' : '') +
+    ' (' +
     A.payTax(m.pay) +
     ')';
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
@@ -285,45 +330,11 @@
     const c = h('div', { class: 'card thismonth' });
     v.append(c);
     fillMonth(c);
-    if (isOwner() && A.books && A.books.missedPast) {
-      const x = h('div');
-      c.after(x);
-      missedLine(x);
-    }
-  }
-  // wave 9 (zv328 #3, council r126 B): last year's estimated tax with no payment recorded was only on Tax year with
-  // that year picked. One line here, with "I paid it" and the way to Tax year.
-  function missedLine(x) {
-    A.books
-      .missedPast()
-      .then(d => {
-        if (!d || !x.isConnected) return x.remove();
-        x.replaceWith(
-          h(
-            'p',
-            { class: 'msg warn taxmissedpast' },
-            h('b', null, d.y + ' estimated tax: '),
-            'no payment recorded for ' +
-              names(d.days).replace(/ and ([^,]+)$/, ' or $1') +
-              (d.each > 0 ? ' (about ' + whole(d.each) + ' each)' : '') +
-              '. ',
-            A.books.iPaidIt(d.missed),
-            ' ',
-            h(
-              'a',
-              {
-                href: '#/books',
-                onclick: () => {
-                  S().booksYear = d.y;
-                  A.save(true);
-                },
-              },
-              'See ' + d.y + ' on Tax year',
-            ),
-          ),
-        );
-      })
-      .catch(() => x.remove());
+    // Wave 12 (a05): the same estimated tax block as Owner pay and Tax summary, each year on its own line
+    if (isOwner() && A.books && A.books.taxHeadFor)
+      c.after(
+        h('div', { class: 'card taxblock' }, h('h2', null, 'Estimated income tax'), A.books.taxHeadFor(null, 'money')),
+      );
   }
   function fillMonth(c) {
     const first = today().slice(0, 8) + '01',
@@ -347,6 +358,7 @@
               if (monthBack === b) return;
               monthBack = b;
               fillMonth(c);
+              if (A.monthSpend) A.monthSpend(b);
             },
           },
           t,
@@ -772,10 +784,9 @@
                 ? (d.gapSay || '') +
                     'about ' +
                     money(inc) +
+                    ' for the year' +
                     (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
-                    ', next payment due ' +
-                    A.fmtDate(d.date) +
-                    '. '
+                    '. Next payment: see Estimated income tax below. '
                 : d.unsure
                   ? [
                       // wave 10 (zv331 #2, zv335 #5; council r127 E): exactly what is missing, and a figure labelled rough
@@ -1754,6 +1765,8 @@
     shopOn,
     shopDays,
     thisMonth,
+    monthPay,
+    monthBack: () => monthBack,
     yearCard,
     parse,
     salesTaxHeld,

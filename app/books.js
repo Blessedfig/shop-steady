@@ -949,9 +949,18 @@
         daySites = new Set(daysCount.map(x => x.site));
       const draws = spent.filter(x => x.cat === 'Owner draw or personal').reduce((a, x) => a + +x.amt, 0);
       const other = spent.reduce((a, x) => a + +x.amt, 0) - invBuy - draws;
+      // Wave 12 (a05): staff pay from the time clock, the same figure as Money (A.daySales.monthPay), so a month
+      // with clock-ins and no pay in Expenses still counts its pay (and employer taxes)
+      const last = A.addDays(k.slice(0, 7) + '-28', 4).slice(0, 8) + '01',
+        tday = isoDay(new Date()),
+        end = A.addDays(last, -1) < tday ? A.addDays(last, -1) : tday,
+        pay =
+          k + '-01' <= tday && A.daySales && A.daySales.monthPay
+            ? A.daySales.monthPay(k + '-01', end, site === 'all' ? S().site : site).cost
+            : 0;
       // wave 9 (zv328 #2): rent, payroll and other bills typed for the month (years before the app). Each counts only
-      // when nothing of its kind is logged that month, so a bill is never counted twice.
-      const costs = monthCosts(Y, k, site, spent);
+      // when nothing of its kind is logged that month (payroll: and no pay from the time clock), so nothing counts twice.
+      const costs = monthCosts(Y, k, site, spent, pay > 0);
       const loanPaid = LN.pays
         .filter(p => p.paid_on.startsWith(k) && (LN.loans.find(l => l.id === p.loan_id) || {}).kind !== 'owner')
         .reduce((a, p) => a + +p.amount, 0);
@@ -982,6 +991,7 @@
         invBuy,
         other,
         costs,
+        pay,
         draws,
       };
     });
@@ -1080,6 +1090,11 @@
         months.reduce((a, m) => a + m.costs[key].counts, 0),
       ),
     );
+    // pay from the time clock: wages on line 26, the employer taxes on it on line 23
+    const clockPay = months.reduce((a, m) => a + m.pay, 0),
+      clockWages = Math.round((clockPay / (1 + A.PAYROLL_TAX)) * 100) / 100;
+    add('26', clockWages);
+    add('23', Math.round((clockPay - clockWages) * 100) / 100);
     const loanInt = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).int, 0),
       loanPrin = loans.filter(x => x.ded).reduce((a, x) => a + x.year(y).prin, 0);
     const capitalIn = loans.filter(x => x.l.started.startsWith(ys)).reduce((a, x) => a + +x.l.amount, 0);
@@ -1102,6 +1117,7 @@
       months,
       salesTotal,
       salesTaxTyped,
+      clockPay,
       taxEst,
       taxUnknown,
       stockTyped,
@@ -1686,15 +1702,25 @@
           ownTax = (typedBy(c.Y, 'taxTypedBy')[typeSite] || {})[m.k],
           hasTyped = own != null && !m.days;
         const typedCosts = COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0),
-          net = m.sales == null ? null : m.sales - m.invBuy - m.stockExtra - m.other - typedCosts - m.loanPaid;
+          net = m.sales == null ? null : m.sales - m.invBuy - m.stockExtra - m.other - typedCosts - m.pay - m.loanPaid;
         // wave 9 (zv328 #2): rent, payroll and other bills typed by the month; a blank one says "not entered"
         const costBox = ([key, label]) => {
           const x = m.costs[key],
-            mineC = (typedBy(c.Y, key)[typeSite] || {})[m.k];
+            mineC = (typedBy(c.Y, key)[typeSite] || {})[m.k],
+            clock = key === 'payTypedBy' && m.pay > 0;
           return h(
             'td',
             null,
-            box2(key, label + ' for', mineC, x.logged ? '' : 'not entered'),
+            box2(key, label + ' for', mineC, x.logged || clock ? '' : 'not entered'),
+            // wave 12 (a05): the same pay from the time clock as Money, so the month's pay is never left out
+            clock
+              ? h(
+                  'div',
+                  { class: 'small muted' },
+                  h('a', { href: '#/timesheets' }, 'Time clock: about ' + money(m.pay)),
+                  mineC != null ? ', so the box is not counted' : '',
+                )
+              : null,
             x.logged
               ? h(
                   'div',
@@ -2348,7 +2374,7 @@
     const avg = f => done.reduce((a, m) => a + f(m), 0) / done.length;
     const sales = avg(m => m.sales || 0),
       stock = avg(m => m.invBuy),
-      other = avg(m => m.other),
+      other = avg(m => m.other + m.pay),
       draws = avg(m => m.draws),
       debt = avg(m => m.loanPaid);
     const margin = c.shopCovered ? (c.shopCovered - c.shopCogs) / c.shopCovered : null,
@@ -3848,8 +3874,12 @@
       due = quarters.filter(x => x.past && !x.before),
       // wave 9 (council r126 B): the owner may have paid outside the app ("I paid it" on the line)
       gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid) : [],
+      // Wave 12 (a05, a06): no payment recorded for the year at all: the earlier ones are "not recorded yet", not
+      // missed, and the amount is this payment's own share. Once one is recorded, the others unpaid are missed.
+      none = !recs.length && !paid,
+      notRec = opened && none ? gone : [],
       // with no opening day, ask for it rather than say payments were missed
-      missed = opened ? gone : [],
+      missed = opened && !none ? gone : [],
       askOpen = opened ? [] : gone,
       // zv308 F8: a payment well under its quarter's share says so
       short = amount > 0 ? due.filter(x => x.paid && x.paid < x.suggest - 1) : [],
@@ -3857,14 +3887,19 @@
       // figure as Year-end's "Still to pay"), split into this payment's own share and what earlier ones still lack
       thisQ = quarters[n.q - 1],
       qAmt = amount > 0 ? Math.min(amount, Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
-      earlier = amount > 0 ? amount - qAmt : 0,
+      earlier = amount > 0 && !notRec.length ? amount - qAmt : 0,
+      shown = notRec.length ? qAmt : amount,
       gapSay = gapMonths.length
         ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
         : '';
     return Object.assign({}, n, {
       set,
       paid,
-      amount,
+      amount: shown,
+      // the year so far less what is recorded paid, even when nothing is recorded (the lender package)
+      total: amount,
+      none,
+      notRec,
       noSales,
       unsure,
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
@@ -3885,7 +3920,7 @@
           : amount > 0
             ? gapSay +
               'Pay about ' +
-              usd(amount) +
+              usd(shown) +
               ' by ' +
               when +
               ' (estimate)' +
@@ -3901,15 +3936,17 @@
       ? SUPPLIERS + ' for ' + c.y + '.'
       : d.amount == null
         ? 'Add your ' + c.y + ' sales to see the tax for ' + c.y + '.'
-        : d.amount > 0
-          ? 'For ' +
-            c.y +
-            ': about ' +
-            usd(d.amount) +
-            ' more than the estimates paid (estimate). Your ' +
-            c.y +
-            ' tax return settles it.'
-          : 'For ' + c.y + ': what is paid covers it so far (estimate).';
+        : d.notRec.length
+          ? 'For ' + c.y + ': no estimated payment recorded yet.'
+          : d.amount > 0
+            ? 'For ' +
+              c.y +
+              ': about ' +
+              usd(d.amount) +
+              ' more than the estimates paid (estimate). Your ' +
+              c.y +
+              ' tax return settles it.'
+            : 'For ' + c.y + ': what is paid covers it so far (estimate).';
     return d;
   }
   // Wave 10 (zv333 #2, council r127 C): "I paid it" asks which payment, the day and the amount, and saves it as an
@@ -3928,9 +3965,9 @@
       return !(r.y === x.y && r.q === 'Q' + x.q) && near(r.date, x.date) && !(own && near(r.date, own.date));
     });
   }
-  function iPaidIt(list) {
+  function iPaidIt(list, label) {
     const box = h('span', { class: 'ipaid' });
-    const btn = h('button', { class: 'btn sm ghost', type: 'button', onclick: () => form() }, 'I paid it');
+    const btn = h('button', { class: 'btn sm ghost', type: 'button', onclick: () => form() }, label || 'I paid it');
     function form() {
       const ts = A.taxState ? A.taxState() : {},
         pick = h(
@@ -3998,8 +4035,9 @@
             const v = Math.round(+amt.value * 100) / 100;
             if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
             if (!(v > 0)) return toast('Type the amount you paid.');
-            estRecs().push({ id: uid(), y: x().y, q: 'Q' + x().q, to: to.value, date: day.value, amt: v });
-            done('Saved on Owner pay: ' + usd(v) + ' for Q' + x().q + ' ' + x().y + '.');
+            const r = { id: uid(), y: x().y, q: 'Q' + x().q, to: to.value, date: day.value, amt: v };
+            estRecs().push(r);
+            done(estSaid(r));
           },
         },
         'Save payment',
@@ -4023,14 +4061,56 @@
     box.append(btn);
     return box;
   }
+  // Wave 12 (a02): the toast says what was saved, not where. "Saved: $2,478 estimated tax, Q2 2025 (IRS)"
+  function estSaid(r) {
+    const ts = A.taxState ? A.taxState() : {};
+    return (
+      'Saved: ' +
+      usd(+r.amt) +
+      ' estimated tax, ' +
+      r.q +
+      ' ' +
+      r.y +
+      ' (' +
+      (r.to === 'fed' ? 'IRS' : ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state') +
+      ')'
+    );
+  }
   // The last year's (or the year picked on Tax year, when earlier) payments with no payment recorded: {y, missed,
-  // each, owed} or null. Money home shows it in one line; the lender package lists it as tax possibly owed.
+  // each, owed, none} or null. none: nothing recorded for that year at all ("not recorded yet", not missed). The
+  // shared tax block shows it in one line; the lender package lists it as tax possibly owed.
   async function missedPast(y) {
     const now = new Date().getFullYear();
     y = y || (S().booksYear && +S().booksYear < now ? +S().booksYear : now - 1);
-    const d = pastYearDue(await compute(y, 'all'));
-    if (!d.missed || !d.missed.length) return null;
-    return { y, missed: d.missed, each: d.missed[0].suggest, owed: d.amount, days: d.missed.map(dayOf) };
+    const d = pastYearDue(await compute(y, 'all')),
+      l = d.notRec && d.notRec.length ? d.notRec : d.missed;
+    if (!l || !l.length) return null;
+    return { y, missed: l, none: !!d.notRec.length, each: l[0].suggest, owed: d.total, days: l.map(dayOf) };
+  }
+  // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
+  // summary, Tax year), so every screen tells the same story for each year.
+  function pastLine(d) {
+    const days = d.days.join(', ').replace(/, ([^,]+)$/, d.none ? ' and $1' : ' or $1'),
+      each = d.each > 0 ? ' (about ' + usd(d.each) + ' each)' : '';
+    return h(
+      'p',
+      { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
+      h('b', null, d.y + ' estimated tax: '),
+      d.none ? days + each + ': not recorded yet. Already paid? ' : 'no payment recorded for ' + days + each + '. ',
+      iPaidIt(d.missed, d.none ? 'Record it' : null),
+      ' ',
+      h(
+        'a',
+        {
+          href: '#/books',
+          onclick: () => {
+            S().booksYear = d.y;
+            A.save(true);
+          },
+        },
+        'See ' + d.y + ' on Tax year',
+      ),
+    );
   }
   // The next payment, worked out from all stores (tax is the owner's, not one store's).
   async function taxDue() {
@@ -4098,6 +4178,19 @@
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
       d.askOpen && d.askOpen.length ? openAsk(d) : null,
+      d.notRec && d.notRec.length
+        ? h(
+            'span',
+            { class: 'small taxnotrec', style: 'display:block' },
+            d.notRec
+              .map(dayOf)
+              .join(', ')
+              .replace(/, ([^,]+)$/, ' and $1') +
+              (d.notRec[0].suggest > 0 ? ' (about ' + usd(d.notRec[0].suggest) + ' each)' : '') +
+              ': not recorded yet. Already paid? ',
+            iPaidIt(d.notRec, 'Record it'),
+          )
+        : null,
       d.missed && d.missed.length
         ? h(
             'span',
@@ -4130,7 +4223,7 @@
   // The headline for a screen that already has a year's numbers (c, may be null): the same figure, all stores.
   function taxHeadFor(c, here) {
     const n = nextTaxDate(isoDay(new Date()));
-    if (c && c.y === n.y && c.site === 'all') return taxHead(taxDueFor(c, n), here);
+    if (c && c.y === n.y && c.site === 'all') return withPast(taxHead(taxDueFor(c, n), here), n);
     // Wave 8 (zv320 #4): an earlier year picked: that year's payments, not this year's bill
     if (c && c.y < n.y) {
       const box = h('div', { class: 'taxdue-box' });
@@ -4139,16 +4232,22 @@
         .catch(() => box.remove());
       return box;
     }
-    const box = h('div', { class: 'taxdue-box' });
+    const box = h('span');
     // On a failure, still show the date (zv287: the line went away).
     taxDue()
-      .then(d => box.replaceChildren(taxHead(d, here)))
+      .then(d => box.replaceWith(taxHead(d, here)))
       .catch(() =>
-        box.replaceChildren(
-          h('p', { class: 'taxdue' }, h('b', null, 'Next estimated tax is due ' + A.fmtDate(n.date))),
-        ),
+        box.replaceWith(h('p', { class: 'taxdue' }, h('b', null, 'Next estimated tax is due ' + A.fmtDate(n.date)))),
       );
-    return box;
+    return withPast(box, n);
+  }
+  // This year's line, then last year's when a payment for it is not recorded (one block, the same on every screen).
+  function withPast(line, n) {
+    const past = h('span');
+    missedPast(n.y - 1)
+      .then(d => (d ? past.replaceWith(pastLine(d)) : past.remove()))
+      .catch(() => past.remove());
+    return h('div', { class: 'taxdue-box' }, line, past);
   }
 
   // Today, owner only: the next estimated tax payment. Shown whenever money is still owed, and in the 3 weeks or so
@@ -4210,6 +4309,7 @@
     gridCosts,
     missedPast,
     iPaidIt,
+    estSaid,
     nextTaxDate,
     taxDueFor,
     taxDue,

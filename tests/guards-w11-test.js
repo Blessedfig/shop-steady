@@ -117,10 +117,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 8. estimated tax from partial data ----------
   await page.evaluate(() => { const S = SSApp.state(); S.exp = []; const sal = {}, st = {}; for (let m = 1; m <= 12; m++) { const k = '2026-' + String(m).padStart(2, '0'); sal[k] = 9000; if (m >= 9) st[k] = 4500; }
     S.booksLocal = { years: { 2026: { salesTypedBy: { [S.site]: sal }, stockTypedBy: { [S.site]: st } } }, assets: [], inv: [] }; if (S.payroll) S.payroll.est = []; SSApp.save(true); });
-  const due = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { text: d.text, amount: d.amount, q4: d.quarters[3].suggest }; });
+  const due = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { text: d.text, amount: d.amount, q4: d.quarters[3].suggest, notRec: d.notRec.length }; });
   ok(/^Rough: no stock bought is logged for Jan to Aug, so this is too high\./.test(due.text), '8. the headline names the months with no stock bought: ' + due.text);
-  const parts = (due.text.match(/: \$([\d,]+) for this payment and \$([\d,]+) for earlier ones/) || []).slice(1).map(x => +x.replace(/,/g, ''));
-  ok(parts.length === 2 && parts[0] === due.q4 && parts[0] + parts[1] === due.amount, '8. the Jan 15 figure is split: this payment = the Q4 row ($' + due.q4 + '), and the parts add up');
+  // wave 12 (a05): nothing recorded for the year: the figure is this payment's own share, the earlier ones "not recorded yet"
+  ok(due.amount === due.q4 && !/earlier ones/.test(due.text) && due.notRec === 3, '8. the Jan 15 figure is this payment = the Q4 row ($' + due.q4 + '); 3 earlier ones not recorded yet');
   await go('#/books', 2500);
   ok(/Rough: no stock bought is logged for Jan to Aug/.test(await page.locator('main .taxdue').first().innerText()), '8. Tax year shows it at the top');
 

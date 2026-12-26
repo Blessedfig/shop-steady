@@ -60,19 +60,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. estimated tax spread over the payments due after opening ----------
   const q = await page.evaluate(async () => { const B = SSApp.books, c = await B.compute(2025, 'all'), d = B.taxDueFor(c, B.taxDates(2025)[3]);
-    return { set: Math.round(d.set), q: d.quarters.map(x => [x.q, x.before, x.suggest]), amount: d.amount, missed: d.missed.map(x => x.q) }; });
+    return { set: Math.round(d.set), q: d.quarters.map(x => [x.q, x.before, x.suggest]), total: d.total, missed: d.notRec.map(x => x.q) }; });
   const sum = q.q.reduce((a, x) => a + x[2], 0);
   ok(q.q[0][1] && q.q[0][2] === 0 && q.q.slice(1).every(x => !x[1] && x[2] > 0) && Math.abs(sum - q.set) <= 2, 'Q1 not due; Q2 to Q4 each a third, adding up to the year (' + JSON.stringify(q) + ')');
-  ok(q.missed.join() === '2,3,4' && q.amount === q.set, 'missed: Q2 to Q4; still owed: the whole year');
+  ok(q.missed.join() === '2,3,4' && q.total === q.set, 'not recorded yet: Q2 to Q4; the year so far: the whole year');
 
   // ---------- 2. "I paid it" ----------
   // a Q4 2025 payment made Jan 15 2026 but saved under 2026
   await page.evaluate(() => { SSApp.state().payroll.est = [{ id: 'w10e', y: 2026, q: 'Q4', to: 'fed', date: '2026-01-15', amt: 700 }]; SSApp.save(true); });
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
-  ok(await line.count() === 1 && /Jun 16, Sep 15 or Jan 15/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments missed from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
-  await line.locator('button:has-text("I paid it")').click(); await page.waitForTimeout(300);
-  ok(await line.locator('select[aria-label="Which payment"] option').count() === 3 && await page.locator('main .taxmissedpast').count() === 1, '"I paid it" asks which of the three; none hidden');
+  ok(await line.count() === 1 && /Jun 16, Sep 15 and Jan 15 \(about \$[\d,]+ each\): not recorded yet/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments not recorded from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
+  await line.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
+  ok(await line.locator('select[aria-label="Which payment"] option').count() === 3 && await page.locator('main .taxmissedpast').count() === 1, '"Record it" asks which of the three; none hidden');
   await line.locator('select[aria-label="Which payment"]').selectOption({ label: 'Q4 2025, due Jan 15' });
   await page.waitForTimeout(200);
   const found = await line.innerText();

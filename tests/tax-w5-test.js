@@ -70,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/books', 1800);
   let t = await txt();
   ok(t.includes('Pay about ' + want + ' by Jan 15, 2027'), 'Tax year shows the same amount at the top');
-  ok(/No payment is recorded for Apr 15, Jun 15 or Sep 15\./.test(t), 'missed Apr, Jun and Sep payments are named in one line');
+  ok(/Apr 15, Jun 15 and Sep 15 \(about \$[\d,]+ each\): not recorded yet\. Already paid\?/.test(t), 'Apr, Jun and Sep payments with nothing recorded are named in one line, "not recorded yet"');
   ok(/Set aside for tax[^\n]*this store only/.test(t), 'the one-store set-aside says it is this store only');
   if (OUT) await page.locator('main .taxdue').first().screenshot({ path: path.join(OUT, 'w5-taxhead.png') });
   await go('#/yearend', 1800);
@@ -78,7 +78,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const pays = [...t.matchAll(/Pay about (\$[\d,]+)/g)].map(x => x[1]);
   ok(pays.length >= 1 && pays.every(x => x === want), 'Year-end plan: every "Pay about" is ' + want + ' (' + pays.join(', ') + ')');
   const still = (t.match(/(\$[\d,]+)\s*Still to pay/) || [])[1];
-  ok(still === want, 'Year-end "Still to pay" is the same ' + want + ' (' + still + ')');
+  // wave 12: with nothing recorded, "Pay about" is this payment; "Still to pay for the year" is the whole year so far
+  ok(still === '$' + due.total.toLocaleString('en-US'), 'Year-end "Still to pay for the year" is the year so far $' + due.total + ' (' + still + ')');
   ok(new RegExp('a week into a separate tax savings account gets you to \\' + want + ' by Jan 15, 2027').test(t) && !/by Apr 15/.test(t.split('Savings goal')[1].split('\n')[0]), 'the savings goal aims at Jan 15, not Apr 15');
   ok(/this plan adds up all your stores/.test(t), 'it says the plan adds up all stores');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'w5-yearend.png') });

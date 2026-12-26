@@ -1734,16 +1734,17 @@
       ef.addEventListener('submit', e => {
         e.preventDefault();
         const d = new FormData(ef);
-        p.est.push({
+        const r = {
           id: uid(),
           y,
           q: String(d.get('q')),
           to: String(d.get('to')),
           date: String(d.get('d')),
           amt: r2(+d.get('a')),
-        });
+        };
+        p.est.push(r);
         A.save();
-        toast('Recorded');
+        toast(A.books && A.books.estSaid ? A.books.estSaid(r) : 'Recorded');
         A.route();
       });
       box.append(ef);

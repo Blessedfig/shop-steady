@@ -41,8 +41,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await setYear(2026, "Y.salesTypedBy = { [site]: Object.fromEntries(" + JSON.stringify(MONTHS) + ".map(m => ['2026-' + m, 30000])) }; Y.stockTypedBy = { [site]: Object.fromEntries(" + JSON.stringify(MONTHS) + ".map(m => ['2026-' + m, 18000])) }; delete Y.taxTypedBy;");
 
   // ---------- 1. opening day ----------
-  let d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { amount: d.amount, missed: d.missed.map(x => x.q), ask: d.askOpen.length }; });
-  ok(d.amount > 0 && d.missed.join() === '1,2,3' && !d.ask, 'an older store (the sample) still names Apr, Jun and Sep as missed (' + JSON.stringify(d) + ')');
+  let d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { amount: d.amount, missed: d.notRec.map(x => x.q), ask: d.askOpen.length }; });
+  ok(d.amount > 0 && d.missed.join() === '1,2,3' && !d.ask, 'an older store (the sample) still names Apr, Jun and Sep, as not recorded yet (' + JSON.stringify(d) + ')');
   await page.evaluate(() => { const S = SSApp.state(); S.tax = Object.assign({}, S.tax, { opened: '2026-12-22' }); SSApp.save(true); });
   d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { amount: d.amount, missed: d.missed.length, ask: d.askOpen.length }; });
   ok(d.missed === 0 && d.ask === 0, 'opened Dec 22: no payment before it is named as missed (' + JSON.stringify(d) + ')');
@@ -62,8 +62,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (OUT) await page.locator('main .taxdue').first().screenshot({ path: path.join(OUT, 'tax-w8-askopen.png') });
   await page.locator('.taxopen input[type=date]').fill('2026-03-02');
   await page.locator('.taxopen button').click(); await page.waitForTimeout(1500);
-  d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { missed: d.missed.map(x => x.q).join(), opened: SSApp.state().tax.opened }; });
-  ok(d.opened === '2026-03-02' && d.missed === '1,2,3', 'opened Mar 2: Apr, Jun and Sep payments really are missed and are named (' + JSON.stringify(d) + ')');
+  d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { missed: d.notRec.map(x => x.q).join(), opened: SSApp.state().tax.opened }; });
+  ok(d.opened === '2026-03-02' && d.missed === '1,2,3', 'opened Mar 2: Apr, Jun and Sep payments really were due and are named (' + JSON.stringify(d) + ')');
   await page.evaluate(async () => { await SSApp.facts.set('business.year_started', null); const S = SSApp.state(); S.tax.opened = '2026-12-22'; SSApp.save(true); });
 
   // ---------- 2. the year in the heading; an earlier year shows its own payments ----------

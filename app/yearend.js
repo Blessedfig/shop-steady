@@ -706,7 +706,11 @@
             // wave 7 (zv308 F1): no bill while the supplier costs are missing
             stat(due && due.unsure ? "Can't tell yet" : usd(setAside), 'Set aside for tax (estimate)', 'warnc'),
             stat(usd(paid), 'Already paid or withheld'),
-            stat(due && due.unsure ? "Can't tell yet" : usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'),
+            stat(
+              due && due.unsure ? "Can't tell yet" : usd(owe),
+              'Still to pay for the year, about',
+              owe > 0 ? 'warnc' : 'good',
+            ),
             stat(cents(marg), 'Tax saved per $1 written off'),
           ),
           tbl(

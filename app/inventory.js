@@ -232,14 +232,21 @@
     views:{expenses:{t:'Expenses', ic:'🧾', render:expenses}}});
   // Owner money card on Home (Steady Shift's "owner money view" pattern, much smaller)
   // zv278/zv272: the Money headline counts this store, so this list does too (it said "all stores" and added up to more).
-  A.ownerHooks.push(v => {
-    const ym = isoDay(new Date()).slice(0,7), all = S().exp.filter(x => String(x.date).startsWith(ym)), ex = all.filter(x => x.site === S().site);
+  // Wave 12 (a07): it follows Money's This month / Last month switch (A.monthSpend(back) redraws it).
+  function spendFill(c, back){
+    const t = isoDay(new Date()), first = t.slice(0,8)+'01', ym = (back ? A.addDays(first, -1) : first).slice(0,7),
+      mo = new Date(ym+'-15T12:00:00').toLocaleString('en-US', {month:'long'});
+    const all = S().exp.filter(x => String(x.date).startsWith(ym)), ex = all.filter(x => x.site === S().site);
     const byCat = {}; ex.forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + (+x.amt || 0));
     const tot = ex.reduce((t, x) => t + (+x.amt || 0), 0), totAll = all.reduce((t, x) => t + (+x.amt || 0), 0);
-    v.append(h('div',{class:'card'}, h('h2',null,'This month’s spending, '+A.site().name),
-      Object.keys(byCat).length ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([c,a]) => h('li',null,c+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store this month yet.'),
+    c.replaceChildren(h('h2',null,(back ? mo+' spending, ' : 'This month’s spending, ')+A.site().name),
+      Object.keys(byCat).length ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([k,a]) => h('li',null,k+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store '+(back ? 'in '+mo : 'this month')+' yet.'),
       Object.keys(byCat).length ? h('p',null, h('b',null,'Total: '+money(tot))) : null,
-      Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : null));
+      Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : null);
+  }
+  A.monthSpend = back => document.querySelectorAll('main .monthspend').forEach(c => spendFill(c, back));
+  A.ownerHooks.push(v => {
+    const c = h('div',{class:'card monthspend'}); spendFill(c, !!(A.daySales && A.daySales.monthBack && A.daySales.monthBack())); v.append(c);
   });
   window.SSInventory = {isbnOk, reorder, owed};
 })();
