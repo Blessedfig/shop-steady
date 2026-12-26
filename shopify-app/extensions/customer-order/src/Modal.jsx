@@ -40,6 +40,9 @@ function Modal() {
   const lookRef = useRef(null);
   const seq = useRef(0);
   const [added, setAdded] = useState(false);
+  // Speed (Christian, Dec 26: "takes forever to load"): while staff are still typing, fetch the Shopify sign-in and wake
+  // our server, so the first lookup doesn't also pay for those. Nothing shows; a failure here is ignored.
+  useEffect(() => { call(token, { action: 'plan' }).catch(() => {}); }, []);
   useEffect(() => {
     const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data){ setIsbn(String(d.data)); if (!textRef.current) lookRef.current(String(d.data), ''); } });
     return () => { if (typeof off === 'function') off(); };
