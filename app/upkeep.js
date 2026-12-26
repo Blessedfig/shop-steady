@@ -233,8 +233,9 @@
         // council r123 B17: the closer sees how to do it, what to see and hear, and what to do if it fails
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
           act && o.t.how ? howBox(o.t) : null,
-          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
-            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+          // Wave 12 (a10): a safety check above this person's level: Left for the owner is the main button
+          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
+            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
 

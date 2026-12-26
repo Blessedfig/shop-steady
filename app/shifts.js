@@ -1051,25 +1051,27 @@
   // Wave 3 (zv271, council r121 #13): Store mode went on with no manager or owner holding a PIN, so nobody could open
   // the locked screens. A manager or the owner turning it on sets their own PIN first. Resolves true when it can go on;
   // otherwise it shows the PIN step after el, and then() runs once the PIN is saved.
-  async function mgrPinStep(el, then){
-    if (!isMgr()) return true; await ensure();
+  // lvl (wave 12): the login's own level, for the store tablet's pad where nobody is tapped in yet. A manager never
+  // sets the owner's PIN here.
+  async function mgrPinStep(el, then, lvl){
+    if (!lvl && !isMgr()) return true; await ensure(); lvl = lvl || (S().tier === 'manager' ? 'manager' : 'owner');
     const ids = await pinIds();
     if (!ids){ toast('Could not check who has a PIN. Try again when the device is online.'); return false; }
     if (team().some(p => !p.left && MGR.includes(p.tier) && ids.includes(p.id))) return true;
     document.querySelectorAll('.mgrpin').forEach(x => x.remove());
-    const mgrs = team().filter(p => !p.left && MGR.includes(p.tier) && canPin(p)), me = mePerson();
-    const mine = (me && mgrs.includes(me) && me) || mgrs.find(p => p.tier === (A.myRole || S().tier)) || mgrs[0];
+    const mgrs = team().filter(p => !p.left && MGR.includes(p.tier) && canPin(p) && (lvl === 'owner' || p.tier === 'manager')), me = mePerson();
+    const mine = (me && mgrs.includes(me) && me) || mgrs.find(p => p.tier === lvl) || mgrs[0];
     const pick = mgrs.length > 1 ? h('select',{name:'who'}, mgrs.map(p => h('option',{value:p.id,selected:p === mine}, p.n.replace(' (sample)','')+' ('+A.tierName(p.tier)+')'))) : null;
     const nm = mgrs.length ? null : h('input',{type:'text',name:'n',maxlength:'40',required:true,value:A.myName || ''});
     const inp = h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true});
     const f = h('form',{class:'card soft mgrpin'}, h('h2',null,'First, set your own PIN'),
       h('p',null,'On the store tablet, Money, Team and Setup open only with a manager\'s or the owner\'s PIN. Nobody has one yet, so nobody could open them. Set yours now, then this goes on.'),
-      pick ? h('label',{class:'f'},'Which one is you?', pick) : nm ? h('label',{class:'f'},'Your name (you are added to Team as '+A.tierName(S().tier === 'manager' ? 'manager' : 'owner')+')', nm) : h('p',{class:'small'},'For '+mine.n.replace(' (sample)','')+' ('+A.tierName(mine.tier)+')'),
+      pick ? h('label',{class:'f'},'Which one is you?', pick) : nm ? h('label',{class:'f'},'Your name (you are added to Team as '+A.tierName(lvl)+')', nm) : h('p',{class:'small'},'For '+mine.n.replace(' (sample)','')+' ('+A.tierName(mine.tier)+')'),
       h('label',{class:'f'},'Your PIN (4 to 6 digits)', inp),
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Save my PIN and go on'), h('button',{class:'btn quiet',type:'button',onclick:() => f.remove()},'Cancel')));
     f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       let r;
-      if (nm) r = await A.teamAdd({n:nm.value, tier:S().tier === 'manager' ? 'manager' : 'owner', pin:inp.value.trim()});
+      if (nm) r = await A.teamAdd({n:nm.value, tier:lvl, pin:inp.value.trim()});
       else { const p = pick ? mgrs.find(x => x.id === pick.value) : mine; r = await setPin(p, inp.value.trim()); if (r === 'taken') r = 'That PIN is in use. Pick another one.'; if (r === 'ok') A.save(); }
       btn.disabled = false;
       if (r !== 'ok'){ inp.value = ''; inp.focus(); return toast(r); }
@@ -1479,6 +1481,12 @@
       h('button',{class:'btn ghost sm',type:'button',onclick:() => { try { localStorage.setItem(OWNSAID, 'done'); } catch(e){} card.remove(); }},'Got it'));
     return card;
   }
+  // Wave 12 (a10, a11): the login this tablet is signed in with is a manager's or the owner's (not "View as"), so with
+  // no manager PIN yet it may set its own PIN on the pad (mgrPinStep). A Front desk login never gets this.
+  const loginLvl = () => { const t = onServer() ? A.loginRole : S().ownTier || S().tier; return MGR.includes(t) ? t : null; };
+  const loginMgr = () => !!loginLvl();
+  const ownPinBtn = () => h('button',{class:'btn sm ownpinbtn',type:'button',onclick:async e => { const at = e.currentTarget;
+    if (await mgrPinStep(at, () => A.route(), loginLvl())) A.route(); }},'Owner or manager: set your PIN');
   // once: the Front desk "Clock in or out" tile on a tablet. Same PIN pad, but the device does not stay in store mode.
   function kiosk(v, once){
     // Dec 10 check run: opening Store mode used to turn this device into the store tablet at once, so an owner who
@@ -1531,8 +1539,11 @@
           const rank = p => shift(p) ? 0 : 1;
           const ppl = active().filter(p => !ids || ids.includes(p.id)).sort((a, b) => rank(a) - rank(b) || a.n.localeCompare(b.n));
           // No PIN for anyone yet: say so, and send the owner or a manager to set them (no quiet fallback to one login).
-          if (!ppl.length){ tiles.replaceWith(h('div',{class:'msg warn nopins',role:'alert'}, h('b',null,'PINs are not set up yet.'),
-            ' Nobody can tap in here until each person has a PIN. Owner or manager: set them on the Team screen, on your own phone or right here. ', h('a',{class:'btn sm',href:'#/team'},'Set PINs on Team'))); return; }
+          // Wave 12 (a10, a11): Team here waits for a manager's PIN, so that link went round in a circle. The signed-in
+          // owner or manager sets their own PIN right here; anyone else is told to ask them.
+          if (!ppl.length){ const box = h('div',{class:'msg warn nopins',role:'alert'}, h('b',null,'PINs are not set up yet.'),
+            ' Nobody can tap in here until each person has a PIN. ', loginMgr() ? ownPinBtn() : 'Ask the owner to set them on the Team screen, on their own phone.');
+            tiles.replaceWith(box); return; }
           tiles.append(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
             h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
             (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
@@ -1562,11 +1573,13 @@
         if (A.sb && !A.demo) exits.append(h('button',{class:'linkbtn small',type:'button',onclick:async ()=>{
           if (!confirm('Sign this device out and leave store mode? The store\'s records come off this device. Getting back in needs the email sign-in.')) return;
           if (await A.signOutHere()) leave(); }},'Sign out and leave store mode'));
+        // some: someone (Front desk) has a PIN, so the "not set up yet" box with its own button isn't shown
+        const noMgrPin = some => { exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
+          if (some && loginMgr()) exits.prepend(ownPinBtn()); };
         if (onServer()) pinIds().then(ids => { // null: can't tell, so no way out without a PIN
-          if (ids && !team().some(p => MGR.includes(p.tier) && ids.includes(p.id)))
-            exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
+          if (ids && !team().some(p => MGR.includes(p.tier) && ids.includes(p.id))) noMgrPin(team().some(p => !p.left && ids.includes(p.id)));
         }).catch(() => {});
-        else if (!team().some(p => MGR.includes(p.tier) && p.pinHash)) exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
+        else if (!team().some(p => MGR.includes(p.tier) && p.pinHash)) noMgrPin(team().some(p => !p.left && p.pinHash));
         return;
       }
       if (!sharedDevice()) setTimeout(() => { if (/^#\/(kiosk|clock)/.test(location.hash)) A.route(); }, 121000); // back to the PIN pad (shell.js locks a shared device)
@@ -1589,7 +1602,9 @@
                    b.disabled = true; b.textContent = 'Clocking in…'; const err = clockIn(p, 'tablet');
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:'Clocked in. Saving…'}; toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
-          h('button',{class:'btn quiet',type:'button',onclick:()=>{ S().kioskWho = null; A.save(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},'Done')),
+          // Wave 12 (a11): on the store tablet Done locks, the same as Lock / switch person, and says so
+          h('button',{class:'btn quiet kioskdone',type:'button',onclick:()=>{ if (!once && kioskOn()){ A.lockNow(); window.scrollTo(0, 0); return toast('Locked. The next person taps their name.'); }
+            S().kioskWho = null; A.save(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},'Done')),
         // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
         // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
         // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the tablet and did not know how it locks.
