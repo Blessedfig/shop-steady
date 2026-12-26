@@ -72,7 +72,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await tile('Alex').tap(); await page.waitForTimeout(200);
   ok(/Alex: your PIN/.test(await page.locator('main .pinout').innerText()) && await tile('Alex').getAttribute('aria-pressed') === 'true', 'tapping a name asks for that person\'s PIN');
   await pad('2222');
-  ok(!(await who()) && /not Alex's/.test(await lastToast()), 'another person\'s PIN for Alex is turned down');
+  ok(!(await who()) && /did not match/.test(await lastToast()), 'another person\'s PIN for Alex is turned down, without saying it is someone\'s (wave 11, like the server)');
   await pad('0000');
   ok(!(await who()) && /did not match/.test(await lastToast()), 'a wrong PIN is turned down');
   await pad('1111');
