@@ -146,7 +146,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 8. no PINs yet ----------
   const saved = await page.evaluate(() => { const S = SSApp.state(), t = S.shifts.team[S.site], was = t.map(p => p.pinHash); t.forEach(p => { delete p.pinHash; }); SSApp.save(true); return was; });
   await go('#/kiosk', 1000);
-  ok(await page.locator('main .nopins').count() === 1 && await page.locator('main .nopins a[href="#/team"]').count() === 1 && !(await page.locator('main .whotile').count()), 'no PINs yet: it says so, with a link to set them on Team');
+  // wave 12 (a10, a11): Team waits for a manager PIN here, so the way on is "set your PIN" for the owner's login (no Team link)
+  ok(await page.locator('main .nopins').count() === 1 && (await page.locator('main .nopins .ownpinbtn').count() === 1 || /Ask the owner/.test(await page.locator('main .nopins').innerText())) && !(await page.locator('main .whotile').count()), 'no PINs yet: it says so, with the way to set one');
   await page.evaluate(was => { const S = SSApp.state(); S.shifts.team[S.site].forEach((p, i) => { if (was[i]) p.pinHash = was[i]; }); localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.save(true); }, saved);
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
