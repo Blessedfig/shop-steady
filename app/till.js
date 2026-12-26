@@ -1452,6 +1452,7 @@
         crFilled = false, // refunds box filled from Need a decision? (wave 5)
         warned = false,
         dupWarned = -1,
+        zeroWarned = false,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
       const outCard = h(
         'div',
@@ -1654,6 +1655,18 @@
               if (b0) b0.focus();
               return toast(
                 'Nothing typed in the count yet: every bill and coin box is empty. Type how many of each (0 if none), then tap Finish my drawer.',
+              );
+            }
+            // Anchor 2 (a11): a $0.00 count with a float in the drawer is almost always boxes that got emptied
+            if (tot < 0.005 && st.float > 0 && !zeroWarned) {
+              zeroWarned = true;
+              offWarned = tot;
+              const b0 = outCard.querySelector('form input[name]');
+              if (b0) b0.focus();
+              return toast(
+                'Total is $0.00, but the drawer starts with ' +
+                  money(st.float) +
+                  '. Check each box has your count. Really empty? Tap Finish my drawer again.',
               );
             }
             const over = Math.abs(tot - want) > Math.max(st.allow, 0.004);

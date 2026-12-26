@@ -1872,10 +1872,31 @@
           'Payroll',
           'Other bills',
           'Loan payments',
-          'Cash left',
+          ask ? 'Cash left, all stores' : 'Cash left',
         ],
         rows,
       ),
+      // Anchor 2 (a05): Money shows one store, so its "Left" differs by the other stores' spending
+      ask
+        ? h(
+            'p',
+            { class: 'small muted leftscope' },
+            'Cash left adds up all stores. Money shows one store. ',
+            h(
+              'button',
+              {
+                class: 'linkbtn small',
+                type: 'button',
+                onclick: () => {
+                  S().booksSite = typeSite;
+                  A.save(true);
+                  A.route();
+                },
+              },
+              'Show ' + A.setupOf(typeSite).name + ' only',
+            ),
+          )
+        : null,
       h(
         'p',
         { class: 'small muted' },
