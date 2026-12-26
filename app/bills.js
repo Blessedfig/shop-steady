@@ -667,10 +667,13 @@
         a.from = 'you';
         syncForecast();
         A.save();
-        A.route();
+        // Anchor 2 (a01): no redraw here. A redraw after each box moved the cursor, so the next box typed went into the
+        // one before. "Save details" redraws the card.
       });
       return h('label', { class: 'f' }, label, i);
     };
+    // a supplier on terms sends invoices: no minimum, limit or monthly plan (a01)
+    const terms = a.kind === 'vendor' || a.kind === 'credit';
     const ap = h(
       'select',
       { 'aria-label': 'AutoPay' },
@@ -731,7 +734,7 @@
       : null;
     const bits = [
       a.balance != null ? ['Balance', whole(a.balance)] : null,
-      a.min ? ['Due now', whole(a.min)] : null,
+      a.min ? [terms ? 'Invoice' : 'Due now', whole(a.min)] : null,
       a.limit ? ['Limit', whole(a.limit)] : null,
     ].filter(Boolean);
     const el = h(
@@ -845,7 +848,7 @@
                 : null,
             )
           : null,
-        payPanel(a),
+        terms ? null : payPanel(a),
         h(
           'details',
           null,
@@ -868,12 +871,13 @@
                 k.addEventListener('change', () => {
                   a.kind = k.value;
                   A.save();
+                  A.route(); // the boxes below change with the kind
                 });
                 return k;
               })(),
             ),
-            field('balance', 'Balance ($)'),
-            field('min', 'Due now: minimum or invoice ($)'),
+            field('balance', terms ? 'Total you owe them ($)' : 'Balance ($)'),
+            field('min', terms ? 'Invoice amount ($)' : 'Due now: minimum or invoice ($)'),
             field('due', 'Due date', 'date'),
             h(
               'label',
@@ -897,13 +901,26 @@
               })(),
             ),
             h('label', { class: 'f' }, 'AutoPay', ap),
-            field('limit', 'Credit limit ($)'),
+            terms ? null : field('limit', 'Credit limit ($)'),
             field('login', 'Official sign-in or pay page (https://…)', 'url'),
             field('phone', 'Phone', 'tel'),
             h(
               'p',
               { class: 'small muted' },
               'No passwords here, ever. Your browser or a password manager keeps those.',
+            ),
+            h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: () => {
+                  A.save();
+                  toast('Saved. Each box also saves when you leave it.');
+                  A.route();
+                },
+              },
+              'Save details',
             ),
             h(
               'button',

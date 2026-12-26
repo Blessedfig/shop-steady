@@ -1,6 +1,6 @@
 // Run: node tests/sales-w9-test.js [screenshot folder]
 // Wave 9 sales and drawer (Dec 24 playtests zv323, zv324, zv325, zv327, zv330; council r126 C), demo app on Dec 24:
-//   1. Today's sales: changing Day keeps typed numbers with the day they were typed for; going back brings them back
+//   1. Today's sales: changing Day keeps typed numbers with the day they were typed for (an empty day gets a copy); going back brings them back
 //   2. Tips: the total says "no tips", cash and card say "with tips", nothing else says it again
 //   3. "Part not taxed": the sales tax estimate (and so Money's set-aside and Tax year) leave it out
 //   4. A late drawer count asks for that day's cash sales and the starting cash, so over or short shows
@@ -39,8 +39,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.fill('main input[name=total]', '480'); await page.fill('main input[name=cash]', '170');
   await page.fill('main input[name=d]', '2026-12-22'); await page.waitForTimeout(700);
   let t = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' '));
-  ok(/Not saved yet: your numbers stay with/.test(t), '1. changing Day says the numbers stay with the first day (' + t.slice(0, 90) + ')');
-  ok((await val('total')) === '' && (await val('cash')) === '' && /2026-12-22$/.test(await page.evaluate(() => location.hash)), '1. Dec 22 opens empty: nothing moved to the other day');
+  // anchor 2 (a04): an empty day takes a copy of the typed numbers (fixing the Day); the first day keeps its own
+  ok(/Your numbers came along to Dec 22/.test(t), '1. changing Day to an empty day says the numbers came along (' + t.slice(0, 90) + ')');
+  ok((await val('total')) === '480' && (await val('cash')) === '170' && /2026-12-22$/.test(await page.evaluate(() => location.hash)), '1. Dec 22 (empty) opens with a copy, not saved');
   ok(!Object.keys(await days()).length, '1. nothing saved by itself');
   await page.fill('main input[name=total]', '300');
   await page.fill('main input[name=d]', '2026-12-23'); await page.waitForTimeout(700);

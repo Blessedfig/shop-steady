@@ -387,8 +387,10 @@
         ),
       ),
     );
+    // Anchor 2 (a05): with more than one store, say which (Tax year can show all stores together)
+    const one = A.D.SITES.length > 1 ? ', ' + A.site().name + ' only' : '';
     c.replaceChildren(
-      h('h2', null, monthBack ? name : name + ' so far'),
+      h('h2', null, (monthBack ? name : name + ' so far') + one),
       pick,
       h('p', { class: 'small muted' }, 'Adding it up…'),
     );
@@ -1038,7 +1040,7 @@
     ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books". No sales tax on them.'],
   ];
   // Wave 9 (zv323 #2, council r126 C): numbers typed but not saved yet, kept per store and day (this device, until the
-  // page reloads). Changing Day never wipes them or moves them to the other day; going back brings them back.
+  // page reloads). Changing Day never wipes them; going back brings them back. An empty day takes a copy (see Day).
   const drafts = {};
   // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
   const KEEP = ['returned', 'netIn'];
@@ -1169,6 +1171,10 @@
             return toast('Not saved. Clear Refunds, then Save.');
           if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
           box(S().site).days[day] = x;
+          // saved on the day they were moved to: the copy left on the first day goes too, if nobody changed it
+          const dn = drafts[S().site + '|' + day],
+            od = dn && dn.from && drafts[dn.from];
+          if (od && FIELDS.every(([k]) => (od[k] || '') === (dn[k] || ''))) delete drafts[dn.from];
           delete drafts[S().site + '|' + day];
           A.save();
           // zv313 #4: card and cash from the register have tips in them; the total doesn't. Wave 8 (zv321): cash and
@@ -1225,9 +1231,16 @@
           value: d,
           max: today(),
           onchange: ev => {
-            if (drafts[dk])
+            // Anchor 2 (a04): fixing the Day after typing showed empty boxes. A day with nothing on it yet takes the
+            // typed numbers along (still not saved); a day already typed or saved keeps its own.
+            const nd = ev.target.value,
+              nk = S().site + '|' + nd;
+            if (drafts[dk] && nd && !daysOf(S().site)[nd] && !drafts[nk]) {
+              drafts[nk] = Object.assign({}, drafts[dk], { from: dk });
+              toast('Your numbers came along to ' + A.fmtDate(nd) + '. Not saved yet: check them, then tap Save.');
+            } else if (drafts[dk])
               toast('Not saved yet: your numbers stay with ' + A.fmtDate(d) + '. Go back to that day to save them.');
-            location.hash = '#/sales/' + ev.target.value;
+            location.hash = '#/sales/' + nd;
           },
         }),
       ),

@@ -46,8 +46,9 @@
   // lo/hi: the schedule days to count (Money's "so far" counts shifts up to today only).
   const shiftMin = s => { const t = x => { const [a, b] = String(x || '0:0').split(':').map(Number); return a*60 + (b || 0); };
     let d = t(s.end) - t(s.start); if (d <= 0) d += 1440; return d; };
+  // Anchor 2 (a04): the empty answer has every list, clockWho too (Money threw on a store with no clock-ins yet)
   function labor(wk, lo, hi){
-    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, est:0, estHours:0, estWho:[], noPay:[], noPayP:[]};
+    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     let cost = 0, min = 0; const unknown = [];
     Object.entries(byWho).forEach(([n, m]) => { const p = team.find(x => sh.keyOf(x) === n), rate = p && pay[p.id] ? +pay[p.id].rate || 0 : 0;
