@@ -92,7 +92,12 @@
       onerror:e => { if (!/faces\//.test(e.target.src)) e.target.src = 'art/faces/'+who+'.webp'; }});
   }
   // toast(msg) or toast(msg, {who, mood}). A face shows only when the caller names a cast member (no unexplained character, Dec 9).
-  function toast(msg, o){ const text = plain(msg);
+  // Wave 11 (zv344 #8): offline, signed in, a plain "Saved" says where it is saved
+  const offSaved = t => { const a = window.SSApp; if (navigator.onLine !== false || !a || a.demo || !a.sb) return t;
+    if (!/^Saved\b/.test(t) || /on this device|kept here/.test(t)) return t;
+    const up = 'It goes up when you\'re online.', m = /^Saved([.!]|$)\s*/.exec(t);
+    return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
+  function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
     const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
@@ -726,7 +731,7 @@
     const bar = $('netbar'); if (!bar) return;
     const sy = window.SSApp && window.SSApp.sync, off = navigator.onLine === false, failing = !!(sy && sy.failing && sy.failing());
     if (!off && !failing){ bar.hidden = true; return; }
-    const w = sy && sy.waiting ? sy.waiting() : 0, stuck = !off && w > 0;
+    const w = sy && sy.changes ? sy.changes() : sy && sy.waiting ? sy.waiting() : 0, stuck = !off && w > 0;
     bar.hidden = !(off || stuck);
     if (bar.hidden) return;
     bar.textContent = (off ? 'You\'re offline. Keep working: everything is saved on this device' : 'Can\'t reach the server right now. Your work is saved on this device')

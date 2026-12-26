@@ -185,9 +185,40 @@
         need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'},'Proof complete')),
         h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'),
+          h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'),
           h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:()=>{
             const i = ex.indexOf(x); if (i < 0) return; ex.splice(i, 1); A.save(); A.route();
-            A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); }},'Remove'))); };
+            A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); }},'Remove')),
+        logOf(x)); };
+    // Wave 11 (zv344 #3): fix a slip after saving. The receipt stays with the row; each change keeps the old and new values.
+    const FIELDS = [['amt','amount'],['date','date'],['cat','category'],['payee','paid to'],['note','note']];
+    const shown = (k, v) => k === 'amt' ? money(v) : k === 'date' ? A.fmtDate(v) : (v || '(blank)');
+    const logOf = x => (x.log || []).length ? h('details',{class:'small'}, h('summary',null,'Changed '+x.log.length+(x.log.length === 1 ? ' time' : ' times')),
+      h('ul',null, x.log.map(l => h('li',null, (A.storeTime ? A.storeTime(l.at) : A.fmtTime(l.at))+' · '+(l.by || 'someone')+': '
+        +Object.keys(l.now).map(k => ((FIELDS.find(f => f[0] === k) || [k, k])[1])+' '+shown(k, l.was[k])+' → '+shown(k, l.now[k])).join(', '))))) : null;
+    function editExp(x, btn){
+      const row = btn.closest('.item'), old = row.querySelector('form.expedit');
+      if (old){ old.remove(); btn.setAttribute('aria-expanded','false'); return; }
+      btn.setAttribute('aria-expanded','true');
+      const cats = A.expCats().includes(x.cat) ? A.expCats() : A.expCats().concat(x.cat);
+      const f = h('form',{class:'grid expedit'},
+        h('label',{class:'f'},'Amount ($)', h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true,value:String(+x.amt || '')})),
+        h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',required:true,value:x.date || ''})),
+        h('label',{class:'f'},'Category', h('select',{name:'cat'}, cats.map(c => h('option',{selected:c === x.cat},c)))),
+        h('label',{class:'f'},'Paid to', h('input',{type:'text',name:'payee',maxlength:'80',value:x.payee || ''})),
+        h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120',value:x.note || ''})),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save changes'), h('button',{class:'btn ghost sm',type:'button',onclick:() => { f.remove(); btn.setAttribute('aria-expanded','false'); }},'Cancel')));
+      f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), now = {}, was = {};
+        const next = {amt:+d.get('amt'), date:String(d.get('date') || ''), cat:String(d.get('cat') || x.cat), payee:String(d.get('payee') || '').trim(), note:String(d.get('note') || '')};
+        if (!(next.amt > 0)) return toast('Type the amount (more than $0).');
+        if (!next.date) return toast('Pick the date.');
+        FIELDS.forEach(([k]) => { if (String(next[k]) !== String(x[k] == null ? '' : x[k])){ was[k] = x[k] == null ? '' : x[k]; now[k] = next[k]; } });
+        if (!Object.keys(now).length){ f.remove(); return toast('Nothing changed.'); }
+        Object.assign(x, now);
+        (x.log = x.log || []).unshift({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was, now}); x.log.splice(20);
+        A.save(); toast('Saved. Changed: '+Object.keys(now).map(k => FIELDS.find(q => q[0] === k)[1]).join(', ')+'.'); A.route(); });
+      row.append(f); f.amt.focus();
+    }
     v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }

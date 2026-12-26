@@ -179,7 +179,14 @@
     if (r.op === 'restore') return 'now '+many(a, k)+(r.amt_after ? ' ('+A.money(r.amt_after)+')' : '');
     if (b == null) return a ? many(a, k)+' added' : '';
     return a < b ? many(b - a, k)+' removed'+$ : a > b ? many(a - b, k)+' added'+$ : $ ? 'amounts changed by '+$.slice(2) : ''; };
-  const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training'}[k] || k);
+  const AREA = k => ({shifts:'Schedule and clock', pay:'Pay', payroll:'Payroll', exp:'Expenses', inv:'Inventory', people:'Customers', notes:'Notes', hr:'People files', custmem:'Customer memory', setup:'Setup', mods:'Modules', tax:'Tax records', safe:'Safe', till:'Till', receiving:'Receiving', handbook:'Handbook', training:'Training',
+    // Wave 11 (zv344 #5): every shared area has a plain name in the Undo list
+    voice:'Team posts', scans:'Scan counts', writeoffs:'Write-offs', trips:'Trips', costs:'Costs', staffnotes:'Staff notes', decisions:'Decisions', requests:'Requests', events:'Events',
+    opps:'Opportunities', wants:'Wanted books', social:'Social posts', quests:'Quests', cal:'Calendar', ramp:'First days plans', handmoney:'Handover money', handoff:'Shift handoff',
+    skills:'Skill levels', cashflow:'Cash flow', arrivals:'Arrivals', keep:'Keep in stock', listorders:'Customer lists and reorders', knowhow:'Know-how', guideReports:'Guide reports',
+    trends:'What will sell', compare:'Compare', checkup:'Checkup', duties:'Owner duties', upkeep:'Upkeep', stays:'Rentals', aimport:'AI chat imports', bookmix:'Book mix', usedin:'Used books in',
+    oneoff:'One-off items', intake:'Book intake', staysafe:'Staying safe', changeline:'Changing what you sell', posguide:'Register guide', household:'Household money',
+    bizplan:'Business plan', building:'Your building', loanready:'Loan ready', register:'Register', posdesk:'Register desk', posopen:'Register opening'}[k] || k);
   // Wave 7 (zv314 #2, #7): plain words for the owner; the file name and SQL link are for a tech helper.
   const safekeepMissing = (card, title) => card.replaceChildren(h('h2',null,title),
     h('p',null,'Not on yet. It turns on with one setup step that your tech helper (or you, under Finish setup) can do.'),
@@ -193,7 +200,12 @@
   // ---- backups: when the last good one was ----
   // Wave 7 (zv314 #1): the owner reads one plain line and a Download button. Tool names, secrets and file paths
   // sit folded under "For your tech helper".
-  const dlBtn = () => A.downloadAll ? h('button',{class:'btn sm',type:'button',onclick:async e => { const b = e.currentTarget, was = b.textContent; b.disabled = true; const r = await A.downloadAll(t => (b.textContent = t)); b.disabled = false; b.textContent = was; toast(r.text); }},'Download a copy now') : null;
+  // Wave 11 (zv344 #1): the pop-up says "Try that part again", so the button is here too (Today, Sign-in safety)
+  const dlBtn = () => { if (!A.downloadAll) return null;
+    const box = h('span',{class:'row'});
+    const go = again => async e => { const b = e.currentTarget, was = b.textContent; b.disabled = true; const r = await A.downloadAll(t => (b.textContent = t), again); b.disabled = false; b.textContent = was; toast(r.text);
+      box.replaceChildren(box.firstChild); if (!r.ok && !r.noServer) box.append(h('button',{class:'btn ghost sm',type:'button',onclick:go(true)},'Try that part again')); };
+    box.append(h('button',{class:'btn sm',type:'button',onclick:go(false)},'Download a copy now')); return box; };
   const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For your tech helper'), ...kids);
   function backupCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Backups'), h('p',{class:'muted'},'Checking…'));
@@ -221,6 +233,13 @@
   // Wave 10 (zv335 #1, council r127 B): an owner put back an empty copy with no look first and lost every expense.
   // Each copy says what it holds; "See it" shows the copy and what is there now; the confirm says Now and After, and
   // warns in one line when the copy has far fewer records. What is there now is kept as its own copy (restore_doc).
+  // Wave 11 (zv344 #2): a database with the older safekeep.sql keeps copies but can't show one (doc_peek). Then the copies
+  // are listed without See it / Put this back, and the safety list says "not yet", instead of buttons that do nothing.
+  const notSetUp = e => /could not find the function|schema cache|does not exist|PGRST202|42883/i.test(String((e && e.message) || e)+' '+((e && e.code) || ''));
+  let peekP = null;
+  const peekOk = sb => peekP || (peekP = sb.rpc('doc_peek', {p_key:'exp', p_id:null}).then(r => !(r.error && notSetUp(r.error)), () => true));
+  const sendTech = () => h('div',{class:'small'}, h('p',null,'Looking at a copy and putting it back need one more setup step. Send this to your tech helper.'),
+    techFold(h('p',{class:'small'},'Run the newest supabase/safekeep.sql (part of go-live-everything.sql). It adds doc_peek.'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor')));
   function undoCard(sb){
     const card = h('div',{class:'card undowipe'}, h('h2',null,'Undo a wipe'));
     const pick = h('select',{'aria-label':'Area to look at'}, h('option',{value:''},'Choose an area…'));
@@ -228,8 +247,10 @@
     card.append(h('p',null,'If a schedule, list or record area was wiped or messed up, put back an earlier copy. What is there now is saved as its own copy first, so this can be undone.'), pick, list);
     const keys = sb.rpc('doc_history_keys').then(({data, error}) => {
       if (error) return safekeepMissing(card, 'Undo a wipe');
-      if (!(data || []).length) return list.replaceChildren(h('p',{class:'small muted'},'No earlier copies yet. They build up as people save.'));
-      data.forEach(r => pick.append(h('option',{value:r.key}, AREA(r.key)+' ('+r.copies+' copies)')));
+      // Wave 11 (zv344 #5): the app's own bookkeeping (screen counts, timings, guide ticks) is not offered to put back
+      const rows = (data || []).filter(r => !(A.SYSTEM_AREAS || []).includes(r.key)).sort((a, b) => AREA(a.key).localeCompare(AREA(b.key)));
+      if (!rows.length) return list.replaceChildren(h('p',{class:'small muted'},'No earlier copies yet. They build up as people save.'));
+      rows.forEach(r => pick.append(h('option',{value:r.key}, AREA(r.key)+' ('+r.copies+(r.copies === 1 ? ' copy)' : ' copies)'))));
     });
     const peek = async (k, id) => { const r = await sb.rpc('doc_peek', {p_key:k, p_id:id == null ? null : id}); if (r.error) throw r.error; return tally(r.data); };
     const side = (title, t, k) => h('div',{class:'peekside'}, h('b',null, title+': '+holds(t, k)),
@@ -238,7 +259,7 @@
       box.replaceChildren(h('p',{class:'small muted'},'Opening…'));
       try { const [was, now] = await Promise.all([peek(k, c.id), peek(k, null)]);
         box.replaceChildren(side('This copy', was, k), side('Now', now, k)); }
-      catch(e){ box.replaceChildren(h('p',{class:'small muted'},'Can\'t show it yet: one more setup step (supabase/safekeep.sql) turns this on.')); }
+      catch(e){ box.replaceChildren(notSetUp(e) ? sendTech() : h('p',{class:'msg err small'},'Could not open this copy: '+A.plain(e.message || String(e)))); }
     }
     async function putBack(k, c, box){
       let was = null, now = null; try { [was, now] = await Promise.all([peek(k, c.id), peek(k, null)]); } catch(e){}
@@ -248,9 +269,11 @@
         +'Put '+AREA(k)+' back to the copy from '+stamp(c.replaced_at)+'?\n'
         +(was && now ? 'Now: '+holds(now, k)+'. After: '+holds(was, k)+'.\n' : '')
         +'What is there now is saved as its own copy first, so you can undo this.';
-      if (!confirm(q)) return;
-      const r = await sb.rpc('restore_doc', {p_id:c.id});
-      if (r.error) return toast('Could not put it back: '+r.error.message);
+      if (!confirm(q)) return toast('Nothing was put back.');
+      let r; try { r = await sb.rpc('restore_doc', {p_id:c.id}); } catch(e){ r = {error:e}; }
+      if (r.error && /owner-only/.test(r.error.message || '')) r.error = {message:'Only the owner can put a copy back, signed in with the two-step code if it is on.'};
+      if (r.error){ box.append(h('p',{class:'msg err',role:'alert'},'Not put back. '+AREA(k)+' is as it was. '+A.plain(r.error.message || String(r.error))));
+        return toast('Could not put it back: '+A.plain(r.error.message || String(r.error))); }
       toast(AREA(k)+' is back to the copy from '+stamp(c.replaced_at)+'. What was there is kept as "before a put-back".');
       if (A.sync) A.sync.pull().catch(() => {});
       show(k);
@@ -258,7 +281,7 @@
     const close = (a, b) => Math.abs(new Date(a) - new Date(b)) < 1500;
     async function show(k, at){
       list.replaceChildren(); if (!k) return;
-      const {data, error} = await sb.rpc('doc_copies', {p_key:k});
+      const [{data, error}, can] = await Promise.all([sb.rpc('doc_copies', {p_key:k}), peekOk(sb)]);
       if (error) return list.replaceChildren(h('p',{class:'msg err'}, A.plain ? A.plain(error.message) : error.message));
       let open = null;
       list.replaceChildren(...(data || []).slice(0, 40).map(c => {
@@ -268,10 +291,11 @@
           h('b',null, 'As of '+stamp(c.replaced_at)),
           h('span',{class:'small muted'}, ' '+(has ? (c.records ? holds({n:c.records, has:+c.amt !== 0, amt:+c.amt || 0}, k) : 'empty') : Math.max(1, Math.round(c.size / 1024))+' KB')
             +label+' · saved by '+plainWho(c.saved_by || '?')+', replaced by '+plainWho(c.replaced_by || '?')),
-          h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => seeIt(k, c, box)},'See it'),
-            h('button',{class:'btn ghost sm',type:'button',onclick:() => putBack(k, c, box)},'Put this back')), box);
-        if (at && !open && close(c.replaced_at, at)){ open = row; seeIt(k, c, box); }
+          can ? h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => seeIt(k, c, box)},'See it'),
+            h('button',{class:'btn ghost sm',type:'button',onclick:() => putBack(k, c, box)},'Put this back')) : null, box);
+        if (can && at && !open && close(c.replaced_at, at)){ open = row; seeIt(k, c, box); }
         return row; }));
+      if (!can) list.prepend(sendTech());
       if (open) open.scrollIntoView({block:'start'});
     }
     pick.addEventListener('change', () => show(pick.value));
@@ -329,7 +353,7 @@
 
   function statusCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'What\'s protected in your database'), h('p',{class:'muted'},'Checking…'));
-    sb.rpc('security_status').then(({data, error}) => {
+    Promise.all([sb.rpc('security_status'), peekOk(sb)]).then(([{data, error}, can]) => {
       if (error){ card.replaceChildren(h('h2',null,'What\'s protected in your database'),
         A.whyCard('Not checked yet', 'This list appears after supabase/secure.sql has run in Supabase.', [['Open the SQL Editor', A.SUPA.sql()]], {inline:true})); return; }
       const rows = [
@@ -337,7 +361,7 @@
         [data.private_hr, 'Pay, HR, payroll, safe and money records only reach managers and the owner', ''],
         [data.payroll_owner, 'Payroll is owner only', ''],
         [data.pins_server, 'Store-tablet PINs are checked by the server, with lockout after wrong tries', ''],
-        [data.history, 'Earlier copies of every shared area are kept (the last 15, plus one a day for 14 days), so you can undo a wipe', ''],
+        [data.history && can, 'Earlier copies of every shared area are kept (the last 15, plus one a day for 14 days), so you can undo a wipe', data.history && !can ? 'Copies are kept, but putting one back needs one more setup step. Send this to your tech helper.' : ''],
         [data.guard, 'Staff can\'t wipe out shared areas or change finished clock times', ''],
         [data.ask_limit && data.ai_limit, 'Daily limits on AI help, per person', ''],
         [data.staff_private, 'Front desk logins don\'t see item costs, expenses or other people\'s hours', ''],

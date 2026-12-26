@@ -11,6 +11,10 @@
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
   const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
+  // Wave 11 (zv344 #5, #7): the app's own bookkeeping (screen counts, timings, guide ticks). They still sync, but are not
+  // offered in Undo a wipe and don't count as changes waiting to send.
+  const SYSTEM = ['trial','timing','guideDone'];
+  A.SYSTEM_AREAS = SYSTEM;
   // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
   // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
@@ -115,6 +119,14 @@
     if (OWNER_ONLY.includes(k) && role !== 'owner') return false;
     return shareable(k); }
   const waiting = () => sb ? SHARED.filter(mine).length : 0;
+  // Wave 11 (zv344 #7): what the offline line counts: the records changed, not every area a save touched
+  const idsOf = (d, out = {}, at = '', depth = 0) => { if (!d || typeof d !== 'object' || depth > 5) return out;
+    if (Array.isArray(d)) d.forEach(x => isObj(x) && x.id != null ? (out[at+'#'+x.id] = JSON.stringify(x)) : idsOf(x, out, at, depth + 1));
+    else Object.keys(d).forEach(k => idsOf(d[k], out, at+'.'+k, depth + 1));
+    return out; };
+  const changedRecs = (a, b) => { const x = idsOf(a), y = idsOf(b); return new Set([...Object.keys(x), ...Object.keys(y)].filter(k => x[k] !== y[k])).size; };
+  const changes = () => { if (!sb) return 0; const S = A.state();
+    return SHARED.filter(k => !SYSTEM.includes(k) && mine(k)).reduce((n, k) => n + Math.max(1, changedRecs(base[k], S[k])), 0); };
   // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
   // Round 44 (zv210, council r91): a waiting redraw fired 300 ms after a box lost focus, which is right after a tap on
   // the form's button, and wiped the warning that tap had just shown. It now also waits 1.5 s after the last tap or key.
@@ -471,7 +483,7 @@
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
-  A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
+  A.sync = {waiting, changes, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
     // send what is waiting now (used before signing out); waits for a save already on its way
     flush: async () => { if (!sb) return 0; clearTimeout(timer); for (let i = 0; i < 3 && (busy || waiting()); i++){ try { await busyDone; if (waiting()) await push(); } catch(e){} if (!busy && waiting() && lastErr) break; } return waiting(); },
     clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }, tag};
