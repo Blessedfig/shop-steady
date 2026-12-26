@@ -123,7 +123,7 @@
     const ev = other ? sec.evOther : sec.ev; // wave 8 (zv315 #10): the bookstore study only for a bookstore
     const solo = !helpers().length; // wave 8 (zv315 #10): "running it yourself" lines only when nobody else is on the team
     const body = [
-      ...(!shopReg() && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, p)),
+      ...(solo && sec.shortSolo ? sec.shortSolo : !shopReg() && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, p)), // a07: the "alone" line only with no team
       good && good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
         h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v, alone]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null, alone && solo ? v+' '+alone : v)))))) : null,
       h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),

@@ -192,9 +192,33 @@
     return { weeks, rows, open, unclear };
   }
 
-  // wages already paid this calendar year, by person (from paid runs), for the unemployment wage caps
+  // a07: the day a run's pay left the bank (Mark as paid); older runs: the payday they were for
+  const paidOn = r => (r.paid && r.paid.on) || r.payday;
+  // a07: wages paid this year before the app, per person, typed on the Paid tab
+  const before = (id, y) => +((P().people[id] || {}).before || {})[y] || 0;
+  // Payroll expenses this year that no pay run here made (the old payroll, typed or imported)
+  const outsidePay = y =>
+    r2(
+      (S().exp || [])
+        .filter(x => x.site === site() && x.cat === 'Payroll' && String(x.date || '').startsWith(String(y)))
+        .filter(x => !String(x.src || '').startsWith('payroll:'))
+        .reduce((a, x) => a + (+x.amt || 0), 0),
+    );
+  // Year-to-date is known once the owner saved the before-the-app wages, or the app ran pay from the year's start.
+  const ytdKnown = y => {
+    if ((P().ytdSet || {})[site() + ':' + y]) return true;
+    if (outsidePay(y) > 0) return false;
+    const first = P()
+      .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+      .sort((a, b) => a.start.localeCompare(b.start))[0];
+    return !!first && first.start <= y + '-01-15';
+  };
+  // wages already paid this calendar year, by person (paid runs, plus pay before the app), for the wage caps
   function ytd(year, beforeRun) {
     const by = {};
+    Object.keys(P().people).forEach(id => {
+      if (before(id, year)) by[id] = before(id, year);
+    });
     P()
       .runs.filter(
         r =>
@@ -554,8 +578,19 @@
   }
 
   function costCard(run) {
-    const c = employerCost(run.rows, run.payday.slice(0, 4), run.status === 'paid' ? run : null),
+    const y = run.payday.slice(0, 4),
+      c = employerCost(run.rows, y, run.status === 'paid' ? run : null),
       gross = r2(run.rows.reduce((a, x) => a + x.gross, 0));
+    // a07: until the year's earlier wages are in, the caps may look unreached
+    const high = () =>
+      ytdKnown(y)
+        ? null
+        : h(
+            'span',
+            { class: 'small muted' },
+            ' May be high: ',
+            h('a', { href: '#/payrollpaid' }, 'add wages paid before the app'),
+          );
     return card(
       'What it costs the store',
       h(
@@ -568,6 +603,7 @@
           null,
           'Federal unemployment (FUTA, usually 0.6% of the first $7,000 a year each; 2.1% in California for 2026): ' +
             money(c.futa),
+          high(),
         ),
         h(
           'li',
@@ -579,6 +615,7 @@
             '% of the first $14,000 a year each): ' +
             money(c.suta) +
             (A.taxState().wi ? '' : ". Your state's rate notice has the real rate and wage limit."),
+          high(),
         ),
       ),
       h(
@@ -604,8 +641,14 @@
           'p',
           null,
           h('span', { class: 'chip ' + (paid ? 'calm' : 'amber') }, paid ? 'Paid' : 'Saved, not paid yet'),
-          paid ? ' Paid ' + A.fmtDate(run.payday) + '. Locked.' : ' Saved ' + A.fmtTime(run.made) + '.',
+          paid
+            ? ' Paid ' +
+                A.fmtDate(paidOn(run)) +
+                (paidOn(run) !== run.payday ? ' (payday ' + A.fmtDate(run.payday) + ')' : '') +
+                '. Locked.'
+            : ' Saved ' + A.fmtTime(run.made) + '.',
         ),
+        taxDueLine(run),
       ),
     );
     v.append(table(run));
@@ -742,6 +785,12 @@
         'Service fee this run, if any ($)',
         h('input', { type: 'number', name: 'fee', step: '0.01', min: '0', value: '' }),
       ),
+      h(
+        'label',
+        { class: 'f' },
+        'Day it left the bank',
+        h('input', { type: 'date', name: 'on', value: today(), max: today(), required: true }),
+      ),
       h('button', { class: 'btn', type: 'submit' }, 'Mark as paid'),
     );
     f.addEventListener('submit', e => {
@@ -749,13 +798,14 @@
       const d = new FormData(f),
         num = k => r2(+d.get(k) || 0);
       run.status = 'paid';
-      run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), at: new Date().toISOString() };
+      const on = String(d.get('on') || '') || today();
+      run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), on, at: new Date().toISOString() };
       const ex = (S().exp = S().exp || []),
         note = 'Payroll ' + run.start + ' to ' + run.end + ' (' + providerName() + ')';
       ex.push({
         id: 'pay-' + run.id + '-wages',
         site: site(),
-        date: run.payday,
+        date: on,
         cat: 'Payroll',
         amt: run.paid.gross,
         payee: providerName(),
@@ -767,7 +817,7 @@
         ex.push({
           id: 'pay-' + run.id + '-tax',
           site: site(),
-          date: run.payday,
+          date: on,
           cat: 'Payroll taxes',
           amt: run.paid.tax,
           payee: providerName(),
@@ -779,7 +829,7 @@
         ex.push({
           id: 'pay-' + run.id + '-fee',
           site: site(),
-          date: run.payday,
+          date: on,
           cat: 'Software and subscriptions',
           amt: run.paid.fee,
           payee: providerName(),
@@ -803,6 +853,38 @@
         ),
         f,
       ),
+    );
+  }
+
+  // a07: one due line for a saved run's taxes. Federal deposit by the store's IRS schedule (monthly: the 15th of
+  // next month; semiweekly: Wed to Fri paydays by the next Wednesday, Sat to Tue by the next Friday), and
+  // Form 941 by the last day of the month after the quarter. Sources: docs/improve/labor-sources.md.
+  function taxDueLine(run) {
+    const on = paidOn(run),
+      y = +on.slice(0, 4),
+      m = +on.slice(5, 7),
+      q = Math.ceil(m / 3),
+      dep = P().settings.dep;
+    let fed;
+    if (dep === 'semiweekly') {
+      const w = new Date(on + 'T12:00:00').getDay();
+      fed = addDays(on, w >= 3 && w <= 5 ? (3 - w + 7) % 7 || 7 : (5 - w + 7) % 7 || 7);
+    } else fed = m === 12 ? y + 1 + '-01-15' : y + '-' + String(m + 1).padStart(2, '0') + '-15';
+    const f941 = isoDay(new Date(y, q * 3 + 1, 0, 12));
+    return h(
+      'p',
+      { class: 'small taxdue' },
+      h('b', null, 'Taxes for this pay: '),
+      'federal deposit by ' +
+        A.fmtDate(nextBizDay(fed)) +
+        (dep ? '' : ' (monthly depositor: by the 15th of next month)') +
+        ' · Form 941 for Q' +
+        q +
+        ' by ' +
+        A.fmtDate(nextBizDay(f941)) +
+        '.' +
+        (P().settings.provider === 'self' ? ' ' : ' ' + providerName() + ' does both; check it did. '),
+      dep ? null : h('a', { href: '#/payrollsetup' }, 'Set your deposit schedule'),
     );
   }
 
@@ -973,19 +1055,29 @@
           e.gross = r2(e.gross + x.gross);
         }),
       );
+    // a07: pay from before the app this year, per person, so the totals and the wage caps are whole
+    const who = staff().concat(salaryMode() ? owners() : []),
+      known = ytdKnown(y),
+      out = outsidePay(y);
+    who.forEach(m => {
+      const b = before(m.id, y);
+      if (!b) return;
+      const e = (by[m.id] = by[m.id] || { name: payName(m), reg: 0, ot: 0, gross: 0 });
+      e.pre = b;
+    });
     const rows = Object.values(by),
       q = {};
     runs
       .filter(r => r.status === 'paid')
       .forEach(r => {
-        const k = 'Q' + Math.ceil(+r.payday.slice(5, 7) / 3);
+        const k = 'Q' + Math.ceil(+paidOn(r).slice(5, 7) / 3);
         const e = (q[k] = q[k] || { gross: 0, tax: 0 });
         e.gross = r2(e.gross + r.paid.gross);
         e.tax = r2(e.tax + r.paid.tax);
       });
     v.append(
       card(
-        'Wages so far this year',
+        known ? 'Wages so far this year' : 'Wages so far this year (pay runs in this app only)',
         rows.length
           ? h(
               'ul',
@@ -994,7 +1086,14 @@
                 h(
                   'li',
                   null,
-                  e.name + ': ' + money(e.gross) + ' (' + hrs(e.reg) + ' h regular, ' + hrs(e.ot) + ' h overtime)',
+                  e.name +
+                    ': ' +
+                    money(r2(e.gross + (e.pre || 0))) +
+                    (e.pre ? ' (' + money(e.pre) + ' before the app; ' : ' (') +
+                    hrs(e.reg) +
+                    ' h regular, ' +
+                    hrs(e.ot) +
+                    ' h overtime)',
                 ),
               ),
             )
@@ -1003,7 +1102,9 @@
           ? h(
               'p',
               { class: 'small muted' },
-              'By quarter (what Form 941 and the Wisconsin UCT-101 report): ' +
+              (known && !rows.some(e => e.pre)
+                ? 'By quarter (what Form 941 and the Wisconsin UCT-101 report): '
+                : 'By quarter, pay runs in this app only (Form 941 and UCT-101 also count earlier pay): ') +
                 Object.keys(q)
                   .sort()
                   .map(k => k + ' wages ' + money(q[k].gross) + ', employer taxes ' + money(q[k].tax))
@@ -1053,7 +1154,63 @@
             'Download the year (.csv)',
           ),
         ),
+        beforeForm(y, who, known, out),
       ),
+    );
+  }
+  // a07: "Wages paid this year before the app", per person. Saving (even all 0) marks the year as known.
+  function beforeForm(y, who, known, out) {
+    if (!who.length) return null;
+    const f = h(
+      'form',
+      { class: 'grid' },
+      ...who.map(m =>
+        h(
+          'label',
+          { class: 'f' },
+          payName(m),
+          h('input', {
+            type: 'number',
+            name: m.id,
+            step: '0.01',
+            min: '0',
+            value: before(m.id, y) ? String(before(m.id, y)) : '',
+            placeholder: '0',
+          }),
+        ),
+      ),
+      h('button', { class: 'btn sm', type: 'submit' }, 'Save wages before the app'),
+    );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f);
+      who.forEach(m => {
+        const pe = (P().people[m.id] = P().people[m.id] || {});
+        pe.before = pe.before || {};
+        pe.before[y] = r2(+d.get(m.id) || 0);
+      });
+      (P().ytdSet = P().ytdSet || {})[site() + ':' + y] = today();
+      A.save();
+      toast('Saved');
+      A.route();
+    });
+    return h(
+      'details',
+      { class: 'item beforeapp', open: !known || null },
+      h('summary', null, h('b', null, 'Wages paid in ' + y + ' before the app')),
+      out > 0 && !who.some(m => before(m.id, y))
+        ? h(
+            'p',
+            { class: 'small' },
+            'Expenses show ' +
+              money(out) +
+              ' of Payroll in ' +
+              y +
+              ' that no pay run here made. Type what each person got before the app, so the totals and tax limits are right.',
+          )
+        : null,
+      h('p', { class: 'small muted' }, 'Gross pay from your old payroll reports. Type 0 for anyone not paid before.'),
+      f,
     );
   }
 
@@ -1246,6 +1403,28 @@
             { class: 'small muted' },
             'With Gusto or QuickBooks Payroll, the service files and pays all of these. You only check they did. Doing it yourself, these are yours.',
           ),
+          // a07: each saved pay run shows its own federal deposit date from this
+          h(
+            'label',
+            { class: 'f' },
+            'Federal deposit schedule (the IRS tells you; new employers are usually monthly)',
+            h(
+              'select',
+              {
+                name: 'dep',
+                onchange: e => {
+                  st.dep = e.target.value;
+                  A.save();
+                  toast('Saved');
+                },
+              },
+              [
+                ['', 'Not sure'],
+                ['monthly', 'Monthly'],
+                ['semiweekly', 'Semiweekly'],
+              ].map(([k, t]) => h('option', { value: k, selected: (st.dep || '') === k }, t)),
+            ),
+          ),
           h(
             'ul',
             null,
@@ -1303,7 +1482,7 @@
               usd(RATES.suiBase) +
               ', minimum wage ' +
               money(RATES.minWage) +
-              '. Checked November 2026; they are in app/payroll.js (RATES) and change each January. Income tax withholding is not figured here: the payroll service uses the IRS and Wisconsin tables.',
+              '. Checked November 2026. They change each January. Income tax withholding is not figured here: the payroll service uses the IRS and Wisconsin tables.',
           ),
         ),
       );
@@ -1328,6 +1507,14 @@
     const [y, m, d] = iso.split('-').map(Number);
     return (
       (m === 1 && d === nth(y, 0, 3, 1)) || // Martin Luther King Jr. Day
+      // a07: the rest, for payroll tax deposit dates (Presidents, Memorial, July 4, Columbus, Veterans, Thanksgiving)
+      (m === 1 && d === 1) ||
+      (m === 2 && d === nth(y, 1, 3, 1)) ||
+      (m === 5 && d + 7 > 31 && new Date(y, 4, d).getDay() === 1) ||
+      (m === 7 && d === 4) ||
+      (m === 10 && d === nth(y, 9, 2, 1)) ||
+      (m === 11 && (d === 11 || d === nth(y, 10, 4, 4))) ||
+      (m === 12 && d === 25) ||
       (m === 6 && d === 19) ||
       (m === 9 && d === nth(y, 8, 1, 1)) ||
       (m === 4 && emancipation(y) === d)
@@ -1830,10 +2017,41 @@
             ? 'Last payroll is paid. Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
             : run
               ? 'Pay run saved: send it to ' + providerName() + ' for payday ' + A.fmtDate(due) + '.'
-              : 'The pay period ended ' + A.fmtDate(last.end) + '. Payday is ' + A.fmtDate(due) + ': save the pay run.';
+              : 'The pay period ended ' +
+                A.fmtDate(last.end) +
+                (due < today() ? '. Payday was ' : '. Payday is ') +
+                A.fmtDate(due) +
+                ': save the pay run.';
       v.append(card('Payroll', h('p', null, msg + ' ', h('a', { href: '#/payroll' }, 'Open'))));
     });
   });
+  // a07: a payday that passed with no pay run saved goes at the top of Today's Needs you.
+  function overdue() {
+    if (!isOwner() || !A.payPeriods || !PS().anchor || !S().shifts) return [];
+    const out = [],
+      since = PS().at || '';
+    for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 3; i++) {
+      const pd = payday(per);
+      if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end)) break;
+      if (pd < today() && pd >= since && figure(per).rows.length)
+        out.push({
+          t:
+            'Payday ' +
+            A.fmtDate(pd) +
+            ' has passed: no pay run saved for ' +
+            A.fmtDate(per.start) +
+            ' to ' +
+            A.fmtDate(per.end) +
+            '. Pay your team.',
+          href: '#/payroll',
+          area: 'people',
+          first: true,
+        });
+      per = periodOf(addDays(per.start, -1));
+    }
+    return out;
+  }
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue);
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,
@@ -1847,6 +2065,9 @@
     workweeks,
     figure,
     employerCost,
+    overdue,
+    taxDueLine,
+    ytd,
     byWeekCsv,
     totalsCsv,
     RATES,
