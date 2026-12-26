@@ -3,6 +3,7 @@
 //     stock bought and pay that agree, so profit is believable; this month's pay comes from the time clock only.
 //   - No made-up "Olive": the owner login is named as the persona, or "Store Owner".
 //   - KEEP_DB runs copy a fresh base built from this repo's database files (zv341, zv344 missed safekeep and takeout).
+//   - The frozen anchor panel a01-a12 (docs/improve/ANCHORS.md) and tests/playtest/score.js.
 // Run: node tests/harness-w11-test.js
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -39,6 +40,23 @@ ok(!Object.keys(P).includes('ownerName'), 'ownerName is not taken for a persona'
 const run = read('tests/playtest/run.sh');
 ok(/INTO=\$BASE bash .*db\.sh/.test(run) && /template \$BASE/.test(run), 'KEEP_DB runs build a fresh base and copy it');
 ok(/INTO/.test(read('tests/data-safety/db.sh')), 'db.sh can build a database on the running test server');
+
+// the anchor panel: 12 frozen bots, 4 new owners, 3 running-store owners, 2 managers, 3 staff
+const A = Object.keys(P).filter(k => /^a\d\d$/.test(k)).sort(), by = g => A.filter(k => P[k].anchor === g).length;
+ok(A.join() === 'a01,a02,a03,a04,a05,a06,a07,a08,a09,a10,a11,a12', 'anchors a01 to a12');
+ok(A.every((k, i) => P[k].port === 48201 + i && P[k].db === 'pt_' + k && P[k].week.length >= 5), 'anchors on ports 48201-48212, databases pt_a01...');
+ok(by('new') === 4 && by('lived') === 3 && by('mgr') === 2 && by('staff') === 3, 'anchor groups: 4 new owners, 3 running-store owners, 2 managers, 3 staff');
+ok(A.filter(k => P[k].anchor === 'new').every(k => P[k].seed === 'empty') && A.filter(k => P[k].anchor !== 'new').every(k => P[k].seed === 'lived'), 'new owners start empty, the rest on the running store');
+const ports = Object.values(P).map(p => p.port);
+ok(ports.every((x, i) => ports.indexOf(x) === i), 'no two personas share a port');
+ok(!A.some(k => /Olive/.test(P[k].who)), 'no anchor is called Olive');
+ok(fs.existsSync(path.join(ROOT, 'docs/improve/ANCHORS.md')) && /30%.*30%.*15%.*25%/.test(read('docs/improve/ANCHORS.md')), 'ANCHORS.md has the fixed weights');
+// score.js reads both report shapes
+const Sc = require('./playtest/score.js');
+const a = Sc.parse('# x (summary). Scores 6/6/6/6/5 = 5.8. Expert: recover from a bad day 2.'),
+  b = Sc.parse('## Verdict\n- Intuitive: 6. ok\n- Teaches by doing: 7.\n- Feels good: 6.\n- Never a dead end: 6.\n- Trustworthy with my data: 7. x\n- **Wage claim: 6/10.** y');
+ok(a && a.avg === 5.8 && a.experts.length === 1 && b && b.five.join() === '6,7,6,6,7' && b.experts[0] === 'Wage claim 6', 'score.js reads summary and full reports');
+ok(Sc.WEIGHT.new + Sc.WEIGHT.lived + Sc.WEIGHT.mgr + Sc.WEIGHT.staff === 1, 'panel weights add up to 1');
 
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

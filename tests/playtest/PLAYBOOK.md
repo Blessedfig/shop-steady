@@ -6,6 +6,8 @@ It writes down every place it gets stuck, confused, hits a dead end, loses an en
 
 ## Run it
 
+For checkpoint waves, run the frozen anchor panel (`a01` to `a12`): see `docs/improve/ANCHORS.md`.
+
 ```bash
 npm i pg --prefix /tmp/pgmod            # once
 export PG_MODULE=/tmp/pgmod/node_modules/pg
