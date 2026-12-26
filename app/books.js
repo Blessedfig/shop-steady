@@ -964,7 +964,6 @@
         typed: typed != null ? +typed : null,
         // stock bought typed as the month's total (wave 7, zv308 F1); bills in Expenses count toward it
         stockTyped,
-        invBuy, // wave 11 (zv348): stock bought logged in Expenses this month
         stockExtra: stockTyped != null ? Math.max(0, stockTyped - invBuy) : 0,
         tax: monthTax(Y, k, site, daySites),
         days: days.length ? { n: days.length, net: dayNet, tax: dayTax } : null,
