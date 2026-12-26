@@ -88,12 +88,12 @@ const ok = T.ok;
   const sum = await lst.locator('summary').innerText();
   ok(/Sales tax by period: \d+ not paid/.test(sum), '3. the summary counts periods not paid (' + sum + ')');
   const rows = await lst.locator('tbody tr').allInnerTexts();
-  ok(['Q1', 'Q2', 'Q3', 'Q4'].every(q => rows.some(r => r.startsWith(q + '\t'))), '3. Q1 to Q4 are all listed (' + rows.length + ' rows)');
-  const q3 = rows.find(r => r.startsWith('Q3\t')) || '';
+  ok(['Q1', 'Q2', 'Q3', 'Q4'].every(q => rows.some(r => r.startsWith(q + ' 2026\t'))), '3. Q1 to Q4 are all listed (' + rows.length + ' rows)');
+  const q3 = rows.find(r => r.startsWith('Q3 2026\t')) || '';
   ok(/\$140\.00/.test(q3) && /Oct 23/.test(q3) && /Not paid/.test(q3), '3. Q3: collected $140, due Oct 23 (Ohio), Not paid (' + q3.replace(/\t/g, ' | ') + ')');
-  ok(/Not due yet/.test(rows.find(r => r.startsWith('Q4\t')) || ''), '3. Q4 is not due yet');
+  ok(/Not due yet/.test(rows.find(r => r.startsWith('Q4 2026\t')) || ''), '3. Q4 is not due yet');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
-  ok(/Sales tax: no payment saved for Q2, Q3/.test(needs), '3. Today Needs you: Q2 and Q3 unpaid');
+  ok(/Sales tax: no payment saved for Q2 2026, Q3 2026/.test(needs), '3. Today Needs you: Q2 and Q3 unpaid');
   // I paid it, Q3
   await lst.locator('tbody tr:has-text("Q3") button:has-text("I paid it")').click();
   await lst.locator('tbody tr:has-text("Q3") input[aria-label="Day you paid"]').fill('2026-10-20');
@@ -102,10 +102,10 @@ const ok = T.ok;
   await page.waitForTimeout(2500);
   const rec = await page.evaluate(() => { const S = SSApp.state(); return S.duties[S.site].stPaid; });
   ok(rec.length === 1 && rec[0].from === '2026-07-01' && rec[0].to === '2026-10-01' && rec[0].d === '2026-10-20' && rec[0].amt === 140, '3. saved in duties[site].stPaid ' + JSON.stringify(rec));
-  const q3b = (await page.locator('.setaside .stlist tbody tr').allInnerTexts()).find(r => r.startsWith('Q3\t')) || '';
+  const q3b = (await page.locator('.setaside .stlist tbody tr').allInnerTexts()).find(r => r.startsWith('Q3 2026\t')) || '';
   ok(/Paid \$140\.00 on Oct 20/.test(q3b), '3. Q3 now says Paid $140.00 on Oct 20');
   needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
-  ok(/no payment saved for Q2 \(/.test(needs) && !/Q3/.test(needs.match(/no payment saved for[^(]*/)[0]), '3. Needs you now names only Q2');
+  ok(/no payment saved for Q2 2026 \(/.test(needs) && !/Q3/.test(needs.match(/no payment saved for[^(]*/)[0]), '3. Needs you now names only Q2');
 
   // ---------- 4. due day ----------
   await go('#/duties/answers', 2500);

@@ -614,12 +614,13 @@
             : new Date(y, sm + len + 1, 0),
         ),
       ),
+      // w13 (a04, a06): every period name carries its year ("Q1 2026", "March 2026")
       name:
         f === 'month'
-          ? new Date(y, sm, 1).toLocaleString('en-US', { month: 'long' })
+          ? new Date(y, sm, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })
           : f === 'year'
             ? String(y)
-            : 'Q' + (sm / 3 + 1),
+            : 'Q' + (sm / 3 + 1) + ' ' + y,
     };
   }
   // Sales tax collected in period p: {amt, est, unknown}
@@ -646,23 +647,76 @@
   // duties[site].stPaid = [{id, from, to, d, amt, by}], one per period paid (from, to: the period's days).
   const stPaid = () => ((S().duties || {})[S().site] || {}).stPaid || [];
   const paidFor = p => stPaid().find(x => x.from === p.from && x.to === p.to) || null;
-  // This year's periods up to today (and last year's last one while its due date is this year), from the day the
-  // store opened. Monthly: the last 6. Each {from, to, due, name, tax, paid}.
+  // w13 (a02): the day the store opened: the owner's answer, else Jan 1 of the year it started ('' = not known).
+  // openedFor(0): any year but the one asked, so a store that started this year still gets its Jan 1.
+  const openedDay = () => (A.books && A.books.openedFor ? A.books.openedFor(0) : (S().tax || {}).opened) || '';
+  // Every period from the day the store opened up to today (not known: this year's, and last year's last one while
+  // its due date is this year). Earlier ones show only with sales tax collected or a payment saved; monthly, only
+  // the last 6 and earlier ones still not paid. Each {from, to, due, name, tax, paid}.
   function stPeriods() {
     const t = today(),
       f = stFreq() || 'quarter',
-      opened = (A.books && A.books.openedFor ? A.books.openedFor(+t.slice(0, 4)) : (S().tax || {}).opened) || '',
+      opened = openedDay(),
+      y0 = t.slice(0, 4) + '-01-01',
       out = [];
     let p = stPeriod(t, f);
-    for (let i = 0; i < 14; i++) {
-      if (p.to <= opened || (p.to <= t.slice(0, 4) + '-01-01' && p.due < t.slice(0, 4) + '-01-01')) break;
-      out.unshift(Object.assign(p, { tax: taxIn(p), paid: paidFor(p), y: p.from.slice(0, 4) }));
+    for (let i = 0; i < 40; i++) {
+      if (opened ? p.to <= opened : p.to <= y0 && p.due < y0) break;
+      Object.assign(p, { tax: taxIn(p), paid: paidFor(p), y: p.from.slice(0, 4) });
+      const near = f === 'month' ? i < 6 : p.to > y0 || p.due >= y0;
+      if (near || (p.tax.amt > 0 && !p.paid) || (f !== 'month' && (p.tax.amt > 0 || p.paid))) out.unshift(p);
       p = stPeriod(addDays(p.from, -1), f);
     }
-    return f === 'month' ? out.slice(-6) : out;
+    return out;
   }
   // Periods that are over and past due, with sales tax collected and no payment saved
   const stUnpaid = () => stPeriods().filter(p => p.due < today() && !p.paid && p.tax.amt > 0);
+  // w13 (a05, a06, a07): a store that paid before it used the app gets one question, not a list of alarms. Asked
+  // while 2+ past periods are not paid and no payment was ever saved. Yes marks them paid (day not known, amount =
+  // what was collected; Undo takes them off); No leaves them. Either way it is not asked again.
+  const stAsked = () => !!((S().duties || {})[S().site] || {}).stAsked;
+  const stAskNow = () => !stAsked() && !stPaid().length && stUnpaid().length >= 2;
+  function stBefore(redo) {
+    if (!stAskNow()) return '';
+    const done = yes => {
+      const s = S();
+      s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
+      const d = (s.duties[s.site] = s.duties[s.site] || {}),
+        un = stUnpaid(),
+        add = yes
+          ? un.map(p => ({
+              id: A.uid(),
+              from: p.from,
+              to: p.to,
+              d: '',
+              amt: p.tax.amt,
+              by: A.me ? A.me() : '',
+              before: true,
+            }))
+          : [];
+      d.stAsked = true;
+      d.stPaid = (d.stPaid || []).concat(add);
+      A.save();
+      redo();
+      if (yes)
+        A.undoToast('Marked ' + add.length + ' periods paid.', () => {
+          const ids = add.map(x => x.id),
+            e = S().duties[S().site];
+          e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
+          delete e.stAsked;
+          A.save();
+          redo();
+        });
+    };
+    return h(
+      'p',
+      { class: 'stbefore small' },
+      'Already filed these before using the app? ',
+      h('button', { class: 'btn sm', type: 'button', onclick: () => done(true) }, 'Mark them paid'),
+      ' ',
+      h('button', { class: 'linkbtn small', type: 'button', onclick: () => done(false) }, 'No'),
+    );
+  }
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
   function salesTaxHeld() {
     const t = today(),
@@ -698,7 +752,10 @@
         cell = h('td', null);
       if (p.paid)
         cell.append(
-          'Paid ' + money(p.paid.amt) + ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '') + ' ',
+          'Paid ' +
+            money(p.paid.amt) +
+            (p.paid.d ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '') : ' (before the app)') +
+            ' ',
           h(
             'button',
             {
@@ -764,7 +821,7 @@
       return h(
         'tr',
         null,
-        h('td', null, p.name + (p.y !== t.slice(0, 4) ? ' ' + p.y : '')),
+        h('td', null, p.name),
         h('td', null, p.tax.unknown ? '?' : money(p.tax.amt) + (over ? '' : ' so far')),
         h('td', null, stDay() ? A.fmtDate(p.due).replace(/, \d{4}$/, '') : '?'),
         cell,
@@ -774,6 +831,7 @@
       'details',
       { class: 'stlist', open: un ? '' : null },
       h('summary', { class: 'small' }, 'Sales tax by period' + (un ? ': ' + un + ' not paid' : '')),
+      stBefore(redo),
       h(
         'table',
         { class: 'tbl small' },
@@ -868,6 +926,12 @@
         // months typed on Tax year this year carry sales tax too (books.js keeps it once a year is added up)
         const ty = +today().slice(0, 4);
         if (ty !== d.y) await A.books.compute(ty, 'all').catch(() => null);
+        // w13 (a02): earlier years' typed months too, back to the year the store opened (at most 3)
+        for (let y = Math.max(+openedDay().slice(0, 4) || ty, ty - 3); y < ty; y++)
+          if (y !== d.y) await A.books.compute(y, 'all').catch(() => null);
+        // w13 (a05, a06): past periods still not paid count too, once the "already filed?" question is answered
+        const late = stAskNow() ? [] : stUnpaid(),
+          lateAmt = r2(late.reduce((a, p) => a + p.tax.amt, 0));
         const st = salesTaxHeld(),
           inc = r2(Math.max(0, d.set || 0)),
           known = !d.noSales && !d.unsure;
@@ -898,7 +962,7 @@
                   ? 'Set aside for tax: ' + A.books.SUPPLIERS.replace(/^C/, 'c')
                   : st.unknown
                     ? "Set aside for tax: can't tell yet: type your sales tax rate"
-                    : 'Set aside for tax' + whose + ': about ' + money(r2(st.total + inc)),
+                    : 'Set aside for tax' + whose + ': about ' + money(r2(st.total + inc + lateAmt)),
             ),
           ),
           h(
@@ -941,6 +1005,9 @@
                     (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
                   st.dayKnown ? dueSource(ts) : dueHelp(ts),
                 ),
+            lateAmt > 0
+              ? h('li', { class: 'stlate' }, '+ ' + money(lateAmt) + ' from earlier periods not marked paid.')
+              : '',
             h(
               'li',
               null,

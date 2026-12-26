@@ -95,7 +95,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2500);
   await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(1500);
   sa = await page.locator('.setaside').innerText();
-  ok(/of it for Q4 due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');
+  ok(/of it for Q4 2026 due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');
   const st = await page.evaluate(() => SSApp.daySales.salesTaxHeld());
   ok(st.amt > 1900 && st.amt < 1900 + 34000 * 0.06, 'Q4 amount: Nov typed $1,900 plus Oct at the store rate (' + st.amt + ')');
 
