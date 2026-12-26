@@ -1565,21 +1565,54 @@
             .map(Number)
             .filter(v => v > 0 && v < 1000)
             .slice(0, 60),
+          have: (Array.isArray(x.owned_vols) ? x.owned_vols : [])
+            .map(Number)
+            .filter(v => v > 0 && v < 1000)
+            .slice(0, 60),
           all: !!x.whole_series,
           read: (Array.isArray(x.already_read) ? x.already_read : [])
             .slice(0, 20)
-            .map(t => ({ t: str(t, 120), now: false }))
+            .map(t => ({ t: str(t, 120), now: !!x.reading_now && same(str(t, 120), str(x.reading_now, 120)) }))
             .filter(y => y.t),
           stock: Math.max(0, Math.min(99, Math.round(+x.shelf_copies || 0))),
           ed: /^(?:one|box|omni)$/.test(x.edition) ? x.edition : '',
           detail: x.detail ? [str(x.detail, 60)] : [],
           qty: Math.max(1, Math.min(99, Math.round(+x.qty || 1))),
           qtySaid: +x.qty > 0,
+          some: false,
           sure: x.asked === true,
           later: false,
           n: 1,
         }))
         .filter(x => x.title || x.isbn);
+    // what the rules caught about the same item and the AI left empty stays
+    items.forEach(x => {
+      const was = rules.items.find(y => (x.isbn && x.isbn === y.isbn) || same(x.title, y.title));
+      if (!was) return;
+      if (!x.qtySaid) Object.assign(x, { qty: was.qty, qtySaid: was.qtySaid, some: !!was.some });
+      if (!x.stock) x.stock = was.stock || 0;
+      if (!x.read.length) x.read = was.read || [];
+      if (!x.have.length) x.have = (was.have || []).filter(v => !x.vols.includes(v));
+      if (!x.author) x.author = was.author;
+      if (!x.isbn) x.isbn = was.isbn;
+    });
+    // a change to an order we have is never also a new order by itself: with one, the book they named is only a maybe
+    const c = ai.change && ai.change.is === true ? ai.change : null,
+      old = rules.change || {},
+      change = c
+        ? {
+            about: str(c.about, 80) || old.about || '',
+            otherAuthor: c.other_author === true || !!old.otherAuthor,
+            author: str(c.to_author, 80) || old.author || '',
+            color: str(c.cover_color, 20).toLowerCase().replace('grey', 'gray') || old.color || '',
+            keepOld: c.keep_old === true || !!old.keepOld,
+            reprice: true,
+          }
+        : rules.change;
+    if (c)
+      items
+        .filter(x => [c.about, c.to_title].some(t => t && same(x.title, str(t, 160))))
+        .forEach(x => (x.sure = false));
     // the rules were sure and the AI didn't have it: kept for a person to judge, never dropped and never added by itself
     rules.items
       .filter(x => x.sure && !items.some(y => (x.isbn && x.isbn === y.isbn) || same(x.title, y.title)))
@@ -1587,6 +1620,7 @@
     const w = ai.who || {};
     return Object.assign({}, rules, {
       items,
+      change,
       vague: (Array.isArray(ai.unclear) ? ai.unclear : [])
         .map(x => str(x, 90))
         .filter(Boolean)
