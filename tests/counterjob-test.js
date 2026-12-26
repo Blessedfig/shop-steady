@@ -94,6 +94,78 @@ ok(!L.missing(r).length, 'and nothing already on that order is asked again');
   ok(n >= 70, 'details caught in eighteen more talks: ' + n + ' of ' + all);
 }
 
+// A wrong book on an order costs more than a question (Christian's store, Dec 26). Forty-eight invented talks full of books
+// that were only talked about: what nobody asked for should wait under "Also heard". 18 wrong lines before the rule. A
+// phrase list only goes so far: on the last fifteen, scored before tuning, it caught none of the 6 wrong lines. Two are
+// still wrong ("Deep Fog", "Safe Kitchens"), so the count may not go above that.
+{
+  // prettier-ignore
+  const T = [
+["I saw Velvet Harbor online for eleven bucks. We can't match that. No, I know, I already ordered it there. What I want from you is Cinder Lane.",["Cinder Lane"]],
+["We should order Dust and Honey for the display, right? No we've got a box of it. Oh good. Hi, sorry, can I help you? Yeah, could you order The Paper Orchard? Sure.",["The Paper Orchard"]],
+["Can you get Moss Kingdom? Out of print, sorry. Oh well. Then get me Fern Gate instead.",["Fern Gate"]],
+["I need a gift for my aunt. She likes Agatha Finch. Okay, Death at Low Tide is a good one. No, she's got that. The Vicar's Clock? Yes, order that one please.",["The Vicar's Clock"]],
+["My teacher said I need to read The Iron Shore. Do you want me to order it? No, the library has it.",[]],
+["Do you want me to order Blue Thistle too? Not today. Just the Red Anvil then? Yes, just Red Anvil, please order it.",["Red Anvil"]],
+["I was going to ask you to order Long Winter Road but I'm broke this month. Ha, I get it. Maybe in spring.",[]],
+["Can you order six of The Night Bakery? Six? Yes, Six. For a shower.",["The Night Bakery"]],
+["We ordered Stone Harbor last month and I need to return it. Okay do you have the receipt? Here. Want something else? Yeah, order me Glass Mountain.",["Glass Mountain"]],
+["I want to thank you for Lemon Street, I adored it. Aw. I'd love more like it. Try Orange Grove. Hmm, what is it about? Two sisters. Nah, not for me.",[]],
+["Looking for a Mother's Day thing already? Always early. She wants The Garden of Small Bells. I'll bring it in. Super.",["The Garden of Small Bells"]],
+["Marcy ordered Feather Bridge from us, and she wants the audiobook instead. We don't do audio. Then cancel Feather Bridge.",[]],
+["You need to watch Harbor Nine, it's so good. Is it on Netflix? I think. Okay. And I need you to order River Hours for me, that's the book.",["River Hours"]],
+["Do you have Apple Winter? Right there on the shelf. Oh great, I'll take it. And can you order the next one, Pear Spring?",["Pear Spring","Apple Winter"]],
+["I'd like Gravel Songs, no wait, that's the poetry one. I mean Gravel Roads. Gravel Roads, got it.",["Gravel Roads"]],
+["She wants me to order Tall Ships, but we don't have room, so I said no. Smart. So nothing today.",[]],
+["Give Hank a call, his copy of Owl Creek came in. Will do. Can you also order Finch Hollow for Hank?",["Finch Hollow"]],
+["The kids want The Big Muddy Book. They wanted it last year too. Do you want it? If it's under twenty. It's eighteen. Okay order it.",["The Big Muddy Book"]],
+["Quiet today. It is. Hey is Marble Court any good? I couldn't finish it. Oh. My sister swears by it. She can keep it. Ha. Okay I came for Low Bridge. We don't have it, I can order one. Do that.",["Low Bridge"]],
+["Could you order Night Garden Rules for me? Let me see. It's forty two dollars. Oof. No, leave it.",[]],
+["He needs Welding Basics for class. When does class start? The twelfth. I'd have it by the tenth. Great, order it.",["Welding Basics"]],
+["I got an email that The Fifth Lantern shipped. That's from another store. Oh right, that's the one I ordered on Amazon. Sorry.",[]],
+["Do you need anything ordered, Mom? I think your dad wants Trout Water. He has that one. Does he? Yes, I gave it to him. Then no.",[]],
+["Can I get Copper Kettle and Silver Spoon? Copper Kettle's here, and Silver Spoon I'd order. Okay, order Silver Spoon.",["Silver Spoon","Copper Kettle"]],
+["We're thinking about Winter Atlas for the book club but nobody's decided. When you know, let me know. I will.",[]],
+["Last time you got me Hollow Reed and it was wonderful. Can I get another by her? She wrote Tall Reed too. Get that one.",["Tall Reed"]],
+["My son wants Laser Dogs. The whole class is reading Laser Dogs. I'll order it today. Thank you!",["Laser Dogs"]],
+["I'd order Bitter Lake if it were shorter. Ha. It's nine hundred pages. No way. Got anything small? This one. I'll take that.",[]],
+["Someone put Quill and Ink back in the wrong spot. I'll fix it. And someone called wanting Rough Seas, did you order that? Not yet. Can you do that now? Yes.",["Rough Seas"]],
+["Please order two copies of The Small Hours. Two of The Small Hours, sure. Both hardcover.",["The Small Hours"]],
+["You recommended Plum Street, right? I did. I want that but on audio. We can't do that. Okay, skip it.",[]],
+["I'm after a used copy of Desert Radio. I can look for one. If it's over ten I don't want it.",["Desert Radio"]],
+["She said get Tin Whistle Tunes, not the piano one. Tin Whistle Tunes. Right. It's for Saturday.",["Tin Whistle Tunes"]],
+["Can you order Pale Rider's Map? Sure, name? Actually hang on, let me ask my husband first. Take your time. He says no.",[]],
+["Do you carry the Birchwood Tales? Not anymore. Shame. My grandma read me Birchwood Tales.",[]],
+["I need two things. First is Coral Clock. Got it. Second is Tin Soldier's Wife. Okay both ordered by tonight.",["Coral Clock","Tin Soldier's Wife"]],
+["He wants Deep Fog for his birthday, but his sister's getting him that one, so I need a different idea. What about Sharp Rain? Sold, order it.",["Sharp Rain"]],
+["Is Ember Row the one with the dragon? Yes. My daughter would like that. Should I order one? Let me check her shelf at home and call you.",[]],
+["I returned Kite Season yesterday. Yeah I saw. Can I get Kite Weather instead? Order that? Yes please.",["Kite Weather"]],
+["Could you get Three Quiet Rooms by Friday? Friday's tight. Then I'd rather get it on my tablet. Okay.",[]],
+["We need Safe Kitchens for the staff, I'm ordering that for us. Okay. Hi there, what can I find you? Clay for Beginners. I can order that. Please.",["Clay for Beginners"]],
+["I'm looking for Morning Ferry. Aisle two. Oh, there it is. Thanks.",["Morning Ferry"]],
+["A lady called about Sand Hotel. What'd she want? Just the price. She'll think about it.",[]],
+["Order me Black Kettle, White Kettle. That's one book? Yes. Okay.",["Black Kettle"]],
+["Your website says you have Gold Teeth. The website's wrong. Can you order it in? Four weeks. That's too long, never mind.",[]],
+["I want Hearth and Stone. Hardcover? Whatever's cheaper. Paperback then. Good.",["Hearth and Stone"]],
+["He asked for Bone China but he's grounded. Oh no. So no Bone China. Right. But do order Fractions Made Easy.",["Fractions Made Easy"]],
+["I can't remember if I ordered Sugar Moon. Let me look. Nope, nothing here. Then order Sugar Moon please.",["Sugar Moon"]]
+  ];
+  const p = s => s.toLowerCase().replace(/^the | book$/g, '');
+  let right = 0,
+    all = 0;
+  const wrong = [];
+  T.forEach(([talk, want]) => {
+    const got = sure(hear(talk)).map(i => p(i.title));
+    all += want.length;
+    right += want.filter(w => got.some(g => g.includes(p(w)))).length;
+    wrong.push(...got.filter(g => !want.some(w => g.includes(p(w)))));
+  });
+  ok(wrong.length <= 2, 'at most two are ordered that nobody asked for: ' + (wrong.join(', ') || 'none'));
+  ok(right >= 28, 'and the wanted ones still are: ' + right + ' of ' + all);
+}
+r = hear("Ingrid's order, the mystery one, she already has it. Can we swap that for Ashes at Noon?");
+ok(r.change && !sure(r).length && r.items.some(i => /Ashes/.test(i.title)), 'a book named in a change is asked about, not ordered twice');
+
 // ---------- B. finding it ----------
 const A1 = ['Rowan Vale'],
   SETS = {

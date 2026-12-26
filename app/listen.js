@@ -77,10 +77,19 @@
     ten: 10,
     eleven: 11,
     twelve: 12,
+    thirteen: 13,
+    fourteen: 14,
+    fifteen: 15,
+    sixteen: 16,
+    seventeen: 17,
+    eighteen: 18,
+    nineteen: 19,
+    twenty: 20,
     couple: 2,
     dozen: 12,
   };
-  const NUMW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+  const NUMW =
+    '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)';
   // "two orange ones", "three copies", "two of those"
   // "the whole Reef series", "all of the Reef books"
   const WHOLE =
@@ -144,6 +153,23 @@
     /\b(?:already (?:have|has|had|own|read|got|bought)|(?:i|we|he|she|they)(?:'ve|'s| have| has)? (?:just |already )?(?:sold|read|finished|played|loved|watched|bought|restocked)|(?:don'?t|doesn'?t|do not|didn'?t|not) (?:want|need|have|like|order|get)|couldn'?t (?:re)?order|sold out|used to|when i was|remember|my favou?rite|childhood|listen(?:ing|ed)? to|playing|have you (?:ever )?(?:read|seen|watched)|that was|thank you for|welcome)\b/i;
   const CANCEL =
     /\b(?:never ?mind|forget (?:it|that|about)|scratch that|cancel (?:that|it|them)|(?:don'?t|do not) (?:order|get|bother with) (?:it|that|them|those|any)|(?:ignore|skip|leave) that(?: one)?|(?:ignore|skip) (?:it|them))\b/i;
+  // A wrong book on an order costs more than a question. These make an item a question ("Also heard") and never an order line,
+  // until somebody plainly says to order it.
+  // Said about the item itself: already ordered, only nearly asked for, or taken back in the same breath.
+  const DOUBT_IN = new RegExp(
+    "\\b(?:(?:we|i|he|she|they|[A-Z][a-z]+) (?:already |just )?ordered|(?:was|were) (?:going|gonna|about|planning) to|almost (?:ordered|bought|got)|(?:need|want|have) to return|came in|cancel|(?:said|told (?:him|her|them)) no|but (?:we|i|he|she|they) (?:don'?t|can'?t|couldn'?t|won'?t)|instead of|(?:'d|would) (?:order|buy|get|take) [^.?!]* if|never ?mind|forget (?:it|that)|no,? wait)\\b",
+  );
+  // Only offered or wondered about: it takes a yes to make it an order.
+  const OFFER =
+    /\b(?:(?:do|did|would) (?:you|he|she|they) (?:want|like|need) (?:me|us) to|want me to|(?:should|shall) (?:i|we)|we should|(?:i|we) could|you (?:might|should|could)|try|how about|what about|(?:need|have|supposed) to read)\b/i;
+  // Said right after it: they can't have it, don't need it, or it is about something they have.
+  const DOUBT_AFTER =
+    /\b(?:out of (?:print|stock)|discontinued|(?<!\bwe ?)(?:has|have|had|'ve|'s) (?:got )?(?:it|that|one|that one|a copy|a box|plenty|some|loads|lots)(?: of (?:it|them|those))?(?: already| at home)?(?=[.,!]|$)|library|broke|not (?:today|now|for me|this (?:time|month|week))|maybe (?:later|next|in|another|some)|too (?:much|expensive|pricey|scary|long|old|young)|(?:need|want|have) to return|can'?t (?:get|afford)|changed my mind|i'?ll (?:pass|think)|let me (?:think|ask|check (?:with|her|his|their|at home))|says no|not any ?more|(?:'d|would) rather|(?:getting|got|buying|bought) (?:him|her|them|me) (?:that|it|one)|hold off|(?:leave|skip) (?:it|that)|audio ?book)\b/i;
+  const USED_ASK = /\b(?:used|new|bag|receipt)\b/i;
+  const GO_ON =
+    /^(?:(?:yes|yeah|yep|yup|sure|okay|ok|please|perfect|great|then|so|alright|oh|absolutely|definitely)[, ]+)*(?:(?:can|could|would|will) you )?(?:please )?(?:(?:i(?:'ll| will| want to)?|let'?s|we'?ll) )?(?:please )?(?:order|get|grab|take|do|bring in|go ahead(?: and (?:order|get))?)(?: me| us| him| her)?(?:(?: (?:it|that|that one|this|this one|them|one|both))\b|(?:,? please)?[.!]?$)/i;
+  const YES_NOW =
+    /^(?:yes|yeah|yep|yup|sure|please|absolutely|definitely|perfect|ok|okay|that (?:one|works))\b(?!.*\b(?:no|not|but|don'?t|library)\b)/i;
   const LATER =
     /\b(?:(?:do|get|worry about|order) (?:it|that|them|\w+)? ?later|not (?:right )?now|(?:do|get) ([\w' ]{2,40}?) later)\b/i;
 
@@ -1410,6 +1436,28 @@
       if (it) it.some = true;
     });
     const maybeOff = it => it.no > 0 && it.no >= it.n - it.no;
+    const doubted = it => {
+      let d = false;
+      it.seen.forEach((i, k) => {
+        const s = ss[i],
+          next = Math.min(it.seen[k + 1] == null ? ss.length : it.seen[k + 1], i + 6),
+          other = ss.findIndex((x, j) => j > i && found.some(f => f !== it && f.cue >= 1 && f.seen.includes(j))),
+          end = other < 0 ? next : Math.min(next, other);
+        if (DOUBT_IN.test(s)) d = true;
+        else if (OFFER.test(s)) d = true;
+        else if (STRONG.test(s) && !NOT_ORDER.test(s)) d = false;
+        for (let j = i + 1; j < end; j++) {
+          // a "nah" further on answers something else: used or new, a bag, a receipt
+          if (
+            DOUBT_AFTER.test(ss[j]) ||
+            (j <= i + 2 && /\b(?:nah|no thank(?:s| you))\b/i.test(ss[j]) && !USED_ASK.test(ss[j - 1]))
+          )
+            d = true;
+          else if (d && (GO_ON.test(ss[j]) || (j === i + 1 && OFFER.test(s) && YES_NOW.test(ss[j])))) d = false;
+        }
+      });
+      return d;
+    };
     const vague = [];
     ss.forEach((s, i) => {
       if (
@@ -1478,7 +1526,14 @@
         detail: x.detail,
         qty: x.qty || 1,
         qtySaid: !!x.qty,
-        sure: x.cue >= 2 && !maybeOff(x) && !x.later,
+        sure:
+          x.cue >= 2 &&
+          !maybeOff(x) &&
+          !x.later &&
+          // a change to an order we have is asked about first, and a number is not a title
+          !change &&
+          !new RegExp('^' + NUMW + '$', 'i').test(x.title) &&
+          !doubted(x),
         later: !!x.later,
         n: x.n,
       }));
