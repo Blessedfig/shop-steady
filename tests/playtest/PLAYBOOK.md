@@ -61,7 +61,12 @@ both, the manager's tablet and Kayla's phone in the same store at once). Add the
   be the driver: check the app asked first.
 - The driver's screen reader sometimes drops tables or link words inside sentences; check the picture before
   reporting missing text.
-- Shared test logins (Max Ruiz, Kayla Berg, *@test.local) come from `db.sh`, not the app.
+- Shared test logins (Max Ruiz, Kayla Berg, *@test.local) come from `db.sh`, not the app. The owner login is named as
+  the persona when the persona is the owner, else "Store Owner" (`personas.js` ownerName).
+- The lived store (seed 'lived') has all of last year and this year up to yesterday: typed sales, bills, stock bought,
+  payroll, and time-clock punches this month (`books-seed.js`). The state is Wisconsin at 5.5%.
+- `KEEP_DB=1` builds a fresh base (`pt_base`) from this repo's database files on the running server, so new personas
+  never miss a newer database file. A database copied before Dec 26 may lack safekeep.sql and takeout.sql.
 
 ## Regression checks for what the Dec 9 playtest found
 

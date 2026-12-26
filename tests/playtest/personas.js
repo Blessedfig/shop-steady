@@ -3470,3 +3470,10 @@ module.exports = {
   st_loans: {port:48322, email:'owner@test.local', device:phone, seed:'lived', db:'pt_st_loans', who:'stress tester', week:[]},
   st_tablet: {port:48323, email:'owner@test.local', device:phone, seed:'lived', db:'pt_st_tablet', who:'stress tester', week:[]},
 };
+// Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
+// or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
+// a made-up "Olive" it never heard of. Not enumerable, so it is never taken for a persona.
+Object.defineProperty(module.exports, 'ownerName', {value:id => { const p = module.exports[id] || {};
+  if (p.ownerAs) return p.ownerAs;
+  if (p.email !== 'owner@test.local' || p.setupDevice) return 'Store Owner';
+  const m = /^(?:\([^)]*\)\s*)?([A-Z][a-z]+),/.exec(p.who || ''); return m ? m[1] : 'Store Owner'; }});
