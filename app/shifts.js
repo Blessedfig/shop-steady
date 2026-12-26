@@ -1145,7 +1145,7 @@
       const kept = el => { const k = el.name, cb = el.type === 'checkbox';
         if (addDraft[k] != null){ if (cb) el.checked = addDraft[k]; else el.value = addDraft[k]; }
         const put = () => { addDraft[k] = cb ? el.checked : el.value; }; el.addEventListener('input', put); el.addEventListener('change', put); return el; };
-      const f = h('form',{class:'card grid addperson'}, h('h2',null,'Add someone'),
+      const f = h('form',{class:'card grid addperson','data-ownmsg':''}, h('h2',null,'Add someone'),
         h('label',{class:'f'},'Name', kept(h('input',{type:'text',name:'n',maxlength:'40',required:true}))),
         // Wave 6 (zv296): nobody adds someone above their own level.
         h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id)))))),
@@ -1821,7 +1821,7 @@
       const fixForm = p => { const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Clocked in', h('input',{type:'datetime-local',name:'in',required:true,value:local(p.in)})),
           h('label',{class:'f'},'Clocked out', h('input',{type:'datetime-local',name:'out',value:local(p.out)})),
-          h('label',{class:'f'},'Why (kept with the record)', h('input',{type:'text',name:'why',required:true,maxlength:'160',placeholder:'Forgot to clock out; left at 6 PM'})),
+          h('label',{class:'f'},'Why (kept with the record)', h('input',{type:'text',name:'why',required:true,'data-need':'Type why first. It\'s kept with the record.',maxlength:'160',placeholder:'Forgot to clock out; left at 6 PM'})),
           h('button',{class:'btn sm',type:'submit'},'Save the fix'));
         f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), ni = new Date(String(d.get('in'))), no = d.get('out') ? new Date(String(d.get('out'))) : null;
           if (isNaN(ni) || (no && (isNaN(no) || no <= ni))) return toast('The clock-out has to be after the clock-in.');
