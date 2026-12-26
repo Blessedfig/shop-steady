@@ -160,7 +160,7 @@ const ok = (c, m) => {
   ok(/Period total: \$/.test(t), 'there is a period total');
   ok(/payday .*\(today\)/i.test(t), 'the period to pay now is shown, with payday today');
   ok(/Out sick /.test(t), 'the out-sick day shows');
-  ok(/Time fix: Out 8:00\s?PM → 3:00\s?PM, by Jordan, /.test(t) && /Forgot to clock out/.test(t), 'the fix shows before and after');
+  ok(/Time fix, [A-Z][a-z]+, shift [A-Z][a-z]{2} \d+: Out 8:00\s?PM → 3:00\s?PM, by Jordan, /.test(t) && /Forgot to clock out/.test(t), 'the fix shows before and after');
   ok(/People, then Pay/.test(t), "a manager is told where the owner's Payroll is");
   await shot('w3-pay-period');
   const [dl] = await Promise.all([

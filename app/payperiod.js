@@ -166,7 +166,11 @@
     (o.start && o.end ? ' (shift ' + tShort(o.start) + ' to ' + tShort(o.end) + ')' : '') +
     (o.hours ? ', ' + hrs(o.hours * 60) + ' paid h' : '') +
     (o.why && !WHY[o.why] ? ': ' + o.why : '');
-  const fixLines = pu => (window.SSShifts.fixText ? window.SSShifts.fixText(pu) : []);
+  // a07: each fix says which shift it was on ("shift Dec 10: Out 9:06 PM → 8:00 PM, by …")
+  const fixLines = pu =>
+    window.SSShifts.fixText
+      ? window.SSShifts.fixText(pu).map(t => 'shift ' + short(window.SSShifts.dayOf(pu.in)) + ': ' + t)
+      : [];
 
   // ---------- the pay schedule form ----------
   function schedForm(done) {
@@ -606,7 +610,13 @@
                     ...r.out.map(s => h('div', { class: 'small' }, outText(s))),
                     ...[]
                       .concat(...r.fixed.map(fixLines))
-                      .map(t => h('div', { class: 'small fixline' }, 'Time fix: ' + t)),
+                      .map(t =>
+                        h(
+                          'div',
+                          { class: 'small fixline' },
+                          'Time fix, ' + r.p.n.replace(/ \(sample\)$/, '') + ', ' + t,
+                        ),
+                      ),
                   ),
                 ),
               )
