@@ -45,6 +45,7 @@
         h('p',{class:'small muted'},'Averages from the sources named. Your town, rent and prices will differ, so use them to check a plan, not to make one. Checked ' + (p.checked || (D.BIZ || {}).CHECKED || '') + '.'))));
     }
     if (p.vendors && p.vendors.length) v.append(sect('Where you buy', list(p.vendors.map(([who, what]) => h('span',null, h('b',null, who), ': ' + what))), fold));
+    if (!(t.hide || []).includes('firststock') && A.viewOn('firststock')) v.append(h('p',{class:'card'}, 'Not sure what to stock first? ', h('a',{href:'#/firststock'},'Choosing what to sell')));
     const tiers = t.tiers || {};
     v.append(sect('Who you\'d hire', h('div',null, p.hire ? h('p',null, p.hire) : null,
       h('p',{class:'small'}, 'The app\'s levels for this kind: ' + ['staff','lead','manager','owner'].map(k => tiers[k]).filter(Boolean).join(', ') + '. You can rename them.')), fold));

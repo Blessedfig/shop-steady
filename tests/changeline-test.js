@@ -41,7 +41,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/From Used and rare books to New books and manga/.test(t), tag + ': the plan shows in the header');
     ok(/gives you back about 10 hours a week/.test(t) && /\$35 an hour/.test(t), tag + ': hours and pay per hour worked out');
     await page.locator('#cl-decide .checkrow').first().click(); await page.waitForTimeout(200);
-    ok(/1 of 5/.test(await page.locator('#cl-decide > summary').innerText()), tag + ': ticking a step counts');
+    ok(/1 of 6/.test(await page.locator('#cl-decide > summary').innerText()), tag + ': ticking a step counts');
     await page.locator('#cl-decide .cl-owner summary').click();
     ok(/Owner evidence/.test(await page.locator('#cl-decide .cl-owner').innerText()), tag + ': owner evidence is labeled');
     if (tag === 'phone') await page.screenshot({ path: path.join(OUT, 'changeline-1-' + tag + '.png'), fullPage: true });

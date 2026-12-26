@@ -183,6 +183,8 @@
     'trace.js',
     'restock.js',
     'independence.js',
+    'firststock-data.js',
+    'firststock.js',
     'changeline-data.js',
     'changeline.js',
     'trial.js',
