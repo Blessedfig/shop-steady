@@ -80,6 +80,7 @@
   // The store's own lookup server (it remembers what it found); null when it can't be reached, so the free lists are asked
   const asked = new Map();
   const bookServer = q => {
+    if (offline()) return null;
     const id = JSON.stringify(q);
     if (!asked.has(id))
       asked.set(

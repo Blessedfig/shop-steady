@@ -6839,6 +6839,8 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
         if (hit && Date.now() - hit.at < (ms || 30e3)) return hit.p;
         const p = io[k](x);
         kept.set(id, { at: Date.now(), p });
+        // nothing found can also mean the internet blinked: ask again next time
+        Promise.resolve(p).then(r => { if (!r || !r.length) kept.delete(id); }, () => kept.delete(id));
         return p;
       };
     });
