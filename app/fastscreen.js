@@ -515,12 +515,17 @@
   let done = null;
   function doneCard(v) {
     if (!done) return;
+    const PL = window.SSPayLink;
+    if (PL) done.orders = PL.fresh(done.orders);
     const { c, orders } = done,
       CO = window.SSCustomerOrder,
       box = h('div', { class: 'grid', role: 'status' });
+    // the books are ordered from the seller once they are paid for
+    const unpaid = PL && orders.some(PL.isOpen);
     box.append(
       h('h2', null, (done.swapped ? 'Changed for ' : 'Saved for ') + c.n),
-      ...SE.placeCards(orders, () => A.route()),
+      (PL && PL.card(c, orders, () => A.route())) || '',
+      ...(unpaid ? [] : SE.placeCards(orders, () => A.route())),
       h(
         'details',
         { class: 'card' },
@@ -970,6 +975,7 @@
         'div',
         { class: 'row' },
         toTill(wait),
+        t.pull ? null : toPhone(wait),
         h(
           'button',
           { class: 'btn', type: 'button', disabled: wait, onclick: () => yes() },
@@ -1174,6 +1180,7 @@
                   cost: l.pick.cost,
                   ship: l.pick.ship || 0,
                   due: l.pick.at,
+                  dep: l.deposit,
                   cond: used ? d.cond : 'New',
                   shelf: false,
                 },
@@ -1238,6 +1245,43 @@
       { mood: 'happy' },
     );
     A.route();
+  }
+  // Or they pay on their own phone: the finished order goes to Shopify, and the code to pay it shows here (paylink.js).
+  // The link comes first and the order is saved after, so a link that can't be made leaves nothing half done.
+  const toPhone = off => {
+    const PL = window.SSPayLink,
+      part = r.paid === 'part',
+      t = ans.totals;
+    if (!PL || !window.SSCustomerOrder) return null;
+    return h(
+      'button',
+      { class: 'btn', type: 'button', disabled: off, onclick: e => payByPhone(!part, e.currentTarget) },
+      'Pay on their phone: ' + (part ? money(t.deposit) + ' deposit' : money(t.total) + ' plus tax'),
+    );
+  };
+  async function payByPhone(full, b) {
+    const no = missing();
+    if (no) return toast(no);
+    const x = draft(),
+      own = ownCopies(),
+      now = talkNo;
+    b.disabled = true;
+    const link = await window.SSPayLink.make(x, full);
+    if (now !== talkNo || !b.isConnected) {
+      if (link.id) window.SSPayLink.drop(link.id); // the order changed or was cleared meanwhile: this link is for an old one
+      if (now === talkNo) toast('The order changed. Tap Pay on their phone again.');
+      return;
+    }
+    if (link.error) {
+      b.disabled = false;
+      return toast(link.error);
+    }
+    done = window.SSCustomerOrder.save(x);
+    window.SSPayLink.attach(done.orders, link);
+    if (SE.mayBuy()) addOurs(own, done.orders[0] && done.orders[0].grp);
+    clear();
+    A.route();
+    window.scrollTo(0, 0);
   }
   // What is still waiting there, so a sent order is never out of sight
   function tillCard() {

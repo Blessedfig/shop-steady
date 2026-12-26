@@ -110,7 +110,8 @@ Deno.serve(async req => {
     // "order-check" (Guide me in POS, "Done right?") is read-only and returns no customer details, so anyone on the team may run it.
     // paylink: anyone at the desk can make a customer's checkout link for a special order (logged in pay_links).
     const deskOk =
-      ["order-check", "paylink", "paylink-check"].includes(action) && ["lead", "staff"].includes(role ?? "");
+      ["order-check", "paylink", "paylink-check", "paylink-cancel"].includes(action) &&
+      ["lead", "staff"].includes(role ?? "");
     if (role !== "owner" && role !== "manager" && !deskOk) return json({ error: "manager-only" }, 403);
     who = u.user.email.toLowerCase();
   }
@@ -292,11 +293,37 @@ Deno.serve(async req => {
         },
         409,
       );
-    const title = String(body.title ?? "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 200);
-    const price = Math.round(Number(body.price) * 100) / 100;
+    const clean = (x: unknown) =>
+      String(x ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 200);
+    const cents = (x: unknown) => Math.round(Number(x) * 100);
+    // lines: a whole order taken in the app (app/paylink.js), one line per book, in full or as deposits. A deposit has no tax.
+    const many = Array.isArray(body.lines)
+      ? body.lines.slice(0, 41).map((l: Record<string, unknown> | null) => ({
+          title: clean(l?.title),
+          qty: Number(l?.qty),
+          price: cents(l?.price) / 100,
+          taxable: l?.taxable !== false,
+        }))
+      : null;
+    if (
+      many &&
+      (!many.length ||
+        many.length > 40 ||
+        many.some(
+          (l: { title: string; qty: number; price: number }) =>
+            !/^Special order/.test(l.title) || !(l.price > 0) || !(Number.isInteger(l.qty) && l.qty > 0 && l.qty <= 20),
+        ))
+    )
+      return json({ error: "bad-input" }, 400);
+    const title = many
+      ? (many.length > 1 ? many.length + " books: " + many[0].title : many[0].title).slice(0, 200)
+      : clean(body.title);
+    const price = many
+      ? many.reduce((a: number, l: { price: number; qty: number }) => a + cents(l.price) * l.qty, 0) / 100
+      : cents(body.price) / 100;
     if (!title || !(price > 0 && price < 1000)) return json({ error: "bad-input" }, 400);
     const isbn = String(body.isbn ?? "")
       .replace(/[^0-9X]/gi, "")
@@ -312,18 +339,20 @@ Deno.serve(async req => {
           draftOrder { id name invoiceUrl totalPriceSet { shopMoney { amount } } } userErrors { message } } }`,
         {
           input: {
-            lineItems: [
-              {
-                title: "Special order: " + line,
-                quantity: 1,
-                taxable: true,
+            lineItems: (many ?? [{ title: "Special order: " + line, qty: 1, price, taxable: true }]).map(
+              (l: { title: string; qty: number; price: number; taxable: boolean }) => ({
+                title: l.title,
+                quantity: l.qty,
+                taxable: l.taxable,
                 requiresShipping: false,
                 originalUnitPriceWithCurrency: {
-                  amount: price.toFixed(2),
+                  amount: l.price.toFixed(2),
                   currencyCode: shop?.shop?.currencyCode ?? "USD",
                 },
-              },
-            ],
+                // hidden from the customer: markPaid must not match this by title to someone else's order at the register
+                ...(many ? { customAttributes: [{ key: "_order", value: "app" }] } : {}),
+              }),
+            ),
             note: (note ? note + " · " : "") + "Made in Downtown Stube by " + who,
             tags: ["special-order", "downtown-stube"],
           },
@@ -352,6 +381,33 @@ Deno.serve(async req => {
       });
     } catch (e) {
       await log("paylink", false, `${title}: ${(e as Error).message}`);
+      return json({ error: "shopify", hint: (e as Error).message }, 502);
+    }
+  }
+
+  // ---------- take back a pay link nobody paid (anyone at the desk) ----------
+  // body: { action:"paylink-cancel", id:"gid://shopify/DraftOrder/..." }. Only links made here (pay_links), and never a paid
+  // one: a completed draft is a real order, and Shopify keeps it.
+  if (action === "paylink-cancel") {
+    const id = String(body.id ?? "");
+    if (!/^gid:\/\/shopify\/DraftOrder\/\d+$/.test(id)) return json({ error: "bad-input" }, 400);
+    const { data: mine } = await admin.from("pay_links").select("draft_name").eq("draft_id", id).maybeSingle();
+    if (!mine) return json({ error: "not-ours" }, 404);
+    try {
+      const d = await gql(`query($id: ID!) { draftOrder(id: $id) { status order { name } } }`, { id });
+      if (d?.draftOrder?.order || d?.draftOrder?.status === "COMPLETED") return json({ error: "paid" }, 409);
+      if (d?.draftOrder) {
+        const r = await gql(
+          `mutation($input: DraftOrderDeleteInput!) { draftOrderDelete(input: $input) { deletedId userErrors { message } } }`,
+          { input: { id } },
+        );
+        const bad = r?.draftOrderDelete?.userErrors ?? [];
+        if (bad.length) throw new Error(bad.map((e: { message: string }) => e.message).join("; "));
+      }
+      await log("paylink", true, `${mine.draft_name} taken back by ${who}`);
+      return json({ ok: true });
+    } catch (e) {
+      await log("paylink", false, `cancel ${mine.draft_name}: ${(e as Error).message}`);
       return json({ error: "shopify", hint: (e as Error).message }, 502);
     }
   }

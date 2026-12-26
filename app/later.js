@@ -161,6 +161,7 @@
     'findit.js',
     'listen.js',
     'hearing.js',
+    'paylink.js',
     'fastscreen.js',
     'usedin.js',
     'oneoff.js',

@@ -1501,6 +1501,8 @@ button.pcchip{cursor:pointer}
 /* Listen for an order (fastscreen.js): the words to say are read aloud across a counter */
 .fastout{display:grid;gap:1rem}
 .fastsay{font-size:1.2rem}
+.paybox{background:#fff;border-radius:12px;padding:8px;justify-self:center;text-align:center;color:#1d1d1b}
+.paycode{display:block;width:min(17rem,70vw);height:auto;image-rendering:pixelated}
 .fastmic{width:100%;min-height:72px;font-size:1.25rem}
 .fastmic[aria-pressed="true"]{background:var(--red);color:#fff}
 .fastask{margin:0;padding-left:1.2rem;display:grid;gap:.35rem;font-size:1.05rem}

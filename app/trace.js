@@ -698,6 +698,13 @@
         { class: 'row' },
         plain ? null : h('span', { class: 'chip ' + cls }, word),
         it.paid > 0 ? h('span', { class: 'chip grey' }, 'Paid ' + money(it.paid)) : null,
+        W.SSPayLink && W.SSPayLink.isOpen(it.o)
+          ? h(
+              'button',
+              { class: 'chip', type: 'button', onclick: e => A.copy(it.o.pay.url, e.currentTarget) },
+              (it.o.pay.short != null ? 'Paid too little by link. ' : 'Pay link not paid yet. ') + 'Copy it',
+            )
+          : null,
         it.needBy ? h('span', { class: 'chip grey' }, 'Needed by ' + A.fmtDate(it.needBy)) : null,
         it.o && it.o.cond && !/^new$/i.test(it.o.cond)
           ? h('span', { class: 'chip grey' }, 'They OK’d used: ' + it.o.cond.toLowerCase())
