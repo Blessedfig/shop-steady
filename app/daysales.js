@@ -209,6 +209,8 @@
       costs,
       nExp: ex.length,
       stockExp,
+      // roadmap step 2 (a04): rent logged this month counts in full here; the Weekly summary spreads it by week
+      rent: r2(ex.filter(x => x.cat === 'Rent or mortgage').reduce((a, x) => a + (+x.amt || 0), 0)),
       pay,
       payExp,
       // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
@@ -279,6 +281,26 @@
     ' staff pay (' +
     A.payTax(m.pay) +
     ')';
+  // roadmap step 2 (a01): bills on Bills and accounts due in the next month, under Left (Left itself stays money in
+  // minus money out so far)
+  function owedLine() {
+    const l = A.billsOwed ? A.billsOwed(31) : [];
+    if (!l.length) return '';
+    const each = l
+      .slice(0, 2)
+      .map(x => x.t + ', ' + (x.due < today() ? 'past due' : 'due ' + A.fmtDate(x.due).replace(/, \d{4}$/, '')));
+    return h(
+      'p',
+      { class: 'small owedsoon' },
+      h('a', { href: '#/bills' }, 'Owed soon'),
+      ': ' +
+        money(r2(l.reduce((a, x) => a + x.amt, 0))) +
+        ' (' +
+        each.join('; ') +
+        (l.length > 2 ? '; and ' + (l.length - 2) + ' more' : '') +
+        ')',
+    );
+  }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   function monthCard(v) {
     if (!isMgr()) return;
@@ -393,6 +415,7 @@
                       : ' Type them in, and this shows what is left.',
                   ),
           ),
+          back ? '' : owedLine(),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
           // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
           m.returns || m.tips
@@ -403,7 +426,18 @@
                   (m.tips ? 'Tips passed to staff: ' + money(m.tips) + ', not in Sales in, no sales tax on them.' : ''),
               )
             : '',
-          h('p', { class: 'small' }, m.src ? srcLine(m) + ' ' : '', spentLine(m)),
+          h(
+            'p',
+            { class: 'small' },
+            m.src ? srcLine(m) + ' ' : '',
+            spentLine(m),
+            m.rent
+              ? [
+                  ' Rent counts in full here; the Weekly summary spreads it by week, so the two differ. ',
+                  h('a', { href: '#/week' }, 'Weekly summary ›'),
+                ]
+              : '',
+          ),
         );
         // zv301 #3, zv303 #10: the big number at the top follows the month picked
         const hd = document.querySelector('main .head .headline'),
@@ -561,7 +595,13 @@
     return {
       from: isoOf(new Date(y, sm, 1)),
       to: isoOf(new Date(y, sm + len, 1)),
-      due: weekday(isoOf(day && day !== 'last' ? new Date(y, sm + len, +day) : new Date(y, sm + len + 1, 0))),
+      due: weekday(
+        isoOf(
+          day && day !== 'last'
+            ? new Date(y, sm + len, Math.min(+day, new Date(y, sm + len + 1, 0).getDate()))
+            : new Date(y, sm + len + 1, 0),
+        ),
+      ),
       name:
         f === 'month'
           ? new Date(y, sm, 1).toLocaleString('en-US', { month: 'long' })
@@ -570,36 +610,58 @@
             : 'Q' + (sm / 3 + 1),
     };
   }
+  // Sales tax collected in period p: {amt, est, unknown}
+  function taxIn(p) {
+    let est = false,
+      unknown = false,
+      a = 0;
+    // wave 7 (zv308 F2): plus sales tax for months typed as a whole on Tax year (books.js keeps them)
+    for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) {
+      const m = A.books && A.books.typedTax ? A.books.typedTax(d.slice(0, 7)) : null;
+      if (m) {
+        a += m.amt;
+        if (m.est) est = true;
+        if (m.unknown) unknown = true;
+      }
+    }
+    // wave 8 (zv319 #2): a day saved with no sales tax and no rate to work it out: can't tell yet
+    const ds = typed(p.from, p.to, 'all').filter(x => !A.books?.monthCounts?.(x.site, x.d.slice(0, 7)));
+    if (ds.some(x => x.taxAsk)) unknown = true;
+    if (ds.some(x => x.taxEst)) est = true;
+    return { amt: r2(ds.reduce((s, x) => s + (+x.tax || 0), 0) + a), est, unknown };
+  }
+  // Roadmap step 2 (a07): sales tax payments, in the owner-only 'duties' area next to the filing answers:
+  // duties[site].stPaid = [{id, from, to, d, amt, by}], one per period paid (from, to: the period's days).
+  const stPaid = () => ((S().duties || {})[S().site] || {}).stPaid || [];
+  const paidFor = p => stPaid().find(x => x.from === p.from && x.to === p.to) || null;
+  // This year's periods up to today (and last year's last one while its due date is this year), from the day the
+  // store opened. Monthly: the last 6. Each {from, to, due, name, tax, paid}.
+  function stPeriods() {
+    const t = today(),
+      f = stFreq() || 'quarter',
+      opened = (A.books && A.books.openedFor ? A.books.openedFor(+t.slice(0, 4)) : (S().tax || {}).opened) || '',
+      out = [];
+    let p = stPeriod(t, f);
+    for (let i = 0; i < 14; i++) {
+      if (p.to <= opened || (p.to <= t.slice(0, 4) + '-01-01' && p.due < t.slice(0, 4) + '-01-01')) break;
+      out.unshift(Object.assign(p, { tax: taxIn(p), paid: paidFor(p), y: p.from.slice(0, 4) }));
+      p = stPeriod(addDays(p.from, -1), f);
+    }
+    return f === 'month' ? out.slice(-6) : out;
+  }
+  // Periods that are over and past due, with sales tax collected and no payment saved
+  const stUnpaid = () => stPeriods().filter(p => p.due < today() && !p.paid && p.tax.amt > 0);
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
   function salesTaxHeld() {
     const t = today(),
       f = stFreq() || 'quarter',
       cur = stPeriod(t, f),
       prev = stPeriod(addDays(cur.from, -1), f);
-    let est = false,
-      unknown = false;
-    // wave 7 (zv308 F2): plus sales tax for months typed as a whole on Tax year (books.js keeps them)
-    const monthTax = p => {
-      let a = 0;
-      for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) {
-        const m = A.books && A.books.typedTax ? A.books.typedTax(d.slice(0, 7)) : null;
-        if (m) {
-          a += m.amt;
-          if (m.est) est = true;
-          if (m.unknown) unknown = true;
-        }
-      }
-      return a;
-    };
-    // wave 8 (zv319 #2): a day saved with no sales tax and no rate to work it out: can't tell yet
-    const tax = p => {
-      const ds = typed(p.from, p.to, 'all').filter(x => !A.books?.monthCounts?.(x.site, x.d.slice(0, 7)));
-      if (ds.some(x => x.taxAsk)) unknown = true;
-      if (ds.some(x => x.taxEst)) est = true;
-      return r2(ds.reduce((a, x) => a + (+x.tax || 0), 0) + monthTax(p));
-    };
-    const pt = prev.due >= t ? tax(prev) : 0,
-      ct = tax(cur),
+    // a period paid before its due date is no longer held
+    const pp = prev.due >= t && !paidFor(prev) ? taxIn(prev) : { amt: 0 },
+      cp = taxIn(cur),
+      pt = pp.amt,
+      ct = cp.amt,
       nx = pt > 0 ? prev : cur;
     return {
       f,
@@ -609,9 +671,112 @@
       amt: pt > 0 ? pt : ct,
       due: nx.due,
       name: nx.name,
-      est,
-      unknown,
+      est: !!(pp.est || cp.est),
+      unknown: !!(pp.unknown || cp.unknown),
     };
+  }
+  // The compact list on Money, folded: period, collected, due, Paid or Not paid, and "I paid it" (day and amount).
+  function stList(redo) {
+    const ps = stPeriods(),
+      t = today(),
+      un = ps.filter(p => p.due < t && !p.paid && p.tax.amt > 0).length;
+    if (!ps.length) return '';
+    const row = p => {
+      const over = p.to <= t,
+        cell = h('td', null);
+      if (p.paid)
+        cell.append(
+          'Paid ' + money(p.paid.amt) + ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '') + ' ',
+          h(
+            'button',
+            {
+              class: 'linkbtn small',
+              type: 'button',
+              onclick: () => {
+                const d = S().duties[S().site];
+                d.stPaid = d.stPaid.filter(x => x !== p.paid);
+                A.save();
+                toast('Payment removed.');
+                redo();
+              },
+            },
+            'Undo',
+          ),
+        );
+      else if (!over) cell.append(h('span', { class: 'muted' }, 'Not due yet'));
+      else {
+        if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
+        const btn = h('button', { class: 'linkbtn small', type: 'button' }, 'I paid it');
+        btn.onclick = () => {
+          const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: t }),
+            amt = h('input', {
+              type: 'number',
+              step: '0.01',
+              min: '0.01',
+              inputmode: 'decimal',
+              'aria-label': 'Amount paid ($)',
+              value: p.tax.amt > 0 ? String(p.tax.amt) : '',
+              style: 'width:6rem',
+            });
+          const save = h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                const v = r2(+amt.value);
+                if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
+                if (!(v > 0)) return toast('Type the amount you paid.');
+                const s = S();
+                s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
+                const d = (s.duties[s.site] = s.duties[s.site] || {});
+                (d.stPaid = d.stPaid || []).push({
+                  id: A.uid(),
+                  from: p.from,
+                  to: p.to,
+                  d: day.value,
+                  amt: v,
+                  by: A.me ? A.me() : '',
+                });
+                A.save();
+                toast('Saved: ' + money(v) + ' sales tax for ' + p.name + '.');
+                redo();
+              },
+            },
+            'Save',
+          );
+          btn.replaceWith(h('span', { class: 'row small' }, day, ' ', amt, ' ', save));
+        };
+        cell.append(btn);
+      }
+      return h(
+        'tr',
+        null,
+        h('td', null, p.name + (p.y !== t.slice(0, 4) ? ' ' + p.y : '')),
+        h('td', null, p.tax.unknown ? '?' : money(p.tax.amt) + (over ? '' : ' so far')),
+        h('td', null, stDay() ? A.fmtDate(p.due).replace(/, \d{4}$/, '') : '?'),
+        cell,
+      );
+    };
+    return h(
+      'details',
+      { class: 'stlist', open: un ? '' : null },
+      h('summary', { class: 'small' }, 'Sales tax by period' + (un ? ': ' + un + ' not paid' : '')),
+      h(
+        'table',
+        { class: 'tbl small' },
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            ['Period', 'Collected', 'Due', 'Paid?'].map(x => h('th', null, x)),
+          ),
+        ),
+        h('tbody', null, ps.map(row)),
+      ),
+    );
   }
   // Wave 9 (zv323 #3; council r126 A): no due day yet. Name who sets it (a link to the state's own site when known,
   // no guessed rule) and open Owner duties' Your answers, where the day is picked.
@@ -791,6 +956,7 @@
               h('a', { href: '#/books' }, 'Tax year'),
             ),
           ),
+          stList(() => setAsideInto(tx, back, name)),
           d.noSales
             ? h('a', { class: 'btn sm', href: '#/books', onclick: A.books.toMonths }, 'Add sales by month')
             : '',
@@ -822,15 +988,28 @@
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
       if (!isOwner()) return [];
-      const st = salesTaxHeld();
-      if (!(st.amt > 0) || !st.dayKnown || st.due > addDays(today(), 10)) return [];
-      return [
-        {
+      const st = salesTaxHeld(),
+        un = stUnpaid(),
+        out = [];
+      // roadmap step 2 (a07): a past period with sales tax collected and no payment saved
+      if (un.length)
+        out.push({
+          t:
+            'Sales tax: no payment saved for ' +
+            un.map(p => p.name).join(', ') +
+            ' (about ' +
+            whole(un.reduce((a, p) => a + p.tax.amt, 0)) +
+            '). Paid? Tap I paid it on Money.',
+          href: '#/money',
+          area: 'money',
+        });
+      if (st.amt > 0 && st.dayKnown && st.due <= addDays(today(), 10))
+        out.push({
           t: 'Sales tax: send about ' + money(st.amt) + ' to the state by ' + A.fmtDate(st.due) + ' (not your money)',
           href: '#/duties',
           area: 'money',
-        },
-      ];
+        });
+      return out;
     });
 
   // ---------- Today's sales ----------
@@ -1757,6 +1936,8 @@
     yearCard,
     parse,
     salesTaxHeld,
+    stPeriod,
+    stPeriods,
     storeTaxPct,
   };
 })();

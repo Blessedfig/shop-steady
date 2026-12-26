@@ -309,8 +309,22 @@
   function dayQuestion(){
     const ts = A.taxState ? A.taxState() : {}, x = A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {}, q = 'What day of the next month is your sales tax due?';
     if (ts.wi) return q + ' (Wisconsin: the last day, or the 20th if the state calls you an early monthly filer. From its tax site, checked ' + x.dueChecked + '.)';
-    if (x.due) return q + ' (' + x.label + ': the ' + (x.due === 'last' ? 'last day' : x.due + 'th') + ', from its tax site, checked ' + x.dueChecked + '.)';
+    if (x.due) return q + ' (' + x.label + ': the ' + (x.due === 'last' ? 'last day' : nth1(x.due)) + ', from its tax site, checked ' + x.dueChecked + '.)';
     return q + ' (Confirm it with ' + (ts.picked ? x.label || ts.label : 'your state') + '\'s tax department.)';
+  }
+  const nth1 = d => d + (['', 'st', 'nd', 'rd'][+d % 100 > 10 && +d % 100 < 14 ? 0 : +d % 10] || 'th');
+  // Roadmap step 2 (a01): any day of the month, not just the four listed (Ohio: the 23rd). A day picked here or read
+  // from the state's site shows as its own button.
+  function dayOpts(opts, cur){
+    const o = opts.slice();
+    if (cur && cur !== 'last' && !o.some(x => String(x[0]) === String(cur))) o.splice(o.length - 1, 0, [String(cur), 'The ' + nth1(cur)]);
+    return o;
+  }
+  function otherDay(a){
+    const inp = h('input',{type:'number',min:'1',max:'31',step:'1',inputmode:'numeric','aria-label':'Another day of the month',style:'width:4.5rem'});
+    return h('p',{class:'small row'}, 'Another day: ', inp, ' ', h('button',{class:'btn sm',type:'button',onclick:() => {
+      const n = Math.round(+inp.value); if (!(n >= 1 && n <= 31)) return toast('Type a day from 1 to 31.');
+      a.salesDay = n === 31 ? 'last' : String(n); A.save(); toast('Saved: the ' + (n === 31 ? 'last day' : nth1(n)) + '.'); A.route(); }}, 'Save'));
   }
   function answersView(v){
     const a = ST().a, c = ctx();
@@ -320,12 +334,13 @@
       // Wave 10 (zv334 #5): an answer the owner never gave shows as a guess to confirm, not as their answer
       const guess = a[k] == null;
       const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'owners' ? 'one' : k === 'salesDay' ? c.salesDay : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
-      const ql = k === 'salesDay' ? dayQuestion() : q, gl = guess && cur !== '' && !(k === 'entity' && c.entityGuess) ? (opts.find(o => String(o[0]) === String(cur)) || [])[1] : '';
+      const ql = k === 'salesDay' ? dayQuestion() : q, gl = guess && cur !== '' && !(k === 'entity' && c.entityGuess) ? ((k === 'salesDay' ? dayOpts(opts, cur) : opts).find(o => String(o[0]) === String(cur)) || [])[1] : '';
       const note = k === 'entity' && c.entityGuess ? 'Not answered yet. Until you say, LLC and corporation dates are left out.'
         : gl ? (k === 'salesDay' ? 'From your state\'s tax site: ' : 'Guessed: ') + (k === 'staff' && cur === 'yes' && paidStaff() ? 'yes, ' + paidStaff() + (paidStaff() === 1 ? ' person' : ' people') + ' with pay rates' : gl) + '. Confirm it: tap your answer.' : '';
       v.append(h('div',{class:'card dtq'}, h('b',null, ql), note ? h('p',{class:'small dtguess'}, note) : null,
-        h('div',{class:'seg',role:'group','aria-label':ql}, opts.map(([val, l]) =>
-        h('button',{type:'button','aria-pressed':String(!(guess && note) && String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l)))));
+        h('div',{class:'seg',role:'group','aria-label':ql}, (k === 'salesDay' ? dayOpts(opts, cur) : opts).map(([val, l]) =>
+        h('button',{type:'button','aria-pressed':String(!(guess && note) && String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l))),
+        k === 'salesDay' ? otherDay(a) : null));
     });
   }
 

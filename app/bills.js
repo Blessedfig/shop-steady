@@ -1339,6 +1339,19 @@
       p = a && (a.history || []).find(r => r.d === pre.date && +r.amt === +pre.amt && !r.exp);
     if (p) p.exp = x.id;
   };
+  // Money (daysales.js): what is due on these accounts in the next `n` days (or past due), soonest first.
+  // The amount is the same one the cash forecast uses; a supplier on terms with only a balance owes that balance.
+  A.billsOwed = n => {
+    const lim = addDays(today(), n || 31);
+    return (((S().cashflow || {})[S().site] || {}).accounts || [])
+      .map(a => ({
+        t: a.name || KIND[a.kind] || 'A bill',
+        due: a.due,
+        amt: +a.plan || +a.min || (['utility', 'vendor', 'credit'].includes(a.kind) ? +a.balance || 0 : 0),
+      }))
+      .filter(x => x.due && x.amt > 0 && x.due <= lim)
+      .sort((x, y) => x.due.localeCompare(y.due));
+  };
   window.SSBills = { readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state };
   A.register({
     id: 'bills',

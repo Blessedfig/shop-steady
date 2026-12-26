@@ -84,7 +84,7 @@
     const out = [];
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
     // Wave 4 (zv286, council r122 #19): marked first (a leaver's keys and logins) goes to the top, above tax and the rest.
-    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)); }); // hiddenOk: a screen with no tile (e.g. Drawer counts)
+    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.

@@ -236,7 +236,8 @@
     {id:'permit', lesson:'salestax', t:'Seller\'s permit', q:'Do you have a Wisconsin seller\'s permit?', o:YN, gap:['no','unsure'], level:'urgent',
       why:'Selling taxable goods without one can mean back tax and penalties.', auto:() => guideDone('permit') ? 'yes' : null},
     {id:'salestax', lesson:'salestax', t:'Sales tax due dates', q:'Do you know how often you file sales tax, and is the next due date on your calendar?', o:YN, gap:['no','unsure'], level:'soon',
-      why:'Late returns cost interest even when you owe nothing.'},
+      why:'Late returns cost interest even when you owe nothing.', auto:() => { const a = ((S().duties || {})[S().site] || {}).a || {}; // roadmap step 2: already answered on Money or Owner duties
+        return ['month','quarter','year'].includes(a.salesTax) && (a.salesDay || (A.salesDueDay && A.salesDueDay())) ? 'yes' : null; }},
     {id:'bank', lesson:'structure', t:'Separate business bank account', q:'Does the business have its own bank account, used only for the business?', o:YN, gap:['no','unsure'], level:'soon',
       why:'Mixing money weakens your LLC\'s protection and makes taxes harder.'},
     {id:'annual', lesson:'structure', t:'LLC annual report', q:'Did you file your LLC\'s annual report with Wisconsin DFI this year?', o:[['yes','Yes'],['no','No'],['unsure','Not sure'],['na','Not an LLC']], gap:['no','unsure'], level:'soon',

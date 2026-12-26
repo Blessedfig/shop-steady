@@ -67,7 +67,7 @@
   // and Texas: the 20th). Each state sets its own, so outside Wisconsin there are no dates until the owner picks the day.
   const SALES = (y, c) => { const day = c.salesDay; if (!day) return [];
     return (c.salesTax === 'year' ? [1] : c.salesTax === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
-      .map(m => y+'-'+String(m).padStart(2,'0')+'-'+String(day === 'last' ? new Date(y, m, 0).getDate() : +day).padStart(2,'0')); };
+      .map(m => y+'-'+String(m).padStart(2,'0')+'-'+String(day === 'last' ? new Date(y, m, 0).getDate() : Math.min(+day, new Date(y, m, 0).getDate())).padStart(2,'0')); };
 
   const DUTIES = [
     // ---------- every day ----------
