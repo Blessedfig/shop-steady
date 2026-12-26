@@ -4,7 +4,7 @@
 //   - A part that fails on Today: "Try that part again" sits next to the button, as the message says.
 //   - Undo a wipe on a database without doc_peek: no See it / Put this back, a tech-helper line, "(not yet)" in the list.
 //   - Undo list: no system areas, plain names, "1 copy". Put this back that fails, or is cancelled, says so.
-//   - Expenses: Edit on each row, kept in the row's change log with old and new values.
+//   - Expenses: Edit on each row, kept in the row's change log with old and new values. Removed elsewhere: nothing saved.
 //   - Offline: "Saved on this device. It goes up when you're online." and the waiting count is the records changed.
 // Run: node tests/recover-w11-test.js [screenshot folder]
 const { chromium } = require('playwright');
@@ -154,6 +154,19 @@ const RPC = {
   const rt = await row().innerText();
   ok(/amount \$12\.50 → \$15\.00, paid to \(blank\) → Corner hardware/.test(rt) && /See receipt/.test(rt), 'the row shows what changed, from and to, and still has See receipt');
   if (OUT) await p.screenshot({ path: path.join(OUT, 'recover-w11-expense.png'), fullPage: false });
+  // Removed on another device while its Edit form is open: Save says so and saves nothing
+  await row().locator('button', { hasText: 'Edit' }).click();
+  await row().locator('form.expedit input[name=amt]').fill('99');
+  const held = await p.evaluate(() => { const ex = SSApp.state().exp, i = ex.findIndex(e => e.id === 'x1'); window.__x1 = [i, ex.splice(i, 1)[0]]; return ex.length; });
+  await p.evaluate(() => document.querySelectorAll('#toasttray .toast').forEach(t => t.remove()));
+  await row().locator('form.expedit button[type=submit]').click(); await p.waitForTimeout(600);
+  tt = await toasts();
+  const after5 = await p.evaluate(() => SSApp.state().exp);
+  ok(/removed on another device/.test(tt) && !/Saved/.test(tt), 'Save on an expense removed elsewhere says so, not "Saved": ' + tt.slice(0, 90));
+  ok(after5.length === held && !after5.some(e => e.id === 'x1' || +e.amt === 99), 'and nothing is saved or put back');
+  await p.evaluate(() => { SSApp.state().exp.splice(window.__x1[0], 0, window.__x1[1]); SSApp.save(true); }); // put back as it was, for part 6
+  await go('#/expenses');
+  await p.waitForFunction(() => SSApp.sync.changes() === 0, null, { timeout: 15000 }).catch(() => {});
 
   // 6. Offline save: where it is saved, and a true count
   const before = await p.evaluate(() => SSApp.sync.changes());

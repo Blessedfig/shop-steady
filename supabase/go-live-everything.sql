@@ -7916,11 +7916,17 @@ grant execute on function public.pins_who(text) to authenticated;
 alter table public.desk_pins add column if not exists weak boolean not null default false;
 create or replace function public.pin_weak(p text) returns boolean language sql immutable set search_path = public as $$
   select p ~ '^(\d)\1+$' or p ~ '^(\d\d)\1+$' or p ~ '^(\d\d\d)\1$' or position(p in '01234567890') > 0 or position(p in '09876543210') > 0 $$;
--- who has an easy PIN (ids), for a manager or the owner only: a guesser must not learn whose PIN to try first
+-- who has an easy PIN (ids), for a manager or the owner only: a guesser must not learn whose PIN to try first.
+-- A manager sees only the PINs they can change (shifts.js canPin): not the owner's, not another manager's, but their own.
 create or replace function public.pins_weak(p_site text) returns text[]
 language sql stable security definer set search_path = public as $$
   select case when public.role_rank(public.my_role()) >= 3 then
-    (select coalesce(array_agg(person_id), '{}') from public.desk_pins where site = p_site and weak) end $$;
+    (select coalesce(array_agg(d.person_id), '{}') from public.desk_pins d where d.site = p_site and d.weak
+       and (public.my_role() = 'owner' or not exists (select 1 from public.team_rows() t where t.site = d.site and t.id = d.person_id
+         and (t.p ->> 'tier' = 'owner' or public.person_level(t.site, t.id) = 'owner'
+              or ((t.p ->> 'tier' = 'manager' or public.person_level(t.site, t.id) = 'manager')
+                  and lower(trim(coalesce((select x.data -> 'people' -> t.id ->> 'email' from public.app_docs x where x.key = 'pay'), '')))
+                      is distinct from lower(coalesce(auth.jwt() ->> 'email', ''))))))) end $$;
 revoke all on function public.pins_weak(text) from public, anon;
 grant execute on function public.pins_weak(text) to authenticated;
 

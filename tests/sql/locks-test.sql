@@ -281,6 +281,24 @@ do $$ begin
   perform public.t_be('stranger'); perform public.t_is(public.pins_who('main'), null::jsonb, 'an outsider asks who has a PIN');
   perform public.t_is(public.t_try($q$select public.check_pin_level('main','o1')$q$), 'not-member', 'an outsider asks for a level');
 end $$;
+-- the easy-PIN list shows a manager only the PINs they can change: not the owner's or another manager's, but their own
+reset role; select set_config('request.jwt.claims', '', true);
+update public.desk_pins set weak = true where site = 'main' and person_id = 'o1';
+insert into public.desk_pins (site, person_id, pin_hash, weak) values ('main', 'm1', 'x', true), ('main', 'l1', 'x', true);
+update public.desk_members set role = 'manager' where email = 'lead@test.local';
+select public.t_be('mgr');
+do $$ declare w text[] := public.pins_weak('main'); begin
+  perform public.t_is('o1' = any(w), false, 'a manager is not told the owner has an easy PIN');
+  perform public.t_is('l1' = any(w), false, 'a manager is not told another manager has an easy PIN');
+  perform public.t_is('p1' = any(w), true, 'a manager still sees a clerk''s easy PIN');
+  perform public.t_is('m1' = any(w), true, 'a manager sees their own easy PIN');
+end $$;
+select public.t_be('owner');
+do $$ begin perform public.t_is((select array_agg(x order by x) from unnest(public.pins_weak('main')) x), '{l1,m1,o1,p1}'::text[], 'the owner sees every easy PIN'); end $$;
+reset role; select set_config('request.jwt.claims', '', true);
+update public.desk_members set role = 'lead' where email = 'lead@test.local';
+delete from public.desk_pins where site = 'main' and person_id in ('m1', 'l1');
+update public.desk_pins set weak = false where site = 'main' and person_id = 'o1';
 -- a level faked before this file ran doesn't count when the person's own login says otherwise
 reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{team,main,3,tier}', '"owner"'), version = version + 1 where key = 'shifts';
 select public.t_be('desk'); do $$ begin perform public.t_is(public.check_pin_level('main', 'p1'), 'staff', 'a faked level'); end $$;

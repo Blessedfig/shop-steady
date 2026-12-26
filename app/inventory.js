@@ -209,6 +209,8 @@
         h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120',value:x.note || ''})),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save changes'), h('button',{class:'btn ghost sm',type:'button',onclick:() => { f.remove(); btn.setAttribute('aria-expanded','false'); }},'Cancel')));
       f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), now = {}, was = {};
+        // Removed on another device while this form was open (sync keeps the same list and records): save nothing.
+        if (!(S().exp || []).includes(x)){ f.remove(); btn.setAttribute('aria-expanded','false'); toast('Not saved: this expense was removed on another device.'); return A.route(); }
         const next = {amt:+d.get('amt'), date:String(d.get('date') || ''), cat:String(d.get('cat') || x.cat), payee:String(d.get('payee') || '').trim(), note:String(d.get('note') || '')};
         if (!(next.amt > 0)) return toast('Type the amount (more than $0).');
         if (!next.date) return toast('Pick the date.');
