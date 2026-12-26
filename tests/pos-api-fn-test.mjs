@@ -35,13 +35,14 @@ let handler = null;
 const ENV = { POS_PLAN_CACHE_MS: '0', SHOPIFY_CLIENT_SECRET: SECRET, SHOPIFY_CLIENT_ID: CLIENT, SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'y' };
 globalThis.Deno = { env: { get: k => ENV[k] }, serve: fn => { handler = fn; } };
 const realFetch = globalThis.fetch;
+let olCalls = 0;
 let SUBS = [];
 globalThis.fetch = async url => {
   if (String(url).includes('/admin/api/')) return { json: async () => ({ data: { currentAppInstallation: { activeSubscriptions: SUBS },
     order: { name: '#1050', createdAt: '2026-12-01T10:00:00Z', displayFinancialStatus: 'PAID', returns: { nodes: [] },
       lineItems: { nodes: [{ title: 'Dune', variantTitle: 'Default Title', quantity: 2, refundableQuantity: 1, originalUnitPriceSet: { shopMoney: { amount: '10.00' } } }] },
       transactions: [{ kind: 'SALE', status: 'SUCCESS', gateway: 'cash', amountSet: { shopMoney: { amount: '21.10' } } }, { kind: 'SALE', status: 'FAILURE', gateway: 'shopify_payments', amountSet: { shopMoney: { amount: '21.10' } } }] } } }) };
-  if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
+  if (String(url).includes('openlibrary.org')) { olCalls++; } if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
     { title: 'The Wandering Inn', author_name: ['pirateaba'], isbn: ['9781982143695', '1982143692'], publisher: ['Simon & Schuster'], first_publish_year: 2022 },
     { title: 'Wandering Inn fan guide', author_name: ['Someone'], isbn: [], publisher: [] }] }) };
   return realFetch(url);
@@ -80,6 +81,8 @@ ok(Q.options.length >= 2 && Q.options.every(o => 'ship' in o && 'charge' in o &&
 ok(Q.options.some(o => o.used), 'used sellers listed because used is fine');
 ok(Q.price >= 24.99 && Math.abs(Q.deposit - Q.price / 2) < 0.01, 'price never under list; deposit = store setting (50%)');
 ok(/special order/.test(Q.readBack.text) && /Used books vary/.test(Q.readBack.text) === !!(Q.options.find(o => o.id === Q.pick) || {}).used, 'read-back has the statement (used line only for a used pick)');
+{ const before = olCalls; const again = await call({ action: 'quote', text: 'she wants the first wandering inn by christmas, used is fine, for Heidi', list: 24.99 });
+  ok(again.j.isbn && olCalls === before, 'the same words again: Open Library answer reused, no second wait'); }
 r = await call({ action: 'quote', text: 'red rising by pierce brown', isbn: '9780345539786' });
 ok(r.j.shelf && r.j.shelf.here === 2 && r.j.list === 18.99, 'already on the shelf: count shown, list price from Shopify');
 
