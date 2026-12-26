@@ -769,7 +769,8 @@
               null,
               'Income tax for ' + d.y + ': ',
               known
-                ? 'about ' +
+                ? (d.gapSay || '') +
+                    'about ' +
                     money(inc) +
                     (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
                     ', next payment due ' +
