@@ -70,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { SSApp.state().payroll.est = [{ id: 'w10e', y: 2026, q: 'Q4', to: 'fed', date: '2026-01-15', amt: 700 }]; SSApp.save(true); });
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
-  ok(await line.count() === 1 && /Jun 16, Sep 15 and Jan 15 \(about \$[\d,]+ each\): not recorded yet/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments not recorded from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
+  ok(await line.count() === 1 && /Not recorded: Jun 16, Sep 15, Jan 15 \(about \$[\d,]+ each\)/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments not recorded from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
   await line.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
   ok(await line.locator('select[aria-label="Which payment"] option').count() === 3 && await page.locator('main .taxmissedpast').count() === 1, '"Record it" asks which of the three; none hidden');
   await line.locator('select[aria-label="Which payment"]').selectOption({ label: 'Q4 2025, due Jan 15' });

@@ -723,6 +723,18 @@
     v.append(d);
   }
 
+  // Fixw13 (a02): estimated tax still unpaid for a year is settled with that year's return (due Apr 15 the next year).
+  // Once that day has passed, ask once if the return was filed; filed takes the "possibly owed" line off.
+  const filedAll = () => { const t = S().tax = S().tax || {}; return (t.filed = t.filed || {}); };
+  const filedOf = y => filedAll()[y] || null;
+  function retDue(y){ let d = (+y + 1) + '-04-15'; while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1); return d; }
+  function fileAsk(x, redraw){
+    const amt = h('input', {type:'number', step:'0.01', min:'0', class:'lr-in', placeholder:'0', 'aria-label':'Paid with the ' + x.y + ' return ($)'});
+    const say = v => { filedAll()[x.y] = v; A.save(); redraw(); };
+    return h('span', {class:'lr-filed', style:'display:block'}, 'The ' + x.y + ' tax return was due ' + A.fmtDate(x.retDue) + '. Did you file ' + x.y + '? Paid with the return: $', amt, ' ',
+      h('button', {class:'btn sm', type:'button', onclick:() => say({yes:true, paid:amt.value === '' ? null : +amt.value})}, 'Yes, filed'), ' ',
+      h('button', {class:'btn sm ghost', type:'button', onclick:() => say({yes:false})}, 'Not yet'));
+  }
   // Before printing: what is still missing, each with where to fill it (wave 8, zv320 #2). Never a block.
   function missing(N, m, ask, z, books, gone, redraw, owedTax, cash, inv){
     const li = [], tick = (k, t) => { const b = h('input', {type:'checkbox', checked:!!m[k]}); b.onchange = () => { m[k] = b.checked; A.save(); redraw(); }; return h('label', {class:'lr-tick'}, b, ' ' + t); };
@@ -736,12 +748,17 @@
     if (books && N.noRent && !m.noRent) li.push(h('li', null, h('b', null, 'Rent: '), 'none in the books' + yr + '. Add it in ', h('a', {href:'#/expenses'}, 'Expenses'), '. ', tick('noRent', 'I pay no rent')));
     if (books && N.wagesEst) li.push(h('li', null, h('b', null, 'Pay: '), 'none in the books' + yr + ', so the team list and Schedule are used: about ' + usd(N.wagesEst) + ' a year, an estimate. Add real pay in ', h('a', {href:'#/expenses'}, 'Expenses'), ' to replace it.'));
     else if (books && N.noWages && !m.noPay) li.push(h('li', null, h('b', null, 'Payroll: '), 'none in the books' + yr + (N.team ? '. ' + N.team.n + (N.team.n === 1 ? ' person is' : ' people are') + ' on the team list, but ' + (N.team.rated ? 'no shifts on the Schedule' : 'with no pay rate') + ' to count from. ' : ' and nobody on the team list. '), h('a', {href:'#/expenses'}, 'Add wages in Expenses'), '. ', tick('noPay', 'No one is on payroll')));
-    (owedTax || []).forEach(x => li.push(h('li', null, h('b', null, 'Tax: '), 'no estimated payment recorded for ' + x.y + ' on ' + x.days.join(', ').replace(/, ([^,]+)$/, ' or $1') + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ', A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay'}, 'Record a payment'))));
+    (owedTax || []).forEach(x => li.push(h('li', null, h('b', null, 'Tax: '), 'no estimated payment recorded for ' + x.y + ' on ' + x.days.join(', ').replace(/, ([^,]+)$/, ' or $1') + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ', A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay'}, 'Record a payment'), x.late && !filedOf(x.y) ? fileAsk(x, redraw) : null)));
+    // Fixw13 (a02): no sales typed this year: a lender asks how this year is going
+    const yNow = new Date().getFullYear();
+    if (N.now && !(N.now.salesTotal > 0)) li.push(h('li', null, h('b', null, 'This year: '), 'no sales typed for ' + yNow + ' yet. A lender will ask how this year is going. ', h('a', {href:'#/books', onclick:e => { S().booksYear = yNow; A.save(true); return A.books.toMonths && A.books.toMonths(e); }}, 'Type them on Tax year'), '.'));
     const who = [!(z.contact_name || z.contact_first || z.contact_last) && 'owner', !z.entity_type && 'legal form', !(z.street || z.city) && 'address', !z.phone && 'phone'].filter(Boolean);
     if (who.length) li.push(h('li', null, h('b', null, 'Your details: '), who.join(', ') + ' not filled in, so those lines print blank. ', h('a', {href:'#/bizinfo'}, 'Fill them in Business details')));
     // what the owner said there is none of, with a way back
     const none = books ? [N.noRent && m.noRent && ['noRent', 'I pay no rent'], N.noWages && !N.wagesEst && m.noPay && ['noPay', 'No one is on payroll']].filter(Boolean) : [];
-    const said = none.length ? h('p', {class:'small muted noprint lr-said'}, 'You said: ', ...none.map(([k, t]) => tick(k, t + ' '))) : null;
+    const filed = Object.entries(filedAll()).filter(([, f]) => f && f.yes), undo = y => h('button', {class:'btn sm quiet', type:'button', onclick:() => { delete filedAll()[y]; A.save(); redraw(); }}, 'Undo');
+    const said = none.length || filed.length ? h('p', {class:'small muted noprint lr-said'}, 'You said: ', ...none.map(([k, t]) => tick(k, t + ' ')),
+      ...filed.map(([y, f]) => h('span', null, 'the ' + y + ' tax return is filed' + (f.paid != null ? ', ' + usd(f.paid) + ' paid with it' : '') + '. ', undo(y), ' '))) : null;
     if (!li.length) return said;
     return h('div', {class:'msg lr-missing'}, h('p', null, h('b', null, 'Before you print, these are missing:')), h('ul', {class:'small'}, ...li), said,
       gone.length ? h('p', {class:'small'}, 'Until then, coverage says "can\'t tell": without ' + gone.join(' and ') + ' it looks better than it is.') : null,
@@ -758,7 +775,8 @@
     const N = await storeNumbers(m.year), bz = A.bizDetails ? await A.bizDetails().catch(() => null) : null;
     // wave 9 (zv328 #3): estimated tax with no payment recorded, last year and the year the numbers come from
     const yNow = new Date().getFullYear(), taxYrs = [...new Set([yNow - 1, N.year].filter(y => y && y < yNow))];
-    const owedTax = A.books && A.books.missedPast ? (await Promise.all(taxYrs.map(y => A.books.missedPast(y).catch(() => null)))).filter(x => x && x.owed > 0) : [];
+    const owedAll = A.books && A.books.missedPast ? (await Promise.all(taxYrs.map(y => A.books.missedPast(y).catch(() => null)))).filter(x => x && x.owed > 0) : [];
+    owedAll.forEach(x => { x.retDue = retDue(x.y); x.late = A.isoDay(new Date()) > x.retDue; });
     wait.remove();
     // zv288: the Borrower lines come from Business details when they are saved there; blank lines stay for the rest
     const z = bz || {}, line = '______________________', yr0 = +z.year_started, own = z.contact_name || [z.contact_first, z.contact_last].filter(Boolean).join(' ');
@@ -775,6 +793,7 @@
       yearPick(m, N), h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:() => W.print()}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready'))), miss, sane, doc);
     const T = (rows, cls) => h('table', {class:cls || ''}, h('tbody', null, ...rows.filter(Boolean).map(r => h('tr', {class:r[2] || ''}, h('td', null, r[0]), h('td', {class:'num'}, r[1])))));
     function draw(){
+      const owedTax = owedAll.filter(x => !(filedOf(x.y) || {}).yes);
       const sales = val('sales', N.sales), cogs = val('cogs', N.cogs), profit = val('profit', N.profit), interest = val('interest', N.interest || 0), dep = val('dep', N.dep || 0);
       const debts = (N.loans || []).map(x => ({x, year:debtYear(x, m, sales)}));
       let left = ask.purpose === 2 && ask.amount ? ask.amount * 1.02 : 0; const payoff = [];
@@ -826,7 +845,7 @@
         h('section', null, h('h2', null, '5. Debt schedule'), debts.length ? h('div', {class:'lr-scroll'}, h('table', null, h('thead', null, h('tr', null, ...['Lender','Kind','Started','Original','Rate or fee','Owed','Yearly payments'].map(x => h('th', null, x)))),
           h('tbody', null, ...debts.map(d => h('tr', null, h('td', null, d.x.l.lender), h('td', null, d.x.l.kind), h('td', null, A.fmtDate(d.x.l.started)), h('td', {class:'num'}, usd(d.x.l.amount)),
             h('td', null, d.x.l.kind === 'capital' ? usd(d.x.l.fee) + ' fee' + (d.x.l.holdback ? ', ' + d.x.l.holdback + '% of sales' : '') : (+d.x.l.rate || 0) + '%'), h('td', {class:'num'}, usd(d.x.owed)), h('td', {class:'num'}, usd(d.year))))))) : h('p', null, owedTax.length ? 'No open loans.' : 'No open business debts.'),
-          ...owedTax.map(x => h('p', null, h('b', null, 'Tax possibly owed: '), 'about ' + usd(x.owed) + ' income tax for ' + x.y + '. No estimated payment is recorded for ' + x.days.join(', ').replace(/, ([^,]+)$/, ' or $1') + '. Settled with the ' + x.y + ' tax return.'))),
+          ...owedTax.map(x => h('p', null, h('b', null, 'Tax possibly owed: '), 'about ' + usd(x.owed) + ' income tax for ' + x.y + '. No estimated payment is recorded for ' + x.days.join(', ').replace(/, ([^,]+)$/, ' or $1') + '. ' + (!x.late ? 'Settled with the ' + x.y + ' tax return.' : filedOf(x.y) ? 'The ' + x.y + ' tax return is not filed yet (it was due ' + A.fmtDate(x.retDue) + ').' : 'The ' + x.y + ' tax return was due ' + A.fmtDate(x.retDue) + '.')))),
         h('section', null, h('h2', null, '6. Debt service coverage'), perOf(N) !== 'a year' && !typed && !m.projected ? h('p', {class:'small'}, 'Cash flow is for ' + perOf(N) + ' of sales, not a full year; payments are for a full year.') : null, T([['Cash flow available' + (perOf(N) !== 'a year' && !typed && !m.projected ? ', ' + perOf(N) : ''), usd(cov.cf)], ['Existing payments, a year' + (payoff.length ? ' (after the payoff)' : ''), usd(debtYr)], ['New loan payments, a year', pay == null ? NS : usd(pay * 12)],
           ['Coverage' + (cov.global != null && !cant ? ', the lower of the two below' : ''), cant || (cov.lead == null ? '—' : covTxt(cov.lead) + (cov.lead >= 0 ? 'x (' + covD(cov.lead) + ' for each $1 of payments)' : '')), 'sub'],
           cov.global != null && !cant ? ['Coverage, the store', covTxt(cov.store) + (cov.store >= 0 ? 'x' : '')] : null, cov.global != null && !cant ? ['Coverage with household income and costs', covTxt(cov.global) + (cov.global >= 0 ? 'x' : '')] : null])),

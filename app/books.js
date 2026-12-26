@@ -3918,15 +3918,23 @@
         ? SUPPLIERS + '. Next estimated tax is due ' + when + '.'
         : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
-          : amount > 0
-            ? gapSay +
-              'Pay about ' +
+          : amount > 0 && notRec.length
+            ? // Fixw13 (a05, a06): with earlier ones not recorded, say this is the next one only, if they were paid
+              gapSay +
+              'Next payment: about ' +
               usd(shown) +
               ' by ' +
               when +
-              ' (estimate)' +
-              (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
-            : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
+              ' (estimate, if the earlier ones were paid)'
+            : amount > 0
+              ? gapSay +
+                'Pay about ' +
+                usd(shown) +
+                ' by ' +
+                when +
+                ' (estimate)' +
+                (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
+              : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
   }
   // A year whose four payments have all gone by: what is still unpaid is settled on that year's tax return.
@@ -4091,13 +4099,13 @@
   // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
   // summary, Tax year), so every screen tells the same story for each year.
   function pastLine(d) {
-    const days = d.days.join(', ').replace(/, ([^,]+)$/, d.none ? ' and $1' : ' or $1'),
+    const days = d.none ? d.days.join(', ') : d.days.join(', ').replace(/, ([^,]+)$/, ' or $1'),
       each = d.each > 0 ? ' (about ' + usd(d.each) + ' each)' : '';
     return h(
       'p',
       { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
-      h('b', null, d.y + ' estimated tax: '),
-      d.none ? days + each + ': not recorded yet. Already paid? ' : 'no payment recorded for ' + days + each + '. ',
+      yrHead(d.y),
+      d.none ? 'Not recorded: ' + days + each + '. Already paid? ' : 'No payment recorded for ' + days + each + '. ',
       iPaidIt(d.missed, d.none ? 'Record it' : null),
       ' ',
       h(
@@ -4121,6 +4129,8 @@
   // The headline line: bold amount and date, and how it is figured, with a link to Owner pay to record a payment.
   const dayOf = x => A.fmtDate(x.date).replace(/, \d{4}$/, '');
   const paidOf = x => usd(x.paid) + (x.paid < x.suggest - 1 ? ' of about ' + usd(x.suggest) : '');
+  // Fixw13 (a05, a06): each year's lines start with the year, so no line reads as another year's
+  const yrHead = y => h('b', { class: 'taxyr', style: 'display:block' }, y + ' estimated tax');
   // The opening-day question on the tax line (wave 8, zv315).
   function openAsk(d) {
     const inp = h('input', { type: 'date', max: isoDay(new Date()), 'aria-label': 'Day the store opened' });
@@ -4145,6 +4155,7 @@
       return h(
         'p',
         { class: 'taxdue taxunsure' },
+        yrHead(d.y),
         h('b', null, d.text),
         h(
           'span',
@@ -4164,17 +4175,13 @@
     return h(
       'p',
       { class: 'taxdue' },
+      yrHead(d.y),
       h('b', null, d.text),
       h(
         'span',
         { class: 'small muted' },
         ' · ' +
-          (d.pastYear
-            ? 'all four payments for '
-            : d.q === 4
-              ? 'the last payment for '
-              : 'payment ' + d.q + ' of 4 for ') +
-          d.y +
+          (d.pastYear ? 'all four payments' : d.q === 4 ? 'the last payment' : 'payment ' + d.q + ' of 4') +
           ', all stores. From Tax year profit x your tax rate, less what is paid. ',
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
@@ -4183,12 +4190,10 @@
         ? h(
             'span',
             { class: 'small taxnotrec', style: 'display:block' },
-            d.notRec
-              .map(dayOf)
-              .join(', ')
-              .replace(/, ([^,]+)$/, ' and $1') +
+            'Not recorded: ' +
+              d.notRec.map(dayOf).join(', ') +
               (d.notRec[0].suggest > 0 ? ' (about ' + usd(d.notRec[0].suggest) + ' each)' : '') +
-              ': not recorded yet. Already paid? ',
+              '. Already paid? ',
             iPaidIt(d.notRec, 'Record it'),
           )
         : null,
@@ -4255,6 +4260,15 @@
   // before it is due (zv278: Dec 24 said nothing about Jan 15). zv287: the amount was worked out once a day, so after
   // months were typed Today still said "covers it". Now it is worked out again each time Today opens.
   const dueMemo = { d: null, busy: false };
+  // Fixw13 (a07): "Pay about $X by Jan 15" read like payroll tax on Today; it says it is income tax
+  const todayText = d =>
+    d.amount > 0
+      ? 'Income tax estimate: ' +
+        d.text
+          .replace(/^Next payment: /, 'next payment ')
+          .replace(/^Pay/, 'pay')
+          .replace(/ \(estimate(, |\))/, (m, e) => (e === ')' ? '' : ' ('))
+      : d.text;
   const onToday = () => /^#\/(home)?$/.test(location.hash || '#/');
   const owes = (d, n) => !!(d && d.date === n.date && d.amount > 0);
   function dueRefresh(n) {
@@ -4266,8 +4280,8 @@
         dueMemo.d = d;
         const el = [
           ...document.querySelectorAll('.needlist a[href="#/ownerpay"] span, .needlist a[href="#/books"] span'),
-        ].find(x => /estimated tax/i.test(x.textContent));
-        if (el) el.textContent = d.text;
+        ].find(x => /estimated tax|income tax estimate/i.test(x.textContent));
+        if (el) el.textContent = todayText(d);
         else if (!had && owes(d, n) && onToday()) A.route();
       })
       .catch(() => {})
@@ -4283,7 +4297,7 @@
       if (!owes(d, n) && n.date > A.addDays(t, 24)) return [];
       return [
         {
-          t: d ? d.text : 'Estimated tax is due ' + A.fmtDate(n.date),
+          t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
           href: d && d.unsure ? '#/books' : '#/ownerpay',
           area: 'money',
         },
