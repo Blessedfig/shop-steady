@@ -735,6 +735,14 @@
       startRow.hidden = !/^\s*TIME FIX:/.test(q.value); }; // wave 5 (zv289 #4): only for a clock fix, never for other words
     startAt.addEventListener('input', () => { if (!startAt.value) return; const [hh, mm] = startAt.value.split(':').map(Number), t = ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM');
       q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+t); keep(); });
+    // Anchor 2 (a10): the no-PIN stop time went with no name on it. Who are you? (names only), and it can't go without one.
+    const names = window.SSShifts && SSShifts.teamNames ? SSShifts.teamNames() : [];
+    const nopin = () => names.length > 0 && /no PIN for the shared tablet/.test(q.value), WHO = /^\s*TIME FIX: This is (.+?)\. I have no PIN/;
+    const whoSel = h('select',{'aria-label':'Who are you?'}, h('option',{value:''},'Pick your name'), ...names.map(n => h('option',{value:n}, n)));
+    const whoRow = h('label',{class:'f whofix',hidden:true}, 'Who are you?', whoSel);
+    const whoShown = () => { whoRow.hidden = !nopin(); const m = q.value.match(WHO); if (m && !whoSel.value) whoSel.value = m[1]; };
+    whoSel.addEventListener('change', () => { q.value = q.value.replace(/^(\s*TIME FIX: )(This is .+?\. )?(?=I have no PIN)/, '$1'+(whoSel.value ? 'This is '+whoSel.value+'. ' : '')); sendMsg.hidden = true; keep(); });
+    q.addEventListener('input', whoShown);
     q.addEventListener('input', fixShown);
     urg.addEventListener('change', keep);
     // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Round 23: it sits
@@ -749,7 +757,7 @@
             r ? A.stepsEl(r.t) : null, h('a',{class:'small',href:'#/away/'+x.id},'Open the full answer (limits and buttons) ›')); }))] : [])); };
     q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 700); });
     if (q.value) showReady();
-    fixShown(); if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
+    fixShown(); whoShown(); if (!whoRow.hidden && !whoSel.value) setTimeout(() => whoSel.focus({preventScroll:false}), 50); else if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
     // Wave 5 (zv289 #4, council r123: show failed sends): a send that didn't go says so right under the button.
     const sendMsg = h('p',{class:'msg err sendfail',role:'alert',hidden:true});
     const notSent = why => { sendMsg.textContent = 'Not sent. '+why; sendMsg.hidden = false; };
@@ -764,9 +772,10 @@
     // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
     // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
-      startRow,
+      whoRow, startRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return notSent(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent('Pick your name first.'); }
+        if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return notSent(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim());
         let ok = false; try { ok = A.ownerAsk(q.value, urg.checked); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
