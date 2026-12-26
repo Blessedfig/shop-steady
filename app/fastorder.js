@@ -275,7 +275,8 @@
   }
 
   const COLS = 'variant_id,product_id,inventory_item_id,product_title,variant_title,price,available,barcode,sku,vendor,product_type';
-  const quiet = p => Promise.resolve(p).then(r => (r && !r.error && r.data) || [], () => []);
+  const missed = () => Object.assign([], { failed: true }); // couldn't be asked, which is not the same as nothing found
+  const quiet = p => Promise.resolve(p).then(r => (r && !r.error ? r.data || [] : missed()), missed);
   // Reads through a Supabase client: the server's in pos-api, the signed-in person's in the app (who sees costs only if
   // the database lets them). Every question is asked at the same time.
   const dbReader = sb => ({
@@ -312,6 +313,7 @@
         if (hit && Date.now() - hit.at < (ms || 30e3)) return hit.p;
         const p = io[k](x);
         kept.set(id, { at: Date.now(), p });
+        Promise.resolve(p).then(r => { if (!r || r.failed) kept.delete(id); }, () => kept.delete(id)); // ask again next time
         return p;
       };
     });
