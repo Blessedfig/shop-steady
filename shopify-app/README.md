@@ -22,7 +22,10 @@ Five buttons, an order-screen guide that sit on the Shopify POS home screen, plu
   (`app/posguide-art/`, drawn by `node tools/posguide-art.js`), what to tap, and "I'm stuck" tips. POS apps can't
   speak or draw over Shopify's screens; for read-aloud, turn on iPad Speak Screen. Hands-free talk-through (reads each
   step, listens for "next", "back", "I'm stuck") is in the Downtown Stube app's Guide me on a phone.
-- **Stock check**: scan or type to see price and how many are here, without adding anything to the cart.
+- **Send to desk**: the counter asks the owner or a manager (OK needed, stuck, return, price, other); the answer pops
+  up on the tile within seconds with what to do next. Answered in Downtown Stube > Desk (`#/desk`) on a computer or a
+  phone; two desks can be open, the first answer counts. Legal notes: `docs/DESK-STATION-LEGAL.md`.
+- **Stock check** (being folded into Customer order, Dec 26): scan or type to see price and how many are here, without adding anything to the cart. Customer order now checks the shelf first the same way.
 - **Admin page** (Shopify admin > Apps): open requests and asks/declines for the last 30 days, with links into the full app.
 
 The pricing rules come from the same code the app uses (`app/listorder.js`, `app/wantbook.js`), copied into
@@ -44,7 +47,7 @@ The pricing rules come from the same code the app uses (`app/listorder.js`, `app
    npx shopify app deploy
    ```
 4. **Add the tiles in POS**: Shopify admin > Settings > Apps and sales channels > Point of Sale > Customize POS
-   (or on the iPad: smart grid > Edit > Add tile) > add "Help me", "Customer order", "Special orders", "Ready to open?" and "Stock check". Put them on one smart-grid page
+   (or on the iPad: smart grid > Edit > Add tile) > add "Send to desk", "Help me", "Customer order", "Special orders", "Ready to open?" and "Stock check". Put them on one smart-grid page
    called "Counter mode". The return guide appears by itself in each order's menu.
 5. **Store credit refunds** (for the return guide's store-credit steps): Shopify admin > Settings > Apps and sales
    channels > Point of Sale > turn on refunding to store credit. Staff need the "Refund orders" permission.
@@ -52,7 +55,7 @@ The pricing rules come from the same code the app uses (`app/listorder.js`, `app
 ## Plans (Christian approved Dec 19 2026)
 | Plan | Price | Buttons |
 |---|---|---|
-| Free | $0 | Stock check, Ready to open?, Help me |
+| Free | $0 | Stock check, Ready to open?, Help me, Send to desk |
 | Special orders | $14/mo | + Special orders board and the paid-but-never-ordered alarm |
 | Pro | $29/mo | + Customer order (sourcing, cost with shipping, margin, arrival, read-back), Return or exchange guide |
 

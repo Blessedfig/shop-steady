@@ -35,13 +35,14 @@ let handler = null;
 const ENV = { POS_PLAN_CACHE_MS: '0', SHOPIFY_CLIENT_SECRET: SECRET, SHOPIFY_CLIENT_ID: CLIENT, SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'y' };
 globalThis.Deno = { env: { get: k => ENV[k] }, serve: fn => { handler = fn; } };
 const realFetch = globalThis.fetch;
+let olCalls = 0;
 let SUBS = [];
 globalThis.fetch = async url => {
   if (String(url).includes('/admin/api/')) return { json: async () => ({ data: { currentAppInstallation: { activeSubscriptions: SUBS },
     order: { name: '#1050', createdAt: '2026-12-01T10:00:00Z', displayFinancialStatus: 'PAID', returns: { nodes: [] },
       lineItems: { nodes: [{ title: 'Dune', variantTitle: 'Default Title', quantity: 2, refundableQuantity: 1, originalUnitPriceSet: { shopMoney: { amount: '10.00' } } }] },
       transactions: [{ kind: 'SALE', status: 'SUCCESS', gateway: 'cash', amountSet: { shopMoney: { amount: '21.10' } } }, { kind: 'SALE', status: 'FAILURE', gateway: 'shopify_payments', amountSet: { shopMoney: { amount: '21.10' } } }] } } }) };
-  if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
+  if (String(url).includes('openlibrary.org')) { olCalls++; } if (String(url).includes('openlibrary.org')) return { json: async () => ({ docs: [
     { title: 'The Wandering Inn', author_name: ['pirateaba'], isbn: ['9781982143695', '1982143692'], publisher: ['Simon & Schuster'], first_publish_year: 2022 },
     { title: 'Wandering Inn fan guide', author_name: ['Someone'], isbn: [], publisher: [] }] }) };
   return realFetch(url);
@@ -80,6 +81,8 @@ ok(Q.options.length >= 2 && Q.options.every(o => 'ship' in o && 'charge' in o &&
 ok(Q.options.some(o => o.used), 'used sellers listed because used is fine');
 ok(Q.price >= 24.99 && Math.abs(Q.deposit - Q.price / 2) < 0.01, 'price never under list; deposit = store setting (50%)');
 ok(/special order/.test(Q.readBack.text) && /Used books vary/.test(Q.readBack.text) === !!(Q.options.find(o => o.id === Q.pick) || {}).used, 'read-back has the statement (used line only for a used pick)');
+{ const before = olCalls; const again = await call({ action: 'quote', text: 'she wants the first wandering inn by christmas, used is fine, for Heidi', list: 24.99 });
+  ok(again.j.isbn && olCalls === before, 'the same words again: Open Library answer reused, no second wait'); }
 r = await call({ action: 'quote', text: 'red rising by pierce brown', isbn: '9780345539786' });
 ok(r.j.shelf && r.j.shelf.here === 2 && r.j.list === 18.99, 'already on the shelf: count shown, list price from Shopify');
 
@@ -143,5 +146,25 @@ await call({ action: 'track' }); SUBS = [];
 ok((await call({ action: 'track' })).status === 200, 'plan remembered between calls (no second Shopify call)');
 ENV.POS_PLAN_CACHE_MS = '0';
 ENV.POS_BILLING = 'off';
+
+// the customer's "No thanks" is saved as a decline with its reason (counted on the app's declines card)
+r = await call({ action: 'save', req: { title: 'Dune Messiah', name: 'Pat', declined: true, why: 'slow', price: 20 } });
+{ const w = DB.app_docs.find(d => d.key === 'wants').data.list.find(x => x.id === r.j.id); ok(r.status === 200 && w.status === 'declined' && w.why === 'slow' && !w.agreed, 'No thanks: saved as declined, reason kept, not agreed'); }
+r = await call({ action: 'save', req: { title: 'Dune Messiah', declined: true, why: 'nonsense' } });
+ok(DB.app_docs.find(d => d.key === 'wants').data.list.find(x => x.id === r.j.id).why === 'other', 'No thanks: unknown reason becomes other');
+
+// desk station: the counter asks, the desk answers, the counter gets only its own answers back
+r = await call({ action: 'desk-ask', kind: 'ok', text: 'Heidi (715) 610-4558 wants The Wandering Inn, $24.99 at 46%', device: 'Counter iPad' });
+ok(r.status === 200 && r.j.id, 'desk-ask saves a question and returns its id');
+const deskDoc = () => DB.app_docs.find(d => d.key === 'posdesk').data;
+const asked = deskDoc().list.find(a => a.id === r.j.id);
+ok(asked && !/610/.test(asked.text) && /\[phone\]/.test(asked.text) && asked.staff === '42', 'desk-ask takes the phone number out and keeps the POS staff id');
+await call({ action: 'desk-ask', kind: 'stuck', text: 'gift card' });
+let rc = await call({ action: 'desk-check', ids: [r.j.id] });
+ok(rc.status === 200 && rc.j.replies.length === 1 && rc.j.replies[0].status === 'open', 'desk-check: only the asked id, still open');
+asked.status = 'answered'; asked.answer = 'Yes, go ahead'; asked.by = 'Christian';
+rc = await call({ action: 'desk-check', ids: [r.j.id] });
+ok(rc.j.replies[0].answer === 'Yes, go ahead', 'desk-check returns the desk answer');
+ok((await call({ action: 'desk-check', ids: [] })).j.replies.length === 0, 'desk-check with no ids returns nothing');
 
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

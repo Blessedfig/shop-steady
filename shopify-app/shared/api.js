@@ -3,20 +3,46 @@
 export const API = 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/pos-api';
 
 // One call to the backend. getToken = shopify.session.getSessionToken (Shopify signs it for our app and this store).
-export async function call(getToken, body, fetchFn) {
-  const f = fetchFn || fetch;
+// Christian, Dec 24 2026: "the buttons don't work often". Every call now gives an answer within seconds: a slow or
+// lost answer is cut off at 10 s, a dropped connection, a busy server (5xx) or a missing sign-in is tried once more,
+// and the screen always gets words to show (never an endless "Loading…").
+export const WAIT_MS = 10000;
+export async function call(getToken, body, fetchFn, waitMs) {
+  const f = fetchFn || fetch, wait = waitMs || WAIT_MS;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   let token = '';
-  try { token = await getToken(); } catch (e) { token = ''; }
-  if (!token) return { error: 'Shopify didn\'t give this button a sign-in. Close it and open it again.' };
-  let r;
-  try { r = await f(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) }); }
-  catch (e) { return { error: 'No internet right now. Write it down and try again in a minute.' }; }
-  let j = {};
-  try { j = await r.json(); } catch (e) { j = {}; }
-  if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
-  return j;
+  for (let i = 0; i < 2 && !token; i++) {
+    try { token = await getToken(); } catch (e) { token = ''; }
+    if (!token && i === 0) await sleep(600);
+  }
+  if (!token) return { error: 'Shopify didn\'t give this button a sign-in. Close it and open it again.', retry: true };
+  let last = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await sleep(800);
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = null, timedOut = false;
+    const timeout = new Promise(res => { timer = setTimeout(() => { timedOut = true; if (ctl) ctl.abort(); res(null); }, wait); });
+    let r = null;
+    try {
+      r = await Promise.race([f(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined }), timeout]);
+    } catch (e) { r = null; }
+    clearTimeout(timer);
+    if (!r) { last = timedOut ? { error: 'The server is taking too long. Tap Try again.', retry: true } : { error: 'No internet right now. Tap Try again in a minute.', retry: true }; continue; }
+    let j = {};
+    try { j = await r.json(); } catch (e) { j = {}; }
+    if (r.status >= 500 && !j.error) { last = { error: 'The server hiccuped (' + r.status + '). Tap Try again.', retry: true }; continue; }
+    if (r.status === 404 && !j.error) return { error: WORDS.off, off: true };
+    if (r.status === 401 && j.error === 'signin' && !attempt) {
+      try { token = (await getToken()) || token; } catch (e) { /* keep the old one */ }
+      last = { error: WORDS.signin }; continue;
+    }
+    if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
+    return j;
+  }
+  return last;
 }
 export const WORDS = {
+  off: 'This button\'s server isn\'t switched on yet. Tell the owner (Downtown Stube setup: the two GitHub secrets).',
   'not-configured': 'The store\'s server isn\'t set up for the POS buttons yet. Tell the owner.',
   signin: 'Shopify\'s sign-in for this button didn\'t check out. Close it and open it again.',
   'wrong-store': 'This button is connected to a different store. Tell the owner.',
@@ -80,6 +106,11 @@ export function orderLine(o) {
   return bits.join(' · ');
 }
 // Tile words: the alarms count, or how many are open.
+// A saved tile count is fresh for `every` ms; anything else (nothing saved, a clock that jumped back) asks again.
+export function tileFresh(saved, now, every) {
+  return !!(saved && saved.at && now >= saved.at && now - saved.at < every);
+}
+
 export function tileLine(t) {
   if (!t || t.error) return 'Every customer order, start to pickup';
   if (t.red) return t.red + ' need' + (t.red === 1 ? 's' : '') + ' you now' + (t.amber ? ', ' + t.amber + ' to check' : '');
@@ -150,8 +181,62 @@ export function stockRows(products, q) {
     title: p.title + (v.title && v.title !== 'Default Title' && !p.hasOnlyDefaultVariant ? ' · ' + v.title : ''),
     price: +v.price, here: v.inventoryIsTracked === false ? null : (v.inventoryAtLocation != null ? v.inventoryAtLocation : null),
     all: v.inventoryAtAllLocations != null ? v.inventoryAtAllLocations : null, code: v.barcode || v.sku || '',
+    id: v.id, img: (typeof v.image === 'string' && v.image) || (typeof p.featuredImage === 'string' && p.featuredImage) || '',
     exact: !!code && [v.barcode, v.sku].some(x => x && String(x).replace(/[\s-]/g, '').toLowerCase() === code) })));
   rows.sort((a, b) => (b.exact - a.exact) || ((b.here > 0) - (a.here > 0)));
   return rows.slice(0, 8);
 }
 export const hereWords = it => it.here == null ? 'not counted' : it.here > 0 ? it.here + ' here' : 'none here' + (it.all > 0 ? ' (' + it.all + ' at other locations)' : '');
+
+// ---------- Send to desk (Christian, Dec 20 2026: "most of the front desk people would be communicating through that") ----------
+// The counter iPad keeps the asks it sent (POS storage, key 'desk') until the person taps "Got it" on the answer.
+// pending = [{id, kind, text, at, answer?, by?}]. Answers come from pos-api desk-check.
+export const DESK_KINDS = [['ok', 'OK needed', 'A price, an order or a discount the owner has to OK'], ['stuck', 'I\'m stuck', 'A screen or a step in POS'],
+  ['return', 'Return or refund', 'Past the return days, no receipt, or looks read'], ['price', 'Price question', 'No sticker, or the price looks wrong'], ['other', 'Something else', '']];
+export const DESK_MAX_PENDING = 12;
+export function deskAdd(pending, ask) {
+  const p = (pending || []).filter(x => x && x.id !== ask.id);
+  p.push({ id: ask.id, kind: ask.kind, text: ask.text, at: ask.at || new Date().toISOString() });
+  return p.slice(-DESK_MAX_PENDING);
+}
+// merge the server's replies into what this iPad is waiting on; fresh = answers that just arrived
+export function deskMerge(pending, replies) {
+  const by = {}; (replies || []).forEach(r => { by[r.id] = r; });
+  const fresh = [];
+  const next = (pending || []).map(x => {
+    const r = by[x.id];
+    if (r && r.status === 'answered' && !x.answer) { const y = Object.assign({}, x, { answer: r.answer, by: r.by }); fresh.push(y); return y; }
+    return x;
+  });
+  return { pending: next, fresh };
+}
+export const deskWaiting = pending => (pending || []).filter(x => !x.answer).length;
+export const deskAnswered = pending => (pending || []).filter(x => x.answer);
+export const deskDrop = (pending, id) => (pending || []).filter(x => x.id !== id);
+// what to do after an answer, in one line
+export function deskNext(x) {
+  const a = String(x.answer || '').toLowerCase();
+  if (/call me/.test(a)) return 'Call the owner now.';
+  if (/coming over/.test(a)) return 'Help is on the way. Keep the customer company.';
+  if (/help me/.test(a)) return 'Open the Help me button and pick the job.';
+  if (x.kind === 'ok' && /^(yes|ok)/.test(a)) return 'Go ahead. For a customer order, finish it in the Customer order button.';
+  if (/store credit/.test(a)) return 'Open the order > Return > refund to store credit. The Return guide on the order shows each tap.';
+  if (/^no/.test(a)) return 'Tell them kindly it\'s a no this time. Offer something else if you can.';
+  return '';
+}
+
+// ---------- the customer's screen (Christian, Dec 22 2026) ----------
+// "Pull up a picture of the book cover ... new or used ... they can say yes or no right there on the screen ... check out
+// ... that doesn't need to go back to the actual register." Shopify lets an app put things in the cart but not take the
+// payment, so the customer's yes puts the charge in the cart and closes the screen: the next tap is Shopify's Checkout.
+// Covers come from Open Library by ISBN (free, no key); no cover = no picture, never a wrong one.
+export const coverUrl = isbn => { const d = String(isbn || '').replace(/[^0-9Xx]/g, ''); return d.length === 13 || d.length === 10 ? 'https://covers.openlibrary.org/b/isbn/' + d + '-M.jpg?default=false' : ''; };
+// the two choices a customer sees: the recommended new copy and, if used is OK and priced, the best used copy
+export function customerChoices(q, pickId) {
+  if (!q) return [];
+  const priced = (q.options || []).filter(o => o && o.charge > 0 && o.cost != null);
+  const pick = priced.find(o => o.id === (pickId || q.pick));
+  const neu = pick && !pick.used ? pick : priced.filter(o => !o.used).sort((a, b) => (a.fit === 'late') - (b.fit === 'late') || a.charge - b.charge)[0];
+  const used = q.usedOk ? (pick && pick.used ? pick : priced.filter(o => o.used).sort((a, b) => a.charge - b.charge)[0]) : null;
+  return [neu && { id: neu.id, k: 'new', t: 'New copy', charge: neu.charge, at: neu.at }, used && { id: used.id, k: 'used', t: 'Used copy', charge: used.charge, at: used.at }].filter(Boolean);
+}

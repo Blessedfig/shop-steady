@@ -33,6 +33,7 @@ function Modal() {
     <s-page heading="Special orders">
       <s-scroll-box>
         {err ? <s-banner tone="critical" heading={err} /> : null}
+        {err && !t ? <s-button variant="primary" onClick={() => { setErr(''); load(); }}>Try again</s-button> : null}
         {!t && !err ? <s-text>Loading…</s-text> : null}
         {t && !open.length ? <s-section heading="No open orders"><s-text>New ones come from the Customer order button or the app.</s-text></s-section> : null}
         {open.map(o => (

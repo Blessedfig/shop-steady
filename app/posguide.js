@@ -235,6 +235,11 @@
         checked ? h('p',{class:'small'}, 'Done right? ' + ch.good + ' good, ' + ch.look + ' to look at, ' + ch.fix + ' to fix') : ''));
     });
     v.append(card);
+    // Christian, Dec 20 2026: what people said that Help me didn't understand, so the words list can learn them.
+    const misses = (m.ev || []).filter(e => e.k === 'miss' && Date.parse(e.at) >= since).slice(-15).reverse();
+    if (misses.length) v.append(h('div',{class:'card'}, h('h2',null,'Help me didn\'t understand'),
+      h('p',{class:'small muted'}, 'What staff said or typed that didn\'t match a guide. Send these to us and they become words it knows.'),
+      h('ul',{class:'small'}, ...misses.map(e => h('li',null, '"' + e.s + '"')))));
     // the store trial's "confusing" notes and screen counts, if that module is on
     const t = S().trial;
     if (t && Array.isArray(t.notes)){

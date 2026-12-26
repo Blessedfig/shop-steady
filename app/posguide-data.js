@@ -244,12 +244,41 @@
   // Moving inside a guide by voice ("next", "back", "I'm stuck", "say it again").
   const MOVES = [['next', /\b(next|done|ok(ay)?|got it|what now|what next|then what)\b/i], ['back', /\b(back|previous|go back)\b/i],
     ['stuck', /\b(stuck|help|doesn'?t (look|work)|not there|can'?t find|wrong)\b/i], ['again', /\b(again|repeat|what\??$|say that)\b/i], ['stop', /\b(stop|quiet|cancel|never ?mind)\b/i]];
+  // Christian, Dec 20 2026 playtest: "I need help checking this guy out" matched nothing. People talk in split verbs
+  // ("checking him out", "ring her up", "look it up") and dictation adds filler, so: tidy the words, join split verbs,
+  // try the patterns, then score loose keywords (word stems) so near-misses still land. Unsure -> the 3 closest guesses.
+  function tidy(text){
+    let t = ' ' + String(text || '').toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9%' ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+    t = t.replace(/\b(i need|i want|i'?d like|can you|could you|please|help( me)?( with)?|how do (i|you|we)|show me( how)?( to)?|um+|uh+|so|like|okay|ok)\b/g, ' ');
+    const W = "(?: [a-z0-9']+){0,3}";  // up to 3 words in the middle: "checking this guy out"
+    t = t.replace(new RegExp('\\bcheck(?:ing|ed|s)?' + W + ' out\\b', 'g'), ' checkout ')
+         .replace(new RegExp('\\bring(?:ing|s)?' + W + ' up\\b', 'g'), ' ring up ')
+         .replace(new RegExp('\\blook(?:ing|ed|s)?' + W + ' up\\b', 'g'), ' lookup ')
+         .replace(new RegExp('\\b(?:give|giving|gave|pay(?:ing)?)' + W + ' (?:money )?back\\b', 'g'), ' refund ')
+         .replace(new RegExp('\\btak(?:e|ing)' + W + ' off\\b', 'g'), ' remove ');
+    return t.replace(/\s+/g, ' ').trim();
+  }
+  const stem = w => { w = w.replace(/'s$/, ''); const c = w.replace(/(ing|ed|es|s)$/, ''); return c.length >= 3 ? c : w; };
+  const KEYS = {open:'open reader printer scanner connect wifi drawer', specials:'special pickup came arrive waiting',
+    giftcard:'gift voucher present', exchange:'exchange swap trade instead different size', return:'return refund back unhappy broke damag',
+    order:'order guest customer get request don have out stock ship', lookup:'lookup price cost much many stock have find search where shelf',
+    remove:'remove delete void mistake wrong clear cancel off', discount:'discount coupon code percent off sale deal', checkout:'checkout ring pay buy purchas card cash sell total'};
+  function scores(t){
+    const words = t.split(' ').filter(Boolean).map(stem);
+    return Object.entries(KEYS).map(([id, k]) => [id, k.split(' ').reduce((n, key) => n + (words.some(w => w === key || (key.length > 3 && w.startsWith(key))) ? 1 : 0), 0)])
+      .filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  }
+  function hit(id){ const c = COMMANDS.find(x => x[0] === id) || []; return {id, guide:guideById(id), tile:c[2] || (guideById(id) || {}).tile || ''}; }
   function matchCommand(text){
-    const t = String(text || '').trim();
-    if (!t) return null;
-    for (const [id, re, tile] of COMMANDS) if (re.test(t)) return {id, guide:guideById(id), tile:tile || (guideById(id) || {}).tile || ''};
+    if (!String(text || '').trim()) return null;
+    const t = tidy(text);
+    for (const [id, re] of COMMANDS) if (re.test(t) || re.test(String(text))) return hit(id);
+    const s = scores(t);
+    if (s.length && (s.length === 1 || s[0][1] > s[1][1])) return hit(s[0][0]);
     return null;
   }
+  // When nothing is sure: the closest guides to offer as buttons ("Did you mean…").
+  function guessCommands(text, n){ return scores(tidy(text)).slice(0, n || 3).map(([id]) => id).filter(id => guideById(id)); }
   function matchMove(text){ const t = String(text || ''); for (const [k, re] of MOVES) if (re.test(t)) return k; return null; }
   // The words to say out loud for one step: where you are, what to tap, then the first "stuck" tip only when asked.
   function sayStep(g, s, i, n, stuck){
@@ -260,7 +289,7 @@
   // The picture for a step: app/posguide-art/<guide>-<step>.png (a simplified POS screen with the button circled).
   const artFor = (g, s) => s && s.spot ? 'posguide-art/' + g.id + '-' + s.id + '.png' : '';
 
-  const api = {COMMANDS, MOVES, matchCommand, matchMove, sayStep, artFor, GUIDES, RULE_STARTERS, CHECKED, stepsFor, guideById, kindOf, checkReturn, verdict, stats};
+  const api = {COMMANDS, MOVES, matchCommand, guessCommands, tidy, matchMove, sayStep, artFor, GUIDES, RULE_STARTERS, CHECKED, stepsFor, guideById, kindOf, checkReturn, verdict, stats};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.SSPosGuide = api;
 })();

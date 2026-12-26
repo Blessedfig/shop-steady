@@ -13,7 +13,7 @@
 //        count, every way to get it (cost with shipping, margin, arrival, in time?), the recommended one, the price to
 //        charge, the deposit, and the read-back words. Read-only.
 //   {action:"stock", q}  -> up to 8 matching items: title, price, how many here. Read-only.
-//   {action:"save", req:{...quote fields, name, contact, pick, price, deposit, said}}  -> the request goes on the
+//   {action:"save", req:{...quote fields, name, contact, pick, price, deposit, said, declined?, why?}}  -> the request goes on the
 //        store's "Order a book" list in the app for the owner's OK (the same list the app's own screen uses).
 //   {action:"plan"}  -> which plan this store has and what it unlocks (Free: stock; Special orders $14: track; Pro $29: quote).
 //   {action:"track"}  -> open special orders by stage, alarms first (PAID but never ordered, late, not told, not picked up).
@@ -21,6 +21,9 @@
 //        age, open returns, the store's return-days rule. Read-only; no customer name/phone/email.
 //   {action:"opened", checks}  -> the "Ready to open?" result, kept (last 60) for the owner. No customer data.
 //   {action:"guide-ev", g, s, k, d}  -> one "Help me" event (start/step/stuck/done) for the Where-people-get-stuck map.
+//   {action:"desk-ask", kind, text, ref?, device?}  -> sends a question from the counter to the desk station (shared area
+//        'posdesk'; phone numbers and emails are taken out; first name only). Returns {id}.
+//   {action:"desk-check", ids:[...]}  -> the desk's answers to those asks (only those). Read-only.
 //   {action:"move", id, to:"paid"|"ordered"|"here"|"told"|"picked"|"cancel", ref?, why?}  -> moves one order along.
 // Billing: Shopify bills App Store plans (Managed Pricing, plan names "Special orders" / "Pro"). POS_BILLING=on makes
 // the server read the store's active subscription; off (our own store, the default) means everything is unlocked.
@@ -44,7 +47,9 @@ async function verify(token: string, secret: string, clientId: string): Promise<
     if (head.alg !== "HS256") return null;
     const p = JSON.parse(new TextDecoder().decode(b64u(parts[1])));
     const now = Math.floor(Date.now() / 1000);
-    if (!(p.exp > now - 5) || (p.nbf && p.nbf > now + 5)) return null;
+    // 60 s of slack each way: an older counter iPad's clock can drift, and a 5 s window made taps fail now and then
+    // (Christian, Dec 24 2026). The token is still signed for this app and this store, and lives only a minute.
+    if (!(p.exp > now - 60) || (p.nbf && p.nbf > now + 60)) return null;
     if (p.aud !== clientId) return null;
     const shop = String(p.dest ?? "").replace(/^https:\/\//, "").replace(/\/.*$/, "");
     if (!/^[a-z0-9-]+\.myshopify\.com$/.test(shop)) return null;
@@ -53,6 +58,13 @@ async function verify(token: string, secret: string, clientId: string): Promise<
 }
 
 const PLAN_CACHE = new Map<string, { plan: string; until: number }>();
+// Speed (Christian, Dec 26: "Customer order ... takes forever to load"): the store's ordering settings are kept a
+// minute per server instance, and Open Library answers for the same words are kept 30 minutes, so a lookup doesn't
+// wait on the same slow calls again.
+// deno-lint-ignore no-explicit-any
+const SET_CACHE = new Map<string, { v: any; until: number }>();
+// deno-lint-ignore no-explicit-any
+const OL_CACHE = new Map<string, { v: any[]; until: number }>();
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -71,6 +83,13 @@ Deno.serve(async (req) => {
 
   // the store's own ordering settings (vendors open, discounts, shipping, margin target, statement words) from the app
   async function settings() {
+    const hit = SET_CACHE.get(who!.shop);
+    if (hit && hit.until > Date.now()) return hit.v;
+    const v = await settingsLive();
+    SET_CACHE.set(who!.shop, { v, until: Date.now() + 60000 });
+    return v;
+  }
+  async function settingsLive() {
     const { data } = await admin.from("app_docs").select("data").eq("key", "listorders").maybeSingle();
     const all = (data?.data ?? {}) as Record<string, { set?: Record<string, unknown> }>;
     const site = all.main ? "main" : Object.keys(all)[0] || "main";
@@ -99,7 +118,7 @@ Deno.serve(async (req) => {
       return WB.planOf(subs, "free");
     } catch (_) { return "free"; }
   }
-  const NEEDS: Record<string, string> = { "guide-ev": "stock", order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
+  const NEEDS: Record<string, string> = { "desk-ask": "stock", "desk-check": "stock", "guide-ev": "stock", order: "quote", opened: "stock", quote: "quote", save: "quote", track: "track", move: "track", stock: "stock", summary: "stock", plan: "stock" };
   const myPlan = await plan();
   if (NEEDS[action] && !WB.allows(myPlan, NEEDS[action])) return json({ error: "plan", plan: myPlan, needs: NEEDS[action] === "quote" ? "pro" : "orders" }, 402);
   if (action === "plan") return json({ plan: myPlan, t: WB.PLANS[myPlan].t, has: WB.PLANS[myPlan].has, plans: WB.PLANS });
@@ -148,7 +167,8 @@ Deno.serve(async (req) => {
   }
 
   if (action === "quote") {
-    const { set } = await settings();
+    const setP = settings(); // starts now, runs alongside the Open Library search below
+    setP.catch(() => {});
     const said = WB.parseSpoken(clip(body.text, 600), today);
     const ask = WB.parseAsk(said.ask);
     // editions: the ISBN if one was said or scanned, else Open Library's best matches that have an ISBN
@@ -156,23 +176,28 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     let cands: any[] = [];
     if (!isbn && (ask.title || said.ask)) {
-      try {
-        const q = [ask.title || said.ask, ask.author].filter(Boolean).join(" ");
+      const q = [ask.title || said.ask, ask.author].filter(Boolean).join(" ");
+      const key = q.toLowerCase().replace(/\s+/g, " ").trim();
+      const hit = OL_CACHE.get(key);
+      if (hit && hit.until > Date.now()) cands = hit.v;
+      else try {
         const r = await fetch("https://openlibrary.org/search.json?limit=6&fields=title,author_name,isbn,publisher,first_publish_year&q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(5000) });
         const j = await r.json();
         // deno-lint-ignore no-explicit-any
         cands = (j.docs ?? []).map((d: any) => ({ title: d.title, author: (d.author_name ?? [])[0] ?? "", year: d.first_publish_year ?? "", pub: (d.publisher ?? [])[0] ?? "",
           isbn: ((d.isbn ?? []).map((x: string) => LO.isbn13(x)).filter(Boolean).find((x: string) => x.startsWith("978")) ?? "") })).filter((c: { isbn: string }) => c.isbn).slice(0, 5);
+        if (OL_CACHE.size > 500) OL_CACHE.clear();
+        OL_CACHE.set(key, { v: cands, until: Date.now() + 30 * 60000 });
       } catch (_) { cands = []; }
       if (cands[0]) isbn = cands[0].isbn;
     }
     const pick = cands.find((c) => c.isbn === isbn) ?? { title: ask.title || said.ask, author: ask.author, pub: "", isbn };
     // the shelf: Shopify's count and price for that ISBN
     let shelf: { here: number; price: number; title: string } | null = null;
-    if (isbn) {
-      const r = await admin.from("shopify_variants").select("product_title,price,available").or(`barcode.eq.${isbn},sku.eq.${isbn}`).limit(1);
-      const v = (r.data ?? [])[0]; if (v) shelf = { here: Number(v.available ?? 0), price: Number(v.price), title: v.product_title };
-    }
+    const [{ set }, shelfRows] = await Promise.all([setP, isbn
+      ? admin.from("shopify_variants").select("product_title,price,available").or(`barcode.eq.${isbn},sku.eq.${isbn}`).limit(1)
+      : Promise.resolve({ data: [] })]);
+    { const v = (shelfRows.data ?? [])[0]; if (v) shelf = { here: Number(v.available ?? 0), price: Number(v.price), title: v.product_title }; }
     const list = Number(body.list) > 0 ? Number(body.list) : shelf?.price ?? 0;
     const usedOk = body.usedOk != null ? !!body.usedOk : said.usedOk;
     const needBy = clip(body.needBy, 10) || said.needBy;
@@ -222,8 +247,9 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const pick = r.pick && typeof r.pick === "object" ? { id: clip(r.pick.id, 30), t: clip(r.pick.t, 80), cost: Number(r.pick.cost) || null, margin: Number(r.pick.margin) || null, at: clip(r.pick.at, 10), used: !!r.pick.used, cond: clip(r.pick.cond, 30) } : null;
     const x = { id: "p" + crypto.randomUUID().slice(0, 12), site, at: new Date().toISOString(), by: "POS staff " + clip(who.sub, 30), via: "Shopify POS", text: clip(r.text, 600),
-      name: clip(r.name, 80), contact: clip(r.contact, 120), status: "request", title, author: clip(r.author, 120), isbn: LO.isbn13(clip(r.isbn, 20)) || "", pub: clip(r.pub, 80),
-      list: Number(r.list) || 0, price: Number(r.price) || 0, deposit: Number(r.deposit) || 0, needBy: clip(r.needBy, 10), why: "", pick, seen: [], said: clip(r.said, 2000), agreed: !!r.agreed, agreedBy: clip(r.agreedBy, 40), agreedAt: r.agreed ? new Date().toISOString() : "" };
+      name: clip(r.name, 80), contact: clip(r.contact, 120), status: r.declined ? "declined" : "request", title, author: clip(r.author, 120), isbn: LO.isbn13(clip(r.isbn, 20)) || "", pub: clip(r.pub, 80),
+      list: Number(r.list) || 0, price: Number(r.price) || 0, deposit: Number(r.deposit) || 0, needBy: clip(r.needBy, 10),
+      why: r.declined ? (["slow", "price", "used", "elsewhere", "browsing", "other"].includes(String(r.why)) ? String(r.why) : "other") : "", pick, seen: [], said: clip(r.said, 2000), agreed: !!r.agreed, agreedBy: clip(r.agreedBy, 40), agreedAt: r.agreed ? new Date().toISOString() : "" };
     const out = await editWants((doc) => { doc.list.unshift(x); return { ok: true, id: x.id }; });
     // deno-lint-ignore no-explicit-any
     return (out as any).error ? json(out, 409) : json(out);
@@ -262,8 +288,9 @@ Deno.serve(async (req) => {
 
   if (action === "guide-ev") {
     const k = clip(body.k, 8);
-    if (!["start", "step", "stuck", "ask", "done"].includes(k)) return json({ error: "bad-event" }, 400);
-    const e = { g: clip(body.g, 20), s: clip(body.s, 20), k, d: clip(body.d, 20), at: new Date().toISOString(), r: "pos" };
+    if (!["start", "step", "stuck", "ask", "done", "miss"].includes(k)) return json({ error: "bad-event" }, 400);
+    // "miss" keeps what was said (80 chars, no names asked for) so the owner can see phrasings Help me didn't understand.
+    const e = { g: clip(body.g, 20), s: clip(body.s, k === "miss" ? 80 : 20), k, d: clip(body.d, 20), at: new Date().toISOString(), r: "pos" };
     // deno-lint-ignore no-explicit-any
     const out = await editDoc("posguide", (doc: any) => { doc.ev = Array.isArray(doc.ev) ? doc.ev : []; doc.ev.push(e); if (doc.ev.length > 3000) doc.ev.splice(0, doc.ev.length - 3000); return { ok: true }; });
     // deno-lint-ignore no-explicit-any
@@ -292,6 +319,26 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const board = WB.track(((row?.data as any)?.list ?? []), Date.now(), set, site);
     return json({ open: board.open.slice(0, 80).map(card), count: board.count, red: board.red, amber: board.amber, stages: WB.STAGES });
+  }
+
+  if (action === "desk-ask") {
+    let saved: unknown = null;
+    // deno-lint-ignore no-explicit-any
+    const out = await editDoc("posdesk", (doc: any) => {
+      saved = WB.deskAsk(doc, { kind: clip(body.kind, 10), text: body.text, ref: body.ref, staff: clip(who.sub, 30), device: body.device }, Date.now());
+      return { ok: true };
+    });
+    // deno-lint-ignore no-explicit-any
+    if ((out as any).error) return json(out, 409);
+    // deno-lint-ignore no-explicit-any
+    return json({ ok: true, id: (saved as any).id });
+  }
+
+  if (action === "desk-check") {
+    const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 20).map((x: unknown) => clip(x, 40));
+    if (!ids.length) return json({ replies: [] });
+    const { data: row } = await admin.from("app_docs").select("data").eq("key", "posdesk").maybeSingle();
+    return json({ replies: WB.deskReplies(row?.data ?? {}, ids) });
   }
 
   if (action === "move") {

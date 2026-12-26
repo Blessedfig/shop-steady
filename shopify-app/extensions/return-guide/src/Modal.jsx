@@ -17,14 +17,14 @@ function Modal() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [want, setWant] = useState('');
-  useEffect(() => {
-    call(() => shopify.session.getSessionToken(), { action: 'order', id: shopify.order && shopify.order.id }).then(r => { if (r.error) setErr(r.error); else setD(r); });
-  }, []);
+  const load = () => { setErr(''); call(() => shopify.session.getSessionToken(), { action: 'order', id: shopify.order && shopify.order.id }).then(r => { if (r.error) setErr(r.error); else setD(r); }); };
+  useEffect(() => { load(); }, []);
   const p = d ? returnPlan(d.order, d.today, d.days, want || 'all') : null;
   return (
     <s-page heading={'Return guide' + (d ? ' · ' + d.order.name : '')}>
       <s-scroll-box>
         {err ? <s-banner tone="critical" heading={err} /> : null}
+        {err && !d ? <s-button variant="primary" onClick={load}>Try again</s-button> : null}
         {!d && !err ? <s-text>Looking up the order…</s-text> : null}
         {p && !want ? (
           <s-section heading="What are they doing?">
