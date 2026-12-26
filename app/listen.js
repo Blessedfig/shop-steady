@@ -8,6 +8,10 @@
 //               items   what they asked for. "sure" when they asked for it, "maybe" when it was only mentioned: a maybe is
 //                       shown for one tap and is never added by itself, so small talk can't turn into an order.
 //               the rest: who, how to reach them, needed by, used OK, pickup or mail, the price said, paid, their yes, why
+//               read    on a whole series: what they said they have read or are reading now
+//               shelf   copies to bring in for the store itself ("and get three for our shelf")
+//               promise the day we told them ("it should be here by the 10th")
+//               change  a change to an order we already have ("swap it for the one by a different author, red cover")
 //   missing() what is still not known, each as one short question to ask before they leave.
 //   merge()   the AI helper's answer laid over the rules' answer. The AI can never remove something the rules were sure of.
 //
@@ -78,6 +82,9 @@
   };
   const NUMW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
   // "two orange ones", "three copies", "two of those"
+  // "the whole Reef series", "all of the Reef books"
+  const WHOLE =
+    /\b(?:whole|entire|full|complete) (?:[\w'’]+ ){0,4}?(?:series|set|run|collection)\b|\b(?:all|the rest) (?:of them\b|(?:of )?the [\w'’ ]{2,40} books\b)/i;
   const COUNT = new RegExp('\\b(' + NUMW + ') (?:(?:\\w+ )?(?:ones|copies)\\b|of (?:those|them|each)\\b)', 'i');
   const num = w => (/^\d+$/.test(w || '') ? +w : NUM[String(w || '').toLowerCase()] || 0);
   const plain = s =>
@@ -95,7 +102,7 @@
   // doesn't make it a title.
   const NOT_TITLE = new RegExp(
     '^(?:i|im|ive|ill|id|you|your|youre|he|she|we|they|it|its|this|that|these|those|there|here|what|whats|when|where|who|whos|why|how|which|' +
-      'yes|yeah|yep|yup|no|nope|not|ok|okay|oh|ooh|ah|um|uh|hey|hi|hello|well|so|but|and|or|because|if|then|now|also|just|like|maybe|perfect|' +
+      'yes|yeah|yep|yup|no|nope|not|ok|okay|oh|ooh|ah|um|uh|hey|hi|hello|well|so|but|and|or|because|if|then|now|also|just|like|maybe|perfect|mm|hmm|mhm|huh|' +
       'great|good|cool|awesome|nice|sure|right|alright|thanks|thank|sorry|please|gotcha|exactly|wow|all|any|some|do|did|does|can|could|would|' +
       'will|have|has|had|is|are|was|were|let|lets|get|got|put|take|give|go|see|look|make|sold|probably|actually|honestly|otherwise|mom|dad|' +
       'mother|father|grandma|grandpa|god|jesus|merry|happy|christmas|holidays?|thanksgiving|easter|halloween|monday|tuesday|wednesday|thursday|' +
@@ -129,7 +136,7 @@
     /^(?:(?:the|a|an|your|any|some|public|gift) )*(?:rest ?rooms?|bath ?rooms?|toilets?|wi ?fi|parking|bags?|receipts?|discover|american express|amex|venmo|pay ?pal|cash ?app|cash|checks?|credit cards?|cards?|gift ?cards?|coupons?|change|hours|pens?|minutes?|seconds?|discounts?|trash|water|kids|time|event calendar|postcards?|books?|(?:the )?(?:new|good|other|more) books?)$/;
   // An order is being placed. STRONG: this names the thing itself. WEAK: also said about lunch, so it needs a real title.
   const STRONG =
-    /\b(?:look(?:ing)? for|do you (?:guys )?(?:have|carry|sell|stock)|(?:can|could) (?:you|we|i) (?:please )?(?:get|order|grab|find|bring in)|(?:special )?order(?:ed)?(?: me| us)?(?: in)?|(?:it'?s|is) called|(?:in the market|searching) for|(?:i'?m|we'?re) after|interested in|(?:book|one|series|manga|novel|game|toy|brand) (?:called|named|titled)|cop(?:y|ies) of|bring (?:in )?|put (?:me|us|him|her) down for|write down)\b/i;
+    /\b(?:look(?:ing)? for|do you (?:guys )?(?:have|carry|sell|stock)|(?:can|could) (?:you|we|i) (?:please )?(?:get|order|grab|find|bring in)|(?:special )?order(?:ed)?(?: me| us)?(?: in)?|(?:it'?s|is) called|(?:in the market|searching) for|(?:i'?m|we'?re) after|interested in|(?:book|one|series|manga|novel|game|toy|brand) (?:called|named|titled)|cop(?:y|ies) of|bring (?:in )?|put (?:me|us|him|her) down for|write down|(?:club|class|group|teacher|school) (?:picked|chose|needs|wants|is (?:reading|doing)))\b/i;
   const WEAK =
     /\b(?:really |all |super |so )into\b|\b(?:i|we|he|she|they|you)(?:'?d| would| do| really| also| just)*\s+(?:like|love|want|need|take)s?\b|\b(?:wants?|needs?|i'?ll take|gimme|give me|get|grab|add|pick up|asking (?:for|about)|for sure|on (?:the|my) list|reserve|hold)\b/i;
   // Said about a thing they don't want ordered: they own it, it's over, it's sold, it's a story
@@ -386,13 +393,22 @@
   };
 
   // ---------- people ----------
-  const NAMEY = "([A-Z][a-z'’]+(?:\\s[A-Z][a-z'’]+)?)";
+  const CAPD = "[A-Z](?:['’][A-Z])?[a-z'’]+(?:[A-Z][a-z]+)?"; // McKay, O'Brien
+  const NAMEY = '(' + CAPD + '(?:\\s' + CAPD + ')?)';
   // "false gods too", "and false gods": small letters, right after something they ordered
   const TOO = /^(?:oh )?(?:and |also |plus )+((?:the |a )?[a-z][\w' ]{3,40}?)(?: too| as well| also| please)+[.!]?$/;
   const badName = n => !n || NOT_TITLE.test(plain(n.split(' ')[0])) || /^(?:Sure|Free|Real|Fun|Sale|Shelf)$/.test(n);
   function person(ss) {
     const hits = [];
     const RX = [
+      // "I'm Joel, 555-010-9911"
+      [new RegExp("\\b(?:I'?m|[Tt]his is|[Ii]t'?s) " + NAMEY + '[,.]? *\\(?\\d{3}\\b'), 4.6],
+      // about somebody who isn't here: "Marge called", "Marge's order"
+      [
+        new RegExp('\\b' + NAMEY + ' (?:called|emailed|texted|stopped (?:in|by)|came (?:by|back)|ordered|paid)\\b'),
+        4.3,
+      ],
+      [new RegExp('\\b(' + NAMEY.slice(1, -1).replace(/'’\]/g, ']') + ")['’]s (?:order|books?|stuff)\\b"), 4.3],
       [
         new RegExp(
           "\\b(?:[Mm]y name is|[Nn]ame(?:'s| is)?|[Uu]nder(?: the name)?|[Ll]ast name(?: is)?|[Pp]ut (?:it|that|them) under)\\s+" +
@@ -430,6 +446,15 @@
         hits.push({ n: full[1], w: 4.2 });
       else if (FIRST.test(word) && /\d{3}\W+\d{4}|@/.test(ss.slice(Math.max(0, i - 2), i + 3).join(' ')))
         hits.push({ n: s.replace(/\W+$/, ''), w: 4.2 });
+      // "It's Nadine. You have my number."
+      if (
+        full &&
+        !badName(full[1]) &&
+        (i === ss.length - 1 ||
+          /\b(?:my|the|your|our) (?:number|phone|cell|email)\b/i.test(ss.slice(i, i + 3).join(' '))) &&
+        /^(?:[Ii]t'?s|[Tt]his is|[Ii]'?m) \S+(?: \S+)?[.!]$/.test(s)
+      )
+        hits.push({ n: full[1], w: 4.2 });
       if (
         full &&
         !badName(full[1]) &&
@@ -484,7 +509,22 @@
       const d = new RegExp('\\b(?:' + MON + ') \\d{1,2}(?:st|nd|rd|th)?\\b', 'i').exec(x);
       return d && /\b(?:before|by) (?:that|then|my|our|the|her|his|their)\b/i.test(x) ? 'need it by ' + d[0] : x;
     };
-    ss.forEach((line, i) => {
+    ss.forEach((said, i) => {
+      // "by the second week of February" is the end of that week
+      const line = said
+        .replace(
+          new RegExp('\\b(?:the )?(first|second|third|fourth|last) week (?:of|in) (' + MON + ')\\b', 'i'),
+          (m, k, mon) => mon + ' ' + { first: 7, second: 14, third: 21, fourth: 28, last: 28 }[k.toLowerCase()],
+        )
+        .replace(
+          new RegExp('\\b(' + MON + ') (' + DAYS.join('|') + ')\\b', 'i'),
+          (m, mon, k) => mon + ' ' + (DAYS.indexOf(k.toLowerCase()) + 1),
+        )
+        // "the sixteenth of January"
+        .replace(
+          new RegExp('\\b(?:the )?(' + DAYS.join('|') + ') of (' + MON + ')\\b', 'i'),
+          (m, k, mon) => mon + ' ' + (DAYS.indexOf(k.toLowerCase()) + 1),
+        );
       // when it gets here is not when they need it
       if (out.needBy && /\b(?:here|in|arrives?|ready|come) by\b/i.test(line) && !/\bneed|want\b/i.test(line)) return;
       // "When do you need it?" "Saturday." and "her birthday is the 15th" say it without "by"
@@ -500,7 +540,7 @@
             ? 'need it by ' + heard.replace(/^(?:oh|um|uh|well|probably|maybe|on|like)[, ]+/i, '')
             : heard
           ).replace(
-            /\b(birthday)(?:'s| is|,)?(?: coming up)?,?(?: on)? (?=(?:the \d|\d|mon|tues|wednes|thurs|fri|satur|sun|this|next|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d))/i,
+            /\b(birthday|turns \w+|turning \w+)(?:'s| is|,)?(?: coming up)?,?(?: on)? (?=(?:the \d|\d|mon|tues|wednes|thurs|fri|satur|sun|this|next|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d))/i,
             '$1, need it by ',
           ),
         );
@@ -570,6 +610,7 @@
         /\bused\b/i.test(talk)
       )
         out = true;
+      if (/^new (?:is|would be) (?:fine|good|best|better)\b/i.test(s)) out = false;
       if (
         /^(?:yes|yeah|yep|no|sure)?[, ]*(?:please|let'?s do|just)?[, ]*(?:brand )?new(?: ones?| copies)?(?:,? please\b.*)?[.!]?$/i.test(
           s,
@@ -642,7 +683,8 @@
       .replace(/\b(five|six|seven|eight|nine|ten|eleven|twelve) (?=\d\d\b)/gi, m => NUM[m.trim().toLowerCase()] + ' ')
       .replace(/\b(\d{1,2}) (\d[05]|\d9)\b(?! ?(?:dollars|bucks|pages|copies|\d))/g, '$$$1.$2');
   };
-  function money(ss) {
+  // seen: the sentences where something they asked for was named. A price long after that is about something else.
+  function money(ss, seen) {
     const out = { price: 0, paid: '', dep: 0 };
     ss.forEach((said, i) => {
       const s = /\d{3}/.test(said) ? said : figures(said);
@@ -654,6 +696,7 @@
       // a price about the order, not the register, a jar or another store
       if (
         p &&
+        (!seen.length || seen.some(j => Math.abs(i - j) <= 20)) &&
         (plainPrice ||
           /\b(?:it'?s|it is|that'?s|that is|comes to|about|around|bucks|be|cost|costs|for|price|each|total|charge)\b/i.test(
             s,
@@ -742,7 +785,7 @@
   const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // The ask points straight at it: "we need Orb", "can you order the Farmer", "look those up for Siege of Terra"
   const GOVERN =
-    "\\b(?:look(?:ing)? (?:\\w+ ){0,3}for|look (?:\\w+ ){0,3}up(?: for)?|do you (?:guys )?(?:have|carry|sell|stock)|order(?:ed|ing)?|get|grab|bring|find|add|need(?:s|ed)?|wants?|take|interested in|called|named|titled|cop(?:y|ies) of|down for|asking (?:for|about)|asked (?:for|about)|that is for|that's for|hold|reserve)(?:\\s+(?!not\\b|and\\b|but\\b|if\\b|to\\b)[\\w']+){0,3}?\\s+(?:the |a |some |any )?";
+    "\\b(?:look(?:ing)? (?:\\w+ ){0,3}for|look (?:\\w+ ){0,3}up(?: for)?|do you (?:guys )?(?:have|carry|sell|stock)|order(?:ed|ing)?|get|grab|bring|find|add|need(?:s|ed)?|wants?|take|interested in|called|named|titled|picked|chose|cop(?:y|ies) of|down for|asking (?:for|about)|asked (?:for|about)|that is for|that's for|hold|reserve)(?:\\s+(?!not\\b|and\\b|but\\b|if\\b|to\\b)[\\w']+){0,3}?\\s+(?:the |a |some |any )?";
   const governed = (s, t) =>
     new RegExp(GOVERN + esc(plain(String(t).split(',')[0])) + '\\b', 'i').test(
       s
@@ -751,6 +794,119 @@
         .join(' | ')
         .replace(/\bthats for\b/g, "that's for"),
     );
+
+  // "I'll get at least 3 copies for our shelf": for the shelf, not for the customer
+  const SHELF =
+    /\b(?:(?:in|for|on) (?:the |our )?(?:store|shop|shelf|shelves|stock)|for (?:us|ourselves)|(?:other|more) people (?:would|will|might|want))\b/i;
+  const READ =
+    /\b(?:(?:i|he|she|they|we|my \w+)(?:'ve|'m|'s|'re| have| has| am| is| are)?(?: \w+){0,2} (?:read|reading|finished|on|halfway through|in the middle of)|(?:i|he|she|they) read|(?:tore|flew|raced|blew) through)\b/i;
+  function shelfCopies(ss) {
+    let out = null;
+    ss.forEach((s, i) => {
+      if (!SHELF.test(s) || !/\b(?:bring|get|order|add|want|put|keep|grab|cop(?:y|ies)|more)\b/i.test(s)) return;
+      const m = new RegExp(
+        '\\b(at least |a minimum of )?(' +
+          NUMW +
+          '|a couple)(?: (?:more|extra|other))?(?: of (?:them|those|these))?(?: cop(?:y|ies))?(?=\\s*(?:,|[.?!]|$|in\\b|for\\b|on\\b|because\\b|cause\\b|to\\b))',
+        'i',
+      ).exec(s.replace(/\b(?:one|ones) (?:of|that)\b/gi, ' '));
+      if (m && num(m[2].replace(/^a /i, ''))) out = { qty: num(m[2].replace(/^a /i, '')), least: !!m[1], at: i };
+    });
+    return out;
+  }
+  // "We should have it by early January": the day we told them, as the last day it can still be true
+  function promised(ss, today) {
+    const MON = 'january|february|march|april|may|june|july|august|september|october|november|december',
+      WILL =
+        /\b(?:(?:we|i|they|it|those|these|that)(?:'ll| will| should|'d| can| could)(?: \w+){0,2} (?:have|be|get|come|arrive)\b.*\b(?:in|here|ready|arrive)|(?:will|should|can) (?:be|come|arrive)(?: \w+){0,2} (?:in|here|ready)|bring (?:it|them|that|those|these|one)(?: \w+){0,2} in)\b/i,
+      iso = d => d.toISOString().slice(0, 10),
+      now = new Date(today + 'T12:00:00Z');
+    let out = { by: '', words: '' };
+    ss.forEach((s, i) => {
+      if (/\?$/.test(s) || !WILL.test(s)) return;
+      const m = new RegExp('\\b(early|mid|middle of|late|the end of|end of)[- ]?(' + MON + ')\\b', 'i').exec(s),
+        w = new RegExp(
+          '\\b(?:in |the |next |about |within |a )*(few|couple(?: of)?|' +
+            NUMW +
+            ')(?:(?: to | or |-)(' +
+            NUMW +
+            '))? (day|week)s?\\b',
+          'i',
+        ).exec(s),
+        d = new Date(now);
+      if (m) {
+        const mo = MON.split('|').indexOf(m[2].toLowerCase()),
+          y = now.getUTCFullYear() + (mo < now.getUTCMonth() ? 1 : 0),
+          k = m[1].toLowerCase();
+        out = {
+          by: iso(
+            new Date(Date.UTC(y, /late|end/.test(k) ? mo + 1 : mo, /early/.test(k) ? 10 : /mid/.test(k) ? 20 : 0, 12)),
+          ),
+          words: m[0],
+          at: i,
+        };
+      } else if (w) {
+        const n = /few/i.test(w[1]) ? 3 : /couple/i.test(w[1]) ? 2 : num(w[2] || w[1]);
+        if (!n) return;
+        d.setUTCDate(d.getUTCDate() + n * (/week/i.test(w[3]) ? 7 : 1));
+        out = { by: iso(d), words: w[0].trim(), at: i };
+      }
+    });
+    return out;
+  }
+  // A change to an order we already have. It needs both halves: words that point at an order that exists, and words that
+  // ask for a different thing. "Do you have the other one?" from someone browsing is neither.
+  const COLORS = 'red|orange|yellow|green|blue|purple|pink|black|white|gr[ae]y|brown|gold';
+  function changing(ss, name) {
+    const HAVE =
+        /\b(?:(?:we|i|you|he|she|they)(?:'ve| have| had)? (?:already )?ordered|(?:his|her|their|that|the|my|[a-z]+['’]s) order\b(?! (?:of|for)\b)|for (?:those|the) ([\w' ]{3,30}?) books?\b(?! ?club)|wrong (?:one|ones|book|books|copy|copies)|overall (?:amount|price|total)|already paid)/i,
+      DIFF =
+        /\b(?:the other ([\w']+ )?(?:one|ones|book|version)|(?:one|ones|book) by (?:the other|a different)|instead of|swap|switch|exchange|trade (?:it|them|that|those) (?:out|for)|different (?:one|book|author|edition)|wrong (?:one|ones|book|books|copy|copies)|change (?:the|his|her|their|that|my) order)\b/i,
+      near = i => ss.slice(Math.max(0, i - 4), i + 5).join(' ');
+    const i = ss.findIndex((s, k) => DIFF.test(s) && HAVE.test(near(k)));
+    if (i < 0) return null;
+    const about = near(i),
+      not = new Set(plain(name).split(' ')),
+      other = DIFF.exec(ss[i]),
+      word =
+        (HAVE.exec(about) || [])[1] ||
+        (/\bcop(?:y|ies) of ([\w'’ ]{3,40}?) (?:that )?(?:we|i|you|she|he|they)(?:'ve| have)? ordered\b/i.exec(about) ||
+          [])[1] ||
+        (/\b(?:hard ?cover|paper ?back|cop(?:y|ies)) of ((?:the |The )?[A-Z][\w'’]+(?: [A-Z][\w'’]+)*)/.exec(about) ||
+          [])[1] ||
+        (/\bwrong ((?:the |The )?[A-Z][\w'’]+(?: [A-Z][\w'’]+)*)/.exec(about) || [])[1] ||
+        // "that puzzle book we ordered her", "instead of the three Riverbend hardcovers"
+        (/\b(?:that|those|the|his|her|their) ([\w' ]{3,30}?) (?:books?|ones?) (?:that )?(?:we|i|you|she|he|they)(?:'ve| have)? ordered\b/i.exec(
+          about,
+        ) || [])[1] ||
+        (new RegExp(
+          '\\binstead of (?:the |those |that |his |her |their )?(?:' +
+            NUMW +
+            " )?((?!it\\b|them\\b|that\\b|this\\b)[\\w' ]{3,40}?)(?: (?:books?|hard ?covers?|paper ?backs?|copies|ones?))?(?= (?:he|she|they|we|i)\\b|[.,?!]|$)",
+          'i',
+        ).exec(about) || [])[1] ||
+        (other[1] && !/^(?:good|new|used|big|small|last|first)\b/i.test(other[1]) ? other[1] : '') ||
+        '',
+      cover = new RegExp('\\b(' + COLORS + ')\\b(?=[^.?!]{0,30}\\b(?:cover|one|spine|jacket|book)\\b)', 'i').exec(
+        about,
+      ),
+      by = /\bby ([A-Z][\w.'’-]+(?: [A-Z][\w.'’-]+){1,2})/.exec(about);
+    return {
+      about: word
+        .trim()
+        .split(/\s+/)
+        .filter(w => w && !not.has(plain(w)))
+        .join(' '),
+      otherAuthor: /\bby (?:the other|a different|another)\b|different author/i.test(about),
+      author: by ? by[1] : '',
+      color: cover ? cover[1].toLowerCase().replace('grey', 'gray') : '',
+      keepOld:
+        /\b(?:take (?:the|a) loss|eat the cost|keep (?:them|those|the (?:other|old) ones?) (?:for|on|in)|(?:sell|shelve) (?:them|those))\b/i.test(
+          about,
+        ),
+      reprice: /\b(?:new price|new total|add on|take away|difference|refund|owe)\b/i.test(about),
+    };
+  }
 
   function listen(text, opts) {
     const o = opts || {},
@@ -774,8 +930,16 @@
 
     const clean = title => {
       const t = String(title)
+        .replace(/^(?:the )?(?:whole|entire|full|complete|rest of the|all of the) (?=\S+ )/i, '')
         .replace(/^(?:the )?(?:book|manga|series|game|novel)s? (?:called |named )?/i, '')
         .replace(/[\s,.;:!?-]+$/, '')
+        .replace(/\s+for ((?:\S+ )?\S+)$/i, (m, n) =>
+          plain(n)
+            .split(' ')
+            .every(w => nameWords.includes(w))
+            ? ''
+            : m,
+        )
         .replace(/\s+(?:books?|volumes?|vol|parts?|number|series|manga)$/i, '')
         .trim();
       if (
@@ -785,6 +949,9 @@
           t,
         ) ||
         pack.loose.test(t) ||
+        /^(?:(?:happy|merry) )?(?:new years?(?: eve)?|christmas|holidays|thanksgiving|easter|birthday)$/i.test(
+          plain(t),
+        ) ||
         SHOP.test(plain(t)) ||
         /^(?:names?|under|by)\b/i.test(plain(t))
       )
@@ -838,13 +1005,13 @@
       if (own) it.have = [...new Set((it.have || []).concat(own))].sort((a, b) => a - b);
       else addVols(it, volumes(s));
       (s.match(pack.detail) || []).forEach(d => it.detail.includes(d.toLowerCase()) || it.detail.push(d.toLowerCase()));
-      if (/\b(?:whole|entire|full|complete) (?:main )?(?:series|set|run|collection)\b|\ball of them\b/i.test(s))
-        it.all = true;
+      if (WHOLE.test(s)) it.all = true;
       const q = new RegExp(
         '\\b(' + NUMW + '|a couple)\\s+(?:more\\b|cop(?:y|ies)\\b|of (?:them|those|these)\\b)',
         'i',
       ).exec(s);
-      if (q) it.qty = num(q[1].replace(/^a /i, '')) || it.qty;
+      // copies for our own shelf are counted apart from the customer's
+      if (q && !SHELF.test(s)) it.qty = num(q[1].replace(/^a /i, '')) || it.qty;
     };
     const near = (it, i, n) => i - it.seen[it.seen.length - 1] <= n;
 
@@ -871,6 +1038,14 @@
 
     // "Haiku, the Farmer, and the Sweetest Fig" is three books when one of them was also named alone. "The Boy, the Mole,
     // the Fox, and the Horse" never is.
+    const pairs = names.filter(n => / and /i.test(n.t));
+    pairs.forEach(p => {
+      const [a, b] = p.t.split(/ and /i).map(x => plain(clean(x)).replace(/^(?:the|a|an) /, ''));
+      const by1 = names.some(
+        n => n !== p && !/ and /i.test(n.t) && [a, b].includes(plain(n.t).replace(/^(?:the|a|an) /, '')),
+      );
+      if (by1) names.splice(names.indexOf(p), 1, ...p.t.split(/ and /i).map(t => ({ t, one: !/ /.test(t) })));
+    });
     const alone = names.map(n => plain(n.t).replace(/^(?:the|a|an) /, ''));
     const runsOf = (s, answering) =>
       capRuns(s, answering).flatMap(r => {
@@ -1079,7 +1254,10 @@
         off = LATER.exec(s);
       its.forEach(it => {
         if (its.length === 1 && (!listy || !it.vols.length || /\bfirst\b/i.test(s))) fill(it, s);
-        if (neg) it.no++;
+        // having read one of a series they want whole is no reason to leave the series out
+        if (neg && !(it.all && READ.test(s))) it.no++;
+        const got = READ.exec(s);
+        if (got && !strong) it.got = /reading/i.test(got[0]) ? 'reading' : it.got || 'read';
         if (off) it.later = true;
       });
       const lone = !its.length && last && !neg,
@@ -1122,9 +1300,32 @@
         addVols(last, volumes('volumes ' + bare[1]).concat(bare[1].split(/\W+/).map(num).filter(Boolean)));
         last.cue = 3;
         used.add(i);
-      } else if (lone && near(last, i, 5) && COUNT.test(s)) {
+      } else if (lone && near(last, i, 5) && COUNT.test(s) && !SHELF.test(s)) {
         last.qty = num(COUNT.exec(s)[1]);
         fill(last, s);
+        used.add(i);
+      } else if (lone && near(last, i, 6) && (strong || weak) && WHOLE.test(s)) {
+        // "He loves The Salt Road books. ... I'd like the entire series for him."
+        const of = found.filter(x => !x.off && !x.got && near(x, i, 6)).pop() || last;
+        Object.assign(of, { all: true, cue: 3, no: 0 });
+        last = of;
+        used.add(i);
+      } else if (
+        lone &&
+        near(last, i, 3) &&
+        new RegExp(
+          "^(?:(?:so|and|great|okay|ok|sure|yes|yeah|perfect),? )*(?:(?:we|i|they)(?:'ll| would|'d)? (?:need|want|take|like) (?=\\S+[.!]?$)|(?=\\S+,? please))(" +
+            NUMW +
+            ')(?:,? please)?[.!]?$',
+          'i',
+        ).test(
+          // "One copy? Two."
+          /^(?:just )?(?:one|1|a|how many)\b[^.?!]{0,20}\?$/i.test(ss[i - 1] || '') ? 'we need ' + s : s,
+        )
+      ) {
+        // "My book club picked Winter Orchard. We need six."
+        last.qty = num(/(\w+)(?:,? please)?[.!]?$/i.exec(s)[1]);
+        last.cue = Math.max(last.cue, 2);
         used.add(i);
       } else if (bare && !vs.length && num(bare[1])) {
         // "When can you get one? Tuesday. Okay, order two."
@@ -1202,6 +1403,12 @@
       }
     });
 
+    // "She's looking for more", "order some more of those": how many was never said
+    ss.forEach((s, i) => {
+      if (!/\b(?:some more|a few more|more of (?:them|those|these)|looking for more)\b/i.test(s)) return;
+      const it = found.filter(x => !x.off && x.cue >= 2 && x.seen[0] <= i && near(x, i, 6)).pop();
+      if (it) it.some = true;
+    });
     const maybeOff = it => it.no > 0 && it.no >= it.n - it.no;
     const vague = [];
     ss.forEach((s, i) => {
@@ -1217,35 +1424,76 @@
         vague.push(s.slice(0, 90));
     });
     const desc = described(ss),
+      change = changing(ss, who.name),
+      shelf = shelfCopies(ss),
+      told = promised(ss, today),
       ask = found.filter(x => !x.off),
-      m = money(ss),
+      m = money(
+        ss,
+        ask.filter(x => x.cue >= 2).flatMap(x => x.seen),
+      ),
       w = when(ss, today),
       u = pack.used ? usedAnswer(ss) : false,
       all = ss.join(' ');
-    const items = ask.map(x => ({
-      title: x.title.replace(/^([a-z])/, c => c.toUpperCase()),
-      author: x.author,
-      isbn: x.isbn,
-      vols: x.vols,
-      have: (x.have || []).filter(v => !x.vols.includes(v)),
-      all: !!x.all && !x.vols.length,
-      ed: x.ed || (/box/.test(x.detail.join()) ? 'box' : /omnibus|deluxe/.test(x.detail.join()) ? 'omni' : ''),
-      detail: x.detail,
-      qty: x.qty || 1,
-      qtySaid: !!x.qty,
-      sure: x.cue >= 2 && !maybeOff(x) && !x.later,
-      later: !!x.later,
-      n: x.n,
-    }));
+    // The whole of a series: the other books of it they named are what they have read, not more to order
+    const whole = ask.filter(x => x.all && !x.vols.length && x.cue >= 2),
+      series = whole.length === 1 ? whole[0] : null,
+      others = series ? ask.filter(x => x !== series && x.got && !x.vols.length && (x.cue < 2 || maybeOff(x))) : [];
+    if (series) {
+      // "Oh, and I read Ashsong": one word is only a title here, next to the series they are talking about
+      const read = [];
+      ss.forEach((x, i) => {
+        if (!READ.test(x) || !series.seen.some(j => Math.abs(i - j) <= 6)) return;
+        x.split(/\b(?:and|but|then)\b|,/).forEach(part => {
+          const m = READ.exec(part);
+          if (!m) return;
+          capRuns(part, true).forEach(y => {
+            const t = clean(y.t);
+            if (!t || nameWords.includes(plain(t))) return;
+            const had = read.find(z => same(z.t, t)),
+              now = /reading|through|middle|\bon$/i.test(m[0]);
+            if (had) had.now = had.now || now;
+            else read.push({ t, now });
+          });
+        });
+      });
+      series.read = read;
+    }
+    // our own copies are of the last thing named before that
+    const forShelf = shelf ? ask.filter(x => x.cue >= 2 && x.seen[0] <= shelf.at).pop() : null;
+    if (forShelf) forShelf.stock = shelf.qty;
+    const items = ask
+      .filter(x => !others.includes(x))
+      .map(x => ({
+        title: x.title.replace(/^([a-z])/, c => c.toUpperCase()),
+        author: x.author,
+        isbn: x.isbn,
+        vols: x.vols,
+        have: (x.have || []).filter(v => !x.vols.includes(v)),
+        all: !!x.all && !x.vols.length,
+        read: x.read || [],
+        stock: x.stock || 0,
+        some: !!x.some && !x.qty,
+        ed: x.ed || (/box/.test(x.detail.join()) ? 'box' : /omnibus|deluxe/.test(x.detail.join()) ? 'omni' : ''),
+        detail: x.detail,
+        qty: x.qty || 1,
+        qtySaid: !!x.qty,
+        sure: x.cue >= 2 && !maybeOff(x) && !x.later,
+        later: !!x.later,
+        n: x.n,
+      }));
     return {
       items,
       off: found.filter(x => x.off).map(x => x.title),
       vague: [...new Set(vague)].slice(0, 3),
       described: desc,
       who,
-      needBy: w.needBy,
+      needBy: w.needBy || (w.norush ? '' : told.by),
       needWords: w.needWords,
       norush: w.norush,
+      promise: told.by ? { by: told.by, words: told.words } : null,
+      shelf: shelf ? { qty: shelf.qty, least: shelf.least } : null,
+      change,
       usedOk: u,
       how: how(all),
       price: m.price,
@@ -1266,10 +1514,30 @@
       f = k => FIELDS.find(x => x.k === k),
       out = [],
       add = (k, ask) => out.push({ k, t: f(k).t, ask: ask || f(k).ask, must: !!f(k).must });
+    // a change to an order we already have: the rest is on that order
+    if (r.change && !sure.length) {
+      if (!r.who.name && !h.name) add('who', 'Whose order is it?');
+      return out;
+    }
     if (!sure.length && r.described) add('which', pack.which);
     else if (!sure.length && !r.items.length) add('items');
     r.vague.forEach(v => add('which', 'You said "' + v.replace(/[.?!]+$/, '') + '". Which one is that?'));
-    sure.filter(x => x.all).forEach(x => add('which', 'All of ' + x.title + ', or which ones do they still need?'));
+    sure
+      .filter(x => x.all)
+      .forEach(x =>
+        add(
+          'which',
+          (x.read || []).length
+            ? 'Do they own ' +
+                x.read
+                  .map(y => y.t)
+                  .join(', ')
+                  .replace(/, ([^,]*)$/, ' and $1') +
+                ', or want those in the set too?'
+            : 'All of ' + x.title + ', or which ones do they still need?',
+        ),
+      );
+    sure.filter(x => x.some).forEach(x => add('qty', 'How many of ' + x.title + '?'));
     if (!r.needBy && !r.norush && !h.needBy) add('needBy');
     if (pack.used && r.usedOk == null && h.usedOk == null) add('used');
     if (!r.who.name && !h.name) add('who');
@@ -1298,6 +1566,11 @@
             .filter(v => v > 0 && v < 1000)
             .slice(0, 60),
           all: !!x.whole_series,
+          read: (Array.isArray(x.already_read) ? x.already_read : [])
+            .slice(0, 20)
+            .map(t => ({ t: str(t, 120), now: false }))
+            .filter(y => y.t),
+          stock: Math.max(0, Math.min(99, Math.round(+x.shelf_copies || 0))),
           ed: /^(?:one|box|omni)$/.test(x.edition) ? x.edition : '',
           detail: x.detail ? [str(x.detail, 60)] : [],
           qty: Math.max(1, Math.min(99, Math.round(+x.qty || 1))),
@@ -1324,8 +1597,9 @@
         phone: rules.who.phone || str(w.phone, 20),
         email: rules.who.email || str(w.email, 120),
       },
-      needBy: day(ai.need_by) || rules.needBy,
+      needBy: day(ai.need_by) || rules.needBy || (ai.no_rush === true ? '' : day(ai.promised_by)),
       needWords: str(ai.need_words, 40) || rules.needWords,
+      promise: day(ai.promised_by) ? { by: day(ai.promised_by), words: '' } : rules.promise,
       norush: ai.no_rush === true || (rules.norush && !day(ai.need_by)),
       usedOk: typeof ai.used_ok === 'boolean' ? ai.used_ok : rules.usedOk,
       price: +ai.price_said > 0 ? +ai.price_said : rules.price,
@@ -1342,7 +1616,8 @@
   function read(text, opts) {
     const o = opts || {},
       r = listen(text, o),
-      talk = o.spoken || sentences(text).length > 4 || String(text).split(/\s+/).length > 60;
+      // these never come as a plain list
+      talk = o.spoken || r.change || r.shelf || sentences(text).length > 4 || String(text).split(/\s+/).length > 60;
     if (talk) return r;
     const p = FO.parse(text, o.today || new Date().toISOString().slice(0, 10));
     if (!p.books.length) return r;

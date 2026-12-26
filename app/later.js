@@ -158,6 +158,7 @@
     'wantbook.js',
     'fastorder.js',
     'sellers.js',
+    'findit.js',
     'listen.js',
     'fastscreen.js',
     'usedin.js',

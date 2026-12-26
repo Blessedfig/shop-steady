@@ -4,6 +4,7 @@
 //   app/listen.js        picks the order out of the talk (a fixed list of things to catch; the rest is dropped)
 //   app/fastorder.js     prices it from the store's own data: the same rules as the Customer order button in Shopify
 //   "Send to the register"  puts it in the Customer order button on the store's iPad, ready for the cart (Dec 26 2026)
+//   app/findit.js        the rest of a series, and "the other one with the blue cover"
 //   app/customer-order.js  takes it from the customer's yes until it is in their hands
 // Rules only: works with no AI. When the store has AI built in, supabase/functions/order-listen reads the same talk again
 // after Stop and fills gaps. The rules' answer is on the screen first either way.
@@ -16,8 +17,9 @@
     WB = window.SSWantBook,
     LO = window.SSListOrder,
     L = window.SSListen,
-    SE = window.SSSellers;
-  if (!A || !FO || !WB || !L || !SE) return;
+    SE = window.SSSellers,
+    FI = window.SSFindIt;
+  if (!A || !FO || !WB || !L || !SE || !FI) return;
   const { h, head, toast, money, isoDay, uid } = A;
   const S = () => A.state(),
     today = () => isoDay(new Date());
@@ -38,6 +40,10 @@
     fix: {},
     over: {},
     pick: {},
+    series: {}, // {item: {titles, author}} once a person ticked which books of a series
+    named: null, // the book they could only describe, once a person tapped its cover
+    shelf: {}, // {item: extra copies for our own shelf}
+    swapped: false,
     ai: null,
     open: '',
     cond: '',
@@ -59,6 +65,23 @@
       return null;
     }
   };
+  const oneItem = b => ({
+    title: b.title || b.isbn,
+    author: b.author || '',
+    isbn: b.isbn || '',
+    vols: [],
+    have: [],
+    read: [],
+    stock: 0,
+    all: false,
+    ed: '',
+    detail: [],
+    qty: 1,
+    qtySaid: false,
+    sure: true,
+    later: false,
+    n: 1,
+  });
   // The order so far: what was heard, then the AI's reading of it if there is one, then what a person changed
   function reading() {
     if (!d.text.trim()) return null;
@@ -69,6 +92,14 @@
       const p = d.pick[L.keyOf(i)];
       if (p != null) i.sure = p;
     });
+    if (d.named) x.items.push(oneItem(d.named));
+    // a whole series is one line until somebody says which books, then a line for each
+    x.items = x.items.flatMap(i => {
+      const s = d.series[L.keyOf(i)];
+      return s ? s.titles.map(t => Object.assign(oneItem({ title: t, author: s.author }), { qty: i.qty })) : [i];
+    });
+    x.items.forEach(i => (i.stock = d.shelf[L.keyOf(i)] != null ? d.shelf[L.keyOf(i)] : i.stock || 0));
+    if (d.named) x.described = '';
     x.who = { name: o.name != null ? o.name : x.who.name, phone: x.who.phone, email: x.who.email };
     x.contact = o.contact != null ? o.contact : x.who.phone || x.who.email;
     if (o.needBy != null) Object.assign(x, { needBy: o.needBy, norush: false });
@@ -112,6 +143,26 @@
         find: find && kind() === 'book' ? getBook : null,
       },
     );
+
+  // One book priced the same way, for a swap on an order we already have (customer-order.js)
+  window.SSFast = {
+    quote: async (b, n) => {
+      const item = Object.assign(oneItem(b), { qty: n || 1 }),
+        a = await FO.answer(
+          L.asks({ items: [item], kind: kind(), needBy: '', needWords: '', usedOk: false, who: { name: '' } }),
+          offline() ? FO.listReader((S().inv || {})[S().site]) : (reader = reader || FO.memo(FO.dbReader(A.sb))),
+          {
+            seen: SE.seen(),
+            books: bookServer,
+            today: today(),
+            set: site(),
+            fix: {},
+            find: offline() ? null : getBook,
+          },
+        );
+      return a.lines[0] || null;
+    },
+  };
 
   // ---------- listening ----------
   // The browser stops by itself after a pause, so it is started again until Stop, a long silence, or leaving the screen.
@@ -375,7 +426,7 @@
       CO = window.SSCustomerOrder,
       box = h('div', { class: 'grid', role: 'status' });
     box.append(
-      h('h2', null, 'Saved for ' + c.n),
+      h('h2', null, (done.swapped ? 'Changed for ' : 'Saved for ') + c.n),
       ...SE.placeCards(orders, () => A.route()),
       h(
         'details',
@@ -409,6 +460,7 @@
     if (mic) mic.stop();
     seq++;
     d = blank();
+    held = { id: '', el: null };
     r = ans = null;
   }
 
@@ -431,9 +483,126 @@
 
   function cards(redo) {
     if (!r) return [];
+    // a change to an order we already have is its own job: nothing else on this screen applies
+    if (r.change && !r.items.some(i => i.sure) && !d.swapped) return [changeCard(redo)];
     const out = [checklist(redo)];
-    if (ans && ans.lines.length) out.push(itemCard(redo), decision(redo));
+    const whole = kind() === 'book' && r.items.find(i => i.sure && i.all && !i.vols.length);
+    if (kind() === 'book') {
+      if (whole)
+        out.push(
+          same('s:' + L.keyOf(whole) + whole.read.map(x => x.t), () =>
+            FI.seriesCard(whole, x => {
+              d.series[L.keyOf(whole)] = x;
+              redo();
+            }),
+          ),
+        );
+      else if (r.described && !r.items.some(i => i.sure))
+        out.push(
+          same('d:' + r.described, () =>
+            h(
+              'div',
+              { class: 'card grid' },
+              h('h2', null, 'Which book is that?'),
+              h('p', { class: 'small' }, 'They said: “' + r.described + '”'),
+              FI.bookCard({ about: '', color: colorIn(r.described) }, b => {
+                d.named = b;
+                redo();
+              }),
+            ),
+          ),
+        );
+    }
+    // no total for half a series
+    if (!whole && ans && ans.lines.length) out.push(itemCard(redo), decision(redo));
     return out;
+  }
+  const colorIn = t =>
+    (/\b(red|orange|yellow|green|blue|purple|pink|brown|black|white|gray|grey)\b/i.exec(t) || ['', ''])[1]
+      .toLowerCase()
+      .replace('grey', 'gray');
+  // A card somebody is working in stays the same one while the talk goes on around it
+  let held = { id: '', el: null };
+  const same = (id, make) => {
+    if (held.id !== id) held = { id, el: make() };
+    return held.el;
+  };
+
+  // "Swap it for the one by a different author": whose order, which book, the new total, their OK, the change
+  function changeCard(redo) {
+    const CO = window.SSCustomerOrder,
+      x = r.change,
+      people = CO && CO.findOrders ? CO.findOrders(A.peopleData().customers[S().site] || [], r.who.name, x.about) : [],
+      card = h('div', { class: 'card grid' }, h('h2', null, 'Change an order')),
+      name = h('input', {
+        type: 'text',
+        maxlength: '80',
+        value: r.who.name,
+        placeholder: 'Whose order is it?',
+        'aria-label': 'Customer name',
+      }),
+      box = h('div');
+    name.addEventListener('change', () => {
+      d.over.name = name.value.trim();
+      held.id = '';
+      redo();
+    });
+    card.append(h('label', { class: 'f' }, 'Whose order', name));
+    if (!people.length)
+      card.append(
+        h(
+          'p',
+          null,
+          r.who.name
+            ? 'I don’t see an open order for ' + r.who.name + ' in the app, so I can’t work out the difference. '
+            : 'Type the name and I’ll find the order. ',
+          r.who.name ? h('a', { href: '#/neworder' }, 'Write their order down first') : null,
+          r.who.name ? ', then say it again.' : null,
+        ),
+      );
+    const show = p => {
+      const ticked = p.orders.length ? p.orders : [p.open[0]];
+      box.replaceChildren(
+        same('c:' + p.c.id + x.about + x.color, () =>
+          CO.swapForm(p.c, ticked, x, fresh => {
+            done = { c: p.c, orders: fresh, swapped: true };
+            clear();
+            A.route();
+            window.scrollTo(0, 0);
+          }),
+        ),
+      );
+    };
+    if (people.length === 1) show(people[0]);
+    else if (people.length)
+      card.append(
+        h(
+          'div',
+          { class: 'chips' },
+          people
+            .slice(0, 8)
+            .map(p =>
+              h(
+                'button',
+                { class: 'chip', type: 'button', onclick: () => show(p) },
+                p.c.n +
+                  (p.orders.length ? ': ' + p.orders.length + ' × ' + p.orders[0].item.replace(/\s*\(97.*$/, '') : ''),
+              ),
+            ),
+        ),
+      );
+    card.append(
+      box,
+      h(
+        'div',
+        { class: 'row' },
+        btn('This isn’t a change, it’s a new order', () => {
+          d.swapped = true;
+          redo();
+        }),
+      ),
+    );
+    return card;
   }
 
   // What to ask before they leave, then everything that was caught, each one fixable
@@ -538,6 +707,7 @@
       ),
     );
     const also = [
+      r.promise ? 'You told them ' + (r.promise.words || day(r.promise.by)) : '',
       r.price ? 'You said ' + money(r.price) : '',
       r.why ? cap(r.why) : '',
       r.how === 'mail' ? 'They want it mailed' : '',
@@ -660,6 +830,19 @@
           'Pull ' + t.pull + ' from the shelf and ring ' + (t.pull === 1 ? 'it' : 'them') + ' up now.',
         ),
       );
+    const own = ownCopies();
+    if (own.length)
+      say.append(
+        h(
+          'p',
+          null,
+          h('b', null, 'For our shelf: '),
+          own.map(x => x.qty + ' × ' + x.title + (x.ven ? ' from ' + x.ven : '')).join(', ') +
+            (isMgr() && own.every(x => x.cost) ? ', ' + money(own.reduce((a, x) => a + x.qty * x.cost, 0)) : '') +
+            '. Not on their bill.',
+        ),
+        SE.mayBuy() ? h('div', { class: 'row' }, btn('No customer order, just these for us', justOurs)) : null,
+      );
     if (ans.say) say.append(h('p', { class: 'fastsay' }, '“' + ans.say + '”'));
     if (!t.get) {
       if (t.pull) say.append(h('div', { class: 'row' }, toTill(!!ans.finding || v.go === 'wait')));
@@ -718,6 +901,57 @@
         ),
       );
     return say;
+  }
+
+  // Copies for the store itself, ordered along with the customer's: [{title, isbn, qty, ven, cost, ch}]
+  const itemOf = l => r.items.find(i => i.sure && (i.isbn ? i.isbn === l.isbn : i.title === l.said));
+  const ownCopies = () =>
+    ans.lines
+      .map(l => {
+        const i = itemOf(l),
+          p = l.pick && !l.pick.used ? l.pick : null;
+        return i && i.stock
+          ? {
+              title: l.title || l.ask,
+              isbn: l.isbn || '',
+              qty: i.stock,
+              ven: p ? p.t : '',
+              cost: p ? p.cost : 0,
+              ch: p ? p.id : '',
+            }
+          : null;
+      })
+      .filter(Boolean);
+  // They wait on the running order list, tied to the customer's order when they go to the same seller
+  function addOurs(own, grp) {
+    const LU = LO.ui;
+    if (!own.length || !LU || !LU.Q) return [];
+    const made = own.map(x => ({
+      id: uid(),
+      at: today(),
+      by: A.me(),
+      isbn: x.isbn,
+      title: x.title,
+      qty: x.qty,
+      forWho: '',
+      ch: SE.sellerOf(x.ven, x.isbn) || (LO.preferred ? LO.preferred(x.isbn, '', LU.set()) : undefined),
+      src: 'For the shelf, heard at the counter',
+      status: '',
+      note: '',
+      cost: x.cost || null,
+      ven: x.ven,
+      with: grp || '',
+    }));
+    LU.Q().push(...made);
+    A.save();
+    return made;
+  }
+  function justOurs() {
+    const own = addOurs(ownCopies(), '');
+    if (!own.length) return;
+    clear();
+    toast('On the running order list: ' + own.map(x => x.qty + ' × ' + x.title).join(', '), { mood: 'happy' });
+    A.route();
   }
 
   function row(l, redo) {
@@ -785,6 +1019,17 @@
       'div',
       { class: 'row' },
       num('How many', l.qty, n => put({ qty: n }), '1'),
+      SE.mayBuy() && itemOf(l)
+        ? num(
+            'Extra for our shelf',
+            itemOf(l).stock,
+            n => {
+              d.shelf[L.keyOf(itemOf(l))] = Math.min(99, Math.round(n));
+              redo();
+            },
+            '1',
+          )
+        : null,
       l.shelf && l.list
         ? null
         : num(kind() === 'book' ? 'Cover price' : 'Price', l.list, n => {
@@ -939,7 +1184,9 @@
     const CO = window.SSCustomerOrder;
     // nothing paid yet and nothing left to ask: saved in this one tap, and the order to the seller is ready below
     if (CO && CO.save && r.paid !== 'part' && r.paid !== 'full') {
+      const own = ownCopies();
       done = CO.save(draft());
+      if (SE.mayBuy()) addOurs(own, done.orders[0] && done.orders[0].grp);
       clear();
       toast('Saved for ' + done.c.n, { mood: 'happy' });
       A.route();

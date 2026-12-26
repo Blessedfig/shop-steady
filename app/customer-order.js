@@ -50,6 +50,67 @@
     });
   }
 
+  // ---------- changing an order they already paid for ----------
+  // The store owes the difference or the customer does, and the store takes the loss on copies it already bought.
+  // olds: the orders that go; rest: the others on the same sale, handed over or not; prices: one per new copy, before tax.
+  // The money paid moves to the new books. Full price paid has tax in it, a deposit has none (Ring up a sale).
+  function swapPlan(olds, rest, prices, taxPct) {
+    const full = olds.length > 0 && olds.every(o => cents(o.price) > 0 && cents(o.paid) >= cents(o.price)),
+      had = olds.reduce((a, o) => a + cents(o.paid), 0) / 100,
+      due = xs => checkCharge(xs, taxPct, 0).due,
+      others = rest.map(o => o.price),
+      before = due(others.concat(olds.map(o => o.price))),
+      after = due(others.concat(prices)),
+      sum = prices.reduce((a, p) => a + cents(p), 0) / 100,
+      owed = olds.reduce((a, o) => a + (o.owe && !o.owe.doneAt ? cents(o.owe.amt) : 0), 0) / 100,
+      diff = full ? cents(before) - cents(after) : Math.max(0, cents(had) - cents(sum));
+    return {
+      full,
+      paid: had,
+      before,
+      after,
+      back: Math.max(0, diff) / 100, // what we owe them for the change
+      more: full ? Math.max(0, -diff) / 100 : 0, // what they still owe, with tax
+      owed, // owed to them from before, which moves along
+      each: spread(prices, had),
+      // what the copies already bought cost us. Nothing is lost on ones never ordered.
+      loss: olds.filter(bought).reduce((a, o) => a + cents(o.cost), 0) / 100,
+      bought: olds.filter(bought).length,
+    };
+  }
+  // The open orders someone at the counter is talking about: whose, and a word from the title
+  function findOrders(customers, name, about) {
+    const norm = t =>
+        String(t || '')
+          .toLowerCase()
+          .replace(/['’]/g, '')
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim(),
+      stem = w => w.replace(/s$/, ''),
+      who = norm(name).split(' ').filter(Boolean),
+      say = norm(about)
+        .split(' ')
+        .filter(w => w && !/^(?:the|a|an|book|books|of|and)$/.test(w))
+        .map(stem);
+    return customers
+      .map(c => {
+        const n = norm(c.n).split(' ');
+        const hit = who.filter(w => n.includes(w)).length;
+        // a first name alone is enough to show them, but a different last name is a different person
+        const same = who.length > 0 && (hit === who.length || (hit > 0 && n.length === 1));
+        const open = (c.orders || []).filter(o => !isOver(o));
+        const orders = say.length
+          ? open.filter(o => {
+              const t = norm(o.item).split(' ').map(stem);
+              return say.every(w => t.includes(w));
+            })
+          : [];
+        return { c, open, orders, s: (same ? 2 : 0) + (orders.length ? 1 : 0), same };
+      })
+      .filter(x => x.open.length && (who.length ? x.same : x.orders.length))
+      .sort((a, b) => b.s - a.s);
+  }
+
   // ---------- the promise ----------
   // it: one book from trace.js gather(); v: what trace.js knows about where it is. Returns v, made louder when a
   // promise to the customer is about to break, with a code the alerts use. Nothing here ever makes an order quieter.
@@ -189,6 +250,8 @@
       .trim();
   const statusOf = o => (o.status === 'Arrived, customer told' ? 'Customer told' : o.status);
   const isOut = o => ['To order', 'Ordered'].includes(statusOf(o)); // not here yet
+  const isOver = o => ['Picked up', 'Back to stock', 'Not coming'].includes(statusOf(o));
+  const bought = o => ['Ordered', 'Arrived', 'Customer told'].includes(statusOf(o));
   // The receipt: exactly which books, what was paid, and when. This is what settles "did they buy two or four?"
   function receiptText(store, c, orders, taxPct) {
     const paid = orders.reduce((a, o) => a + cents(o.paid), 0),
@@ -271,6 +334,38 @@
     );
   }
 
+  // Before anything changes: is this the right one, and is the new total okay? x: swapPlan(); to: {title, author, used, n}
+  function swapAsk(store, c, from, to, x) {
+    return (
+      'Hi ' +
+      first(c.n) +
+      ", it's " +
+      store +
+      '. Quick check: is ' +
+      to.title +
+      (to.author ? ' by ' + to.author : '') +
+      ' the one you want' +
+      (from ? ', instead of ' + from : '') +
+      '? ' +
+      (to.cover ? 'Here is the cover: ' + to.cover + ' ' : '') +
+      (to.used ? 'These would be good used copies. ' : '') +
+      (x.full
+        ? 'Your total would be ' +
+          usd(x.after) +
+          ' with tax instead of ' +
+          usd(x.before) +
+          (x.back
+            ? ', so I would owe you ' + usd(x.back) + ' back. '
+            : x.more
+              ? ', so ' + usd(x.more) + ' more. '
+              : '. ')
+        : x.back
+          ? 'It costs less than you put down, so I would owe you ' + usd(x.back) + ' back. '
+          : 'It would be ' + usd(to.price) + (to.n > 1 ? ' each' : '') + ' before tax. ') +
+      'Does that work for you?'
+    );
+  }
+
   // ---------- the page to pay on ----------
   // Where each seller keeps the basket (checked Dec 24 2026). A link to the exact copy, when there is one, wins.
   const BASKETS = {
@@ -282,7 +377,19 @@
   const isLink = u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(String(u || ''));
   const payLink = b => (b ? (isLink(b.url) ? b.url : BASKETS[b.ven] || '') : '');
 
-  W.SSCustomerOrder = { payLink, checkCharge, spread, keepPromise, receiptText, hereText, lateText, isOut };
+  W.SSCustomerOrder = {
+    payLink,
+    checkCharge,
+    spread,
+    swapPlan,
+    swapAsk,
+    findOrders,
+    keepPromise,
+    receiptText,
+    hereText,
+    lateText,
+    isOut,
+  };
 
   // ==================== the screens ====================
   const A = W.SSApp;
@@ -434,9 +541,290 @@
         ),
       );
     }
+    if (['asked', 'ordered', 'here', 'told'].includes(it.stage) && W.SSFindIt)
+      row.push(btn('Wrong one: swap it', () => open(swapForm(c, [o])), 'quiet sm'));
     if (it.stage === 'asked' || it.stage === 'ordered')
       row.push(btn('Can’t get it', () => open(cantForm(o)), 'quiet sm'));
     return row.length ? h('div', { class: 'grid' }, h('div', { class: 'row' }, row), box) : null;
+  }
+
+  // Swap books on an order for a different one: which copies go, which book comes, the new total, their OK, then the change.
+  // olds: the copies already ticked. hint: what was heard (listen.js changing()). after(orders): when it is done.
+  function swapForm(c, olds, hint, after) {
+    const F = W.SSFindIt,
+      mgr = /^(manager|owner)$/.test(A.tierHere ? A.tierHere() : S().tier),
+      grp = olds[0].grp,
+      mine = c.orders.filter(o => !isOver(o) && (olds.includes(o) || (grp && o.grp === grp))),
+      same = o => what(o) === what(olds[0]);
+    let gone = olds.length > 1 ? olds.slice() : mine.filter(same),
+      to = null,
+      said = false,
+      typed = false;
+    const n = () => gone.length,
+      box = h('div', { class: 'card soft grid' }),
+      rows = h('div', { class: 'grid' }),
+      find = h('div'),
+      price = h('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', style: 'max-width:8rem' }),
+      cost = h('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', style: 'max-width:8rem' }),
+      ven = h('input', { type: 'text', maxlength: '60', placeholder: 'Who from, if you know' }),
+      used = h('input', { type: 'checkbox', checked: olds.some(o => /\bused\b/i.test(o.item)) }),
+      sum = h('div', { class: 'grid', 'aria-live': 'polite' });
+    // one row per title, so ten copies of a book are one number and not ten ticks
+    const titles = [...new Set(mine.map(what))];
+    const pick = () =>
+      rows.replaceChildren(
+        ...titles.map(t => {
+          const all = mine.filter(o => what(o) === t),
+            i = h('input', {
+              type: 'number',
+              min: '0',
+              max: String(all.length),
+              step: '1',
+              value: String(gone.filter(o => what(o) === t).length),
+              'aria-label': 'How many copies of ' + t + ' to swap',
+            });
+          i.addEventListener('change', () => {
+            const k = Math.max(0, Math.min(all.length, Math.round(+i.value || 0)));
+            // copies not ordered yet go first: those cost nothing to drop
+            const order = all.slice().sort((a, b) => bought(a) - bought(b));
+            gone = gone.filter(o => what(o) !== t).concat(order.slice(0, k));
+            i.value = String(k);
+            draw();
+          });
+          return h('label', { class: 'checkrow swaprow' }, i, h('span', null, 'of ' + all.length + ' × ' + t));
+        }),
+      );
+    const label = () => to.title + (to.isbn ? ' (' + to.isbn + ')' : '') + (used.checked ? ', used' : '');
+    function draw() {
+      if (!to || !n())
+        return sum.replaceChildren(!n() ? h('p', { class: 'small' }, 'Say how many copies to swap.') : '');
+      const p = cents(price.value) / 100;
+      if (!p) return sum.replaceChildren(h('p', { class: 'small' }, 'Type the price for each one.'));
+      const x = swapPlan(
+          gone,
+          c.orders.filter(
+            o => !gone.includes(o) && (mine.includes(o) || (grp && o.grp === grp && statusOf(o) === 'Picked up')),
+          ),
+          gone.map(() => p),
+          taxPct(),
+        ),
+        from = list([...new Set(gone.map(o => what(o).replace(/, used$/, '')))]),
+        k = cents(cost.value) / 100,
+        text = swapAsk(
+          store(),
+          c,
+          F.bare(from) === F.bare(to.title) ? 'the other one' : from,
+          {
+            title: to.title,
+            author: to.author,
+            used: used.checked,
+            n: n(),
+            price: p,
+            cover: to.cover ? 'https://covers.openlibrary.org/b/id/' + to.cover + '-L.jpg' : '',
+          },
+          x,
+        );
+      sum.replaceChildren(
+        h(
+          'h3',
+          null,
+          x.full
+            ? 'New total ' + money(x.after) + ' with tax'
+            : n() + ' at ' + money(p) + ' = ' + money(n() * p) + ' before tax',
+        ),
+        h(
+          'p',
+          null,
+          x.back
+            ? h('b', null, 'You owe them ' + money(x.back) + ' back')
+            : x.more
+              ? h('b', null, 'They owe ' + money(x.more) + ' more')
+              : h('b', null, x.paid ? 'Nothing to pay or give back now' : 'Nothing paid yet'),
+          x.full ? '. It was ' + money(x.before) + '.' : '.',
+        ),
+        ...(mgr && (x.bought || k)
+          ? [
+              h(
+                'p',
+                { class: 'small muted' },
+                (k
+                  ? 'The new ones cost us ' + money(k * n()) + ', ' + Math.round(((p - k) / p) * 100) + '% margin. '
+                  : '') +
+                  (x.bought
+                    ? 'The ' +
+                      (x.bought > 1 ? x.bought + ' copies' : 'copy') +
+                      ' already bought' +
+                      (x.loss ? ' cost us ' + money(x.loss) : '') +
+                      '. ' +
+                      (x.bought > 1 ? 'They go' : 'It goes') +
+                      ' on the shelf to sell.'
+                    : ''),
+              ),
+            ]
+          : []),
+        h('p', null, h('b', null, 'Ask them first')),
+        tell(c, text, () => {
+          said = true;
+          gone.forEach(o => contacted(o, 'asked about a swap'));
+          A.save();
+          toast('Noted. When they say yes, tap the button below.');
+          draw();
+        }),
+        h(
+          'div',
+          { class: 'row' },
+          btn(
+            said ? 'They said yes: change the order' : 'They’re here and said yes: change the order',
+            () => swap(x, p, k),
+            'sm',
+          ),
+        ),
+      );
+    }
+    function swap(x, p, k) {
+      const old = gone.slice(),
+        item = label(),
+        by = A.me();
+      let fresh = [];
+      change([c], 'Order changed' + (x.back ? '. ' + money(x.back) + ' to give back' : ''), y => {
+        fresh = old.map((o, i) => ({
+          id: uid(),
+          grp: o.grp || '',
+          at: today(),
+          by,
+          item,
+          ven: ven.value.trim(),
+          cost: k,
+          ship: 0,
+          cond: used.checked ? 'Good' : 'New',
+          expect: isDay(to.due) ? to.due : '',
+          note: 'Swapped for ' + what(o),
+          price: p,
+          paid: x.each[i],
+          status: 'To order',
+          when: { 'To order': today() },
+          contacts: [],
+          orderRef: '',
+          needBy: o.needBy || '',
+          usedOk: used.checked || !!o.usedOk,
+          sale: o.sale || '',
+        }));
+        const back = (cents(x.back) + cents(x.owed)) / 100;
+        if (back)
+          fresh[0].owe = {
+            amt: back,
+            why: x.back ? 'the books on their order changed and cost less' : (old.find(o => o.owe) || {}).owe.why,
+            at: today(),
+          };
+        y.orders
+          .filter(o => old.some(z => z.id === o.id))
+          .forEach(o => {
+            const had = bought(o);
+            o.swap = { to: item, paid: o.paid || 0, at: today(), by };
+            o.paid = 0; // the money moved to the new book
+            if (o.owe && !o.owe.doneAt) delete o.owe;
+            if (had) o.note = (o.note ? o.note + '. ' : '') + 'Not theirs any more: put it on the shelf to sell.';
+            setStatus(o, 'Not coming');
+          });
+        y.orders = y.orders.concat(fresh);
+      });
+      if (after) after(fresh);
+    }
+    const chosen = async b => {
+      to = b;
+      find.replaceChildren(
+        h(
+          'div',
+          { class: 'row' },
+          b.cover
+            ? h('img', {
+                src: 'https://covers.openlibrary.org/b/id/' + b.cover + '-M.jpg',
+                alt: '',
+                class: 'coverthumb',
+              })
+            : null,
+          h(
+            'p',
+            null,
+            h('b', null, b.title || b.isbn),
+            b.author ? ' by ' + b.author : '',
+            b.isbn ? h('span', { class: 'small muted' }, ' ' + b.isbn) : null,
+          ),
+          btn('Not this one', () => {
+            to = null;
+            finder();
+            draw();
+          }),
+        ),
+        h('div', { class: 'row' }, h('label', { class: 'checkrow' }, used, 'Used copies')),
+        h(
+          'div',
+          { class: 'row' },
+          h('label', { class: 'f small' }, 'Price for each, before tax $', price),
+          mgr ? h('label', { class: 'f small' }, 'Our cost for each, with shipping $', cost) : null,
+          h('label', { class: 'f small' }, 'Ordering from', ven),
+        ),
+        h(
+          'p',
+          { class: 'small' },
+          h(
+            'a',
+            {
+              href: 'https://www.abebooks.com/servlet/SearchResults?kn=' + encodeURIComponent(b.isbn || b.title),
+              target: '_blank',
+              rel: 'noopener',
+            },
+            'See used copies on AbeBooks',
+          ),
+        ),
+      );
+      draw();
+      // what a new copy would cost and sell for, from the store's own prices and lookups
+      const l = W.SSFast && W.SSFast.quote && !used.checked ? await W.SSFast.quote(b, n()).catch(() => null) : null;
+      if (!l || to !== b || typed) return;
+      if (!to.title && l.title) to.title = l.title;
+      if (l.price) price.value = l.price.toFixed(2);
+      if (l.pick && l.pick.cost != null) cost.value = l.pick.cost.toFixed(2);
+      if (l.pick) {
+        ven.value = l.pick.t;
+        to.due = l.pick.at;
+      }
+      draw();
+    };
+    const finder = () =>
+      find.replaceChildren(
+        F.bookCard(
+          Object.assign({ about: (hint && hint.about) || what(olds[0]).replace(/[,(].*$/, '') }, hint, {
+            // the book they have now, and with "a different author" everything else by that author
+            notIsbn: olds.map(o => (/97[89][\d-]{10,14}/.exec(o.item) || [''])[0].replace(/-/g, '')).filter(Boolean),
+          }),
+          chosen,
+        ),
+      );
+    // half the price is the most a copy may cost, so a typed cost says what to charge
+    cost.addEventListener('input', () => {
+      if (!typed && +cost.value > 0) {
+        const t = (((S().listorders || {})[S().site] || {}).set || {}).target || 0.5;
+        price.value = (Math.ceil((+cost.value / (1 - t)) * 2) / 2).toFixed(2);
+      }
+      draw();
+    });
+    price.addEventListener('input', () => {
+      typed = true;
+      draw();
+    });
+    used.addEventListener('change', draw);
+    pick();
+    finder();
+    box.append(
+      h('h3', null, 'Swap books on ' + c.n + '’s order'),
+      h('p', { class: 'small' }, 'How many are wrong?'),
+      rows,
+      h('p', { class: 'small' }, 'Which one do they want?'),
+      find,
+      sum,
+    );
+    return box;
   }
 
   // Not ordered yet, but found: remember where, so whoever has the card can pay in one tap from any computer.
@@ -569,16 +957,30 @@
           'Add the order number, or who took the order by phone. Without one it may still be in the basket.',
         );
       }
-      change([o].concat(others.filter(x => also.includes(x.id))), 'Ordered. We’ll watch for it.', x => {
-        const on = (x.when || {}).Ordered;
-        setStatus(x, 'Ordered');
-        if (on) x.when.Ordered = on;
-        x.basket = null;
-        x.ven = String(d.get('ven')).trim();
-        x.orderRef = ref;
-        x.phoned = phoned;
-        x.expected = d.get('due');
-      });
+      // our own copies that went on the same order (fastscreen.js) are ordered with it
+      const LO = W.SSListOrder,
+        shelf =
+          o.grp && LO && LO.ui && LO.ui.Q
+            ? LO.ui.Q().filter(q => q.with === o.grp && q.ven === o.ven && !q.placed && !q.gone)
+            : [];
+      change(
+        [o].concat(
+          others.filter(x => also.includes(x.id)),
+          shelf,
+        ),
+        'Ordered. We’ll watch for it.',
+        x => {
+          if (x.with) return Object.assign(x, { placed: true, ref: ref || phoned, on: today() });
+          const on = (x.when || {}).Ordered;
+          setStatus(x, 'Ordered');
+          if (on) x.when.Ordered = on;
+          x.basket = null;
+          x.ven = String(d.get('ven')).trim();
+          x.orderRef = ref;
+          x.phoned = phoned;
+          x.expected = d.get('due');
+        },
+      );
       if (again) again();
     });
     return f;
@@ -1065,6 +1467,7 @@
     start,
     save,
     orderedForm,
+    swapForm,
     tell,
     receiptText,
     startFromSale,

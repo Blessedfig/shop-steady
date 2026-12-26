@@ -57,6 +57,7 @@ mobile/ios/
 !app/learnkit.js
 !app/fastscreen.js
 !app/sellers.js
+!app/findit.js
 !app/listen.js
 !app/listorder.js
 !app/mailwatch.js

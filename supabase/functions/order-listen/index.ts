@@ -37,10 +37,13 @@ What to look for, and nothing else:
 - items: each thing they want. For a book: title, author if said, volume numbers in "vols" (every number, so "one through three" is [1,2,3]), "whole_series" only if they want all of it, "edition" (one = all in one, box = box set, omni = omnibus or deluxe). For anything else: the item with its brand, and size or color in "detail". "qty" is copies of the same thing, 1 if not said.
 - "asked" is true only when the customer clearly wants the shop to get or sell them that item. Things they already own, read, watched, bought elsewhere, changed their mind about, or only mentioned are asked=false, or left out. When you are not sure, use asked=false: a wrong order costs more than a question.
 - Volumes they already own never go in "vols".
+- already_read: only with whole_series, the titles in that series they said they have read or are reading. Those are not items of their own.
+- shelf_copies: extra copies the shop says it will bring in for its own shelf ("and three for our shelf"). They are not part of "qty".
 - Fix a clearly misheard title to the real one. If you can't tell which one they mean, put their words in "unclear" and don't guess.
 - described: what they said about something they can't name (cover, plot).
 - who: the customer's name and phone or email, only if said. The shop worker's name is not the customer.
 - need_by: the date they need it as YYYY-MM-DD, worked out from today's date, or "". need_words: how they said it. no_rush: true if they said there is no hurry. An arrival date the shop quoted is not need_by.
+- promised_by: the last day the shop told them it would be in, as YYYY-MM-DD ("early January" is January 10, "the next few weeks" is three weeks from today), or "".
 - used_ok: true if they said used is fine, false if they want new, null if it was not settled.
 - price_said: a price the shop told them for the order, 0 if none. paid: "full", "part", "later" or "". deposit: the amount, 0 if none.
 - customer_said_yes: true only if they agreed to go ahead with the order.
@@ -58,6 +61,7 @@ const SCHEMA = {
     "who",
     "need_by",
     "need_words",
+    "promised_by",
     "no_rush",
     "used_ok",
     "price_said",
@@ -72,7 +76,19 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "author", "isbn", "vols", "whole_series", "edition", "detail", "qty", "asked"],
+        required: [
+          "title",
+          "author",
+          "isbn",
+          "vols",
+          "whole_series",
+          "edition",
+          "detail",
+          "qty",
+          "asked",
+          "already_read",
+          "shelf_copies",
+        ],
         properties: {
           title: str,
           author: str,
@@ -83,6 +99,8 @@ const SCHEMA = {
           detail: str,
           qty: { type: "integer" },
           asked: { type: "boolean" },
+          already_read: { type: "array", items: str },
+          shelf_copies: { type: "integer" },
         },
       },
     },
@@ -96,6 +114,7 @@ const SCHEMA = {
     },
     need_by: str,
     need_words: str,
+    promised_by: str,
     no_rush: { type: "boolean" },
     used_ok: { anyOf: [{ type: "boolean" }, { type: "null" }] },
     price_said: { type: "number" },

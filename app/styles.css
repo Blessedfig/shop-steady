@@ -1510,6 +1510,14 @@ button.pcchip{cursor:pointer}
 .seller{border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;display:grid;gap:.4rem}
 .seller.on{border:2px solid var(--pine)}
 .seller.off{border-style:dashed}
+/* Which book is that (findit.js): covers to tap */
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.6rem}
+.coverpick{display:grid;gap:.25rem;align-content:start;justify-items:center;text-align:center;padding:.6rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
+.coverpick img{height:150px;max-width:100%;object-fit:contain}
+.coverpick .nocover{height:150px;display:grid;place-items:center;width:100%;border:1px dashed var(--line);border-radius:6px}
+.coverpick b{font-size:.95rem;overflow-wrap:anywhere}
+.swaprow input{width:4.5rem;height:auto;min-height:44px;flex:none}
+.coverthumb{height:90px;border-radius:4px}
 /* Council r123 #9 (zv292): the 🧠 Note and ? buttons sit in the top bar, not over the page. The store tablet has no
    top bar, so there they stay in the corner. */
 .topdock{display:flex;align-items:center;gap:.4rem}
