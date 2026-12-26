@@ -841,7 +841,7 @@
             (isMgr() && own.every(x => x.cost) ? ', ' + money(own.reduce((a, x) => a + x.qty * x.cost, 0)) : '') +
             '. Not on their bill.',
         ),
-        SE.mayBuy() ? h('div', { class: 'row' }, btn('No customer order, just these for us', justOurs)) : null,
+        SE.mayBuy() ? h('div', { class: 'row' }, btn('No customer order, just these for us', justOurs)) : '',
       );
     if (ans.say) say.append(h('p', { class: 'fastsay' }, '“' + ans.say + '”'));
     if (!t.get) {
