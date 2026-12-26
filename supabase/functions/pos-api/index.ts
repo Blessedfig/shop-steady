@@ -101,10 +101,10 @@ async function handle(req: Request): Promise<Response> {
   // the store's own ordering settings (vendors open, discounts, shipping, margin target, statement words) from the app
   async function settings() {
     const { data } = await must(admin.from("app_docs").select("data").eq("key", "listorders").maybeSingle());
-    const all = (data?.data ?? {}) as Record<string, { set?: Record<string, unknown> }>;
+    const all = (data?.data ?? {}) as Record<string, { set?: Record<string, unknown>; seen?: Record<string, unknown> }>;
     const site = all.main ? "main" : Object.keys(all)[0] || "main";
     const set = Object.assign({ target: 0.5, channels: {} }, all[site]?.set ?? {});
-    return { site, set };
+    return { site, set, seen: all[site]?.seen ?? {} };
   }
   // which plan: Shopify's active subscription when billing is on; otherwise Pro (our own store). Kept 10 minutes per
   // server instance so a lookup doesn't wait on a second call to Shopify every time.
@@ -191,7 +191,7 @@ async function handle(req: Request): Promise<Response> {
   if (action === "fast") {
     const t0 = Date.now(), text = String(body.text ?? "").replace(/[^\S\n]+/g, " ").slice(0, 1500);
     if (!text.trim() && !body.till) return json({ error: "no-title" }, 400);
-    const { set } = await settings();
+    const { set, seen } = await settings();
     // deno-lint-ignore no-explicit-any
     let from: any = null;
     if (body.till) {
@@ -207,7 +207,7 @@ async function handle(req: Request): Promise<Response> {
       fix[k.slice(0, 200)] = { off: !!f.off, orderAll: !!f.orderAll, cover: !!f.cover, qty: Number(f.qty) || 0, list: Number(f.list) || 0, pick: clip(f.pick, 30), isbn: clip(f.isbn, 20), typed };
     }
     const live = Object.fromEntries(Object.entries((body.live ?? {}) as Record<string, unknown>).filter(([k, v]) => /^\d{1,20}$/.test(k) && typeof v === "number").slice(0, 80));
-    const ans = await FO.answer(from ? FO.tillAsks(from, text, today) : text, FO.dbReader(admin), { today, set, fix, live, needBy: body.needBy != null ? clip(body.needBy, 10) : null, usedOk: body.usedOk != null ? !!body.usedOk : null,
+    const ans = await FO.answer(from ? FO.tillAsks(from, text, today) : text, FO.dbReader(admin), { today, set, seen, fix, live, needBy: body.needBy != null ? clip(body.needBy, 10) : null, usedOk: body.usedOk != null ? !!body.usedOk : null,
       find: body.find ? bookList : null, key: Deno.env.get("GOOGLE_BOOKS_KEY") ?? "" });
     const target = LO.marginOf({}, set).target;
     return json({ ...ans, target, statement: Object.assign({}, WB.STATEMENT, set.statement ?? {}), ms: Date.now() - t0 });

@@ -56,9 +56,9 @@ function GiftCard({ onSteps }) {
   );
 }
 
-// whole-sale discount: the usual ones are one tap; any other number typed once
+// whole-sale discount: the usual ones are one tap
 function Discount({ onSteps }) {
-  const [n, setN] = useState('');
+  // Set amounts only: any other amount goes through Shopify's own screen, where the store can require a manager
   const [err, setErr] = useState('');
   async function put(type, amount) {
     const title = type === 'Percentage' ? amount + '% off' : money(+amount) + ' off';
@@ -72,8 +72,6 @@ function Discount({ onSteps }) {
           {[10, 15, 20].map(p => <s-button variant="primary" onClick={() => put('Percentage', p)}>{p + '% off'}</s-button>)}
           {[5, 10].map(d => <s-button onClick={() => put('FixedAmount', d)}>{'$' + d + ' off'}</s-button>)}
         </s-stack>
-        <s-number-field label="Other: dollars off" value={n} onInput={e => setN(e.currentTarget.value)} />
-        <s-button disabled={!(+n > 0)} onClick={() => put('FixedAmount', (+n).toFixed(2))}>Take that off</s-button>
         {err ? <s-banner tone="critical" heading={err} /> : null}
         <Steps onSteps={onSteps} />
       </s-stack>

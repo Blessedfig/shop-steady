@@ -3138,10 +3138,15 @@
     return box;
   }
   function mailto(x) {
-    const biz = (A.facts && A.facts()) || {};
+    const f = k => (A.facts && A.facts.get && A.facts.get('business.' + k)) || '';
     const e = directEmail(
       { email: (x.pick || {}).email, title: x.title, author: x.author, isbn: x.isbn, needBy: x.needBy },
-      { name: A.site().name, addr: biz.address || '', phone: biz.phone || '', owner: A.myName || '' },
+      {
+        name: A.site().name,
+        addr: [f('street'), f('city'), f('state'), f('zip')].filter(Boolean).join(', '),
+        phone: f('phone'),
+        owner: A.myName || '',
+      },
     );
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }

@@ -15,8 +15,9 @@
     FO = window.SSFastOrder,
     WB = window.SSWantBook,
     LO = window.SSListOrder,
-    L = window.SSListen;
-  if (!A || !FO || !WB || !L) return;
+    L = window.SSListen,
+    SE = window.SSSellers;
+  if (!A || !FO || !WB || !L || !SE) return;
   const { h, head, toast, money, isoDay, uid } = A;
   const S = () => A.state(),
     today = () => isoDay(new Date());
@@ -76,13 +77,40 @@
     if (o.paid != null) x.paid = o.paid;
     return x;
   }
+  // The store's own lookup server (it remembers what it found); null when it can't be reached, so the free lists are asked
+  const asked = new Map();
+  const bookServer = q => {
+    const id = JSON.stringify(q);
+    if (!asked.has(id))
+      asked.set(
+        id,
+        Promise.race([
+          A.sb.functions.invoke('book-lookup', { body: q }).then(
+            x => (x && !x.error && x.data && x.data.found) || null,
+            () => null,
+          ),
+          new Promise(z => setTimeout(() => z(null), 5000)),
+        ]).then(x => {
+          if (!x) asked.delete(id);
+          return x;
+        }),
+      );
+    return asked.get(id);
+  };
+  let reader = null;
   const price = find =>
-    FO.answer(L.asks(r), offline() ? FO.listReader((S().inv || {})[S().site]) : FO.dbReader(A.sb), {
-      today: today(),
-      set: site(),
-      fix: d.fix,
-      find: find && kind() === 'book' ? getBook : null,
-    });
+    FO.answer(
+      L.asks(r),
+      offline() ? FO.listReader((S().inv || {})[S().site]) : (reader = reader || FO.memo(FO.dbReader(A.sb))),
+      {
+        seen: SE.seen(),
+        books: bookServer,
+        today: today(),
+        set: site(),
+        fix: d.fix,
+        find: find && kind() === 'book' ? getBook : null,
+      },
+    );
 
   // ---------- listening ----------
   // The browser stops by itself after a pause, so it is started again until Stop, a long silence, or leaving the screen.
@@ -188,6 +216,7 @@
         'Tap it when an order looks likely, then talk like you always do. It picks out the order and leaves the rest.',
       ),
     );
+    if (!d.text) doneCard(v);
     const ta = h('textarea', {
       rows: '3',
       maxlength: '20000',
@@ -336,6 +365,44 @@
     if (waiting) v.append(waiting);
     paint();
     if (d.text) look();
+  }
+  // What was just saved, with the shortest way to have it ordered, until the next order is started
+  let done = null;
+  function doneCard(v) {
+    if (!done) return;
+    const { c, orders } = done,
+      CO = window.SSCustomerOrder,
+      box = h('div', { class: 'grid', role: 'status' });
+    box.append(
+      h('h2', null, 'Saved for ' + c.n),
+      ...SE.placeCards(orders, () => A.route()),
+      h(
+        'details',
+        { class: 'card' },
+        h('summary', null, 'Send ' + c.n + ' the list'),
+        CO.tell(c, CO.receiptText(A.site().name, c, orders, A.salesTax() || 0), () => {
+          orders.forEach(o =>
+            (o.contacts = o.contacts || []).push({
+              id: uid(),
+              at: new Date().toISOString(),
+              k: 'sent the order list',
+              by: A.me(),
+            }),
+          );
+          A.save();
+          toast('Noted');
+        }),
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        btn('Done', () => {
+          done = null;
+          A.route();
+        }),
+      ),
+    );
+    v.append(box);
   }
   function clear() {
     if (mic) mic.stop();
@@ -626,8 +693,8 @@
         toTill(wait),
         h(
           'button',
-          { class: 'btn ghost', type: 'button', disabled: wait, onclick: () => yes() },
-          'Not paying now: save the order',
+          { class: 'btn', type: 'button', disabled: wait, onclick: () => yes() },
+          SE.mayBuy() ? 'OK: save it and order it' : 'Not paying now: save the order',
         ),
         btn(
           'They said no',
@@ -653,9 +720,9 @@
   }
 
   function row(l, redo) {
-    const f = d.fix[l.key] || {},
-      put = x => {
-        d.fix[l.key] = Object.assign({}, d.fix[l.key], x);
+    const put = x => {
+        const was = d.fix[l.key] || {};
+        d.fix[l.key] = Object.assign({}, was, x, x.typed ? { typed: Object.assign({}, was.typed, x.typed) } : {});
         redo();
       },
       p = l.pick;
@@ -683,7 +750,7 @@
     if (l.raised) bits.push(money(l.raised) + ' over the cover price to keep the margin');
     const box = h(
       'details',
-      { class: 'item', open: d.open === l.key || l.state !== 'ok' },
+      { class: 'item', open: d.open === l.key || l.state !== 'ok' || (!d.shut && ans.lines.length === 1) },
       h(
         'summary',
         null,
@@ -698,7 +765,9 @@
     );
     box.addEventListener('toggle', () => {
       if (box.open) d.open = l.key;
-      else if (d.open === l.key) d.open = '';
+      else d.shut = true;
+      if (box.open) return;
+      if (d.open === l.key) d.open = '';
     });
     const num = (label, val, on, step) => {
       const i = h('input', {
@@ -715,29 +784,13 @@
       'div',
       { class: 'row' },
       num('How many', l.qty, n => put({ qty: n }), '1'),
-      l.shelf && l.list ? null : num(kind() === 'book' ? 'Cover price' : 'Price', l.list, n => put({ list: n })),
+      l.shelf && l.list
+        ? null
+        : num(kind() === 'book' ? 'Cover price' : 'Price', l.list, n => {
+            if (n) SE.remember(Object.assign({}, l, { list: n }), {});
+            put({ list: n });
+          }),
     );
-    if (l.order && l.options.length) {
-      const pick = h(
-        'select',
-        null,
-        l.options.map(o =>
-          h(
-            'option',
-            { value: o.id, selected: p && p.id === o.id },
-            o.t + (o.cost != null ? ': ' + money(o.cost) + ', ' : ', ') + 'about ' + day(o.at),
-          ),
-        ),
-      );
-      pick.addEventListener('change', () => put({ pick: pick.value }));
-      edit.append(h('label', { class: 'f small' }, 'Get it from', pick));
-      if (p && p.typeIt)
-        edit.append(
-          num('Our cost with shipping', (f.typed || {})[p.id], n =>
-            put({ pick: p.id, typed: Object.assign({}, f.typed, { [p.id]: n }) }),
-          ),
-        );
-    }
     if (!l.isbn && kind() === 'book') {
       const i = h('input', { type: 'text', inputmode: 'numeric', maxlength: '20', style: 'max-width:11rem' });
       i.addEventListener('change', () =>
@@ -747,6 +800,7 @@
     }
     box.append(
       edit,
+      l.order && l.options.length ? SE.board(l, LO.marginOf({}, site()).target, put, redo) : '',
       h(
         'div',
         { class: 'row' },
@@ -881,7 +935,16 @@
   function yes() {
     const no = missing();
     if (no) return toast(no);
-    if (window.SSCustomerOrder && window.SSCustomerOrder.start) {
+    const CO = window.SSCustomerOrder;
+    // nothing paid yet and nothing left to ask: saved in this one tap, and the order to the seller is ready below
+    if (CO && CO.save && r.paid !== 'part' && r.paid !== 'full') {
+      done = CO.save(draft());
+      clear();
+      toast('Saved for ' + done.c.n, { mood: 'happy' });
+      A.route();
+      return window.scrollTo(0, 0);
+    }
+    if (CO && CO.start) {
       const x = draft();
       clear();
       return window.SSCustomerOrder.start(x);
