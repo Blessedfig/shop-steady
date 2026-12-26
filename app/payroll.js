@@ -1928,6 +1928,7 @@
           to: String(d.get('to')),
           date: String(d.get('d')),
           amt: r2(+d.get('a')),
+          at: new Date().toISOString(), // when it was typed, for Recent changes (anchor 3, a05)
         };
         p.est.push(r);
         A.save();

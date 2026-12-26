@@ -693,6 +693,7 @@
               d: '',
               amt: p.tax.amt,
               by: A.me ? A.me() : '',
+              at: new Date().toISOString(),
               before: true,
             }))
           : [];
@@ -836,6 +837,7 @@
                   d: day.value,
                   amt: v,
                   by: A.me ? A.me() : '',
+                  at: new Date().toISOString(), // when it was marked, for Recent changes (anchor 3, a05)
                 });
                 A.save();
                 toast('Saved: ' + money(v) + ' sales tax for ' + p.name + '.');

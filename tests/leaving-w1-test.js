@@ -43,7 +43,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     return { all, plain, msg: SSApp.inviteText('pat@example.com', 'Pat Lee'), url: location.origin + location.pathname, btns: [...c.querySelectorAll('button')].map(x => x.textContent) }; });
   ok(/didn't go out/.test(card.plain) && !/supabase/i.test(card.plain), 'invite trouble says it plainly, with no Supabase in the owner\'s words');
   ok(card.btns.includes('Try the email again') && card.btns.includes('Copy the invite link'), 'it offers Copy the invite link and Try the email again (wave 9)');
-  ok(/For your tech helper/.test(card.all), 'the setup pointer is behind "For your tech helper" (wave 9)');
+  ok(/For whoever set up your app/.test(card.all), 'the setup pointer is behind "For whoever set up your app" (wave 9)');
   ok(card.msg.includes(card.url) && card.msg.includes('pat@example.com') && /sign-in code/.test(card.msg), 'the message has the app link, their email and how to sign in');
   const src = fs.readFileSync(path.join(ROOT, 'app', 'sync.js'), 'utf8');
   ok(!/could not be sent from here; send it from Supabase/.test(src), 'the old "send it from Supabase" toast is gone');

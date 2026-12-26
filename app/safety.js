@@ -189,7 +189,7 @@
     bizplan:'Business plan', building:'Your building', loanready:'Loan ready', register:'Register', posdesk:'Register desk', posopen:'Register opening'}[k] || k);
   // Wave 7 (zv314 #2, #7): plain words for the owner; the file name and SQL link are for a tech helper.
   const safekeepMissing = (card, title) => card.replaceChildren(h('h2',null,title),
-    h('p',null,'Not on yet. It turns on with one setup step that your tech helper (or you, under Finish setup) can do.'),
+    h('p',null,'Not on yet. It turns on with one setup step that whoever set up your app (or you, under Finish setup) can do.'),
     techFold(h('p',{class:'small'},'Run supabase/safekeep.sql (part of go-live-everything.sql).'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor')));
   // "main:money.margin_target" -> "Money: margin target"; "db:postgres" -> "a setup step"
   const plainRef = ref => { const parts = String(ref || '').replace(/^[\w-]+:/, '').split('.');
@@ -199,27 +199,33 @@
 
   // ---- backups: when the last good one was ----
   // Wave 7 (zv314 #1): the owner reads one plain line and a Download button. Tool names, secrets and file paths
-  // sit folded under "For your tech helper".
+  // sit folded under "For whoever set up your app" (anchor 3: a01, a05).
   // Wave 11 (zv344 #1): the pop-up says "Try that part again", so the button is here too (Today, Sign-in safety)
-  const dlBtn = () => { if (!A.downloadAll) return null;
+  const dlBtn = onOk => { if (!A.downloadAll) return null;
     const box = h('span',{class:'row'});
     const go = again => async e => { const b = e.currentTarget, was = b.textContent; b.disabled = true; const r = await A.downloadAll(t => (b.textContent = t), again); b.disabled = false; b.textContent = was; toast(r.text);
+      if (r.ok && onOk) return onOk();
       box.replaceChildren(box.firstChild); if (!r.ok && !r.noServer) box.append(h('button',{class:'btn ghost sm',type:'button',onclick:go(true)},'Try that part again')); };
     box.append(h('button',{class:'btn sm',type:'button',onclick:go(false)},'Download a copy now')); return box; };
-  const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For your tech helper'), ...kids);
+  // Anchor 3 (a01, a05, a07): a complete download from the last 7 days counts, so the owner reads "Last copy: <date>"
+  // instead of the warning. After 7 days the warning comes back: that is the weekly reminder.
+  const lastCopy = () => { const t = A.state().lastExport; return t && Date.now() - new Date(t) < 7 * 864e5 ? t : null; };
+  const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For whoever set up your app'), ...kids);
   function backupCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Backups'), h('p',{class:'muted'},'Checking…'));
     sb.rpc('safekeep_status').then(({data, error}) => {
-      const off = (lead) => [h('div',{class:'card warn',role:'alert'}, h('p',null, lead),
-        h('p',null,'Until they run, download a copy of your records now and keep it with your papers.'), h('div',{class:'row'}, dlBtn()))];
-      if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off('Backups aren\'t running yet.'),
+      const off = (lead) => { const t = lastCopy();
+        return [t ? h('div',{class:'card soft'}, h('p',null, lead+' Last copy: '+stamp(t)+'.'), h('p',{class:'small muted'},'We\'ll remind you when it is a week old.'))
+          : h('div',{class:'card warn',role:'alert'}, h('p',null, lead),
+            h('p',null,'Download a copy now and keep it with your papers. We\'ll remind you weekly.'), h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))))]; };
+      if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off('Backups: not running yet.'),
         techFold(h('p',{class:'small'},'The backup check turns on with supabase/safekeep.sql (part of go-live-everything.sql).'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor'))); return; }
       const last = data.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
       card.replaceChildren(h('h2',null,'Backups'));
       if (hrs < 36) card.append(h('p',{class:'backupok'}, 'Backed up '+(hrs < 24 && (new Date(last.at).getDate() !== new Date().getDate() || new Date(last.at).getHours() < 6) ? 'last night' : when(last.at))+' ✓'),
         h('p',{class:'small muted'},'A locked copy of everything is made each night and kept for 35 days.'));
-      else card.append(...off(last ? 'Backups stopped. The last one was '+when(last.at)+'.' : 'Backups aren\'t running yet.'));
-      if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest backup didn\'t work ('+when(data.last_failed.at)+'). Ask your tech helper to look.'));
+      else card.append(...off(last ? 'Backups stopped. The last one was '+when(last.at)+'.' : 'Backups: not running yet.'));
+      if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest backup didn\'t work ('+when(data.last_failed.at)+'). Ask whoever set up your app to look.'));
       card.append(techFold(
         hrs < 36 ? h('p',{class:'small'},'Last backup: '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files, locked with the passphrase. Putting one back: docs/BACKUPS.md.')
           : h('p',{class:'small'},(last ? 'No nightly backup has run since '+when(last.at)+'.' : 'No backup has run yet.')+' Supabase\'s free plan keeps none. Set it up once (about 5 minutes) in a private GitHub repository, never in the app\'s public one. Steps: docs/BACKUPS.md.'),
@@ -238,7 +244,7 @@
   const notSetUp = e => /could not find the function|schema cache|does not exist|PGRST202|42883/i.test(String((e && e.message) || e)+' '+((e && e.code) || ''));
   let peekP = null;
   const peekOk = sb => peekP || (peekP = sb.rpc('doc_peek', {p_key:'exp', p_id:null}).then(r => !(r.error && notSetUp(r.error)), () => true));
-  const sendTech = () => h('div',{class:'small'}, h('p',null,'Looking at a copy and putting it back need one more setup step. Send this to your tech helper.'),
+  const sendTech = () => h('div',{class:'small'}, h('p',null,'Looking at a copy and putting it back need one more setup step. Send this to whoever set up your app.'),
     techFold(h('p',{class:'small'},'Run the newest supabase/safekeep.sql (part of go-live-everything.sql). It adds doc_peek.'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor')));
   function undoCard(sb){
     const card = h('div',{class:'card undowipe'}, h('h2',null,'Undo a wipe'));
@@ -307,6 +313,17 @@
   }
 
   // ---- recent changes: who changed what (never the contents) ----
+  // Anchor 3 (a05): money actions get their own name in Recent changes, found by the time stamp on the record itself,
+  // and they count as important.
+  const MONEY = ['duties', 'payroll', 'pay', 'exp', 'tax', 'till', 'safe', 'handmoney', 'cashflow', 'household'];
+  const near = (t, at) => !!t && Math.abs(new Date(t) - new Date(at)) < 3 * 60e3;
+  const moneyName = r => { if (r.tbl !== 'app_docs') return ''; const s = A.state();
+    if (r.ref === 'duties' && Object.values(s.duties || {}).some(d => d && (d.stPaid || []).some(x => near(x.at, r.at)))) return 'Sales tax marked paid';
+    const p = r.ref === 'payroll' ? s.payroll || {} : {};
+    if ((p.est || []).some(x => near(x.at, r.at))) return 'Estimated tax payment';
+    if ((p.runs || []).some(x => x.paid && near(x.paid.at, r.at))) return 'Pay run marked paid';
+    return ''; };
+  A.changeWords = Object.assign(A.changeWords || {}, {moneyName, MONEY});
   function changesCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Recent changes'), h('p',{class:'muted'},'Checking…'));
     const TBL = {app_docs:'', desk_members:'Logins', desk_pins:'Tablet PINs', security_settings:'Security setting', store_facts:'Store facts', business_papers:'Business papers', business_profile:'Business details',
@@ -315,7 +332,7 @@
     const draw = async (onlyBig) => {
       const {data, error} = await sb.rpc('audit_recent', {p_limit:60, p_tbl:null, p_ref:null});
       if (error) return safekeepMissing(card, 'Recent changes');
-      const rows = (data || []).filter(r => !onlyBig || r.note || r.tbl !== 'app_docs');
+      const rows = (data || []).filter(r => !onlyBig || r.note || r.tbl !== 'app_docs' || MONEY.includes(r.ref));
       const flag = r => r.note === 'big removal' || r.tbl === 'desk_members' || r.tbl === 'security_settings' || r.op === 'delete';
       const what = r => TBL[r.tbl] !== undefined ? (TBL[r.tbl] || plainRef(r.ref)) : String(r.tbl || '').replace(/_/g, ' ');
       const toUndo = r => { const u = document.querySelector('main .undowipe'); if (u && u.showChange) u.showChange(r.ref, r.at); else if (u) u.scrollIntoView({block:'start'}); };
@@ -323,7 +340,7 @@
         h('p',{class:'small muted'},'Who changed what, newest first. Contents are never copied here. Logins, removals and big wipes are marked.'),
         h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:onlyBig,onchange:e => draw(e.target.checked)}), 'Only the important ones'),
         rows.length ? h('ul',{class:'setuplist'}, rows.map(r => h('li',{class:flag(r) ? 'warn' : ''},
-          h('b',null, (flag(r) ? '⚠ ' : '')+what(r)+' '+(OP[r.op] || r.op)),
+          h('b',null, (flag(r) ? '⚠ ' : '')+(moneyName(r) || what(r)+' '+(OP[r.op] || r.op))),
           h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+plainWho(r.actor)
             +(r.tbl !== 'app_docs' && r.ref ? ' · '+plainRef(r.ref) : '')
             +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r)+(counted(r) ? ': '+counted(r) : '') : (r.note ? ' · '+r.note : '')+(r.tbl === 'app_docs' && counted(r) ? ' · '+counted(r) : ''))
@@ -361,7 +378,7 @@
         [data.private_hr, 'Pay, HR, payroll, safe and money records only reach managers and the owner', ''],
         [data.payroll_owner, 'Payroll is owner only', ''],
         [data.pins_server, 'Store-tablet PINs are checked by the server, with lockout after wrong tries', ''],
-        [data.history && can, 'Earlier copies of every shared area are kept (the last 15, plus one a day for 14 days), so you can undo a wipe', data.history && !can ? 'Copies are kept, but putting one back needs one more setup step. Send this to your tech helper.' : ''],
+        [data.history && can, 'Earlier copies of every shared area are kept (the last 15, plus one a day for 14 days), so you can undo a wipe', data.history && !can ? 'Copies are kept, but putting one back needs one more setup step. Send this to whoever set up your app.' : ''],
         [data.guard, 'Staff can\'t wipe out shared areas or change finished clock times', ''],
         [data.ask_limit && data.ai_limit, 'Daily limits on AI help, per person', ''],
         [data.staff_private, 'Front desk logins don\'t see item costs, expenses or other people\'s hours', ''],
@@ -394,13 +411,25 @@
     backupsOk().then(ok => { if (ok !== false) return;
       slot.replaceWith(h('p',{class:'small muted early'}, 'Keep your own copy of '+(what || 'this')+'. ', h('a',{href:'#/safety'},'Backups ›'))); });
   };
+  // Anchor 3 (a01, a05, a07): the card came back on every visit to Today and right after a download. Now it shows on
+  // one day at most once (redraws in the first minute keep it), and a recent complete download turns it into one line.
+  const NAG = 'shop-steady-backup-nag';
+  const nagNow = () => { let was = ''; try { was = localStorage.getItem(NAG) || ''; } catch(e){}
+    const now = new Date();
+    if (was && A.isoDay(new Date(was)) === A.isoDay(now) && now - new Date(was) > 60e3) return false;
+    if (!was || A.isoDay(new Date(was)) !== A.isoDay(now)) try { localStorage.setItem(NAG, now.toISOString()); } catch(e){}
+    return true; };
+  const copyLine = () => { const t = lastCopy();
+    return h('p',{class:'small muted early backupline'}, t ? 'Last copy: '+stamp(t)+'. ' : 'Backups: not running yet. ', h('a',{href:'#/backups'},'Backups ›')); };
   A.backupLine = v => {
     if (A.demo || !A.sb || A.myRole !== 'owner') return;
     const slot = h('div'); v.append(slot);
     backupsOk().then(ok => { if (ok !== false) return;
-      slot.replaceWith(h('div',{class:'card soft early backupline',role:'status'},
-        h('p',null, h('b',null,'Nightly backups aren\'t running yet. '), 'Download a copy of your records now and keep it with your papers.'),
-        h('div',{class:'row'}, dlBtn(), h('a',{class:'btn ghost sm',href:'#/safety'},'Backups')))); });
+      if (lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
+      const card = h('div',{class:'card soft early backupline',role:'status'},
+        h('p',null, h('b',null,'Backups: not running yet. '), 'Download a copy now; we\'ll remind you weekly.'),
+        h('div',{class:'row'}, dlBtn(() => card.isConnected && card.replaceWith(copyLine())), h('a',{class:'btn ghost sm',href:'#/backups'},'Backups')));
+      slot.replaceWith(card); });
   };
   A.backupNoteReset = () => { bk = null; };
 

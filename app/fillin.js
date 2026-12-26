@@ -20,7 +20,17 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const LS = 'ss-fillin-folded';
   const folded = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch(e){ return {}; } };
-  const setFolded = (id, on) => { const f = folded(); if (on) f[id] = 1; else delete f[id]; try { localStorage.setItem(LS, JSON.stringify(f)); } catch(e){} };
+  const setFolded = (id, on) => { const f = folded(); if (on) f[id] = on; else delete f[id]; try { localStorage.setItem(LS, JSON.stringify(f)); } catch(e){} };
+  // Anchor 3 (a01, a05; roadmap step 4): the why card (and Learn this, counter.js) shows as a card on a screen's first
+  // visit only. After that it starts as one "Why" row, so the form or the number comes first. Redraws during that first
+  // visit keep the card. Nothing is removed: the row opens to the same words.
+  const SEEN = 'ss-why-seen', firstAt = {}; // key -> the screen it was first shown on, until someone leaves that screen
+  addEventListener('hashchange', () => { for (const k in firstAt) if (firstAt[k] !== location.hash) delete firstAt[k]; });
+  A.whyFirst = key => { if (firstAt[key]) return true;
+    let seen = {}; try { seen = JSON.parse(localStorage.getItem(SEEN)) || {}; } catch(e){}
+    if (seen[key]) return false;
+    seen[key] = 1; try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch(e){}
+    firstAt[key] = location.hash || '#/home'; return true; };
 
   // ---------- live status per source: {state:'ok'|'missing'|'na'|'optional', note} ----------
   let shopCache = null;
@@ -117,7 +127,8 @@
 
   function whyCard(id){
     const sec = D.sections[id]; if (!sec) return null;
-    const expert = A.helpLevel && A.helpLevel() === 'expert', fold = folded()[id];
+    const expert = A.helpLevel && A.helpLevel() === 'expert', f = folded()[id], fold = f === 1, keep = f === 'open';
+    const mini = expert || fold || (!keep && !A.whyFirst('why:'+id));
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
     const other = sec.goodOther && A.words && !A.words().isBook, good = other ? sec.goodOther : sec.good; // Store-type words (Dec 24)
     const ev = other ? sec.evOther : sec.ev; // wave 8 (zv315 #10): the bookstore study only for a bookstore
@@ -130,8 +141,8 @@
         ...sec.deep.map(p => h('p',{class:'small'}, p)),
         ev ? h('ul',{class:'whyev'}, ev.map(([f, label, url]) => h('li',{class:'small'}, f, ' ', h('span',{class:'muted'},'Source: '), h('a',{href:url, target:'_blank', rel:'noopener'}, label)))) : null,
         th),
-      h('p',{class:'small'}, h('button',{class:'linkbtn small', type:'button', onclick:() => { setFolded(id, !fold); A.route(); }}, fold ? 'Show the tip open again' : 'Fold this to one line'))];
-    if (expert || fold) return h('details',{class:'small fillwhy-mini'}, h('summary',null, '💡 Why '+sec.t+' is here'), h('p',{class:'small'}, sec.tip), ...body);
+      expert ? null : h('p',{class:'small'}, h('button',{class:'linkbtn small', type:'button', onclick:() => { setFolded(id, mini ? 'open' : 1); A.route(); }}, mini ? 'Show the tip open on this screen' : 'Fold this to one line'))];
+    if (mini) return h('details',{class:'small fillwhy-mini'}, h('summary',null, '💡 Why '+sec.t+' is here'), h('p',{class:'small'}, sec.tip), ...body);
     return h('details',{class:'card gbox fillwhy'},
       h('summary',null, h('b',null,'💡 Why '+sec.t+' is here'), h('span',{class:'small', style:'flex-basis:100%'}, sec.tip), h('span',{class:'small muted'},'30 seconds ▾')),
       ...body);

@@ -69,7 +69,7 @@
           text: r.noServer
             ? "Not a full copy: the store's records on the server could not be added, because that part is not set up yet. " +
               got +
-              'Send this to your tech helper.'
+              'Send this to whoever set up your app.'
             : 'Not complete, so this is not a full copy yet. ' +
               (names.length ? 'This part would not download: ' + names.join(', ') + '. ' : '') +
               got +
@@ -511,7 +511,7 @@
         ? h(
             'details',
             { class: 'techfold' },
-            h('summary', { class: 'small' }, 'Send this to your tech helper'),
+            h('summary', { class: 'small' }, 'For whoever set up your app'),
             h(
               'p',
               { class: 'small' },

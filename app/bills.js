@@ -1254,7 +1254,7 @@
         h(
           'summary',
           null,
-          h('b', null, 'For your tech helper'),
+          h('b', null, 'For whoever set up your app'),
           h('span', { class: 'small muted' }, ' · live balances from the bank (option, not set up)'),
         ),
         h(

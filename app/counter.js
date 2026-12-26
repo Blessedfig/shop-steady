@@ -55,7 +55,8 @@
     const ids = (B.learnAt || {})[id]; if (!ids) return;
     const ls = ids.map(k => B.lessons[k]).filter(l => l && forMe(l)); if (!ls.length) return;
     const l = ls[0], expert = A.helpLevel && A.helpLevel() === 'expert', faded = !expert && A.helpFaded && A.helpFaded();
-    const el = expert || hidden()[id] ? mini(id, l) : faded ? h('div',null, mini(id, l), A.fadeNote()) : full(view, id, ls, l);
+    // anchor 3: one line after the screen's first visit (A.whyFirst, fillin.js)
+    const el = expert || hidden()[id] || (A.whyFirst && !A.whyFirst('learn:'+id)) ? mini(id, l) : faded ? h('div',null, mini(id, l), A.fadeNote()) : full(view, id, ls, l);
     const hd = view.querySelector('.head'); if (hd) hd.after(el); else view.prepend(el);
   };
 })();

@@ -3,7 +3,7 @@
 //      reasons, store rules), filter by days and person; "Changes while you were away: N" on Today after 2+ days;
 //      June answers "what did Max change" with the list
 //   2. "From your team" line on the owner's Today
-//   3. Backups: plain words and a Download button; tool names and paths only under "For your tech helper"
+//   3. Backups: plain words and a Download button; tool names and paths only under "For whoever set up your app"
 //   4. Team voice without its database update: a plain line and Finish setup for the owner; Recent changes in plain words
 //   5. Drawer days: a Today row; a reason-only day is "count pending" with "Remind me to count it"
 //   6. "Close the store" is not first on a day nobody clocked in; "5 more" says "Show fewer" while open
@@ -148,9 +148,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/safety'); await page.waitForTimeout(600);
   const bc = () => page.locator('main .card', { has: page.locator('h2:text-is("Backups")') }).first();
   let bt = await bc().innerText();
-  ok(/Backups aren't running yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
+  ok(/Backups: not running yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
   ok(!/Supabase|GitHub|docs\/|secrets/.test(bt), 'no tool names or paths showing: ' + bt.replace(/\s+/g, ' ').slice(0, 200));
-  ok(await bc().locator('details summary', { hasText: 'For your tech helper' }).count() === 1, 'the tech steps sit under "For your tech helper"');
+  ok(await bc().locator('details summary', { hasText: 'For whoever set up your app' }).count() === 1, 'the tech steps sit under "For whoever set up your app"');
   const rc = await page.locator('main .card', { has: page.locator('h2:text-is("Recent changes")') }).first().innerText();
   ok(!/db:postgres|main:money\.margin_target|margin_target/.test(rc) && /Money: margin target/.test(rc) && /a setup step/.test(rc), 'Recent changes in plain words: ' + rc.replace(/\s+/g, ' ').slice(0, 220));
   ok(/a lot was taken out of Schedule and clock/.test(rc) && /See it and put it back/.test(rc), 'a big removal says what was removed, with a link');
