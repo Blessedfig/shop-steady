@@ -104,10 +104,13 @@
   const owner = () => AW().who || 'The owner';
   const inCharge = () => AW().charge || 'the person in charge';
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
-  // Wave 12 (a11): under the limit there is one rule: you hand over the cash yourself and it's logged. (Wave 10 sent a
-  // clerk without the cash training to fetch a manager, next to "yours to decide".) Over the limit goes to the owner.
+  // Wave 10 (zv338, council r127): a clerk without the cash training gets someone to hand over the cash. Store policy, so
+  // it stays until the owner says otherwise. Wave 12 (a11): then the answer no longer also says "Nobody needs to call anyone".
+  const fetchWho = () => { let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
+    const m = on.find(p => A.RANK[p.tier] >= A.RANK.manager && !A.samePerson(p.n, A.me())), c = AW().charge;
+    return m ? m.n : c && !A.samePerson(c, A.me()) ? c : 'a manager or the owner'; };
   const cashSay = () => { const b = A.cashRefundBlock && A.cashRefundBlock();
-    return b === 'train' ? 'You hand over the cash from the register yourself.' : b === 'count' ? 'Count the drawer in first (Cash drawer), then hand over the cash.' : ''; };
+    return b === 'train' ? 'Get '+fetchWho()+' to hand over the cash.' : b === 'count' ? 'Count the drawer in first (Cash drawer), then hand over the cash.' : ''; };
   A.refundCashSay = cashSay;
   // Round 42 (zv200, council r87): Saved by you today showed a 12% discount as "$12.00". One way to show a decision's amount.
   A.fmtSitAmt = (sit, v) => fmtLim((R.SITUATIONS.find(s => s[0] === sit) || [])[4], v);
@@ -231,7 +234,7 @@
         if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? (!A.drawerOn() ? 'Yes, refund it in cash, on the register. ' : !cin && cashSay() ? 'Yes, refund it in cash. '+cashSay()+' ' : cin || !(A.afterCountOut && A.afterCountOut()) ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it in cash. The drawer is already counted out today, so this refund is not in that count: tell the manager. ') : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           // council r92: a "yes" to a discount says how to put it on the register, with the number she typed
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
-          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), ' Nobody needs to call anyone. ', reg, undo)); }
+          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, undo)); }
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'chip calm',role:'status'},'Sent to the owner ✓ (needed today)')
           : (() => { const ph = h('input',{type:'tel',autocomplete:'off',placeholder:'If they\'ll leave it',value:phoneDrafts[entry.id] || '',oninput:() => { phoneDrafts[entry.id] = ph.value; }});

@@ -3,7 +3,7 @@
 //   1. store mode with no PINs: the owner's (or a manager's) login sets its own PIN on the pad, then opens Team;
 //      a Front desk login is told to ask the owner (no link to a Team screen it can't open)
 //   2. Done after Clock out locks the tablet ("Who's working?")
-//   3. a cash refund under the limit: you hand over the cash yourself (no "get a manager" next to "yours to decide")
+//   3. a cash refund under the limit never says both "get someone to hand over the cash" and "nobody needs to call anyone"
 //   4. Check and tell the owner: the answer shows right under the button, and the same amount and answer sent again
 //      within a minute (another note) is not saved twice
 //   5. closing alone: a safety check above your level has "Left for the owner" as the main button
@@ -41,14 +41,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const answer = async pairs => { for (const [g, v] of pairs) await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click(); await page.waitForTimeout(150); };
   await answer([['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 30 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name'], ['How did they pay?', 'Cash']]);
   const card = await page.locator('main .card.away').innerText();
-  ok(/yours to decide/.test(card) && !/Get .* to hand over|a manager or the owner to hand/.test(card), 'under the limit: "yours to decide", and no "get a manager to hand over the cash"');
-  if (await page.evaluate(() => SSApp.drawerOn())) ok(/You hand over the cash from the register yourself/.test(card), 'a clerk without the cash training hands it over too');
+  // the cash-training rule (wave 10) stays: store policy. What a11 hit was "Nobody needs to call anyone" next to it.
+  ok(/yours to decide/.test(card), 'under the limit: "yours to decide"');
+  if (await page.evaluate(() => SSApp.drawerOn())) ok(!/Get .* to hand over/.test(card) || !/Nobody needs to call anyone/.test(card), 'never both "get someone to hand over the cash" and "nobody needs to call anyone"');
   await page.locator('main .card.away input[type=number]').fill('24');
   await page.locator('main .card.away input[maxlength="200"]').fill('book like new');
   await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
   const res = page.locator('main .awayres');
   const resTxt = await res.innerText();
-  ok(/Sent to the owner's list/.test(resTxt) && /Nobody needs to call anyone/.test(resTxt) && !/manager/i.test(resTxt), 'the answer: sent to the owner\'s list, nobody to call, no manager: ' + resTxt.slice(0, 120));
+  ok(/Sent to the owner's list/.test(resTxt) && /Nobody needs to call anyone/.test(resTxt) !== /Get .* to hand over/.test(resTxt), 'the answer: sent to the owner\'s list, and not both "nobody to call" and "get someone": ' + resTxt.slice(0, 120));
   ok(await page.evaluate(() => { const r = document.querySelector('main .awayres'), btn = [...document.querySelectorAll('main button')].find(x => x.textContent === 'Check and tell the owner');
     return btn.nextElementSibling === r && r.getBoundingClientRect().top < innerHeight && r.getBoundingClientRect().bottom > 0; }), 'the answer is right under the button, on screen');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'tablet-w12-refund.png') });
