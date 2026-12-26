@@ -131,7 +131,7 @@
       ),
       h('p', null, fr.d),
       h('p', null, h('b', null, 'Look for: '), fr.look),
-      h('p', null, h('b', null, 'Pass on: '), fr.watch),
+      h('p', null, h('b', null, 'Not a fit: '), fr.watch),
       h(
         'p',
         { class: 'small muted' },
