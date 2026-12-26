@@ -271,6 +271,7 @@
         +'What is there now is saved as its own copy first, so you can undo this.';
       if (!confirm(q)) return toast('Nothing was put back.');
       let r; try { r = await sb.rpc('restore_doc', {p_id:c.id}); } catch(e){ r = {error:e}; }
+      if (r.error && /owner-only/.test(r.error.message || '')) r.error = {message:'Only the owner can put a copy back, signed in with the two-step code if it is on.'};
       if (r.error){ box.append(h('p',{class:'msg err',role:'alert'},'Not put back. '+AREA(k)+' is as it was. '+A.plain(r.error.message || String(r.error))));
         return toast('Could not put it back: '+A.plain(r.error.message || String(r.error))); }
       toast(AREA(k)+' is back to the copy from '+stamp(c.replaced_at)+'. What was there is kept as "before a put-back".');

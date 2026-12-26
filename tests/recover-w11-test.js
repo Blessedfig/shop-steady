@@ -139,8 +139,23 @@ const RPC = {
   ok(/Not put back\. Expenses is as it was/.test(await p.locator('main .undowipe').innerText()), 'a failed put-back says so on the card');
   if (OUT) await p.screenshot({ path: path.join(OUT, 'recover-w11-undo.png'), fullPage: true });
 
-  // 5. Offline save: where it is saved, and a true count
+  // 5. Expenses: Edit on each row, with old and new values kept, receipt kept
+  await p.evaluate(() => { const x = SSApp.state().exp.find(e => e.id === 'x1'); x.receipt = true; x.date = SSApp.isoDay(new Date()); SSApp.save(true); });
   await go('#/expenses');
+  const row = () => p.locator('main .item', { hasText: '=SUM(A1)' });
+  await row().locator('button', { hasText: 'Edit' }).click();
+  await row().locator('form.expedit input[name=amt]').fill('15');
+  await row().locator('form.expedit input[name=payee]').fill('Corner hardware');
+  await row().locator('form.expedit button[type=submit]').click(); await p.waitForTimeout(600);
+  const x1 = await p.evaluate(() => SSApp.state().exp.find(e => e.id === 'x1'));
+  ok(x1.amt === 15 && x1.payee === 'Corner hardware' && x1.receipt === true && x1.id === 'x1', 'Edit changes the amount and payee, and the receipt stays with it');
+  ok(x1.log && x1.log[0].was.amt === 12.5 && x1.log[0].now.amt === 15 && x1.log[0].was.payee === '', 'the change keeps the old and new values');
+  await row().locator('summary', { hasText: 'Changed 1 time' }).click();
+  const rt = await row().innerText();
+  ok(/amount \$12\.50 → \$15\.00, paid to \(blank\) → Corner hardware/.test(rt) && /See receipt/.test(rt), 'the row shows what changed, from and to, and still has See receipt');
+  if (OUT) await p.screenshot({ path: path.join(OUT, 'recover-w11-expense.png'), fullPage: false });
+
+  // 6. Offline save: where it is saved, and a true count
   const before = await p.evaluate(() => SSApp.sync.changes());
   await ctx.setOffline(true);
   await p.evaluate(() => window.dispatchEvent(new Event('offline')));
