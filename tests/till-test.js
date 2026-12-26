@@ -348,7 +348,7 @@ async function register(browser, js) {
     l.length === 1 &&
       l[0].name === 'Dana' &&
       l[0].contact === '555-0100' &&
-      l[0].paid &&
+      l[0].agreed &&
       l[0].via === 'phone, then Shopify POS',
     'saved once on the order list, even with a lost answer',
   );
