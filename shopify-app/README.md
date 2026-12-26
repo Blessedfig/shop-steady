@@ -25,7 +25,7 @@ Five buttons, an order-screen guide that sit on the Shopify POS home screen, plu
 - **Send to desk**: the counter asks the owner or a manager (OK needed, stuck, return, price, other); the answer pops
   up on the tile within seconds with what to do next. Answered in Downtown Stube > Desk (`#/desk`) on a computer or a
   phone; two desks can be open, the first answer counts. Legal notes: `docs/DESK-STATION-LEGAL.md`.
-- **Stock check**: scan or type to see price and how many are here, without adding anything to the cart.
+- **Stock check** (being folded into Customer order, Dec 26): scan or type to see price and how many are here, without adding anything to the cart. Customer order now checks the shelf first the same way.
 - **Admin page** (Shopify admin > Apps): open requests and asks/declines for the last 30 days, with links into the full app.
 
 The pricing rules come from the same code the app uses (`app/listorder.js`, `app/wantbook.js`), copied into

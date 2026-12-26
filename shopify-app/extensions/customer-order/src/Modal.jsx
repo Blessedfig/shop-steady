@@ -1,6 +1,9 @@
 // "Customer order" inside Shopify POS. Christian, Dec 19 2026: listen to what the customer (or the employee) says, then
 // immediately look up where it can be ordered from, the margin and the delivery date; read it back so everyone agrees.
 // Steps (one primary button each, big targets, Laws of UX rules in book-intake/design/ux-rules.md):
+//   0. Shelf first (Dec 26, Christian folded Stock check in here): a scan or a typed title checks POS's own product
+//      search on the iPad (instant, live counts, nothing added to the sale). On the shelf: cover, price, count and
+//      "They want it: add to the sale". Not on the shelf: straight on to the order quote below.
 //   1. What do they want? Type, or tap the 🎤 on the iPad keyboard and say it ("the third Wandering Inn by Christmas,
 //      used is fine, for Heidi"). Scanning a barcode fills the ISBN. Shopify POS doesn't let apps use the microphone,
 //      so the keyboard's own dictation is the voice path; no sound is ever kept, only the words.
@@ -30,6 +33,8 @@ function Modal() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [savedId, setSavedId] = useState('');
+  const [shelf, setShelf] = useState(null); // in-stock matches from the shelf check, or null
+  const asked = useRef({ code: '', words: '' });
   const token = () => shopify.session.getSessionToken();
   // the store's deposit share (the quote's deposit over its price), 50% if unknown
   const share = () => q && q.price > 0 && q.deposit != null ? q.deposit / q.price : 0.5;
@@ -44,7 +49,7 @@ function Modal() {
   // our server, so the first lookup doesn't also pay for those. Nothing shows; a failure here is ignored.
   useEffect(() => { call(token, { action: 'plan' }).catch(() => {}); }, []);
   useEffect(() => {
-    const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data){ setIsbn(String(d.data)); if (!textRef.current) lookRef.current(String(d.data), ''); } });
+    const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data){ setIsbn(String(d.data)); startRef.current(String(d.data), textRef.current ? null : ''); } });
     return () => { if (typeof off === 'function') off(); };
   }, []);
 
@@ -59,6 +64,26 @@ function Modal() {
     setStep('quote');
   }
   lookRef.current = look;
+  // shelf first: POS's own search on the iPad; anything here -> show it; nothing here -> the order quote
+  const startRef = useRef(null);
+  async function start(code, words) {
+    const c = String(code != null ? code : isbn).trim(), w = words != null ? words : text, s = c || String(w).trim();
+    if (!s) return;
+    asked.current = { code: c, words: w };
+    const mine = ++seq.current;
+    setBusy(true); setErr(''); setShelf(null);
+    let rows = null;
+    try { if (shopify.productSearch && s.length <= 60) rows = stockRows((await shopify.productSearch.searchProducts({ queryString: s, first: 6 })).items, s); } catch (e) { rows = null; }
+    if (mine !== seq.current) return; // a newer scan came in
+    const here = (rows || []).filter(r => r.here > 0 && r.id);
+    if (here.length) { setBusy(false); setShelf(here.slice(0, 4)); return; }
+    look(c, w);
+  }
+  startRef.current = start;
+  async function sell(it) {
+    try { await shopify.cart.addLineItem(it.id, 1); shopify.toast.show('Added to the sale: ' + it.title); window.close(); }
+    catch (e) { setErr('Couldn\'t add it. Scan it on the main screen instead.'); }
+  }
   async function save(tapped, opt) {
     const o = opt || {};
     const v = quoteView(q, pick); if (!v.chosen) return '';
@@ -115,7 +140,27 @@ function Modal() {
               <s-text-area label="Say it or type it" details="Tap the 🎤 on the keyboard to talk. Title, which one, when they need it, if used is OK, their name." value={text} onInput={e => setText(e.currentTarget.value)} />
               <s-text-field label="ISBN (or scan the barcode)" value={isbn} onInput={e => setIsbn(e.currentTarget.value)} />
               <s-number-field label="Cover price, if you know it" value={list} onInput={e => setList(e.currentTarget.value)} />
-              <s-button variant="primary" disabled={busy || (!text.trim() && !isbn.trim())} loading={busy} onClick={() => look()}>Look it up</s-button>
+              <s-button variant="primary" disabled={busy || (!text.trim() && !isbn.trim())} loading={busy} onClick={() => start()}>Look it up</s-button>
+              <s-text>Scan a book any time: it checks the shelf first and never adds it to the sale by itself.</s-text>
+            </s-stack>
+          </s-section>
+        ) : null}
+        {step === 'ask' && shelf ? (
+          <s-section heading="On the shelf now">
+            <s-stack direction="block" gap="base">
+              {shelf.map(it => (
+                <s-box padding="small">
+                  <s-stack direction="inline" gap="base">
+                    {it.img ? <s-image src={it.img} alt={it.title} inlineSize="64px" /> : null}
+                    <s-stack direction="block" gap="small">
+                      <s-heading>{it.title}</s-heading>
+                      <s-text>{money(it.price) + ' · ' + hereWords(it)}</s-text>
+                      {shopify.cart ? <s-button variant="primary" onClick={() => sell(it)}>They want it: add to the sale</s-button> : null}
+                    </s-stack>
+                  </s-stack>
+                </s-box>
+              ))}
+              <s-button onClick={() => { setShelf(null); look(asked.current.code, asked.current.words); }} disabled={busy}>Not the right one, or they want it ordered</s-button>
             </s-stack>
           </s-section>
         ) : null}
