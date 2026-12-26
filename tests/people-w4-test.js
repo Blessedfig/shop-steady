@@ -32,6 +32,8 @@ const ok = (c, m) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  // a Wednesday: part D closes the last day of the week, and on a Saturday that is the only day left
+  await ctx.clock.install({ time: new Date(2026, 11, 23, 15) });
   await ctx.route('https://shop.test/**', r => {
     const u = new URL(r.request().url());
     let f = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, ''));
