@@ -55,6 +55,13 @@ async function verify(token: string, secret: string, clientId: string): Promise<
 }
 
 const PLAN_CACHE = new Map<string, { plan: string; until: number }>();
+// Speed (Christian, Dec 26: "Customer order ... takes forever to load"): the store's ordering settings are kept a
+// minute per server instance, and Open Library answers for the same words are kept 30 minutes, so a lookup doesn't
+// wait on the same slow calls again.
+// deno-lint-ignore no-explicit-any
+const SET_CACHE = new Map<string, { v: any; until: number }>();
+// deno-lint-ignore no-explicit-any
+const OL_CACHE = new Map<string, { v: any[]; until: number }>();
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -73,6 +80,13 @@ Deno.serve(async (req) => {
 
   // the store's own ordering settings (vendors open, discounts, shipping, margin target, statement words) from the app
   async function settings() {
+    const hit = SET_CACHE.get(who!.shop);
+    if (hit && hit.until > Date.now()) return hit.v;
+    const v = await settingsLive();
+    SET_CACHE.set(who!.shop, { v, until: Date.now() + 60000 });
+    return v;
+  }
+  async function settingsLive() {
     const { data } = await admin.from("app_docs").select("data").eq("key", "listorders").maybeSingle();
     const all = (data?.data ?? {}) as Record<string, { set?: Record<string, unknown> }>;
     const site = all.main ? "main" : Object.keys(all)[0] || "main";
@@ -150,7 +164,8 @@ Deno.serve(async (req) => {
   }
 
   if (action === "quote") {
-    const { set } = await settings();
+    const setP = settings(); // starts now, runs alongside the Open Library search below
+    setP.catch(() => {});
     const said = WB.parseSpoken(clip(body.text, 600), today);
     const ask = WB.parseAsk(said.ask);
     // editions: the ISBN if one was said or scanned, else Open Library's best matches that have an ISBN
@@ -158,23 +173,28 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     let cands: any[] = [];
     if (!isbn && (ask.title || said.ask)) {
-      try {
-        const q = [ask.title || said.ask, ask.author].filter(Boolean).join(" ");
+      const q = [ask.title || said.ask, ask.author].filter(Boolean).join(" ");
+      const key = q.toLowerCase().replace(/\s+/g, " ").trim();
+      const hit = OL_CACHE.get(key);
+      if (hit && hit.until > Date.now()) cands = hit.v;
+      else try {
         const r = await fetch("https://openlibrary.org/search.json?limit=6&fields=title,author_name,isbn,publisher,first_publish_year&q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(5000) });
         const j = await r.json();
         // deno-lint-ignore no-explicit-any
         cands = (j.docs ?? []).map((d: any) => ({ title: d.title, author: (d.author_name ?? [])[0] ?? "", year: d.first_publish_year ?? "", pub: (d.publisher ?? [])[0] ?? "",
           isbn: ((d.isbn ?? []).map((x: string) => LO.isbn13(x)).filter(Boolean).find((x: string) => x.startsWith("978")) ?? "") })).filter((c: { isbn: string }) => c.isbn).slice(0, 5);
+        if (OL_CACHE.size > 500) OL_CACHE.clear();
+        OL_CACHE.set(key, { v: cands, until: Date.now() + 30 * 60000 });
       } catch (_) { cands = []; }
       if (cands[0]) isbn = cands[0].isbn;
     }
     const pick = cands.find((c) => c.isbn === isbn) ?? { title: ask.title || said.ask, author: ask.author, pub: "", isbn };
     // the shelf: Shopify's count and price for that ISBN
     let shelf: { here: number; price: number; title: string } | null = null;
-    if (isbn) {
-      const r = await admin.from("shopify_variants").select("product_title,price,available").or(`barcode.eq.${isbn},sku.eq.${isbn}`).limit(1);
-      const v = (r.data ?? [])[0]; if (v) shelf = { here: Number(v.available ?? 0), price: Number(v.price), title: v.product_title };
-    }
+    const [{ set }, shelfRows] = await Promise.all([setP, isbn
+      ? admin.from("shopify_variants").select("product_title,price,available").or(`barcode.eq.${isbn},sku.eq.${isbn}`).limit(1)
+      : Promise.resolve({ data: [] })]);
+    { const v = (shelfRows.data ?? [])[0]; if (v) shelf = { here: Number(v.available ?? 0), price: Number(v.price), title: v.product_title }; }
     const list = Number(body.list) > 0 ? Number(body.list) : shelf?.price ?? 0;
     const usedOk = body.usedOk != null ? !!body.usedOk : said.usedOk;
     const needBy = clip(body.needBy, 10) || said.needBy;
