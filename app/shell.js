@@ -107,6 +107,20 @@
     const left = t.maxLength - t.value.length, host = t.parentNode && t.parentNode.classList.contains('row') ? t.parentNode : t;
     let c = host.nextElementSibling; if (!c || !c.classList.contains('charleft')){ c = h('p',{class:'small muted charleft'}); host.after(c); }
     c.hidden = left > 100; c.textContent = left+' character'+(left === 1 ? '' : 's')+' left'; });
+  // Wave 11 (zv346 #4; roadmap step 1, no silent taps): a form button with an empty or wrong box did nothing that some
+  // people could see. Say which box, by the box (and in a message). A box can say its own line with data-need; a form
+  // with its own words for this says data-ownmsg.
+  let needSaid = false;
+  document.addEventListener('invalid', e => { const el = e.target, f = el && el.form;
+    if (!f || f.hasAttribute('data-ownmsg') || needSaid) return; needSaid = true; setTimeout(() => { needSaid = false; });
+    const lab = el.closest('label'), own = lab ? [...lab.childNodes].filter(n => n.nodeType === 3 || (n.tagName === 'SPAN' && !n.classList.contains('small'))).map(n => n.textContent).join(' ') : '';
+    const name = (own.trim() || el.getAttribute('aria-label') || el.placeholder || 'this box').split(/ \(|: |\. /)[0].trim().slice(0, 50), v = el.validity;
+    const t = el.dataset.need || (v.valueMissing ? (el.type === 'checkbox' ? 'Tick "' + name + '" first.' : 'Fill in "' + name + '" first.')
+      : v.rangeUnderflow || v.rangeOverflow ? 'Check "' + name + '": ' + (el.min !== '' && el.max !== '' ? 'from ' + el.min + ' to ' + el.max : el.min !== '' ? 'at least ' + el.min : 'at most ' + el.max) + '.'
+      : 'Check "' + name + '".');
+    const host = lab || el; let m = host.nextElementSibling;
+    if (!m || !m.classList.contains('needmsg')){ m = h('p',{class:'msg err small needmsg',role:'alert'}); host.after(m); }
+    m.textContent = t; el.addEventListener('input', () => m.remove(), {once:true}); toast(t); }, true);
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
   // Wave 2 (zv270, zv266; council r120): two saves showed two messages in one stack, each with an Undo, and a tap on
   // the top Undo took back the older save. One message with an Undo at a time: a new one closes the older messages

@@ -174,6 +174,18 @@
   const setPay = (p, k, val) => { const e = PAY().people[p.id] = PAY().people[p.id] || {};
     if (k === 'rate' && e.rate != null && +e.rate !== +val) (e.log = e.log || []).unshift({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:e.rate, now:val}), e.log.splice(20);
     e[k] = val; };
+  // Wave 11 (zv346 #1): pay below the minimum asks first. $7.25 is the federal minimum (and Wisconsin's); Wisconsin
+  // allows $5.90 as the opportunity wage, under 20 and the first 90 days (DWD; docs/improve/labor-sources.md).
+  // Returns null if the owner says no, else {opp:first day of full pay} or {}.
+  const MINW = 7.25, OPPW = 5.9;
+  function payOk(rate, nm, start){
+    if (!(rate > 0) || rate >= MINW) return {};
+    const wi = A.taxState && A.taxState().wi, until = addDays(start || today(), 90);
+    if (wi && rate >= OPPW) return confirm(money(rate)+'/h is below the $7.25 minimum wage. Wisconsin allows it only as the opportunity wage: under 20, in the first 90 days. Is '+nm+' under 20 and new? Then pay at least $7.25 from '+A.fmtDate(until)+', or sooner if they turn 20.') ? {opp:until} : null;
+    return confirm(money(rate)+'/h is below the federal minimum wage of $7.25'+(wi ? '' : ', and many states set a higher one')+'. Save it anyway?') ? {} : null;
+  }
+  const setRate = (p, rate, ok) => { setPay(p, 'rate', rate); if (ok && ok.opp) setPay(p, 'oppUntil', ok.opp); else delete payOf(p).oppUntil; };
+  const oppLeft = p => { const u = payOf(p).oppUntil; return u && rateOf(p) < MINW && !p.left ? u : ''; };
   const team = () => (X().team[S().site] = X().team[S().site] || []);
   const sched = () => (X().sched[S().site] = X().sched[S().site] || []);
   // Wave 10 (zv332 #4): shift adds and removes, for Changes (inbox.js). The newest 200 per location.
@@ -387,9 +399,10 @@
     if (nameTaken(np.n)) return 'There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B"';
     if (em && !EMAIL.test(em)) return 'That email does not look right';
     if (em && linkedTo(em)) return em+' is already on the team';
+    const ok = payOk(+rate || 0, np.n, ''); if (!ok) return 'Change the pay, then add them again';
     const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
     np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()};
-    team().push(np); setPay(np, 'rate', +rate || 0); if (em) setPay(np, 'email', em); A.save();
+    team().push(np); setRate(np, +rate || 0, ok); if (em) setPay(np, 'email', em); A.save();
     A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; return 'ok';
   };
   // Wave 8 (zv317 #4, zv322 #4, council r125 G): Store mode sat under the closed "More on Today". With a helper on the
@@ -951,6 +964,8 @@
   setInterval(() => { endLogins().catch(() => {}); }, 60000);
   window.addEventListener('online', () => setTimeout(() => endLogins().catch(() => {}), 3000));
   A.endLogins = endLogins;
+  if (window.SSAreas) SSAreas.needs.push(() => S().tier !== 'owner' ? [] : active().filter(p => oppLeft(p) && oppLeft(p) <= addDays(today(), 7))
+    .map(p => ({t:'Opportunity wage ends '+fmtDay(oppLeft(p))+' for '+p.n.replace(' (sample)','')+': pay at least $7.25 from then', href:'#/team', area:'people'})));
   if (window.SSAreas) SSAreas.needs.push(() => S().tier !== 'owner' ? [] : loginsToEnd().map(p => ({t:p.n.replace(' (sample)','')+' left, but their login is still on. The app keeps trying to end it', href:'#/team', area:'people'})));
   async function personLeft(p, logins, last){
     const no = cantLeave(p, logins); if (no) return toast(no);
@@ -1064,7 +1079,9 @@
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save pay'), h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
     f.addEventListener('submit', e => { e.preventDefault(); const n = parseFloat(inp.value);
       if (!(n >= 0)){ err.textContent = 'Type the pay as a number, like 15.50.'; err.hidden = false; return inp.focus(); }
-      setPay(p, 'rate', n); A.save(); toast('Pay saved for '+p.n.replace(' (sample)','')+': '+money(n)+'/h.'); A.route(); });
+      const ok = payOk(n, p.n.replace(' (sample)',''), p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '');
+      if (!ok){ err.textContent = 'Not saved. Change the pay, then tap Save pay.'; err.hidden = false; return inp.focus(); }
+      setRate(p, n, ok); A.save(); toast('Pay saved for '+p.n.replace(' (sample)','')+': '+money(n)+'/h.'); A.route(); });
     return f;
   }
   const addDraft = {}; // Add someone, typed and not yet added (wave 8)
@@ -1106,6 +1123,7 @@
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
           p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
+          oppLeft(p) ? h('span',{class:'chip oppwage '+(oppLeft(p) <= today() ? 'amber' : 'calm')}, oppLeft(p) <= today() ? 'Opportunity wage ended: pay $7.25 now' : 'Opportunity wage until '+fmtDay(addDays(oppLeft(p), -1))) : null,
           // Wave 6 (zv296): a manager does not set their own pay; the owner does.
           p.tier !== 'owner' && !(me && me.id === p.id && S().tier !== 'owner') ? h('button',{class:'btn quiet sm',type:'button','aria-label':(rateOf(p) ? 'Change pay for ' : 'Set pay for ')+p.n,onclick:e => {
             const row = e.currentTarget.closest('.item'), was = row.querySelector('.paybox'); if (was) return was.querySelector('input').focus();
@@ -1127,7 +1145,7 @@
       const kept = el => { const k = el.name, cb = el.type === 'checkbox';
         if (addDraft[k] != null){ if (cb) el.checked = addDraft[k]; else el.value = addDraft[k]; }
         const put = () => { addDraft[k] = cb ? el.checked : el.value; }; el.addEventListener('input', put); el.addEventListener('change', put); return el; };
-      const f = h('form',{class:'card grid addperson'}, h('h2',null,'Add someone'),
+      const f = h('form',{class:'card grid addperson','data-ownmsg':''}, h('h2',null,'Add someone'),
         h('label',{class:'f'},'Name', kept(h('input',{type:'text',name:'n',maxlength:'40',required:true}))),
         // Wave 6 (zv296): nobody adds someone above their own level.
         h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id)))))),
@@ -1147,7 +1165,8 @@
         const n = e.target.name; bad(n === 'em' ? 'That email does not look right. Fix it, or leave it empty.' : n === 'pin' ? 'The PIN needs 4 to 6 digits.' : n === 'n' ? 'Type their name.' : 'Check the '+(n === 'rate' ? 'pay' : 'first day')+' box.'); }, true);
       f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f), sent = Object.assign({}, addDraft);
         // what was typed after Add was tapped stays for the next person
-        const done = () => Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; });
+        // Wave 11 (zv346 #2): the age boxes belong to the person just added, so they always clear
+        const done = () => { Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; }); delete addDraft.u16; delete addDraft.a1617; };
         const np = {id:uid(), n:String(d.get('n')).trim(), tier:d.get('tier')};
         // Shifts and hours are kept under the name: a second "Sam" got the first Sam's hours and pay (stress test, Dec 24).
         if (!np.n) return bad('Type their name.');
@@ -1162,12 +1181,14 @@
         np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; // wave 7: for the Changes list
         // Wave 7 (zv305 #2): a manager added a copy of themselves at $40/h. A new manager, or pay above the top staff
         // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
-        const rate = +d.get('rate') || 0, nm = np.n.replace(' (sample)',''), what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');
+        const rate = +d.get('rate') || 0, nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start);
+        if (!ok) return bad('Change the pay, then tap Add to team.');
+        const what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
-          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em});
+          teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em, opp:ok.opp});
           A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
-        setPay(np, 'rate', rate); if (em) setPay(np, 'email', em);
+        setRate(np, rate, ok); if (em) setPay(np, 'email', em);
         if (S().tier !== 'owner') teamNote(what+' was added to the team.');
         A.save();
         const L = await loginFor(np, em, logins); done(); A.route(); toast('Added.'+L.msg);
@@ -1684,7 +1705,7 @@
     if (o.kind === 'add' && yes && !team().some(p => p.id === o.np.id)){
       // The name may have been taken while this waited: two people under one name mix up hours and pay.
       if (nameTaken(o.np.n)) return toast('There is already a '+o.np.n+' on the team. Turn this down and ask for a last initial, so their hours and pay stay apart.');
-      team().push(o.np); setPay(o.np, 'rate', o.rate || 0); if (o.em) setPay(o.np, 'email', o.em); }
+      team().push(o.np); setRate(o.np, o.rate || 0, o); if (o.em) setPay(o.np, 'email', o.em); }
     Object.assign(o, {done:o.kind === 'note' ? 'seen' : yes ? 'ok' : 'no', doneAt:new Date().toISOString()});
     A.save(); A.route();
     if (o.kind === 'note') return toast('Marked seen.');
@@ -1800,7 +1821,7 @@
       const fixForm = p => { const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Clocked in', h('input',{type:'datetime-local',name:'in',required:true,value:local(p.in)})),
           h('label',{class:'f'},'Clocked out', h('input',{type:'datetime-local',name:'out',value:local(p.out)})),
-          h('label',{class:'f'},'Why (kept with the record)', h('input',{type:'text',name:'why',required:true,maxlength:'160',placeholder:'Forgot to clock out; left at 6 PM'})),
+          h('label',{class:'f'},'Why (kept with the record)', h('input',{type:'text',name:'why',required:true,'data-need':'Type why first. It\'s kept with the record.',maxlength:'160',placeholder:'Forgot to clock out; left at 6 PM'})),
           h('button',{class:'btn sm',type:'submit'},'Save the fix'));
         f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), ni = new Date(String(d.get('in'))), no = d.get('out') ? new Date(String(d.get('out'))) : null;
           if (isNaN(ni) || (no && (isNaN(no) || no <= ni))) return toast('The clock-out has to be after the clock-in.');

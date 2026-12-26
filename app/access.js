@@ -596,13 +596,19 @@
       ),
     );
     if (L.why === LEFT || teamPerson(L.who)) d.append(hasBox(L, redraw));
+    // Wave 11 (zv346 #3): tapping a step's words ticked it. Now the words open the step; only the box marks it done.
+    const words = s =>
+      s.id === 'app' && until
+        ? 'Their login in this app turns off on its own after their last day (' + fmtDay(until) + ')'
+        : s.t;
     steps.forEach(s =>
       d.append(
         h(
-          'label',
-          { class: 'checkrow' },
+          'div',
+          { class: 'checkrow leavestep' },
           h('input', {
             type: 'checkbox',
+            'aria-label': 'Done: ' + words(s),
             checked: !!done[s.id],
             onchange: e => {
               done[s.id] = e.target.checked;
@@ -621,14 +627,11 @@
           h(
             'span',
             null,
-            s.id === 'app' && until
-              ? 'Their login in this app turns off on its own after their last day (' + fmtDay(until) + ')'
-              : s.t,
+            s.href ? h('a', { href: stepHref(s, L) }, words(s)) : words(s),
             s.id === 'app' && until && !done.app ? [' ', h('span', { class: 'chip calm' }, 'Nothing to do')] : null,
             s.id === 'app' && done.app === 'auto'
               ? [' ', h('span', { class: 'chip calm' }, 'Done: login is off')]
               : null,
-            s.href ? [' ', h('a', { href: stepHref(s, L), class: 'small' }, 'Open')] : null,
           ),
         ),
       ),

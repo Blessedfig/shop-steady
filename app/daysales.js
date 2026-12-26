@@ -134,6 +134,15 @@
 
   // ---------- this month: one set of numbers for the Money card and its headline ----------
   // back = true: last month instead (zv288 #4: Money home can show last month too).
+  // Wave 11 (zv340): pay from the time clock is a part, not the whole: if it can't be read the month still adds up
+  const laborSafe = (from, end) => {
+    try {
+      return A.laborDetail(from, end);
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  };
   async function thisMonth(back) {
     const t = today(),
       first = t.slice(0, 8) + '01',
@@ -150,7 +159,7 @@
       costs = 0;
     const payExp = ex.some(x => x.cat === 'Payroll'),
       stockExp = r2(ex.filter(x => x.cat === 'Inventory purchases').reduce((a, x) => a + (+x.amt || 0), 0)),
-      ld = payExp || !A.laborDetail ? null : A.laborDetail(from, end),
+      ld = payExp || !A.laborDetail ? null : laborSafe(from, end),
       pay = ld ? r2(ld.cost) : 0;
     let sales = r2(sh.net + tn),
       src = sh.days.size && ty.length ? 'both' : sh.days.size ? 'shopify' : ty.length ? 'typed' : null;
@@ -432,9 +441,33 @@
           ),
         );
       })
-      .catch(() => {
+      .catch(e => {
+        console.error(e);
+        if (back !== monthBack) return;
         c.lastChild.remove();
-        c.append(h('p', { class: 'small muted' }, 'Could not add up this month.'));
+        // Wave 11 (zv340): a month with nothing typed says so and where to type it, instead of "Could not add up"
+        const t = today(),
+          first = t.slice(0, 8) + '01',
+          from = back ? addDays(first, -1).slice(0, 8) + '01' : first,
+          to = back ? first : addDays(t, 1),
+          site = S().site,
+          days = Object.keys(Object.assign({}, rungOf(site), daysOf(site))).filter(d => d >= from && d < to),
+          exp = (S().exp || []).some(x => x.site === site && x.date >= from && x.date < to);
+        c.append(
+          days.length || exp
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'Could not add up ' + name + ' just now. ',
+                h('button', { type: 'button', class: 'linkbtn', onclick: () => fillMonth(c) }, 'Try again'),
+              )
+            : h(
+                'p',
+                { class: 'small' },
+                'Nothing typed for ' + name + ' yet. ',
+                h('a', { href: '#/sales' }, 'Type it here ›'),
+              ),
+        );
       });
   }
   A.areaTop = A.areaTop || {};
@@ -736,7 +769,8 @@
               null,
               'Income tax for ' + d.y + ': ',
               known
-                ? 'about ' +
+                ? (d.gapSay || '') +
+                    'about ' +
                     money(inc) +
                     (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
                     ', next payment due ' +

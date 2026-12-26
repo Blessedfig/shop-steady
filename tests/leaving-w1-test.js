@@ -102,7 +102,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/access');
   t = await text();
   ok(/Alex · Left · started/.test(t), 'Keys and access made their leaving checklist');
-  const appRow = await page.evaluate(() => { const r = [...document.querySelectorAll('main label.checkrow')].find(x => /Turn off their login/.test(x.textContent)); return r ? { on: r.querySelector('input').checked, txt: r.textContent } : null; });
+  const appRow = await page.evaluate(() => { const r = [...document.querySelectorAll('main .checkrow')].find(x => /Turn off their login/.test(x.textContent)); return r ? { on: r.querySelector('input').checked, txt: r.textContent } : null; });
   ok(appRow && appRow.on && /login is off/.test(appRow.txt), '"Turn off their login" ticked itself');
   ok(/Did they know a door, alarm or lockbox code\? Change it/.test(t), 'with no keys or codes listed, it asks about door, alarm or lockbox codes');
   await shot('access-left');

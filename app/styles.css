@@ -207,6 +207,7 @@ mark.flag{background:var(--amber-soft);color:var(--ink);border-bottom:2px solid 
 .flab{font-size:.88rem;font-weight:600;color:var(--muted)}
 .checkrow{display:flex;gap:.6rem;align-items:center;min-height:44px;font-weight:600;cursor:pointer}
 .checkrow input{width:1.3rem;height:1.3rem;accent-color:var(--sky);flex:none}
+.leavestep{cursor:default}.leavestep input{cursor:pointer} /* wave 11: only the box ticks a leaving step */
 .about summary{cursor:pointer;font-weight:700;color:var(--sky);min-height:44px;display:list-item;padding-top:.6rem}
 .about[open]>div{margin-top:.5rem}
 .stickybar{position:sticky;bottom:0;z-index:5;background:linear-gradient(transparent,var(--bg) 30%);padding:1rem 0 .5rem;display:flex;gap:.6rem;flex-wrap:wrap}
@@ -790,6 +791,8 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .qsdots li.done{background:#1B4332}.qsdots li.here{background:#D9A43A}
 .qsdots .qsdot{display:block;width:100%;height:28px;margin-top:-11px;padding:0;border:0;background:none;cursor:pointer}
 .qs h2{margin-top:1rem}.qs input,.qs select{width:100%}
+/* wave 11 (zv347 #6): the line above made Quick start's age checkboxes full width, so their words broke apart */
+.qs .checkrow input{width:1.3rem}
 .qstypes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin:.5rem 0}
 .qstype{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.85rem 1rem;min-height:64px;border:2px solid #E4DCCD;border-radius:14px;background:#fff;font:inherit;font-weight:600;color:inherit;cursor:pointer}
 .qstype .ic{font-size:1.5rem}.qstype .small{font-weight:400}

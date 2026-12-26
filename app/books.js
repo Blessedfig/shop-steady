@@ -3797,6 +3797,16 @@
       .concat(taxDates(y))
       .find(x => x.date >= t);
   }
+  // "Jan to Aug" for months in a row, else "Jan, Mar and May"
+  const monthRun = ms => {
+    const i = ms.map(m => +m.k.slice(5));
+    return ms.length > 2 && i[i.length - 1] - i[0] === ms.length - 1
+      ? ms[0].n + ' to ' + ms[ms.length - 1].n
+      : ms
+          .map(m => m.n)
+          .join(', ')
+          .replace(/, ([^,]+)$/, ' and $1');
+  };
   function taxDueFor(c, n) {
     n = n || nextTaxDate(isoDay(new Date()));
     const set = Math.max(0, planProfit(c).profit) * c.rate,
@@ -3810,7 +3820,17 @@
       share = q => (open[q - 1] ? set / nOpen : 0),
       byNow = open.slice(0, n.q).filter(Boolean).length;
     const amount = noSales || unsure ? null : Math.max(0, Math.round((set * byNow) / nOpen - paid)),
-      when = A.fmtDate(n.date);
+      when = A.fmtDate(n.date),
+      // Wave 11 (zv348): months with sales but no stock bought make profit, and so the tax, look too high
+      resale = !(A.btype && A.btype().base === 'services'),
+      noStock =
+        resale && c.cogsSrc === 'purchases' && c.months
+          ? c.months.filter(
+              m => m.sales > 0 && !(m.invBuy > 0) && !(m.stockTyped > 0) && !(opened && m.k < opened.slice(0, 7)),
+            )
+          : [],
+      gapMonths =
+        noStock.length && noStock.length < c.months.filter(m => m.sales > 0).length ? noStock.map(m => m.n) : [];
     // zv287: earlier payments this year that went by with nothing recorded paid. zv297 #2 (council r124 A4): each
     // quarter on its own, so recording one payment never hides the others still missing. A total typed on Year-end
     // plan with no payment recorded here can't be split by quarter, so it names none.
@@ -3832,7 +3852,15 @@
       missed = opened ? gone : [],
       askOpen = opened ? [] : gone,
       // zv308 F8: a payment well under its quarter's share says so
-      short = amount > 0 ? due.filter(x => x.paid && x.paid < x.suggest - 1) : [];
+      short = amount > 0 ? due.filter(x => x.paid && x.paid < x.suggest - 1) : [],
+      // Wave 11 (zv348): one big Jan 15 figure read as disagreeing with the quarter row. The total stays (the same
+      // figure as Year-end's "Still to pay"), split into this payment's own share and what earlier ones still lack
+      thisQ = quarters[n.q - 1],
+      qAmt = amount > 0 ? Math.min(amount, Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
+      earlier = amount > 0 ? amount - qAmt : 0,
+      gapSay = gapMonths.length
+        ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
+        : '';
     return Object.assign({}, n, {
       set,
       paid,
@@ -3847,12 +3875,21 @@
       opened,
       short,
       quarters,
+      qAmt,
+      gapMonths,
+      gapSay,
       text: unsure
         ? SUPPLIERS + '. Next estimated tax is due ' + when + '.'
         : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
           : amount > 0
-            ? 'Pay about ' + usd(amount) + ' by ' + when + ' (estimate)'
+            ? gapSay +
+              'Pay about ' +
+              usd(amount) +
+              ' by ' +
+              when +
+              ' (estimate)' +
+              (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
             : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
   }

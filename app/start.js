@@ -33,6 +33,15 @@
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your business running')), card);
     if (i > 0 && i < STEPS.length - 1) card.append(h('p',{class:'small'}, h('button',{class:'linkbtn qsback',type:'button',onclick:() => go(i - 1)},'‹ Back to '+STEPS[i - 1])));
 
+    // Wave 11 (zv340, zv347): the three "how your store talks" questions were drawn in place of step 1, so any redraw
+    // (a sync, the store facts arriving) put step 1 back under the finger, and a tap meant for an answer picked another
+    // kind. They are now their own page of step 1, kept across redraws; answers only highlight, Next goes on.
+    if (i === 0 && Q().way && A.storeWay && !A.storeWay.answered()){
+      card.append(h('p',{class:'small'}, h('button',{class:'linkbtn qsback',type:'button',onclick:() => { delete Q().way; A.save(); A.route(); }},'‹ Back to your store')),
+        h('p',{class:'small qsway'}, 'Saved. Three quick questions about how your store talks. Then: '+STEPS.slice(1, -1).join(', ')+'.'),
+        A.storeWay.form(() => { delete Q().way; go(1); }, 'Next'));
+      return;
+    }
     if (i === 0){
       let type = here.type;
       // Store-type words (Dec 24): the example name fits the kind picked ("Main Street Books" only for a bookstore)
@@ -76,15 +85,19 @@
           if (r !== '' && !(+r >= 0 && +r <= 20)){ rate.focus(); return toast('Type the rate as a percent, like 7.25, or leave it empty.'); }
           // Wave 10 (zv331): saved even before the store facts have loaded (facts.js keeps it waiting, then sends it).
           // The state first: a new state drops the old state's rate, then the rate typed here is saved.
-          if (A.facts && code !== mine) A.facts.set('business.state', code, {site:here.id}).catch(e => toast(e.message || String(e)));
+          // Wave 11 (zv342): the rate is saved again once the state is in, so nothing that settles later can drop it.
+          const keepRate = () => { if (r !== '' && A.setStoreTax && A.storeTax(here.id) !== Math.round(+r * 1000) / 1000) A.setStoreTax(+r, here.id); };
+          if (A.facts && code !== mine) A.facts.set('business.state', code, {site:here.id}).then(keepRate, e => toast(e.message || String(e)));
           if (r !== '' && A.setStoreTax) A.setStoreTax(+r, here.id);
+          // Wave 11 (zv340): a saved kind changes only when the owner says so
+          const was = st.type && D.BUSINESS_TYPES[st.type];
+          if (was && type !== st.type && !confirm('Change your kind of store from "'+was.name+'" to "'+((D.BUSINESS_TYPES[type] || {}).name || type)+'"? It changes the words, checklists and tools.')){ type = st.type; return A.route(); }
           if (name.value.trim()) st.name = name.value.trim();
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
           st.type = type; A.fillSwitchers();
           // Then the three questions for how the store talks (storeway.js), on the same step.
           // zv299 #7: say it's still setup, and what comes next, so three questions about lessons don't read as a lesson.
-          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]),
-            h('p',{class:'small qsway'}, 'Saved. Three quick questions about how your store talks. Then: '+STEPS.slice(1, -1).join(', ')+'.'), A.storeWay.form(() => go(1), 'Next')); window.scrollTo(0, 0); return; }
+          if (A.storeWay && !A.storeWay.answered()){ Q().way = 1; return go(0); }
           go(1); }},'Next'), skip(0)));
     }
     else if (i === 1){
@@ -151,6 +164,9 @@
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
         // Wave 10 (zv337): say which kind it was set up as, with a way to change it
         kindName ? h('p',{class:'qskind'}, h('b',null,'Set up as: '), kindName+'. ', h('button',{class:'linkbtn',type:'button',onclick:() => go(0)},'Change')) : '',
+        // Wave 11 (zv342): the sales tax rate typed in step 1, said back (or where to type it)
+        h('p',{class:'qstax'}, h('b',null,'Sales tax: '), A.storeTax(here.id) != null ? A.storeTax(here.id)+'%'+(A.taxState().picked ? ' ('+A.taxState().label+')' : '')+'. ' : 'no rate yet. ',
+          h('button',{class:'linkbtn',type:'button',onclick:() => go(0)}, A.storeTax(here.id) != null ? 'Change' : 'Type it')),
         A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(A.aKind ? A.aKind(here.type) : 'your '+A.word('place'))+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),

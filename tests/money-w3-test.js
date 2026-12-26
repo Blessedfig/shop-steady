@@ -75,7 +75,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     S.booksLocal.years[2026].stockTypedBy = { main: { '2026-12': 5000 } }; SSApp.save(true); }); // wave 7: stock bought too
   const line = async () => { const m = (await txt()).match(/Pay about (\$[\d,]+) by (Jan 15, 2027) \(estimate\)/); return m ? m[1] : null; };
   const due = await page.evaluate(async () => (await SSApp.books.taxDue()).text);
-  ok(/^Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\)$/.test(due), 'the shared line: ' + due);
+  ok(/^Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\)(: \$[\d,]+ for this payment and \$[\d,]+ for earlier ones)?$/.test(due), 'the shared line: ' + due);
   const want = due.match(/\$[\d,]+/)[0], got = {};
   for (const [k, hs] of [['Tax year', '#/books'], ['Year-end plan', '#/yearend'], ['Tax summary', '#/taxsum'], ['Owner pay', '#/ownerpay']]) { await go(hs); got[k] = await line(); }
   ok(Object.values(got).every(x => x === want), 'Tax year, Year-end plan, Tax summary and Owner pay all say ' + want + ' by Jan 15 (' + JSON.stringify(got) + ')');
