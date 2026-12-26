@@ -39,3 +39,4 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 26 (anchor 3)
 - Setup notes for whoever installed the app are behind one closed row, "For whoever set up your app" (it was "For your tech helper"). Store rules: "Write your own rule" is now at the top, above the suggestions. The Backups link on Today opens Settings › Backups and download.
+- Front desk Home: new "↩️ Return or refund" tile, added after Need a decision? (it opens the same refund card). No other tile moved.

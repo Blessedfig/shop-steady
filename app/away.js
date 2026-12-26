@@ -107,6 +107,8 @@
   const owner = () => AW().who || 'The owner';
   const inCharge = () => AW().charge || 'the person in charge';
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
+  // Anchor 3 (a11): $25.32 went over a $25 limit only because of the tax. Same rule, said plainly.
+  const taxOver = (v, L) => { const r = A.salesTax ? A.salesTax() : null; return r > 0 && L > 0 && v > L && v / (1 + r / 100) <= L + 0.005; };
   // Wave 10 (zv338, council r127): a clerk without the cash training gets someone to hand over the cash. Store policy, so
   // it stays until the owner says otherwise. Wave 12 (a11): then the answer no longer also says "Nobody needs to call anyone".
   const fetchWho = () => { let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
@@ -168,7 +170,7 @@
       const over = how !== 'elsewhere' && st.lim && amt > st.lim;
       pin.replaceChildren(h('b',{class:'retline'},'→ '+A.retLine({how, paid:q.paid, amt})+'.'),
         how === 'ask' ? ' The store rule doesn\'t decide this one. Don\'t give it yet.'
-        : how === 'elsewhere' ? '' : over ? ' That\'s over your '+fmtLim('refund', st.lim)+' limit: ask the owner first.'
+        : how === 'elsewhere' ? '' : over ? (taxOver(amt, st.lim) ? ' '+money(amt)+' with tax is over your '+fmtLim('refund', st.lim)+' limit: ask the owner first.' : ' That\'s over your '+fmtLim('refund', st.lim)+' limit: ask the owner first.')
         : (how === 'full' && !q.paid ? ' Tap How did they pay? to finish.' : '')+(st.lim ? (amt ? ' Inside your '+fmtLim('refund', st.lim)+' limit.' : ' Up to '+fmtLim('refund', st.lim)+'.') : '')+' The steps are just below.'); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
     const say = () => {
@@ -246,7 +248,7 @@
               entry.phone = ph.value.trim(); entry.sent = new Date().toISOString(); delete phoneDrafts[entry.id]; A.save();
               const askd = entry.how === 'ask' ? ' asked. The store rule doesn\'t decide this one.' : ' asked, over the '+fmtLim(key, L)+' limit.';
               A.ownerAsk(t+': '+fmtLim(key, v)+askd+' Not given yet.'+(entry.ans ? ' ('+entry.ans+')' : '')+(n ? ' '+n : '')+(entry.phone ? ' Customer: '+entry.phone : ''), true); showRes(entry); }}, 'Send to the owner (needed today)')); })();
-        out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
+        out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' && taxOver(v, L) ? money(v)+' with tax is over your '+fmtLim(key, L)+' limit: not given. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
           h('p',{class:'small sentok'}, '✓ On the owner\'s list since '+hm(entry.at)+'.'+(entry.sent ? '' : ' Need their answer today? Send it now:')), sendBox, h('p',null, undo)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))) showRes(e); }
       // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks
