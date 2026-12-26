@@ -114,6 +114,41 @@
   const BUCKET_TOPS = { 'book-intake': ['photos', 'reference'] };
   const page = t => (PICS[t] ? 5 : t === 'app_docs' ? 10 : 500);
 
+  // Wave 11 (zv341, zv344): every area of this device's copy as its own spreadsheet file, so a part that did download
+  // can be opened and kept even when the server part could not. Records are the objects in an area's lists.
+  const cell = v => {
+    let t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    if (typeof v !== 'number' && /^[=+\-@\t]/.test(t)) t = "'" + t; // never a spreadsheet formula
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  function csvOf(d) {
+    const rows = [],
+      walk = (x, where, depth) => {
+        if (!x || typeof x !== 'object' || depth > 4) return;
+        if (Array.isArray(x) && x.length && x.every(r => r && typeof r === 'object' && !Array.isArray(r)))
+          return x.forEach(r => rows.push([where, r]));
+        Object.keys(x).forEach(k => walk(x[k], where ? where + '.' + k : Array.isArray(x) ? '' : k, depth + 1));
+      };
+    walk(d, '', 0);
+    if (!rows.length) return null;
+    const cols = [];
+    rows.forEach(([, r]) => Object.keys(r).forEach(k => cols.length < 60 && !cols.includes(k) && cols.push(k)));
+    const lines = [['part'].concat(cols).map(cell).join(',')].concat(
+      rows.map(([w, r]) =>
+        [w]
+          .concat(cols.map(k => r[k]))
+          .map(cell)
+          .join(','),
+      ),
+    );
+    return { n: rows.length, text: lines.join('\r\n') + '\r\n' };
+  }
+  // A missing server function (a setup file not run yet) is not a bad connection: trying again won't help.
+  const notSetUp = e =>
+    /could not find the function|schema cache|does not exist|PGRST202|42883/i.test(
+      String((e && e.message) || e) + ' ' + ((e && e.code) || ''),
+    );
+
   const readme = r =>
     [
       'Your store data from Downtown Stube',
@@ -127,6 +162,7 @@
       '',
       "What's inside",
       '  this-device.json    The app as this device had it, including changes not sent yet.',
+      "  this-device/        Each area of this device's copy as a spreadsheet file (.csv).",
       '  records/            One file per kind of record (vendors, purchase_orders, team_voice, ok_items and so on).',
       '  photos/, receipt-photos/    Pictures, as ordinary image files.',
       '  files/              Business papers and other uploads, as you uploaded them.',
@@ -143,7 +179,7 @@
       '',
     ].join('\n');
 
-  // o: {sb, state (plain object), by, now, say(text), only} -> {blob, missing, counts, failed}. sb null (the demo): the device's
+  // o: {sb, state (plain object), by, now, say(text), only} -> {blob, missing, counts, failed, noServer, device}. sb null (the demo): the device's
   // copy only. Wave 10 (zv335 #2): failed = {tables, buckets} names the parts that would not download, and
   // only = {tables, buckets} (from an earlier failed) downloads just those, for "Try that part again".
   async function build(o) {
@@ -156,16 +192,32 @@
       say = o.say || (() => {}),
       why = e => String((e && e.message) || e || 'no answer').slice(0, 120);
     const at = (o.now || new Date()).toISOString();
-    if (!only)
+    let noServer = false;
+    const device = [];
+    if (!only) {
       z.add(
         'this-device.json',
         JSON.stringify({ app: 'Downtown Stube', exported: at, by: o.by, data: o.state }, null, 1),
       );
+      Object.keys(o.state || {})
+        .sort()
+        .forEach(k => {
+          const c = csvOf(o.state[k]);
+          if (!c) return;
+          z.add('this-device/' + k + '.csv', c.text);
+          device.push([k, c.n]);
+        });
+      device.forEach(([k, n]) => counts.push(['this device: ' + k, n]));
+    }
     if (o.sb) {
       say('Asking what there is…');
       const list = await o.sb.rpc('takeout_parts');
       if (list.error) {
-        missing.push('Records: ' + why(list.error));
+        noServer = notSetUp(list.error);
+        missing.push(
+          'Records on the server: ' +
+            (noServer ? 'this part is not set up on the server yet (supabase/takeout.sql)' : why(list.error)),
+        );
         failed.tables.push('*');
       }
       const all = (only && only.tables) || [],
@@ -200,7 +252,10 @@
           fail('tables', t);
         }
         try {
-          if (rows.length) z.add('records/' + t + '.json', JSON.stringify(rows, null, 1));
+          if (rows.length) {
+            z.add('records/' + t + '.json', JSON.stringify(rows, null, 1));
+            z.add('records/' + t + '.csv', csvOf(rows).text);
+          }
           counts.push([t, rows.length + (pic ? ' (' + pics + ' pictures)' : '')]);
         } catch (e) {
           missing.push(t + ': ' + why(e));
@@ -252,9 +307,9 @@
       }
     }
     z.add('READ-ME.txt', readme({ at, by: o.by, missing, counts, only }));
-    return { blob: z.done(), missing, counts, failed };
+    return { blob: z.done(), missing, counts, failed, noServer, device };
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { zip, picture, crc32, build };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { zip, picture, crc32, build, csvOf };
   if (typeof window !== 'undefined') window.SSTakeout = { zip, picture, crc32, build };
 })();

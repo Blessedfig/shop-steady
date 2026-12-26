@@ -24,7 +24,7 @@
   // One zip with everything the store has saved (takeout.js). Says {ok, text}: a download with parts missing is not ok.
   // Wave 10 (zv335 #2, council r127 B): a part that fails is named and kept in lastTry, so "Try that part again"
   // fetches only it. Only a complete download (or the missing part fetched after) counts as the last download.
-  const partName = x => (x === '*' ? 'records' : String(x).replace(/[_-]/g, ' '));
+  const partName = x => (x === '*' ? "the store's records on the server" : String(x).replace(/[_-]/g, ' '));
   const partsOf = f => f.tables.map(partName).concat(f.buckets.map(b => partName(b) + ' files'));
   A.downloadAll = async (say, again) => {
     const out = {},
@@ -45,17 +45,35 @@
         a.remove();
       }, 60000);
       const failed = r.failed || { tables: [], buckets: [] },
-        names = partsOf(failed);
+        names = partsOf(failed),
+        dev = r.device || [],
+        got = dev.length
+          ? "The file has the parts that did download, with each area of this device's copy as a spreadsheet: " +
+            dev.length +
+            ' areas, ' +
+            dev.reduce((a, x) => a + x[1], 0).toLocaleString() +
+            ' records. Keep it. '
+          : '';
       if (r.missing.length) {
-        S().lastTry = { at: new Date().toISOString(), failed: names.length ? failed : { tables: ['*'], buckets: [] } };
+        S().lastTry = {
+          at: new Date().toISOString(),
+          failed: names.length ? failed : { tables: ['*'], buckets: [] },
+          noServer: !!r.noServer,
+          got,
+        };
         A.save(true);
         return {
           ok: false,
           parts: names,
-          text:
-            'Not complete, so this is not a full copy yet. ' +
-            (names.length ? 'This part would not download: ' + names.join(', ') + '. ' : '') +
-            'Tap "Try that part again" on a good connection.',
+          noServer: !!r.noServer,
+          text: r.noServer
+            ? "Not a full copy: the store's records on the server could not be added, because that part is not set up yet. " +
+              got +
+              'Send this to your tech helper.'
+            : 'Not complete, so this is not a full copy yet. ' +
+              (names.length ? 'This part would not download: ' + names.join(', ') + '. ' : '') +
+              got +
+              'Tap "Try that part again" on a good connection.',
         };
       }
       S().lastExport = new Date().toISOString();
@@ -430,6 +448,8 @@
 
   // The download card: on Setup and on Backups and download (safety.js). The status line names the last COMPLETE
   // download; a try with a part missing says which part and offers to fetch just that part.
+  // Wave 11 (zv344 #6): store time, the same as the change log (A.storeTime, safety.js)
+  const when = t => (A.storeTime ? A.storeTime(t) : A.fmtTime(t));
   A.downloadCard = () => {
     const says = h('p', { class: 'small', role: 'status' }),
       last = S().lastExport,
@@ -462,14 +482,16 @@
         'div',
         { class: 'row' },
         h('button', { class: 'btn ghost', type: 'button', onclick: run(false) }, 'Download everything (.zip)'),
-        open ? h('button', { class: 'btn sm', type: 'button', onclick: run(true) }, 'Try that part again') : null,
+        open && !open.noServer
+          ? h('button', { class: 'btn sm', type: 'button', onclick: run(true) }, 'Try that part again')
+          : null,
       ),
       says,
       h(
         'p',
         { class: 'small' },
         last
-          ? 'Last complete download on this device: ' + A.fmtTime(last)
+          ? 'Last complete download on this device: ' + when(last)
           : 'No complete download on this device yet. Once a month is a good habit.',
       ),
       open
@@ -477,10 +499,24 @@
             'p',
             { class: 'small msg err' },
             'The try on ' +
-              A.fmtTime(open.at) +
+              when(open.at) +
               ' was not complete, so it does not count. Missing: ' +
               partsOf(open.failed).join(', ') +
-              '.',
+              (open.noServer ? ': that part is not set up on the server yet.' : '.'),
+            open.got ? ' ' + open.got : null,
+          )
+        : null,
+      // Wave 11 (zv341, zv344): trying again can't help until the server part is set up, so say who can fix it
+      open && open.noServer
+        ? h(
+            'details',
+            { class: 'techfold' },
+            h('summary', { class: 'small' }, 'Send this to your tech helper'),
+            h(
+              'p',
+              { class: 'small' },
+              'Download everything needs supabase/takeout.sql (part of go-live-everything.sql) run once in Supabase. Then download again.',
+            ),
           )
         : null,
     );
