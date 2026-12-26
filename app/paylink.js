@@ -163,7 +163,11 @@
     if (!A.demo) {
       const r = await ask({ action: 'paylink-cancel', id: orders[0].pay.id });
       if (r.error) {
-        if (r.error === WHY.paid) return api.check(true);
+        if (r.error === WHY.paid) {
+          if (await api.check(true)) return true;
+          toast('They already checked out, and Shopify is still working on the payment. Don’t take the money twice.');
+          return false;
+        }
         toast(r.error + ' The link still works, so don’t take the money twice.');
         return false;
       }

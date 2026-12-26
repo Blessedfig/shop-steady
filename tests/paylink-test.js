@@ -184,6 +184,21 @@ const types = {
   );
   await page.context().close();
 
+  page = await open(talk);
+  await pay(page).click();
+  await page.locator('.paycode').waitFor();
+  await page.evaluate(() => {
+    const was = SSApp.sb.functions.invoke;
+    SSApp.sb.functions.invoke = (fn, o) =>
+      o.body.action === 'paylink-cancel'
+        ? { data: null, error: { context: { json: async () => ({ error: 'paid' }) } } }
+        : was(fn, o);
+  });
+  await page.getByRole('button', { name: 'Not paying this way' }).click();
+  await page.getByText('still working on the payment').waitFor();
+  ok((await orders(page)).every(P.isOpen), 'screen: a payment still going through keeps its link, and it says so');
+  await page.context().close();
+
   page = await open(talk, 'scope');
   await pay(page).click();
   await page.getByText('one more permission').waitFor();
