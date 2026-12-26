@@ -1528,3 +1528,9 @@ button.pcchip{cursor:pointer}
 .thismonth .seg{margin-bottom:.4rem}
 .thismonth .nosales{margin:0;align-self:center;font-weight:600}
 .up-howsteps p{margin:.2rem 0}
+/* Who fits which job (rightfit.js) */
+.fitjobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem}
+.fitjob{display:grid;gap:.15rem;align-content:start;text-align:left;min-height:44px;padding:.7rem;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.fitjob[aria-pressed="true"]{border-color:var(--sky);background:var(--sky-soft);box-shadow:inset 0 0 0 1px var(--sky)}
+.fitrow{display:grid;grid-template-columns:1fr auto;gap:.2rem .6rem;padding:.35rem 0}
+.fitrow .bar,.fitrow .muted{grid-column:1/-1}

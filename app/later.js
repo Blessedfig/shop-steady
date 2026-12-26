@@ -40,6 +40,8 @@
     'hr.js',
     'hiretrust-data.js',
     'hiretrust.js',
+    'rightfit-data.js',
+    'rightfit.js',
     'referee-data.js',
     'referee.js',
     'away.js',

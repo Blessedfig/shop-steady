@@ -679,6 +679,7 @@
     drawerlog:'Pick a person or Everyone. Each shift shows count-in, count-out, over or short and notes. Correct a count adds a line; the first number stays.',
     productfix:'Product data problems found in Shopify, with a fix for each. Nothing changes until you say OK.',
     checkout:'Every Shopify sale as it rings up. Payments stay in Shopify.',
+    rightfit:'Pick the job. It shows who does well in it, what to ask, and how much each part of hiring counts.',
     hire:'Hire step by step: pick how formal, then follow the steps from posting to first day.',
     jot:'Type what the customer wants, their name and number. Read it back to them.',
     wants:'Everything customers asked for. Order it, or tell them we can\'t.',
