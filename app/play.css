@@ -1,0 +1,50 @@
+/* Opening Day (#/play): the store's setup as a short visual-novel game. See play.js. */
+body.playing{overflow:hidden}
+.play{position:fixed;inset:0;z-index:900;background:#1B4332 center/cover no-repeat;display:flex;flex-direction:column;color:#1f1a14;font-size:17px}
+.play::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.25),rgba(0,0,0,0) 20%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45));pointer-events:none}
+.pltop{position:relative;display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(27,67,50,.92);border-bottom:3px solid #F2C14E;color:#fff}
+.pltitle{font-family:Shrikhand,Georgia,serif;font-size:20px;color:#F2C14E;white-space:nowrap}
+.plprog{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;margin:0 8px}
+.plprog i{display:block;height:100%;width:0;background:#F2C14E;transition:width .4s}
+.plbtn{min-width:48px;min-height:48px;border-radius:10px;border:2px solid rgba(242,193,78,.6);background:rgba(0,0,0,.2);color:#fff;font-size:20px;cursor:pointer}
+.plbtn:focus-visible,.plopt:focus-visible{outline:3px solid #F2C14E;outline-offset:2px}
+.plbtn[aria-pressed=true]{background:#F2C14E;color:#1B4332}
+.plstage{position:relative;flex:1;min-height:0}
+/* A character: the speaker stands centre-right, the one before steps to the left and dims. */
+.plspr{position:absolute;bottom:0;right:12%;opacity:0;transform:translateY(24px);transition:opacity .35s,transform .35s,filter .35s,right .45s}
+.plspr.in{opacity:1;transform:none}
+.plspr.left{right:auto;left:8%}
+.plspr.dim{filter:brightness(.55) saturate(.7)}
+.plspr.dim.in{opacity:.9}
+.plspr.stand img{display:block;height:min(62vh,640px);width:auto;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
+.plspr.face{bottom:16px}
+.plspr.face img{display:block;width:min(30vh,220px);height:auto;border-radius:50%;border:6px solid #F2C14E;box-shadow:0 0 0 4px #6d4523,0 10px 24px rgba(0,0,0,.5);background:#fbeec6}
+.plbox{position:relative;margin:0 auto 16px;width:min(920px,calc(100% - 24px));max-height:52vh;overflow:auto;background:#FFFBF0;border:4px solid #6d4523;border-radius:16px;box-shadow:0 0 0 3px #F2C14E inset,0 12px 30px rgba(0,0,0,.5);padding:14px 22px 16px}
+.plname{display:inline-block;margin:0 0 8px;background:#A8461A;color:#fff;font-weight:700;padding:3px 16px;border-radius:999px;border:3px solid #F2C14E;font-size:17px}
+.plline{margin:0 0 12px;font-size:19px;line-height:1.45;min-height:2.9em;cursor:pointer}
+.plact input[type=text],.plact input[type=password],.plact select{min-height:48px;font-size:17px;padding:8px 12px;border:2px solid #6d4523;border-radius:10px;background:#fff;flex:1;min-width:0;max-width:100%}
+.plact > input{width:100%;box-sizing:border-box;margin-bottom:10px}
+.plrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+.plrow .btn{min-height:48px}
+.plopts{display:grid;gap:8px}
+.plopts.scale{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.plopt{display:flex;align-items:center;gap:10px;min-height:48px;text-align:left;padding:8px 14px;font-size:17px;border:2px solid #1B4332;border-radius:12px;background:#fff;color:#1f1a14;cursor:pointer}
+.plopt:hover{background:#FDF3D6}
+.plopt.cur{border-color:#A8461A;background:#FDF3D6}
+.plopt kbd{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#1B4332;color:#F2C14E;font:700 14px/1 system-ui,sans-serif}
+.plnow{color:#7a5b00;font-size:15px}
+.plknow{margin:0 0 8px;padding-left:20px}
+.plknow li{margin:4px 0}
+.plleft{margin:0 0 8px;padding-left:24px;font-size:18px}
+.plleft li{margin:6px 0}
+.plleft a{color:#1B4332;font-weight:600}
+@media (max-width:700px){
+  .pltitle{font-size:17px}
+  .plspr.stand img{height:min(42vh,420px)}
+  .plspr.face img{width:min(22vh,140px)}
+  .plspr{right:6%}.plspr.left{left:4%}
+  .plbox{margin-bottom:8px;padding:12px 14px 12px;max-height:58vh}
+  .plline{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){.plspr,.plprog i{transition:none}}
+@media print{.play{display:none}}

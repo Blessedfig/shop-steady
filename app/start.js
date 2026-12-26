@@ -27,7 +27,8 @@
     if (A.trial) A.trial.setupStart();
     const i = Math.min(Q().step || 0, STEPS.length - 1), here = A.site();
     const card = h('div',{class:'card qs'}, dots(i), h('span',{class:'eyebrow'}, 'Step '+(i+1)+' of '+STEPS.length+' · '+STEPS[i]));
-    v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your store running')), card);
+    v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Quick start'), h('h1',null,'Get your store running')),
+      A.play && !i ? h('p',{class:'small'}, 'Rather play it? ', h('a',{href:'#/play'},'Opening Day'), ' sets up the same things as a short story with the cast.') : null, card);
 
     if (i === 0){
       let type = here.type;
@@ -101,6 +102,7 @@
     v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
       h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'),
       h('div',{class:'row'}, h('a',{class:'btn',href:'#/start'}, Q().step ? 'Keep going (step '+(Q().step+1)+' of '+STEPS.length+')' : 'Start'),
+        A.play ? h('a',{class:'btn ghost',href:'#/play'},'🎬 Play it as a story') : null,
         h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'I\'m already set up'))));
     return true;
   };
