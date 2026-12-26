@@ -23,6 +23,8 @@ const ok = (c, m) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, deviceScaleFactor: OUT ? 2 : 1, hasTouch: true, acceptDownloads: true });
+  // Its shifts end at 8 PM today, so this runs at 9 PM.
+  await ctx.clock.install({ time: new Date(new Date().setHours(21, 0, 0, 0)) });
   await ctx.route('https://shop.test/**', r => {
     const u = new URL(r.request().url());
     let f = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, ''));

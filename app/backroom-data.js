@@ -731,7 +731,7 @@
   };
   B.learnAt = Object.assign(B.learnAt || {}, {rules:['oneboss'], calls:['oneboss','upset'], handbook:['checklist'], knowhow:['checklist','aichats'],
     turnover:['sweep','restroom','sickclean'], units:['chemicals','leaks'], stays:['cash','writeoffs'], lines:['cash','compare'], duties:['records','salestax'],
-    usedin:['buyused','rarebooks'], oneoff:['buyused'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], changeline:['pivot'],
+    usedin:['buyused','rarebooks'], oneoff:['buyused'], intake:['rarebooks','buyused'], stack:['buyused'], talk:['wantbook','takeorder'], fast:['wantbook','takeorder'], desk:['takeorder'], changeline:['pivot'],
     pricecheck:['salestax','shrink'], timeback:['checklist'], oldway:['checklist']});
   // After every script has run (a setTimeout here can fire before ramp.js has loaded).
   const addHelp = () => { if (A && A.addScreenTips) A.addScreenTips(HELP); };

@@ -32,6 +32,8 @@ const ok = (c, m) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, acceptDownloads: true });
+  // A last pay period is only asked about until its payday, so this runs on a Wednesday evening.
+  await ctx.clock.install({ time: new Date(2026, 11, 23, 21) });
   await ctx.route('https://shop.test/**', r => {
     const u = new URL(r.request().url());
     let f = decodeURIComponent(u.pathname.replace(/^\/shop-steady/, ''));

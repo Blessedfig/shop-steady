@@ -120,14 +120,22 @@ const window = {};
     if (it.stage === 'asked' && it.basket)
       return red(
         'basket',
-        'In the ' +
-          (it.basket.ven || 'seller’s') +
-          ' basket' +
-          (isDay(it.basket.at) ? ' since ' + nice(it.basket.at) : '') +
-          ' and not paid for, so it is not ordered. Someone else can still buy it.' +
-          late,
+        it.basket.mail
+          ? 'Emailed to ' +
+              (it.basket.ven || 'the seller') +
+              (isDay(it.basket.at) ? ' on ' + nice(it.basket.at) : '') +
+              ', and no order number yet, so it is not ordered for sure.' +
+              late
+          : 'In the ' +
+              (it.basket.ven || 'seller’s') +
+              ' basket' +
+              (isDay(it.basket.at) ? ' since ' + nice(it.basket.at) : '') +
+              ' and not paid for, so it is not ordered. Someone else can still buy it.' +
+              late,
         'I am finishing your order today, and I will tell you when it is on its way.',
-        'Pay for it, then add the order number.',
+        it.basket.mail
+          ? 'Look for their answer or call them, then add the order number.'
+          : 'Pay for it, then add the order number.',
       );
     if (it.stage === 'asked') {
       if (paid) return Object.assign({}, v, { code: 'paid', now: v.now + late });
@@ -499,7 +507,8 @@ const window = {};
     return f;
   }
 
-  function orderedForm(o, mates) {
+  // again: draws the screen that asked, when that isn't the list
+  function orderedForm(o, mates, again) {
     const others = mates.filter(x => x !== o && isOut(x) && !x.orderRef && !x.phoned);
     const f = h(
       'form',
@@ -574,6 +583,7 @@ const window = {};
         x.phoned = phoned;
         x.expected = d.get('due');
       });
+      if (again) again();
     });
     return f;
   }
@@ -652,6 +662,93 @@ const window = {};
     if (location.hash === '#/neworder') A.route();
     else A.go('neworder');
   }
+  // The customer (found or added) and one record per book.
+  // x: {who, ct, xs: [{item, price, found}], pay, dep, charged, sale, at, needBy, usedOk, why} -> {c, orders}
+  function record(x) {
+    const all = people().customers[S().site],
+      ct = x.ct || '',
+      mail = /@/.test(ct),
+      tel = t =>
+        String(t || '')
+          .replace(/\D/g, '')
+          .slice(-10);
+    // Same name but a different number is a different person (two Sarahs), never a merge.
+    let c = all.find(
+      y =>
+        y.n.trim().toLowerCase() === x.who.toLowerCase() &&
+        (!ct || (mail ? !y.email || y.email.toLowerCase() === ct.toLowerCase() : !y.phone || tel(y.phone) === tel(ct))),
+    );
+    if (!c) {
+      c = {
+        id: uid(),
+        n: x.who,
+        email: '',
+        phone: '',
+        bday: '',
+        likes: '',
+        consent: false,
+        notes: '',
+        orders: [],
+        since: today(),
+      };
+      all.push(c);
+    }
+    if (ct) c[mail ? 'email' : 'phone'] = ct;
+    const prices = x.xs.map(y => y.price),
+      paid = x.pay === 'full' ? prices : spread(prices, x.pay === 'part' ? x.dep : 0),
+      m = checkCharge(prices, taxPct(), x.pay === 'full' ? x.charged : 0),
+      grp = uid();
+    const orders = x.xs.map((y, i) => ({
+      id: uid(),
+      grp,
+      at: x.at,
+      by: A.me(),
+      item: y.item,
+      ven: String(y.found.ven || ''),
+      cost: +y.found.cost || 0,
+      ship: +y.found.ship || 0,
+      cond: String(y.found.cond || '').slice(0, 30), // of a used copy, as the customer agreed to it
+      expect: isDay(y.found.due) ? y.found.due : '',
+      note: String(x.why || '').slice(0, 200),
+      price: y.price,
+      paid: paid[i],
+      status: 'To order',
+      when: { 'To order': today() },
+      contacts: [],
+      orderRef: '',
+      needBy: x.needBy || '',
+      usedOk: !!x.usedOk,
+      sale: x.sale || '',
+    }));
+    if (m.owed) orders[0].owe = { amt: m.owed, why: m.why, at: today() };
+    c.orders = (c.orders || []).concat(orders);
+    A.save();
+    return { c, orders };
+  }
+  // The counter listener already has it all and nothing is paid yet: saved in one tap, no second form.
+  // d: the same as start(). A copy taken home from the shelf is a sale, not something to follow.
+  function save(d) {
+    const xs = d.items
+      .filter(x => x && x.item && !x.shelf)
+      .flatMap(x =>
+        Array.from({ length: Math.min(Math.max(1, Math.round(+x.qty || 1)), 20) }, () => ({
+          item: String(x.item).slice(0, 120),
+          price: Math.max(0, cents(x.price) / 100),
+          found: x,
+        })),
+      );
+    return record({
+      who: d.n,
+      ct: d.contact,
+      xs,
+      pay: '',
+      at: today(),
+      needBy: d.needBy,
+      usedOk: d.usedOk,
+      why: d.why,
+    });
+  }
+
   let saved = null; // {c, orders}: the order just saved, shown with its receipt text
   function form(v) {
     v.append(
@@ -686,6 +783,7 @@ const window = {};
           ),
         ),
       );
+      if (W.SSSellers) v.append(...W.SSSellers.placeCards(orders, () => A.go('trace')));
     }
     if (A.salesTax() == null)
       v.append(
@@ -929,72 +1027,36 @@ const window = {};
       if (!val('need') && !val('norush')) return stop('need', 'Ask when they need it by, or tick No rush.');
       if (k && xs.some(x => !x.price)) return stop('price', 'Add a price for each one, so the payment is clear.');
       if (k === 'part' && !(+dep.value > 0)) return stop('dep', 'Type the deposit they paid.');
-      const all = people().customers[S().site],
-        mail = /@/.test(ct),
-        tel = t =>
-          String(t || '')
-            .replace(/\D/g, '')
-            .slice(-10);
-      // Same name but a different number is a different person (two Sarahs), never a merge.
-      let c = all.find(
-        y =>
-          y.n.trim().toLowerCase() === who.toLowerCase() &&
-          (!ct ||
-            (mail ? !y.email || y.email.toLowerCase() === ct.toLowerCase() : !y.phone || tel(y.phone) === tel(ct))),
-      );
-      if (!c) {
-        c = {
-          id: uid(),
-          n: who,
-          email: '',
-          phone: '',
-          bday: '',
-          likes: '',
-          consent: false,
-          notes: '',
-          orders: [],
-          since: today(),
-        };
-        all.push(c);
-      }
-      if (ct) c[mail ? 'email' : 'phone'] = ct;
-      const prices = xs.map(x => x.price),
-        paid = k === 'full' ? prices : spread(prices, k === 'part' ? dep.value : 0),
-        m = checkCharge(prices, taxPct(), k === 'full' ? charged.value : 0),
-        grp = uid();
-      const orders = xs.map((x, i) => ({
-        id: uid(),
-        grp,
+      saved = record({
+        who,
+        ct,
+        xs,
+        pay: k,
+        dep: dep.value,
+        charged: charged.value,
+        sale: k ? sale.value.trim() : '',
         at: paidBy ? paidBy.day : today(),
-        by: A.me(),
-        item: x.item,
-        ven: String(x.found.ven || ''),
-        cost: +x.found.cost || 0,
-        ship: +x.found.ship || 0,
-        cond: String(x.found.cond || '').slice(0, 30), // of a used copy, as the customer agreed to it
-        expect: isDay(x.found.due) ? x.found.due : '',
-        note: String(d0.why || '').slice(0, 200),
-        price: x.price,
-        paid: paid[i],
-        status: 'To order',
-        when: { 'To order': today() },
-        contacts: [],
-        orderRef: '',
         needBy: val('need'),
         usedOk: !!val('used'),
-        sale: k ? sale.value.trim() : '',
-      }));
-      if (m.owed) orders[0].owe = { amt: m.owed, why: m.why, at: today() };
-      c.orders = (c.orders || []).concat(orders);
-      A.save();
-      saved = { c, orders };
+        why: d0.why,
+      });
       A.route();
     });
     draw();
     v.append(f);
   }
 
-  Object.assign(W.SSCustomerOrder, { form, start, startFromSale, actions, taxPct });
+  Object.assign(W.SSCustomerOrder, {
+    form,
+    start,
+    save,
+    orderedForm,
+    tell,
+    receiptText,
+    startFromSale,
+    actions,
+    taxPct,
+  });
 })();
 
 // "Was this an order?": a register sale typed in by hand (no product behind it) that matches no customer order.
@@ -1842,7 +1904,10 @@ const window = {};
         return it.ref || it.phoned
           ? ['ordered', 'Ordered' + (it.due ? ', due ' + nice(it.due) : '')]
           : ['no', 'Marked as ordered, but no order number'];
-      return ['no', it.basket ? 'In a basket, not paid for' : 'Not ordered'];
+      return [
+        'no',
+        it.basket ? (it.basket.mail ? 'Emailed, no order number yet' : 'In a basket, not paid for') : 'Not ordered',
+      ];
     };
     const lines = xs.map(it => {
         const [k, say] = got(it);

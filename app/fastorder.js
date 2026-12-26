@@ -275,7 +275,8 @@
   }
 
   const COLS = 'variant_id,product_id,inventory_item_id,product_title,variant_title,price,available,barcode,sku,vendor,product_type';
-  const quiet = p => Promise.resolve(p).then(r => (r && !r.error && r.data) || [], () => []);
+  const missed = () => Object.assign([], { failed: true }); // couldn't be asked, which is not the same as nothing found
+  const quiet = p => Promise.resolve(p).then(r => (r && !r.error ? r.data || [] : missed()), missed);
   // Reads through a Supabase client: the server's in pos-api, the signed-in person's in the app (who sees costs only if
   // the database lets them). Every question is asked at the same time.
   const dbReader = sb => ({
@@ -283,7 +284,8 @@
     byWords: words => { let q = sb.from('shopify_variants').select(COLS).eq('status', 'ACTIVE'); words.forEach(w => { q = q.ilike('product_title', '%' + w + '%'); }); return quiet(q.order('available', { ascending: false }).limit(400)); },
     catalog: words => { let q = sb.from('catalog_titles').select('item_key,title,contributors,publisher,format,pub_date,list_price'); words.forEach(w => { q = q.ilike('title', '%' + w + '%'); }); return quiet(q.like('item_key', '97%').limit(200)); },
     costs: ids => (ids.length ? quiet(sb.from('shopify_costs').select('inventory_item_id,cost').in('inventory_item_id', ids)) : Promise.resolve([])),
-    offers: keys => (keys.length ? quiet(sb.from('vendor_offers').select('item_key,unit_cost,availability,vendors(name,status)').in('item_key', keys)) : Promise.resolve([])),
+    titles: keys => (keys.length ? quiet(sb.from('catalog_titles').select('item_key,title,contributors,publisher,list_price').in('item_key', keys)) : Promise.resolve([])),
+    offers: keys => (keys.length ? quiet(sb.from('vendor_offers').select('item_key,unit_cost,discount,list_price,availability,qty_available,checked_at,vendors(name,status)').in('item_key', keys)) : Promise.resolve([])),
     coming: keys => (keys.length ? quiet(sb.from('purchase_order_lines').select('item_key,qty,qty_received,purchase_orders!inner(status)').in('item_key', keys).in('purchase_orders.status', ['sent', 'confirmed'])) : Promise.resolve([])),
   });
 
@@ -302,6 +304,23 @@
     };
   };
 
+  // The same question asked again within half a minute (every pause in a talk prices the order again) is answered at once.
+  function memo(io, ms) {
+    const kept = new Map(), out = {};
+    Object.keys(io).forEach(k => {
+      out[k] = x => {
+        const id = k + JSON.stringify(x), hit = kept.get(id);
+        if (hit && Date.now() - hit.at < (ms || 30e3)) return hit.p;
+        const p = io[k](x);
+        kept.set(id, { at: Date.now(), p });
+        Promise.resolve(p).then(r => { if (!r || r.failed) kept.delete(id); }, () => kept.delete(id)); // ask again next time
+        return p;
+      };
+    });
+    return out;
+  }
+  const titlesOf = (io, isbns) => (isbns.length && io.titles ? io.titles(isbns) : Promise.resolve([]));
+
   // "dune and jane eyre" could be two books or one ("Pride and Prejudice"): the places it could split
   const splits = b => {
     const p = b.title.split(/\s+and\s+/i);
@@ -311,8 +330,8 @@
   async function gather(asks, io) {
     const codes = asks.books.map(b => b.isbn).filter(Boolean);
     const named = asks.books.filter(b => !b.isbn);
-    const [byCode, ...found] = await Promise.all([io.byCode(codes)].concat(named.map(b => look(b, io))));
-    const per = asks.books.map(b => (b.isbn ? { rows: byCode.filter(r => rowIsbn(r) === b.isbn || r.barcode === b.isbn || r.sku === b.isbn), cat: [] } : found[named.indexOf(b)]));
+    const [byCode, titles, ...found] = await Promise.all([io.byCode(codes), titlesOf(io, codes)].concat(named.map(b => look(b, io))));
+    const per = asks.books.map(b => (b.isbn ? { rows: byCode.filter(r => rowIsbn(r) === b.isbn || r.barcode === b.isbn || r.sku === b.isbn), cat: titles.filter(c => c.item_key === b.isbn) } : found[named.indexOf(b)]));
     return { per };
   }
   async function look(b, io) {
@@ -387,8 +406,8 @@
         // Real data has different books under one barcode: say so rather than ring the wrong one
         const other = b.isbn && r ? rows.find(x => plain(rowTitle(x)) !== plain(rowTitle(r)) && !fit({ title: rowTitle(r) }, rowTitle(x))) : null;
         if (other) l.notes.push('Another listing has this same barcode: ' + rowTitle(other) + '. Check which book this is.');
-        if (!r || !l.isbn) {
-          const c = cat.map(x => ({ x, s: (v && volOf(x.title) !== v) || (b.ed && !IS_ED[b.ed].test(x.title)) ? 0 : fit(book, x.title) })).sort((p, q) => q.s - p.s)[0];
+        if (b.isbn ? cat[0] && (!r || !l.list) : !r || !l.isbn) {
+          const c = b.isbn ? { x: cat[0], s: 1 } : cat.map(x => ({ x, s: (v && volOf(x.title) !== v) || (b.ed && !IS_ED[b.ed].test(x.title)) ? 0 : fit(book, x.title) })).sort((p, q) => q.s - p.s)[0];
           if (c && c.s >= 0.5) Object.assign(l, { title: l.title || c.x.title, isbn: l.isbn || c.x.item_key, author: l.author || c.x.contributors || '', pub: c.x.publisher || l.pub, list: l.list || +c.x.list_price || 0 });
         }
         if (r && !v && !b.isbn && !b.ed && volOf(l.title) && !whole && !/\d/.test(book.title)) l.notes.push('They didn\'t say which one. This is Vol. ' + volOf(l.title) + '.');
@@ -405,14 +424,45 @@
   }
   async function addCosts(ls, io) {
     const isbns = [...new Set(ls.map(l => l.isbn).filter(Boolean))];
-    const [costs, offers, coming] = await Promise.all([io.costs(ls.map(l => l.invId).filter(Boolean)), io.offers(isbns), io.coming(isbns)]);
+    // books whose number was only just found may be in the catalog with a price
+    const bare = [...new Set(ls.filter(l => l.isbn && !l.list).map(l => l.isbn))];
+    const [costs, offers, coming, titles] = await Promise.all([io.costs(ls.map(l => l.invId).filter(Boolean)), io.offers(isbns), io.coming(isbns), titlesOf(io, bare)]);
     ls.forEach(l => {
       const c = costs.find(x => x.inventory_item_id === l.invId);
       if (c && +c.cost > 0) l.lastCost = +c.cost;
-      offers.filter(o => o.item_key === l.isbn && +o.unit_cost > 0 && (o.vendors || {}).status === 'Active').forEach(o => { const ch = LO.vendorOf(o.vendors.name); if (ch) (l.known = l.known || {})[ch] = +o.unit_cost; });
+      const t = titles.find(x => x.item_key === l.isbn);
+      if (t) { l.title = l.title || t.title; l.pub = l.pub || t.publisher || ''; l.list = l.list || +t.list_price || 0; }
+      offers.filter(o => o.item_key === l.isbn && o.vendors).forEach(o => {
+        const ch = LO.vendorOf(o.vendors.name), list = +o.list_price || l.list, r = AVAIL[o.availability], cost = +o.unit_cost || (+o.discount > 0 && list ? r2(list * (1 - o.discount)) : 0);
+        if (!ch) return;
+        if (cost > 0 && o.vendors.status === 'Active') (l.known = l.known || {})[ch] = cost;
+        if (r) (l.stock = l.stock || {})[ch] = { r, on: String(o.checked_at || '').slice(0, 10), n: +o.qty_available || 0, by: '' };
+      });
       l.coming = coming.filter(x => x.item_key === l.isbn).reduce((a, x) => a + Math.max(0, (+x.qty || 0) - (+x.qty_received || 0)), 0);
     });
     return ls;
+  }
+
+  // ---------- what the store already found out ----------
+  // Christian, Dec 26 2026: finding who has a book, our cost and the day it arrives must be "waaaay faster". Most of it was
+  // looked up once already, so every answer is kept with its date (listorders[site].seen, written by app/sellers.js):
+  //   seen[isbn] = {t, list, pub, at, ch: {[seller]: {r: yes|no|late|oop, on, cost, con, by}}}
+  // The next ask shows it at once, and says how old it is. An old answer is shown but never trusted as today's.
+  const AVAIL = { in_stock: 'yes', low: 'yes', backorder: 'late', forthcoming: 'late', out_of_print: 'oop', not_available: 'no' };
+  const stockId = id => (id === 'amazonFast' ? 'amazon' : id);
+  const ageOf = (on, today) => (on ? Math.round((Date.parse(today) - Date.parse(on)) / 864e5) : 1e9);
+  // Amazon and the used sellers change by the hour; a publisher's price holds for a season.
+  const priceDays = id => (/^(amazon|amazonFast|ebay|abebooks|u_.*)$/.test(id) ? 1 : 90);
+  const stockDays = r => (r === 'oop' ? 365 : r === 'no' ? 14 : 7);
+  const fillSeen = (ls, seen) => ls.forEach(l => { const s = seen && l.isbn && seen[l.isbn]; if (s) { l.title = l.title || s.t || ''; l.pub = l.pub || s.pub || ''; l.list = l.list || +s.list || 0; } });
+  function useSeen(ls, seen, today) {
+    ls.forEach(l => Object.entries((seen && l.isbn && (seen[l.isbn] || {}).ch) || {}).forEach(([id, x]) => {
+      const had = (l.stock || {})[id];
+      if (x.r && (!had || had.on <= x.on)) (l.stock = l.stock || {})[id] = { r: x.r, on: x.on, n: 0, by: x.by || '' };
+      if (!(x.cost > 0)) return;
+      if (ageOf(x.con, today) <= priceDays(id)) (l.known = l.known || {})[id] = +x.cost;
+      else (l.was = l.was || {})[id] = { cost: +x.cost, on: x.con };
+    }));
   }
 
   // Shelf or order, where from, what to charge. fix = what the person changed: {[key]: {off, qty, pick, list, typed, isbn}}.
@@ -432,9 +482,13 @@
       if (l.order) {
         const typed = Object.assign({}, l.known, f.typed);
         const pub = l.group && !l.isbn ? (LO.GROUPS[l.group] || {}).t : l.pub;
-        const opts = WB.options({ isbn: l.isbn, pub, title: l.title || l.ask, list: l.list, today: ctx.today, needBy: ctx.needBy || '', set, typed, usedOk: ctx.usedOk }).filter(o => o.open);
-        l.options = opts.map(o => ({ id: o.id, t: o.t, cost: o.cost, ship: o.ship, margin: o.margin, ok: o.ok, at: o.at, fit: o.fit, used: !!o.used, typeIt: !!o.typeIt, min: o.min || 0, site: o.site || '', note: o.note || '', charge: WB.chargeFor(o, l.list, target) }));
-        const best = WB.rank(opts).pick;
+        const opts = WB.options({ isbn: l.isbn, pub, title: l.title || l.ask, list: l.list, today: ctx.today, needBy: ctx.needBy || '', set, typed, usedOk: ctx.usedOk });
+        const all = opts.map(o => { const s = (l.stock || {})[stockId(o.id)]; return Object.assign(o, { stock: s ? Object.assign({ old: ageOf(s.on, ctx.today) > stockDays(s.r) }, s) : null, was: (l.was || {})[o.id] || null }); }), open = all.filter(o => o.open);
+        l.closed = all.filter(o => !o.open).map(o => ({ id: o.id, t: o.t, cost: o.cost, margin: o.margin, at: o.at, why: o.why }));
+        l.options = open.map(o => ({ id: o.id, t: o.t, cost: o.cost, ship: o.ship, margin: o.margin, ok: o.ok, at: o.at, fit: o.fit, used: !!o.used, typeIt: !!o.typeIt, min: o.min || 0, site: o.site || '', note: o.note || '', email: o.email || '', phone: o.phone || '', stock: o.stock, was: o.was, charge: WB.chargeFor(o, l.list, target) }));
+        // "Don't offer to get them if they aren't on the publisher site": a seller known not to have it is never picked for them
+        const said = o => (o.stock && !o.stock.old ? o.stock.r : ''), able = open.filter(o => !/^(no|oop)$/.test(said(o))), soon = able.filter(o => said(o) !== 'late');
+        const best = WB.rank(soon.length ? soon : able).pick;
         l.pick = l.options.find(o => o.id === f.pick) || (best && l.options.find(o => o.id === best.id)) || null;
         // On the shelf at list price and the rest ordered: one price for the same book
         if (l.pick && l.pick.cost != null) l.price = l.shelf || f.cover ? l.list : l.pick.charge;
@@ -446,7 +500,7 @@
       if (l.coming) l.notes.push(l.coming + ' already on the way');
       // what still has to be known before this line has a price
       l.state = !l.list ? 'price' : l.order && !(l.pick && l.pick.cost != null) ? 'cost' : 'ok';
-      if (!l.isbn && l.order) l.look = true;
+      if (l.order && (!l.isbn || !l.title || !l.list)) l.look = true;
       return l;
     });
   }
@@ -487,16 +541,31 @@
       .map(x => ({ x, s: fit(b, x.title) + (x.list ? 0.05 : 0) + (l.author && plain(x.author).includes(plain(l.author)) ? 0.2 : 0) })).filter(y => y.s >= 0.6).sort((p, q) => q.s - p.s);
     return ranked[0] ? ranked[0].x : null;
   }
+  const fromGoogle = gb => ((gb && gb.items) || []).map(it => { const v = it.volumeInfo || {}, p = (it.saleInfo || {}).listPrice; return { title: v.title || '', author: (v.authors || [])[0] || '', pub: v.publisher || '', isbn: (v.industryIdentifiers || []).map(x => LO.isbn13(x.identifier)).find(ENGLISH) || '', list: p && p.currencyCode === 'USD' && !it.saleInfo.isEbook ? +p.amount : 0 }; });
+  // A number with no title or price yet: ask for that exact book, never a lookalike
+  async function byNumber(isbn, get, key, books) {
+    let found = books ? await books({ isbn }) : null;
+    if (!found) {
+      const [ol, gb] = await Promise.all([get('https://openlibrary.org/search.json?limit=3&fields=title,author_name,isbn,publisher&q=' + isbn), key ? get('https://www.googleapis.com/books/v1/volumes?country=US&q=isbn:' + isbn + '&key=' + encodeURIComponent(key)) : null]);
+      found = fromGoogle(gb).concat(((ol && ol.docs) || []).filter(d => (d.isbn || []).some(x => LO.isbn13(x) === isbn)).map(d => ({ title: d.title || '', author: (d.author_name || [])[0] || '', pub: '', isbn, list: 0 })));
+    }
+    const same = found.filter(x => x.isbn === isbn);
+    return same.length ? same.reduce((a, x) => ({ isbn, title: a.title || x.title, author: a.author || x.author, pub: a.pub || x.pub, list: a.list || +x.list || 0 }), {}) : null;
+  }
   // get(url) -> parsed JSON or null. key = a free Google Books key, if the store has one.
-  async function find(ls, get, key) {
-    const want = ls.filter(l => !l.isbn).slice(0, 12);
+  // books({isbn} or {q}) -> [{isbn, title, author, pub, list}] or null: the store's own lookup server, which remembers.
+  async function find(ls, get, key, books) {
+    const want = ls.filter(l => !l.isbn || !l.title || !l.list).slice(0, 12);
     const got = {};
     await Promise.all(want.map(async l => {
+      if (l.isbn) { const m = await byNumber(l.isbn, get, key, books); if (m) got[l.key] = m; return; }
       const q = encodeURIComponent(String(l.ask).replace(', Vol. ', ' ') + (l.ed === 'omni' ? ' omnibus' : l.ed === 'box' ? ' box set' : l.ed === 'one' ? ' all in one' : '') + (l.author ? ' ' + l.author : ''));
+      const kept = books ? await books({ q: decodeURIComponent(q) }) : null;
+      if (kept) { const m = match(l, kept); if (m) got[l.key] = m; return; }
       const [ol, gb] = await Promise.all([
         get('https://openlibrary.org/search.json?limit=8&language=eng&fields=title,author_name,isbn,publisher,first_publish_year&q=' + q),
         key ? get('https://www.googleapis.com/books/v1/volumes?country=US&printType=books&maxResults=10&q=' + q + '&key=' + encodeURIComponent(key)) : null]);
-      const found = ((gb && gb.items) || []).map(it => { const v = it.volumeInfo || {}, p = (it.saleInfo || {}).listPrice; return { title: v.title || '', author: (v.authors || [])[0] || '', pub: v.publisher || '', isbn: (v.industryIdentifiers || []).map(x => LO.isbn13(x.identifier)).find(ENGLISH) || '', list: p && p.currencyCode === 'USD' && !it.saleInfo.isEbook ? +p.amount : 0 }; })
+      const found = fromGoogle(gb)
         .concat(((ol && ol.docs) || []).map(d => ({ title: d.title || '', author: (d.author_name || [])[0] || '', pub: (d.publisher || [])[0] || '', isbn: (d.isbn || []).map(x => LO.isbn13(x)).find(ENGLISH) || '', list: 0 })));
       const m = match(l, found);
       if (m) got[l.key] = m;
@@ -504,7 +573,7 @@
     return got;
   }
   function useFound(ls, got) {
-    ls.forEach(l => { const m = got[l.key]; if (!m || l.isbn) return; Object.assign(l, { isbn: m.isbn, title: l.title || m.title, author: l.author || m.author, pub: l.group ? l.pub : m.pub, list: l.list || m.list, notes: l.notes.concat('Check it\'s this edition') }); });
+    ls.forEach(l => { const m = got[l.key]; if (!m) return; if (l.isbn) { Object.assign(l, { title: l.title || m.title, author: l.author || m.author, pub: l.pub || m.pub, list: l.list || m.list }); return; } Object.assign(l, { isbn: m.isbn, title: l.title || m.title, author: l.author || m.author, pub: l.group ? l.pub : m.pub, list: l.list || m.list, notes: l.notes.concat('Check it\'s this edition') }); });
     return ls;
   }
 
@@ -535,9 +604,12 @@
     // an ISBN typed onto a line stands in for that line's words
     const ls = lines(asks, await gather(asks, io));
     Object.entries(ctx.fix || {}).forEach(([k, f]) => { const l = ls.find(x => x.key === k), i = f && LO.isbn13(f.isbn); if (l && i) l.isbn = i; });
-    const missed = ctx.find ? await find(ls, ctx.find, ctx.key) : {};
+    fillSeen(ls, ctx.seen);
+    const missed = ctx.find ? await find(ls, ctx.find, ctx.key, ctx.books) : {};
     useFound(ls, missed);
+    fillSeen(ls, ctx.seen);
     await addCosts(ls, io);
+    useSeen(ls, ctx.seen, ctx.today);
     const priced = price(ls, { today: ctx.today, set: ctx.set, fix: ctx.fix, live: ctx.live, needBy: asks.needBy, usedOk: asks.usedOk });
     const t = totals(priced, asks.needBy);
     return { lines: priced, totals: t, say: words(t), needBy: asks.needBy, needWords: asks.needWords, usedOk: asks.usedOk, name: asks.name, looking: !ctx.find && priced.some(l => l.look) };
@@ -548,7 +620,38 @@
       list: l.list, price: l.price, needBy: ans.needBy || '', why: '', seen: [], pick: l.pick ? { id: l.pick.id, t: l.pick.t, cost: l.pick.cost, margin: l.pick.margin, at: l.pick.at, used: l.pick.used, cond: '' } : null }));
   }
 
-  const api = { parse, answer, decide, dbReader, listReader, price, totals, words, wants, volOf, fit, depositOf, MAX_BOOKS };
+  // ---------- talked in on a phone, rung up on the register ----------
+  // Christian, Dec 26 2026: talk the order into the app on a phone, and it waits in the "Customer order" button on the store's
+  // iPad, ready for the cart, no keyboard. It waits in the shared "wants" area as `till`, next to the list it ends up on:
+  // {id, at, by, site, name, contact, needBy, norush, usedOk, cond, why, paid, books, fix, count, total, today}. Only the order,
+  // never the talk. The register prices it again with live stock. Once it is rung up only {id, at, done, rid} is left, so
+  // two iPads (or a tap repeated after a lost answer) can't ring it twice. One nobody rang up keeps waiting: never dropped.
+  const cut = (x, n) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n), isDay = x => (/^\d{4}-\d\d-\d\d$/.test(x || '') ? x : '');
+  const whole = (x, max) => Math.min(max, Math.max(0, Math.round(+x || 0)));
+  function tillBooks(books) {
+    return (Array.isArray(books) ? books : []).filter(b => b && (b.title || b.isbn)).slice(0, MAX_BOOKS).map(b => ({ said: cut(b.said, 300), title: cut(b.title, 200), series: cut(b.series, 200),
+      vols: (Array.isArray(b.vols) ? b.vols : []).map(v => whole(v, 9999)).filter(Boolean).slice(0, MAX_BOOKS), ed: IS_ED[b.ed] ? b.ed : '', kind: /^(manga|novel)$/.test(b.kind) ? b.kind : '', qty: whole(b.qty, 99) || 1, isbn: LO.isbn13(b.isbn) || '', author: cut(b.author, 120), comma: true, all: !!b.all }));
+  }
+  function tillEntry(asks, ans, x) {
+    const t = ans.totals;
+    return { id: x.id, at: x.at, by: cut(x.by, 80), site: x.site, name: cut(x.name, 80), contact: cut(x.contact, 120), needBy: isDay(ans.needBy), norush: !!x.norush, usedOk: !!ans.usedOk, cond: cut(x.cond, 30), why: cut(x.why, 200),
+      paid: /^(part|full)$/.test(x.paid) ? x.paid : '', books: tillBooks(asks.books), fix: x.fix || {}, count: t.pull + t.get, total: t.total, today: t.today };
+  }
+  const tillOpen = (doc, site) => ((doc && doc.till) || []).filter(x => x && x.id && !x.done && (!site || !x.site || x.site === site) && Array.isArray(x.books)).sort((a, b) => (a.at < b.at ? 1 : -1));
+  // What the phone sent, plus anything scanned or typed onto it at the register
+  function tillAsks(x, more, today) {
+    const add = more && more.trim() ? parse(more, today).books : [];
+    return { books: tillBooks(x.books).concat(add), needBy: isDay(x.needBy), needWords: '', usedOk: !!x.usedOk, name: cut(x.name, 80) };
+  }
+  // Marks one as rung up. 'gone' = somebody already did, or it was taken back. The same rid again is a repeat of this tap.
+  function tillDone(doc, id, rid, when) {
+    const list = Array.isArray(doc.till) ? doc.till : [], x = list.find(y => y && y.id === id);
+    if (!x || (x.done && !(rid && x.rid === rid))) return 'gone';
+    if (!x.done) doc.till = list.filter(y => y && (!y.done || Date.parse(when) - Date.parse(y.done) < 864e5)).map(y => (y.id === id ? { id, at: y.at, site: y.site, done: when, rid: rid || '' } : y));
+    return '';
+  }
+
+  const api = { memo, parse, answer, decide, dbReader, listReader, price, totals, words, wants, volOf, fit, depositOf, tillEntry, tillOpen, tillAsks, tillDone, MAX_BOOKS };
   if (inNode) { module.exports = api; return; }
   if (typeof window === 'undefined') return;
   window.SSFastOrder = api;

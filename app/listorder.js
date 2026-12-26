@@ -123,7 +123,8 @@
     ], // Dark Horse
     ['viz', ['9781974', '9781421', '978159116', '978156931']],
     ['yen', ['9781975', '978075959', '9780759']],
-    ['hachette', ['9780316', '9781538', '9780446', '9781455', '9780762', '9781549']],
+    // 9781970276 is Global Brother (The Lost Ways, The Lost Skills of Independence): Hachette sells it to stores since Oct 2026
+    ['hachette', ['9780316', '9781538', '9780446', '9781455', '9780762', '9781549', '9781970276']],
     ['scholastic', ['9781338', '9780545', '9780439', '9780590']],
     [
       'ss',
@@ -155,7 +156,7 @@
       'prh',
       /penguin|random house|knopf|vintage|del rey|ballantine|bantam|doubleday|crown|puffin|viking|putnam|dutton|grosset|kodansha|seven seas|dark horse|ten speed|clarkson|golden books|delacorte|razorbill|disney|hyperion|rick riordan presents/i,
     ],
-    ['hachette', /hachette|little,? brown|grand central|orbit|jimmy patterson/i],
+    ['hachette', /hachette|little,? brown|grand central|orbit|jimmy patterson|workman|global brother/i],
     ['scholastic', /scholastic|graphix|chicken house/i],
     [
       'ss',

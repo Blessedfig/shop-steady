@@ -1,5 +1,9 @@
 // "Customer order" inside Shopify POS: talk the order in, it fills itself in, tap to check out.
 // Christian, Dec 22 2026: "A talk to order in thing, and then I could click to checkout. But it populates from that."
+//   0. Talked in on a phone (Dec 26 2026)? The app's "Send to the register" puts it at the top here: one tap fills this
+//      screen with today's stock and prices, then the cart. No keyboard.
+//      One book, scanned or typed (Dec 26, Stock check folded in): POS's own search on the iPad shows it at once if it is on
+//      the shelf, with "They want it: add to the sale". A scan never adds anything to the sale by itself.
 //   1. Say it all at once, any number of books: "after god one through ten, death note all in one, kuma bear one, by
 //      Christmas, for Heidi". Shopify doesn't let apps use the microphone, so the 🎤 on the iPad keyboard is the voice
 //      path; no sound is kept, only the words. A second after the words stop, the books fill in below. A scan adds a book.
@@ -12,11 +16,12 @@
 import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { call, money, optionLine, day, coverUrl, customerChoices, lineView, cartPlan, fillCart, liveCounts, bookCount, newRid } from '../../../shared/api.js';
+import { call, money, optionLine, day, coverUrl, customerChoices, lineView, cartPlan, fillCart, liveCounts, bookCount, newRid, tillLine, stockRows, hereWords } from '../../../shared/api.js';
 
 export default async () => { render(<Modal />, document.body); };
 
 const PAUSE = 900; // ms after the last word before looking
+const AGAIN = n => n < 36 ? 5000 : 30000; // an empty, open screen checks for an order sent from a phone: every 5 s for 3 minutes, then every 30 s
 const NO = [['slow', 'Takes too long'], ['price', 'Too expensive'], ['used', 'Wanted it used'], ['elsewhere', 'Getting it elsewhere'], ['browsing', 'Just asking'], ['other', 'Other']];
 
 function Modal() {
@@ -32,19 +37,31 @@ function Modal() {
   const [finding, setFinding] = useState(false);
   const [err, setErr] = useState('');
   const [stale, setStale] = useState(false); // the words changed and the list below hasn't caught up: nothing can be sold from it
+  const [waiting, setWaiting] = useState([]); // orders sent from a phone
+  const [till, setTill] = useState(null); // the one of them on this screen
+  const [shelf, setShelf] = useState(null); // one book asked for, and it's here
   const [saved, setSaved] = useState(null); // ids once the orders are on the owner's list
   const token = () => shopify.session.getSessionToken();
-  const seq = useRef(0), timer = useRef(null), live = useRef({}), now = useRef({}), going = useRef(false), rid = useRef(newRid());
-  now.current = { text, fix, used, name };
+  const seq = useRef(0), timer = useRef(null), live = useRef({}), now = useRef({}), going = useRef(false), rid = useRef(newRid()), rung = useRef(false);
+  now.current = { text, fix, used, name, till };
 
   // Three passes, each shown as soon as it's in: our own data, Shopify's count this second, then books we never carried.
   async function look(change) {
     clearTimeout(timer.current);
     const mine = ++seq.current, s = Object.assign({}, now.current, change || {});
-    if (!s.text.trim()) { setAns(null); setStale(false); setBusy(false); setFinding(false); return; }
-    const ask = extra => call(token, Object.assign({ action: 'fast', text: s.text, fix: s.fix, live: live.current }, s.used == null ? {} : { usedOk: s.used }, extra || {}));
+    if (s.till && rung.current) return; // it's in the cart or on the list now: nothing here may change
+    setShelf(null);
+    if (!s.text.trim() && !s.till) { setAns(null); setStale(false); setBusy(false); setFinding(false); return; }
+    const ask = extra => call(token, Object.assign({ action: 'fast', text: s.text, fix: s.fix, live: live.current }, s.till ? { till: s.till.id } : {}, s.used == null ? {} : { usedOk: s.used }, extra || {}));
     const show = r => { setAns(r); setStale(false); if (r.name && !now.current.name) setName(r.name); };
     setBusy(true); setStale(true); setErr('');
+    const q = s.text.trim();
+    if (!s.till && !Object.keys(s.fix).length && q.length <= 60 && !q.includes('\n') && shopify.productSearch) {
+      shopify.productSearch.searchProducts({ queryString: q, first: 6 }).then(f => {
+        const here = stockRows(f && f.items, q).filter(x => x.here > 0 && x.id).slice(0, 4);
+        if (mine === seq.current && here.length) setShelf(here);
+      }).catch(() => {}); // the server's answer below covers it
+    }
     let r = await ask();
     if (mine !== seq.current) return; // newer words are already being looked up
     setBusy(false);
@@ -71,6 +88,32 @@ function Modal() {
   // one scanner subscription for the whole screen; a scanned book is added to what was said
   const scanRef = useRef(null);
   scanRef.current = code => { if (step !== 'ask') return; const t = (now.current.text.trim() + '\n' + code).trim(); setText(t); look({ text: t }); };
+  // Orders sent from a phone: asked for when this opens, then only while it is open and empty.
+  useEffect(() => {
+    if (step !== 'ask' || text || till) return;
+    let on = true, t = null, n = 0;
+    const check = async () => {
+      const r = await call(token, { action: 'till' });
+      if (!on) return;
+      if (r && r.list) setWaiting(r.list);
+      t = setTimeout(check, AGAIN(n++));
+    };
+    check();
+    return () => { on = false; clearTimeout(t); };
+  }, [step, !text, !till]);
+  function take(x) { setTill(x); setName(x.name || ''); setPhone(x.contact || ''); setFix(x.fix || {}); look({ till: x, fix: x.fix || {}, text: '' }); }
+  async function sell(it) {
+    try { await shopify.cart.addLineItem(it.id, 1); shopify.toast.show('Added to the sale: ' + it.title); window.close(); }
+    catch (e) { setErr('Couldn\'t add it. Scan it on the main screen instead.'); }
+  }
+  // a phone order with nothing to save (all off the shelf) is marked as rung up before the cart is filled, so only one iPad can
+  async function claim() {
+    if (!till || rung.current) return true;
+    const r = await call(token, { action: 'till-done', id: till.id, rid: rid.current });
+    if (r.error) { setErr(r.error); return false; }
+    rung.current = true;
+    return true;
+  }
   useEffect(() => {
     const off = shopify.scanner && shopify.scanner.scannerData && shopify.scanner.scannerData.current.subscribe(d => { if (d && d.data) scanRef.current(String(d.data)); });
     return () => { clearTimeout(timer.current); if (typeof off === 'function') off(); };
@@ -82,8 +125,8 @@ function Modal() {
   const statement = ans && ans.statement ? [ans.statement.all, ans.lines.some(l => l.order && l.pick && l.pick.used) ? ans.statement.used : ''].filter(Boolean) : [];
 
   async function save(extra) {
-    const r = await call(token, Object.assign({ action: 'saveall', rid: rid.current, text, name, contact: phone, needBy: ans.needBy, lines: ans.lines.filter(l => l.order && l.state === 'ok'), said: ans.say + '\n' + statement.concat(ans.statement.deposit).join(' ') }, extra));
-    if (r.error) setErr(r.error);
+    const r = await call(token, Object.assign({ action: 'saveall', rid: rid.current, till: till ? till.id : '', text, name, contact: phone, needBy: ans.needBy, lines: ans.lines.filter(l => l.order && l.state === 'ok'), said: ans.say + '\n' + statement.concat(ans.statement.deposit).join(' ') }, extra));
+    if (r.error) setErr(r.error); else rung.current = true;
     return r.error ? null : r.ids;
   }
   // saves the orders once, fills the cart, closes: Checkout is the next tap
@@ -93,6 +136,7 @@ function Modal() {
     setBusy(true); setErr('');
     let ids = saved;
     if (!ids && t.get) { ids = await save({ agreedBy }); if (!ids) { setBusy(false); return; } setSaved(ids); }
+    if (!t.get && !(await claim())) { setBusy(false); return; }
     const r = await fillCart(shopify.cart, cartPlan(ans, full));
     if (!r.ok) {
       setBusy(false); setStep('stuck');
@@ -107,13 +151,13 @@ function Modal() {
   });
   const noThanks = once(async why => {
     setBusy(true);
-    const ids = await save({ declined: true, why });
+    const ids = orders.length ? await save({ declined: true, why }) : await claim();
     setBusy(false);
     if (!ids) return;
     shopify.toast.show('Noted. Thanks for asking!');
     try { window.close(); } catch (e) { restart(); }
   });
-  function restart() { seq.current++; rid.current = newRid(); setStale(false); live.current = {}; setText(''); setAns(null); setFix({}); setUsed(null); setName(''); setPhone(''); setSaved(null); setErr(''); setBusy(false); setFinding(false); setStep('ask'); }
+  function restart() { seq.current++; rid.current = newRid(); rung.current = false; setTill(null); setShelf(null); setWaiting([]); setStale(false); live.current = {}; setText(''); setAns(null); setFix({}); setUsed(null); setName(''); setPhone(''); setSaved(null); setErr(''); setBusy(false); setFinding(false); setStep('ask'); }
 
   const line = ans && ans.lines.find(l => l.key === open);
   const orders = ans ? ans.lines.filter(l => l.order) : [], solo = ans && ans.lines.length === 1 && orders.length === 1 ? orders[0] : null;
@@ -125,12 +169,34 @@ function Modal() {
         {step === 'ask' ? (
           <s-section heading="What do they want?">
             <s-stack direction="block" gap="base">
-              <s-text-area label="Say it all, or type it" details="Tap the 🎤 on the keyboard and talk: every book, when they need it, their name. Or scan. It fills in below." maxLength={1500} value={text} onInput={e => say(e.currentTarget.value)} />
+              {!text && !till ? waiting.map(x => { const v = tillLine(x); return (
+                <s-clickable onClick={() => take(x)}>
+                  <s-box padding="base">
+                    <s-heading>{'From the phone: ' + v.name}</s-heading>
+                    <s-text>{v.detail + '. Tap to ring it up.'}</s-text>
+                  </s-box>
+                </s-clickable>); }) : null}
+              {till ? <s-heading>{'From the phone: ' + tillLine(till).name}</s-heading> : null}
+              {till ? <s-text>{[till.contact, till.cond ? 'used copy OK if ' + till.cond.toLowerCase() : '', 'Scan to add a book'].filter(Boolean).join(' · ')}</s-text> : (
+              <s-text-area label="Say it all, or type it" details="Tap the 🎤 on the keyboard and talk: every book, when they need it, their name. Or scan. It fills in below." maxLength={1500} value={text} onInput={e => say(e.currentTarget.value)} />)}
               {err && stale && !busy ? <s-button variant="primary" onClick={() => look()}>Try again</s-button> : null}
-              {busy && !ans ? <s-text>Looking…</s-text> : null}
+              {shelf ? <s-heading>On the shelf now</s-heading> : null}
+              {shelf ? shelf.map(it => (
+                <s-box padding="small">
+                  <s-stack direction="inline" gap="base">
+                    {it.img ? <s-image src={it.img} alt={it.title} inlineSize="64px" /> : null}
+                    <s-stack direction="block" gap="small">
+                      <s-heading>{it.title}</s-heading>
+                      <s-text>{money(it.price) + ' · ' + hereWords(it)}</s-text>
+                      <s-button variant="primary" onClick={() => sell(it)}>They want it: add to the sale</s-button>
+                    </s-stack>
+                  </s-stack>
+                </s-box>)) : null}
+              {shelf ? <s-button onClick={() => setShelf(null)}>Not the right one, or they want it ordered</s-button> : null}
+              {busy && !ans && !shelf ? <s-text>Looking…</s-text> : null}
               {ans && !ans.lines.length ? <s-text>No book in that yet. Say a title, or put each book on its own line.</s-text> : null}
-              {ans && ans.lines.length ? <s-text>{[ans.needBy ? 'Needs it by ' + day(ans.needBy) : 'No date said: ask when they need it', ans.usedOk ? 'used is OK' : 'new copies only'].join(' · ')}</s-text> : null}
-              {ans ? ans.lines.map(l => { const v = lineView(l); return (
+              {ans && ans.lines.length ? <s-text>{[ans.needBy ? 'Needs it by ' + day(ans.needBy) : till && till.norush ? 'No rush' : 'No date said: ask when they need it', ans.usedOk ? 'used is OK' : 'new copies only'].join(' · ')}</s-text> : null}
+              {ans && !shelf ? ans.lines.map(l => { const v = lineView(l); return (
                 <s-clickable onClick={() => { setOpen(l.key); setStep('line'); }}>
                   <s-box padding="small">
                     <s-heading>{v.price + '  ' + v.name}</s-heading>
@@ -139,14 +205,23 @@ function Modal() {
                 </s-clickable>); }) : null}
               {finding ? <s-text>Looking up the ones we've never carried…</s-text> : null}
               {t && t.late ? <s-banner tone="warning" heading={'Something here arrives after ' + day(ans.needBy) + '. Tell them before they say yes.'} /> : null}
-              {ans && ans.say ? <s-box padding="base"><s-text>{'Say: "' + ans.say + '"'}</s-text></s-box> : null}
-              {ans && ans.lines.length ? (
+              {ans && ans.say && !shelf ? <s-box padding="base"><s-text>{'Say: "' + ans.say + '"'}</s-text></s-box> : null}
+              {till && ready && Math.abs(t.total - till.total) >= 0.01 ? <s-banner tone="warning" heading={'It was ' + money(till.total) + ' on the phone and is ' + money(t.total) + ' now. Tell them first.'} /> : null}
+              {till && t && t.get && name.trim() ? (
+                <s-stack direction="block" gap="base">
+                  {(till.paid === 'full' ? [true, false] : [false, true]).map((full, i) => (
+                    <s-button variant={i ? 'secondary' : 'primary'} loading={busy} disabled={!ready} onClick={() => checkOut(full, 'said yes out loud, order talked in on a phone')}>{full ? 'Put it in the cart, paying in full: ' + money(t.total) : 'Put it in the cart with a deposit: ' + money(t.today) + ' today'}</s-button>
+                  ))}
+                  <s-button variant="secondary" disabled={!ready} onClick={() => setStep('agree')}>Let them read it and tap yes</s-button>
+                </s-stack>
+              ) : ans && ans.lines.length && !shelf ? (
                 t.get || t.unknown
                   ? <s-button variant="primary" disabled={!priced} onClick={() => setStep('who')}>They want it</s-button>
                   : <s-button variant="primary" loading={busy} disabled={!ready} onClick={() => checkOut(true)}>{'Put ' + bookCount(t) + ' in the sale'}</s-button>
               ) : null}
-              {ans && ans.lines.length ? <s-switch label="Used copies are fine" checked={ans.usedOk} onChange={e => { const u = e.currentTarget.checked; setUsed(u); look({ used: u }); }} /> : null}
-              {text ? <s-button variant="secondary" onClick={restart}>Start over</s-button> : null}
+              {ans && ans.lines.length && !shelf ? <s-switch label="Used copies are fine" checked={ans.usedOk} onChange={e => { const u = e.currentTarget.checked; setUsed(u); look({ used: u }); }} /> : null}
+              {till ? <s-button variant="secondary" disabled={busy} onClick={() => setStep('nothanks')}>They don't want it now</s-button> : null}
+              {text || till ? <s-button variant="secondary" disabled={busy && !!till} onClick={restart}>{till ? 'Go back, leave it waiting' : 'Start over'}</s-button> : null}
             </s-stack>
           </s-section>
         ) : null}
@@ -202,7 +277,7 @@ function Modal() {
               <s-button variant="primary" loading={busy} disabled={!ready} onClick={() => checkOut(false, 'customer tapped I agree')}>{'Yes, I agree: pay ' + money(t.today) + ' today, ' + money(t.total - t.today) + ' at pickup'}</s-button>
               <s-button variant="primary" loading={busy} disabled={!ready} onClick={() => checkOut(true, 'customer tapped I agree')}>{'Yes, I agree: pay all ' + money(t.total) + ' now'}</s-button>
               <s-button variant="secondary" disabled={busy} onClick={() => setStep('nothanks')}>No thanks</s-button>
-              <s-button variant="secondary" disabled={busy} onClick={() => setStep('who')}>Hand it back to the store</s-button>
+              <s-button variant="secondary" disabled={busy} onClick={() => setStep(till ? 'ask' : 'who')}>Hand it back to the store</s-button>
             </s-stack>
           </s-section>
         ) : null}
@@ -210,7 +285,7 @@ function Modal() {
           <s-section heading="No problem. What's the reason?">
             <s-stack direction="block" gap="base">
               {NO.map(r => <s-button disabled={busy} onClick={() => noThanks(r[0])}>{r[1]}</s-button>)}
-              <s-button variant="secondary" onClick={() => setStep('agree')}>Back</s-button>
+              <s-button variant="secondary" onClick={() => setStep(till ? 'ask' : 'agree')}>Back</s-button>
             </s-stack>
           </s-section>
         ) : null}

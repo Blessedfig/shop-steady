@@ -514,7 +514,10 @@
         return it.ref || it.phoned
           ? ['ordered', 'Ordered' + (it.due ? ', due ' + nice(it.due) : '')]
           : ['no', 'Marked as ordered, but no order number'];
-      return ['no', it.basket ? 'In a basket, not paid for' : 'Not ordered'];
+      return [
+        'no',
+        it.basket ? (it.basket.mail ? 'Emailed, no order number yet' : 'In a basket, not paid for') : 'Not ordered',
+      ];
     };
     const lines = xs.map(it => {
         const [k, say] = got(it);

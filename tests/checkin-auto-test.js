@@ -37,6 +37,8 @@ const ok = (c, m) => {
     deviceScaleFactor: 2,
     serviceWorkers: 'block',
   });
+  // The sample emails are from December 2026 and a box stops being expected after 21 days, so this runs on December 14.
+  await ctx.clock.install({ time: new Date('2026-12-14T18:00:00Z') });
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
     if (u.hostname !== 'shop.test') return r.fulfill({ status: 204, body: '' });
