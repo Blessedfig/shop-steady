@@ -221,10 +221,15 @@
     // Wave 4 (zv284): "Nothing more before you leave" while the drawer, doors and clock out were still open. It counts the
     // closing steps left first.
     const stepsLeft = () => { const c = window.SSShifts && SSShifts.checkCount ? SSShifts.checkCount('close') : {done:0, total:0}; return Math.max(0, c.total - c.done); };
-    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'Lead jobs all marked; ' + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked ✓. Nothing more before you leave.')
+    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'All ' + rest + ' lead jobs marked ✓. ' + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked ✓. Nothing more before you leave.')
       : (n ? rest + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
     const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
     box.addEventListener('toggle', () => { othersOpen = box.open; });
+    // Anchor 3 (a10): marking the last job folded the rows, the page moved up, and the next tap hit "Lights off". The list
+    // keeps its height (with "All N marked ✓" on top) until the person taps somewhere else.
+    const hold = () => { if (box.style.minHeight) return; box.style.minHeight = box.offsetHeight + 'px'; box.style.overflowAnchor = 'none'; // no scroll jump either
+      const off = e => { if (box.contains(e.target)) return; document.removeEventListener('click', off, true); setTimeout(() => { box.style.minHeight = ''; box.style.overflowAnchor = ''; }, 0); };
+      document.addEventListener('click', off, true); };
     const draw = () => { head.textContent = sum(); box.replaceChildren(head,
       act ? h('p', {class:'small'}, 'You are closing and nobody above you is on the clock. For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
         : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
@@ -234,8 +239,8 @@
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
           act && o.t.how ? howBox(o.t) : null,
           // Wave 12 (a10): a safety check above this person's level: Left for the owner is the main button
-          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
-            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { hold(); markDone(o.t); draw(); }}, 'Done') : null,
+            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
 

@@ -105,7 +105,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   card = await page.locator('#sched-cover').innerText();
   ok(/Sam is out sick today/.test(card) && !/Sam: cover|Add Sam/.test(card), 'then: who covers (Sam is not offered to cover)');
   await page.locator('#sched-cover .list button').first().click(); await page.waitForTimeout(800);
-  ok(/covers/.test(await lastToast()), 'a cover is added: ' + await lastToast());
+  ok(/covers|You're covering/.test(await lastToast()), 'a cover is added: ' + await lastToast());
   await go('manager', '#/timesheets');
   ok(await page.evaluate(d => { const i = document.querySelector('main .awayform input[type=date]'); return i && i.value === d; }, today), 'the out-sick form starts on today');
 

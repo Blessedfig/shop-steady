@@ -2,7 +2,7 @@
 //  15. refund card on Need a decision?: picks stay through a redraw, a short answer line shows by the questions once all
 //      four are answered, and the rule doesn't say "Use Need a decision?" there. Ask: "how do I do a return" links
 //      Guide me first and the rule second; no "..".
-//  16. closing lead jobs: "Lead jobs all marked; N closing steps left" until the list is done, rows keep their place,
+//  16. closing lead jobs: "All N lead jobs marked ✓. N closing steps left" until the list is done, rows keep their place,
 //      yearly / book-a-pro jobs stay off the closing list unless due tonight, each button names its job.
 //  21. cash drawer: coin boxes say "(how many)" and each row shows "= $x.xx"; Clock out's "Count out now" opens the
 //      count-out and, once saved, a big "Clock out now" clocks out; "Pass on today's numbers" is explained.
@@ -113,12 +113,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await box.locator('li b').allInnerTexts())[0] === first, 'a row marked Done stays where it was');
   for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   let sm = await box.locator('summary').innerText();
-  ok(/^Lead jobs all marked; 3 closing steps left\.$/.test(sm), 'closing steps still open: ' + sm);
+  ok(/^All \d+ lead jobs marked ✓\. 3 closing steps left\.$/.test(sm), 'closing steps still open: ' + sm);
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   ok((await page.locator('main .up-notyours li b').allInnerTexts())[0] === first, 'after a redraw the order holds');
   await page.locator('main .cl-steps .checkrow', { hasText: 'Lights off' }).locator('input[type=checkbox]').click(); await page.waitForTimeout(300);
   sm = await page.locator('main .up-notyours summary').innerText();
-  ok(/^Lead jobs all marked; 2 closing steps left\.$/.test(sm), 'a tick updates the count: ' + sm);
+  ok(/^All \d+ lead jobs marked ✓\. 2 closing steps left\.$/.test(sm), 'a tick updates the count: ' + sm);
   await page.evaluate(() => { const S = SSApp.state(), k = S.site + ':' + SSApp.isoDay(new Date()); S.shifts.checks[k] = { close0: { by: 'x', at: new Date().toISOString() }, close1: { by: 'x', at: new Date().toISOString() }, close2: { by: 'x', at: new Date().toISOString() } }; SSApp.save(true); });
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   sm = await page.locator('main .up-notyours summary').innerText();
