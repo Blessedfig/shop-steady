@@ -8,6 +8,17 @@
 const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
+// The saved emails are from early December 2026 and the app drops boxes after 21 days, so the clock stays on Dec 10.
+const RealDate = Date,
+  SHIFT = new RealDate('2026-12-10T18:00:00Z') - RealDate.now();
+global.Date = class extends RealDate {
+  constructor(...a) {
+    a.length ? super(...a) : super(RealDate.now() + SHIFT);
+  }
+  static now() {
+    return RealDate.now() + SHIFT;
+  }
+};
 const ROOT = path.join(__dirname, '..'),
   FX = path.join(__dirname, 'fixtures', 'allin');
 let fails = 0;

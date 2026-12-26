@@ -50,6 +50,8 @@ const ok = (c, m) => {
       contentType: types[path.extname(f)] || 'application/octet-stream',
     });
   });
+  // The saved emails are from early December 2026 and the app drops boxes after 21 days, so the clock stays on Dec 10.
+  await ctx.clock.setFixedTime(new Date('2026-12-10T18:00:00Z'));
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));

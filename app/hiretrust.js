@@ -33,12 +33,15 @@
   // Wave 2 (zv264): in-home steps and house-cleaning costs only for service store types; shops get shop words.
   const svc = () => ((A.btype && A.btype()) || {}).base === 'services';
   const inHome = () => svc() && !!T().home;
-  const qsFor = () =>
-    D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
-      svc() || !/clean a kitchen/.test(q[1])
-        ? q
-        : ['work', "Walk me through how you'd open the store from start to finish.", q[2]],
-    );
+  // fit: the job picked on Who fits which job (rightfit.js). It adds its own questions at the end.
+  const qsFor = fit =>
+    D.QUESTIONS.filter(q => q[0] !== 'home' || inHome())
+      .map(q =>
+        svc() || !/clean a kitchen/.test(q[1])
+          ? q
+          : ['work', "Walk me through how you'd open the store from start to finish.", q[2]],
+      )
+      .concat(A.rightFit ? A.rightFit.questions(fit || T().fit) : []);
   const expert = () => !!(A.helpLevel && A.helpLevel() === 'expert');
   const shown = () => {
     const t = T();
@@ -794,6 +797,15 @@
           (left.length ? '. Next: ' + left[0].t + '.' : ". You're ready to hire well."),
       ),
     );
+    if (A.rightFit)
+      v.append(
+        h(
+          'a',
+          { class: 'card soft', href: '#/rightfit', style: 'text-decoration:none;color:inherit' },
+          h('b', null, '🧩 Who fits which job'),
+          h('span', null, 'Pick the job first. See who does well in it, what to ask, and what should count most.'),
+        ),
+      );
     list.forEach(s => v.append(stepCard(s, left[0] === s)));
     v.append(candidates());
   }
@@ -878,6 +890,7 @@
           check: {},
           weigh: {},
           trial: [],
+          fit: A.rightFit ? A.rightFit.start() : {},
         };
       t.cands.unshift(c);
       A.save();
@@ -929,7 +942,7 @@
       );
 
     // interview
-    const qs = qsFor();
+    const qs = qsFor(c.fit && c.fit.job ? c.fit : {});
     v.append(
       h(
         'div',
@@ -1152,6 +1165,8 @@
       );
     }
 
+    if (A.rightFit) v.append(A.rightFit.card(c));
+
     // decision
     v.append(
       h(
@@ -1221,6 +1236,8 @@
     );
   }
 
+  // For rightfit.js: the private hiring notes, who may see them, and a candidate's interview average.
+  A.hireTrust = { notes: T, isMgr, interviewAvg: avg };
   A.hireTrustNext = () => {
     try {
       if (!isMgr()) return null;
@@ -1237,6 +1254,7 @@
     tiers: ['manager', 'owner'],
     views: {
       hire: { t: 'Hire someone you can trust', ic: '🤝', render: main, min: 'manager' },
+      rightfit: { t: 'Who fits which job', ic: '🧩', render: v => A.rightFit.page(v), min: 'manager' },
       hirecand: { t: 'Candidate', ic: '🤝', render: cand, min: 'manager', hidden: true },
     },
   });

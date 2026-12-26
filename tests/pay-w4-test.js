@@ -40,6 +40,8 @@ const ok = (c, m) => {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
+  // On a Friday or Saturday payday has passed and the running period shows instead of the empty one: start the clock on a Thursday.
+  await ctx.clock.install({ time: new Date('2026-12-24T21:00:00') });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));

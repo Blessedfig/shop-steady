@@ -252,6 +252,8 @@
     teach:['Say it once and the app teaches it for you, every time, to every new person.', 'handoffs'],
     capture:['One question at a time, so teaching your store fits in a spare minute.', 'handoffs'],
     dump:['Your day as a list is the fastest start: the app turns each line into a lesson.', 'handoffs'],
+    knowme:['Knowing what you are good at tells you what to keep, what to hand off and who to hire.', 'training'],
+    rightfit:['The right person in the right job stays longer and needs less from you.', 'training'],
     hire:['Hire for reliability and kindness; you can teach the register.', 'training'],
     storeway:['Answer three questions once and every screen talks the way your store does, not the way a stranger would.', 'voice'],
     cwant:['One door for every customer ask, so nothing a customer wants gets lost between buttons.', 'voice'],

@@ -46,6 +46,10 @@ mobile/ios/
 !app/fix.js
 !app/handoff.js
 !app/hiretrust.js
+!app/rightfit-data.js
+!app/rightfit.js
+!app/knowme-data.js
+!app/knowme.js
 !app/hr.js
 !app/inbox.js
 !app/heard-data.js
@@ -137,6 +141,8 @@ mobile/ios/
 !tests/fixrules-test.js
 !tests/guides-test.js
 !tests/hire-test.js
+!tests/rightfit-test.js
+!tests/knowme-test.js
 !tests/keepstock-test.js
 !tests/knowhow-test.js
 !tests/listorder-test.js
