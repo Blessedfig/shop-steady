@@ -497,7 +497,7 @@ declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); d date := (now()
         lim int; used int;
 begin
   if not public.is_desk_member() then raise exception 'not-member'; end if;
-  lim := case p_kind when 'note-polish' then 60 when 'doc-import' then 40 when 'order-listen' then 100 when 'shelf' then 250 else 20 end; -- shelf: one photo per shelf, a whole store is a few hundred
+  lim := case p_kind when 'note-polish' then 60 when 'doc-import' then 40 when 'order-listen' then 100 when 'hear' then 1500 when 'shelf' then 250 else 20 end; -- shelf: one photo per shelf, a whole store is a few hundred. hear: one per pause in the talk
   if public.my_role() = 'owner' then lim := lim * 2; end if;
   -- counted first and only while under the limit, so calls sent at the same moment can't slip past it
   insert into public.ai_usage as u (email, day, kind, n) values (me, d, left(p_kind, 30), 1)

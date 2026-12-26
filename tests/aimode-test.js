@@ -16,7 +16,7 @@ const errs = [],
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 // 1. In code: every app file that calls an AI Edge Function checks A.ai, and every AI Edge Function asks ai_help_mode.
-const AI_FNS = ['ask', 'doc-import', 'note-polish', 'meeting-notes', 'records-import', 'book-ai', 'hear-out', 'order-listen'];
+const AI_FNS = ['ask', 'doc-import', 'note-polish', 'meeting-notes', 'records-import', 'book-ai', 'hear-out', 'order-listen', 'hear'];
 for (const f of fs.readdirSync(path.join(ROOT, 'app')).filter(f => f.endsWith('.js'))) {
   const s = read('app/' + f);
   const calls = AI_FNS.filter(fn => s.includes("invoke('" + fn + "'"));
@@ -28,7 +28,7 @@ for (const d of fs.readdirSync(path.join(ROOT, 'supabase/functions'))) {
   const p = 'supabase/functions/' + d + '/index.ts';
   if (!fs.existsSync(path.join(ROOT, p))) continue;
   const s = read(p);
-  if (!/anthropic-ai\/sdk/.test(s) && d !== 'store-mcp') continue;
+  if (!/anthropic-ai\/sdk|api\.openai\.com/.test(s) && d !== 'store-mcp') continue;
   if (s.includes('ai_help_mode')) ok(d + ' Edge Function asks ai_help_mode');
   else bad(d + ' calls an AI model without asking ai_help_mode');
 }

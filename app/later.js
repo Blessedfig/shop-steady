@@ -160,6 +160,7 @@
     'sellers.js',
     'findit.js',
     'listen.js',
+    'hearing.js',
     'fastscreen.js',
     'usedin.js',
     'oneoff.js',

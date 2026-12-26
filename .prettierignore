@@ -58,6 +58,8 @@ mobile/ios/
 !app/fastscreen.js
 !app/sellers.js
 !app/findit.js
+!app/hearing.js
+!app/hear-worklet.js
 !app/listen.js
 !app/listorder.js
 !app/mailwatch.js

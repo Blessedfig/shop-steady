@@ -5,6 +5,7 @@
 //   app/fastorder.js     prices it from the store's own data: the same rules as the Customer order button in Shopify
 //   "Send to the register"  puts it in the Customer order button on the store's iPad, ready for the cart (Dec 26 2026)
 //   app/findit.js        the rest of a series, and "the other one with the blue cover"
+//   app/hearing.js       better ears than the device's own, when the store has them switched on
 //   app/customer-order.js  takes it from the customer's yes until it is in their hands
 // Rules only: works with no AI. When the store has AI built in, supabase/functions/order-listen reads the same talk again
 // after Stop and fills gaps. The rules' answer is on the screen first either way.
@@ -18,7 +19,8 @@
     LO = window.SSListOrder,
     L = window.SSListen,
     SE = window.SSSellers,
-    FI = window.SSFindIt;
+    FI = window.SSFindIt,
+    H = window.SSHearing;
   if (!A || !FO || !WB || !L || !SE || !FI) return;
   const { h, head, toast, money, isoDay, uid } = A;
   const S = () => A.state(),
@@ -55,7 +57,8 @@
     ans = null,
     seq = 0,
     timer = null,
-    mic = null;
+    mic = null,
+    talkNo = 0; // which listening the words belong to: late ones from before Start over are dropped
 
   const getBook = async url => {
     try {
@@ -167,11 +170,65 @@
   // ---------- listening ----------
   // The browser stops by itself after a pause, so it is started again until Stop, a long silence, or leaving the screen.
   // One line per pause: that is where one person stops talking and the other starts.
-  function listenTo(onWords, onState) {
+  const DEAF = 'I can’t hear anything yet. If you’re talking, tap Stop and use the 🎤 on the keyboard.';
+  // When the store has better hearing switched on (supabase/functions/hear). Asked once, before the first tap, so the tap
+  // itself never waits. Anything but a clear yes means the device's own listening.
+  let ears = null;
+  const checkEars = () => {
+    if (ears != null || !H || !H.can() || offline() || !A.ai || !A.ai.ready()) return;
+    ears = false;
+    const body = new FormData();
+    body.append('ping', '1');
+    body.append('site', S().site);
+    A.sb.functions.invoke('hear', { body }).then(
+      x => {
+        ears = !!(x && !x.error && x.data && x.data.ok);
+        if (ears) document.dispatchEvent(new Event('ss-ears'));
+      },
+      () => {},
+    );
+  };
+  const sendSound = async bytes => {
+    const body = new FormData();
+    body.append('sound', new File([bytes], 'talk.wav', { type: 'audio/wav' }));
+    body.append('site', S().site);
+    body.append('terms', H.terms((S().inv || {})[S().site]).join('\n'));
+    const { data, error } = await A.sb.functions.invoke('hear', { body });
+    if (error || !data || typeof data.text !== 'string') throw new Error('hear');
+    return data.text;
+  };
+  const earsReady = () => !!ears && !offline() && A.ai.ready();
+  // The better listening, stopped by the same things: Stop, a long silence, leaving the screen, the app put away.
+  function listenWell(onWords, onState) {
+    const began = Date.now(),
+      m = H.listen(
+        onWords,
+        (why, fallback) => {
+          clearInterval(clock);
+          document.removeEventListener('visibilitychange', hide);
+          window.removeEventListener('hashchange', left);
+          if (fallback) ears = false;
+          onState(why, fallback);
+        },
+        sendSound,
+      ),
+      hide = () => document.hidden && m.stop('Stopped, because the app went to the background.'),
+      left = () => m.stop(''),
+      clock = setInterval(() => {
+        if (Date.now() - m.heardAt() > QUIET) m.stop('Stopped, because it went quiet.');
+        else if (Date.now() - began > LONGEST) m.stop('Stopped after 20 minutes.');
+      }, 5000);
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('hashchange', left);
+    return { stop: () => m.stop('') };
+  }
+  function listenTo(onWords, onState, onDeaf) {
     const kept = [],
       began = Date.now();
     let on = true,
       heard = Date.now(),
+      any = false,
+      nudged = false,
       quick = 0,
       rec = null;
     const stop = why => {
@@ -188,6 +245,15 @@
     const hide = () => document.hidden && stop('Stopped, because the app went to the background.');
     const left = () => stop('');
     const clock = setInterval(() => {
+      // iPadOS 27 can start listening and hear nothing, with no error: start it over once, then say so
+      if (!any && Date.now() - began > 9000) {
+        if (!nudged) {
+          nudged = true;
+          try {
+            rec.stop();
+          } catch (e) {}
+        } else if (Date.now() - began > 19000) onDeaf();
+      }
       if (Date.now() - heard > QUIET) stop('Stopped, because it went quiet.');
       else if (Date.now() - began > LONGEST) stop('Stopped after 20 minutes.');
     }, 5000);
@@ -202,6 +268,7 @@
       rec.interimResults = true;
       rec.onresult = e => {
         heard = Date.now();
+        any = true;
         const live = [];
         Array.from(e.results).forEach((x, i) => {
           const t = x[0].transcript.trim();
@@ -261,6 +328,7 @@
   function view(v) {
     if (mic) mic.stop();
     mic = null;
+    talkNo++;
     v.append(
       head(
         'Customers · ' + A.site().name,
@@ -328,33 +396,59 @@
       d.spoken = false;
       soon();
     });
-    const button = Rec
-      ? h(
-          'button',
-          {
-            class: 'btn fastmic',
-            type: 'button',
-            'aria-pressed': 'false',
-            onclick: () => (mic ? mic.stop() : start()),
-          },
-          '🎤 Listen for an order',
-        )
-      : null;
+    checkEars();
+    const button =
+      Rec || (H && H.can())
+        ? h(
+            'button',
+            {
+              class: 'btn fastmic',
+              type: 'button',
+              'aria-pressed': 'false',
+              onclick: () => {
+                if (mic) {
+                  status.textContent = '';
+                  return mic.stop();
+                }
+                if (Rec || earsReady()) return start();
+                toast('To talk, tap the 🎤 on your keyboard.');
+              },
+            },
+            '🎤 Listen for an order',
+          )
+        : null;
+    // whose ears these are, said before the first tap
+    const earsNote = h('p', { class: 'small muted' }),
+      earsSay = () =>
+        (earsNote.textContent =
+          'We save no sound, and the words are dropped when you save or start over. ' +
+          (earsReady()
+            ? 'The sound goes to OpenAI to be written down, and OpenAI says it isn’t kept.'
+            : 'Your browser may send the sound to its maker (Google or Apple) to turn it into words.'));
+    earsSay();
+    document.addEventListener('ss-ears', earsSay, { once: true });
     const start = () => {
       const before = d.text.trim();
       button.textContent = '■ Stop listening';
       button.setAttribute('aria-pressed', 'true');
-      status.textContent = 'Listening. Talk like you always do.';
-      mic = listenTo(
+      const well = earsReady(),
+        no = ++talkNo;
+      status.textContent = well
+        ? 'Listening. The words come in after each pause.'
+        : 'Listening. Talk like you always do.';
+      mic = (well ? listenWell : listenTo)(
         (said, now) => {
+          if (no !== talkNo) return;
           const t = [before, said].filter(Boolean).join('\n');
           live.textContent = now ? '… ' + now.slice(-90) : '';
+          if (status.textContent === DEAF) status.textContent = 'Listening. Talk like you always do.';
           if (t === d.text) return;
           d.text = ta.value = t;
           d.spoken = true;
           soon();
         },
-        why => {
+        (why, fallback) => {
+          if (no !== talkNo) return;
           mic = null;
           live.textContent = '';
           button.textContent = '🎤 Listen for an order';
@@ -362,9 +456,12 @@
           if (!button.isConnected) return;
           status.textContent = '';
           if (why) toast(why);
+          earsSay();
+          if (fallback && Rec) return start();
           look();
           askAi(look);
         },
+        () => (status.textContent = DEAF),
       );
     };
     v.append(
@@ -404,11 +501,7 @@
           ),
         ),
         cam,
-        h(
-          'p',
-          { class: 'small muted' },
-          'We save no sound, and the words are dropped when you save or start over. Your browser may send the sound to its maker (Google or Apple) to turn it into words.',
-        ),
+        earsNote,
         status,
       ),
       out,
@@ -457,6 +550,7 @@
     v.append(box);
   }
   function clear() {
+    talkNo++;
     if (mic) mic.stop();
     seq++;
     d = blank();
@@ -831,6 +925,7 @@
         ),
       );
     const own = ownCopies();
+    const ownCost = isMgr() && own.every(x => x.cost) ? ', ' + money(own.reduce((a, x) => a + x.qty * x.cost, 0)) : '';
     if (own.length)
       say.append(
         h(
@@ -838,7 +933,7 @@
           null,
           h('b', null, 'For our shelf: '),
           own.map(x => x.qty + ' × ' + x.title + (x.ven ? ' from ' + x.ven : '')).join(', ') +
-            (isMgr() && own.every(x => x.cost) ? ', ' + money(own.reduce((a, x) => a + x.qty * x.cost, 0)) : '') +
+            ownCost +
             '. Not on their bill.',
         ),
         SE.mayBuy() ? h('div', { class: 'row' }, btn('No customer order, just these for us', justOurs)) : '',
