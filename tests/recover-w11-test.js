@@ -83,12 +83,12 @@ const RPC = {
   const zfile = path.join(TMP, 'a.zip'); await dl.saveAs(zfile);
   await p.waitForTimeout(900);
   let t = await main(), tt = await toasts();
-  ok(/not set up yet/.test(tt) && /Send this to your tech helper/.test(tt) && !/Try that part again/.test(tt), 'the message gives the real reason and who can fix it: ' + tt.slice(0, 160));
+  ok(/not set up yet/.test(tt) && /Send this to whoever set up your app/.test(tt) && !/Try that part again/.test(tt), 'the message gives the real reason and who can fix it: ' + tt.slice(0, 160));
   ok(/\d+ areas, [\d,]+ records/.test(tt), 'the message says how much of this device\'s copy is in the file');
   ok(/Missing: the store's records on the server: that part is not set up on the server yet\./.test(t), 'the card names the part and why, not just "records"');
   ok(!/\bMissing: records\b/.test(t), 'no bare "Missing: records"');
   ok(await p.locator('main button', { hasText: 'Try that part again' }).count() === 0, 'no "Try that part again" while the server part is missing');
-  ok(/Send this to your tech helper/.test(t) && !/takeout\.sql/.test(t), 'a folded tech-helper line; the file name stays folded');
+  ok(/For whoever set up your app/.test(t) && !/takeout\.sql/.test(t), 'a folded tech-helper line; the file name stays folded');
   ok(/Dec 2\d, \d+:\d\d [AP]M C[SD]T/.test(t), 'the try is shown in store time');
   const zn = names(zfile);
   ok(zn.includes('this-device.json') && zn.includes('this-device/exp.csv'), 'the zip keeps this device\'s copy, one CSV per area');
@@ -120,8 +120,8 @@ const RPC = {
   ok(opts.includes('Expenses (1 copy)') && opts.includes('Customer lists and reorders (2 copies)'), 'plain names and "1 copy"');
   await p.selectOption('main .undowipe select', 'exp'); await p.waitForTimeout(700);
   t = await p.locator('main .undowipe').innerText();
-  ok(!/See it|Put this back/.test(t) && /Send this to your tech helper/.test(t), 'without doc_peek: no See it / Put this back, a tech-helper line');
-  ok(!/safekeep\.sql/.test(t.replace(/For your tech helper[\s\S]*/, '')), 'no file names outside the tech-helper fold');
+  ok(!/See it|Put this back/.test(t) && /Send this to whoever set up your app/.test(t), 'without doc_peek: no See it / Put this back, a tech-helper line');
+  ok(!/safekeep\.sql/.test(t.replace(/For whoever set up your app[\s\S]*/, '')), 'no file names outside the tech-helper fold');
   await go('#/safety');
   const hist = p.locator('main li', { hasText: 'Earlier copies of every shared area' });
   ok(/\(not yet\)/.test(await hist.innerText()) && /one more setup step/.test(await hist.innerText()), 'the safety list says "not yet" for undo');

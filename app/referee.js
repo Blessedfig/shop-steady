@@ -204,6 +204,8 @@
     if (sr){ const [sid, area, rule, you, store, broken] = sr, r = mine.find(x => x.sid === sid);
       v.append(ruleForm(r || {draft:true, id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}, true)); return; }
     if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
+    // Anchor 3 (a01): writing your own rule comes first, not under 40 suggestions
+    if (mgr) v.append(h('details',{class:'card ownrule'}, h('summary',null,'Write your own rule'), ruleForm(null)));
     const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
     for (const a in byArea){ v.append(h('h2',{class:'sect'}, a)); byArea[a].forEach(r => v.append(ruleCard(r, mgr))); }
     v.append(stepsCard());
@@ -222,7 +224,6 @@
         h('p',{class:'small muted'},'Left out above because they may not fit your store. Keep any that do.')); suggest(more, far); box.append(more); }
       v.append(box);
     }
-    v.append(h('details',{class:'card'}, h('summary',null,'Write your own rule'), ruleForm(null)));
   }
 
   // ---------- explain a decision ----------

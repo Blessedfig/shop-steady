@@ -292,7 +292,7 @@
   const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
     'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
     'shop-steady-jot-first','shop-steady-learnthis-hide','shop-steady-setup-hidden','stube-store','stube-device','stube-quickstart-hidden','ss-stay-signed-in','ss-last-active',
-    'ss-fillin-folded','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login']);
+    'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login']);
   // Read from Shopify or a receipt and never shared as an area, but still the store's numbers.
   const LOCAL = ['sales','receiptReads','receiptsLocal','ownrec','booksLocal','aiDemo','okDemo','bizDemo','papersDemo','shopify'];
   const pending = () => { try { return JSON.parse(localStorage.getItem('shop-steady-photoq') || '[]') || []; } catch(e){ return []; } };
@@ -517,7 +517,7 @@
     +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
   function inviteTrouble(email, name, retry, onDone){
     const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
-      // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the tech helper fold.
+      // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the "For whoever set up your app" fold.
       h('h2',null,'The invite email didn\'t go out'),
       h('p',null,'Copy the invite link and send it yourself. ', h('span',{class:'small muted'}, email+' is added. Nothing is lost.')),
       h('div',{class:'row'},
@@ -525,7 +525,7 @@
         h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
           if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
-      h('details',{class:'small muted techfold'}, h('summary',null,'For your tech helper'),
+      h('details',{class:'small muted techfold'}, h('summary',null,'For whoever set up your app'),
         h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
     return card;
   }

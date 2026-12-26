@@ -1303,7 +1303,7 @@
               usd(RATES.suiBase) +
               ', minimum wage ' +
               money(RATES.minWage) +
-              '. Checked November 2026; they are in app/payroll.js (RATES) and change each January. Income tax withholding is not figured here: the payroll service uses the IRS and Wisconsin tables.',
+              '. Checked November 2026. These change each January. Income tax withholding is not figured here: the payroll service uses the IRS and Wisconsin tables.',
           ),
         ),
       );
@@ -1741,6 +1741,7 @@
           to: String(d.get('to')),
           date: String(d.get('d')),
           amt: r2(+d.get('a')),
+          at: new Date().toISOString(), // when it was typed, for Recent changes (anchor 3, a05)
         };
         p.est.push(r);
         A.save();

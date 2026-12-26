@@ -36,8 +36,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // Wave 9 (zv324 #3): the owner's count leaves out GitHub, Supabase and key steps; those sit in a tech helper fold.
     ok(/2 steps left for you/.test(t) && !/SUPABASE_ACCESS_TOKEN/.test(t), tag + ': nothing live yet = 2 owner steps, no developer words open');
     const fold = await page.locator('details.techfold').evaluate(e => { e.open = true; e.querySelectorAll('details').forEach(d => (d.open = true)); return e.innerText; });
-    ok(/For your tech helper/.test(fold) && /SUPABASE_ACCESS_TOKEN/.test(fold) && /SUPABASE_PROJECT_REF/.test(fold) && /rtgpxuiwcdfdpnepfnoy/.test(fold), tag + ': the tech helper fold names both GitHub secrets and the project id');
-    ok(/once your tech helper's first step is done/.test(await page.locator('details.gostep').nth(0).evaluate(e => { e.open = true; return e.innerText; })), tag + ': Connect Shopify waits on the tech helper');
+    ok(/For whoever set up your app/.test(fold) && /SUPABASE_ACCESS_TOKEN/.test(fold) && /SUPABASE_PROJECT_REF/.test(fold) && /rtgpxuiwcdfdpnepfnoy/.test(fold), tag + ': the tech helper fold names both GitHub secrets and the project id');
+    ok(/once the first step for whoever set up your app is done/.test(await page.locator('details.gostep').nth(0).evaluate(e => { e.open = true; return e.innerText; })), tag + ': Connect Shopify waits on the tech helper');
     await page.screenshot({ path: path.join(OUT, 'golive-new-' + tag + '.png'), fullPage: true });
     await view('owner', '#/home'); await page.waitForTimeout(400); t = await txt();
     ok(/Finish setup: 2 steps left/.test(t) && !/GitHub|Supabase/.test(t), tag + ': Today card counts only owner steps');

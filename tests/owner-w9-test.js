@@ -1,11 +1,11 @@
 // Wave 9 (Dec 24, bot reports zv324 bike shop, zv325 owner day, zv328 hardware store, zv330 fabric shop;
 // council r126 G):
-//   1. Finish setup: GitHub, Supabase and key steps sit in a "For your tech helper" fold; Today counts owner steps
+//   1. Finish setup: GitHub, Supabase and key steps sit in a "For whoever set up your app" fold; Today counts owner steps
 //      only (golive-test.js checks the counts with a fake database)
 //   2. a failed invite says "Copy the invite link and send it yourself" first; server words only in the fold
 //   3. backups: one owner line on Today with "Download a copy now"; pay screens keep a one-line link only
 //   4. Bills and accounts: another kind of store gets plain choices (card, loan, supplier, utility), not the home
-//      store's own banks; the Plaid notes sit under "For your tech helper"
+//      store's own banks; the Plaid notes sit under "For whoever set up your app"
 //   5. no bookstore text for a hardware store on Business details, the S-211 guide or the margin hint
 //   6. "March 2025" in Year started is kept, and the opening day box is right under it
 // Run: node tests/owner-w9-test.js [screenshot folder]
@@ -71,7 +71,7 @@ const ok = (c, m) => {
 
   // ---------- 1. Finish setup: the tech helper fold ----------
   const gsrc = fs.readFileSync(path.join(ROOT, 'app', 'golive.js'), 'utf8');
-  ok(/For your tech helper/.test(gsrc) && /filter\(x => !tech\(x\) && x\.done !== true\)/.test(gsrc), '1. Today counts only owner steps; the rest sit under "For your tech helper"');
+  ok(/For whoever set up your app/.test(gsrc) && /filter\(x => !tech\(x\) && x\.done !== true\)/.test(gsrc), '1. Today counts only owner steps; the rest sit under "For whoever set up your app"');
 
   // ---------- 2. invite trouble ----------
   await go('#/team');
@@ -83,7 +83,7 @@ const ok = (c, m) => {
     return { plain, fold: det.querySelector('summary').textContent, first: card.querySelector('.row button').textContent };
   });
   ok(/Copy the invite link and send it yourself/.test(inv.plain) && !/supabase|function|deployed/i.test(inv.plain), '2. invite trouble: one plain line, no server words outside the fold');
-  ok(inv.first === 'Copy the invite link' && inv.fold === 'For your tech helper', '2. Copy the invite link comes first; the rest is under "For your tech helper"');
+  ok(inv.first === 'Copy the invite link' && inv.fold === 'For whoever set up your app', '2. Copy the invite link comes first; the rest is under "For whoever set up your app"');
 
   // ---------- 3. backups ----------
   const as = ago =>
@@ -97,7 +97,7 @@ const ok = (c, m) => {
   await as(null);
   await go('#/home');
   await page.waitForTimeout(300);
-  ok((await page.locator('main .backupline').count()) === 1 && /Nightly backups aren't running yet/.test(await page.locator('main .backupline').innerText()), '3. Today: one owner line says backups aren\'t running yet');
+  ok((await page.locator('main .backupline').count()) === 1 && /Backups: not running yet/.test(await page.locator('main .backupline').innerText()), '3. Today: one owner line says backups aren\'t running yet');
   ok((await page.locator('main .backupline button:has-text("Download a copy now")').count()) === 1, '3. ...with "Download a copy now"');
   await shot('w9-today-backups');
   await go('#/timesheets');
@@ -129,7 +129,7 @@ const ok = (c, m) => {
   ok(!/U\.S\. Bank|CoVantage|City utility/.test(t), '4. a hardware store sees no other store\'s banks');
   ok(/\+ Credit card/.test(t) && /\+ Loan/.test(t) && /\+ Supplier on terms/.test(t) && /\+ Utility/.test(t), '4. ...but plain choices: card, loan, supplier, utility');
   ok(!/Plaid/.test(t), '4. Plaid notes are folded away');
-  ok((await page.locator('main details.techfold summary').innerText()).includes('For your tech helper'), '4. ...under "For your tech helper"');
+  ok((await page.locator('main details.techfold summary').innerText()).includes('For whoever set up your app'), '4. ...under "For whoever set up your app"');
   const n0 = await page.evaluate(() => SSApp.state().cashflow.main.accounts.length);
   await page.click('main button:has-text("+ Loan")');
   await page.fill('main form input[name=name]', 'Equipment loan');
