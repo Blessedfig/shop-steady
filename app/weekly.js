@@ -142,7 +142,8 @@
     if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. '+(A.words().isBook ? 'In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.' : 'Check it next to your own weeks before (the app has no checked payroll figure for your kind of store yet).'));
     // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
     if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
-    if (a.rent.amt) out.push('Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent logged for the month.');
+    // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
+    if (a.rent.amt) out.push(['Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent logged for the month. Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
     out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it is logged in. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }

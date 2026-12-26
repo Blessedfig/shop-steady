@@ -75,9 +75,10 @@ const ok = T.ok;
   const sa = await page.locator('.setaside').innerText();
   ok(/Texas due /.test(sa) || /due [A-Z][a-z]{2} 20/.test(sa), '5. Texas: a due date (the 20th)');
   ok(await page.locator('.setaside a[href="https://comptroller.texas.gov/taxes/sales/"]').count() === 1 && /checked Dec 25, 2026/.test(sa), '5. with its source and the check date');
-  await page.evaluate(() => SSApp.facts.set('business.state', 'OH'));
+  // Ohio's 23rd was added in wave 12 (owed-w12-test); Michigan stays unchecked
+  await page.evaluate(() => SSApp.facts.set('business.state', 'MI'));
   await go('#/money', 2800);
-  ok(/Due date: confirm with Ohio's tax department/.test(await page.locator('.setaside').innerText()), '5. Ohio (not checked): "confirm with your state"');
+  ok(/Due date: confirm with Michigan's tax department/.test(await page.locator('.setaside').innerText()), '5. Michigan (not checked): "confirm with your state"');
   await page.evaluate(() => SSApp.facts.set('business.state', 'TX'));
 
   // 3. no Wisconsin for Texas

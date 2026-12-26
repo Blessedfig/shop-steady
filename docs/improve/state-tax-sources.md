@@ -72,6 +72,7 @@ The day is the day of the month after the filing period (monthly, quarterly or y
 | TX | 20th | https://comptroller.texas.gov/taxes/sales/ | "For monthly filers, reports are due on the 20th of the month following the reporting month"; quarterly Apr 20, Jul 20, Oct 20, Jan 20; yearly Jan 20 |
 | TN | 20th | https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html | "20th day of the month following the end of the reporting period"; quarterly Jan 20, Apr 20, Jul 20, Oct 20; annually Jan 20 |
 | ME | 15th | https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates | "Returns are due no later than the 15th of the month" after the period |
+| OH | 23rd | https://codes.ohio.gov/oac/5703-9-13 (Ohio Administrative Code rule 5703-9-13, the Department of Taxation's rule; PDF dated May 5, 2022) | returns "must be filed on or before the twenty-third day of the month following the end of the reporting period"; quarterly and semiannual periods use the same day. Checked 2026-12-26 (tax.ohio.gov could not be reached from here; re-check there) |
 
 ## States with no state income tax (wave 10, `NO_INCOME` in `app/facts.js`)
 

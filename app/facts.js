@@ -246,11 +246,12 @@
   const DUE = {WI:{day:'last', url:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx'},
     TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/'},
     TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
-    ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'}};
+    ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
+    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026'}};
   const DUE_CHECKED = 'Dec 25, 2026';
   A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code];
     return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '',
-      due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? DUE_CHECKED : null}; };
+      due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null}; };
   // The store's sales tax due day from its saved state ('' when not verified for that state).
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
