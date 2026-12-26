@@ -3,7 +3,8 @@
 // Anything a region leaves out shows the plain ("neutral") version. Regional campaigns sell one region at a time.
 //
 // Pick a region: Settings saves localStorage 'ss_region'; ?region=neutral|midwest in the address overrides it
-// (handy for a before-and-after). Default: midwest (the first region, Antigo and rural Wisconsin).
+// (handy for a before-and-after). Default: midwest (the first region, Antigo and rural Wisconsin) for a Wisconsin store,
+// plain for any other.
 //
 // Rules for writing a region (checked by node tools/scene-lint.js --region):
 //   - Everything local must come from research or from Christian. Each region lists its sources in `src`.
@@ -123,11 +124,14 @@ window.SSRegion = (function(){
     }
   };
 
-  const pick = () => {
+  // Wave 12 (a04): with no region picked, the Antigo stories show only for a Wisconsin store (A.taxState, facts.js).
+  const chosen = () => {
     let r = null;
     try { r = new URLSearchParams(location.search).get('region') || (location.hash.match(/[?&]region=(\w+)/) || [])[1] || localStorage.getItem('ss_region'); } catch (e) {}
-    return REGIONS[r] ? r : 'midwest';
+    return REGIONS[r] ? r : null;
   };
+  const inWI = () => { try { const A = window.SSApp; return !!(A && A.taxState && A.taxState().wi); } catch (e) { return false; } };
+  const pick = () => chosen() || (inWI() ? 'midwest' : 'neutral');
   const base = {lessons:{}, learn:{}, scenes:{}};
   const copy = o => JSON.parse(JSON.stringify(o));
 
@@ -157,5 +161,7 @@ window.SSRegion = (function(){
   let cur = 'neutral';
   const api = {REGIONS, current:() => cur, set:id => { try { localStorage.setItem('ss_region', id); } catch (e) {} apply(id); }, apply};
   apply(pick());
+  // the store's state can arrive after this file (or change with the store picked)
+  document.addEventListener('ss-facts', () => { if (!chosen() && pick() !== cur) apply(pick()); });
   return api;
 })();

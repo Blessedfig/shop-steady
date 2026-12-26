@@ -897,7 +897,8 @@
   function defaultRate() {
     const R = window.Ripple;
     if (!R || !R.taxRate) return 0.29;
-    return Math.round(R.taxRate(Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null })).all * 100) / 100;
+    const st = Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null });
+    return Math.round(R.taxRate(R.forState ? R.forState(st) : st).all * 100) / 100;
   }
   async function compute(y, site) {
     site = site || siteSel();

@@ -99,7 +99,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Inventory at cost, Dec 31, 2025 \(you typed it\)\s+\$38,000/.test(pk) && /Inventory is from Dec 31, 2025, not Dec 24, 2026/.test(pk), 'balance sheet: the stock figure says its own date');
   ok(/Cash flow available, 10 months/.test(pk) && /Cash flow is for 10 months of sales, not a full year/.test(pk), 'coverage says 10 months, not a year');
   // ---------- 4. missed estimated tax ----------
-  ok(/Income tax possibly owed for 2025 \(no estimated payment recorded\)\s+\$[\d,]+/.test(pk) && /Tax possibly owed: about \$[\d,]+ income tax for 2025/.test(pk), 'package: tax possibly owed in the liabilities and debts');
+  ok(/Income tax possibly owed for 2025 \(no estimated payment recorded for [^)]+\)\s+\$[\d,]+/.test(pk) && /Tax possibly owed: about \$[\d,]+ income tax for 2025/.test(pk), 'package: tax possibly owed in the liabilities and debts');
   ok(/Tax: no estimated payment recorded for 2025/.test(await page.locator('.lr-missing').innerText().catch(() => '')), 'package: the missing list names it, with "I paid it"');
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
