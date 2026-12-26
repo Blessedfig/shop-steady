@@ -354,11 +354,13 @@
     }
     const where = curView(), VI = A.VIEWS[where] || {};
     const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
-    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',null,'Ask the app'), h('span',{class:'small muted'},'The app answers. To reach the owner, use I need the owner.')),
+    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle'},'Ask the app'), h('span',{class:'small muted'},'The app answers. To reach the owner, use I need the owner.')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input');
-    if (typeof q === 'string' && q) pn.say(q); else if (inp && matchMedia('(pointer:fine)').matches) inp.focus();
+    // Anchor 2 (a11): after Enter on Today's ask line the focus fell to the page, so a screen reader heard nothing.
+    // It moves into the sheet, and the sheet's status line reads the answer out.
+    if (typeof q === 'string' && q){ sheet.querySelector('.sheettitle').focus({preventScroll:true}); pn.say(q); } else if (inp && matchMedia('(pointer:fine)').matches) inp.focus();
   }
   function closeSheet(){ if (sheet) sheet.hidden = true; placeFab(); if (fab && !fab.hidden) fab.focus(); }
   function placeFab(){

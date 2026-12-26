@@ -21,6 +21,7 @@
       uncomfortable:'creepy harass number stalking flirt', ownerphone:'cell cellphone personal private mobile owner boss number call text home address', bathroom:'bathroom restroom toilet washroom lavatory loo potty pee',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
+      rudeme:'rude yell yelled yelling yells shout shouting scream screaming swear swore swearing cursing insult insulted names mean angry abuse abusive',
       favor:'charge charger charging phone battery outlet plug bag backpack purse coat jacket umbrella stroller keep leave behind counter favour', online:'facebook message messenger website online instagram dm in stock have it', theft:'steal stealing shoplift', lostchild:'lost kid missing child', registerdown:'frozen tablet down crashed', paidorder:'paid deposit took money order custom sale promised', orderin:'came in arrived delivered special order who is it for hold shelf pickup', pets:'dog dogs puppy pet pets cat animal animals service leash emotional support',
       spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
   // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
@@ -35,7 +36,9 @@
   // answers need their own key word before they can match at all.
   const FAV = /\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpacks?|purses?|coats?|jackets?|umbrellas?|strollers?|leave|left|behind|counter(?![- ]?offer)|hold on to|keep(?! the change)|watch (my|their|her|his))\b/i; // round 26 (zv137): bag, keep, counter (not "keep the change", "counter-offer")
   // "charge" alone, or "charge my phone", is the favor; "I did not charge them" is not (CI: starters11 + needowner23)
-  const NEED = {favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
+  // Anchor 2 (a12): "called me names" found "someone called in" (sick); "rude to me" found the coworker answer.
+  const NEED = {sick:/\b(sick|ill|flu|fever|covid|vomit\w*|throw(ing|s)? up|called in|call(s|ing)? in|call(ed|s|ing)? out|no[- ]show|didn'?t show|not coming|can'?t (come|make it))\b/i,
+    rude:{test:q => !/\b(me|my|i)\b/i.test(q) || (/\b(co-?workers?|staff|employees?|clerks?|cashiers?|workers?|teammates?|someone who works)\b/i.test(q) && /\b(rude|mean|attitude|complain\w*|disrespect\w*|snapp\w*)\b/i.test(q))}, favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
   function findSituations(q, min){
     const qs = qwords(q); if (!qs.length) return [];
     return R.SITUATIONS.filter(s => s[0] !== 'other' && !(NEED[s[0]] && !NEED[s[0]].test(q))).map(s => {
@@ -154,7 +157,7 @@
       ['paid','How did they pay?',[['cash','Cash'],['card','Card'],['gift','Gift card or store credit']]]];
     // How to actually do it on the register (round 5: "it says store credit but not how").
     // Wave 10 (zv338 #3): only the steps for the answer given, so a full refund doesn't read like store credit.
-    const how = v => h('p',{class:'small regsteps'}, h('b',null,'On the register: '), 'Orders → find the sale (name, date or receipt number) → Return → pick the item → '
+    const how = v => h('p',{class:'small regsteps'}, h('b',null,'On the register: '), 'once Check says yes, Orders → find the sale (name, date or receipt number) → Return → pick the item → '
       + (v === 'full' ? 'refund it '+(RET_TO[q.paid] || 'the way they paid')+'.' : 'refund it to store credit or a gift card. No sale to find? Sell them a gift card for the amount, and write why in the note below.'));
     // Wave 9 (zv326 #1): the answers are saved with the decision, in short words the owner can read
     const ANS = {here:{yes:'bought here', unsure:'not sure it was bought here', else:'bought somewhere else'}, cond:{new:'like new', used:'looks used'},
@@ -166,7 +169,7 @@
       pin.replaceChildren(h('b',{class:'retline'},'→ '+A.retLine({how, paid:q.paid, amt})+'.'),
         how === 'ask' ? ' The store rule doesn\'t decide this one. Don\'t give it yet.'
         : how === 'elsewhere' ? '' : over ? ' That\'s over your '+fmtLim('refund', st.lim)+' limit: ask the owner first.'
-        : (how === 'full' && !q.paid ? ' Tap How did they pay? to finish.' : '')+(st.lim && !amt ? ' Up to '+fmtLim('refund', st.lim)+'.' : '')+' The steps are just below.'); };
+        : (how === 'full' && !q.paid ? ' Tap How did they pay? to finish.' : '')+(st.lim ? (amt ? ' Inside your '+fmtLim('refund', st.lim)+' limit.' : ' Up to '+fmtLim('refund', st.lim)+'.') : '')+' The steps are just below.'); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
     const say = () => {
       st.paid = q.paid;
@@ -194,9 +197,10 @@
         full ? '' : h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.'));
     };
     // Wave 7 (zv312 #1): a closer logged a cash refund as a Paid out, so the sale stayed on the books. Register first.
+    // Anchor 2 (a08): a clerk did the register step first and had given back $48 over a $25 limit. The limit check comes first.
     const order = h('ol',{class:'small retorder'}, h('li',null,'Answer the questions below: they say refund or store credit.'),
-      h('li',null,'Do the return on the register first. That takes the sale off and puts the item back in stock.'),
-      h('li',null,'Then type the amount and tap Check and tell the owner. A cash refund is counted at the drawer count-out by itself: don\'t also log it as a Paid out.'));
+      h('li',null,'Type the total on the receipt and tap Check and tell the owner. Over your limit: stop, it goes to the owner first.'),
+      h('li',null,'Check says yes? Then do the return on the register. That takes the sale off and puts the item back in stock. A cash refund is counted at the drawer count-out by itself: don\'t also log it as a Paid out.'));
     const card = h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Store rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start), order,
       ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
         opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now();
@@ -222,7 +226,7 @@
     const escal = awayNow() ? 'Ask '+inCharge()+' (call or text). If they can\'t be reached, tell the customer: "I\'ll have '+owner()+' get back to you by '+(a.until ? A.fmtDate(a.until) : 'the next business day')+'." Take their name and number below.'
       : 'Ask '+ownerLc()+' or '+inCharge()+' before you say yes.';
     if (kind === 'limit'){
-      const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars',placeholder:key === 'discount' ? '%' : '$'});
+      const L = +lim[key] || 0, amt = h('input',{type:'number',min:'0',step:key === 'discount' ? '1' : '0.01',inputmode:'decimal','aria-label':key === 'discount' ? 'Discount in percent' : 'Amount in dollars','aria-describedby':key === 'refund' ? 'taxin' : null,placeholder:key === 'discount' ? '%' : '$'});
       const note = h('input',{maxlength:'200',placeholder:'What it was for, customer\'s name and number if they\'re waiting'});
       const out = h('div',{class:'awayres',tabindex:'-1'}), rh = {}; // wave 12 (a11): right under the button, so the answer shows where you tapped
       // Round 19 (zv108, zv110, council r24): the over-limit result was wiped by the next redraw a few seconds later, so
@@ -248,7 +252,7 @@
       // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks
       box.append(h('p',null, L && isMgr() && !isOwner() ? 'You\'re a manager: up to '+fmtLim(key, L)+' is yours to approve, yours or a clerk\'s. More than that, the owner decides.'
         : L ? 'Up to '+fmtLim(key, L)+' is yours to decide. The owner set this so you don\'t have to wait.' : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
-        h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt), h('label',{class:'f'},'Note', note)),
+        h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt, key === 'refund' ? h('span',{class:'small muted taxin',id:'taxin'},'Type the total on the receipt, tax included.') : ''), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:e => { let v = +amt.value || 0;
           // zv300 #5 empties the boxes after each log, so a second tap lands on an empty box: the case just written
           // down (same person, 10 minutes) is the one it repeats, and the round 34 guard below still catches it
@@ -290,7 +294,7 @@
       const go = (href, t) => h('a',{class:'btn ghost sm',href}, t), on2 = k => A.VIEWS[k] && A.viewOn(k);
       if (id === 'cod' && on2('till')) box.append(go('#/till','Open the cash drawer screen'));
       if (id === 'group') box.append(h('div',{class:'row'}, go('#/away/discount','Check my discount limit'), on2('cwant') ? go('#/cwant','Start a special order') : null));
-      if (id === 'rude' || id === 'online') box.append(h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner'));
+      if (id === 'rude' || id === 'rudeme' || id === 'online') box.append(h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner'));
       if (id === 'online') box.append(h('div',{class:'row'}, on2('titles') ? go('#/titles','Title search') : null, go('#/away/holds','The hold rule')));
       if (id === 'job'){ box.append(jobForm(log)); return box; }
       box.append(noteForm(log, 'Write down what happened (optional)'));
