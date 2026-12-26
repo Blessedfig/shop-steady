@@ -2,7 +2,7 @@
 // The plain-words helpers the Shopify POS buttons use (shopify-app/shared/api.js): talking to the backend, the quote
 // screen's choices and words, the deposit. The buttons themselves are checked by bundling them (tools in CI) and on a
 // real iPad (shopify app dev).
-import { call, optionLine, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords, deskAdd, deskMerge, deskWaiting, deskAnswered, deskDrop, deskNext, DESK_MAX_PENDING, coverUrl, customerChoices, lineView, cartPlan, fillCart, liveCounts, bookCount } from '../shopify-app/shared/api.js';
+import { call, optionLine, depositFor, day, money, NEXT, orderLine, tileLine, returnPlan, openSummary, stockRows, hereWords, deskAdd, deskMerge, deskWaiting, deskAnswered, deskDrop, deskNext, DESK_MAX_PENDING, coverUrl, customerChoices, lineView, cartPlan, fillCart, liveCounts, bookCount, isbn13 } from '../shopify-app/shared/api.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 ok(day('2026-12-24') === 'Thu Dec 24' && money(13.5) === '$13.50' && money(null) === '?', 'dates and money read plainly');
@@ -84,4 +84,21 @@ let ch = customerChoices(cq);
 ok(ch.length === 2 && ch[0].k === 'new' && ch[0].charge === 24.99 && ch[1].k === 'used' && ch[1].charge === 14, 'customer sees new and the priced used copy');
 ok(customerChoices(Object.assign({}, cq, { usedOk: false })).length === 1, 'used hidden when they want new only');
 ok(customerChoices(cq, 'u_abe')[1].id === 'u_abe' && customerChoices(cq, 'u_abe')[0].id === 'prh', 'picking used still offers new');
+// ---------- Dec 24 2026 button stress test ----------
+// Shopify can answer "could not confirm" although the item went in: nothing stays behind, so Try again can't double a deposit
+{ const items = [{ uuid: 'theirs' }]; let n = 0, flaky = true;
+  const c = { current: { get value() { return { lineItems: items }; } }, async addCustomSale(x) { items.push({ uuid: 'n' + (++n), t: x.title }); if (flaky) { flaky = false; throw new Error('could not confirm'); } return 'n' + n; }, async removeLineItem(id) { items.splice(items.findIndex(i => i.uuid === id), 1); } };
+  const plan2 = [{ title: 'Deposit', price: 6, qty: 1 }], a = await fillCart(c, plan2);
+  ok(!a.ok && a.left === 0 && items.length === 1 && items[0].uuid === 'theirs', 'cart: an unconfirmed item is found and taken back out; what was there stays');
+  ok((await fillCart(c, plan2)).ok && items.length === 2, 'cart: trying again puts in one deposit, not two'); }
+{ const paid = [{ gateway: 'shopify_payments', amount: 10 }], lines = [{ title: 'Dune', left: 1, price: 10 }];
+  ok(!returnPlan({ lines, paid }, '2026-12-24', 30, 'exchange').say.length && returnPlan({ lines, paid }, '2026-12-24', 30, 'all').say.length === 1, 'exchange: never says the money goes back to the card');
+  ok(!returnPlan({ lines, status: 'VOIDED' }, '2026-12-24', 30).can && !returnPlan({ lines, paid, createdAt: '2026-01-01T12:00:00Z' }, '2026-12-24', 0).warn.length, 'return: no payment = nothing to refund; 0 days = no limit');
+  ok(returnPlan({ lines, paid: [{ gateway: 'Cash App', amount: 5 }] }, '2026-12-24', 30).ways[0] === 'other', 'return: Cash App isn\'t cash from the drawer'); }
+ok(deskNext({ kind: 'return', answer: 'No store credit' }) === '' && /store credit/.test(deskNext({ kind: 'return', answer: 'Store credit is OK' })) && deskNext({ kind: 'ok', answer: 'no problem, do it' }) === '', 'desk: only the ready-made answers bring steps; a typed "No store credit" doesn\'t');
+ok(isbn13('0-441-01359-7') === '9780441013593' && isbn13('978-0-441-01359-3') === '9780441013593' && isbn13('dune') === 'dune', 'stock check: old and dashed ISBNs become the barcode');
+{ const ids = []; let n = 0; await call(async () => 't', { action: 'x' }, async (u, o) => { ids.push(JSON.parse(o.body).rid); if (!n++) throw new Error('lost'); return { ok: true, status: 200, json: async () => ({}) }; });
+  ok(ids.length === 2 && ids[0] && ids[0] === ids[1], 'a retry carries the same id, so the server can tell it\'s a repeat');
+  ok((await call(async () => 't', {}, async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) }), 60)).retry && (await call(() => new Promise(() => {}), {}, null, 60)).retry, 'an answer or a sign-in that never finishes still ends with words on the screen'); }
+
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -17,20 +17,20 @@ function Modal() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [want, setWant] = useState('');
-  useEffect(() => {
-    call(() => shopify.session.getSessionToken(), { action: 'order', id: shopify.order && shopify.order.id }).then(r => { if (r.error) setErr(r.error); else setD(r); });
-  }, []);
+  const load = () => { setErr(''); call(() => shopify.session.getSessionToken(), { action: 'order', id: shopify.order && shopify.order.id }).then(r => { if (r.error) setErr(r.error); else setD(r); }); };
+  useEffect(() => { load(); }, []);
   const p = d ? returnPlan(d.order, d.today, d.days, want || 'all') : null;
   return (
     <s-page heading={'Return guide' + (d ? ' · ' + d.order.name : '')}>
       <s-scroll-box>
         {err ? <s-banner tone="critical" heading={err} /> : null}
+        {err && !d ? <s-button variant="primary" onClick={load}>Try again</s-button> : null}
         {!d && !err ? <s-text>Looking up the order…</s-text> : null}
         {p && !want ? (
           <s-section heading="What are they doing?">
             <s-stack direction="block" gap="base">
               {p.warn.map(w => <s-banner tone={w.level === 'red' ? 'critical' : 'warning'} heading={w.t} />)}
-              <s-text>{'Still returnable: ' + (p.taps.length ? p.taps.map(t => t.title + ' x' + t.n).join(', ') + ' (' + money(p.total) + ')' : 'nothing')}</s-text>
+              <s-text>{'Still returnable: ' + (p.taps.length ? p.taps.map(t => t.title + ' x' + t.n).join(', ') + '. Shopify shows the exact amount, with tax and discounts, before you tap Refund.' : 'nothing')}</s-text>
               <s-text>{'Paid with ' + (p.ways.length ? p.ways.map(w => WAYS[w]).join(' and ') : 'unknown') + '.'}</s-text>
               <s-button variant="primary" disabled={!p.can} onClick={() => setWant('all')}>Returning everything</s-button>
               <s-button disabled={!p.can} onClick={() => setWant('some')}>Returning some items</s-button>

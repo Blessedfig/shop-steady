@@ -54,7 +54,7 @@
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
   const starters = () => ALL().filter(s => !s[7] || s[7].includes(btypeId())).filter(s => !(KH().skip[site()] || {})[s[0]]);
   const starter = id => ALL().find(s => s[0] === id);
-  const me = () => { const k = S().kioskWho; return k && Date.now() - k.at < 120000 ? k.n : A.me(); };
+  const me = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const now = () => new Date().toISOString();
 
   // ---------- places ----------
@@ -171,6 +171,7 @@
       rec.onend = rec.onerror = () => { rec = null; b.textContent = label; b.disabled = false; box.focus(); };
       try { rec.start(); } catch(e){ rec = null; b.textContent = label; b.disabled = false; } }}, label);
     return b; }
+  A.talkButton = mic; // the same button on other screens (heard.js)
   const bar = (done, total, label) => h('div',null, h('div',{class:'trbar','aria-label':label}, h('span',{style:'width:'+Math.round(done/Math.max(1, total)*100)+'%'})), h('p',{class:'small muted'}, label));
 
   // ---------- the lesson, as staff see it ----------
@@ -485,6 +486,19 @@
   const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && (a.by !== me() || a.test));
   const testChip = a => a.test ? h('span',{class:'chip amber'},'Test from View as '+A.tierName(a.test)) : null;
   A.askedOpen = () => (isMgr() ? openAsks() : []);
+  // Wave 5 (zv291 #1): once a person's time is fixed or added on Timesheets, their waiting time fix is answered, so
+  // "Waiting for the owner" goes away and the owner doesn't fix it twice. name: the person on the team list.
+  A.timeFixDone = (name, note) => { const nm = String(name || ''), bare = nm.replace(/ \(sample\)$/, '');
+    KH().asks.filter(a => a.site === site() && !a.done && /^TIME FIX:/.test(a.q || '') && a.by !== me() && (a.by === nm || a.by === bare))
+      .forEach(a => Object.assign(a, {reply:note, repliedBy:me(), repliedAt:now(), done:'reply'})); };
+  // A manager's own time fix: it waits for the owner or another manager (never their own OK). Said on their Asked of you.
+  const ownFixes = () => KH().asks.filter(a => a.site === site() && !a.done && !a.test && a.by === me() && /^TIME FIX:/.test(a.q || ''));
+  const ownFixLine = () => { if (S().tier === 'owner' || !ownFixes().length) return null;
+    // Wave 6 (zv302 #5): "It went to the owner and Max" when Max sent it. A login name and a team name can differ
+    // ("Max", "Max Ruiz"), so the first name is compared too.
+    const first = x => String(x || '').replace(/ \(sample\)$/, '').split(' ')[0].toLowerCase(), mine = p => p.n === me() || first(p.n) === first(me()) || (A.myPay && p.id && p.id === A.myPay.id);
+    const others = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'manager' && !mine(p)).map(p => p.n.replace(/ \(sample\)$/, ''));
+    return h('p',{class:'small ownfixline'}, h('span',{class:'chip amber'},'Your time fix'), ' It went to the owner'+(others.length ? ' and '+others.join(', ') : '')+'. A manager can\'t OK their own time fix, so it isn\'t in your list.'); };
   const urgentQ = a => /^TODAY: /.test(a.q);
   function askRow(a){
     const box = h('textarea',{rows:'2',maxlength:'600','aria-label':'Your reply to '+(a.by || 'them'),placeholder:'e.g. Yes, up to 20% off a bent cover. Write it on the receipt.'});
@@ -494,6 +508,7 @@
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
       h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
+      /^TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
           A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
@@ -501,21 +516,25 @@
       form);
   }
   function askedCard(all){
-    const l = openAsks(); if (!l.length && !all) return null;
+    const l = openAsks(), oks = [A.okRows, A.drawerOKRows].flatMap(f => (f ? f() : [])); if (!l.length && !oks.length && !all) return null;
     l.sort((x, y) => urgentQ(y) - urgentQ(x));
     const shown = all ? l : l.slice(0, 3);
     return h('section',{class:'card askedcard','aria-label':'Asked of you'},
-      h('h2',null, '✋ Asked of you ('+l.length+')'),
-      l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
-      h('ul',{class:'asklist'}, shown.map(askRow)),
+      h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
+      // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
+      oks.length ? [h('p',{class:'small'}, h('b',null,'A manager\'s own time or drawer, for you:'),' time counts in pay only after you OK it; a drawer entry stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
+      l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
+      h('ul',{class:'asklist'}, shown.map(askRow)), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
-  A.askedCard = () => (isMgr() ? askedCard(false) : null);
-  // Wave 2 (zv265): with nothing waiting the card is gone, and a manager could not find where staff questions land.
-  A.homeHooks.push(box => { if (!isMgr() || openAsks().length) return;
-    box.append(h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: nothing waiting'),
-      h('p',{class:'small muted'},'Staff questions and time fixes land at the top of Today, for the owner and managers, with a Reply box.'),
-      h('a',{class:'small',href:'#/asked'},'Open Asked of you ›'))); });
+  // Wave 2 (zv265): with nothing waiting the card was gone, and a manager could not find where staff questions land.
+  // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the
+  // same as "looking in the wrong place". It now always sits near the top of Today, with 0 too.
+  const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: 0 waiting'), ownFixLine(),
+    h('p',{class:'small muted'},'Staff questions and time fixes show here, for the owner and managers, with a Reply box. ', h('a',{href:'#/asked'},'Open Asked of you ›')));
+  const setupFirst = () => S().tier === 'owner' && A.quickStartLeft && A.quickStartLeft(); // a brand-new store: setup leads
+  const okWaiting = () => [A.okRows, A.drawerOKRows].some(f => f && f().length); // wave 6 roles: owner OKs
+  A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() ? null : emptyCard());
   function askedView(v){
     v.append(head('Today', 'Asked of you', 'Questions the team sent with I need the owner. Reply, or mark them done.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }

@@ -9,7 +9,7 @@
   const A = window.SSApp; if (!A) return;
   const {h} = A;
   const S = () => A.state();
-  const DB_VERSION = '2026-12-09'; // keep equal to supabase/setup-status.sql
+  const DB_VERSION = '2026-12-24'; // keep equal to supabase/setup-status.sql
   const GH = 'https://github.com/blessedfig/shop-steady';
   const cfg = window.DESK_CONFIG || {};
   const REF = (/https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg.supabaseUrl || '') || [])[1] || 'your-project-ref';
@@ -44,8 +44,12 @@
   const allSet = o => !!o && Object.keys(o).length > 0 && Object.values(o).every(Boolean);
   const ownerOnTeam = () => A.teamNow && A.teamNow().some(p => p.tier === 'owner' && !/\(sample\)/.test(p.n) && p.n !== 'Owner');
 
+  // In a store we set up (stores.js), updates, server keys and the AI are ours. Its owner only gets the last two steps.
+  const ours = () => !!(window.STUBE && window.STUBE.other);
+  const OUR_STEPS = ['auto', 'shopkeys', 'aikey'];
+  const steps = st => allSteps(st).filter(x => !(ours() && OUR_STEPS.includes(x.id)));
   // Each step: done (true), not yet (false) or waiting on step 1 (null).
-  function steps(st){
+  function allSteps(st){
     const dbOk = !!st.db && String(st.db.db_version || '') >= DB_VERSION, fnOk = !!st.fn && st.fn.ok;
     const auto = dbOk && fnOk, keys = (st.fn && st.fn.keys) || {}, sh = (st.db && st.db.shopify) || {};
     return [
@@ -102,7 +106,8 @@
   // ---------- the screen ----------
   function view(v){
     v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'},'Owner · '+A.site().name), h('h1',null,'Finish setup'),
-      h('p',{class:'muted'},'What\'s done is ticked. Only the clicks nobody else can make are left, in order.')));
+      h('p',{class:'muted'},'What\'s done is ticked. Only the clicks nobody else can make are left, in order.'),
+      h('p',{class:'small'}, h('a',{href:'#/easysetup'},'Set up rules, hours and limits in one tap'))));
     if (!realOwner()){ v.append(A.needLevel('owner','Finish setup')); return; }
     const box = h('div',null, h('div',{class:'card'}, h('p',{class:'muted'},'Checking…')));
     v.append(box);
@@ -112,6 +117,7 @@
       if (st.sample) box.append(h('p',{class:'small muted'},'Sample: in your store this screen checks the real database and keys.'));
       box.append(h('div',{class:'card'+(n ? '' : ' ok')},
         h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left' : 'All set. Updates go live by themselves.'),
+        ours() ? h('p',{class:'small'}, 'The database, updates and AI are already set up for you. You need no account for any of them.') : null,
         st.db && st.db.applied_at ? h('p',{class:'small muted'},'Database last updated '+A.fmtTime(st.db.applied_at)+'.') : null,
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; e.target.textContent = 'Checking…'; draw(await load(true)); }},'Check again'))));
       let open = false;
@@ -120,17 +126,17 @@
         const first = x.done === false && !open; if (first) open = true;
         const d = h('details',{class:'card gostep', open:first || null},
           h('summary',null, h('span',{'aria-hidden':'true'}, mark+' '), h('b',null,(i+1)+'. '+x.t),
-            h('span',{class:'sr'}, x.done === true ? ' (done)' : x.done === null ? ' (after step 1)' : ' (to do)')));
+            h('span',{class:'sr'}, x.done === true ? ' (done)' : x.done === null ? ' (can\'t check yet)' : ' (to do)')));
         if (x.done === true) d.append(h('p',{class:'small muted'},'Done.'));
-        else { if (x.done === null) d.append(h('p',{class:'small muted'},'This one can be checked once step 1 is done.')); d.append(x.body()); }
+        else { if (x.done === null) d.append(h('p',{class:'small muted'},ours() ? 'We can\'t check this one right now.' : 'This one can be checked once step 1 is done.')); d.append(x.body()); }
         box.append(d);
       });
       const extras = st.fn && st.fn.keys || {};
       box.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Optional, any time')),
         h('ul',{class:'small'},
           h('li',null, (st.db && st.db.two_step_required ? '✅ ' : '⬜ '), h('a',{href:'#/safety'},'Two-step sign-in'),' for everyone (recommended once the team is signed in).'),
-          h('li',null, (allSet(extras.email_orders) ? '✅ ' : '⬜ '), 'Email purchase orders to vendors: ', h('code',null,'RESEND_API_KEY'),' and ', h('code',null,'ORDER_FROM'),' in ', ext(A.SUPA.secrets(),'Supabase secrets','linkbtn'),'.'),
-          h('li',null, (allSet(extras.zoho_watch) || allSet(extras.gmail_watch) ? '✅ ' : '⬜ '), h('a',{href:'#/mailwatch'},'Email watch'),' for order and bill emails (Zoho or Gmail keys).'))));
+          ours() ? null : h('li',null, (allSet(extras.email_orders) ? '✅ ' : '⬜ '), 'Email purchase orders to vendors: ', h('code',null,'RESEND_API_KEY'),' and ', h('code',null,'ORDER_FROM'),' in ', ext(A.SUPA.secrets(),'Supabase secrets','linkbtn'),'.'),
+          h('li',null, (allSet(extras.zoho_watch) || allSet(extras.gmail_watch) ? '✅ ' : '⬜ '), h('a',{href:'#/mailwatch'},'Email watch'), ours() ? ': paste an order or bill email and the app reads it.' : ' for order and bill emails (Zoho or Gmail keys).'))));
     };
     load().then(draw, () => draw({db:null, fn:null}));
   }

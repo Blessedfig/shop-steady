@@ -134,7 +134,7 @@
     independence:['handoff','checklist'],
     testbuys:['trends','keepmin'],
     trial:['pivot'],
-    golive:['shopifyconnect','disaster'],
+    golive:['shopifyconnect','disaster'], easysetup:['shopifyconnect'],
     storeway:['greet','teamvoice'],
     glance:['allin','bills']
   });

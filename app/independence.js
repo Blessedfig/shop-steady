@@ -50,7 +50,7 @@
         [
           job('opening', 'Someone else can open'),
           job('closing', 'Someone else can close'),
-          job('drawer', 'Someone else counts the drawer'),
+          ...(A.drawerOn() ? [job('drawer', 'Someone else counts the drawer')] : []),
           {
             t: 'Opening and closing steps are written down',
             ok: hbFilled('openclose'),

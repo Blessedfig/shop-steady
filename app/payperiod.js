@@ -139,7 +139,7 @@
           off,
           last: lastOf(p),
           pay: Math.round(pay * 100) / 100,
-          fixed: mine.filter(pu => pu.edits && pu.edits.length).sort((a, b) => a.in.localeCompare(b.in)),
+          fixed: mine.filter(pu => pu.added || (pu.edits && pu.edits.length)).sort((a, b) => a.in.localeCompare(b.in)),
           open: mine.filter(pu => !pu.out),
           out,
         };

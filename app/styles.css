@@ -234,6 +234,13 @@ body.kiosk .top, body.kiosk nav.side{display:none}
 body.kiosk .shell{grid-template-columns:1fr}
 .kioskcard{max-width:420px}
 .kioskmain{min-width:9.5rem}
+.kioskcard:has(.whotiles){max-width:640px}
+.whotiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin-bottom:1rem}
+.whotile{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;min-height:72px;padding:.7rem .85rem;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font-size:1.1rem;text-align:left;cursor:pointer}
+.whotile[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.whotile.else{border-style:dashed}
+.whobar{font-size:1rem}
+.whobar .whoswitch{min-height:44px;min-width:44px;font-weight:700}
 .pinpad{display:grid;gap:1rem;justify-items:center}
 .pinout{font:800 1.6rem/1.2 var(--display);letter-spacing:.3em;min-height:2.2rem;color:var(--ink)}
 .pinkeys{display:grid;grid-template-columns:repeat(3,72px);gap:.75rem}
@@ -359,8 +366,10 @@ body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;
 /* offline banner */
 .netbar{position:sticky;top:0;z-index:30;background:var(--amber-soft);border-bottom:2px solid var(--amber);color:var(--ink);font-weight:600;padding:.65rem max(16px,env(safe-area-inset-left));text-align:center}
 /* checklist: one part at a time, progress, whole row to tap */
-.cl-progress{display:flex;align-items:center;gap:.75rem;margin:.2rem 0 .6rem}
-.cl-progress .bar{flex:1;height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.cl-progress{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .75rem;margin:.2rem 0 .6rem}
+.cl-progress b{white-space:nowrap}
+.cl-progress .btn{order:2;white-space:nowrap} /* zv292: on a phone it gets its own line instead of being squeezed */
+.cl-progress .bar{flex:1 1 8rem;height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
 .cl-progress .bar i{display:block;height:100%;background:var(--pine)}
 .cl-steps{display:grid;gap:.4rem;margin:.4rem 0 .8rem}
 .cl-steps .checkrow{padding:.55rem .75rem;border-radius:12px;background:var(--bg);align-items:center}
@@ -784,7 +793,8 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .qstypes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin:.5rem 0}
 .qstype{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.85rem 1rem;min-height:64px;border:2px solid #E4DCCD;border-radius:14px;background:#fff;font:inherit;font-weight:600;color:inherit;cursor:pointer}
 .qstype .ic{font-size:1.5rem}.qstype .small{font-weight:400}
-.qstype[aria-checked="true"]{border-color:#1B4332;background:#E3EFE7}
+.qstype[aria-checked="true"]{border-color:#1B4332;background:#E3EFE7;position:relative}
+.qstype[aria-checked="true"]::after{content:"✓";position:absolute;top:.35rem;right:.5rem;width:1.4rem;height:1.4rem;border-radius:50%;background:#1B4332;color:#fff;font-size:.85rem;line-height:1.4rem;text-align:center}
 .qstype:focus-visible{outline:3px solid #D9A43A;outline-offset:2px}
 .qsnext li{margin:.6rem 0}
 .qsstart{border:2px solid #D9A43A;background:#FFF9EC}
@@ -1044,6 +1054,8 @@ li.right{font-weight:600;color:var(--pine)}
 .rrtip{margin:0}
 /* a hidden grid stays hidden (Expenses' meal questions showed for every category: .grid's display beat [hidden]) */
 .grid[hidden]{display:none}
+/* wave 5 (zv289): label.f's display beat [hidden], so I need the owner always showed the start-time field */
+.startfix[hidden]{display:none}
 /* lesson gem (Dec 6): the point in one line, the steps, then "Tell me more" */
 .bas-gem .bas-gem-t{font-size:1.15rem;font-weight:600;color:var(--pine);margin:.2rem 0 .6rem}
 .bas-more>summary{list-style:none;cursor:pointer;margin:.25rem 0;display:inline-flex}
@@ -1382,6 +1394,110 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
   body.simple main,body.kiosk main{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px + 40px)}
 }
 
+/* Take a customer order (customer-order.js): title and price side by side */
+.orderline{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem;gap:.5rem;align-items:end}
+/* Where is it? (trace.js) */
+.trace > *{margin:0}
+.traceorder{display:grid;gap:.6rem}
+.tracenow{font-size:1.05rem}
+.tracesteps{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.15rem;color:var(--muted)}
+.tracesteps .done{color:inherit;font-weight:600}
+
+/* Set it up for me (easysetup.js) */
+.plainlist{list-style:none;margin:0;padding:0;display:grid;gap:.9rem}
+.easyrule{font-weight:500;align-items:flex-start;padding:.35rem 0}
+.easyrule input{margin-top:.15rem}
+
+/* Team voice: hearing people out (heard.js) */
+.heardsaid{margin:.4rem 0;padding:.6rem .9rem;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.heardrule,.heardweigh,.heardanswer{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.6rem .85rem}
+.heardweigh p,.heardweigh ul,.heardanswer p,.heardrule p{margin:.2rem 0}
+.heardtext{white-space:pre-wrap;overflow-wrap:anywhere}
+.item.heardserious{border-color:var(--red)}
+.item>.chip{justify-self:start}
+
+/* Meeting notes (meetings.js): while it listens, the card is outlined in red so nobody in the room can miss it. */
+.card.meet-on{border:3px solid var(--red)}
+.meet-state .chip{font-size:.95rem}
+.meet-words{white-space:pre-wrap;overflow-wrap:anywhere}
+/* master calendar (plancal.js) */
+.view.pcwide{max-width:1280px}
+.pc{display:grid;gap:1rem;min-width:0}
+.pctools{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:center}
+.pcbar{position:sticky;top:var(--pctop,6px);z-index:15;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:.6rem 1rem;box-shadow:var(--shadow)}
+.pcbar[hidden]{display:none}
+.pcbar.trying{border-color:var(--mustard)}
+.pcsum{display:flex;flex-wrap:wrap;gap:.1rem .6rem;align-items:baseline}
+.pctotal{font:800 1.45rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.pcif{font-weight:700;color:var(--brandy)}
+.pcboard{min-width:0;display:grid;gap:.8rem}
+.pcgrid{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.pcrow{display:grid;grid-template-columns:112px repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
+.pcrow:first-child{border-top:0}
+.pcname{padding:.5rem .6rem;display:grid;gap:.15rem;align-content:start;font-size:.88rem;overflow-wrap:anywhere}
+.pcname small,.pcchip small{color:var(--muted);font-size:.78rem}
+.pcname .chip{white-space:normal;font-size:.7rem;border-radius:8px}
+.pccell{border-left:1px solid var(--line);padding:.3rem;display:grid;gap:.3rem;align-content:start;min-width:0;font-size:.88rem}
+.pccell.now{background:var(--sky-soft)}
+.pccell.past{background:var(--bg)}
+.pccell.shut{background:repeating-linear-gradient(135deg,var(--bg) 0 8px,transparent 8px 16px)}
+.pccell.pcover{outline:3px solid var(--calm);outline-offset:-3px;background:var(--calm-soft)}
+.pccell.pcno{outline:3px dashed var(--red);outline-offset:-3px}
+.pchead .pccell{display:block;padding:.5rem .3rem;text-align:center}
+.pcfoot .pccell{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;padding:.5rem .1rem;font-size:.82rem}
+.pcchip{display:grid;gap:.05rem;width:100%;min-height:44px;align-content:center;text-align:left;font-size:.8rem;line-height:1.25;padding:.35rem .45rem;border-radius:10px;border:1px solid var(--sky-deep);background:var(--sky-soft);color:var(--ink);overflow-wrap:break-word;hyphens:auto}
+.pccell.now .pcshift:not(.mine){background:var(--surface)}
+button.pcchip{cursor:pointer}
+.pcshift.open{background:var(--surface);border:2px dashed var(--line-strong)}
+.pcshift.mine{background:var(--pine);border-color:var(--pine);color:#fff}
+.pcitem{display:flex;gap:.35rem;align-items:flex-start;align-content:start;background:var(--surface);border-color:var(--line);border-left:4px solid var(--line-strong)}
+.pcitem.box{border-left-color:var(--brandy)}
+.pcitem.customer{border-left-color:var(--calm)}
+.pcitem.event{border-left-color:var(--mustard)}
+.pcitem.bill{border-left-color:var(--red)}
+.pcitem{align-items:center}
+.pcitem .pct{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0}
+.pcitem .pct small{display:block}
+.pcchip.changed{border-color:var(--amber);box-shadow:0 0 0 2px var(--mustard)}
+.pcdrag{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pclifted{opacity:.35}
+.pcghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;box-shadow:0 14px 30px -10px rgba(20,50,35,.6);opacity:.95}
+.pcplus{min-height:36px;border:1px dashed transparent;background:none;border-radius:10px;color:var(--muted);cursor:pointer;font-weight:700}
+.pcplus:hover,.pcplus:focus-visible{border-color:var(--line-strong);background:var(--surface)}
+.pcday{border:1px solid var(--line);border-radius:16px;padding:.7rem;background:var(--surface);gap:.4rem}
+.pcdays{display:grid;gap:.6rem}
+.pcday h3{display:flex;gap:.5rem;align-items:center}
+.pcdaycost{margin-left:auto;font-size:.92rem;font-variant-numeric:tabular-nums}
+.pcday .pcchip{font-size:.95rem;min-height:48px}
+.pcday .pcplus{min-height:44px;border-color:var(--line)}
+.pcnone{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.pcnone .pcchip{width:auto}
+.pcmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.pcmonth .pccell{border-top:1px solid var(--line);min-height:96px}
+.pcmonth .other{opacity:.55}
+.pcdow{text-align:center;font-weight:700;font-size:.8rem;padding:.4rem 0}
+.pcnum{justify-self:start;min-width:44px;min-height:36px;border:0;background:none;font-weight:700;cursor:pointer;text-decoration:underline}
+.pcon{color:var(--muted)}
+.pcsheet{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(620px,calc(100vw - 24px));max-height:min(80vh,640px);overflow:auto;z-index:2100;box-shadow:0 20px 60px -10px rgba(20,50,35,.6);border:2px solid var(--pine)}
+.pcsheet h2:focus{outline:none}
+.pc input[type=range]{width:100%;min-height:44px;accent-color:var(--pine)}
+.pctable{border-collapse:collapse;width:100%;max-width:560px}
+.pctable th,.pctable td{padding:.4rem .3rem;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.pctable th[scope=row]{text-align:left;font-weight:600}
+.pctable th small{display:block;font-weight:400;color:var(--muted)}
+.pctable tfoot th,.pctable tfoot td{font-weight:800;border-bottom:0}
+.pccan{border:0;border-top:1px solid var(--line);padding:.5rem 0;margin:0;display:flex;flex-wrap:wrap;gap:0 1.2rem}
+.pccan legend{font-weight:700;float:left;width:100%}
+@media (max-width:1100px){.pcgrid .pcchip{padding:.3rem;font-size:.74rem}.pcrow{grid-template-columns:96px repeat(7,minmax(0,1fr))}}
+@media (max-width:760px){
+  .pcsheet .g3{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .pcmonth .pcitem .pct{display:none}
+  .pcmonth .pcitem{border-left-width:1px;justify-content:center;padding:.2rem;min-height:32px}
+  .pcmonth .pccell{min-height:76px;padding:.15rem}
+  .pcmonth .pcnum{min-width:0}
+  .pcsheet{bottom:8px}
+}
+
 /* Listen for an order (fastscreen.js): the words to say are read aloud across a counter */
 .fastout{display:grid;gap:1rem}
 .fastsay{font-size:1.2rem}
@@ -1390,3 +1506,25 @@ main{padding-bottom:max(7rem,calc(max(16px,env(safe-area-inset-bottom)) + 56px +
 .fastask{margin:0;padding-left:1.2rem;display:grid;gap:.35rem;font-size:1.05rem}
 .fastlive:empty{display:none}
 .fastout summary{cursor:pointer;min-height:44px}
+/* Council r123 #9 (zv292): the 🧠 Note and ? buttons sit in the top bar, not over the page. The store tablet has no
+   top bar, so there they stay in the corner. */
+.topdock{display:flex;align-items:center;gap:.4rem}
+.topdock:empty{display:none}
+.top .topdock .fab,.top .topdock .notefab{position:static;transform:none;opacity:1;pointer-events:auto;box-shadow:none;width:44px;height:44px!important;min-height:44px!important;padding:0!important;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-size:1.15rem}
+.top .topdock .fab[hidden]{display:none}
+.top .topdock .fab:hover,.top .topdock .notefab:hover{background:rgba(255,255,255,.12)}
+@media (max-width:640px){.brand .brand-store{white-space:normal;overflow:visible}}
+/* zv292 #3: Password, Sign-in safety and Sign out are real buttons with room between them; Sign out stands apart. */
+.top .who{gap:.5rem .6rem}
+.top .who .topbtn{display:inline-flex;align-items:center;min-height:44px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 .9rem/1 var(--body);text-decoration:none;cursor:pointer}
+.top .who .topbtn:hover{background:rgba(255,255,255,.12)}
+.top .who .signout{margin-left:1.5rem}
+@media (max-width:640px){
+  .top .who{flex-basis:100%;padding-bottom:.4rem}
+  .top .who #whoEmail{flex-basis:100%}
+  .top .who .signout{margin:1rem 0 0;flex-basis:100%;justify-content:center}
+}
+/* zv288 #4: This month / Last month on Money home; with no sales in, a plain line instead of "Short" */
+.thismonth .seg{margin-bottom:.4rem}
+.thismonth .nosales{margin:0;align-self:center;font-weight:600}
+.up-howsteps p{margin:.2rem 0}

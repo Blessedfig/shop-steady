@@ -164,7 +164,9 @@
                 'td',
                 { class: 'small muted' },
                 k === 'Cash'
-                  ? h('a', { href: '#/till' }, 'Should be in the drawer')
+                  ? A.viewOn('till')
+                    ? h('a', { href: '#/till' }, 'Should be in the drawer')
+                    : 'Cash you took in'
                   : k === 'Card'
                     ? 'Shopify pays this out to the bank'
                     : '',
@@ -485,6 +487,21 @@
         c.lastChild.remove();
         if (error) return c.remove();
         const t = totals(data || []);
+        // zv299 #4: no Shopify sales today but a day typed in on Today's sales: show that, like Money does
+        const typed =
+          !t.orders && A.daySales
+            ? A.daySales.typed(isoDay(new Date()), addDays(isoDay(new Date()), 1), A.state().site)
+            : [];
+        if (typed.length)
+          return c.append(
+            h(
+              'p',
+              null,
+              h('b', null, money(r2(typed.reduce((a, x) => a + x.net, 0)))),
+              " typed in on Today's sales. ",
+              h('a', { href: '#/sales' }, "Open Today's sales"),
+            ),
+          );
         c.append(
           h(
             'p',

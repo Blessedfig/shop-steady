@@ -20,7 +20,7 @@
   // Done when a whole opening (or closing) list was ticked on one day, not one step (round 3: counting the drawer in
   // ticked "Open the store" before the store was opened).
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
-    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).length : 0;
+    const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).filter(t => !SSShifts.stepOff(t)).length : 0;
     return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n)); };
   const lastExport = () => !!S().lastExport;
   const decided = () => (S().decisions || []).some(x => x.site === S().site);
@@ -243,7 +243,7 @@
     const on = k => A.VIEWS[k] && A.viewOn(k);
     const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
     return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),
-      h('ol',null, step(cash, 'Cash handling course', '#/cashtrain', 5), step(fd, 'Front desk basics', '#/course/frontdesk', 5),
+      h('ol',null, A.drawerOn() ? step(cash, 'Cash handling course', '#/cashtrain', 5) : null, step(fd, 'Front desk basics', '#/course/frontdesk', 5),
         h('li',null, 'Who to ask: '+(boss.length ? boss.join(' or ') : 'the owner')+'. ', on('needowner') ? h('a',{href:'#/needowner'},'I need the owner ›') : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { try { localStorage.setItem(FW(), new Date().toISOString()); } catch(e){} toast('Hidden. Training is under More on Home.'); A.route(); }},'Hide this'));
   }
@@ -370,14 +370,14 @@
   // The key is the team id when the login is linked, else a short fingerprint of the email (never the email itself:
   // this area is shared with every staff phone).
   const fp = t => { let x = 5381; for (const c of t) x = (x * 33 + c.charCodeAt(0)) >>> 0; return 'e' + x.toString(36); };
-  const whoKey = () => { const k = S().kioskWho, tapped = k && Date.now() - k.at < 120000 ? k : null;
+  const whoKey = () => { const tapped = A.whoNow();
     if (tapped) return tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase();
     if (!A.demo && A.myPay && A.myPay.id) return 'p' + A.myPay.id;
     if (!A.demo && A.myEmail) return fp(String(A.myEmail).trim().toLowerCase());
     return String(A.me() || '').trim().toLowerCase(); };
   const modes = () => { const s = S(); s.ramp = s.ramp || {}; return (s.ramp.modes = s.ramp.modes || {}); };
   const myMode = () => { const k = whoKey(), m = k && ((S().ramp || {}).modes || {})[k]; return m && m.m || null; };
-  const shared = () => !!(A.clockShared && A.clockShared()) || !!((S().kioskWho || {}).at && Date.now() - S().kioskWho.at < 120000);
+  const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
   const chosen = () => !!(myMode() || myPlan() || localMode());
   function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
@@ -397,8 +397,8 @@
     books:'The tax year in one place, tied to Shopify sales.', social:'Draft a post with a photo; the owner says OK; it goes out.',
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
-    quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Everything coming up, on Today and in one list.',
-    team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.', payperiod:'Check each person\'s hours, fixes and days off for the pay period, then download one file for payroll.',
+    quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Who works, what arrives and what is on, in one place. Managers drag shifts and see the full cost before saving.',
+    team:'Add each person, link their login so they clock in with one tap on their phone, and give them a PIN for the store tablet.', clock:'Tap Clock in when you start working. Your pay comes from these times.', timesheets:'Fix missed punches, then export for payroll.', myhours:'Only your own shifts, hours and pay. Something looks wrong? Ask for a time fix from the clock card.', payperiod:'Check each person\'s hours, fixes and days off for the pay period, then download one file for payroll.',
     logins:'Who can sign in, and at what level.', access:'Every account, key and code, who can get in, and where each one is kept. Never the password itself. Someone leaving? Make their checklist here.', setup:'The store\'s name, type and role names, and a download of all your data.',
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',

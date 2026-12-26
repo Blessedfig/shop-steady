@@ -110,7 +110,7 @@
     const note = offClock() ? WB.deskWorkNote(true, false).replace('You\'re', 'If you\'re paid by the hour, you\'re') : '';
     v.append(h('div',{class:'card soft small', style:'display:flex;flex-wrap:wrap;gap:12px'},
       h('span',null, board.open.length ? '📨 ' + board.open.length + ' from the counter' + (board.late ? ' (' + board.late + ' waiting over ' + WB.DESK_LATE_MIN + ' min)' : '') : '📨 Nothing from the counter'),
-      h('span',null, op ? 'Opening check ' + A.fmtDate(op.at.slice(0, 10)) + ': ' + ((b => b.length ? 'problem with ' + b.join(', ') : 'all OK')(['internet','printer','scanner','reader','drawer'].filter(k => op[k] === false).map(k => k === 'reader' ? 'card reader' : k === 'drawer' ? 'cash drawer' : k))) : 'No opening check yet today'),
+      h('span',null, op ? 'Opening check ' + A.fmtDate(op.at.slice(0, 10)) + ': ' + ((b => b.length ? 'problem with ' + b.join(', ') : (n => n ? n + ' of 5 not checked' : 'all OK')(['internet','printer','scanner','reader','drawer'].filter(k => op[k] == null).length))(['internet','printer','scanner','reader','drawer'].filter(k => op[k] === false).map(k => k === 'reader' ? 'card reader' : k === 'drawer' ? 'cash drawer' : k))) : 'No opening check yet today'),
       h('span',null, al.red ? '🚨 ' + al.red + ' alarm' + (al.red === 1 ? '' : 's') : '')));
     if (note) v.append(h('p',{class:'card soft small'}, '⏱️ ' + note));
     const cols = h('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start'});

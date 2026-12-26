@@ -1,6 +1,6 @@
 // Wave 4 (Dec 24, bot reports zv279 coffee shop owner, zv283 low-vision owner, zv284 closing shift lead; council r122 #1, #2):
 //   1. Store mode: Today (and the area pages) show no owner money until a manager or owner PIN; Today is the PIN pad
-//   2. while unlocked a banner says who for, with "Lock now"; it locks again on Lock now, Done, a new PIN and 2 idle minutes
+//   2. while unlocked a banner says who for, with Switch (wave 6); it locks again on Switch, Done, a new PIN and 5 idle minutes
 //   3. after Clock in, Done stays where it was; the break button is on its own row and a quick tap only asks
 //   4. Team: a PIN in use says so in the box; a saved PIN shows "PIN set" at once
 //   5. Cash drawer: a late register figure never fills over a cash sales number the closer typed
@@ -54,10 +54,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await pad('3333'); await page.waitForTimeout(600);
   await go('owner', '#/home', 1500);
   t = await main();
-  ok(/#\/home/.test(page.url()) && /Unlocked for Jordan/.test(t) && await page.locator('main .storeopen button', { hasText: 'Lock now' }).count() === 1, 'a manager PIN opens Today, with "Unlocked for Jordan. Lock now"');
+  ok(/#\/home/.test(page.url()) && /Jordan/.test(await page.locator('main .storeopen').innerText()) && await page.locator('main .storeopen button', { hasText: 'Switch' }).count() === 1, 'a manager PIN opens Today, with "Jordan · Switch"');
   await shot('tablet-w4-unlocked');
-  await page.locator('main .storeopen button', { hasText: 'Lock now' }).click(); await page.waitForTimeout(800);
-  ok(/#\/kiosk/.test(page.url()) && await page.locator('main .pinkeys').count() === 1 && !(await page.evaluate(() => SSApp.state().kioskWho)), 'Lock now locks and goes back to the PIN pad');
+  await page.locator('main .storeopen button', { hasText: 'Switch' }).click(); await page.waitForTimeout(800);
+  ok(/#\/kiosk/.test(page.url()) && await page.locator('main .pinkeys').count() === 1 && !(await page.evaluate(() => SSApp.state().kioskWho)), 'Switch locks and goes back to the PIN pad');
   await pad('3333'); await page.waitForTimeout(600);
   await page.locator('main button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(400);
   await go('owner', '#/home', 1000);
@@ -69,11 +69,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'manager'); S.kioskWho = { n: p.n, id: p.id, at: Date.now() }; SSApp.save(true); });
   await go('owner', '#/money');
   ok(!/A manager opens this one/.test(await main()), 'manager tapped in: Money opens');
-  await page.evaluate(() => { SSApp.state().kioskWho.at = Date.now() - 121000; SSApp.save(true); });
+  await page.evaluate(() => { SSApp.state().kioskWho.at = Date.now() - 301000; SSApp.save(true); });
   await page.waitForTimeout(6000);
-  ok(/A manager opens this one/.test(await main()), 'after 2 minutes with no tap, the open screen locks by itself');
+  ok(/#\/kiosk/.test(page.url()) && !(await page.evaluate(() => SSApp.state().kioskWho)), 'after 5 minutes with no tap, it locks by itself and goes back to Who\'s working');
   // taps keep it open
-  await page.evaluate(() => { SSApp.state().kioskWho.at = Date.now() - 110000; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'manager'); S.kioskWho = { n: p.n, id: p.id, at: Date.now() - 290000 }; SSApp.save(true); });
   await page.mouse.click(200, 400); await page.waitForTimeout(200);
   ok(await page.evaluate(() => Date.now() - SSApp.state().kioskWho.at < 5000), 'a tap while unlocked counts as use and keeps it open');
   await page.evaluate(() => { SSApp.state().kioskWho = null; SSApp.save(true); });
@@ -93,7 +93,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const onBrk = await page.evaluate(() => { const S = SSApp.state(), p = (S.shifts.punches[S.site] || []).find(x => !x.out); return !!(p && (p.breaks || []).some(x => !x.e)); });
   ok(!onBrk && /just clocked in/.test(await page.locator('.toast').last().innerText()), 'a break tap in the first seconds after Clock in only asks');
   await shot('tablet-w4-clockin');
-  await page.locator('main button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
+  await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
 
   // ---------- 4. Team: a PIN in use, and the badge ----------
@@ -124,6 +124,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await pad('3333'); await page.waitForTimeout(300); await page.waitForTimeout(600);
   ok(await page.locator('main .pingate').count() === 0, 'with the PIN it opens');
   await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => /^Sam/.test(x.n)); (S.shifts.punches[S.site] = S.shifts.punches[S.site] || []).push({ id: 'w4p', pid: p.id, who: p.n, in: new Date(Date.now() - 3600e3).toISOString() }); SSApp.save(true); });
+  await page.locator('main .whoswitch').tap(); await page.waitForTimeout(500); // wave 6: Switch, then Sam
   await go('staff', '#/clock', 900);
   await pad('2222'); await page.waitForTimeout(500);
   const out = page.locator('main button', { hasText: /^Clock out$/ });

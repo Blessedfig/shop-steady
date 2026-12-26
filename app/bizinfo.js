@@ -131,7 +131,7 @@
     let p,
       log = [];
     if (!live()) {
-      p = DEMO;
+      p = A.state().bizDemo || DEMO; // the demo keeps what was saved on this device (zv288)
     } else {
       const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' });
       if (r.error) {
@@ -327,6 +327,10 @@
           return toast(err.message);
         }
         saveName(out.dba, sid);
+        const keep = Object.assign({}, out);
+        if (!first) PER.forEach(k => (keep[k] = raw[k] ?? ''));
+        A.state().bizDemo = keep;
+        A.save();
         return done('Demo: saved' + (many ? ' for ' + here.name : ''));
       }
       saveName(out.dba, sid);
@@ -466,6 +470,28 @@
       ),
     );
   }
+
+  // The saved details for this store, for papers that print them (the lender package, zv288). Null when none are saved.
+  // The address, phone and year started are this store's own (Store facts) when they are kept there.
+  A.bizDetails = async () => {
+    let p;
+    if (!live()) p = A.state().bizDemo || null;
+    else {
+      const r = await A.sb.rpc('business_profile_get', { p_site: 'app', p_purpose: 'view' });
+      p = r.error ? null : r.data || null;
+    }
+    if (!p) return null;
+    const sid = A.state().site,
+      FX = A.facts && A.facts.ready() ? A.facts : null;
+    p = Object.assign({}, p);
+    if (sid !== A.D.SITES[0].id) PER.forEach(k => (p[k] = ''));
+    if (FX)
+      for (const k in SHARED) {
+        const x = FX.info(SHARED[k], sid);
+        if (!['missing', 'default'].includes(x.src)) p[k] = x.val;
+      }
+    return p;
+  };
 
   A.register({
     id: 'bizinfo',

@@ -25,8 +25,9 @@
     {name:'Amazon Business', covers:'Supplies and fill-in products', how:'Amazon Business account', terms:'Pay at order', lead:2}
   ];
 
-  function P(){ const s = S(); s.people = s.people || {vendors:{}, customers:{}, margin:{tiers:[[50,0.45],[200,0.35],[500,0.28],[1e9,0.22]], ship:0}};
-    s.people.vendors = s.people.vendors || {}; s.people.customers = s.people.customers || {}; // partial saved data (a synced copy without one of them)
+  function P(){ const s = S(); s.people = s.people || {};
+    s.people.vendors = s.people.vendors || {}; s.people.customers = s.people.customers || {};
+    if (!s.people.margin || !s.people.margin.tiers) s.people.margin = Object.assign({tiers:[[50,0.45],[200,0.35],[500,0.28],[1e9,0.22]], ship:0}, s.people.margin); // partial saved data (a synced copy without one of them)
     const site = S().site;
     if (!s.people.vendors[site]){ const list = (A.site().type === 'bookstore' ? BOOK_VENDORS : []).concat(GENERAL_VENDORS);
       s.people.vendors[site] = list.map(v => Object.assign({id:uid(), status:'Applying', contact:'', email:'', phone:'', min:'', notes:''}, v)); }
@@ -50,6 +51,9 @@
     return {m, price:+nice.toFixed(2), profit:+(nice - base).toFixed(2)};
   }
 
+  // The store's sales tax in percent, one answer for every screen. The home store's 5.5 is only the home store's:
+  // any other store has none until the owner types it (null), so nobody charges the wrong state's tax.
+  A.salesTax = () => { const t = P().margin.taxPct; return t != null ? +t : (window.STUBE && window.STUBE.other ? null : 5.5); };
   A.specialQuote = quote; A.peopleData = P; // used by quick notes (jot.js)
   A.custOrderItem = (c, o) => orderItem(c, o); // the customer memory card (custmem.js) shows the same order rows
 
@@ -110,6 +114,7 @@
   function customersView(v){
     v.append(head('Customers · '+A.site().name, 'Customers and special orders', 'Regulars, what they like, birthdays, and special orders priced with your margin rules.'));
     if (A.guide) v.append(A.guide('orderin', 'How ordering a book in works'));
+    if (A.VIEWS.neworder && A.viewOn('neworder')) v.append(h('p',null, h('a',{class:'btn',href:'#/neworder'},'+ Take a customer order'), ' ', h('a',{class:'btn ghost',href:'#/trace'},'Every order and its next step')));
     if (A.VIEWS.listorder && A.viewOn('listorder')) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/listorder'},'🎁 A whole list? Order a customer\'s list')));
     const list = customers();
     // a scan (scanner anywhere on this screen, or the camera) fills in the item; cost comes from the last delivery if there was one
@@ -182,7 +187,7 @@
   // Bookseller practice (Nov 2026 research): take full prepayment when the vendor won't take the item back,
   // a deposit otherwise; tell the customer the day it arrives; log "left a message" apart from "spoke to them";
   // remind weekly; hold about 30 days, then a last reminder before it goes on the shelf.
-  const STEPS = ['To order','Ordered','Arrived','Customer told','Picked up','Back to stock'];
+  const STEPS = ['To order','Ordered','Arrived','Customer told','Picked up','Back to stock','Not coming'];
   const OPEN = ['To order','Ordered'], HOLD = ['Arrived','Customer told'];
   const HOLD_DAYS = 30;
   const statusOf = o => o.status === 'Arrived, customer told' ? 'Customer told' : o.status; // older records
@@ -258,11 +263,12 @@
     f.append(h('p',{class:'small muted'},'Example: a $20 cost at 45% margin is priced at $36.49. Margin is profit as a share of the price.'),
       h('h3',null,'Deposits on special orders'),
       h('label',{class:'f'},'No deposit for orders under ($)', h('input',{type:'number',name:'depUnder',min:'0',step:'1',value:String(r.under)})),
+      h('label',{class:'f'},'Sales tax (%)', h('input',{type:'number',name:'taxPct',min:'0',max:'20',step:'0.01',value:A.salesTax() == null ? '' : String(A.salesTax())})),
       h('label',{class:'f'},'Deposit on everything else (%)', h('input',{type:'number',name:'depPct',min:'0',max:'100',step:'5',value:String(Math.round(r.pct * 100))})),
       h('p',{class:'small muted'},'Staff see this on every order form: "Take a $X deposit now". Books the vendor won\'t take back are always paid in full.'),
       h('button',{class:'btn',type:'submit'},'Save pricing'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); T.forEach((t,i) => t[1] = Math.min(0.8, Math.max(0, (+d.get('m'+i)||0)/100)));
-      P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });
+      P().margin.depUnder = Math.max(0, +d.get('depUnder') || 0); P().margin.taxPct = Math.min(20, Math.max(0, +d.get('taxPct') || 0)); P().margin.depPct = Math.min(1, Math.max(0, (+d.get('depPct') || 0) / 100)); A.save(); toast('Saved'); A.route(); });
     v.append(f);
   }
 

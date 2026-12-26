@@ -67,8 +67,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(new RegExp('\\$' + spentAll.toLocaleString('en-US') + '\\s*spent this month').test(mm.head) || new RegExp('\\$' + Math.floor(mm.m.spent + mm.m.pay).toLocaleString('en-US') + '\\s*spent this month').test(mm.head), 'the headline is the same spent figure as the card (' + mm.head.replace(/\n/g, ' ') + ')');
   ok(/\$832\.50 expenses \+ \$[\d.,]+ staff pay/.test(mm.head) && /\$832\.50 expenses \+ \$[\d.,]+ staff pay/.test(mm.card), 'headline and card say the split: expenses + staff pay');
   ok(mm.st.every(s => s.first === 'SPAN') && mm.st[0].label === 'Sales in:' && mm.st[0].val === '$0.00', 'labels come first: "Sales in: $0.00" (' + JSON.stringify(mm.st) + ')');
-  const short = mm.st.find(s => /Short/.test(s.label));
-  ok(short && Math.abs(+short.val.replace(/[^\d.]/g, '') - (mm.m.spent + mm.m.pay)) < 0.01, 'Short shows the shortfall, not a dash (' + (short && short.val) + ')');
+  // Wave 5 (zv291, zv292, zv288): with no sales in yet, no orange "Short" that reads like missing money; it says why.
+  ok(!mm.st.some(s => /Short/.test(s.label)) && /No sales typed in yet this month/.test(mm.card), 'no sales in yet: no "Short", it says no sales are typed in yet (' + mm.card.replace(/\n/g, ' ').slice(0, 160) + ')');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w4-thismonth.png') });
 
   // ---------- 8. one coverage figure ----------

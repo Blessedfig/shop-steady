@@ -144,8 +144,10 @@
     document.body.append(d); d.showModal ? d.showModal() : d.setAttribute('open','');
   }
   let editing = null;
-  function ruleForm(r){
-    const f = h('form',{class:'card grid'}, h('h2',null, r ? 'Edit rule' : 'Write a rule'),
+  function ruleForm(r, linked){
+    const back = () => { editing = null; if (linked) location.hash = '#/rules'; else A.route(); }; // linked: opened from #/rules/<id>
+    const f = h('form',{class:'card grid'}, h('h2',null, r && !r.draft ? 'Edit rule' : 'Write a rule'),
+      r && r.draft ? h('p',{class:'small muted'},'This is the app\'s starter rule. Change the words to fit your store, then save.') : null,
       h('label',{class:'f'},'Area', h('input',{name:'area',value:(r && r.area) || '',maxlength:'30',placeholder:'Time, Money, Floor, Customers…'})),
       h('label',{class:'f'},'The rule, in one or two sentences', h('textarea',{name:'rule',rows:'2',maxlength:'400',required:true}, (r && r.rule) || '')),
       h('label',{class:'f'},'Why it helps the person following it', h('textarea',{name:'you',rows:'2',maxlength:'400'}, (r && r.you) || '')),
@@ -153,11 +155,11 @@
       h('label',{class:'f'},'Your own reason (optional, in your words)', h('textarea',{name:'reason',rows:'2',maxlength:'600'}, (r && r.reason) || '')),
       h('label',{class:'f'},'What happens if it\'s broken', h('textarea',{name:'broken',rows:'2',maxlength:'400'}, (r && r.broken) || '')),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'}, 'Save rule'),
-        r ? h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove this rule?')) return; HB().rules = rules().filter(x => x !== r); editing = null; A.save(); A.route(); }},'Remove') : null,
-        r ? h('button',{class:'linkbtn small',type:'button',onclick:() => { editing = null; A.route(); }},'Cancel') : null));
+        r && !r.draft ? h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove this rule?')) return; HB().rules = rules().filter(x => x !== r); A.save(); back(); }},'Remove') : null,
+        r ? h('button',{class:'linkbtn small',type:'button',onclick:back},'Cancel') : null));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), o = r || {id:'r'+uid(), at:new Date().toISOString(), by:A.me()};
       ['area','rule','you','store','reason','broken'].forEach(k => o[k] = String(d.get(k) || '').trim()); o.upd = new Date().toISOString();
-      if (!r) rules().push(o); editing = null; A.save(); A.route(); toast('Saved. Everyone sees it under Store rules.');
+      if (!r || r.draft){ delete o.draft; rules().push(o); } A.save(); back(); toast('Saved. Everyone sees it under Store rules.');
       // Wave 2 (zv269): after Save, focus lands on the saved rule (the message above is read out: it is a live region)
       setTimeout(() => { const el = document.querySelector('main .rulecard[data-rid="'+o.id+'"] h2');
         if (el){ el.setAttribute('tabindex','-1'); el.scrollIntoView({block:'center'}); el.focus({preventScroll:true}); } }, 80); });
@@ -169,6 +171,10 @@
     v.append(head('How this store runs', 'Store rules, with the why', 'The rules everyone works by, each with the reason. When a rule has to be enforced, show the rule, not your mood.'));
     const mine = rules(), mgr = isMgr();
     if (editing){ const r = mine.find(x => x.id === editing); v.append(ruleForm(r)); return; }
+    // Wave 5 (zv294, council r123 B14): #/rules/<starter id> opens that rule ready to write (from Ask or Need a decision?)
+    const sr = mgr && A.param() && R.RULES.find(x => x[0] === A.param());
+    if (sr){ const [sid, area, rule, you, store, broken] = sr, r = mine.find(x => x.sid === sid);
+      v.append(ruleForm(r || {draft:true, id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}, true)); return; }
     if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
     const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
     for (const a in byArea){ v.append(h('h2',{class:'sect'}, a)); byArea[a].forEach(r => v.append(ruleCard(r, mgr))); }
@@ -180,7 +186,7 @@
       left.forEach(([sid, area, rule, you, store, broken]) => box.append(h('div',{class:'item'}, h('b',null, rule), h('p',{class:'small'}, 'Why it helps them: '+you),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button','aria-label':'Keep rule: '+rule,onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
           h('button',{class:'btn ghost sm',type:'button','aria-label':'Change the words of rule: '+rule,onclick:() => { const o = {id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; rules().push(o); editing = o.id; A.save(); A.route(); }},'Change the words'),
-          h('button',{class:'linkbtn small',type:'button','aria-label':'Skip rule: '+rule,onclick:() => { HB().rulesSkip[sid] = true; A.save(); A.route(); }},'Skip')))));
+          h('button',{class:'btn quiet sm',type:'button','aria-label':'Skip rule: '+rule,onclick:() => { HB().rulesSkip[sid] = true; A.save(); A.route(); }},'Skip')))));
       v.append(box);
     }
     v.append(h('details',{class:'card'}, h('summary',null,'Write your own rule'), ruleForm(null)));

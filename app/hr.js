@@ -53,9 +53,10 @@
   const today = () => isoDay(new Date());
   const ago = d => (d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / 864e5) : null);
 
+  const papers = () => PAPER.filter(([k]) => k !== 'cash' || A.drawerOn()); // no cash training where no drawer is counted
   function paperDone(p) {
     const f = file(p.id);
-    return PAPER.filter(([k]) =>
+    return papers().filter(([k]) =>
       k === 'cash' ? !!(S().till && S().till.trained && S().till.trained[p.n]) : !!(f.paper[k] && f.paper[k].done),
     ).length;
   }
@@ -129,7 +130,7 @@
                   ' · paperwork ' +
                   done +
                   '/' +
-                  PAPER.length +
+                  papers().length +
                   (last ? ' · last review ' + A.fmtDate(last.at) : ''),
               ),
               reviewDue ? h('span', { class: 'chip amber' }, 'Review due') : null,
@@ -238,7 +239,7 @@
         'Tick each one when it is done. Keep the papers themselves in the locked file. Rules vary by state; check with your accountant.',
       ),
     );
-    PAPER.forEach(([k, t]) => {
+    papers().forEach(([k, t]) => {
       if (k === 'cash') {
         const at = S().till && S().till.trained && S().till.trained[p.n];
         return pc.append(

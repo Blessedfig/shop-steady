@@ -154,6 +154,54 @@ ok(
   P.orders = [];
 }
 
+// Dec 24: a light reading profile only after they say OK; news only with its own yes; forget keeps what the store must hand over
+{
+  const id = J.id;
+  ok(
+    C.profileAdd(id, { collects: [{ s: 'JoJo Phantom Blood', have: '1' }] }).why === 'no-ok',
+    'No profile until they say OK',
+  );
+  C.card(id).prof = { ok: '2026-12-24' };
+  ok(
+    C.profileAdd(id, { collects: [{ s: 'JoJo Phantom Blood', have: '1' }], fmt: ['hardcover'] }).ok,
+    'After OK, what they collect is saved',
+  );
+  C.profileAdd(id, { collects: [{ s: 'jojo phantom blood', have: '1-2' }] });
+  const pr = C.card(id).prof;
+  ok(pr.collects.length === 1 && pr.collects[0].have === '1-2', 'The same series is updated, not doubled');
+  ok(
+    C.profileAdd(id, { no: ['anything about her cancer'] }).why === 'sensitive',
+    'Blocked topics are refused in a profile too',
+  );
+  const t = C.profText(J);
+  ok(
+    /You collect: JoJo Phantom Blood \(you have 1-2\)/.test(t) &&
+      /hardcover/.test(t) &&
+      /only message you about your own orders/.test(t),
+    'What we remember reads back in plain words',
+  );
+  const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+  J.orders = [{ id: 'o9', at: old, item: 'Phantom Blood 1', status: 'Picked up' }];
+  ok(C.checkins().length === 0 && C.mailList().length === 0, 'No check-ins or mailing list without a yes to news');
+  C.card(id).mail = { ok: '2026-12-24', how: 'text' };
+  ok(
+    C.checkins().length === 1 && /next JoJo Phantom Blood/.test(C.checkText(J)) && /STOP/.test(C.checkText(J)),
+    'A yes to news plus an old finished order: time to check in, with a way to say stop',
+  );
+  ok(C.mailList().length === 1, 'The mailing list holds only people who said yes');
+  J.orders.push({ id: 'o10', at: old, item: 'Phantom Blood 2', status: 'Ordered' });
+  ok(C.checkins().length === 0, 'Something still on order: no check-in');
+  C.card(id).owes = [{ id: 'w', t: '$5', status: 'open' }];
+  C.forget(J);
+  const k = C.card(id);
+  ok(
+    !k.prof && !k.mail && k.owes.length === 1 && J.orders.length === 2,
+    'Forget clears the profile and the news yes, keeps an unpaid bill and open orders',
+  );
+  J.orders = [];
+  C.M().cards[id] = {};
+}
+
 // ---------- B ----------
 (async () => {
   let chromium;
@@ -242,6 +290,19 @@ ok(
   await page.click('button:has-text("+ Note")');
   await page.waitForTimeout(200);
   ok(!/husband died/.test(await txt()), 'A family-loss note is refused');
+  // Dec 24: reading profile starts only after they say OK
+  ok(
+    /Ask first/.test(await txt()) && (await page.locator('input[aria-label="Series they collect"]').count()) === 0,
+    'No profile fields until they say OK',
+  );
+  await page.click('button:has-text("They said yes")');
+  await page.waitForTimeout(200);
+  await page.fill('input[aria-label="Series they collect"]', 'Spy x Family');
+  await page.fill('input[aria-label="Volumes they have"]', '1-11');
+  await page.locator('input[aria-label="Volumes they have"]').locator('xpath=following-sibling::button').click();
+  await page.waitForTimeout(200);
+  ok(/Spy x Family \(has 1-11\)/.test(await txt()), 'What they collect and own is on the card');
+  if (OUT) await page.screenshot({ path: path.join(OUT, 'custmem-4-profile-phone.png'), fullPage: true });
   // the import refuses in the sample store
   await page.evaluate(() => {
     location.hash = '#/whois';

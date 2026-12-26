@@ -34,9 +34,12 @@
     // A real store with nothing in yet: no wall of zeros, just what fills it (the card above, fillin.js) and the
     // two ways in (Christian, Dec 9 2026). The demo's made-up stock never shows in a real store (shell.js).
     if (!list.length && !A.demo){
+      // Wave 5 (zv287): a store with another register sees its own way in, not Shopify and book words
+      const shop = !A.usesShopify || A.usesShopify(), cnt = A.VIEWS.count && A.viewOn('count');
       v.append(h('div',{class:'card'}, h('h2',null,'No stock in the app yet'),
-        h('p',null,'Your titles, counts and costs come in from Shopify once it is connected, and stay in step every 15 minutes. No Shopify? Count a shelf and add what you find.'),
-        h('div',{class:'row'}, h('a',{class:'btn',href:'#/shopify'},'Connect Shopify'), A.VIEWS.count ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
+        h('p',null, shop ? 'Your titles, counts and costs come in from Shopify once it is connected, and stay in step every 15 minutes. No Shopify? Count a shelf and add what you find.'
+          : 'Add the products you sell, with what each costs you.' + (cnt ? ' Or count a shelf and add what you find.' : '')),
+        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : null, cnt ? h('a',{class:shop ? 'btn ghost' : 'btn',href:'#/count'},'Count a shelf') : null)));
       return;
     }
     const low = list.filter(it => it.have <= it.min && it.src !== 'used');

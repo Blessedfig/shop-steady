@@ -45,7 +45,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   r = await ask("How do I share today's numbers?");
   ok(r.href === '#/till' && !/uncomfortable/i.test(r.t), "share today's numbers -> the Day 5 how-to and Cash drawer");
   r = await ask('refund 30 no receipt');
-  ok(r.href === '#/away/refund' && /limit the owner set/.test(r.t) && !/Gift wrap/.test(r.t) && !/\$\d/.test(r.t.replace('30', '')), 'refund with no receipt -> the refund limit form, no amount stated');
+  // Wave 6 (zv298 #3): the no-receipt answer states the owner's own limit inline (ask-w6-test checks $25.00), so the
+  // round 18 "no amount" check became "never the customer's amount": Ask doesn't okay the $30 they asked about.
+  ok(r.href === '#/away/refund' && /limit the owner set/.test(r.t) && !/Gift wrap/.test(r.t) && !/\$30\b/.test(r.t), 'refund with no receipt -> the refund limit form, never okays the amount asked about');
   r = await ask('customer wants a refund without receipt');
   ok(r.href === '#/away/refund', 'customer wants a refund without receipt -> refund');
   r = await ask('no price on book');

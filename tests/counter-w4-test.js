@@ -107,7 +107,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(names.includes('Yearly 90-minute emergency light test'), 'a yearly job due tonight shows');
   ok(!names.includes('Replace the toilet flappers') && !names.includes('Show everyone the shutoffs: water main, gas valve, electrical panel'), 'yearly jobs late or never logged stay off tonight\'s list');
   const labels = await box.locator('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label') || ''));
-  ok(labels.length && labels.every(l => /^(Done|Left for the owner): \S/.test(l)), 'each button names its job');
+  ok(labels.length && labels.every(l => /^(Done|Left for the owner|How to do it): \S/.test(l)), 'each button names its job');
   const first = names[0];
   await box.locator('li').first().locator('button:text-is("Done")').click(); await page.waitForTimeout(200);
   ok((await box.locator('li b').allInnerTexts())[0] === first, 'a row marked Done stays where it was');

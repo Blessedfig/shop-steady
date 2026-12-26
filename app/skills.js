@@ -149,6 +149,8 @@
       'owner',
     ],
   ];
+  // A store that doesn't count a cash drawer isn't asked to sign anyone off on it.
+  const tasks = () => TASKS.filter(t => t[0] !== 'drawer' || A.drawerOn());
   const view = A.VIEWS;
   const personName = () => A.me();
   const mine = who => (K().people[who] = K().people[who] || {});
@@ -171,10 +173,12 @@
   A.skills = {
     knows(screen) {
       const me = personName();
-      return TASKS.some(t => t[2].includes(screen) && lvlOf(me, t[0]) >= 3);
+      return tasks().some(t => t[2].includes(screen) && lvlOf(me, t[0]) >= 3);
     },
     levelOf: lvlOf,
-    TASKS,
+    get TASKS() {
+      return tasks();
+    },
     people() {
       return Object.keys(K().people);
     },
@@ -305,9 +309,9 @@
     );
     const rank = A.RANK[S().tier] || 1,
       mineOnly = t => !t[6] || rank >= A.RANK[t[6]] || canSign;
-    TASKS.filter(mineOnly).forEach(t =>
-      v.append(taskCard(t, who, canSign || (isMgr() && who === personName() && S().tier === 'owner'))),
-    );
+    tasks()
+      .filter(mineOnly)
+      .forEach(t => v.append(taskCard(t, who, canSign || (isMgr() && who === personName() && S().tier === 'owner'))));
     if (isMgr()) {
       const team = (A.teamNow ? A.teamNow() : []).filter(p => !/\(sample\)/.test(p.n) || A.demo).map(p => p.n);
       const names = [...new Set(team.concat(Object.keys(K().people)))].filter(n => n !== personName());
@@ -322,7 +326,7 @@
               'tr',
               null,
               h('th', { scope: 'col' }, 'Person'),
-              TASKS.map(t => h('th', { scope: 'col' }, t[1])),
+              tasks().map(t => h('th', { scope: 'col' }, t[1])),
             ),
           ),
           h(
@@ -333,7 +337,7 @@
                 'tr',
                 null,
                 h('th', { scope: 'row' }, h('a', { href: '#/skills/' + encodeURIComponent(n) }, n)),
-                TASKS.map(t => {
+                tasks().map(t => {
                   const l = lvlOf(n, t[0]);
                   return h('td', { title: LV[l] }, LV_ICON[l], h('span', { class: 'sr' }, ' ' + LV[l]));
                 }),

@@ -383,7 +383,10 @@
     };
     let m;
     if ((m = cut(/\b(?:by|before|for|needs? it (?:by|for))\s+christmas(?:\s+eve)?\b/i))) {
-      out.needBy = ahead(11, /eve/i.test(m[0]) ? 23 : 22);
+      // the 22nd leaves room to wrap; once that has passed, the day itself, never next year's
+      const eve = /eve/i.test(m[0]),
+        t0 = iso(d0).slice(5);
+      out.needBy = ahead(11, eve ? (t0 > '12-23' ? 24 : 23) : t0 > '12-22' ? 25 : 22);
       out.needWords = 'before Christmas';
     } else if (
       (m = cut(
@@ -845,7 +848,8 @@
       st = stageOf(x),
       out = [];
     const since = t => (t ? now - Date.parse(t) : 0);
-    const todayIso = new Date(now).toISOString().slice(0, 10);
+    // the store's own date: by UTC a Midwest evening is already tomorrow
+    const todayIso = new Date(now).toLocaleDateString('en-CA', { timeZone: s.tz || 'America/Chicago' });
     const who = x.name ? ' for ' + x.name : '';
     if (x.paid && (st === 'request' || st === 'buying') && since(x.paidAt || x.at) > (+s.alarmHours || 24) * HOUR)
       out.push({
@@ -865,7 +869,7 @@
         t: 'Waiting ' + Math.floor(since(x.at) / DAY) + " days for the owner's OK" + who + '.',
       });
     const due = x.pick && x.pick.at;
-    if (st === 'ordered' && due && LO.addDays(due, 3) < todayIso)
+    if (st === 'ordered' && /^\d{4}-\d\d-\d\d$/.test(due || '') && LO.addDays(due, 3) < todayIso)
       out.push({
         k: 'late',
         level: 'amber',
@@ -977,10 +981,12 @@
       .trim()
       .slice(0, n);
   // phone numbers and emails are taken out of anything the counter types (a first name is all the desk needs)
+  // (a 13-digit ISBN is not a phone number); scrubbed first, cut after, so half a number can't slip through
   const deskScrub = t =>
-    deskClip(t, 300)
+    deskClip(t, 2000)
       .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
-      .replace(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone]');
+      .replace(/(^|\D)(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '$1[phone]')
+      .slice(0, 300);
   function deskTidy(doc, now) {
     const d = doc && typeof doc === 'object' ? doc : {};
     d.list = Array.isArray(d.list) ? d.list : [];
@@ -3258,6 +3264,7 @@
       at: today(),
       by: A.me(),
       cust: x.name || 'Counter customer',
+      contact: x.contact || '',
       needBy: x.needBy || '',
       paid: +x.paid || 0,
       lines: [line],

@@ -58,7 +58,7 @@
       [/\bgift[- ]?(wrap\w*|receipt)|\bwrap (it|this|them|a gift)\b/i, 'giftwrap'],
       [/\b(film|filming|video|tiktok|youtube|vlog|photo ?shoot|take (photos|pictures))\b/i, 'filming'],
       [/\b(raffle|sponsor\w*|fundraiser|silent auction)\b|\bdonat\w*\b(?!.*\bbooks?\b)/i, 'donation'],
-    ].map(([re, id]) => ({ re, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
+    ].map(([re, id]) => ({ re, sit: id, href: '#/away/' + id, t: 'Need a decision?', say: () => ruleSay(id) })),
     ...[
       [
         /\b(lost|missing|can'?t find)\b.*\b(child|kid|son|daughter|boy|girl|toddler)\b|\b(child|kid)\b.*\b(lost|missing)\b/i,
@@ -87,6 +87,7 @@
       ],
     ].map(([re, id]) => ({
       re,
+      sit: id,
       href: '#/away/' + id,
       t: 'Need a decision?',
       say: () => ruleSay(id),
@@ -153,6 +154,14 @@
       say: () =>
         'Your PIN is for clocking in on a shared tablet. The owner or a manager sets it on the Team screen, under your name: ask them now. Forgot it? They can set a new one. Until then, ask them to clock you in, or tell them the time you started. Your own phone, linked to your name, needs no PIN.',
     },
+    // Wave 6 (zv295): "what is my pay this week" got the owner's "Can I pay my bills?" guide.
+    {
+      re: /\bmy (pay|paycheck|pay ?check|wages?|hours)\b|\bhow (much|many hours) (have|did|do) i (work|worked|earn|earned|make|made)\b/i,
+      href: '#/myhours',
+      t: 'My hours and pay',
+      say: () =>
+        'Open My hours and pay: it shows only your own shifts, hours and pay. On the store tablet, tap your name and PIN first (or tap My hours and pay on your Hi card). Hours look wrong? Use "Forgot to clock in?" on the clock card to ask for a fix.',
+    },
     // Round 32 (zv162): selling a gift card (not using one or checking a balance: that is the Gift card balance rule).
     {
       re: /^(?!.*\b(balance|left on|redeem|use|using|pay with|paying with|spend)\b).*(\b(sell|selling|sold|buy|buying|ring|purchase|get|wants?|make)\b.*\bgift ?(card|certificate)s?\b|\bgift ?(card|certificate)s?\b.*\b(for \$|\$\d|sell|buy|ring)\b)/i,
@@ -202,7 +211,9 @@
       href: '#/away',
       t: 'Need a decision?',
       say: () =>
-        "Count it again slowly, bill by bill. Still off? Don't add or take money to fix it: write what happened in the note on Cash drawer, and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
+        "Count it again slowly, bill by bill. Still off? Don't add or take money to fix it: write what happened in " +
+        (A.drawerOn() ? 'the note on Cash drawer' : 'the Note for next shift') +
+        ", and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
     },
     {
       re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
@@ -241,8 +252,9 @@
     /\b(?:can|may|could|is it ok(?:ay)?|are (?:we|they) allowed to|should (?:we|i))\b[^?.!]{0,50}?\b(?:leave|put up|post|hang|bring|eat|drink|smoke|vape|film|record|park|borrow|lend|advertise|sell (?:their|his|her|my)|trade|donate|plug|sleep|nurse|sit)(?:s|ing)?\b|\bdo (?:we|you|they) (?:buy|trade|sell|carry|allow|let|do consign|consign|take donations)\b|\b(?:are|is) (?:customers?|people|kids|they|someone|anyone) allowed to\b|\b(?:what'?s|what is) (?:our|the|the store'?s) (?:policy|rule)\b|\bpolicy (?:on|about|for)\b/i;
   const howto = q => {
     const l = word(q) || HOWTO.find(x => x.re.test(q));
-    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe
-    return l && POLICY.test(q) && !/^#\/away\//.test(l.href || '') ? Object.assign({}, l, { maybe: true }) : l;
+    // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe.
+    // Wave 5: the refund answer is not a rule about the asked thing ("do we buy used comics… store credit?").
+    return l && POLICY.test(q) && !l.sit ? Object.assign({}, l, { maybe: true }) : l;
   };
   // Wave 4 (zv282, council r122): "how do I do a return" got the rule (can I?) before the steps (how do I?). A "how"
   // question about a register job links Guide me in Shopify POS first and the owner's rule second.
@@ -654,7 +666,9 @@
           : h(
               'div',
               { class: 'row' },
-              EXAMPLES.map(x => h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x)),
+              EXAMPLES.filter(x => A.drawerOn() || !/drawer/.test(x)).map(x =>
+                h('button', { class: 'btn quiet sm', type: 'button', onclick: () => send(x) }, x),
+              ),
             ),
         h(
           'div',
@@ -677,10 +691,16 @@
         ),
       ),
     );
-    if (S().tier === 'owner') v.append(limitCard());
+    // Wave 6 (zv295, council r124 A3): only the owner changes the AI limit; everyone else sees one read-only line.
+    if (S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner')) v.append(limitCard());
+    else
+      v.append(
+        h('p', { class: 'small muted asklimit' }, 'Questions per person: ' + perDay() + ' a day. The owner sets this.'),
+      );
   }
+  const perDay = () => (S().setup && S().setup.ask && S().setup.ask.perDay) || 30;
   function limitCard() {
-    const cur = (S().setup && S().setup.ask && S().setup.ask.perDay) || 30;
+    const cur = perDay();
     const inp = h('input', {
       type: 'number',
       min: '0',
@@ -697,7 +717,7 @@
       h(
         'p',
         { class: 'small muted' },
-        'How many questions each person can ask per day. You always get at least 100. It runs on Claude Haiku, the low-cost model: a typical question costs well under a cent. You can also set a monthly spending cap in the Anthropic console.',
+        'How many questions each person on the team can ask per day. You, the owner, always get at least 100, whatever this says. A typical question costs well under a cent. You can also set a monthly spending cap in the Anthropic console (where the AI key was made).',
       ),
       h(
         'div',
@@ -709,6 +729,7 @@
             class: 'btn quiet sm',
             type: 'button',
             onclick: () => {
+              if (S().tier !== 'owner') return toast('Only the owner changes this.');
               const n = Math.max(0, Math.min(500, parseInt(inp.value, 10) || 0));
               S().setup.ask = { perDay: n };
               A.save();

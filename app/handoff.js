@@ -26,6 +26,22 @@
     ['numbers', "Today's numbers", 'Cash sales $212.40 (14 sales); drawer balanced'],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
+  // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the
+  // note in 'staffnotes', which the database keeps from staff phones (sync.js PRIVATE), and the app shows it only to
+  // the owner and the person who wrote it: on this page, at the top of the owner's Today and in the owner's Inbox.
+  const isOwner = () => S().tier === 'owner';
+  const canPrivate = () => S().tier === 'manager' && (A.demo || ['manager', 'owner'].includes(A.myRole));
+  const SN = () => {
+    const s = S();
+    if (!Array.isArray(s.staffnotes)) s.staffnotes = [];
+    return s.staffnotes;
+  };
+  const toOwner = () => SN().filter(x => x.kind === 'owner' && x.site === S().site && (isOwner() || x.by === who()));
+  const ownerUnseen = () => (isOwner() ? toOwner().find(x => !x.seen) || null : null);
+  const textOf = n =>
+    FIELDS.filter(([k]) => n[k])
+      .map(([k, t]) => t + ': ' + n[k])
+      .join(' · ');
 
   function noteBody(n) {
     return h(
@@ -57,7 +73,35 @@
       ? '✓ Seen by ' + by.map(x => x + ' (' + A.fmtTime(n.seen[x]) + ')').join(', ')
       : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
   }
+  function ownerCard(x) {
+    return h(
+      'div',
+      { class: 'card handoff ownernote', role: 'note' },
+      h('h2', null, '🔒 Note to you from ' + x.by),
+      h('p', { class: 'small muted' }, A.fmtTime(x.at) + ' · Only you and ' + x.by + ' can see this.'),
+      noteBody(x),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              x.seen = { at: new Date().toISOString(), by: who() };
+              A.save();
+              A.route();
+            },
+          },
+          'Got it',
+        ),
+      ),
+    );
+  }
   function card() {
+    const o = ownerUnseen();
+    if (o) return ownerCard(o);
     const n = unseen();
     if (!n) {
       const m = mine();
@@ -164,6 +208,36 @@
         ),
       ),
     );
+    const priv = canPrivate()
+      ? h(
+          'fieldset',
+          { class: 'f whosees' },
+          h('legend', null, 'Who sees this'),
+          h(
+            'label',
+            { class: 'checkrow' },
+            h('input', { type: 'radio', name: 'to', value: 'shift', checked: true }),
+            h('span', null, 'Next shift (everyone who opens Today)'),
+          ),
+          h(
+            'label',
+            { class: 'checkrow' },
+            h('input', { type: 'radio', name: 'to', value: 'owner' }),
+            h('span', null, 'Owner only (the owner and you)'),
+          ),
+        )
+      : null;
+    if (priv) f.append(priv);
+    else if (!isOwner())
+      f.append(
+        h(
+          'p',
+          { class: 'small muted' },
+          'Just for the owner? Use ',
+          h('a', { href: '#/needowner' }, 'I need the owner'),
+          '.',
+        ),
+      );
     f.append(h('button', { class: 'btn', type: 'submit' }, 'Pass it on'));
     f.addEventListener('submit', e => {
       e.preventDefault();
@@ -174,6 +248,20 @@
         if (x) n[k] = x.slice(0, 400);
       });
       if (!FIELDS.some(([k]) => n[k])) return toast('Write at least one thing, or skip it today');
+      if (priv && d.get('to') === 'owner') {
+        const x = Object.assign({}, n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) });
+        delete x.seen;
+        SN().unshift(x);
+        A.save();
+        try {
+          localStorage.removeItem(dk);
+        } catch (e) {}
+        toast(
+          "Sent to the owner only. The next shift does not see it. It shows on the owner's Today until they tap Got it.",
+        );
+        A.go('home');
+        return;
+      }
       n.seen[who()] = n.at;
       L().unshift(n);
       L().splice(60);
@@ -187,8 +275,48 @@
       A.go('home');
     });
     v.append(f);
+    const mineUp = toOwner().slice(0, 10);
+    if (mineUp.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card ownernotes' },
+          h('h2', null, '🔒 Notes to the owner'),
+          h(
+            'p',
+            { class: 'small muted' },
+            isOwner() ? 'Only you and the person who wrote each one see these.' : 'Only you and the owner see these.',
+          ),
+          mineUp.map(x =>
+            h(
+              'div',
+              { class: 'item' },
+              h(
+                'span',
+                { class: 'small muted' },
+                x.by +
+                  ' · ' +
+                  A.fmtTime(x.at) +
+                  ' · ' +
+                  (x.seen ? 'seen by the owner ' + A.fmtTime(x.seen.at) : 'the owner has not seen it yet'),
+              ),
+              noteBody(x),
+            ),
+          ),
+        ),
+      );
     const past = here().slice(0, 10);
-    if (past.length)
+    // Wave 5 (zv290): with no notes the section was missing, so "no note" looked the same as "can't find it"
+    if (!past.length)
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'Recent notes'),
+          h('p', { class: 'muted handnone' }, 'No notes yet.'),
+        ),
+      );
+    else
       v.append(
         h(
           'div',
@@ -214,6 +342,7 @@
       );
   }
   A.handoffCard = card;
+  A.handoffNotes = here; // wave 5: the ? box answers "did anyone leave me a note?" from the same list
   // Round 20 (council r31): Cash drawer's count-out passes the day's numbers on in one tap.
   A.handoffAdd = fields => {
     const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), seen: {} };
@@ -237,7 +366,7 @@
     if (t.modules && !t.modules.includes('handoff')) t.modules.push('handoff');
   });
   A.badges.handoff = () => {
-    const n = unseen();
+    const n = ownerUnseen() || unseen();
     return n ? { t: 'New note', hot: true } : null;
   };
 })();

@@ -98,7 +98,8 @@ const done = () => {
   ok((await page.locator('main a[href="#/sales"]').count()) > 0, '"Can I pay my bills?" links to typing sales');
   await go('#/money');
   t = await txt();
-  ok(/This month/.test(t) && /No sales in yet this month/.test(t), 'Money home: "This month" card says no sales yet');
+  // wave 6 (zv297 #1): no days typed, so December's month total typed on Tax year is this month's sales
+  ok(/This month/.test(t) && /Sales typed as a month total on Tax year/.test(t) && !/No sales (typed in|rung up|in) yet/.test(t), 'Money home: "This month" uses the month total typed on Tax year');
   ok((await page.locator('main .thismonth a[href="#/sales"]').count()) === 1, 'the card links to add today\'s sales');
 
   // ---------- 2. Today's sales ----------
@@ -139,7 +140,7 @@ const done = () => {
   ok(num(salesIn) === 475 && Math.abs(num(salesIn) - num(spent) - num(left)) < 0.02, 'card: sales in - spent = left (' + [salesIn, spent, left].join(' / ') + ')');
   t = await txt();
   ok(/Sales you typed or brought in: 1 day/.test(t), 'the card says where sales come from');
-  const cardTax = (t.match(/Set aside for tax for 2026 so far: about (\$[\d,.]+)/) || [])[1];
+  const cardTax = (t.match(/Income tax for 2026: about (\$[\d,.]+)/) || [])[1];
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'sales-thismonth.png') });
 
   // ---------- 4. Tax year ----------
@@ -166,7 +167,10 @@ const done = () => {
   t = await txt();
   ok(/1 day already in\. Saving asks before it replaces them/.test(t) && /came twice in the paste/.test(t) && !/nothing doubled/.test(t), 'a day already in and a doubled date are named, not hidden');
   const before = dialogs;
-  await page.click('main .importpv button');
+  // wave 5 (zv288): no tax column, so it asks first whether the totals have sales tax in them
+  await page.click('main .importpv button:has-text("No, sales only")');
+  await page.waitForTimeout(300);
+  await page.click('main .importpv button:has-text("Save")');
   await page.waitForTimeout(500);
   d = await days();
   ok(dialogs === before + 1 && d['2026-12-24'].total === 610 && d['2026-12-21'].total === 1000, 'saving asked once, then replaced the day');

@@ -3,19 +3,48 @@
 export const API = 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/pos-api';
 
 // One call to the backend. getToken = shopify.session.getSessionToken (Shopify signs it for our app and this store).
-export async function call(getToken, body, fetchFn) {
-  const f = fetchFn || fetch;
+// Christian, Dec 24 2026: "the buttons don't work often". Every call now gives an answer within seconds: a slow or
+// lost answer is cut off at 10 s, a dropped connection, a busy server (5xx) or a missing sign-in is tried once more,
+// and the screen always gets words to show (never an endless "Loading…").
+export const WAIT_MS = 10000, SIGNIN_MS = 5000;
+// One id per thing being saved. A repeat (the retry below, or a second tap after a lost answer) carries the same id, so
+// the server knows it already has it and doesn't save it twice.
+export const newRid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const within = (p, ms) => { let t; return Promise.race([p, new Promise(res => { t = setTimeout(() => res(null), ms); })]).finally(() => clearTimeout(t)); };
+export async function call(getToken, body, fetchFn, waitMs) {
+  const f = fetchFn || fetch, wait = waitMs || WAIT_MS;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   let token = '';
-  try { token = await getToken(); } catch (e) { token = ''; }
-  if (!token) return { error: 'Shopify didn\'t give this button a sign-in. Close it and open it again.' };
-  let r;
-  try { r = await f(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) }); }
-  catch (e) { return { error: 'No internet right now. Write it down and try again in a minute.' }; }
-  let j = {};
-  try { j = await r.json(); } catch (e) { j = {}; }
-  if (r.status === 404 && !j.error) return { error: WORDS.off, off: true };
-  if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
-  return j;
+  const sent = JSON.stringify(body && body.rid ? body : Object.assign({ rid: newRid() }, body));
+  for (let i = 0; i < 2 && !token; i++) {
+    try { token = (await within(Promise.resolve(getToken()), Math.min(wait, SIGNIN_MS))) || ''; } catch (e) { token = ''; }
+    if (!token && i === 0) await sleep(600);
+  }
+  if (!token) return { error: 'Shopify didn\'t give this button a sign-in. Close it and open it again.', retry: true };
+  let last = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await sleep(800);
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = null, timedOut = false;
+    const timeout = new Promise(res => { timer = setTimeout(() => { timedOut = true; if (ctl) ctl.abort(); res(null); }, wait); });
+    let r = null, j = {};
+    try {
+      // the answer's words count toward the time limit too, not only its first byte
+      const got = await Promise.race([f(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: sent, signal: ctl ? ctl.signal : undefined }).then(async x => { let w = {}; try { w = (await x.json()) || {}; } catch (e) { w = {}; } return [x, w]; }), timeout]);
+      if (got) [r, j] = got;
+    } catch (e) { r = null; }
+    clearTimeout(timer);
+    if (!r) { last = timedOut ? { error: 'The server is taking too long. Tap Try again.', retry: true } : { error: 'No internet right now. Tap Try again in a minute.', retry: true }; continue; }
+    if (r.status >= 500 && !j.error) { last = { error: 'The server hiccuped (' + r.status + '). Tap Try again.', retry: true }; continue; }
+    if (r.status === 404 && !j.error) return { error: WORDS.off, off: true };
+    if (r.status === 401 && j.error === 'signin' && !attempt) {
+      try { token = (await within(Promise.resolve(getToken()), Math.min(wait, SIGNIN_MS))) || token; } catch (e) { /* keep the old one */ }
+      last = { error: WORDS.signin }; continue;
+    }
+    if (!r.ok || j.error) return { error: WORDS[j.error] || ('Something went wrong (' + (j.error || r.status) + '). Write it down and tell the owner.') };
+    return j;
+  }
+  return last;
 }
 export const WORDS = {
   off: 'This button\'s server isn\'t switched on yet. Tell the owner (Downtown Stube setup: the two GitHub secrets).',
@@ -78,12 +107,17 @@ export function cartPlan(ans, full) {
   return out.filter(x => x.variantId || x.price > 0);
 }
 // Puts the plan in the cart. All or nothing: if one item won't go in, the ones before it come back out.
+// POS can answer "could not confirm" although the item did go in (Shopify changelog, 2026-10), so on a failure the cart
+// itself is read: anything that wasn't there before comes out too, and a second try can't charge a deposit twice.
 export async function fillCart(cart, plan) {
-  const added = [];
+  const inCart = () => ((cart.current && cart.current.value && cart.current.value.lineItems) || []).map(l => l.uuid).filter(Boolean);
+  const added = [], before = inCart();
   for (const x of plan) {
     let uuid = '';
     try { uuid = x.variantId ? await cart.addLineItem(x.variantId, x.qty) : await cart.addCustomSale({ title: x.title, price: (+x.price).toFixed(2), quantity: x.qty, taxable: x.taxable }); } catch (e) { uuid = ''; }
     if (uuid) { added.push(uuid); continue; }
+    await new Promise(res => setTimeout(res, 300));
+    inCart().forEach(id => { if (!before.includes(id) && !added.includes(id)) added.push(id); });
     let left = 0;
     for (const id of added) { try { await cart.removeLineItem(id); } catch (e) { left++; } }
     return { ok: false, failed: x.title, left };
@@ -121,6 +155,11 @@ export function orderLine(o) {
   return bits.join(' · ');
 }
 // Tile words: the alarms count, or how many are open.
+// A saved tile count is fresh for `every` ms; anything else (nothing saved, a clock that jumped back) asks again.
+export function tileFresh(saved, now, every) {
+  return !!(saved && saved.at && now >= saved.at && now - saved.at < every);
+}
+
 export function tileLine(t) {
   if (!t || t.error) return 'Every customer order, start to pickup';
   if (t.red) return t.red + ' need' + (t.red === 1 ? 's' : '') + ' you now' + (t.amber ? ', ' + t.amber + ' to check' : '');
@@ -134,7 +173,7 @@ export function tileLine(t) {
 // they paid. This works out, BEFORE anyone taps it: what to tap for each item, where the money will go, and what to
 // watch for. The guide never moves money; staff finish on Shopify's own screens.
 const GATE = g => { const x = String(g || '').toLowerCase();
-  return /gift/.test(x) ? 'gift' : /cash/.test(x) ? 'cash' : /shopify_payments|card|stripe|tap|visa|master|amex|discover/.test(x) ? 'card' : /store.?credit/.test(x) ? 'credit' : 'other'; };
+  return /gift/.test(x) ? 'gift' : /^cash$/.test(x) ? 'cash' : /shopify_payments|card|stripe|tap|visa|master|amex|discover/.test(x) ? 'card' : /store.?credit/.test(x) ? 'credit' : 'other'; };
 export function returnPlan(order, today, days, want) {
   const o = order || {}, lines = o.lines || [], w = want || 'all';
   const left = lines.filter(l => (l.left || 0) > 0);
@@ -143,13 +182,15 @@ export function returnPlan(order, today, days, want) {
   const ways = Array.from(new Set((o.paid || []).map(p => GATE(p.gateway))));
   const warn = [], say = [];
   const age = o.createdAt && today ? Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(o.createdAt)) / 86400000) : null;
+  const noPay = /^(PENDING|AUTHORIZED|EXPIRED|VOIDED)$/.test(String(o.status || ''));
+  if (noPay) warn.push({ level: 'red', t: 'No finished payment on ' + (o.name || 'this order') + '. There is nothing to refund: ask the owner.' });
   if (!left.length) warn.push({ level: 'red', t: 'Everything on ' + (o.name || 'this order') + ' was already returned. Nothing to refund.' });
   if (o.openReturns) warn.push({ level: 'red', t: 'This order has an open return started in Shopify admin. Close it there first, or POS will block the return.' });
   if (age != null && days && age > days) warn.push({ level: 'amber', t: 'Bought ' + age + ' days ago. The store rule is ' + days + ' days: offer store credit, or ask the owner.' });
   if (ways.includes('gift')) warn.push({ level: 'red', t: 'They paid with a gift card. The Refund bar puts the money back on that gift card. No card with them? Under Options tap Refund to store credit, before tapping Refund.' });
   if (ways.length > 1) warn.push({ level: 'amber', t: 'They paid two ways (' + ways.join(' + ') + '). Check the split on the refund screen before tapping Refund.' });
-  if (ways.includes('card')) say.push('The money goes back to their card. It can take 5 to 10 days to show up.');
-  if (ways.includes('cash')) say.push('Cash comes out of the drawer. Count it back to them.');
+  if (w !== 'exchange' && ways.includes('card')) say.push('The money goes back to their card. It can take 5 to 10 days to show up.');
+  if (w !== 'exchange' && ways.includes('cash')) say.push('Cash comes out of the drawer. Count it back to them.');
   const steps = [
     'Tap Return (or Return or exchange) on this order.',
     ...(w === 'all' ? taps.map(t => t.t) : ['Tap + on each item they brought back.']),
@@ -161,7 +202,7 @@ export function returnPlan(order, today, days, want) {
   ];
   // the other exchange path Shopify documents for stores without POS Pro (council, Dec 20 2026: show both)
   const alt = w === 'exchange' ? 'Or a manager can do it in one go in Shopify admin: Orders › this order › Return › add exchange items. Use that when the new item costs more and they pay the difference, or online orders are involved.' : '';
-  return { alt, taps, total: Math.round(total * 100) / 100, ways, age, warn, say, steps, can: left.length > 0 && !o.openReturns };
+  return { alt, taps, total: Math.round(total * 100) / 100, ways, age, warn, say, steps, can: left.length > 0 && !o.openReturns && !noPay };
 }
 
 // ---------- Ready to open? ----------
@@ -195,6 +236,14 @@ export function stockRows(products, q) {
     exact: !!code && [v.barcode, v.sku].some(x => x && String(x).replace(/[\s-]/g, '').toLowerCase() === code) })));
   rows.sort((a, b) => (b.exact - a.exact) || ((b.here > 0) - (a.here > 0)));
   return rows.slice(0, 8);
+}
+// An ISBN with dashes, or the old 10-digit kind, as the 13 digits on the barcode. Anything else comes back as typed.
+export function isbn13(t) {
+  const c = String(t || '').replace(/[\s-]/g, '').toUpperCase();
+  if (/^97[89]\d{10}$/.test(c)) return c;
+  if (!/^\d{9}[\dX]$/.test(c) || [...c].reduce((n, d, i) => n + (d === 'X' ? 10 : +d) * (10 - i), 0) % 11) return t;
+  const b = '978' + c.slice(0, 9);
+  return b + (10 - [...b].reduce((n, d, i) => n + d * (i % 2 ? 3 : 1), 0) % 10) % 10;
 }
 export const hereWords = it => it.here == null ? 'not counted' : it.here > 0 ? it.here + ' here' : 'none here' + (it.all > 0 ? ' (' + it.all + ' at other locations)' : '');
 
@@ -230,8 +279,8 @@ export function deskNext(x) {
   if (/coming over/.test(a)) return 'Help is on the way. Keep the customer company.';
   if (/help me/.test(a)) return 'Open the Help me button and pick the job.';
   if (x.kind === 'ok' && /^(yes|ok)/.test(a)) return 'Go ahead. For a customer order, finish it in the Customer order button.';
-  if (/store credit/.test(a)) return 'Open the order > Return > refund to store credit. The Return guide on the order shows each tap.';
-  if (/^no/.test(a)) return 'Tell them kindly it\'s a no this time. Offer something else if you can.';
+  if (/^store credit is ok/.test(a)) return 'Open the order > Return > refund to store credit. The Return guide on the order shows each tap.';
+  if (/^no(, sorry| return on this one)?\.?$/.test(a)) return 'Tell them kindly it\'s a no this time. Offer something else if you can.';
   return '';
 }
 

@@ -35,7 +35,7 @@
     ['pets', /\bpets?\b|pet (store|shop|supply)/],
     ['boutique', /boutique|cloth|apparel|fashion/],
     ['gift', /\bgifts?\b/],
-    ['salon', /salon|barber|hair|nails?\b/],
+    ['salon', /salon|barber|hair|nails?\b|\bspa\b|massage|esthetic|lash|brow|tattoo/],
     ['fitness', /fitness|\bgym\b|yoga|pilates/],
     ['autorepair', /auto repair|car repair|mechanic|garage/],
     ['daycare', /child ?care|day ?care|preschool/],
@@ -221,9 +221,48 @@
     });
     v.append(form);
 
+    // Not every store counts a drawer (Christian, Dec 24 2026). One switch, saved at once; see drawerOn in shell.js.
+    const dw = h('input', {
+      type: 'checkbox',
+      name: 'countdrawer',
+      checked: A.drawerOn(),
+      onchange: e => {
+        A.setDrawer(e.target.checked);
+        toast(
+          e.target.checked
+            ? 'Drawer counts are on'
+            : 'Drawer counts are off. Cash sales and refunds still show on the money pages.',
+        );
+      },
+    });
+    v.append(
+      h(
+        'div',
+        { class: 'card', id: 'drawerswitch' },
+        h('h2', null, 'Cash drawer'),
+        h('label', { class: 'checkrow' }, dw, 'We count a cash drawer at the start and end of a shift'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Off hides the Cash drawer screen, the counting steps on the checklists, the cash training and the drawer reminders. You can still take cash: cash sales and refunds stay on the money pages, and nothing counted before is erased.',
+        ),
+      ),
+    );
+
     // Your data is yours: one file with everything this device holds for every location (a backup you control,
     // and the way to leave at any time). Settings for this device only (which role you're viewing as) are left out.
-    const LOCAL_ONLY = ['tier', 'site', 'kioskWho', 'schedWeek', 'tsWeek', 'impactRange', 'cover', 'lastExport'];
+    const LOCAL_ONLY = [
+      'tier',
+      'site',
+      'kioskWho',
+      'tapId',
+      'ownTier',
+      'schedWeek',
+      'tsWeek',
+      'impactRange',
+      'cover',
+      'lastExport',
+    ];
     v.append(
       h(
         'div',

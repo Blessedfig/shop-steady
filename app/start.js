@@ -13,6 +13,7 @@
   const STEPS = ['Your store', 'You', 'A helper', 'Your register', 'Done'];
   const TYPE_ICON = {bookstore:'📚', retail:'🛍️', cafe:'☕', services:'🧹'};
   const real = p => !/\(sample\)/.test(p.n);
+  const helper = {}; // step 3, typed and not yet added
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
 
   // Wave 4 (zv280): a step already done can be opened again (tap its dot, or its name on the last screen)
@@ -55,7 +56,9 @@
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
           st.type = type; A.fillSwitchers();
           // Then the three questions for how the store talks (storeway.js), on the same step.
-          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]), A.storeWay.form(() => go(1), 'Next')); return; }
+          // zv299 #7: say it's still setup, and what comes next, so three questions about lessons don't read as a lesson.
+          if (A.storeWay && !A.storeWay.answered()){ card.textContent = ''; card.append(dots(0), h('span',{class:'eyebrow'}, 'Step 1 of '+STEPS.length+' · '+STEPS[0]),
+            h('p',{class:'small qsway'}, 'Saved. Three quick questions about how your store talks. Then: '+STEPS.slice(1, -1).join(', ')+'.'), A.storeWay.form(() => go(1), 'Next')); window.scrollTo(0, 0); return; }
           go(1); }},'Next'), skip(0)));
     }
     else if (i === 1){
@@ -76,19 +79,24 @@
       [n, pin].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); nextBtn.click(); } }));
     }
     else if (i === 2){
-      const n = h('input',{type:'text',maxlength:'40',placeholder:'Their first name','aria-label':'Their name'});
-      const lvl = h('select',{'aria-label':'Their level'}, ['staff','lead','manager'].map(t => h('option',{value:t}, A.tierName(t))));
+      // Wave 5 (zv294): a redraw emptied the typed name. What is typed here stays until it is added (the PIN is never kept).
+      const keep = el => { el.addEventListener('input', () => { helper[el.dataset.k] = el.value; }); el.addEventListener('change', () => { helper[el.dataset.k] = el.value; }); return el; };
+      const n = keep(h('input',{type:'text',maxlength:'40',placeholder:'Their first name','aria-label':'Their name','data-k':'n',value:helper.n || ''}));
+      const lvl = keep(h('select',{'aria-label':'Their level','data-k':'lvl'}, ['staff','lead','manager'].map(t => h('option',{value:t,selected:t === helper.lvl}, A.tierName(t)))));
       const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Their PIN, 4 to 6 digits'});
-      const em = h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional'});
+      const em = keep(h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional','data-k':'em',value:helper.em || ''}));
+      const pay = keep(h('input',{type:'number',min:'0',step:'0.25',inputmode:'decimal',placeholder:'15.00','aria-label':'Their hourly pay in dollars, optional','data-k':'pay',value:helper.pay || ''}));
       const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
       A.add(card, h('h2',null,'Add the first person who helps you'),
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
         h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl), h('label',{class:'f'},'Their PIN (they can change it later)', pin),
         h('label',{class:'f'},'Their email, if they\'ll use their own phone', em),
-        h('p',{class:'small muted'},'Pay rates, more people and sign-ins are under People › Team whenever you\'re ready.'),
+        h('label',{class:'f'},'Hourly pay in $ (optional)', pay),
+        h('p',{class:'small muted'},'Only you and managers see pay. More people and sign-ins are under People › Team whenever you\'re ready.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
-          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, login:true}); e.target.disabled = false;
-          if (r !== 'ok') return toast(r); const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
+          const rate = pay.value.trim() === '' ? 0 : +pay.value; if (!(rate >= 0)){ e.target.disabled = false; return toast('Type the pay as a number, like 15.50, or leave it empty.'); }
+          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true}); e.target.disabled = false;
+          if (r !== 'ok') return toast(r); Object.keys(helper).forEach(k => delete helper[k]); const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
           if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, () => go(3))); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
     }
     else if (i === 3){
@@ -107,6 +115,7 @@
       Q().done = true; A.save(true);
       const url = A.storeLink();
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
+        A.easySetupLeft && A.easySetupLeft() ? h('p',null, h('b',null,'One tap more: '), 'store rules with the reasons, your hours, sales tax and what your team can decide alone. ', h('a',{class:'btn sm',href:'#/easysetup'},'Set it up for me')) : '',
         h('ol',{class:'qsnext'},
           h('li',null, h('b',null,'Open today\'s checklist. '), 'It\'s already filled in for '+(/^[aeiou]/i.test(A.btype().name || 's') ? 'an ' : 'a ')+(A.btype().name || 'shop').toLowerCase()+'. Change any checklist step to match how you do it. ', h('a',{href:'#/checklists'},'Open it')),
           h('li',null, h('b',null,'Set up the store tablet. '), 'Open this link on it, sign in, and tap Store mode. Everyone clocks in there with their PIN. ',

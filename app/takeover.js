@@ -91,7 +91,7 @@
   const RHYTHM_IDEAS = [
     { t: 'Deliveries usually arrive', href: '#/receiving' },
     { t: 'Place the weekly book order', href: '#/orders' },
-    { t: 'Bank deposit', href: '#/till' },
+    { t: 'Bank deposit', href: '#/safe' },
     { t: 'Post the schedule for two weeks out', href: '#/schedule' },
     { t: 'Approve timesheets and run payroll', href: '#/timesheets' },
     { t: 'Check special orders waiting for pickup', href: '#/pickup' },
@@ -1493,6 +1493,7 @@
       (window.SSShifts && window.SSShifts.lists ? window.SSShifts.lists() : null) ||
       (sh.lists && sh.lists[S().site]) ||
       null;
+    const shown = t => !(window.SSShifts && SSShifts.stepOff && SSShifts.stepOff(t)); // no drawer steps where none is counted
     const P = A.peopleData && isLead() ? A.peopleData() : null;
     v.append(
       head(
@@ -1576,7 +1577,7 @@
               h(
                 'ol',
                 null,
-                (lists.open || []).map(x => h('li', null, x)),
+                (lists.open || []).filter(shown).map(x => h('li', null, x)),
               ),
             ),
             h(
@@ -1586,7 +1587,7 @@
               h(
                 'ol',
                 null,
-                (lists.close || []).map(x => h('li', null, x)),
+                (lists.close || []).filter(shown).map(x => h('li', null, x)),
               ),
             ),
           ),

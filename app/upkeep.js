@@ -16,6 +16,10 @@
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const rank = () => RANK[S().tier] || 1;
   const isMgr = () => rank() >= 3;
+  // the store tablet: the person tapped in on "Who's working?" decides, not the tablet's login (wave 6)
+  const tabMgr = () => { if (!A.sharedTablet || !A.sharedTablet()) return isMgr(); const kw = A.whoNow && A.whoNow();
+    const p = kw && (((S().shifts || {}).team || {})[S().site] || []).find(x => (kw.id && x.id === kw.id) || x.n === kw.n);
+    return !!p && (RANK[p.tier] || 1) >= 3; };
   const today = () => isoDay(new Date());
   const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : 'other';
   const X = () => { const s = S(); s.upkeep = s.upkeep || {}; const x = s.upkeep[s.site] = s.upkeep[s.site] || {};
@@ -96,7 +100,10 @@
     if (src) d.append(h('p', {class:'small muted'}, 'Why this often: ' + src[0] + ' ', h('a', {href:src[2], target:'_blank', rel:'noopener'}, src[1])));
     const hist = (x.hist || {})[t.id] || [];
     if (hist.length > 1) d.append(h('p', {class:'small muted'}, 'Before: ' + hist.slice(1).map(e => fmt(e.d)).join(', ')));
-    if (isMgr()){
+    // Wave 6 (zv304, council B14): on the store tablet a Front desk tap-in can't change or drop a safety check
+    // a tap-in lowers S.tier to that person's level (shell.js tapSync); the tablet's own level is kept in S.ownTier
+    if ((isMgr() || (RANK[S().ownTier] || 1) >= 3) && t.area === 'safety' && !tabMgr()) d.append(h('p', {class:'small muted up-locked'}, '🔒 How often and "We don\'t have this" on a safety check need a manager. ', h('a', {href:'#/kiosk'}, 'Tap in with a PIN')));
+    else if (isMgr()){
       const opts = [1, 3, 7, 14, 30, 90, 182, 365];
       const sel = h('select', {'aria-label':'How often: ' + t.t}, h('option', {value:''}, 'Suggested: ' + U.everyLabel(t.every)),
         ...opts.map(o => h('option', {value:o, selected:own === o ? '' : null}, U.everyLabel(o))));
@@ -182,19 +189,33 @@
   // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
   const doneText = (x, t) => { const d = ((x || {}).done || {})[t.id];
     return d && d.d === today() ? 'done by ' + who(d.by) + (d.at ? ' at ' + A.fmtTime(d.at) : '') : ''; };
+  // numbered lines, not a list inside the list (the closing list counts its rows)
+  const howBox = t => { const ol = h('div', {class:'small up-howsteps', hidden:true}, t.how.map((x, i) => h('p', null, (i + 1) + '. ' + x)));
+    return h('div', {class:'up-how'}, h('button', {type:'button', class:'linkbtn small', 'aria-expanded':'false', 'aria-label':'How to do it: ' + t.t,
+      onclick:e => { ol.hidden = !ol.hidden; e.currentTarget.setAttribute('aria-expanded', String(!ol.hidden)); }}, 'How to do it'), ol); };
+  const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
+  // Wave 6 (zv304, council B14): a safety check due tonight shows on the closing list itself, with who may do it
+  const MAY = {staff:'Anyone', lead:'A shift lead, manager or owner', manager:'A manager or owner', owner:'The owner'};
+  function safetyBox(all, act){ const x = peek();
+    const due = all.filter(o => o.t.area === 'safety' && tonight(o)).map(o => o.t), done = tasks().filter(t => t.area === 'safety' && doneText(x, t) && !due.includes(t));
+    if (!due.length && !done.length) return null;
+    return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (due.length + done.length > 1 ? 's' : '') + ' due tonight'),
+      h('div', {class:'small'}, done.map(t => h('p', null, '✓ ' + t.t + ' · ' + doneText(x, t))).concat(due.map(t => h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) +
+        (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How and Done ›') : null)))),
+      due.some(t => !mineTo(t)) ? h('p', {class:'small muted'}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
     const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
     // Wave 4 (zv284, council r122 #16): a 9 pm closer saw yearly and book-a-pro jobs every night. Pro jobs go to the
     // owner, never the closing list; a job done every 3 months or less often shows only on the night it falls due.
     // Rows keep the schedule's order, so a row marked Done stays where it was.
-    const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
     const order = tasks().map(t => t.id), others = all.filter(o => !isMgr() && !mineTo(o.t) && (part !== 'close' || tonight(o))).concat(doneOthers)
       .sort((a, b) => order.indexOf(a.t.id) - order.indexOf(b.t.id)), rest = others.length;
     if (!n && !rest) return null;
     const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
     const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
       : '🧹 Cleaning and upkeep: ' + s(rest) + ' for ' + above + '.');
+    const safe = part === 'close' ? safetyBox(all, !higherOn()) : null; if (safe) line.firstChild.after(safe);
     if (!rest) return line;
     const act = part === 'close' && !higherOn();
     const marked = o => doneText(peek(), o.t) || leftText(peek(), o.t);
@@ -210,7 +231,9 @@
         : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
       h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
         if (mk) return h('li', {class:'up-marked'}, '✓ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
+        // council r123 B17: the closer sees how to do it, what to see and hear, and what to do if it fails
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
+          act && o.t.how ? howBox(o.t) : null,
           act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { markDone(o.t); draw(); }}, 'Done') : null,
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked

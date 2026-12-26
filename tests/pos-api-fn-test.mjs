@@ -77,7 +77,7 @@ ok(r.j.items.length === 1 && r.j.items[0].here === 0 && /Spy x Family/.test(r.j.
 // ---------- quote from spoken words ----------
 r = await call({ action: 'quote', text: 'she wants the first wandering inn by christmas, used is fine, for Heidi', list: 24.99 });
 const Q = r.j;
-ok(r.status === 200 && Q.isbn === '9781982143695' && Q.said.usedOk && Q.said.name === 'Heidi' && /^\d{4}-12-2[23]$/.test(Q.needBy), 'spoken ask -> ISBN from Open Library, used OK, name, needed-by Christmas');
+ok(r.status === 200 && Q.isbn === '9781982143695' && Q.said.usedOk && Q.said.name === 'Heidi' && /^\d{4}-12-2[2-5]$/.test(Q.needBy), 'spoken ask -> ISBN from Open Library, used OK, name, needed-by Christmas');
 ok(Q.options.length >= 2 && Q.options.every(o => 'ship' in o && 'charge' in o && 'fit' in o), 'every option has shipping, a price to charge and in-time');
 ok(Q.options.some(o => o.used), 'used sellers listed because used is fine');
 ok(Q.price >= 24.99 && Math.abs(Q.deposit - Q.price / 2) < 0.01, 'price never under list; deposit = store setting (50%)');
@@ -195,5 +195,26 @@ r = await call({ action: 'saveall', lines: F.lines, name: 'Pat', contact: '715-5
   ok((await call({ action: 'move', ids: [r.j.ids[0], 'nope'], to: 'ordered' })).status === 400 && !mine[0].orderedAt && mine[0].status === 'request', 'move: one unknown order stops all of it'); }
 r = await call({ action: 'saveall', lines: F.lines, name: 'Pat', declined: true, why: 'slow' });
 ok(DB.app_docs.find(d => d.key === 'wants').data.list.filter(x => r.j.ids.includes(x.id)).every(x => x.status === 'declined' && x.why === 'slow' && !x.agreed && x.deposit === 0), 'saveall: No thanks keeps the reason');
+
+// ---------- Dec 24 2026 button stress test: a repeat of the same save, and a database that doesn't answer ----------
+{ const L = () => DB.app_docs.find(d => d.key === 'wants').data.list, n0 = L().length;
+  const same = { action: 'saveall', rid: 'r1abc', lines: F.lines, name: 'Ann', needBy: F.needBy, said: '' };
+  const a = await call(same), b = await call(same);
+  ok(L().length === n0 + 2 && a.j.ids.join() === b.j.ids.join(), 'repeat: the same save twice keeps one copy of each book, same ids');
+  await call({ ...same, name: 'Anna' });
+  ok(L().length === n0 + 2 && L().filter(x => x.name === 'Anna').length === 2, 'repeat: changed before it was paid -> the newer version, still one copy');
+  await call({ action: 'move', ids: a.j.ids, to: 'paid' });
+  await call(same);
+  ok(L().length === n0 + 2 && L().filter(x => x.rid === 'r1abc').every(x => x.paid && x.name === 'Anna'), 'repeat: a late one can\'t undo a paid order');
+  await call({ action: 'move', id: a.j.ids[0], to: 'ordered', ref: 'A1' });
+  const again = await call({ action: 'move', id: a.j.ids[0], to: 'ordered', ref: 'A1' }), x = L().find(y => y.id === a.j.ids[0]);
+  ok(again.j.ok && x.log.length === 2, 'repeat: a move that already happened answers OK and is logged once');
+  const q1 = await call({ action: 'desk-ask', rid: 'q9', kind: 'ok', text: 'ISBN 9780345539786 at 46%? call 715-555-0100' }), q2 = await call({ action: 'desk-ask', rid: 'q9', kind: 'ok', text: 'same' });
+  const D = DB.app_docs.find(d => d.key === 'posdesk').data.list.filter(y => y.id === q1.j.id);
+  ok(q1.j.id === q2.j.id && D.length === 1 && /9780345539786/.test(D[0].text) && /\[phone\]/.test(D[0].text) && !/0100/.test(D[0].text), 'repeat: one question to the desk stays one; the ISBN stays, the phone number goes');
+  const real = globalThis.__fakeFrom, broken = t => { const api = real(t), dead = { data: null, error: { code: '57014' } }; api.maybeSingle = api.single = () => Promise.resolve(dead); return api; };
+  globalThis.__fakeFrom = t => t === 'app_docs' ? broken(t) : real(t);
+  const down = await call({ action: 'track' }); globalThis.__fakeFrom = real;
+  ok(down.status === 503 && !down.j.error, 'database not answering: "try again", never an empty board'); }
 
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

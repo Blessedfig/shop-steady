@@ -230,6 +230,7 @@
   // come from the iPad keyboard's microphone in POS, or the phone's microphone in the app. First match wins, so the
   // specific ones ("gift card", "special orders") come before the general ones ("card", "order").
   const COMMANDS = [
+    ['order', /\bspecial order (a|an|this|that|it|one)\b/i, 'Customer order'],
     ['open', /\b(ready to open|opening|open(ing)? up|card reader|printer|scanner|not connect|won'?t connect|reader)\b/i, 'Ready to open?'],
     ['specials', /\b(special orders?|did (it|my|the|their) .*come in|pick ?up|came in|where('s| is) (my|the|their) order)\b/i, 'Special orders'],
     ['giftcard', /\bgift ?cards?\b/i],
@@ -250,6 +251,7 @@
   function tidy(text){
     let t = ' ' + String(text || '').toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9%' ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
     t = t.replace(/\b(i need|i want|i'?d like|can you|could you|please|help( me)?( with)?|how do (i|you|we)|show me( how)?( to)?|um+|uh+|so|like|okay|ok)\b/g, ' ');
+    t = t.replace(/\btak(?:e|ing)\b(?=.*(?:%|\bpercent|\bdollars?|\bbucks))(.*) off\b/, ' discount $1 ');
     const W = "(?: [a-z0-9']+){0,3}";  // up to 3 words in the middle: "checking this guy out"
     t = t.replace(new RegExp('\\bcheck(?:ing|ed|s)?' + W + ' out\\b', 'g'), ' checkout ')
          .replace(new RegExp('\\bring(?:ing|s)?' + W + ' up\\b', 'g'), ' ring up ')
@@ -261,11 +263,13 @@
   const stem = w => { w = w.replace(/'s$/, ''); const c = w.replace(/(ing|ed|es|s)$/, ''); return c.length >= 3 ? c : w; };
   const KEYS = {open:'open reader printer scanner connect wifi drawer', specials:'special pickup came arrive waiting',
     giftcard:'gift voucher present', exchange:'exchange swap trade instead different size', return:'return refund back unhappy broke damag',
-    order:'order guest customer get request don have out stock ship', lookup:'lookup price cost much many stock have find search where shelf',
+    order:'order guest get request stock ship', lookup:'lookup price cost much many stock have find search where shelf',
     remove:'remove delete void mistake wrong clear cancel off', discount:'discount coupon code percent off sale deal', checkout:'checkout ring pay buy purchas card cash sell total'};
+  const near = (w, k) => { if (w.length < 5 || k.length < 5 || Math.abs(w.length - k.length) > 1) return false; let i = 0; while (i < w.length && w[i] === k[i]) i++;
+    return w.slice(i) === k.slice(i + 1) || w.slice(i + 1) === k.slice(i) || w.slice(i + 1) === k.slice(i + 1) || (w[i] === k[i + 1] && w[i + 1] === k[i] && w.slice(i + 2) === k.slice(i + 2)); };
   function scores(t){
     const words = t.split(' ').filter(Boolean).map(stem);
-    return Object.entries(KEYS).map(([id, k]) => [id, k.split(' ').reduce((n, key) => n + (words.some(w => w === key || (key.length > 3 && w.startsWith(key))) ? 1 : 0), 0)])
+    return Object.entries(KEYS).map(([id, k]) => [id, k.split(' ').reduce((n, key) => n + (words.some(w => w === key || (key.length > 3 && w.startsWith(key)) || near(w, key)) ? 1 : 0), 0)])
       .filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   }
   function hit(id){ const c = COMMANDS.find(x => x[0] === id) || []; return {id, guide:guideById(id), tile:c[2] || (guideById(id) || {}).tile || ''}; }
