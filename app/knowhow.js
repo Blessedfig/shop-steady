@@ -512,6 +512,8 @@
     return h('li',{class:'askrow'+(urgentQ(a) ? ' hot' : '')},
       h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
+      // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
+      /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
       /^TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();

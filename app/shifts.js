@@ -1059,7 +1059,11 @@
   // otherwise it shows the PIN step after el, and then() runs once the PIN is saved.
   // lvl (wave 12): the login's own level, for the store tablet's pad where nobody is tapped in yet. A manager never
   // sets the owner's PIN here.
-  async function mgrPinStep(el, then, lvl){
+  // sec w14: a PIN set from the tablet pad's button may not be the owner's doing (the tablet may be signed in as the
+  // owner), so the owner gets the same phone alert as a lock, and a team note says who and when.
+  function pinSetNote(n){ const t = 'A PIN was set for '+n.replace(' (sample)','')+' on the store tablet at '+clockT(new Date().toISOString())+', '+A.fmtDate(isoDay(new Date()))+'. If this wasn\'t you, change it on Team.';
+    if (onServer() && A.pushOut) A.pushOut('team', 'Someone needs you to read this today', t, '#/team', 'owner'); teamNote(t, null, onServer()); }
+  async function mgrPinStep(el, then, lvl, pad){
     if (!lvl && !isMgr()) return true; await ensure(); lvl = lvl || (S().tier === 'manager' ? 'manager' : 'owner');
     const ids = await pinIds();
     if (!ids){ toast('Could not check who has a PIN. Try again when the device is online.'); return false; }
@@ -1077,10 +1081,12 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'submit'},'Save my PIN and go on'), h('button',{class:'btn quiet',type:'button',onclick:() => f.remove()},'Cancel')));
     f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       let r;
+      let who = nm && nm.value;
       if (nm) r = await A.teamAdd({n:nm.value, tier:lvl, pin:inp.value.trim()});
-      else { const p = pick ? mgrs.find(x => x.id === pick.value) : mine; r = await setPin(p, inp.value.trim()); if (r === 'taken') r = 'That PIN is in use. Pick another one.'; if (r === 'ok') A.save(); }
+      else { const p = pick ? mgrs.find(x => x.id === pick.value) : mine; who = p.n; r = await setPin(p, inp.value.trim()); if (r === 'taken') r = 'That PIN is in use. Pick another one.'; if (r === 'ok') A.save(); }
       btn.disabled = false;
       if (r !== 'ok'){ inp.value = ''; inp.focus(); return toast(r); }
+      if (pad){ pinSetNote(who); A.save(); }
       toast('Your PIN is set. Use it to open Money, Team and Setup on the store tablet.'); f.remove(); then(); });
     el.after(f); (nm || inp).focus();
     return false;
@@ -1492,7 +1498,7 @@
   const loginLvl = () => { const t = onServer() ? A.loginRole : S().ownTier || S().tier; return MGR.includes(t) ? t : null; };
   const loginMgr = () => !!loginLvl();
   const ownPinBtn = () => h('button',{class:'btn sm ownpinbtn',type:'button',onclick:async e => { const at = e.currentTarget;
-    if (await mgrPinStep(at, () => A.route(), loginLvl())) A.route(); }},'Owner or manager: set your PIN');
+    if (await mgrPinStep(at, () => A.route(), loginLvl(), true)) A.route(); }},'Owner or manager: set your PIN');
   // once: the Front desk "Clock in or out" tile on a tablet. Same PIN pad, but the device does not stay in store mode.
   function kiosk(v, once){
     // Dec 10 check run: opening Store mode used to turn this device into the store tablet at once, so an owner who
@@ -1741,10 +1747,10 @@
   // by a manager waits for the owner's OK and is not on the team until then.
   // {id, kind:'note'|'add', t, by, at, np?, rate?, em?, done?:'seen'|'ok'|'no', doneAt?}
   const teamAsks = () => { const s = PAY(); s.teamOK = s.teamOK || {}; return (s.teamOK[S().site] = s.teamOK[S().site] || []); };
-  function teamNote(t, more){
+  function teamNote(t, more, quiet){
     const o = Object.assign({id:uid(), kind:'note', t, by:(A.me && A.me()) || 'Someone', at:new Date().toISOString()}, more);
     const L = teamAsks(); L.unshift(o); if (L.length > 60) L.splice(60);
-    if (A.pushOut) A.pushOut('ownerq', 'Team change', t.slice(0, 120), '#/asked');
+    if (A.pushOut && !quiet) A.pushOut('ownerq', 'Team change', t.slice(0, 120), '#/asked');
     return o;
   }
   const topRate = () => Math.max(0, ...active().filter(p => !MGR.includes(p.tier)).map(rateOf));

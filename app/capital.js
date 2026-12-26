@@ -725,7 +725,9 @@
 
   // Fixw13 (a02): estimated tax still unpaid for a year is settled with that year's return (due Apr 15 the next year).
   // Once that day has passed, ask once if the return was filed; filed takes the "possibly owed" line off.
-  const filedAll = () => { const t = S().tax = S().tax || {}; return (t.filed = t.filed || {}); };
+  // Kept in the owner-only 'duties' area (duties[site].filed): 'tax' is shared with staff logins (sec w14).
+  const filedAll = () => { const s = S(); s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
+    const d = (s.duties[s.site] = s.duties[s.site] || {}); return (d.filed = d.filed || {}); };
   const filedOf = y => filedAll()[y] || null;
   function retDue(y){ let d = (+y + 1) + '-04-15'; while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1); return d; }
   function fileAsk(x, redraw){
