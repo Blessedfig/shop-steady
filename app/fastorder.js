@@ -548,7 +548,38 @@
       list: l.list, price: l.price, needBy: ans.needBy || '', why: '', seen: [], pick: l.pick ? { id: l.pick.id, t: l.pick.t, cost: l.pick.cost, margin: l.pick.margin, at: l.pick.at, used: l.pick.used, cond: '' } : null }));
   }
 
-  const api = { parse, answer, decide, dbReader, listReader, price, totals, words, wants, volOf, fit, depositOf, MAX_BOOKS };
+  // ---------- talked in on a phone, rung up on the register ----------
+  // Christian, Dec 26 2026: talk the order into the app on a phone, and it waits in the "Customer order" button on the store's
+  // iPad, ready for the cart, no keyboard. It waits in the shared "wants" area as `till`, next to the list it ends up on:
+  // {id, at, by, site, name, contact, needBy, norush, usedOk, cond, why, paid, books, fix, count, total, today}. Only the order,
+  // never the talk. The register prices it again with live stock. Once it is rung up only {id, at, done, rid} is left, so
+  // two iPads (or a tap repeated after a lost answer) can't ring it twice. One nobody rang up keeps waiting: never dropped.
+  const cut = (x, n) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n), isDay = x => (/^\d{4}-\d\d-\d\d$/.test(x || '') ? x : '');
+  const whole = (x, max) => Math.min(max, Math.max(0, Math.round(+x || 0)));
+  function tillBooks(books) {
+    return (Array.isArray(books) ? books : []).filter(b => b && (b.title || b.isbn)).slice(0, MAX_BOOKS).map(b => ({ said: cut(b.said, 300), title: cut(b.title, 200), series: cut(b.series, 200),
+      vols: (Array.isArray(b.vols) ? b.vols : []).map(v => whole(v, 9999)).filter(Boolean).slice(0, MAX_BOOKS), ed: IS_ED[b.ed] ? b.ed : '', kind: /^(manga|novel)$/.test(b.kind) ? b.kind : '', qty: whole(b.qty, 99) || 1, isbn: LO.isbn13(b.isbn) || '', author: cut(b.author, 120), comma: true, all: !!b.all }));
+  }
+  function tillEntry(asks, ans, x) {
+    const t = ans.totals;
+    return { id: x.id, at: x.at, by: cut(x.by, 80), site: x.site, name: cut(x.name, 80), contact: cut(x.contact, 120), needBy: isDay(ans.needBy), norush: !!x.norush, usedOk: !!ans.usedOk, cond: cut(x.cond, 30), why: cut(x.why, 200),
+      paid: /^(part|full)$/.test(x.paid) ? x.paid : '', books: tillBooks(asks.books), fix: x.fix || {}, count: t.pull + t.get, total: t.total, today: t.today };
+  }
+  const tillOpen = (doc, site) => ((doc && doc.till) || []).filter(x => x && x.id && !x.done && (!site || !x.site || x.site === site) && Array.isArray(x.books)).sort((a, b) => (a.at < b.at ? 1 : -1));
+  // What the phone sent, plus anything scanned or typed onto it at the register
+  function tillAsks(x, more, today) {
+    const add = more && more.trim() ? parse(more, today).books : [];
+    return { books: tillBooks(x.books).concat(add), needBy: isDay(x.needBy), needWords: '', usedOk: !!x.usedOk, name: cut(x.name, 80) };
+  }
+  // Marks one as rung up. 'gone' = somebody already did, or it was taken back. The same rid again is a repeat of this tap.
+  function tillDone(doc, id, rid, when) {
+    const list = Array.isArray(doc.till) ? doc.till : [], x = list.find(y => y && y.id === id);
+    if (!x || (x.done && !(rid && x.rid === rid))) return 'gone';
+    if (!x.done) doc.till = list.filter(y => y && (!y.done || Date.parse(when) - Date.parse(y.done) < 864e5)).map(y => (y.id === id ? { id, at: y.at, site: y.site, done: when, rid: rid || '' } : y));
+    return '';
+  }
+
+  const api = { parse, answer, decide, dbReader, listReader, price, totals, words, wants, volOf, fit, depositOf, tillEntry, tillOpen, tillAsks, tillDone, MAX_BOOKS };
   if (inNode) { module.exports = api; return; }
   if (typeof window === 'undefined') return;
   window.SSFastOrder = api;

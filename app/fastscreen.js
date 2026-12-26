@@ -3,6 +3,7 @@
 // the margin can't be met, the day it gets here, the customer's OK on a used copy, and one decision. "All in one little go."
 //   app/listen.js        picks the order out of the talk (a fixed list of things to catch; the rest is dropped)
 //   app/fastorder.js     prices it from the store's own data: the same rules as the Customer order button in Shopify
+//   "Send to the register"  puts it in the Customer order button on the store's iPad, ready for the cart (Dec 26 2026)
 //   app/customer-order.js  takes it from the customer's yes until it is in their hands
 // Rules only: works with no AI. When the store has AI built in, supabase/functions/order-listen reads the same talk again
 // after Stop and fills gaps. The rules' answer is on the screen first either way.
@@ -331,6 +332,8 @@
       ),
       out,
     );
+    const waiting = tillCard();
+    if (waiting) v.append(waiting);
     paint();
     if (d.text) look();
   }
@@ -590,7 +593,10 @@
         ),
       );
     if (ans.say) say.append(h('p', { class: 'fastsay' }, '“' + ans.say + '”'));
-    if (!t.get) return say;
+    if (!t.get) {
+      if (t.pull) say.append(h('div', { class: 'row' }, toTill(!!ans.finding || v.go === 'wait')));
+      return say;
+    }
     // The customer's OK on a used copy: which condition, and that they said yes to it
     if (v.used.length) {
       const ok = h('input', { type: 'checkbox', checked: d.condOk });
@@ -617,10 +623,11 @@
       h(
         'div',
         { class: 'row' },
+        toTill(wait),
         h(
           'button',
-          { class: 'btn', type: 'button', disabled: wait, onclick: () => yes() },
-          'They want ' + it + ': save the order',
+          { class: 'btn ghost', type: 'button', disabled: wait, onclick: () => yes() },
+          'Not paying now: save the order',
         ),
         btn(
           'They said no',
@@ -794,10 +801,86 @@
       collects: r.items.filter(i => i.sure && (i.have || []).length).map(i => ({ s: i.title, have: i.have })),
     };
   }
+  function missing() {
+    if (!r.who.name) return 'Add their name first, so you know who it’s for';
+    if (!r.contact) return 'Add a phone or email first, so you can tell them it’s in';
+    if (!r.needBy && !r.norush) return 'Ask when they need it, or tap No rush';
+    return '';
+  }
+  // Ready to pay: it waits in Customer order on the store's iPad. A sale straight off the shelf needs no name.
+  const wantsDoc = () => {
+    const s = S();
+    if (!s.wants || !Array.isArray(s.wants.list)) s.wants = { list: [] };
+    return s.wants;
+  };
+  const toTill = off =>
+    h('button', { class: 'btn', type: 'button', disabled: off, onclick: () => send() }, 'Send to the register');
+  function send() {
+    const no = ans.totals.get ? missing() : '';
+    if (no) return toast(no);
+    const w = wantsDoc();
+    w.till = (w.till || []).concat(
+      FO.tillEntry(L.asks(r), ans, {
+        id: 't' + uid(),
+        at: new Date().toISOString(),
+        by: A.me(),
+        site: S().site,
+        name: r.who.name,
+        contact: r.contact,
+        norush: r.norush,
+        cond: ans.lines.some(l => l.order && l.pick && l.pick.used) ? d.cond : '',
+        why: r.why,
+        paid: r.paid,
+        fix: d.fix,
+      }),
+    );
+    A.save();
+    clear();
+    toast(
+      navigator.onLine === false
+        ? 'Kept on this phone. It goes to the register when the internet is back.'
+        : 'Sent. On the store iPad, open Customer order and tap the name.',
+      { mood: 'happy' },
+    );
+    A.route();
+  }
+  // What is still waiting there, so a sent order is never out of sight
+  function tillCard() {
+    const list = FO.tillOpen(S().wants, S().site);
+    if (!list.length) return null;
+    return h(
+      'div',
+      { class: 'card grid' },
+      h('h2', null, 'Waiting at the register'),
+      h('p', { class: 'small' }, 'On the store iPad, open Customer order and tap the name.'),
+      list.map(x =>
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'span',
+            null,
+            h('b', null, x.name || 'No name'),
+            ', ' +
+              x.count +
+              (x.count === 1 ? ' item, ' : ' items, ') +
+              money(x.total) +
+              ', sent ' +
+              new Date(x.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
+          ),
+          btn('Take it back', () => {
+            FO.tillDone(wantsDoc(), x.id, '', new Date().toISOString());
+            A.save();
+            toast('Taken off the register');
+            A.route();
+          }),
+        ),
+      ),
+    );
+  }
   function yes() {
-    if (!r.who.name) return toast('Add their name first, so you know who it’s for');
-    if (!r.contact) return toast('Add a phone or email first, so you can tell them it’s in');
-    if (!r.needBy && !r.norush) return toast('Ask when they need it, or tap No rush');
+    const no = missing();
+    if (no) return toast(no);
     if (window.SSCustomerOrder && window.SSCustomerOrder.start) {
       const x = draft();
       clear();
@@ -807,8 +890,8 @@
   }
   // Without that screen, or when they said no: the shared list the owner approves and orders from
   function keep(why) {
-    const s = S();
-    if (!s.wants || !Array.isArray(s.wants.list)) s.wants = { list: [] };
+    const s = S(),
+      w = wantsDoc();
     const base = { site: s.site, at: new Date().toISOString(), by: A.me(), via: 'listen', said: ans.say, group: uid() };
     const add = FO.wants(ans, { name: r.who.name, contact: r.contact }, base, uid);
     add.forEach(x => {
@@ -816,7 +899,7 @@
       if (r.why) x.note = r.why;
       if (why) Object.assign(x, { status: 'declined', why });
     });
-    s.wants.list.unshift(...add);
+    w.list.unshift(...add);
     A.save();
     clear();
     toast(
