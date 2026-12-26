@@ -418,8 +418,21 @@
       ];
     const store = storeCard();
     return bySeller(open).map(g => {
-      const books = booksOf(g.orders),
-        x = plan(g.ven, books, store),
+      const books = booksOf(g.orders);
+      // our own copies going on the same order (fastscreen.js)
+      const LU = LO.ui,
+        ours =
+          LU && LU.Q
+            ? LU.Q().filter(
+                q => q.with && !q.placed && !q.gone && q.ven === g.ven && g.orders.some(o => o.grp === q.with),
+              )
+            : [];
+      ours.forEach(q => {
+        const b = books.find(y => (q.isbn ? y.isbn === q.isbn : y.title === q.title));
+        if (b) b.qty += q.qty;
+        else books.push({ isbn: q.isbn, title: q.title, needBy: '', qty: q.qty });
+      });
+      const x = plan(g.ven, books, store),
         box = h('div', { 'aria-live': 'polite' }),
         sent = g.orders.every(o => o.basket && o.basket.mail),
         number = () => box.replaceChildren(window.SSCustomerOrder.orderedForm(g.orders[0], g.orders, again));
@@ -431,6 +444,7 @@
           'p',
           { class: 'small' },
           books.map(b => b.qty + ' × ' + b.title).join(', ') +
+            (ours.length ? ', with ' + ours.reduce((a, q) => a + q.qty, 0) + ' for our shelf' : '') +
             (x.min ? '. Their minimum is ' + money(x.min) + ', so it may wait for your next order there.' : ''),
         ),
         sent ? h('p', null, 'Emailed. When they answer, add their order number.') : h('p', { class: 'small' }, x.then),

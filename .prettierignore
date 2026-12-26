@@ -57,6 +57,11 @@ mobile/ios/
 !app/learnkit.js
 !app/fastscreen.js
 !app/sellers.js
+!app/findit.js
+!app/hearing.js
+!app/paylink.js
+!tests/paylink-test.js
+!app/hear-worklet.js
 !app/listen.js
 !app/listorder.js
 !app/mailwatch.js

@@ -203,6 +203,36 @@ const as = (role, who = role + '@test.local') => { G.role = role; G.who = who; }
   G.net = async () => { const data = { nodes: [{ id, status: 'COMPLETED', order: { name: '#9', createdAt: '2026-12-24', displayFinancialStatus: 'PAID', netPaymentSet: { shopMoney: { amount: '0.01' } } } }] }; const t = JSON.stringify({ data }); return { ok: true, status: 200, headers: new Headers(), json: async () => ({ data }), text: async () => t }; };
   const r = await sync({ action: 'paylink-check', ids: [id] });
   ok(r.j.paid && JSON.stringify(r.j.paid[id]) === '{"order":"#9","at":"2026-12-24","status":"PAID","paid":0.01}', 'paylink-check: says how many dollars came in, next to what it said before');
+  // a whole order taken in the app: one draft order, a line per book, and it can be taken back until it is paid
+  G.db = { shopify_conn: [{ id: 1, shop: 'good.myshopify.com', access_token: 't', scope: 'write_draft_orders' }], pay_links: [], shopify_sync_log: [] };
+  const sent = [];
+  let draft = { status: 'OPEN', order: null };
+  G.net = async (u, o) => {
+    const q = JSON.parse(o.body), x = q.query;
+    sent.push(q);
+    const data = /draftOrderCreate/.test(x) ? { draftOrderCreate: { draftOrder: { id, name: '#D7', invoiceUrl: 'https://good.myshopify.com/1/invoices/abc', totalPriceSet: { shopMoney: { amount: '31.65' } } }, userErrors: [] } }
+      : /draftOrderDelete/.test(x) ? { draftOrderDelete: { deletedId: id, userErrors: [] } }
+        : /draftOrder\(/.test(x) ? { draftOrder: draft } : { shop: { currencyCode: 'USD' } };
+    return { ok: true, status: 200, headers: new Headers(), json: async () => ({ data }), text: async () => JSON.stringify({ data }) };
+  };
+  const lines = [{ title: 'Special order (paid in full): Hatchet', qty: 2, price: 9.99, taxable: true }, { title: 'Special order deposit: Holes', qty: 1, price: 5, taxable: false }];
+  as('staff');
+  let p = await sync({ action: 'paylink', lines, note: 'Special order for Pat' });
+  const li = sent.at(-1).variables.input.lineItems;
+  ok(p.j.id === id && p.j.total === 31.65 && li.length === 2 && li[0].quantity === 2 && li[0].taxable && !li[1].taxable && li.every(l => l.requiresShipping === false && l.customAttributes[0].key === '_order'), 'paylink: a whole order is one draft with a line per book, no tax on a deposit');
+  ok(G.db.pay_links.length === 1 && G.db.pay_links[0].price === 24.98, 'paylink: and it is written down once, with the sum');
+  await sync({ action: 'paylink', lines: [{ ...lines[0], taxable: false }] });
+  ok(sent.at(-1).variables.input.lineItems[0].taxable === true, 'paylink: a book paid in full always has tax, whatever the browser says');
+  const n = sent.length, bad = [];
+  for (const l of [[], [{ title: 'Gift card', qty: 1, price: 5 }], [{ ...lines[0], price: -1 }], [{ ...lines[0], qty: 0.5 }], [{ ...lines[0], qty: 20, price: 99 }], [null], Array(41).fill(lines[1])]) bad.push((await sync({ action: 'paylink', lines: l })).status);
+  ok(bad.every(x => x === 400) && sent.length === n, 'paylink: odd lines never reach Shopify ' + bad);
+  ok((await sync({ action: 'paylink-cancel', id: 'gid://shopify/DraftOrder/8' })).status === 404 && (await sync({ action: 'paylink-cancel', id: '8' })).status === 400 && sent.length === n, 'paylink-cancel: only links made here');
+  ok((await sync({ action: 'paylink-cancel', id })).j.ok && /draftOrderDelete/.test(sent.at(-1).query), 'paylink-cancel: an unpaid one is taken back');
+  draft = { status: 'COMPLETED', order: { name: '#9' } };
+  p = await sync({ action: 'paylink-cancel', id });
+  ok(p.status === 409 && p.j.error === 'paid' && !/draftOrderDelete/.test(sent.at(-1).query), 'paylink-cancel: a paid one is left alone');
+  as(null);
+  ok((await sync({ action: 'paylink-cancel', id })).status === 403, 'paylink-cancel: not without the team');
 }
 
 // ---------- 7. the front desk's photo allowance ----------

@@ -77,6 +77,18 @@ ok(m.items[0].qty === 99 && String(m.items[0].vols) === '2' && m.items[0].ed ===
 ok(m.items.some(i => /Hatchet/.test(i.title) && !i.sure), 'something the AI left out waits for a tap');
 ok(L.merge(r, null) === r && L.merge(r, { error: 'x' }) === r, 'no AI, or an AI error: the rules stand');
 
+// what the AI may leave out, and a change to an order it caught when the rules did not. Hand-written answers: this checks
+// how an answer is laid over the rules', not how well the AI reads (tools/score-reader.mjs does that).
+r = L.listen('Can we order some more of The Reef Handbook? I will get at least 3 copies for our shelf.', { today: DAY });
+m = L.merge(r, { items: [{ title: 'The Reef Handbook', qty: 0, asked: true, vols: [], owned_vols: [2, 'x'] }] });
+ok(m.items[0].some && m.items[0].stock === 3 && String(m.items[0].have) === '2', 'how many was never said: still asked, and our shelf copies stay');
+m = L.merge(r, { items: [{ title: 'Reef', whole_series: true, asked: true, already_read: ['Tide', 'Kelp'], reading_now: 'Kelp' }] });
+ok(m.items[0].read.filter(x => x.now).map(x => x.t).join() === 'Kelp', 'which one they are in the middle of');
+r = L.listen('He wants The Long Reef by somebody else, not that one we got him.', { today: DAY });
+m = L.merge(r, { items: [{ title: 'The Long Reef', asked: true }], change: { is: true, about: 'The Long Reef', to_author: '', other_author: true, cover_color: 'Grey', keep_old: true } });
+ok(m.change && m.change.otherAuthor && m.change.color === 'gray' && m.change.keepOld && !m.items.some(i => i.sure), 'a change the AI caught is a change, and not a second order');
+ok(!L.merge(r, { items: [], change: { is: false, about: 'x' } }).change && !L.merge(r, { items: [], change: 'yes' }).change, 'no change, or junk, is no change');
+
 // a short typed list goes to the fast order reader, talk to the listener
 r = L.read('after god 1 to 5, two of dune, by january 15, for Pat', { today: DAY });
 ok(r.typed && r.items.length === 2 && r.items[0].vols.length === 5 && r.items[1].qty === 2 && r.who.name === 'Pat' && r.needBy === '2027-01-15', 'a typed list still works');
