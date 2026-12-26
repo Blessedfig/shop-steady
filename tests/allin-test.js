@@ -10,6 +10,18 @@ const fs = require('fs'),
   vm = require('vm');
 const ROOT = path.join(__dirname, '..'),
   FX = path.join(__dirname, 'fixtures', 'allin');
+// The sample emails are from December 2 to 13, 2026, and a box stops being expected 21 days after it shipped, so this
+// test always runs on December 14, 2026.
+const RealDate = Date,
+  shift = Date.UTC(2026, 11, 14, 18) - Date.now();
+globalThis.Date = class extends RealDate {
+  constructor(...a) {
+    super(...(a.length ? a : [RealDate.now() + shift]));
+  }
+  static now() {
+    return RealDate.now() + shift;
+  }
+};
 let fails = 0;
 const ok = (c, m) => {
   console.log((c ? 'PASS ' : 'FAIL ') + m);
