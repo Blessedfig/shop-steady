@@ -46,11 +46,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await hrs().locator('button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(400);
   ok(/Hours saved/.test(await toasts()), 'Save hours says it saved: ' + await toasts());
   ok(/Mon–Fri 10 AM–6 PM/.test(await hrs().innerText()) && await page.locator('main .hohours').count() === 0, 'the hours show, and the grid closes');
-  await page.fill('main .factsay textarea', 'Sunday noon to 5pm'); await page.locator('main .factsay button', { hasText: 'Read it' }).click(); await page.waitForTimeout(200);
+  await page.fill('main .factsay textarea', 'Sunday noon to 5pm'); await page.locator('main .factsay button', { hasText: 'Read it' }).click(); await page.waitForTimeout(800); // typing also reads it again after half a second, with fresh ticks
   ok(/Sun 12 PM–5 PM/.test(await page.locator('main .factsay').innerText()), 'the own-words reader shows Sunday 12 PM to 5 PM');
   await page.locator('main .factsay input[type=checkbox]').first().uncheck();
   await page.locator('main .factsay button', { hasText: 'Save these' }).click(); await page.waitForTimeout(200);
-  ok(/Nothing saved: tick a line first/.test(await toasts()), 'Save with nothing ticked says so');
+  ok(/Nothing saved: tick a line first/.test(await toasts()), 'Save with nothing ticked says so: ' + await toasts());
 
   // ---------- 2. Quick start: a helper ----------
   await page.evaluate(() => { const S = SSApp.state(); S.setup.main = S.setup.main || {}; S.setup.main.quick = { step: 2 }; SSApp.save(true); });

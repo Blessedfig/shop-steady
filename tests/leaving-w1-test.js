@@ -52,7 +52,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/team');
   await page.fill('main form input[name="n"]', 'Casey Test');
   await page.fill('main form input[name="em"]', 'casey@example.com');
-  await page.fill('main form input[name="pin"]', '5858');
+  await page.fill('main form input[name="pin"]', '2468');
   await page.click('main form button:has-text("Add to team")');
   await page.waitForTimeout(400);
   const toastB = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '));

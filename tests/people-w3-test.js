@@ -219,7 +219,7 @@ const ok = (c, m) => {
     const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('input[name=pin]'));
     f.querySelector('input[name=n]').value = 'Casey (sample)';
     f.querySelector('input[name=start]').value = d;
-    f.querySelector('input[name=pin]').value = '5656';
+    f.querySelector('input[name=pin]').value = '3579';
   }, firstDay);
   await page.click('main button:has-text("Add to team")');
   await page.waitForTimeout(600);
