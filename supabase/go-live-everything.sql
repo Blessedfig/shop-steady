@@ -7837,6 +7837,8 @@ create policy "social photos: owner lists" on storage.objects for select to auth
 --   check_pin()       : with a name tapped first (the tablet's normal way in), wrong PINs lock that name only, not everyone.
 --                       The tablet as a whole still stops after 15 of them. A PIN typed with no name counts as before.
 --   pins_who()        : who has a PIN, for any team member (ids only), so the tablet can show the names.
+--   Dec 26: set_pin() turns down an easy PIN (1111, 1234, 1212...): 'weak'. A right PIN that is easy marks that person,
+--   and pins_weak() lists them for a manager or the owner, so they can change it. A name locks for 15 minutes first.
 
 
 create or replace function public.set_member(p_email text, p_role text, p_name text default null) returns void
@@ -7910,7 +7912,19 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.pins_who(text) from public, anon;
 grant execute on function public.pins_who(text) to authenticated;
 
--- set or change a person's PIN (store manager and owner). Returns ok, bad (not 4 to 6 digits) or taken.
+-- An easy PIN: one digit again and again, a straight run up or down, or a repeated pair or three (shifts.js weakPin).
+alter table public.desk_pins add column if not exists weak boolean not null default false;
+create or replace function public.pin_weak(p text) returns boolean language sql immutable set search_path = public as $$
+  select p ~ '^(\d)\1+$' or p ~ '^(\d\d)\1+$' or p ~ '^(\d\d\d)\1$' or position(p in '01234567890') > 0 or position(p in '09876543210') > 0 $$;
+-- who has an easy PIN (ids), for a manager or the owner only: a guesser must not learn whose PIN to try first
+create or replace function public.pins_weak(p_site text) returns text[]
+language sql stable security definer set search_path = public as $$
+  select case when public.role_rank(public.my_role()) >= 3 then
+    (select coalesce(array_agg(person_id), '{}') from public.desk_pins where site = p_site and weak) end $$;
+revoke all on function public.pins_weak(text) from public, anon;
+grant execute on function public.pins_weak(text) to authenticated;
+
+-- set or change a person's PIN (store manager and owner). Returns ok, bad (not 4 to 6 digits), weak (easy to guess) or taken.
 create or replace function public.set_pin(p_site text, p_person text, p_pin text) returns text
 language plpgsql security definer set search_path = public, extensions as $$
 declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); used int;
@@ -7925,18 +7939,19 @@ begin
                                     since = case when x.since < now() - interval '24 hours' then now() else x.since end returning n into used;
     if used > 60 then raise exception 'That is a lot of PIN changes for one day. Try again tomorrow, or ask the owner.'; end if;
   end if;
+  if public.pin_weak(p_pin) then return 'weak'; end if;
   if exists (select 1 from public.desk_pins d where d.site = p_site and d.person_id <> p_person
              and public.pin_matches(d.pin_hash, d.legacy, d.site, p_pin)) then return 'taken'; end if;
-  insert into public.desk_pins (site, person_id, pin_hash, legacy, updated_at)
-  values (p_site, p_person, crypt(p_pin, gen_salt('bf', 8)), false, now())
-  on conflict (site, person_id) do update set pin_hash = excluded.pin_hash, legacy = false, updated_at = now();
+  insert into public.desk_pins (site, person_id, pin_hash, legacy, updated_at, weak)
+  values (p_site, p_person, crypt(p_pin, gen_salt('bf', 8)), false, now(), false)
+  on conflict (site, person_id) do update set pin_hash = excluded.pin_hash, legacy = false, updated_at = now(), weak = false;
   return 'ok';
 end $$;
 revoke all on function public.set_pin(text, text, text) from public, anon;
 grant execute on function public.set_pin(text, text, text) to authenticated;
 
 -- One more miss on a counter. every: how many misses between locks. Each lock is twice as long as the one before (5, 10, 20...
--- minutes, up to a day), and the count starts over a day after its first miss. Returns the seconds it is locked for, or 0.
+-- minutes, up to a day; one name on the tablet starts at 15), and the count starts over a day after its first miss. Returns the seconds it is locked for, or 0.
 create or replace function public.pin_miss(p_who text, p_login text, p_every int) returns int
 language plpgsql security definer set search_path = public as $$
 declare f public.desk_pin_fails;
@@ -7947,7 +7962,7 @@ begin
     since = case when x.since < now() - interval '24 hours' then now() else x.since end
   returning * into f;
   if f.fails % p_every <> 0 then return 0; end if;
-  update public.desk_pin_fails set locked_until = now() + least(interval '24 hours', interval '5 minutes' * power(2, least(f.fails / p_every - 1, 12)))
+  update public.desk_pin_fails set locked_until = now() + least(interval '24 hours', interval '1 minute' * case when p_login is not null and p_every = 5 then 15 else 5 end * power(2, least(f.fails / p_every - 1, 12)))
    where who = p_who returning * into f;
   return ceil(extract(epoch from f.locked_until - now()));
 end $$;
@@ -7978,6 +7993,7 @@ begin
       update public.desk_pins set pin_hash = crypt(p_pin, gen_salt('bf', 8)), legacy = false, updated_at = now()
       where site = hit.site and person_id = hit.person_id;
     end if;
+    if not hit.weak and public.pin_weak(p_pin) then update public.desk_pins set weak = true where site = hit.site and person_id = hit.person_id; end if;
     return jsonb_build_object('id', hit.person_id);
   end if;
   w := public.pin_miss(me, null, 5);
@@ -8004,6 +8020,7 @@ begin
   if w > 0 then return jsonb_build_object('locked', w); end if;
   if coalesce(p_pin, '') ~ '^\d{4,6}$' and public.pin_matches(d.pin_hash, d.legacy, d.site, p_pin) then
     if d.legacy then update public.desk_pins set pin_hash = crypt(p_pin, gen_salt('bf', 8)), legacy = false, updated_at = now() where site = d.site and person_id = d.person_id; end if;
+    if not d.weak and public.pin_weak(p_pin) then update public.desk_pins set weak = true where site = d.site and person_id = d.person_id; end if;
     -- the right PIN for this name: the misses on it were their own typing, so they stop counting. A guesser who knows only
     -- their own PIN can wipe only the misses on their own name, which were no guesses at anyone.
     delete from public.desk_pin_fails where who = mine and since > now() - interval '24 hours' returning fails into n;

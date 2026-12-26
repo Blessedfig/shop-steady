@@ -102,7 +102,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const row = () => page.locator('main .item').first();
   await row().locator('button', { hasText: 'Set a PIN' }).click();
   await row().locator('.pinbox input').fill('2222'); await row().locator('.pinbox button[type=submit]').click(); await page.waitForTimeout(500);
-  ok(/That PIN is in use\. Pick another one\./.test(await row().locator('.pinerr').innerText().catch(() => '')), 'a PIN in use: "That PIN is in use. Pick another one." stays in the box');
+  ok(/too easy to guess/.test(await row().locator('.pinerr').innerText().catch(() => '')), 'an easy PIN: the reason stays in the box (wave 11; "in use" is in pins-w11-test)');
   await shot('tablet-w4-pin-taken');
   await row().locator('.pinbox input').fill('7350'); await row().locator('.pinbox button[type=submit]').click(); await page.waitForTimeout(150);
   ok(await row().locator('.pinset').count() === 1, 'a saved PIN shows "PIN set ✓" on the row at once');

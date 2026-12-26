@@ -61,8 +61,13 @@
   function canPin(p){ const t = S().tier, me = activeP() || mePerson();
     if (t === 'owner') return true; if (!MGR.includes(t)) return false;
     return !MGR.includes(p.tier) || !!(me && me.id === p.id); }
+  // Wave 11 (zv345 #1): 1111 was guessed first try. An easy PIN (same digit, a straight run, a pair again) is turned
+  // down; the database does the same (supabase/pins.sql pin_weak).
+  const weakPin = pin => /^(\d)\1+$/.test(pin) || /^(\d\d)\1+$/.test(pin) || /^(\d\d\d)\1$/.test(pin) || '01234567890'.includes(pin) || '09876543210'.includes(pin);
+  const WEAK = 'That PIN is too easy to guess (like 1111, 1234 or 1212). Pick 4 to 6 mixed digits.';
   async function setPin(p, pin){ // 'ok', 'taken' or an error message
     if (!/^\d{4,6}$/.test(pin)) return 'Use 4 to 6 digits';
+    if (weakPin(pin)) return WEAK;
     const known = team().includes(p); if (known && !canPin(p)) return 'Only the owner can change this PIN.';
     const r = await savePin(p, pin);
     if (r === 'ok' && known && MGR.includes(p.tier) && S().tier !== 'owner') teamNote('The PIN for '+p.n.replace(' (sample)','')+' ('+A.tierName(p.tier)+') was changed.');
@@ -71,8 +76,8 @@
   async function savePin(p, pin){
     // Wave 7 (zv306 #1): who set a PIN and when (never the PIN), for the owner's Changes list (changes.js)
     const said = () => { p.pinSet = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; return 'ok'; };
-    if (!onServer()){ const hsh = await hashPin(S().site, pin); if (team().some(x => x !== p && x.pinHash === hsh)) return 'taken'; p.pinHash = hsh; return said(); }
-    try { const {data, error} = await A.sb.rpc('set_pin', {p_site:S().site, p_person:p.id, p_pin:pin}); if (error) return error.message; return data === 'bad' ? 'Use 4 to 6 digits' : data === 'ok' ? said() : data; }
+    if (!onServer()){ const hsh = await hashPin(S().site, pin); if (team().some(x => x !== p && x.pinHash === hsh)) return 'taken'; p.pinHash = hsh; delete p.pinWeak; return said(); }
+    try { const {data, error} = await A.sb.rpc('set_pin', {p_site:S().site, p_person:p.id, p_pin:pin}); if (error) return error.message; return data === 'bad' ? 'Use 4 to 6 digits' : data === 'weak' ? WEAK : data === 'ok' ? said() : data; }
     catch(e){ return 'You need to be online to set a PIN'; }
   }
   // The database's own idea of this person's level, so a changed Team list can't open more on the tablet (shell.js
@@ -98,15 +103,31 @@
       if (!r.error || netFail(r)) return r; }
     return A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin});
   }
+  // Wave 11 (zv345 #1): the demo never locked. 5 wrong PINs for one name in 15 minutes lock it for 15 minutes here too
+  // (the database does this when signed in), and the owner hears of it.
+  const LOCKED = 'Too many tries. Ask a manager or wait 15 minutes.';
+  function lockNote(pick){ const t = 'Too many wrong PINs for '+pick.n.replace(' (sample)','')+' on the store tablet. That name waits 15 minutes.';
+    if (onServer()) { if (A.pushOut) A.pushOut('team', 'Someone needs you to read this today', t, '#/team', 'owner'); } else teamNote(t); }
+  function demoPin(p, pick, now){ const m = X().pinMiss = X().pinMiss || {}, k = pick ? pick.id : '-';
+    m[k] = (m[k] || []).filter(t => now - t < 9e5);
+    if (m[k].length >= 5) return {msg:LOCKED};
+    if (p && (!pick || p.id === pick.id)) return null;
+    m[k].push(now); A.save();
+    if (m[k].length >= 5){ if (pick) lockNote(pick); return {msg:LOCKED}; }
+    return {msg:'That PIN did not match.'+(m[k].length >= 3 ? ' '+(5 - m[k].length)+' tries left before a 15 minute wait.' : ' Try again.')}; }
   async function findByPin(pin, pick){ // {p, lvl} or {msg}
-    if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh && !over(x)); return p ? {p} : {msg:'That PIN did not match. Try again.'}; }
+    if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh && !over(x));
+      const no = demoPin(p, pick, Date.now()); if (no) return no;
+      if (weakPin(pin)) p.pinWeak = true;
+      return {p}; }
     let r; try { r = await askPin(pin, pick); } catch(e){ r = {error:e}; }
     if (r.error && netFail(r)) return {msg:'Could not check the PIN. The store tablet needs internet.'};
     if (r.error) return {msg:'Could not check the PIN: '+String(r.error.message || r.error.code || 'the store\'s database said no').slice(0, 80)+'. '+(pick ? 'Use Someone else, or ask a manager.' : 'Ask a manager.')};
     const d = r.data || {};
-    if (d.locked) return {msg:'Too many wrong PINs'+(pick ? ' for '+pick.n.replace(' (sample)','').split(' ')[0] : '')+'. Try again in '+Math.ceil(d.locked/60)+' min, or a manager can unlock it on the Team screen.'};
+    if (d.locked && pick && 'id' in d) lockNote(pick); // this miss locked it ('id' is there only on the miss itself)
+    if (d.locked) return {msg:'Too many tries'+(pick ? ' for '+pick.n.replace(' (sample)','').split(' ')[0] : '')+'. Ask a manager or wait '+Math.ceil(d.locked/60)+' minutes.'};
     const p = d.id && team().find(x => x.id === d.id && !over(x));
-    return p ? {p, lvl:await serverLevel(p.id)} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a short lockout.' : ' Try again.')};
+    return p ? {p, lvl:await serverLevel(p.id)} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a wait.' : ' Try again.')};
   }
   // Who has a PIN: ids, or null when it can't be checked (offline).
   async function pinIds(){
@@ -143,7 +164,7 @@
       for (const site in SEED_TEAM){
         team[site] = []; sched[site] = [];
         if (!A.demo) continue; // signed in: the real team is added on the Team screen, never the sample people
-        for (const p of SEED_TEAM[site]) team[site].push({id:uid(), n:p.n, tier:p.tier, rate:p.rate, pinHash:await hashPin(site, p.pin)});
+        for (const p of SEED_TEAM[site]) team[site].push({id:uid(), n:p.n, tier:p.tier, rate:p.rate, pinHash:await hashPin(site, p.pin), pinWeak:true}); // sample PINs are all easy
         sched[site] = seedShifts(site, SEED_TEAM[site]);
       }
       // Demo: the shifts already worked this week and last show as clock punches, so hours and labor aren't all zero.
@@ -1075,6 +1096,9 @@
       await leavingSweep();
       let pins = null, logins = null;
       if (onServer()) try { const r = await A.sb.rpc('pins_set', {p_site:S().site}); pins = r.error ? null : r.data || []; } catch(e){}
+      // Wave 11 (zv345 #1): who has an easy PIN from before they were turned down (marked when it is typed right)
+      let weak = team().filter(p => p.pinWeak).map(p => p.id);
+      if (onServer()) try { const r = await A.sb.rpc('pins_weak', {p_site:S().site}); weak = r.error ? [] : r.data || []; } catch(e){}
       if (onServer()) try { const r = await A.sb.rpc('list_members'); logins = r.error ? null : r.data || []; } catch(e){}
       v.append(clockSetup(logins));
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
@@ -1091,6 +1115,7 @@
         // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
         h('div',{class:'row'},
           hasPin(p, pins) === false ? h('span',{class:'chip amber nopin'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
+          weak.includes(p.id) ? h('span',{class:'chip amber weakpin'},'Easy PIN: change it') : null,
           !canPin(p) ? null : h('button',{class:'btn quiet sm',type:'button','aria-label':(hasPin(p, pins) === false ? 'Set a PIN for ' : 'Change PIN for ')+p.n,onclick:e => {
             const row = e.currentTarget.closest('.item'); if (row.querySelector('.pinbox')) return row.querySelector('.pinbox input').focus();
             // Wave 4 (zv279): "PIN set" showed only after a reload. Mark it on the row at once, then redraw.
@@ -1173,9 +1198,10 @@
         const L = await loginFor(np, em, logins); done(); A.route(); toast('Added.'+L.msg);
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
-      if (onServer()) v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
-        h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits a few minutes, longer each time. Everyone else can still tap in. After 15 in all, or 5 typed with no name picked, the whole tablet waits. PINs are checked by the server and nobody can read them, not even you.'),
-        h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ const r = await A.sb.rpc('clear_pin_locks'); toast(r.error ? r.error.message : 'Unlocked'); }},'Unlock PIN entry')));
+      v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
+        h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits 15 minutes, longer each time after. Everyone else can still tap in. After 15 in all, or 5 typed with no name picked, the whole tablet waits. '+(onServer() ? 'PINs are checked by the server and nobody can read them, not even you.' : 'In this test version, the count is kept in this browser.')),
+        h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (!onServer()){ delete X().pinMiss; A.save(); return toast('Unlocked'); }
+          const r = await A.sb.rpc('clear_pin_locks'); toast(r.error ? r.error.message : 'Unlocked'); }},'Unlock PIN entry')));
     });
   }
 

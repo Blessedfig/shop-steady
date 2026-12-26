@@ -228,11 +228,15 @@ do $$ declare w text; d jsonb; team jsonb := public.t_doc('shifts') #> '{team,ma
 end $$;
 
 -- PINs
-select public.t_be('owner'); select public.set_pin('main', 'o1', '975310'); select public.set_pin('main', 'p1', '1111');
+select public.t_be('owner'); select public.set_pin('main', 'o1', '975310');
+do $$ begin perform public.t_is(public.set_pin('main', 'p1', '1111'), 'weak', 'an easy PIN is turned down');
+  perform public.t_is(public.set_pin('main', 'p1', '123456'), 'weak', 'a run is turned down'); perform public.t_is(public.set_pin('main', 'p1', '1212'), 'weak', 'a pair again is turned down'); end $$;
+-- p1 still has an easy PIN from before Dec 26: it keeps working
+reset role; insert into public.desk_pins (site, person_id, pin_hash, legacy) values ('main', 'p1', crypt('1111', gen_salt('bf', 4)), false);
 select public.t_be('mgr');
 do $$ begin
   perform public.t_is(public.t_try($q$select public.set_pin('main','o1','4321')$q$), 'Only the owner can set the owner''s PIN.', 'a manager set the owner''s PIN');
-  perform public.t_is(public.set_pin('main', 'p2', '2222'), 'ok', 'a manager sets a clerk''s PIN');
+  perform public.t_is(public.set_pin('main', 'p2', '2468'), 'ok', 'a manager sets a clerk''s PIN');
   for i in 1..5 loop perform public.check_pin('main', '000' || i); end loop;
   perform public.t_is(public.check_pin('main', '1111') ? 'locked', true, 'locked after 5');
   perform public.t_is(public.t_try('select public.clear_pin_locks()') like 'You can''t unlock your own login%', true, 'a manager unlocked themselves');
@@ -247,17 +251,17 @@ do $$ begin
   perform public.t_be('owner'); perform public.t_is(public.clear_pin_locks() >= 1, true, 'the owner unlocks it');
   perform public.t_be('desk'); perform public.t_is(public.check_pin('main', '1111') ->> 'id', 'p1', 'and the right PIN works');
   -- a name tapped first: wrong PINs lock that name, not the counter
-  perform public.t_be('owner'); perform public.set_pin('main', 'p2', '2222'); perform public.t_be('kay');
-  perform public.t_is(public.check_pin('main', '2222', 'p1') ->> 'id', null::text, 'someone else''s PIN under this name is a miss, and it does not say whose');
+  perform public.t_be('owner'); perform public.set_pin('main', 'p2', '2468'); perform public.t_be('kay');
+  perform public.t_is(public.check_pin('main', '2468', 'p1') ->> 'id', null::text, 'someone else''s PIN under this name is a miss, and it does not say whose');
   for i in 1..3 loop perform public.check_pin('main', '000' || i, 'p1'); end loop;
-  perform public.t_is(public.check_pin('main', '0009', 'p1') ? 'locked', true, 'the fifth miss locks the name');
+  perform public.t_is((public.check_pin('main', '0009', 'p1') ->> 'locked')::int > 14 * 60, true, 'the fifth miss locks the name, for 15 minutes');
   perform public.t_is(public.check_pin('main', '1111', 'p1') ? 'locked', true, 'even the right PIN waits');
-  perform public.t_is(public.check_pin('main', '2222', 'p2') ->> 'id', 'p2', 'a coworker still taps in');
-  perform public.t_is(public.check_pin('main', '2222') ->> 'id', 'p2', 'also without a name');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'a coworker still taps in');
+  perform public.t_is(public.check_pin('main', '2468') ->> 'id', 'p2', 'also without a name');
   for i in 1..4 loop perform public.check_pin('main', '000' || i, 'p2'); end loop;
-  perform public.t_is(public.check_pin('main', '2222', 'p2') ->> 'id', 'p2', 'four typos, then the right PIN');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'four typos, then the right PIN');
   for i in 1..4 loop perform public.check_pin('main', '000' || i, 'p2'); end loop;
-  perform public.t_is(public.check_pin('main', '2222', 'p2') ->> 'id', 'p2', 'and the count started over');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'and the count started over');
   for i in 1..5 loop perform public.check_pin('main', '000' || i, 'p2'); perform public.check_pin('main', '000' || i, 'o1'); end loop;
   perform public.t_is(public.check_pin('main', '1111') ? 'locked', true, '15 misses over all names: the whole tablet waits');
   perform public.t_be('desk'); perform public.t_is(public.check_pin('main', '1111', 'p1') ->> 'id', 'p1', 'another device is not held up');
@@ -269,6 +273,9 @@ do $$ begin
   perform public.t_is(public.check_pin('main', '0008', 'nobody') ? 'left', true, 'a made-up name counts on the login');
   -- the names on the tablet, and the level the server gives
   perform public.t_is(public.pins_who('main'), '{"o1":true,"p1":true,"p2":true}'::jsonb, 'who has a PIN');
+  perform public.t_is(public.pins_weak('main'), null::text[], 'a clerk asks who has an easy PIN');
+  perform public.t_be('mgr'); perform public.t_is(public.pins_weak('main'), '{p1}'::text[], 'the easy PIN that was typed right is on the manager''s list');
+  perform public.t_be('desk');
   perform public.t_is(public.check_pin_level('main', 'o1'), 'owner', 'level of the owner'); perform public.t_is(public.check_pin_level('main', 'm1'), 'manager', 'level of the manager');
   perform public.t_is(public.check_pin_level('main', 'p1'), 'staff', 'level of a clerk'); perform public.t_is(public.check_pin_level('main', 'nobody'), null::text, 'level of nobody');
   perform public.t_be('stranger'); perform public.t_is(public.pins_who('main'), null::jsonb, 'an outsider asks who has a PIN');
