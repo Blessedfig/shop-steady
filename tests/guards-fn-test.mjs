@@ -221,6 +221,8 @@ const as = (role, who = role + '@test.local') => { G.role = role; G.who = who; }
   const li = sent.at(-1).variables.input.lineItems;
   ok(p.j.id === id && p.j.total === 31.65 && li.length === 2 && li[0].quantity === 2 && li[0].taxable && !li[1].taxable && li.every(l => l.requiresShipping === false && l.customAttributes[0].key === '_order'), 'paylink: a whole order is one draft with a line per book, no tax on a deposit');
   ok(G.db.pay_links.length === 1 && G.db.pay_links[0].price === 24.98, 'paylink: and it is written down once, with the sum');
+  await sync({ action: 'paylink', lines: [{ ...lines[0], taxable: false }] });
+  ok(sent.at(-1).variables.input.lineItems[0].taxable === true, 'paylink: a book paid in full always has tax, whatever the browser says');
   const n = sent.length, bad = [];
   for (const l of [[], [{ title: 'Gift card', qty: 1, price: 5 }], [{ ...lines[0], price: -1 }], [{ ...lines[0], qty: 0.5 }], [{ ...lines[0], qty: 20, price: 99 }], [null], Array(41).fill(lines[1])]) bad.push((await sync({ action: 'paylink', lines: l })).status);
   ok(bad.every(x => x === 400) && sent.length === n, 'paylink: odd lines never reach Shopify ' + bad);

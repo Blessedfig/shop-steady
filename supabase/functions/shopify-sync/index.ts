@@ -305,7 +305,8 @@ Deno.serve(async req => {
           title: clean(l?.title),
           qty: Number(l?.qty),
           price: cents(l?.price) / 100,
-          taxable: l?.taxable !== false,
+          // decided here, not by the browser: only a deposit goes without tax
+          taxable: !/^Special order deposit\b/.test(clean(l?.title)),
         }))
       : null;
     if (
