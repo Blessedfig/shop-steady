@@ -96,6 +96,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 4. naming the part not taxed ----------
   await go('#/sales');
   await page.locator('main button', { hasText: 'Name it' }).click(); await page.waitForTimeout(200);
+  // w27 (a03): a text box here, not a browser prompt
+  await page.locator('main .untaxedname input').fill(answer); await page.locator('main .untaxedname button', { hasText: 'Save name' }).click(); await page.waitForTimeout(200);
   ok(await page.evaluate(() => SSApp.state().setup.main.untaxed) === 'Class fees' && /Class fees, not taxed/.test(await main()), '4. "Class fees" is kept in store setup and shown on the box');
   await go('#/sales');
   ok(/Class fees, not taxed/.test(await main()) && await page.locator('main button', { hasText: 'Rename' }).count() === 1, '4. it stays after a redraw');

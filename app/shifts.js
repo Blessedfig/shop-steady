@@ -282,17 +282,21 @@
     // Dec 27 anchor 13 (a11): opening steps not touched at all, with nobody else on: one line, never a stop
     const o = checkCount('open'), alone = !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
     const opn = partNow() === 'open' && alone && o.total && !o.done ? o.total : 0;
-    leftOpen = rf || close || drawer || opn ? {id:per.id, at:Date.now(), rf, close, drawer, self, opn} : null; }
+    // Dec 27 (a11): the last one out at closing, with someone else's drawer still not counted out: one line, never a stop
+    const dOther = !drawer && partNow() === 'close' && alone && !!(A.tillOpenAny && A.tillOpenAny());
+    leftOpen = rf || close || drawer || opn || dOther ? {id:per.id, at:Date.now(), rf, close, drawer, self, opn, dOther} : null; }
   const leftFor = per => leftOpen && per && leftOpen.id === per.id && Date.now() - leftOpen.at < 30*6e4 && !openPunch(per) ? leftOpen : null;
   const closeTxt = () => { const c = checkCount('close'); return c.done < c.total ? 'closing checklist '+c.done+'/'+c.total : ''; };
   const drawerOpen = (L, per) => !!(L.drawer && A.tillHolds && A.tillHolds(per.n, L.self)); // not once someone counts it out
   const opnTxt = L => { const o = L && L.opn ? checkCount('open') : null; return o && !o.done ? (o.total - o.done)+' step'+(o.total - o.done > 1 ? 's' : '')+' not done' : ''; };
-  const leftSay = per => { const L = leftFor(per); if (!L) return ''; const c = L.close ? closeTxt() : '', dr = drawerOpen(L, per), op = opnTxt(L);
-    return L.rf || c || dr || op ? ' Still open: '+[L.rf ? 'refund for the customer waiting on the owner' : '', c, dr ? 'drawer count-out' : '', op ? op+' on Today\'s checklist' : ''].filter(Boolean).join(', ')+'.' : ''; };
-  const leftBox = per => { const L = leftFor(per), c = L && L.close ? closeTxt() : '', dr = L && drawerOpen(L, per), op = opnTxt(L); if (!L || !(L.rf || c || dr || op)) return null;
+  const dOtherOpen = L => !!(L && L.dOther && A.tillOpenAny && A.tillOpenAny()); // not once someone counts it out
+  const leftSay = per => { const L = leftFor(per); if (!L) return ''; const c = L.close ? closeTxt() : '', dr = drawerOpen(L, per), op = opnTxt(L), dn = dOtherOpen(L) ? ' Drawer not counted out: Cash drawer ›' : '';
+    return (L.rf || c || dr || op ? ' Still open: '+[L.rf ? 'refund for the customer waiting on the owner' : '', c, dr ? 'drawer count-out' : '', op ? op+' on Today\'s checklist' : ''].filter(Boolean).join(', ')+'.' : '')+dn; };
+  const leftBox = per => { const L = leftFor(per), c = L && L.close ? closeTxt() : '', dr = L && drawerOpen(L, per), op = opnTxt(L), dn = dOtherOpen(L); if (!L || !(L.rf || c || dr || op || dn)) return null;
     const bits = [L.rf ? h('a',{href:'#/away/refund'},'refund for the customer waiting on the owner') : null, c ? h('a',{href:'#/checklists'}, c) : null,
       dr ? h('a',{href:'#/till/out'},'drawer count-out') : null, op ? h('span',null, op+': ', h('a',{href:'#/checklists'},'Today\'s checklist ›')) : null].filter(Boolean);
-    return h('p',{class:'msg warn stillopen',role:'status'}, h('b',null,'Still open: '), bits.flatMap((b, i) => i ? [', ', b] : [b])); };
+    const dline = dn ? h('span',{class:'dnotout'}, h('b',null,'Drawer not counted out: '), h('a',{href:'#/till'},'Cash drawer ›')) : null;
+    return h('p',{class:'msg warn stillopen',role:'status'}, bits.length ? [h('b',null,'Still open: '), ...bits.flatMap((b, i) => i ? [', ', b] : [b]), dline ? '. ' : ''] : null, dline); };
   // Dec 27 (a11): a clock-in left open since Saturday said "Clocked in since 12:02 PM", and Clock out closed a 22-hour
   // shift without a word. The card asks when they stopped. It goes to the owner as a time fix (they set it on
   // Timesheets); the old clock-in closes at its own start (0 h, no pay) so today's clock-in can start.
@@ -1900,20 +1904,29 @@
   // only today's counted. Any open clock-in of someone else shows; an old one says its day and goes to the owner in one tap.
   // Dec 27 anchor 12 (a10, a12): once sent, it was the same big warning on every redraw, and the redraw took away the
   // "Clock out now (PIN)" box. Sent now shrinks to one quiet line, in place, with no redraw.
-  const sentLine = n => h('p',{class:'small stillsent'}, n+'\'s clock-in: sent to the owner ✓');
+  // Dec 27 (a10, a12): an old clock-in told to the owner reads the same for everyone, with no name.
+  const sentLine = (n, p) => h('p',{class:'small stillsent'}, p && staleOpen(p) ? 'Someone is still clocked in from '+(dayOf(p.in) === today() ? 'earlier today' : dayOf(p.in) === addDays(today(), -1) ? 'yesterday' : 'an earlier day')+'; the owner has been told.' : n+'\'s clock-in: sent to the owner ✓');
+  // Dec 27 (a10, a12): an old clock-in not told yet showed as the big warning on every screen. The big one shows for
+  // the first 15 minutes this person sees it; after that it is one quiet line, still with Tell the owner.
+  const STILLKEY = 'ss-stillseen';
+  const stillQuiet = (who, p) => { if (!staleOpen(p)) return false; const k = String(who || '')+'|'+p.id;
+    try { const m = JSON.parse(localStorage.getItem(STILLKEY) || '{}') || {};
+      if (!m[k]){ Object.keys(m).forEach(x => { if (Date.now() - m[x] > 2 * 864e5) delete m[x]; }); m[k] = Date.now(); localStorage.setItem(STILLKEY, JSON.stringify(m)); return false; }
+      return Date.now() - m[k] > 15 * 6e4; } catch(e){ return false; } };
   function stillOn(who){
     const L = punches().filter(p => !p.out && p.in && !A.samePerson(whoOf(S().site, p), who));
     if (!L.length) return null;
     const nm = p => whoOf(S().site, p).replace(' (sample)','');
     const told = p => staleOpen(p) && A.knowAsksAbout && A.knowAsksAbout(a => !a.done && String(a.q || '').includes(nm(p)+'\'s clock-in from '+sinceText(p))).length;
     const isSent = p => !!(goneSent[p.id] || told(p));
-    if (L.every(isSent)) return h('div',{class:'stillon stillsentall'}, L.map(p => sentLine(nm(p))));
-    const box = h('div',{class:'msg warn stillon',role:'status'});
-    const sent = (p, row) => { goneSent[p.id] = true; row.replaceWith(sentLine(nm(p)));
+    if (L.every(isSent)) return h('div',{class:'stillon stillsentall'}, L.map(p => sentLine(nm(p), p)));
+    const quiet = L.every(p => isSent(p) || stillQuiet(who, p));
+    const box = h('div',{class:quiet ? 'stillon stillquiet small' : 'msg warn stillon',role:'status'});
+    const sent = (p, row) => { goneSent[p.id] = true; row.replaceWith(sentLine(nm(p), p));
       if (L.every(isSent)){ box.className = 'stillon stillsentall'; box.removeAttribute('role'); const ft = box.querySelector('.stillfoot'); if (ft) ft.remove(); } };
     box.append(...L.map(p => { const n = nm(p), f = n.split(' ')[0], old = staleOpen(p);
-      if (isSent(p)) return sentLine(n);
-      const row = h('p',null, h('b',null,'Still on the clock: '+n), ' (since '+sinceText(p)+'). '+(old ? 'That clock-in was never closed. ' : 'Did '+f+' leave? '));
+      if (isSent(p)) return sentLine(n, p);
+      const row = h('p',null, h('b',null,'Still on the clock: '+n), ' (since '+sinceText(p)+'). '+(old ? quiet ? '' : 'That clock-in was never closed. ' : 'Did '+f+' leave? '));
       if (old) row.append(h('button',{class:'linkbtn stillgone',type:'button',onclick:() => {
         const q = 'TIME FIX: '+n+'\'s clock-in from '+sinceText(p)+' is still open at closing today, and '+f+' is not here. Told by '+String(who || 'the closer').replace(' (sample)','')+'. Please add their end time.';
         if (A.ownerAsk && A.ownerAsk(q)) sent(p, row); }}, 'Tell the owner'));
@@ -1922,7 +1935,7 @@
           const q = 'TIME FIX: '+n+' is still clocked in at closing (since '+clockT(p.in)+'), but has gone home. '+f+' left at about '+clockT(at.toISOString())+'. Told by '+String(who || 'the closer').replace(' (sample)','')+'. Please add their end time.';
           if (A.ownerAsk && A.ownerAsk(q)) sent(p, row); };
         e.currentTarget.replaceWith(h('span',{class:'row stillwhen'}, h('label',{class:'f small'}, 'About when did '+f+' leave?', t), h('button',{class:'btn sm',type:'button',onclick:send},'Send to the owner'))); t.focus(); }}, f+' left: tell the owner when'));
-      return row; }), h('p',{class:'small muted stillfoot'},'You can\'t clock someone else out. Still here? Remind them to clock out.'));
+      return row; }), quiet ? '' : h('p',{class:'small muted stillfoot'},'You can\'t clock someone else out. Still here? Remind them to clock out.'));
     return box;
   }
   // Dec 27 (a10): taking off a step someone else ticked needs their PIN or a manager's. done(name) runs once it matches.
@@ -2821,6 +2834,12 @@
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
   // Dec 27 anchor 8 (a12): when this person's last shift today ends ("16:00"), or '' (till.js folds the count-out until near it)
+  // Dec 27 (a10): when `name` clocked out after `iso` and is not on the clock now (till.js recount, the no-PIN stop time)
+  window.SSShifts.outSince = (name, iso) => { const L = punches().filter(p => A.samePerson(whoOf(S().site, p), name));
+    if (!name || L.some(p => !p.out && !staleOpen(p))) return ''; return L.map(p => p.out).filter(o => o && o >= iso).sort().pop() || ''; };
+  // Dec 27 (a10): a clock-out with a PIN on the store tablet that day (the owner sees it next to a no-PIN stop time)
+  window.SSShifts.pinOutOn = (name, iso) => { const d = dayOf(iso);
+    return punches().filter(p => p.out && p.out !== p.in && p.outVia === 'tablet' && dayOf(p.out) === d && A.samePerson(whoOf(S().site, p), name)).map(p => p.out).sort().pop() || ''; };
   window.SSShifts.endToday = n => sched().filter(s => s.date === today() && s.end > (s.start || '') && A.samePerson(s.who, n)).map(s => s.end).sort().pop() || '';
   window.SSShifts.fixText = fixText; // each fix on a punch, before and after (payperiod.js)
   window.SSShifts.pinPad = pinPad; // the same pad for Door codes (doors.js)

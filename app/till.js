@@ -246,6 +246,10 @@
     String(x || '')
       .split(' ')[0]
       .toLowerCase();
+  const firstName = x =>
+    String(x || '')
+      .replace(' (sample)', '')
+      .split(' ')[0]; // for showing
   const trained = n =>
     !!T() &&
     (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
@@ -502,9 +506,12 @@
           A.fmtTime(o.recountOut.at) +
           '. The owner sees both.',
       );
+    // Dec 27 (a10): the recount closes when the counter clocks out (the owner or a manager can still review the count)
+    const gone = () => (window.SSShifts && SSShifts.outSince ? SSShifts.outSince(o.closedBy, o.closeAt) : '');
     if (
       !known(o) ||
       o.closedBy !== actor().n ||
+      gone() ||
       Date.now() > end ||
       (o.late || []).length ||
       st.sessions.some(x => x !== o && x.inAt > o.closeAt)
@@ -548,6 +555,7 @@
               o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
               o.recountOut.want = o.expected; // v396 security: the first over/short stays known (firstOff)
               if (by && by !== actor().n) o.recountOut.pin = by;
+              if (gone()) o.recountOut.afterOut = gone(); // a screen left open: the owner is told (toReview)
               o.outTotal = v;
               o.diff = nd;
               o.left = Math.min(v, st.float);
@@ -641,6 +649,8 @@
     const o = openSession();
     return !!(o && isWho(o.who, n, self));
   };
+  // Dec 27 (a11): anyone's drawer still counted in (the last one out at closing is told, shifts.js leftNote)
+  A.tillOpenAny = () => A.drawerOn() && !!openSession();
   // Wave 3 (zv274, council r121 #2): Clock out warns, it doesn't block. "Clock out anyway" marks the open drawer, so
   // Today says "Drawer still open" until someone counts it out.
   A.tillLeftOpen = (n, self) => {
@@ -2100,6 +2110,13 @@
                         )
                       : null,
                     recountLine(x) ? h('span', { class: 'small recountoff' }, ' · ' + recountLine(x)) : null,
+                    x.recountOut && x.recountOut.afterOut
+                      ? h(
+                          'span',
+                          { class: 'chip amber afterout' },
+                          'Recounted after ' + firstName(x.closedBy) + ' clocked out',
+                        )
+                      : null,
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
@@ -3296,7 +3313,8 @@
       : null;
   const offSay = d => (Math.abs(d) < 0.005 ? 'balanced' : money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
   const pastLimit = (x, allow) => Math.abs(x.diff) > allow || Math.abs(firstOff(x) || 0) > allow;
-  const toReview = (x, allow) => !!x.closeAt && pastLimit(x, allow) && !x.note;
+  const toReview = (x, allow) =>
+    !!x.closeAt && (pastLimit(x, allow) || !!(x.recountOut && x.recountOut.afterOut)) && !x.note;
   const reviewDiff = (x, allow) => (Math.abs(x.diff) > allow || firstOff(x) == null ? x.diff : firstOff(x));
   const countNames = x => [x.who, x.closedBy, x.recountOut && x.recountOut.by, x.recountOut && x.recountOut.pin];
   const recountLine = x =>
@@ -3817,7 +3835,14 @@
                 ': first count-out was ' +
                 money(x.recountOut.was) +
                 (recountLine(x) ? ' (' + recountLine(x) + ')' : '') +
-                '.',
+                '.' +
+                (x.recountOut.afterOut
+                  ? ' The recount came after ' +
+                    firstName(x.closedBy) +
+                    ' clocked out at ' +
+                    A.fmtTime(x.recountOut.afterOut) +
+                    '.'
+                  : ''),
             )
           : null,
         fx.length

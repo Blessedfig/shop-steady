@@ -3098,6 +3098,12 @@
   // Wave 9 (zv323 #2, council r126 C): numbers typed but not saved yet, kept per store and day (this device, until the
   // page reloads). Changing Day never wipes them; going back brings them back. An empty day takes a copy (see Day).
   const drafts = {};
+  // Dec 27 (a03): Sign out asks first while a day is typed here and not saved (shell.js signOutHere)
+  (A.unsaved = A.unsaved || []).push(() =>
+    Object.values(drafts).some(o => o && FIELDS.some(([k]) => String(o[k] || '').trim()))
+      ? 'Unsaved sales will be lost.'
+      : '',
+  );
   // Kept when a day is saved again on the form: the other register's returns, and that its total has them out already.
   const KEEP = ['returned', 'netIn'];
   const isNetDay = e => !!e && (e.netIn || e.returned != null);
@@ -3140,27 +3146,72 @@
     const nm = untaxedName(),
       box = inp('untaxed', nm ? nm + ', not taxed ($)' : l, nm ? 'Optional. No sales tax on this part.' : hp);
     if (!isOwner()) return box;
+    // Dec 27 (a03): a text box here, not a browser pop-up. It starts with a likely name for this kind of store.
+    const guess = () => {
+      const w = A.words ? A.words() : {};
+      return /class/i.test(w.things || '') ? 'Class fees' : A.serviceKind && A.serviceKind() ? 'Services' : '';
+    };
+    const nameIn = h('input', {
+      type: 'text',
+      maxlength: '30',
+      autocomplete: 'off',
+      'aria-label': 'What do you call the part with no sales tax?',
+      placeholder: 'Like Class fees or Labor',
+    });
+    const save = () => {
+      const v = nameIn.value.trim(),
+        s = S();
+      s.setup = s.setup || {};
+      const o = (s.setup[s.site] = s.setup[s.site] || {});
+      if (v) o.untaxed = v.slice(0, 30);
+      else delete o.untaxed;
+      A.save();
+      box.firstChild.textContent = o.untaxed ? o.untaxed + ', not taxed ($)' : l;
+      b.textContent = o.untaxed ? 'Rename' : 'Name it';
+      row.hidden = true;
+      b.hidden = false;
+      toast(o.untaxed ? 'Saved: ' + o.untaxed + '.' : 'Name taken off.');
+    };
+    nameIn.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        save();
+      }
+    });
+    const row = h(
+      'div',
+      { class: 'row untaxedname', hidden: true },
+      h('label', { class: 'f small' }, 'What do you call the part with no sales tax?', nameIn),
+      h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save name'),
+      h(
+        'button',
+        {
+          class: 'btn quiet sm',
+          type: 'button',
+          onclick: () => {
+            row.hidden = true;
+            b.hidden = false;
+          },
+        },
+        'Cancel',
+      ),
+    );
     const b = h(
       'button',
       {
         class: 'linkbtn small',
         type: 'button',
         onclick: () => {
-          const v = prompt('What do you call the part with no sales tax? (like Class fees or Labor)', untaxedName());
-          if (v == null) return;
-          const s = S();
-          s.setup = s.setup || {};
-          const o = (s.setup[s.site] = s.setup[s.site] || {});
-          if (v.trim()) o.untaxed = v.trim().slice(0, 30);
-          else delete o.untaxed;
-          A.save();
-          box.firstChild.textContent = o.untaxed ? o.untaxed + ', not taxed ($)' : l;
-          b.textContent = o.untaxed ? 'Rename' : 'Name it';
+          nameIn.value = untaxedName() || guess();
+          row.hidden = false;
+          b.hidden = true;
+          nameIn.focus();
+          nameIn.select();
         },
       },
       nm ? 'Rename' : 'Name it',
     );
-    return [box, b];
+    return [box, b, row];
   }
   function form(d) {
     const e = daysOf(S().site)[d],

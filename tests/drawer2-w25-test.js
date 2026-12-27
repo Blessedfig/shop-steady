@@ -102,7 +102,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 2. recount on the store tablet ----------
   await step('2', async () => {
-    await setup(true, 2); await kiosk(true); await page.evaluate(() => { SSApp.state().shifts.punches[SSApp.state().site][0].out = new Date().toISOString(); SSApp.save(true); });
+    await setup(true, 2); await kiosk(true); // still on the clock: the recount closes at the counter's clock-out (w27, a10)
     await go('#/till', 'staff');
     const rc = page.locator('main details.recountout');
     ok(await rc.count() === 1, '2. the closer, tapped in, sees "Typed it wrong? Recount"');

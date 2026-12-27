@@ -81,6 +81,7 @@
   // ---------- check in a delivery ----------
   let fromDraft = ''; // "Who is it from?" typed before Start (anchor 9)
   const titleShown = new Set(); // lines drawn asking for a title keep that layout once it is typed (anchor 9)
+  const looked = new Set(); // slip lines whose title was looked up once (Dec 27, a12)
   const titleTyping = new Set(), titleSaved = new Set(); // a title box being typed in stays a box; typed titles say saved ✓
   function checkin(v){
     const id = A.param();
@@ -183,7 +184,12 @@
       return inp; };
     const keepAllTitles = () => box.querySelectorAll('input[data-lk]').forEach(inp => { const ln = x.lines.find(y => x.id+'|'+(y.id || norm(y.code)) === inp.dataset.lk); if (ln) keepTitle(ln, inp.dataset.lk, inp); });
     const tb = 'min-height:48px;min-width:4rem;padding:.8rem .9rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation';
-    const draw = () => { fresh(); const t = totals(), locked = x.desk && !editing;
+    // Dec 27 (a12): a slip line with only a barcode shows its title when Inventory or the Shopify catalog knows the code
+    const named0 = l => { const lk = x.id+'|'+(l.id || norm(l.code)); if (l.t || !l.code || looked.has(lk) || /^t:/i.test(l.code)) return; looked.add(lk);
+      const t = titleOf(l.code); if (t){ l.t = t; return; }
+      if (A.scanner && A.scanner.lookup) A.scanner.lookup(l.code).then(r => { const ln = lineOf(l); if (r && r.title && !ln.t && (r.from === 'inventory' || r.from === 'shopify')){ ln.t = r.title; A.save(); draw(); } }).catch(() => {}); };
+    let boxRedraw = null; // set once the box line is made (below)
+    const draw = () => { fresh(); x.lines.forEach(named0); const t = totals(), locked = x.desk && !editing;
       sofar.textContent = 'So far: '+cp(t.c)+' on '+t.n+' line'+(t.n === 1 ? '' : 's')+(t.b ? ' ('+t.b+' damaged)' : '');
       box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
       // No title found (lookup down or an odd barcode): ask for the title on the cover, so the line means something to a
@@ -199,15 +205,17 @@
       return h('div',{class:'item'}, named, l.t && l.code && !titleShown.has(lk) ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         locked ? null : h('div',{class:'cibtns',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.4rem'},
-          h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; }); }},'+1'),
+          h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; boxAdd(1); }); }},'+1'),
           h('button',{class:'btn quiet cibad',type:'button',style:tb,'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)) ln.got = (ln.got||0) + 1; ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
             toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'+ damaged'),
           // the far end, quieter, and there (hidden) even at 0 so the buttons never move under a finger
           h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
-            'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
+            'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { if ((ln.got||0) > 0) boxAdd(-1); ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
         !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage')) : null,
         (l.badPhotos||[]).length ? h('p',{class:'small muted'}, '📸 '+l.badPhotos.length+' damage photo'+(l.badPhotos.length > 1 ? 's' : '')+' for the vendor claim') : null); }));
-      drawDone(); };
+      drawDone(); if (boxRedraw) boxRedraw(); };
+    // Dec 27 (a12): "Box 2: 1 · total 3", so what is in this box and the whole delivery read apart (a count only)
+    const boxAdd = k => { if (!x.surprise || (+x.boxes || 0) < 2) return; const on = String(Math.min(+x.boxOn || 1, +x.boxes)), g = x.boxGot = x.boxGot || {}; g[on] = Math.max(0, (g[on] || 0) + k); };
     // Damage photos go to this device's photo store (with the receipts), and the line keeps their ids for the vendor claim.
     async function damagePhoto(l){ const d = await A.scanner.photo({max:1400}); if (!d) return;
       const pid = uid(); try { if (!A.photos) throw 0; await A.photos.put(pid, d); } catch(e){ return toast('The photo could not be saved on this device'); }
@@ -219,7 +227,7 @@
         if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); draw(); } }).catch(() => {}); }
       // In a box with no slip, the one just scanned goes to the top, next to its + damaged (it used to sit at the bottom).
       if (x.surprise && x.lines[0] !== l){ x.lines.splice(x.lines.indexOf(l), 1); x.lines.unshift(l); }
-      l.got = (l.got||0) + 1; if (x.status === 'ordered') x.status = 'arrived'; A.save();
+      l.got = (l.got||0) + 1; boxAdd(1); if (x.status === 'ordered') x.status = 'arrived'; A.save();
       const hits = so(code, l.t);
       last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
       last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
@@ -233,7 +241,10 @@
     function finish(){ fresh(); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
       const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
       toast('Thanks! Checked in: '+cp(totals().c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; }
+    // Dec 27 (a12): a long list has Done checking in at the top too
+    const topDone = h('div',{class:'cidonetop'});
     function drawDone(ask){ const t = totals();
+      topDone.replaceChildren(!ask && !(x.desk && !editing) && x.lines.length >= 6 ? h('div',{class:'row'}, big('Done checking in', () => { keepAllTitles(); fresh(); if (!totals().c){ drawDone(true); return doneBox.scrollIntoView({block:'nearest'}); } finish(); }, 'ghost')) : '');
       if (ask) return doneBox.replaceChildren(h('div',{class:'card soft',role:'alert'}, h('p',null, h('b',null,'No copies counted yet. Finish anyway?')),
         h('div',{class:'row'}, big('Finish', finish), big('Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
       if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
@@ -259,10 +270,11 @@
     const boxLine = x.surprise ? h('div',{class:'boxcount'}) : null;
     const drawBoxes = () => { if (!boxLine) return; const n = +x.boxes || 0, on = Math.min(+x.boxOn || 1, n || 1);
       const inp = h('input',{type:'number',min:'1',max:'99',inputmode:'numeric',value:n || '',style:'width:5rem','aria-label':'How many boxes?',onchange:() => { fresh(); x.boxes = Math.max(0, Math.min(99, Math.round(+inp.value || 0))); if ((+x.boxOn || 1) > x.boxes) x.boxOn = x.boxes || 1; A.save(); drawBoxes(); }});
-      boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), n > 1 ? h('p',{class:'small boxon'}, h('b',null,'Box '+on+' of '+n+'. '), on < n ? 'Empty? Tap Next box. ' : 'Last box: tap Done checking in when it is empty. ',
+      const inBox = ((x.boxGot || {})[String(on)] || 0), all = x.lines.reduce((a, l) => a + (l.got||0), 0);
+      boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), n > 1 ? h('p',{class:'small boxon'}, h('b',null,'Box '+on+' of '+n+'. '), h('span',{class:'boxtally'}, 'Box '+on+': '+inBox+' · total '+all+'. '), on < n ? 'Empty? Tap Next box. ' : 'Last box: tap Done checking in when it is empty. ',
         on < n ? h('button',{class:'btn quiet sm nextbox',type:'button',onclick:() => { fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box') : null) : ''); };
-    drawBoxes();
-    v.append(h('div',{class:'card'}, fromBox, boxLine, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
+    drawBoxes(); boxRedraw = drawBoxes;
+    v.append(h('div',{class:'card'}, fromBox, boxLine, topDone, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, sofar, box),
       doneBox,
