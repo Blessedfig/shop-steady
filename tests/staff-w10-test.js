@@ -46,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await page.evaluate(() => SSApp.cashRefundBlock()) === 'train', 'a clerk who is not cash-trained is blocked from the drawer ("train")');
     await answer(fullCash);
     let t = await page.locator('main .cashfetch').textContent().catch(() => ''); // folded under Why? (anchor 4)
-    ok(/^Get .+ to hand over the cash\.$/.test(t.trim()), 'full cash refund, not trained: one line, who to fetch: ' + t);
+    ok(/^Get .+ to hand over the cash, until you finish the cash training\.$/.test(t.trim()), 'full cash refund, not trained: one line, who to fetch: ' + t);
     const steps = await page.locator('main .regsteps').textContent();
     ok(/refund it in cash/.test(steps) && !/store credit/.test(steps), 'the register steps are for a cash refund only: ' + steps);
     await shot('staff-w10-cash');

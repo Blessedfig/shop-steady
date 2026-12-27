@@ -250,6 +250,31 @@
     !!T() &&
     (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
+  // Dec 27 anchor 12 (a12): "Cash sales on the register" with no word on where that number is. A short fold under the box.
+  const whereCash = regKind =>
+    h(
+      'details',
+      { class: 'small wherecash' },
+      h('summary', null, 'Where do I find this? ›'),
+      h(
+        'ol',
+        null,
+        (regKind === 'shopify'
+          ? [
+              'On the register (Shopify POS), open Cash tracking from the menu (some stores have it on the home screen).',
+              "Open today's open session. It shows Cash sales and Cash refunds.",
+              'Type those numbers here.',
+            ]
+          : [
+              "On the register, open its end-of-day or cash report for today's shift.",
+              'Find the cash sales and the cash refunds.',
+              'Type those numbers here.',
+            ]
+        )
+          .concat("Can't find it? Ask a manager or the owner.")
+          .map(t => h('li', null, t)),
+      ),
+    );
   // Wave 3 (#22): the owner marks the team name as trained; on your own login, your team name counts too.
   const trainedNow = n =>
     trained(n) || (n === A.me() && !tapped() && !!window.SSShifts && !!SSShifts.meName && trained(SSShifts.meName()));
@@ -1120,13 +1145,16 @@
             },
             'Closing, and nobody counted in? Count it all now',
           ),
-          h(
-            'p',
-            { class: 'small muted' },
-            'One count of every bill and coin. The app takes off the ' +
-              money(st.float) +
-              ' float itself, and the owner sees it marked as a closing count.',
-          ),
+          // Dec 27 anchor 12 (a12): this line read as part of a morning count-in. It shows only at closing time.
+          closingNow
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'One count of every bill and coin. The app takes off the ' +
+                  money(st.float) +
+                  ' float itself, and the owner sees it marked as a closing count.',
+              )
+            : null,
         );
       const card = h(
         'div',
@@ -1559,6 +1587,7 @@
           o.closingIn ? 'Cash sales for the whole day ($)' : 'Cash sales on the register this shift ($)',
           sales,
         ),
+        own ? null : whereCash(regKind),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
         h('label', { class: 'f' }, noteFor() + ' (needed if off by more than ' + money(st.allow) + ')', outNote),
       );
@@ -2214,6 +2243,7 @@
       { class: 'grid quickform' },
       h('label', { class: 'f' }, 'Cash in the envelope ($)', env),
       h('label', { class: 'f' }, 'Cash sales on the register ($)', sales),
+      own ? null : whereCash(regKind),
       say,
       h(
         'details',
@@ -3023,9 +3053,15 @@
   // Wave 9 (zv327 #2, council r126): an untrained closer met "Cash training first" at the drawer, mid-close. At clock-in
   // for a closing shift (or after 3 PM) the clock card says it now, in one line with one link. Only while someone else
   // has the drawer: with no drawer open, the "Running the register?" card (tillCard) and tillNext already say it.
-  A.tillTrainFirst = (who, tier) => {
+  // Dec 27 anchor 12 (a10, a12): found out only at the drawer at close. Not a closer (closing false): a small badge.
+  A.tillTrainBadge = (who, tier) =>
+    !A.drawerOn() || MGR.includes(tier) || trained(who)
+      ? null
+      : h('a', { class: 'chip amber trainbadge', href: '#/cashtrain' }, 'Cash training not done yet: 5 min ›');
+  A.tillTrainFirst = (who, tier, closing) => {
     const o = A.drawerOn() && openSession();
     if (!o || isWho(o.who, who, true) || MGR.includes(tier) || trained(who)) return null;
+    if (closing === false) return h('p', { class: 'tillnext' }, A.tillTrainBadge(who, tier));
     return h(
       'p',
       { class: 'tillnext traincloser', role: 'status' },

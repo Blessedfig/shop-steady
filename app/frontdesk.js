@@ -677,11 +677,15 @@
     if (A.registerKind && A.registerKind() === 'none' && A.viewOn('sell')) v.append(h('p',{class:'msg'}, h('b',null,'This store rings up sales in this app. '), h('a',{href:'#/sell'},'Ring up a sale here ›')));
     // Round 34 (zv169, zv165, zv164; council r74): returns, gift cards and deposits were far down or behind "Stuck?".
     // One compact row of shortcuts; the sale itself is on the register, so leaving this page loses nothing (Back returns).
-    v.append(h('nav',{class:'row ringjump','aria-label':'Other counter jobs'},
+    // Dec 27 anchor 12 (a11): a slow reader with a customer waiting looked for their step. One small chooser on top,
+    // card reader trouble in it too (it opens Stuck?). Everything but the sale itself stays folded below.
+    v.append(h('p',{class:'small ringwhat'}, h('b',null,'What\'s happening?')));
+    v.append(h('nav',{class:'row ringjump','aria-label':'What\'s happening?'},
       h('a',{class:'btn ghost sm',href:'#/away/refund',onclick:() => { try { sessionStorage.setItem('ss-from-sale', String(Date.now())); } catch(e){} }},'↩️ Return or refund'),
       h('a',{class:'btn ghost sm',href:'#/ringup/giftcard'},'🎫 Sell a gift card'),
       h('a',{class:'btn ghost sm',href:'#/ringup/deposit'},'💰 Take a deposit'),
       h('a',{class:'btn ghost sm',href:'#/ringup/discount'},'🏷️ Discount'),
+      h('a',{class:'btn ghost sm',href:'#/ringup/stuck'},'💳 Card reader trouble'),
       A.modOn('rewards') ? h('a',{class:'btn ghost sm',href:'#/cardcheck'},'📇 Rewards phone number') : null));
     // Round 37 (zv182, zv176; council r78): a cash sale after the drawer was counted out had no steps anywhere.
     if (A.afterCountOut && A.afterCountOut() && A.tillLateSteps) v.append(h('p',{class:'msg latesale',role:'note'}, h('b',null,'The drawer is already counted out today. '), 'Cash sale now? '+A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
@@ -702,7 +706,7 @@
         list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
       h('details',{class:'card ringdiscount',id:'discount',open:A.param() === 'discount' || null}, h('summary',null, h('b',null,'🏷️ Take money off (a discount)')),
         list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), shop ? h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.') : null),
-      h('details',{class:'card'}, h('summary',null, h('b',null,'Stuck?')), list(RING.stuck)),
+      h('details',{class:'card ringstuck',id:'stuck',open:A.param() === 'stuck' || null}, h('summary',null, h('b',null,'Stuck? (card reader, wrong item, no internet)')), list(RING.stuck)),
       shop ? h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)]))
         : h('p',{class:'small muted ringany'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. These steps fit most registers. Button names differ, so the owner can add yours in Store rules.'));
@@ -710,6 +714,7 @@
     if (A.param() === 'discount') setTimeout(() => { const d = document.getElementById('discount'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'giftcard') setTimeout(() => { const d = document.getElementById('giftcard'); if (d) d.scrollIntoView({block:'start'}); }, 50);
+    if (A.param() === 'stuck') setTimeout(() => { const d = document.getElementById('stuck'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
   Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
