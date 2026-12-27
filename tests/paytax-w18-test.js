@@ -78,7 +78,7 @@ const ok = (c, m) => {
     S.pay = S.pay || {};
     delete S.pay.period;
     delete S.payPer;
-    S.payroll = { settings: { provider: 'gusto' }, runs: [] };
+    S.payroll = { settings: { provider: 'gusto', picked: true }, runs: [] };
     S.exp = (S.exp || []).filter(x => x.cat !== 'Payroll');
     S.exp.push({ id: 'o1', site: S.site, date: '2026-12-03', cat: 'Payroll', amt: 19000, payee: 'Old payroll', status: 'ok' });
     S.exp.push({ id: 'o2', site: S.site, date: '2026-12-17', cat: 'Payroll', amt: 19983, payee: 'Old payroll', status: 'ok' });

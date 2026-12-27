@@ -1798,12 +1798,8 @@
       else {
         if (ask.includes(p.from)) cell.append(h('span', { class: 'muted' }, 'Not answered '));
         else if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
-        // w19 (a07): a screen reader hears which period ("I paid Q3 2026")
-        const btn = h(
-          'button',
-          { class: 'linkbtn small', type: 'button', 'aria-label': 'I paid ' + p.name },
-          'I paid it',
-        );
+        // w19 (a07): which period ("I paid Q3 2026"); Dec 27 (a07): on the button too, not only for screen readers
+        const btn = h('button', { class: 'linkbtn small', type: 'button' }, 'I paid ' + p.name);
         btn.onclick = () => {
           // w18 (a02): an old period starts on its due day, not today
           const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: p.due < t ? p.due : t }),
@@ -1868,31 +1864,35 @@
         cell,
       );
     };
-    return h(
-      'details',
-      { class: 'stlist', open: un || ask.length || gaps ? '' : null },
-      h(
-        'summary',
-        { class: 'small' },
-        'Sales tax by period' +
-          (un || gaps
-            ? ': ' + [un && un + ' not paid', gaps && gaps + ' with no sales typed'].filter(Boolean).join(', ')
-            : ''),
-      ),
-      openedDay() ? '' : openAsk(),
-      h(
-        'table',
-        { class: 'tbl small' },
+    const open = un || ask.length || gaps,
+      // Dec 27 (a07): a folded list still shows the latest period to pay (over, not paid, not due yet)
+      next = open ? null : ps.filter(p => p.to <= t && !p.paid && p.tax.amt > 0).pop(),
+      head = h(
+        'thead',
+        null,
         h(
-          'thead',
+          'tr',
           null,
-          h(
-            'tr',
-            null,
-            ['Period', 'Collected', 'Due', 'Paid?'].map(x => h('th', null, x)),
-          ),
+          ['Period', 'Collected', 'Due', 'Paid?'].map(x => h('th', null, x)),
         ),
-        h('tbody', null, ps.map(row)),
+      );
+    return h(
+      'div',
+      null,
+      next ? h('table', { class: 'tbl small stnext' }, head.cloneNode(true), h('tbody', null, row(next))) : '',
+      h(
+        'details',
+        { class: 'stlist', open: open ? '' : null },
+        h(
+          'summary',
+          { class: 'small' },
+          'Sales tax by period' +
+            (un || gaps
+              ? ': ' + [un && un + ' not paid', gaps && gaps + ' with no sales typed'].filter(Boolean).join(', ')
+              : ''),
+        ),
+        openedDay() ? '' : openAsk(),
+        h('table', { class: 'tbl small' }, head, h('tbody', null, ps.filter(p => p !== next).map(row))),
       ),
     );
   }

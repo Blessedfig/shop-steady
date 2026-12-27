@@ -357,10 +357,21 @@
   };
   // a07: "I do it myself" is a choice, not a name: never paste it into a sentence
   const diy = pv => (pv || P().settings.provider) === 'self';
+  // Dec 27 (a07): Gusto is only the stored default; until the owner picks, the app asks "Who pays your team?"
+  const picked = () => {
+    const st = P().settings;
+    return !!st.picked || st.provider !== 'gusto' || P().runs.some(r => r.site === site() && r.status === 'paid');
+  };
+  const pick = (k, run) => {
+    Object.assign(P().settings, { provider: k, picked: true });
+    if (run) run.provider = k;
+    A.save();
+    A.route();
+  };
   const providerName = pv =>
     diy(pv)
       ? 'your own payroll'
-      : (pv || P().settings.provider) === 'other'
+      : (pv || (picked() ? P().settings.provider : 'other')) === 'other'
         ? 'your payroll service'
         : PROVIDERS[pv || P().settings.provider] || 'your payroll service';
   // Dec 27 (a07): said up front, in one line, with the way back to a service. run: the waiting run, if any.
@@ -384,14 +395,7 @@
         onclick: () => {
           const sel = document.querySelector('main select[name=provider], main select[name=howpay]');
           if (sel) return sel.focus();
-          btn.replaceWith(
-            svcPick(k => {
-              P().settings.provider = k;
-              if (run) run.provider = k;
-              A.save();
-              A.route();
-            }),
-          );
+          btn.replaceWith(svcPick(k => pick(k, run)));
         },
       },
       'Use a payroll service instead',
@@ -404,7 +408,7 @@
     'Hours from the time clock become a pay run. ' +
     (diy(pv)
       ? 'You withhold the taxes, pay your team and file the forms; the app works out pay before taxes.'
-      : providerName(pv) + ' withholds the taxes, pays your team and files the forms.');
+      : providerName(pv).replace(/^y/, 'Y') + ' withholds the taxes, pays your team and files the forms.');
   // the payroll service picks, without "ourselves", for "Use a payroll service instead"
   const svcPick = onPick =>
     h(
@@ -430,7 +434,7 @@
   // the fewest days after the period ends for payday so the submit day comes after the period is over
   const minLag = (end, pv) => {
     let n = 0;
-    while (n < 31 && bizBefore(addDays(end, n), leadOf(pv)) <= end) n++;
+    while (n < 31 && bizBefore(A.payPeriods.payOn(end, n), leadOf(pv)) <= end) n++;
     return n;
   };
   // the next few period ends for a schedule typed on a form (not saved yet)
@@ -519,7 +523,10 @@
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
 
   function runView(v) {
-    v.append(head('Owner · ' + A.site().name, 'Payroll', headLede(P().settings.provider)), tabs('payroll'));
+    v.append(
+      head('Owner · ' + A.site().name, 'Payroll', headLede(picked() ? P().settings.provider : '')),
+      tabs('payroll'),
+    );
     if (ownerOnly(v)) return;
     if (A.backupNote) A.backupNote(v, 'each pay run (the payroll file and the hours)');
     ready().then(() => {
@@ -539,7 +546,12 @@
           'div',
           { class: 'row' },
           h('button', { class: 'btn quiet sm', type: 'button', onclick: () => move(-1) }, '‹ Earlier'),
-          h('b', null, A.fmtDate(per.start) + ' to ' + A.fmtDate(per.end) + ' · payday ' + A.fmtDate(pd)),
+          h(
+            'b',
+            null,
+            A.fmtDate(per.start) + ' to ' + A.fmtDate(per.end) + ' · payday ' + A.fmtDate(pd),
+            A.payPeriods.movedNote ? A.payPeriods.movedNote(per) : '',
+          ),
           h('button', { class: 'btn quiet sm', type: 'button', onclick: () => move(1) }, 'Later ›'),
         ),
       );
@@ -841,15 +853,29 @@
         'select',
         {
           name: 'howpay',
-          onchange: e => {
-            run.provider = P().settings.provider = e.target.value;
-            A.save();
-            A.route();
-          },
+          onchange: e => pick(e.target.value, run),
         },
         Object.entries(PROVIDERS).map(([k, t]) =>
           h('option', { value: k, selected: (run.provider || P().settings.provider) === k }, t),
         ),
+      ),
+    );
+  // Dec 27 (a07): nothing picked yet: ask first, in place of steps written for Gusto
+  const whoPick = run =>
+    h(
+      'div',
+      null,
+      h(
+        'div',
+        { class: 'row whopay' },
+        Object.entries(PROVIDERS).map(([k, t]) =>
+          h('button', { class: 'btn ghost sm', type: 'button', onclick: () => pick(k, run) }, t),
+        ),
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'The steps for this pay run follow your answer. Change it later under How you pay.',
       ),
     );
   const pastNo = {}; // runs whose payday has gone by where the owner said "Not yet" (this device, until a reload)
@@ -943,10 +969,10 @@
       return;
     }
     v.append(costCard(run));
-    const pv = run.provider || P().settings.provider;
+    const pv = picked() ? run.provider || P().settings.provider : '';
     v.append(
       card(
-        diy(pv) ? '1. Pay your team' : '1. Send the hours to ' + providerName(pv),
+        !pv ? '1. Who pays your team?' : diy(pv) ? '1. Pay your team' : '1. Send the hours to ' + providerName(pv),
         pv === 'gusto'
           ? h(
               'ol',
@@ -1030,7 +1056,7 @@
                       : "Work out withholding from each W-4 and your state's form, deposit the taxes on time and file Form 941 and your state's forms. Setup has the list.",
                   ),
                 ),
-        howPay(run),
+        pv ? howPay(run) : null,
         h(
           'div',
           { class: 'row' },
@@ -1088,6 +1114,7 @@
         ),
       ),
     );
+    if (!pv) v.lastChild.children[1].replaceWith(whoPick(run)); // the steps wait for the answer
     if (diy(pv)) v.append(takeHome(run));
     const est = employerCost(run.rows, run.payday.slice(0, 4), run),
       gross = r2(run.rows.reduce((a, x) => a + x.gross, 0));
@@ -1123,14 +1150,38 @@
         'label',
         { class: 'f' },
         'Day it left the bank',
-        h('input', { type: 'date', name: 'on', value: today(), max: today(), required: true }),
+        // Dec 27 (a07): payday, not today: one tap put January's wages in December's tax year
+        h('input', {
+          type: 'date',
+          name: 'on',
+          value: run.payday <= today() ? run.payday : '',
+          max: today(),
+          required: true,
+        }),
       ),
       h('button', { class: 'btn', type: 'submit' }, 'Mark as paid'),
     );
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f),
-        num = k => r2(+d.get(k) || 0);
+        num = k => r2(+d.get(k) || 0),
+        day = String(d.get('on') || '');
+      // Dec 27 (a07): before payday, ask: the day it left the bank sets the tax year
+      if (
+        day &&
+        day < run.payday &&
+        !confirm(
+          'Paid early, on ' +
+            A.fmtDate(day) +
+            '? Payday is ' +
+            A.fmtDate(run.payday) +
+            '. This counts in ' +
+            day.slice(0, 4) +
+            (day.slice(0, 4) !== run.payday.slice(0, 4) ? ', not ' + run.payday.slice(0, 4) : '') +
+            '.',
+        )
+      )
+        return f.on.focus();
       // Anchor 9 (a07): what Money counted for these days before (the time-clock estimate), for its one "changed" line
       let was = null;
       try {
@@ -1488,11 +1539,14 @@
       h(
         'label',
         { class: 'f' },
-        'Payroll service',
+        picked() ? 'Payroll service' : 'Who pays your team?',
         h(
           'select',
-          { name: 'provider' },
-          Object.entries(PROVIDERS).map(([k, t]) => h('option', { value: k, selected: st.provider === k }, t)),
+          { name: 'provider', required: true },
+          picked() ? null : h('option', { value: '', selected: true }, 'Pick one'),
+          Object.entries(PROVIDERS).map(([k, t]) =>
+            h('option', { value: k, selected: picked() && st.provider === k }, t),
+          ),
         ),
       ),
       h(
@@ -1566,7 +1620,9 @@
     f.addEventListener('change', e => {
       if (lagTyped || e.target === f.lag) return;
       const d = new FormData(f);
-      f.lag.value = String(lagFor(String(d.get('provider')), String(d.get('freq')), String(d.get('anchor'))));
+      f.lag.value = String(
+        lagFor(String(d.get('provider')) || 'gusto', String(d.get('freq')), String(d.get('anchor'))),
+      );
       f.lag.dispatchEvent(new Event('input', { bubbles: true })); // the lead warning looks again
       lagTyped = false;
     });
@@ -1574,6 +1630,7 @@
       e.preventDefault();
       const d = new FormData(f);
       st.provider = String(d.get('provider'));
+      st.picked = true;
       A.payPeriods.setSched({ freq: String(d.get('freq')), anchor: String(d.get('anchor')), lag: d.get('lag') });
       toast('Saved');
       A.route();
@@ -2363,24 +2420,9 @@
     ['Q4', y + 1 + '-01-15', 'Sep to Dec'],
   ];
   // Federal holidays that can touch these dates: a due date on one moves to the next business day, like a weekend.
-  const nth = (y, m, n, wd) => 1 + ((wd - new Date(y, m, 1).getDay() + 7) % 7) + (n - 1) * 7;
-  const fedHoliday = iso => {
-    const [y, m, d] = iso.split('-').map(Number);
-    return (
-      (m === 1 && d === nth(y, 0, 3, 1)) || // Martin Luther King Jr. Day
-      // a07: the rest, for payroll tax deposit dates (Presidents, Memorial, July 4, Columbus, Veterans, Thanksgiving)
-      (m === 1 && d === 1) ||
-      (m === 2 && d === nth(y, 1, 3, 1)) ||
-      (m === 5 && d + 7 > 31 && new Date(y, 4, d).getDay() === 1) ||
-      (m === 7 && d === 4) ||
-      (m === 10 && d === nth(y, 9, 2, 1)) ||
-      (m === 11 && (d === 11 || d === nth(y, 10, 4, 4))) ||
-      (m === 12 && d === 25) ||
-      (m === 6 && d === 19) ||
-      (m === 9 && d === nth(y, 8, 1, 1)) ||
-      (m === 4 && emancipation(y) === d)
-    );
-  };
+  // The bank holidays live in payperiod.js (paydays move off them too); IRS dates also skip DC's Emancipation Day.
+  const fedHoliday = iso =>
+    A.payPeriods.bankHoliday(iso) || (+iso.slice(5, 7) === 4 && emancipation(+iso.slice(0, 4)) === +iso.slice(8, 10));
   // Emancipation Day (Washington, DC, April 16; Friday if Saturday, Monday if Sunday) also moves the April date.
   const emancipation = y => {
     const w = new Date(y, 3, 16).getDay();
@@ -2922,25 +2964,50 @@
       if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end)) break;
       // Dec 27 (a07): a payday from before the schedule was set counts too when no pay is in Expenses for it
       const pp = A.payPeriods.paidOut;
+      const soft = pd < since && A.payPeriods.loggedMonthly && A.payPeriods.loggedMonthly(per.start);
       if (pd < today() && (pd >= since || (pp && !pp(per, pd))) && figure(per).rows.length)
         out.push({
-          t:
-            'Payday ' +
-            A.fmtDate(pd) +
-            ' has passed: no pay run saved for ' +
-            A.fmtDate(per.start) +
-            ' to ' +
-            A.fmtDate(per.end) +
-            '. Pay your team.',
+          t: soft
+            ? 'Earlier pay was logged monthly; check it covers ' +
+              A.fmtDate(per.start) +
+              ' to ' +
+              A.fmtDate(per.end) +
+              '.'
+            : 'Payday ' +
+              A.fmtDate(pd) +
+              ' has passed: no pay run saved for ' +
+              A.fmtDate(per.start) +
+              ' to ' +
+              A.fmtDate(per.end) +
+              '. Pay your team.',
           href: '#/payroll',
           area: 'people',
-          first: true,
+          first: !soft,
         });
       per = periodOf(addDays(per.start, -1));
     }
     return out;
   }
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue, taxNeeds);
+  // Dec 27 (a07): a payday within 7 days with no pay run saved: "Payday Jan 3: save the pay run by Dec 28"
+  function payNext() {
+    if (!isOwner() || !A.payPeriods || !PS().anchor || !S().shifts) return [];
+    const per = periodOf(addDays(periodOf(today()).start, -1)),
+      pd = payday(per),
+      pv = P().settings.provider;
+    if (pd <= today() || pd > addDays(today(), 7)) return []; // payday today: Pay period's own line
+    if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end)) return [];
+    if (!figure(per).rows.length) return [];
+    const by = bizBefore(pd, leadOf(pv)),
+      day = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+    return [
+      {
+        t: 'Payday ' + day(pd) + ': save the pay run by ' + day(by < today() ? today() : by),
+        href: '#/payroll',
+        area: 'people',
+      },
+    ];
+  }
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue, payNext, taxNeeds);
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,
@@ -2961,6 +3028,7 @@
     figure,
     employerCost,
     overdue,
+    payNext,
     taxDueLine,
     taxDates,
     taxNeeds,

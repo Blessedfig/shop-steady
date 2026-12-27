@@ -80,7 +80,51 @@
     if (f === 'monthly') return { start: ym + '-01', end: lastDay(y, m) };
     return +iso.slice(8, 10) <= 15 ? { start: ym + '-01', end: ym + '-15' } : { start: ym + '-16', end: lastDay(y, m) };
   }
-  const payday = per => addDays(per.end, +sched().lag || 0);
+  // Bank holidays (Federal Reserve): no direct deposit lands on these days. The IRS dates in payroll.js use them too.
+  const nth = (y, m, n, wd) => 1 + ((wd - new Date(y, m, 1).getDay() + 7) % 7) + (n - 1) * 7;
+  const bankHoliday = iso => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return (
+      (m === 1 && (d === 1 || d === nth(y, 0, 3, 1))) || // New Year's Day, Martin Luther King Jr. Day
+      (m === 2 && d === nth(y, 1, 3, 1)) || // Presidents Day
+      (m === 5 && d + 7 > 31 && new Date(y, 4, d).getDay() === 1) || // Memorial Day
+      (m === 6 && d === 19) ||
+      (m === 7 && d === 4) ||
+      (m === 9 && d === nth(y, 8, 1, 1)) || // Labor Day
+      (m === 10 && d === nth(y, 9, 2, 1)) || // Columbus Day
+      (m === 11 && (d === 11 || d === nth(y, 10, 4, 4))) || // Veterans Day, Thanksgiving
+      (m === 12 && d === 25)
+    );
+  };
+  const offDay = iso => [0, 6].includes(new Date(iso + 'T12:00:00').getDay()) || bankHoliday(iso);
+  // Dec 27 (a07): a payday on a weekend or bank holiday moves to the business day before (Sunday Jan 3 paid
+  // Thursday Dec 31). If that would be inside the period, it moves to the next business day instead.
+  function payOn(end, lag) {
+    const raw = addDays(end, +lag || 0),
+      floor = +lag ? addDays(end, 1) : end;
+    let d = raw;
+    while (offDay(d)) d = addDays(d, -1);
+    if (d < floor) for (d = raw; offDay(d);) d = addDays(d, 1);
+    return d;
+  }
+  const payday = per => payOn(per.end, sched().lag);
+  // " (moved from Sun, Jan 3: a weekend)" when payday moved, else ''; with the year when it moved into another one
+  function movedNote(per, lag) {
+    const l = lag == null ? sched().lag : lag,
+      raw = addDays(per.end, +l || 0),
+      pd = payOn(per.end, l);
+    if (pd === raw) return '';
+    const wk = new Date(raw + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' });
+    return (
+      ' (moved from ' +
+      wk +
+      ', ' +
+      short(raw) +
+      (bankHoliday(raw) ? ': a bank holiday' : ': a weekend') +
+      (pd.slice(0, 4) !== raw.slice(0, 4) ? '; this pay counts in ' + pd.slice(0, 4) : '') +
+      ')'
+    );
+  }
   function workweeks(per) {
     // Sundays of the workweeks paid in this period
     const out = [];
@@ -219,7 +263,7 @@
     }
     const span =
       start.slice(0, 7) === end.slice(0, 7) ? short(start) + '–' + +end.slice(8) : short(start) + '–' + short(end);
-    return { start, span, pay: short(addDays(end, lag)) };
+    return { start, span, pay: short(payOn(end, lag)) };
   }
   function datesPick(f, g, lag) {
     const d = g && g.day,
@@ -265,9 +309,30 @@
   function paidOut(per, pd) {
     const runs = ((S().payroll || {}).runs || []).filter(r => r.site === site());
     if (runs.some(r => r.start <= per.end && per.start <= r.end)) return true;
-    const to = addDays(pd, 14);
-    return (S().exp || []).some(x => x.site === site() && x.cat === 'Payroll' && x.date > per.end && x.date <= to);
+    const to = addDays(pd, 14),
+      mos = [per.start.slice(0, 7), per.end.slice(0, 7)],
+      monthly = loggedMonthly(addDays(pd, 15));
+    if ((S().exp || []).some(x => x.site === site() && x.cat === 'Payroll' && x.date > per.end && x.date <= to))
+      return true;
+    // Dec 27 (a07): pay typed in Expenses once a month counts for its month ("This covers", else the day's month)
+    return outPay().some(x => (monthly || x.covers) && mos.includes(monthOf(x)));
   }
+  // Payroll expenses no pay run here made (pay typed in Expenses or imported)
+  const outPay = () =>
+    (S().exp || []).filter(
+      x => x.site === site() && x.cat === 'Payroll' && !/^payroll:/.test(String(x.src || '')) && x.date,
+    );
+  const monthOf = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date).slice(0, 7));
+  // the last two Payroll expenses typed before this day are about a month apart: pay was logged monthly
+  const loggedMonthly = before => {
+    const ds = outPay()
+      .map(x => x.date)
+      .filter(d => d < before)
+      .sort();
+    return ds.length > 1 && Math.round((new Date(ds.pop()) - new Date(ds.pop())) / 864e5) >= 25;
+  };
+  const span = per =>
+    short(per.start) + '–' + (per.start.slice(0, 7) === per.end.slice(0, 7) ? +per.end.slice(8) : short(per.end));
   // someone clocked in during these days (a period nobody worked needs no pay)
   const worked = per => {
     const dayOf = (window.SSShifts || {}).dayOf || (iso => String(iso).slice(0, 10));
@@ -280,8 +345,8 @@
       lag = +st.lag || 0,
       missed = [];
     for (let i = 0, per = perFor(st, addDays(perFor(st, t).start, -1)); i < 3; i++) {
-      const pd = addDays(per.end, lag);
-      if (pd < t && !paidOut(per, pd) && worked(per)) missed.push({ per, pd });
+      const pd = payOn(per.end, lag);
+      if (pd < t && !paidOut(per, pd) && worked(per)) missed.push({ per, pd, monthly: loggedMonthly(per.start) });
       per = perFor(st, addDays(per.start, -1));
     }
     const last = ((S().payroll || {}).runs || [])
@@ -316,7 +381,15 @@
         );
       x.missed.forEach(m =>
         lines.push(
-          'No pay recorded: ' + short(m.per.start) + ' to ' + short(m.per.end) + ', payday ' + short(m.pd) + ' passed.',
+          m.monthly
+            ? 'Earlier pay was logged monthly; check it covers ' + span(m.per) + '.'
+            : 'No pay recorded: ' +
+                short(m.per.start) +
+                ' to ' +
+                short(m.per.end) +
+                ', payday ' +
+                short(m.pd) +
+                ' passed.',
         ),
       );
       box.className = 'small ppsplit' + (lines.length ? ' msg warn' : '');
@@ -417,8 +490,10 @@
       (['weekly', 'biweekly'].includes(st.freq) ? ', starting on Sundays' : '') +
       '. Payday is ' +
       (+st.lag
-        ? st.lag + ' day' + (+st.lag === 1 ? '' : 's') + ' after the period ends.'
-        : 'the last day of the period.')
+        ? st.lag + ' day' + (+st.lag === 1 ? '' : 's') + ' after the period ends'
+        : 'the last day of the period') +
+      ' (on a weekend or bank holiday, the business day ' +
+      (+st.lag ? 'before).' : 'after).')
     );
   };
 
@@ -598,7 +673,7 @@
           h(
             'b',
             null,
-            label + ': ' + short(per.start) + ' to ' + short(per.end) + ' · payday ' + short(pd),
+            label + ': ' + short(per.start) + ' to ' + short(per.end) + ' · payday ' + short(pd) + movedNote(per),
             pd === today() ? ' (today)' : '',
           ),
           h('button', { class: 'btn quiet sm', type: 'button', onclick: () => move(1) }, 'Later ›'),
@@ -889,11 +964,15 @@
     isSet,
     periodOf,
     payday,
+    payOn,
+    movedNote,
+    bankHoliday,
     workweeks,
     duePeriod,
     figure,
     guess,
     paidOut,
+    loggedMonthly,
     splitOf,
     splitBox,
   };
