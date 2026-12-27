@@ -147,11 +147,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(); localStorage.setItem('shop-steady-kiosk', S.site); document.body.classList.add('kiosk'); S.kioskWho = null; S.tier = 'owner'; SSApp.save(true); });
   await go('owner', '#/kiosk', 900);
   await page.locator('main .whotile', { hasText: 'Sam' }).first().tap(); await page.waitForTimeout(300);
-  for (const pin of ['2222', '1111']) { if (await page.locator('main .kioskcard h2', { hasText: 'Hi, Sam' }).count()) break;
+  for (const pin of ['2222', '1111']) { if (await page.locator('main .head h1', { hasText: 'Hi, Sam' }).count()) break; // anchor 12: Hi is on top now
     for (const k of pin) await page.locator('main .pinkeys button[aria-label="' + k + '"]').tap(); await page.locator('main .pinkeys button[aria-label="Enter"]').tap(); await page.waitForTimeout(700); }
   await page.waitForTimeout(500);
   const kc = page.locator('main .kioskcard').first();
-  ok(/Hi, Sam/.test(await kc.innerText()), 'Sam is tapped in on the tablet');
+  ok(/Hi, Sam/.test(await page.locator('main .head h1').innerText()), 'Sam is tapped in on the tablet');
   ok(await kc.locator('.stopask').count() === 1 && await kc.locator('button', { hasText: /^Clock out$/ }).count() === 0 && await kc.locator('button', { hasText: /meal break/ }).count() === 0, 'the old clock-in asks for the stop time; no plain Clock out, no break button');
   ok(await kc.locator('.kioskdone').count() === 1, 'Done is still there');
   await shot('clock3-tablet-stale');

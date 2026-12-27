@@ -82,7 +82,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await go('#/kiosk', 1200);
   const btns = page.locator('main .kioskbtns');
   const tiles = await btns.count() ? await btns.locator('a.tile').evaluateAll(l => l.map(a => a.getAttribute('href'))) : [];
-  ok(/^Hi, Sam/.test(await page.locator('main .kioskcard h2').innerText()) && tiles.includes('#/away/refund') && tiles.includes('#/needowner') && tiles.includes('#/cwant') && tiles.some(x => /^#\/(ringup|sell)$/.test(x)),
+  ok(/^Hi, Sam/.test(await page.locator('main .head h1').innerText()) && tiles.includes('#/away/refund') && tiles.includes('#/needowner') && tiles.includes('#/cwant') && tiles.some(x => /^#\/(ringup|sell)$/.test(x)),
     '"Hi, Sam" shows the main buttons: ' + tiles.join(' '));
   ok(await btns.locator('a[href="#/home"]', { hasText: 'All your buttons' }).count() === 1, 'with "All your buttons ›" to Home');
   await shot('rules-w16-kiosk');
