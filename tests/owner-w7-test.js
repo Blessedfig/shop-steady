@@ -150,7 +150,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let bt = await bc().innerText();
   ok(/Automatic backups aren't set up yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
   ok(!/Supabase|GitHub|docs\/|secrets/.test(bt), 'no tool names or paths showing: ' + bt.replace(/\s+/g, ' ').slice(0, 200));
-  ok(await bc().locator('details summary', { hasText: 'For whoever set up your app' }).count() === 1, 'the tech steps sit under "For whoever set up your app"');
+  // w23 (a05): the tech steps moved off this screen, to Finish setup > For whoever set up your app (owner2-w23-test.js)
+  ok(await bc().locator('details summary', { hasText: 'For whoever set up your app' }).count() === 0 && await page.evaluate(() => (SSApp.techNotes || []).some(x => x.t === 'Nightly backups')), 'the tech steps sit under Finish setup > "For whoever set up your app"');
   const rc = await page.locator('main .card', { has: page.locator('h2:text-is("Recent changes")') }).first().innerText();
   ok(!/db:postgres|main:money\.margin_target|margin_target/.test(rc) && /Money: margin target/.test(rc) && /a setup step/.test(rc), 'Recent changes in plain words: ' + rc.replace(/\s+/g, ' ').slice(0, 220));
   ok(/a lot was taken out of Schedule and clock/.test(rc) && /See it and put it back/.test(rc), 'a big removal says what was removed, with a link');

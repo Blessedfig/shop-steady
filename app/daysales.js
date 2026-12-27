@@ -267,7 +267,22 @@
       gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     // Dec 27 (a05, a06): no stock bought this month: item costs are an estimate, the Weekly summary's rule (weekly.js)
     const cogsEst = sales > 0 && !(stockExp + grid > 0) && A.cogsGuess ? A.cogsGuess(sales) : null;
+    const left = r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0));
+    // w23 (a03, a04): a short month says why in the headline: the biggest one payee this month (not rent or pay),
+    // and this week's Left over from the Weekly summary
+    const byPayee = {};
+    ex.filter(x => x.payee && !['Rent or mortgage', 'Payroll'].includes(x.cat)).forEach(x => {
+      const k = x.payee.trim().toLowerCase();
+      byPayee[k] = {
+        t: (byPayee[k] || {}).t || x.payee.trim(),
+        amt: r2(((byPayee[k] || {}).amt || 0) + (+x.amt || 0)),
+      };
+    });
+    const big = Object.values(byPayee).sort((a, b) => b.amt - a.amt)[0] || null;
+    const wkLeft = !back && left < 0 && A.weekLeft ? await A.weekLeft().catch(() => null) : null;
     return {
+      big,
+      wkLeft,
       from,
       end,
       back,
@@ -300,7 +315,7 @@
       payGaps: ld.gaps,
       missed: A.missedText ? A.missedText(from, end) : '',
       cogsEst,
-      left: r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0)),
+      left,
     };
   }
   const srcLine = m =>
@@ -607,6 +622,7 @@
                   h('span', { class: 'bignum' }, x.n),
                   h('span', { class: 'biglabel' }, x.label),
                   h('p', { class: 'small muted' }, x.sub),
+                  x.act ? h('a', { class: 'btn sm act', href: x.act.href }, x.act.t) : '',
                 ]
               : [h('span', { class: 'biglabel' }, 'Nothing in yet ' + (back ? 'for ' + name : 'this month'))]),
           );
@@ -1112,6 +1128,19 @@
     // Dec 27 (a01): bills due in the next month (the Owed soon line) said next to it, so "$817 left" isn't read as free
     const owe = back || !A.billsOwed ? 0 : r2(A.billsOwed(31).reduce((a, x) => a + x.amt, 0)),
       after = owe > 0 ? ' · after bills due: ' + (m.left - owe < 0 ? '-' : '') + whole(Math.abs(m.left - owe)) : '';
+    // w23 (a03, a04): "short $147 this month: all of December's rent ($2,200) is counted, and $1,346.80 for Sysco"
+    const mo = new Date(m.from + 'T12:00:00').toLocaleString('en-US', { month: 'long' }),
+      why =
+        m.left < 0
+          ? [
+              m.rent > 0 && 'all of ' + mo + "'s rent (" + whole(m.rent) + ') is counted',
+              m.big && m.big.amt >= 100 && money(m.big.amt) + ' for ' + m.big.t,
+            ].filter(Boolean)
+          : [],
+      wk =
+        m.wkLeft != null
+          ? { t: 'This week alone: ' + (m.wkLeft < 0 ? '−' : '+') + whole(Math.abs(m.wkLeft)) + ' ›', href: '#/week' }
+          : null;
     return m.src
       ? {
           n: whole(m.left),
@@ -1120,7 +1149,9 @@
             when +
             (m.cogsEst ? ' (estimate)' : '') +
             (m.taxUnknown ? ', before sales tax' : '') +
+            (why.length ? ': ' + why.join(', and ') : '') +
             after,
+          act: wk || undefined,
           sub:
             (
               'Sales ' +

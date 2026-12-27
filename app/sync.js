@@ -522,16 +522,17 @@
     const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
       // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the "For whoever set up your app" fold.
       h('h2',null,'The invite email didn\'t go out'),
-      h('p',null,'Copy the invite link and send it yourself. ', h('span',{class:'small muted'}, email+' is added. Nothing is lost.')),
+      // w23 (a01, a06): one plain line; the server detail is under Finish setup > For whoever set up your app
+      h('p',null,'Copy this link and open it on the tablet instead, or send it to them. ', h('span',{class:'small muted'}, email+' is added. Nothing is lost.')),
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy the invite link'),
         h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
           if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
-      h('details',{class:'small muted techfold'}, h('summary',null,'For whoever set up your app'),
-        h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')));
     return card;
   }
+  (A.techNotes = A.techNotes || []).push({t:'When an invite email does not go out', body:() => h('p',{class:'small'},
+    'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)});
   async function sendInvite(email){
     try { const r = await sb.functions.invoke('invite-member', {body:{email}}); return r.error ? {error:r.error.message} : {ok:true, existed:!!(r.data && r.data.existed)}; }
     catch(e){ return {error:String(e)}; }

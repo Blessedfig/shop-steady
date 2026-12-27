@@ -558,7 +558,9 @@
     // (same amount within $1, within 3 days). Card, loan and bank payments are not new expenses (wave 2).
     const noExp = a.kind === 'card' || a.kind === 'loan' || a.kind === 'bank';
     const expCat =
-      { utility: 'Utilities', credit: 'Inventory purchases', vendor: 'Inventory purchases' }[a.kind] || 'Other';
+      a.cat ||
+      { utility: 'Utilities', credit: 'Inventory purchases', vendor: 'Inventory purchases' }[a.kind] ||
+      'Other';
     const sameExp = (x, d) =>
       (S().exp || []).find(
         e => e.site === S().site && Math.abs(+e.amt - x) <= 1 && e.date && Math.abs(days(e.date, d)) <= 3,
@@ -873,8 +875,12 @@
           'You pay on their site; the app never stores a password or pays for you.' +
             (p.login ? ' Link checked ' + A.fmtDate(CHECKED) + '.' : ''),
         ),
+        // w23 (a01): a supplier bill shows what you owe, the due date and Net first; on a new one "I paid this" is folded
+        terms ? termsBox : null,
         paidLine,
-        paid,
+        terms && !last
+          ? h('details', { class: 'paidfold' }, h('summary', { class: 'small' }, 'I paid this ›'), paid)
+          : paid,
         ics
           ? h(
               'div',
@@ -918,7 +924,7 @@
                 : null,
             )
           : null,
-        terms ? termsBox : payPanel(a),
+        terms ? null : payPanel(a),
         h(
           'details',
           null,
@@ -1315,18 +1321,15 @@
         otherForm,
       ),
     );
+  }
 
-    // live balances: official bank link (not set up)
-    v.append(
+  // w23 (a01): the bank-link option is for whoever set up the app (Finish setup > For whoever set up your app)
+  (A.techNotes = A.techNotes || []).push({
+    t: 'Live balances from the bank (option, not set up)',
+    body: () =>
       h(
-        'details',
-        { class: 'small muted techfold' },
-        h(
-          'summary',
-          null,
-          h('b', null, 'For whoever set up your app'),
-          h('span', { class: 'small muted' }, ' · live balances from the bank (option, not set up)'),
-        ),
+        'div',
+        null,
         h(
           'p',
           { class: 'small' },
@@ -1358,8 +1361,7 @@
           ),
         ),
       ),
-    );
-  }
+  });
 
   function seedDemo() {
     // sample accounts for the demo store only
@@ -1425,6 +1427,34 @@
     const a = accounts().find(b => b.id === pre.bill),
       p = a && (a.history || []).find(r => r.d === pre.date && +r.amt === +pre.amt && !r.exp);
     if (p) p.exp = x.id;
+  };
+  // w23 (a04): Expenses "Not paid yet, due on <date>" saves a supplier bill here (the shape of a new vendor account),
+  // not an expense. x: {name, amt, due, cat, note}. "I paid this" later logs it in that category.
+  A.billAdd = x => {
+    const a = {
+      id: uid(),
+      preset: 'other',
+      name: x.name,
+      who: x.name,
+      kind: 'vendor',
+      every: 'once',
+      login: '',
+      phone: '',
+      autopay: '?',
+      balance: x.amt,
+      min: x.amt,
+      due: x.due,
+      cat: x.cat,
+      note: x.note || '',
+      remind: 5,
+      history: [],
+      made: today(),
+      from: 'you',
+    };
+    accounts().push(a);
+    syncForecast();
+    A.save();
+    return a;
   };
   // Money (daysales.js): what is due on these accounts in the next `n` days (or past due), soonest first.
   // The amount is the same one the cash forecast uses; a supplier on terms with only a balance owes that balance.

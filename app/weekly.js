@@ -181,7 +181,19 @@
       return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
     const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
     const warn = x => (x.l.noPayHot || []).length ? '⚠ pay missing for '+x.l.noPayHot.length+(x.l.noPayHot.length > 1 ? ' people' : ' person') : (x.l.unknown || []).length ? '⚠ no pay rate for '+x.l.unknown.length+(x.l.unknown.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
-    const left = x => { const w = warn(x), v = est(h('b',null,m(x.left)), x); return w ? [v, h('br'), h('span',{class:'small warnc'}, w)] : v; };
+    // w23 (a03): hourly people with no hours or shifts that week (a store with no time clock): said on Left over itself,
+    // with Type their hours. ⚠ in bold once they have worked here or pay is due (w22); before that a calm line.
+    const nm = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const hrsGo = e => { const d = document.querySelector('details.weekhrsbox'); if (!d) return; e.preventDefault(); d.open = true; d.scrollIntoView({block:'center'}); };
+    const hrsA = () => h('a',{href:'#/timesheets',onclick:hrsGo},'Type their hours ›');
+    const noHrs = x => { const hot = x.l.noPayHot || [], all = x.l.noPay || [];
+      if (hot.length) return h('b',{class:'small warnc nohrsleft'}, '⚠ pay missing for '+hot.length+(hot.length > 1 ? ' people' : ' person')+' ('+nm(hot)+'): not in Left over. ', hrsA());
+      return all.length && x.s && x.s.net > 0 && !x.l.clockHours && !x.l.est ? h('span',{class:'small nohrsleft'}, 'Not in this: pay for '+nm(all)+' (no hours yet). ', hrsA()) : null; };
+    // w23 (a01): the bills due soon (Money's "after bills due") said next to this week's Left over
+    const recent = x => x.wk >= addDays(weekStart(isoDay(new Date())), -7), owe = A.billsOwed ? Math.round(A.billsOwed(31).reduce((t, y) => t + y.amt, 0)*100)/100 : 0;
+    const afterBills = x => owe > 0 && x.left != null && recent(x) ? h('span',{class:'small afterbills'}, 'after bills due: '+(x.left - owe < 0 ? '−' : '')+whole(Math.abs(x.left - owe))) : null;
+    const left = x => { const n = noHrs(x), w = n && (x.l.noPayHot || []).length ? '' : warn(x), v = est(h('b',null,m(x.left)), x), ab = afterBills(x);
+      return [v, ab ? [h('br'), ab] : null, n ? [h('br'), n] : null, w ? [h('br'), h('span',{class:'small warnc'}, w)] : null]; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
     const lp = x => !x.s ? '—' : x.s.salesMiss ? dash(laborWait(x)) : pct(x.l.cost, x.s.net);
@@ -333,6 +345,9 @@
   }
 
   A.weekAlign = align; A.weekTable = table; A.weekRent = rentShare; // for tests (w18, w20)
+  // w23 (a03, a04): this week's Left over, as the table shows it, for Money's headline (null: no sales in yet)
+  A.weekLeft = () => { const wk = weekStart(isoDay(new Date()));
+    return Promise.all([week(wk), week(addDays(wk, -7))]).then(([a, b]) => { align(a, b); return a.s && a.s.lines ? a.left : null; }); };
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
     views:{week:{t:'Weekly summary', ic:'📈', render:v => { view(v); }, min:'manager'}}});
   // Pay from the time clock between two days (whole weeks; the first week counts only its days from `start`).

@@ -128,7 +128,7 @@
     try { await R.save(x, data); x.receipt = true; A.save(); if (!quiet) toast('Receipt saved'); return ''; } catch(e){ if (!quiet) toast(e.message || String(e)); return e.message || String(e); } }
   // Dec 27 (a03): the photo picked on the form, kept across a redraw (a sync redraws the screen; the file box comes back
   // empty, and the photo was dropped while the typed numbers came back). Per store, until the expense is saved.
-  let held = null;
+  let held = null, billSaved = null;
   // Dec 27 (security read): dropped when the store tablet locks or someone else taps in
   // Dec 27 (a04): leaving Expenses mid-entry lost every typed box (the photo stayed). A draft per person and store keeps
   // date, category, amount, month covered, paid to and note until Add expense or Clear (this tab only).
@@ -177,10 +177,15 @@
     cat.addEventListener('input', covUpd); cat.addEventListener('change', covUpd);
     // Dec 27 (a07): a date in a month the owner closed (Money > Last month) gets one line; it still saves
     const cw = h('p',{class:'small warnc closedwarn',hidden:true}), cwUpd = el => { const t = A.closedWarn ? A.closedWarn(el.value) : ''; cw.textContent = t; cw.hidden = !t; };
+    // w23 (a04): "not paid yet, due Jan 7" is a bill to pay (Bills and accounts), not money spent. Managers and owners.
+    const dueDate = h('input',{type:'date',name:'due',value:addDaysIso(30),'aria-label':'Due on',hidden:true});
+    const payBox = A.billAdd && A.RANK[S().tier] >= A.RANK.manager ? h('div',{class:'row paidwhen',role:'radiogroup','aria-label':'Paid yet?'},
+      h('label',{class:'small'}, h('input',{type:'radio',name:'when',value:'paid',checked:true,onchange:() => { dueDate.hidden = true; }}), ' Paid already'),
+      h('label',{class:'small'}, h('input',{type:'radio',name:'when',value:'due',onchange:() => { dueDate.hidden = false; }}), ' Due on '), dueDate) : null;
     const form = h('form',{class:'card grid'},
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => { cwUpd(e.target); covUpd(); }})), cw,
       h('label',{class:'f'},'Category', cat, where),
-      h('label',{class:'f'},'Amount ($)', amt),
+      h('label',{class:'f'},'Amount ($)', amt), payBox,
       mealBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
@@ -197,6 +202,7 @@
       // Wave 8 (zv319 #1): Money's "Add stock bought" lands here, the one home for stock bought
       pre = h('p',{class:'msg small'}, fromBill.from === 'stock' ? '📦 Stock bought: what you paid a supplier for things you resell. Type the amount and who you paid, then press Add expense. Money and the Weekly summary count it the week you pay; Tax year counts it when it sells.'
         : '🧾 From the bill you marked paid. Check the category and amount, add the receipt if you have one, then press Add expense.'); } else fromBill = null;
+    if ((fromBill || pre) && payBox) payBox.remove(); // a bill being paid, or a purchase being made: it is paid
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
     // Anchor 6 (a04): say "reads it" only when reading is switched on (the same test as receiptread.js)
     const reads = A.demo || !A.ai || A.ai.ready();
@@ -215,6 +221,12 @@
       // Slips during a rush (playtest Dec 9: $0 and $99,999,999 saved silently; a 2019 date vanished from the list).
       // An odd amount or date asks for a second tap instead of a pop-up.
       if (!(x.amt > 0)) return toast('Type the amount (more than $0).');
+      if (payBox && f.get('when') === 'due'){ const due = String(f.get('due') || '');
+        if (!due) return toast('Pick the day it is due.');
+        const b = A.billAdd({name:x.payee || x.cat, amt:x.amt, due, cat:x.cat, note:x.note});
+        held = null; keepDraft(null); billSaved = {name:b.name, due, amt:x.amt};
+        toast('Saved as a bill to pay by '+A.fmtDate(due)+'. Not in spent until you pay it.');
+        return A.route(); }
       const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : x.date > addDaysIso(31) ? 'That date is in the future ('+A.fmtDate(x.date)+').' : '';
       const sig = x.amt+'|'+x.date;
       if (odd && form.dataset.sure !== sig){ form.dataset.sure = sig; return toast(odd+' If it\'s right, tap Add expense again.'); }
@@ -240,6 +252,7 @@
     if (mineD && mineD.away){
       v.append(h('p',{class:'msg small expdraft',role:'status'}, 'Your unsaved expense is back. ',
         h('button',{class:'linkbtn',type:'button',onclick:() => { keepDraft(null); held = null; A.route(); }},'Clear'))); }
+    if (billSaved){ v.append(h('p',{class:'msg small billsaved',role:'status'}, billSaved.name+' '+money(billSaved.amt)+': a bill due '+A.fmtDate(billSaved.due)+', not spent yet. ', h('a',{href:'#/bills'},'Bills and accounts ›'))); billSaved = null; }
     v.append(form);
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});

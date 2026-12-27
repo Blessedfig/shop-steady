@@ -180,8 +180,8 @@ const ok = (c, m) => {
   // ---------- 4. bills fold; no receipt for rent, payroll, utilities ----------
   await go('#/bills');
   t = await text();
-  const fold = page.locator('main details.techfold', { hasText: 'live balances' });
-  ok((await fold.count()) === 1 && !(await fold.evaluate(d => d.open)) && !/Plaid/.test(t), '4. Plaid notes only inside the closed row');
+  // w23 (a01): the Plaid notes left Bills for Finish setup > For whoever set up your app
+  ok(!/Plaid/.test(t) && (await page.evaluate(() => (SSApp.techNotes || []).some(x => /Live balances/.test(x.t)))), '4. Plaid notes only under Finish setup > For whoever set up your app');
   await page.evaluate(() => {
     const S = SSApp.state();
     S.exp = (S.exp || []).filter(x => !/^w17/.test(x.id));
