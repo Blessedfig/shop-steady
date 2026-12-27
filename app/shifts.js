@@ -627,7 +627,7 @@
   // ---------- schedule (week view) ----------
   // Good-practice checks (Nov 2026 research): post schedules 14 days ahead (the fair-workweek standard; Wisconsin
   // has no such law) and leave at least 10 hours between a closing shift and the next opening shift.
-  const NOTICE_DAYS = 14, REST_HOURS = 10;
+  const NOTICE_DAYS = 14, REST_HOURS = 10, noticeSaid = new Set();
   function restProblem(who, list, wk, only){
     const mine = list.filter(s => s.who === who).map(s => {
       const st = new Date(s.date+'T'+s.start+':00'), en = new Date(s.date+'T'+s.end+':00'); if (en <= st) en.setDate(en.getDate()+1); return {s, st, en}; })
@@ -815,7 +815,10 @@
         const notice = Math.round((new Date(sh.date+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5), own = sh.who && (person(sh.who) || {}).tier === 'owner', gap = sh.who && !own && restProblem(sh.who, sched(), null, sh.id);
         // Wave 8 (zv322 #1): say what was saved, so a wrong day or person shows at once.
         savedNote = 'Saved: '+(sh.who ? sh.who.replace(' (sample)','') : 'Open shift')+', '+DOW[new Date(sh.date+'T12:00:00').getDay()]+' '+fmtDay(sh.date)+', '+tShort(sh.start)+' to '+tShort(sh.end)+'.';
-        toast(gap ? savedNote+' '+gap : notice >= 1 && notice < NOTICE_DAYS && sh.who && !own ? savedNote+' Only '+Math.max(0,notice)+' days\' notice. Check it works for '+sh.who+' (two weeks\' notice is kind when you can).' : savedNote); A.route(); });
+        // Anchor 5 (a09, a04): not for your own shift, "1 day's", and once per person (four shifts were four reminders)
+        const nag = notice >= 1 && notice < NOTICE_DAYS && sh.who && !own && !(A.samePerson && A.samePerson(sh.who, A.me())) && !noticeSaid.has(sh.who);
+        if (nag) noticeSaid.add(sh.who);
+        toast(gap ? savedNote+' '+gap : nag ? savedNote+' Only '+notice+(notice === 1 ? ' day\'s' : ' days\'')+' notice. Check it works for '+sh.who.replace(' (sample)','')+' (two weeks\' notice is kind when you can).' : savedNote); A.route(); });
       v.append(f);
       // week totals against overtime
       const planned = {}; sched().filter(s => s.date >= wk && s.date < addDays(wk,7) && s.who).forEach(s => planned[s.who] = (planned[s.who]||0) + shiftMin(s));
@@ -1639,7 +1642,11 @@
         open ? h('div',{class:'row kioskbreak'}, h('button',{class:'btn ghost',type:'button',onclick:()=>{
           if (!onBreak(open) && Date.now() - Date.parse(open.in) < 5000) return toast('You just clocked in. Tap Start meal break again in a moment if you really want a break.');
           toast(breakToggle(p)); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null);
-      v.append(card); if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
+      v.append(card);
+      // Anchor 5 (a11): after a reload a clerk lands here, not on Home, and thought the buttons were gone. The main ones show here too.
+      const bt = !once && sharedDevice() && A.homeTiles && A.homeTiles(['ringup', 'sell', 'cwant', 'refund', 'needowner']);
+      if (bt) v.append(h('section',{class:'card soft kioskbtns','aria-label':'Your buttons'}, h('b',null,'Your buttons'), bt, h('a',{class:'small',href:'#/home'},'All your buttons ›')));
+      if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who));
       const ql = A.quickLog && A.quickLog(); if (ql) v.append(ql);
       // Wave 6: the auto-lock time is the owner's (or a manager's) setting, here on the tablet.
       const lockSel = h('select',{'aria-label':'Lock after',onchange:e => { opts().lockMin = +e.target.value; A.save(); toast('Saved. It goes back to Who\'s working after '+e.target.value+' minutes without a tap.'); }},

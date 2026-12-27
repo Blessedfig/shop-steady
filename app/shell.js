@@ -362,6 +362,12 @@
       h('button',{class:'linkbtn',type:'button',onclick:() => n.open(gone)},'Choose one'), ' · ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { n.later(); gone(); }},'Not now'));
   }
+  const homeTile = (k, ic, t, href, cls) => { const b = badgeOf(k);
+    return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
+      b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
+  // Anchor 5 (a11): the store-mode "Hi, Sam" screen shows the main Home buttons too, the same tiles in Home's order
+  const homeTiles = ks => { const els = SIMPLE.filter(([k,,,,vk = k]) => ks.includes(k) && VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()))
+    .map(([k, ic, t, href]) => homeTile(k, ic, t, href)); return els.length ? h('div',{class:'bigtiles'}, els) : null; };
   function simpleHome(v){
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
     let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
@@ -392,9 +398,7 @@
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     if (below) v.append(below); // clock out and breaks, under the main thing
     add(pwLine());
-    const tile = (k, ic, t, href, cls) => { const b = badgeOf(k);
-      return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), h('b',null,t),
-        b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
+    const tile = homeTile;
     // One thing at a time: the end-of-day recap and "Do this next" (ramp.js) sit above the buttons.
     if (window.SSRamp){ const m = SSRamp.askMode && SSRamp.askMode(); if (m) v.append(m); const r = SSRamp.recap(); if (r) v.append(r); }
     const rf = window.SSTraining && SSTraining.refreshCard ? SSTraining.refreshCard() : null; if (rf) v.append(rf); // spaced quick-check refresher (training.js)
@@ -502,11 +506,11 @@
   function loginIsMine(){ if (!sharedTablet()) return true; const A = window.SSApp, kw = whoNow(); if (!kw || !storeOpenFor()) return false;
     return RANK[levelOf(kw)] >= (RANK[(A.mfa && A.mfa.listed_role) || loginRole] || 1); }
   // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the store tablet after closing and opening the app
-  // again (inside the lock time). A fresh open (not a reload) starts at "Who's working?" when a manager or the owner
-  // was tapped in, or someone the team list doesn't know.
-  try { if (!sessionStorage.getItem('ss-opened')){ sessionStorage.setItem('ss-opened', '1');
-    const kw = S.kioskWho, p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-    if (kw && sharedTablet() && (!p || p.tier === 'manager' || p.tier === 'owner')){ S.kioskWho = null; save(true); } } } catch(e){}
+  // again (inside the lock time). A fresh open starts at "Who's working?" when a manager or the owner was tapped in, or
+  // someone the team list doesn't know. Anchor 5 (a01): a reload too (a closed app on a tablet often comes back as a
+  // reload), so Money never opens again without the PIN. A clerk stays tapped in.
+  try { const kw = S.kioskWho, p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
+    if (kw && sharedTablet() && (!p || p.tier === 'manager' || p.tier === 'owner')){ S.kioskWho = null; save(true); } } catch(e){}
   // The level of the person at this device. On a shared tablet the login may be the owner's while a clerk is tapped in, so
   // a screen everyone can open, but that shows more to a manager, asks this and not the login. Nobody tapped in = staff.
   function tierHere(){ if (!sharedTablet()) return S.tier;
@@ -966,7 +970,7 @@
   const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeKeys, storeLink, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
   // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.
