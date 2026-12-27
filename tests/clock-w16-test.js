@@ -140,6 +140,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(!/forgot/i.test(q), 'it does not say "I forgot"');
   await shot('clock-w16-dayfix');
 
+  // ---------- an evening shift still running after midnight is a real shift, not a missed clock-out ----------
+  await page.clock.setFixedTime(new Date('2026-12-29T00:30:00'));
+  const late = await page.evaluate(() => { const p = { in: new Date('2026-12-28T18:00:00').toISOString() }, q = { in: new Date('2026-12-28T11:00:00').toISOString() };
+    return { st: SSShifts.staleOpen(p), m: SSShifts.minutesOf(p), old: SSShifts.staleOpen(q) }; });
+  ok(!late.st && late.m >= 390, '6 PM clock-in at 12:30 AM: still counts (' + late.m + ' min)');
+  ok(late.old, 'a clock-in open over 12 hours is still a missed clock-out');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');

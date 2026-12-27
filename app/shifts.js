@@ -279,7 +279,8 @@
     const t = h('input',{type:'time',class:'bigtime','aria-label':'When did you stop '+day+'?'});
     const send = () => { if (!t.value){ t.focus(); return toast('Pick the time you stopped first.'); }
       const [hh, mm] = t.value.split(':').map(Number), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
-      if (at <= new Date(open.in)) return toast('That is before your clock-in at '+clockT(open.in)+'. Pick the time you stopped.');
+      if (at <= new Date(open.in)) at.setDate(at.getDate() + 1); // a stop after midnight falls on the next day
+      if (at - new Date(open.in) > 24*36e5) return toast('That is more than a day after your clock-in at '+clockT(open.in)+'. Pick the time you stopped.');
       if (at > new Date()) return toast('That time has not come yet. Pick the time you stopped.');
       const q = 'TIME FIX: I did not clock out on '+dl+'. I clocked in at '+clockT(open.in)+' and stopped at '+clockT(at.toISOString())+'. Please add my end time.';
       if (!A.ownerAsk || !A.ownerAsk(q)) return;
@@ -580,7 +581,9 @@
   // Dec 27 (a05, a06, a08): an open punch from an earlier day, or open over 12 h, is a missed clock-out. It counts 0 h in
   // every total (pay, Money, tax) until it is fixed, so nothing creeps up while it sits open. A stop time sent to the
   // owner closes it at its start (0 h, outFix) until they fix it.
-  const staleOpen = p => !!p && !p.out && !!p.in && (dayOf(p.in) < today() || Date.now() - new Date(p.in) > 12*36e5);
+  // Security read (Dec 27): a 6 PM to 1 AM shift is still a real shift after midnight. An open clock-in is "missed" only
+  // once it is over 12 hours old, or it is from an earlier day and it is now past 4 AM.
+  const staleOpen = p => !!p && !p.out && !!p.in && (Date.now() - new Date(p.in) > 12*36e5 || (dayOf(p.in) < today() && new Date().getHours() >= 4));
   const missedOut = p => staleOpen(p) || (!!p && !!p.out && p.out === p.in && !(p.edits || []).length);
   const minutesOf = p => staleOpen(p) ? 0 : Math.max(0, Math.round(((p.out ? new Date(p.out) : new Date()) - new Date(p.in))/60000) - unpaidMin(p));
   const sinceText = p => (dayOf(p.in) === today() ? '' : DOW[new Date(dayOf(p.in)+'T12:00:00').getDay()]+' '+A.fmtDate(dayOf(p.in)).replace(/, \d{4}$/,'')+', ')+clockT(p.in);
