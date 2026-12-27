@@ -353,10 +353,18 @@ ok(
   );
 }
 
-// Dec 26 counter lesson: a Faire order went in short of free shipping. Faire groups show the $300 line by default.
+// Dec 26 counter lesson: Faire shops each set their own free-shipping line, so there is no made-up default;
+// a line the owner types is used.
 {
-  const g = L.queueGroups([{ ch: 'faire', qty: 10, cost: 23 }], { target: 0.5 })[0];
-  ok(g.ship === 300 && g.toShip === 70, 'Faire: $230 of the $300 free-shipping line, $70 to go');
+  const g0 = L.queueGroups([{ ch: 'faire', qty: 10, cost: 23 }], { target: 0.5 })[0];
+  const g1 = L.queueGroups([{ ch: 'faire', qty: 10, cost: 23 }], {
+    target: 0.5,
+    channels: { faire: { ship: 300 } },
+  })[0];
+  ok(
+    !g0.ship && g1.ship === 300 && g1.toShip === 70,
+    'Faire: no default free-shipping line; a typed $300 shows $70 to go',
+  );
 }
 
 console.log(fails ? fails + ' FAILED' : 'All passed');
