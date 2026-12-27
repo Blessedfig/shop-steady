@@ -188,7 +188,7 @@
       h('tbody',null,
         r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
         split2 ? r('· Products', sh(m(a.s && prodOf(a.s)), m(b.s && prodOf(b.s)))) : null,
-        split2 ? r(A.words().kind === 'services' ? '· Services (part not taxed)' : '· Part not taxed', sh(m(unt(a)), m(unt(b)))) : null,
+        split2 ? r(A.untaxedName && A.untaxedName() ? '· ' + A.untaxedName() + ' (not taxed)' : A.words().kind === 'services' ? '· Services (part not taxed)' : '· Part not taxed', sh(m(unt(a)), m(unt(b)))) : null,
         r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
         r(a.same ? 'Cost of items sold (estimate, both weeks)' : a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold' + (split2 ? ' (products only)' : ''), sh(est(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
         a.same ? r('Stock bought (Expenses), not taken off above', sh(m(a.s && a.s.bought), m(b.s && b.s.bought))) : null,

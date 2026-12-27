@@ -464,9 +464,12 @@
     // "Pine Street Books" on every page read as two different places).
     // Not named yet: just the app's name, so nothing reads as the store's name (zv255). Wave 8 (zv316, zv318): under
     // the store's name it says "app", so owners don't read it as someone else's store.
+    // fixw22 (12 of 12 bots still read it as another business): a named store shows only its own name, here and in
+    // the browser tab. The product name stays where no store is named yet.
     const br = document.querySelector('header .brand'), sn = site() && site().named && site().name;
     if (br && !sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), 'Downtown Stube');
-    if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn), h('span',{class:'brand-app'}, 'Downtown Stube app')));
+    if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn)));
+    document.title = sn || 'Downtown Stube App';
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
     clampTier();
     // Anchor 10 (a09, a08): a level above yours is left out of the list, not only hidden (still refused below if picked)
@@ -1036,6 +1039,7 @@
     try { return localStorage.getItem(NAMEKEY) || ''; } catch(e){ return ''; } };
   window.SSApp.onSaveName = known;
   const nm = known();
+  const gEye = document.querySelector('#gate .eyebrow'); if (gEye && nm) gEye.textContent = nm; // fixw22: the store's own name once known
   if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
   let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();

@@ -9,7 +9,7 @@
 //   4. Day's sales: cash and card include tips (said in the labels); cash and card that add up without the tips get a
 //      read-back, not a contradicting warning; the total never changes
 //   5. the help choice is read under any of a sign-in's keys and saved under all of them
-//   6. the header says "Downtown Stube app" under the store's name
+//   6. the header shows only the store's name (fixw22: no "Downtown Stube app" line under it)
 // Run: node tests/kinds-w8-test.js [screenshot folder]
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => { const s = SSApp.setupOf('main'); return s.name === 'Happy Paws' && s.type === 'salon'; }), '1. Save keeps both');
 
   // ---------- 6. header ----------
-  ok(await page.evaluate(() => (document.querySelector('header .brand-app') || {}).textContent) === 'Downtown Stube app', '6. the small line under the store name says "Downtown Stube app"');
+  ok(await page.evaluate(() => !document.querySelector('header .brand-app') && document.querySelector('header .brand').textContent === 'Happy Paws'), '6. the header shows only the store name');
 
   // ---------- 3. grammar and Starter version ----------
   ok(await page.evaluate(() => [SSApp.aKind('retail'), SSApp.aKind('autorepair'), SSApp.aKind('gift')].join('|')) === 'another kind of shop|an auto repair shop|a gift shop', '3. "another kind of shop", "an auto repair shop", "a gift shop"');
