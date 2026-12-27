@@ -56,28 +56,30 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 1. Money: the catch-up card folded under the numbers, one figure ----------
   await go('#/money', 5000);
-  const fold = page.locator('.setaside details.taxcatch');
+  const fold = page.locator('.catchtop details.taxcatch');
   await fold.waitFor({ timeout: 8000 }).catch(() => {});
   const sum = (await fold.locator('summary').innerText().catch(() => '')).trim();
   const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, st: x.unsure.length }; });
   ok(/^Taxes from before the app: \d+ sales tax quarters and \d+ estimated payments to answer ›$/.test(sum) && sum.includes(o.st + ' sales tax quarters'), '1. one folded line: "' + sum + '"');
   ok(!(await fold.evaluate(d => d.open).catch(() => true)), '1. it starts closed');
-  const order = await page.evaluate(() => { const g = document.querySelector('.thismonth .grid'), hd = document.querySelector('.setaside > p'), f = document.querySelector('.setaside details.taxcatch');
-    const after = (a, z) => !!(a && z && a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); return { grid: after(g, f), head: after(hd, f) }; });
-  ok(order.grid && order.head, '1. placed below the month\'s numbers and the set-aside figure (' + JSON.stringify(order) + ')');
+  const order = await page.evaluate(() => { const g = document.querySelector('.thismonth .grid'), hd = document.querySelector('.setaside > p'), f = document.querySelector('.catchtop details.taxcatch');
+    const after = (a, z) => !!(a && z && a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); return { grid: after(f, g), head: after(f, hd) }; });
+  // money4-w22 (a05, a06): moved to the top of Money until answered; nothing unrecorded comes off the figure
+  ok(order.grid && order.head, '1. placed above the month\'s numbers and the set-aside figure (' + JSON.stringify(order) + ')');
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
-  ok(/^Set aside for tax: about \$[\d,.]+, if your earlier taxes were paid \(answer below to be sure\)$/.test(head) && Math.abs(num(head) - o.lo) < 0.01, '1. one figure, not a range: "' + head + '"');
+  ok(/^Set aside for tax: about \$[\d,.]+ \(answer the questions above to be sure\)$/.test(head) && Math.abs(num(head) - o.left) < 0.01, '1. one figure, not a range: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
-  ok(new RegExp('If none were paid: about \\$' + (Math.round((o.hi - o.lo) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' more\\.$').test(parts), '1. "If none were paid: about $X more" (' + parts + ')');
+  const m$ = v => '\\$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  ok(new RegExp('If those were paid: ' + m$(o.lo) + ' · if not: ' + m$(o.hi) + '\\. Answer 2 questions ›$').test(parts), '1. "If those were paid: $X · if not: $Y" (' + parts + ')');
   // the page reader in the playtests keeps only plain text: the sum must still read whole
   const plain = await page.evaluate(() => [...document.querySelector('.setaside .saparts').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' '));
   ok(!/\+\s*=|\+\s*−|−\s*=|\+\s*\+/.test(plain) && /\$[\d,.]+ \+ \$[\d,.]+/.test(plain), '1. without its links the sum still reads whole: "' + plain + '"');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'ownmoney-w21-fold.png') });
   // open it, answer part of it: it stays open
   await fold.locator('summary').click(); await page.waitForTimeout(300);
-  await page.locator('.setaside .taxbefore button:has-text("Some")').click(); await page.waitForTimeout(500);
-  await page.locator('.setaside .stpick + button, .setaside .taxbefore button:has-text("Mark")').first().click(); await page.waitForTimeout(2500);
-  ok(await page.evaluate(() => { const d = document.querySelector('.setaside details.taxcatch'); return !!d && d.open; }), '1. after answering the sales tax part, the card is still open for the income tax part');
+  await page.locator('.catchtop .taxbefore button:has-text("Some")').click(); await page.waitForTimeout(500);
+  await page.locator('.catchtop .stpick + button, .catchtop .taxbefore button:has-text("Mark")').first().click(); await page.waitForTimeout(2500);
+  ok(await page.evaluate(() => { const d = document.querySelector('.catchtop details.taxcatch'); return !!d && d.open; }), '1. after answering the sales tax part, the card is still open for the income tax part');
   ok(await page.evaluate(() => SSApp.state().duties.main.stAsked === true), '1. the sales tax answer is kept with the owner\'s duties');
 
   // ---------- 6. the worked-out rate moved: one line, until Got it ----------

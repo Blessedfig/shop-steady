@@ -450,12 +450,36 @@
         ')',
     );
   }
+  // Anchor 11 (a02): no sales in this month, but months typed on Tax year: one line with the year, so the card isn't all $0
+  function yearLine() {
+    if (!isOwner() || !A.books || !A.books.compute) return '';
+    const p = h('p', { class: 'small yearline' }),
+      y = +today().slice(0, 4);
+    (async () => {
+      for (const yy of [y, y - 1]) {
+        const c = await A.books.compute(yy, 'all').catch(() => null);
+        if (!c || !(c.salesTotal > 0)) continue;
+        const go = () => {
+          S().booksYear = yy;
+          A.save(true);
+        };
+        return p.append(
+          (yy === y ? 'This year so far: ' : 'Last year: ') + whole(c.salesTotal) + ' sales · ',
+          h('a', { href: '#/books', onclick: go }, 'Tax year ›'),
+        );
+      }
+      p.remove();
+    })();
+    return p;
+  }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   let toClose = false; // Anchor 10 (a07): #/money/close (Today's "Close November") opens Last month at the Close card
   function monthCard(v) {
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
     const c = h('div', { class: 'card thismonth' });
+    // Anchor 11 (a05, a06): "Taxes from before the app" sits at the top of Money until it is answered (lateLine fills it)
+    if (isOwner()) v.append(h('div', { class: 'card catchtop', hidden: true }));
     v.append(c);
     fillMonth(c);
     // Wave 12 (a05): the same estimated tax block as Owner pay and Tax summary, each year on its own line
@@ -540,6 +564,7 @@
                   ),
           ),
           back ? '' : owedLine(),
+          m.src ? '' : yearLine(),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
           // Anchor 9 (a04): pay for a shift later today is not spent yet
           m.planPay > 0
@@ -1417,10 +1442,13 @@
       ),
       go = h('button', { class: 'btn sm', type: 'button' });
     const vals = () => amts.map(a => (a.value.trim() === '' ? null : r2(+a.value)));
+    // Anchor 11 (a06): with nothing typed, "Save: 0 paid, 7 not paid" read like recording that nothing was paid
     const count = () => {
       const v = vals(),
         n = v.filter(x => x > 0).length;
-      go.textContent = 'Save: ' + n + ' paid, ' + (est.length - n) + ' not paid';
+      go.textContent = v.every(x => x == null)
+        ? 'Save answers'
+        : 'Save: ' + n + ' paid, ' + (est.length - n) + ' not paid';
     };
     amts.forEach(a => (a.oninput = count));
     go.onclick = () => {
@@ -1782,6 +1810,8 @@
       // none of them (hi). Money's headline says so instead of one figure that disagrees with Today.
       lo: r2(Math.max(0, sales + inc - paid - (d.notRec || []).reduce((a, x) => a + (+x.suggest || 0), 0))),
       hi: r2(sales + inc - paid + unsureAmt),
+      // how many parts of the before-the-app card are open (sales tax, estimated tax)
+      asks: (unsure.length ? 1 : 0) + ((d.notRec || []).length ? 1 : 0),
     };
   }
   // The sum in parts, each part a link to its box (on Money; elsewhere all go to Money).
@@ -1796,8 +1826,9 @@
     };
     // Anchor 10 (a07): the amount is plain text and the words are the link, so the sum reads whole even without links
     const part = (v, t, sel) => [money(v) + ' ', h('a', { href: '#/money', onclick: here ? go(sel) : null }, t)];
-    // until "before the app?" is answered: the earlier payments not recorded come off too (one figure, if paid)
-    const nr = o.hi - o.lo >= 1 ? r2(o.left - o.lo) : 0;
+    // Dec 27 anchor 11 (a05, a06, a07): a payment the owner never recorded is never taken off. Until "before the app?"
+    // is answered the sum is what is recorded, then both answers, and one link to the questions.
+    const ask = o.hi - o.lo >= 1;
     return h(
       'p',
       { class: 'small saparts' },
@@ -1805,13 +1836,32 @@
       ' + ',
       part(o.inc, 'income tax for ' + o.d.y, '.taxblock'),
       o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid', '.taxblock')] : '',
-      nr > 0 ? [' − ', part(nr, 'earlier payments, if made', '.taxcatch')] : '',
-      ' = ' + money(nr > 0 ? o.lo : o.left) + ' still to set aside.',
-      o.hi - o.lo >= 1
-        ? ' If none were paid: about ' + money(r2(o.hi - o.lo)) + ' more.'
+      ' = ' + money(o.left) + ' still to set aside.',
+      ask
+        ? [' If those were paid: ' + money(o.lo) + ' · if not: ' + money(o.hi) + '. ', askLink(here, o.asks)]
         : o.unsureAmt > 0
           ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.'
           : '',
+    );
+  }
+  // "Answer 2 questions ›": opens the before-the-app card (at the top of Money) and scrolls to it. n: parts still open
+  function askLink(here, n) {
+    return h(
+      'a',
+      {
+        class: 'askbefore',
+        href: '#/money',
+        onclick: here
+          ? e => {
+              const d = document.querySelector('details.taxcatch');
+              if (!d) return;
+              e.preventDefault();
+              d.open = catchOpen = true;
+              d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          : () => (catchOpen = true),
+      },
+      'Answer ' + (n === 1 ? '1 question' : (n || 2) + ' questions') + ' ›',
     );
   }
   // w18 (a02): past-due periods with no payment saved: one plain line, with "Mark them paid" and "How to pay".
@@ -1830,7 +1880,17 @@
         nowNR = due(d.notRec),
         askSt = stAsked() ? [] : stOld(),
         askEst = (p && p.none ? lastL : []).concat(nowNR);
-      if (askSt.length || askEst.length) return box.replaceChildren(catchFold(askSt, askEst, redo));
+      const top = document.querySelector('main .catchtop');
+      if (askSt.length || askEst.length) {
+        if (!top) return box.replaceChildren(catchFold(askSt, askEst, redo));
+        top.replaceChildren(catchFold(askSt, askEst, redo));
+        top.hidden = false;
+        return box.replaceChildren();
+      }
+      if (top) {
+        top.replaceChildren();
+        top.hidden = true;
+      }
       const st = stUnpaid(),
         est = lastL.concat(due((d.notRec || []).concat(d.missed || []))),
         parts = [];
@@ -1980,12 +2040,12 @@
                       ? 'Set aside for tax: at least ' + money(o.left) + ' (some sales tax not counted: type your rate)'
                       : "Set aside for tax: can't tell yet: type your sales tax rate"
                     : o.hi - o.lo >= 1
-                      ? // Anchor 10 (a05, a07): one figure, not a $5k to $30k range; "If none were paid" is under it
+                      ? // Anchor 10 (a05, a07): one figure, not a range. Anchor 11 (a05, a06): nothing unrecorded taken off
                         'Set aside for tax' +
                         whose +
                         ': about ' +
-                        money(o.lo) +
-                        ', if your earlier taxes were paid (answer below to be sure)'
+                        money(o.left) +
+                        ' (answer the questions above to be sure)'
                       : 'Set aside for tax' + whose + ': about ' + money(o.left),
             ),
           ),

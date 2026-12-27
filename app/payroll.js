@@ -2433,7 +2433,13 @@
                   null,
                   (x.date ? A.fmtDate(x.date) : 'Before the app') +
                     ' · ' +
-                    (x.to === 'fed' ? 'IRS' : ts.wi ? 'Wisconsin' : 'State') +
+                    (A.books && A.books.payTo
+                      ? A.books.payTo(x)
+                      : x.to === 'fed'
+                        ? 'IRS'
+                        : ts.wi
+                          ? 'Wisconsin'
+                          : 'State') +
                     ' ' +
                     x.q +
                     ' · ' +

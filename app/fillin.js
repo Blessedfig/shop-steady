@@ -75,10 +75,12 @@
     const sh = await shopify(); if (A.daySales ? await A.daySales.shopOn() : sh.state === 'ok') return sh;
     const n = A.daySales ? A.daySales.recent(45) : 0;
     // wave 7 (zv308 F3): whole months typed on Tax year count as sales too
+    // Anchor 11 (a02): last year's months too (a store typing its first year's totals in December)
     if (!n && A.books && A.books.isOwner && A.books.isOwner()) try {
-      const y = new Date().getFullYear(), Y = await A.books.DB.year(y),
+      const y0 = new Date().getFullYear();
+      for (const y of [y0, y0 - 1]){ const Y = await A.books.DB.year(y),
         k = Array.from({length:12}, (_, i) => y+'-'+String(i+1).padStart(2, '0')).filter(m => A.books.typedFor(Y, m, 'all') != null).length;
-      if (k) return {state:'ok', note:'Typed as month totals on Tax year: '+k+' month'+(k > 1 ? 's' : '')+' of '+y+'.'};
+        if (k) return {state:'ok', note:'Typed as month totals on Tax year: '+k+' month'+(k > 1 ? 's' : '')+' of '+y+'.'}; }
     } catch(e){}
     return n ? {state:'ok', note:(A.registerKind && A.registerKind() === 'none' ? 'Rung up here, typed or brought in: ' : 'Typed or brought in: ')+n+' day'+(n > 1 ? 's' : '')+' in the last six weeks.'+(shopReg() ? ' Connect Shopify any time; it takes over the days it has.' : '')}
       : {state:'missing', note:shopReg() ? 'Shopify isn\'t connected and no sales are typed yet.' : 'No sales are typed yet.'};
