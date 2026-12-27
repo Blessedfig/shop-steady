@@ -103,9 +103,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('manager', '#/schedule', 1000);
   const nextWk = page.locator('main button[aria-label="Next week"]').first();
   if (!await page.locator('main .item', { hasText: 'Sam (sample)' }).count() && await nextWk.count()) { await nextWk.click(); await page.waitForTimeout(600); }
-  const row = page.locator('main .item', { hasText: 'Sam (sample)' }).filter({ has: page.locator('button', { hasText: /^Remove$/ }) }).first();
+  const row = page.locator('main .item', { hasText: 'Sam (sample)' }).filter({ has: page.locator('button', { hasText: /^Remove( Sam's shift)?$/ }) }).first();
   ok(await row.count() === 1, 'the shift is on the Schedule');
-  await row.locator('button', { hasText: /^Remove$/ }).click(); await page.waitForTimeout(500);
+  await row.locator('button', { hasText: /^Remove( Sam's shift)?$/ }).click(); await page.waitForTimeout(500);
   const toastT = await page.locator('#toasttray .toast').last().innerText().catch(() => '');
   ok(/^Removed the shift for Sam 10am to 2pm on .+\.\s+Undo$/.test(toastT.trim()), 'Remove says "Removed the shift ... Undo" (' + toastT.replace(/\s+/g, ' ') + ')');
   ok(await page.evaluate(() => SSApp.state().shifts.sched[SSApp.state().site].length) === 0, 'the shift is gone');

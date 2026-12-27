@@ -43,3 +43,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 5)
 - Owner pay > Quarterly estimated tax: last year's "Not recorded… Mark them paid / Record it" line now sits at the bottom of the card, under this year's list and the Record payment form, so each year is under its own heading.
+
+## Dec 27 (anchor 6)
+- Schedule (managers): each shift's Remove now names whose shift it removes ("Remove Sam's shift", "Remove open shift"). Same place.
