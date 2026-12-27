@@ -381,8 +381,12 @@
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
     let line = badges._today ? (() => { try { return badges._today(); } catch(e){ return ''; } })() : '';
     if (owner && /^(No shift|Not on the schedule)/.test(line)) line = ''; // owners aren't on the schedule; "No shift for you today" read as wrong (Dec 9)
+    // Dec 27 anchor 13 (a12): on a phone the clock card sat ~950px down under the customer box. Clocked out: Clock in here.
+    const cs0 = window.SSApp.clockState ? window.SSApp.clockState() : null;
+    const hiIn = cs0 && !cs0.in && !cs0.shiftToday && !cs0.refused && window.SSApp.clockInNow
+      ? h('button',{class:'btn hiclockin',type:'button',onclick:() => { const err = window.SSApp.clockInNow(); if (err) toast(err); }},'Clock in') : null;
     v.append(h('div',{class:'simplehead'}, h('h1',{class:'simplehi'}, hello()),
-      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk()));
+      h('p',{class:'muted'}, new Date().toLocaleDateString(undefined, WEEKDAY) + (line ? ' · '+line : '')), nameAsk(), hiIn));
     // "What do I do right now?" one answer, by moment (Christian, Dec 9: the most intuitive first thing):
     //   starting a shift  -> a big Clock in, then this shift's checklist
     //   a job waiting     -> the one next step (checklist, plan), then the customer box

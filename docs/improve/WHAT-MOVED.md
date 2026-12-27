@@ -75,3 +75,4 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 13)
 - Tax year: the tax rate box (and its Save) and the due days fold under "Tax rate and due days ›" in the "<year> at a glance" card. The year is picked only in the Tax year box at the top; "Sales by month for <year>" names the year with a "Change the year ›" link to that box.
+- Staff Home on a phone, clocked out with no shift today: a Clock in button sits under "Hi, <name>" (the clock card stays where it was). Cash drawer: after a closing count, the next count-in folds under "Someone starting a new shift? Count the drawer in ›". Let it out: the list of who reads it and your rights folds under "Your rights ›"; one line on who reads it stays above the box.

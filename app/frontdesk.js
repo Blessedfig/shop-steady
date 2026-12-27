@@ -116,13 +116,19 @@
       // Dec 27 anchor 9 (a12): the sender typed, then Start, came out "not written yet". What is typed is kept here, so a
       // redraw of this screen puts it back, and Start reads it even if the box was redrawn under the tap.
       const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off',value:fromDraft,oninput:e => { fromDraft = e.target.value; }});
-      const surprise = () => { const id = uid(), ven = (from.value || fromDraft).trim() || 'Box with no order yet'; fromDraft = '';
+      // Dec 27 anchor 13 (a12): read the box on the screen too (a redraw under the tap), and with no name yet stay here
+      // with the box shown; a box with no label at all can still start.
+      const fromMsg = h('p',{class:'msg warn fromneed',role:'alert',hidden:true}, 'Write who it is from first (the name on the label or packing slip). ',
+        h('button',{class:'linkbtn',type:'button',onclick:() => surprise(true)},'No name on it? Start anyway'));
+      const surprise = noName => { const live = document.querySelector('main .surprisebox input'), typedFrom = (from.value || (live && live.value) || fromDraft).trim();
+        if (!typedFrom && noName !== true){ const d = from.closest('details'); if (d) d.open = true; fromMsg.hidden = false; from.focus(); return; }
+        const id = uid(), ven = typedFrom || 'Box with no order yet'; fromDraft = '';
         (S().receiving = S().receiving || []).unshift({id, site:S().site, ven, ref:'', eta:'', at:isoDay(new Date()), status:'arrived', surprise:true,
           lines:[], charges:[], by:A.me()});
         A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
       v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length) || !!fromDraft.trim()}, h('summary',null, h('b',null,'A box nobody expected?')),
         h('p',{class:'small'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
-        h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), h('div',{class:'row'}, big('Start checking it in', surprise))));
+        h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), fromMsg, h('div',{class:'row'}, big('Start checking it in', surprise))));
       if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
         'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
         h('a',{href:'#/allin'},'Are my orders all in?'),'. Every product and quantity fills in, here too.')));

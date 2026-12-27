@@ -1109,7 +1109,10 @@
       let clockAsked = false;
       // Wave 3 (zv277): "Tick the box below" pointed into a closed section. After 2 PM with nothing counted in today,
       // the steps are open and the box sits in the count form, just above Start my drawer.
-      const closingNow = new Date().getHours() >= 14 && !st.sessions.some(x => x.inAt >= dayStart());
+      // Dec 27 anchor 13 (a10): also when the Closing checklist is the one open (shifts.js)
+      const closingNow =
+        (new Date().getHours() >= 14 || !!(A.closingPicked && A.closingPicked())) &&
+        !st.sessions.some(x => x.inAt >= dayStart());
       // Dec 27 anchor 11 (a10): closing, and nobody counted in? Straight to one full count. The drawer is taken to have
       // started with the float (as when the float was counted in by hand), the record says closing count, and the count-out
       // asks for the whole day's cash sales.
@@ -1375,12 +1378,15 @@
           });
       }
       // with quick close nobody counts in
-      if (fresh && !isQuick())
+      // Dec 27 anchor 13 (a10): after a closing count (anyone's, all evening) the next count-in stays folded too
+      const lateClose =
+        prev && prev.closeAt >= dayStart() && (prev.closingIn || new Date(prev.closeAt).getHours() >= 14);
+      if ((fresh || lateClose) && !isQuick())
         v.append(
           h(
             'details',
-            { class: 'tillnext' },
-            h('summary', null, 'Starting the next shift, or someone else counting in? Count the drawer in'),
+            { class: 'tillnext', open: !!loadDraft(inDraft) || null },
+            h('summary', null, 'Someone starting a new shift? Count the drawer in ›'),
             card,
           ),
         );
@@ -1916,16 +1922,25 @@
         !!loadDraft('ss-till-out-' + o.id) ||
         o.inAt < dayStart() ||
         !!o.leftOpen;
-      v.append(
-        outOpen
-          ? outCard
-          : h(
-              'details',
-              { class: 'card tillout-fold' },
-              h('summary', null, h('b', null, 'End of shift: count out ›')),
-              outCard,
+      // Dec 27 anchor 13 (a12): it opened below the fold; a tap that opens it brings the count-out into view (a redraw
+      // that opens it again doesn't scroll)
+      const outFold = outOpen
+        ? null
+        : h(
+            'details',
+            { class: 'card tillout-fold' },
+            h(
+              'summary',
+              {
+                onclick: () => {
+                  if (!outFold.open) setTimeout(() => outFold.scrollIntoView({ block: 'start' }), 60);
+                },
+              },
+              h('b', null, 'End of shift: count out ›'),
             ),
-      );
+            outCard,
+          );
+      v.append(outFold || outCard);
     }
     // Round 26 (council r48): paper counts made at closing by someone without cash training, for the owner to count out
     const papers = ((S().till || {}).paperCloses || []).filter(x => x.site === S().site && !x.checkedAt);

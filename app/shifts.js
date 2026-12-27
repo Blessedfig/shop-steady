@@ -278,15 +278,19 @@
   function leftNote(per, self){ const rf = !!(A.refundWaiting && A.refundWaiting(per.n)), c = checkCount('close');
     const closer = partNow() === 'close' && closesNow(per) && !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
     const close = !!(closer && c.total && c.done < c.total), drawer = !!(A.tillHolds && A.tillHolds(per.n, self));
-    leftOpen = rf || close || drawer ? {id:per.id, at:Date.now(), rf, close, drawer, self} : null; }
+    // Dec 27 anchor 13 (a11): opening steps not touched at all, with nobody else on: one line, never a stop
+    const o = checkCount('open'), alone = !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
+    const opn = partNow() === 'open' && alone && o.total && !o.done ? o.total : 0;
+    leftOpen = rf || close || drawer || opn ? {id:per.id, at:Date.now(), rf, close, drawer, self, opn} : null; }
   const leftFor = per => leftOpen && per && leftOpen.id === per.id && Date.now() - leftOpen.at < 30*6e4 && !openPunch(per) ? leftOpen : null;
   const closeTxt = () => { const c = checkCount('close'); return c.done < c.total ? 'closing checklist '+c.done+'/'+c.total : ''; };
   const drawerOpen = (L, per) => !!(L.drawer && A.tillHolds && A.tillHolds(per.n, L.self)); // not once someone counts it out
-  const leftSay = per => { const L = leftFor(per); if (!L) return ''; const c = L.close ? closeTxt() : '', dr = drawerOpen(L, per);
-    return L.rf || c || dr ? ' Still open: '+[L.rf ? 'refund for the customer waiting on the owner' : '', c, dr ? 'drawer count-out' : ''].filter(Boolean).join(', ')+'.' : ''; };
-  const leftBox = per => { const L = leftFor(per), c = L && L.close ? closeTxt() : '', dr = L && drawerOpen(L, per); if (!L || !(L.rf || c || dr)) return null;
+  const opnTxt = L => { const o = L && L.opn ? checkCount('open') : null; return o && !o.done ? (o.total - o.done)+' step'+(o.total - o.done > 1 ? 's' : '')+' not done' : ''; };
+  const leftSay = per => { const L = leftFor(per); if (!L) return ''; const c = L.close ? closeTxt() : '', dr = drawerOpen(L, per), op = opnTxt(L);
+    return L.rf || c || dr || op ? ' Still open: '+[L.rf ? 'refund for the customer waiting on the owner' : '', c, dr ? 'drawer count-out' : '', op ? op+' on Today\'s checklist' : ''].filter(Boolean).join(', ')+'.' : ''; };
+  const leftBox = per => { const L = leftFor(per), c = L && L.close ? closeTxt() : '', dr = L && drawerOpen(L, per), op = opnTxt(L); if (!L || !(L.rf || c || dr || op)) return null;
     const bits = [L.rf ? h('a',{href:'#/away/refund'},'refund for the customer waiting on the owner') : null, c ? h('a',{href:'#/checklists'}, c) : null,
-      dr ? h('a',{href:'#/till/out'},'drawer count-out') : null].filter(Boolean);
+      dr ? h('a',{href:'#/till/out'},'drawer count-out') : null, op ? h('span',null, op+': ', h('a',{href:'#/checklists'},'Today\'s checklist ›')) : null].filter(Boolean);
     return h('p',{class:'msg warn stillopen',role:'status'}, h('b',null,'Still open: '), bits.flatMap((b, i) => i ? [', ', b] : [b])); };
   // Dec 27 (a11): a clock-in left open since Saturday said "Clocked in since 12:02 PM", and Clock out closed a 22-hour
   // shift without a word. The card asks when they stopped. It goes to the owner as a time fix (they set it on
@@ -1706,6 +1710,7 @@
   // Each step is one big row to tap. Anything wrong goes through one "Something's wrong" button, with a photo.
   const partNow = () => new Date().getHours() < 14 ? 'open' : 'close';
   let partPick = null; // this screen only, never saved
+  A.closingPicked = () => partPick === 'close'; // Dec 27 anchor 13 (a10): the drawer leads with the closing count (till.js)
   let lastShift = {}; // the shift just added (or picked in the form), so adding a week of similar shifts is quick (this screen only)
   const ownTag = n => /owner/i.test(n) ? ' (no wage)' : ' (owner, no wage)';
   let savedNote = ''; // "Saved: who, day, time" shown once in the form after an add
@@ -2655,7 +2660,10 @@
     return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };
   A.badges.clock = () => { if (!ready2()) return null;
     if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:staleOpen(o) ? 'Clock-out missing' : 'You: in since '+sinceText(o)} : {t:'Tap to clock in', hot:true}; }
-    const n = punches().filter(p => !p.out && !staleOpen(p)).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
+    // Dec 27 anchor 13 (a10): one count per person, and a clock-in left open from before is said apart (it counts 0 h)
+    const who = L => new Set(L.map(p => p.pid || whoOf(S().site, p))).size, open = punches().filter(p => !p.out);
+    const n = who(open.filter(p => !staleOpen(p))), m = who(open.filter(staleOpen));
+    return {t:(n ? n+' on the clock' : 'Nobody on yet')+(m ? ' · '+m+' clock-out'+(m > 1 ? 's' : '')+' missing' : '')}; };
   // Wave 7 (zv307 #5, zv312 #6): clocked in with no shift, Home said "No shift for you today". Now it says where you
   // stand: "Clocked in since 12:02", and after clocking out "You worked 5:45 to 5:49 today ✓". On the store tablet,
   // the person tapped in.
