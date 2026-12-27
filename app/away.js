@@ -155,7 +155,8 @@
     st = st || {};
     const start = ((R.RULES.find(x => x[0] === 'returns') || [])[2] || '').replace(/ Not sure\? Use Need a decision\? or ask the owner\./, ' Not sure? Ask the owner.');
     if (!retKeep || Date.now() - retKeep.at > 2 * 36e5) retKeep = {q:{ban:null, here:null, cond:null, when:null, rec:null, paid:null}, at:Date.now()};
-    const q = retKeep.q, out = h('div',{role:'status',tabindex:'-1',class:'retout'}), pin = h('p',{class:'msg retpin',hidden:true});
+    const q = retKeep.q, out = h('div',{tabindex:'-1',class:'retout'}), pin = h('p',{class:'msg retpin',role:'status',hidden:true});
+    // Dec 27 anchor 10 (a11): the whole refund card was a live region, so each tapped answer read it all out. Now only the verdict line.
     // Wave 7 (zv313 #1): the days come from the owner's rule ("within 14 days"), 30 until it has a number
     const fit = A.returnFit ? A.returnFit(r ? r.rule : start) : {days:null, off:[], except:false}, days = fit.days || 30;
     // Anchor 5 (a01): the owner's rule names things that can't be returned (cut yarn, final sale): that is asked first
@@ -247,7 +248,7 @@
 
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
-    const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
+    const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:key === 'refund' ? null : 'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
     const hm = s => new Date(s).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
     const log = (o) => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); A.save(); return e; };
     log.topic = t; // wave 5 (zv289): "Ask the owner" under a note carries the topic over
@@ -281,7 +282,8 @@
               const askd = e2.how === 'ask' ? ' asked. The store rule doesn\'t decide this one.' : ' asked, over the '+fmtLim(key, L)+' limit.';
               const q = t+': '+fmtLim(key, v)+askd+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n2 ? ' Note: '+n2 : '')+(e2.phone ? ' Customer: '+e2.phone : '');
               A.ownerAsk(q, true); const k = A.knowMine && A.knowMine().find(a => a.q === ('TODAY: '+q).slice(0, 1200)); if (k) e2.askId = k.id;
-              A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(); }}, 'Send to the owner (needed today)')); })();
+              A.save(); showRes(e2); if (rh.pinSay) rh.pinSay();
+              toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
         out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' && (taxOver(v, L) || v - L < 1) ? overSay(v, L)+': not given. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
           h('p',{class:'small sentok'}, '✓ On the owner\'s list since '+hm(entry.at)+'.'+(entry.sent ? '' : ' Need their answer today? Send it now:')), sendBox, h('p',null, undo)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);

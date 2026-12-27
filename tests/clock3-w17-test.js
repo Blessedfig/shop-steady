@@ -75,7 +75,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(1300);
   const t1 = await toasts();
   ok(/NOT saved/.test(t1) && !/Saved\./.test(t1) && !/Clocked in at/.test(t1), 'turned down: NOT saved, never "Clocked in at" (' + t1.slice(0, 160) + ')');
-  ok(/You are clocked out/.test(await page.locator('main .myclock').innerText()) && await page.locator('main .myclock .inrefused').count() === 1, 'the card says clocked out, with the red NOT saved note');
+  // staffday-w21: the start fix sent above, so the card says it waits for the owner (no punch), not "clocked out"
+  ok(/Start sent: 9:00 AM, waiting for the owner's OK/.test(await page.locator('main .myclock').innerText()) && await page.locator('main .myclock .inrefused').count() === 1, 'the card says the start is sent and waiting, with the red NOT saved note');
   const ticks = await page.evaluate(() => { const S = SSApp.state(), d = S.shifts.checks[S.site + ':2026-12-28'] || {}; return Object.values(d).filter(t => /clock in/i.test(t.t)).length; });
   ok(ticks === 0, 'no checklist "Clock in" tick is kept');
   await shot('clock3-refused');
