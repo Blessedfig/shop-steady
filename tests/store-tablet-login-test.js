@@ -33,6 +33,20 @@ const LOCK = /A manager opens this one/;
   ok(await has(t, '.ownloginnote') === 0, 'and not again the next time');
   w = await go(t, 'safety'); ok(!await has(t, '.notyourlogin') && await has(t, '.losttablet') === 1 && /Sign out other devices/.test(w), 'owner: everything is there, with "Lost the store tablet?"');
 
+  // the owner signed in here with an emailed code and has no password yet: the ask to choose one is not for a clerk
+  const pwBox = () => t.p.evaluate(() => !!document.querySelector('.sspw-back'));
+  const nudge = () => t.p.evaluate(() => { SSPw.afterSignIn(SSApp.sb, {email:'olive@t.local', user_metadata:{}}, 'code', {nudge:(open, later) => { SSApp.pwNudge = {open, later}; }}); SSApp.route(); return !!SSApp.pwNudge; });
+  await t.p.evaluate(() => { window.__pw = 0; SSApp.sb.auth.updateUser = async () => { window.__pw++; return {error:null}; }; });
+  ok(await tap(t, '1111') === 'Kayla' && await nudge(), 'a clerk taps in while the owner\'s login has no password');
+  await go(t, 'home'); ok(!await has(t, '.pwline') && !await has(t, '.nameask'), 'the clerk\'s Today has no "Choose a password" and no "What should we call you?"');
+  await t.p.evaluate(() => SSApp.pwNudge.open()); ok(!await pwBox(), 'and the password box does not open for a clerk');
+  await tap(t, '3333'); await t.p.evaluate(() => SSApp.pwNudge.open()); ok(!await pwBox(), 'nor for a manager on the owner\'s login');
+  await tap(t, '9999'); await t.p.evaluate(() => SSApp.pwNudge.open()); ok(await pwBox(), 'it opens for the owner');
+  await t.p.fill('#sspw-new', 'clerk-picked-this'); await t.p.fill('#sspw-again', 'clerk-picked-this');
+  await t.p.evaluate(() => { SSApp.state().kioskWho = null; document.querySelector('form.sspw').requestSubmit(); }); await t.p.waitForTimeout(200);
+  ok(await t.p.evaluate(() => window.__pw) === 0 && /store tablet/.test(await t.p.evaluate(() => document.querySelector('.sspw .msg').innerText)), 'left open until the tablet locked: saving is refused');
+  await t.p.evaluate(() => { document.querySelector('.sspw .later').click(); SSApp.pwNudge = null; });
+
   // the page an AI sends people to is outside the app, and is refused here
   t.db.calls.length = 0; await t.p.goto(APP + 'connect-ai.html?authorization_id=x1'); await t.p.waitForTimeout(900);
   w = await t.p.evaluate(() => document.body.innerText); ok(/store tablet|shared/i.test(w) && !/Allow this|^Allow$/m.test(w) && !await has(t, 'button:has-text("Allow")'), 'connect-ai.html is refused on the store tablet: ' + w.replace(/\s+/g, ' ').slice(0, 120));

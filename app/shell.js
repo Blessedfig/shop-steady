@@ -324,7 +324,7 @@
   const hello = () => { if (!site().named) return 'Welcome'; const hr = new Date().getHours(), n = firstName(); return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
   // No name yet (signed in as the owner): one small link to add it, right under the hello.
   function nameAsk(){
-    const A = window.SSApp; if (!site().named || firstName() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail) return null;
+    const A = window.SSApp; if (!site().named || firstName() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail || kioskDev() || sharedTablet() || S.kioskWho) return null;
     const box = h('span',{class:'nameask'});
     const open = () => { const inp = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your first name'});
       const save = async e => { e.preventDefault(); const n = inp.value.trim(); if (!n) return;
@@ -336,7 +336,8 @@
   }
   // After an emailed-code sign-in with no password yet: one quiet line on Today, never a pop-up over it (Dec 10).
   function pwLine(){
-    const n = window.SSApp.pwNudge; if (!n) return null;
+    // Anchor 10 (a01): never on a store tablet or a shared device, where a PIN person could set the signed-in login's password
+    const n = window.SSApp.pwNudge; if (!n || kioskDev() || sharedTablet() || S.kioskWho) return null;
     const gone = () => { window.SSApp.pwNudge = null; route(); };
     return h('p',{class:'pwline small'}, '🔑 Choose a password, so next time you can sign in without waiting for an email. ',
       h('button',{class:'linkbtn',type:'button',onclick:() => n.open(gone)},'Choose one'), ' · ',
