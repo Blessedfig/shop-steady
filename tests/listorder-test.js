@@ -353,5 +353,11 @@ ok(
   );
 }
 
+// Dec 26 counter lesson: a Faire order went in short of free shipping. Faire groups show the $300 line by default.
+{
+  const g = L.queueGroups([{ ch: 'faire', qty: 10, cost: 23 }], { target: 0.5 })[0];
+  ok(g.ship === 300 && g.toShip === 70, 'Faire: $230 of the $300 free-shipping line, $70 to go');
+}
+
 console.log(fails ? fails + ' FAILED' : 'All passed');
 process.exit(fails ? 1 : 0);

@@ -207,7 +207,10 @@
       open: true,
       sheet: 'list',
       site: q => 'https://www.faire.com/search?q=' + encodeURIComponent(q),
-      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API.",
+      // Dec 26 2026: an order went in about $32 short of free shipping. Christian: "We have to get over $300 of stuff.
+      // Otherwise, the shipping's quite expensive." Every Faire vendor group shows how far it is from $300.
+      ship: 300,
+      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API. Get each brand's order over $300 so it ships free.",
     },
     ssd: {
       t: 'Simon & Schuster (direct)',
@@ -2438,7 +2441,12 @@
             (gr.ship
               ? ' · free shipping at ' +
                 money(gr.ship) +
-                (gr.toShip ? ': ' + money(gr.toShip) + ' to go' : ' reached ✓')
+                (gr.ch === 'faire' ? ' per brand' : '') +
+                (gr.toShip
+                  ? ': ' + money(gr.toShip) + ' to go'
+                  : gr.ch === 'faire'
+                    ? ': check each brand is over ' + money(gr.ship)
+                    : ' reached ✓')
               : ''),
         ),
         gr.toMin || gr.toShip
