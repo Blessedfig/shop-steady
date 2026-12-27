@@ -997,7 +997,8 @@
       // A question asked there is already under asks.
       note = x => !x.amt && x.ok == null;
     return {
-      asks: (A.knowMine ? A.knowMine() : []).filter(a => String(a.at || '').slice(0, 10) === day),
+      // w28 (a12): a rough moment is sent as an ask too; it is counted once, as a thing that happened
+      asks: (A.knowMine ? A.knowMine() : []).filter(a => String(a.at || '').slice(0, 10) === day && !a.rough),
       decs: L.filter(x => !note(x)),
       happened: L.filter(x => note(x) && !x.asked),
     };

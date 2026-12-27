@@ -52,7 +52,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await step('1', async () => {
     await go('#/away/rudeme', 'staff');
     await page.locator('main .away-ans input[maxlength="300"]').fill('A man yelled at me about a price.');
-    await clearToasts(); await page.locator('main .away-ans button', { hasText: 'Save note' }).click(); await page.waitForTimeout(500);
+    await clearToasts(); await page.locator('main .away-ans button', { hasText: 'Send to the owner and managers' }).click(); await page.waitForTimeout(500); // w28 button words
     const t = await toasts();
     ok(/Sent to the owner ✓ – the owner and managers see this\./.test(t), '1. toast: "Sent to the owner ✓ – the owner and managers see this." (' + t.trim() + ')');
     ok(/Sent to the owner ✓ The owner and managers see this\. It is under My questions/.test(await page.locator('main .roughsent').innerText().catch(() => '')), '1. and a line under the box says where it is');
@@ -96,7 +96,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/home', 'staff');
     const ho = page.locator('main .homeout button', { hasText: 'Clock out' });
     ok(await ho.count() === 1, '3. the tablet Home shows Clock out');
-    await clearToasts(); await ho.click(); await page.waitForTimeout(600);
+    await clearToasts(); await ho.click(); await page.waitForTimeout(600); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(700); } // w28: closing steps not done are asked first
     const t = await toasts(), out = await page.evaluate(() => (SSApp.state().shifts.punches[SSApp.state().site].find(p => p.id === 'w27p') || {}).out);
     ok(!!out && await page.locator('main .drawerask').count() === 0, '3. it clocks out with no question (not this person\'s drawer)');
     ok(/Clocked out at .*Locked\..*Drawer not counted out: Cash drawer ›/.test(t) && !/Undo/.test(t), '3. one line in the toast: "Drawer not counted out: Cash drawer ›", no Undo (' + t.trim() + ')');

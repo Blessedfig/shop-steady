@@ -54,7 +54,7 @@ const T0 = new Date('2026-12-28T17:30:00');
   await go('staff', '#/till');
   const card = page.locator('main .card', { has: page.locator('h2', { hasText: 'Cash training first' }) });
   const first = card.locator('a, button, summary').first();
-  ok(await first.evaluate(x => x.classList.contains('cashtrainnow')) && /Take the 5-minute cash training now/.test(await first.innerText()), 'untrained: "Take the 5-minute cash training now" comes first');
+  ok(await first.evaluate(x => x.classList.contains('cashtrainnow')) && /Take the 5-minute cash training now|Take the 5-min quiz/.test(await first.innerText()) /* w28: at closing it says quiz */, 'untrained: "Take the 5-minute cash training now" comes first');
   ok(!(await card.locator('details.tillcant').evaluate(d => d.open)) && !(await page.locator('main details.tillclose').isVisible()), 'the paper count and other ways wait under "Can\'t do it now? ›"');
   ok(await card.locator('a').evaluateAll(as => as.every(a => a.textContent.trim() && a.getAttribute('href'))), 'no blank links on the card');
   await card.locator('details.tillcant > summary').click(); await page.waitForTimeout(150);
@@ -181,7 +181,7 @@ const T0 = new Date('2026-12-28T17:30:00');
   await tapIn('Alex', '1111');
   await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(800);
   await page.clock.runFor(3000);
-  await page.locator('main .homeout button', { hasText: 'Clock out' }).click(); await page.waitForTimeout(800);
+  await page.locator('main .homeout button', { hasText: 'Clock out' }).click(); await page.waitForTimeout(800); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(700); } // w28: closing steps not done are asked first
   const open = await page.evaluate(() => { const S = SSApp.state(); return S.shifts.punches[S.site].filter(p => !p.out).length; });
   ok(open === 0 && await page.evaluate(() => location.hash) === '#/kiosk' && !(await page.evaluate(() => SSApp.whoNow())), 'Clock out at the top of Home clocks out and locks, like the Hi card');
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });

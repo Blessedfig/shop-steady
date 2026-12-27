@@ -162,7 +162,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
     const L = SSShifts.lists().close || []; const key = S.site + ':2026-12-28'; S.shifts.checks = S.shifts.checks || {}; S.shifts.checks[key] = L.length ? { close0: { t: L[0], by: alex.n, at: new Date().toISOString() } } : {};
     void sam; SSApp.save(true); });
   await go('staff', '#/clock', 1000); await page.waitForTimeout(1500); await clearToasts();
-  await page.locator('main .myclock button', { hasText: /^Clock out$/ }).click(); await page.waitForTimeout(600);
+  await page.locator('main .myclock button', { hasText: /^Clock out$/ }).click(); await page.waitForTimeout(600); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(700); } // w28: closing steps not done are asked first
   const anyway = page.locator('main .drawerask button', { hasText: 'Clock out anyway' });
   ok(await anyway.count() === 1, '9. the drawer still counted in asks first (count out now, or clock out anyway)');
   if (await anyway.count()) { await anyway.click(); await page.waitForTimeout(700); }

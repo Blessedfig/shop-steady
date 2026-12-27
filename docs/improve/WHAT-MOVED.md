@@ -84,3 +84,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 15)
 - Schedule (managers): "+ Add shift" on a day now opens Add a shift right under that day (Close or a save puts it back at the bottom). On an empty day it sits on the "No shifts" line.
+
+## Dec 27 (anchor 16)
+- Store tablet: "← Home" goes back to the "Hi, Sam" screen you started on. Rough moment: the button is now "Send to the owner and managers" (was "Save note"). Cash drawer at closing, not trained yet: "Take the 5-min quiz" and a new "No time: lock the drawer in the safe" button. A closer's Clock out first lists closing steps not done (Done / Left for the owner), then "Clock out, Sam".

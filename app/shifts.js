@@ -468,7 +468,9 @@
   const closesNow = per => { const d = sched().filter(s => s.date === today()), last = d.reduce((m, s) => s.end > m ? s.end : m, '');
     return new Date().getHours() >= 15 || (!!last && d.some(s => s.who === per.n && s.end === last)); };
   // Dec 27 anchor 12 (a10, a12): not only for closers. Anyone untrained sees a small badge from clock-in on.
-  const trainLine = (per, tier) => A.tillTrainFirst ? A.tillTrainFirst(per.n, tier, closesNow(per)) : null;
+  // w28 (a10): on tonight's schedule as the last shift: "You close tonight" (closing 'tonight'), not "may"
+  const closesTonight = per => { const d = sched().filter(s => s.date === today()), last = d.reduce((m, s) => s.end > m ? s.end : m, ''); return !!last && d.some(s => s.who === per.n && s.end === last); };
+  const trainLine = (per, tier) => A.tillTrainFirst ? A.tillTrainFirst(per.n, tier, closesTonight(per) ? 'tonight' : closesNow(per)) : null;
   // The card: where you stand and one big button. big = the Clock screen; otherwise the compact card on Today.
   function myClockCard(big){
     if (!myClockOn()) return null;
@@ -1873,7 +1875,8 @@
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
     // Dec 27 anchor 11 (a12): "Check messages" is for reading the last shift's note, not writing one
     return vs.map(v => v === 'handoff' ? h('a',{class:'small cl-go',href:'#/handoff/read',onclick:e => e.stopPropagation()},' Notes from the last shift ›')
-      : h('a',{class:'small cl-go',href:'#/'+v,onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
+      // w28 (a10, a12): the closing drawer step opens the count-out, unfolded
+      : h('a',{class:'small cl-go',href:'#/'+v+(v === 'till' && /\bout\b/i.test(task) ? '/out' : ''),onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device (kept for the tab, so a reload doesn't ask again)
   const askOnce = key => { let was = clockAsked[key]; try { was = was || sessionStorage.getItem('ss-clockasked:'+key) === '1'; sessionStorage.setItem('ss-clockasked:'+key, '1'); } catch(e){} clockAsked[key] = true; return !was; };
   const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
@@ -1952,10 +1955,10 @@
     box.append(...L.map(p => { const n = nm(p), f = n.split(' ')[0], old = staleOpen(p);
       if (isSent(p)) return sentLine(n, p);
       const row = h('p',null, h('b',null,'Still on the clock: '+n), ' (since '+sinceText(p)+'). '+(old ? quiet ? '' : 'That clock-in was never closed. ' : 'Did '+f+' leave? '));
-      if (old) row.append(h('button',{class:'linkbtn stillgone',type:'button',onclick:() => {
+      if (old) row.append(h('button',{class:'btn sm stillgone',type:'button',onclick:() => {
         const q = 'TIME FIX: '+n+'\'s clock-in from '+sinceText(p)+' is still open at closing today, and '+f+' is not here. Told by '+String(who || 'the closer').replace(' (sample)','')+'. Please add their end time.';
         if (A.ownerAsk && A.ownerAsk(q)) sent(p, row); }}, 'Tell the owner'));
-      else row.append(h('button',{class:'linkbtn stillgone',type:'button',onclick:e => { const d = new Date(), t = h('input',{type:'time',value:String(d.getHours()).padStart(2, '0')+':'+String(d.getMinutes()).padStart(2, '0')});
+      else row.append(h('button',{class:'btn sm stillgone',type:'button',onclick:e => { const d = new Date(), t = h('input',{type:'time',value:String(d.getHours()).padStart(2, '0')+':'+String(d.getMinutes()).padStart(2, '0')});
         const send = () => { const [hh, mm] = (t.value || '').split(':').map(Number); if (isNaN(hh)) return toast('Pick about when '+f+' left.'); const at = new Date(); at.setHours(hh, mm || 0, 0, 0);
           const q = 'TIME FIX: '+n+' is still clocked in at closing (since '+clockT(p.in)+'), but has gone home. '+f+' left at about '+clockT(at.toISOString())+'. Told by '+String(who || 'the closer').replace(' (sample)','')+'. Please add their end time.';
           if (A.ownerAsk && A.ownerAsk(q)) sent(p, row); };
@@ -2019,6 +2022,15 @@
     if (draftFor(p, where)) open();
     else box.append(h('button',{class:'btn ghost sm',type:'button',onclick:() => { open(); const t = box.querySelector('input'); if (t) t.focus(); }},'Done for today? Send my stop time'));
     return box; }
+  // w28 (a10, a12): the sold-out step asks what ran out ("Nothing sold out" is a fine answer)
+  const SOLD_STEP = /sold out|for reordering|low stock/i, soldNote = {};
+  const soldBox = (row, go) => { const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-soldbox')) return nx.querySelector('input').focus();
+    const t = h('input',{type:'text',maxlength:'200',placeholder:'e.g. Dog Man 12, gift bags','aria-label':'What sold out?'});
+    const done = v => { b.remove(); go(v); }, save = () => { if (!t.value.trim()){ t.focus(); return toast('Write what sold out, or tap Nothing sold out.'); } done(t.value.trim()); };
+    t.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
+    const b = h('div',{class:'cl-soldbox',role:'group','aria-label':'What sold out?'}, h('label',{class:'f small'},'What sold out?', t),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save'), h('button',{class:'btn quiet sm',type:'button',onclick:() => done('')},'Nothing sold out')));
+    row.after(b); setTimeout(() => t.focus(), 30); };
   const clockBox = (row, ...kids) => { const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-clockbox')) nx.remove();
     row.after(h('div',{class:'msg warn cl-clockbox',role:'status'}, ...kids)); };
   // A time fix is waiting for today: "What time did you stop?" goes to the owner (it joins that fix), then the step ticks.
@@ -2095,10 +2107,15 @@
             if (why === 'none'){ e.target.checked = false; paint(); return clockBox(row, h('b',null,'Not ticked: you were not clocked in today, so there is nothing to clock out. '),
               h('button',{class:'btn sm',type:'button',onclick:() => A.needOwnerDraft(A.dayFixText(), true)},'Send my times to the owner ›')); } } }
         // The drawer steps tick themselves from a real count (round 4 bots ticked "count out" without counting).
-        if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = '#/till'; return; }
+        if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = /\bout\b/i.test(task) ? '#/till/out' : '#/till'; return; }
+        // w28 (a10, a12): "Note anything sold out" ticked with nothing noted. The tick asks for one line first.
+        const sk = key+'|'+task, sold = SOLD_STEP.test(task) ? soldNote[sk] : null;
+        if (SOLD_STEP.test(task) && sold == null){ e.target.checked = false; paint(); return soldBox(row, nt => { soldNote[sk] = nt; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); }); }
+        delete soldNote[sk];
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
-        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null); if (!saved()) return; if (ck) A.route();
+        now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null); if (!saved()) return; if (ck) A.route();
+        if (sold){ const R = Array.isArray(S().requests) ? S().requests : (S().requests = []); R.unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:'', t:sold, kind:'out', asked:false, status:'open'}); A.save(); toast('Ticked. "'+sold+'" is on the reorder list.'); }
         // Round 27 (zv141, council r52): a whole closing done while clocked out was an unpaid, unrecorded shift. Ask once.
         if (!ck){ const per = myClockOn() ? mePerson() : null; if (per && !openPunch(per) && A.undoToast && askOnce(key)){
           // Anchor 7 (a12): clock-in turned down and a time fix sent: one calm line, not "this shift is not being paid"
@@ -2158,7 +2175,34 @@
   // here, so each one clocks out the same way, says the same words, and locks the store tablet.
   // where: the open-drawer question goes under it. o.once: the Clock in or out page. o.home: go Home after.
   // o.done(text, now): the caller says it (the checklist row); now is false after "Clock out anyway".
-  function outTap(per, via, where, o){ o = o || {}; const err = clockOut(per, via);
+  // w28 (a11): the closer clocking out with closing steps not ticked heard only about the refund. Before the clock-out,
+  // the steps not done are listed, each with Done or Left for the owner (sent like a report). It never stops the clock-out.
+  const leftToday = task => (X().reports || []).some(r => r.left && r.site === S().site && r.date === today() && r.task === task);
+  function stepsOpen(per){ const alone = !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
+    if (partNow() !== 'close' || !closesNow(per) || !alone) return [];
+    const key = S().site+':'+today(), done = X().checks[key] || {};
+    return (lists().close || []).map((t, i) => [t, i]).filter(([t, i]) => !stepOff(t) && !tickId(done, 'close', i) && !/\bclock out\b/i.test(t) && !leftToday(t)); }
+  function stepsAsk(where, per, L, after){
+    document.querySelectorAll('.stepsask').forEach(x => x.remove());
+    const key = S().site+':'+today(), f = per.n.replace(' (sample)','').split(' ')[0];
+    const row = ([t, i]) => { const r = h('div',{class:'stepsrow',role:'group','aria-label':t,style:'margin:.6rem 0'}, h('span',null,t));
+      const mark = txt => { r.replaceChildren(h('span',null,t), h('b',{class:'small'},' '+txt)); };
+      const done = () => { const d = X().checks[key] = X().checks[key] || {}; if (!tickId(d, 'close', i)) d[freeId(d, 'close', i)] = {t, by:per.n, at:new Date().toISOString(), photo:null}; A.save(); mark('✓ Done'); };
+      const left = () => { X().reports = X().reports || []; X().reports.unshift({id:uid(), site:S().site, date:today(), task:t, by:per.n, me:A.me(), at:new Date().toISOString(), photo:null, note:'Left for the owner at clock-out', status:'open', left:true});
+        if (A.pushOut) A.pushOut('reports', 'Step not done', String(t).slice(0, 120), '#/checklists'); A.save(); mark('↷ Left for the owner'); };
+      // the drawer step ticks itself from a real count, a photo step needs its photo, the sold-out step asks what: those open their screen
+      const own = DRAWER_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/till/out'},'Cash drawer ›') : (person(per.n) || {}).photoProof || SOLD_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/checklists'},'Checklist ›')
+        : h('button',{class:'btn quiet sm',type:'button',onclick:done},'Done');
+      r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button',onclick:left},'Left for the owner'))); return r; };
+    const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'Tap Done or Left for the owner, then clock out.'),
+      ...L.map(row), h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { box.remove(); after(); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => box.remove()},'Not yet')));
+    where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
+  }
+  function outTap(per, via, where, o){ o = o || {};
+    // Not from the checklist's own Clock out step (the steps are right there), and an open drawer is asked about first
+    if (where && !o.stepsOk && !o.done && !(A.tillHolds && A.tillHolds(per.n, true))){ const L = stepsOpen(per);
+      if (L.length){ stepsAsk(where, per, L, () => outTap(per, via, where, Object.assign({}, o, {stepsOk:true}))); return 'STEPS'; } }
+    const err = clockOut(per, via);
     if (err === DRAWER){ if (where) drawerAsk(where, per, via, () => outBye(per, via, o, false)); else toast('Your drawer is still open. Count it out first.'); return err; }
     if (err){ toast(err); return err; }
     outBye(per, via, o, true); return ''; }

@@ -82,7 +82,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('main .whotile', { hasText: 'Alex' }).first().tap(); await pad('1111');
   await go('#/kiosk', 2700);
   await page.locator('main .kioskin').tap(); await page.waitForTimeout(2700);
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
+  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).tap(); await page.waitForTimeout(800); } // w28: closing steps not done are asked first
   const anyway = page.locator('main button', { hasText: /out anyway/i });
   if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
   // Dec 27 anchor 8 (a10): Clock out itself locks now; Done still locks after tapping in again

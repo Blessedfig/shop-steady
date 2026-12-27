@@ -122,7 +122,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await go('staff', '#/away/rudeme', 900);
   const nt = page.locator('main .away input[maxlength="300"]').first();
   await nt.fill('A man yelled about a missing book, then left.');
-  await page.locator('main .away button', { hasText: 'Save note' }).first().click(); await page.waitForTimeout(400);
+  await page.locator('main .away button', { hasText: 'Send to the owner and managers' }).first().click(); await page.waitForTimeout(400);
   const lbl = await page.evaluate(() => { const a = [...document.querySelectorAll('a,button')].find(x => /Saved by you today/.test(x.textContent)); return a ? a.textContent : ''; });
   await go('staff', '#/home', 900);
   const lblHome = await page.evaluate(() => { const a = [...document.querySelectorAll('main a, main button')].find(x => /Saved by you today/.test(x.textContent)); return a ? a.textContent : ''; });

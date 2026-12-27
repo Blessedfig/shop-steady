@@ -240,7 +240,10 @@
     const doneBox = h('div',{class:'cidone'});
     function finish(){ fresh(); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
       const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
-      toast('Thanks! Checked in: '+cp(totals().c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; }
+      // w28 (a12): a box nobody expected says who it was from and what to do with the slip
+      const c = totals().c, from = x.surprise && x.ven && x.ven !== 'Box with no order yet' ? ' from '+x.ven : '';
+      toast(x.surprise ? 'Checked in '+c+' item'+(c === 1 ? '' : 's')+from+'. '+(bad ? bad+' damaged, set aside. ' : '')+'Set the packing slip aside for the owner.'
+        : 'Thanks! Checked in: '+cp(c)+'. '+(short ? short+' short. ' : '')+(bad ? bad+' damaged, set aside. ' : '')+'A manager will finish it.'); location.hash = '#/checkin'; }
     // Dec 27 (a12): a long list has Done checking in at the top too
     const topDone = h('div',{class:'cidonetop'});
     function drawDone(ask){ const t = totals();
@@ -357,7 +360,8 @@
   A.haveLine = it => it.t+(it.a ? ' · '+it.a : '')+': '+((+it.have || 0) > 0 ? (+it.have)+' in stock' : '0 in stock on the list: check the shelf once')+(it.cat ? ' · '+it.cat : '')+(it.price ? ' · '+A.money(+it.price) : '');
   function haveBox(){
     const w = A.words(), wantOrder = w.dontHave+': order it';
-    const q = h('input',{type:'search',autocomplete:'off',placeholder:w.find,'aria-label':'Do we have it? '+w.find}), out = h('div',{role:'status'});
+    // w28 (a11): fast typing then Enter read as a scanner, which put the box back to empty. Its own Enter searches (data-scan).
+    const q = h('input',{type:'search',autocomplete:'off','data-scan':'',placeholder:w.find,'aria-label':'Do we have it? '+w.find}), out = h('div',{role:'status'});
     let seq = 0, timer = null;
     const look = async () => { const t = q.value.trim(), my = ++seq; if (!t) return out.replaceChildren();
       const live = await A.haveLive(t); if (my !== seq) return;

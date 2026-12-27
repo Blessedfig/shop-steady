@@ -74,7 +74,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let today = await page.evaluate(() => SSApp.badges._today());
   ok(/Clocked in since/.test(today) && !/No shift for you today/.test(today), 'Home: "' + today + '"');
   await go('#/kiosk', 2600); // a second clock tap within 2.5 s is ignored
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
+  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).tap(); await page.waitForTimeout(800); } // w28: closing steps not done are asked first
   const drawer = page.locator('main button', { hasText: /clock out anyway|out anyway/i });
   if (await drawer.count()) { await drawer.first().tap(); await page.waitForTimeout(800); }
   let tt = await toasts();

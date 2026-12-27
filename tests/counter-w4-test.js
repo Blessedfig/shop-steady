@@ -92,7 +92,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await res.locator('button.clockoutnow').count() === 1, 'after the count: a big "Clock out now" button');
   ok(/"Pass on" puts these numbers in the Note for the next shift/.test(await res.innerText()) && /only if a manager told you/i.test(await res.innerText()), '"Pass on today\'s numbers" and "Last week\'s same day" each have one line');
   await clearToasts(); await shot('counter-w4-clockoutnow');
-  await page.clock.fastForward(3000); await res.locator('button.clockoutnow').click(); await page.waitForTimeout(400);
+  await page.clock.fastForward(3000); await res.locator('button.clockoutnow').click(); await page.waitForTimeout(400); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(400); } // w28: closing steps not done are asked first
   ok(!(await myPunch()), 'Clock out now clocks out');
 
   // ---------- 16. closing lead jobs ----------

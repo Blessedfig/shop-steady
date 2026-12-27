@@ -514,11 +514,13 @@
   // The first time Today opens on a device with no choice yet: pick how much help, like a game's first menu. One tap.
   function askMode(){
     if (chosen()) return null;
+    // w28 (a11): the first tap seemed not to take (the card stayed until a redraw). The card folds to "✓ Show me around" at once.
+    const pick = (m, t) => e => { const c = e.currentTarget.closest('.modeask'); if (c){ c.className = 'card modeask modedone'; c.replaceChildren(h('p',{role:'status'}, h('b',null,'✓ '+t))); } setMode(m); };
     return h('section',{class:'card modeask','aria-label':'How much help do you want?'}, h('h2',null,'How much help would you like?'),
       h('p',{class:'small muted'},'You can change this any time in the menu at the top.'),
       h('div',{class:'grid g2'},
-        h('button',{class:'hocard',type:'button',onclick:() => setMode('new')}, h('span',{class:'ic','aria-hidden':'true'},'🌱'), h('b',null,'Show me around'), h('span',{class:'small'},'A tip the first time each screen opens, and one clear next step.')),
-        h('button',{class:'hocard',type:'button',onclick:() => setMode('expert')}, h('span',{class:'ic','aria-hidden':'true'},'🧭'), h('b',null,'I know my way'), h('span',{class:'small'},'No tips. The "?" next to any title explains that screen when you want it.'))));
+        h('button',{class:'hocard',type:'button',onclick:pick('new', 'Show me around')}, h('span',{class:'ic','aria-hidden':'true'},'🌱'), h('b',null,'Show me around'), h('span',{class:'small'},'A tip the first time each screen opens, and one clear next step.')),
+        h('button',{class:'hocard',type:'button',onclick:pick('expert', 'I know my way')}, h('span',{class:'ic','aria-hidden':'true'},'🧭'), h('b',null,'I know my way'), h('span',{class:'small'},'No tips. The "?" next to any title explains that screen when you want it.'))));
   }
   // The starting area: while someone is on their plan, Today shows only the tools their plan has reached so far
   // (a game's first island before the world opens). Everything is one tap away under "Show the whole app".

@@ -157,7 +157,8 @@
         reset();
         if (!b) return;
         last = Object.assign({ code, at: Date.now() }, b);
-        if (!b.fast) return;
+        // w28 (a11): a burst with a space is fast typing (a title), not a barcode
+        if (!b.fast || /\s/.test(code)) return;
         const box =
           document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-scan]');
         if (box) return; // a scan box: its own Enter handler takes it
