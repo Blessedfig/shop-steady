@@ -4436,7 +4436,8 @@
       };
     if (ringsHere()) return null;
     return {
-      t: "Sales so far today: your register isn't connected, so this fills in when the day's total is typed at closing.",
+      // w30 (a08): midday there was no answer at all. Point to the register's own report (no new boxes to fill in).
+      t: "Sales so far today: check the register's X report (Shopify POS: Orders › Today, or your register's daily report). The app gets the total at closing.",
       link:
         A.usesShopify && !A.usesShopify()
           ? ['Bring in from your register', '#/sales/import']

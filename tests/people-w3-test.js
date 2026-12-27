@@ -126,7 +126,7 @@ const ok = (c, m) => {
       const sel = document.querySelector('main select[name=who]');
       sel.append(new Option('Sam (sample)', 'Sam (sample)', true, true));
     });
-    await page.click('main form button[type=submit]:has-text("Add shift")');
+    await page.click('main form button[type=submit]:has-text("Save shift")');
     await page.waitForTimeout(300);
     const warn = await page.locator('main .dupwarn').innerText();
     ok(/Sam's last day is .+\. Make this an open shift\?/.test(warn), 'adding them after the last day warns (' + warn.trim() + ')');
@@ -198,7 +198,7 @@ const ok = (c, m) => {
     f.querySelectorAll('input[name=rep]').forEach(b => (b.checked = b.value === t));
     f.querySelector('select[name=who]').value = 'Alex (sample)';
   }, T);
-  await page.click('main form button[type=submit]:has-text("Add shift")');
+  await page.click('main form button[type=submit]:has-text("Save shift")');
   await page.waitForTimeout(400);
   const nextPick = await page.evaluate(() => [[...document.querySelectorAll('main input[name=rep]:checked')].map(b => b.value).join(','), document.querySelector('main select[name=who]').value]);
   // anchor 9 (a08, a09): Day moving on with Who kept saved an extra shift by accident. w23 (a09): the day boxes clear too
