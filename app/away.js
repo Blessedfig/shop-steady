@@ -284,9 +284,10 @@
               A.ownerAsk(q, true); const k = A.knowMine && A.knowMine().find(a => a.q === ('TODAY: '+q).slice(0, 1200)); if (k) e2.askId = k.id;
               A.save(); showRes(e2); if (rh.pinSay) rh.pinSay();
               toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
-        out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' && (taxOver(v, L) || v - L < 1) ? overSay(v, L)+': not given. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
+        // Dec 27 anchor 12 (a11): replaceChildren writes a null as the word "null", so empty parts are left out
+        out.replaceChildren(...[h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' && (taxOver(v, L) || v - L < 1) ? overSay(v, L)+': not given. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
           // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
-          entry.sent ? null : h('p',{class:'small sentok'}, 'Logged for the owner at '+hm(entry.at)+', not sent yet. Customer waiting? Add their phone and send it now:'), sendBox, h('p',null, undo)); };
+          entry.sent ? null : h('p',{class:'small sentok'}, 'Logged for the owner at '+hm(entry.at)+', not sent yet. Customer waiting? Add their phone and send it now:'), sendBox, h('p',null, undo)].filter(Boolean)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
         if (e.amt && !noRef(e.how)){ amt.value = String(e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
       // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks

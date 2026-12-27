@@ -295,8 +295,9 @@
   const stopPicked = {};
   function stopAsk(per, open, via){
     const d = dayOf(open.in), dl = new Date(d+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}), day = d === today() ? 'today' : 'on '+dl;
-    const t = h('input',{type:'time',class:'bigtime','aria-label':'When did you stop '+day+'?',value:stopPicked[open.id] || '',oninput:() => { stopPicked[open.id] = t.value; }});
-    const send = () => { if (!t.value){ t.focus(); return toast('Pick the time you stopped first.'); }
+    const t = h('input',{type:'time',class:'bigtime','aria-label':'When did you stop '+day+'?',value:stopPicked[open.id] || '',oninput:() => { stopPicked[open.id] = t.value; },onchange:() => { stopPicked[open.id] = t.value; }});
+    // Dec 27 anchor 12 (a11): some phone time pickers only say "change"; the kept time is used if the box came back empty
+    const send = () => { if (!t.value && stopPicked[open.id]) t.value = stopPicked[open.id]; if (!t.value){ t.focus(); return toast('Pick the time you stopped first.'); }
       const [hh, mm] = t.value.split(':').map(Number), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
       if (at <= new Date(open.in)) at.setDate(at.getDate() + 1); // a stop after midnight falls on the next day
       if (at - new Date(open.in) > 24*36e5) return toast('That is more than a day after your clock-in at '+clockT(open.in)+'. Pick the time you stopped.');
@@ -420,6 +421,19 @@
   // one of this person's punches was fixed or added (by someone else) after the ask was sent.
   const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(String(a.at || '').slice(0, 10), -7)
     && ((pu.edits || []).some(e => e.at > a.at) || (pu.added && pu.added.at > a.at)));
+  // Dec 27 anchor 12 (a12): "Your time was fixed" showed for a note about someone else's clock-in. Now it shows only
+  // when someone else changed this person's time in the last week, after they last saw it, and says what and who.
+  const fixSeen = () => (X().fixSeen = X().fixSeen || {});
+  const lastFix = per => { if (!per) return null; const seen = fixSeen()[per.id] || '', wk = addDays(today(), -7); let best = null;
+    punches().filter(pu => mine(pu, per) && dayOf(pu.in) >= wk).forEach(pu => {
+      [...(pu.edits || []).map(e => ({at:e.at, by:e.by, was:e.was || {}, pu})), pu.added ? {at:pu.added.at, by:pu.added.by, add:true, pu} : null].forEach(c => {
+        if (c && c.at > seen && !A.samePerson(c.by || '', per.n) && (!best || c.at > best.at)) best = c; }); });
+    return best; };
+  const fixSay = c => { const pu = c.pu, dl = new Date(pu.in).toLocaleDateString(undefined, {weekday:'short'}), who = String(c.by || 'The owner').replace(' (sample)','').split(/[ @]/)[0], w = c.was;
+    const ch = (lab, a, b) => a ? 'changed '+lab+' from '+clockT(a)+' to '+clockT(b) : 'added '+lab+': '+clockT(b);
+    const what = c.add ? 'added your time on '+dl+': '+clockT(pu.in)+(pu.out ? ' to '+clockT(pu.out) : '')
+      : w.out !== pu.out && pu.out ? ch(dl+'\'s clock-out', w.out && w.out !== w.in ? w.out : '', pu.out) : w.in !== pu.in ? ch(dl+'\'s clock-in', w.in, pu.in) : 'changed '+dl+'\'s time';
+    return who.charAt(0).toUpperCase()+who.slice(1)+' '+what+'.'; };
   const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !/\. Told by /.test(a.q) && !a.done && !fixedSince(per, a)); // not a note about someone else (anchor 11)
   // Wave 5 (zv293 #1, council r123 #5): "Not you?" at every clock-in, with a way out. A stronger warning with no shift today.
   // Wave 6 (zv295, zv298, zv300, zv304, council r124 A8): "Clocking in as" read like a clock-in had happened, and it
@@ -477,7 +491,8 @@
     // Council r60: plain about the hours, the answer shows once the owner acts, and no second fix by accident.
     const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
     if (waitFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
-    else if ((A.knowMine ? A.knowMine() : []).some(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !a.done)) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Fixed'), ' Your time was fixed. Your hours show the new time.'));
+    else if (lastFix(per)){ const c = lastFix(per); card.append(h('p',{class:'timefixwait timefixed',role:'status'}, h('span',{class:'chip'},'Fixed'), ' Your time was fixed: '+fixSay(c)+' ',
+      h('button',{class:'linkbtn small',type:'button',onclick:() => { fixSeen()[per.id] = c.at; A.save(); A.route(); }},'OK'))); }
     else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
     if (!waitFix.length) card.append(h('p',{class:'small'}, fixBtn()));
     if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
@@ -1786,8 +1801,8 @@
   let stopDraft = null; // {who, where:'card'|'list', v, at}
   const draftFor = (p, where) => stopDraft && stopDraft.where === where && A.samePerson(stopDraft.who, p.n) && Date.now() - stopDraft.at < 4*36e5 ? stopDraft : null;
   const stopInput = (p, where) => { const d = draftFor(p, where) || (stopDraft = {who:p.n, where, v:'', at:Date.now()});
-    return h('input',{type:'time',class:'bigtime','aria-label':'What time did you stop?',value:d.v,oninput:e => { d.v = e.target.value; d.at = Date.now(); }}); };
-  const sendStop = (p, t) => { if (!t.value){ t.focus(); toast('Pick the time you stopped first.'); return false; }
+    return h('input',{type:'time',class:'bigtime','aria-label':'What time did you stop?',value:d.v,oninput:e => { d.v = e.target.value; d.at = Date.now(); },onchange:e => { d.v = e.target.value; d.at = Date.now(); }}); };
+  const sendStop = (p, t) => { const d = draftFor(p, 'card') || draftFor(p, 'list'); if (!t.value && d && d.v) t.value = d.v; if (!t.value){ t.focus(); toast('Pick the time you stopped first.'); return false; }
     const [hh, mm] = t.value.split(':').map(Number), at = new Date(); at.setHours(hh, mm, 0, 0);
     if (at > new Date()){ toast('That time has not come yet. Pick the time you stopped.'); return false; }
     if (!A.ownerAsk || !A.ownerAsk('TIME FIX: The app did not record my time right on '+dayLbl()+'. I stopped at '+clockT(at.toISOString())+'. Please add my end time.')) return false;
@@ -2374,10 +2389,18 @@
       if ((p.edits || []).length || okFor(p)) return null; // already fixed, or a fix is waiting
       const m = minutesOf(p), c = closeMin(dayOf(p.in)), o = new Date(p.out), om = (dayOf(p.out) > dayOf(p.in) ? 1440 : 0) + o.getHours()*60 + o.getMinutes();
       if (m > 12*60) return {p, f:'Long: '+hrs(m)+' h'};
-      if (c != null && om - c >= 60) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
+      if (c != null && om - c >= 60 && !p.lateOk) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
       return null; }).filter(Boolean).sort((a, b) => b.p.in.localeCompare(a.p.in));
   }
   A.clockChecks = () => S().shifts && S().shifts.v === 1 ? clockChecks() : [];
+  // Dec 27 anchor 12 (a06): typing open hours "10 to 6" made 10 evening clock-outs "after closing" without a word.
+  // facts.js asks for these before and after the hours change; the new ones are named, with "These are fine" and "Change hours".
+  A.lateChecks = () => A.clockChecks().filter(x => / after closing$/.test(x.f)).map(x => x.p.id);
+  A.hoursFlagsSay = before => { if (!isMgr()) return; const ids = A.lateChecks().filter(id => !before.includes(id)), n = ids.length; if (!n) return;
+    const t = A.undoToast('This marks '+n+' clock-out'+(n === 1 ? '' : 's')+' after closing as worth a look.', () => { const at = new Date().toISOString();
+      punches().filter(p => ids.includes(p.id)).forEach(p => { p.lateOk = {by:A.me(), at}; }); A.save(); toast(n === 1 ? 'OK. That clock-out stays as it is.' : 'OK. Those '+n+' clock-outs stay as they are.'); A.route(); },
+    30000, 'These are fine', {keep:true});
+    t.append(' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); location.hash = '#/facts'; }},'Change hours')); };
   A.fixPunch = id => { const p = punches().find(x => x.id === id); if (!p) return; tsWk = weekStart(dayOf(p.in)); tsFocus = '[data-pu="'+id+'"]'; tsOpen = true;
     if (/^#\/timesheets/.test(location.hash)) A.route(); else location.hash = '#/timesheets'; };
   const checkTop = L => L.length ? h('div',{class:'msg warn clockcheck',role:'status'}, h('b',null,'Check these: '),
