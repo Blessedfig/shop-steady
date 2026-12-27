@@ -3972,6 +3972,11 @@
       quarters = taxDates(n.y).map(x =>
         Object.assign({}, x, {
           paid: Math.round(recs.filter(r => r.q === 'Q' + x.q).reduce((a, r) => a + (+r.amt || 0), 0) * 100) / 100,
+          // w16 (a02): the state part on its own, so a short payment names who is still owed
+          paidSt:
+            Math.round(
+              recs.filter(r => r.q === 'Q' + x.q && r.to === 'wi').reduce((a, r) => a + (+r.amt || 0), 0) * 100,
+            ) / 100,
           past: x.date < t,
           // wave 8 (zv315): the store was not open yet in the months this payment is for
           before: !open[x.q - 1],
@@ -4220,6 +4225,25 @@
       part = Math.round((amt * t.wi) / t.all);
     return { fed: Math.round(amt) - part, st: part, name: ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state' };
   }
+  // w16 (a02): who a late charge comes from: the IRS, and the state where it has income tax
+  const lateWho = () => {
+    const x = incSplit(1000);
+    return x ? 'the IRS and ' + x.name + ' late charges' : 'the IRS late charge';
+  };
+  // w16 (a02): what is still short on payments partly paid, by who it goes to (an IRS payment leaves the state part)
+  const shortWho = list => {
+    let fed = 0,
+      st = 0,
+      name = '';
+    list.forEach(x => {
+      const sp = incSplit(x.suggest);
+      if (!sp) return (fed += x.suggest - x.paid);
+      name = sp.name;
+      st += Math.max(0, sp.st - x.paidSt);
+      fed += Math.max(0, sp.fed - (x.paid - x.paidSt));
+    });
+    return [fed > 1 && 'IRS about ' + usd(fed), st > 1 && name + ' about ' + usd(st)].filter(Boolean);
+  };
   const splitSay = amt => {
     const x = incSplit(amt);
     return x ? 'IRS about ' + usd(x.fed) + ', ' + x.name + ' about ' + usd(x.st) + '. ' : '';
@@ -4228,7 +4252,8 @@
   // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
   function estTick(list) {
     const box = h('span', { class: 'esttick' });
-    const done = picked => {
+    // w16 (a06): amt: what the owner typed for each one ticked (else the estimate)
+    const done = (picked, amt) => {
       const p = (S().payroll = S().payroll || {}),
         at = new Date().toISOString();
       p.est = p.est || [];
@@ -4236,13 +4261,14 @@
       list.forEach(x => {
         const k = x.y + '-Q' + x.q;
         if (!picked.includes(x)) return p.estNo.includes(k) || p.estNo.push(k);
-        const sp = incSplit(x.suggest),
+        const v = amt ? amt[list.indexOf(x)] : x.suggest,
+          sp = incSplit(v),
           parts = sp
             ? [
-                ['fed', sp.fed],
+                ['fed', Math.round((v - sp.st) * 100) / 100],
                 ['wi', sp.st],
               ]
-            : [['fed', x.suggest]];
+            : [['fed', v]];
         parts.forEach(([to, amt]) =>
           p.est.push({ id: uid(), y: x.y, q: 'Q' + x.q, to, date: '', amt, before: true, at }),
         );
@@ -4253,13 +4279,32 @@
     };
     const pick = () => {
       const boxes = list.map(() => h('input', { type: 'checkbox', checked: '' })),
+        // w16 (a06): the amount paid, starting at the estimate, so what is saved is what was really paid
+        amts = list.map((x, i) =>
+          h('input', {
+            type: 'number',
+            step: '0.01',
+            min: '0',
+            inputmode: 'decimal',
+            'aria-label': 'Amount paid for Q' + x.q + ' ' + x.y + ' ($)',
+            value: x.suggest > 0 ? String(x.suggest) : '',
+            style: 'width:6rem',
+          }),
+        ),
         go = h('button', { class: 'btn sm', type: 'button' });
       const count = () => {
         const n = boxes.filter(b => b.checked).length;
         go.textContent = n ? 'Mark ' + (n === 1 ? 'this 1' : 'these ' + n) + ' paid' : 'None paid';
       };
       boxes.forEach(b => (b.onchange = count));
-      go.onclick = () => done(list.filter((x, i) => boxes[i].checked));
+      go.onclick = () => {
+        const v = amts.map(a => Math.round(+a.value * 100) / 100);
+        if (list.some((x, i) => boxes[i].checked && !(v[i] > 0))) return toast('Type the amount paid, or untick it.');
+        done(
+          list.filter((x, i) => boxes[i].checked),
+          v,
+        );
+      };
       count();
       box.replaceChildren(
         'Untick any you did not pay:',
@@ -4271,7 +4316,8 @@
               'label',
               { style: 'display:block' },
               boxes[i],
-              ' Q' + x.q + ' ' + x.y + ', due ' + dayOf(x) + (x.suggest > 0 ? ': about ' + usd(x.suggest) : ''),
+              ' Q' + x.q + ' ' + x.y + ', due ' + dayOf(x) + ': paid $',
+              amts[i],
             ),
           ),
         ),
@@ -4316,7 +4362,7 @@
   // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
   // summary, Tax year), so every screen tells the same story for each year.
   function pastLine(d) {
-    const days = d.none ? d.days.join(', ') : d.days.join(', ').replace(/, ([^,]+)$/, ' or $1'),
+    const days = d.none ? d.days.join(', ') : orJoin(d.days),
       each = d.each > 0 ? ' (about ' + usd(d.each) + ' each)' : '';
     return h(
       'p',
@@ -4344,7 +4390,11 @@
     return taxDueFor(await compute(n.y, 'all'), n);
   }
   // The headline line: bold amount and date, and how it is figured, with a link to Owner pay to record a payment.
-  const dayOf = x => A.fmtDate(x.date).replace(/, \d{4}$/, '');
+  // w16: "Jun 16, Sep 15 or Jan 15, 2026" (a date may carry its year, so no comma search)
+  const orJoin = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' or ' + l[l.length - 1] : l.join(''));
+  // w16 (a02, a06): a date in another year than the tax year keeps its year (Q4's Jan 15 is next year's)
+  const dayOf = x =>
+    x.y && x.date.slice(0, 4) !== String(x.y) ? A.fmtDate(x.date) : A.fmtDate(x.date).replace(/, \d{4}$/, '');
   const paidOf = x => usd(x.paid) + (x.paid < x.suggest - 1 ? ' of about ' + usd(x.suggest) : '');
   // Fixw13 (a05, a06): each year's lines start with the year, so no line reads as another year's
   const yrHead = y => h('b', { class: 'taxyr', style: 'display:block' }, y + ' estimated tax');
@@ -4358,13 +4408,7 @@
       inp,
       ' ',
       h('button', { class: 'btn sm', type: 'button', onclick: () => saveOpened(inp.value) }, 'Save'),
-      ' Then the app can tell if ' +
-        d.askOpen
-          .map(dayOf)
-          .join(', ')
-          .replace(/, ([^,]+)$/, ' or $1') +
-        (d.askOpen.length > 1 ? ' were' : ' was') +
-        ' due.',
+      ' Then the app can tell if ' + orJoin(d.askOpen.map(dayOf)) + (d.askOpen.length > 1 ? ' were' : ' was') + ' due.',
     );
   }
   function taxHead(d, here) {
@@ -4421,17 +4465,16 @@
             'span',
             { class: 'small taxmissed', style: 'display:block' },
             'No payment is recorded for ' +
-              d.missed
-                .map(dayOf)
-                .join(', ')
-                .replace(/, ([^,]+)$/, ' or $1') +
+              orJoin(d.missed.map(dayOf)) +
               '. ' +
               (d.missed[0].suggest > 0 ? 'About ' + usd(d.missed[0].suggest) + ' was due for each. ' : '') +
               (d.quarters || [])
                 .filter(x => x.paid)
                 .map(x => 'Recorded for ' + dayOf(x) + ': ' + paidOf(x) + '. ')
                 .join('') +
-              'If you missed them, pay now to keep the IRS late charge small. Paid them already? ',
+              'If you missed them, pay now to keep ' +
+              lateWho() +
+              ' small. Paid them already? ',
             iPaidIt(d.missed),
           )
         : d.short && d.short.length
@@ -4439,22 +4482,26 @@
               'span',
               { class: 'small taxmissed', style: 'display:block' },
               d.short.map(x => 'Paid for ' + dayOf(x) + ': ' + paidOf(x) + ' that was due. ').join('') +
-                'Pay the rest now to keep the IRS late charge small.',
+                'Pay the rest now' +
+                (shortWho(d.short).length ? ' (' + shortWho(d.short).join(', ') + ')' : '') +
+                ' to keep the late charge small.',
             )
           : null,
     );
   }
 
   // The headline for a screen that already has a year's numbers (c, may be null): the same figure, all stores.
-  function taxHeadFor(c, here) {
+  // more: the screen's own lines for year c.y (Owner pay), kept under that year's heading, before last year's block
+  function taxHeadFor(c, here, more) {
     const n = nextTaxDate(isoDay(new Date()));
-    if (c && c.y === n.y && c.site === 'all') return withPast(taxHead(taxDueFor(c, n), here), n);
+    if (c && c.y === n.y && c.site === 'all') return withPast(taxHead(taxDueFor(c, n), here), n, more);
     // Wave 8 (zv320 #4): an earlier year picked: that year's payments, not this year's bill
     if (c && c.y < n.y) {
       const box = h('div', { class: 'taxdue-box' });
       (c.site === 'all' ? Promise.resolve(c) : compute(c.y, 'all'))
-        .then(ca => box.replaceChildren(taxHead(pastYearDue(ca), here)))
-        .catch(() => box.remove());
+        .then(ca => box.prepend(taxHead(pastYearDue(ca), here)))
+        .catch(() => null);
+      box.append(...(more || []));
       return box;
     }
     const box = h('span');
@@ -4464,15 +4511,16 @@
       .catch(() =>
         box.replaceWith(h('p', { class: 'taxdue' }, h('b', null, 'Next estimated tax is due ' + A.fmtDate(n.date)))),
       );
-    return withPast(box, n);
+    // w16 (a02): a later year picked on Owner pay: its lines get their own heading
+    return withPast(box, n, more && c && c.y > n.y ? [yrHead(c.y), ...more] : more);
   }
   // This year's line, then last year's when a payment for it is not recorded (one block, the same on every screen).
-  function withPast(line, n) {
+  function withPast(line, n, more) {
     const past = h('span');
     missedPast(n.y - 1)
       .then(d => (d ? past.replaceWith(pastLine(d)) : past.remove()))
       .catch(() => past.remove());
-    return h('div', { class: 'taxdue-box' }, line, past);
+    return h('div', { class: 'taxdue-box' }, line, ...(more || []), past);
   }
 
   // Today, owner only: the next estimated tax payment. Shown whenever money is still owed, and in the 3 weeks or so
@@ -4545,6 +4593,9 @@
     missedPast,
     iPaidIt,
     estSaid,
+    shortWho,
+    orJoin,
+    dayOf: x => dayOf(x),
     nextTaxDate,
     taxDueFor,
     taxDue,

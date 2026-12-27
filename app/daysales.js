@@ -692,15 +692,24 @@
   // Periods that are over and past due, with sales tax collected and no payment saved
   const stUnpaid = () => stPeriods().filter(p => p.due < today() && !p.paid && p.tax.amt > 0);
   // w13 (a05, a06, a07): a store that paid before it used the app gets one question, not a list of alarms. Asked
-  // while 2+ past periods are not paid and no payment was ever saved. Yes marks them paid (day not known, amount =
+  // while 2+ past periods are not paid (w16: that fell due before the first payment saved in the app). Yes marks them paid (day not known, amount =
   // what was collected; Undo takes them off); No leaves them. Either way it is not asked again.
   const stAsked = () => !!((S().duties || {})[S().site] || {}).stAsked;
-  const stAskNow = () => !stAsked() && !stPaid().length && stUnpaid().length >= 2;
+  // w16 (a07): a payment saved in the app no longer ends the question. Periods due before the first one saved in the
+  // app stay asked about (not counted) until the owner answers; ones that fall due after it count as usual.
+  const stOld = () => {
+    const c = stPaid()
+      .filter(x => !x.before && x.at)
+      .map(x => x.at.slice(0, 10))
+      .sort()[0];
+    return stUnpaid().filter(p => !c || p.due < c);
+  };
+  const stAskNow = () => !stAsked() && stOld().length >= 2;
   // w15 (a05, a06, a07): while it is asked, those periods are not confirmed: left out of the set-aside until answered
-  const stUnsure = () => (stAskNow() ? stUnpaid() : []);
+  const stUnsure = () => (stAskNow() ? stOld() : []);
   function stBefore(redo) {
     if (!stAskNow()) return '';
-    const un0 = stUnpaid();
+    const un0 = stOld();
     // yes: the periods ticked (w14, a06: one tap marked 7 quarters, $19.8k, paid; now a checklist first)
     const done = (yes, picked) => {
       const s = S();
@@ -734,7 +743,7 @@
     };
     const box = h('p', { class: 'stbefore small' });
     const pick = () => {
-      const un = stUnpaid(),
+      const un = stOld(),
         boxes = un.map(() => h('input', { type: 'checkbox', checked: '' })),
         go = h('button', { class: 'btn sm', type: 'button' });
       const count = () => {
@@ -812,7 +821,9 @@
   function stList(redo) {
     const ps = stPeriods(),
       t = today(),
-      un = ps.filter(p => p.due < t && !p.paid && p.tax.amt > 0).length;
+      // w16 (a07): periods still asked about (filed before the app?) are not called overdue yet
+      ask = stUnsure().map(p => p.from),
+      un = ps.filter(p => p.due < t && !p.paid && p.tax.amt > 0 && !ask.includes(p.from)).length;
     if (!ps.length) return '';
     const row = p => {
       const over = p.to <= t,
@@ -843,7 +854,8 @@
       // w15 (a02): nothing collected, nothing to mark paid
       else if (!(p.tax.amt > 0) && !p.tax.unknown) cell.append(h('span', { class: 'muted' }, 'Nothing to pay'));
       else {
-        if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
+        if (ask.includes(p.from)) cell.append(h('span', { class: 'muted' }, 'Not answered '));
+        else if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
         const btn = h('button', { class: 'linkbtn small', type: 'button' }, 'I paid it');
         btn.onclick = () => {
           const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: t }),
@@ -898,14 +910,16 @@
           'td',
           null,
           stDay() ? A.fmtDate(p.due) : '?',
-          stDay() && !p.paid && p.tax.amt > 0 && p.due < t ? h('b', { class: 'warnc' }, ' overdue') : '',
+          stDay() && !p.paid && p.tax.amt > 0 && p.due < t && !ask.includes(p.from)
+            ? h('b', { class: 'warnc' }, ' overdue')
+            : '',
         ),
         cell,
       );
     };
     return h(
       'details',
-      { class: 'stlist', open: un ? '' : null },
+      { class: 'stlist', open: un || ask.length ? '' : null },
       h('summary', { class: 'small' }, 'Sales tax by period' + (un ? ': ' + un + ' not paid' : '')),
       openedDay() ? '' : openAsk(),
       h(
@@ -1001,7 +1015,7 @@
     for (let y = Math.max(+openedDay().slice(0, 4) || ty, ty - 3); y < ty; y++)
       if (y !== d.y) await A.books.compute(y, 'all').catch(() => null);
     const unsure = stUnsure(),
-      late = unsure.length ? [] : stUnpaid(),
+      late = stUnpaid().filter(p => !unsure.some(u => u.from === p.from)),
       lateAmt = r2(late.reduce((a, p) => a + p.tax.amt, 0)),
       unsureAmt = r2(unsure.reduce((a, p) => a + p.tax.amt, 0)),
       st = salesTaxHeld(),
@@ -1194,16 +1208,17 @@
     SSAreas.needs.push(() => {
       if (!isOwner()) return [];
       const st = salesTaxHeld(),
-        un = stUnpaid(),
+        ask = stUnsure(),
+        un = stUnpaid().filter(p => !ask.some(u => u.from === p.from)),
         out = [];
       // roadmap step 2 (a07): a past period with sales tax collected and no payment saved
-      if (un.length && stAskNow())
+      if (ask.length)
         out.push({
-          t: 'Sales tax: already filed ' + un.length + ' earlier periods before the app? Answer on Money.',
+          t: 'Sales tax: already filed ' + ask.length + ' earlier periods before the app? Answer on Money.',
           href: '#/money',
           area: 'money',
         });
-      else if (un.length)
+      if (un.length)
         out.push({
           t:
             'Sales tax: no payment saved for ' +

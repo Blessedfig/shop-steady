@@ -81,10 +81,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 5. one estimated tax block ----------
   const block = {};
   for (const [k, hs, sel] of [['Money', '#/money', 'main .taxblock'], ['Owner pay', '#/ownerpay', 'main .taxdue-box'], ['Tax summary', '#/taxsum', 'main .taxdue-box']]) {
-    await go(hs, 4000); block[k] = (await page.locator(sel).first().innerText()).replace(/^Estimated income tax\n+/, '').replace(/ Record a payment/, '').replace(/\s+/g, ' ').trim(); }
+    await go(hs, 4000); block[k] = (await page.locator(sel).first().evaluate(b => [...b.querySelectorAll('.taxdue, .taxmissedpast')].map(x => x.innerText).join('\n'))).replace(/^Estimated income tax\n+/, '').replace(/ Record a payment/, '').replace(/\s+/g, ' ').trim(); }
   ok(new Set(Object.values(block)).size === 1, '5. Money, Owner pay and Tax summary tell the same story: ' + block.Money);
   ok(/^2026 estimated tax Next payment: about \$[\d,]+ by Jan 15, 2027 \(estimate, if the earlier ones were paid\)/.test(block.Money) && /Not recorded: Apr 15, Jun 15, Sep 15 \(about \$[\d,]+ each\)\. Already paid\? Mark them paid Record it Not paid/.test(block.Money), '5. 2026: this payment, the earlier ones "not recorded yet"');
-  ok(/2025 estimated tax Not recorded: Apr 15, Jun 16, Sep 15, Jan 15 \(about \$[\d,]+ each\)\. Already paid\? Mark them paid Record it Not paid/.test(block.Money), '5. 2025 on its own line, "not recorded yet"');
+  ok(/2025 estimated tax Not recorded: Apr 15, Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)\. Already paid\? Mark them paid Record it Not paid/.test(block.Money), '5. 2025 on its own line, "not recorded yet"');
   ok(!/missed|late charge|for earlier ones/.test(block.Money), '5. nothing recorded is not called missed or owed');
   const due = await page.evaluate(async () => (await SSApp.books.taxDue()));
   await go('#/home', 2500);
