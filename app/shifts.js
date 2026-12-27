@@ -264,7 +264,7 @@
     if (staleOpen(open)) return 'Your clock-in from '+sinceText(open)+' is still open. Pick when you stopped on the clock card, and it goes to the owner.';
     const self = via === 'phone', holds = A.tillHolds && A.tillHolds(per.n, self) && per.tier !== 'owner';
     if (holds && !anyway) return DRAWER;
-    leftNote(per); if (holds) A.tillLeftOpen(per.n, self);
+    leftNote(per, self); if (holds) A.tillLeftOpen(per.n, self);
     const now = new Date().toISOString(), b = onBreak(open); if (b) b.e = now;
     open.out = now; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; autoTick('close', /\bclock out\b/i, per.n); A.save();
     // Wave 4 (zv284): on a shared device, My schedule and pay stayed open for the next person after a clock out.
@@ -273,17 +273,21 @@
   const DRAWER = 'DRAWER';
   // Dec 27 (a11): a clock-out with a refund still waiting on the owner (customer waiting), or as the closer with the closing
   // list not started, said nothing. One line after the clock-out, with links. It never stops the clock-out.
-  let leftOpen = null; // {id, at, rf, close}
-  function leftNote(per){ const rf = !!(A.refundWaiting && A.refundWaiting(per.n)), c = checkCount('close');
+  // Dec 27 anchor 9 (a11): also a closing list only part done, and this person's drawer not counted out yet.
+  let leftOpen = null; // {id, at, rf, close, drawer}
+  function leftNote(per, self){ const rf = !!(A.refundWaiting && A.refundWaiting(per.n)), c = checkCount('close');
     const closer = partNow() === 'close' && closesNow(per) && !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
-    leftOpen = rf || (closer && c.total && !c.done) ? {id:per.id, at:Date.now(), rf, close:closer && c.total && !c.done} : null; }
+    const close = !!(closer && c.total && c.done < c.total), drawer = !!(A.tillHolds && A.tillHolds(per.n, self));
+    leftOpen = rf || close || drawer ? {id:per.id, at:Date.now(), rf, close, drawer, self} : null; }
   const leftFor = per => leftOpen && per && leftOpen.id === per.id && Date.now() - leftOpen.at < 30*6e4 && !openPunch(per) ? leftOpen : null;
-  const closeTxt = () => { const c = checkCount('close'); return c.done < c.total ? 'Closing checklist '+c.done+'/'+c.total : ''; };
-  const leftSay = per => { const L = leftFor(per); if (!L) return ''; const c = L.close ? closeTxt() : '';
-    return L.rf || c ? ' Still open: '+[L.rf ? 'refund for the customer waiting on the owner' : '', c].filter(Boolean).join(', ')+'.' : ''; };
-  const leftBox = per => { const L = leftFor(per), c = L && L.close ? closeTxt() : ''; if (!L || !(L.rf || c)) return null;
-    return h('p',{class:'msg warn stillopen',role:'status'}, h('b',null,'Still open: '), L.rf ? h('a',{href:'#/away/refund'},'refund for the customer waiting on the owner') : null,
-      L.rf && c ? ' · ' : null, c ? h('a',{href:'#/checklists'}, c) : null); };
+  const closeTxt = () => { const c = checkCount('close'); return c.done < c.total ? 'closing checklist '+c.done+'/'+c.total : ''; };
+  const drawerOpen = (L, per) => !!(L.drawer && A.tillHolds && A.tillHolds(per.n, L.self)); // not once someone counts it out
+  const leftSay = per => { const L = leftFor(per); if (!L) return ''; const c = L.close ? closeTxt() : '', dr = drawerOpen(L, per);
+    return L.rf || c || dr ? ' Still open: '+[L.rf ? 'refund for the customer waiting on the owner' : '', c, dr ? 'drawer count-out' : ''].filter(Boolean).join(', ')+'.' : ''; };
+  const leftBox = per => { const L = leftFor(per), c = L && L.close ? closeTxt() : '', dr = L && drawerOpen(L, per); if (!L || !(L.rf || c || dr)) return null;
+    const bits = [L.rf ? h('a',{href:'#/away/refund'},'refund for the customer waiting on the owner') : null, c ? h('a',{href:'#/checklists'}, c) : null,
+      dr ? h('a',{href:'#/till/out'},'drawer count-out') : null].filter(Boolean);
+    return h('p',{class:'msg warn stillopen',role:'status'}, h('b',null,'Still open: '), bits.flatMap((b, i) => i ? [', ', b] : [b])); };
   // Dec 27 (a11): a clock-in left open since Saturday said "Clocked in since 12:02 PM", and Clock out closed a 22-hour
   // shift without a word. The card asks when they stopped. It goes to the owner as a time fix (they set it on
   // Timesheets); the old clock-in closes at its own start (0 h, no pay) so today's clock-in can start.
@@ -1992,7 +1996,7 @@
               const t = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks!'+leftSay(p);
               // Dec 27 anchor 8 (a10): on the store tablet it locks right away, so nobody walking up finds "Hi, Kayla" and
               // an Undo. Clocked out by mistake? Tap in again and Clock in (Undo never works once it is locked).
-              if (!once && kioskOn()){ const lt = 'Clocked out at '+clockT(new Date().toISOString())+'. Locked.'+leftSay(p); A.lockNow(); window.scrollTo(0, 0); return toast(lt); }
+              if (!once && kioskOn()){ const ls = leftSay(p), lt = 'Clocked out at '+clockT(new Date().toISOString())+'. Locked.'+ls+(ls ? ' Tap your name to finish them.' : ''); A.lockNow(); window.scrollTo(0, 0); return toast(lt); }
               // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
               // locks (Done locks now). The locked "Who's working?" never shows it.
               if (undo && !once){ A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }

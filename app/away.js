@@ -169,7 +169,7 @@
     // How to actually do it on the register (round 5: "it says store credit but not how").
     // Wave 10 (zv338 #3): only the steps for the answer given, so a full refund doesn't read like store credit.
     const how = v => h('p',{class:'small regsteps'}, h('b',null,'On the register: '), 'once Check says yes, Orders → find the sale (name, date or receipt number) → Return → pick the item → '
-      + (v === 'full' ? 'refund it '+(RET_TO[q.paid] || 'the way they paid')+'.' : 'refund it to store credit or a gift card. No sale to find? Sell them a gift card for the amount, and write why in the note below.'));
+      + (v === 'full' ? 'refund it '+(RET_TO[q.paid] || 'the way they paid')+'.' : 'refund it to store credit or a gift card. No sale to find? Sell them a gift card for the amount, and write why in the note above.'));
     // Wave 9 (zv326 #1): the answers are saved with the decision, in short words the owner can read
     const ANS = {ban:{no:'not an item the rule excludes', yes:'an item the store\'s rule excludes'}, here:{yes:'bought here', unsure:'not sure it was bought here', else:'bought somewhere else'}, cond:{new:'like new', used:'looks used'},
       when:{in:'in the last '+days+' days', old:'longer ago or not sure'}, rec:{yes:'receipt or found', gift:'gift receipt', no:'no receipt'}, paid:{cash:'paid cash', card:'paid by card', gift:'paid by gift card or store credit'}};
@@ -185,9 +185,9 @@
       pin.replaceChildren(h('b',{class:'retline'}, '→ '+(noRef(how) ? line+'.' : how === 'ask' ? 'Ask the owner. The store rule doesn\'t decide this one.'
         : over ? 'Over your limit: send it to the owner.' : !st.lim ? line+'. The owner set no limit, so ask them first.' : (cashNow ? '' : 'You can do this. ')+line+(st.lim && !amt ? (/,/.test(line) ? ',' : '')+' if it\'s '+fmtLim('refund', st.lim)+' or less' : '')+'.')), ' ',
         how === 'full' && fit.except && !ban && !over ? 'First check the store rule above: some things get no refund. ' : '',
-        noRef(how) ? 'Say it kindly, as below.' : over ? overSay(amt, st.lim)+(logged ? (logged.sent ? '. Sent to the owner: wait for their answer below.' : '. Next: send it to the owner, just below.') : '. Next: tap Check and tell the owner, then send it.')
+        noRef(how) ? 'Say it kindly, as below.' : over ? overSay(amt, st.lim)+(logged ? (logged.sent ? '. Sent to the owner: wait for their answer above.' : '. Next: send it to the owner, just above.') : '. Next: tap Check and tell the owner, then send it.')
         : how === 'full' && !q.paid ? 'Next: tap How did they pay?' : amt ? (st.lim && how !== 'ask' ? 'Inside your '+fmtLim('refund', st.lim)+' limit. ' : '')+'Next: tap Check and tell the owner.'
-        : h('span',null,'Next: ', typeIt('type the total on the receipt below'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
+        : h('span',null,'Next: ', typeIt('type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
     st.pinSay = pinSay;
     const say = () => {
@@ -205,15 +205,15 @@
       // Not sure it was bought here and no receipt: the rule doesn't decide it ("Not sure? Ask the owner.")
       st.v = q.here === 'unsure' && q.rec === 'no' ? 'ask' : full ? 'full' : 'credit'; pinSay();
       if (st.v === 'ask') return out.replaceChildren(h('div',{class:'msg warn'}, h('b',null,'Ask the owner first. '),
-        'Nobody can tell if it was bought here, and the store rule doesn\'t decide that. Don\'t give money or store credit yet. Say kindly: "Let me check with the owner. Can I take your number?" Then type the amount below and tap Check and tell the owner.'));
+        'Nobody can tell if it was bought here, and the store rule doesn\'t decide that. Don\'t give money or store credit yet. Say kindly: "Let me check with the owner. Can I take your number?" Then type the amount above and tap Check and tell the owner.'));
       // Round 33 (zv165, council r71): "Store credit." read as a go-ahead before the amount was checked ($28 over a $25
       // limit). The answer names the limit first, and over it goes to the owner.
       const upto = st.lim ? ' if it\'s '+fmtLim('refund', st.lim)+' or less' : '', cash = full && q.paid === 'cash' && !st.lim ? cashSay() : ''; // with a limit, the line above says it
       // Wave 10 (zv332 #3): one limit line, not "yours to decide" next to "don't give it yet"
       // Anchor 4 (a11): three rules at once was too much with a customer waiting. The line above leads; these fold.
-      out.replaceChildren(h('details',{class:'retwhy'}, h('summary',null,'Why? The full rule and the register steps'), st.lim ? h('p',{class:'small refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Type the amount below: it goes to the owner first. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
+      out.replaceChildren(h('details',{class:'retwhy'}, h('summary',null,'Why? The full rule and the register steps'), st.lim ? h('p',{class:'small refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Type the amount above: it goes to the owner first. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
         h('div',{class:'msg'}, h('b',null, full ? 'Full refund, '+({cash:'in cash', card:'back to their card', gift:'back to the gift card or store credit'}[q.paid] || 'the way they paid')+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another book. ' : 'Store credit'+upto+'. '),
-        full ? (fit.except && !ban ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount below against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
+        full ? (fit.except && !ban ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount above against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'),
         cash ? h('p',{class:'msg warn cashfetch'}, h('b',null, cash)) : '', how(st.v),
         full ? '' : h('p',{class:'small'}, 'They don\'t want store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', h('a',{href:'#/needowner'},'I need the owner'), '.')));
@@ -227,8 +227,10 @@
       ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
         opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now();
           e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say();
-          if (!was && !pin.hidden) setTimeout(() => { out.scrollIntoView({block:'nearest', behavior:'smooth'}); out.focus({preventScroll:true}); }, 30); }}, lab)))),
-      pin, out);
+          if (!was && !pin.hidden) setTimeout(() => { pin.scrollIntoView({block:'nearest', behavior:'smooth'}); out.focus({preventScroll:true}); }, 30); }}, lab)))));
+    // Dec 27 anchor 9 (a08, 2 rounds): the answer grew above the amount box, so a typed amount or note landed on the
+    // wrong thing. The questions stay above; the answer line and its details go under the Check button (st.res).
+    st.res = [pin, out];
     say();
     return card;
   }
@@ -261,7 +263,7 @@
       const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '', cin = countedIn(entry);
         // Wave 6 (zv300 #6): once a cash refund is in a finished drawer count, Undo would make that count wrong
         const undo = cin ? h('span',{class:'small muted refundcounted'}, 'In the drawer count of '+hm(cin.closeAt)+', so it can\'t be undone here. A manager can correct the count on Drawer counts.') : h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
-        if (key === 'refund' && noRef(entry.how)) return out.replaceChildren(h('div',{class:'msg err'}, h('b',null, entry.how === 'rule' ? 'No refund: the store\'s rule says this can\'t be returned. ' : 'No refund: it wasn\'t bought here. '), 'See the answer above for what to say. ', undo));
+        if (key === 'refund' && noRef(entry.how)) return out.replaceChildren(h('div',{class:'msg err'}, h('b',null, entry.how === 'rule' ? 'No refund: the store\'s rule says this can\'t be returned. ' : 'No refund: it wasn\'t bought here. '), 'See the answer below for what to say. ', undo));
         if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? (!A.drawerOn() ? 'Yes, refund it in cash, on the register. ' : !cin && cashSay() ? 'Yes, refund it in cash. '+cashSay()+' ' : cin || !(A.afterCountOut && A.afterCountOut()) ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it in cash. The drawer is already counted out today, so this refund is not in that count: tell the manager. ') : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           // council r92: a "yes" to a discount says how to put it on the register, with the number she typed
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
@@ -305,7 +307,7 @@
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), out, h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'));
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = key === 'refund' ? ownRet() : rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
-      if (key === 'refund') box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]);
+      if (key === 'refund'){ box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]); if (rh.res) out.after(...rh.res); }
       // Round 35 (zv172, council r76): from Ring up a sale there was no way back but the browser's Back.
       if (key === 'refund'){ let fs = 0; try { fs = +sessionStorage.getItem('ss-from-sale') || 0; } catch(e){}
         if (fs) box.insertBefore(h('p',null, h('a',{class:'btn ghost sm backsale',href:'#/ringup',onclick:() => { try { sessionStorage.removeItem('ss-from-sale'); } catch(e){} }},'← Back to the sale')), box.children[1]); }

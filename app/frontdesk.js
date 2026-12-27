@@ -79,6 +79,8 @@
   }
 
   // ---------- check in a delivery ----------
+  let fromDraft = ''; // "Who is it from?" typed before Start (anchor 9)
+  const titleShown = new Set(); // lines drawn asking for a title keep that layout once it is typed (anchor 9)
   function checkin(v){
     const id = A.param();
     if (!id){
@@ -110,12 +112,14 @@
       // A box nobody expected (zero-experience test, Dec 10: this was a dead end). Anyone can start it: name who it's
       // from, scan what's inside, and a manager matches it to an order later. Nothing is priced or sent to Shopify here.
       // A visible label, not placeholder-only (round 9: 4 of 6 typed the sender twice; council check: WCAG 3.3.2, NN/g).
-      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off'});
-      const surprise = () => { const id = uid(), ven = from.value.trim() || 'Box with no order yet';
+      // Dec 27 anchor 9 (a12): the sender typed, then Start, came out "not written yet". What is typed is kept here, so a
+      // redraw of this screen puts it back, and Start reads it even if the box was redrawn under the tap.
+      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off',value:fromDraft,oninput:e => { fromDraft = e.target.value; }});
+      const surprise = () => { const id = uid(), ven = (from.value || fromDraft).trim() || 'Box with no order yet'; fromDraft = '';
         (S().receiving = S().receiving || []).unshift({id, site:S().site, ven, ref:'', eta:'', at:isoDay(new Date()), status:'arrived', surprise:true,
           lines:[], charges:[], by:A.me()});
         A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
-      v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length)}, h('summary',null, h('b',null,'A box nobody expected?')),
+      v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length) || !!fromDraft.trim()}, h('summary',null, h('b',null,'A box nobody expected?')),
         h('p',{class:'small'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
         h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), h('div',{class:'row'}, big('Start checking it in', surprise))));
       if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
@@ -161,9 +165,14 @@
       box.replaceChildren(...x.lines.map(l => { const short = (l.qty||0) - (l.got||0), nm = l.t || l.code || 'this item';
       // No title found (lookup down or an odd barcode): ask for the title on the cover, so the line means something to a
       // person and the + damaged next to it is clearly for that book (rounds 2 to 8: "only barcodes, which one is it?").
-      const named = l.t ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
-        h('label',{class:'f small'}, 'Title on the cover', h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ tap(l, ln => { ln.t = t; }); } }})));
-      return h('div',{class:'item'}, named, l.t && l.code ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
+      // Dec 27 anchor 9 (a12): once the title was typed the box went away and the buttons moved up, so + damaged hit the
+      // line above. A line that asked for its title keeps the same shape: the title shows as text where the box was.
+      const lk = x.id+'|'+(l.id || norm(l.code));
+      if (!l.t) titleShown.add(lk);
+      const named = l.t && !titleShown.has(lk) ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
+        h('label',{class:'f small'}, 'Title on the cover', l.t ? h('span',{class:'cititle',style:'display:flex;align-items:center;min-height:48px;padding:0 .85rem;border:1px solid transparent;font-weight:600'}, l.t)
+          : h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ tap(l, ln => { ln.t = t; }); } }})));
+      return h('div',{class:'item'}, named, l.t && l.code && !titleShown.has(lk) ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         locked ? null : h('div',{class:'cibtns',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.4rem'},
           h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; }); }},'+1'),

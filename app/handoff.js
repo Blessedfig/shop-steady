@@ -194,6 +194,9 @@
       if (!dk) return;
       const d = {};
       f.querySelectorAll('textarea').forEach(t => t.value.trim() && (d[t.name] = t.value));
+      // Dec 27 anchor 9 (a08): "Owner only" is kept too, so a redraw never turns a private note into one for everyone
+      const to = f.querySelector('input[name=to]:checked');
+      if (to && to.value === 'owner') d._to = 'owner';
       try {
         if (Object.keys(d).length) localStorage.setItem(dk, JSON.stringify(Object.assign(d, { _at: Date.now() })));
         else localStorage.removeItem(dk);
@@ -221,13 +224,13 @@
           h(
             'label',
             { class: 'checkrow' },
-            h('input', { type: 'radio', name: 'to', value: 'shift', checked: true }),
+            h('input', { type: 'radio', name: 'to', value: 'shift', checked: draft._to !== 'owner', onchange: keep }),
             h('span', null, 'Next shift (everyone who opens Today)'),
           ),
           h(
             'label',
             { class: 'checkrow' },
-            h('input', { type: 'radio', name: 'to', value: 'owner' }),
+            h('input', { type: 'radio', name: 'to', value: 'owner', checked: draft._to === 'owner', onchange: keep }),
             h('span', null, 'Owner only (the owner and you)'),
           ),
         )

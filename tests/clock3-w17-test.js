@@ -132,7 +132,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .myclock button', { hasText: /^Clock out$/ }).click(); await page.waitForTimeout(700);
   const so = page.locator('main .myclock .stillopen');
   const sot = await so.count() ? await so.innerText() : '';
-  ok(/Still open: refund for the customer waiting on the owner · Closing checklist \d+\/\d+/.test(sot) && await so.locator('a[href="#/away/refund"]').count() === 1 && await so.locator('a[href="#/checklists"]').count() === 1, 'after Clock out: one "Still open" line with both links (' + sot + ')');
+  ok(/Still open: refund for the customer waiting on the owner, closing checklist \d+\/\d+/.test(sot) && await so.locator('a[href="#/away/refund"]').count() === 1 && await so.locator('a[href="#/checklists"]').count() === 1, 'after Clock out: one "Still open" line with both links (' + sot + ')');
   ok(/Still open: refund for the customer waiting on the owner/.test(await toasts()), 'the thank-you message says it too');
   ok(await page.evaluate(() => !SSShifts.clockedIn('Alex (sample)')), 'the clock-out went through (it never blocks)');
   await shot('clock3-stillopen');

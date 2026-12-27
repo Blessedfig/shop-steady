@@ -256,7 +256,8 @@
       saveVer(); A.save(true);
       if (stuck) throw new Error('busy');
       if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
-      status('Saved'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
+      // Dec 27 anchor 9 (a03): not the bare word "Saved", which sat in the header above every Save button
+      status('✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
       if (A.photoQueue) A.photoQueue.pump();
     } catch(e){
       if (/\bnot-member\b/.test(e.message || '') && await removedNow()) return;

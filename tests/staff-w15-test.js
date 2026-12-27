@@ -54,10 +54,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('staff', '#/away/refund');
   await answer(fullCash);
   let p = await pin();
-  ok(/^→ (You can do this\. )?Full refund in cash if it's \$25\.00 or less\. Next: type the total on the receipt below and tap Check\.( Get .+ to hand over the cash\.| Count the drawer in first.*)?$/.test(p) && /You can do this/.test(p) !== /hand over the cash/.test(p), 'one line, one next step: ' + p);
+  ok(/^→ (You can do this\. )?Full refund in cash if it's \$25\.00 or less\. Next: type the total on the receipt above and tap Check\.( Get .+ to hand over the cash\.| Count the drawer in first.*)?$/.test(p) && /You can do this/.test(p) !== /hand over the cash/.test(p), 'one line, one next step: ' + p);
   const why = page.locator('main details.retwhy');
   ok(await why.count() === 1 && !(await why.evaluate(d => d.open)) && /Why\?/.test(await why.locator('summary').innerText()), 'the other rules fold under "Why?"');
-  ok(!/Then check the amount below against your limit/.test(await main()) && !/Over \$25\.00\? Type the amount below/.test(await main()), 'the folded rules are not on the screen until Why? is opened');
+  ok(!/Then check the amount above against your limit/.test(await main()) && !/Over \$25\.00\? Type the amount above/.test(await main()), 'the folded rules are not on the screen until Why? is opened');
   await page.locator('main .retpin .amtnow').click(); await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Amount in dollars'), 'the next step puts the cursor in the amount box');
   await amt().fill('20'); await page.waitForTimeout(150);
@@ -72,7 +72,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
   ok(await amt().inputValue() === '25.32', 'after Check the amount stays in the box (' + (await amt().inputValue()) + ')');
   p = await pin();
-  ok(/32¢ over your \$25\.00 limit\. Next: send it to the owner, just below\./.test(p), 'and the line still says over the limit, next: send it: ' + p);
+  ok(/32¢ over your \$25\.00 limit\. Next: send it to the owner, just above\./.test(p), 'and the line still says over the limit, next: send it: ' + p);
   ok(/^\$25\.32 with tax is 32¢ over your \$25\.00 limit: not given\./.test(await page.locator('main .awayres').innerText()), 'the Check result says 32¢ over too');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(500);
   ok(await amt().inputValue() === '25.32' && /32¢ over/.test(await pin()), 'after a redraw: still $25.32 and still over the limit');
@@ -91,7 +91,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(e && e.sent && e.phone === '715-555-0199' && e.askId, 'the saved decision (not the old copy) has the send, the phone and the owner question');
   const ask = await page.evaluate(id => (SSApp.knowAsksAbout(a => a.id === id)[0] || {}).q || '', e && e.askId);
   ok(/^TODAY: A customer wants a refund or return: \$25\.32 asked, over the \$25\.00 limit\. Not given yet\./.test(ask) && /Customer: 715-555-0199/.test(ask), 'the owner gets it as needed today, with the phone');
-  ok(/Next: Sent to the owner|Sent to the owner: wait for their answer below/.test(await pin()), 'the line above says it was sent: ' + (await pin()));
+  ok(/Next: Sent to the owner|Sent to the owner: wait for their answer above/.test(await pin()), 'the line above says it was sent: ' + (await pin()));
   await shot('staff-w15-sent');
   await go('staff', '#/away');
   let row = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
