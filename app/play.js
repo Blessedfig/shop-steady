@@ -50,66 +50,140 @@
   const STEPS = [
     // 1. Out front
     {set:'shop-E', who:'walt', mood:'happy', say:'Well, look at that. A storefront with your name on it. Or it will be.'},
-    {set:'shop-E', who:'walt', mood:'proud', say:'I\'m Walt. I\'ve run a shop on Main Street longer than I\'ve had this mustache. Let\'s get yours open. It takes about ten minutes, and you can stop any time.'},
-    {set:'shop-E', who:'walt', mood:'thinking', id:'name',
+    {set:'shop-E', who:'walt', mood:'proud', id:'route', say:'I\'m Walt. I\'ve run a shop on Main Street longer than I\'ve had this mustache. So tell me: is your store already open, or are we opening a new one together?',
+      ask:{kind:'choice', opts:() => [['run','My store is already open'],['new','I\'m opening a new store']], cur:() => P().route, save:v => { P().route = v; return true; }}},
+    // ---------- Playthrough 1: opening a real store (Christian, Dec 26 2026). Each chapter hands over the real screen
+    // that does the work, so it ends with a plan, the paperwork in order and one launch list. Never files or pays. ----------
+    // 1. Pick a field
+    {set:'shop-E', who:'walt', mood:'thinking', route:'new', id:'into', say:'Good. Most of the shops that make it here started with something the owner already loved. What are you into? Books, plants, toys, tools, yarn... say it plain.',
+      ask:{kind:'text', ph:'Comics and board games', max:80, val:() => P().into || '', save:v => { if (v) P().into = v; return true; }}},
+    {set:'shop-E', who:'walt', mood:'happy', route:'new', id:'ntype', say:() => (P().into ? 'Love it. ' : '') + 'Which of these is closest? It picks the words the app uses and the tools that start switched on.',
+      ask:{kind:'choice', opts:() => Object.entries(A.D.BUSINESS_TYPES).map(([id, t]) => [id, t.name]), cur:() => site().type,
+        save:v => { const st = SETUP(); if (v !== st.type && S().mods[site().id]) delete S().mods[site().id]; st.type = v; A.fillSwitchers(); return true; }}},
+    {set:'shop-E', who:'walt', mood:'proud', route:'new', id:'takes', when:() => hasView('whatittakes'), say:'Before you fall in love, see what a week of running one really looks like: hours, money, the hard parts.',
+      ask:{kind:'go', view:'whatittakes', label:'What it takes'}},
+
+    // 2. Field research
+    {set:'shop-C', who:'june', mood:'happy', route:'new', say:'Hi! June. Before anyone spends a dollar, we check that people here will actually buy it. Four quick checks. Tell me what you know; "not yet" is a fine answer.'},
+    {set:'shop-C', who:'june', mood:'thinking', route:'new', id:'r-rivals', say:'One: who else sells this within a 30-minute drive? Count the shops, plus the big stores that carry it.',
+      ask:{kind:'choice', opts:() => [['0','Nobody nearby'],['1-2','One or two'],['3+','Three or more'],['?','Not checked yet']], cur:() => R().rivals, save:v => { R().rivals = v; return true; }}},
+    {set:'shop-C', who:'june', mood:'thinking', route:'new', id:'r-town', say:'Two: how many people live within that drive? The free census map tells you in a minute.',
+      ask:{kind:'choice', opts:() => [['<10k','Under 10,000'],['10-50k','10,000 to 50,000'],['50k+','Over 50,000'],['?','Not checked yet']], cur:() => R().town, save:v => { R().town = v; return true; },
+        link:['Open the census map', 'https://data.census.gov/profile']}},
+    {set:'shop-C', who:'june', mood:'happy', route:'new', id:'r-talks', say:'Three: talk to five people who\'d be your customers. Ask what they buy now, where, and what\'s annoying about it. How many have you talked to?',
+      ask:{kind:'choice', opts:() => [['0','None yet'],['1-4','A few'],['5+','Five or more']], cur:() => R().talks, save:v => { R().talks = v; return true; }}},
+    {set:'shop-C', who:'june', mood:'celebrating', route:'new', id:'r-test', say:'Four, the big one: has anyone paid you for it yet? A market table, an online listing, a preorder. Money beats "I\'d totally buy that" every time.',
+      ask:{kind:'choice', opts:() => [['yes','Yes, people have paid'],['no','Not yet']], cur:() => R().test, save:v => { R().test = v; return true; }}},
+    {set:'shop-C', who:'june', mood:() => researchScore() >= 3 ? 'celebrating' : 'thinking', route:'new', say:() => researchSay()},
+
+    // 3. Where it goes
+    {set:'margot-A', who:'margot', pose:'ask', route:'new', say:'Margot Vance. Now the building. Rent or buy, how big, which rooms sell and which hold stock. A lender will ask, and so will the city.'},
+    {set:'margot-A', who:'margot', pose:'ask', route:'new', id:'nplace', say:() => fact('business.city') ? 'You\'re looking in ' + fact('business.city') + (fact('business.state') ? ', ' + fact('business.state') : '') + '. Still right?' : 'Which town are you looking at? Town and state, like "Antigo, WI".',
+      ask:{kind:'text', ph:'Town, ST', max:60, val:() => fact('business.city') ? fact('business.city') + (fact('business.state') ? ', ' + fact('business.state') : '') : '',
+        save:async v => { if (!v) return true; const m = /^\s*(.+?)\s*,\s*([A-Za-z]{2})\s*$/.exec(v); if (!m) { toast('Type it like "Antigo, WI".'); return false; }
+          return (await setFact('business.city', m[1])) && (await setFact('business.state', m[2].toUpperCase())); }}},
+    {set:'margot-A', who:'margot', pose:'thanks', route:'new', id:'building', when:() => hasView('building') || hasView('space'), say:'When you have a place in mind, put it in here once: rent, size, rooms. The plan and the paperwork both read from it.',
+      ask:{kind:'go', view:() => hasView('building') ? 'building' : 'space', label:'Your building'}},
+
+    // 4. What to sell first
+    {set:'shop-D', who:'sam', mood:'happy', route:'new', id:'firststock', when:() => hasView('firststock'), say:'Hey, I\'m Sam! The back room is where the first order lands. Compare a few lines, test one, and order wide but shallow. Keep about a third of the money back for what sells.',
+      ask:{kind:'go', view:'firststock', label:'Choosing what to sell'}},
+
+    // 5. Money
+    {set:'den-A', who:'augustus', mood:'happy', route:'new', say:'Augustus Harlan. Sit. Every shop I ever opened died or lived on one number: how long the cash lasts if sales come in slow.'},
+    {set:'den-A', who:'augustus', mood:'thinking', route:'new', id:'loanready', when:() => hasView('loanready'), say:'Add up what it costs to open, where the money comes from, and what a loan would really cost you a month. This works it out with you.',
+      ask:{kind:'go', view:'loanready', label:'Get loan-ready'}},
+    {set:'den-A', who:'augustus', mood:'thinking', route:'new', id:'nmargin', say:'And the margin you need on what you sell. Under it, the app gives you a nudge.',
+      ask:{kind:'choice', opts:() => [['0.4','40%'],['0.5','50% (most shops)'],['0.6','60%']], cur:() => { const m = fact('money.margin_target'); return m != null ? String(m) : null; },
+        save:async v => setFact('money.margin_target', +v)}},
+    {set:'den-A', who:'augustus', mood:'proud', route:'new', id:'nknowme', when:() => !!(A.knowMe && A.knowMe.status() !== 'done' && A.knowMe.status() !== 'skipped'),
+      say:'One more thing nobody tells you. Knowing how you work matters as much as knowing the shop. Twenty quick statements, about three minutes. It stays with you on this device.',
+      ask:{kind:'knowme'}},
+    {set:'den-A', who:'augustus', mood:'happy', route:'new', when:() => !!(A.knowMe && A.knowMe.status() === 'done' && A.knowMe.result()), ask:{kind:'knowmeResult'},
+      say:'Here\'s what I see. It\'s not a verdict, just a mirror.'},
+
+    // 6. The plan
+    {set:'margot-A', who:'margot', pose:'ask', route:'new', id:'bizplan', when:() => hasView('bizplan'), say:'Now the business plan. It already has what you told us, and it teaches each part as you fill the rest. Pick who it\'s for: a loan, an investor, or you.',
+      ask:{kind:'go', view:'bizplan', label:'Business plan'}},
+
+    // 7. Paperwork
+    {set:'roscoe-A', who:'roscoe', mood:'happy', route:'new', say:'Roscoe Pell. Here\'s where people get burned: the wrong license, a missed tax account, a sign permit nobody mentioned. Not you.'},
+    {set:'roscoe-A', who:'roscoe', mood:'thinking', route:'new', id:'govpath', when:() => hasView('govpath'), say:'Every form from the feds down to the city, in order, with the fee and the official page. You press Submit and you pay. I never do it for you. That\'s the rule, and it\'s a good one.',
+      ask:{kind:'go', view:'govpath', label:'Start or register a business'}},
+    {set:'roscoe-A', who:'roscoe', mood:'thinking', route:'new', id:'npapers', when:() => !hasView('govpath'), say:'The full paperwork guide is coming in the next update. For now I\'ll put it on your launch list so nothing slips.',
+      ask:{kind:'choice', opts:() => [['ok','Put it on my list']], save:() => true}},
+
+    // 8. Launch day
+    {set:'shop-E', who:'walt', mood:'celebrating', route:'new', id:'launch', say:'Look at you. Here\'s your launch packet. What\'s done is done, and what\'s left is in order. When it\'s all ticked, you pay the fees, press Submit, and open the door.', ask:{kind:'launch'}},
+    // ---------- Setting up the app for a store that's already open ----------
+    {set:'shop-E', who:'walt', mood:'happy', route:'run', say:'Then let\'s set the app up around it. About ten minutes, and you can stop any time.'},
+
+    {set:'shop-E', route:'run', who:'walt', mood:'thinking', id:'name',
       say:() => SETUP().name && !sampleName(SETUP().name) ? 'I see the sign says "' + SETUP().name + '". Keep it?' : 'First things first. What\'s the shop called?',
       ask:{kind:'text', ph:'Main Street Books', max:60, val:() => sampleName(site().name) ? '' : site().name,
         save:v => { if (!v) return false; SETUP().name = v; A.fillSwitchers(); return true; }}},
-    {set:'shop-E', who:'walt', mood:'happy', id:'type', say:'And what kind of business is it? This picks the words the app uses and which tools start switched on.',
+    {set:'shop-E', route:'run', who:'walt', mood:'happy', id:'type', say:'And what kind of business is it? This picks the words the app uses and which tools start switched on.',
       ask:{kind:'choice', opts:() => Object.entries(A.D.BUSINESS_TYPES).map(([id, t]) => [id, t.name]), cur:() => site().type,
         save:v => { const st = SETUP(); if (v !== st.type && S().mods[site().id]) delete S().mods[site().id]; st.type = v; A.fillSwitchers(); return true; }}},
 
     // 2. At the counter: the register
-    {set:'shop-C', who:'june', mood:'happy', say:'Hi! June. I do the techy stuff so you don\'t have to.'},
-    {set:'shop-C', who:'june', mood:'thinking', id:'pos', say:() => SETUP().pos === 'shopify' ? 'You told me Shopify rings up your sales. Still right?' : 'What rings up your sales? If it\'s Shopify, I can pull your products, sales and stock in by myself, so you don\'t type any of it.',
+    {set:'shop-C', route:'run', who:'june', mood:'happy', say:'Hi! June. I do the techy stuff so you don\'t have to.'},
+    {set:'shop-C', route:'run', who:'june', mood:'thinking', id:'pos', say:() => SETUP().pos === 'shopify' ? 'You told me Shopify rings up your sales. Still right?' : 'What rings up your sales? If it\'s Shopify, I can pull your products, sales and stock in by myself, so you don\'t type any of it.',
       ask:{kind:'choice', opts:() => [['shopify','Shopify'],['shopify-later','Shopify, but connect later'],['none','Something else, or nothing yet']], cur:() => SETUP().pos,
         save:v => { SETUP().pos = v; return true; }}},
-    {set:'shop-C', who:'june', mood:'celebrating', when:() => SETUP().pos === 'shopify', say:'Perfect. When we\'re done here I\'ll hand you the 2-minute connect. After that, sales and stock just show up.'},
-    {set:'shop-C', who:'june', mood:'happy', when:() => SETUP().pos === 'none', say:'No problem. The schedule, time clock, checklists and training all work without a register.'},
+    {set:'shop-C', route:'run', who:'june', mood:'celebrating', when:() => SETUP().pos === 'shopify', say:'Perfect. When we\'re done here I\'ll hand you the 2-minute connect. After that, sales and stock just show up.'},
+    {set:'shop-C', route:'run', who:'june', mood:'happy', when:() => SETUP().pos === 'none', say:'No problem. The schedule, time clock, checklists and training all work without a register.'},
 
     // 3. You
-    {set:'shop-C', who:'walt', mood:'happy', id:'you', when:() => !ownerOnTeam(), say:'Now, who\'s the boss? Your first name, and a PIN for the store tablet. Four to six digits. You\'ll clock in with it.',
+    {set:'shop-C', route:'run', who:'walt', mood:'happy', id:'you', when:() => !ownerOnTeam(), say:'Now, who\'s the boss? Your first name, and a PIN for the store tablet. Four to six digits. You\'ll clock in with it.',
       ask:{kind:'pin', ph:'Your first name', save:async (n, pin) => { const r = await A.teamAdd({n, tier:'owner', pin, email:A.myEmail || ''}); if (r !== 'ok'){ toast(r); return false; } return true; }}},
-    {set:'shop-C', who:'walt', mood:'proud', when:() => ownerOnTeam(), say:() => 'And you\'re already on the team, ' + first((A.teamNow().filter(p => p.tier === 'owner' && real(p) && p.n !== 'Owner').pop() || {}).n) + '. Your PIN works on the store tablet.'},
+    {set:'shop-C', route:'run', who:'walt', mood:'proud', when:() => ownerOnTeam(), say:() => 'And you\'re already on the team, ' + first((A.teamNow().filter(p => p.tier === 'owner' && real(p) && p.n !== 'Owner').pop() || {}).n) + '. Your PIN works on the store tablet.'},
 
     // 4. Margot's office: where and when
-    {set:'margot-A', who:'margot', pose:'ask', say:'Margot Vance. I keep things on paper so they don\'t live only in your head. Two quick ones, and then you never type them again.'},
-    {set:'margot-A', who:'margot', pose:'ask', id:'place', say:() => fact('business.city') ? 'You\'re in ' + fact('business.city') + (fact('business.state') ? ', ' + fact('business.state') : '') + '. Still right?' : 'Where is the shop? Town and state is plenty, like "Antigo, WI".',
+    {set:'margot-A', route:'run', who:'margot', pose:'ask', say:'Margot Vance. I keep things on paper so they don\'t live only in your head. Two quick ones, and then you never type them again.'},
+    {set:'margot-A', route:'run', who:'margot', pose:'ask', id:'place', say:() => fact('business.city') ? 'You\'re in ' + fact('business.city') + (fact('business.state') ? ', ' + fact('business.state') : '') + '. Still right?' : 'Where is the shop? Town and state is plenty, like "Antigo, WI".',
       ask:{kind:'text', ph:'Town, ST', max:60, val:() => fact('business.city') ? fact('business.city') + (fact('business.state') ? ', ' + fact('business.state') : '') : '',
         save:async v => { const m = /^\s*(.+?)\s*,\s*([A-Za-z]{2})\s*$/.exec(v || ''); if (!m) { toast('Type it like "Antigo, WI".'); return false; }
           return (await setFact('business.city', m[1])) && (await setFact('business.state', m[2].toUpperCase())); }}},
-    {set:'margot-A', who:'margot', pose:'ask', id:'hours', say:() => fact('hours.week') ? 'I have your hours as ' + A.facts.hoursText(fact('hours.week')) + '. Keep them?' : 'When are you open? Pick one, or tell me in your own words, like "Tuesday to Saturday 10 to 6".',
+    {set:'margot-A', route:'run', who:'margot', pose:'ask', id:'hours', say:() => fact('hours.week') ? 'I have your hours as ' + A.facts.hoursText(fact('hours.week')) + '. Keep them?' : 'When are you open? Pick one, or tell me in your own words, like "Tuesday to Saturday 10 to 6".',
       ask:{kind:'hours', save:async w => setFact('hours.week', w)}},
-    {set:'margot-A', who:'margot', pose:'thanks', say:'Your checklists, the staff handbook and the time clock all use those now. That\'s the point of writing it down once.'},
+    {set:'margot-A', route:'run', who:'margot', pose:'thanks', say:'Your checklists, the staff handbook and the time clock all use those now. That\'s the point of writing it down once.'},
 
     // 5. The reading nook: your first helper
-    {set:'shop-B', who:'sam', mood:'happy', id:'helper', say:() => helpers().length ? 'Hey! I see ' + helpers().map(p => first(p.n)).join(' and ') + ' on the team already. Anyone else helping out?' : 'Hi, I\'m Sam! I\'m the new guy. Is there someone who helps you at the shop? I can save them a spot.',
+    {set:'shop-B', route:'run', who:'sam', mood:'happy', id:'helper', say:() => helpers().length ? 'Hey! I see ' + helpers().map(p => first(p.n)).join(' and ') + ' on the team already. Anyone else helping out?' : 'Hi, I\'m Sam! I\'m the new guy. Is there someone who helps you at the shop? I can save them a spot.',
       ask:{kind:'helper', save:async (n, tier, pin) => { const r = await A.teamAdd({n, tier, pin, email:''}); if (r !== 'ok'){ toast(r); return false; } return true; }}},
 
     // 6. The back room: the opening list
-    {set:'shop-D', who:'sam', mood:'thinking', id:'open', when:() => !!openList().length,
+    {set:'shop-D', route:'run', who:'sam', mood:'thinking', id:'open', when:() => !!openList().length,
       say:() => 'This is the opening list I follow every morning: ' + openList().slice(0, 4).join(', ') + (openList().length > 4 ? ', and ' + (openList().length - 4) + ' more.' : '.') + ' Does that sound like your shop?',
       ask:{kind:'choice', opts:() => [['keep','Sounds right'],['later','I\'ll change it later']], save:v => { if (v === 'later') P().did.fixOpen = true; return true; }}},
 
     // 7. The den: money, and getting to know yourself
-    {set:'den-A', who:'augustus', mood:'happy', say:'Ah. Sit, sit. Augustus Harlan. I\'ve opened more shops than I\'ve had hot dinners, and I\'ve had a lot of hot dinners.'},
-    {set:'den-A', who:'augustus', mood:'thinking', id:'margin', say:'One number before you order a single book for a customer: what margin do you need? Under that, the app gives you a nudge.',
+    {set:'den-A', route:'run', who:'augustus', mood:'happy', say:'Ah. Sit, sit. Augustus Harlan. I\'ve opened more shops than I\'ve had hot dinners, and I\'ve had a lot of hot dinners.'},
+    {set:'den-A', route:'run', who:'augustus', mood:'thinking', id:'margin', say:'One number before you order a single book for a customer: what margin do you need? Under that, the app gives you a nudge.',
       ask:{kind:'choice', opts:() => [['0.4','40%'],['0.5','50% (most shops)'],['0.6','60%']], cur:() => { const m = fact('money.margin_target'); return m != null ? String(m) : null; },
         save:async v => setFact('money.margin_target', +v)}},
-    {set:'den-A', who:'augustus', mood:'proud', id:'knowme', when:() => !!(A.knowMe && A.knowMe.status() !== 'done' && A.knowMe.status() !== 'skipped'),
+    {set:'den-A', route:'run', who:'augustus', mood:'proud', id:'knowme', when:() => !!(A.knowMe && A.knowMe.status() !== 'done' && A.knowMe.status() !== 'skipped'),
       say:'Now, the thing nobody tells you. Knowing how you work matters as much as knowing your shop. Twenty quick statements, about three minutes. What you answer stays with you on this device. Nobody else sees it, not even your staff.',
       ask:{kind:'knowme'}},
-    {set:'den-A', who:'augustus', mood:'happy', when:() => !!(A.knowMe && A.knowMe.status() === 'done' && A.knowMe.result()), ask:{kind:'knowmeResult'},
+    {set:'den-A', route:'run', who:'augustus', mood:'happy', when:() => !!(A.knowMe && A.knowMe.status() === 'done' && A.knowMe.result()), ask:{kind:'knowmeResult'},
       say:'Here\'s what I see. It\'s not a verdict, just a mirror.'},
 
     // 8. Roscoe: the papers, once
-    {set:'roscoe-A', who:'roscoe', mood:'happy', say:'Roscoe Pell. I know where the lines are, and I know why you stay on the right side of them.'},
-    {set:'roscoe-A', who:'roscoe', mood:'thinking', id:'papers', say:'Got your business papers handy? Your registration, tax number, seller\'s permit. Snap them once and the app fills in the forms vendors ask for. No rush. I\'ll put it on your list.',
+    {set:'roscoe-A', route:'run', who:'roscoe', mood:'happy', say:'Roscoe Pell. I know where the lines are, and I know why you stay on the right side of them.'},
+    {set:'roscoe-A', route:'run', who:'roscoe', mood:'thinking', id:'papers', say:'Got your business papers handy? Your registration, tax number, seller\'s permit. Snap them once and the app fills in the forms vendors ask for. No rush. I\'ll put it on your list.',
       ask:{kind:'choice', opts:() => [['now','Put it on my list'],['skip','I\'ll find them later']], save:v => { P().did.papers = v === 'now'; return true; }}},
 
     // 9. Out front, lights on
-    {set:'shop-E', who:'walt', mood:'celebrating', id:'done', say:() => 'That\'s it. ' + (site().name || 'Your shop') + ' is open for business. Everything you told us is already in the app. Here\'s what\'s left, in order:', ask:{kind:'finish'}}
+    {set:'shop-E', route:'run', who:'walt', mood:'celebrating', id:'done', say:() => 'That\'s it. ' + (site().name || 'Your shop') + ' is open for business. Everything you told us is already in the app. Here\'s what\'s left, in order:', ask:{kind:'finish'}}
   ];
+  const hasView = v => !!(A.VIEWS && A.VIEWS[v] && (!A.viewOn || A.viewOn(v)));
+  const R = () => { P().research = P().research || {}; return P().research; };
+  const researchScore = () => { const r = R(); return (r.rivals === '0' || r.rivals === '1-2' ? 1 : 0) + (r.town && r.town !== '?' ? 1 : 0) + (r.talks === '5+' ? 1 : 0) + (r.test === 'yes' ? 1 : 0); };
+  function researchSay(){ const r = R(), n = researchScore();
+    if (n >= 3) return 'That\'s a real signal. ' + (r.test === 'yes' ? 'People already paid you, which beats any survey. ' : '') + 'I\'ll put the open checks on your launch list.';
+    const todo = [r.rivals === '?' || !r.rivals ? 'count the shops nearby' : null, !r.town || r.town === '?' ? 'look up the town size' : null, r.talks !== '5+' ? 'talk to five customers' : null, r.test !== 'yes' ? 'get one paid test sale' : null].filter(Boolean);
+    return 'Not proven yet, and that\'s normal at this stage. Before you sign a lease: ' + todo.join(', ') + '. It\'s all on your launch list.'; }
   const openList = () => { try { return (A.facts && A.facts.checklist && A.facts.checklist('open')) || []; } catch(e){ return []; } };
 
   // ---------- voices ----------
@@ -134,7 +208,7 @@
     const pose = step.pose && STAND[who] && STAND[who][step.pose];
     const el = h('div',{class:'plspr' + (pose ? ' stand' : ' face'), 'data-who':who});
     if (pose) el.append(h('img',{src:pose, alt:'', decoding:'async'}));
-    else el.append(h('img',{src:'art/emotes/' + who + '-' + (step.mood || 'happy') + '.webp', alt:'', decoding:'async'}));
+    else el.append(h('img',{src:'art/emotes/' + who + '-' + ((typeof step.mood === 'function' ? step.mood() : step.mood) || 'happy') + '.webp', alt:'', decoding:'async'}));
     return el;
   }
   // The speaker steps on; the last speaker stays at the side, dimmed; anyone older steps off.
@@ -166,18 +240,20 @@
   }
   function onKey(e){ if (keyFn) keyFn(e); }
 
+  const skipStep = st => (st.route && st.route !== (P().route || 'run')) || (st.when && !st.when());
   function next(){ P().i++; A.save(); show(); }
-  function back(){ let i = P().i - 1; while (i > 0 && STEPS[i].when && !STEPS[i].when()) i--; P().i = Math.max(0, i); A.save(); show(); }
+  function back(){ let i = P().i - 1; while (i > 0 && skipStep(STEPS[i])) i--; P().i = Math.max(0, i); A.save(); show(); }
 
   function show(){
     if (!root) return;
     let i = P().i;
-    while (i < STEPS.length && STEPS[i].when && !STEPS[i].when()) i++;
+    while (i < STEPS.length && skipStep(STEPS[i])) i++;
     if (i >= STEPS.length) i = STEPS.length - 1;
     P().i = i;
     const step = STEPS[i], text = typeof step.say === 'function' ? step.say() : step.say;
     setScene(step.set); cast(step);
-    const bar = root.querySelector('.plprog i'); if (bar) bar.style.width = Math.round(100 * i / (STEPS.length - 1)) + '%';
+    const mine = STEPS.filter(st => !st.route || st.route === (P().route || 'run')), at = mine.indexOf(step);
+    const bar = root.querySelector('.plprog i'); if (bar) bar.style.width = Math.round(100 * Math.max(0, at) / Math.max(1, mine.length - 1)) + '%';
     box.textContent = '';
     const line = h('p',{class:'plline','aria-live':'polite'});
     box.append(h('span',{class:'plname'}, NAMES[step.who] || step.who), line);
@@ -221,7 +297,8 @@
       const cur = a.cur && a.cur();
       const list = h('div',{class:'plopts'}, a.opts().map(([v, t], k) => h('button',{class:'plopt' + (String(cur) === String(v) ? ' cur' : ''), type:'button',
         onclick:async e => { e.currentTarget.disabled = true; if (await a.save(v)) next(); else e.currentTarget.disabled = false; }}, h('kbd',null, String(k + 1)), t, String(cur) === String(v) ? h('span',{class:'plnow'},' (now)') : null)));
-      act.append(list, row(skipBtn())); const f = list.querySelector('.cur') || list.querySelector('.plopt'); if (f) f.focus({preventScroll:true});
+      act.append(list, row(skipBtn(), a.link ? h('a',{href:a.link[1], target:'_blank', rel:'noopener'}, a.link[0] + ' ↗') : null));
+      const f = list.querySelector('.cur') || list.querySelector('.plopt'); if (f) f.focus({preventScroll:true});
     }
     else if (a.kind === 'pin'){
       const n = h('input',{type:'text', maxlength:'40', autocomplete:'given-name', placeholder:a.ph, 'aria-label':'Your first name'});
@@ -264,6 +341,39 @@
       const b = nextBtn(); act.append(row(b)); b.focus({preventScroll:true});
     }
     else if (a.kind === 'finish') finale(act);
+    else if (a.kind === 'go') goStep(a, act);
+    else if (a.kind === 'launch') launch(act);
+  }
+
+  // A chapter that hands over a real screen: open it now (the game remembers where you were), or put it on the launch list.
+  const viewOf = a => typeof a.view === 'function' ? a.view() : a.view;
+  const OPENED = () => { P().opened = P().opened || {}; return P().opened; };
+  function goStep(a, act){
+    const v = viewOf(a), seen = OPENED()[v];
+    const go = h('button',{class:'btn',type:'button',onclick:() => { OPENED()[v] = true; P().i++; A.save(); close(); location.hash = '#/' + v;
+      toast('Opening Day waits for you. Pick it up from Today or Settings when you\'re ready.'); }}, (seen ? 'Open ' : 'Open ') + a.label + ' ▸');
+    act.append(row(go, h('button',{class:'linkbtn',type:'button',onclick:next}, seen ? 'Next' : 'Later, put it on my list')));
+    go.focus({preventScroll:true});
+  }
+  // The launch packet: what's done, and what's left in order, each one tap away. The fees are paid on the official pages.
+  function launch(act){
+    P().done = true; A.save(true);
+    const r = R(), items = [];
+    const add = (ok, t, href, ext) => items.push(h('li',{class:ok ? 'ok' : ''}, ok ? '✓ ' : '○ ', href && !ok ? h('a',{href, onclick:ext ? null : () => close(), target:ext ? '_blank' : null, rel:ext ? 'noopener' : null}, t) : t));
+    add(!!SETUP().type || !!P().into, 'Pick a field' + (P().into ? ': ' + P().into : ''));
+    add(r.rivals && r.rivals !== '?', 'Count the shops that sell it nearby');
+    add(r.town && r.town !== '?', 'Look up how many people live within a 30-minute drive', 'https://data.census.gov/profile', true);
+    add(r.talks === '5+', 'Talk to five would-be customers');
+    add(r.test === 'yes', 'Get one paid test sale');
+    [['building','Put your building in once'],['firststock','Choose what to sell first'],['loanready','Work out startup money and any loan'],['bizplan','Write the business plan']]
+      .forEach(([v, t]) => { if (hasView(v)) add(!!OPENED()[v], t, '#/' + v); });
+    const gn = A.govpathNext ? (() => { try { return A.govpathNext(); } catch(e){ return null; } })() : undefined;
+    if (hasView('govpath')) add(gn === null, gn ? 'Paperwork, next: ' + gn.t : 'Paperwork: every form in order, with fees', gn ? gn.href : '#/govpath');
+    else add(false, 'Paperwork guide (coming in the next update)');
+    const left = items.filter(x => !x.classList.contains('ok')).length;
+    act.append(h('p',{class:'small'}, left ? left + ' left. Each fee is paid by you on the official page; nothing is filed for you.' : 'All done. Pay the fees on the official pages, press Submit, and open the door.'),
+      h('ul',{class:'plleft pack'}, items),
+      row(h('a',{class:'btn',href:'#/home',onclick:() => close()}, 'Go to my shop ▸'), h('button',{class:'linkbtn',type:'button',onclick:() => { P().i = 0; P().done = false; A.save(); show(); }}, 'Start over')));
   }
 
   // The owner's short personality check, one statement at a time, in the den.

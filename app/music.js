@@ -5,7 +5,7 @@
 //
 //   SSMusic.place('shop-C')  pick the theme for a painted set (crossfades if it's playing)
 //   SSMusic.on() / set(bool) / toggle()   on/off, saved in localStorage 'ss.music'
-//   SSMusic.button()         a ready-made 48px 🎵 toggle button
+//   SSMusic.button()         a ready-made 48px ♪ toggle button
 //
 // A theme: key (MIDI root), tempo, a chord per bar, and a melody per bar written as 8 eighth-note steps.
 // Melody tokens are scale degrees: 1..7 (with ' for an octave up, , for an octave down), '-' holds, '.' rests.
@@ -155,7 +155,7 @@
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else if (timer) ctx.resume().catch(() => {}); });
 
   function paintButtons(){ const playing = !!timer; buttons.forEach(b => { if (!b.isConnected){ buttons.delete(b); return; }
-    b.setAttribute('aria-pressed', String(playing)); b.textContent = '🎵';
+    b.setAttribute('aria-pressed', String(playing)); b.textContent = '♪';
     b.title = playing ? 'Music on: ' + THEMES[current].name + '. Tap to turn it off.' : 'Music off. Tap for music.'; }); }
   function button(cls){
     const b = document.createElement('button'); b.type = 'button'; b.className = cls || 'plbtn'; b.setAttribute('aria-label', 'Music');

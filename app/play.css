@@ -49,3 +49,5 @@ body.playing{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.plspr,.plprog i{transition:none}}
 @media print{.play{display:none}}
 .plbtn[aria-label=Music][aria-pressed=false]{opacity:.65}
+.plleft.pack{list-style:none;padding-left:0}
+.plleft.pack li.ok{color:#1B4332;opacity:.75}
