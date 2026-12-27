@@ -100,7 +100,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
 
     // the checklist line
     await setTier('staff'); await go('#/checklists');
-    if (/Cleaning and upkeep: \d+ thing/.test(await main())) ok(label + ': Today\'s checklist says what upkeep is due'); else bad(label + ' no due line on the checklist');
+    if (/Cleaning and upkeep: \d+ thing|Safety checks due tonight/.test(await main())) /* only tonight's safety checks due: they show in the safety box */ ok(label + ': Today\'s checklist says what upkeep is due'); else bad(label + ' no due line on the checklist');
     // ---------- turnover between guests (rental location) ----------
     await setTier('staff'); await go('#/home');
     if (await p.evaluate(() => SSApp.viewOn('turnover'))) bad(label + ' turnover is on for the bookstore'); else ok(label + ': turnover is off for the store');

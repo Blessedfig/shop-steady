@@ -59,7 +59,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .storeopen button', { hasText: 'Switch' }).click(); await page.waitForTimeout(800);
   ok(/#\/kiosk/.test(page.url()) && await page.locator('main .pinkeys').count() === 1 && !(await page.evaluate(() => SSApp.state().kioskWho)), 'Switch locks and goes back to the PIN pad');
   await pad('3333'); await page.waitForTimeout(600);
-  await page.locator('main button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(400);
+  await page.locator('main button:not(.up-safety *)', { hasText: /^Done$/ }).first().tap(); await page.waitForTimeout(400);
   await go('owner', '#/home', 1000);
   ok(/#\/kiosk/.test(page.url()), 'Done locks it again (Today is the PIN pad)');
   await pad('3333'); await page.waitForTimeout(600);
