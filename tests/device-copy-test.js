@@ -67,8 +67,13 @@ const photo = p => p.evaluate(() => new Promise(ok => { const r = indexedDB.open
   ok(!(await x.finds('SECRET')).length && !Object.keys(await x.device()).some(k => /auth-token/.test(k)) && (await x.finds('MY-UNSENT')).join() === 'shop-steady-parked', 'Sign out with no internet really signs out, and keeps only the unsent change');
 
   // ---------- sign out and leave store mode ----------
-  await back({pins:{1111:'pK', 3333:'pM'}}, {'shop-steady-kiosk':'main'}); await p.evaluate(() => { location.hash = '#/kiosk'; }); await p.waitForTimeout(900);
-  await p.locator('button', {hasText:'Sign out and leave store mode'}).click(); await p.waitForTimeout(2500);
+  await back({pins:{1111:'pK', 3333:'pM'}, levels:{pM:'manager'}}, {'shop-steady-kiosk':'main'}); await p.evaluate(() => { location.hash = '#/kiosk'; }); await p.waitForTimeout(900);
+  await p.locator('button', {hasText:'Sign out and leave store mode'}).click(); await p.waitForTimeout(300);
+  // anchor 7 (a11): it takes an owner's or a manager's PIN; a staff PIN does not sign the tablet out
+  const leavePin = async pin => { for (const k of pin) await p.locator('.leavepin .pinkeys button[aria-label="' + k + '"]').click(); await p.locator('.leavepin .pinkeys button[aria-label="Enter"]').click(); await p.waitForTimeout(1200); };
+  await leavePin('1111');
+  ok((await x.finds('SECRET')).length > 0 && !!(await p.evaluate(() => localStorage.getItem('shop-steady-kiosk'))) && await p.locator('.leavepin').count() === 1, 'a staff PIN does not sign the store tablet out');
+  await leavePin('3333'); await p.waitForTimeout(1500);
   ok(!(await x.finds('SECRET')).length && !(await p.evaluate(() => localStorage.getItem('shop-steady-kiosk'))), 'Sign out and leave store mode takes the copy off');
 
   // ---------- a lower level ----------

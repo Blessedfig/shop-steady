@@ -47,3 +47,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 6)
 - Schedule (managers): each shift's Remove now names whose shift it removes ("Remove Sam's shift", "Remove open shift"). Same place.
 - Expenses, Payroll, Timesheets and Weekly summary: the "Why … is here" card and "What fills this screen" moved below the form and numbers, into one closed "Why this screen ›" row. Today's sales: Tips now sits right under Total, then Cash and Card under "How it was paid (tips included)". No buttons moved.
+
+## Dec 27 (anchor 7)
+- Store tablet PIN pad: "Sign out and leave store mode" is now "Sign out and leave store mode (owner or manager PIN)", same place; it asks for that PIN first. Closing safety box: "Walk the exit routes" has Done and Left for the owner right in the box ("How and Done ›" is now "How ›").

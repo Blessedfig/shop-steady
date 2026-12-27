@@ -151,7 +151,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   const sm = await box.locator('summary').innerText();
   // wave 4 (zv284): closing steps still open, so it says how many are left instead of "Nothing more"
-  ok(sm === 'All ' + N + ' marked ✓. Nothing more before you leave.' || /^All \d+ lead jobs marked ✓\. \d+ closing steps? left\.$/.test(sm), 'header: ' + sm);
+  ok(/^All \d+ marked: 1 done ✓, \d+ left for the owner ↷\. Nothing more before you leave\.$/.test(sm) || /^All \d+ lead jobs marked: 1 done ✓, \d+ left for the owner ↷\. \d+ closing steps? left\.$/.test(sm), 'header: ' + sm);
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   ok((await page.locator('main .up-notyours summary').innerText()) === sm && await page.locator('main .up-notyours li').count() === N, 'after a redraw the count holds (done jobs stay counted)');
 

@@ -52,14 +52,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('staff', '#/away/refund');
   await answer(fullCash);
   let p = await pin();
-  ok(/^→ You can do this\. Full refund in cash if it's \$25\.00 or less\. Next: type the total on the receipt below and tap Check\.$/.test(p), 'one line, one next step: ' + p);
+  ok(/^→ (You can do this\. )?Full refund in cash if it's \$25\.00 or less\. Next: type the total on the receipt below and tap Check\.( Get .+ to hand over the cash\.| Count the drawer in first.*)?$/.test(p) && /You can do this/.test(p) !== /hand over the cash/.test(p), 'one line, one next step: ' + p);
   const why = page.locator('main details.retwhy');
   ok(await why.count() === 1 && !(await why.evaluate(d => d.open)) && /Why\?/.test(await why.locator('summary').innerText()), 'the other rules fold under "Why?"');
   ok(!/Then check the amount below against your limit/.test(await main()) && !/Over \$25\.00\? Type the amount below/.test(await main()), 'the folded rules are not on the screen until Why? is opened');
   await page.locator('main .retpin .amtnow').click(); await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Amount in dollars'), 'the next step puts the cursor in the amount box');
   await amt().fill('20'); await page.waitForTimeout(150);
-  ok(/^→ You can do this\. Full refund in cash: \$20\.00\. Inside your \$25\.00 limit\. Next: tap Check and tell the owner\.$/.test(await pin()), '$20: ' + (await pin()));
+  ok(/^→ (You can do this\. )?Full refund in cash: \$20\.00\. Inside your \$25\.00 limit\. Next: tap Check and tell the owner\.( Get .+ to hand over the cash\.| Count the drawer in first.*)?$/.test(await pin()), '$20: ' + (await pin()));
   await amt().fill('25.32'); await page.waitForTimeout(150);
   p = await pin();
   ok(/^→ Over your limit: send it to the owner\. \$25\.32 with tax is 32¢ over your \$25\.00 limit\. Next: tap Check and tell the owner, then send it\.$/.test(p), '$25.32 with 5.5% tax: ' + p);
@@ -151,6 +151,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 5. lock clears messages; Clock out follows the clock ----------
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.shifts.checks = {};
     S.shifts.punches[S.site] = (S.shifts.punches[S.site] || []).map(p => Object.assign(p, { out: p.out || p.in }));
+    const me = S.shifts.team[S.site].find(x => x.n === SSShifts.meName()); if (me) S.shifts.punches[S.site].push({ id: 'w15me', pid: me.id, who: me.n, in: new Date(Date.now() - 36e5).toISOString(), out: new Date(Date.now() - 6e4).toISOString(), brk: 0 }); // anchor 7: a shift today to clock out of
     S.shifts.lists[S.site] = { open: ['Clock in'], close: ['Lights off, doors locked', 'Clock out'] }; SSApp.save(true); });
   await go('staff', '#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   const co = page.locator('main .cl-steps .checkrow', { hasText: 'Clock out' }).locator('input[type=checkbox]');

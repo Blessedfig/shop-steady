@@ -199,7 +199,7 @@
       'A promised call that happens keeps a customer; a guessed date loses one.',
       'Not a discipline rule.'],
     // Anchor 2 (a12): "customer was rude to me" found the coworker answer. This one is about you.
-    ['rudeme', 'Customers', 'A customer is rude or yelling at you: 1. Stay calm. Keep your voice low and slow. 2. You don\'t have to take abuse: yelling, swearing or calling you names. 3. Step away if you need to, and call or text the owner (or tap I need the owner). 4. It\'s OK to say: "I\'ll have the owner call you." Take their name and number. 5. Tell the owner after, even if it ended fine. If you feel unsafe, call 911.',
+    ['rudeme', 'Customers', 'A customer is rude or yelling at you: 1. Stay calm. Keep your voice low and slow. 2. You don\'t have to take abuse: yelling, swearing or calling you names. 3. Walk away to the back if you need to, and call or text the owner (or tap I need the owner). 4. It\'s OK to say: "I\'ll have the owner call you." Take their name and number. 5. Tell the owner after, even if it ended fine. If you feel unsafe, call 911.',
       'You\'re never expected to take abuse. Stepping away is allowed.',
       'A calm handoff ends most of these, and the owner decides if that customer is welcome back.',
       'Not a discipline rule. Write down what happened so the owner can follow up.'],

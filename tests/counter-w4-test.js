@@ -113,16 +113,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await box.locator('li b').allInnerTexts())[0] === first, 'a row marked Done stays where it was');
   for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   let sm = await box.locator('summary').innerText();
-  ok(/^All \d+ lead jobs marked ✓\. 3 closing steps left\.$/.test(sm), 'closing steps still open: ' + sm);
+  ok(/^All \d+ lead jobs marked: 1 done ✓, \d+ left for the owner ↷\. 3 closing steps left\.$/.test(sm), 'closing steps still open: ' + sm);
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   ok((await page.locator('main .up-notyours li b').allInnerTexts())[0] === first, 'after a redraw the order holds');
   await page.locator('main .cl-steps .checkrow', { hasText: 'Lights off' }).locator('input[type=checkbox]').click(); await page.waitForTimeout(300);
   sm = await page.locator('main .up-notyours summary').innerText();
-  ok(/^All \d+ lead jobs marked ✓\. 2 closing steps left\.$/.test(sm), 'a tick updates the count: ' + sm);
+  ok(/^All \d+ lead jobs marked: 1 done ✓, \d+ left for the owner ↷\. 2 closing steps left\.$/.test(sm), 'a tick updates the count: ' + sm);
   await page.evaluate(() => { const S = SSApp.state(), k = S.site + ':' + SSApp.isoDay(new Date()); S.shifts.checks[k] = { close0: { by: 'x', at: new Date().toISOString() }, close1: { by: 'x', at: new Date().toISOString() }, close2: { by: 'x', at: new Date().toISOString() } }; SSApp.save(true); });
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   sm = await page.locator('main .up-notyours summary').innerText();
-  ok(/^All \d+ marked ✓\. Nothing more before you leave\.$/.test(sm), 'whole list done: ' + sm);
+  ok(/^All \d+ marked: 1 done ✓, \d+ left for the owner ↷\. Nothing more before you leave\.$/.test(sm), 'whole list done: ' + sm);
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await b.close(); done();
