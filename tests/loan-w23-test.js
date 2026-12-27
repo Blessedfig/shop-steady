@@ -92,7 +92,8 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   ok(await page.locator('input[aria-label="Back taxes owed"]').count() === 0 && (await taxBox.getAttribute('placeholder') || '').startsWith(String(Math.round(c25.owed))), '2. one box, its hint from the books (' + await taxBox.getAttribute('placeholder') + ')');
   ok(/From your books, check it: \$[\d,]+ of 2025 estimated income tax with no payment recorded\. Type the real amount \(0 if it is paid\)\./.test(await page.locator('.lr-btax').innerText()), '2. the box says it is from the books, check it');
   const lien = page.locator('.lr-derog label', { hasText: 'Tax lien or back taxes' });
-  ok(await lien.locator('input').isChecked() && await lien.locator('input').isDisabled() && await lien.locator('a', { hasText: 'Unpaid or back taxes' }).count() === 1, '2. the "Tax lien or back taxes" line is ticked and links to the box');
+  // lender2-w24 (a02): the books' estimate never ticks it; it asks, with a link to the box
+  ok(!(await lien.locator('input').isChecked()) && !(await lien.locator('input').isDisabled()) && await page.locator('.lr-derog .lr-btask a', { hasText: /unpaid\? ›$/ }).count() === 1, '2. the "Tax lien or back taxes" line is not ticked from the books and links to the box');
   await taxBox.fill('0'); await taxBox.dispatchEvent('change'); await page.waitForTimeout(500);
   ok(!(await page.locator('.lr-derog label', { hasText: 'Tax lien or back taxes' }).locator('input').isChecked()) && (await page.locator('.lr-btax').innerText()) === '', '2. typing 0 (paid) unticks it and drops the books note');
 
@@ -134,14 +135,14 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   // ---------- 6. the remembered year ----------
   await page.evaluate(() => { const S = SSApp.state(); S.booksYear = 2025; S.booksYearAt = { y: 2025, at: 'an earlier visit' }; SSApp.save(true); });
   await go('#/books', 3000);
-  let h2 = await page.evaluate(() => { const s = document.querySelector('select[aria-label="Which year these months are for"]'); return s && s.value; });
+  let h2 = await page.evaluate(() => { const s = document.querySelector('main select.bkyear'); return s && s.value; });
   t = await page.locator('main').innerText();
   ok(h2 === '2026' && /Check the year first\. These boxes are for 2026\./.test(t), '6. a year from an earlier visit: Sales by month opens on 2026 (' + h2 + ')');
-  await page.selectOption('select[aria-label="Which year these months are for"]', '2025'); await page.waitForTimeout(2500);
-  h2 = await page.evaluate(() => document.querySelector('select[aria-label="Which year these months are for"]').value);
+  await page.selectOption('main select.bkyear', '2025'); await page.waitForTimeout(2500);
+  h2 = await page.evaluate(() => document.querySelector('main select.bkyear').value);
   ok(h2 === '2025' && /These boxes are for 2025\./.test(await page.locator('main').innerText()), '6. picking 2025 now keeps 2025');
   await go('#/home', 800); await go('#/books', 3000);
-  ok(await page.evaluate(() => document.querySelector('select[aria-label="Which year these months are for"]').value) === '2025', '6. ...while the app stays open');
+  ok(await page.evaluate(() => document.querySelector('main select.bkyear').value) === '2025', '6. ...while the app stays open');
 
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');
   await b.close();

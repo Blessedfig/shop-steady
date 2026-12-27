@@ -174,7 +174,8 @@
     const draw = () => { box.replaceChildren();
       const rows = list().filter(x => (x.who || 'me') === who);
       rows.forEach(x => box.append(h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
-        h('label',{class:'f',style:'flex:2;min-width:10rem'},'What', h('input',{value:x.t,'aria-label':'What',oninput:e => { x.t = e.target.value; save(); }})),
+        // Dec 27 (a02): store bills sit beside home bills; Get loan-ready counts the Personal side only
+        h('label',{class:'f',style:'flex:2;min-width:10rem'}, kind === 'cost' && x.side === 'biz' ? ['What ', h('span',{class:'muted hhskip',style:'font-weight:400'},'(skip if the store pays it)')] : 'What', h('input',{value:x.t,'aria-label':'What',oninput:e => { x.t = e.target.value; save(); }})),
         h('label',{class:'f'},'Amount ($)', h('input',{type:'number',min:'0',step:'1',value:x.amt === '' || x.amt == null ? '' : String(x.amt),style:'width:7rem',oninput:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); },onchange:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); A.route(); }})),
         h('label',{class:'f'},'How often', h('select',{onchange:e => { x.per = e.target.value; save(); A.route(); }}, Object.keys(PER).map(k => h('option',{value:k,selected:(x.per || 'month') === k}, PER[k])))),
         kind === 'cost' ? h('label',{class:'f'},'Side', h('select',{onchange:e => { x.side = e.target.value; save(); A.route(); }}, h('option',{value:'biz',selected:x.side === 'biz'},'Business'), h('option',{value:'home',selected:x.side !== 'biz'},'Personal'))) :

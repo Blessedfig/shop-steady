@@ -1269,6 +1269,7 @@
         h(
           'select',
           {
+            class: 'bkyear',
             onchange: e => {
               S().booksYear = +e.target.value;
               delete S().booksYearAt;
@@ -1480,45 +1481,6 @@
           h('a', { href: '#/yearend' }, 'Year-end plan'),
           ': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.',
         ),
-        h(
-          'p',
-          { class: 'small muted' },
-          'Tax figures use ' +
-            Math.round(c.rate * 100) +
-            '% for ' +
-            (A.payroll && A.payroll.mode() === 'salary'
-              ? A.taxState().fedTax +
-                ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)'
-              : 'self-employment and ' + A.taxState().fedTax + ' income tax together') +
-            (A.taxState().noIncome ? ' (' + A.taxState().label + ' has no state income tax)' : '') +
-            '. Ask your accountant for your own rate and change it here:',
-        ),
-        h(
-          'form',
-          {
-            class: 'row',
-            onsubmit: async e => {
-              e.preventDefault();
-              const r = +new FormData(e.target).get('r');
-              if (!(r >= 0 && r <= 60)) return toast('Use a percent between 0 and 60');
-              if (await saveY(c, Y => (Y.rate = r / 100))) toast('Saved');
-            },
-          },
-          h(
-            'label',
-            { class: 'f' },
-            'Combined tax rate (%)',
-            h('input', {
-              type: 'number',
-              name: 'r',
-              min: '0',
-              max: '60',
-              step: '0.5',
-              value: String(Math.round(c.rate * 1000) / 10),
-            }),
-          ),
-          h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
-        ),
         c.monthsMissing.length
           ? h(
               'p',
@@ -1528,21 +1490,66 @@
             )
           : null,
         c.salesErr ? h('p', { class: 'small' }, '⚠ Shopify sales could not be read: ' + c.salesErr) : null,
+        // Dec 27 (a02): the rate and the due days fold under the numbers, so Sales by month comes right after
         h(
-          'p',
-          { class: 'small muted' },
-          // Anchor 11 (a02): the real due days (a weekend moves to Monday), the same as the table
-          'Estimated tax payments for ' +
-            y +
-            ' are due ' +
-            orJoin(taxDates(y).slice(0, 3).map(dayOf)).replace(' or ', ' and ') +
-            ', and ' +
-            dayOf(taxDates(y)[3]) +
-            (A.taxState().noIncome ? ', ' + A.taxState().fedAnd + '.' : ' (' + A.taxState().fedAnd + ').'),
+          'details',
+          { class: 'small taxratefold' },
+          h('summary', null, 'Tax rate and due days ›'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'Tax figures use ' +
+              Math.round(c.rate * 100) +
+              '% for ' +
+              (A.payroll && A.payroll.mode() === 'salary'
+                ? A.taxState().fedTax +
+                  ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)'
+                : 'self-employment and ' + A.taxState().fedTax + ' income tax together') +
+              (A.taxState().noIncome ? ' (' + A.taxState().label + ' has no state income tax)' : '') +
+              '. Ask your accountant for your own rate and change it here:',
+          ),
+          h(
+            'form',
+            {
+              class: 'row',
+              onsubmit: async e => {
+                e.preventDefault();
+                const r = +new FormData(e.target).get('r');
+                if (!(r >= 0 && r <= 60)) return toast('Use a percent between 0 and 60');
+                if (await saveY(c, Y => (Y.rate = r / 100))) toast('Saved');
+              },
+            },
+            h(
+              'label',
+              { class: 'f' },
+              'Combined tax rate (%)',
+              h('input', {
+                type: 'number',
+                name: 'r',
+                min: '0',
+                max: '60',
+                step: '0.5',
+                value: String(Math.round(c.rate * 1000) / 10),
+              }),
+            ),
+            h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
+          ),
+          h(
+            'p',
+            { class: 'small muted' },
+            // Anchor 11 (a02): the real due days (a weekend moves to Monday), the same as the table
+            'Estimated tax payments for ' +
+              y +
+              ' are due ' +
+              orJoin(taxDates(y).slice(0, 3).map(dayOf)).replace(' or ', ' and ') +
+              ', and ' +
+              dayOf(taxDates(y)[3]) +
+              (A.taxState().noIncome ? ', ' + A.taxState().fedAnd + '.' : ' (' + A.taxState().fedAnd + ').'),
+          ),
         ),
       ),
-      pastC,
     );
+    return pastC;
   }
   // zv287 F3: a typed month was lost. Each box saves on its own, one after another, onto a fresh copy of the year, so a
   // quick second edit never writes over the first. The box says "Saved" or "Not saved, try again". The page redraws
@@ -1896,27 +1903,27 @@
       }
     });
     // Wave 8 (zv320 #1): the year sits in the heading, so last year's months never go into this year by mistake.
-    // Picking it changes the whole Tax year screen (the tax line and missed payments follow it).
-    const now = new Date().getFullYear(),
-      yearPick = h(
-        'select',
-        {
-          'aria-label': 'Which year these months are for',
-          onchange: e => {
-            S().booksYear = +e.target.value;
-            delete S().booksYearAt;
-            A.save(true);
-            A.booksJump = 'months';
-            A.route();
-          },
+    // Dec 27 (a02): one year picker on the page (the Tax year box at the top); the heading names the year and links to it
+    const yearPick = h(
+      'a',
+      {
+        href: '#/books',
+        class: 'small bkyearlink',
+        onclick: e => {
+          const el = document.querySelector('main select.bkyear');
+          if (!el) return;
+          e.preventDefault();
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.focus();
         },
-        [now, now - 1, now - 2].map(y => h('option', { value: String(y), selected: y === c.y ? '' : null }, String(y))),
-      );
+      },
+      'Change the year ›',
+    );
     const cd = h(
       'div',
       { class: 'card' },
-      h('h2', null, 'Sales by month for ', yearPick),
-      h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '.'),
+      h('h2', null, 'Sales by month for ' + c.y),
+      h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '. ', yearPick),
       h(
         'p',
         { class: 'small muted' },
@@ -2966,8 +2973,10 @@
       'Tax year and write-offs',
       'Sales from your POS, cost of goods sold, every write-off on its tax line, and what to set aside. Pick the year above.',
       (box, c) => {
-        overview(box, c);
+        // the year before's estimated tax card goes under Sales by month (Dec 27, a02)
+        const pastC = overview(box, c);
         monthly(box, c);
+        box.append(pastC);
         cogsCard(box, c);
         linesCard(box, c);
         building(box, c);
