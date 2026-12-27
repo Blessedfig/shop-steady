@@ -1821,11 +1821,9 @@
           if (!any || sales.value.trim() === '' || isNaN(sv)) return (live.textContent = '');
           const want = expected(Object.assign({}, o, { sales: sv, refunds: amt(refunds) || 0 })),
             d = r2(r2(t) - want);
-          live.textContent =
-            'Expected ' +
-            money(want) +
-            ' · ' +
-            (Math.abs(d) < 0.005 ? 'it matches' : "you're " + money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
+          // Security read (Dec 27): no live over/short while counting, so a short drawer can't be counted "until it matches".
+          // The difference shows only after Finish, as before.
+          void want; void d; live.textContent = '';
         };
         if (big) {
           big.after(live);

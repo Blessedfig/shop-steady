@@ -10,7 +10,7 @@
 //      today marks it "Sent to the owner ✓"
 //   8. Refund: only the verdict line is a live region
 //  10. Store tablet: after the auto-lock, the same person's PIN goes back to their screen; someone else's doesn't
-//  11. Count-out: "Expected $… · you're $2.00 over" before Finish
+//  11. Count-out: no live over/short before Finish (security read)
 //  12. Store tablet at closing: Sam's clock-in left open since yesterday shows, with "Tell the owner"
 // Run: node tests/staffday-w21-test.js [screenshot folder]
 const fs = require('fs');
@@ -157,7 +157,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await page.locator('main input[name=sales]').fill('86.50');
   await outF.locator('input[name=b20]').fill('10'); await outF.locator('input[name=b10]').fill('2'); await outF.locator('input[name=b5]').fill('3'); await outF.locator('input[name=b1]').fill('3'); await outF.locator('input[name=c25]').fill('2');
   const live = await outF.locator('.outlive').innerText();
-  ok(live === 'Expected $236.50 · you\'re $2.00 over', '"' + live + '"');
+  ok(live === '', 'count-out: no live over/short before Finish (security read) "' + live + '"');
   await shot('w21-countout');
   await resetTill();
 
