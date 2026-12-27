@@ -315,10 +315,12 @@
         const k = o.slice(0, 7), m = cc.months.find(x => x.k === k && x.sales != null), dim = new Date(+k.slice(0, 4), +k.slice(5), 0).getDate();
         return m ? {k, f:(dim - +o.slice(8) + 1) / dim} : null; };
       const eff = cc => { const p = partM(cc); return Math.round((filled(cc) - (p ? 1 - p.f : 0)) * 10) / 10; };
+      // Anchor 11 (a02): the year picker says the same months as the package (8.6, not 9)
+      out.years = out.years.map(([yy]) => [yy, eff(byY[yy])]);
       const use = yy => { const cc = byY[yy], n = filled(cc), ne = cc ? eff(cc) : n; out.year = yy; out.monthsEff = ne !== n ? ne : null;
         // w18 (a02): coverage compares a year with a year, so a part year is scaled to 12 months for coverage only
-        if (yy < y && (n >= 10 || whole(cc))){ c = cc; if (ne < 12) out.part = 12 / ne; out.src = 'Tax year ' + yy + (n < 12 ? ' (' + n + ' months of sales' + (cc.preOpen ? ', open from ' + A.fmtDate(A.books.openedFor(yy)) : '') + ')' : ''); }
-        else if (n >= 6){ c = cc; scale = 12 / ne; out.scaled = true; out.src = 'Tax year ' + yy + (yy === y ? ' so far' : '') + ', scaled to 12 months (' + n + ' months in)'; }
+        if (yy < y && (n >= 10 || whole(cc))){ c = cc; if (ne < 12) out.part = 12 / ne; out.src = 'Tax year ' + yy + (n < 12 ? ' (' + ne + ' months of sales' + (cc.preOpen ? ', open from ' + A.fmtDate(A.books.openedFor(yy)) : '') + ')' : ''); }
+        else if (n >= 6){ c = cc; scale = 12 / ne; out.scaled = true; out.src = 'Tax year ' + yy + (yy === y ? ' so far' : '') + ', scaled to 12 months (' + ne + ' months in)'; }
         else if (n >= 1) out.short = n; };
       if (want && byY[want] && filled(byY[want])) use(+want);
       else if (filled(last) >= 10 || whole(last)) use(y - 1);
@@ -459,9 +461,11 @@
     const set = (k, x) => { m[k] = x; m.set = m.set || {}; m.set[k] = true; save(); };
     m.amount = m.amount != null ? m.amount : 25000; m.rate = m.rate != null ? m.rate : r2(D().prime.rate + 2); m.years = m.years != null ? m.years : 5; m.purpose = m.purpose != null ? m.purpose : 3;
     const box = {loan:h('div', {class:'card', id:'lr-loan'}), odds:h('div', {class:'card', id:'lr-odds'}), opts:h('div', {class:'card', id:'lr-opts'})};
+    // Anchor 11 (a02): the package and what it still needs come first; the tutorial is folded at the bottom
+    box.top = h('div', {class:'card lr-top', id:'lr-pack'});
     v.append(h('p', {class:'small muted'}, 'From your own books. An estimate to prepare with, not a lending decision: only a lender can say yes. ' + whereKept()),
       ...(!N.c && N.short && !['sales','profit'].some(k => m.over[k] != null && m.over[k] !== '') ? [h('p', {class:'small'}, shortTxt(N))] : []),
-      pathCard(m), box.sane = h('div'), box.loan, box.odds, box.opts);
+      box.top, box.sane = h('div'), box.loan, box.odds, box.opts);
 
     // live numbers used by all three cards
     const C = () => {
@@ -665,15 +669,26 @@
 
     const typedOver = () => typedOverOf(m);
     const drawSane = () => { const c = C(); fill(box.sane, sanity(N, c.sales, val('cogs', N.cogs), c.cov.lead, typedOver()), banker(N, c.sales, val('cogs', N.cogs), typedOver())); };
-    drawSane(); drawLoan(); drawOdds(); drawOpts();
-    numbersCard(v, N, m, val, () => { drawSane(); drawLoan(); drawOdds(); drawOpts(); });
+    // What the package still needs that this screen (or one tap away) fills; each opens the place to fix it
+    const who = A.bizDetails ? A.bizDetails().then(z => { z = z || {}; return [!(z.contact_name || z.contact_first || z.contact_last) && 'owner', !z.entity_type && 'legal form', !(z.street || z.city) && 'address', !z.phone && 'phone'].filter(Boolean); }).catch(() => []) : Promise.resolve([]);
+    const drawTop = () => { const c = C(), inv = val('inv', N.inv), li = [];
+      if (c.noHome) li.push(h('li', null, jump('#lr-pfs', 'Household costs'), ': lenders count what your household lives on.'));
+      if (c.bank == null) li.push(h('li', null, jump('#lr-num', 'Cash in the bank'), ': not entered.'));
+      if (inv == null) li.push(h('li', null, jump('#lr-num', 'Stock on hand'), ': not entered, so the balance sheet leaves out your stock.'));
+      if (c.gone.length) li.push(h('li', null, gapLink(), ': ' + c.gone.join(' and ') + ' missing from the books.'));
+      const ul = h('ul', {class:'small lr-topmiss'}, ...li);
+      fill(box.top, h('h2', null, 'Your lender package'),
+        h('p', {class:'small'}, 'Profit and loss, balance sheet, debts, coverage, collateral and your plan, laid out for a loan officer. Print it or save it as a PDF, then add your tax returns.'),
+        h('a', {class:'btn', href:'#/loanpack'}, 'Open my lender package'), h('p', {class:'small lr-topsay'}, h('b', null, 'Missing before you print:')), ul);
+      who.then(w => { if (w.length) ul.append(h('li', null, h('a', {href:'#/bizinfo'}, 'Your details'), ': ' + w.join(', ') + ' not filled in.'));
+        if (!ul.children.length) box.top.querySelector('.lr-topsay').replaceChildren('Nothing missing here. The package lists anything else to check.'); }); };
+    drawTop(); drawSane(); drawLoan(); drawOdds(); drawOpts();
+    numbersCard(v, N, m, val, () => { drawTop(); drawSane(); drawLoan(); drawOdds(); drawOpts(); });
     collatCard(v, m, () => { drawOdds(); });
-    pfsCard(v, m, () => { drawLoan(); drawOdds(); drawOpts(); }, () => { const c = C(); return c.pf.living != null && c.pf.living !== '' ? livingYear(null, c.taxYr, c.yk !== 1) : c.L; });
+    pfsCard(v, m, () => { drawTop(); drawLoan(); drawOdds(); drawOpts(); }, () => { const c = C(); return c.pf.living != null && c.pf.living !== '' ? livingYear(null, c.taxYr, c.yk !== 1) : c.L; });
     checkCard(v, m);
     planCard(v, m);
-    v.append(h('div', {class:'card'}, h('h2', null, '9. The lender package'),
-      h('p', null, 'Profit and loss, balance sheet, debts, coverage, collateral, your plan and (if you tick it) your personal statement, laid out for a loan officer. Print it or save it as a PDF, then add your tax returns.'),
-      h('a', {class:'btn', href:'#/loanpack'}, 'Open the lender package')));
+    v.append(pathCard(m));
   }
   function head(v){ v.append(A.head('Money · ' + ((A.site() || {}).name || ''), 'Get loan-ready', 'How a lender would see the store, what each way of borrowing really costs, and the package a lender asks for.')); }
 
@@ -706,7 +721,7 @@
   }
   // ---------- 4. Your numbers ----------
   function numbersCard(v, N, m, val, redraw){
-    const d = h('details', {class:'card', open:!N.c && !expert()}), per = perOf(N);
+    const d = h('details', {class:'card', id:'lr-num', open:!N.c && !expert()}), per = perOf(N);
     const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:m.over[key] != null ? m.over[key] : '', placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
       i.onchange = () => { if (key === 'inv') return setInv(N, m, i.value === '' ? null : +i.value); m.over[key] = i.value === '' ? null : +i.value; A.save(); later(redraw); };
       return h('tr', null, h('td', null, label, hint ? h('div', {class:'small muted'}, hint) : null), h('td', {class:'num'}, auto == null ? '—' : usd(auto)), h('td', null, i)); };

@@ -64,3 +64,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 10)
 - Expenses: "This covers" (Rent, Utilities) now sits after Note, so picking a category doesn't move the boxes. Bills: "+ Supplier on terms" is now "+ Supplier bill (pay later)"; its amount, due date and Net 15 / 30 / 60 sit open on the card (no longer behind "Change the details").
 - Schedule > Add a shift: the Day drop-down is gone. The Sun to Sat boxes at the top of the form are the days (today, or the last shift's day, is ticked); tick more for the same times on other days. Today (shift leads and managers): "Need a decision?" joins Every day (still under More too). Time off, Mark out sick and Give to: their message has Undo next to Tell.
+
+## Dec 27 (anchor 11)
+- Money (owner): "Taxes from before the app: … to answer ›" moved from under the set-aside figure to the top of Money until it is answered; "Answer 2 questions ›" in the set-aside line opens it. Get loan-ready: "Open the lender package" moved from the bottom card to a new top card, "Open my lender package", with what is missing before you print; the loan tutorial moved to the bottom (still folded). The earlier-taxes button reads "Save answers" until an amount is typed.

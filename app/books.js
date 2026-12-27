@@ -1509,10 +1509,13 @@
         h(
           'p',
           { class: 'small muted' },
+          // Anchor 11 (a02): the real due days (a weekend moves to Monday), the same as the table
           'Estimated tax payments for ' +
             y +
-            ' are due Apr 15, Jun 15 and Sep 15, and Jan 15 ' +
-            (y + 1) +
+            ' are due ' +
+            orJoin(taxDates(y).slice(0, 3).map(dayOf)).replace(' or ', ' and ') +
+            ', and ' +
+            dayOf(taxDates(y)[3]) +
             (A.taxState().noIncome ? ', ' + A.taxState().fedAnd + '.' : ' (' + A.taxState().fedAnd + ').'),
         ),
       ),
@@ -2373,8 +2376,10 @@
     const bdep = c.dep
       .filter(d => ['building', 'systems', 'improvement'].includes(d.a.class))
       .reduce((a, d) => a + d.fed, 0);
+    // Anchor 11 (a02): per month is per month open, not the year / 12 (rent is paid for the whole first month)
     const total = Object.values(by).reduce((a, v) => a + v, 0) + bdep,
-      monthsIn = c.y < new Date().getFullYear() ? 12 : new Date().getMonth() + 1;
+      monthsIn = monthsOpen(c.y, true),
+      part = monthsIn < (c.y < new Date().getFullYear() ? 12 : new Date().getMonth() + 1);
     const rows = Object.entries(by)
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) =>
@@ -2403,7 +2408,7 @@
         'Building, property, utilities and upkeep',
         rows.length
           ? tbl(
-              ['', c.y + ' so far', 'Per month', ''],
+              ['', c.y + ' so far', part ? 'Per month (' + monthsIn + ' months open)' : 'Per month', ''],
               rows.concat([
                 h(
                   'tr',
@@ -3959,6 +3964,20 @@
     if (ys > 1800) return ys !== +y ? ys + '-01-01' : null;
     return A.demo ? '2022-01-01' : null;
   }
+  // Anchor 11 (a02): months the store was open in year y, to one decimal (this year: up to this month). The month it
+  // opened counts as the part it was open (opened Apr 12: 19 of 30 days), as on Get loan-ready. whole: calendar months
+  // with any open day (a monthly bill like rent is paid for the whole first month).
+  function monthsOpen(y, whole) {
+    const now = new Date(),
+      end = +y < now.getFullYear() ? 12 : now.getMonth() + 1,
+      o = openedFor(y);
+    if (!o || !o.startsWith(String(y))) return end;
+    const mo = +o.slice(5, 7),
+      dim = new Date(+y, mo, 0).getDate();
+    if (mo > end) return end;
+    if (whole) return end - mo + 1;
+    return Math.max(0.1, Math.round((end - mo + (dim - +o.slice(8) + 1) / dim) * 10) / 10);
+  }
   function saveOpened(v) {
     if (!/^\d{4}-\d\d-\d\d$/.test(v || '')) return toast('Pick the day the store opened.');
     if (v > isoDay(new Date())) return toast('That day has not happened yet.');
@@ -4023,6 +4042,10 @@
             Math.round(
               recs.filter(r => r.q === 'Q' + x.q && r.to === 'wi').reduce((a, r) => a + (+r.amt || 0), 0) * 100,
             ) / 100,
+          // anchor 11 (a05): one amount the owner typed, split by the app into IRS and state parts
+          split: recs.some(
+            r => r.q === 'Q' + x.q && r.to === 'wi' && recs.some(f => f.q === r.q && f.to === 'fed' && f.at === r.at),
+          ),
           past: x.date < t,
           // wave 8 (zv315): the store was not open yet in the months this payment is for
           before: !open[x.q - 1],
@@ -4283,18 +4306,35 @@
     return { fed: Math.round(amt) - part, st: part, name: ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state' };
   }
   // w16 (a02): what is still short on payments partly paid, by who it goes to (an IRS payment leaves the state part)
+  // Anchor 11 (a02, a05): the rate covers federal and state income tax. Where the app can't split a figure (or split
+  // one typed amount itself), what is short is owed to both: "federal + Ohio", not "IRS".
+  const bothName = () => {
+    const ts = A.taxState ? A.taxState() : {};
+    return ts.noIncome ? 'IRS' : 'federal + ' + (ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state');
+  };
   const shortWho = list => {
     let fed = 0,
       st = 0,
+      both = 0,
       name = '';
     list.forEach(x => {
       const sp = incSplit(x.suggest);
-      if (!sp) return (fed += x.suggest - x.paid);
+      if (!sp || x.split) return (both += Math.max(0, x.suggest - x.paid));
       name = sp.name;
       st += Math.max(0, sp.st - x.paidSt);
       fed += Math.max(0, sp.fed - (x.paid - x.paidSt));
     });
-    return [fed > 1 && 'IRS about ' + usd(fed), st > 1 && name + ' about ' + usd(st)].filter(Boolean);
+    return [
+      both > 1 && bothName() + ' about ' + usd(both),
+      fed > 1 && 'IRS about ' + usd(fed),
+      st > 1 && name + ' about ' + usd(st),
+    ].filter(Boolean);
+  };
+  // who a saved payment went to: a "before the app" amount the app could not split covers both
+  const payTo = r => {
+    const ts = A.taxState ? A.taxState() : {};
+    if (r.to !== 'fed') return ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state';
+    return r.before && !incSplit(1000) ? bothName() : 'IRS';
   };
   // w15 (a06): payments with no record get a tick-list, like sales tax: ticked ones are saved paid at about their
   // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
@@ -4357,6 +4397,15 @@
       go.onclick = () => {
         const v = amts.map(a => Math.round(+a.value * 100) / 100);
         if (list.some((x, i) => boxes[i].checked && !(v[i] > 0))) return toast('Type the amount paid, or untick it.');
+        // Anchor 11 (a02): every one ticked, more than one: say what it marks before it does
+        const all = list.length > 1 && boxes.every(b => b.checked),
+          sum = v.reduce((a, x) => a + (x || 0), 0),
+          full = list.every((x, i) => v[i] >= x.suggest - 1);
+        if (
+          all &&
+          !confirm('Mark all ' + list.length + ' as paid ' + (full ? 'in full' : '(' + usd(sum) + ' in all)') + '?')
+        )
+          return;
         done(
           list.filter((x, i) => boxes[i].checked),
           v,
@@ -4393,18 +4442,7 @@
   }
   // Wave 12 (a02): the toast says what was saved, not where. "Saved: $2,478 estimated tax, Q2 2025 (IRS)"
   function estSaid(r) {
-    const ts = A.taxState ? A.taxState() : {};
-    return (
-      'Saved: ' +
-      usd(+r.amt) +
-      ' estimated tax, ' +
-      r.q +
-      ' ' +
-      r.y +
-      ' (' +
-      (r.to === 'fed' ? 'IRS' : ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state') +
-      ')'
-    );
+    return 'Saved: ' + usd(+r.amt) + ' estimated tax, ' + r.q + ' ' + r.y + ' (' + payTo(r) + ')';
   }
   // The last year's (or the year picked on Tax year, when earlier) payments with no payment recorded: {y, missed,
   // each, owed, none} or null. none: nothing recorded for that year at all ("not recorded yet", not missed). The
@@ -4746,6 +4784,7 @@
     taxPaid,
     taxDates,
     openedFor,
+    monthsOpen,
     saveOpened,
     gridStock,
     gridCosts,
@@ -4756,6 +4795,7 @@
     estSave,
     estSaid,
     shortWho,
+    payTo,
     orJoin,
     dayOf: x => dayOf(x),
     nextTaxDate,

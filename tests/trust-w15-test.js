@@ -56,23 +56,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // taxfix-w20 (a06): until answered the headline is a range; the top adds the periods not answered
   const hs = (h1.match(/\$[\d,.]+/g) || []).map(num);
   // ownmoney-w21 (a05, a07): one figure, if the earlier taxes were paid; "If none were paid" says the rest
-  ok(hs.length === 1 && hs[0] <= o1.left && /if your earlier taxes were paid \(answer below to be sure\)/.test(h1), '1. the headline is one figure until answered (' + h1 + ')');
+  // money4-w22 (a05, a06): nothing unrecorded comes off; the questions are at the top of Money
+  ok(hs.length === 1 && Math.abs(hs[0] - o1.left) < 0.01 && /\(answer the questions above to be sure\)/.test(h1), '1. the headline is one figure until answered (' + h1 + ')');
   const first = await page.evaluate(() => { const s = document.querySelector('.setaside'); return s && s.firstElementChild ? s.firstElementChild.className : ''; });
   // w19: one question for sales tax and estimated income tax together (bank-w19-test)
   // ownmoney-w21 (a07): the question is folded under the sum now, not above the month
-  ok(!/stlate-box/.test(first) && (await page.locator('.setaside > .stlate-box > details.taxcatch .taxbefore').count()) === 1, '1. the question is folded under the headline (' + first + ')');
-  const q = await page.locator('.setaside .taxbefore').innerText();
+  ok(!/stlate-box/.test(first) && (await page.locator('main .catchtop > details.taxcatch .taxbefore').count()) === 1, '1. the question is folded at the top of Money (' + first + ')');
+  const q = await page.locator('.catchtop .taxbefore').innerText();
   ok(/Did you file and pay your taxes before you started using this app\?/.test(q) && /Sales tax: Q2 2025, Q3 2025, Q4 2025, Q2 2026, Q3 2026 \(\$15,000\)/.test(q), '1. one short question: "' + q.replace(/\n/g, ' | ') + '"');
   ok((await page.locator('.stlist .taxbefore').count()) === 0, '1. asked once, not again inside the period list');
   const parts = (await page.locator('.setaside .saparts').innerText()).trim();
-  ok(/ = \$[\d,.]+ still to set aside\. If none were paid: about \$[\d,.]+ more\.$/.test(parts) && /earlier payments, if made/.test(parts), '1. the parts line says what is not counted: "' + parts + '"');
+  ok(/ = \$[\d,.]+ still to set aside\. If those were paid: \$[\d,.]+ · if not: \$[\d,.]+\. Answer 2 questions ›$/.test(parts) && !/earlier payments, if made/.test(parts), '1. the parts line says both answers: "' + parts + '"');
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === parts, '1. the Tax year card says the same (' + card.join(' | ') + ')');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
   ok(/Sales tax: already filed 5 earlier periods before the app\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm list');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'trust-w15-ask.png') });
-  await page.locator('.setaside .taxbefore button:has-text("No / not sure")').click();
+  await page.locator('.catchtop .taxbefore button:has-text("No / not sure")').click();
   await page.waitForTimeout(3000);
   const h2 = await head();
   ok(Math.abs(num(h2) - num(h1) - 15000) < 0.01 && (await page.locator('.stlate').innerText().catch(() => '')) === '+ $15,000.00 from earlier periods not marked paid.', '1. after No they count (' + h1 + ' -> ' + h2 + ')');
