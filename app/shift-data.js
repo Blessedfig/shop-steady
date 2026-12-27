@@ -20,10 +20,10 @@
     now:'A box counted the day it comes catches a missing or damaged book while the vendor still pays for it. A box shelved without counting makes the shortage the store\'s.',
     tip:'Scan each item as it comes out of the box. A line that says short, extra or "not on the slip" is the one to show a lead.',
     short:['The packing slip says what should be in the box. Scanning each item tells you what really is. The screen does the comparing; you just scan.',
-      'If a book is damaged, tap + damaged and take a photo, then set it aside. If a scanned book is a special order, the screen says whose, so it goes on the hold shelf instead of the shelf.'],
+      'If a book is damaged, tap Mark 1 damaged and take a photo, then set it aside. If a scanned book is a special order, the screen says whose, so it goes on the hold shelf instead of the shelf.'],
     steps:['Pick the delivery that matches the packing slip, or scan any item to find it.',
       'Scan every item as you take it out. Watch the big line for ✓, Extra or Not on the slip.',
-      'Damaged? Tap + damaged on its line, take a photo, and put it in the back.',
+      'Damaged? Tap Mark 1 damaged on its line, take a photo, and put it in the back.',
       'Special order? Put it on the hold shelf with the customer\'s name.',
       'Tap Done checking in. A lead finishes the shipment and the claim.'],
     numbers:[['Faire','14 days after delivery to report a missing or damaged item, with a photo'],
@@ -156,8 +156,8 @@
 
   // Simple steps + executive summary (learnkit.js; merged into SSLearnData by learn-data.js)
   window.SSShiftLearn = {
-    'lesson:checkin': {exec:['Scan every item as it comes out.','Short, extra or not on the slip: show a lead.','Damaged: + damaged, photo, set aside.','Special orders go on the hold shelf.','Tap Done checking in.'],
-      simple:[{t:'Find the packing slip in the box.'},{t:'Pick the delivery that matches it.'},{t:'Take out one book. Scan it.'},{t:'Do the same for every book.'},{t:'If a book is damaged, tap + damaged. Take a photo.'},{t:'If the screen says special order, put it on the hold shelf.'},{t:'Tap Done checking in.'}]},
+    'lesson:checkin': {exec:['Scan every item as it comes out.','Short, extra or not on the slip: show a lead.','Damaged: Mark 1 damaged, photo, set aside.','Special orders go on the hold shelf.','Tap Done checking in.'],
+      simple:[{t:'Find the packing slip in the box.'},{t:'Pick the delivery that matches it.'},{t:'Take out one book. Scan it.'},{t:'Do the same for every book.'},{t:'If a book is damaged, tap Mark 1 damaged. Take a photo.'},{t:'If the screen says special order, put it on the hold shelf.'},{t:'Tap Done checking in.'}]},
     'lesson:outlist': {exec:['Write down every gap and every ask.','Tick "A customer asked" when one did.','Out = none; Running low = one or two left.','Managers order from this list.'],
       simple:[{t:'Scan the book, or type its name.'},{t:'If a customer asked for it, tick the box.'},{t:'Tap Out, or Running low.'},{t:'Tell the customer we can order it.'}]},
     'lesson:clockin': {exec:['Clock in before any work.','Time meal breaks of 30 minutes or more.','Clock out when you stop working.','Tell a manager the same day about a missed punch.'],

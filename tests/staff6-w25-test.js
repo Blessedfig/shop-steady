@@ -128,7 +128,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const fw = await page.evaluate(() => { const S = SSApp.state(); try { Object.keys(localStorage).filter(k => k.startsWith('ss-firstweek-hide')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     S.shifts.punches[S.site] = (S.shifts.punches[S.site] || []).filter(p => !SSApp.samePerson(SSShifts.whoOf(S.site, p), SSApp.me())); S.tier = 'staff';
     const el = SSRamp.firstWeek(); return el ? el.innerText : ''; });
-  ok(/Do the 5-minute cash training before your first shift/.test(fw), '8. Home before the first shift: "Do the 5-minute cash training before your first shift" (' + fw.replace(/\s+/g, ' ').slice(0, 90) + ')');
+  ok(/Do this before your first shift: the register needs it/.test(fw), '8. Home before the first shift: "Do the 5-minute cash training before your first shift" (' + fw.replace(/\s+/g, ' ').slice(0, 90) + ')');
 
   // ---------- 9. quick note save: Customer pickup said once ----------
   await go('staff', '#/home', 900); await clearToasts();

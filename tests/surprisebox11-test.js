@@ -58,7 +58,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await plus.click(); await page.waitForTimeout(150);
   const p1 = await plus.boundingBox(), d1 = await bad.boundingBox(), m1 = await minus.boundingBox();
   ok(p1.x === p0.x && p1.y === p0.y && d1.x === d0.x && d1.y === d0.y, 'going 0 to 1 moves no button under the finger');
-  ok(await minus.isVisible() && m1.x > d1.x + d1.width + 8, '− 1 shows at the far end, away from +1 and + damaged');
+  ok(await minus.isVisible() && (m1.x > d1.x + d1.width + 8 || m1.y >= d1.y + d1.height + 8), '− 1 shows at the far end, away from +1 and Mark 1 damaged (its own row on a phone: anchor 18 longer label)');
   const under = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && e.className; }, [p0.x + p0.width / 2, p0.y + p0.height / 2]);
   ok(/ciplus/.test(under), 'where +1 was is still +1, not undo (' + under + ')');
   ok((await page.locator('main .cicount').first().innerText()) === '1 copy: good', 'one tap: "1 copy: good"');

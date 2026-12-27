@@ -238,7 +238,8 @@
     const stand = x => /^(store|shop|the|my|owner|manager|boss|admin|test)$/i.test(nm(x)) || /\b(owner|manager)\b/i.test(x.n || '');
     return ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => stand(x) ? 'the '+x.tier : nm(x)+' ('+x.tier+')'); };
   A.askWho = () => bosses().join(' or ') || 'the owner';
-  const CASHFIRST = 'Do the 5-minute cash training before your first shift';
+  // Anchor 18 (a12): it said when, not why. The why is short: the register needs it.
+  const CASHFIRST = 'Cash training (5 min). Do this before your first shift: the register needs it';
   function firstWeek(){
     if (S().tier !== 'staff') return null;
     try { if (localStorage.getItem(FW())) return null; } catch(e){}

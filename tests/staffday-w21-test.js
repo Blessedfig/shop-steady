@@ -173,13 +173,12 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await tapIn('Alex', '1111');
   const kc = page.locator('main .kioskcard').first();
   const st = await kc.locator('.stillon').count() ? await kc.locator('.stillon').innerText() : '';
-  ok(/Still on the clock: Sam \(since Sun Dec 27, 12:02 PM\)\. That clock-in was never closed\./.test(st), 'tablet at closing: Sam\'s clock-in from yesterday shows (' + st.replace(/\n/g, ' ') + ')');
-  await kc.locator('.stillon button', { hasText: 'Tell the owner' }).click(); await page.waitForTimeout(500);
-  const q12 = await page.evaluate(() => (SSApp.knowAsksAbout(a => /Sam's clock-in from/.test(a.q || ''))[0] || {}).q || '');
-  ok(/^TIME FIX: Sam's clock-in from Sun Dec 27, 12:02 PM is still open at closing today, and Sam is not here\. Told by Alex\. Please add their end time\.$/.test(q12), 'one tap tells the owner (' + q12 + ')');
-  ok(/Someone is still clocked in from (yesterday|an earlier day|earlier today); the owner has been told\./.test(await page.locator('main .kioskcard').first().innerText()), 'then "Someone is still clocked in from yesterday; the owner has been told." (anchor 12: one line; w27 wording)');
+  // anchor 18 (a10, a12): front desk sees no name or time; the app tells the owner once by itself
+  ok(/^Someone's clock-in from an earlier day is still open\. The owner has been told\.$/.test(st.trim()) && !/Sam/.test(st), 'tablet at closing: Sam\'s clock-in from yesterday shows with no name (' + st.replace(/\n/g, ' ') + ')');
+  const q12 = await page.evaluate(() => SSApp.knowAsksAbout(a => /Sam's clock-in from/.test(a.q || '')).map(a => a.q));
+  ok(q12.length === 1 && /^TIME FIX: Sam's clock-in from Sun Dec 27, 12:02 PM is still open\. Seen by Alex \(told by the app\)\. Please add their end time\.$/.test(q12[0]), 'the owner is told once, by itself (' + q12.join(' | ') + ')');
   await go('owner', '#/checklists', 900);
-  ok(/Someone is still clocked in from (yesterday|an earlier day|earlier today); the owner has been told\./.test(await main()), 'the tablet\'s closing checklist shows it too, as the one sent line');
+  ok(/Someone's clock-in from an earlier day is still open\. The owner has been told\./.test(await main()) && await page.evaluate(() => SSApp.knowAsksAbout(a => /Sam's clock-in from/.test(a.q || '')).length) === 1, 'the tablet\'s closing checklist shows it too, and the owner is not told twice');
   // first week: the card shows after the PIN (Alex has not done the courses)
   await go('owner', '#/kiosk', 900);
   const fwShown = await page.locator('main .firstweek').count();
