@@ -30,8 +30,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await tap('Did they buy it here?', 'Yes'); await tap('How is it?', 'Looks read'); await tap('When did they buy it?', 'In the last 30'); await tap('Proof they bought it here?', 'No receipt');
   const t = await page.locator('main').innerText();
   ok(/Store credit if it's \$\d+(\.\d\d)? or less\./.test(t), 'the answer says "Store credit if it\'s $N or less"');
-  ok(await page.locator('main .refundlim').count() === 1 && /Type the amount below: it goes to the owner first/.test(t), 'and over the limit: type the amount and it goes to the owner first');
-  await page.locator('main .refundlim button').click(); await page.waitForTimeout(300);
+  // anchor 4 (a11): the over-the-limit rule folds under Why?; the answer line's next step opens the amount box
+  ok(await page.locator('main .refundlim').count() === 1 && /Type the amount below: it goes to the owner first/.test(await page.locator('main .refundlim').textContent()), 'and over the limit: type the amount and it goes to the owner first');
+  await page.locator('main .retpin .amtnow').click(); await page.waitForTimeout(300);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Amount in dollars'), '"Type the amount now" puts the cursor in the amount box');
   // round 34 (zv167, council r73): a second tap doesn't record the same refund twice, unless asked
   const nref = () => page.evaluate(() => { const st = SSApp.state(); const hb = (st.handbook || {})[st.site] || {}; return (hb.awayLog || []).filter(x => x.sit === 'refund' && x.amt === 32).length; });

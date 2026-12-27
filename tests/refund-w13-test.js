@@ -47,8 +47,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   for (const [g, v] of [['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last'], ['Proof they bought it here?', 'Receipt, or I found it under their name'], ['How did they pay?', 'Cash']])
     await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click();
   await page.waitForTimeout(200);
-  ok(/Up to \$25/.test(await page.locator('main .retpin').innerText()), 'no amount yet: the answer line says "Up to $25"');
-  ok(/once Check says yes/.test(await page.locator('main .regsteps').innerText()), 'the register steps say: once Check says yes');
+  ok(/if it's \$25(\.00)? or less/.test(await page.locator('main .retpin').innerText()), 'no amount yet: the answer line says "if it\'s $25.00 or less"'); // anchor 4 wording
+  ok(/once Check says yes/.test(await page.locator('main .regsteps').textContent()), 'the register steps say: once Check says yes');
   await page.fill('main input[aria-label="Amount in dollars"]', '20'); await page.waitForTimeout(150);
   let pin = await page.locator('main .retpin').innerText();
   ok(/Inside your \$25(\.00)? limit/.test(pin), '$20 typed: the answer line says it is inside the $25 limit (' + pin + ')');

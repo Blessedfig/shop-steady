@@ -66,7 +66,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const answer = async pairs => { for (const [g, v] of pairs) await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click(); await page.waitForTimeout(150); };
   await go('staff', '#/away/refund', 900);
   await answer([['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 30 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name'], ['How did they pay?', 'Card']]);
-  ok(/Full refund to their card\./.test(await page.locator('main .retpin').innerText()), 'all answered: "Full refund to their card."');
+  ok(/Full refund to their card( if it's \$[\d.]+ or less)?\./.test(await page.locator('main .retpin').innerText()), 'all answered: "Full refund to their card."');
   await page.locator('main input[aria-label="Amount in dollars"]').fill('18.99'); await page.waitForTimeout(150);
   ok(/Full refund to their card: \$18\.99/.test(await page.locator('main .retpin').innerText()), 'with the amount: "Full refund to their card: $18.99"');
   await shot('returns-w9-line');

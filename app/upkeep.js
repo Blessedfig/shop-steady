@@ -20,7 +20,7 @@
   const tabMgr = () => { if (!A.sharedTablet || !A.sharedTablet()) return isMgr(); const kw = A.whoNow && A.whoNow();
     return !!kw && (RANK[A.levelOf(kw)] || 1) >= 3; };
   const today = () => isoDay(new Date());
-  const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : 'other';
+  const kind = () => (A.btype && A.btype().usesIsbn) ? 'books' : A.modOn && (A.modOn('units') || A.modOn('turnover')) ? 'rooms' : 'other';
   const X = () => { const s = S(); s.upkeep = s.upkeep || {}; const x = s.upkeep[s.site] = s.upkeep[s.site] || {};
     x.done = x.done || {}; x.hist = x.hist || {}; x.every = x.every || {}; x.off = x.off || {}; x.left = x.left || {}; return x; };
   const peek = () => ((S().upkeep || {})[S().site]) || {done:{}, hist:{}, every:{}, off:{}, left:{}};

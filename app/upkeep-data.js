@@ -4,7 +4,8 @@
 //
 // SHARED DATA (data rule, Dec 5): this file is plain, fixed content with no store in it, so the services / home-cleaning
 // version of the app can load the same file. Nothing here says "bookstore" unless the item is only for books
-// (only:'books'). The store-side screen (upkeep.js) and the lessons library read it; nothing is generated at run time.
+// (only:'books'), and rental or client-home items are only:'rooms'. The store-side screen (upkeep.js) and the lessons
+// library read it; nothing is generated at run time.
 //
 //   SRC     every source, read on its own page on CHECKED: [what it says, who, url, strength]. strength: official
 //           (government rule or guidance), industry (a cleaning or conservation manual, no study behind it).
@@ -252,7 +253,7 @@ window.SSUpkeepData = (function(){
       safety:['Only the gas company turns gas back on after it has been shut off.'],
       client:'At a rental, keep the shutoff locations and the plumber\'s number in the turnover notes.',
       src:['epaleak', 'wadoh', 'cdcbleach']},
-    {id:'sickclean', ic:'🤢', t:'Sick-guest cleanup: vomit or diarrhea', min:5, who:'staff',
+    {id:'sickclean', ic:'🤢', t:'Sick-guest cleanup: vomit or diarrhea', min:5, who:'staff', only:'rooms',
       gem:'Keep people out, soak it up, wash with soap, then bleach-disinfect the spot and about 25 feet around it, and keep it wet for the label time.',
       supplies:['Disposable gloves, an apron and a mask', 'Paper towels, kitty litter or baking soda', 'A paper plate or cardboard to scrape with', 'Plain (unscented) bleach or a disinfectant labeled for norovirus', 'Trash bags'],
       steps:['Keep everyone out of the area. Put on gloves, an apron and a mask.',
@@ -416,8 +417,10 @@ window.SSUpkeepData = (function(){
   function everyLabel(n){ const x = EVERY.find(([d]) => d === n); return x ? x[1] : 'every ' + n + ' days'; }
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function seasonLabel(ms){ return ms ? ms.map(m => MONTHS[m - 1]).join(', ') : ''; }
-  // only:'books' items show where the business sells books; everything else everywhere
-  const fits = (x, kind) => !x.only || (x.only === 'books' && kind === 'books');
+  // only:'books' items show where the business sells books; only:'rooms' where it has guest rooms or client homes
+  // (Your units or Turnover on; anchor 4, a10: a bookstore saw the sick-guest guide with sheets and "the unit").
+  // Everything else everywhere.
+  const fits = (x, kind) => !x.only || x.only === kind;
 
   return {CHECKED, SRC, GUIDES, TASKS, AREAS, TURN_ROOMS, TURNOVER, SUPPLIES, TURN_ASK, KIT, KIT_GROUPS, status, everyOf, everyLabel, seasonLabel, fits};
 })();

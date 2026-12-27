@@ -49,7 +49,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.fill('main input[aria-label="Amount in dollars"]', '18.99'); await page.locator('main label.f', { hasText: 'Note' }).locator('input').first().fill('cash return, one book');
   await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(600);
   const left = await page.evaluate(() => [document.querySelector('main input[aria-label="Amount in dollars"]').value, [...document.querySelectorAll('main label.f')].find(l => /Note/.test(l.textContent)).querySelector('input').value]);
-  ok(left[0] === '' && left[1] === '', 'the refund form is empty after the log (amount and note): ' + JSON.stringify(left));
+  // anchor 4 (a08): the amount and note now stay with their answer (a second tap is caught as the same refund)
+  ok(left[0] === '18.99' && left[1] === 'cash return, one book', 'the refund form keeps the amount and note with the answer: ' + JSON.stringify(left));
   ok(/It fills Cash refunds given/.test(await page.locator('main').innerText()), 'the answer still promises the count-out box (now kept)');
   // count-out with Shopify connected: the register says $0.00 (no POS refund in this window)
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; window.__demo = SSApp.demo; window.__sb = SSApp.sb;
