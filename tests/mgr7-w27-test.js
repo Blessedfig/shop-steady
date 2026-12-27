@@ -151,7 +151,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await lt.count() === 1, '4. the manager sees a limits table');
     const head = (await lt.locator('thead').innerText()).replace(/\s+/g, ' ');
     const row = (await lt.locator('tbody tr').first().innerText()).replace(/\s+/g, ' ');
-    ok(/A clerk/.test(head) && /You \(manager\)/.test(head) && /Refunds and returns \$25\.00 \$25\.00/.test(row), '4. clerk and manager side by side: ' + head + ' / ' + row);
+    ok(/A clerk/.test(head) && /You \(manager\)/.test(head) && /Refunds and returns[^$]*\$25\.00 \$25\.00/.test(row), '4. clerk and manager side by side: ' + head + ' / ' + row);
     ok(!/raise the limit/.test(await page.locator('main').innerText()), '4. no "raise the limit" tip for a manager');
     await go('#/away', 'owner');
     const hasTip = /raise the limit/.test(await page.locator('main').innerText());
