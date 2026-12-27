@@ -125,10 +125,10 @@
       h('div',{class:'list'}, list.map(x => srcRow(x, id))));
   }
 
-  function whyCard(id){
+  function whyCard(id, foot){
     const sec = D.sections[id]; if (!sec) return null;
     const expert = A.helpLevel && A.helpLevel() === 'expert', f = folded()[id], fold = f === 1, keep = f === 'open';
-    const mini = expert || fold || (!keep && !A.whyFirst('why:'+id));
+    const mini = !foot && (expert || fold || (!keep && !A.whyFirst('why:'+id)));
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
     const other = sec.goodOther && A.words && !A.words().isBook, good = other ? sec.goodOther : sec.good; // Store-type words (Dec 24)
     const ev = other ? sec.evOther : sec.ev; // wave 8 (zv315 #10): the bookstore study only for a bookstore
@@ -141,7 +141,8 @@
         ...sec.deep.map(p => h('p',{class:'small'}, p)),
         ev ? h('ul',{class:'whyev'}, ev.map(([f, label, url]) => h('li',{class:'small'}, f, ' ', h('span',{class:'muted'},'Source: '), h('a',{href:url, target:'_blank', rel:'noopener'}, label)))) : null,
         th),
-      expert ? null : h('p',{class:'small'}, h('button',{class:'linkbtn small', type:'button', onclick:() => { setFolded(id, mini ? 'open' : 1); A.route(); }}, mini ? 'Show the tip open on this screen' : 'Fold this to one line'))];
+      expert || foot ? null : h('p',{class:'small'}, h('button',{class:'linkbtn small', type:'button', onclick:() => { setFolded(id, mini ? 'open' : 1); A.route(); }}, mini ? 'Show the tip open on this screen' : 'Fold this to one line'))];
+    if (foot) return [h('p',{class:'small'}, sec.tip), ...body];
     if (mini) return h('details',{class:'small fillwhy-mini'}, h('summary',null, '💡 Why '+sec.t+' is here'), h('p',{class:'small'}, sec.tip), ...body);
     return h('details',{class:'card gbox fillwhy'},
       h('summary',null, h('b',null,'💡 Why '+sec.t+' is here'), h('span',{class:'small', style:'flex-basis:100%'}, sec.tip), h('span',{class:'small muted'},'30 seconds ▾')),
@@ -154,9 +155,29 @@
     if (!A.demo && !A.sb && !id) return;
     if ((RANK[S().tier] || 1) < 3 && id !== 'timesheets') return; // money screens are manager and owner
     const hd = view.querySelector('.head'); if (!hd) return;
+    if (FOOT.includes(id)) return foot(view, id);
     const why = whyCard(id), slot = h('div',{class:'fillslot'});
     hd.after(slot); if (why) hd.after(why);
     status(id).then(list => { slot.append(card(id, list)); }).catch(() => {});
+  }
+
+  // Anchor 6 (a03, a04, a05): on these screens the form or the numbers come first. The why, what good looks like, the
+  // research and what fills the screen sit in one closed "Why this screen" row at the foot. Nothing is removed.
+  const FOOT = ['expenses', 'payroll', 'timesheets', 'week'];
+  function foot(view, id){
+    const slot = h('div',{class:'fillslot'}),
+      box = h('details',{class:'whyfoot fillwhy-mini'}, h('summary',null, h('b',null,'Why this screen ›')), ...whyCard(id, true), slot);
+    // screens that draw after loading (Payroll, Timesheets) add below it, so it moves back to the foot,
+    // just above "Something here confusing?" (trial.js)
+    let fc = null;
+    const toFoot = () => { const w = [...view.children].find(c => c.classList.contains('confusedwrap'));
+      if (!w){ if (view.lastChild !== box) view.append(box); }
+      else { if (view.lastChild !== w) view.append(w);
+        if (w.previousSibling !== box) view.insertBefore(box, w); }
+      if (fc && fc.nextSibling !== box) view.insertBefore(fc, box); };
+    toFoot(); new MutationObserver(toFoot).observe(view, {childList:true});
+    // something still missing (like "Type your sales instead"): that card stays open, just above the row
+    status(id).then(list => { const c = card(id, list); if (c.classList.contains('fillcard')){ fc = c; toFoot(); } else slot.append(c); }).catch(() => {});
   }
 
   A.fillIn = {decorate, status, shopify, card, whyCard, sections:D.sections, sources:D.sources, reset:() => { shopCache = null; }};

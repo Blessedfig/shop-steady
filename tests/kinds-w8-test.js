@@ -106,7 +106,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 4. Day's sales and tips ----------
   await kind('salon'); await go('#/sales/2026-12-23'); await page.waitForSelector('main input[name=total]');
   t = await main();
-  ok(/Cash taken in, with tips/.test(t) && /Card taken in, with tips/.test(t) && /Total taken in, no tips/.test(t), "4. the labels say cash and card include tips, the total does not");
+  ok(/How it was paid \(tips included\)\s*Cash/.test(t) && /Total, no tips/.test(t), "4. the labels say cash and card include tips, the total does not");
   const day = async (cash, card) => {
     await go('#/sales/2026-12-23'); await page.waitForSelector('main input[name=total]');
     await page.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));

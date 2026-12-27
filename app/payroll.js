@@ -348,7 +348,46 @@
     v.append(A.needLevel('owner', 'Payroll'));
     return true;
   };
-  const providerName = () => PROVIDERS[P().settings.provider] || 'your payroll service';
+  // a07: "I do it myself" is a choice, not a name: never paste it into a sentence
+  const diy = pv => (pv || P().settings.provider) === 'self';
+  const providerName = pv =>
+    diy(pv) ? 'your own payroll' : PROVIDERS[pv || P().settings.provider] || 'your payroll service';
+  const diyNote = () =>
+    h(
+      'p',
+      { class: 'small' },
+      "This app shows pay before taxes and the store's share of payroll taxes. It doesn't work out take-home pay or withholding: use ",
+      h(
+        'a',
+        { href: 'https://www.irs.gov/publications/p15t', target: '_blank', rel: 'noopener' },
+        'IRS Publication 15-T',
+      ),
+      " and your state's withholding tables, or a payroll service.",
+    );
+  // a07: the service's submit deadline as a date, counted back in business days from payday
+  const bizBefore = (iso, n) => {
+    let d = iso;
+    while (n > 0) {
+      d = addDays(d, -1);
+      const w = new Date(d + 'T12:00:00').getDay();
+      if (w !== 0 && w !== 6 && !fedHoliday(d)) n--;
+    }
+    return d;
+  };
+  const submitBy = (pv, payday) => {
+    const by = bizBefore(payday, pv === 'gusto' ? 4 : 1),
+      late = by < today();
+    return h(
+      'li',
+      null,
+      'Submit by ',
+      h('b', { class: late ? 'chip red' : null }, A.fmtDate(by)),
+      pv === 'gusto'
+        ? " (Gusto's usual deadline: 4 business days before payday, or the day before with next-day pay)."
+        : ' at 5 PM Pacific (the business day before payday, for next-day direct deposit).',
+      late ? h('b', null, ' That day has passed: check in ' + PROVIDERS[pv] + ' when your team will be paid.') : null,
+    );
+  };
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
 
   function runView(v) {
@@ -358,7 +397,7 @@
         'Payroll',
         'Hours from the time clock become a pay run. ' +
           (P().settings.provider === 'self'
-            ? 'You withhold the taxes, pay your team and file the forms; the app does the math.'
+            ? 'You withhold the taxes, pay your team and file the forms; the app works out pay before taxes.'
             : providerName() + ' withholds the taxes, pays your team and files the forms.'),
       ),
       tabs('payroll'),
@@ -492,9 +531,8 @@
           h(
             'p',
             { class: 'small muted' },
-            'Saving keeps a copy of these hours even if a punch is changed later. Then download the file for ' +
-              providerName() +
-              '.',
+            'Saving keeps a copy of these hours even if a punch is changed later.' +
+              (diy() ? '' : ' Then download the file for ' + providerName() + '.'),
           ),
           go,
         ),
@@ -570,10 +608,10 @@
           (A.taxState().wi
             ? "federal and Wisconsin income tax (from each person's W-4 and WT-4)"
             : "federal and state income tax (from each person's W-4 and your state's form)") +
-          ', 7.65% Social Security and Medicare, and any deductions. ' +
-          providerName() +
-          ' works that out.',
+          ', 7.65% Social Security and Medicare, and any deductions.' +
+          (diy(run.provider) ? '' : ' ' + providerName(run.provider) + ' works that out.'),
       ),
+      diy(run.provider) && !run.status ? diyNote() : null, // a saved run says it under "1. Pay your team"
     );
   }
 
@@ -625,7 +663,8 @@
         h(
           'span',
           { class: 'small muted' },
-          ", plus the service's fee. Have it in the bank account two business days before payday.",
+          (diy(run.provider) ? '' : ", plus the service's fee") +
+            '. Have it in the bank account two business days before payday.',
         ),
       ),
     );
@@ -674,7 +713,7 @@
     const pv = run.provider || P().settings.provider;
     v.append(
       card(
-        '1. Send the hours to ' + providerName(),
+        diy(pv) ? '1. Pay your team' : '1. Send the hours to ' + providerName(pv),
         pv === 'gusto'
           ? h(
               'ol',
@@ -690,11 +729,8 @@
                 null,
                 'Check each name matches Gusto. If a name is different, set it under Setup (Names in the payroll service).',
               ),
-              h(
-                'li',
-                null,
-                "Review and submit by Gusto's deadline (usually 4 business days before payday, or the day before with next-day pay).",
-              ),
+              h('li', null, 'Review it in Gusto.'),
+              submitBy('gusto', run.payday),
             )
           : pv === 'quickbooks'
             ? h(
@@ -706,16 +742,19 @@
                   null,
                   "In QuickBooks: Payroll, then Run payroll. Type each person's regular and overtime hours from the file.",
                 ),
-                h(
-                  'li',
-                  null,
-                  'Preview and submit by 5 PM Pacific the business day before payday for next-day direct deposit.',
-                ),
+                submitBy('quickbooks', run.payday),
               )
             : h(
-                'p',
+                'div',
                 null,
-                'You are doing payroll yourself: work out federal withholding with IRS Publication 15-T and Wisconsin withholding with DOR Publication W-166 from each W-4 and WT-4, deposit the taxes on time and file 941, WT-6 and UCT-101. Setup has the list.',
+                diyNote(),
+                h(
+                  'p',
+                  { class: 'small muted' },
+                  A.taxState().wi
+                    ? 'Work out federal withholding from each W-4 and Wisconsin withholding (DOR Publication W-166) from each WT-4, deposit the taxes on time and file 941, WT-6 and UCT-101. Setup has the list.'
+                    : "Work out withholding from each W-4 and your state's form, deposit the taxes on time and file Form 941 and your state's forms. Setup has the list.",
+                ),
               ),
         h(
           'div',
@@ -763,13 +802,13 @@
       h(
         'label',
         { class: 'f' },
-        'Gross wages from the payroll report ($)',
+        diy(pv) ? 'Gross wages you paid ($)' : 'Gross wages from the payroll report ($)',
         h('input', { type: 'number', name: 'gross', step: '0.01', min: '0', value: gross.toFixed(2), required: true }),
       ),
       h(
         'label',
         { class: 'f' },
-        'Employer taxes from the payroll report ($)',
+        diy(pv) ? "The store's share of payroll taxes ($)" : 'Employer taxes from the payroll report ($)',
         h('input', {
           type: 'number',
           name: 'tax',
@@ -801,14 +840,15 @@
       const on = String(d.get('on') || '') || today();
       run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), on, at: new Date().toISOString() };
       const ex = (S().exp = S().exp || []),
-        note = 'Payroll ' + run.start + ' to ' + run.end + ' (' + providerName() + ')';
+        note = 'Payroll ' + run.start + ' to ' + run.end + (diy(pv) ? '' : ' (' + providerName(pv) + ')'),
+        payee = diy(pv) ? 'Payroll' : providerName(pv);
       ex.push({
         id: 'pay-' + run.id + '-wages',
         site: site(),
         date: on,
         cat: 'Payroll',
         amt: run.paid.gross,
-        payee: providerName(),
+        payee,
         note,
         status: 'ok',
         src: 'payroll:' + run.id,
@@ -820,7 +860,7 @@
           date: on,
           cat: 'Payroll taxes',
           amt: run.paid.tax,
-          payee: providerName(),
+          payee,
           note,
           status: 'ok',
           src: 'payroll:' + run.id,
@@ -832,7 +872,7 @@
           date: on,
           cat: 'Software and subscriptions',
           amt: run.paid.fee,
-          payee: providerName(),
+          payee,
           note: note + ' fee',
           status: 'ok',
           src: 'payroll:' + run.id,
@@ -847,9 +887,8 @@
         h(
           'p',
           { class: 'small muted' },
-          'Copy the totals from ' +
-            providerName() +
-            "'s payroll summary so the books match what really left the bank. This locks the run and adds it to Expenses.",
+          (diy(pv) ? 'Type what you paid' : 'Copy the totals from ' + providerName(pv) + "'s payroll summary") +
+            ' so the books match what really left the bank. This locks the run and adds it to Expenses.',
         ),
         f,
       ),
@@ -883,7 +922,7 @@
         ' by ' +
         A.fmtDate(nextBizDay(f941)) +
         '.' +
-        (P().settings.provider === 'self' ? ' ' : ' ' + providerName() + ' does both; check it did. '),
+        (diy(run.provider) ? ' ' : ' ' + providerName(run.provider) + ' does both; check it did. '),
       dep ? null : h('a', { href: '#/payrollsetup' }, 'Set your deposit schedule'),
     );
   }
@@ -2024,7 +2063,9 @@
           run && run.status === 'paid'
             ? 'Last payroll is paid. Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
             : run
-              ? 'Pay run saved: send it to ' + providerName() + ' for payday ' + A.fmtDate(due) + '.'
+              ? diy(run.provider)
+                ? 'Pay run saved: pay your team by payday ' + A.fmtDate(due) + '.'
+                : 'Pay run saved: send it to ' + providerName(run.provider) + ' for payday ' + A.fmtDate(due) + '.'
               : 'The pay period ended ' +
                 A.fmtDate(last.end) +
                 (due < today() ? '. Payday was ' : '. Payday is ') +

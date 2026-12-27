@@ -60,8 +60,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 2. tips wording ----------
   t = await txt();
-  ok(/Total taken in, no tips/.test(t) && /Cash taken in, with tips/.test(t) && /Card taken in, with tips/.test(t), '2. labels: total no tips, cash and card with tips');
-  ok(!/Leave tips out|tips included|Tips are not in it/.test(t), '2. the rule is not said a second way');
+  ok(/Total, no tips/.test(t) && /How it was paid \(tips included\)\s*Cash \(\$\)[\s\S]*Card \(\$\)/.test(t), '2. labels: total no tips; cash and card under "How it was paid (tips included)" (anchor 6)');
+  ok(!/Leave tips out|Tips are not in it/.test(t) && (t.match(/tips included/g) || []).length === 1, '2. the rule is not said a second way');
 
   // ---------- 3. part not taxed ----------
   await go('#/sales/2026-12-21'); await page.waitForSelector('main input[name=total]');

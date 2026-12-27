@@ -1320,15 +1320,21 @@
   const FIELDS = [
     // Wave 8 (zv315, zv321; council F): one rule, said in the labels: cash and card include tips. Wave 9 (zv323 #8,
     // council r126 C): the total says "no tips" in its label the same way, and nothing else repeats it.
-    ['total', 'Total taken in, no tips ($)', 'Everything customers paid that day, sales tax included.'],
-    ['cash', 'Cash taken in, with tips ($)', ''],
-    ['card', 'Card taken in, with tips ($)', ''],
-    ['refunds', 'Refunds ($)', 'Money given back that day.'],
+    // Anchor 6 (a04): grouped as the register report reads (the 4th item starts a group). Same ids and math.
+    [
+      'total',
+      'Total, no tips ($)',
+      'Everything customers paid that day, sales tax included.',
+      'From your register report',
+    ],
+    // Wave 7 (zv310 #2): tips go to staff. They are not sales: not for the books, no sales tax on them.
+    ['tips', 'Tips ($)', 'Optional. Passed to staff. Not sales: kept out of "for the books". No sales tax on them.'],
+    ['cash', 'Cash ($)', '', 'How it was paid (tips included)'],
+    ['card', 'Card ($)', ''],
+    ['refunds', 'Refunds ($)', 'Money given back that day.', 'More from the report'],
     // Wave 9 (zv324 #5, zv330 #5): labor or classes with no sales tax; the sales tax estimate leaves this part out.
     ['untaxed', 'Part not taxed ($)', 'Optional. Like labor or classes your state does not tax.'],
     ['tax', 'Sales tax in the total ($)', 'Optional. Your register report shows it.'],
-    // Wave 7 (zv310 #2): tips go to staff. They are not sales: not for the books, no sales tax on them.
-    ['tips', 'Tips (passed to staff) ($)', 'Optional. Not sales: kept out of "for the books". No sales tax on them.'],
   ];
   // Wave 9 (zv323 #2, council r126 C): numbers typed but not saved yet, kept per store and day (this device, until the
   // page reloads). Changing Day never wipes them; going back brings them back. An empty day takes a copy (see Day).
@@ -1554,7 +1560,10 @@
             ),
           )
         : null,
-      FIELDS.map(([k, l, hp]) => (k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp))),
+      FIELDS.map(([k, l, hp, g]) => [
+        g ? h('h3', { class: 'fgroup' }, g) : null,
+        k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp),
+      ]),
       ccSay,
       isNetDay(e)
         ? h(

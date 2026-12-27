@@ -1021,7 +1021,8 @@
     const noLetter = wo.filter(x => (REASONS[x.why] || {}).g === 'charity' && !x.c501).length;
     const notes = t.notes.filter(inY),
       owed = ex.filter(x => /own money/.test(x.pay || ''));
-    const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt).length;
+    // rent, payroll and utilities need no receipt photo (inventory.js)
+    const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt && !(A.noRcptOk && A.noRcptOk(x))).length;
     const sq = +(t.office.sqft || 0),
       office = Math.min(sq, 300) * 5;
     v.append(
