@@ -692,15 +692,18 @@
       a.from = 'you';
       syncForecast();
       A.save();
-      owedBox.nextElementSibling.textContent = 'Saved ✓';
+      owedSaid.add(a.id);
+      owedBox.nextElementSibling.textContent = v == null ? 'Saved ✓' : 'Saved ' + A.money(v) + ' ✓';
       if (bitsEl) bitsEl.textContent = bitsOf();
       return true;
     };
     const owed = () => {
+      // Dec 27 (a01): after Net 30 redraws, the box shows "862.40" (not "862.4") and "Saved $862.40 ✓" stays beside it
+      const was = a.balance != null ? a.balance : a.min;
       owedBox = h('input', {
         type: 'text',
         inputmode: 'decimal',
-        value: a.balance != null ? a.balance : a.min != null ? a.min : '',
+        value: was != null ? (+was).toFixed(2) : '',
         'aria-label': 'Amount you owe them ($)',
       });
       owedBox.addEventListener('input', owedSave);
@@ -710,7 +713,11 @@
         { class: 'f' },
         'Amount you owe them ($)',
         owedBox,
-        h('span', { class: 'small muted', 'aria-live': 'polite' }),
+        h(
+          'span',
+          { class: 'small muted owedsaid', 'aria-live': 'polite' },
+          was != null && owedSaid.has(a.id) ? 'Saved ' + A.money(was) + ' ✓' : '',
+        ),
       );
     };
     const net = n => () => {
@@ -729,7 +736,8 @@
           A.fmtDate(a.due).replace(/, \d{4}$/, '') +
           ' (net ' +
           n +
-          ').',
+          ').' +
+          (amt != null ? '' : ' Type the amount you owe too.'),
       );
       A.route();
     };
@@ -1049,6 +1057,7 @@
     return el;
   }
   const acctOpen = new Set();
+  const owedSaid = new Set(); // bills whose amount was saved here this visit
 
   // "+ Any other": a name, then the account (Change the details has the rest)
   function anyOther(c) {

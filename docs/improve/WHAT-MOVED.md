@@ -84,3 +84,7 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 15)
 - Schedule (managers): "+ Add shift" on a day now opens Add a shift right under that day (Close or a save puts it back at the bottom). On an empty day it sits on the "No shifts" line.
+
+## Dec 27 (anchor 16)
+- Expenses: "This covers" (Rent, Utilities) and the Meals boxes now sit under Note, so picking a category never moves Amount, Paid to or Note.
+- Menu: the Store picker shows only when two locations have a name, and never to the front desk. An owner with one store sees "Add a second location" there instead.

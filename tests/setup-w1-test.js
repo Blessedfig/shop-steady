@@ -34,7 +34,7 @@ const done = () => { console.log(fails ? fails + ' failed' : 'all passed'); proc
       return { name: s.name, named: s.named, second: SSApp.setupOf('stays').name, brand: document.querySelector('header .brand').textContent,
         greet: window.SSAreas ? SSAreas.greeting() : 'Welcome', fact: SSApp.facts ? SSApp.facts.get('business.name') : null }; });
     ok(r.name === 'Your store' && r.named === false && r.second === 'Second location', 'a new real store is "Your store" (not named yet), its second place "Second location" (' + r.name + ', ' + r.second + ')');
-    ok(!/Blessed Fig|Upstairs stays|Olive/.test(r.brand + r.greet) && r.brand.trim() === 'Downtown Stube', 'the header shows only the app\'s name, no demo store name (' + r.brand.trim() + ')');
+    ok(!/Blessed Fig|Upstairs stays|Olive/.test(r.brand + r.greet) && r.brand.trim() === 'Your store', 'the header says "Your store", no demo or app sample name (saves-w28) (' + r.brand.trim() + ')');
     ok(r.greet === 'Welcome', 'the greeting is a plain "Welcome" until the store has a name');
     ok(r.fact == null, 'Store facts shows the store name as not set yet');
     const r2 = await page.evaluate(() => { const S = SSApp.state(); S.setup.main = Object.assign(S.setup.main || {}, { name: 'Pine Hardware' }); SSApp.fillSwitchers();

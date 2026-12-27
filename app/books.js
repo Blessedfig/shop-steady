@@ -1806,6 +1806,9 @@
       typeSite = all ? (A.D.SITES.some(x => x.id === S().site) ? S().site : firstSite()) : siteSel(),
       mine = typedBy(c.Y)[typeSite] || {};
     const ys = String(c.y),
+      opened = openedFor(c.y),
+      tot = {},
+      add = (o, x) => Object.keys(x).forEach(k => (o[k] = (o[k] || 0) + x[k])),
       rows = c.months.map(m => {
         const own = ask ? mine[m.k] : m.typed,
           id = c.y + typeSite + m.k;
@@ -1825,7 +1828,7 @@
         const said = monthSaid[c.y + typeSite + m.k],
           note = h(
             'span',
-            { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block' },
+            { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block;min-height:1.6em' },
             said && Date.now() - said.at < 120000 ? said.t : '',
           );
         if (said) note.style.color = said.t === 'Saved' ? 'var(--pine)' : 'var(--red)';
@@ -1835,7 +1838,7 @@
             said2 = monthSaid[id2],
             n2 = h(
               'span',
-              { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block' },
+              { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block;min-height:1.6em' },
               said2 && Date.now() - said2.at < 120000 ? said2.t : '',
             );
           if (said2) n2.style.color = said2.t === 'Saved' ? 'var(--pine)' : 'var(--red)';
@@ -1868,6 +1871,35 @@
           hasTyped = own != null && !m.days;
         const typedCosts = COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0),
           net = m.sales == null ? null : m.sales - m.invBuy - m.stockExtra - m.other - typedCosts - m.pay - m.loanPaid;
+        // Dec 27 (a02): a month before the store opened, with nothing in it, is not typed in
+        const empty =
+          m.sales == null &&
+          !m.invBuy &&
+          !m.pay &&
+          !m.loanPaid &&
+          ownStock == null &&
+          ownTax == null &&
+          COSTS.every(([key]) => m.costs[key].typed == null && !m.costs[key].logged);
+        if (opened && m.k < opened.slice(0, 7) && empty)
+          return h(
+            'tr',
+            { class: 'bkpre' },
+            h('td', null, m.n),
+            h('td', { colspan: '9', class: 'small muted' }, 'Before you opened'),
+          );
+        const taxShown = m.tax ? (ownTax != null ? +ownTax : m.tax.amt) : m.days && m.days.tax ? m.days.tax : 0;
+        add(tot, {
+          synced: m.synced || 0,
+          typed: m.days ? m.days.net : own != null ? +own : 0,
+          stock: m.invBuy + m.stockExtra,
+          tax: taxShown,
+          loan: m.loanPaid,
+          net: net || 0,
+        });
+        COSTS.forEach(([key]) => {
+          const x = m.costs[key];
+          tot[key] = (tot[key] || 0) + x.logged + x.counts + (key === 'payTypedBy' ? m.pay : 0);
+        });
         // wave 9 (zv328 #2): rent, payroll and other bills typed by the month; a blank one says "not entered"
         const costBox = ([key, label]) => {
           const x = m.costs[key],
@@ -1943,16 +1975,21 @@
           h(
             'td',
             null,
-            hasTyped || ownTax != null
+            // Dec 27 (a02): the box and its hint line are always there, so a save never moves the next box
+            !m.days || hasTyped || ownTax != null
               ? [
                   box2('taxTypedBy', 'Sales tax for', ownTax, m.tax && m.tax.est ? m.tax.amt.toFixed(2) : ''),
-                  m.tax && m.tax.est && ownTax == null
-                    ? h('div', { class: 'small muted' }, 'About ' + money(m.tax.amt) + ' at your rate')
-                    : m.tax && m.tax.unknown && ownTax == null
-                      ? h('div', { class: 'small muted' }, "Can't tell yet: type it, or your rate on Money")
-                      : null,
+                  h(
+                    'div',
+                    { class: 'small muted', style: 'min-height:1.6em;white-space:nowrap' },
+                    m.tax && m.tax.est && ownTax == null
+                      ? 'About ' + money(m.tax.amt)
+                      : m.tax && m.tax.unknown && ownTax == null
+                        ? 'No rate: type it'
+                        : '',
+                  ),
                 ]
-              : m.days && m.days.tax
+              : m.days.tax
                 ? money(m.days.tax)
                 : '—',
           ),
@@ -2044,7 +2081,17 @@
             'Loan payments',
             ask ? 'Cash left, all stores' : 'Cash left',
           ],
-          rows,
+          // Dec 27 (a02): each column added up for the year, under the months
+          rows.concat(
+            h(
+              'tr',
+              { class: 'bktotal' },
+              h('th', { scope: 'row' }, 'Total ' + c.y),
+              ...['synced', 'typed', 'stock', 'tax', ...COSTS.map(([key]) => key), 'loan', 'net'].map(k =>
+                h('td', null, h('b', null, money(tot[k] || 0))),
+              ),
+            ),
+          ),
         ),
         'Loan payments and Cash left',
       ),
@@ -2072,7 +2119,7 @@
       h(
         'p',
         { class: 'small muted' },
-        "Stock bought: what you paid suppliers that month for things you resell. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store's rate and says so.",
+        'Stock bought: what you paid suppliers that month for things you resell. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store\'s rate ("About $…"), or says "No rate" until you set one on Money.',
       ),
       h(
         'p',

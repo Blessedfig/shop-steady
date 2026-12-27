@@ -82,8 +82,10 @@
       // city often adds to it (Ohio's 5.75% alone collects too little), so there is no one-tap state-only rate here.
       const hint = h('span',{class:'small muted'});
       const suggest = () => { const x = stPick.value && A.stateTaxHelp ? A.stateTaxHelp(stPick.value) : null;
-        hint.textContent = rate.value !== '' || !x || x.base == null ? 'Optional. Leave it empty if you don\'t know yet.'
-          : x.base ? x.label+': state '+x.base+'% + your county or city. Look up your total rate.' : x.label+' has no state sales tax. A city may still have one.';
+        // Dec 27 (a04): the state's part stays under the box after a rate is typed, to check the total against
+        const typed = rate.value !== '';
+        hint.textContent = !x || x.base == null ? (typed ? '' : 'Optional. Leave it empty if you don\'t know yet.')
+          : x.base ? x.label+': state '+x.base+'% + your county or city.'+(typed ? '' : ' Look up your total rate.') : x.label+' has no state sales tax. A city may still have one.';
         if (x && x.license) hint.textContent += ' ' + x.license; }; // Dec 27 (a01): a state's license step
       rate.addEventListener('input', () => { one.rate = rate.value; suggest(); });
       stPick.addEventListener('change', () => { one.state = stPick.value;
@@ -161,7 +163,7 @@
       u16.addEventListener('change', () => { if (u16.checked){ teen.checked = false; helper.teen = false; } });
       teen.addEventListener('change', () => { if (teen.checked){ u16.checked = false; helper.u16 = false; } });
       const em = keep(h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional','data-k':'em',value:helper.em || ''}));
-      const pay = keep(h('input',{type:'number',min:'0',step:'0.25',inputmode:'decimal',placeholder:'15.00','aria-label':'Their hourly pay in dollars, optional','data-k':'pay',value:helper.pay || ''}));
+      const pay = keep(h('input',{type:'text',inputmode:'decimal',placeholder:'15.00','aria-label':'Their hourly pay in dollars, optional','data-k':'pay',value:helper.pay || ''}));
       const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
       const fields = {n, pin, em, pay}, mark = () => { for (const k in fields) fields[k].removeAttribute('aria-invalid'); card.querySelectorAll('.qsbad').forEach(x => x.remove());
         const el = helperBad && fields[helperBad.k]; if (!el) return; el.setAttribute('aria-invalid', 'true'); el.closest('label').append(h('span',{class:'msg err small qsbad',role:'alert'}, helperBad.msg)); };
@@ -177,9 +179,16 @@
         h('label',{class:'f'},'Hourly pay in $ (optional)', pay),
         h('p',{class:'small muted'},'Only you and managers see pay. More people and sign-ins are under People › Team whenever you\'re ready.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
-          const rate = pay.value.trim() === '' ? 0 : +pay.value; if (!(rate >= 0)){ e.target.disabled = false; return refuse('Type the pay as a number, like 15.50, or leave it empty.'); }
-          const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true, under16:u16.checked, teen:teen.checked}); e.target.disabled = false;
-          if (r !== 'ok') return refuse(r); Object.keys(helper).forEach(k => delete helper[k]); helperPin = ''; helperBad = null; const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
+          // Dec 27 (a03): "$15" works; anything not added keeps every box and says why (an error never empties them)
+          const rate = A.amt(pay.value) || 0; if (Number.isNaN(A.amt(pay.value)) || rate < 0){ e.target.disabled = false; return refuse('Type the pay as a number, like 15.50, or leave it empty.'); }
+          let r; try { r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true, under16:u16.checked, teen:teen.checked}); }
+          catch(err){ r = 'Not added: '+((err && err.message) || err)+'. What you typed is still here; try again.'; }
+          e.target.disabled = false;
+          if (r !== 'ok') return refuse(r);
+          const L = A.teamAdd.last, got = A.teamAdd.added || {n:n.value.trim(), rate};
+          const noPay = rate > 0 && Math.abs((+got.rate || 0) - rate) > 0.004 ? ' The pay did not save: set it on People › Team.' : '';
+          Object.keys(helper).forEach(k => delete helper[k]); helperPin = ''; helperBad = null;
+          toast('Added '+got.n+(got.rate ? ', '+A.money(got.rate)+'/h' : '')+'.'+noPay+(L ? L.msg : ''));
           if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, () => go(3))); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
       mark(); // a redraw keeps the mark on the box to fix
     }

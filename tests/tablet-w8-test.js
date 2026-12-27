@@ -4,7 +4,7 @@
 //   2. "Under 16" in the Add someone form and the Quick start helper step.
 //   3. On the shared tablet the Team list hides each hourly rate until "Show pay".
 //   4. The owner tapped in on the store tablet is locked on a fresh open of the app, and is told how it locks.
-//   5. Typed text in Add someone stays after a redraw (the PIN is not kept).
+//   5. Typed text in Add someone stays after a redraw (the PIN only while you stay on Team, saves-w28).
 // Run: node tests/tablet-w8-test.js [screenshot folder]
 const fs = require('fs');
 const path = require('path');
@@ -78,7 +78,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await f.locator('input[name="u16"]').check(); await f.locator('input[name="pin"]').fill('571946');
   await go('#/team', 1200); // a redraw, like a row's PIN or a sync
   ok(await f.locator('input[name="n"]').inputValue() === 'Robin W8' && await f.locator('input[name="rate"]').inputValue() === '11.5' && await f.locator('input[name="u16"]').isChecked(), 'name, pay and Under 16 stay after a redraw');
-  ok(await f.locator('input[name="pin"]').inputValue() === '', 'the PIN is not kept');
+  // saves-w28 (a03): the PIN is held in memory (never saved) while you stay on Team, so a sync can't empty it
+  ok(await f.locator('input[name="pin"]').inputValue() === '571946', 'the PIN stays through a redraw on Team (memory only)');
+  await go('#/home', 400); await go('#/team', 1200);
+  ok(await f.locator('input[name="pin"]').inputValue() === '', 'leaving Team drops the PIN');
   await f.locator('input[name="pin"]').fill('571946'); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
   ok(await page.evaluate(() => { const p = SSApp.teamNow().find(x => x.n === 'Robin W8'); return !!(p && p.under16); }), 'Add to team saves Under 16');
   ok(await f.locator('input[name="n"]').inputValue() === '', 'the form is empty after the person is added');

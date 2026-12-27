@@ -249,6 +249,18 @@
   // leaving the box applies it at once
   function onType(el, f, ms){ let t = 0; const run = () => { clearTimeout(t); t = 0; f(); };
     el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, ms || 450); }); el.addEventListener('change', run); return el; }
+  // Dec 27 (a02): a money box that keeps what is typed: it saves after a short pause and says "Saved $24,000 ✓" beside
+  // it (the box stays put); Enter, Save or leaving the box saves and then redraws. "$24,000" and "24,000" both work.
+  function keepBox(i, put, done){
+    const said = h('span', {class:'small muted lr-said', 'aria-live':'polite'}); let t = 0;
+    const read = () => { const v = A.amt(i.value); if (v == null) return null; if (Number.isNaN(v) || v < 0){ said.textContent = 'Numbers only, like 24000'; return undefined; } return v; };
+    const keep = () => { clearTimeout(t); t = 0; const v = read(); if (v === undefined) return false; put(v); A.save(); said.textContent = v == null ? '' : 'Saved ' + usd(v) + ' ✓'; return true; };
+    const go = () => { if (keep() && done) later(done); };
+    i.addEventListener('input', () => { clearTimeout(t); t = setTimeout(keep, 600); });
+    i.addEventListener('change', go);
+    i.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); go(); } });
+    return h('span', {class:'lr-keep'}, i, ' ', h('button', {class:'btn sm ghost', type:'button', onclick:go}, 'Save'), ' ', said);
+  }
   const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
   // Redraw a card but keep what the person was doing: which panels were open and which control had focus.
   const keyOf = el => el && (el.getAttribute('aria-label') || (el.closest('label') && el.closest('label').textContent.trim().slice(0, 60)) || (el.tagName === 'SUMMARY' ? 'S:' + el.textContent.trim().slice(0, 60) : null));
@@ -884,8 +896,9 @@
     const li = [], tick = (k, t) => { const b = h('input', {type:'checkbox', checked:!!m[k]}); b.onchange = () => { m[k] = b.checked; A.save(); redraw(); }; return h('label', {class:'lr-tick'}, b, ' ' + t); };
     const yr = N.year ? ' for ' + N.year : '';
     // wave 12 (a02): with no cash or stock figure the balance sheet shows a store worth less than nothing, so these come first
-    const type = (k, label) => { const i = h('input', {type:'number', step:'any', min:'0', 'aria-label':label, class:'lr-in', placeholder:'type it'});
-      i.onchange = () => { if (i.value === '') return; if (k === 'inv') return setInv(N, m, +i.value); m.over[k] = +i.value; A.save(); redraw(); }; return i; };
+    const type = (k, label) => { const i = h('input', {type:'text', inputmode:'decimal', 'aria-label':label, class:'lr-in', placeholder:'type it'});
+      if (k === 'inv'){ i.onchange = () => { const v = A.amt(i.value); if (v != null && v >= 0) setInv(N, m, v); }; return i; }
+      return keepBox(i, v => { if (v != null) m.over[k] = v; }, redraw); };
     if (inv == null) li.push(h('li', {class:'lr-top'}, h('b', null, 'Stock on hand: '), 'not entered, so the balance sheet leaves out your biggest asset. Type its value at cost: ', type('inv', 'Stock on hand at cost ($)'), ' or count it on ', h('a', {href:'#/books'}, 'Tax year'), '.'));
     // w27 (a02): the answers only the owner has (cash, back taxes) come first, each with its buttons right here
     const qs = [];
@@ -964,8 +977,8 @@
     // w19 (a02): today by default (cash and debts are today's). The year-end date asks for that day's cash and debts.
     const bsAt = () => endDay && m.bsAt === 'end' ? endDay : today;
     const bsEnd = () => { const e = m.bsEnd && m.bsEnd.at === endDay ? m.bsEnd : {}; return {cash:e.cash != null && e.cash !== '' ? +e.cash : null, debts:e.debts != null && e.debts !== '' ? +e.debts : null}; };
-    const endBox = (k, lab) => { const i = h('input', {type:'number', step:'any', inputmode:'decimal', 'aria-label':lab, value:bsEnd()[k] != null ? bsEnd()[k] : '', style:'width:8rem'});
-      i.onchange = () => { m.bsEnd = m.bsEnd && m.bsEnd.at === endDay ? m.bsEnd : {at:endDay}; m.bsEnd[k] = i.value === '' ? null : +i.value; A.save(); draw(); }; return h('label', {class:'f'}, lab + ' ($) ', i); };
+    const endBox = (k, lab) => { const i = h('input', {type:'text', inputmode:'decimal', 'aria-label':lab, value:bsEnd()[k] != null ? bsEnd()[k] : '', style:'width:8rem'});
+      return h('label', {class:'f'}, lab + ' ($) ', keepBox(i, v => { m.bsEnd = m.bsEnd && m.bsEnd.at === endDay ? m.bsEnd : {at:endDay}; m.bsEnd[k] = v; }, draw)); };
     const endAsk = h('div', {class:'lr-bsend'});
     const bs = endDay ? h('select', {'aria-label':'Balance sheet date'}, h('option', {value:'end', selected:bsAt() === endDay}, A.fmtDate(endDay) + ' (end of the P&L year)'), h('option', {value:'today', selected:bsAt() === today}, 'Today, ' + A.fmtDate(today))) : null;
     if (bs) bs.onchange = () => { m.bsAt = bs.value; A.save(); draw(); };
