@@ -33,10 +33,14 @@
   function tally(j){
     // A book someone bought to give (how 'book') is a normal sale: it sits on the gift shelf, it isn't jar money.
     const money = j.gifts.filter(g => g.how !== 'book'), bought = j.gifts.filter(g => g.how === 'book');
-    const inn = money.reduce((t, g) => t + (+g.amt || 0), 0), out = j.books.reduce((t, b) => t + (b.shelf ? 0 : (+b.paid || 0)), 0);
+    // payer 'store' = the store gave the book from its own stock: not jar money, not a sale. It costs the store what it paid
+    // for the book, and Wisconsin use tax is owed on that cost (DOR pub 201). Kept apart so the jar's balance stays honest.
+    const jarBooks = j.books.filter(b => b.payer !== 'store'), storeBooks = j.books.filter(b => b.payer === 'store');
+    const inn = money.reduce((t, g) => t + (+g.amt || 0), 0), out = jarBooks.reduce((t, b) => t + (b.shelf ? 0 : (+b.paid || 0)), 0);
+    const storeCost = storeBooks.reduce((t, b) => t + (+b.cost || 0), 0), useTax = storeBooks.reduce((t, b) => t + (+b.useTax || 0), 0);
     const shelf = bought.reduce((t, g) => t + (+g.qty || 1), 0) - j.books.filter(b => b.shelf).length;
     const people = new Set(j.gifts.map(g => (g.from || '').trim().toLowerCase()).filter(Boolean)).size + j.gifts.filter(g => !(g.from || '').trim()).length;
-    return {inn:Math.round(inn*100)/100, out:Math.round(out*100)/100, left:Math.round((inn - out)*100)/100, books:j.books.length, gifts:j.gifts.length, people, shelf:Math.max(0, shelf), bought:bought.length};
+    return {inn:Math.round(inn*100)/100, out:Math.round(out*100)/100, left:Math.round((inn - out)*100)/100, books:jarBooks.length, storeBooks:storeBooks.length, storeCost:Math.round(storeCost*100)/100, useTax:Math.round(useTax*100)/100, gifts:j.gifts.length, people, shelf:Math.max(0, shelf), bought:bought.length};
   }
   // What a book costs the jar. rule 'cost' = the store's cost (nobody profits), 'price' = the shelf price. Plus sales tax
   // on what's rung up, because the book is rung at the register like any sale (that keeps Shopify's count right).
@@ -44,6 +48,15 @@
     const base = rule === 'price' ? (+price || 0) : (+cost || +price * 0.5 || 0);
     return Math.round(base * (1 + (+taxRate || 0)) * 100) / 100;
   }
+  // Wisconsin use tax on a book the store gives away: owed on what the store paid for it, not the shelf price.
+  const useTaxOn = (cost, rate) => Math.round((+cost || 0) * (rate == null ? 0.055 : +rate) * 100) / 100;
+  // How to offer it without singling anyone out. Never ask if they can afford it; make it sound like what happens here.
+  const QUIET = [
+    ['To the kid', '"Pick one you like. Today\'s is already paid for."'],
+    ['To the parent, quietly', '"A neighbor left money for a book today. Would your kid like to pick one?"'],
+    ['If they hesitate', '"You\'d be doing me a favor. They wanted it to go to a reader."'],
+    ['Where', 'At the shelf, not at the register with a line behind them. Offer it to all sorts of kids, so it never marks anyone.'],
+    ['After', 'Ring it and log it here once they\'ve stepped away. Skip the receipt unless they ask for one.']];
   // The thank-you post: numbers only, no children, donors only if they said yes.
   function tallyPost(j, storeName, link){
     const t = tally(j), names = j.gifts.filter(g => g.public && (g.from || '').trim()).map(g => g.from.trim());
@@ -204,12 +217,13 @@
 
   function jarView(v){
     const j = J(), t = tally(j), store = A.site().name;
-    v.append(head('Grow · '+store, 'Book jar', 'Money people gave so kids who can\'t afford a book can have one, and every book it paid for. No child\'s name is ever written down.'));
+    v.append(head('Grow · '+store, 'Book jar', 'Money neighbors left so a kid can pick a book, and every book it paid for. No child\'s name is ever written down.'));
     v.append(h('div',{class:'card calm'}, h('div',{class:'row'},
       h('div',{class:'stat good'}, h('b',null,cash(t.left)), h('span',null,'in the jar now')),
       h('div',{class:'stat'}, h('b',null,String(t.books)), h('span',null,'books given')),
       t.bought ? h('div',{class:'stat'}, h('b',null,String(t.shelf)), h('span',null,'on the gift shelf')) : null,
       h('div',{class:'stat'}, h('b',null,cash(t.inn)), h('span',null,'given by '+t.people+' '+(t.people === 1 ? 'person' : 'people')))),
+      t.storeBooks && isMgr() ? h('p',{class:'small'}, 'The store gave '+t.storeBooks+' more '+(t.storeBooks === 1 ? 'book' : 'books')+' from its own stock: '+cash(t.storeCost)+' at cost, '+cash(t.useTax)+' Wisconsin use tax owed on that (file it with sales tax). Not jar money.') : null,
       t.left < 0 ? h('p',{class:'small'},'The jar is '+cash(-t.left)+' short: the store covered the rest. Log the next gifts and it evens out.') : null,
       h('p',{class:'small muted'},'How it works, start to finish: ', h('a',{href:'#/sudden/jar'},'When something comes up: the book jar'), '.')));
 
@@ -220,19 +234,33 @@
     const bp = h('input',{type:'number',name:'paid',min:'0',step:'0.01',inputmode:'decimal',required:true,placeholder:'What the jar paid, with tax'});
     const taxRate = 0.055;
     bc.addEventListener('input', () => { if (bc.value) bp.value = jarPrice(rule, bc.value, bc.value, taxRate).toFixed(2); });
-    const bf = h('form',{class:'card grid'}, h('h2',null,'📕 A kid got a book'),
-      h('p',{class:'small muted'}, 'Ring it at the register at '+(rule === 'cost' ? 'our cost' : 'the shelf price')+' plus tax and pay with "Book jar". Then write it here. Hand it over like any sale.'),
+    // Plain words on purpose: a customer glancing at the screen sees "Paid ahead", nothing about need.
+    const bo = h('input',{type:'number',name:'ourcost',min:'0',step:'0.01',inputmode:'decimal',placeholder:'What we paid for it'});
+    const jarWrap = h('label',{class:'f'},'Paid from the jar', bp), costWrap = h('label',{class:'f'},'Our cost (use tax is figured on this)', bo);
+    const payer = h('select',{name:'payer','aria-label':'Who paid'}, [['jar','The jar'],['store','The store gave it']].map(([k, t]) => h('option',{value:k},t)));
+    costWrap.style.display = 'none';
+    payer.addEventListener('change', () => { const st = payer.value === 'store'; costWrap.style.display = st ? '' : 'none'; jarWrap.style.display = st ? 'none' : ''; bp.required = !st; bo.required = st; });
+    const bf = h('form',{class:'card grid'}, h('h2',null,'📕 Paid ahead'),
+      h('p',{class:'small muted'}, 'Log it after they\'ve stepped away. Never a name. ', h('a',{href:'#quiet'},'How to offer it quietly')),
       h('label',{class:'f'},'Book', bt),
+      h('label',{class:'f'},'Who paid', payer),
       h('label',{class:'f'}, rule === 'cost' ? 'Our cost (fills the next line)' : 'Shelf price (fills the next line)', bc),
-      h('label',{class:'f'},'The jar paid', bp),
+      jarWrap, costWrap,
       t.shelf ? h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'shelf',onchange:e => { bp.required = !e.target.checked; if (e.target.checked) bp.value = '0'; }}), ' From the gift shelf (someone already bought it: '+t.shelf+' there now)') : null,
       h('label',{class:'f'},'About how old (optional)', h('select',{name:'age'}, ['', 'Little kid', 'Grade school', 'Middle school', 'Teen'].map(x => h('option',{value:x}, x || 'Skip')))),
       h('button',{class:'btn',type:'submit'},'Save'));
-    bf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(bf), paid = +d.get('paid');
-      if (!String(d.get('title')).trim() || !(paid >= 0)) return;
-      const sh = !!d.get('shelf'); j.books.unshift({id:uid(), date:today(), title:String(d.get('title')).trim(), paid:sh ? 0 : Math.round(paid*100)/100, shelf:sh, age:String(d.get('age') || ''), by:A.me()});
+    bf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(bf), paid = +d.get('paid'), title = String(d.get('title')).trim();
+      if (!title) return;
+      if (d.get('payer') === 'store'){ const cost = +d.get('ourcost'); if (!(cost >= 0)) return;
+        j.books.unshift({id:uid(), date:today(), title, payer:'store', paid:0, cost:Math.round(cost*100)/100, useTax:useTaxOn(cost, taxRate), age:String(d.get('age') || ''), by:A.me()});
+        A.save(); toast('Saved. The store gave this one.'); A.route(); return; }
+      if (!(paid >= 0)) return;
+      const sh = !!d.get('shelf'); j.books.unshift({id:uid(), date:today(), title, payer:'jar', paid:sh ? 0 : Math.round(paid*100)/100, shelf:sh, age:String(d.get('age') || ''), by:A.me()});
       A.save(); toast('Saved. One more book out in the world.'); A.route(); });
     v.append(bf);
+    v.append(h('details',{class:'card gbox',id:'quiet'}, h('summary',null, h('b',null,'How to offer it quietly')),
+      h('dl',null, ...QUIET.flatMap(([k, t]) => [h('dt',null,k), h('dd',null,t)])),
+      h('p',{class:'small muted'}, 'At the register: ring it at '+(rule === 'cost' ? 'our cost' : 'the shelf price')+' plus tax and pay with the jar\'s custom payment. If the store is giving it instead, ring it as a 100% discount so the stock count stays right. The payment\'s name can show on the receipt and in the order, so give it a plain name like "Paid ahead".')));
 
     // money in
     const gf = h('form',{class:'card grid'}, h('h2',null,'💵 Money in'),
@@ -252,7 +280,7 @@
     const del = (arr, x) => () => { if (!confirm('Remove this line?')) return; const i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); A.save(); A.route(); };
     v.append(h('div',{class:'card'}, h('h2',null,'Books given ('+j.books.length+')'),
       h('div',{class:'list'}, j.books.length ? j.books.slice(0, 200).map(b => h('div',{class:'item'},
-        h('span',{class:'meta'}, A.fmtDate(b.date)+' · '+(b.shelf ? 'from the gift shelf' : cash(b.paid))+(b.age ? ' · '+b.age : '')+' · by '+b.by), h('b',null,b.title),
+        h('span',{class:'meta'}, A.fmtDate(b.date)+' · '+(b.payer === 'store' ? 'store gave it · cost '+cash(b.cost) : b.shelf ? 'from the gift shelf' : cash(b.paid))+(b.age ? ' · '+b.age : '')+' · by '+b.by), h('b',null,b.title),
         isMgr() ? h('button',{class:'linkbtn small',type:'button',onclick:del(j.books, b)},'Remove') : null)) : [h('p',{class:'muted'},'No books given yet.')])));
     if (isMgr()) v.append(h('div',{class:'card'}, h('h2',null,'Money in ('+j.gifts.length+')'),
       h('div',{class:'list'}, j.gifts.length ? j.gifts.slice(0, 200).map(g => h('div',{class:'item'},
@@ -275,16 +303,17 @@
       sel.addEventListener('change', () => { j.set.rule = sel.value; A.save(); A.route(); });
       v.append(h('div',{class:'card'}, h('h2',null,'Jar rules'), h('label',{class:'f'},'A jar book costs the jar', sel),
         h('p',{class:'small muted'},'Gifts are income to the store, not sales; books are rung up as normal sales paid by the jar, so sales tax and Shopify\'s stock count stay right. Not a charity: gifts aren\'t tax-deductible.'),
-        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>A.download('book-jar-'+today()+'.csv','text/csv', A.toCsv([['Date','Kind','Amount','How','From','Title','Logged by'],
-          ...j.gifts.map(g => [g.date,'Money in',g.amt,HOW[g.how] || g.how,g.from,'',g.by]), ...j.books.map(b => [b.date,'Book out',-b.paid,'Book jar','',b.title,b.by])]))},'Download for the books (.csv)'))));
+        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>A.download('book-jar-'+today()+'.csv','text/csv', A.toCsv([['Date','Kind','Amount','How','From','Title','Logged by','Our cost','WI use tax'],
+          ...j.gifts.map(g => [g.date,'Money in',g.amt,HOW[g.how] || g.how,g.from,'',g.by,'','']),
+          ...j.books.map(b => b.payer === 'store' ? [b.date,'Store gave a book',0,'Store stock (giveaway)','',b.title,b.by,b.cost,b.useTax] : [b.date,'Book out',-b.paid,'Book jar','',b.title,b.by,'',''])]))},'Download for the books (.csv)'))));
     }
   }
 
   A.register({id:'jar', name:'When something comes up', what:'Playbooks for sudden things (people offer money, boxes of donated books, a big rush order, a post takes off, the paper calls, a fundraiser, a public complaint): yes or no, online, counter, money, records, rules, telling people. Plus the book jar ledger.', tiers:['staff','lead','manager','owner'],
     views:{sudden:{t:'When something comes up', ic:'⚡', render:suddenView, area:'grow', group:'Customers and community'}, jar:{t:'Book jar', ic:'🫙', render:jarView, area:'grow', group:'Customers and community'}}});
-  if (A.addScreenTips) A.addScreenTips({sudden:'Something popped up? Open the one that fits and go through the seven steps in order.', jar:'Ring the book at the register paid with "Book jar", then write it here. No names of kids.'});
+  if (A.addScreenTips) A.addScreenTips({sudden:'Something popped up? Open the one that fits and go through the seven steps in order.', jar:'Offer it quietly ("today\'s is already paid for"), ring it, then log it here under Paid ahead once they\'ve stepped away. No names of kids.'});
   if (window.SSAreas && window.SSAreas.needs) window.SSAreas.needs.push(() => { if (!isMgr() || !S().jar || !S().jar[S().site]) return [];
     const j = J(), last = j.gifts.filter(g => g.how === 'jar').map(g => g.date).sort().pop() || '', n = last ? Math.round((new Date(today()) - new Date(last)) / 864e5) : null;
     return j.gifts.length && n != null && n > 10 ? [{t:'Count the book jar at the counter (last counted '+n+' days ago)', href:'#/jar', area:'grow'}] : []; });
-  window.SSJar = {tally, jarPrice, tallyPost, wording, plays:PLAYS, generic:GENERIC, J};
+  window.SSJar = {tally, jarPrice, useTaxOn, quiet:QUIET, tallyPost, wording, plays:PLAYS, generic:GENERIC, J};
 })();

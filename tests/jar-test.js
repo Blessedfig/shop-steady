@@ -56,4 +56,12 @@ ok(/Thank you, Pat, and everyone who gave quietly\./.test(post) && !/Lee/.test(p
 ok(/not a charity/.test(post) && /https:\/\/example\.com/.test(post), 'post: not a charity, with the link');
 ok(!/Dog Man/.test(post), 'post: no titles or kids, only numbers');
 
+// E. a book the store gives from its own stock stays out of the jar's money, with cost and use tax kept for the books
+const before = J.tally(j);
+j.books.push({ id: 'b9', title: 'Store copy', payer: 'store', paid: 0, cost: 6, useTax: J.useTaxOn(6, 0.055) });
+const t3 = J.tally(j);
+ok(t3.left === before.left && t3.books === before.books, 'store-given book: jar balance and jar book count unchanged');
+ok(t3.storeBooks === 1 && t3.storeCost === 6 && t3.useTax === 0.33, 'store-given book: cost $6.00, WI use tax $0.33 on cost');
+ok(J.quiet.length >= 4 && !J.quiet.some(([k, t]) => /afford|need|poor|free/i.test(t)), 'quiet script never asks about money or need, never says free');
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
