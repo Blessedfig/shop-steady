@@ -2603,6 +2603,62 @@
       ),
     );
   }
+  // Dec 27 (a07): one month for the accountant, from the same figures as Tax year (compute): sales, sales tax, spending
+  // by category, pay, then each expense the way the purchases file lists it. Money > Last month has the button.
+  async function monthCsv(k, site) {
+    site = site || S().site;
+    const c = await compute(+k.slice(0, 4), site),
+      m = c.months.find(x => x.k === k);
+    if (!m) return toast('Nothing for that month.');
+    const rows = c.rows.filter(r => r.x.date.startsWith(k)),
+      cats = {};
+    rows.forEach(r => {
+      const x = (cats[r.x.cat] = cats[r.x.cat] || { amt: 0, line: r.line });
+      x.amt += +r.x.amt;
+    });
+    const f = n => (+n || 0).toFixed(2),
+      tax = ((m.days && m.days.tax) || 0) + (m.tax ? m.tax.amt : 0);
+    download(
+      'month-' + k + '-' + site + '.csv',
+      'text/csv',
+      toCsv([
+        [
+          m.n + ' ' + k.slice(0, 4),
+          A.setupOf(site).name,
+          'Estimates from Downtown Stube for the accountant. Not tax advice.',
+        ],
+        [],
+        ['Section', 'What', 'Amount', 'Note'],
+        [
+          'Sales',
+          'Sales after discounts, before sales tax',
+          m.sales == null ? '' : f(m.sales),
+          m.sales == null ? 'No sales in for this month' : '',
+        ],
+        [
+          'Sales tax',
+          'Collected',
+          f(tax),
+          c.shopOn ? 'Typed or rung up here. Shopify sales tax is in its own report.' : '',
+        ],
+        ...Object.keys(cats)
+          .sort()
+          .map(cat => ['Spending', cat, f(cats[cat].amt), 'Schedule C line ' + cats[cat].line]),
+        ...(m.stockExtra ? [['Spending', 'Stock bought (typed for the month)', f(m.stockExtra), '']] : []),
+        ...COSTS.filter(([key]) => m.costs[key].counts).map(([key, label]) => [
+          'Spending',
+          label + ' (typed for the month)',
+          f(m.costs[key].counts),
+          '',
+        ]),
+        ['Pay', 'From the time clock, with employer taxes', f(m.pay), 'Only pay not already under Spending'],
+        [],
+        ['Date', 'Paid to', 'Category', 'Amount', 'Schedule C line', 'Note'],
+        ...rows.map(r => [r.x.date, r.x.payee || '', r.x.cat, f(r.x.amt), r.line, r.x.note || '']),
+      ]),
+    );
+    return true;
+  }
   function exportsCard(box, c) {
     const y = c.y,
       name = siteSel() === 'all' ? 'all' : siteSel();
@@ -4117,7 +4173,16 @@
             const v = Math.round(+amt.value * 100) / 100;
             if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
             if (!(v > 0)) return toast('Type the amount you paid.');
-            const r = { id: uid(), y: x().y, q: 'Q' + x().q, to: to.value, date: day.value, amt: v };
+            // at: when it was saved, so Recent changes names it (Dec 27, a05: it showed as "Payroll added")
+            const r = {
+              id: uid(),
+              y: x().y,
+              q: 'Q' + x().q,
+              to: to.value,
+              date: day.value,
+              amt: v,
+              at: new Date().toISOString(),
+            };
             estRecs().push(r);
             done(estSaid(r));
           },
@@ -4486,6 +4551,7 @@
     taxHead,
     loanMath,
     payCsv,
+    monthCsv,
     depFor,
     regular,
     treat,

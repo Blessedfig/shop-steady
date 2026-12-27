@@ -92,6 +92,20 @@
       t: 'Need a decision?',
       say: () => ruleSay(id),
     })),
+    // Dec 27 (a09): "Sam forgot to clock out yesterday" got "Not sure" and Clock in. Managers fix it on Timesheets.
+    {
+      re: /\b(forg[oe]t\w*|didn'?t|did not|never|missed?)\b[^?.!]{0,30}\bclock(ed|ing)?[- ]?out\b|\bmissed (a |the )?(clock[- ]?outs?|punch(es)?)\b|\bno clock[- ]?out\b/i,
+      get href() {
+        return A.RANK[S().tier] >= A.RANK.manager ? '#/timesheets' : '#/clock';
+      },
+      get t() {
+        return A.RANK[S().tier] >= A.RANK.manager ? 'Timesheets' : 'Clock in or out';
+      },
+      say: () =>
+        A.RANK[S().tier] >= A.RANK.manager
+          ? '1. Open Timesheets. 2. Under "Check these", tap Fix times on that clock-in. 3. Type when they really stopped, and why. 4. Tap Save the fix. The first time stays in the record.'
+          : 'Tell the owner or a manager the time you stopped. They fix it on Timesheets, and the first time stays in the record.',
+    },
     // Round 13 (Dec 19): "how do I ring up the deposit" got general cash steps.
     {
       re: /\b(ring|take|taking|charge|collect|register|pay|rest|balance)\b.*\bdeposit\b|\bdeposit\b.*\b(register|ring|pick ?up|balance|rest|left)\b/i,

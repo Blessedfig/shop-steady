@@ -28,7 +28,9 @@ const kind = process.argv[2] || 'lived', OWNER = process.env.OWNER_NAME || 'Stor
     const team = [{id:'p-own', n:OWNER, tier:'owner'}, {id:'p-max', n:'Max', tier:'manager'}, {id:'p-sam', n:'Sam', tier:'staff'}, {id:'p-kay', n:'Kayla', tier:'staff'}];
     const loc = t => new Date(t).toISOString();
     S.shifts = {v:1, team:{[site]:team}, sched:{[site]:M.sched},
-      punches:{[site]:M.punches.map(x => Object.assign({}, x, {in:loc(x.in), out:loc(x.out)}))},
+      // Dec 27 (a09): Sam forgot to clock out yesterday (one open clock-in), so bots can find and fix a missed clock-out
+      punches:{[site]:M.punches.filter(x => !(x.pid === 'p-sam' && x.in.slice(0, 10) === A.addDays(today, -1))).map(x => Object.assign({}, x, {in:loc(x.in), out:loc(x.out)}))
+        .concat([{id:'pu-open-sam', pid:'p-sam', who:'Sam', in:loc(A.addDays(today, -1) + 'T12:02:00'), out:null, brk:0, via:'tablet'}])},
       checks:{}, lists:{}, published:{},
       // The owner filled in Opening alone, as the app now asks every owner to (round 5 follow-up). Never the code itself.
       openNote:{[site]:{key:'Lockbox by the back door; the owner texts you the lockbox code the night before your first opening.',
