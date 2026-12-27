@@ -109,12 +109,14 @@ const ok = (c, m) => {
   const inc = m1.rate > 0 && m1.left > 0 ? Math.round(m1.left * m1.rate * 100) / 100 : 0,
     v = Math.round(m1.left - m1.owe - inc),
     want = (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US');
-  ok(m1.label.includes(" · after bills and this month's income tax: " + want) && !/tax set-aside/.test(m1.label), 'owner: "' + m1.label + '" (want ' + want + ')');
+  // anchor 16 (a03, a05): the share is named with its amount ("after bills and $X income tax (this month's share)")
+  const incW = '$' + Math.round(inc).toLocaleString('en-US');
+  ok(m1.label.includes(" · after bills and " + incW + " income tax (this month's share): " + want) && !/tax set-aside/.test(m1.label), 'owner: "' + m1.label + '" (want ' + want + ')');
   ok(/after bills due: /.test(m1.label), 'the "after bills due" figure stays');
   ok(m1.asks > 0 ? /^Still to send: answer \d questions? to see/.test(m1.send) : m1.tax > 0 ? /^Still to send: \$/.test(m1.send) : !m1.send, 'still to send on its own line: "' + m1.send + '"');
   await go('#/money', 'owner', 2500);
   const l2 = await page.evaluate(() => (document.querySelector('main .head .headline .biglabel') || {}).textContent || '');
-  ok((l2.match(/this month's income tax/g) || []).length === 1, 'after a redraw: once (' + l2 + ')');
+  ok((l2.match(/this month's share/g) || []).length === 1, 'after a redraw: once (' + l2 + ')');
   await shot('w24-money-head', 'main .head');
   // a manager sees no set-aside, so no figure built on it
   await go('#/money', 'manager', 2500);

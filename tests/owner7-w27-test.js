@@ -141,16 +141,18 @@ const ok = (c, m) => {
         o = await SSApp.daySales.taxOwed(),
         m = await SSApp.daySales.thisMonth(false),
         owe = SSApp.billsOwed(31).reduce((a, x) => a + x.amt, 0);
-      return { label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date };
+      return { label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date, cap: Math.max(0, o.inc - o.paid) };
     });
-    const inc = Math.round(r.left * r.rate * 100) / 100,
+    // anchor 16 (a03, a05): never more than the year still needs (the tax box's figure)
+    const inc = Math.min(Math.round(r.left * r.rate * 100) / 100, Math.round(r.cap * 100) / 100),
       v = Math.round(r.left - r.owe - inc),
       w = x => '$' + Math.round(x).toLocaleString('en-US');
     // by hand: 26 days x $1,000 = $26,000 sales, $9,000 stock: Left $17,000 (no pay in this test store)
     ok(r.left > 0 && r.asks === 0, '1. a month with money left, nothing to answer (' + r.left + ', asks ' + r.asks + ')');
-    ok(r.label.includes(" · after this month's income tax: " + (v < 0 ? '−' : '') + w(Math.abs(v))), '1. headline takes off Left x ' + r.rate + ' only: "' + r.label + '"');
+    ok(r.label.includes(" · after " + w(inc) + " income tax (this month's share): " + (v < 0 ? '−' : '') + w(Math.abs(v))), '1. headline takes off Left x ' + r.rate + ' only: "' + r.label + '"');
     ok(!/set-aside/.test(r.label), '1. not the whole set-aside');
-    ok(r.tax > inc && new RegExp('^Still to send: \\' + w(r.tax) + ' by Jan 15').test(flat(r.send)) && /Keep it apart from Left\./.test(r.send), '1. still to send on its own line: "' + flat(r.send) + '"');
+    // anchor 16 (a06): each tax with its own due day
+    ok(r.tax > inc && /^Still to send: \$[\d,]+ sales tax by Feb 1 · \$[\d,]+ 2026 income tax by Jan 15\./.test(flat(r.send)) && /Keep it apart from Left\./.test(r.send), '1. still to send on its own line: "' + flat(r.send) + '"');
     await shot('o7-head', 'main .head');
     // Weekly: the month link is this month's income tax only
     await go('#/week/2026-12-20', 'owner', 4000);
@@ -160,7 +162,7 @@ const ok = (c, m) => {
     await money();
     const s2 = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
     ok(/Most of it should already be set aside from earlier months\./.test(s2), '1. open since June: "' + s2 + '"');
-    ok(/^Month so far \(full rent\): \$[\d,]+ left after this month's income tax ›$/.test(ml), '1. Weekly: "' + ml + '"');
+    ok(/^Month so far \(full rent\): \$[\d,]+ left after \$[\d,]+ income tax \(this month's share\) ›$/.test(ml), '1. Weekly: "' + ml + '"');
   });
 
   // ---------- 7. the rate says what is in it ----------

@@ -106,14 +106,14 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const sa = async () => ({ head: (await page.locator('main .setaside p b').first().innerText().catch(() => '')).trim(), parts: (await page.locator('main .setaside .saparts').innerText().catch(() => '')).trim() });
   let t4 = await sa();
   ok(o4.asks === 2 && o4.nr === 3 && o4.un > 0 && t4.head === 'Set aside for tax: about ' + m$(o4.left) + ' (answer the 2 questions above to be sure)', '4. headline counts the questions: "' + t4.head + '"');
-  ok(t4.parts.includes('If the 3 estimated payments for 2026' + (o4.by ? ' and the 2025 tax were paid' : ' were made') + ' and the earlier sales tax was filed: ' + m$(o4.lo) + ' · if not: ' + m$(o4.hi) + '.'), '4. "those" are named: "' + t4.parts + '"');
+  ok(t4.parts.includes('Not known yet: whether the 3 estimated payments for 2026' + (o4.by ? ' and the 2025 tax were paid' : ' were made') + ' and the earlier sales tax was filed.'), '4. "those" are named: "' + t4.parts + '"');
   const incLi = (await page.locator('main .setaside li', { hasText: 'Income tax for 2026' }).innerText().catch(() => '')).trim();
   ok(incLi.includes('Still to pay: ' + w$(o4.inc - o4.paid) + ' (Jan 15, 2027 payment: ' + w$(o4.amount) + ')'), '4. income tax: still to pay and the next payment (' + incLi + ')');
   // sales tax answered: one question left
   await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300);
   await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(3500);
   t4 = await sa();
-  ok(/\(answer the question above to be sure\)$/.test(t4.head) && /If the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid): \$[\d,.]+ · if not: \$[\d,.]+\. Answer 1 question ›$/.test(t4.parts), '4. one part left: "' + t4.head + '" / "' + t4.parts + '"');
+  ok(/\(answer the question above to be sure\)$/.test(t4.head) && /Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid)\. Answer 1 question to finish this ›$/.test(t4.parts), '4. one part left: "' + t4.head + '" / "' + t4.parts + '"');
   // income tax answered (not paid): no reminder
   await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(3500);
   t4 = await sa();

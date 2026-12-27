@@ -334,7 +334,10 @@
     if (!B || !B.isOwner || !B.isOwner()) return '';
     const Y = await B.DB.year(+a.wk.slice(0, 4)).catch(() => ({})), r = Y && Y.rate != null ? +Y.rate : B.defaultRate();
     // Dec 27 (a03, a04): the sales tax collected that week is the state's money, so it is in the set-aside too
-    const st = (a.s && a.s.typedTax) || 0, inc = r > 0 && a.left > 0 ? Math.round(a.left * r * 100) / 100 : 0;
+    // anchor 16 (a03, a05): the same rule as Money's headline (daysales.js monthInc): capped at what the year still
+    // needs, and nothing while the year has no income tax so far
+    const D = A.daySales, cap = D && D.incCapNow ? await D.incCapNow() : null,
+      st = (a.s && a.s.typedTax) || 0, inc = D && D.monthInc ? D.monthInc(a.left, r, cap) : 0;
     if (!(st + inc > 0)) return '';
     // Anchor 12 (a06, a07): "this week's share", and the link goes to the one set-aside sum on Money, not Owner pay
     const rateSay = ' ('+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
@@ -350,8 +353,9 @@
     if (!m || !m.src || m.gap) return '';
     // anchor 15 (a03, a04, a05): this month's income tax only, as Money's headline (not every open period's tax)
     const B = A.books, Y = B && B.isOwner && B.isOwner() ? await B.DB.year(+m.from.slice(0, 4)).catch(() => null) : null,
-      r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, tax = D.monthInc ? D.monthInc(m.left, r) : 0, v = m.left - tax;
-    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after this month\'s income tax' : '')+' ›'));
+      r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, cap = Y && D.incCapNow ? await D.incCapNow() : null,
+      tax = D.monthInc ? D.monthInc(m.left, r, cap) : 0, v = m.left - tax;
+    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' income tax (this month\'s share)' : '')+' ›'));
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));

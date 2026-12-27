@@ -143,7 +143,7 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   const card = page.locator('.taxbefore');
   await card.waitFor({ timeout: 8000 }).catch(() => {});
   const ct = await card.innerText().catch(() => '');
-  ok(/Did you file and pay your taxes before you started using this app\?/.test(ct) && /Yes, all paid/.test(ct) && /Some/.test(ct) && /No \/ not sure/.test(ct), 'Money: one question card with Yes, all paid / Some / No / not sure');
+  ok(/Did you already pay these taxes outside the app\?/.test(ct) && /Yes, all paid/.test(ct) && /Some/.test(ct) && /No \/ not sure/.test(ct), 'Money: one question card with Yes, all paid / Some / No / not sure');
   // taxfix-w20: two parts in the one card; income tax rows have empty amount boxes (taxfix-w20-test)
   ok(/Sales tax: /.test(ct) && /Estimated income tax: type what you sent/.test(ct) && /Q\d 2025, due /.test(ct), 'it covers sales tax and estimated income tax together (' + ct.replace(/\n/g, ' | ').slice(0, 220) + ')');
   ok(await page.locator('.stpastdue').count() === 0 && !/Late fees grow/.test(await page.locator('main').innerText()), 'no alarm line and no "Late fees grow" before the answer');

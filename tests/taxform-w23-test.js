@@ -62,7 +62,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 1. before-the-app income tax: amounts with no day ----------
   await go('#/money', 6000);
-  await page.locator('main .catchtop details.taxcatch summary').click(); await page.waitForTimeout(400);
+  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(400); // anchor 16: it stays open for the tab
   const est = page.locator('main .catchtop .estbefore input[type=number]');
   const nEst = await est.count();
   const labels = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .estbefore label > span')].map(x => x.textContent));
@@ -120,7 +120,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(3000);
   const copies = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].map(x => x.textContent.replace(/Answer \d questions? ›/, '').trim()));
   const o3 = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { hi: x.hi, lo: x.lo, left: x.left }; });
-  ok(copies.length === 2 && copies[0] === copies[1] && await page.locator('main .setaside .saparts').count() === 1 && copies[0].includes('if not: ' + m$(o3.hi) + '.'), '3. both copies say the same, "if not: ' + m$(o3.hi) + '" (' + copies.join(' | ') + ')');
+  ok(copies.length === 2 && copies[0] === copies[1] && await page.locator('main .setaside .saparts').count() === 1 && copies[0].includes(' = ' + m$(o3.left) + ' still to set aside.'), '3. both copies say the same, "' + m$(o3.left) + '" (' + copies.join(' | ') + ')');
 
   // ---------- 4. each set-aside says its span ----------
   const sh = (await page.locator('main .setaside h3.sahead').innerText().catch(() => '')).trim();

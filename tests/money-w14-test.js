@@ -57,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   h1 = (h1.match(/\$[\d,.]+/g) || ['']).shift();
   // money4-w22 (a05, a06, a07): nothing unrecorded comes off: the headline is the recorded sum, then both answers
   ok(Math.abs(num(h1) - o1.left) < 0.01 && o1.lo < o1.left && Math.abs(o1.left - (o1.sales + o1.inc - o1.paid)) < 0.01, '1. headline is sales tax + income tax - paid (' + h1 + ')');
-  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ income tax for 2026 = \$[\d,.]+ still to set aside\. If the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid): \$[\d,.]+ · if not: \$[\d,.]+\. Answer 1 question ›$/.test(p1), '1. the parts line: "' + p1 + '"');
+  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ income tax for 2026 = \$[\d,.]+ still to set aside\. Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid)\. Answer 1 question to finish this ›$/.test(p1), '1. the parts line: "' + p1 + '"');
   ok((await page.locator('.setaside .saparts a').count()) === 3, '1. each part is a link to its box');
   // the sales tax part opens the period list
   await page.evaluate(() => { const d = document.querySelector('.setaside .stlist'); if (d) d.open = false; });
@@ -85,12 +85,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await page.locator('.taxbefore').count()) === 1, '2. the question shows');
   await page.locator('.taxbefore button:has-text("Some")').click();
   const boxes = page.locator('.stbefore .stpick input[type=checkbox]');
-  ok((await boxes.count()) === 6 && (await page.locator('.stbefore .stpick input:checked').count()) === 6, '2. a checklist of the 6 past-due periods, all ticked');
+  // anchor 16 (a07): the list starts unticked; tick the ones paid
+  ok((await boxes.count()) === 6 && (await page.locator('.stbefore .stpick input:checked').count()) === 0, '2. a checklist of the 6 past-due periods, none ticked');
   ok(/Q2 2025: \$3,000\.00/.test(await page.locator('.stbefore .stpick').innerText()), '2. each with its name and amount');
-  ok((await page.locator('.stbefore button:has-text("Mark these 6 paid")').count()) === 1, '2. "Mark these 6 paid"');
+  ok((await page.locator('.stbefore button:has-text("None paid")').count()) === 1, '2. "None paid" until one is ticked');
   ok((await page.evaluate(() => SSApp.state().duties[SSApp.state().site].stPaid.length)) === 0, '2. nothing marked before the second tap');
-  await boxes.nth(5).uncheck();
-  ok((await page.locator('.stbefore button:has-text("Mark these 5 paid")').count()) === 1, '2. unticking one: "Mark these 5 paid"');
+  for (let i = 0; i < 5; i++) await boxes.nth(i).check();
+  ok((await page.locator('.stbefore button:has-text("Mark these 5 paid")').count()) === 1, '2. ticking five: "Mark these 5 paid"');
   if (OUT) await page.locator('.setaside .stlist').screenshot({ path: path.join(OUT, 'money-w14-checklist.png') });
   await page.locator('.stbefore button:has-text("Mark these 5 paid")').click();
   await page.waitForTimeout(2500);

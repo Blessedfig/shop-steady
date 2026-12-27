@@ -56,7 +56,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const o1 = await owed();
   ok(o1.n === 4 && o1.unsure === 12000 && o1.late === 0 && Math.abs(o1.left - (o0.left)) < 0.01, '1. after Q3 2026 "I paid it": 4 older ($12,000) still not counted, set-aside unchanged (' + JSON.stringify(o1) + ')');
   // w19: one question for both kinds of tax (bank-w19-test)
-  ok(/Did you file and pay your taxes before/.test(await page.locator('.catchtop .taxbefore').innerText().catch(() => '')) && /Sales tax: [^\n]*\(\$12,000\)/.test(await page.locator('.catchtop .taxbefore').innerText().catch(() => '')), '1. the question is still there');
+  ok(/Did you already pay these taxes outside the app\?/.test(await page.locator('.catchtop .taxbefore').innerText().catch(() => '')) && /Sales tax: [^\n]*\(\$12,000\)/.test(await page.locator('.catchtop .taxbefore').innerText().catch(() => '')), '1. the question is still there');
   const rows = await page.evaluate(() => [...document.querySelectorAll('.setaside .stlist tbody tr')].map(tr => [...tr.cells].map(c => c.textContent.trim()).join(' | ')));
   const r = n => rows.find(x => x.startsWith(n + ' | ')) || '';
   ok(/Not answered/.test(r('Q2 2025')) && !/overdue|Not paid/.test(r('Q2 2025')) && /Paid \$3,000\.00/.test(r('Q3 2026')), '1. rows: Q2 2025 "' + r('Q2 2025') + '", Q3 2026 "' + r('Q3 2026') + '"');

@@ -605,15 +605,17 @@
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
     stSome = A.param() === 'stbefore' && isOwner();
-    if (stSome) catchOpen = true;
+    if (stSome) catchSet(true);
     // Anchor 12 (a06): #/money/setaside (the weekly summary's income tax line) opens at the set-aside sum
     if (A.param() === 'setaside' && isOwner()) {
       monthBack = false;
       toTax = true;
     }
     const c = h('div', { class: 'card thismonth' });
+    // Anchor 16 (a07): the sales tax period to pay now (stList fills it), first
+    if (isOwner()) v.append(h('div', { class: 'card sttop', hidden: true }));
     if (isOwner()) closeTop(v, c);
-    // Anchor 11 (a05, a06): "Taxes from before the app" sits at the top of Money until it is answered (lateLine fills it)
+    // Anchor 11 (a05, a06): "Taxes paid outside the app" sits at the top of Money until it is answered (lateLine fills it)
     if (isOwner()) v.append(h('div', { class: 'card catchtop', hidden: true }));
     v.append(c);
     fillMonth(c);
@@ -1438,17 +1440,17 @@
       y = +t.slice(0, 4),
       m = +t.slice(5, 7) - 1,
       len = f === 'month' ? 1 : f === 'year' ? 12 : f === 'half' ? 6 : 3,
-      sm = f === 'month' ? m : f === 'year' ? 0 : Math.floor(m / len) * len;
+      sm = f === 'month' ? m : f === 'year' ? 0 : Math.floor(m / len) * len,
+      raw = isoOf(
+        day && day !== 'last'
+          ? new Date(y, sm + len, Math.min(+day, new Date(y, sm + len + 1, 0).getDate()))
+          : new Date(y, sm + len + 1, 0),
+      );
     return {
       from: isoOf(new Date(y, sm, 1)),
       to: isoOf(new Date(y, sm + len, 1)),
-      due: weekday(
-        isoOf(
-          day && day !== 'last'
-            ? new Date(y, sm + len, Math.min(+day, new Date(y, sm + len + 1, 0).getDate()))
-            : new Date(y, sm + len + 1, 0),
-        ),
-      ),
+      due: weekday(raw),
+      raw, // the state's own day, before a weekend moves it on
       // w13 (a04, a06): every period name carries its year ("Q1 2026", "March 2026")
       name:
         f === 'month'
@@ -1524,12 +1526,22 @@
   const stAsked = () => !!((S().duties || {})[S().site] || {}).stAsked;
   // w16 (a07): a payment saved in the app no longer ends the question. Periods due before the first one saved in the
   // app stay asked about (not counted) until the owner answers; ones that fall due after it count as usual.
-  const stOld = () => {
-    const c = stPaid()
-      .filter(x => !x.before && x.at)
-      .map(x => x.at.slice(0, 10))
+  // Dec 27 anchor 16 (a07, a05, a02): only periods over before the store's first record in the app (its first day
+  // with sales typed, or the first payment saved in the app; days brought in from an old register, via 'import', are
+  // history) are "before the app". Q3 2026 of a store using the app all year is just a period to pay.
+  const appFirst = () =>
+    [
+      (typed('2000-01-01', addDays(today(), 1), S().site).find(x => x.via !== 'import') || {}).d,
+      ...stPaid()
+        .filter(x => !x.before && x.at)
+        .map(x => x.at.slice(0, 10)),
+      today(),
+    ]
+      .filter(Boolean)
       .sort()[0];
-    return stUnpaid().filter(p => !c || p.due < c);
+  const stOld = () => {
+    const f = appFirst();
+    return stUnpaid().filter(p => p.to <= f);
   };
   const stAskNow = () => !stAsked() && stOld().length >= 2;
   // w15 (a05, a06, a07): while it is asked, those periods are not confirmed: left out of the set-aside until answered
@@ -1548,11 +1560,25 @@
   // collected, before:true); the others stay not paid. Either way the "filed before the app?" question is answered.
   // Dec 27 anchor 14 (a02): each line also has what was sent (the tax collected to start; change it to what you sent).
   // Ticks and amounts are kept while the screen redraws (tickDraft, by period), until saved.
-  const tickDraft = {};
+  // Dec 27 anchor 16 (a07): the list starts unticked (one tap marked $19,834 paid), and the ticks are kept for this tab
+  // (sessionStorage), so no redraw or reload ticks them all again
+  const TICKS = 'ss-st-ticks';
+  const tickDraft = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(TICKS) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  })();
+  const tickKeep = () => {
+    try {
+      sessionStorage.setItem(TICKS, JSON.stringify(tickDraft));
+    } catch (e) {}
+  };
   function stTick(list, redo) {
     const box = h('span', { class: 'stbefore small', style: 'display:block' }),
       tk = p => S().site + p.from,
-      dr = list.map(p => (tickDraft[tk(p)] = tickDraft[tk(p)] || { on: true, a: String(r2(p.tax.amt)) })),
+      dr = list.map(p => (tickDraft[tk(p)] = tickDraft[tk(p)] || { on: false, a: String(r2(p.tax.amt)) })),
       boxes = list.map((p, i) => h('input', { type: 'checkbox', checked: dr[i].on ? '' : null })),
       amts = list.map((p, i) =>
         h('input', {
@@ -1569,6 +1595,7 @@
       const d = dutyD(),
         add = picked.map(p => Object.assign(stRec(p), { amt: sent(list.indexOf(p)) }));
       list.forEach(p => delete tickDraft[tk(p)]);
+      tickKeep();
       d.stAsked = true;
       d.stPaid = (d.stPaid || []).concat(add);
       A.save();
@@ -1588,8 +1615,10 @@
       const n = boxes.filter(b => b.checked).length;
       go.textContent = n ? 'Mark ' + (n === 1 ? 'this 1' : 'these ' + n) + ' paid' : 'None paid';
     };
-    boxes.forEach((b, i) => (b.onchange = () => ((dr[i].on = b.checked), (amts[i].disabled = !b.checked), count())));
-    amts.forEach((a, i) => ((a.disabled = !boxes[i].checked), (a.oninput = () => (dr[i].a = a.value))));
+    boxes.forEach(
+      (b, i) => (b.onchange = () => ((dr[i].on = b.checked), (amts[i].disabled = !b.checked), tickKeep(), count())),
+    );
+    amts.forEach((a, i) => ((a.disabled = !boxes[i].checked), (a.oninput = () => ((dr[i].a = a.value), tickKeep()))));
     go.onclick = () => {
       const bad = list.find((p, i) => boxes[i].checked && !(sent(i) > 0));
       if (bad) return toast('Type what you sent for ' + bad.name + ', or untick it.');
@@ -1597,7 +1626,7 @@
     };
     count();
     box.append(
-      'Sales tax. Untick any you did not file, and change the amount if you sent a different one:',
+      'Sales tax. Tick each one you filed and paid, and change the amount if you sent a different one:',
       h(
         'span',
         { class: 'stpick', style: 'display:block' },
@@ -1718,7 +1747,7 @@
     // Dec 27 anchor 14 (a06): a year gone by closes in one tap (its return settled it)
     const yrs = [...new Set(est.map(x => x.y))].filter(y => y < +today().slice(0, 4));
     card.append(
-      h('b', null, 'Did you file and pay your taxes before you started using this app?'),
+      h('b', null, 'Did you already pay these taxes outside the app?'),
       st.length ? stPart : yesSaid,
       yrs.length
         ? h('p', { class: 'small settlerow' }, ...yrs.map(y => A.books.settleBtn(y, () => estRedo(redo))))
@@ -1729,7 +1758,20 @@
   }
   // Anchor 10 (a05, a07): Money opened on 7 quarters and 14 boxes. Now one line under the month's numbers; a tap opens
   // it, and it stays open while answering (this page, until it reloads).
-  let catchOpen = false;
+  // Dec 27 anchor 16 (a06): it closed again on a reload, hiding "Yes, all paid"; open stays open for this tab
+  let catchOpen = (() => {
+    try {
+      return sessionStorage.getItem('ss-catch-open') === '1';
+    } catch (e) {
+      return false;
+    }
+  })();
+  const catchSet = v => {
+    catchOpen = v;
+    try {
+      sessionStorage.setItem('ss-catch-open', v ? '1' : '');
+    } catch (e) {}
+  };
   function catchFold(st, est, redo) {
     const f = stFreq() || 'quarter',
       unit = n =>
@@ -1742,10 +1784,10 @@
     const d = h(
       'details',
       { class: 'taxcatch', open: catchOpen ? '' : null },
-      h('summary', null, 'Taxes from before the app: ' + what.join(' and ') + ' to answer ›'),
+      h('summary', null, 'Taxes paid outside the app: ' + what.join(' and ') + ' to answer ›'),
       beforeCard(st, est, redo),
     );
-    d.addEventListener('toggle', () => (catchOpen = d.open));
+    d.addEventListener('toggle', () => catchSet(d.open));
     if (stSome && st.length) setTimeout(() => d.isConnected && d.scrollIntoView({ block: 'start' }), 0);
     return d;
   }
@@ -1963,7 +2005,7 @@
     return h(
       'details',
       { class: 'estchange small' },
-      h('summary', null, 'Estimated tax from before the app: change these answers ›'),
+      h('summary', null, 'Estimated tax paid outside the app: change these answers ›'),
       estBefore(a.list, redo, a.was),
     );
   }
@@ -1986,6 +2028,7 @@
       total: r2(pt + ct),
       amt: pt > 0 ? pt : ct,
       due: nx.due,
+      raw: nx.raw,
       name: nx.name,
       // Dec 27 (a05, a06): under "December so far" a bare "Q4 2026" read as December's; the months are said
       span:
@@ -2087,6 +2130,14 @@
       ' ' + late.length + ' periods, ' + whole(late.reduce((a, p) => a + p.tax.amt, 0)) + ', each on its due day.',
     );
   }
+  // opens "Sales tax by period" on Money and scrolls to it
+  const openList = e => {
+    const l = document.querySelector('main details.stlist');
+    if (!l) return;
+    e.preventDefault();
+    l.open = true;
+    l.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   // The compact list on Money, folded: period, collected, due, Paid or Not paid, and "I paid it" (day and amount).
   function stList(redo) {
     const ps = stPeriods(),
@@ -2111,7 +2162,12 @@
         cell.append(
           'Paid ' +
             money(p.paid.amt) +
-            (p.paid.d ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '') : ' (before the app)') +
+            // anchor 16 (a07): "before the app" only for a period over before the store's first day in the app
+            (p.paid.d
+              ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '')
+              : p.to <= appFirst()
+                ? ' (before the app)'
+                : ' (day not given)') +
             ' ',
           h(
             'button',
@@ -2215,6 +2271,7 @@
           'td',
           null,
           stDay() && stFreq() ? A.fmtDate(p.due) : '?',
+          stDay() && stFreq() && !p.paid && p.due >= t ? h('span', { class: 'muted' }, movedSay(p)) : '',
           stDay() && !p.paid && p.tax.amt > 0 && p.due < t && !ask.includes(p.from)
             ? h('b', { class: 'warnc' }, ' overdue')
             : '',
@@ -2223,8 +2280,11 @@
       );
     };
     const open = un || ask.length || gaps,
-      // Dec 27 (a07): a folded list still shows the latest period to pay (over, not paid, not due yet)
-      next = open ? null : ps.filter(p => p.to <= t && !p.paid && p.tax.amt > 0).pop(),
+      // Dec 27 anchor 16 (a07): the latest period over and not paid is the first thing on Money (its own card at the
+      // top, with "I paid Q3 2026": amount and day). Elsewhere a folded list still shows it above the fold.
+      topP = ps.filter(p => p.to <= t && !p.paid && p.tax.amt > 0 && !ask.includes(p.from)).pop(),
+      slot = document.querySelector('main .sttop'),
+      next = slot || open ? null : topP,
       head = h(
         'thead',
         null,
@@ -2234,6 +2294,26 @@
           ['Period', 'Collected', 'Due', 'Paid?'].map(x => h('th', null, x)),
         ),
       );
+    if (slot) {
+      const more = lateOf().filter(p => p !== topP).length;
+      slot.replaceChildren(
+        ...(topP
+          ? [
+              h('b', null, 'Sales tax to pay'),
+              h('table', { class: 'tbl small stnext' }, head.cloneNode(true), h('tbody', null, row(topP))),
+              more
+                ? h(
+                    'p',
+                    { class: 'small muted' },
+                    '+ ' + more + (more === 1 ? ' earlier period' : ' earlier periods') + ' not marked paid: ',
+                    h('a', { href: '#/money', onclick: e => openList(e) }, 'Sales tax by period ›'),
+                  )
+                : '',
+            ]
+          : []),
+      );
+      slot.hidden = !topP;
+    }
     return h(
       'div',
       null,
@@ -2273,16 +2353,26 @@
     );
   }
   // Wave 10 (council r127 A): a due day the owner didn't pick comes from the state's own site: say which, and when checked.
+  // Dec 27 anchor 16 (a01): "Jan 25" read as wrong for Ohio's 23rd: say when a weekend moved the day
+  const movedSay = p =>
+    p.raw && p.raw !== p.due
+      ? ' (' +
+        A.fmtDate(p.raw).replace(/, \d{4}$/, '') +
+        ' is a ' +
+        new Date(p.raw + 'T12:00:00').toLocaleString('en-US', { weekday: 'long' }) +
+        ')'
+      : '';
   function dueSource(ts) {
     const own = (((S().duties || {})[S().site] || {}).a || {}).salesDay,
       x = A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {};
-    if (own || !x.dueUrl) return null;
+    // anchor 16 (a01): never "Due day from , checked": no source link, no line
+    if (own || !x.dueUrl || !x.label) return null;
     return h(
       'span',
       { class: 'small muted' },
       ' Due day from ',
-      h('a', { href: x.dueUrl, target: '_blank', rel: 'noopener' }, (x.label || 'the state') + "'s tax site"),
-      ', checked ' + x.dueChecked + '. ',
+      h('a', { href: x.dueUrl, target: '_blank', rel: 'noopener' }, x.label + "'s tax site"),
+      x.dueChecked ? ', checked ' + x.dueChecked + '. ' : '. ',
       h('a', { href: '#/duties/answers' }, 'Change the day'),
       '.',
     );
@@ -2383,63 +2473,103 @@
   // comes off (Left x the rate). What is still to send for every open period is its own line under it.
   let lastHead = null,
     lastTax = null;
-  const SET_RE = / · after (bills and )?this month's income tax: [^·]*$/;
-  // this month's income tax: Left x the Tax year rate (nothing on a short month)
-  const monthInc = (left, rate) => (rate > 0 && left > 0 ? r2(left * rate) : 0);
+  const SET_RE = / · after (bills and )?\S+ income tax \(this month's share\): [^·]*$/;
+  // Dec 27 anchor 16 (a03, a05): one rule for every "income tax to set aside" on a stretch's Left (Money's headline,
+  // the Weekly summary): Left x the Tax year rate, never more than the year still needs (incCap: the tax box's own
+  // figure, less what is paid), and nothing when the year has no income tax so far (no profit yet, or not known).
+  const incCap = o =>
+    !o || !o.d
+      ? null
+      : o.known
+        ? Math.max(0, r2(o.inc - o.paid))
+        : o.d.rough != null && !o.d.noSales
+          ? Math.max(0, o.d.rough)
+          : 0;
+  const monthInc = (left, rate, cap) =>
+    !(rate > 0) || !(left > 0) || (cap != null && !(cap > 0))
+      ? 0
+      : cap != null
+        ? Math.min(r2(left * rate), r2(cap))
+        : r2(left * rate);
+  const incCapNow = () =>
+    taxOwed()
+      .then(incCap)
+      .catch(() => null);
   function setTxt(x) {
     const t = lastTax && lastTax.site === S().site ? lastTax : null;
     if (!x || !isOwner() || !t || !(t.rate > 0)) return '';
-    const v = x.left - (x.owe || 0) - monthInc(x.left, t.rate);
+    const tax = monthInc(x.left, t.rate, t.cap),
+      v = x.left - (x.owe || 0) - tax;
+    if (!tax) return '';
     return (
       ' · after ' +
       (x.owe > 0 ? 'bills and ' : '') +
-      "this month's income tax: " +
+      whole(tax) +
+      " income tax (this month's share): " +
       (v < 0 ? '−' : '') +
       whole(Math.abs(v))
     );
   }
-  // "Still to send: $5,630 by Jan 15 · Jan 20": every open period, its own line (not taken off this month)
+  // "Still to send: $3,522 sales tax by Feb 1 · $7,846 2026 income tax (next payment $1,961 by Jan 15)": each tax with
+  // its own due day (anchor 16, a06), not taken off this month
   function sendLine(t) {
     if (!t || !isOwner()) return null;
+    const how = h('a', { href: '#/money/setaside' }, 'How we got this ›');
     if (t.asks > 0)
       return h(
         'p',
         { class: 'small headsend' },
         'Still to send: answer ' + (t.asks === 1 ? '1 question' : t.asks + ' questions') + ' to see. ',
-        h('a', { href: '#/money/setaside' }, 'Taxes ›'),
+        how,
       );
-    if (!(t.v > 0)) return null;
+    if (!(t.v >= 1) || !t.parts.length) return t.share ? h('p', { class: 'small headsend' }, how) : null;
     return h(
       'p',
       { class: 'small headsend' },
-      h('b', null, 'Still to send: ' + whole(t.v) + (t.due.length ? ' by ' + t.due.join(' · ') : '')),
-      ' (sales tax you collected, which is not in Left, + ' +
-        t.y +
-        ' income tax). ' +
+      h('b', null, 'Still to send: ' + t.parts.join(' · ') + '.'),
+      ' Sales tax is not in Left. ' +
         // a store open before this month has put most of it aside already; a new one keeps it apart from Left
         (t.earlier ? 'Most of it should already be set aside from earlier months. ' : 'Keep it apart from Left. '),
-      h('a', { href: '#/money/setaside' }, 'Taxes ›'),
+      how,
     );
   }
   function afterSet(o) {
     const sd = x => A.fmtDate(x).replace(/, \d{4}$/, ''),
       st = o && o.st,
       ok = o && o.known && !st.unknown && !o.d.noSales,
-      due = [];
-    if (ok && o.inc - o.paid >= 1 && o.d.date) due.push(o.d.date);
-    if (ok && o.sales > 0 && st.chosen && st.dayKnown && !(o.late || []).length) due.push(st.due);
+      late = o && (o.late || []).length,
+      incLeft = ok ? r2(o.inc - o.paid) : 0,
+      parts = !ok
+        ? []
+        : [
+            late && o.lateAmt >= 1 && whole(o.lateAmt) + ' sales tax past due',
+            st.total >= 1 &&
+              whole(st.total) +
+                ' sales tax' +
+                (!st.chosen ? ' (due date once you pick how often you file)' : st.dayKnown ? ' by ' + sd(st.due) : ''),
+            incLeft >= 1 &&
+              whole(incLeft) +
+                ' ' +
+                o.d.y +
+                ' income tax' +
+                (!(o.d.amount > 0 && o.d.date)
+                  ? ''
+                  : o.d.amount >= incLeft - 1
+                    ? ' by ' + sd(o.d.date)
+                    : ' (next payment ' + whole(o.d.amount) + ' by ' + sd(o.d.date) + ')'),
+            o.backAmt >= 1 && whole(o.backAmt) + ' ' + o.back.y + ' income tax still owed',
+          ].filter(Boolean);
     lastTax = {
       site: S().site,
       rate: o && o.d && o.d.rate > 0 ? +o.d.rate : 0,
+      cap: incCap(o),
       v: ok ? o.left : null,
       asks: (o && o.asks) || 0,
       y: o && o.d ? o.d.y : '',
       earlier: !(A.books.openedFor(+today().slice(0, 4)) >= today().slice(0, 8) + '01'),
-      due: [...new Set(due)]
-        .sort()
-        .map(sd)
-        .concat(o && (o.late || []).length ? ['some past due'] : []),
+      parts,
     };
+    lastTax.share = !!(lastHead && monthInc(lastHead.left, lastTax.rate, lastTax.cap));
     const hd = document.querySelector('main .head .headline'),
       lab = hd && hd.querySelector('.biglabel');
     if (!lab || !lastHead || monthBack !== false || !/ so far this month/.test(lab.textContent)) return;
@@ -2501,8 +2631,9 @@
       o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid', '.taxblock')] : '',
       o.backAmt > 0 ? [' + ', part(o.backAmt, o.back.y + ' income tax still owed', '.stpastdue')] : '',
       ' = ' + money(o.left) + ' still to set aside.',
+      // Dec 27 anchor 16 (a06, a05): one figure (what the app's records say), no best and worst case beside it
       ask
-        ? [' If ' + them + ': ' + money(o.lo) + ' · if not: ' + money(o.hi) + '. ', askLink(here, o.asks)]
+        ? [' Not known yet: whether ' + them + '. ', askLink(here, o.asks)]
         : o.unsureAmt > 0
           ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.'
           : '',
@@ -2520,12 +2651,13 @@
               const d = document.querySelector('details.taxcatch');
               if (!d) return;
               e.preventDefault();
-              d.open = catchOpen = true;
+              d.open = true;
+              catchSet(true);
               d.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
-          : () => (catchOpen = true),
+          : () => catchSet(true),
       },
-      'Answer ' + (n === 1 ? '1 question' : (n || 2) + ' questions') + ' ›',
+      'Answer ' + (n === 1 ? '1 question' : (n || 2) + ' questions') + ' to finish this ›',
     );
   }
   // w18 (a02): past-due periods with no payment saved: one plain line, with "Mark them paid" and "How to pay".
@@ -2930,9 +3062,9 @@
                             money(st.amt) +
                             ' of it for ' +
                             stN +
-                            (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
+                            (st.dayKnown ? ' due ' + A.fmtDate(st.due) + movedSay(st) : '')
                           : st.dayKnown
-                            ? '. Next return for ' + stN + ' due ' + A.fmtDate(st.due)
+                            ? '. Next return for ' + stN + ' due ' + A.fmtDate(st.due) + movedSay(st)
                             : '. Next return is for ' + stN) +
                       '.' +
                       (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
@@ -4238,6 +4370,7 @@
     typed,
     net,
     monthInc,
+    incCapNow,
     mix,
     weekly,
     recent,

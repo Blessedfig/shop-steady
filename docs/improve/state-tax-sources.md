@@ -74,6 +74,8 @@ The day is the day of the month after the filing period (monthly, quarterly or y
 | ME | 15th | https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates | "Returns are due no later than the 15th of the month" after the period |
 | OH | 23rd | https://codes.ohio.gov/oac/5703-9-13 (Ohio Administrative Code rule 5703-9-13, the Department of Taxation's rule; PDF dated May 5, 2022) | returns "must be filed on or before the twenty-third day of the month following the end of the reporting period"; quarterly and semiannual periods use the same day. Checked 2026-12-26 (tax.ohio.gov could not be reached from here; re-check there) |
 
+Dec 27 (anchor 16, a01): a playtest read "Jan 25" for Ohio's Jul–Dec 2026 return as wrong. The day is right: the 23rd (same source, rule 5703-9-13) is Saturday Jan 23, 2027, and the app moves a weekend due day to the Monday. Money now says so: "due Jan 25, 2027 (Jan 23 is a Saturday)". The source line is never printed without the state's name.
+
 Dec 27 (anchor 15, a01): "Twice a year" (Jan–Jun, Jul–Dec) is a filing choice. Only OH has a checked day for it (`half` in `DUE`: rule 5703-9-13 uses the same 23rd for semiannual periods). Any other state filing twice a year says "check <state>'s site" until the owner picks the day.
 
 Dec 26 (w13, a04): Texas was already here; the store saw "confirm with your state" because it typed "Texas", not "TX". A state typed out in full now counts as its two letters (`taxState` in `app/facts.js`). TX re-checked 2026-12-26 on comptroller.texas.gov (same words).

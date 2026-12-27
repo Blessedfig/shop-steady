@@ -84,3 +84,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 15)
 - Schedule (managers): "+ Add shift" on a day now opens Add a shift right under that day (Close or a save puts it back at the bottom). On an empty day it sits on the "No shifts" line.
+
+## Dec 27 (anchor 16)
+- Money (owner): the latest sales tax period not paid now has its own small card at the very top ("Sales tax to pay", with "I paid Q3 2026"); the full "Sales tax by period" list stays where it was. "Taxes from before the app" is renamed "Taxes paid outside the app" (same place).

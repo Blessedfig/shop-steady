@@ -66,7 +66,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   ok(head === 'Set aside for tax: about ' + m$(o.left) + ' (answer the 2 questions above to be sure)', '1. headline: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
-  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.inc)) + ' income tax for 2026 = ' + esc(m$(o.left)) + ' still to set aside\\. If the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed: ' + esc(m$(o.lo)) + ' · if not: ' + esc(m$(o.hi)) + '\\. Answer 2 questions ›$').test(parts), '1. parts line: "' + parts + '"');
+  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.inc)) + ' income tax for 2026 = ' + esc(m$(o.left)) + ' still to set aside\\. Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed\\. Answer 2 questions to finish this ›$').test(parts), '1. parts line: "' + parts + '"');
   ok(!/earlier payments, if made|−/.test(parts), '1. no unrecorded payment is subtracted');
   // a timesheet change moves the estimate, never the sum's recorded part
   const order = await page.evaluate(() => { const t = document.querySelector('main .catchtop'), m = document.querySelector('main .thismonth');

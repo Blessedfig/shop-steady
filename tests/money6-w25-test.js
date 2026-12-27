@@ -191,7 +191,7 @@ const ok = (c, m) => {
     ok(/^Set aside about \$[\d,.]+ for this week: \$78\.75 sales tax collected \(not yours\)/.test(tax), '1. the week\'s sales tax is in the set-aside: "' + tax + '"');
     const ml = page.locator('main .monthlink a');
     const mt = flat(await ml.innerText().catch(() => ''));
-    ok(/^Month so far \(full rent\): (−)?\$[\d,]+ (left|short)( after this month's income tax)? ›$/.test(mt) && (await ml.getAttribute('href')) === '#/money', '1. Weekly links Money: "' + mt + '"');
+    ok(/^Month so far \(full rent\): (−)?\$[\d,]+ (left|short)( after \$[\d,]+ income tax \(this month's share\))? ›$/.test(mt) && (await ml.getAttribute('href')) === '#/money', '1. Weekly links Money: "' + mt + '"');
     await shot('w25-week', 'main .card');
     await go('#/money', 'owner', 4000);
     const hd = flat(await page.locator('main .head .headline').innerText());

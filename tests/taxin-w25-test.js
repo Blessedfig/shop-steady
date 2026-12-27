@@ -170,7 +170,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(n6 >= 2 && await page.locator('main .catchtop .stpick input[type=checkbox]').count() === n6 && await page.locator('main .catchtop .stpick input[aria-label^="Amount you sent"]').count() === n6, '6. one line per period, each with a paid tick and an amount (' + n6 + ')');
   if (OUT) await page.locator('main .catchtop .stpick').screenshot({ path: path.join(OUT, 'taxin-w25-some.png') });
   const st6 = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .stpick input[aria-label^="Amount you sent"]')].map(x => +x.value));
-  await rows6.nth(0).locator('input[type=checkbox]').uncheck();
+  // anchor 16 (a07): the list starts unticked; tick all but the first
+  for (let i = 1; i < n6; i++) await rows6.nth(i).locator('input[type=checkbox]').check();
   await rows6.nth(1).locator('input[aria-label^="Amount you sent"]').fill('1,500');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(2500); await openCatch(); await page.waitForTimeout(300);
   const kept6 = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .stpick .stpickrow')].map(r => [r.querySelector('input[type=checkbox]').checked, r.querySelector('input[aria-label^="Amount you sent"]').value]));

@@ -60,7 +60,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await fold.waitFor({ timeout: 8000 }).catch(() => {});
   const sum = (await fold.locator('summary').innerText().catch(() => '')).trim();
   const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, st: x.unsure.length }; });
-  ok(/^Taxes from before the app: \d+ sales tax quarters and \d+ estimated payments to answer ›$/.test(sum) && sum.includes(o.st + ' sales tax quarters'), '1. one folded line: "' + sum + '"');
+  ok(/^Taxes paid outside the app: \d+ sales tax quarters and \d+ estimated payments to answer ›$/.test(sum) && sum.includes(o.st + ' sales tax quarters'), '1. one folded line: "' + sum + '"');
   ok(!(await fold.evaluate(d => d.open).catch(() => true)), '1. it starts closed');
   const order = await page.evaluate(() => { const g = document.querySelector('.thismonth .grid'), hd = document.querySelector('.setaside > p'), f = document.querySelector('.catchtop details.taxcatch');
     const after = (a, z) => !!(a && z && a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); return { grid: after(f, g), head: after(f, hd) }; });
@@ -70,13 +70,13 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(/^Set aside for tax: about \$[\d,.]+ \(answer the 2 questions above to be sure\)$/.test(head) && Math.abs(num(head) - o.left) < 0.01, '1. one figure, not a range: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
   const m$ = v => '\\$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  ok(new RegExp('If the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed: ' + m$(o.lo) + ' · if not: ' + m$(o.hi) + '\\. Answer 2 questions ›$').test(parts), '1. "If those were paid: $X · if not: $Y" (' + parts + ')');
+  ok(new RegExp('Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed\\. Answer 2 questions to finish this ›$').test(parts) && !/if not/.test(parts), '1. one figure and what is not known yet, no best and worst case (' + parts + ')');
   // the page reader in the playtests keeps only plain text: the sum must still read whole
   const plain = await page.evaluate(() => [...document.querySelector('.setaside .saparts').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' '));
   ok(!/\+\s*=|\+\s*−|−\s*=|\+\s*\+/.test(plain) && /\$[\d,.]+ \+ \$[\d,.]+/.test(plain), '1. without its links the sum still reads whole: "' + plain + '"');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'ownmoney-w21-fold.png') });
   // open it, answer part of it: it stays open
-  await fold.locator('summary').click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { const d = document.querySelector('.catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300);
   await page.locator('.catchtop .taxbefore button:has-text("Some")').click(); await page.waitForTimeout(500);
   await page.locator('.catchtop .stpick + button, .catchtop .taxbefore button:has-text("Mark")').first().click(); await page.waitForTimeout(2500);
   ok(await page.evaluate(() => { const d = document.querySelector('.catchtop details.taxcatch'); return !!d && d.open; }), '1. after answering the sales tax part, the card is still open for the income tax part');
@@ -98,14 +98,14 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.evaluate(() => { const p = SSApp.state().payroll; p.est = [{ id: 'q1', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-15', amt: 500, at: '2026-04-15T12:00:00Z' }]; p.estNo = ['2026-Q2', '2026-Q3']; SSApp.save(true); });
   await go('#/money', 5000);
   const mt = (await page.locator('main .taxblock .taxmissed').innerText().catch(() => '')).trim();
-  ok(/^Missed: Jun 15, 2026 \(\$[\d,]+\), Sep 15, 2026 \(\$[\d,]+\)\. The IRS and Wisconsin add a small underpayment penalty and interest; paying now stops it growing\. Pay at irs\.gov\/payments\. Paid it already\?/.test(mt), '7. "' + mt.split('\n')[0] + '"');
+  ok(/^Jun 15, 2026 \(\$[\d,]+\) and Sep 15, 2026 \(\$[\d,]+\) are past due(; Q\d 2026 is short \$[\d,]+)?\. Pay at irs\.gov\/payments\. Late fees\?/.test(mt) && /The IRS and Wisconsin add an underpayment penalty/.test(await page.locator('main .taxblock .taxmissed .penfold').textContent()) && /Paid it already\?/.test(mt), '7. "' + mt.split('\n')[0] + '"');
   ok(await page.locator('main .taxblock .taxmissed a[href="https://www.irs.gov/payments"]').count() === 1, '7. irs.gov/payments is a link');
   // last year: both 2025 payments said not paid: the lender list says Missed too
   await page.evaluate(() => { const p = SSApp.state().payroll; p.estNo = p.estNo.concat(['2025-Q2', '2025-Q3', '2025-Q4']); SSApp.save(true); });
   await go('#/loanpack', 5000);
   const miss = await page.locator('.lr-missing').first().innerText().catch(() => '');
   // round 24 (lender2): answered "not paid" reads as owed, not as a question
-  ok(/Tax: You said not paid, so about \$[\d,]+ shows as owed\. Missed: Jun 16, 2025 \(\$[\d,]+\)/.test(miss) && /irs\.gov\/payments/.test(miss), '7. lender missing list: "' + (miss.match(/Tax: You said not paid[^\n]*/) || [''])[0].slice(0, 160) + '"');
+  ok(/Tax: You said not paid, so about \$[\d,]+ shows as owed\. Jun 16, 2025 \(\$[\d,]+\)[^.]* past due/.test(miss) && /irs\.gov\/payments/.test(miss), '7. lender missing list: "' + (miss.match(/Tax: You said not paid[^\n]*/) || [''])[0].slice(0, 160) + '"');
   await page.evaluate(() => { const p = SSApp.state().payroll; p.est = []; p.estNo = []; SSApp.save(true); });
 
   // ---------- 8. Get loan-ready: coverage as x, and the banker check ----------

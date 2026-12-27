@@ -126,7 +126,7 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const st = () => page.evaluate(() => { const d = SSApp.state().duties.main; return { tb: d.taxBefore || '', n: (d.stPaid || []).length }; });
   await taxStore();
   await go('#/money', 6000);
-  await page.locator('main .catchtop details.taxcatch summary').click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300); // anchor 16: it stays open for the tab
   await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(2500);
   const said = (await page.locator('main .catchtop .styessaid').innerText().catch(() => '')).trim();
   ok(said === 'Sales tax: saved as all paid ✓. Undo', '5. the card says the Yes is saved: "' + said + '"');
@@ -142,7 +142,7 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   // the card's Undo takes it back
   await taxStore();
   await go('#/money', 6000);
-  await page.locator('main .catchtop details.taxcatch summary').click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300); // anchor 16: it stays open for the tab
   await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(2500);
   await page.locator('main .catchtop .styessaid button:has-text("Undo")').click(); await page.waitForTimeout(2500);
   const s3 = await st();

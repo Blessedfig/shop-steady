@@ -46,10 +46,11 @@ const ok = T.ok;
     const S = SSApp.state(), cf = (S.cashflow = S.cashflow || {}), c = (cf[S.site] = cf[S.site] || {});
     S.tax = Object.assign(S.tax || {}, { opened: '2025-04-10' });
     c.days = {
-      '2025-05-12': { total: 1082.5, tax: 82.5, at: '2025-05-12' },
-      '2025-08-11': { total: 1060, tax: 60, at: '2025-08-11' },
-      '2025-11-10': { total: 1050, tax: 50, at: '2025-11-10' },
-      '2026-02-09': { total: 1040, tax: 40, at: '2026-02-09' },
+      // anchor 16 (a07): brought in from the old register, so these periods are from before the app
+      '2025-05-12': { total: 1082.5, tax: 82.5, at: '2025-05-12', via: 'import' },
+      '2025-08-11': { total: 1060, tax: 60, at: '2025-08-11', via: 'import' },
+      '2025-11-10': { total: 1050, tax: 50, at: '2025-11-10', via: 'import' },
+      '2026-02-09': { total: 1040, tax: 40, at: '2026-02-09', via: 'import' },
       '2026-12-07': { total: 1030, tax: 30, at: '2026-12-07' },
     };
     S.duties = S.duties || {};
@@ -74,11 +75,13 @@ const ok = T.ok;
   // ---------- 1. the one-time question ----------
   // w19: one question for sales tax and estimated income tax (bank-w19-test); Some opens the tick lists
   ok((await page.locator('.taxbefore').count()) === 1, '1. the "Did you file and pay your taxes before…" question shows');
-  ok(/Did you file and pay your taxes before you started using this app\?/.test(await page.locator('.taxbefore').innerText()), '1. its words');
+  ok(/Did you already pay these taxes outside the app\?/.test(await page.locator('.taxbefore').innerText()), '1. its words');
   await page.locator('.setaside').screenshot({ path: '/tmp/salestax-w13-ask.png' });
   // w15 (a05, a06, a07): while it is asked, those periods are not in the set-aside yet (named as not counted)
-  ok((await page.locator('.stlate').count()) === 0 && /If [^:]+: \$[\d,.]+ · if not: \$[\d,.]+\./.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
+  ok((await page.locator('.stlate').count()) === 0 && /Not known yet: whether [^.]+\. Answer \d questions? to finish this ›/.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
   await page.locator('.taxbefore button:has-text("Some")').click();
+  // anchor 16 (a07): the list starts unticked
+  for (const b of await page.locator('.stbefore .stpick input[type=checkbox]').all()) await b.check();
   await page.locator('.stbefore button:has-text("Mark these 4 paid")').click();
   await page.waitForTimeout(2500);
   let rec = await page.evaluate(() => { const S = SSApp.state(); return S.duties[S.site].stPaid; });

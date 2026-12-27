@@ -4773,22 +4773,33 @@
   // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
   // summary, Tax year), so every screen tells the same story for each year.
   // Anchor 10 (a02): a payment the owner said was not paid is "Missed", said kindly, with how to pay
-  function missedSay(list) {
+  // Dec 27 anchor 16 (a02): plainly which payments are past due and what a partly paid one still lacks ("Jun 15 and
+  // Sep 15 are past due ($1,961 each); Q2 is short $764"); the penalty in one folded line. short: partly paid quarters.
+  function missedSay(list, short) {
     const x = incSplit(1000),
-      who = x ? 'The IRS and ' + x.name + ' add' : 'The IRS adds';
+      who = x ? 'The IRS and ' + x.name + ' add' : 'The IRS adds',
+      left = q => Math.max(0, (q.suggest || 0) - (q.paid || 0)),
+      sh = (short || []).filter(q => left(q) >= 1 && !list.includes(q)),
+      days = list.map(q => A.fmtDate(q.date) + ' (' + usd(left(q)) + ')'),
+      say = [
+        days.length &&
+          (days.length > 1 ? days.slice(0, -1).join(', ') + ' and ' + days[days.length - 1] : days[0]) +
+            (days.length > 1 ? ' are' : ' is') +
+            ' past due',
+        sh.length && sh.map(q => 'Q' + q.q + ' ' + q.y + ' is short ' + usd(left(q))).join(', '),
+      ].filter(Boolean);
     return [
-      h(
-        'b',
-        null,
-        'Missed: ' +
-          list
-            .map(q => A.fmtDate(q.date) + ' (' + usd(Math.max(0, (q.suggest || 0) - (q.paid || 0))) + ')')
-            .join(', ') +
-          '. ',
-      ),
-      who + ' a small underpayment penalty and interest; paying now stops it growing. Pay at ',
+      h('b', null, say.join('; ') + '. '),
+      'Pay at ',
       h('a', { href: 'https://www.irs.gov/payments', target: '_blank', rel: 'noopener' }, 'irs.gov/payments'),
-      '. Paid it already? ',
+      '. ',
+      h(
+        'details',
+        { class: 'penfold', style: 'display:inline' },
+        h('summary', { style: 'display:inline' }, 'Late fees? ›'),
+        who + ' an underpayment penalty, like interest, for each day it is late. Paying now stops it growing. ',
+      ),
+      ' Paid it already? ',
     ];
   }
   function pastLine(d, noHead) {
@@ -4892,12 +4903,12 @@
             d.pastYear ? [' ', settleBtn(d.y)] : '',
           )
         : null,
-      d.missed && d.missed.length
+      (d.missed && d.missed.length) || (d.short && d.short.length && !d.pastYear)
         ? h(
             'span',
             { class: 'small taxmissed', style: 'display:block' },
-            missedSay(d.missed),
-            iPaidIt(d.missed),
+            missedSay(d.missed || [], d.pastYear ? [] : d.short),
+            iPaidIt(d.missed && d.missed.length ? d.missed : d.short),
             d.pastYear ? [' ', settleBtn(d.y)] : '',
           )
         : null,
