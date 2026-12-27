@@ -90,3 +90,7 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 16)
 - Pay period (managers): no pay schedule form any more; the owner sets it. Managers see "The owner hasn't set the pay schedule yet" and their hours on Timesheets.
+
+## Dec 27 (anchor 16)
+- Expenses: "This covers" (Rent, Utilities) and the Meals boxes now sit under Note, so picking a category never moves Amount, Paid to or Note.
+- Menu: the Store picker shows only when two locations have a name, and never to the front desk. An owner with one store sees "Add a second location" there instead.

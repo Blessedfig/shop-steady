@@ -6,7 +6,7 @@
 //      A state with no checked day says "check <state>'s site", no date.
 //   3. Supplier costs missing: one number and day per tax, then "Goes down when you mark the $640 Prairie Wool bill paid".
 //   4. Expenses: a bill saved "Due on" stays in Recent as "Bill, due Jan 26 (not paid yet)"; Net 30 says what it saved.
-//   5. Rent: "This covers" sits right under Category, so Add expense does not move after Rent is picked.
+//   5. Rent: "This covers" sits under Note (saves-w28), so Add expense does not move after Rent is picked.
 //   6. One first-shift day (a shift later today counts); Weekly offers "Opened Dec 23?" before the first sales.
 //   7. "Customers paid $X (includes $Y sales tax ...)"; Today says "Sales without the tax".
 const fs = require('fs');
@@ -232,10 +232,11 @@ const ok = (c, m) => {
       const f = document.querySelector('main form'),
         kids = [...f.children],
         c = f.querySelector('label.covers'),
-        cat = f.querySelector('select[name=cat]').closest('label');
-      return { shown: !c.hidden, next: kids.indexOf(c) === kids.indexOf(cat) + 1 };
+        note = f.querySelector('input[name=note]').closest('label');
+      return { shown: !c.hidden, next: kids.indexOf(c) === kids.indexOf(note) + 1 };
     });
-    ok(pos.shown && pos.next, '5. "This covers" shows at once, right under Category (' + JSON.stringify(pos) + ')');
+    // Dec 27 (saves-w28): under Note, so Amount, Paid to and Note never move when Rent is picked
+    ok(pos.shown && pos.next, '5. "This covers" shows at once, under Note (' + JSON.stringify(pos) + ')');
     await page.fill('main form input[name=payee]', 'Landlord');
     await page.fill('main form input[name=note]', 'January rent');
     const y1 = await page.evaluate(() => document.querySelector('main form button[type=submit]').getBoundingClientRect().top + scrollY);

@@ -46,14 +46,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const acct = () => page.evaluate(() => { const S = SSApp.state(); return S.cashflow[S.site].accounts.find(a => a.id === 'k2sup'); });
     let a = await acct();
     ok(a.balance === 642.8 && a.min === 642.8, '1. the amount saves while typing, "$" taken off (' + a.balance + ')');
-    ok(/Saved ✓/.test(await card.innerText()), '1. it says Saved ✓');
+    ok(/Saved \$642\.80 ✓/.test(await card.innerText()), '1. it says Saved $642.80 ✓ (saves-w28)');
     ok(/Balance \$642\.80/.test(await card.locator('summary').first().innerText()), '1. the card shows the balance at once');
     await amt.fill('700');
     await amt.evaluate(i => { i.value = '642.80'; }); // a box changed with no input event yet (a fast tap)
     await card.getByRole('button', { name: 'Net 30' }).click(); await page.waitForTimeout(500);
     a = await acct();
     ok(a.balance === 642.8 && a.terms === 30 && a.due === '2027-01-27', '1. Net 30 reads the box first, then sets the date (' + a.balance + ', ' + a.due + ')');
-    ok(await page.locator('main details.billacct', { hasText: 'Yarn supplier' }).locator('input[aria-label="Amount you owe them ($)"]').inputValue() === '642.8', '1. after the redraw the amount is still in the box');
+    ok(await page.locator('main details.billacct', { hasText: 'Yarn supplier' }).locator('input[aria-label="Amount you owe them ($)"]').inputValue() === '642.80', '1. after the redraw the amount is still in the box, as 642.80 (saves-w28)');
     const amt2 = page.locator('main details.billacct', { hasText: 'Yarn supplier' }).locator('input[aria-label="Amount you owe them ($)"]');
     await amt2.fill('12abc');
     a = await acct();

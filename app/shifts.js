@@ -555,7 +555,11 @@
     const r = await setPin(np, String(pin || '')); if (r !== 'ok') return r === 'taken' ? 'Someone already has that PIN' : r;
     np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()};
     team().push(np); setRate(np, +rate || 0, ok); if (em) setPay(np, 'email', em); A.save();
-    A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; return 'ok';
+    // Dec 27 (a03): Quick start says what was saved ("Added Jenna, $15.00/h"), read back from the pay list
+    A.teamAdd.added = {n:np.n, rate:rateOf(np)};
+    try { A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; }
+    catch(e){ A.teamAdd.last = {msg:' Their login was not made ('+((e && e.message) || e)+'). Try again under Team logins.'}; }
+    return 'ok';
   };
   // Bring in your old system (bringin.js, owner only): people, coming shifts and old hours from another scheduler's file.
   // Everyone comes in without a PIN or a login (the owner gives those on Team). A name already here is never added twice.
@@ -1657,11 +1661,11 @@
     return f;
   }
   function payBox(p){
-    const inp = h('input',{type:'number',name:'rate',min:'0',step:'0.25',inputmode:'decimal',value:rateOf(p) || '',required:true});
+    const inp = h('input',{type:'text',name:'rate',inputmode:'decimal',value:rateOf(p) || '',required:true});
     const err = h('p',{class:'msg err small',role:'alert',hidden:true});
     const f = h('form',{class:'card soft paybox'}, h('label',{class:'f'},'Hourly pay for '+p.n.replace(' (sample)','')+' ($)', inp), err,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save pay'), h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
-    f.addEventListener('submit', e => { e.preventDefault(); const n = parseFloat(inp.value);
+    f.addEventListener('submit', e => { e.preventDefault(); const n = A.amt(inp.value); // "$15" and "15.50" both work
       if (!(n >= 0)){ err.textContent = 'Type the pay as a number, like 15.50.'; err.hidden = false; return inp.focus(); }
       const ok = payOk(n, p.n.replace(' (sample)',''), p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '');
       if (!ok){ err.textContent = 'Not saved. Change the pay, then tap Save pay.'; err.hidden = false; return inp.focus(); }
@@ -1669,6 +1673,13 @@
     return f;
   }
   const addDraft = {}; // Add someone, typed and not yet added (wave 8)
+  // Dec 27 (a03): a redraw (a sync landing) emptied the PIN, so Add to team said "The PIN needs 4 to 6 digits". The PIN
+  // waits in memory only (never saved) like the rest. All of it belongs to the person who typed it: it clears on the
+  // tablet's lock and when someone else is using the app (v399 rule).
+  let addPin = '', addFor = null;
+  const addDrop = () => { Object.keys(addDraft).forEach(k => delete addDraft[k]); addPin = ''; };
+  document.addEventListener('ss-lock', addDrop);
+  window.addEventListener('hashchange', () => { if (!/^#\/team\b/.test(location.hash)) addPin = ''; }); // the PIN: only while on Team
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
@@ -1730,6 +1741,7 @@
         h('ul',{class:'list'}, waits.map(o => h('li',null, o.t)))));
       // Wave 8 (zv319 #5, zv315 #8): a redraw (a row's PIN or Under 16, or the slow invite after Add) emptied what was
       // typed here, all but the box in use. It stays until that person is added (the PIN is never kept).
+      const typer = (A.me && A.me()) || S().tier; if (addFor !== typer){ addDrop(); addFor = typer; }
       const kept = el => { const k = el.name, cb = el.type === 'checkbox';
         if (addDraft[k] != null){ if (cb) el.checked = addDraft[k]; else el.value = addDraft[k]; }
         const put = () => { addDraft[k] = cb ? el.checked : el.value; }; el.addEventListener('input', put); el.addEventListener('change', put); return el; };
@@ -1740,11 +1752,11 @@
         // Wave 8 (zv322 #5): "Under 16" was only on the row after adding.
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check your state\'s rules for that age)'),
-        h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'number',name:'rate',step:'0.25',min:'0'}))),
+        h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'text',name:'rate',inputmode:'decimal'}))),
         h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
         h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
-        h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true})),
+        h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true,value:addPin,oninput:e => { addPin = e.target.value; }})),
         ferr, h('button',{class:'btn',type:'submit'},'Add to team'));
       // Wave 7 (zv305 #6): a bad email stopped Add to team with no word. Say which box is wrong.
       const bad = t => { ferr.textContent = t; ferr.hidden = false; toast(t); };
@@ -1765,21 +1777,25 @@
         const em = String(d.get('em')||'').trim().toLowerCase();
         if (em && !EMAIL.test(em)) return bad('That email does not look right. Fix it, or leave it empty.');
         if (em && linkedTo(em)) return bad(em+' is already linked to '+linkedTo(em).n);
+        // Dec 27 (a03): pay that can't be read stops here, with the boxes kept (it used to save as no pay)
+        const typed = A.amt(d.get('rate')), rate = typed || 0; // empty: no pay yet
+        if (Number.isNaN(typed) || rate < 0) return bad('Type the pay as a number, like 16.50, or leave it empty.');
         const r = await setPin(np, String(d.get('pin'))); if (r !== 'ok') return bad(r === 'taken' ? 'That PIN is in use. Pick another one.' : r);
         np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; // wave 7: for the Changes list
         // Wave 7 (zv305 #2): a manager added a copy of themselves at $40/h. A new manager, or pay above the top staff
         // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
-        const rate = +d.get('rate') || 0, nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start);
+        const nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start);
         if (!ok) return bad('Change the pay, then tap Add to team.');
         const what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
           teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em, opp:ok.opp});
           A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
-        setRate(np, rate, ok); if (em) setPay(np, 'email', em);
+        setRate(np, rate, ok); if (em) setPay(np, 'email', em); addPin = '';
         if (S().tier !== 'owner') teamNote(what+' was added to the team.');
         A.save();
-        const L = await loginFor(np, em, logins); done(); A.route(); toast('Added.'+L.msg);
+        let L; try { L = await loginFor(np, em, logins); } catch(e2){ L = {msg:' Their login was not made ('+((e2 && e2.message) || e2)+'). Try again under Team logins.'}; }
+        done(); A.route(); toast('Added '+nm+(rateOf(np) ? ', '+money(rateOf(np))+'/h' : '')+'.'+L.msg);
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
       v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),

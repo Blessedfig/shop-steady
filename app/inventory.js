@@ -190,11 +190,12 @@
     const form = h('form',{class:'card grid'},
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => { cwUpd(e.target); covUpd(); }})), cw,
       h('label',{class:'f'},'Category', cat, where),
-      covBox, // Dec 27 (a03): right under Category, so it shows the moment Rent is picked and never moves Add expense later
       h('label',{class:'f'},'Amount ($)', amt), payBox,
-      mealBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
+      // Dec 27 (a03): boxes that show for one category (Rent: This covers; Meals: who it was for) come after the boxes
+      // everyone fills, so picking Rent never moves Amount, Paid to or Note while you type
+      covBox, mealBox,
       unitBox,
       h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo), thumb,
       h('button',{class:'btn',type:'submit'},'Add expense'));
