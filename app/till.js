@@ -546,6 +546,7 @@
               return;
             const save = by => {
               o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
+              o.recountOut.want = o.expected; // v396 security: the first over/short stays known (firstOff)
               if (by && by !== actor().n) o.recountOut.pin = by;
               o.outTotal = v;
               o.diff = nd;
@@ -2101,15 +2102,12 @@
                           ' · recounted in (first typed ' + money(x.recount.was) + ')',
                         )
                       : null,
+                    recountLine(x) ? h('span', { class: 'small recountoff' }, ' · ' + recountLine(x)) : null,
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
-                  isMgr() && Math.abs(x.diff) > st.allow && !x.note && ownCount([x.who, x.closedBy]) ? ownWait() : null,
-                  isMgr() &&
-                    Math.abs(x.diff) > st.allow &&
-                    !x.note &&
-                    (x.outNote || x.staffNote) &&
-                    !ownCount([x.who, x.closedBy])
+                  isMgr() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
+                  isMgr() && toReview(x, st.allow) && (x.outNote || x.staffNote) && !ownCount(countNames(x))
                     ? h(
                         'button',
                         {
@@ -2127,7 +2125,7 @@
                         'Reviewed',
                       )
                     : null,
-                  isMgr() && Math.abs(x.diff) > st.allow && !x.note && !ownCount([x.who, x.closedBy])
+                  isMgr() && toReview(x, st.allow) && !ownCount(countNames(x))
                     ? h(
                         'form',
                         {
@@ -3293,6 +3291,19 @@
   // Dec 27 (security): a manager may not mark their own short count reviewed (it would leave the owner's Today).
   const ownCount = names =>
     actor().tier !== 'owner' && names.some(n => n && (A.samePerson ? A.samePerson(n, actor().n) : sameP(n, actor().n)));
+  // Dec 27 (security, v396): a recount replaces x.diff, so a $40 short count recounted to balanced left Today. A first
+  // count past the limit stays to review until someone other than the counter or recounter marks it reviewed.
+  const firstOff = x =>
+    x.recountOut && x.recountOut.was != null && (x.recountOut.want != null || x.expected != null)
+      ? r2(x.recountOut.was - (x.recountOut.want != null ? x.recountOut.want : x.expected))
+      : null;
+  const offSay = d => (Math.abs(d) < 0.005 ? 'balanced' : money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
+  const pastLimit = (x, allow) => Math.abs(x.diff) > allow || Math.abs(firstOff(x) || 0) > allow;
+  const toReview = (x, allow) => !!x.closeAt && pastLimit(x, allow) && !x.note;
+  const reviewDiff = (x, allow) => (Math.abs(x.diff) > allow || firstOff(x) == null ? x.diff : firstOff(x));
+  const countNames = x => [x.who, x.closedBy, x.recountOut && x.recountOut.by, x.recountOut && x.recountOut.pin];
+  const recountLine = x =>
+    firstOff(x) != null ? 'recounted from ' + offSay(firstOff(x)) + ' to ' + offSay(x.diff || 0) : '';
   const ownWait = () => h('p', { class: 'small muted ownwait' }, 'Waits for the owner (your own count)');
   function addFix(x, field, now, why) {
     const was = field === 'in' ? x.inTotal : x.outTotal,
@@ -3688,7 +3699,7 @@
     const shown = list.filter(known),
       knownLate = lateList.filter(f => f.diff != null),
       tot = shown.reduce((a, x) => a + x.diff, 0) + knownLate.reduce((a, f) => a + f.diff, 0),
-      offN = shown.concat(knownLate).filter(x => Math.abs(x.diff || 0) > st.allow).length,
+      offN = shown.concat(knownLate).filter(x => pastLimit(x, st.allow)).length,
       n = list.length + lateList.length;
     v.append(
       h(
@@ -3808,6 +3819,7 @@
                 (x.recountOut.pin ? ' with ' + x.recountOut.pin + "'s PIN" : '') +
                 ': first count-out was ' +
                 money(x.recountOut.was) +
+                (recountLine(x) ? ' (' + recountLine(x) + ')' : '') +
                 '.',
             )
           : null,
@@ -4401,12 +4413,12 @@
             return w && w.diff != null && Math.abs(w.diff) > st.allow;
           }),
         ),
-        outs = A.drawerOn() ? st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > st.allow && !x.note) : [],
+        outs = A.drawerOn() ? st.sessions.filter(x => toReview(x, st.allow)) : [],
         off = late.length + outs.length,
         short =
           off &&
           late.every(d => fixesFor(d).every(f => !(f.kind === 'late' && lateWant(d, f.amt, f).diff > 0))) &&
-          outs.every(x => x.diff < 0);
+          outs.every(x => reviewDiff(x, st.allow) < 0);
       if (!miss && !off) return [];
       return [
         {
@@ -4440,7 +4452,7 @@
     if (!A.drawerOn()) return;
     const st = T(),
       o = openSession(),
-      bad = st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > st.allow && !x.note);
+      bad = st.sessions.filter(x => toReview(x, st.allow));
     v.append(
       h(
         'div',

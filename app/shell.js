@@ -532,7 +532,7 @@
   // someone the team list doesn't know. Anchor 5 (a01): a reload too (a closed app on a tablet often comes back as a
   // reload), so Money never opens again without the PIN. A clerk stays tapped in.
   try { const kw = S.kioskWho, p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-    if (kw && sharedTablet() && (!p || p.tier === 'manager' || p.tier === 'owner')){ S.kioskWho = null; save(true); } } catch(e){}
+    if (kw && sharedTablet() && (!p || p.tier === 'manager' || p.tier === 'owner')){ S.kioskWho = null; save(true); sessionStorage.removeItem('ss-tellq'); } } catch(e){}
   // The level of the person at this device. On a shared tablet the login may be the owner's while a clerk is tapped in, so
   // a screen everyone can open, but that shows more to a manager, asks this and not the login. Nobody tapped in = staff.
   function tierHere(){ if (!sharedTablet()) return S.tier;
@@ -571,7 +571,7 @@
     try { if (typed && !/^#\/(teamvoice|meetings)/.test(location.hash)) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
     // Dec 27 anchor 10 (a10): after the PIN, the same person goes back to the screen they were on (not anyone else)
     try { if (!/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
-    S.kioskWho = null; save(true); dropUndo(); location.hash = '#/kiosk'; route();
+    S.kioskWho = null; save(true); dropUndo(); lockEvent(); location.hash = '#/kiosk'; route(); // v396: the auto-lock clears held drafts too
   }
   const LOCKBACK = 'ss-lockback';
   // The screen to go back to for this person (30 minutes at most), or ''. Read once: any tap-in clears it.
@@ -593,7 +593,9 @@
   function lockSwitch(){ const kw = whoNow();
     try { if (kw && !/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
     lockNow(); }
-  function lockNow(){ S.kioskWho = null; save(true); dropUndo(); try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} location.hash = '#/kiosk'; route(); }
+  function lockNow(){ S.kioskWho = null; save(true); dropUndo(); lockEvent(); location.hash = '#/kiosk'; route(); }
+  // Screens drop what they hold for the person (Tell queue, expense draft and photo) on 'ss-lock'.
+  function lockEvent(){ try { sessionStorage.removeItem('ss-tellq'); document.dispatchEvent(new Event('ss-lock')); } catch(e){} }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
   let pressed = false, afterTap = null; // a finger (or mouse button) is down: a box's redraw waits for the tap (Dec 27, a03)
   let press = 0; const tapDone = n => { if (n !== press || !pressed) return; pressed = false; const f = afterTap; afterTap = null; if (f) f(); };

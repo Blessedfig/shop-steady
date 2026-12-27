@@ -236,7 +236,8 @@
         'div',
         { class: 'grid g2' },
         rows.map(({ x, i }) => {
-          const eg = (src.body.find(r => r[i]) || [])[i];
+          // Dec 27 (security, v396): a column left out shows no sample value (it may be private).
+          const eg = ['skip', 'never'].includes(src.cols[i]) ? '' : (src.body.find(r => r[i]) || [])[i];
           return h('label', { class: 'f' }, x + (eg ? ' (like "' + eg.slice(0, 30) + '")' : ''), pick(i));
         }),
       ),

@@ -2134,7 +2134,8 @@
     // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
     // locks (Done locks now). The locked "Who's working?" never shows it.
     if (undo && !o.once){ if (o.home) A.go('home'); else A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
-    S().kioskWho = null; A.save(); o.once || o.home ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); }
+    S().kioskWho = null; A.save(); untap(); o.once || o.home ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); }
+  const untap = () => { try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} }; // v396: same as a lock
   // Dec 27 anchor 11 (a11): on the tablet's Home, Clock out sat in a tile ("Clock in or out · 1 on the clock").
   // Whoever is tapped in and on the clock gets it at the top.
   const tabletPer = () => { const kw = A.whoNow(); return kw ? (kw.id ? team().find(x => x.id === kw.id) : person(kw.n)) || null : null; };
@@ -2317,12 +2318,12 @@
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:liveSave() ? 'Clocking in… saving your time.' : 'Clocked in'}; if (!liveSave()) toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
           // Wave 12 (a11): on the store tablet Done locks, the same as Lock / switch person, and says so
           h('button',{class:'btn quiet kioskdone',type:'button',onclick:()=>{ if (!once && kioskOn()){ A.lockNow(); window.scrollTo(0, 0); return toast('Locked. The next person taps their name.'); }
-            S().kioskWho = null; A.save(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},'Done')),
+            S().kioskWho = null; A.save(); untap(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},'Done')),
         // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
         // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
         // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the tablet and did not know how it locks.
         MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Lock / switch person, after '+(+opts().lockMin || 5)+' minutes with no tap, or when the app is closed.') : null,
-        open || !justTapped(tapped) ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); A.route(); }},'Enter my own PIN')),
+        open || !justTapped(tapped) ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); untap(); A.route(); }},'Enter my own PIN')),
         // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
         open && staleOpen(open) ? stopAsk(p, open, 'tablet') : null,
         open && !staleOpen(open) && closesNow(p) ? stillOn(who) : null, // Dec 27 anchor 8 (a10): before the closer leaves
