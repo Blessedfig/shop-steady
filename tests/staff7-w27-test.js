@@ -1,6 +1,6 @@
 // Run: node tests/staff7-w27-test.js [screenshot folder]
 // Dec 27 anchor 15 playtests (a01, a03, a10, a11, a12), staff day round 7, in the demo:
-//   1. Rough moment "Save note" goes the way I need the owner goes: a toast says only the owner and managers see it,
+//   1. Rough moment "Save note" goes the way I need the owner goes: a toast says the owner and managers see it,
 //      it is under My questions, and the owner sees it under Asked of you
 //   2. On the store tablet the help choice is found under the tapped person's id or name ("How much help?" not again)
 //   3. The last one out at closing, with someone else's drawer still counted in: "Drawer not counted out: Cash drawer ›"
@@ -54,8 +54,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.locator('main .away-ans input[maxlength="300"]').fill('A man yelled at me about a price.');
     await clearToasts(); await page.locator('main .away-ans button', { hasText: 'Save note' }).click(); await page.waitForTimeout(500);
     const t = await toasts();
-    ok(/Sent to the owner ✓ – only the owner and managers see this\./.test(t), '1. toast: "Sent to the owner ✓ – only the owner and managers see this." (' + t.trim() + ')');
-    ok(/Sent to the owner ✓ Only the owner and managers see this\. It is under My questions/.test(await page.locator('main .roughsent').innerText().catch(() => '')), '1. and a line under the box says where it is');
+    ok(/Sent to the owner ✓ – the owner and managers see this\./.test(t), '1. toast: "Sent to the owner ✓ – the owner and managers see this." (' + t.trim() + ')');
+    ok(/Sent to the owner ✓ The owner and managers see this\. It is under My questions/.test(await page.locator('main .roughsent').innerText().catch(() => '')), '1. and a line under the box says where it is');
     const ask = await page.evaluate(() => SSApp.knowMine().find(a => /^Rough moment with a customer: A man yelled at me about a price\.$/.test(a.q)));
     ok(!!ask && ask.rough === true, '1. it is an ask to the owner with only the person\'s words (no label guessed)');
     await go('#/away/rudeme', 'staff');

@@ -778,6 +778,8 @@
   // them, and a "Sent ✓" line stays under the button for a minute.
   let sentAt = 0;
   const askMem = {}; // Dec 27 (a11): the draft in memory too, if this device's storage would not keep it
+  // Dec 27 (read of v398): on the store tablet these belong to the person tapped in; a lock drops them (and the box's sender)
+  document.addEventListener('ss-lock', () => { sentAt = 0; fromDraft = ''; Object.keys(askMem).forEach(k => delete askMem[k]); });
   function needowner(v){
     // Dec 27 (a09): a manager is not at the front desk, and sometimes only wants the owner to know (no answer needed)
     const mgr = S().tier === 'manager';

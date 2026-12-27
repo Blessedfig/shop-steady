@@ -612,6 +612,7 @@
   document.addEventListener('pointerdown', () => { pressed = true; press++; }, true);
   document.addEventListener('click', () => { const n = press; if (pressed) setTimeout(() => tapDone(n), 0); }, true);
   ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { const n = press; setTimeout(() => tapDone(n), 400); }, true));
+  let lastWho = ''; // the tapped-in person's id at the last draw
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
   // screen's place and open sections, if it is the same screen and under an hour old (Christian, Dec 9).
@@ -628,7 +629,8 @@
   function route(){
     if (pendingPlace === undefined) pendingPlace = takePlace();
     const back = pendingPlace && pendingPlace.hash === location.hash ? pendingPlace : null;
-    const same = (rendered && location.hash === lastHash) || !!back, y = back ? back.y : window.scrollY;
+    // Dec 27 (read of v398): another person tapped in is not a redraw: nothing typed is carried over to them
+    const wk = (whoNow() || {}).id || '', same = (rendered && location.hash === lastHash && wk === lastWho) || !!back, y = back ? back.y : window.scrollY;
     clampTier();
     basicTier();
     retitle();
@@ -718,7 +720,7 @@
     // quiet per-task timing for Time back (timing.js): no names, owner sees totals only
     if (A.timing) A.timing.decorate(view, blocked ? '' : current);
     main.append(view);
-    lastHash = location.hash;
+    lastHash = location.hash; lastWho = wk;
     const restore = () => {
       if (!view.isConnected) return;
       if (keep) reopen(main, keep);

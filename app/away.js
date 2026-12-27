@@ -413,10 +413,17 @@
   const phoneDrafts = {}; // typed phone numbers kept on this device until sent (a sync can replace the saved entries)
   const lastRes = {}; // situation -> the entry just checked, so a redraw keeps its result on screen
   const amtDrafts = {}; // w27 (a08): an amount (and note) typed but not checked yet, so a redraw doesn't empty the box
+  // Dec 27 (read of v398): on the store tablet the next person saw a half-typed amount, a "Sent ✓" line and its words.
+  // What this screen holds belongs to one person (the tapped-in one), and a lock drops it.
+  const whoKey = () => { const kw = A.whoNow && A.whoNow(); return kw ? 'id:'+kw.id : A.me(); };
+  let heldFor = null;
+  const dropHeld = () => { lastAsk = null; retKeep = null; retPre = null; [phoneDrafts, lastRes, amtDrafts, noted].forEach(m => Object.keys(m).forEach(k => delete m[k])); };
+  const heldMine = () => { const k = whoKey(); if (k !== heldFor){ if (heldFor !== null) dropHeld(); heldFor = k; } };
+  document.addEventListener('ss-lock', () => { dropHeld(); heldFor = null; });
   // Round 28 (zv144 lost a typed question; council r55): anything typed in a box here is kept on this device, per
   // signed-in person, until it is saved or asked, the same day only (8 hours at most), so helping a customer in between loses nothing.
   function keepDraft(inp, k){
-    const K = 'ss-draft:'+A.me()+':'+k;
+    const K = 'ss-draft:'+whoKey()+':'+k;
     try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && d.t && Date.now() - d.at < 8 * 36e5 && new Date(d.at).toDateString() === new Date().toDateString()) inp.value = d.t; } catch(e){}
     inp.addEventListener('input', () => { try { if (inp.value.trim()) localStorage.setItem(K, JSON.stringify({t:inp.value, at:Date.now()})); else localStorage.removeItem(K); } catch(e){} });
     return () => { try { localStorage.removeItem(K); } catch(e){} };
@@ -430,12 +437,14 @@
     const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label}), drop = keepDraft(t, 'note:'+label), nk = (log.topic || '')+'|'+label;
     // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
     // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
-    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, 'Sent to the owner ✓ Only the owner and managers see this. It is under My questions on ', h('a',{href:'#/needowner'},'I need the owner ›'))
+    // Dec 27 (read of v398): staff logins can read where it is kept, so not "only". Private things go to Let it out.
+    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, 'Sent to the owner ✓ The owner and managers see this. It is under My questions on ', h('a',{href:'#/needowner'},'I need the owner ›'),
+      A.VIEWS.teamvoice ? h('span',null,' Something private about a coworker or you? Use ', h('a',{href:'#/teamvoice'},'Let it out ›')) : '')
       : h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { delete noted[nk]; A.needOwnerDraft((log.topic ? log.topic+': ' : '')+said); }},'Need an answer? Ask the owner ›'));
     const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null, done = rough ? 'Sent ✓' : 'Written ✓';
     return h('div',null, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
-      if (rough && A.ownerAsk){ A.ownerAsk('Rough moment with a customer: '+log.last, false, false, {rough:true}); toast('Sent to the owner ✓ – only the owner and managers see this.'); }
+      if (rough && A.ownerAsk){ A.ownerAsk('Rough moment with a customer: '+log.last, false, true, {rough:true}); toast('Sent to the owner ✓ – the owner and managers see this.'); } // gap: not a call to the owner on the first-week score
       const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? done : 'Save note')), n ? where(n.said) : null);
   }
 
@@ -499,7 +508,7 @@
 
   let lastParam = '';
   function view(v){
-    const a = AW();
+    const a = AW(); heldMine();
     // #/away/<situation> opens that answer directly (links from Customer pickup and Ask)
     const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; retKeep = prm === 'refund' && retPre ? retPre : null; retPre = null; } lastParam = prm;
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
