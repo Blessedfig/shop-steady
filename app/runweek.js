@@ -377,7 +377,7 @@
   const ROOMS = {
     sale: { t: 'First sale', ic: '🧾', story: 'Your first customer walks up with two things and pays cash. Nobody is beside you. Take it one step at a time.',
       locks: [
-        { t: 'Ring it up', q: 'A mug for $14.99 and a card for $8.50. Sales tax here is 5.5%. The register adds it for you, but you should know roughly what to expect. What is the total, to the cent?',
+        { t: 'Ring it up', q: 'A mug for $14.99 and a card for $8.50. Say sales tax here is 5.5%. The register adds it for you, but you should know roughly what to expect. What is the total, to the cent?',
           n: 24.78, hint: ['june', 'Add the two prices ($23.49), then add 5.5% of that. Round to the nearest cent.'],
           learn: '$23.49 plus $1.29 tax is $24.78. When the register shows something far off, stop and check before you take the money.' },
         { t: 'Make change', q: 'They hand you a $20 and a $20. The total is $24.78. How much change do they get?',

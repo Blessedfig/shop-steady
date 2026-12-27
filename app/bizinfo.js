@@ -346,6 +346,57 @@
       });
       yearIn.closest('label').after(h('label', { class: 'f' }, 'Day the store opened (if you know it)', day, said));
     }
+    // w18 (a03): the sales tax rate next to the state, the same one rate as Money > Your register (A.setStoreTax). It
+    // saves by itself, like the opening day.
+    const stateIn = f.querySelector('input[name=state]');
+    if (stateIn && A.setStoreTax) {
+      const r0 = A.storeTax(sid),
+        said = h('span', { class: 'small muted', 'aria-live': 'polite' }),
+        rate = h('input', {
+          type: 'number',
+          min: '0',
+          max: '20',
+          step: '0.001',
+          inputmode: 'decimal',
+          value: r0 == null ? '' : r0,
+          'aria-label': 'Sales tax rate (%)',
+        });
+      const keepRate = n => {
+        A.setStoreTax(n, sid);
+        rate.value = n == null ? '' : A.storeTax(sid);
+        said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
+      };
+      rate.addEventListener('input', e => e.stopPropagation()); // saves by itself, so the form's Save isn't asked for
+      rate.addEventListener('change', () => {
+        const n = rate.value === '' ? null : +rate.value;
+        if (n != null && !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.875');
+        keepRate(n);
+      });
+      const sug = r0 == null && A.taxSuggest ? A.taxSuggest(n => (keepRate(n), sug && sug.remove())) : null;
+      stateIn
+        .closest('label')
+        .after(
+          h(
+            'div',
+            { class: 'f', id: 'taxrate' },
+            h(
+              'label',
+              { class: 'f' },
+              'Sales tax rate (%)',
+              rate,
+              h(
+                'span',
+                { class: 'small muted' },
+                ts.wi
+                  ? 'State and local together. Most Wisconsin counties: 5.5%.'
+                  : "State and local together. Your state's tax department has your total rate.",
+              ),
+            ),
+            sug,
+            said,
+          ),
+        );
+    }
     if (kindIn) {
       kindIn.parentNode.append(offer);
       kindIn.addEventListener('input', kindCheck);
