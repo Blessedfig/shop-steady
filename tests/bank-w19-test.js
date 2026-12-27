@@ -28,7 +28,8 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
     rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' }); });
   const page = await c.newPage(); const errs = [], dialogs = [];
   page.on('pageerror', x => errs.push(x.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errs.push(m.text()); });
-  page.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
+  let acceptNext = false; // w23: Save with nothing typed asks "Save all N as not paid?" first
+  page.on('dialog', d => { dialogs.push(d.message()); if (acceptNext) { acceptNext = false; d.accept(); } else d.dismiss(); });
   const boot = async () => { await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
     await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.capital && SSApp.daySales && SSApp.household, null, { timeout: 20000 }); };
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await boot();
@@ -152,7 +153,8 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   await page.evaluate(() => { delete SSApp.state().duties[SSApp.state().site].taxBefore; SSApp.save(true); });
   await go('#/money', 3500);
   await page.locator('.taxbefore button:has-text("No / not sure")').click(); await page.waitForTimeout(2000);
-  await page.locator('.estbefore button:has-text("Save")').click(); await page.waitForTimeout(2000); // all empty: not paid
+  acceptNext = true;
+  await page.locator('.estbefore button:has-text("Save")').click(); await page.waitForTimeout(2000); // all empty: not paid (asks first, w23)
   const late = page.locator('.stpastdue');
   const lt = await late.innerText().catch(() => '');
   ok(/If these weren't paid, they're past due: about \$[\d,]+\. Late fees grow every month\./.test(lt), 'No: the past-due line, with late fees (' + lt.split('\n')[0] + ')');

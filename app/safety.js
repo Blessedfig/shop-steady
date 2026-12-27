@@ -327,7 +327,10 @@
   // Dec 27 (a05): records saved in one tap share their time; a device clock off from the server's still finds them by
   // how many were added. "Marked 7 sales tax periods paid (before the app)", not "Owner duties changed".
   const batch = (list, r) => { const by = {}, n = r.n_after - r.n_before; list.forEach(x => x && x.at && (by[x.at] = (by[x.at] || []).concat(x)));
-    const g = Object.values(by); return g.find(l => near(l[0].at, r.at)) || (n > 1 && g.filter(l => l.length === n).length === 1 ? g.find(l => l.length === n) : null); };
+    const g = Object.values(by); return g.find(l => near(l[0].at, r.at)) || (n > 1 && g.filter(l => l.length === n).length === 1 ? g.find(l => l.length === n) : null)
+      // Anchor 12 (a05): one payment saved on a device whose clock is off: found by its amount ("Payroll changed $1,800")
+      || (n >= 1 && r.amt_after != null && r.amt_before != null ? one(g.filter(l => l.length === n && Math.abs(l.reduce((a, x) => a + (+x.amt || 0), 0) - (r.amt_after - r.amt_before)) < 0.01)) : null); };
+  const one = l => (l.length === 1 ? l[0] : null);
   const moneyName = r => { if (r.tbl !== 'app_docs') return ''; const s = A.state();
     const st = r.ref === 'duties' && batch([].concat(...Object.values(s.duties || {}).map(d => (d && d.stPaid) || [])), r);
     if (st) return st[0].before ? 'Marked '+st.length+' sales tax period'+(st.length === 1 ? '' : 's')+' paid (before the app)' : 'Sales tax periods marked paid';

@@ -1447,7 +1447,9 @@
             low ? "Can't tell yet" : money(set),
             (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
               // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
-              ', income tax only' +
+              // Anchor 12 (a05): the time span, like Money's sum and the weekly share
+              ', income tax only, all of ' +
+              c.y +
               // the payment line above is for all stores; say so when this is one store's share
               (c.site !== 'all' && A.D.SITES.length > 1 ? ', this store only' : ''),
           ),
@@ -3859,7 +3861,9 @@
         if (!low && A.daySales && A.daySales.taxOwed)
           A.daySales
             .taxOwed()
-            .then(o => o.known && !o.st.unknown && c0.append(A.daySales.owedParts(o)))
+            .then(o =>
+              c0.append(h('div', { class: 'sacopy' }, o.known && !o.st.unknown ? A.daySales.owedParts(o) : '')),
+            )
             .catch(() => {});
       })
       .catch(() => {
@@ -4085,8 +4089,24 @@
       earlier = amount > 0 && opened ? shown - qAmt : 0,
       gapSay = gapMonths.length
         ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
+        : '',
+      // Anchor 12 (a02): only December typed for a store open all year read as the whole year's tax. Months gone by
+      // with no sales typed (since it opened, or Jan 1) are named, and the figure says it is partial.
+      tk = t.slice(0, 7),
+      unTyped = noSales || !c.monthsMissing ? [] : c.monthsMissing.filter(m => m.k < tk && m.k.startsWith(c.y + '')),
+      typedMs = unTyped.length ? (c.months || []).filter(m => m.sales != null) : [],
+      partSay = unTyped.length
+        ? monthRun(unTyped) +
+          ' ' +
+          c.y +
+          (unTyped.length === 1 ? " isn't" : " aren't") +
+          ' typed yet, so this counts ' +
+          (typedMs.length <= 2
+            ? typedMs.map(m => new Date(m.k + '-15T12:00:00').toLocaleString('en-US', { month: 'long' })).join(' and ')
+            : typedMs.length + ' months') +
+          ' only. '
         : '';
-    return Object.assign({}, n, {
+    const out = Object.assign({}, n, {
       set,
       rate: c.rate,
       paid,
@@ -4110,6 +4130,8 @@
       qAmt,
       gapMonths,
       gapSay,
+      unTyped,
+      partSay,
       text: unsure
         ? SUPPLIERS + '. Next estimated tax is due ' + when + '.'
         : amount == null
@@ -4137,8 +4159,13 @@
                   when +
                   ' (estimate)' +
                   (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
-                : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
+                : // Anchor 12 (a04): nothing paid and no profit is not "what is paid covers it"
+                  !(set > 0) && !paid
+                  ? 'Nothing owed yet: no profit so far this year. Next estimated tax is due ' + when + '.'
+                  : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
+    if (partSay && amount > 0) out.text = out.text.replace(/\(estimate/, '(partial estimate') + '. ' + partSay.trim();
+    return out;
   }
   // A year whose four payments have all gone by: what is still unpaid is settled on that year's tax return.
   function pastYearDue(c) {
@@ -4733,16 +4760,20 @@
           .replace(/^Next payment: /, 'next payment ')
           .replace(/^Pay/, 'pay')
           .replace(/ \(estimate(, |\))/, (m, e) => (e === ')' ? '' : ' ('))
+          .replace(/ \(partial estimate(, |\))/, (m, e) => (e === ')' ? ' (partial)' : ' (partial, '))
       : d.text;
   const onToday = () => /^#\/(home)?$/.test(location.hash || '#/');
   const owes = (d, n) => !!(d && d.date === n.date && d.amount > 0);
   function dueRefresh(n) {
     if (dueMemo.busy || (dueMemo.d && !onToday())) return;
     dueMemo.busy = true;
-    taxDue()
-      .then(d => {
-        const had = owes(dueMemo.d, n);
+    Promise.all([taxDue(), missedPast(n.y - 1).catch(() => null)])
+      .then(([d, past]) => {
+        const had = owes(dueMemo.d, n),
+          was = overdue().amt;
         dueMemo.d = d;
+        dueMemo.past = past && !past.none && past.y !== d.y ? past : null;
+        if (!was && overdue().amt && onToday()) return A.route();
         const el = [
           ...document.querySelectorAll('.needlist a[href="#/ownerpay"] span, .needlist a[href="#/books"] span'),
         ].find(x => /estimated tax|income tax estimate/i.test(x.textContent));
@@ -4752,6 +4783,20 @@
       .catch(() => {})
       .finally(() => (dueMemo.busy = false));
   }
+  // Anchor 12 (a02): payments the owner said were not paid (this year's and last year's), still owed: {amt, say}
+  function overdue() {
+    const d = dueMemo.d,
+      l = ((d && d.missed) || []).concat((dueMemo.past && dueMemo.past.missed) || []);
+    const ys = [...new Set(l.map(q => q.y))].sort();
+    return {
+      amt: Math.round(l.reduce((a, q) => a + Math.max(0, (q.suggest || 0) - (q.paid || 0)), 0)),
+      // "3 for 2025, 3 for 2026": a bare "Jan 15" could be either year's
+      say:
+        l.length === 1
+          ? A.fmtDate(l[0].date)
+          : l.length + ' payments: ' + ys.map(y => l.filter(q => q.y === y).length + ' for ' + y).join(', '),
+    };
+  }
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.unshift(() => {
       if (!isOwner()) return [];
@@ -4759,14 +4804,32 @@
         n = nextTaxDate(t),
         d = dueMemo.d && dueMemo.d.date === n.date ? dueMemo.d : null;
       dueRefresh(n);
-      if (!owes(d, n) && n.date > A.addDays(t, 24)) return [];
-      return [
+      // Anchor 12 (a02): overdue estimated tax leads Needs you, with its amount (Money says "Missed…")
+      const od = d ? overdue() : { amt: 0 },
+        late =
+          od.amt > 0
+            ? [
+                {
+                  t:
+                    'Estimated tax past due: about ' +
+                    usd(od.amt) +
+                    ' (' +
+                    od.say +
+                    '). Paying now stops the penalty growing.',
+                  href: '#/money',
+                  area: 'money',
+                  first: true,
+                },
+              ]
+            : [];
+      if (!owes(d, n) && n.date > A.addDays(t, 24)) return late;
+      return late.concat([
         {
           t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
           href: d && d.unsure ? '#/books' : '#/ownerpay',
           area: 'money',
         },
-      ];
+      ]);
     });
 
   A.books = {

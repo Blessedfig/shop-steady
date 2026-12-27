@@ -35,7 +35,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 1a. one day of sales: nothing owed yet ----------
   await go('#/home', 1800);
-  ok(/covers it/.test(await needTax()), 'Today with one day of sales: next payment Jan 15, paid covers it (' + await needTax() + ')');
+  ok(/covers it|^Nothing owed yet: no profit so far this year\. Next estimated tax is due Jan 15, 2027\.$/.test(await needTax()), // w23 (a04): no profit, nothing paid says so
+     'Today with one day of sales: next payment Jan 15, paid covers it (' + await needTax() + ')');
 
   // ---------- 2. month boxes: quick edits all save ----------
   await go('#/books', 1500);
@@ -65,7 +66,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const want = '$' + due.amount.toLocaleString('en-US');
   await go('#/home', 2200);
   const td = await needTax();
-  ok(td.includes('Income tax estimate: next payment about ' + want + ' by Jan 15, 2027 (if the earlier ones were paid)'), 'Today now says "Income tax estimate: next payment about ' + want + ' by Jan 15" (' + td + ')');
+  // w23 (a02): Jan to Jul have no sales typed, so the figure is marked partial
+  ok(td.includes('Income tax estimate: next payment about ' + want + ' by Jan 15, 2027 (partial, if the earlier ones were paid). Jan to Jul 2026 aren\'t typed yet'), 'Today now says "Income tax estimate: next payment about ' + want + ' by Jan 15" (' + td + ')');
   ok(/Income tax estimate/.test(await page.locator('main .needs').innerText()), 'and it shows in Needs you on screen');
   await go('#/books', 1800);
   let t = await txt();

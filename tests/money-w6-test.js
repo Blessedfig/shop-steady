@@ -79,7 +79,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(Math.abs(num((sa.match(/Set aside for tax: about (\$[\d,.]+)/) || [])[1]) - (165 + 27.5 + num(incTxt))) < 0.02, 'one set-aside: sales tax + income tax + September, past due and not marked paid (w13)');
   ok(/\+ \$27\.50 from earlier periods not marked paid\./.test(sa), 'September on its own line (w13)');
   await page.waitForFunction(() => /Jan 15, 2027/.test((document.querySelector('main .taxblock') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
-  ok(/Income tax for 2026: [^\n]*about \$[\d,.]+ for the year/.test(sa) && /by Jan 15, 2027|due Jan 15, 2027/.test(await page.locator('main .taxblock').innerText()), 'income tax for the year, and the due date in the tax block below');
+  ok(/Income tax for 2026: [^\n]*about \$[\d,.]+ (for the year|so far\. [^\n]* 2026 aren't typed yet)/.test(sa) /* w23: partial when months are missing */ && /by Jan 15, 2027|due Jan 15, 2027/.test(await page.locator('main .taxblock').innerText()), 'income tax for the year, and the due date in the tax block below');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w6-money.png') });
   const needs = () => page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' | '));
   ok(/Sales tax: send about \$55\.00 to the state by Dec 31, 2026/.test(await needs()), 'Needs you: sales tax due in 7 days');

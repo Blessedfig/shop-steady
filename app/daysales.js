@@ -473,10 +473,16 @@
     return p;
   }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
+  let toTax = false;
   let toClose = false; // Anchor 10 (a07): #/money/close (Today's "Close November") opens Last month at the Close card
   function monthCard(v) {
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
+    // Anchor 12 (a06): #/money/setaside (the weekly summary's income tax line) opens at the set-aside sum
+    if (A.param() === 'setaside' && isOwner()) {
+      monthBack = false;
+      toTax = true;
+    }
     const c = h('div', { class: 'card thismonth' });
     // Anchor 11 (a05, a06): "Taxes from before the app" sits at the top of Money until it is answered (lateLine fills it)
     if (isOwner()) v.append(h('div', { class: 'card catchtop', hidden: true }));
@@ -1421,14 +1427,25 @@
     return d;
   }
   // The estimated income tax part: one row per payment, amount empty, a day, and one Save.
-  function estBefore(est, redo) {
+  // Anchor 12 (a05): Money redraws this card while it adds up the tax, and the amounts typed were lost, so Save
+  // saved 7 empty boxes as "not paid". What is typed is kept here (this page, until it reloads), Save with nothing
+  // typed asks first, and the day is optional. was: the earlier answers, for "Change these answers" ({key: {a, d}}).
+  const estDraft = {};
+  const estKey = x => x.y + '-Q' + x.q;
+  function estBefore(est, redo, was) {
     const t = today(),
+      keep = (x, f, v) => (estDraft[estKey(x)] = Object.assign(estDraft[estKey(x)] || {}, { [f]: v })),
+      first = (x, f) => {
+        const dr = estDraft[estKey(x)];
+        return dr && dr[f] != null ? dr[f] : was && was[estKey(x)] ? was[estKey(x)][f] : '';
+      },
       amts = est.map(x =>
         h('input', {
           type: 'number',
           step: '0.01',
           min: '0',
           inputmode: 'decimal',
+          value: first(x, 'a'),
           'aria-label': 'Amount you sent for Q' + x.q + ' ' + x.y + ' ($)',
           style: 'width:5.5rem;min-width:0',
         }),
@@ -1437,12 +1454,13 @@
         h('input', {
           type: 'date',
           max: t,
-          'aria-label': 'Day you sent Q' + x.q + ' ' + x.y,
+          value: first(x, 'd'),
+          'aria-label': 'Day you sent Q' + x.q + ' ' + x.y + ' (if you know it)',
           style: 'width:9rem;min-width:0',
         }),
       ),
       go = h('button', { class: 'btn sm', type: 'button' });
-    const vals = () => amts.map(a => (a.value.trim() === '' ? null : r2(+a.value)));
+    const vals = () => amts.map(a => (a.value.trim() === '' ? null : r2(A.amt ? A.amt(a.value) : +a.value)));
     // Anchor 11 (a06): with nothing typed, "Save: 0 paid, 7 not paid" read like recording that nothing was paid
     const count = () => {
       const v = vals(),
@@ -1451,32 +1469,41 @@
         ? 'Save answers'
         : 'Save: ' + n + ' paid, ' + (est.length - n) + ' not paid';
     };
-    amts.forEach(a => (a.oninput = count));
+    amts.forEach((a, i) => (a.oninput = () => (keep(est[i], 'a', a.value), count())));
+    days.forEach((d, i) => (d.onchange = () => keep(est[i], 'd', d.value)));
     go.onclick = () => {
       const v = vals();
       if (v.some(x => x != null && !(x >= 0))) return toast('Type an amount, like 1500.');
-      const picked = est.filter((x, i) => v[i] > 0),
-        p = (S().payroll = S().payroll || {}),
+      if (v.every(x => x == null) && !confirm('Nothing typed. Save all ' + est.length + ' as not paid?')) return;
+      const p = (S().payroll = S().payroll || {}),
+        est0 = (p.est || []).slice(),
         no0 = (p.estNo || []).slice(),
-        add = A.books.estSave(
-          est,
-          picked,
-          v.map(x => x || 0),
-          days.map(d => d.value),
-        );
+        keys = est.map(estKey);
+      // changing earlier answers: those payments' old answers go first, so nothing counts twice
+      if (was) {
+        p.est = est0.filter(r => !(r.before && keys.includes(r.y + '-' + r.q)));
+        p.estNo = no0.filter(k => !keys.includes(k));
+      }
+      const picked = est.filter((x, i) => v[i] > 0);
+      A.books.estSave(
+        est,
+        picked,
+        v.map(x => x || 0),
+        days.map(d => d.value),
+      );
+      keys.forEach(k => delete estDraft[k]);
       A.save();
-      redo();
+      estRedo(redo);
       A.undoToast(
         picked.length
           ? 'Saved ' + picked.length + ' paid, ' + (est.length - picked.length) + ' not paid.'
           : 'Saved: not paid.',
         () => {
-          const ids = add.map(x => x.id),
-            q = S().payroll || {};
-          q.est = (q.est || []).filter(x => !ids.includes(x.id));
+          const q = S().payroll || {};
+          q.est = est0;
           q.estNo = no0;
           A.save();
-          redo();
+          estRedo(redo);
         },
       );
     };
@@ -1484,7 +1511,12 @@
     return h(
       'div',
       { class: 'estbefore small' },
-      h('div', null, h('b', null, 'Estimated income tax: '), "type what you sent (leave empty if you didn't pay)."),
+      h(
+        'div',
+        null,
+        h('b', null, 'Estimated income tax: '),
+        "type what you sent (leave empty if you didn't pay). The day is optional.",
+      ),
       ...est.map((x, i) =>
         h(
           'label',
@@ -1500,6 +1532,44 @@
         ),
       ),
       go,
+    );
+  }
+  // the set-aside and the Estimated income tax block both read the payments: both redraw
+  function estRedo(redo) {
+    redo();
+    document.querySelectorAll('main .taxblock').forEach(b => {
+      if (A.books && A.books.taxHeadFor)
+        b.replaceChildren(h('h2', null, 'Estimated income tax'), A.books.taxHeadFor(null, 'money'));
+    });
+  }
+  // Anchor 12 (a05): once answered, the card was gone. The earlier answers stay one tap away, filled in: payments
+  // gone by (this year and last) with an amount saved before the app, or saved as not paid.
+  function estAnswered() {
+    const p = S().payroll || {},
+      t = today(),
+      ty = +t.slice(0, 4),
+      was = {};
+    (p.est || []).forEach(r => {
+      if (!r.before) return;
+      const k = r.y + '-' + r.q,
+        w = (was[k] = was[k] || { a: 0, d: '' });
+      w.a = r2(w.a + (+r.amt || 0));
+      if (r.date && !w.d) w.d = r.date;
+    });
+    (p.estNo || []).forEach(k => (was[k] = was[k] || { a: '', d: '' }));
+    const list = [ty - 1, ty]
+      .flatMap(y => (A.books && A.books.taxDates ? A.books.taxDates(y) : []))
+      .filter(x => x.date < t && was[estKey(x)]);
+    return list.length ? { list, was } : null;
+  }
+  function estChange(redo) {
+    const a = estAnswered();
+    if (!a) return '';
+    return h(
+      'details',
+      { class: 'estchange small' },
+      h('summary', null, 'Estimated tax from before the app: change these answers ›'),
+      estBefore(a.list, redo, a.was),
     );
   }
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
@@ -1913,7 +1983,7 @@
         ]);
       });
       const amt = parts.reduce((a, x) => a + x[1], 0);
-      if (amt < 1) return;
+      if (amt < 1) return box.replaceChildren(estChange(redo));
       const mark = h('a', { href: '#/money' }, 'Mark them paid'),
         ticks = h('div', { class: 'latetick', hidden: true });
       mark.onclick = e => {
@@ -1985,6 +2055,7 @@
             ),
           ),
         ),
+        estChange(redo),
       );
     });
     return box;
@@ -1993,12 +2064,19 @@
   function setAsideInto(tx, back, name) {
     saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
     tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
+    // Anchor 12 (a06): an older sum that finishes adding up late never replaces a newer one
+    const gen = (tx.gen = (tx.gen || 0) + 1);
     const ts = A.taxState ? A.taxState() : { wi: true, label: 'Wisconsin' },
       state = ts.wi ? 'the Wisconsin Department of Revenue' : ts.picked ? ts.label + "'s tax department" : 'the state',
       rate = storeTaxPct(S().site);
     taxOwed()
       .then(o => {
+        if (gen !== tx.gen) return;
         const { d, st, lateAmt, inc, known } = o;
+        // Anchor 12 (a06): the Tax year card's copy of this sum ("Yes, all paid" left it on the old figure)
+        document
+          .querySelectorAll('main .sacopy')
+          .forEach(x => x.replaceChildren(known && !st.unknown ? owedParts(o) : ''));
         const freq = h(
           'select',
           {
@@ -2014,7 +2092,21 @@
         );
         const whose = back ? ' (all months still open, not just ' + name + ')' : '',
           stN = st.name + (st.span ? ' (' + st.span + ')' : '');
+        // Anchor 12 (a05, a06, a07): the sum sat under "December so far" with no time span. Its own heading, and what
+        // it is for: the sales tax period (or every period not paid) and the year's income tax.
+        const forSay =
+          known && !st.unknown && o.left > 0
+            ? ' For ' +
+              [
+                o.sales > 0 && ((o.late || []).length ? 'sales tax not paid yet' : stN + ' sales tax'),
+                inc > 0 && d.y + ' income tax',
+              ]
+                .filter(Boolean)
+                .join(' + ') +
+              '.'
+            : '';
         tx.replaceChildren(
+          h('h3', { class: 'sahead' }, back ? 'Taxes still to pay' : 'Taxes still to pay (not only ' + name + ')'),
           h(
             'p',
             null,
@@ -2049,6 +2141,7 @@
                         ' (answer the questions above to be sure)'
                       : 'Set aside for tax' + whose + ': about ' + money(o.left),
             ),
+            forSay && forSay !== ' For .' ? h('span', { class: 'small saspan' }, forSay) : '',
           ),
           known && !st.unknown ? owedParts(o, true) : '',
           // Anchor 10 (a07): the catch-up question (or the past-due line) under the sum, not above the month
@@ -2107,25 +2200,42 @@
               'li',
               null,
               'Income tax for ' + d.y + ': ',
-              known
-                ? (d.gapSay || '') +
+              known && d.partSay
+                ? // Anchor 12 (a02): months gone by with no sales typed: not the whole year
+                  [
+                    (d.gapSay || '') +
+                      'about ' +
+                      money(inc) +
+                      ' so far' +
+                      (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
+                      '. ' +
+                      d.partSay,
+                    h(
+                      'a',
+                      { href: '#/books', onclick: A.books.toMonths },
+                      d.unTyped.length === 1 ? 'Type it ›' : 'Type them ›',
+                    ),
+                    ' ',
+                  ]
+                : known
+                  ? (d.gapSay || '') +
                     'about ' +
                     money(inc) +
                     ' for the year' +
                     (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
                     '. Next payment: see Estimated income tax below. '
-                : d.unsure
-                  ? [
-                      // wave 10 (zv331 #2, zv335 #5; council r127 E): exactly what is missing, and a figure labelled rough
-                      A.books.SUPPLIERS + '. ' + (d.why ? d.why.t + ' ' : ''),
-                      d.why && d.why.href === '#/books'
-                        ? h('a', { href: '#/books' }, d.why.a)
-                        : h('a', { href: '#/expenses', onclick: toStockExp }, 'Add stock bought ›'),
-                      ' ' +
-                        (A.books.roughSay ? A.books.roughSay(d) : 'Next payment due ' + A.fmtDate(d.date) + '.') +
-                        ' ',
-                    ]
-                  : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
+                  : d.unsure
+                    ? [
+                        // wave 10 (zv331 #2, zv335 #5; council r127 E): exactly what is missing, and a figure labelled rough
+                        A.books.SUPPLIERS + '. ' + (d.why ? d.why.t + ' ' : ''),
+                        d.why && d.why.href === '#/books'
+                          ? h('a', { href: '#/books' }, d.why.a)
+                          : h('a', { href: '#/expenses', onclick: toStockExp }, 'Add stock bought ›'),
+                        ' ' +
+                          (A.books.roughSay ? A.books.roughSay(d) : 'Next payment due ' + A.fmtDate(d.date) + '.') +
+                          ' ',
+                      ]
+                    : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
               h('a', { href: '#/books' }, 'Tax year'),
             ),
           ),
@@ -2156,6 +2266,10 @@
           // with the "can't tell yet" line the same box is already above
           st.unknown ? '' : h('p', { class: 'small' }, rateAsk(rate)),
         );
+        if (toTax) {
+          toTax = false;
+          setTimeout(() => tx.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+        }
       })
       .catch(() => tx.remove());
   }

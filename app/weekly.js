@@ -307,7 +307,8 @@
     if (!B || !B.isOwner || !B.isOwner() || !(a.left > 0)) return '';
     const Y = await B.DB.year(+a.wk.slice(0, 4)).catch(() => ({})), r = Y && Y.rate != null ? +Y.rate : B.defaultRate();
     if (!(r > 0)) return '';
-    return h('p',{class:'small weektax'}, h('a',{href:'#/ownerpay'}, 'Set aside about '+money(Math.round(a.left * r * 100) / 100)+' for income tax'), ' ('+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate).');
+    // Anchor 12 (a06, a07): "this week's share", and the link goes to the one set-aside sum on Money, not Owner pay
+    return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(Math.round(a.left * r * 100) / 100)+' for this week\'s share of income tax'), ' ('+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate).');
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));
