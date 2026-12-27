@@ -141,7 +141,7 @@
       shown = (S().inboxAll ? all : unseen).slice(0, 40);
     const card = h(
       'div',
-      { class: 'card' },
+      { class: 'card', id: 'inboxcard' },
       h(
         'h2',
         null,
@@ -460,11 +460,32 @@
         ),
       );
     if (qs) bits.push(h('a', { href: '#/asked' }, qs + ' question' + (qs > 1 ? 's' : '')));
+    // w28 (a06): the Inbox sat at the bottom of a long Today, under a closed "More on Today". One line here opens it.
+    // (Not while Quick start or a first-days plan holds Today: More on Today, with the Inbox, isn't drawn then.)
+    const inOn = !(A.quickStartLeft && A.quickStartLeft()) && !(window.SSRamp && SSRamp.focusing && SSRamp.focusing()),
+      inAll = items(),
+      nIn = inAll.filter(i => !i.x.seen).length,
+      toInbox = e => {
+        const c = document.getElementById('inboxcard'),
+          d = c && c.closest('details');
+        if (!c) return;
+        e.preventDefault();
+        if (d) d.open = true;
+        c.scrollIntoView({ block: 'start' });
+      };
     return h(
       'p',
       { class: 'small teamline' },
       h('b', null, 'From your team: '),
       bits.length ? bits.flatMap((b, i) => (i ? [', ', b] : [b])) : 'nothing new',
+      inOn ? ' · ' : null,
+      inOn
+        ? h(
+            'a',
+            { href: '#/home', class: 'inboxline', onclick: toInbox },
+            nIn ? 'Inbox: ' + nIn + ' new' : inAll.length ? 'Inbox: nothing new' : 'Inbox: no messages',
+          )
+        : null,
     );
   };
   let days = 7;

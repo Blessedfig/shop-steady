@@ -4194,13 +4194,14 @@
         ? h('p', { class: 'small' }, 'Someone worked, but nobody counted the drawer. Fix each day one of two ways:')
         : null,
       // Dec 27 (a06): each day is one row; its two forms open from it
+      // w28 (a06, a08): folded, the row showed two small buttons with no words. Now the two are in view, by name.
       list.map(x =>
         h(
-          'details',
+          'div',
           { class: 'item missday', 'data-day': x.d },
           h(
-            'summary',
-            null,
+            'p',
+            { class: 'missdayline' },
             h('b', null, dayName(x.d)),
             h(
               'span',
@@ -4211,8 +4212,7 @@
                   : 'Worked: ' + x.who.map(n => n.replace(/ \(sample\)$/, '')).join(', ')),
             ),
           ),
-          missForm(x.d, 'late'),
-          missForm(x.d, 'reason'),
+          h('div', { class: 'row missacts' }, missForm(x.d, 'late'), missForm(x.d, 'reason')),
         ),
       ),
       done.length
@@ -4425,53 +4425,68 @@
   // the limit". Missing: days someone worked with no count (wave 5). Past the limit: late counts not yet reviewed
   // (wave 5, zv292) and count-outs with no note (areas.js had that line). Managers and the owner.
   // (placed after "Drawer still open" just above and "Payday today" from payperiod.js, so those still lead)
+  // w28 (a05): a week with no counts was one low line. With 2+ worked days not counted, the owner's Today shows it in
+  // the top block (top: true) and Money > Cash shows it too (A.drawerTop).
+  const drawerNeed = () => {
+    if (!MGR.includes(S().tier) || !A.viewOn('till')) return null;
+    const st = T(),
+      ml = missedCounts().filter(x => !x.salesOnly),
+      miss = ml.length,
+      late = Object.keys(st.missFix || {}).filter(d =>
+        fixesFor(d).some(f => {
+          const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt, f);
+          return w && w.diff != null && Math.abs(w.diff) > st.allow;
+        }),
+      ),
+      outs = A.drawerOn() ? st.sessions.filter(x => toReview(x, st.allow)) : [],
+      off = late.length + outs.length,
+      short =
+        off &&
+        late.every(d => fixesFor(d).every(f => !(f.kind === 'late' && lateWant(d, f.amt, f).diff > 0))) &&
+        outs.every(x => reviewDiff(x, st.allow) < 0);
+    if (!miss && !off) return null;
+    return {
+      t:
+        'Drawer: ' +
+        [
+          // one day: who worked, as before (they can say what happened); more: how many
+          miss === 1
+            ? new Date(ml[0].d + 'T12:00:00')
+                .toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+                .replace(',', '') +
+              ': ' +
+              (ml[0].who.length > 2 ? ml[0].who.slice(0, 2).join(', ') + ' and others' : ml[0].who.join(' and ')) +
+              ' worked, no count'
+            : miss
+              ? miss + ' worked days not counted'
+              : '',
+          off ? off + ' count' + (off > 1 ? 's' : '') + (short ? ' short' : ' over or short') + ' past the limit' : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
+      href: '#/drawerlog',
+      hiddenOk: true,
+      area: 'home',
+      top: miss >= 2,
+    };
+  };
   if (window.SSAreas)
     SSAreas.needs.splice(Math.min(2, SSAreas.needs.length), 0, () => {
-      if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
-      const st = T(),
-        ml = missedCounts().filter(x => !x.salesOnly),
-        miss = ml.length,
-        late = Object.keys(st.missFix || {}).filter(d =>
-          fixesFor(d).some(f => {
-            const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt, f);
-            return w && w.diff != null && Math.abs(w.diff) > st.allow;
-          }),
-        ),
-        outs = A.drawerOn() ? st.sessions.filter(x => toReview(x, st.allow)) : [],
-        off = late.length + outs.length,
-        short =
-          off &&
-          late.every(d => fixesFor(d).every(f => !(f.kind === 'late' && lateWant(d, f.amt, f).diff > 0))) &&
-          outs.every(x => reviewDiff(x, st.allow) < 0);
-      if (!miss && !off) return [];
-      return [
-        {
-          t:
-            'Drawer: ' +
-            [
-              // one day: who worked, as before (they can say what happened); more: how many
-              miss === 1
-                ? new Date(ml[0].d + 'T12:00:00')
-                    .toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-                    .replace(',', '') +
-                  ': ' +
-                  (ml[0].who.length > 2 ? ml[0].who.slice(0, 2).join(', ') + ' and others' : ml[0].who.join(' and ')) +
-                  ' worked, no count'
-                : miss
-                  ? miss + ' days with no count'
-                  : '',
-              off
-                ? off + ' count' + (off > 1 ? 's' : '') + (short ? ' short' : ' over or short') + ' past the limit'
-                : '',
-            ]
-              .filter(Boolean)
-              .join(', '),
-          href: '#/drawerlog',
-          hiddenOk: true,
-          area: 'home',
-        },
-      ];
+      const it = drawerNeed();
+      return it ? [it] : [];
     });
+  // any: Money > Cash shows it for one day too; Today only with 2+ days not counted
+  A.drawerTop = any => {
+    const it = A.drawerOn() ? drawerNeed() : null;
+    if (!it || !(any || it.top)) return null;
+    return h(
+      'p',
+      { class: 'msg small drawertop' },
+      h('b', null, it.t + '. '),
+      any ? 'Fix each day on Drawer counts, above.' : h('a', { href: '#/drawerlog' }, 'Drawer counts ›'),
+      " To count today's drawer, count on Cash drawer.",
+    );
+  };
   A.ownerHooks.push(v => {
     if (!A.drawerOn()) return;
     const st = T(),

@@ -291,7 +291,7 @@ const ok = (c, m) => {
   const needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t + ' > ' + x.href));
   const di = needs.findIndex(x => x.startsWith('Drawer: '));
   ok(
-    di >= 0 && needs[di] === 'Drawer: 4 days with no count, 1 count short past the limit > #/drawerlog',
+    di >= 0 && needs[di] === 'Drawer: 4 worked days not counted, 1 count short past the limit > #/drawerlog',
     'one drawer line: ' + needs[di],
   );
   ok(di >= 0 && di < 3, 'in the top three of Needs you (' + di + ')');

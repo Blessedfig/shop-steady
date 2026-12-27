@@ -148,7 +148,8 @@
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
-    t.dataset.page = pageOf(); t.dataset.at = String(Date.now());
+    // w28 (a08): "Message cleared. Put it back", then Today at once: it followed them for 20 seconds. o.strict: any page change closes it.
+    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); if (o && o.strict) t.dataset.strict = '1';
     t.dataset.undo = '1'; tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
   // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
@@ -165,7 +166,7 @@
   const storeKeys = st => { st = st || localStorage; const out = []; for (let i = 0; i < st.length; i++) out.push(st.key(i)); return out; };
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();
-    document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && Date.now() - +t.dataset.at > 1500) t.remove(); }); });
+    document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && (t.dataset.strict || Date.now() - +t.dataset.at > 1500)) t.remove(); }); });
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }
