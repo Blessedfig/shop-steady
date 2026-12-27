@@ -109,13 +109,15 @@
     let hrs = 0, last = 0, wk = ''; const sum = w => { const by = window.SSShifts ? window.SSShifts.weekHours(site(), w) : {}; return Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; }; // weekHours gives minutes
     try { const d = new Date(); wk = addDays(isoDay(d), -d.getDay()); hrs = sum(wk); if (!hrs) last = sum(addDays(wk, -7)); } catch(e){}
     // Anchor 9 (a05, a09): on Sunday "0 hours this week" hid last week's real hours
-    const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+Math.round(last*10)/10+' hours.' : Math.round(hrs*10)/10+' hours worked this week so far.';
+    const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+Math.round(last*10)/10+' hours. This week so far: 0 h.' : Math.round(hrs*10)/10+' hours worked this week so far.';
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     const offs = A.askedOpen ? A.askedOpen().filter(a => a.off).length : 0; // anchor 11 (a09): time off asks, one tap away
     // w24 (a06): "0 on the clock" while Timesheets showed Sam still clocked in since yesterday: say so, with the fix one tap away
     const SH = window.SSShifts, old = !on && isMgr() && SH && SH.staleOpen ? ((x.punches && x.punches[site()]) || []).filter(p => !p.out && SH.staleOpen(p)) : [];
-    const link = old.length ? {t:(old.length > 1 ? old.length+' open clock-ins from earlier days need fixing' : String(SH.whoOf(site(), old[0])).replace(' (sample)','')+'\'s open clock-in from '+new Date(old[0].in).toLocaleDateString('en-US', {weekday:'short'})+' needs fixing')+' ›', href:'#/timesheets/fix.'+old[0].id} : null;
+    // Dec 27 (a09): "2 people on the clock" names who, one tap from their times
+    const who = on && isMgr() && SH && SH.onClock ? [...new Set(SH.onClock().map(p => p.n.replace(' (sample)','')))] : [];
+    const link = !old.length && who.length ? {t:'Who: '+who.join(', ')+' ›', href:'#/timesheets', hiddenOk:true} : old.length ? {t:(old.length > 1 ? old.length+' open clock-ins from earlier days need fixing' : String(SH.whoOf(site(), old[0])).replace(' (sample)','')+'\'s open clock-in from '+new Date(old[0].in).toLocaleDateString('en-US', {weekday:'short'})+' needs fixing')+' ›', href:'#/timesheets/fix.'+old[0].id} : null;
     // w24 (a09): a manager's Note to the owner, one tap from People
     const note = isMgr() && !isOwner() ? {t:'Note to the owner', href:'#/needowner', hiddenOk:true} : null;
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };

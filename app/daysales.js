@@ -336,6 +336,11 @@
       // wave 12 (a07): pay runs marked paid are in Expenses; pay is the estimate for the other days
       payRuns: ld.runs,
       payGaps: ld.gaps,
+      // Dec 27 (a05): earlier pay was typed in Expenses, so this month's clock estimate goes once it is typed too
+      payTyped: (S().exp || []).some(
+        x =>
+          x.site === site && x.cat === 'Payroll' && x.date && x.date < from && !/^payroll:/.test(String(x.src || '')),
+      ),
       missed: A.missedText ? A.missedText(from, end) : '',
       cogsEst,
       left,
@@ -377,7 +382,12 @@
         ' staff pay from the time clock (' +
         A.payTax(m.pay) +
         ')' +
-        (m.payRuns ? ', an estimate for the days no paid pay run covers (' + runGaps(m.payGaps) + ')' : '')
+        (m.payRuns ? ', an estimate for the days no paid pay run covers (' + runGaps(m.payGaps) + ')' : '') +
+        (!m.payRuns && m.payTyped
+          ? '. Estimate from the time clock; replaced once you log ' +
+            new Date(m.from + 'T12:00:00').toLocaleString('en-US', { month: 'long' }) +
+            '’s payroll'
+          : '')
       : m.payExp
         ? '; staff pay is from Payroll expenses, not the time clock, so it counts once'
         : '') +
