@@ -288,13 +288,15 @@
     const why = problem(k, v); if (why) throw new Error(why);
     // Wave 10 (zv331): a change made while the facts still load waits (send) instead of being refused; the server checks the level too
     if (!(ready() || sb) || rankNow() < Math.max(3, RANK[f.see] || 3)) throw new Error(f.see === 'owner' ? 'Only the owner can change ' + f.t.toLowerCase() + '.' : 'A store manager or the owner can change this.');
+    // Dec 27 anchor 12 (a06): new open hours can turn old clock-outs into "after closing" checks; the save says so
+    const late0 = k === 'hours.week' && A.lateChecks ? A.lateChecks() : null, lateSay = () => { if (late0) setTimeout(() => A.hoursFlagsSay(late0), 400); };
     const st = store(), by = st.facts[s] = st.facts[s] || {}, before = by[k];
     if (v == null) delete by[k]; else by[k] = {val:v, source:o.source || 'typed', at:new Date().toISOString(), by:A.myEmail || null};
     keep();
     // Wave 10: a store that moves to another state drops the old state's sales tax rate (it was for the old state)
     if (k === 'business.state' && before && before.val && v && String(before.val).toUpperCase() !== String(v).toUpperCase() && A.setStoreTax) A.setStoreTax(null, s);
-    if (A.demo) return true;
-    try { await send({fn:'fact_set', args:{p_site:s, p_key:k, p_val:v, p_source:o.source || 'typed'}}); return true; }
+    if (A.demo){ lateSay(); return true; }
+    try { await send({fn:'fact_set', args:{p_site:s, p_key:k, p_val:v, p_source:o.source || 'typed'}}); lateSay(); return true; }
     catch(e){ if (before) by[k] = before; else delete by[k]; keep(); throw new Error(errText(e)); }
   }
   const toSpaceRow = x => ({id:x.id, site:x.site || site0(), parent:x.parent || '', kind:x.kind || 'room', name:x.name, use:x.use || 'other', sqft:x.sqft ?? '', shelfFt:x.shelfFt ?? '',

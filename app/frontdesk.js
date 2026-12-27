@@ -81,6 +81,7 @@
   // ---------- check in a delivery ----------
   let fromDraft = ''; // "Who is it from?" typed before Start (anchor 9)
   const titleShown = new Set(); // lines drawn asking for a title keep that layout once it is typed (anchor 9)
+  const titleTyping = new Set(), titleSaved = new Set(); // a title box being typed in stays a box; typed titles say saved ✓
   function checkin(v){
     const id = A.param();
     if (!id){
@@ -159,6 +160,22 @@
     const fresh = () => { x = ships().find(s => s.id === id) || x; };
     const lineOf = l => x.lines.find(y => y === l) || x.lines.find(y => l.id ? y.id === l.id : norm(y.code) === norm(l.code)) || l;
     const tap = (l, fn) => { fresh(); const ln = lineOf(l); fn(ln); A.save(); draw(); return ln; };
+    // Dec 27 anchor 12 (a12): a title saved only on change, and that redraw replaced the next box being tapped, so the
+    // second title went nowhere. Now each key saves it (no redraw), Done saves every open box, and the line says saved ✓.
+    const titleText = t => h('span',{class:'cititle',style:'display:flex;align-items:center;min-height:48px;padding:0 .85rem;border:1px solid transparent;font-weight:600'}, t);
+    const keepTitle = (l, lk, inp) => { const t = inp.value.trim(); fresh(); const ln = lineOf(l); if ((ln.t || '') === t) return ln; ln.t = t; A.save();
+      if (t) titleSaved.add(lk); const lab = inp.closest('label'), cl = lab && lab.querySelector('.cilab'), ok = cl && cl.querySelector('.cisaved');
+      if (cl && t && !ok) cl.append(savedMark()); else if (ok && !t) ok.remove(); return ln; };
+    // on the label's own line, so nothing moves under a finger when it shows
+    const savedMark = () => h('span',{class:'cisaved',style:'color:var(--pine);margin-left:.4rem'},'saved ✓');
+    const titleBox = (l, lk) => { const inp = h('input',{type:'text',value:l.t || '',placeholder:'Type the title',autocomplete:'off','data-lk':lk,
+      oninput:() => { titleTyping.add(lk); keepTitle(l, lk, inp); },
+      onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } },
+      // leaving the box shows the title as text in the same place; only this box changes, so a tap elsewhere still lands
+      // (a redraw removing the box also blurs it: then it stays a box in the new screen, so the typing can go on)
+      onblur:() => { keepTitle(l, lk, inp); setTimeout(() => { const ln = lineOf(l); if (ln.t && inp.isConnected && document.activeElement !== inp){ titleTyping.delete(lk); inp.replaceWith(titleText(ln.t)); } }, 0); }});
+      return inp; };
+    const keepAllTitles = () => box.querySelectorAll('input[data-lk]').forEach(inp => { const ln = x.lines.find(y => x.id+'|'+(y.id || norm(y.code)) === inp.dataset.lk); if (ln) keepTitle(ln, inp.dataset.lk, inp); });
     const tb = 'min-height:48px;min-width:4rem;padding:.8rem .9rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation';
     const draw = () => { fresh(); const t = totals(), locked = x.desk && !editing;
       sofar.textContent = 'So far: '+cp(t.c)+' on '+t.n+' line'+(t.n === 1 ? '' : 's')+(t.b ? ' ('+t.b+' damaged)' : '');
@@ -170,8 +187,8 @@
       const lk = x.id+'|'+(l.id || norm(l.code));
       if (!l.t) titleShown.add(lk);
       const named = l.t && !titleShown.has(lk) ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
-        h('label',{class:'f small'}, 'Title on the cover', l.t ? h('span',{class:'cititle',style:'display:flex;align-items:center;min-height:48px;padding:0 .85rem;border:1px solid transparent;font-weight:600'}, l.t)
-          : h('input',{type:'text',value:'',placeholder:'Type the title',autocomplete:'off',onchange:e => { const t = e.target.value.trim(); if (t){ tap(l, ln => { ln.t = t; }); } }})));
+        h('label',{class:'f small'}, h('span',{class:'cilab'}, 'Title on the cover', titleSaved.has(lk) && l.t ? savedMark() : null),
+          l.t && !titleTyping.has(lk) ? titleText(l.t) : titleBox(l, lk)));
       return h('div',{class:'item'}, named, l.t && l.code && !titleShown.has(lk) ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         locked ? null : h('div',{class:'cibtns',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.4rem'},
@@ -214,7 +231,7 @@
         h('div',{class:'row'}, big('Finish', finish), big('Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
       if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
         h('div',{class:'row'}, big('Edit count', () => { editing = true; draw(); }, 'quiet'))));
-      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', () => { fresh(); if (!totals().c) return drawDone(true); finish(); }))); }
+      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', () => { keepAllTitles(); fresh(); if (!totals().c) return drawDone(true); finish(); }))); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
     // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip). Round 12
@@ -236,7 +253,8 @@
       doneBox,
       tip(x.surprise ? 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.'
         : 'Shelve what came in. Damaged items go in the back for the manager to send back.'));
-    setTimeout(() => scan.focus(), 50);
+    // a redraw while a title is typed puts the person back in that box (shell.js): the scan box doesn't take it away
+    setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches('main input[data-lk]'))) scan.focus(); }, 50);
   }
 
   // ---------- we're out of ----------

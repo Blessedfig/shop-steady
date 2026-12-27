@@ -2018,6 +2018,25 @@
                       : null,
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
+                  // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
+                  isMgr() && Math.abs(x.diff) > st.allow && !x.note && (x.outNote || x.staffNote)
+                    ? h(
+                        'button',
+                        {
+                          class: 'btn sm outreviewed',
+                          type: 'button',
+                          onclick: () => {
+                            const at = new Date().toISOString();
+                            x.reviewed = { by: actor().n, at };
+                            x.note = 'Reviewed by ' + actor().n + ', ' + A.fmtDate(at) + ' ' + A.fmtTime(at);
+                            A.save();
+                            toast('Reviewed. It is off Today, and kept here with your name.');
+                            A.route();
+                          },
+                        },
+                        'Reviewed',
+                      )
+                    : null,
                   isMgr() && Math.abs(x.diff) > st.allow && !x.note
                     ? h(
                         'form',
@@ -3351,14 +3370,43 @@
           )
         : null,
       f.src.reviewed
-        ? h('p', { class: 'small muted' }, 'Reviewed by ' + f.src.reviewed.by + ': ' + f.src.reviewed.why)
+        ? h(
+            'p',
+            { class: 'small muted latereviewed' },
+            'Reviewed by ' +
+              f.src.reviewed.by +
+              (f.src.reviewed.at ? ', ' + A.fmtDate(f.src.reviewed.at) + ' ' + A.fmtTime(f.src.reviewed.at) : '') +
+              (f.src.reviewed.why ? ': ' + f.src.reviewed.why : ''),
+          )
         : null,
+      // Dec 27 anchor 12 (a06): the count already had a note and Today still said "1 count short past the limit".
+      // One tap marks it reviewed (who and when stay on the record); the box is there for a few more words.
       f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed
-        ? reviewForm(t => {
-            f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: t };
-            A.save();
-            A.route();
-          })
+        ? h(
+            'div',
+            { class: 'latereview' },
+            f.note
+              ? h(
+                  'button',
+                  {
+                    class: 'btn sm',
+                    type: 'button',
+                    onclick: () => {
+                      f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: '' };
+                      A.save();
+                      toast('Reviewed. It is off Today, and kept here with your name.');
+                      A.route();
+                    },
+                  },
+                  'Reviewed',
+                )
+              : null,
+            reviewForm(t => {
+              f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: t };
+              A.save();
+              A.route();
+            }),
+          )
         : null,
       lateFixForm(f),
     );
@@ -3897,7 +3945,14 @@
                   ? Object.assign({ kind, amt: n, why: why.value.trim() }, more, nt ? { note: nt } : {})
                   : { kind, why: why.value.trim() },
               );
-              toast('Added for ' + dayName(d) + ', with your name and the time. It is off the Today list now.');
+              toast(
+                'Added for ' +
+                  dayName(d) +
+                  ', with your name and the time. ' +
+                  (off != null && Math.abs(off) > T().allow + 0.004
+                    ? 'It is past the limit: tap Reviewed on it in Drawer counts once you have looked at it.'
+                    : 'It is off the Today list now.'),
+              );
               A.route();
             };
             if (kind !== 'late' || !askOdd(e.target, amt, v, (lateWant(d, v, more) || {}).want, go)) go(v);
