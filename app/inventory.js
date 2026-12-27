@@ -141,7 +141,9 @@
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
   const FOOD = 'Food and ingredients';
-  A.expCats = () => A.D.EXP_CATS.filter(c => c !== FOOD || (A.words && A.words().kind === 'food') || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
+  // w27 (a04): a café or restaurant buys food, so it comes first (the default); Inventory purchases stays in the list
+  A.expCats = () => { const food = !!(A.words && A.words().kind === 'food'), L = A.D.EXP_CATS.filter(c => c !== FOOD || food || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
+    return food ? [FOOD].concat(L.filter(c => c !== FOOD)) : L; };
   const COVER = ['Rent or mortgage', 'Utilities'];
   const coverSay = x => x.covers ? ' · covers '+new Date(x.covers+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : '';
   function expenses(v){

@@ -414,7 +414,7 @@
     count:'Scan everything on the shelf, then set Shopify\'s counts to match.', pickup:'Find the customer, hand it over, tap Picked up.',
     out:'Scan or type what ran out. A manager sees it on their list.', custvoice:'Write down what a customer asked for, even if we don\'t carry it.',
     till:'Count the drawer at the start and end of your shift. The app does the math.', payroll:'Pay runs come from the time clock. Gusto or QuickBooks Payroll does the taxes.',
-    books:'The tax year in one place, tied to Shopify sales.', social:'Draft a post with a photo; the owner says OK; it goes out.',
+    books:() => 'The tax year in one place' + (!A.usesShopify || A.usesShopify() ? ', tied to Shopify sales.' : ', from the days you type.') /* w27 (a04) */, social:'Draft a post with a photo; the owner says OK; it goes out.',
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
     quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Who works, what arrives and what is on, in one place. Managers drag shifts and see the full cost before saving.',
@@ -559,6 +559,6 @@
   A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
 
   A.helpLevel = mode; A.setHelpLevel = setMode; // guides.js reads this: full steps (new) or a short checklist (expert)
-  window.SSRamp = {firstWeek, fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
+  window.SSRamp = {firstWeek, fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => Object.fromEntries(Object.entries(HELP).map(([k, x]) => [k, typeof x === 'function' ? x() : x]))};
   A.register({id:'handover', views:{ramp:{t:'First days', ic:'🧭', render:rampView, area:'home', group:'Start here'}}});
 })();

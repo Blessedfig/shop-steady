@@ -80,6 +80,17 @@
     return st.type || (A.D.SITES.find(x => x.id === S().site) || {}).type || 'bookstore';
   };
   const typeName = t => (t === 'rental' ? 'Short-term rental' : (A.D.BUSINESS_TYPES[t] || {}).name || t);
+  // w27 (a02): rentals show only for a store that has them: rental money set up, a rental typed here, or the kind picked
+  const rentOn = (c, type) =>
+    type === 'rental' ||
+    type === 'services' ||
+    !!(c.rental && c.rental.payout) ||
+    Object.values(S().stays || {}).some(x => x && ((x.units || []).length || (x.inc || []).length));
+  // w27 (a02): a kind with no checked figures of its own (a hardware store) uses its wider group's (all retail),
+  // one match step looser; a kind with none at all shows the rough range Get loan-ready uses (SSCompareData.rangeFor)
+  const baseOf = t => (A.D.BUSINESS_TYPES[t] || {}).base || null;
+  const LOOSER = { close: 'partial', partial: 'loose', loose: 'loose' };
+  const RANGE_OF = { gm: 'gm', payroll: 'pay' };
   const SRC = {
     real: ['✓ Real', 'From Shopify or your own records'],
     typed: ['✎ Typed by you', 'A number you typed on this screen'],
@@ -167,16 +178,19 @@
         draws: s.draws,
       });
       ['sales', 'gm', 'profit', 'payroll', 'sqft', 'turns', 'avgsale', 'growth', 'net'].forEach(so);
-      const r = rent || s.rental;
+      // w27 (a02): the sample rental only for a store with rentals set up
+      const r = rent || (rentOn(c, typeOf()) ? s.rental : null);
       out.rent = r;
-      out.occ = r.open ? (r.nights / r.open) * 100 : null;
-      out.adr = r.nights ? r.payout / r.nights : null;
-      so('occ');
-      so('adr');
+      out.occ = r && r.open ? (r.nights / r.open) * 100 : null;
+      out.adr = r && r.nights ? r.payout / r.nights : null;
+      if (r) {
+        so('occ');
+        so('adr');
+      }
       if (rent) {
         out.so.occ = out.so.adr = { src: 'typed', from: 'You typed it' };
       }
-      out.income = s.profit + (r.payout - r.costs);
+      out.income = s.profit + (r ? r.payout - r.costs : 0);
       so('income');
       return out;
     }
@@ -267,14 +281,26 @@
       ["Type last year's monthly sales on Tax year (from your return or Shopify)", '#/books'],
     );
     // payroll share: Payroll + Payroll taxes in Expenses (owner draws are not payroll)
-    const pay = (cur.exp || [])
+    const payExp = (cur.exp || [])
       .filter(x => x.cat === 'Payroll' || x.cat === 'Payroll taxes')
       .reduce((s, x) => s + (+x.amt || 0), 0);
+    // w27 (a02): pay typed by the month on Tax year, and pay from the time clock, count too (as on Tax year)
+    const payTyped = months.reduce(
+        (s, m) => s + ((m.costs && m.costs.payTypedBy && m.costs.payTypedBy.counts) || 0),
+        0,
+      ),
+      payClock = +cur.clockPay || 0,
+      pay = payExp + payTyped + payClock;
+    const payFrom = [
+      payExp && 'Expenses',
+      payTyped && 'the months typed on Tax year',
+      payClock && 'the time clock',
+    ].filter(Boolean);
     set(
       'payroll',
       salesSoFar > 0 ? (pay / salesSoFar) * 100 : null,
       'real',
-      pay ? 'Payroll and payroll taxes in Expenses' : 'No payroll in Expenses this year',
+      pay ? 'Payroll and payroll taxes from ' + payFrom.join(' and ') : 'No payroll in the books this year',
     );
     out.draws = months.reduce((s, m) => s + (m.draws || 0), 0);
     // sales per square foot
@@ -357,8 +383,11 @@
     const own = C()
       .own.filter(o => o.metric === metric)
       .map(o => Object.assign({ own: true, stat: 'typical', region: 'US', match: 'close' }, o));
-    const pub = CD.BENCH.filter(b => b.metric === metric && b.types[type] && regionScore(b, st, county))
-      .map(b => Object.assign({ match: b.types[type] }, b))
+    const has = t => CD.BENCH.some(b => b.types[t]),
+      base = !has(type) && baseOf(type),
+      t = base && has(base) ? base : type;
+    const pub = CD.BENCH.filter(b => b.metric === metric && b.types[t] && regionScore(b, st, county))
+      .map(b => Object.assign({ match: t === type ? b.types[t] : LOOSER[b.types[t]] }, b))
       .sort((a, b) => RANKM[b.match] - RANKM[a.match] || regionScore(b, st, county) - regionScore(a, st, county));
     return own.concat(pub).slice(0, 3);
   }
@@ -752,7 +781,22 @@
     body.append(h('p', { class: 'small muted' }, m.what, so && so.from ? ' Yours: ' + so.from + '.' : ''));
     if (you == null && so && so.fix)
       body.append(h('p', null, '○ Not in the app yet. ', h('a', { href: so.fix[1] }, so.fix[0]), '.'));
-    if (!bs.length)
+    // w27 (a02): no checked figure, but Get loan-ready has a rough range for this kind: show that one, said as rough
+    const rg = !bs.length && RANGE_OF[k] ? CD.rangeFor(type, baseOf(type)) : null,
+      rr = rg && rg[RANGE_OF[k]];
+    if (rr)
+      body.append(
+        h(
+          'p',
+          { class: 'small cmprange' },
+          h('b', null, rr[0] + '–' + rr[1] + '%'),
+          ' · usual for ' +
+            rg.t +
+            '. A rough trade rule, not a checked study; Get loan-ready uses the same range.' +
+            (you != null ? ' Yours is ' + (you < rr[0] ? 'below it.' : you > rr[1] ? 'above it.' : 'inside it.') : ''),
+        ),
+      );
+    else if (!bs.length)
       body.append(
         h(
           'p',
@@ -958,16 +1002,25 @@
           x => (c.over.orders = x),
           "Shopify > Analytics > Orders, if Checkout isn't connected.",
         ),
-        h('h3', null, 'Short-term rental (Airbnb, Vrbo)'),
-        num('Payouts this year ($)', R.payout, x => (R.payout = x), 'What landed in the bank, after the platform fee.'),
-        num('Nights booked', R.nights, x => (R.nights = x)),
-        num('Nights open for booking', R.open, x => (R.open = x), 'Leave out nights you blocked for yourself.'),
-        num(
-          'Rental costs this year ($)',
-          R.costs,
-          x => (R.costs = x),
-          'Cleaning, supplies, utilities share, room tax, insurance share.',
-        ),
+        ...(rentOn(c, c.type || typeOf())
+          ? [
+              h('h3', null, 'Short-term rental (Airbnb, Vrbo)'),
+              num(
+                'Payouts this year ($)',
+                R.payout,
+                x => (R.payout = x),
+                'What landed in the bank, after the platform fee.',
+              ),
+              num('Nights booked', R.nights, x => (R.nights = x)),
+              num('Nights open for booking', R.open, x => (R.open = x), 'Leave out nights you blocked for yourself.'),
+              num(
+                'Rental costs this year ($)',
+                R.costs,
+                x => (R.costs = x),
+                'Cleaning, supplies, utilities share, room tax, insurance share.',
+              ),
+            ]
+          : []),
         h('h3', null, 'Use your own number instead'),
         h(
           'p',
@@ -1035,7 +1088,7 @@
           'select',
           { name: 'metric' },
           Object.entries(M)
-            .filter(([k]) => k !== 'income')
+            .filter(([k]) => k !== 'income' && (rentOn(c, c.type || typeOf()) || !['occ', 'adr'].includes(k)))
             .map(([k, m]) => h('option', { value: k }, m.t)),
         ),
       ),
@@ -1659,8 +1712,18 @@
           h(
             'li',
             null,
-            (isBook ? '' : 'Bookstore figures, not your kind of store (there are no checked ones for it yet): ') +
-              'Typical independent bookstore: 46.6% gross margin (ABACUS-18, 2018 data) and 5.8% sales growth in 2024. ',
+            // w27 (a02): another kind reads its own rough range (the one Get loan-ready uses), not the bookstore study
+            isBook || !(CD.rangeFor(type, baseOf(type)).gm || [])[0]
+              ? (isBook ? '' : 'Bookstore figures, not your kind of store (there are no checked ones for it yet): ') +
+                  'Typical independent bookstore: 46.6% gross margin (ABACUS-18, 2018 data) and 5.8% sales growth in 2024. '
+              : (r =>
+                  'Usual gross margin for ' +
+                  r.t +
+                  ': about ' +
+                  r.gm[0] +
+                  '–' +
+                  r.gm[1] +
+                  '% (a rough trade rule, the same range Get loan-ready uses). ')(CD.rangeFor(type, baseOf(type))),
             h('a', { href: '#/compare' }, 'How you compare'),
           ),
           h(

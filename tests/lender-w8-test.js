@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Tax year 2025\b/.test(pk) && !/scaled/.test(pk), 'the package says Tax year 2025, not scaled');
   // ---------- 2. what is missing ----------
   let ms = await page.locator('.lr-missing').innerText().catch(() => '');
-  ok(/Before you print, these are missing/.test(ms) && /The loan: amount, what it's for, how many years, yearly rate not set yet/.test(ms), 'missing list: the loan (' + ms.split('\n').slice(0, 2).join(' / ') + ')');
+  ok(/Before you print, these are missing|Also missing/.test(ms) && /The loan: amount, what it's for, how many years, yearly rate not set yet/.test(ms), 'missing list: the loan (' + ms.split('\n').slice(0, 2).join(' / ') + ')');
   ok(/Rent: none in the books for 2025/.test(ms) && /Payroll: none in the books for 2025 and nobody on the team list/.test(ms), 'missing list: rent and payroll');
   ok(await page.locator('.lr-missing a[href="#/bizinfo"]').count() === (/Your details:/.test(ms) ? 1 : 0), 'missing owner details link to Business details');
   ok(/Coverage\s+can't tell: rent and payroll missing/.test(pk), 'coverage: "can\'t tell: rent and payroll missing"');

@@ -132,7 +132,7 @@
     const expert = A.helpLevel && A.helpLevel() === 'expert', f = folded()[id], fold = f === 1, keep = f === 'open';
     const mini = !foot && (expert || fold || (!keep && !A.whyFirst('why:'+id)));
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
-    const other = sec.goodOther && A.words && !A.words().isBook, good = other ? sec.goodOther : sec.good; // Store-type words (Dec 24)
+    const other = sec.goodOther && A.words && !A.words().isBook, good = !shopReg() && sec.goodNoShop ? sec.goodNoShop : other ? sec.goodOther : sec.good; // Store-type words (Dec 24); w27 (a04): no Shopify words for another register
     const ev = other ? sec.evOther : sec.ev; // wave 8 (zv315 #10): the bookstore study only for a bookstore
     const solo = !helpers().length; // wave 8 (zv315 #10): "running it yourself" lines only when nobody else is on the team
     const body = [
