@@ -94,16 +94,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.locator('main .whotile', { hasText: 'Alex' }).first().tap(); await page.waitForTimeout(300);
     for (const k of '1111') await page.locator('main .pinkeys button[aria-label="' + k + '"]').tap();
     await page.locator('main .pinkeys button[aria-label="Enter"]').tap(); await page.waitForTimeout(1000);
-    const t = () => page.locator('main .stopask input[type=time]').first();
+    const t = () => page.locator('main .stopask select.stophr').first(), m = () => page.locator('main .stopask select.stopmin').first();
     ok(await t().count() === 1, '3. the PIN-pad card asks when they stopped');
-    await t().fill('18:00');
+    await t().selectOption('18');
     await page.clock.runFor(4000); await syncRedraw(); await page.waitForTimeout(200);
     await page.evaluate(() => SSApp.route()); await page.waitForTimeout(200);
-    ok(await t().inputValue() === '18:00', '3. 18:00 stays across redraws on the PIN-pad card');
-    // a picker that only says "change", then a redraw
-    await t().evaluate(i => { i.value = '17:45'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    ok(await t().inputValue() === '18', '3. 6 PM stays across redraws on the PIN-pad card');
+    // w29: the minutes list, then a redraw
+    await t().selectOption('17'); await m().selectOption('45');
     await page.evaluate(() => SSApp.route()); await page.waitForTimeout(200);
-    ok(await t().inputValue() === '17:45', '3. a time picked with only a "change" is kept too');
+    ok(await t().inputValue() === '17' && await m().inputValue() === '45', '3. a picked hour and minutes are kept');
     await page.locator('main .stopask button', { hasText: 'Send my stop time' }).tap(); await page.waitForTimeout(500);
     ok(!/Pick the time you stopped first/.test(await toasts()) && await page.evaluate(() => { const S = SSApp.state(); return S.shifts.punches[S.site].find(p => p.id === 'k3open').out != null; }), '3. Send takes it: ' + await toasts());
     await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); const S = SSApp.state(); S.kioskWho = null; S.shifts.punches[S.site] = []; SSApp.save(true); });

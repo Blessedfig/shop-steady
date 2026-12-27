@@ -97,3 +97,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 16)
 - Store tablet: "← Home" goes back to the "Hi, Sam" screen you started on. Rough moment: the button is now "Send to the owner and managers" (was "Save note"). Cash drawer at closing, not trained yet: "Take the 5-min quiz" and a new "No time: lock the drawer in the safe" button. A closer's Clock out first lists closing steps not done (Done / Left for the owner), then "Clock out, Sam".
+
+## Dec 27 (anchor 17)
+- Store tablet: "Done" next to Clock out now says what it does: "Done: lock for the next person" (on Clock in or out: "Done: back to Home"). Counting the drawer out: "Ringing up a sale? / Customer wants a refund?" and the drawer words fold under "Ringing up, refunds and drawer words ›".

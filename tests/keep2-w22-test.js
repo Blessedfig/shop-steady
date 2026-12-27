@@ -98,11 +98,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       S.shifts.punches[site] = (S.shifts.punches[site] || []).filter(p => !(per && p.pid === per.id && !p.out));
       S.shifts.punches[site].push({ id: 'k2open', pid: per.id, who: per.n, in: new Date('2026-12-26T10:00:00').toISOString(), out: null, brk: 0 }); SSApp.save(true); });
     await go('#/clock', 'staff');
-    const stopBox = page.locator('main .stopask input[type=time]').first();
+    const stopBox = page.locator('main .stopask select.stophr').first();
     ok(await stopBox.count() === 1, '3. the clock card asks when they stopped');
-    await stopBox.fill('17:30');
+    await stopBox.selectOption('17'); await page.locator('main .stopask select.stopmin').first().selectOption('30');
     await syncRedraw(); await page.waitForTimeout(300);
-    ok(await page.locator('main .stopask input[type=time]').first().inputValue() === '17:30', '3. the stop time stays across a sync redraw');
+    ok(await page.locator('main .stopask select.stophr').first().inputValue() === '17' && await page.locator('main .stopask select.stopmin').first().inputValue() === '30', '3. the stop time stays across a sync redraw');
     await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = S.shifts.punches[S.site].filter(p => p.id !== 'k2open'); SSApp.save(true); });
   });
 

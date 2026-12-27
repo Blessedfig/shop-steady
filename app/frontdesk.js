@@ -116,11 +116,12 @@
       // A visible label, not placeholder-only (round 9: 4 of 6 typed the sender twice; council check: WCAG 3.3.2, NN/g).
       // Dec 27 anchor 9 (a12): the sender typed, then Start, came out "not written yet". What is typed is kept here, so a
       // redraw of this screen puts it back, and Start reads it even if the box was redrawn under the tap.
-      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off',value:fromDraft,oninput:e => { fromDraft = e.target.value; }});
+      const from = h('input',{type:'text',placeholder:'e.g. Ingram, Faire, a publisher','aria-label':'Who the box is from',autocomplete:'off',value:fromDraft,oninput:e => { fromDraft = e.target.value; if (fromDraft.trim()) fromMsg.hidden = true; }});
       // Dec 27 anchor 13 (a12): read the box on the screen too (a redraw under the tap), and with no name yet stay here
       // with the box shown; a box with no label at all can still start.
-      const fromMsg = h('p',{class:'msg warn fromneed',role:'alert',hidden:true}, 'Write who it is from first (the name on the label or packing slip). ',
-        h('button',{class:'linkbtn',type:'button',onclick:() => surprise(true)},'No name on it? Start anyway'));
+      // w29 (a12): once a name is typed, "No name on it? Start anyway" read wrong. That line goes; Start checking it in stays.
+      const anyway = h('button',{class:'linkbtn fromanyway',type:'button',onclick:() => surprise(true)},'No name on it? Start anyway');
+      const fromMsg = h('p',{class:'msg warn fromneed',role:'alert',hidden:true}, 'Write who it is from first (the name on the label or packing slip). ', anyway);
       const surprise = noName => { const live = document.querySelector('main .surprisebox input'), typedFrom = (from.value || (live && live.value) || fromDraft).trim();
         if (!typedFrom && noName !== true){ const d = from.closest('details'); if (d) d.open = true; fromMsg.hidden = false; from.focus(); return; }
         const id = uid(), ven = typedFrom || 'Box with no order yet'; fromDraft = '';
@@ -221,16 +222,24 @@
       const pid = uid(); try { if (!A.photos) throw 0; await A.photos.put(pid, d); } catch(e){ return toast('The photo could not be saved on this device'); }
       tap(l, ln => { (ln.badPhotos = ln.badPhotos || []).push(pid); }); toast('Photo saved for the claim'); }
     function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true;
-      let l = x.lines.find(y => norm(y.code) === code);
+      let l = x.lines.find(y => norm(y.code) === code), ask = null;
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l);
         // A barcode means nothing to a new person: find the title (bot playtest round 2, Dec 10).
-        if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); draw(); } }).catch(() => {}); }
+        if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); if (ask && ask.isConnected){ ask.remove(); last.firstChild.textContent = '✓ '+r.title+' · '+l.got; } draw(); } }).catch(() => {}); }
       // In a box with no slip, the one just scanned goes to the top, next to its + damaged (it used to sit at the bottom).
       if (x.surprise && x.lines[0] !== l){ x.lines.splice(x.lines.indexOf(l), 1); x.lines.unshift(l); }
       l.got = (l.got||0) + 1; boxAdd(1); if (x.status === 'ordered') x.status = 'arrived'; A.save();
       const hits = so(code, l.t);
       last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
       last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
+      // w29 (a12): an unknown barcode showed only its number. Right after its first scan: the title from the cover, or Skip.
+      // The scan box keeps the focus, so the next scan doesn't land in this box.
+      if (!l.t && l.got === 1){ const ln0 = l, inp = h('input',{type:'text',placeholder:'Type the title','aria-label':'Title from the cover',autocomplete:'off'});
+        const keep = () => { const t = inp.value.trim(); if (!t){ inp.focus(); return toast('Type the title, or tap Skip.'); } fresh(); const ln = lineOf(ln0); ln.t = t; A.save(); ask.remove(); last.firstChild.textContent = '✓ '+t+' · '+(ln.got || 1); draw(); scan.focus(); };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); keep(); } });
+        ask = h('div',{class:'titleask',style:'margin-top:.5rem'}, h('label',{class:'f small'}, 'Title from the cover?', inp),
+          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:keep},'Save title'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { ask.remove(); scan.focus(); }},'Skip')));
+        last.append(ask); }
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
           h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived'; (o.when = o.when || {}).Arrived = isoDay(new Date()); o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
@@ -769,7 +778,7 @@
     return true;
   };
   // Wave 5 (zv289 #3): another screen hands I need the owner a question to check and send (app: the app wrote it).
-  A.needOwnerDraft = (q, app) => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:String(q || ''), urg:false, at:Date.now(), app:!!app})); } catch(e){} location.hash = '#/needowner'; };
+  A.needOwnerDraft = (q, app) => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:String(q || ''), urg:false, at:Date.now(), app:!!app})); } catch(e){} location.hash = '#/needowner'; };
   // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
   // written for them, with the date and the app's clock-in time; they pick the real start time, and it can't go with a blank.
   A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';
@@ -796,7 +805,9 @@
     // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
     // so opening a ready answer and coming back loses nothing.
     // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
-    const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null') || askMem[DK]; } catch(e){ return askMem[DK]; } })();
+    const DK = A.needOwnerKey(), OK = 'ss-needowner-draft:'+A.me(); // w29 (security): by person id; an old name-keyed draft moves over once
+    if (OK !== DK) try { const o = localStorage.getItem(OK); if (o != null){ if (localStorage.getItem(DK) == null) localStorage.setItem(DK, o); localStorage.removeItem(OK); } } catch(e){}
+    const dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null') || askMem[DK]; } catch(e){ return askMem[DK]; } })();
     // Round 40 (zv175, zv179, zv185, zv194; council r83): a message the app wrote (a time fix) isn't "your unsent message"
     const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
@@ -818,7 +829,8 @@
     // Anchor 2 (a10): the no-PIN stop time went with no name on it. Who are you? (names only), and it can't go without one.
     // Anchor 3 (a10): anyone could pick a person who already clocked out today. They are left off the list.
     const outAt = n => window.SSShifts && SSShifts.outToday ? SSShifts.outToday(n) : '';
-    const all = window.SSShifts && SSShifts.teamNames ? SSShifts.teamNames() : [], names = all.filter(n => !outAt(n));
+    // w29 (a10): the owner is not on it (they have their own login and PIN)
+    const all = window.SSShifts && SSShifts.staffNames ? SSShifts.staffNames() : window.SSShifts && SSShifts.teamNames ? SSShifts.teamNames() : [], names = all.filter(n => !outAt(n));
     // Anchor 7 (security): on the store tablet with nobody tapped in, any time fix (start, "My time is wrong today") asks
     // Who are you? too, and the owner sees it came from the tablet without a PIN.
     const untapped = () => !!(A.clockShared && A.clockShared()) && !(A.whoNow && A.whoNow());

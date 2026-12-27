@@ -512,6 +512,9 @@
     const after = view.querySelector('.crumb, .backhome, .viewbar'); if (after) after.after(el); else view.prepend(el);
   }
   // The first time Today opens on a device with no choice yet: pick how much help, like a game's first menu. One tap.
+  // w29 (a11): on a new device the Home card asked before this person's synced pick arrived, and the screen waits for a
+  // tap to redraw, so it looked asked again. Once the pick is here, an open "How much help?" card goes away by itself.
+  document.addEventListener('ss-sync', () => { try { if (chosen()) document.querySelectorAll('.modeask:not(.modedone)').forEach(c => c.remove()); } catch(e){} });
   function askMode(){
     if (chosen()) return null;
     // w28 (a11): the first tap seemed not to take (the card stayed until a redraw). The card folds to "✓ Show me around" at once.
