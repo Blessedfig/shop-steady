@@ -193,7 +193,8 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   const tb = page.locator('.taxblock .esttable').first();
   await tb.waitFor({ timeout: 5000 }).catch(() => {});
   const rows = await tb.locator('tbody tr').allInnerTexts().catch(() => []);
-  const blk = await page.locator('.taxblock').first().innerText().catch(() => '');
+  // anchor 15 (a05): the next payment's own IRS / state line (.estsplit) is asked for; the old all-four sentence is not
+  const blk = await page.locator('.taxblock').first().evaluate(e => { const c = e.cloneNode(true); c.querySelectorAll('.estsplit').forEach(x => x.remove()); return c.innerText || c.textContent; }).catch(() => '');
   ok(rows.length === 4 && /Due\s*Estimate\s*IRS paid\s*WI paid\s*(Not split\s*)?Still owed/.test(await tb.locator('thead').textContent()), 'Money: a table, one row for each 2026 payment (' + rows.length + ')');
   ok(!/all four payments/.test(blk) && !/IRS about/.test(blk), 'no "all four payments… IRS about" sentence');
   ok(rows.every(r => { const c2 = r.split('\t').map(x => x.trim()); const pd = i => (/—/.test(c2[i]) ? 0 : num(c2[i])); const L = c2.length - 1; let paid = 0; for (let i = 2; i < L; i++) paid += pd(i); return Math.abs(num(c2[1]) - paid - num(c2[L])) <= 1 || num(c2[L]) === 0; }), 'each row: estimate − IRS paid − state paid (− not split, anchor 14) = still owed (' + rows.join(' | ').replace(/\t/g, ' ') + ')');

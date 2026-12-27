@@ -155,7 +155,7 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const gi = h2s.findIndex(x => /^2025 at a glance/.test(x));
   ok(gi >= 0 && h2s[gi + 1] === 'Sales by month for 2025', '6. Sales by month comes right after the glance (' + h2s.slice(gi, gi + 3).join(' | ') + ')');
   const fold = page.locator('main details.taxratefold');
-  ok(await fold.count() === 1 && !(await fold.evaluate(d => d.open)) && /Tax figures use \d+%/.test(await fold.textContent()) && /Estimated tax payments for 2025 are due/.test(await fold.textContent()), '6. the rate and due days are folded');
+  ok(await fold.count() === 1 && !(await fold.evaluate(d => d.open)) && /(Tax figures use|We guessed|Your rate:) \d+%/.test(await fold.textContent()) && /Estimated tax payments for 2025 are due/.test(await fold.textContent()), '6. the rate and due days are folded');
   ok(await page.locator('main select[aria-label="Which year these months are for"]').count() === 0 && await page.locator('main select.bkyear').count() === 1, '6. one year picker on the page');
   await page.locator('#salesbymonth a.bkyearlink').click(); await page.waitForTimeout(800);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('bkyear')), '6. "Change the year ›" goes to the picker');

@@ -249,7 +249,7 @@
     TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/'},
     TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
     ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
-    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026'}};
+    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true}};
   const DUE_CHECKED = 'Dec 25, 2026';
   // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
   const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
@@ -259,6 +259,8 @@
       due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };
   // The store's sales tax due day from its saved state ('' when not verified for that state).
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
+  // Anchor 15 (a01): the same day for twice-a-year filers, only where the state's source says so (half)
+  A.salesDueHalf = () => { const ts = taxState(); return !!(DUE[ts.code] || {}).half; };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));

@@ -351,7 +351,7 @@ const ok = (c, m) => {
   await go('#/week/2026-12-27');
   await page.waitForTimeout(500);
   ok(
-    /January rent, paid Dec 27: counts in January's weeks\. Money counts it the day it was paid\./.test(await text()),
+    /January rent, paid Dec 27: counts in January's weeks\. Money counts it in January too; your tax return counts it when paid\./.test(await text()),
     'Weekly says it in one line',
   );
 

@@ -670,6 +670,35 @@
   }
   const siteSel = () => S().booksSite || 'all';
   const counted = x => x.status !== 'pending' && x.status !== 'no';
+  // Dec 27 anchor 15 (a03, a04): the month an expense is for: "This covers" (x.covers, "2027-01"), else the month paid.
+  // Month views (Money, Tax year's months, the Weekly summary) use it; year totals stay cash basis (the day paid).
+  const covK = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7));
+  // "January rent, paid Dec 26: counts in January's month view; on your tax return it counts when paid (2026)."
+  const covSay = x => {
+    const mo = new Date(covK(x) + '-15T12:00:00').toLocaleString('en-US', { month: 'long' });
+    return (
+      mo +
+      ' ' +
+      (x.cat === 'Rent or mortgage' ? 'rent' : String(x.cat || 'bill').toLowerCase()) +
+      ', paid ' +
+      A.fmtDate(x.date).replace(/, \d{4}$/, '') +
+      ': counts in ' +
+      mo +
+      "'s month view; on your tax return it counts when paid (" +
+      x.date.slice(0, 4) +
+      ').'
+    );
+  };
+  // the bills paid in one month for another that touch year y (paid in it, or for one of its months)
+  const covMoved = (y, site) =>
+    (S().exp || []).filter(
+      x =>
+        x.date &&
+        counted(x) &&
+        (site === 'all' || x.site === site) &&
+        covK(x) !== x.date.slice(0, 7) &&
+        (x.date.startsWith(y + '-') || covK(x).startsWith(y + '-')),
+    );
   const WO = {
     promo: 'promo',
     sponsor: 'promo',
@@ -803,7 +832,7 @@
   // The typed costs that count for month k on Money (payKnown: pay already counted from the time clock or Schedule).
   function gridCosts(Y, k, site, payKnown) {
     const spent = (S().exp || []).filter(
-      x => x.date && x.date.startsWith(k) && counted(x) && (site === 'all' || x.site === site),
+      x => x.date && covK(x) === k && counted(x) && (site === 'all' || x.site === site),
     );
     const c = monthCosts(Y, k, site, spent, payKnown);
     return Math.round(COSTS.reduce((a, [key]) => a + c[key].counts, 0) * 100) / 100;
@@ -953,6 +982,41 @@
     const st = Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null });
     return Math.round(R.taxRate(R.forState ? R.forState(st) : st).all * 100) / 100;
   }
+  // Dec 27 anchor 15 (a01, a02): one sentence on what is in the rate. Ohio's income tax is not in the worked-out rate
+  // until its rate is typed (lib/ripple.js), so the line said "together" on one screen and "not counted" on another.
+  function rateSay(rate) {
+    const pc = Math.round(rate * 100) + '%',
+      R = window.Ripple,
+      ts = A.taxState ? A.taxState() : {};
+    if (Math.abs(rate - defaultRate()) > 1e-4 || !R || !R.taxRate) return 'Your rate: ' + pc + ' (you typed it).';
+    const st = R.forState(Object.assign({}, R.DEFAULTS, S().ripple || {}, { combined: null })),
+      t = R.taxRate(st),
+      who = ts.wi || ts.picked ? ts.label : 'your state',
+      parts = ['federal'].concat(t.se > 0 ? ['self-employment'] : [], t.wi > 0 ? [who] : []);
+    return (
+      'We guessed ' +
+      pc +
+      ' (' +
+      parts.join(' + ') +
+      (t.wi > 0
+        ? ''
+        : ts.noIncome
+          ? '; ' + who + ' has no state income tax'
+          : '; ' + who + ' income tax not counted until you type its rate') +
+      ').'
+    );
+  }
+  // "Change it ›": Tax year, with the rate box open
+  function toRate(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const f = document.querySelector('main details.taxratefold');
+    if (f) {
+      f.open = true;
+      return f.scrollIntoView({ block: 'start' });
+    }
+    A.booksRate = true;
+    location.hash = '#/books';
+  }
   async function compute(y, site) {
     site = site || siteSel();
     const inSite = x => site === 'all' || x.site === site;
@@ -1002,7 +1066,11 @@
         stockTyped = typedFor(Y, k, site, null, 'stockTypedBy'),
         daySites = new Set(daysCount.map(x => x.site));
       const draws = spent.filter(x => x.cat === 'Owner draw or personal').reduce((a, x) => a + +x.amt, 0);
-      const other = spent.reduce((a, x) => a + +x.amt, 0) - invBuy - draws;
+      // anchor 15 (a03, a04): a bill marked "This covers" counts in that month here (rent paid Dec 26 for January)
+      const covered = (S().exp || []).filter(x => x.date && covK(x) === k && counted(x) && inSite(x)),
+        other = covered
+          .filter(x => rule(x.cat).how !== 'cogs' && x.cat !== 'Owner draw or personal')
+          .reduce((a, x) => a + +x.amt, 0);
       // Wave 12 (a05): staff pay from the time clock, the same figure as Money (A.daySales.monthPay), so a month
       // with clock-ins and no pay in Expenses still counts its pay (and employer taxes)
       const last = A.addDays(k.slice(0, 7) + '-28', 4).slice(0, 8) + '01',
@@ -1012,7 +1080,7 @@
           k + '-01' <= tday && A.daySales && A.daySales.monthPay ? A.daySales.monthPay(k + '-01', end, site).cost : 0;
       // wave 9 (zv328 #2): rent, payroll and other bills typed for the month (years before the app). Each counts only
       // when nothing of its kind is logged that month (payroll: and no pay from the time clock), so nothing counts twice.
-      const costs = monthCosts(Y, k, site, spent, pay > 0);
+      const costs = monthCosts(Y, k, site, covered, pay > 0);
       const loanPaid = LN.pays
         .filter(p => p.paid_on.startsWith(k) && (LN.loans.find(l => l.id === p.loan_id) || {}).kind !== 'owner')
         .reduce((a, p) => a + +p.amount, 0);
@@ -1505,20 +1573,18 @@
         // Dec 27 (a02): the rate and the due days fold under the numbers, so Sales by month comes right after
         h(
           'details',
-          { class: 'small taxratefold' },
+          { class: 'small taxratefold', open: A.booksRate ? '' : null },
           h('summary', null, 'Tax rate and due days ›'),
           h(
             'p',
             { class: 'small muted' },
-            'Tax figures use ' +
-              Math.round(c.rate * 100) +
-              '% for ' +
-              (A.payroll && A.payroll.mode() === 'salary'
-                ? A.taxState().fedTax +
-                  ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax)'
-                : 'self-employment and ' + A.taxState().fedTax + ' income tax together') +
-              (A.taxState().noIncome ? ' (' + A.taxState().label + ' has no state income tax)' : '') +
-              '. Ask your accountant for your own rate and change it here:',
+            (A.payroll && A.payroll.mode() === 'salary'
+              ? 'Tax figures use ' +
+                Math.round(c.rate * 100) +
+                '% for ' +
+                A.taxState().fedTax +
+                ' income tax on the profit after your salary (you are paid through payroll, so no self-employment tax).'
+              : rateSay(c.rate)) + ' Ask your accountant for your own rate and change it here:',
           ),
           h(
             'form',
@@ -2017,6 +2083,9 @@
         h('a', { href: '#/loans' }, 'Loans and capital'),
         '. Tap a number to go there.',
       ),
+      ...covMoved(c.y, c.site)
+        .slice(0, 3)
+        .map(x => h('p', { class: 'small covnote' }, covSay(x))),
       ask || !c.shopOn
         ? null
         : h('div', { class: 'row' }, h('label', { class: 'f' }, 'Import Shopify "Sales over time" (.csv)', fi)),
@@ -2045,6 +2114,10 @@
     );
     cd.id = 'salesbymonth';
     box.append(cd);
+    if (A.booksRate) {
+      A.booksRate = false;
+      setTimeout(() => toRate(), 300);
+    }
     if (A.booksJump) {
       const b = A.booksJump === 'months' ? null : A.booksJump;
       A.booksJump = null;
@@ -4804,6 +4877,7 @@
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
       rateNote(d),
+      splitNext(d),
       estTable(d),
       d.askOpen && d.askOpen.length ? openAsk(d) : null,
       d.notRec && d.notRec.length
@@ -4831,6 +4905,30 @@
       estAgain && estAgain.open && estAgain.y === d.y && !d.pastYear
         ? h('span', { class: 'small', style: 'display:block' }, iPaidIt([], 'Record a payment'))
         : null,
+    );
+  }
+  // Dec 27 anchor 15 (a05): who gets the next payment: "Jan 15: IRS about $1,690 · Wisconsin about $418", in the same
+  // shares as the rate. A state whose rate is not typed is not in the estimate, so all of it is the IRS's.
+  function splitNext(d) {
+    const ts = A.taxState ? A.taxState() : {};
+    if (d.unsure || d.pastYear || !(d.amount > 0) || ts.noIncome || !window.Ripple) return null;
+    const sp = incSplit(d.amount),
+      who = ts.wi || ts.picked ? ts.label : 'your state',
+      when = A.fmtDate(d.date).replace(/, \d{4}$/, '') + ': ';
+    return h(
+      'span',
+      { class: 'small estsplit', style: 'display:block' },
+      sp
+        ? when +
+            'IRS about ' +
+            usd(sp.fed) +
+            ' · ' +
+            sp.name +
+            ' about ' +
+            usd(sp.st) +
+            ' (the same shares as your rate).'
+        : when + 'all of it is for the IRS; ' + who + ' income tax is not in this estimate until you type its rate. ',
+      sp ? '' : h('a', { href: '#/books', onclick: toRate }, 'Type it ›'),
     );
   }
   // Anchor 10 (a02): picking Wisconsin moved the worked-out rate from 23% to 28% (state income tax joins federal and
@@ -5117,6 +5215,11 @@
     saveOpened,
     gridStock,
     gridCosts,
+    covK,
+    covSay,
+    incSplit,
+    rateSay,
+    toRate,
     missedPast,
     filedYes,
     settleBtn,

@@ -1,6 +1,6 @@
 // Run: node tests/money5-w24-test.js [screenshot folder]
 // fixw24 money5 (anchor 13). In the demo store, Sunday Dec 27, 2026.
-//   1. Money headline: "after bills and tax set-aside" (bills owed + the set-aside), owner only.
+//   1. Money headline: "after bills and this month's income tax" (anchor 15; was the whole set-aside), owner only.
 //   2. "Food and ingredients" is cost of goods on Money; an unpaid supplier bill says so instead of "add what you paid".
 //   3. A new store starts with no kind picked and Save asks for one; a saved kind stays picked.
 //   4. Weekly: "Closed <day>?" next to each day labor % waits for; "Set regular closed days" opens that row.
@@ -97,37 +97,29 @@ const ok = (c, m) => {
   await page.waitForFunction(() => /Set aside for tax/.test((document.querySelector('main .setaside') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(800);
   const m1 = await page.evaluate(async () => {
-    const lab = document.querySelector('main .head .headline .biglabel'),
+    const hd = document.querySelector('main .head .headline'),
+      lab = hd && hd.querySelector('.biglabel'),
       o = await SSApp.daySales.taxOwed(),
       m = await SSApp.daySales.thisMonth(false),
       owe = SSApp.billsOwed(31).reduce((a, x) => a + x.amt, 0);
-    return { label: lab ? lab.textContent : '', left: m.left, owe, tax: o.left, asks: o.asks, known: o.known && !o.st.unknown && !o.d.noSales };
+    return { label: lab ? lab.textContent : '', send: ((hd && hd.querySelector('.headsend')) || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks };
   });
   ok(m1.owe >= 300, 'bills owed include the supplier bill (' + m1.owe + ')');
-  // anchor 14 (a05, a06, a07): with before-the-app questions open, no figure: "answer N questions to see what to set aside"
-  if (m1.known && m1.tax > 0 && m1.asks > 0) {
-    const say = ' · answer ' + (m1.asks === 1 ? '1 question' : m1.asks + ' questions') + ' to see what to set aside';
-    ok(m1.label.includes(say) && !/tax set-aside/.test(m1.label), 'owner, questions open: "' + m1.label + '"');
-    await go('#/money', 'owner', 2500);
-    const l2 = await page.evaluate(() => (document.querySelector('main .head .headline .biglabel') || {}).textContent || '');
-    ok(l2.split('to see what to set aside').length === 2, 'after a redraw: once (' + l2 + ')');
-  } else if (m1.known && m1.tax > 0) {
-    const v = Math.round(m1.left - m1.owe - m1.tax),
-      want = (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US');
-    ok(m1.label.includes(' · after bills and tax set-aside: ' + want), 'owner: "' + m1.label + '" (want ' + want + ')');
-    ok(/after bills due: /.test(m1.label), 'the "after bills due" figure stays');
-    // a redraw of the headline keeps it
-    await go('#/money', 'owner', 2500);
-    const l2 = await page.evaluate(() => (document.querySelector('main .head .headline .biglabel') || {}).textContent || '');
-    ok((l2.match(/tax set-aside/g) || []).length === 1, 'after a redraw: once (' + l2 + ')');
-  } else {
-    ok(!/tax set-aside/.test(m1.label), 'set-aside not known yet: no figure (' + JSON.stringify(m1) + ')');
-  }
+  // anchor 15 (a03, a04, a05): only this month's income tax comes off (Left x rate); what is still to send is its own line
+  const inc = m1.rate > 0 && m1.left > 0 ? Math.round(m1.left * m1.rate * 100) / 100 : 0,
+    v = Math.round(m1.left - m1.owe - inc),
+    want = (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US');
+  ok(m1.label.includes(" · after bills and this month's income tax: " + want) && !/tax set-aside/.test(m1.label), 'owner: "' + m1.label + '" (want ' + want + ')');
+  ok(/after bills due: /.test(m1.label), 'the "after bills due" figure stays');
+  ok(m1.asks > 0 ? /^Still to send: answer \d questions? to see/.test(m1.send) : m1.tax > 0 ? /^Still to send: \$/.test(m1.send) : !m1.send, 'still to send on its own line: "' + m1.send + '"');
+  await go('#/money', 'owner', 2500);
+  const l2 = await page.evaluate(() => (document.querySelector('main .head .headline .biglabel') || {}).textContent || '');
+  ok((l2.match(/this month's income tax/g) || []).length === 1, 'after a redraw: once (' + l2 + ')');
   await shot('w24-money-head', 'main .head');
   // a manager sees no set-aside, so no figure built on it
   await go('#/money', 'manager', 2500);
   const m2 = await page.evaluate(() => (document.querySelector('main .head .headline') || {}).textContent || '');
-  ok(!/tax set-aside/.test(m2), 'manager: no set-aside figure in the headline');
+  ok(!/income tax|Still to send/.test(m2), 'manager: no tax figure in the headline');
 
   // ---------- 2. Food and ingredients; unpaid supplier bill ----------
   const f = await page.evaluate(async () => {

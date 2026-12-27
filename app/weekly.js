@@ -85,8 +85,8 @@
     return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && !SKIP_EXP.includes(x.cat) && !spread(x)).reduce((a, x) => a + (+x.amt || 0), 0);
   }
   // Anchor 9 (a03, a04): an expense can say the month it covers (x.covers, "2027-01"; else its own month). Rent, and a
-  // bill marked for another month, spread over the days of the month covered, never before the opening day. Money
-  // and Tax year still count it the day it was paid (cash basis); notes() says so in one line.
+  // bill marked for another month, spread over the days of the month covered, never before the opening day.
+  // Anchor 15: Money and Tax year's months count it in that month too; the tax return counts it when paid.
   const covers = x => /^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7);
   const spread = x => x.cat === RENT || covers(x) !== String(x.date || '').slice(0, 7);
   const openDay = y => { try { return A.books && A.books.openedFor ? A.books.openedFor(y) || '' : (S().tax || {}).opened || ''; } catch(e){ return ''; } };
@@ -288,7 +288,7 @@
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
     if (a.rent.amt) out.push(['Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month. Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
     // Anchor 9 (a03, a04): "January rent, paid Dec 27: counts in January's weeks" (Money counts it on Dec 27)
-    a.rent.moved.slice(0, 2).forEach(x => out.push(moName(covers(x))+' '+(x.cat === RENT ? 'rent' : x.cat.toLowerCase())+', paid '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+': counts in '+moName(covers(x))+'\'s weeks. Money counts it the day it was paid.'));
+    a.rent.moved.slice(0, 2).forEach(x => out.push(moName(covers(x))+' '+(x.cat === RENT ? 'rent' : x.cat.toLowerCase())+', paid '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+': counts in '+moName(covers(x))+'\'s weeks. Money counts it in '+moName(covers(x))+' too; your tax return counts it when paid.'));
     out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it covers. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }
@@ -348,9 +348,10 @@
     if (!D || !D.thisMonth || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
     const m = await D.thisMonth(false).catch(() => null);
     if (!m || !m.src || m.gap) return '';
-    const o = A.books && A.books.isOwner && A.books.isOwner() && D.taxOwed ? await D.taxOwed().catch(() => null) : null,
-      tax = o && o.known && !o.st.unknown && o.left > 0 ? o.left : 0, v = m.left - tax;
-    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after taxes owed' : '')+' ›'));
+    // anchor 15 (a03, a04, a05): this month's income tax only, as Money's headline (not every open period's tax)
+    const B = A.books, Y = B && B.isOwner && B.isOwner() ? await B.DB.year(+m.from.slice(0, 4)).catch(() => null) : null,
+      r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, tax = D.monthInc ? D.monthInc(m.left, r) : 0, v = m.left - tax;
+    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after this month\'s income tax' : '')+' ›'));
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));

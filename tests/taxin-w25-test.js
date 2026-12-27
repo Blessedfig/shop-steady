@@ -10,7 +10,7 @@
 //   4. Money's set-aside counts last year's income tax still owed (the same missedPast figure as Tax year and lender)
 //   5. Quarters whose months have no sales typed are not sized or asked: "type Jan to Nov 2026 first"
 //   6. "Some" opens one line per sales tax period (paid tick + amount) and stays open across a redraw
-//   7. Before the questions are answered the headline says "answer 2 questions to see what to set aside"
+//   7. Before the questions are answered the headline's "Still to send" line says "answer 2 questions to see"
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -68,7 +68,9 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await go('#/money', 6000);
   const lab = (await page.locator('main .head .headline .biglabel').innerText().catch(() => '')).trim();
   const o7 = await owed();
-  ok(o7.asks === 2 && lab.includes(' · answer 2 questions to see what to set aside') && !/−/.test(lab) && !/tax set-aside/.test(lab), '7. headline: "' + lab + '"');
+  // anchor 15: the headline takes off this month's income tax only; the questions are on the "Still to send" line
+  const send = (await page.locator('main .head .headline .headsend').innerText().catch(() => '')).trim();
+  ok(o7.asks === 2 && /Still to send: answer 2 questions to see/.test(send) && !/tax set-aside/.test(lab), '7. headline: "' + lab + '" / "' + send + '"');
 
   // ---------- 1. typed amounts are kept ----------
   await openCatch(); await page.waitForTimeout(300);

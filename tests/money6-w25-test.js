@@ -140,7 +140,7 @@ const ok = (c, m) => {
     await shot('w25-setaside', 'main .setaside');
 
     // ---------- 2. sales tax schedule ----------
-    ok(/Pick how often Ohio has you file sales tax \(your permit letter says\) to see the due day: Monthly Quarterly Yearly/.test(sa), '2. asks how often, no assumption');
+    ok(/Pick how often Ohio has you file sales tax \(your permit letter says\) to see the due day: Monthly Quarterly Twice a year Yearly/.test(sa), '2. asks how often, no assumption');
     const li = flat(await page.locator('main .setaside ul.small li').first().innerText());
     ok(/^Sales tax you collected .*: \$166\.29\.$/.test(li) && !/due|every quarter/.test(li), '2. no due day until picked: "' + li + '"');
     const need = await page.evaluate(() => SSAreas.needs.flatMap(f => { try { return f() || []; } catch (e) { return []; } }).map(x => x.t).filter(t => /Sales tax: send/.test(t)));
@@ -191,7 +191,7 @@ const ok = (c, m) => {
     ok(/^Set aside about \$[\d,.]+ for this week: \$78\.75 sales tax collected \(not yours\)/.test(tax), '1. the week\'s sales tax is in the set-aside: "' + tax + '"');
     const ml = page.locator('main .monthlink a');
     const mt = flat(await ml.innerText().catch(() => ''));
-    ok(/^Month so far \(full rent\): (−)?\$[\d,]+ (left|short)( after taxes owed)? ›$/.test(mt) && (await ml.getAttribute('href')) === '#/money', '1. Weekly links Money: "' + mt + '"');
+    ok(/^Month so far \(full rent\): (−)?\$[\d,]+ (left|short)( after this month's income tax)? ›$/.test(mt) && (await ml.getAttribute('href')) === '#/money', '1. Weekly links Money: "' + mt + '"');
     await shot('w25-week', 'main .card');
     await go('#/money', 'owner', 4000);
     const hd = flat(await page.locator('main .head .headline').innerText());

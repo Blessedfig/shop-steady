@@ -65,7 +65,7 @@
       llc:entity === 'llc', owner:entity !== 'corp' && entity !== 'ccorp', scorp:entity === 'corp', multi:entity === 'llc' && a.owners === 'more', llcQ:month ? Math.ceil(month / 3) : 0,
       salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given};
     // the state's own day only where read on its site (facts.js); else none until the owner picks it
-    c.salesDay = a.salesDay || (A.salesDueDay ? A.salesDueDay() : '');
+    c.salesDay = a.salesDay || (A.salesDueDay && !(a.salesTax === 'half' && !(A.salesDueHalf && A.salesDueHalf())) ? A.salesDueDay() : ''); // anchor 15: twice a year only where checked
     c.building = yes('building', c.rentals ? 'yes' : 'no') || c.rentals;
     return c;
   }
