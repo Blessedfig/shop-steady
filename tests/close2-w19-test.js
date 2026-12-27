@@ -112,9 +112,9 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await page.clock.setSystemTime(new Date('2026-12-28T16:30:00'));
   await resetTill();
   await go('manager', '#/till', 1000);
-  await page.locator('main .closingin').check();
-  await clearToasts(); await countIn();
-  ok(/Drawer started with \$150\.00\. Count it out below\./.test(await toasts()) && !/It matches/.test(await toasts()), 'closing count-in: "Drawer started with $150.00" (' + await toasts() + ')');
+  // Dec 27 anchor 11 (a10): one button, straight to the full count from the float
+  await clearToasts(); await page.locator('main button.closeallbtn').click(); await page.waitForTimeout(600);
+  ok(await page.evaluate(() => { const S = SSApp.state(), x = S.till.sites[S.site].sessions.slice(-1)[0]; return !!x && x.closingIn === true && x.noCountIn === true && x.inTotal === 150 && !x.closeAt; }) && !/It matches/.test(await toasts()), 'closing, nobody counted in: one tap starts a closing count from the $150.00 float');
   ok(await page.locator('main details.tillout-fold').count() === 0 && /Cash sales for the whole day \(\$\)/.test(await main()), 'count-out open at once, "Cash sales for the whole day ($)"');
   const outF = () => page.locator('main form').filter({ has: page.locator('button', { hasText: 'Finish my drawer' }) });
   await page.locator('main input[name=sales]').fill('412.50');
@@ -143,7 +143,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await resetTill();
 
   // ---------- 5. closing list: the lead jobs stay open ----------
-  await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { smoke: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { smoke: { d: '2026-10-01', by: 'Sample' }, filter: { d: '2026-10-01', by: 'Sample' }, chemshelf: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: { chemshelf: 30 }, off: {}, left: {} }; SSApp.save(true); }); // Dec 27 anchor 11: lead jobs that aren't safety checks
   await go('staff', '#/checklists', 1000);
   await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
   const box = page.locator('main details.up-notyours');

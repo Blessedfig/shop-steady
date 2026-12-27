@@ -137,8 +137,8 @@
       card.append(h('h2',null,'And you are?'), n,
         h('h2',null,'Pick a PIN for the store tablet'), pin,
         h('p',{class:'small muted'},'4 to 6 digits. You use it to clock in and to open owner tools on the shared tablet. Nobody can read it, not even you, so pick one you\'ll remember.'),
-        h('div',{class:'row'}, nextBtn = h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
-          const r = await A.teamAdd({n:n.value, tier:'owner', pin:pin.value, email:A.myEmail || ''}); e.target.disabled = false;
+        h('div',{class:'row'}, nextBtn = h('button',{class:'btn',type:'button',onclick:async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving…'; // Dec 27 (a03): the tap shows at once
+          const r = await A.teamAdd({n:n.value, tier:'owner', pin:pin.value, email:A.myEmail || ''}); b.disabled = false; b.textContent = 'Next';
           if (r !== 'ok') return toast(r);
           // The name typed here is the owner's name everywhere (playtest Dec 9: the login kept showing an old name).
           if (A.sb && !A.demo && A.myEmail && A.myRole === 'owner'){ A.myName = n.value.trim(); A.sb.rpc('set_member', {p_email:A.myEmail, p_role:'owner', p_name:n.value.trim()}).then(() => {}, () => {}); }

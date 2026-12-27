@@ -91,6 +91,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/till');
   let t = await txt();
   ok(/Cash training first/.test(t), 'untrained staff on Cash drawer: the training card');
+  await page.locator('main details.tillcant > summary').click(); await page.waitForTimeout(150); // Dec 27 anchor 11: folded under "Can't do it now? ›"
   const op = page.locator('main details.tillopen');
   ok(await op.count() === 1 && /Opening up right now, with no time for the training\?/.test(await op.locator('summary').innerText()), 'it offers "Opening up right now…" next to "Closing up right now…" (' + await page.locator('main details.tillclose').count() + ')');
   await op.evaluate(d => { d.open = true; });

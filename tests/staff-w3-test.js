@@ -85,7 +85,7 @@ const ok = (c, m) => {
   let fw = page.locator('main .firstweek');
   ok((await fw.count()) === 1, 'a new clerk sees "Your first week" on Home');
   const fwt = (await fw.innerText().catch(() => '')).replace(/\s+/g, ' ');
-  ok(/1?\s*Cash handling course/.test(fwt) && /Front desk basics/.test(fwt) && /Who to ask: .*\((owner|manager)\)/.test(fwt), 'it lists Cash handling, Front desk basics and who to ask: ' + fwt);
+  ok(/1?\s*(Cash handling course|Take the cash training before your first shift)/.test(fwt) && /Front desk basics/.test(fwt) && /Who to ask: .*\((owner|manager)\)/.test(fwt), 'it lists Cash handling, Front desk basics and who to ask: ' + fwt);
   const firstCard = await page.evaluate(() => {
     const el = document.querySelector('main .view .firstweek');
     const cards = [...document.querySelectorAll('main .view section.card, main .view .card')];

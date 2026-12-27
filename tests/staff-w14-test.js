@@ -116,7 +116,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 4. closing lead jobs keep their place ----------
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.shifts.checks = {};
     S.shifts.lists[S.site] = { open: ['Clock in'], close: ['Count the drawer out', 'Lights off, doors locked', 'Clock out'] };
-    S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { extmonth: { d: '2026-11-01', by: 'Sample' }, emlights90: { d: '2025-12-26', by: 'Sample' }, flapper: { d: '2020-01-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
+    S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { extmonth: { d: '2026-11-01', by: 'Sample' }, emlights90: { d: '2025-12-26', by: 'Sample' }, flapper: { d: '2020-01-01', by: 'Sample' }, filter: { d: '2026-10-01', by: 'Sample' }, chemshelf: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: { chemshelf: 30 }, off: {}, left: {} }; SSApp.save(true); }); // Dec 27 anchor 11: two lead jobs that aren't safety checks
   await go('staff', '#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   const box = page.locator('main .up-notyours');
   await box.locator('summary').click(); await page.waitForTimeout(150);

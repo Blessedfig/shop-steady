@@ -856,8 +856,11 @@
   A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
     const seen = seenIds(), fresh = mine.filter(a => a.done && !a.fyi && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done && !a.fyi).length;
     // Anchor 7 (a11): "2 questions waiting" read as waiting for me. They are mine, sent and waiting; time fixes say so.
-    const fx = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')).length, qs = wait - fx;
-    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:[qs ? plural(qs, 'question', 'questions') : '', fx ? plural(fx, 'time fix', 'time fixes') : ''].filter(Boolean).join(' and ')+' sent, waiting for the owner'} : null; };
+    // Dec 27 anchor 11 (a10): a note about someone else's open clock-in ("Told by …") is not your own time fix
+    const fxs = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')), abt = fxs.map(a => (/^(?:TODAY: )?TIME FIX: (.+?)(?:'s clock-in from| is still clocked in at closing) .*Told by /.exec(a.q) || [])[1]).filter(Boolean);
+    const fx = fxs.length - abt.length, qs = wait - fxs.length;
+    const notes = abt.length ? (abt.length === 1 ? '1 note about '+abt[0]+'\'s clock-in' : abt.length+' notes about other people\'s clock-ins') : '';
+    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:[qs ? plural(qs, 'question', 'questions') : '', fx ? plural(fx, 'time fix', 'time fixes') : '', notes].filter(Boolean).join(' and ')+' sent, waiting for the owner'} : null; };
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
   A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => HERE.includes(o.status)).length, 0);

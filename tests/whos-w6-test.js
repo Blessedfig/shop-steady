@@ -136,6 +136,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/money'); ok(!/A manager opens this one/.test(await main()), 'manager tapped in: Money opens');
   await page.locator('main .whoswitch').tap(); await page.waitForTimeout(500);
   await go('#/money'); ok(/A manager opens this one/.test(await main()), 'after Switch, Money is locked again');
+  await page.evaluate(() => localStorage.removeItem('ss-lockback')); // Dec 27 anchor 11: Switch keeps the screen for the same PIN; start on the Hi card here
   await go('#/kiosk'); await tile('Jordan').tap(); await pad('3333');
   const sel = page.locator('main select[aria-label="Lock after"]');
   ok(await sel.count() === 1 && await sel.inputValue() === '5', 'the manager sees the lock time, 5 minutes by default');

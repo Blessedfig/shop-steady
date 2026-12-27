@@ -216,10 +216,10 @@ const ok = (c, m) => {
   await go('#/checklists', 'staff');
   if (await closeBtn.count()) await closeBtn.click();
   await page.waitForTimeout(400);
-  const box = page.locator('main details.up-notyours');
+  // Dec 27 anchor 11 (a10): a safety check due tonight has its own row in the safety box (not a second list)
+  const box = page.locator('main .up-safety');
   if (await box.count()) {
-    if (!(await box.evaluate(x => x.open))) await box.locator('summary').first().click();
-    const row = box.locator('li', { hasText: 'smoke and CO alarms' }).first();
+    const row = box.locator('p', { hasText: 'smoke and CO alarms' }).first();
     ok((await row.count()) === 1, 'closing alone: the alarm test is on the closing list');
     const how = row.locator('.up-how');
     if (await how.count()) {

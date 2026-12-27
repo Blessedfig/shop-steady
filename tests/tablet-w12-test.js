@@ -65,11 +65,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff';
     (S.shifts.punches[S.site] || []).forEach(p => { if (!p.out) p.out = new Date().toISOString(); });
     S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { smoke: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
+  // Dec 27 anchor 11 (a10): the alarm test has its own row in the safety box; neither button looks already picked
   const cls = await page.evaluate(() => { const el = SSApp.upkeepDueLine('close'); if (!el) return null;
-    const li = [...el.querySelectorAll('.up-others li')].find(x => /smoke and CO alarms/.test(x.textContent)); if (!li) return null;
-    const bt = t => [...li.querySelectorAll('button')].find(x => x.textContent === t);
+    const p = [...el.querySelectorAll('.up-safety p')].find(x => /smoke and CO alarms/.test(x.textContent)); if (!p) return null;
+    const bt = t => [...p.querySelectorAll('button')].find(x => x.textContent === t);
     return { left: bt('Left for the owner') && bt('Left for the owner').className, done: bt('Done') && bt('Done').className }; });
-  ok(cls && /\bbtn sm\b/.test(cls.left) && !/quiet/.test(cls.left) && /quiet/.test(cls.done || 'quiet'), 'closing alone, the alarm test: "Left for the owner" is the main button, Done is quiet: ' + JSON.stringify(cls));
+  ok(cls && /quiet/.test(cls.left || '') && /quiet/.test(cls.done || ''), 'closing alone, the alarm test: its own Done and Left for the owner, both quiet: ' + JSON.stringify(cls));
 
   // ---------- 2. Done after Clock out locks ----------
   const pad = async pin => { for (const k of pin) await page.locator('main .pinkeys button[aria-label="' + k + '"]').tap(); await page.locator('main .pinkeys button[aria-label="Enter"]').tap(); await page.waitForTimeout(600); };
