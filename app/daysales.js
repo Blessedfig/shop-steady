@@ -2196,6 +2196,35 @@
     set(on);
     A.undoToast(A.fmtDate(d) + (on ? ' is marked closed.' : ' is marked open.'), () => set(!on));
   }
+  // fixw22 (a01, a04): the owner names the part not taxed once ("Class fees", "Labor"), kept in store setup
+  const untaxedName = () => ((S().setup || {})[S().site] || {}).untaxed || '';
+  A.untaxedName = untaxedName;
+  function untaxedBox(inp, l, hp) {
+    const nm = untaxedName(),
+      box = inp('untaxed', nm ? nm + ', not taxed ($)' : l, nm ? 'Optional. No sales tax on this part.' : hp);
+    if (!isOwner()) return box;
+    const b = h(
+      'button',
+      {
+        class: 'linkbtn small',
+        type: 'button',
+        onclick: () => {
+          const v = prompt('What do you call the part with no sales tax? (like Class fees or Labor)', untaxedName());
+          if (v == null) return;
+          const s = S();
+          s.setup = s.setup || {};
+          const o = (s.setup[s.site] = s.setup[s.site] || {});
+          if (v.trim()) o.untaxed = v.trim().slice(0, 30);
+          else delete o.untaxed;
+          A.save();
+          box.firstChild.textContent = o.untaxed ? o.untaxed + ', not taxed ($)' : l;
+          b.textContent = o.untaxed ? 'Rename' : 'Name it';
+        },
+      },
+      nm ? 'Rename' : 'Name it',
+    );
+    return [box, b];
+  }
   function form(d) {
     const e = daysOf(S().site)[d],
       rung = rungOf(S().site)[d],
@@ -2416,7 +2445,7 @@
         : null,
       FIELDS.map(([k, l, hp, g]) => [
         g ? h('h3', { class: 'fgroup' }, g) : null,
-        k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp),
+        k === 'tax' ? [inp(k, l, hp), taxBox] : k === 'untaxed' ? untaxedBox(inp, l, hp) : inp(k, l, hp),
       ]),
       ccSay,
       // Dec 27 (a04): what is saved for this day, in sight while you type over it

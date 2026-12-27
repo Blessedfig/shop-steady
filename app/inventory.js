@@ -27,6 +27,22 @@
   // Consignment: what the store owes the consignor for a sale (split = consignor share).
   const owed = (it, salePrice) => +(salePrice * (it.split || 0)).toFixed(2);
 
+  // fixw22 (a03): a store with no Shopify adds its products here, in the shape Ring up a sale reads (sku, price, tax).
+  function addForm(){
+    const f = h('form',{class:'grid', style:'margin-top:.5rem'});
+    const box = (n, lab, at) => h('label',{class:'f'}, lab, h('input', Object.assign({name:n}, at)));
+    const num = {type:'number', step:'0.01', min:'0', inputmode:'decimal', style:'max-width:9em'};
+    f.append(h('h3',null,'Add a product'), box('t', 'Name', {type:'text', maxlength:'120', required:true}),
+      box('cost', 'What it costs you ($)', num), box('price', 'Price ($)', Object.assign({required:true}, num)),
+      h('label',{class:'f'}, 'Taxed?', h('select',{name:'tax'}, h('option',{value:'y'},'Yes, charge sales tax'), h('option',{value:'n'},'No sales tax on it'))),
+      h('button',{class:'btn', type:'submit'}, 'Add'));
+    f.addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(f), t = String(fd.get('t') || '').trim(), price = +fd.get('price'), cost = fd.get('cost');
+      if (!t) return toast('Type the name.'); if (!(price >= 0)) return toast('Type the price.');
+      const it = {sku:'P' + Date.now().toString(36).toUpperCase(), t:t.slice(0, 120), cat:'', have:0, min:0, sold30:0, cost:cost === '' ? null : Math.max(0, +cost || 0), price:Math.round(price * 100) / 100, vendor:'', lead:0, src:'stock'};
+      if (fd.get('tax') === 'n') it.tax = false;
+      items().push(it); A.save(); toast(t + ' added'); A.route(); });
+    return f;
+  }
   function inventory(v){
     v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor.'+(A.demo ? ' Demo: made-up stock.' : '')));
     const days = S().cover || 14;
@@ -39,7 +55,8 @@
       v.append(h('div',{class:'card'}, h('h2',null,'No stock in the app yet'),
         h('p',null, shop ? 'Your titles, counts and costs come in from Shopify once it is connected, and stay in step every 15 minutes. No Shopify? Count a shelf and add what you find.'
           : 'Add the products you sell, with what each costs you.' + (cnt ? ' Or count a shelf and add what you find.' : '')),
-        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : null, cnt ? h('a',{class:shop ? 'btn ghost' : 'btn',href:'#/count'},'Count a shelf') : null)));
+        shop ? null : addForm(),
+        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : null, cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
       return;
     }
     const low = list.filter(it => it.have <= it.min && it.src !== 'used');
@@ -51,7 +68,7 @@
 
     const tb = h('tbody');
     list.forEach(it => tb.append(h('tr',null,
-      h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, it.a || '', it.isbn ? ' · ISBN '+it.isbn : (it.sku ? ' · '+it.sku : ''), it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
+      h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, it.a || '', it.isbn ? ' · ISBN '+it.isbn : (it.sku ? ' · '+it.sku : ''), it.tax === false ? ' · no sales tax' : '', it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
       h('td',null, h('span',{class:'chip '+(it.src==='consign'?'amber':it.src==='used'?'grey':'')}, {stock:'New',used:'Used',consign:'Consignment',supply:'Supply'}[it.src]||it.src)),
       h('td',null, String(it.have), it.have <= it.min && it.src !== 'used' ? h('span',{class:'chip amber'},'low') : null),
       h('td',null, String(reorder(it, days))),
@@ -73,6 +90,7 @@
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('order-'+ven.replace(/\W+/g,'-').toLowerCase()+'-'+isoDay(new Date())+'.csv','text/csv',toCsv([['ISBN or SKU','Title','Quantity','Unit cost'], ...rows]))},'Download order (.csv)'))));
     }
     v.append(card);
+    if (!A.demo && A.usesShopify && !A.usesShopify()) v.append(h('details',{class:'card'}, h('summary',null,'Add a product'), addForm()));
     if (A.demo || list.some(i => i.src === 'consign')) v.append(h('p',{class:'small muted'},'Consignment example: selling "'+((list.find(i=>i.src==='consign')||{}).t || 'a consigned book')+'" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
   }
 
