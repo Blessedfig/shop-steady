@@ -138,6 +138,16 @@ const as = (role, who = role + '@test.local') => { G.role = role; G.who = who; }
   G.pushed.length = 0;
   await push({ action: 'send', kind: 'reports', title: 'Something broke', body: 'The till (front)' });
   ok(G.pushed[0][1].title === 'Something broke' && G.pushed[0][1].body === 'The till (front)', 'front desk: the app\'s own alerts are unchanged');
+  // An owner-only safety alert sent from a tablet signed in as the owner still reaches the owner's own phone;
+  // an ordinary alert still skips whoever caused it.
+  const own = (id, email) => ({ id, email, endpoint: good[id % 4], p256dh: 'p', auth: 'a', kinds: ['team'] });
+  G.db = { push_keys: [{ id: 1, public_key: 'p', private_key: 'q' }], desk_members: [{ email: 'owner@test.local', role: 'owner' }, { email: 'mgr@test.local', role: 'manager' }], push_subs: [own(0, 'owner@test.local'), own(1, 'mgr@test.local')] };
+  as('owner'); G.pushed.length = 0;
+  r = await push({ action: 'send', kind: 'team', title: 'A PIN was set', body: 'On the store tablet', to: 'owner' });
+  ok(r.j.sent === 1 && G.pushed.length === 1 && G.pushed[0][0] === good[0], "to:'owner' from the owner's own login reaches the owner's phone (and only the owner's)");
+  G.pushed.length = 0;
+  r = await push({ action: 'send', kind: 'team', title: 'Note', body: 'x' });
+  ok(r.j.sent === 1 && G.pushed[0][0] === good[1], 'an ordinary alert still skips the person who sent it');
 }
 
 // ---------- 4. connecting Shopify ----------

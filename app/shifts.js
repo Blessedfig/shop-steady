@@ -327,7 +327,7 @@
   // one of this person's punches was fixed or added (by someone else) after the ask was sent.
   const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(String(a.at || '').slice(0, 10), -7)
     && ((pu.edits || []).some(e => e.at > a.at) || (pu.added && pu.added.at > a.at)));
-  const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && !a.done && !fixedSince(per, a));
+  const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !a.done && !fixedSince(per, a));
   // Wave 5 (zv293 #1, council r123 #5): "Not you?" at every clock-in, with a way out. A stronger warning with no shift today.
   // Wave 6 (zv295, zv298, zv300, zv304, council r124 A8): "Clocking in as" read like a clock-in had happened, and it
   // showed after clocking out too. Now "Using the app as Kayla", only just after tap-in or on the clock screen.
@@ -339,10 +339,10 @@
       noShift ? h('b',null, 'Not on today\'s schedule. Clocking in is fine. ') : null, 'Using the app as '+first+'. Not you? ', out);
   }
   // Anchor 3 (a10): a no-PIN stop time sent in this person's name (by anyone) shows when they tap in, until the owner acts.
-  const askedFor = per => { const L = A.knowAsksAbout ? A.knowAsksAbout(a => { const m = !a.done && String(a.q || '').match(/^TIME FIX: This is (.+?)\. I have no PIN/);
+  const askedFor = per => { const L = A.knowAsksAbout ? A.knowAsksAbout(a => { const m = !a.done && String(a.q || '').match(/^(?:TODAY: )?TIME FIX: This is (.+?)\. I have no PIN/);
     return !!m && A.samePerson(m[1], per.n) && !fixedSince(per, a); }) : [];
     if (!L.length) return null; const m = L[0].q.match(/clock out on (.+?)\. I stopped at (.+?)\./);
-    return h('p',{class:'msg warn timeasked',role:'status'}, h('b',null,'Someone asked to change your time: '), m ? 'stopped at '+m[2]+' on '+m[1]+'.' : L[0].q.replace(/^TIME FIX: /, ''), ' Not you? Tell the owner or a manager.'); };
+    return h('p',{class:'msg warn timeasked',role:'status'}, h('b',null,'Someone asked to change your time: '), m ? 'stopped at '+m[2]+' on '+m[1]+'.' : L[0].q.replace(/^(?:TODAY: )?TIME FIX: /, ''), ' Not you? Tell the owner or a manager.'); };
   const justTapped = k => !!(k && k.since && Date.now() - k.since < 120000);
   // Wave 9 (zv327 #2): this person has today's last shift, or it is 3 PM or later: they may close and count the drawer.
   const closesNow = per => { const d = sched().filter(s => s.date === today()), last = d.reduce((m, s) => s.end > m ? s.end : m, '');
@@ -378,9 +378,9 @@
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
     // Council r60: plain about the hours, the answer shows once the owner acts, and no second fix by accident.
-    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
-    if (waitFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
-    else if ((A.knowMine ? A.knowMine() : []).some(a => /^TIME FIX:/.test(a.q || '') && !a.done)) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Fixed'), ' Your time was fixed. Your hours show the new time.'));
+    const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
+    if (waitFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
+    else if ((A.knowMine ? A.knowMine() : []).some(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !a.done)) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Fixed'), ' Your time was fixed. Your hours show the new time.'));
     else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
     if (!waitFix.length) card.append(h('p',{class:'small'}, fixBtn()));
     if (helpNew()) card.append(h('p',{class:'small muted'}, WHY_CLOCK+' Tap when you start working, not when you walk in.'));
@@ -592,7 +592,7 @@
       h('p',null, hm(m)+' worked '+(cur ? 'this week' : 'that week')+(x.ot ? ' ('+hrs(x.ot)+' h overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
       // Round 30 (zv152): "0 h · about $0.00" with a time fix waiting and nothing said about it. Show the fix and today's punches.
       fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
-          fx[0].q.replace(/^TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : '',
+          fx[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : '',
       (() => { if (!cur) return ''; const td = punches().filter(pu => mine(pu, me) && dayOf(pu.in) === today());
         return td.length ? h('p',{class:'small'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })()];
     // Wave 5 (zv293 #2, council r123 #5): on a shared device the next person may be looking. Pay and hours wait for a

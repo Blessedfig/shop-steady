@@ -157,7 +157,7 @@
     if (same) { if (gap && !same.gap) { same.gap = true; A.save(); } return; }
     // Round 29 (zv148, council r60): a pay fix ("TIME FIX: I forgot to clock in…") is logged on its own line, not as needing the owner.
     const wy = String(why || '').replace(/^TODAY: /, '');
-    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
+    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^(?:TODAY: )?TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }

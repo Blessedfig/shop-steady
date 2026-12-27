@@ -71,6 +71,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const ta = page.locator('main .timeasked');
   ok(await ta.count() === 1 && /^Someone asked to change your time: stopped at 11:30 PM on .+\. Not you\? Tell the owner or a manager\.$/.test(await ta.innerText()), 'Alex tapping in sees "Someone asked to change your time" (' + (await ta.count() ? await ta.innerText() : 'none') + ')');
 
+  // a stop time marked "Needed today" is saved as "TODAY: TIME FIX: ..." and must show the same way
+  await page.evaluate(() => { (SSApp.knowAsksAbout(a => /This is Alex\./.test(a.q)) || []).forEach(a => { a.q = 'TODAY: ' + a.q; }); SSApp.save(true); SSApp.route && SSApp.route(); });
+  await page.waitForTimeout(600);
+  const ta2 = page.locator('main .timeasked');
+  ok(await ta2.count() === 1 && /stopped at 11:30 PM/.test(await ta2.innerText()), 'a "Needed today" stop time (TODAY: TIME FIX) still shows "Someone asked to change your time" (' + (await ta2.count() ? await ta2.innerText() : 'none') + ')');
+
   // ---------- 5. no shift today, calm words, gone once clocked in ----------
   const as = page.locator('main .clockas');
   const ast = await as.count() ? await as.innerText() : '';

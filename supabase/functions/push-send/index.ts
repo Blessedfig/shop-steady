@@ -177,5 +177,8 @@ Deno.serve(async (req) => {
     href: /^#\/[a-z]+(\/[\w-]*)?$/.test(String(body.href ?? "")) ? body.href : "#/home",
     tag: kind,
   });
-  return json({ sent: await sendAll(admin, keys, kind, payload, me, body.to === "owner" ? 4 : MIN[kind]) });
+  // to:'owner' (first PIN set on the tablet, wrong-PIN lock) is a safety alert for the owner. When the tablet is signed in
+  // as the owner, the sender IS the owner, so skipping the sender would skip every owner phone: send to them too.
+  const toOwner = body.to === "owner";
+  return json({ sent: await sendAll(admin, keys, kind, payload, toOwner ? "" : me, toOwner ? 4 : MIN[kind]) });
 });
