@@ -392,6 +392,7 @@
     const jot = () => A.quickJot ? A.quickJot() : null;
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
+    add(A.homeClockOut ? A.homeClockOut() : null); // Dec 27 anchor 11 (a11): on the clock? Clock out at the top (shifts.js)
     add(A.handoffCard ? A.handoffCard() : null);
     add(A.tellCard ? A.tellCard() : null); // Dec 27 (a09): a schedule change the manager told them about (shifts.js)
     // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
@@ -575,8 +576,18 @@
     putTyped(main, d.vals || {}); toast('The app locked while you typed. Your text is back.'); }
   setInterval(() => { if (!rendered) return; lockCheck(); if (!sharedTablet() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
   const LOCKED_OPEN = ['kiosk', 'clock', 'jot', 'needowner', 'doors']; // Door codes asks for a PIN itself (doors.js)
+  // Dec 27 anchor 11 (a10): Lock / switch person keeps the screen too, like the auto-lock (the same person's PIN only).
+  // Clock out and Done lock without it: the next tap-in starts on the Hi card.
+  function lockSwitch(){ const kw = whoNow();
+    try { if (kw && !/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
+    lockNow(); }
   function lockNow(){ S.kioskWho = null; save(true); dropUndo(); try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} location.hash = '#/kiosk'; route(); }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
+  let pressed = false, afterTap = null; // a finger (or mouse button) is down: a box's redraw waits for the tap (Dec 27, a03)
+  let press = 0; const tapDone = n => { if (n !== press || !pressed) return; pressed = false; const f = afterTap; afterTap = null; if (f) f(); };
+  document.addEventListener('pointerdown', () => { pressed = true; press++; }, true);
+  document.addEventListener('click', () => { const n = press; if (pressed) setTimeout(() => tapDone(n), 0); }, true);
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { const n = press; setTimeout(() => tapDone(n), 400); }, true));
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
   // screen's place and open sections, if it is the same screen and under an hour old (Christian, Dec 9).
@@ -631,8 +642,11 @@
     const ev = window.event;
     // Emptying the screen can make the box being typed in fire its own "change" as it goes: that save runs, its redraw waits.
     if (clearing){ clearTimeout(routeLater); routeLater = setTimeout(() => { inCarry = true; try { route(); } finally { inCarry = false; } }, 0); return; }
+    // Dec 27 (a03, a10): the press of a tap takes focus from the box, so the box saves and redraws before the finger lifts,
+    // and the tap lands on a button that is gone ("the first tap did nothing"). That redraw waits until the tap is done.
     if (same && !back && ev && ev.type === 'change' && ev.target && ev.target.matches && ev.target.matches(TYPED) && !inCarry){
-      changedEl = ev.target; clearTimeout(routeLater); routeLater = setTimeout(() => { inCarry = true; try { route(); } finally { inCarry = false; changedEl = null; } }, 0); return; }
+      const carryNow = () => { inCarry = true; try { route(); } finally { inCarry = false; changedEl = null; } };
+      changedEl = ev.target; clearTimeout(routeLater); routeLater = setTimeout(() => { if (pressed) afterTap = carryNow; else carryNow(); }, 0); return; }
     const carry = same ? typingNow(main) : null;
     if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
     else if (same) main.style.minHeight = main.offsetHeight + 'px';
@@ -660,7 +674,7 @@
     // Wave 6: who is using the app, on every screen, with Switch (back to "Who's working?").
     if (wn) view.append(h('div',{class:'viewbar storeopen whobar',role:'status'}, h('b',null, String(wn.n).replace(' (sample)','')), h('span',{'aria-hidden':'true'},' · '),
       // Wave 9 (zv327 #7): "Switch" read as "switch people", and a teen leaving looked for Lock. Same button, clearer words.
-      h('button',{class:'linkbtn whoswitch',type:'button',onclick:lockNow},'Lock / switch person')));
+      h('button',{class:'linkbtn whoswitch',type:'button',onclick:lockSwitch},'Lock / switch person')));
     // Wave 6: a clerk tapped in gets the lock card (with the way to a manager's PIN), not "not on for your level".
     if (blocked ? (wn || highLogin()) && storeLocked(blocked) : storeLocked(current)){ const own = ownerOnly(blocked || current); // wave 7 (zv305 #4)
       view.append(h('div',{class:'card soft',role:'note'}, h('h2',null, own ? '🔒 Only the owner opens this one' : '🔒 A manager opens this one'),

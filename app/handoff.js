@@ -325,7 +325,7 @@
       v.append(
         h(
           'div',
-          { class: 'card' },
+          { class: 'card handrecent' },
           h('h2', null, 'Recent notes'),
           h('p', { class: 'muted handnone' }, 'No notes yet.'),
         ),
@@ -334,7 +334,7 @@
       v.append(
         h(
           'div',
-          { class: 'card' },
+          { class: 'card handrecent' },
           h('h2', null, 'Recent notes'),
           past.map(n =>
             n.kind === 'owner'
@@ -369,6 +369,9 @@
           ),
         ),
       );
+    // Dec 27 anchor 11 (a12): the opening step "Check messages" opens here to read: the last notes first, the form under them
+    const rc = v.querySelector('.handrecent');
+    if (A.param && A.param() === 'read' && rc) f.before(rc);
   }
   A.handoffCard = card;
   A.handoffNotes = here; // wave 5: the ? box answers "did anyone leave me a note?" from the same list

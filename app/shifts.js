@@ -417,7 +417,7 @@
   // one of this person's punches was fixed or added (by someone else) after the ask was sent.
   const fixedSince = (per, a) => !!per && punches().some(pu => mine(pu, per) && dayOf(pu.in) >= addDays(String(a.at || '').slice(0, 10), -7)
     && ((pu.edits || []).some(e => e.at > a.at) || (pu.added && pu.added.at > a.at)));
-  const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !a.done && !fixedSince(per, a));
+  const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !/\. Told by /.test(a.q) && !a.done && !fixedSince(per, a)); // not a note about someone else (anchor 11)
   // Wave 5 (zv293 #1, council r123 #5): "Not you?" at every clock-in, with a way out. A stronger warning with no shift today.
   // Wave 6 (zv295, zv298, zv300, zv304, council r124 A8): "Clocking in as" read like a clock-in had happened, and it
   // showed after clocking out too. Now "Using the app as Kayla", only just after tap-in or on the clock screen.
@@ -1640,7 +1640,9 @@
     [/online orders/i, ['orders','pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']]];
   const stepLinks = task => { const vs = [];
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
-    return vs.map(v => h('a',{class:'small cl-go',href:'#/'+v,onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
+    // Dec 27 anchor 11 (a12): "Check messages" is for reading the last shift's note, not writing one
+    return vs.map(v => v === 'handoff' ? h('a',{class:'small cl-go',href:'#/handoff/read',onclick:e => e.stopPropagation()},' Notes from the last shift ›')
+      : h('a',{class:'small cl-go',href:'#/'+v,onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
   const clockAsked = {}; // one clock-in reminder per checklist day on this device (kept for the tab, so a reload doesn't ask again)
   const askOnce = key => { let was = clockAsked[key]; try { was = was || sessionStorage.getItem('ss-clockasked:'+key) === '1'; sessionStorage.setItem('ss-clockasked:'+key, '1'); } catch(e){} clockAsked[key] = true; return !was; };
   const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
@@ -1889,6 +1891,23 @@
   // Wave 3 (zv271): a clerk's first Clock in on the store tablet looked lost (no message, still clocked out after Done).
   // The button says "Clocking in…" at once, the card says when it was saved, and a clock-in that did not save says so.
   let clockNote = null;
+  // The store tablet's Clock out (the Hi card, and the top of Home: Dec 27 anchor 11, a11). once: the Clock in or out page.
+  const tabletOut = (p, once) => e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = undo => { clockNote = null;
+      const t = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks!'+leftSay(p);
+      // Dec 27 anchor 8 (a10): on the store tablet it locks right away, so nobody walking up finds "Hi, Kayla" and
+      // an Undo. Clocked out by mistake? Tap in again and Clock in (Undo never works once it is locked).
+      if (!once && kioskOn()){ const ls = leftSay(p), lt = 'Clocked out at '+clockT(new Date().toISOString())+'. Locked.'+ls+(ls ? ' Tap your name to finish them.' : ''); A.lockNow(); window.scrollTo(0, 0); return toast(lt); }
+      // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
+      // locks (Done locks now). The locked "Who's working?" never shows it.
+      if (undo && !once){ A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
+      S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); };
+    if (err === DRAWER) return drawerAsk(row, p, 'tablet', () => bye(false)); if (err) return toast(err); bye(true); };
+  // Dec 27 anchor 11 (a11): on the tablet's Home, Clock out sat in a tile ("Clock in or out · 1 on the clock").
+  // Whoever is tapped in and on the clock gets it at the top.
+  A.homeClockOut = () => { const kw = sharedDevice() && A.whoNow(), p = kw && (kw.id ? team().find(x => x.id === kw.id) : person(kw.n));
+    const open = p && openPunch(p); if (!open || staleOpen(open) || pendIn[open.id]) return null;
+    return h('div',{class:'card soft row homeout'}, h('span',null, (onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s) : 'Clocked in since '+sinceText(open))+'. '),
+      h('button',{class:'btn sm',type:'button',onclick:tabletOut(p, false)},'Clock out'), h('a',{class:'small myhourslink',href:'#/myhours'},'My hours and pay ›')); };
   async function savedCheck(p, pu){
     const say = (t, bad) => { clockNote = {id:p.id, at:Date.now(), t, bad}; if (bad) toast(t);
       if (/^#\/(kiosk|clock)/.test(location.hash) && S().kioskWho && S().kioskWho.id === p.id) A.route(); };
@@ -2052,16 +2071,7 @@
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
           // Dec 27 (a11): no plain Clock out while an old clock-in asks for its stop time (it would make a 22-hour shift)
-          open && staleOpen(open) ? null : open ? h('button',{class:'btn kioskmain',type:'button',onclick:e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = undo => { clockNote = null;
-              const t = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks!'+leftSay(p);
-              // Dec 27 anchor 8 (a10): on the store tablet it locks right away, so nobody walking up finds "Hi, Kayla" and
-              // an Undo. Clocked out by mistake? Tap in again and Clock in (Undo never works once it is locked).
-              if (!once && kioskOn()){ const ls = leftSay(p), lt = 'Clocked out at '+clockT(new Date().toISOString())+'. Locked.'+ls+(ls ? ' Tap your name to finish them.' : ''); A.lockNow(); window.scrollTo(0, 0); return toast(lt); }
-              // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
-              // locks (Done locks now). The locked "Who's working?" never shows it.
-              if (undo && !once){ A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
-              S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); };
-            if (err === DRAWER) return drawerAsk(row, p, 'tablet', () => bye(false)); if (err) return toast(err); bye(true); }},'Clock out')
+          open && staleOpen(open) ? null : open ? h('button',{class:'btn kioskmain',type:'button',onclick:tabletOut(p, once)},'Clock out')
                : h('button',{class:'btn kioskin kioskmain',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
                    b.disabled = true; b.textContent = 'Clocking in…'; const err = clockIn(p, 'tablet');
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
@@ -2504,7 +2514,8 @@
   A.badges.checklists = () => { if (!ready2()) return null; const c = checkCount(partNow()); if (!c.total) return null;
     if (c.done < c.total) return {t:PARTS[partNow()]+': '+c.done+' of '+c.total, hot:true};
     const cl = checkCount('close'); // "All done" at noon read as "you can go home" with closing still to do (round 4)
-    return partNow() === 'open' && cl.total && cl.done < cl.total ? {t:'Opening done ✓ · closing later'} : {t:'All done ✓'}; };
+    // Dec 27 anchor 11 (a12): closing steps already ticked show as closing progress
+    return partNow() === 'open' && cl.total && cl.done < cl.total ? {t:cl.done ? 'Opening done ✓ · Closing: '+cl.done+' of '+cl.total : 'Opening done ✓ · closing later'} : {t:'All done ✓'}; };
   A.badges.schedule = () => { if (!ready2()) return null; const me = meName();
     const nx = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
     return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };

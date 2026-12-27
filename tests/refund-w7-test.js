@@ -150,6 +150,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 6. untrained closer: the drawer in the safe, not counted ----------
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.till.sites[S.site].sessions = []; Object.keys(S.till.trained || {}).forEach(k => delete S.till.trained[k]); SSApp.save(true); location.hash = '#/x'; location.hash = '#/till'; SSApp.route(); });
   await page.waitForTimeout(600);
+  await page.locator('main details.tillcant > summary').click(); await page.waitForTimeout(150); // Dec 27 anchor 11: folded under "Can't do it now? ›"
   ok(await page.locator('main details.tillclose[open]').count() === 1, '5:45 PM: "Closing up right now" is open by itself');
   await page.locator('main button.safeuncounted').click(); await page.waitForTimeout(300);
   const pc = await page.evaluate(() => (SSApp.state().till.paperCloses || []).slice(-1)[0]);

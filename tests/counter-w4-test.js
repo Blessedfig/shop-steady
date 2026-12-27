@@ -97,15 +97,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 16. closing lead jobs ----------
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.shifts.checks = {};
-    S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { extmonth: { d: '2026-11-01', by: 'Sample' }, emlights90: { d: '2025-12-24', by: 'Sample' }, flapper: { d: '2020-01-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} };
+    S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { extmonth: { d: '2026-11-01', by: 'Sample' }, emlights90: { d: '2025-12-24', by: 'Sample' }, flapper: { d: '2020-01-01', by: 'Sample' }, filter: { d: '2026-10-01', by: 'Sample' }, chemshelf: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: { chemshelf: 30 }, off: {}, left: {} };
     (S.shifts.punches[S.site] || []).forEach(p => { if (!p.out) p.out = new Date().toISOString(); }); SSApp.save(true); });
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   const box = page.locator('main .up-notyours');
   await box.locator('summary').click(); await page.waitForTimeout(150);
-  const names = await box.locator('li b').allInnerTexts();
-  ok(!names.some(n => /Yearly extinguisher service|by a pro/.test(n)), 'no book-a-pro jobs on the closing list');
-  ok(names.includes('Yearly 90-minute emergency light test'), 'a yearly job due tonight shows');
-  ok(!names.includes('Replace the toilet flappers') && !names.includes('Show everyone the shutoffs: water main, gas valve, electrical panel'), 'yearly jobs late or never logged stay off tonight\'s list');
+  const names = await box.locator('li b').allInnerTexts(), all = await page.locator('main .up-dueline').innerText();
+  ok(!/Yearly extinguisher service|by a pro/.test(all), 'no book-a-pro jobs on the closing list');
+  // Dec 27 anchor 11 (a10): a safety check due tonight is in the safety box, once, not in the lead jobs list again
+  ok(/Yearly 90-minute emergency light test/.test(await page.locator('main .up-safety').innerText()) && !names.includes('Yearly 90-minute emergency light test'), 'a yearly safety job due tonight shows, once, in the safety box');
+  ok(!/Replace the toilet flappers|Show everyone the shutoffs/.test(all), 'yearly jobs late or never logged stay off tonight\'s list');
   const labels = await box.locator('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label') || ''));
   ok(labels.length && labels.every(l => /^(Done|Left for the owner|How to do it): \S/.test(l)), 'each button names its job');
   const first = names[0];

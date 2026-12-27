@@ -43,21 +43,50 @@ console.info(
     if (!shown) banner();
     return true;
   }
+  // Dec 27 anchor 11 (a02, a06, a09, a11): the bar popped up mid-task over the bottom buttons, toasts and Undo. It now sits
+  // at the top, like the offline line, and waits while there is typed text on the screen not yet saved.
+  const typing = () => {
+    const m = document.getElementById('main');
+    if (!m) return false;
+    const boxes = m.querySelectorAll(
+      'input:not([type]),input[type=text],input[type=number],input[type=search],input[type=tel],input[type=email],textarea',
+    );
+    return (
+      [...boxes].some(el => el.value.trim() && el.value !== el.defaultValue) ||
+      [...m.querySelectorAll('[data-keepopen]')].some(x => !x.hidden)
+    );
+  };
   function banner() {
     shown = true;
     const bar = document.createElement('div');
     bar.className = 'ss-update';
     bar.setAttribute('role', 'status');
     bar.style.cssText =
-      'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#1c3d2e;color:#fff;padding:.7rem 1rem;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:flex;gap:.8rem;align-items:center;max-width:calc(100% - 32px);font:600 .95rem/1.3 system-ui,sans-serif';
+      'position:sticky;top:0;z-index:30;background:#1c3d2e;color:#fff;padding:.6rem 1rem;display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:center;font:600 .95rem/1.3 system-ui,sans-serif';
+    const words = document.createElement('span');
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = 'Update now';
     b.style.cssText =
       'background:#e8b84a;color:#1c3d2e;border:0;border-radius:99px;padding:.5rem 1rem;font:inherit;cursor:pointer;white-space:nowrap';
-    b.addEventListener('click', update);
-    bar.append('A new version of the app is ready. You stay on this screen.', b);
-    document.body.append(bar);
+    const paint = () => {
+      const wait = typing();
+      words.textContent = wait
+        ? 'A new version of the app is ready. It waits until you save what you typed. Nothing you typed is lost.'
+        : 'A new version of the app is ready. You stay on this screen.';
+      b.hidden = wait;
+    };
+    b.addEventListener('click', () => {
+      if (typing()) return paint();
+      bar.remove(); // the page moved down to make room for the bar: take it away first, so the place kept is the real one
+      update();
+    });
+    bar.append(words, b);
+    paint();
+    setInterval(paint, 3000);
+    const net = document.getElementById('netbar');
+    if (net) net.after(bar);
+    else document.body.prepend(bar);
   }
   window.addEventListener('load', check);
   setInterval(check, 5 * 60 * 1000);

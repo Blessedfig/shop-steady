@@ -68,7 +68,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/complains a coworker was rude/.test(await ask('a customer complains my coworker was rude')), 'a complaint about a coworker still gets the coworker answer');
   ok(/called in/.test(await page.evaluate(() => SSApp.findSituations('my coworker called in sick', 2).map(x => x.t).join(' | '))), 'a coworker who called in sick still finds the sick answer');
   await go('staff', '#/away/rudeme');
-  ok(/Follow this\./.test(await main()) && await page.locator('main .away-ans a[href="#/needowner"]').count() === 1, 'the full answer shows the starter mark and an I need the owner button');
+  // Dec 27 anchor 11 (a12): staff's card starts kind; the starter mark is for managers and the owner
+  ok(/Sorry that happened\. You did nothing wrong\./.test(await main()) && !/Follow this\./.test(await main()) && await page.locator('main .away-ans a[href="#/needowner"]').count() === 1, 'the full answer starts kind and has an I need the owner button');
+  await go('manager', '#/away/rudeme');
+  ok(/Follow this\./.test(await main()), 'a manager sees the starter mark');
+  await go('staff', '#/away/rudeme');
   ok(!(await page.evaluate(() => (window.SSReferee.RULES || []).find(x => x[0] === 'rudeme')[2])).split(/\d\. /).some(x => x.length > 160), 'each step is short');
 
   // ---------- 3. Ask the app sheet is announced ----------

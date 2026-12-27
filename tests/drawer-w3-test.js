@@ -54,13 +54,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!!(await myPunch()), 'clocked in from the clock card');
   await go('#/till');
   ok(!(await page.locator('main h2:text-is("Cash training first")').count()), 'marked trained by the owner: no training wall');
-  const inForm = page.locator('main form input.closingin');
-  ok(await inForm.count() === 1 && await inForm.isVisible(), 'at 8:46 PM with nothing counted in, the closing-count box is in the count form');
-  ok(await page.locator('main details.tillclose[open]').count() === 1 && /just above Start my drawer/.test(await page.locator('main details.tillclose').innerText()), 'the steps are open and point to the box');
+  // Dec 27 anchor 11 (a10): at 8:46 PM with nothing counted in, one button leads the count-in card
+  const cb = page.locator('main button.closeallbtn');
+  ok(await cb.count() === 1 && await cb.isVisible(), 'at 8:46 PM with nothing counted in, "Closing, and nobody counted in?" is the first button');
   await clearToasts(); await shot('drawer-w3-closing-box');
-  await inForm.check();
-  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1');
-  for (let i = 0; i < 3 && !(await sessions()).length; i++) { await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(300); }
+  await cb.click(); await page.waitForTimeout(400);
   let ss = await sessions();
   ok(ss.length === 1 && ss[0].closingIn && ss[0].who !== lead, 'closing count saved under the login name (' + (ss[0] || {}).who + '), not the clock name (' + lead + ')');
   const outF = page.locator('main form:has(button:text-is("Finish my drawer"))');
@@ -133,7 +131,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!/no drawer count/.test(await page.locator('main').innerText()), 'Today alert is gone');
 
   // ---------- 9. shift-lead jobs on the closing list ----------
-  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { mats: { d: '2026-11-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} };
+  await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { mats: { d: '2026-11-01', by: 'Sample' }, filter: { d: '2026-10-01', by: 'Sample' }, chemshelf: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: { chemshelf: 30 }, off: {}, left: {} }; // Dec 27 anchor 11: safety checks sit in their own box, so two other lead jobs
     (S.shifts.punches[S.site] || []).forEach(p => { if (!p.out) p.out = new Date().toISOString(); }); SSApp.save(true); });
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   const box = page.locator('main .up-notyours');

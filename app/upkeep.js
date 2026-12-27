@@ -204,23 +204,29 @@
     return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (due.length + done.length > 1 ? 's' : '') + ' due tonight'),
       h('div', {class:'small'}, done.map(t => h('p', null, '✓ ' + t.t + ' · ' + doneText(x, t))).concat(due.map(t => leftText(x, t) ? h('p', {class:'up-left'}, '↷ ' + t.t + ' · ' + leftText(x, t))
         : h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How ›') : null,
-          mineTo(t) ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
+          // Dec 27 anchor 11 (a10): every check has its own two buttons here (lead checks too, when nobody above is on), and
+          // neither looks picked before a tap. They are not listed again under Cleaning and upkeep.
+          !mineTo(t) && act && !leftToday() && t.how ? howBox(t) : null,
+          mineTo(t) || (act && !leftToday()) ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:mineTo(t) ? 'btn sm' : 'btn quiet sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner')) : null)))),
-      due.some(t => !mineTo(t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+      due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? 'Nobody above you is on the clock: do the ones you can, or tap Left for the owner on each.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (old) old.replaceWith(nb || ''); };
-  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
+  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null;
+    // Dec 27 anchor 11 (a10): a safety check due tonight is in the safety box only, not counted again below it
+    const inBox = t => part === 'close' && t.area === 'safety', all = dueList().filter(o => !(inBox(o.t) && tonight(o)));
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
-    const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
+    const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && !inBox(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
     // Wave 4 (zv284, council r122 #16): a 9 pm closer saw yearly and book-a-pro jobs every night. Pro jobs go to the
     // owner, never the closing list; a job done every 3 months or less often shows only on the night it falls due.
     // Rows keep the schedule's order, so a row marked Done stays where it was.
     const order = tasks().map(t => t.id), others = all.filter(o => !isMgr() && !mineTo(o.t) && (part !== 'close' || tonight(o))).concat(doneOthers)
       .sort((a, b) => order.indexOf(a.t.id) - order.indexOf(b.t.id)), rest = others.length;
-    if (!n && !rest) return null;
+    const safe = part === 'close' ? safetyBox(dueList(), !higherOn()) : null;
+    if (!n && !rest) return safe ? h('div', {class:'small up-dueline'}, safe) : null;
     const s = k => k + ' thing' + (k > 1 ? 's' : ''), above = rank() >= RANK.lead ? 'the owner' : 'the shift lead or owner';
     const line = h('div', {class:'small up-dueline'}, n ? h('a', {href:rest ? '#/upkeep/mine' : '#/upkeep'}, '🧹 Cleaning and upkeep: ' + s(n) + ' due' + (rest ? ' for you' : '') + ' →')
       : '🧹 Cleaning and upkeep: ' + s(rest) + ' for ' + above + '.');
-    const safe = part === 'close' ? safetyBox(all, !higherOn()) : null; if (safe) line.firstChild.after(safe);
+    if (safe) line.firstChild.after(safe);
     if (!rest) return line;
     const act = part === 'close' && !higherOn();
     const marked = o => doneText(peek(), o.t) || leftText(peek(), o.t);
@@ -250,9 +256,9 @@
         // council r123 B17: the closer sees how to do it, what to see and hear, and what to do if it fails
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
           act && o.t.how ? howBox(o.t) : null,
-          // Wave 12 (a10): a safety check above this person's level: Left for the owner is the main button
+          // Wave 12 (a10): a safety check above this person's level. Dec 27 anchor 11 (a10): neither button looks picked
           act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { hold(); markDone(o.t); draw(); keepOpen(); }}, 'Done') : null,
-            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); safeNow(); keepOpen(); }}, 'Left for the owner')) : null); }))); };
+            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); safeNow(); keepOpen(); }}, 'Left for the owner')) : null); }))); };
     const safeNow = () => { const sb = line.querySelector('.up-safety'); if (sb) sb.replaceWith(safetyBox(dueList(), act) || ''); }; // the box above says ↷ too
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
