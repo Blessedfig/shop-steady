@@ -274,8 +274,10 @@
               // the saved entry, read fresh (a sync may have swapped the list since this was drawn), so the send is kept
               const e2 = HB().awayLog.find(x => x.id === entry.id) || entry; if (e2.sent) return showRes(e2);
               e2.phone = ph.value.trim(); e2.sent = new Date().toISOString(); delete phoneDrafts[e2.id];
+              // Dec 27 (a11): a note typed after Check still goes with the send
+              const n2 = n || note.value.trim().slice(0, 300); if (n2 && !e2.note) e2.note = n2;
               const askd = e2.how === 'ask' ? ' asked. The store rule doesn\'t decide this one.' : ' asked, over the '+fmtLim(key, L)+' limit.';
-              const q = t+': '+fmtLim(key, v)+askd+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n ? ' '+n : '')+(e2.phone ? ' Customer: '+e2.phone : '');
+              const q = t+': '+fmtLim(key, v)+askd+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n2 ? ' Note: '+n2 : '')+(e2.phone ? ' Customer: '+e2.phone : '');
               A.ownerAsk(q, true); const k = A.knowMine && A.knowMine().find(a => a.q === ('TODAY: '+q).slice(0, 1200)); if (k) e2.askId = k.id;
               A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(); }}, 'Send to the owner (needed today)')); })();
         out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' && (taxOver(v, L) || v - L < 1) ? overSay(v, L)+': not given. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
@@ -466,6 +468,7 @@
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
       h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt))+' · ' : '')+(x.note || '')),
       x.ans ? h('p',{class:'small muted retans'}, 'Their answers: '+x.ans) : null,
+      x.phone && isOwner() ? h('p',{class:'small retphone'}, 'Customer phone: '+x.phone) : null, // Dec 27 (a11)
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
       open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
       h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.'));
@@ -503,10 +506,13 @@
       none.replaceChildren(...(SAFETY.test(q) ? [h('b',null,'Anyone sick, hurt or unsafe: '), 'their safety comes first. Stay with them and call 911 if you\'re not sure. Then tap 🚑 Someone got hurt below, and text the owner.']
         : MONEY.test(q) ? [h('b',null,'A money or price question: '), 'don\'t promise anything you\'re not sure of. Anything inside your limits (discount, refund) is yours to give. Otherwise say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.']
         : [h('b',null,'Nothing written for that yet. '), 'Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else to send it to the owner.'])); });
-    v.append(h('label',{class:'f'}, 'Find what\'s going on', find), urgent, payhint, gifthint, none, grid);
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
+    // Dec 27 (a11): a direct link (Return or refund) opens on that topic; the other topics fold under it.
+    const direct = !!s && pick === prm, rest = [h('label',{class:'f'}, 'Find what\'s going on', find), urgent, payhint, gifthint, none, grid];
+    if (!direct) v.append(...rest);
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
+      if (direct) v.append(h('details',{class:'card othertopics'}, h('summary',null,'Other topics ›'), ...rest));
       if (jump){ jump = false; setTimeout(() => { ans.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
     // What I decided today, so a "written down for the owner" is something you can see (round 5: "I can't find it").
     const mine = HB().awayLog.filter(x => x.by === A.me() && String(x.at).slice(0, 10) === new Date().toISOString().slice(0, 10)).slice(0, 8);

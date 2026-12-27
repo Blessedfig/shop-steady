@@ -388,6 +388,7 @@
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.handoffCard ? A.handoffCard() : null);
+    add(A.tellCard ? A.tellCard() : null); // Dec 27 (a09): a schedule change the manager told them about (shifts.js)
     // Wave 3 (zv275, council r121): a new clerk's three first steps, short and dismissible, at the top (ramp.js)
     add(window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null);
     let mc = null;

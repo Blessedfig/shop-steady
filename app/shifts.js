@@ -765,7 +765,8 @@
       else if (!list.length || sickWho){ sh = {id:uid(), date:d, start:base.start, end:base.end, who:p.n, cover:true}; if (sickWho) sh.coverFor = sickWho; const bad = minorProblem(p, sh, sched()); if (bad) return toast(bad); sched().push(sh); }
       else return toast('First tap who is sick. Their shift then goes to '+p.n.replace(' (sample)','')+'.');
       schedLog('Added '+p.n.replace(' (sample)','')+' to cover '+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(d));
-      sickPick = null; sickWho = null; A.save(); toast(A.samePerson(p.n, meName()) ? 'You\'re covering '+tShort(sh.start)+' to '+tShort(sh.end)+' today.' : p.n.replace(' (sample)','')+' covers '+tShort(sh.start)+' to '+tShort(sh.end)+' today. Text or call them so they know.'); A.route(); }; // anchor 3 (a08): not "text them" when it's you
+      { const was = sh.coverFor || (sh.out && sh.out.who); tellOffer(p.n, 'You work '+tellSpan(sh)+(was ? ' (covering for '+bareN(was)+')' : '')+'.', d); }
+      sickPick = null; sickWho = null; A.save(); A.route(); tellToast(A.samePerson(p.n, meName()) ? 'You\'re covering '+tShort(sh.start)+' to '+tShort(sh.end)+' today.' : p.n.replace(' (sample)','')+' covers '+tShort(sh.start)+' to '+tShort(sh.end)+' today. Text or call them so they know.', p.n); }; // anchor 3 (a08): not "text them" when it's you
     const noOne = () => { sickPick = null; sickWho = null; toast('The shift stays open on Schedule. The sick day is saved on Timesheets.'); location.hash = '#/schedule'; };
     return h('div',{class:'card cover',id:'sched-cover',tabindex:'-1'}, h('h2',null,'Who could cover today'),
       h('p',{class:'small'}, list.length ? 'Today: '+list.map(s => (s.who || 'Open'+(s.out ? ' ('+outText(s.out)+')' : ''))+' '+tShort(s.start)+' to '+tShort(s.end)).join(' · ') : 'No shifts on today\'s schedule yet.'),
@@ -796,8 +797,9 @@
     const per = !shared(S().site, s.who) && person(s.who);
     if (!away().some(r => r.date === s.date && (per ? awayFor(r, per) : r.who === s.who))){
       const r = {id:uid(), who:s.who, date:s.date, why, at:s.out.at, by:s.out.by, start:s.start, end:s.end}; if (per) r.pid = per.id; away().push(r); }
+    tellOffer(s.out.who, why === 'sick' ? 'You are marked out sick '+tellDay(s.date)+', so you don\'t work '+tLong(s.start)+' to '+tLong(s.end)+'. Feel better.' : 'You are off '+tellDay(s.date)+': you don\'t work '+tLong(s.start)+' to '+tLong(s.end)+'.', s.date);
     s.who = null; if (s.date === today()) sickPick = s.id; A.save();
-    toast(outText(s.out).replace(' out', ' is out').replace(' time off', ' has time off')+'. The shift is open now.');
+    tellToast(outText(s.out).replace(' out', ' is out').replace(' time off', ' has time off')+'. The shift is open now.', s.out.who);
     if (s.date === today() && location.hash !== '#/schedule/cover') location.hash = '#/schedule/cover'; else A.route();
   }
   // Wave 3 (zv276): the days the store is open (store hours if known, else every day), and which have nobody yet.
@@ -831,7 +833,8 @@
     theirs.forEach(s => { s.out = {who:s.who, why:'off', at, by}; s.who = null; });
     schedLog('Approved a day off for '+per.n.replace(' (sample)','')+' on '+fmtDay(a.off));
     Object.assign(a, {reply:'Approved: '+DOW[new Date(a.off+'T12:00:00').getDay()]+' '+fmtDay(a.off)+' is your day off.', repliedBy:by, repliedAt:at, done:'reply', offOk:true});
-    A.save(); toast('Approved. '+nm+' is off '+(/^To/.test(dn) ? dn.toLowerCase() : 'on '+dn)+' and sees the answer in the app.'+(theirs.length ? ' Their shift that day is open now: use Give to on Schedule.' : '')); A.route(); }); };
+    tellPost(per.n, tellText(['Your day off '+tellDay(a.off)+' is approved.'+(theirs.length ? ' You don\'t work '+theirs.map(s => tLong(s.start)+' to '+tLong(s.end)).join(' or ')+' that day.' : '')]));
+    A.save(); toast('Approved. '+nm+' is off '+(/^To/.test(dn) ? dn.toLowerCase() : 'on '+dn)+' and gets a note on Today.'+(theirs.length ? ' Their shift that day is open now: use Give to on Schedule.' : '')); A.route(); }); };
   function offAskCard(){
     const me = mePerson() || person(meName()), asks = (A.knowMine ? A.knowMine() : []).filter(a => a.off && a.off >= today());
     const day = h('input',{type:'date',name:'off',required:true,min:addDays(today(),1),'aria-label':'Day off'});
@@ -846,6 +849,49 @@
       asks.length ? h('ul',null, asks.map(a => h('li',null, h('b',null, dayName(a.off)+': '), st(a)))) : null,
       h('p',{class:'small muted'},'1. Pick the day. 2. Tap Ask. Your manager answers in the app.'), f);
   }
+  // ---------- Tell them (Dec 27, a09) ----------
+  // After a schedule change the manager gets "Tell Sam" on Schedule: one tap posts a short note to that person. It shows at
+  // the top of their Today and on their Schedule until they tap Got it, and the manager sees Seen. In the app only (no text
+  // or email). Kept with the schedule (shifts.tell), which staff already read; each person is shown only their own notes.
+  const tells = () => { const x = X(); x.tell = x.tell || {}; return (x.tell[S().site] = x.tell[S().site] || []); };
+  let tellQ = []; // [{who, lines}] waiting on Schedule for a tap
+  const bareN = n => String(n || '').replace(' (sample)','');
+  const tLong = t => { const m = tmin(t), hh = Math.floor(m/60), mm = m%60; return (hh%12||12)+(mm?':'+pad(mm):'')+(hh<12?' AM':' PM'); };
+  const tellDay = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
+  const tellSpan = s => tellDay(s.date)+', '+tLong(s.start)+' to '+tLong(s.end);
+  const tellText = lines => 'Schedule change: '+lines.join(' ').replace(/^Y/, 'y')+' From '+bareN(meName() || A.me())+'.';
+  // line: one sentence for them. Not for the owner, yourself, or a day already past.
+  function tellOffer(who, line, date){ const p = person(who);
+    if (!p || p.tier === 'owner' || A.samePerson(p.n, meName()) || (date && date < today())) return;
+    const q = tellQ.find(x => x.who === p.n); if (q){ if (!q.lines.includes(line)) q.lines.push(line); } else tellQ.push({who:p.n, lines:[line]}); }
+  function tellPost(who, text){ const p = person(who); if (!p) return null;
+    const n = {id:uid(), to:p.n, pid:p.id, text, at:new Date().toISOString(), by:meName() || A.me()}; tells().unshift(n); tells().splice(80); return n; }
+  function tellSend(q){ tellPost(q.who, tellText(q.lines)); tellQ = tellQ.filter(x => x !== q); A.save();
+    toast('Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); A.route(); }
+  // a save's message with its Tell button right there (the card at the top of Schedule may be out of view)
+  const tellToast = (msg, who) => { const q = tellQ.find(x => x.who === who); if (!q) return toast(msg); A.undoToast(msg, () => tellSend(q), 12000, 'Tell '+bareN(who)); };
+  const tellShow = t => t.replace(/^Schedule change: (.)/, (m, c) => c.toUpperCase());
+  // the manager's card on Schedule: who to tell, and what was sent this week (Seen or not yet)
+  function tellCard(){
+    const sent = tells().filter(n => Date.now() - Date.parse(n.at) < 7*864e5).slice(0, 8);
+    if (!tellQ.length && !sent.length) return null;
+    return h('div',{class:'card soft tellcard'},
+      tellQ.length ? [h('p',null, h('b',null,'Tell them in the app? '), 'They see a note at the top of Today until they tap Got it.'),
+        h('div',{class:'row'}, tellQ.map(q => h('button',{class:'btn sm tellbtn',type:'button',onclick:() => tellSend(q)}, 'Tell '+bareN(q.who))),
+          h('button',{class:'btn quiet sm',type:'button',onclick:() => { tellQ = []; A.route(); }},'Not now'))] : null,
+      sent.length ? h('details',{class:'small tellsent'}, h('summary',null,'Notes sent this week ('+sent.length+')'),
+        h('ul',null, sent.map(n => h('li',null, bareN(n.to)+': '+tellShow(n.text)+' ',
+          h('span',{class:'chip'+(n.seen ? ' calm' : ' amber')}, n.seen ? 'Seen '+A.fmtTime(n.seen) : 'Not seen yet'))))) : null);
+  }
+  // the person's own notes: the one tapped in on a shared device, else this login's person
+  const myTells = () => { if (!S().shifts || S().shifts.v !== 1) return []; const per = activeP() || (sharedDevice() ? null : mePerson());
+    return per ? tells().filter(n => !n.seen && n.pid === per.id) : []; };
+  function myTellCard(){ const l = myTells(); if (!l.length) return null;
+    return h('div',{class:'card handoff tellmine',role:'note'}, h('h2',null,'📅 Schedule change'),
+      l.slice(0, 3).map(n => h('div',{class:'tellnote'}, h('p',null, tellShow(n.text)), h('p',{class:'small muted'}, A.fmtTime(n.at)),
+        h('button',{class:'btn sm',type:'button',onclick:() => { n.seen = new Date().toISOString(); A.save(); A.route(); }},'Got it'))));
+  }
+  A.tellCard = () => { try { return myTellCard(); } catch(e){ return null; } };
   // Dec 27 (a09): two Remove buttons on a day didn't say whose shift. An open shift goes to one person (the same
   // shift, not a second one), with a question first if they are off that day.
   const removeLabel = s => s.who ? 'Remove '+s.who.replace(' (sample)','')+'\'s shift' : 'Remove open shift';
@@ -857,8 +903,9 @@
       const bad = minorProblem(p, sh, sched()); if (bad) return toast(bad);
       const dup = overlapOf(sh, sched()); if (dup && !confirm(nm+' is already on '+tShort(dup.start)+' to '+tShort(dup.end)+' that day. Those hours would count twice. Give it anyway?')) return;
       s.who = p.n; delete s.gone; if (s.out && s.out.who === p.n) delete s.out;
+      tellOffer(p.n, 'You work '+tellSpan(s)+(s.out ? ' ('+outText(s.out).replace(' time off', ' is off').replace(' out sick', ' is out sick')+')' : '')+'.', s.date);
       schedLog('Gave the open shift '+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date)+' to '+nm); A.save();
-      toast('Saved: '+nm+', '+DOW[new Date(s.date+'T12:00:00').getDay()]+' '+fmtDay(s.date)+', '+tShort(s.start)+' to '+tShort(s.end)+'.'+(A.samePerson(p.n, meName()) ? '' : ' Tell '+nm+' so they know.')); A.route(); }},
+      A.route(); tellToast('Saved: '+nm+', '+DOW[new Date(s.date+'T12:00:00').getDay()]+' '+fmtDay(s.date)+', '+tShort(s.start)+' to '+tShort(s.end)+'.', p.n); }},
       h('option',{value:''},'Pick a person'), ...active().filter(p => !pastLast(p, s.date)).map(p => h('option',{value:p.n}, p.n.replace(' (sample)','')+(offOn(p.n, s.date) ? ' ('+(OFFWORD[offOn(p.n, s.date).why] || 'out')+')' : ''))));
     return h('label',{class:'f small givepicklabel'},'Give to', sel);
   }
@@ -866,6 +913,34 @@
   const offLine = (d, list) => { const shown = n => list.some(s => (s.out && s.out.who === n) || s.coverFor === n);
     const recs = isMgr() ? away().filter(r => r.date === d && !shown(r.who)) : [];
     return recs.length ? h('p',{class:'small offday'}, recs.map(r => awayName(r)+': '+(OFFWORD[r.why] || 'out')).join(' · ')) : null; };
+  // Dec 27 (a09): "Repeat on": one shift on several days of the week. Each day runs the single add's checks: the minor
+  // hours rules and a last day skip that day (said why); a day off or the same person already on asks first, once for all.
+  function addMany(f, base, dates){
+    const lv = base.who && person(base.who), wbox = f.querySelector('.dupwarn'), key = [dates.join(','), base.start, base.end, base.who].join('|');
+    const skip = [], warn = [];
+    dates.forEach(dt => { const sh = Object.assign({}, base, {date:dt});
+      if (pastLast(lv, dt)) return skip.push(tellDay(dt)+': after '+bareN(base.who)+'\'s last day');
+      const off = offNote(base.who, dt), dup = overlapOf(sh, sched());
+      if (off) warn.push(off); else if (dup) warn.push(bareN(base.who)+' is already on '+tellDay(dt)+' '+tShort(dup.start)+' to '+tShort(dup.end)+'.'); });
+    if (warn.length && f.dataset.okMany !== key && f.dataset.skipMany !== key){ wbox.textContent = '';
+      wbox.append(h('div',{class:'msg err offwarn',role:'alert'}, h('b',null, warn.join(' ')+' '), 'Add those days anyway? ',
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => { f.dataset.okMany = key; f.requestSubmit(); }},'Add them anyway'), ' ',
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => { f.dataset.skipMany = key; f.requestSubmit(); }},'Skip those days')));
+      return; }
+    const skipWarned = f.dataset.skipMany === key; delete f.dataset.okMany; delete f.dataset.skipMany;
+    const added = [];
+    dates.forEach(dt => { const sh = Object.assign({}, base, {id:uid(), date:dt});
+      if (pastLast(lv, dt)) return;
+      if (skipWarned && (offNote(base.who, dt) || overlapOf(sh, sched()))) return skip.push(tellDay(dt)+': skipped');
+      const bad = sh.who && minorProblem(lv, sh, sched()); if (bad) return skip.push(tellDay(dt)+': '+bad);
+      sched().push(sh); added.push(sh);
+      schedLog('Added a shift '+(sh.who ? 'for '+bareN(sh.who)+' ' : '')+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(sh.date)); });
+    if (added.length){ A.timing && A.timing.unit(added.length); A.save();
+      if (base.who) tellOffer(base.who, 'You work '+added.map(x => tellDay(x.date)).join(', ')+', '+tLong(base.start)+' to '+tLong(base.end)+'.', added[added.length - 1].date); }
+    savedNote = added.length ? 'Saved: '+(base.who ? bareN(base.who) : 'Open shift')+', '+added.map(x => tellDay(x.date)).join(', ')+', '+tShort(base.start)+' to '+tShort(base.end)+'.' : '';
+    const gap = added.length && base.who && (person(base.who) || {}).tier !== 'owner' && added.map(x => restProblem(base.who, sched(), null, x.id)).find(Boolean);
+    toast(added.length ? savedNote+(skip.length ? ' Not added: '+skip.join('; ')+'.' : '')+(gap ? ' '+gap : '') : 'Nothing added: '+skip.join('; ')); A.route();
+  }
   function schedule(v){
     v.append(head('Shifts · '+A.site().name, 'Schedule', isMgr() ? 'Plan the week. Staff see their own shifts on their phones.' : 'Your upcoming shifts.'));
     const gate = A.pinGate('Your schedule and pay'); if (gate){ v.append(gate); return; }
@@ -882,6 +957,7 @@
       if (cover){ const hd = v.querySelector('.head'), cc = coverCard(); hd ? hd.after(cc) : v.append(cc);
         setTimeout(() => { if (!cc.isConnected) return; cc.scrollIntoView({block:'start'}); const b = cc.querySelector('.sickpick button, .list button'); (b || cc).focus({preventScroll:true}); }, 0); }
       if (mine){ // staff: the next shift first, then only the days they work
+        { const tc = myTellCard(); if (tc) v.append(tc); } // Dec 27 (a09): a change the manager told them about
         const up = sched().filter(s => s.who === mine && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
         v.append(h('div',{class:'card nextshift'}, h('h2',null,'Your next shift'),
           up.length ? h('p',{style:'font-size:1.25rem;font-weight:700;margin:.2rem 0'}, shiftText(up[0])) : h('p',null,'Nothing scheduled yet. Your manager adds shifts here.'),
@@ -893,6 +969,7 @@
         v.append(myWeek(wk), offAskCard()); return;
       }
       v.append(nav);
+      if (isMgr()){ const tc = tellCard(); if (tc) v.append(tc); }
       if (isMgr() && A.masterCalendar && A.viewOn('calendar')) v.append(h('p',{class:'small'}, h('a',{href:'#/calendar'},'Drag shifts around and see what the week costs: Master calendar ›')));
       if (isMgr()){ const c = coveredLine(days); if (c) v.append(c); }
       const grid = h('div',{class:'grid g3'});
@@ -906,9 +983,9 @@
             // Dec 27 (a08): who was out and who covered stays on the day
             s.who && (s.out || s.coverFor) ? h('span',{class:'small outnote'}, (s.out ? outText(s.out) : s.coverFor.replace(' (sample)','')+' out sick')+', covered by '+s.who.replace(' (sample)','')) : null,
             isMgr() && !s.who ? givePick(s) : null,
-            isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button','aria-label':removeLabel(s)+' '+tShort(s.start)+' to '+tShort(s.end),onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); const what = 'shift '+(s.who ? 'for '+s.who.replace(' (sample)','')+' ' : '')+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date); schedLog('Removed the '+what); A.save(); A.route();
+            isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button','aria-label':removeLabel(s)+' '+tShort(s.start)+' to '+tShort(s.end),onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); const what = 'shift '+(s.who ? 'for '+s.who.replace(' (sample)','')+' ' : '')+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date); schedLog('Removed the '+what); const tl = s.who && 'You no longer work '+tellSpan(s)+'.'; if (tl) tellOffer(s.who, tl, s.date); A.save(); A.route();
               // Dec 27 (a09): removing was silent. Say so, with Undo, like other saves.
-              A.undoToast('Removed the '+what+'.', () => { if (!sched().some(x => x.id === s.id)) sched().push(s); schedLog('Put back the '+what); A.save(); A.route(); toast('Put back.'); }); }}, removeLabel(s)),
+              A.undoToast('Removed the '+what+'.', () => { if (!sched().some(x => x.id === s.id)) sched().push(s); schedLog('Put back the '+what); tellQ.forEach(q => { q.lines = q.lines.filter(x => x !== tl); }); tellQ = tellQ.filter(q => q.lines.length); A.save(); A.route(); toast('Put back.'); }); }}, removeLabel(s)),
               s.who && s.date >= today() ? h('button',{class:'linkbtn outsick',type:'button',onclick:() => markOut(s, 'sick')},'Mark out sick') : null,
               s.who && s.date >= today() ? h('button',{class:'linkbtn outoff',type:'button',onclick:() => markOut(s, 'off')},'Time off') : null) : null)))
             : isClosed(d) ? null : h('p',{class:'small muted'}, mine ? 'Not scheduled' : 'No shifts'),
@@ -925,6 +1002,9 @@
         h('label',{class:'f'},'Start', h('input',{type:'time',name:'start',value:lastShift.start || '10:00',required:true})),
         h('label',{class:'f'},'End', h('input',{type:'time',name:'end',value:lastShift.end || '15:00',required:true})),
         h('label',{class:'f'},'Who', h('select',{name:'who'})),
+        // Dec 27 (a09): Max Mon to Thu 9 to 5 is one save. Each day gets the same checks as a single add.
+        h('fieldset',{class:'repeaton'}, h('legend',{class:'small'},'Repeat on (same times, this week)'),
+          h('div',{class:'row'}, days.map(d => h('label',{class:'checkrow small'}, h('input',{type:'checkbox',name:'rep',value:d}), DOW[new Date(d+'T12:00:00').getDay()])))),
         h('div',{class:'dupwarn'}), h('button',{class:'btn',type:'submit'},'Add shift'));
       // Who: people working that day; someone leaving is left out after their last day (zv276).
       // Wave 8 (zv319 #6): the owner can be on the schedule too (teaching a class, covering a day), with no wage.
@@ -942,6 +1022,8 @@
         const sh = {id:uid(), date:d.get('date'), start:d.get('start'), end:d.get('end'), who:d.get('who')||null};
         lastShift = picked(); // a refused shift keeps Day, Who and times as picked
         if (sh.end <= sh.start) return toast('That shift ends before it starts ('+tShort(sh.start)+' to '+tShort(sh.end)+'). Check AM and PM.');
+        const reps = d.getAll('rep').filter(x => x !== sh.date);
+        if (reps.length) return addMany(f, sh, [sh.date, ...reps].sort());
         const bad = sh.who && minorProblem(person(sh.who), sh, sched()); if (bad) return toast(bad);
         const lv = sh.who && person(sh.who), wbox0 = f.querySelector('.dupwarn');
         if (pastLast(lv, sh.date)){ wbox0.textContent = '';
@@ -959,6 +1041,7 @@
           return; }
         delete f.dataset.ok; delete f.dataset.okOff;
         sched().push(sh); schedLog('Added a shift '+(sh.who ? 'for '+sh.who.replace(' (sample)','')+' ' : '')+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(sh.date)); A.timing && A.timing.unit(1); A.save();
+        if (sh.who) tellOffer(sh.who, 'You work '+tellSpan(sh)+'.', sh.date);
         // the next shift starts from this one, on the next day (zv276): most weeks repeat the same hours
         const nextDay = days.find(d => d > sh.date && openDays(days).includes(d)) || sh.date;
         lastShift = {date:nextDay, start:sh.start, end:sh.end, who:sh.who};

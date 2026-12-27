@@ -699,7 +699,8 @@
     if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
     const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q, more || undefined) === 'joined'; // Dec 27 (a12): one time fix a day
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
-    if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : more && more.fyi ? 'A note for the owner' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    if (more && more.fyi){ toast('Sent to the owner as FYI. No answer needed: it shows Seen under My questions once they read it.'); return true; }
     if (joined){ toast('Sent. It joins your earlier time fix for that day, so the owner sees one. The answer shows up under My questions on I need the owner.'); return true; }
     toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
@@ -718,7 +719,10 @@
   // them, and a "Sent ✓" line stays under the button for a minute.
   let sentAt = 0;
   function needowner(v){
-    v.append(head('Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
+    // Dec 27 (a09): a manager is not at the front desk, and sometimes only wants the owner to know (no answer needed)
+    const mgr = S().tier === 'manager';
+    v.append(head(mgr ? 'Manager' : 'Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
+    const fyi = h('input',{type:'checkbox',class:'fyibox'});
     const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
     // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
@@ -789,12 +793,14 @@
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
       whoRow, startRow, endRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
+      mgr ? h('label',{class:'checkrow'}, fyi, h('span',null,'Just so you know (no answer needed)')) : null,
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(pickFrom().length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
         if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; const endOnly = both() && !/I started at __/.test(q.value); (endOnly ? endAt : startAt).focus();
           return notSent(/I started at __/.test(q.value) ? 'Pick your real start time first.' : 'Pick the time you stopped first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim()), wm = stopFix() && q.value.match(WHO), wo = wm && outAt(wm[1]);
         if (wo) q.value = q.value.trim()+' (The app shows '+wm[1]+' already clocked out at '+wo+' today.)'; // the owner sees it
-        let ok = false; try { ok = A.ownerAsk(q.value, urg.checked, false, nopin() ? {tablet:true, noPin:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
+        const fy = mgr && fyi.checked && !fix; if (fy && !q.value.trim()) return notSent('Write the note first.');
+        let ok = false; try { ok = A.ownerAsk(fy ? 'FYI: '+q.value.trim().replace(/^FYI:\s*/i, '') : q.value, urg.checked && !fy, false, nopin() ? {tablet:true, noPin:true} : fy ? {fyi:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
@@ -815,7 +821,7 @@
     if (gate) v.append(gate);
     else if (mine.length){ seeAnswers(mine);
       v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
-      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done ? '' : ' amber')}, !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
+      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done || a.fyi ? '' : ' amber')}, a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
         a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
           : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
     // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
@@ -834,7 +840,7 @@
   function seeAnswers(mine){ const ids = mine.filter(a => a.done).map(a => a.id || a.at); try { localStorage.setItem(seenKey(), JSON.stringify(ids.slice(0, 50))); } catch(e){} }
   // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
   A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
-    const seen = seenIds(), fresh = mine.filter(a => a.done && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done).length;
+    const seen = seenIds(), fresh = mine.filter(a => a.done && !a.fyi && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done && !a.fyi).length;
     // Anchor 7 (a11): "2 questions waiting" read as waiting for me. They are mine, sent and waiting; time fixes say so.
     const fx = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')).length, qs = wait - fx;
     return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:[qs ? plural(qs, 'question', 'questions') : '', fx ? plural(fx, 'time fix', 'time fixes') : ''].filter(Boolean).join(' and ')+' sent, waiting for the owner'} : null; };

@@ -241,6 +241,30 @@
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
   const dayOf = t => A.fmtDate(String(t).slice(0, 10));
   const tm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // Dec 27 (a09): "(was 12:02 PM)" read as a moved start when the clock-out was what was missing. Name the end that changed.
+  // now: what this edit made (the next edit's "was", or the punch as it is).
+  function fixLine(p, e, now) {
+    const w = e.was || {},
+      on = bare(p.who) + ' on ' + dayOf(w.in || p.in),
+      noOut = !w.out || w.out === w.in,
+      inMoved = w.in && now.in && w.in !== now.in;
+    if (noOut && now.out && now.out !== now.in)
+      return (
+        'Added missing clock-out ' +
+        tm(now.out) +
+        ' for ' +
+        on +
+        (inMoved
+          ? ' (clock-in moved from ' + tm(w.in) + ' to ' + tm(now.in) + ')'
+          : ' (clock-in ' + tm(w.in) + ' kept)')
+      );
+    const parts = [];
+    if (inMoved) parts.push('clock-in ' + tm(w.in) + ' → ' + tm(now.in));
+    if (!noOut && now.out && w.out !== now.out) parts.push('clock-out ' + tm(w.out) + ' → ' + tm(now.out));
+    return parts.length
+      ? 'Changed ' + parts.join(', ') + ' for ' + on
+      : (w.brk !== undefined ? 'Fixed the break for ' : 'Checked the time for ') + on;
+  }
   function changes() {
     const s = S(),
       site = s.site,
@@ -249,19 +273,11 @@
     const x = s.shifts || {},
       team = (x.team || {})[site] || [];
     ((x.punches || {})[site] || []).forEach(p => {
-      (p.edits || []).forEach(e =>
+      (p.edits || []).forEach((e, i, all) =>
         add(
           e.at,
           e.by,
-          'Fixed the time for ' +
-            bare(p.who) +
-            ' on ' +
-            dayOf(p.in) +
-            ' (was ' +
-            tm(e.was.in) +
-            (e.was.out ? ' to ' + tm(e.was.out) : '') +
-            ')' +
-            (e.why ? ': ' + e.why : ''),
+          fixLine(p, e, (all[i + 1] || {}).was || p) + (e.why ? ': ' + e.why : ''),
           '#/timesheets',
           'time',
         ),

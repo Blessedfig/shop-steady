@@ -309,6 +309,14 @@
     }
   }
 
+  // Dec 27 (a12): a harassment post about a customer reads "Customer was abusive". Only the label: who it goes to stays.
+  const CUST = /\b(customers?|shoppers?|buyers?|patrons?|client|a (man|woman|guy|lady|kid|teen) (came|walked) in)\b/i,
+    STAFFW = /\b(boss|manager|owner|supervisor|lead|coworkers?|co-workers?|cowork\w*)\b/i;
+  const label = (k, text) =>
+    k === 'harass' && CUST.test(text || '') && !STAFFW.test(text || '')
+      ? 'Customer was abusive'
+      : (H.SERIOUS[k] || {}).t || 'Serious';
+
   // ---------- the staff side ----------
   // What is being written survives a background redraw, and is dropped when someone else taps in on a shared tablet.
   let draft = null;
@@ -364,11 +372,12 @@
       outside(),
     );
   }
-  function outside(open) {
+  // Dec 27 (a12): the serious card folds the offices too, so a rude-customer post isn't a page of phone numbers
+  function outside(open, title) {
     return h(
       'details',
-      { class: 'small', open: open || null },
-      h('summary', null, 'Is it about the owner, or not safe to say here? Offices outside the store'),
+      { class: 'small outsideoffices', open: open || null },
+      h('summary', null, title || 'Is it about the owner, or not safe to say here? Offices outside the store'),
       h(
         'ul',
         null,
@@ -578,7 +587,7 @@
             : h(
                 'p',
                 null,
-                h('b', null, H.SERIOUS[r.serious].t + '. '),
+                h('b', null, label(r.serious, d.what) + '. '),
                 "Nobody scores this or files it as an idea. They'll read exactly what you wrote. In danger right now? Call 911.",
               ),
           said,
@@ -613,7 +622,7 @@
             },
             "It isn't that kind of thing. Sort it like the rest",
           ),
-          outside(true),
+          outside(false, 'Outside offices that can help ›'),
         ),
       );
       return;
@@ -1070,7 +1079,7 @@
     A.add(
       box,
       x.serious
-        ? h('span', { class: 'chip red' }, H.SERIOUS[x.serious].t)
+        ? h('span', { class: 'chip red' }, label(x.serious, x.said))
         : h('span', { class: 'chip grey' }, (H.TOPICS[x.topic] || H.TOPICS.other).t),
       h('b', { class: 'heardtext' }, x.said),
       x.fix ? h('p', null, h('b', null, 'Their fix: '), x.fix) : null,
@@ -1557,6 +1566,11 @@
           'A rant, a worry, an idea. Say it however it comes. Every one is owed an answer.',
         ),
       );
+      // Dec 27 (a12): a rude customer needs steps now, not a form: the starter card on Need a decision?
+      if (A.VIEWS.away)
+        v.append(
+          h('p', { class: 'rudelink' }, h('a', { href: '#/away/rudeme' }, 'Rude or angry customer? What to do now ›')),
+        );
       say(v);
       const box = h('div', { class: 'grid' });
       v.append(box);

@@ -51,3 +51,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 7)
 - Drawer counts: counts saved in the last 7 days are now at the top, then "Days with no drawer count" (each day is one closed row; tap it for Add a late count / Give a reason), then the last 7 days, then older counts. Money > Cash also has a Drawer counts tile next to the Safe log. Money > Last month (owner): a new "Close <month>" card under the month card.
 - Store tablet PIN pad: "Sign out and leave store mode" is now "Sign out and leave store mode (owner or manager PIN)", same place; it asks for that PIN first. Closing safety box: "Walk the exit routes" has Done and Left for the owner right in the box ("How and Done ›" is now "How ›").
+
+## Dec 27 (anchor 8)
+- Need a decision?, opened from a link such as "Return or refund": that topic shows first, and the other topic buttons fold under "Other topics ›" below it. Opened from the menu, it looks as before.

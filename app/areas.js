@@ -189,7 +189,7 @@
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
     // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
     const tops = () => { if (isOwner()){ add(A.teamLine && A.teamLine()); add(A.changesLine && A.changesLine()); }
-      if (A.handoffCard) add(A.handoffCard()); if (A.askedCard) add(A.askedCard()); };
+      if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); }; // Dec 27 (a09): a schedule change told in the app
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)

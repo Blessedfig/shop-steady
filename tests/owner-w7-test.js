@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1. Changes ----------
   await go('#/changes'); await page.waitForTimeout(300);
   let t = await main();
-  ok(/Fixed the time for .* \(was 11:00/.test(t) && /forgot to clock in/.test(t), 'a time fix is listed with the old time and why');
+  ok(/Changed clock-in 11:00 AM → 10:00 AM for .*: forgot to clock in/.test(t), 'a time fix names the end that changed, old and new, and why');
   ok(/Added a clock-in for/.test(t) && /phone died/.test(t), 'an added clock-in is listed');
   ok(/Changed pay for .*\$15\.00 to \$16\.00/.test(t), 'a pay change is listed with old and new rate');
   ok(/Wrote you a private note/.test(t), 'a private note to the owner is listed (owner only)');
@@ -65,7 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Max/.test(t) && !/Added Lee W7/.test(t), 'Who: Max shows only Max\'s changes');
   await page.selectOption('main select[aria-label="How far back"]', '2'); await page.waitForTimeout(400);
   t = await main();
-  ok(!/Fixed the time for/.test(t) && /Changed pay for/.test(t), 'Last 2 days leaves out the older time fix');
+  ok(!/Changed clock-in/.test(t) && /Changed pay for/.test(t), 'Last 2 days leaves out the older time fix');
   await page.selectOption('main select[aria-label="How far back"]', '30'); await page.waitForTimeout(300);
   const j = await page.evaluate(async () => { const a = await SSJune.answer('what did max change'); return { t: a.t, acts: (a.acts || []).map(x => x[1]) }; });
   ok(/Max made \d+ changes?/.test(j.t) && j.acts.includes('#/changes/Max'), 'June: "what did max change" opens Changes for Max: ' + JSON.stringify(j));
