@@ -992,11 +992,17 @@
     // the year-end sheet with that day's cash or debts not typed yet: ask before printing
     // Dec 27 (a02): back taxes not answered print as owed; ask first, like the year-end check below
     let ncNow = 0;
-    const printIt = () => { if (ncNow > 0 && W.confirm('These taxes aren\'t answered yet; the bank will read ' + usd(ncNow) + ' as owed. Answer them first?')){ const el = W.document.querySelector('.lr-missing'); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
-      if (bsAt() !== today && !endTyped() && !W.confirm('The ' + A.fmtDate(endDay) + ' cash and debts are not typed yet, so the balance sheet is not complete. Print anyway?')) return; W.print(); };
+    // w30 (a02): over $1,000 not answered, two plain buttons before printing (a yes/no box printed on "Cancel")
+    const ncAsk = h('div', {class:'noprint lr-ncask', hidden:''});
+    const toAsk = () => { ncAsk.hidden = true; const el = W.document.querySelector('.lr-missing'); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); };
+    const printNow = () => { ncAsk.hidden = true; if (bsAt() !== today && !endTyped() && !W.confirm('The ' + A.fmtDate(endDay) + ' cash and debts are not typed yet, so the balance sheet is not complete. Print anyway?')) return; W.print(); };
+    const printIt = () => { if (ncNow <= 1000) return printNow();
+      fill(ncAsk, h('p', {class:'msg'}, 'The bank will see ' + usd(ncNow) + ' of tax marked "not confirmed". ',
+        h('button', {class:'btn sm', type:'button', onclick:toAsk}, 'Answer "Paid these?" first ›'), ' ', h('button', {class:'btn sm ghost', type:'button', onclick:printNow}, 'Print anyway')));
+      ncAsk.hidden = false; };
     const doc = h('div', {class:'lr-pack'}), sane = h('div', {class:'noprint'}), miss = h('div', {class:'noprint'});
     v.append(h('div', {class:'card noprint'}, h('p', null, 'Check it, then print or save as PDF (in the print box, pick "Save as PDF"). Add your tax returns and bank statements behind it.'),
-      yearPick(m, N), bs ? h('label', {class:'f lr-bsat'}, 'Balance sheet date ', bs) : null, endAsk, h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:printIt}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready'))), miss, sane, doc);
+      yearPick(m, N), bs ? h('label', {class:'f lr-bsat'}, 'Balance sheet date ', bs) : null, endAsk, h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:printIt}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready')), ncAsk), miss, sane, doc);
     const T = (rows, cls) => h('table', {class:cls || ''}, h('tbody', null, ...rows.filter(Boolean).map(r => h('tr', {class:r[2] || ''}, h('td', null, r[0]), h('td', {class:'num'}, r[1])))));
     function draw(){
       // Dec 27 (a02): a payment the owner answered "not paid" (x.none false) is answered: owed, not "not confirmed"

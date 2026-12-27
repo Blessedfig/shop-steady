@@ -176,7 +176,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
     const W = SSApp.changeWords; if (!W || !W.moneyName) return 'no moneyName';
     return [W.moneyName({ tbl: 'app_docs', ref: 'payroll', op: 'update', at: '2026-12-27T15:00:00.000Z', n_before: 4, n_after: 5, amt_before: 200, amt_after: 2000 }),
       W.moneyName({ tbl: 'app_docs', ref: 'payroll', op: 'update', at: '2026-12-27T15:00:00.000Z', n_before: 4, n_after: 5, amt_before: 200, amt_after: 900 })].join(' | '); });
-  ok(nm === 'Estimated tax payment recorded | ', '2. a payment 4 hours off the server clock is found by its amount; another amount is not ("' + nm + '")');
+  ok(nm === 'Estimated income tax payment recorded: $1,800 | ', '2. a payment 4 hours off the server clock is found by its amount; another amount is not ("' + nm + '")');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

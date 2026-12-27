@@ -2171,6 +2171,21 @@
         ),
         'Loan payments and Cash left',
       ),
+      // w30 (a02): a past year's months typed: its sales tax may still need a payment answer (Money's question)
+      c.y < +isoDay(new Date()).slice(0, 4) && A.daySales && A.daySales.yrAsk && A.daySales.yrAsk(c.y)
+        ? h(
+            'p',
+            { class: 'small bkstask' },
+            h(
+              'a',
+              { href: '#/money/stbefore' },
+              'Did you pay sales tax for ' +
+                ({ month: 'these months', year: 'this year', half: 'these half-years' }[A.daySales.stFreq()] ||
+                  'these quarters') +
+                '? ›',
+            ),
+          )
+        : null,
       // Anchor 2 (a05): Money shows one store, so its "Left" differs by the other stores' spending
       ask
         ? h(

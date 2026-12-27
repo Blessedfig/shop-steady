@@ -174,11 +174,12 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.locator('main .catchtop .yrrow[data-y="2025"] button:text-is("Some")').click(); await page.waitForTimeout(300);
   const rows6 = page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > label');
   const n6 = await rows6.count();
-  ok(n6 >= 2 && (await page.locator('main .catchtop .yrsome input:checked').count()) === 0, '6. one line per period and payment, none ticked (' + n6 + ')');
+  // fixw30 (a07): Paid / Not paid / Don't know yet, starting at Don't know yet
+  ok(n6 >= 2 && (await rows6.locator(':scope > select').evaluateAll(l => l.every(x => x.value === ''))), '6. one line per period and payment, none answered (' + n6 + ')');
   if (OUT) await page.locator('main .catchtop').screenshot({ path: path.join(OUT, 'taxin-w25-some.png') });
-  await rows6.nth(1).locator('input').check();
+  await rows6.nth(1).locator(':scope > select').selectOption('paid');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(2500);
-  const kept6 = await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
+  const kept6 = await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > label > select').evaluateAll(l => l.map(x => x.value === 'paid'));
   ok(kept6.length === n6 && kept6[0] === false && kept6[1] === true, '6. still open after a redraw, ticks kept (' + kept6.join() + ')');
   await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > button').click(); await page.waitForTimeout(3000);
   const sp6 = await page.evaluate(() => SSApp.state().duties.main.stPaid.map(x => x.amt));

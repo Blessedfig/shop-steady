@@ -5,7 +5,7 @@
 //   2. The set-aside is what is surely owed; "Not answered: up to $X from 2025 and 2026 (…)" is a visible line under
 //      it and in the headline, never folded.
 //   3. "Yes, all of 2025" settles 2025 sales tax too (filed and settled), and Undo takes it back.
-//   4. "Some" starts unticked and says back exactly what it saved: "Q2, Q3 2025 marked paid; Q1, Q4 still open."
+//   4. "Some" starts unanswered and says back exactly what it saved: "Q2, Q3 2025 marked paid; Q1, Q4 not paid."
 //   5. "Yes, all of 2026": paid with no amount ("marked paid (amount not entered)"), and the set-aside drops to the
 //      quarter still to come.
 //   6. "Not yet" then "I filed and paid all of these on time": no invented amounts or days. "late" once the filing
@@ -164,21 +164,20 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // ---------- 4. Some: unticked, and says back exactly ----------
   await page.locator('main .catchtop .yrrow[data-y="2025"] button', { hasText: /^Some$/ }).click();
   await page.waitForTimeout(300);
-  const bx = page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome input[type=checkbox]');
-  ok((await bx.count()) === 8 && (await page.locator('main .catchtop .yrsome input:checked').count()) === 0, '4. Some lists 8 lines, none ticked');
-  await bx.nth(1).check();
-  await bx.nth(2).check();
-  await bx.nth(5).check();
+  // fixw30 (a07): each line is Paid / Not paid / Don't know yet (the start); here every line gets an answer
+  const bx = page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > label > select');
+  ok((await bx.count()) === 8 && (await bx.evaluateAll(l => l.every(x => x.value === ''))), '4. Some lists 8 lines, none answered');
+  for (let i = 0; i < 8; i++) await bx.nth(i).selectOption([1, 2, 5].includes(i) ? 'paid' : 'no');
   await page.evaluate(() => SSApp.route());
   await page.waitForTimeout(6000);
-  const kept = await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
-  ok(kept.join() === 'false,true,true,false,false,true,false,false', '4. ticks kept across a redraw (' + kept + ')');
+  const kept = await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > label > select').evaluateAll(l => l.map(x => x.value === 'paid'));
+  ok(kept.join() === 'false,true,true,false,false,true,false,false', '4. picks kept across a redraw (' + kept + ')');
   await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > button', { hasText: 'Save' }).click();
   await page.waitForTimeout(5000);
   const said = await g('main .setaside .yrsaid');
-  ok(/You said for 2025: Sales tax: Q2, Q3 2025 marked paid; Q1, Q4 still open\. Estimated tax: Q2 2025 marked paid; Q1, Q3, Q4 still open\./.test(said), '4. said back exactly: "' + said + '"');
+  ok(/You said for 2025: Sales tax: Q2, Q3 2025 marked paid; Q1, Q4 not paid\. Estimated tax: Q2 2025 marked paid; Q1, Q3, Q4 not paid\./.test(said), '4. said back exactly: "' + said + '"');
   const toast = await g('#toasttray .toast');
-  ok(/Q2, Q3 2025 marked paid; Q1, Q4 still open/.test(toast), '4. the toast says it too');
+  ok(/Q2, Q3 2025 marked paid; Q1, Q4 not paid/.test(toast), '4. the toast says it too');
   r3 = await rows();
   const q2 = r3.find(r => /^Q2 2025/.test(r)) || '',
     q1 = r3.find(r => /^Q1 2025/.test(r)) || '';
@@ -219,13 +218,13 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const all6 = await rows(),
     r6 = all6.find(r => /^Q3 2025/.test(r)) || all6.join(' | ');
   ok(/Marked paid \(amount not entered\)/.test(r6) && !/\$3,095\.31 on/.test(r6), '6. "' + r6 + '"');
-  // no schedule picked: past the usual due date? and "?"
+  // no schedule picked: past the usual due date? and the quarterly date marked "(guess)" (fixw30, a05/a06)
   await store({ freq: null });
   await go('#/money', 8000);
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: 'Not yet' }).click();
   await page.waitForTimeout(5000);
   const r7 = (await rows()).find(r => /^Q2 2026/.test(r)) || '';
-  ok(/^Q2 2026 \$[\d,.]+ \? past the usual due date\? Not paid/.test(r7) && !/overdue|late/.test(r7), '6. no schedule: "' + r7 + '"');
+  ok(/^Q2 2026 \$[\d,.]+ Jul 31, 2026 \(guess\) past the usual due date\? Not paid/.test(r7) && !/overdue|late/.test(r7), '6. no schedule: "' + r7 + '"');
 
   // ---------- 7. a new store with 2025 typed on Tax year (a02) ----------
   await page.evaluate(async () => {

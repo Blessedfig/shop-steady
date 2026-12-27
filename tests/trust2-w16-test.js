@@ -64,7 +64,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Not answered/.test(r('Q2 2025')) && !/overdue|Not paid/.test(r('Q2 2025')) && /Paid \$3,000\.00/.test(r('Q3 2026')), '1. rows: Q2 2025 "' + r('Q2 2025') + '", Q3 2026 "' + r('Q3 2026') + '"');
   ok(!/: \d+ not paid/.test(await page.locator('.setaside .stlist summary').innerText()), '1. the period list does not say "not paid" for them');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
-  ok(/Sales tax: no payment answer for 4 periods \(up to \$12,000\)\. Paid these\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm (' + needs.slice(0, 160) + ')');
+  // fixw30 (a06): Today says Money's own sentence and number
+  ok(/Not answered: up to \$[\d,]+ from 2025 and 2026 \(4 sales tax quarters[^)]*\)\. Paid these\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm (' + needs.slice(0, 160) + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'trust2-w16-stask.png') });
   // a payment saved in the app long ago: periods that fell due after it count as usual (only one older one: no question)
   await page.evaluate(() => { const S = SSApp.state(); S.duties[S.site].stPaid = [{ id: 'w16old', from: '2025-07-01', to: '2025-10-01', d: '2025-11-15', amt: 3000, by: 'Owner', at: '2025-11-15T15:00:00.000Z' }]; SSApp.save(true); });

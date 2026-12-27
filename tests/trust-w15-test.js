@@ -70,7 +70,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === parts, '1. the Tax year card says the same (' + card.join(' | ') + ')');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
-  ok(/Sales tax: no payment answer for 5 periods \(up to \$15,000\)\. Paid these\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm list');
+  // fixw30 (a06): Today says Money's own sentence and number
+  ok(/Not answered: up to \$[\d,]+ from 2025 and 2026 \(5 sales tax quarters, \d estimates\)\. Paid these\? Answer on Money\./.test(needs) && needs.includes((parts.match(/Not answered: up to [^)]*\)/) || [''])[0] + '. Paid these?') && !/no payment saved for/.test(needs), '1. Today asks, no alarm list (' + needs.slice(0, 300) + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'trust-w15-ask.png') });
   for (const y of ['2025', '2026']) { await page.locator('.catchtop .yrrow[data-y="' + y + '"] button:has-text("Not yet")').click(); await page.waitForTimeout(3000); }
   // the estimated payments stay not recorded for part 2 below

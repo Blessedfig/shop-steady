@@ -86,11 +86,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // fixw29 (anchor 17): one question per year; "Some" lists that year's periods and payments, none ticked
   ok((await page.locator('.catchtop .yrask').count()) === 1, '2. the question shows');
   await page.locator('.catchtop .yrrow[data-y="2025"] button:has-text("Some")').click();
-  const boxes = page.locator('.catchtop .yrrow[data-y="2025"] .yrsome input[type=checkbox]');
-  ok((await boxes.count()) >= 3 && (await page.locator('.catchtop .yrsome input:checked').count()) === 0, '2. a checklist of 2025, none ticked');
+  // fixw30 (a07): Paid / Not paid / Don't know yet, starting at Don't know yet
+  const boxes = page.locator('.catchtop .yrrow[data-y="2025"] .yrsome > label > select');
+  ok((await boxes.count()) >= 3 && (await boxes.evaluateAll(l => l.every(x => x.value === ''))), '2. a checklist of 2025, none answered');
   ok(/Sales tax Q2 2025 \(\$3,000\.00 collected\)/.test(await page.locator('.catchtop .yrrow[data-y="2025"] .yrsome').innerText()), '2. each with its name and amount');
   ok((await page.evaluate(() => SSApp.state().duties[SSApp.state().site].stPaid.length)) === 0, '2. nothing marked before Save');
-  for (let i = 0; i < 2; i++) await boxes.nth(i).check();
+  for (let i = 0; i < (await boxes.count()); i++) await boxes.nth(i).selectOption(i < 2 ? 'paid' : 'no');
   if (OUT) await page.locator('.catchtop').screenshot({ path: path.join(OUT, 'money-w14-checklist.png') });
   await page.locator('.catchtop .yrsome > button').click();
   await page.waitForTimeout(2500);
