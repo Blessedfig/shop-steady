@@ -29,7 +29,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   page.on('dialog', d => d.accept());
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.capital && SSApp.daySales, null, { timeout: 30000 });
-  const go = async (hs, w) => { await page.evaluate(x => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = x; }, hs); await page.waitForTimeout(w || 3500); };
+  const go = async (hs, w) => { await page.evaluate(x => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = x; }, hs); await page.waitForTimeout(w || 3500); await page.evaluate(() => document.querySelectorAll('details.taxcatch').forEach(d => (d.open = true))); }; // ownmoney-w21: the catch-up card is folded
   const setYear = (y, f) => page.evaluate(async ([yy, src]) => { const Y = await SSApp.books.DB.year(yy); new Function('Y', 'site', src)(Y, SSApp.state().site); await SSApp.books.DB.saveYear(yy, Y); }, [y, f]);
   const num = x => +((String(x).match(/\$([\d,]+(?:\.\d+)?)/) || [0, '0'])[1].replace(/,/g, ''));
   const clean = 'Y.salesTypedBy = {}; delete Y.salesTyped; delete Y.stockTypedBy; delete Y.taxTypedBy; delete Y.rentTypedBy; delete Y.payTypedBy; delete Y.billsTypedBy; delete Y.begInv; delete Y.endInv; delete Y.plan;';
@@ -55,15 +55,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const h1 = await head();
   // taxfix-w20 (a06): until answered the headline is a range; the top adds the periods not answered
   const hs = (h1.match(/\$[\d,.]+/g) || []).map(num);
-  ok(hs.length === 2 && hs[0] <= o1.left && Math.abs(hs[1] - o1.left - 15000) < 0.01 && /depending on your earlier payments/.test(h1), '1. the headline is a range until answered (' + h1 + ')');
+  // ownmoney-w21 (a05, a07): one figure, if the earlier taxes were paid; "If none were paid" says the rest
+  ok(hs.length === 1 && hs[0] <= o1.left && /if your earlier taxes were paid \(answer below to be sure\)/.test(h1), '1. the headline is one figure until answered (' + h1 + ')');
   const first = await page.evaluate(() => { const s = document.querySelector('.setaside'); return s && s.firstElementChild ? s.firstElementChild.className : ''; });
   // w19: one question for sales tax and estimated income tax together (bank-w19-test)
-  ok(/stlate-box/.test(first) && (await page.locator('.setaside > .stlate-box > .taxbefore').count()) === 1, '1. the question comes first, above the headline (' + first + ')');
+  // ownmoney-w21 (a07): the question is folded under the sum now, not above the month
+  ok(!/stlate-box/.test(first) && (await page.locator('.setaside > .stlate-box > details.taxcatch .taxbefore').count()) === 1, '1. the question is folded under the headline (' + first + ')');
   const q = await page.locator('.setaside .taxbefore').innerText();
   ok(/Did you file and pay your taxes before you started using this app\?/.test(q) && /Sales tax: Q2 2025, Q3 2025, Q4 2025, Q2 2026, Q3 2026 \(\$15,000\)/.test(q), '1. one short question: "' + q.replace(/\n/g, ' | ') + '"');
   ok((await page.locator('.stlist .taxbefore').count()) === 0, '1. asked once, not again inside the period list');
   const parts = (await page.locator('.setaside .saparts').innerText()).trim();
-  ok(/ = \$[\d,.]+ still to set aside\. Not counted yet: \$15,000\.00 from earlier periods\.$/.test(parts), '1. the parts line says what is not counted: "' + parts + '"');
+  ok(/ = \$[\d,.]+ still to set aside\. If none were paid: about \$[\d,.]+ more\.$/.test(parts) && /earlier payments, if made/.test(parts), '1. the parts line says what is not counted: "' + parts + '"');
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === parts, '1. the Tax year card says the same (' + card.join(' | ') + ')');
@@ -112,7 +114,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(st.est.length === 2 && st.est.every(x => x.before && x.date === '') && st.est.map(x => x.to).sort().join() === 'fed,wi' && Math.abs(q2sum - q1amt) <= 1, '2. Q2 saved paid, split IRS and Wisconsin, day not known (' + JSON.stringify(st.est) + ')');
   ok(JSON.stringify(st.no) === '["2026-Q3"]', '2. Q3, unticked, is saved as not paid (' + JSON.stringify(st.no) + ')');
   const l3 = await line();
-  ok(/^Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\): \$[\d,]+ for this payment and \$[\d,]+ for earlier ones$/.test(l3) && /No payment is recorded for Sep 15/.test(await page.locator('main .taxblock .taxmissed').innerText().catch(() => '')), '2. now the owner said Q3 was not paid, it is owed (' + l3 + ')');
+  ok(/^Pay about \$[\d,]+ by Jan 15, 2027 \(estimate\): \$[\d,]+ for this payment and \$[\d,]+ for earlier ones$/.test(l3) && /Missed: Sep 15, 2026 \(\$[\d,]+\)/.test(await page.locator('main .taxblock .taxmissed').innerText().catch(() => '')), '2. now the owner said Q3 was not paid, it is owed (' + l3 + ')');
   const own = await page.evaluate(async () => { SSApp.state().payYear = 2026; location.hash = '#/x'; location.hash = '#/ownerpay'; await new Promise(r => setTimeout(r, 3000)); return document.querySelector('main').innerText; });
   ok(/Before the app · IRS Q2/.test(own) && /Before the app · Wisconsin Q2/.test(own), '2. Owner pay lists them "Before the app"');
   await page.evaluate(() => { const S = SSApp.state(); delete S.payYear; S.payroll.est = []; delete S.payroll.estNo; SSApp.save(true); });

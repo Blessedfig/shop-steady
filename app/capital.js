@@ -263,6 +263,8 @@
   const covTxt = x => x == null ? '—' : x < 0 ? 'below 0' : x.toFixed(2);
   // Coverage in dollars first (round 55: "coverage 30.33" and "DSCR" meant nothing to new owners): $1.34 for each $1 of loan payments.
   const covD = x => x == null ? '—' : x < 0 ? 'less than $0' : '$' + x.toFixed(2);
+  // Anchor 10 (a02): "$7.87 for each $1" looked like money, not a ratio: "7.9x (you'd have $7.87 for every $1 of payments)"
+  const covX = x => x == null ? '—' : x < 0 ? 'less than $0 for each $1 of payments' : x.toFixed(1) + 'x (you\'d have ' + covD(x) + ' for every $1 of payments)';
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
   const expert = () => A.helpLevel && A.helpLevel() === 'expert';
   const rec = id => W.SSEvidence && W.SSEvidence.findings[id];
@@ -382,7 +384,36 @@
   // zv297 #3 (council r124 B15): a soft check before printing, never a block. A gross margin far outside the usual for
   // this kind of store, or a coverage far above what stores show, usually means a number is missing (no shelf value,
   // stock bought not logged). Says what to fill first. Rough usual margins: ABA ABACUS for bookstores; others a guess.
-  const USUAL = {bookstore:[38, 46, 'bookstore'], retail:[35, 55, 'shop'], cafe:[60, 75, 'café']};
+  // Anchor 10 (a02): one table of usual shares of sales, by kind of store: gross margin, payroll, rent. Deliberately wide.
+  // Sources: bookstores, ABA ABACUS (typical gross margin about 46%, payroll about 24%); the others are rough trade rules
+  // of thumb (hardware: NHPA cost-of-doing-business studies, about 35-45% margin), not checked line by line. A flag only
+  // means "be ready to explain", never "wrong".
+  const BANK = {
+    bookstore:{t:'bookstores', gm:[38, 46], pay:[15, 28], rent:[5, 12]},
+    hardware:{t:'hardware stores', gm:[35, 45], pay:[12, 22], rent:[3, 9]},
+    cafe:{t:'coffee shops', gm:[60, 75], pay:[25, 38], rent:[6, 12]},
+    salon:{t:'salons', gm:null, pay:[35, 55], rent:[6, 14]},
+    other:{t:'small shops', gm:[35, 55], pay:[10, 28], rent:[4, 12]},
+  };
+  const bankKind = () => { const t = (A.site() || {}).type, b = ((A.D.BUSINESS_TYPES || {})[t] || {}).base || t; return BANK[t] ? t : b === 'bookstore' ? 'bookstore' : 'other'; };
+  const USUAL = {bookstore:BANK.bookstore.gm.concat('bookstore'), retail:BANK.other.gm.concat('shop'), cafe:BANK.cafe.gm.concat('café')};
+  // "Before the banker sees it": each share against the usual range, and a first part year scaled up to 12 months
+  function banker(N, sales, cogs, typed){
+    if (!(sales > 0)) return null;
+    const u = BANK[bankKind()], L = (!typed && N.lines) || {}, out = [], pc = (a, b) => Math.round(100 * a / b);
+    const check = (name, v, r) => { if (!r || v == null) return;
+      if (v > r[1]) out.push(name + ' ' + v + '%: higher than most ' + u.t + ' (' + r[0] + '–' + r[1] + '%). Be ready to explain.');
+      else if (v < r[0]) out.push(name + ' ' + v + '%: lower than most ' + u.t + ' (' + r[0] + '–' + r[1] + '%). Be ready to explain.'); };
+    check('Gross margin', cogs != null ? 100 - pc(cogs, sales) : null, u.gm);
+    if (!typed && N.c){
+      check('Payroll', L['26'] > 0 ? pc(L['26'], sales) : null, u.pay);
+      const rent = ['20b', '16a', '30'].reduce((a, k) => a + (+L[k] || 0), 0);
+      check('Rent', rent > 0 ? pc(rent, sales) : null, u.rent);
+    }
+    if (!typed && (N.part || N.scaled)) out.push('A part year: ' + moOf(N) + ' months of ' + N.year + ' are scaled up to 12. A busy season (like December) makes the year look bigger. Be ready to explain.');
+    return h('div', {class:'msg lr-banker noprint'}, h('b', null, 'Before the banker sees it'),
+      out.length ? h('ul', {class:'small'}, ...out.map(x => h('li', null, x))) : h('p', {class:'small'}, 'Margin, payroll and rent are in the usual range for ' + u.t + '.'));
+  }
   function sanity(N, sales, cogs, cov, typed){
     const t = (A.site() || {}).type, k = ((A.D.BUSINESS_TYPES || {})[t] || {}).base || t, u = USUAL[k];
     const warn = [], first = [];
@@ -492,7 +523,7 @@
         const cant = c2.gone.length ? 'can\'t tell: ' + c2.gone.join(' and ') + ' missing from the books' + (N.year ? ' for ' + N.year : '') + '. Without ' + (c2.gone.length > 1 ? 'them' : 'it') + ' the store looks stronger than it is. ' : null;
         if (cant) fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + cant, gapLink(), '.');
         else if (best != null && c2.noHome) fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · add your household costs first to see coverage and the most you could borrow');
-        else fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : covD(best) + ' a year for each $1 of loan payments' + (cv.global != null ? ', counting your household' : '')) + (mostNow != null ? ' · most you could borrow: about ' + usd(mostNow) : ''));
+        else fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : covX(best) + (cv.global != null ? ', counting your household' : '')) + (mostNow != null ? ' · most you could borrow: about ' + usd(mostNow) : ''));
         const pts = [];
         pts.push(h('li', null, h('b', null, 'Payment: '), usd(c2.pay) + ' a month, ' + usd(c2.pay * 12) + ' a year. Total interest over ' + yrs + ': ' + usd(tot) + '.'));
         if (c2.payoff.length) pts.push(h('li', null, h('b', null, 'Before and after: '), 'the debts this pays off take about ' + usd(c2.payoffYr) + ' a year; this loan takes ' + usd(c2.pay * 12) + '. That is ' + (c2.payoffYr > c2.pay * 12 ? usd(c2.payoffYr - c2.pay * 12) + ' a year less going out.' : usd(c2.pay * 12 - c2.payoffYr) + ' a year more: stretch the years so it saves money.')));
@@ -545,7 +576,7 @@
         if (id === 'collat') return jump('#lr-collat', usd(collat) + ' after the usual discount · edit the list', 'small');
         if (id === 'cushion') return h('span', {class:'small muted'}, c.cushion == null ? h('a', {href:'#/cashflow'}, 'Type today\'s bank balance') : Math.round(c.cushion) + ' days of costs in the bank');
         if (id === 'debt') return h('span', {class:'small muted'}, (c.capital ? c.capital + ' revenue-based advance' + (c.capital > 1 ? 's' : '') + ' open' : c.debtYr ? usd(c.debtYr) + ' a year in payments' : 'No open debts in Loans and capital') + (c.debts.some(d => d.est) ? ' (some payments estimated: type the real ones under Your numbers)' : '') + (c.payoff.length ? '; ' + c.payoff.length + ' paid off by this loan' : ''));
-        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? (c.gone.length ? 'Can\'t tell: ' + c.gone.join(' and ') + ' missing' : c.cov.store != null && c.noHome ? homeFirst() : 'Needs your profit') : covD(vals.dscr) + ' for each $1 of payments with this loan' + (c.cov.global != null ? ', counting your household' : ', store only') + (vals.stress != null ? '. With sales 15% lower: ' + covD(vals.stress) : ''));
+        if (id === 'dscr') return h('span', {class:'small muted'}, vals.dscr == null ? (c.gone.length ? 'Can\'t tell: ' + c.gone.join(' and ') + ' missing' : c.cov.store != null && c.noHome ? homeFirst() : 'Needs your profit') : covX(vals.dscr) + ' with this loan' + (c.cov.global != null ? ', counting your household' : ', store only') + (vals.stress != null ? '. With sales 15% lower: ' + covD(vals.stress) : ''));
         return null;
       };
       const words = r.incomplete ? r.band.t + ' (' + r.answered + '% of the picture filled in)' : r.band.t + ': ' + r.score + ' out of 100';
@@ -633,7 +664,7 @@
     }
 
     const typedOver = () => typedOverOf(m);
-    const drawSane = () => { const c = C(); fill(box.sane, sanity(N, c.sales, val('cogs', N.cogs), c.cov.lead, typedOver())); };
+    const drawSane = () => { const c = C(); fill(box.sane, sanity(N, c.sales, val('cogs', N.cogs), c.cov.lead, typedOver()), banker(N, c.sales, val('cogs', N.cogs), typedOver())); };
     drawSane(); drawLoan(); drawOdds(); drawOpts();
     numbersCard(v, N, m, val, () => { drawSane(); drawLoan(); drawOdds(); drawOpts(); });
     collatCard(v, m, () => { drawOdds(); });
@@ -802,12 +833,13 @@
     if (books && N.noRent && !m.noRent) li.push(h('li', null, h('b', null, 'Rent: '), 'none in the books' + yr + '. Add it in ', h('a', {href:'#/expenses'}, 'Expenses'), '. ', tick('noRent', 'I pay no rent')));
     if (books && N.wagesEst) li.push(h('li', null, h('b', null, 'Pay: '), 'none in the books' + yr + ', so the team list and Schedule are used: about ' + usd(N.wagesEst) + ' a year, an estimate. Add real pay in ', h('a', {href:'#/expenses'}, 'Expenses'), ' to replace it.'));
     else if (books && N.noWages && !m.noPay) li.push(h('li', null, h('b', null, 'Payroll: '), 'none in the books' + yr + (N.team ? '. ' + N.team.n + (N.team.n === 1 ? ' person is' : ' people are') + ' on the team list, but ' + (N.team.rated ? 'no shifts on the Schedule' : 'with no pay rate') + ' to count from. ' : ' and nobody on the team list. '), h('a', {href:'#/expenses'}, 'Add wages in Expenses'), '. ', tick('noPay', 'No one is on payroll')));
-    (owedTax || []).forEach(x => li.push(h('li', null, h('b', null, 'Tax: '), 'no estimated payment recorded for ' + x.y + ' on ' + A.books.orJoin(x.days) + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ', A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay'}, 'Record a payment'), x.late && !filedOf(x.y) ? fileAsk(x, redraw) : null)));
+    // Anchor 10 (a02): payments the owner said were not paid read "Missed", with how to pay (books.js missedSay)
+    (owedTax || []).forEach(x => li.push(h('li', null, h('b', null, 'Tax: '), x.none || !A.books.missedSay ? 'no estimated payment recorded for ' + x.y + ' on ' + A.books.orJoin(x.days) + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ' : A.books.missedSay(x.missed), A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay'}, 'Record a payment'), x.late && !filedOf(x.y) ? fileAsk(x, redraw) : null)));
     if (stOwed && stOwed.lateAmt > 0) li.push(h('li', {class:'lr-backst'}, h('b', null, 'Back sales tax: '), usd(stOwed.lateAmt) + ' not marked paid (' + stOwed.late.map(p => p.name).join(', ') + '). Explain it, or ', h('a', {href:'#/money'}, 'mark it paid on Money'), '.'));
     // w16 (a02): not answered yet: left off the balance sheet until the owner says paid or still owed
     const na = h('span', {class:'muted'}, ' Not answered, so on the balance sheet as not confirmed.');
     if (asks.st) li.push(h('li', {class:'lr-backst lr-ask'}, h('b', null, 'Back sales tax: '), usd(asks.st.amt) + ' with no payment saved (' + asks.st.names.join(', ') + '). Paid these? ', h('a', {class:'btn sm', href:'#/money'}, 'Record it'), ' ', owedBtn(asks.st.key, redraw), na));
-    asks.est.forEach(x => li.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + x.y + ': '), 'no payment recorded for ' + A.books.orJoin(x.days) + ' (about ' + usd(x.owed) + '). Paid these? ', A.books.iPaidIt(x.missed, 'Record it'), ' ', owedBtn(x.key, redraw), na.cloneNode(true))));
+    asks.est.forEach(x => li.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + x.y + ': '), x.none || !A.books.missedSay ? 'no payment recorded for ' + A.books.orJoin(x.days) + ' (about ' + usd(x.owed) + '). Paid these? ' : A.books.missedSay(x.missed), A.books.iPaidIt(x.missed, 'Record it'), ' ', owedBtn(x.key, redraw), na.cloneNode(true))));
     if (asks.inc) li.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + asks.inc.y + ': '), 'no payment recorded for ' + A.books.orJoin(asks.inc.days) + ' (about ' + usd(asks.inc.owed) + ' for the year so far). Paid these? ', A.books.iPaidIt(asks.inc.missed, 'Record it'), ' ', owedBtn(asks.inc.key, redraw), na.cloneNode(true)));
     // Fixw13 (a02): no sales typed this year: a lender asks how this year is going
     const yNow = new Date().getFullYear();

@@ -191,7 +191,60 @@
       freq,
       anchor: ['weekly', 'biweekly'].includes(freq) ? sunday(addDays(d, -5 - (len - 1))) : d.slice(0, 8) + '01',
       from: 'your Payroll expense on ' + A.fmtDate(d),
+      day: d,
     };
+  }
+
+  // Anchor 10 (a07): the guess said "Twice a month" for a store that pays every two weeks. Each choice shows its last
+  // finished period and payday in real dates, so the owner can match it to their last paycheck.
+  function lastPer(freq, anchor, lag) {
+    const t = today();
+    let start, end;
+    if (freq === 'weekly' || freq === 'biweekly') {
+      const len = freq === 'weekly' ? 7 : 14,
+        a = sunday(anchor || addDays(sunday(t), -14)),
+        diff = Math.round((new Date(t + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+      start = addDays(a, Math.floor(diff / len) * len - len);
+      end = addDays(start, len - 1);
+    } else if (freq === 'monthly') {
+      end = addDays(t.slice(0, 8) + '01', -1);
+      start = end.slice(0, 8) + '01';
+    } else if (+t.slice(8) > 15) {
+      start = t.slice(0, 8) + '01';
+      end = t.slice(0, 8) + '15';
+    } else {
+      end = addDays(t.slice(0, 8) + '01', -1);
+      start = end.slice(0, 8) + '16';
+    }
+    const span =
+      start.slice(0, 7) === end.slice(0, 7) ? short(start) + '–' + +end.slice(8) : short(start) + '–' + short(end);
+    return { start, span, pay: short(addDays(end, lag)) };
+  }
+  function datesPick(f, g, lag) {
+    const d = g && g.day,
+      ank = {
+        weekly: g && g.freq === 'weekly' ? g.anchor : d ? sunday(addDays(d, -11)) : '',
+        biweekly: g && g.freq === 'biweekly' ? g.anchor : d ? sunday(addDays(d, -18)) : '',
+      };
+    return h(
+      'fieldset',
+      { class: 'ppdates' },
+      h('legend', { class: 'small' }, 'Which one matches your last paycheck?'),
+      Object.keys(FREQ).map(k => {
+        const x = lastPer(k, ank[k], lag),
+          r = h('input', { type: 'radio', name: 'ppd', checked: g && g.freq === k ? '' : null });
+        r.onchange = () => {
+          f.elements.freq.value = k;
+          f.elements.anchor.value = x.start;
+        };
+        return h(
+          'label',
+          { class: 'small', style: 'display:block' },
+          r,
+          ' ' + FREQ[k].replace(/ \(.*\)$/, '') + ': ' + x.span + ', payday ' + x.pay,
+        );
+      }),
+    );
   }
 
   // ---------- the pay schedule form ----------
@@ -258,6 +311,7 @@
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save the pay schedule'),
     );
+    if (!st.anchor) f.prepend(datesPick(f, g, !st.anchor && need ? need : st.lag == null ? 5 : +st.lag));
     // Anchor 7 (a07): the payroll service's lead time against the payday (Payroll, once it has loaded)
     if (A.payroll && A.payroll.leadBox)
       f.insertBefore(

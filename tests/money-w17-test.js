@@ -57,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const row = (w0, t) => (w0.rows.find(r => r[0].startsWith(t)) || []);
   ok(row(w, 'Sales')[1] === '$6,000.00', '1. sales for the week: ' + row(w, 'Sales')[1]);
   ok(/^\$3,204\.00 estimate$/.test(row(w, 'Cost of items sold')[1] || ''), '1. item costs: $6,000 x 53.4%, marked estimate (' + row(w, 'Cost of items sold')[1] + ')');
-  ok(/^\$2,796\.00 estimate$/.test(row(w, 'Gross profit')[1] || '') && /^46\.6% estimate$/.test(row(w, 'Gross margin')[1] || ''), '1. gross profit $2,796, margin 46.6%, both estimates (' + row(w, 'Gross profit')[1] + ' / ' + row(w, 'Gross margin')[1] + ')');
+  ok(/^\$2,796\.00 estimate$/.test(row(w, 'Gross profit')[1] || '') && /^46\.6%: typical bookstore, not yours yet \(add item costs\)$/.test(row(w, 'Gross margin')[1] || ''), '1. gross profit $2,796, margin 46.6%, both estimates (' + row(w, 'Gross profit')[1] + ' / ' + row(w, 'Gross margin')[1] + ')');
   const left1 = num(row(w, 'Left over')[1]);
   ok(left1 < 2796 && /estimate/.test(row(w, 'Left over')[1]), '1. Left over is under gross profit and says estimate (' + row(w, 'Left over')[1] + ')');
   ok(/so they are an estimate: the 46\.6% a typical independent bookstore keeps \(2018 data\)\./.test(w.notes) && !/stands in for them/.test(w.notes), '1. one line says why (' + flat(w.notes).slice(0, 220) + ')');
@@ -147,7 +147,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const m0 = SSApp.capital.LR(); m0.pfs = Object.assign({}, m0.pfs, { living: 36000 }); SSApp.save(true); });
   await go('#/loanready', 6000);
   const top2 = flat(await page.locator('.lr-answer').first().innerText().catch(() => ''));
-  ok(/for each \$1 of loan payments, counting your household/.test(top2), '5. with household costs: "' + top2 + '"');
+  ok(/\$1 of payments\)?, counting your household/.test(top2), '5. with household costs: "' + top2 + '"');
 
   // ---------- 6. Sales so far today ----------
   await go('#/sales', 4000);

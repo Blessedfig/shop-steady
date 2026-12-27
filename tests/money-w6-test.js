@@ -118,7 +118,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/books', 1800);
   t = await txt();
   // w19 (a05): the amounts are in the estimated tax table (Due | Estimate | Paid | Still owed)
-  ok(/No payment is recorded for Jun 15 or Sep 15\. If you missed them/.test(t) && /Apr 15\s+\$[\d,]+\s+\$500\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
+  ok(/Missed: Jun 15, \d{4} \(\$[\d,]+\), Sep 15, \d{4} \(\$[\d,]+\)\. The IRS/.test(t) && /Apr 15\s+\$[\d,]+\s+\$500\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
   await go('#/ownerpay', 2000);
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();

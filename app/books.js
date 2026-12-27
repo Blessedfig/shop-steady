@@ -4063,6 +4063,7 @@
         : '';
     return Object.assign({}, n, {
       set,
+      rate: c.rate,
       paid,
       amount: shown,
       // the year so far less what is recorded paid, even when nothing is recorded (the lender package)
@@ -4281,11 +4282,6 @@
       part = Math.round((amt * t.wi) / t.all);
     return { fed: Math.round(amt) - part, st: part, name: ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state' };
   }
-  // w16 (a02): who a late charge comes from: the IRS, and the state where it has income tax
-  const lateWho = () => {
-    const x = incSplit(1000);
-    return x ? 'the IRS and ' + x.name + ' late charges' : 'the IRS late charge';
-  };
   // w16 (a02): what is still short on payments partly paid, by who it goes to (an IRS payment leaves the state part)
   const shortWho = list => {
     let fed = 0,
@@ -4423,6 +4419,25 @@
   }
   // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
   // summary, Tax year), so every screen tells the same story for each year.
+  // Anchor 10 (a02): a payment the owner said was not paid is "Missed", said kindly, with how to pay
+  function missedSay(list) {
+    const x = incSplit(1000),
+      who = x ? 'The IRS and ' + x.name + ' add' : 'The IRS adds';
+    return [
+      h(
+        'b',
+        null,
+        'Missed: ' +
+          list
+            .map(q => A.fmtDate(q.date) + ' (' + usd(Math.max(0, (q.suggest || 0) - (q.paid || 0))) + ')')
+            .join(', ') +
+          '. ',
+      ),
+      who + ' a small underpayment penalty and interest; paying now stops it growing. Pay at ',
+      h('a', { href: 'https://www.irs.gov/payments', target: '_blank', rel: 'noopener' }, 'irs.gov/payments'),
+      '. Paid it already? ',
+    ];
+  }
   function pastLine(d, noHead) {
     const days = d.none ? d.days.join(', ') : orJoin(d.days),
       each = d.each > 0 ? ' (about ' + usd(d.each) + ' each)' : '';
@@ -4430,7 +4445,7 @@
       'p',
       { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
       noHead ? '' : yrHead(d.y),
-      d.none ? 'Not recorded: ' + days + each + '. Already paid? ' : 'No payment recorded for ' + days + each + '. ',
+      d.none ? 'Not recorded: ' + days + each + '. Already paid? ' : missedSay(d.missed),
       d.none ? estTick(d.missed) : iPaidIt(d.missed),
       ' ',
       h(
@@ -4505,6 +4520,7 @@
         ' · All stores. From Tax year profit x your tax rate, less what is paid. ',
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
+      rateNote(d),
       estTable(d),
       d.askOpen && d.askOpen.length ? openAsk(d) : null,
       d.notRec && d.notRec.length
@@ -4516,18 +4532,59 @@
           )
         : null,
       d.missed && d.missed.length
-        ? h(
-            'span',
-            { class: 'small taxmissed', style: 'display:block' },
-            'No payment is recorded for ' +
-              orJoin(d.missed.map(dayOf)) +
-              '. If you missed them, pay now to keep ' +
-              lateWho() +
-              ' small. Paid them already? ',
-            iPaidIt(d.missed),
-          )
+        ? h('span', { class: 'small taxmissed', style: 'display:block' }, missedSay(d.missed), iPaidIt(d.missed))
         : null,
     );
+  }
+  // Anchor 10 (a02): picking Wisconsin moved the worked-out rate from 23% to 28% (state income tax joins federal and
+  // self-employment tax), and every tax figure with it, without a word. One line until "Got it". The rate last seen is
+  // the owner's (payroll.rateSeen); a rate typed on Tax year has its own Save message, so it is left out.
+  function rateNote(d) {
+    if (!isOwner() || !(d.rate > 0)) return null;
+    const def = defaultRate(),
+      p = (S().payroll = S().payroll || {}),
+      ts = A.taxState ? A.taxState() : {},
+      now = { r: def, st: ts.code || '' },
+      seen = p.rateSeen;
+    if (Math.abs(d.rate - def) > 1e-4) return null;
+    if (!seen || !(seen.r > 0)) {
+      p.rateSeen = now;
+      A.save(true);
+      return null;
+    }
+    if (Math.abs(seen.r - def) < 1e-4) return null;
+    const pc = r => Math.round(r * 100) + '%',
+      why = ts.picked && now.st !== seen.st ? " because you're in " + ts.label : ' because your tax settings changed',
+      line = h(
+        'span',
+        { class: 'small msg ratenote', role: 'status', style: 'display:block' },
+        'Your rate is now ' +
+          pc(def) +
+          why +
+          (d.set > 0
+            ? ': ' +
+              d.y +
+              ' tax went from ' +
+              usd(Math.round((d.set * seen.r) / def)) +
+              ' to ' +
+              usd(Math.round(d.set)) +
+              '. '
+            : ' (it was ' + pc(seen.r) + '). '),
+        h(
+          'button',
+          {
+            class: 'linkbtn',
+            type: 'button',
+            onclick: () => {
+              S().payroll.rateSeen = now;
+              A.save();
+              document.querySelectorAll('.ratenote').forEach(x => x.remove());
+            },
+          },
+          'Got it',
+        ),
+      );
+    return line;
   }
   // w19 (a02, a05): one small table instead of sentences: due date | estimate | paid | still owed, one row for each
   // payment that applies (not the ones before the store opened). The same shares as before (the year / payments open).
@@ -4683,6 +4740,7 @@
     gridStock,
     gridCosts,
     missedPast,
+    missedSay,
     iPaidIt,
     estTick,
     estSave,

@@ -447,8 +447,10 @@
     );
   }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
+  let toClose = false; // Anchor 10 (a07): #/money/close (Today's "Close November") opens Last month at the Close card
   function monthCard(v) {
     if (!isMgr()) return;
+    if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
     const c = h('div', { class: 'card thismonth' });
     v.append(c);
     fillMonth(c);
@@ -618,7 +620,14 @@
               )
             : '',
         );
-        if (back && isOwner()) c.after(closeCard(m, name, c));
+        if (back && isOwner()) {
+          const cc = closeCard(m, name, c);
+          c.after(cc);
+          if (toClose) {
+            toClose = false;
+            setTimeout(() => cc.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+          }
+        }
       })
       .catch(e => {
         console.error(e);
@@ -755,6 +764,35 @@
           ),
       );
   }
+  // Anchor 10 (a07): "left $3,077.58" counted $10,019 of stock as spent and read as profit. Both figures, and why they
+  // differ: profit counts stock when it sells, with the same item-cost estimate as Money's month (A.cogsGuess).
+  function cashProfit(m) {
+    const stock = r2((m.stockExp || 0) + (m.grid || 0)),
+      g = m.cogsEst || (stock > 0 && A.cogsGuess ? A.cogsGuess(m.sales) : null),
+      cash = m.cogsEst ? r2(m.left + m.cogsEst.amt) : m.left,
+      profit = !g ? null : m.cogsEst ? m.left : r2(m.left + stock - g.amt),
+      amt = v => (v < 0 ? '-' : '') + money(Math.abs(v));
+    return h(
+      'div',
+      { class: 'cashprofit' },
+      h('p', null, h('b', null, 'Cash left: ' + amt(cash))),
+      profit == null
+        ? ''
+        : [
+            h('p', null, h('b', null, 'Profit (stock counted when it sells): ' + amt(profit))),
+            h(
+              'p',
+              { class: 'small muted' },
+              'Cash left counts stock the day you paid for it. Profit counts about ' +
+                money(g.amt) +
+                ' of item costs instead, from ' +
+                g.say +
+                ', so it is an estimate.',
+            ),
+          ],
+    );
+  }
+  const CLOSE_CHECKS = 5; // sales days, usual bills, pay runs and clock-outs, stock and supplier bills (below)
   function closeCard(m, name, top) {
     const k = m.from.slice(0, 7),
       from = m.from,
@@ -791,6 +829,7 @@
           null,
           '✓ Closed ' + A.fmtDate(done.at).replace(/, \d{4}$/, '') + (done.by ? ' by ' + done.by : '') + '.',
         ),
+        cashProfit(m),
         h(
           'div',
           { class: 'row' },
@@ -978,6 +1017,7 @@
           money(Math.abs(m.left)) +
           (m.cogsEst ? ' (estimate)' : '') +
           '.',
+        cashProfit(m),
       ),
     );
     c.append(
@@ -1321,6 +1361,25 @@
       est.length ? estBefore(est, redo) : '',
     );
     return card;
+  }
+  // Anchor 10 (a05, a07): Money opened on 7 quarters and 14 boxes. Now one line under the month's numbers; a tap opens
+  // it, and it stays open while answering (this page, until it reloads).
+  let catchOpen = false;
+  function catchFold(st, est, redo) {
+    const f = stFreq() || 'quarter',
+      unit = n => (f === 'month' ? 'month' : f === 'year' ? 'year' : 'quarter') + (n === 1 ? '' : 's'),
+      what = [
+        st.length && st.length + ' sales tax ' + unit(st.length),
+        est.length && est.length + ' estimated ' + (est.length === 1 ? 'payment' : 'payments'),
+      ].filter(Boolean);
+    const d = h(
+      'details',
+      { class: 'taxcatch', open: catchOpen ? '' : null },
+      h('summary', null, 'Taxes from before the app: ' + what.join(' and ') + ' to answer ›'),
+      beforeCard(st, est, redo),
+    );
+    d.addEventListener('toggle', () => (catchOpen = d.open));
+    return d;
   }
   // The estimated income tax part: one row per payment, amount empty, a day, and one Save.
   function estBefore(est, redo) {
@@ -1718,16 +1777,24 @@
       if (el.tagName === 'DETAILS') el.open = true;
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
-    const part = (t, sel) => h('a', { href: '#/money', onclick: here ? go(sel) : null }, t);
+    // Anchor 10 (a07): the amount is plain text and the words are the link, so the sum reads whole even without links
+    const part = (v, t, sel) => [money(v) + ' ', h('a', { href: '#/money', onclick: here ? go(sel) : null }, t)];
+    // until "before the app?" is answered: the earlier payments not recorded come off too (one figure, if paid)
+    const nr = o.hi - o.lo >= 1 ? r2(o.left - o.lo) : 0;
     return h(
       'p',
       { class: 'small saparts' },
-      part(money(o.sales) + ' sales tax not paid', '.setaside .stlist'),
+      part(o.sales, 'sales tax not paid', '.setaside .stlist'),
       ' + ',
-      part(money(o.inc) + ' income tax for ' + o.d.y, '.taxblock'),
-      o.paid > 0 ? [' − ', part(money(o.paid) + ' estimated tax paid', '.taxblock')] : '',
-      ' = ' + money(o.left) + ' still to set aside.',
-      o.unsureAmt > 0 ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.' : '',
+      part(o.inc, 'income tax for ' + o.d.y, '.taxblock'),
+      o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid', '.taxblock')] : '',
+      nr > 0 ? [' − ', part(nr, 'earlier payments, if made', '.taxcatch')] : '',
+      ' = ' + money(nr > 0 ? o.lo : o.left) + ' still to set aside.',
+      o.hi - o.lo >= 1
+        ? ' If none were paid: about ' + money(r2(o.hi - o.lo)) + ' more.'
+        : o.unsureAmt > 0
+          ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.'
+          : '',
     );
   }
   // w18 (a02): past-due periods with no payment saved: one plain line, with "Mark them paid" and "How to pay".
@@ -1746,7 +1813,7 @@
         nowNR = due(d.notRec),
         askSt = stAsked() ? [] : stOld(),
         askEst = (p && p.none ? lastL : []).concat(nowNR);
-      if (askSt.length || askEst.length) return box.replaceChildren(beforeCard(askSt, askEst, redo));
+      if (askSt.length || askEst.length) return box.replaceChildren(catchFold(askSt, askEst, redo));
       const st = stUnpaid(),
         est = lastL.concat(due((d.notRec || []).concat(d.missed || []))),
         parts = [];
@@ -1870,8 +1937,6 @@
         const whose = back ? ' (all months still open, not just ' + name + ')' : '',
           stN = st.name + (st.span ? ' (' + st.span + ')' : '');
         tx.replaceChildren(
-          // w15: asked first, above the sum it changes
-          lateLine(o, () => setAsideInto(tx, back, name)),
           h(
             'p',
             null,
@@ -1898,17 +1963,18 @@
                       ? 'Set aside for tax: at least ' + money(o.left) + ' (some sales tax not counted: type your rate)'
                       : "Set aside for tax: can't tell yet: type your sales tax rate"
                     : o.hi - o.lo >= 1
-                      ? 'Set aside for tax' +
+                      ? // Anchor 10 (a05, a07): one figure, not a $5k to $30k range; "If none were paid" is under it
+                        'Set aside for tax' +
                         whose +
                         ': about ' +
                         money(o.lo) +
-                        ' to ' +
-                        money(o.hi) +
-                        ', depending on your earlier payments: answer above'
+                        ', if your earlier taxes were paid (answer below to be sure)'
                       : 'Set aside for tax' + whose + ': about ' + money(o.left),
             ),
           ),
           known && !st.unknown ? owedParts(o, true) : '',
+          // Anchor 10 (a07): the catch-up question (or the past-due line) under the sum, not above the month
+          lateLine(o, () => setAsideInto(tx, back, name)),
           h(
             'ul',
             { class: 'small' },
@@ -1996,6 +2062,7 @@
             freq,
             st.chosen ? '' : ' (until you pick, the dates are for every quarter)',
           ),
+          refigLine(() => setAsideInto(tx, back, name)),
           // wave 8 (zv315 #5, zv318 #2): which state these taxes are for, and the rate used
           h(
             'p',
@@ -2047,6 +2114,27 @@
           area: 'money',
         });
       return out;
+    });
+
+  // Anchor 10 (a07): "Close November" was found only by scrolling Money > Last month. From the 1st to the 15th, while
+  // last month is open (and the store was open in it), one line on Today goes straight to the Close card.
+  if (window.SSAreas && SSAreas.needs)
+    SSAreas.needs.push(() => {
+      const t = today();
+      if (!isOwner() || +t.slice(8) > 15) return [];
+      const first = t.slice(0, 8) + '01',
+        from = addDays(first, -1).slice(0, 8) + '01',
+        k = from.slice(0, 7),
+        opened = A.books && A.books.openedFor ? A.books.openedFor(+k.slice(0, 4)) : (S().tax || {}).opened,
+        site = S().site,
+        any =
+          (opened && opened < first) ||
+          typed(from, first, site).length ||
+          (S().exp || []).some(x => x.site === site && x.date >= from && x.date < first);
+      if (closedOf()[k] || !any) return [];
+      return [
+        { t: 'Close ' + monthName(k) + ' (' + CLOSE_CHECKS + ' checks) ›', href: '#/money/close', area: 'money' },
+      ];
     });
 
   // ---------- Today's sales ----------
@@ -2627,6 +2715,57 @@
       x.tax = taxGuess(x, pct);
       x.taxEst = true;
     });
+  }
+  // Anchor 10 (a02): a rate set somewhere else (Business details, the register) left days saved before it at their full
+  // total "for the books", and days worked out at an old rate kept it. Money offers to refigure them; the owner picks.
+  // Only days whose sales tax the app worked out (never one typed or marked "no sales tax").
+  const refigDays = site => {
+    const pct = storeTaxPct(site);
+    if (pct == null) return [];
+    return Object.keys(daysOf(site)).filter(d => {
+      const x = daysOf(site)[d];
+      return !x.noTax && (x.taxAsk || (x.taxEst && Math.abs((+x.tax || 0) - taxGuess(x, pct)) >= 0.01));
+    });
+  };
+  function refigLine(redo) {
+    const site = S().site,
+      pct = storeTaxPct(site),
+      l = isOwner() ? refigDays(site) : [];
+    if (!l.length || dutyD().refigKeep === pct) return '';
+    const yes = () => {
+      const was = {};
+      l.forEach(d => {
+        const x = daysOf(site)[d];
+        was[d] = Object.assign({}, x);
+        delete x.taxAsk;
+        x.tax = taxGuess(x, pct);
+        x.taxEst = true;
+      });
+      A.save();
+      A.route(); // Sales in and Left change too, not only the set-aside
+      A.undoToast('Refigured ' + plural(l.length, 'day') + ' at ' + pct + '%.', () => {
+        Object.keys(was).forEach(d => (daysOf(site)[d] = was[d]));
+        A.save();
+        A.route();
+      });
+    };
+    const keep = () => {
+      dutyD().refigKeep = pct;
+      A.save();
+      redo();
+    };
+    return h(
+      'p',
+      { class: 'small msg refig' },
+      'Refigure ' +
+        plural(l.length, 'saved day') +
+        ' at ' +
+        pct +
+        '%? Their sales tax was worked out before this rate. ',
+      h('button', { class: 'btn sm', type: 'button', onclick: yes }, 'Yes'),
+      ' ',
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: keep }, 'Keep'),
+    );
   }
   // w14 (a02): "Saved: 7.25%" stays on the card a minute, and the set-aside redraws at once (not only on a reload)
   let rateSaid = null,

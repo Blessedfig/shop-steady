@@ -128,7 +128,7 @@
     const b = CD && sales > 0 ? CD.BENCH.find(x => x.metric === 'gm' && x.types[k] === 'close') : null;
     if (!b) return null;
     const who = b.label.replace(/\s*\(.*$/, '').replace(/^T/, 't');
-    return {amt:Math.round(sales * (1 - b.v / 100) * 100) / 100, pct:b.v, say:'the '+b.v+'% a '+who+' keeps ('+b.year+' data)'};
+    return {amt:Math.round(sales * (1 - b.v / 100) * 100) / 100, pct:b.v, say:'the '+b.v+'% a '+who+' keeps ('+b.year+' data)', kind:who.replace(/^typical (independent )?/, '')};
   };
   const prodOf = s => Math.max(0, s.net - (s.typedUntaxed || 0));
   // w18 (a03, a05, a06): one yardstick for both weeks. If either week's item costs are the estimate, the other week's
@@ -168,7 +168,9 @@
     const dash = why => [h('span',null,'—'), ' ', h('span',{class:'small muted'}, why)];
     const gp = x => x.gross == null ? dash('no sales in') : m(x.gross);
     const est = (v, x) => x && x.s && x.s.cogsEst ? [v, h('br'), h('span',{class:'small muted cogsest'},'estimate')] : v;
-    const gm = x => !x.s ? dash('no sales in') : x.s.cogsEst ? est(pct(prodOf(x.s) - x.s.cogs, prodOf(x.s)), x) : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
+    // Anchor 10 (a05): the estimate is the usual margin for the kind of store, so it says so (never a bare big percent)
+    const gmEst = x => [pct(prodOf(x.s) - x.s.cogs, prodOf(x.s))+': ', h('span',{class:'small cogsest'}, 'typical '+(x.s.cogsEst.kind || 'store')+', not yours yet ('), h('a',{href:'#/receiving',class:'small'},'add item costs'), h('span',{class:'small'},')')];
+    const gm = x => !x.s ? dash('no sales in') : x.s.cogsEst ? gmEst(x) : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
     // Wave 8 (zv315 #2, zv322 #2): scheduled pay is marked as an estimate; missing pay is said next to Left over
     // Wave 9 (zv325 #4, zv324 #6): labor has the employer taxes in it, so say the pay and the taxes apart
     const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
@@ -281,6 +283,14 @@
       try { const a = await week(wk); if ((a.s && a.s.lines) || a.l.clockHours || a.o - a.rent.amt > 0.005) return wk; } catch(e){ break; } }
     return addDays(cur, -7);
   }
+  // Anchor 10 (a06): the owner's income tax on the week's left over, at the Tax year rate (books.js). Nothing at or under 0.
+  async function taxLine(a){
+    const B = A.books;
+    if (!B || !B.isOwner || !B.isOwner() || !(a.left > 0)) return '';
+    const Y = await B.DB.year(+a.wk.slice(0, 4)).catch(() => ({})), r = Y && Y.rate != null ? +Y.rate : B.defaultRate();
+    if (!(r > 0)) return '';
+    return h('p',{class:'small weektax'}, h('a',{href:'#/ownerpay'}, 'Set aside about '+money(Math.round(a.left * r * 100) / 100)+' for income tax'), ' ('+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate).');
+  }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));
     if (!isMgr()){ v.append(A.needLevel('manager','The weekly summary')); return; }
@@ -299,7 +309,7 @@
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       align(a, b);
-      box.replaceChildren(table(a, b, noShop), owedStock(), notes(a));
+      box.replaceChildren(table(a, b, noShop), noShop ? '' : await taxLine(a), owedStock(), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }
