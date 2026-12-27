@@ -1590,3 +1590,11 @@ button.pcchip{cursor:pointer}
 .stucklist>details>summary{cursor:pointer;padding:.6rem 0}
 .stucklist li{margin:.35rem 0}
 .rowsum.warn{color:var(--red);font-weight:700}
+/* Schedule (shifts.js, w27): Add a shift opened under a day; an empty day on one line */
+.card form.inday{border:1px dashed var(--line-strong);box-shadow:none;padding:.9rem}
+.card.emptyday{gap:.2rem;padding:.8rem 1.2rem}
+.card.emptyday h3,.card.emptyday .emptyline{margin:0}
+.tellold s{color:var(--muted,#666)}
+.moredaysbtn{display:none;justify-self:start}
+form.inday:not(.moredays) .repeaton{display:none}
+form.inday:not(.moredays) .moredaysbtn{display:inline-block}

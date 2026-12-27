@@ -50,7 +50,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await f.locator('input[name=rep][value="2026-12-29"]').isChecked(), '1. Tuesday is ticked in Add a shift');
   ok(await page.evaluate(() => document.activeElement && document.activeElement.name === 'start'), '1. Start has the focus');
   const top = await f.evaluate(el => el.getBoundingClientRect().top);
-  ok(top >= -2 && top < 200, '1. the form is in view (top at ' + Math.round(top) + ')');
+  ok(top >= -2 && top < 700, '1. the form is in view (top at ' + Math.round(top) + ')'); // w27: it opens under the day
   ok(/Days: Tue/.test(await f.locator('.daysline').innerText()), '1. the days line says Tue');
   await f.locator('input[name=start]').fill('10:00'); await f.locator('input[name=end]').fill('14:00');
   await f.locator('select[name=who]').selectOption('Alex (sample)'); await f.locator('button[type=submit]').click(); await page.waitForTimeout(800);

@@ -129,7 +129,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (await meRow.count()) ok(/On the clock now/.test(await meRow.innerText()) && !/Not working today/.test(await meRow.innerText()), '5. the manager who is clocked in reads "On the clock now"');
   await shot('mgr3-w22-cover');
   await go('#/home');
-  ok(/Usually here on Mondays: Alex, Jordan/.test(await page.locator('main .workingline').innerText().catch(() => '')), '5. Today\'s "Nobody on the schedule" line names who usually works');
+  // w27 (a08): Today names last week's same day with times ("Probably working today"), in place of "Usually here"
+  ok(/Probably working today \(from last week\): Alex 10am to 3pm\./.test(await page.locator('main .workingline').innerText().catch(() => '')), '5. Today\'s "Nobody on the schedule" line names who probably works');
 
   // ---------- 6. labels ----------
   await set(() => { const s = SSApp.state(); s.shifts.punches[s.site] = []; SSApp.save(true); });

@@ -329,17 +329,19 @@
   AREAS.filter(a => a.id !== 'home').forEach(a => { VIEWS[a.id] = {t:a.t, ic:a.ic, hidden:true}; R[a.id] = areaView(a.id); });
 
   function nav(el, view){
-    const cur = view === 'home' || AREAS.some(a => a.id === view) ? view : areaOf(view);
+    const cur = view === 'home' || AREAS.some(a => a.id === view) ? view : (fromArea(view) || {}).id || areaOf(view);
     visibleAreas().forEach(a => el.append(h('a',{href:'#/'+a.id,class:a.owner?'settings':null,'aria-current':a.id===cur?'page':null}, A.icon(a.id, a.ic), a.t)));
   }
   // w25 (a05, a09): Drawer counts opened from Money said "← Today". Opened from another tab, it goes back to that tab.
+  // w27 (a09, a05): the bottom bar lit Today there too. It lights the same tab as the back link (the nav draws first).
   let cameFrom = null;
-  function crumb(v, view){
-    if (view === 'home' || AREAS.some(a => a.id === view)) return;
-    const ev = window.event, here = location.hash;
+  const fromArea = view => { const ev = window.event, here = location.hash;
     if (ev && ev.type === 'hashchange' && ev.oldURL){ const old = '#' + (ev.oldURL.split('#')[1] || ''), ov = (old.match(/^#\/([a-z]+)/) || [])[1] || 'home';
       cameFrom = {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view))}; }
-    const from = cameFrom && cameFrom.to === here && cameFrom.area;
+    return cameFrom && cameFrom.to === here ? cameFrom.area : null; };
+  function crumb(v, view){
+    if (view === 'home' || AREAS.some(a => a.id === view)) return;
+    const from = fromArea(view);
     const a = from || AREAS.find(x => x.id === areaOf(view)); if (!a) return;
     v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
   }
