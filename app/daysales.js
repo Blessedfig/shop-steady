@@ -118,6 +118,7 @@
       typedDays: t.length,
       typedRet: r2(t.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
       typedTips: r2(t.reduce((a, x) => a + (+x.tips || 0), 0)),
+      typedUntaxed: r2(t.reduce((a, x) => a + (+x.untaxed || 0), 0)), // w18 (a03): services and the like, no item cost
       shopLines: b.lines,
       lines: b.lines + t.length,
     });
@@ -2669,6 +2670,7 @@
     salesTaxHeld,
     stPeriod,
     stPeriods,
+    stFreq,
     storeTaxPct,
     taxOwed,
     owedParts,

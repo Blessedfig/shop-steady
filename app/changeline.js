@@ -164,7 +164,7 @@
       h('p',null,'In Shopify admin: Products, then Export, "All products", "CSV for Excel, Numbers, or other spreadsheet programs". Big stores get two or three files; pick them all.'),
       h('h2',null,'2. Check them here'),
       h('p',{class:'small muted'},'The file is read on this device only. Nothing is uploaded and nothing in Shopify changes.'),
-      file, h('label',{class:'checkrow'}, taxBox, 'Books and gifts are taxable where my store is (true in Wisconsin)'), go));
+      file, h('label',{class:'checkrow'}, taxBox, 'Books and gifts are taxable where my store is' + (A.taxState && A.taxState().wi ? ' (true in Wisconsin)' : '')), go));
     if (!last && c.check) v.append(h('p',{class:'card small muted'}, 'Last check '+A.fmtDate(c.check.at)+': '+c.check.rows.toLocaleString()+' rows, '+Object.values(c.check.counts).reduce((s, n) => s + n, 0).toLocaleString()+' items to look at. Pick the export again to see the list.'));
     if (!last) return;
     v.append(h('p',{class:'card'}, h('b',null, last.items.toLocaleString()+' rows read'), ', '+last.live.toLocaleString()+' active and in stock.'));

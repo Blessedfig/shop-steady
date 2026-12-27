@@ -402,7 +402,11 @@
       const f = h(
         'form',
         { class: 'grid g2' },
-        field("Seller's permit number", inp, "On your Wisconsin seller's permit. Not your EIN."),
+        field(
+          "Seller's permit number",
+          inp,
+          'On your ' + (A.taxState && !A.taxState().wi ? '' : 'Wisconsin ') + "seller's permit. Not your EIN.",
+        ),
         field('State', st),
         h('button', { class: 'btn', type: 'submit' }, 'Save'),
       );

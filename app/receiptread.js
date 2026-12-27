@@ -197,7 +197,11 @@
       out.taxNote =
         'Sales tax of ' +
         usd(x.tax) +
-        " was charged on stock you resell. With a Wisconsin resale certificate (S-211) on file with this seller, you shouldn't pay it: ask them to take it off and give them the certificate for next time.";
+        ' was charged on stock you resell. With ' +
+        (A.taxState && !A.taxState().wi
+          ? "your state's resale certificate"
+          : 'a Wisconsin resale certificate (S-211)') +
+        " on file with this seller, you shouldn't pay it: ask them to take it off and give them the certificate for next time.";
     else if (x.tax)
       out.taxNote = 'The ' + usd(x.tax) + ' sales tax is part of what this cost, so it counts along with the rest.';
     return out;

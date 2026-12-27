@@ -69,7 +69,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // stock bought that week: it stands in again, no estimate
   await page.evaluate(() => { const S = SSApp.state(); S.exp.push({ id: 'stk17', site: S.site, date: '2026-12-22', cat: 'Inventory purchases', amt: 2500, payee: 'Supplier' }); SSApp.save(true); });
   w = await wk();
-  ok(row(w, 'Stock bought this week')[1] === '$2,500.00' && !w.rows.some(r => /estimate$/.test(r[1] || '') && /^(Cost|Gross)/.test(r[0])), '1. with stock bought, it stands in: ' + JSON.stringify(row(w, 'Stock bought')));
+  // w18 (a05, a06): the week before has no stock bought (estimate), so both weeks use the estimate and stock bought is its own row
+  ok(row(w, 'Stock bought (Expenses), not taken off above')[1] === '$2,500.00' && /^\$3,204\.00 estimate$/.test(row(w, 'Cost of items sold (estimate, both weeks)')[1] || ''), '1. with stock bought and a week before on the estimate, both use the estimate: ' + JSON.stringify(row(w, 'Stock bought')));
   await page.evaluate(() => { const S = SSApp.state(); S.exp = S.exp.filter(x => x.id !== 'stk17'); SSApp.save(true); });
 
   // ---------- 2. Money: the same rule for the month; bills due said next to the headline ----------

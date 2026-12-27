@@ -1229,8 +1229,12 @@
               'p',
               { class: 'small muted' },
               (known && !rows.some(e => e.pre)
-                ? 'By quarter (what Form 941 and the Wisconsin UCT-101 report): '
-                : 'By quarter, pay runs in this app only (Form 941 and UCT-101 also count earlier pay): ') +
+                ? 'By quarter (what Form 941 and the ' +
+                  (A.taxState().wi ? 'Wisconsin UCT-101' : 'state unemployment report') +
+                  ' report): '
+                : 'By quarter, pay runs in this app only (Form 941 and ' +
+                  (A.taxState().wi ? 'UCT-101' : 'the state report') +
+                  ' also count earlier pay): ') +
                 Object.keys(q)
                   .sort()
                   .map(k => k + ' wages ' + money(q[k].gross) + ', employer taxes ' + money(q[k].tax))
@@ -1494,6 +1498,35 @@
       'Bank details go straight into the payroll service (the person can enter them there), never into this app.',
     ],
   ];
+  // w18 (a03): the same lists in plain words for a store outside Wisconsin (the store's state: A.taxState, facts.js)
+  const OTHER = {
+    wt: [
+      'State withholding account',
+      'If your state has income tax: register with its tax department. It tells you how often to deposit.',
+    ],
+    ui: [
+      'State unemployment account',
+      "Register with your state's labor or workforce department. Your rate notice gives the unemployment rate; type it below.",
+    ],
+    wc: [
+      "Workers' compensation insurance",
+      'Your state sets when it is required. Many states need it from the first employee.',
+    ],
+    svc: [
+      'Payroll service set up and bank verified',
+      'Gusto or QuickBooks Payroll: add the EIN and your state account numbers so they can deposit and file for you.',
+    ],
+    post: [
+      'Workplace posters up',
+      "Federal minimum wage, OSHA, EEO, FMLA (50+ staff) and your state's posters. Free from the US Department of Labor and your state's labor department; your payroll service may supply them.",
+    ],
+    wt4: ["Your state's withholding form", 'If your state has income tax. Before the first payday.'],
+    nh: [
+      'New-hire report to your state',
+      'Most states want it within 20 days of the start date: check yours. Gusto and QuickBooks Payroll file it for you; confirm it is on.',
+    ],
+  };
+  const forState = list => (A.taxState().wi ? list : list.map(r => (OTHER[r[0]] ? [r[0], ...OTHER[r[0]]] : r)));
   function setupView(v) {
     v.append(
       head(
@@ -1522,14 +1555,14 @@
           }),
           h('span', null, h('b', null, t), h('br'), h('span', { class: 'small muted' }, why)),
         );
-      v.append(card('Once, before the first payday', ...ONCE.map(([k, t, w]) => ck(k, t, w))));
+      v.append(card('Once, before the first payday', ...forState(ONCE).map(([k, t, w]) => ck(k, t, w))));
       const uf = h(
         'form',
         { class: 'row' },
         h(
           'label',
           { class: 'f' },
-          'Wisconsin unemployment rate (%)',
+          (A.taxState().wi ? 'Wisconsin' : 'State') + ' unemployment rate (%)',
           h('input', {
             type: 'number',
             name: 'sui',
@@ -1553,9 +1586,13 @@
           h(
             'p',
             { class: 'small muted' },
-            'New Wisconsin employers pay ' +
-              RATES.suiNew +
-              '% for their first years (it depends on payroll size and industry). It can change each January; use the number on your DWD rate notice.',
+            A.taxState().wi
+              ? 'New Wisconsin employers pay ' +
+                  RATES.suiNew +
+                  '% for their first years (it depends on payroll size and industry). It can change each January; use the number on your DWD rate notice.'
+              : "Use the number on your state's rate notice. Until you type it, the app uses Wisconsin's new-employer rate (" +
+                  RATES.suiNew +
+                  '%) as a stand-in.',
           ),
           uf,
         ),
@@ -1596,7 +1633,7 @@
                 ),
               ),
               h('label', { class: 'f' }, 'Name in the payroll service (if different)', nameIn),
-              ...HIRE.map(([k, t, w]) =>
+              ...forState(HIRE).map(([k, t, w]) =>
                 h(
                   'label',
                   { class: 'checkrow' },
@@ -1652,25 +1689,34 @@
               'li',
               null,
               h('b', null, 'Every payday: '),
-              'pay on time (Wisconsin: at least once a month; some states, like California, want it at least twice a month, so check yours); pay stubs (the service makes them); tax deposits (federal on the IRS monthly or semiweekly schedule, Wisconsin on the schedule the DOR gave you).',
+              A.taxState().wi
+                ? 'pay on time (Wisconsin: at least once a month; some states, like California, want it at least twice a month, so check yours); pay stubs (the service makes them); tax deposits (federal on the IRS monthly or semiweekly schedule, Wisconsin on the schedule the DOR gave you).'
+                : "pay on time (your state sets how often; some want twice a month); pay stubs (the service makes them); tax deposits (federal on the IRS monthly or semiweekly schedule, your state's on the schedule it gave you).",
             ),
             h(
               'li',
               null,
               h('b', null, 'Each quarter (by Apr 30, Jul 31, Oct 31, Jan 31): '),
-              'IRS Form 941; Wisconsin unemployment report UCT-101.',
+              A.taxState().wi
+                ? 'IRS Form 941; Wisconsin unemployment report UCT-101.'
+                : "IRS Form 941; your state's unemployment report.",
             ),
             h(
               'li',
               null,
               h('b', null, 'By January 31: '),
-              '(when a federal date lands on a weekend or holiday it moves to the next business day: February 1 in 2027) W-2s to each person and to the government; Wisconsin WT-7 reconciliation; IRS Form 940 (federal unemployment).',
+              '(when a federal date lands on a weekend or holiday it moves to the next business day: February 1 in 2027) W-2s to each person and to the government; ' +
+                (A.taxState().wi
+                  ? 'Wisconsin WT-7 reconciliation'
+                  : "your state's year-end withholding form, if it has one") +
+                '; IRS Form 940 (federal unemployment).',
             ),
             h(
               'li',
               null,
               h('b', null, 'When someone leaves: '),
-              "in Wisconsin, final pay by the next regular payday. Some states want it sooner, even the same day (California, when you let someone go). Check your state's rule before their last day.",
+              (A.taxState().wi ? 'in Wisconsin, final pay by the next regular payday. ' : '') +
+                "Some states want final pay sooner, even the same day (California, when you let someone go). Check your state's rule before their last day.",
             ),
             h(
               'li',
@@ -1698,11 +1744,12 @@
               pct(RATES.futa) +
               ' of the first ' +
               usd(RATES.futaBase) +
-              ', Wisconsin unemployment wage base ' +
-              usd(RATES.suiBase) +
+              (A.taxState().wi ? ', Wisconsin unemployment wage base ' + usd(RATES.suiBase) : '') +
               ', minimum wage ' +
               money(RATES.minWage) +
-              '. Checked November 2026. They change each January. Income tax withholding is not figured here: the payroll service uses the IRS and Wisconsin tables.',
+              '. Checked November 2026. They change each January. Income tax withholding is not figured here: the payroll service uses the IRS and ' +
+              (A.taxState().wi ? 'Wisconsin' : 'state') +
+              ' tables.',
           ),
         ),
       );
@@ -2218,7 +2265,7 @@
   A.register({
     id: 'payroll',
     name: 'Payroll and owner pay',
-    what: "Owner only. Owner's draws and quarterly estimated tax (1040-ES, Wisconsin 1-ES). Pay runs from the time clock with overtime by workweek, a file for Gusto or QuickBooks Payroll (they withhold and file the taxes), employer cost, paid runs in the books, and the new-hire paperwork and deadlines.",
+    what: "Owner only. Owner's draws and quarterly estimated tax (1040-ES and your state's). Pay runs from the time clock with overtime by workweek, a file for Gusto or QuickBooks Payroll (they withhold and file the taxes), employer cost, paid runs in the books, and the new-hire paperwork and deadlines.",
     tiers: ['owner'],
     views: {
       payroll: { t: 'Payroll', ic: '💸', render: runView, min: 'owner' },

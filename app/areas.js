@@ -121,7 +121,9 @@
   HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
     const done = ids.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
     return {n:done+' of '+ids.length, label:'lessons done', sub:'Each one is 30 seconds on top, and as deep as you want below.'}; };
-  HEAD.settings = () => ({n:A.site().name, label:'', sub:A.btype().name});
+  // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
+  HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
+    return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo'} : null}; };
 
   // ---------- things that need you (Today) ----------
   const needs = [];

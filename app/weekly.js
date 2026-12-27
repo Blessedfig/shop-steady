@@ -104,6 +104,18 @@
     const who = b.label.replace(/\s*\(.*$/, '').replace(/^T/, 't');
     return {amt:Math.round(sales * (1 - b.v / 100) * 100) / 100, pct:b.v, say:'the '+b.v+'% a '+who+' keeps ('+b.year+' data)'};
   };
+  const prodOf = s => Math.max(0, s.net - (s.typedUntaxed || 0));
+  // w18 (a03, a05, a06): one yardstick for both weeks. If either week's item costs are the estimate, the other week's
+  // stock bought moves to its own row and that week uses the estimate too, so Left over compares like with like.
+  function align(a, b){
+    const xs = [a, b].filter(x => x.s);
+    if (!xs.some(x => x.s.cogsEst) || !xs.some(x => x.s.cogsFrom === 'exp' && !x.s.cogsEst && x.s.cogs > 0)) return;
+    xs.forEach(x => { const s = x.s; if (s.cogsFrom !== 'exp') return;
+      s.bought = s.cogsEst ? 0 : s.cogs;
+      if (!s.cogsEst){ const g = A.cogsGuess(prodOf(s)); s.cogs = g ? g.amt : 0; s.cogsEst = g || null; }
+      x.gross = s.net - s.cogs; x.left = x.gross - x.l.cost - x.o; });
+    a.same = b.same = true;
+  }
   async function week(wk){
     const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), o = other(wk) + rent.amt;
     if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
@@ -112,7 +124,8 @@
       s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && COGS_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
       s.cogsFrom = 'exp'; }
     // Dec 27 (a05, a06): no item costs at all (no stock bought, none in Shopify): estimated from the usual margin
-    if (s && s.net > 0 && !s.covered && !(s.cogs > 0)){ const g = A.cogsGuess(s.net); if (g){ s.cogs = g.amt; s.cogsEst = g; } }
+    // w18 (a03): the part not taxed (services, classes) has no item cost, so the estimate is on the products part only
+    if (s && s.net > 0 && !s.covered && !(s.cogs > 0)){ const g = A.cogsGuess(prodOf(s)); if (g){ s.cogs = g.amt; s.cogsEst = g; } }
     const gross = s ? s.net - s.cogs : null;
     return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
   }
@@ -125,7 +138,7 @@
     const dash = why => [h('span',null,'—'), ' ', h('span',{class:'small muted'}, why)];
     const gp = x => x.gross == null ? dash('no sales in') : m(x.gross);
     const est = (v, x) => x && x.s && x.s.cogsEst ? [v, h('br'), h('span',{class:'small muted cogsest'},'estimate')] : v;
-    const gm = x => !x.s ? dash('no sales in') : x.s.cogsEst ? est(pct(x.s.net - x.s.cogs, x.s.net), x) : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
+    const gm = x => !x.s ? dash('no sales in') : x.s.cogsEst ? est(pct(prodOf(x.s) - x.s.cogs, prodOf(x.s)), x) : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
     // Wave 8 (zv315 #2, zv322 #2): scheduled pay is marked as an estimate; missing pay is said next to Left over
     // Wave 9 (zv325 #4, zv324 #6): labor has the employer taxes in it, so say the pay and the taxes apart
     const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
@@ -135,17 +148,24 @@
     const left = x => { const w = warn(x), v = est(h('b',null,m(x.left)), x); return w ? [v, h('br'), h('span',{class:'small warnc'}, w)] : v; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
-    return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null, a.wk === weekStart(isoDay(new Date())) ? 'This week so far' : 'Week of '+A.fmtDate(a.wk)), h('th',null,'Week before'))),
+    // w18 (a03): every column says its week; services (the part not taxed) and products on lines of their own
+    const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk);
+    const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkOf(x).toLowerCase())];
+    const unt = x => (x.s && x.s.typedUntaxed) || 0, split2 = unt(a) > 0 || unt(b) > 0;
+    return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null, now ? 'This week so far ('+wkOf(a).toLowerCase()+')' : wkOf(a)), h('th',null,'Week before ('+wkOf(b).toLowerCase()+')'))),
       h('tbody',null,
         r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
+        split2 ? r('· Products', sh(m(a.s && prodOf(a.s)), m(b.s && prodOf(b.s)))) : null,
+        split2 ? r(A.words().kind === 'services' ? '· Services (part not taxed)' : '· Part not taxed', sh(m(unt(a)), m(unt(b)))) : null,
         r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
-        r(a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold', sh(est(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
+        r(a.same ? 'Cost of items sold (estimate, both weeks)' : a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold' + (split2 ? ' (products only)' : ''), sh(est(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
+        a.same ? r('Stock bought (Expenses), not taken off above', sh(m(a.s && a.s.bought), m(b.s && b.s.bought))) : null,
         r('Gross profit', sh(est(gp(a), a), est(gp(b), b))),
-        r('Gross margin', sh(gm(a), gm(b))),
+        r(split2 ? 'Gross margin on products' : 'Gross margin', sh(gm(a), gm(b))),
         row('Labor ('+A.fmtHrs(a.l.hours*60)+')', lab(a), lab(b)),
         r('Labor as % of sales', sh(a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—'), true),
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
-        noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, left(a)), h('td',{class:'muted'}, est(h('b',null,m(b.left)), b)))));
+        noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
   }
   // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
   function example(){
@@ -161,7 +181,9 @@
         row('Left over', money(left), true))),
       h('p',{class:'small'}, A.ownWords('Read it top to bottom: what came in, minus what the books cost you, is gross profit. Take out pay and the bills, and what\'s left is the week\'s real result.')));
   }
-  const cogsSay = s => 'No item costs this week'+(s.cogsFrom === 'exp' ? ' (no stock bought)' : '')+', so they are an estimate: '+s.cogsEst.say+'.';
+  // w18 (a05, a06): with both weeks on the estimate, say so; the stock bought is on its own row
+  const cogsSay = s => (s.bought > 0 ? 'Item costs are an estimate in both weeks, so the weeks compare like with like: '+s.cogsEst.say+'. The '+money(s.bought)+' of stock bought is on its own row.'
+    : 'No item costs this week'+(s.cogsFrom === 'exp' ? ' (no stock bought)' : '')+', so they are an estimate'+(s.bought === 0 ? ' in both weeks, so the weeks compare like with like' : '')+': '+s.cogsEst.say+'.') + (s.typedUntaxed > 0 ? ' The part not taxed has no item cost.' : '');
   function notes(a){
     const out = [];
     if (a.s && a.s.typedNet) out.push(a.s.shopLines ? a.s.typedDays+' typed day'+(a.s.typedDays > 1 ? 's' : '')+' ('+money(a.s.typedNet)+') are added to Shopify\'s sales. They have no item costs, so margin is for the Shopify days.'
@@ -179,7 +201,7 @@
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
     if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. '+(A.words().isBook ? 'In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.' : 'Check it next to your own weeks before (the app has no checked payroll figure for your kind of store yet).'));
     // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
-    if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
+    if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
     if (a.rent.amt) out.push(['Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent logged for the month. Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
     out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it is logged in. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
@@ -238,11 +260,13 @@
             : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'),
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
+      align(a, b);
       box.replaceChildren(table(a, b, noShop), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }
 
+  A.weekAlign = align; A.weekTable = table; // for tests (w18)
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
     views:{week:{t:'Weekly summary', ic:'📈', render:v => { view(v); }, min:'manager'}}});
   // Pay from the time clock between two days (whole weeks; the first week counts only its days from `start`).

@@ -25,7 +25,9 @@
   const stateLayer = () => { const wi = inWI();
     for (const k in L){ const l = L[k]; if (!l || !l.wi) continue;
       if (!plainOf[k]) plainOf[k] = Object.fromEntries(Object.keys(l.wi).map(f => [f, l[f]]));
-      Object.assign(l, wi ? l.wi : plainOf[k]); } };
+      Object.assign(l, wi ? l.wi : plainOf[k]);
+      // w18 (a03): l.st(ts, help) fills the plain lines with the store's own state (name, rate, due day) where the app knows them
+      if (!wi && l.st && A.taxState) { const ts = A.taxState(); Object.assign(l, l.st(ts, A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {})); } } };
   stateLayer(); document.addEventListener('ss-facts', stateLayer);
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const myRank = () => RANK[S().tier] || 1;
@@ -177,6 +179,8 @@
     put('now');
     const more = h('details',{class:'bas-more'}, h('summary',{class:'btn ghost'}, 'Tell me more: why, the numbers, the stories and the deep parts'));
     out.append(more);
+    // w18 (a03): a store outside Wisconsin is told once when a lesson still carries Wisconsin facts
+    if (!inWI() && /Wisconsin/.test(lessonText(l))) more.append(h('p',{class:'small warnc bas-wionly'}, 'Some facts below are Wisconsin\'s, where the app started. Your state\'s rules may differ: check them.'));
     more.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
     const say = mentorSays(l); if (say) more.append(say);
     // the owner's own reasoning behind a lesson (WHY rule), when a lesson carries it
@@ -381,7 +385,7 @@
   A.basicsData = D;
 
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('basics')) t.modules.push('basics'); });
-  A.register({id:'basics', name:'How business works', what:'Plain-language lessons for new owners and staff: insurance, loans, write-offs, theft, taxes, hiring and more, with Wisconsin numbers, what proof to keep, and a "What am I missing?" checkup.', tiers:['staff','lead','manager','owner'],
+  A.register({id:'basics', name:'How business works', what:'Plain-language lessons for new owners and staff: insurance, loans, write-offs, theft, taxes, hiring and more, with your state\'s numbers where the app has them, what proof to keep, and a "What am I missing?" checkup.', tiers:['staff','lead','manager','owner'],
     views:{basics:{t:'How business works', ic:'🎓', render:listView, area:'learn', group:'Lessons'},
            checkup:{t:'What am I missing?', ic:'🩺', render:checkupView, area:'learn', group:'Lessons', min:'manager'},
            lesson:{t:'Lesson', ic:'🎓', render:lessonView, hidden:true, area:'learn'}}});

@@ -112,6 +112,8 @@
   // state reads "your state", and its income tax and unemployment rates stay blank (counted as 0) until the owner types them.
   const ST = () => (window.SSApp && SSApp.taxState ? SSApp.taxState() : { wi: true, label: 'Wisconsin' });
   const stName = cap1 => (ST().wi ? 'Wisconsin' : cap1 ? 'Your state' : 'your state');
+  // w18 (a03): book-only lines only for a bookstore (SSApp.words, shell.js); no app = the bookstore it was written for
+  const isBook = () => !(window.SSApp && SSApp.words) || SSApp.words().isBook;
   function forState(s) {
     const t = ST(),
       touched = s.touched || [];
@@ -178,7 +180,16 @@
         'Pick a raise and watch it ripple: their paycheck, your payroll taxes and insurance, the tax write-off, what it really costs you, and how much more you would need to sell.',
       sliders: [
         ['raise', 'Raise per hour', 0.25, 5, 0.25, 1, '$'],
-        ['rate', 'Their pay now, per hour', RATES.minWage, 30, 0.25, 13, '$', 'Wisconsin minimum wage is $7.25'],
+        [
+          'rate',
+          'Their pay now, per hour',
+          RATES.minWage,
+          30,
+          0.25,
+          13,
+          '$',
+          'The federal minimum wage is $7.25; your state may be higher',
+        ],
         [
           'hours',
           'Hours a week',
@@ -338,8 +349,14 @@
       t: 'Change a price',
       ic: '🏷️',
       periodic: true,
-      intro:
-        'Raise or lower a price and see how many sales you can lose, or must win, before your profit moves. Best for things you set the price on (gifts, used books, coffee), not books with a printed price.',
+      get intro() {
+        return (
+          'Raise or lower a price and see how many sales you can lose, or must win, before your profit moves.' +
+          (isBook()
+            ? ' Best for things you set the price on (gifts, used books, coffee), not books with a printed price.'
+            : '')
+        );
+      },
       sliders: [
         ['price', 'Price now', 1, 150, 0.5, 24, '$'],
         ['cost', 'What one costs you (landed)', 0.5, 100, 0.25, 12, '$'],
@@ -573,7 +590,8 @@
           ]),
         ],
         learn: [
-          'Overtime: a raise costs 1.5 times as much on any hours past 40 in a workweek (federal law and Wisconsin).',
+          'Overtime: a raise costs 1.5 times as much on any hours past 40 in a workweek (federal law' +
+            (ST().wi ? ' and Wisconsin).' : '; some states add more).'),
           'Federal unemployment (0.6%) stops after the first $7,000 a person earns in a year, and ' +
             (ST().wi
               ? 'Wisconsin unemployment (' + s.suta + '% for a new employer) after $14,000.'
@@ -647,7 +665,10 @@
             '🦺',
             "Workers' comp insurance",
             $$(y.wc / d),
-            'Required in Wisconsin once you have 3 or more employees (or pay $500+ in a quarter). About $' +
+            (ST().wi
+              ? 'Required in Wisconsin once you have 3 or more employees (or pay $500+ in a quarter).'
+              : 'Your state sets when it is required; many states need it from the first employee.') +
+              ' About $' +
               s.wc.toFixed(2) +
               ' per $100 of pay.',
             'cost',
@@ -735,8 +756,11 @@
         ],
         learn: [
           "Before the first paycheck, register with your state's tax and unemployment agencies (in Wisconsin: Department of Revenue and Workforce Development) and collect a W-4, your state's form (WT-4 in Wisconsin) and an I-9. Report the new hire to your state within 20 days, or sooner if your state says so.",
-          "Wisconsin's minimum wage is $7.25. Many states and some cities are higher, so check yours. Overtime is 1.5 times past 40 hours in a workweek, and some states, like California, add daily overtime.",
-          'The unemployment taxes stop once the person passes $7,000 (federal) and $14,000 (Wisconsin) for the year.',
+          (ST().wi ? "Wisconsin's minimum wage is $7.25." : 'The federal minimum wage is $7.25.') +
+            ' Many states and some cities are higher, so check yours. Overtime is 1.5 times past 40 hours in a workweek, and some states, like California, add daily overtime.',
+          'The unemployment taxes stop once the person passes $7,000 (federal) and ' +
+            (ST().wi ? '$14,000 (Wisconsin)' : "your state's limit") +
+            ' for the year.',
           'A payroll service handles withholding, deposits and filings. It is a write-off too.',
         ],
       };
@@ -1088,9 +1112,12 @@
         learn: [
           'Discounts hurt more than they look: at a 40% margin, 20% off cuts the profit on each sale in half, so you need to sell twice as many.',
           "Small price increases are often safer than they feel: most regulars don't notice $1 on a $24 gift, and you can lose a few sales and still come out ahead.",
-          'Books carry a printed price. Use price changes on sidelines, used books, events and services, and use margin (better discounts, fewer freight charges) for new books.',
-          "Wisconsin sales tax is charged on top of the price, so it doesn't change your margin.",
-        ],
+          // w18 (a03): the book line only for a bookstore; the sales tax line for any state
+          isBook()
+            ? 'Books carry a printed price. Use price changes on sidelines, used books, events and services, and use margin (better discounts, fewer freight charges) for new books.'
+            : null,
+          "Sales tax is charged on top of the price, so it doesn't change your margin.",
+        ].filter(Boolean),
       };
     },
   };
@@ -2319,7 +2346,8 @@
           (s.itemize
             ? 'Cost removed from the business and deducted on Schedule A: saves federal income tax (about ' +
               pct(s.fed / 100, 0) +
-              '), not self-employment tax, and only on the part of your yearly gifts above 0.5% of your adjusted gross income (new in 2026). Wisconsin may give a small credit.'
+              '), not self-employment tax, and only on the part of your yearly gifts above 0.5% of your adjusted gross income (new in 2026).' +
+              (ST().wi ? ' Wisconsin may give a small credit.' : '')
             : 'Only helps if you itemize. Most owners take the standard deduction ($' +
               RATES.std.toLocaleString('en-US') +
               ' single in ' +
@@ -2403,7 +2431,10 @@
       visuals: [cmp],
       learn: [
         'Results are after tax: a loss lowers your tax at your combined rate, so a markdown below cost often still beats a write-off because cash comes back.',
-        'Wisconsin sales tax: charge it on the markdown price. A free giveaway has no sales tax for the customer. But if you bought the item tax-free to resell, you usually owe Wisconsin use tax on what you paid for it. Two exceptions: it comes free with a required purchase of a taxable item, or you donate it to a qualifying charity (keep a statement from them).',
+        (ST().wi ? 'Wisconsin sales tax' : 'Sales tax (most states)') +
+          ': charge it on the markdown price. A free giveaway has no sales tax for the customer. But if you bought the item tax-free to resell, you usually owe ' +
+          stName() +
+          ' use tax on what you paid for it. Two exceptions: it comes free with a required purchase of a taxable item, or you donate it to a qualifying charity (keep a statement from them).',
         'Damaged books from most publishers can be returned or "stripped" for credit; ask before throwing them out.',
         'Log giveaways and donations as write-offs in the app so the year-end count and the books match.',
       ],
@@ -2568,10 +2599,19 @@
     price: () => 0,
     leftover: r => r.C,
   };
+  // w18 (a03): the Wisconsin words in the proof lists, for a store in another state
+  const PROOF_OTHER = [
+    [', and Wisconsin requires pay records for 3 years.', ', and most states require pay records for years.'],
+    ['W-4 and Wisconsin WT-4', "W-4 and your state's withholding form, if it has one"],
+    ['New-hire report to Wisconsin within 20 days', 'New-hire report to your state (most give you 20 days)'],
+    ['; $600 for Wisconsin)', '; your state may differ)'],
+  ];
+  const fitProof = it =>
+    ST().wi ? it : it.map(t => (typeof t === 'string' ? PROOF_OTHER.reduce((x, [a, b]) => x.split(a).join(b), t) : t));
   function proofBox(kind, v, r, s, optKey) {
     const ok = optKey || (r.best && r.best.k),
       opt = kind === 'leftover' ? r.opts.find(o => o.k === ok) || r.best : null;
-    const items = kind === 'leftover' ? PROOF_LEFT[ok] || [] : PROOF[kind] || [];
+    const items = (kind === 'leftover' ? PROOF_LEFT[ok] || [] : PROOF[kind] || []).map(fitProof);
     if (!items.length) return null;
     const D =
         kind === 'leftover'

@@ -2,7 +2,7 @@
 // of cash, and prepaying vendors makes the timing matter more than the profit. Week by week for 13 weeks:
 //   cash in    sales (Shopify's last 4 weeks, or your own number) plus the sales tax you collect
 //   cash out   restocking (a share of sales), payroll (from the schedule and pay rates), your bills on their due dates,
-//              sales tax paid the month after, and any one-time purchase you're thinking about
+//              sales tax on its filing due dates (as on Money), estimated income tax, and any one-time purchase you're thinking about
 // Sliders show the hidden effect before you decide: sales up or down, and "Can I afford this?" for a big purchase.
 // Store manager and owner only (private area 'cashflow' = {bank, bankAt, sales, restockPct, payroll, payEvery, taxPct, cushion, bills:[{id,t,amt,every,next}]}).
 (function () {
@@ -36,6 +36,7 @@
   ];
   const whole = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
   const today = () => isoDay(new Date());
+  const bookish = () => !A.words || A.words().isBook;
   function next(d, every) {
     const x = new Date(d + 'T12:00:00');
     if (every === 'week') x.setDate(x.getDate() + 7);
@@ -151,7 +152,7 @@
     return {
       payFrom: typedPay ? 'you' : sched ? 'schedule' : clock && clock.amt ? 'clock' : 'none',
       clock,
-      tax: taxNext && taxNext.d && taxNext.d.amount > 0 ? taxNext.d : null,
+      tax: taxNext && taxNext.d && taxNext.d.date ? taxNext.d : null,
       bank: +c.bank || 0,
       sales: c.sales != null && c.sales !== '' ? +c.sales : shopSales || typedWk || (A.demo ? 3200 : 0),
       salesFrom:
@@ -164,7 +165,8 @@
               : A.demo
                 ? 'sample'
                 : 'none',
-      restockPct: c.restockPct != null ? +c.restockPct : 55,
+      // w18 (a01): 55% is a bookstore's figure; any other kind starts at 0 (not typed) and the hint asks for its own
+      restockPct: c.restockPct != null && c.restockPct !== '' ? +c.restockPct : bookish() ? 55 : 0,
       payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
       taxPct: (A.salesTax && A.salesTax(S().site)) || 0, // wave 9: the store's one rate (facts.js)
@@ -192,7 +194,6 @@
       days = [],
       events = [];
     let bal = o.bank,
-      monthTax = {},
       payDay = (() => {
         const d = new Date();
         d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
@@ -208,14 +209,42 @@
         d = next(d, b.every);
       }
     });
+    // w18 (a01): sales tax leaves on the same periods and due dates as Money and Tax summary (A.daySales.stPeriods):
+    // what each open period has collected so far, plus the rest of it at the forecast's sales
+    const stDue = {},
+      DS = A.daySales,
+      end = addDays(t0, 91),
+      daily = (((o.sales * (1 + o.salesAdj / 100)) / 7) * o.taxPct) / 100;
+    if (DS && DS.stPeriods && DS.stPeriod) {
+      const f = (DS.stFreq && DS.stFreq()) || 'quarter',
+        list = DS.stPeriods().filter(p => p.due >= t0 && !p.paid);
+      for (let p = DS.stPeriod(t0, f), n = 0; p.from < end && n < 20; p = DS.stPeriod(p.to, f), n++)
+        if (!list.some(x => x.from === p.from)) list.push(p);
+      list
+        .filter(p => p.due < end)
+        .forEach(p => {
+          const left = Math.max(
+            0,
+            Math.round((new Date(p.to + 'T12:00:00') - new Date((p.from > t0 ? p.from : t0) + 'T12:00:00')) / 864e5),
+          );
+          const amt = ((p.tax && p.tax.amt) || 0) + daily * left;
+          if (amt > 0) (stDue[p.due] = stDue[p.due] || []).push({ t: 'Sales tax, ' + p.name, amt });
+        });
+    }
+    // w18 (a01): the next estimated income tax payment, and the one after it when it falls inside the 90 days
+    const est = [];
+    if (o.tax) {
+      const amt = o.tax.amount > 0 ? o.tax.amount : o.tax.rough > 0 ? o.tax.rough : 0,
+        q2 = (o.tax.quarters || []).find(x => x.date > o.tax.date && x.date < end && !x.before);
+      if (amt)
+        est.push({ d: o.tax.date, amt, t: 'Estimated income tax' + (o.tax.amount > 0 ? ' (estimate)' : ' (rough)') });
+      if (amt && q2 && q2.suggest > 0) est.push({ d: q2.date, amt: q2.suggest, t: 'Estimated income tax (estimate)' });
+    }
     for (let i = 0; i < 91; i++) {
-      const d = addDays(t0, i),
-        dt = new Date(d + 'T12:00:00');
+      const d = addDays(t0, i);
       const sales = (o.sales * (1 + o.salesAdj / 100)) / 7,
         tax = (sales * o.taxPct) / 100;
       bal += sales + tax - (sales * o.restockPct) / 100;
-      const mk = d.slice(0, 7);
-      monthTax[mk] = (monthTax[mk] || 0) + tax;
       if (d === payDay) {
         const amt = o.payroll * (o.payEvery === 'week' ? 1 : 2);
         if (amt) {
@@ -228,24 +257,10 @@
         bal -= +b.amt || 0;
         events.push({ d, t: b.t, amt: +b.amt || 0 });
       });
-      // sales tax for last month is paid at the end of this month (Wisconsin monthly filers)
-      const tomorrow = addDays(d, 1);
-      if (tomorrow.slice(8) === '01') {
-        const prev = new Date(dt);
-        prev.setDate(1);
-        prev.setMonth(prev.getMonth() - 1);
-        const pk = isoDay(prev).slice(0, 7);
-        const early = pk === t0.slice(0, 7) ? (((o.sales / 7) * o.taxPct) / 100) * (+t0.slice(8) - 1) : 0; // collected this month before today
-        const owed = pk >= t0.slice(0, 7) ? (monthTax[pk] || 0) + early : (o.sales * 4.3 * o.taxPct) / 100;
-        if (owed) {
-          bal -= owed;
-          events.push({ d, t: 'Sales tax', amt: owed });
-        }
-      }
-      if (o.tax && d === o.tax.date) {
-        bal -= o.tax.amount;
-        events.push({ d, t: 'Estimated income tax (estimate)', amt: o.tax.amount });
-      }
+      (stDue[d] || []).concat(est.filter(x => x.d === d)).forEach(x => {
+        bal -= x.amt;
+        events.push({ d, t: x.t, amt: x.amt });
+      });
       if (o.buy && d === o.buyOn) {
         bal -= o.buy;
         events.push({ d, t: "The purchase you're thinking about", amt: o.buy });
@@ -455,7 +470,9 @@
           ? h(
               'p',
               { class: 'small' },
-              'Counts the estimated income tax. ' + o.tax.text + '. ',
+              (o.tax.amount > 0 || o.tax.rough > 0
+                ? 'Counts the estimated income tax. '
+                : 'Estimated income tax is not counted yet. ') + String(o.tax.text || '').replace(/\.?$/, '. '),
               h('a', { href: '#/ownerpay' }, 'Owner pay'),
             )
           : null,
@@ -614,8 +631,13 @@
         num(
           'restockPct',
           'Restocking, as a share of sales (%)',
-          o.restockPct,
-          'What you spend to put sold items back on the shelf. New books usually cost a store 54 to 60% of the cover price.',
+          (c.restockPct == null || c.restockPct === '') && !bookish() ? '' : o.restockPct,
+          'What you spend to put sold items back on the shelf. ' +
+            (bookish()
+              ? 'New books usually cost a store 54 to 60% of the cover price.'
+              : c.restockPct != null && c.restockPct !== ''
+                ? 'Your number.'
+                : 'Type what your stock usually costs, as a share of sales. Until you do, the forecast counts no restocking.'),
         ),
         num(
           'payroll',
@@ -660,8 +682,8 @@
           'Sales tax rate (%)',
           A.storeTax(S().site) ?? (A.salesTax(S().site) == null ? '' : o.taxPct),
           A.taxState().wi && !(window.STUBE && window.STUBE.other)
-            ? 'Langlade County is 5.5%. Paid at the end of the next month.'
-            : 'State and local together. Your state sets when it is paid.',
+            ? 'Langlade County is 5.5%. Paid on the same due dates as on Money.'
+            : 'State and local together. Paid on the same due dates as on Money.',
           '0.01',
         ),
         A.storeTax(S().site) == null && A.salesTax(S().site) == null
