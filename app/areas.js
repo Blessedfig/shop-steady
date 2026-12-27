@@ -241,6 +241,8 @@
     const daily = DAILY.filter(k => all.includes(k)).slice(0, 6), rest = {};
     // Anchor 9 (a09): a manager had to dig under More for I need the owner. It is one more everyday button for them.
     if (isMgr() && !isOwner() && all.includes('needowner')) daily.push('needowner');
+    // Anchor 10 (a08): Need a decision? (refunds and limits) sat under More. An everyday button for anyone but the owner.
+    if (!isOwner() && all.includes('away') && !daily.includes('away')) daily.push('away');
     for (const g in sc){ const l = sc[g].filter(k => !daily.includes(k)); if (l.length) rest[g] = l; }
     if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily, {needowner:'Message the owner'})));
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));

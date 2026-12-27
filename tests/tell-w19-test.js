@@ -12,6 +12,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checked').count()) await f.locator('input[name=rep]:checked').first().uncheck(); await f.locator('input[name=rep][value="' + d + '"]').check(); }; // anchor 10: the day boxes are the Day
 
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -59,13 +60,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('main .tellcard button.tellbtn', { hasText: 'Tell Alex' }).click(); await page.waitForTimeout(600);
   T = await tells();
   const alexNote = T.find(n => n.to === 'Alex (sample)');
-  ok(alexNote && /^Schedule change: you are off Tue Dec 29: you don't work 10 AM to 4 PM\. From /.test(alexNote.text), 'Alex\'s note: ' + (alexNote || {}).text);
+  ok(alexNote && /^Approved: you're off Tue Dec 29 \(10 AM to 4 PM\)\. From /.test(alexNote.text), 'Alex\'s note: ' + (alexNote || {}).text);
   // staff (the demo's staff person is Alex) see their own note only, on Today and Schedule
   const staffMe = await page.evaluate(() => { SSApp.state().tier = 'staff'; return SSShifts.meName(); });
   ok(staffMe === 'Alex (sample)', 'staff view is Alex (' + staffMe + ')');
   await go('#/home', 'staff');
   let card = page.locator('main .tellmine');
-  ok(await card.count() === 1 && /^You are off Tue Dec 29/m.test(await card.innerText()) && !/\(Alex is off\)/.test(await card.innerText()), 'Alex\'s Today shows her note, not Sam\'s');
+  ok(await card.count() === 1 && /^Approved: you're off Tue Dec 29/m.test(await card.innerText()) && !/\(Alex is off\)/.test(await card.innerText()), 'Alex\'s Today shows her note, not Sam\'s');
   const top = await page.evaluate(() => { const v = document.querySelector('main .view'); const kids = [...v.children].filter(x => x.offsetHeight); return kids.findIndex(x => x.classList.contains('tellmine')); });
   ok(top >= 0 && top <= 3, 'near the top of Today (card ' + top + ')');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'tell-w19-today.png') });
@@ -100,7 +101,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/schedule');
   const f = page.locator('form', { has: page.locator('h2', { hasText: 'Add a shift' }) });
   ok(await f.locator('fieldset.repeaton input[name=rep]').count() === 7, 'Add a shift has "Repeat on" with 7 days');
-  await f.locator('select[name=date]').selectOption('2026-12-28');
+  await pickDay(f, '2026-12-28');
   await f.locator('input[name=start]').fill('09:00'); await f.locator('input[name=end]').fill('17:00');
   await f.locator('select[name=who]').selectOption('Alex (sample)');
   for (const d of ['2026-12-29', '2026-12-30', '2026-12-31']) await f.locator('input[name=rep][value="' + d + '"]').check();
@@ -116,7 +117,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // a minor's hours rule still applies per day
   await set(() => { const s = SSApp.state(), p = s.shifts.team[s.site].find(x => x.n === 'Sam (sample)'); p.under16 = true; SSApp.save(true); });
   await go('#/schedule');
-  await f.locator('select[name=date]').selectOption('2026-12-28');
+  await pickDay(f, '2026-12-28');
   await f.locator('input[name=start]').fill('06:00'); await f.locator('input[name=end]').fill('12:00');
   await f.locator('select[name=who]').selectOption('Sam (sample)');
   await f.locator('input[name=rep][value="2026-12-29"]').check();

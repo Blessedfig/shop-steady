@@ -10,6 +10,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checked').count()) await f.locator('input[name=rep]:checked').first().uncheck(); await f.locator('input[name=rep][value="' + d + '"]').check(); }; // anchor 10: the day boxes are the Day
 
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); process.exit(0); }
@@ -117,7 +118,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const form = () => page.locator('form', { hasText: 'Add a shift' });
   const tmw = await page.evaluate(() => SSApp.addDays(SSApp.isoDay(new Date()), 1));
   const add = async who => { await page.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));
-    await form().locator('select[name=date]').selectOption(tmw); await form().locator('input[name=start]').fill('10:00'); await form().locator('input[name=end]').fill('14:00');
+    await pickDay(form(), tmw); await form().locator('input[name=start]').fill('10:00'); await form().locator('input[name=end]').fill('14:00');
     await form().locator('select[name=who]').selectOption(who); await form().locator('button[type=submit]').click(); await page.waitForTimeout(600);
     return page.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' | ')); };
   let ts = await add('Jordan (sample)');

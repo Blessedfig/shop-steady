@@ -14,6 +14,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checked').count()) await f.locator('input[name=rep]:checked').first().uncheck(); await f.locator('input[name=rep][value="' + d + '"]').check(); }; // anchor 10: the day boxes are the Day
 
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -45,9 +46,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/schedule');
   const f = page.locator('form', { has: page.locator('h2', { hasText: 'Add a shift' }) });
   const ticked = () => f.locator('input[name=rep]:checked').evaluateAll(l => l.map(x => x.value));
-  const day0 = await f.locator('select[name=date]').inputValue();
-  ok(JSON.stringify(await ticked()) === JSON.stringify([day0]), 'the form opens with Day\'s own Repeat box ticked (' + (await ticked()).join(',') + ')');
-  await f.locator('select[name=date]').selectOption('2026-12-28');
+  ok((await ticked()).length === 1 && await f.locator('select[name=date]').count() === 0, 'the form opens with one day box ticked, and no Day dropdown (' + (await ticked()).join(',') + ')');
+  await pickDay(f, '2026-12-28');
   ok(JSON.stringify(await ticked()) === '["2026-12-28"]', 'changing Day moves the tick to Monday');
   await f.locator('select[name=who]').selectOption('Alex (sample)');
   await f.locator('input[name=rep][value="2026-12-30"]').check(); await f.locator('input[name=rep][value="2026-12-31"]').check();
@@ -66,13 +66,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   dismiss = false;
 
   // ---------- 2. after a save: Day stays, Who is cleared ----------
-  await f.locator('select[name=date]').selectOption('2026-12-29');
+  await pickDay(f, '2026-12-29');
   await f.locator('input[name=start]').fill('10:00'); await f.locator('input[name=end]').fill('14:00');
   await f.locator('select[name=who]').selectOption('Alex (sample)');
   dialogs.length = 0;
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(700);
   ok((await sched()).length === 1 && dialogs.length === 0, 'Alex Tue 10 to 2 is saved, with no question');
-  ok(await f.locator('select[name=date]').inputValue() === '2026-12-29' && await f.locator('select[name=who]').inputValue() === '', 'Day stays Tuesday; Who is cleared');
+  ok(JSON.stringify(await ticked()) === '["2026-12-29"]' && await f.locator('select[name=who]').inputValue() === '', 'Day stays Tuesday; Who is cleared');
   ok(/Saved: Alex, Tue Dec 29, 10am to 2pm\. Pick who for the next one\./.test(await f.innerText()), 'the form says "Saved: Alex, Tue Dec 29, 10am to 2pm. Pick who for the next one."');
   await shot('sched2-saved');
   dismiss = true; dialogs.length = 0;
@@ -89,7 +89,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await tc.locator('input.tellextra').fill('Sure, enjoy!');
   await tc.locator('button.tellbtn', { hasText: 'Tell Alex' }).click(); await page.waitForTimeout(600);
   const note = await page.evaluate(() => { const s = SSApp.state(); return (((s.shifts.tell || {})[s.site] || [])[0] || {}).text || ''; });
-  ok(/You are off Tue Dec 29: you don't work 10 AM to 2 PM\. Sure, enjoy! From .+\.$/.test(note) && !/sick|health/i.test(note), 'the note carries the line: ' + note);
+  ok(/^Approved: you're off Tue Dec 29 \(10 AM to 2 PM\)\. Sure, enjoy! From .+\.$/.test(note) && !/sick|health/i.test(note), 'the note carries the line: ' + note);
 
   // ---------- 3. a manager's refused clock-in ----------
   await set(() => { const s = SSApp.state(); s.shifts.punches[s.site] = []; s.shifts.pendOK = {}; SSApp.state().tier = 'manager'; SSApp.save(true);

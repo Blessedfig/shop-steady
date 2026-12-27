@@ -4,7 +4,7 @@
 //      Payroll setup moves there. Staff can't open Pay period.
 //   B. Pay period adds up both weeks of an every-two-weeks period per person, with overtime by week, a period total,
 //      out-sick days and fixes, and one "Download for payroll (.csv)" for the whole period.
-//   C. A time fix shows before and after on Timesheets: "Out 8:00 PM → 7:30 PM, by <who>, <date>: <reason>".
+//   C. A time fix shows before and after on Timesheets: "Clock-out changed: 8:00 PM → 7:30 PM, by <who>, <date>: <reason>".
 //   D. On payday, "Payday today" leads Today's list for a manager and the owner, not for staff.
 //   E. Payroll (owner) uses the same pay schedule and periods.
 const fs = require('fs');
@@ -160,7 +160,7 @@ const ok = (c, m) => {
   ok(/Period total: \$/.test(t), 'there is a period total');
   ok(/payday .*\(today\)/i.test(t), 'the period to pay now is shown, with payday today');
   ok(/Out sick /.test(t), 'the out-sick day shows');
-  ok(/Time fix, [A-Z][a-z]+, shift [A-Z][a-z]{2} \d+: Out 8:00\s?PM → 3:00\s?PM, by Jordan, /.test(t) && /Forgot to clock out/.test(t), 'the fix shows before and after');
+  ok(/Time fix, [A-Z][a-z]+, shift [A-Z][a-z]{2} \d+: Clock-out changed: 8:00\s?PM → 3:00\s?PM, by Jordan, /.test(t) && /Forgot to clock out/.test(t), 'the fix shows before and after');
   ok(/People, then Pay/.test(t), "a manager is told where the owner's Payroll is");
   await shot('w3-pay-period');
   const [dl] = await Promise.all([
@@ -204,7 +204,7 @@ const ok = (c, m) => {
   await it.locator('button:has-text("Save the fix")').click();
   await page.waitForTimeout(500);
   t = await text();
-  ok(/Fixed: Out 8:00\s?PM → 7:30\s?PM, by [^,]+, [A-Z][a-z]{2} \d+: Left early/.test(t), 'Timesheets show the fix before and after');
+  ok(/Clock-out changed: 8:00\s?PM → 7:30\s?PM, by [^,]+, [A-Z][a-z]{2} \d+: Left early/.test(t), 'Timesheets show the fix before and after');
   await shot('w3-timesheet-fix');
 
   // ---------- D. payday on Today ----------

@@ -114,9 +114,8 @@ const ok = (c, m) => {
   const whoOn = d =>
     page.evaluate(d => {
       const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('select[name=who]'));
-      const sel = f.querySelector('select[name=date]');
-      sel.value = d;
-      sel.dispatchEvent(new Event('change'));
+      f.querySelectorAll('input[name=rep]').forEach(b => (b.checked = b.value === d)); // anchor 10: the day boxes are the Day
+      f.querySelector('input[name=rep][value="' + d + '"]').dispatchEvent(new Event('change', { bubbles: true }));
       return [...f.querySelectorAll('select[name=who] option')].map(o => o.textContent);
     }, d);
   ok((await whoOn(T)).some(o => /^Sam \(sample\) \(last day /.test(o)), 'on their last day they are offered, with "(last day ...)"');
@@ -193,15 +192,15 @@ const ok = (c, m) => {
   }, [T, wkEnd]);
   await go('#/schedule');
   t = await text();
-  ok(/: nobody yet\./.test(t), 'the week says which days have nobody yet');
+  ok(/: No shifts yet\./.test(t), 'the week says which days have no shifts yet');
   await page.evaluate(t => {
     const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('select[name=who]'));
-    f.querySelector('select[name=date]').value = t;
+    f.querySelectorAll('input[name=rep]').forEach(b => (b.checked = b.value === t));
     f.querySelector('select[name=who]').value = 'Alex (sample)';
   }, T);
   await page.click('main button:has-text("Add shift")');
   await page.waitForTimeout(400);
-  const nextPick = await page.evaluate(() => [document.querySelector('main select[name=date]').value, document.querySelector('main select[name=who]').value]);
+  const nextPick = await page.evaluate(() => [[...document.querySelectorAll('main input[name=rep]:checked')].map(b => b.value).join(','), document.querySelector('main select[name=who]').value]);
   // anchor 9 (a08, a09): Day moving on with Who kept saved an extra shift by accident; now Day stays and Who is cleared
   ok(nextPick[0] === T && nextPick[1] === '', 'after adding a shift the Day picker stays on that day and Who is cleared');
   await page.evaluate(([t, e]) => {
