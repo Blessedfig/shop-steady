@@ -839,15 +839,19 @@
   // Wave 4 (zv286, council r122 #22): a manager marks a day closed (a holiday), and the coverage line skips it.
   const closed = () => { const x = X(); x.closed = x.closed || {}; return (x.closed[S().site] = x.closed[S().site] || {}); };
   const isClosed = d => !!closed()[d];
-  const openDays = days => { let w = null; try { w = A.facts && A.facts.get('hours.week'); } catch(e){}
-    return (w && DKEY.some(k => w[k]) ? days.filter(d => w[DKEY[new Date(d+'T12:00:00').getDay()]]) : days).filter(d => !isClosed(d)); };
-  function setClosed(d, on){ if (on) closed()[d] = true; else delete closed()[d]; A.save();
-    toast(on ? DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d)+' is marked closed. The schedule skips it.' : fmtDay(d)+' is open again.'); A.route(); }
+  // w22 (a06): the store's regular closed days (Store facts: "Regular closed days", or no hours on that day)
+  const regShut = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d));
+  const openDays = days => days.filter(d => !isClosed(d) && !regShut(d));
+  // w22 (a04): the one-tap close sat above Add a shift and got tapped by accident, so it asks first (with Undo after)
+  function setClosed(d, on){ const nm = DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d), n = sched().filter(s => s.date === d).length;
+    if (on && !confirm('Close the store on '+nm+'? '+(n ? 'Its '+n+' shift'+(n > 1 ? 's stay' : ' stays')+' on the schedule and still count'+(n > 1 ? '' : 's')+' until you remove '+(n > 1 ? 'them' : 'it')+'.' : 'The schedule and sales will skip that day.'))) return;
+    if (on) closed()[d] = true; else delete closed()[d]; A.save(); A.route();
+    if (on) A.undoToast(nm+' is marked closed. The schedule skips it.', () => { delete closed()[d]; A.save(); A.route(); }); else toast(fmtDay(d)+' is open again.'); }
   function coveredLine(days){
     const open = openDays(days), left = open.filter(d => d >= today()), none = left.filter(d => !sched().some(s => s.date === d && s.who));
     if (!left.length) return null;
     const nm = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d), hol = d => A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '';
-    const shut = days.filter(isClosed);
+    const shut = days.filter(d => isClosed(d) || regShut(d));
     // Dec 27 (a07, a09): "Nobody yet: Sun Dec 27, Fri Jan 1 (New Year's Day)." A holiday is named, so closing it is an easy pick.
     const say = none.filter((d, i) => i < 3 || hol(d)); // a holiday is always named, even past the first 3
     return h('p',{class:'msg small covered'}, none.length ? ['Nobody yet: ', h('b',null, say.map(d => nm(d)+hol(d)).join(', ')+(none.length > say.length ? ' and '+(none.length-say.length)+' more' : '')), '.']
@@ -1053,8 +1057,9 @@
       days.forEach(d => {
         const list = sched().filter(s => s.date === d && (!mine || s.who === mine)).sort((a,b) => a.start.localeCompare(b.start));
         const day = new Date(d+'T12:00:00');
-        grid.append(h('div',{class:'card'+(isClosed(d) ? ' closedday' : '')}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)+(A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '')),
-          isClosed(d) ? h('p',null, h('span',{class:'chip grey'},'Closed'), list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
+        const reg = !isClosed(d) && regShut(d);
+        grid.append(h('div',{class:'card'+(isClosed(d) || reg ? ' closedday' : '')}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)+(A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '')),
+          isClosed(d) || reg ? h('p',null, h('span',{class:'chip grey'},'Closed'), reg ? h('span',{class:'small muted regshut'},' Closed every '+day.toLocaleDateString('en-US', {weekday:'long'})+' (Store facts).') : null, list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
             h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
             // Dec 27 (a08): who was out and who covered stays on the day
@@ -1065,9 +1070,9 @@
               A.undoToast('Removed the '+what+'.', () => { if (!sched().some(x => x.id === s.id)) sched().push(s); schedLog('Put back the '+what); tellQ.forEach(q => { q.lines = q.lines.filter(x => x !== tl); }); tellQ = tellQ.filter(q => q.lines.length); A.save(); A.route(); toast('Put back.'); }); }}, removeLabel(s)),
               s.who && s.date >= today() ? h('button',{class:'linkbtn outsick',type:'button',onclick:() => markOut(s, 'sick')},'Mark out sick') : null,
               s.who && s.date >= today() ? h('button',{class:'linkbtn outoff',type:'button',onclick:() => markOut(s, 'off')},'Time off') : null) : null)))
-            : isClosed(d) ? null : h('p',{class:'small muted'}, mine ? 'Not scheduled' : 'No shifts'),
+            : isClosed(d) || reg ? null : h('p',{class:'small muted'}, mine ? 'Not scheduled' : 'No shifts'),
           offLine(d, list),
-          isMgr() && d >= today() ? h('button',{class:'linkbtn small closetoggle',type:'button',onclick:() => setClosed(d, !isClosed(d))}, isClosed(d) ? 'Open this day after all' : 'Mark the store closed this day') : null));
+          isMgr() && d >= today() && !reg ? h('button',{class:'linkbtn small closetoggle',type:'button',onclick:() => setClosed(d, !isClosed(d))}, isClosed(d) ? 'Open this day after all' : 'Mark the store closed this day') : null));
       });
       v.append(grid);
       if (isMgr() && !cover) grid.before(h('p',{class:'small'}, h('a',{href:'#/schedule/cover',onclick:e => { e.preventDefault(); schedWk = null; location.hash = '#/schedule/cover'; }},'Someone called in sick? See who could cover today ›')));
@@ -2504,7 +2509,7 @@
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;
-  A.badges.checklists = () => { if (!ready2()) return null; const c = checkCount(partNow()); if (!c.total) return null;
+  A.badges.checklists = () => { if (!ready2() || (A.storeShut && A.storeShut(today()))) return null; const c = checkCount(partNow()); if (!c.total) return null;
     if (c.done < c.total) return {t:PARTS[partNow()]+': '+c.done+' of '+c.total, hot:true};
     const cl = checkCount('close'); // "All done" at noon read as "you can go home" with closing still to do (round 4)
     return partNow() === 'open' && cl.total && cl.done < cl.total ? {t:'Opening done ✓ · closing later'} : {t:'All done ✓'}; };

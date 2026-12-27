@@ -691,17 +691,14 @@
   };
   const isShut = d =>
     !!((((S().shifts || {}).closed || {})[S().site] || {})[d] || (((S().duties || {})[S().site] || {}).shut || {})[d]);
-  // the store's hours (Store facts, through the handbook); no hours written: every day counts
-  const hoursOpen = d => {
-    let w = null;
-    try {
-      w = A.handbook && A.handbook.hoursOf();
-    } catch (e) {}
-    const k = A.handbook && A.handbook.DAYKEY;
-    return !(w && k && k.some(x => w[x])) || !!w[k[new Date(d + 'T12:00:00').getDay()]];
-  };
   // Anchor 9 (a07): one rule for "the store was closed that day": Money's count, the Close card and Weekly's labor %
-  const shutDay = d => isShut(d) || !hoursOpen(d);
+  // Dec 27 (a06): the store's regular closed days (Store facts, facts.js) count too, even with no open hours typed
+  const shutDay = d => isShut(d) || !!(A.facts && A.facts.closedDay && A.facts.closedDay(d));
+  // w22 (a04): open: not shut, and not before the day the store opened
+  const openDay = d => {
+    const o = A.books && A.books.openedFor ? A.books.openedFor(+d.slice(0, 4)) : (S().tax || {}).opened;
+    return !shutDay(d) && !(o && d < o);
+  };
   // big days many stores close, named next to the day so "Closed that day" is an easy pick
   const holiday = d => (A.holidayName ? A.holidayName(d) : '');
   const noHours = () => {
@@ -711,6 +708,19 @@
     } catch (e) {
       return false;
     }
+  };
+  // w22 (a06): "Yes, closed every Sunday" adds Sunday to the store's regular closed days
+  const everyWeek = (name, done) => () => {
+    const k = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][
+      ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(name)
+    ];
+    A.facts
+      .setClosedDays([...new Set(A.facts.closedKeys().concat([k]))])
+      .then(() => {
+        toast(name + 's are a regular closed day now. Change it on Store facts.');
+        done();
+      })
+      .catch(e => toast('Not saved: ' + e.message));
   };
   const wkShut = l => {
     const n = {};
@@ -890,14 +900,20 @@
                   ),
                 ),
                 miss.length > 5 ? [' ', h('a', { href: '#/sales/import' }, 'Bring in many days at once')] : '',
-                // the same weekday missing twice and no store hours written: closed every week that day?
-                noHours() && wkShut(miss)
+                // the same weekday missing twice: closed every week that day? w22 (a06): one tap saves it as a
+                // regular closed day (Store facts), and every screen stops counting that day
+                wkShut(miss)
                   ? h(
                       'p',
                       { class: 'small hoursask' },
                       'Closed every ' + wkShut(miss) + '? ',
-                      h('a', { href: '#/handover/hours' }, 'Write your store hours'),
-                      ' and those days stop counting.',
+                      A.facts && A.facts.canWrite && A.facts.canWrite('hours.week')
+                        ? h(
+                            'button',
+                            { class: 'linkbtn', type: 'button', onclick: everyWeek(wkShut(miss), redo) },
+                            'Yes, closed every ' + wkShut(miss),
+                          )
+                        : [h('a', { href: '#/facts' }, 'Set regular closed days'), ' and those days stop counting.'],
                     )
                   : '',
               ),
@@ -3252,7 +3268,7 @@
     thisMonth,
     soFar,
     monthPay,
-    openDay: d => !shutDay(d), // Anchor 8 (a04): a day the store was open (Weekly's labor %)
+    openDay, // Anchor 8 (a04): a day the store was open (Weekly's labor %)
     // Dec 27 (a05, a06): Weekly names the days with no sales, with "Closed that day" (same rule as Today's sales)
     markShut,
     canShut: () => isOwner() || (S().shifts || {}).v === 1,

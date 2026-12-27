@@ -106,7 +106,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!/'Counts when it sells, through cost of goods sold'/.test(rcpt) && /Money and the weekly summary count it the week you pay/.test(rcpt), '5. Expenses wording matches what Money and Weekly do');
 
   // ---------- 6. weekly: type hours for pay missing ----------
-  ok(/⚠ pay missing for 2 people/.test(t5), '6. pay missing for 2 people');
+  // w22 (a04): nobody has worked yet, so no "⚠ pay missing" warning; the note and the hours box stay
+  ok(!/⚠ pay missing/.test(t5) && /Pat and Lee have hourly pay but no clock-ins or shifts this week/.test(t5), '6. no shift worked yet: no warning, the note names them (w22)');
   await page.locator('main .weekhrsbox summary').click();
   await page.locator('main input[aria-label="Hours Pat worked that week"]').fill('20');
   await shot('sales-w10-hours');
@@ -115,7 +116,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const mins = pu.reduce((a, p) => a + (new Date(p.out) - new Date(p.in)) / 60000, 0);
   ok(pu.length === 3 && mins === 1200 && pu.every(p => p.via === 'added' && /Hours typed on the Weekly summary/.test(p.added.why) && p.in.slice(0, 10) >= '2026-12-20' && p.out < '2026-12-24'), '6. 20 h saved as added clock-ins on days that are over, marked as typed (' + pu.length + ' punches, ' + mins + ' min)');
   t5 = await txt();
-  ok(/⚠ pay missing for 1 person/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
+  ok(/Lee has hourly pay but no clock-ins or shifts/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
   await page.locator('main .weekhrsbox summary').click().catch(() => {});
   await page.locator('main input[aria-label="Hours Lee worked that week"]').fill('90');
   await page.locator('main .weekhrs', { hasText: 'Lee' }).locator('button').click(); await page.waitForTimeout(300);

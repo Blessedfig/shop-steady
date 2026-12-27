@@ -257,7 +257,7 @@ const ok = (c, m) => {
   ok(/6 days with no sales typed/.test(t), 'Close November: 5 Sundays and Thanksgiving listed (6 days)');
   ok(await cl.locator('.closedays button:has-text("Closed that day")').first().isVisible(), '"Closed that day" in sight on each day, not folded');
   ok(/Thu, Nov 26 \(Thanksgiving\)/.test(t), 'Thanksgiving is named');
-  ok(/Closed every Sunday\? Write your store hours/.test(t), 'no store hours: "Closed every Sunday?"');
+  ok(/Closed every Sunday\? Yes, closed every Sunday/.test(t), 'no store hours: "Closed every Sunday?" with a one-tap answer');
   await shot('w20-payline-close', 'main #monthclose');
   await cl.locator('li[data-day="2026-11-26"] button:has-text("Closed that day")').click();
   await page.waitForTimeout(800);
