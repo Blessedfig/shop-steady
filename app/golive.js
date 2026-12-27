@@ -141,7 +141,8 @@
       };
       list.forEach((x, i) => box.append(stepCard(x, i)));
       // w23 (a01, a05, a06): server and tool details from other screens (invite, backups, bank link) live here only
-      const notes = (A.techNotes || []).map(x => h('details',{class:'card technote'}, h('summary',null, h('b',null,x.t)), x.body()));
+      // a store we set up for the owner has nobody else to read them: no tool or account names there
+      const notes = ours() ? [] : (A.techNotes || []).map(x => h('details',{class:'card technote'}, h('summary',null, h('b',null,x.t)), x.body()));
       if (techList.length || notes.length) { open = true; // never open a tech step by itself
         box.append(h('details',{class:'card techfold'}, h('summary',null, h('b',null,TECH),
           h('span',{class:'small muted'},' · '+(techLeft ? techLeft+' of '+techList.length+' left' : techList.length ? 'all done' : 'notes')+'. You can skip these.')),
