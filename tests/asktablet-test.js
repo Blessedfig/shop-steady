@@ -37,6 +37,18 @@ const DB = {roles:{'olive@t.local':'owner'}, docs:{
   ok(!/lemur|LATEANSWER/.test(await seen()), 'an answer that comes in late does not show to Kayla');
   await ask('gecko question'); await t.p.evaluate(() => { window.answers.shift()('GECKO answer'); }); await t.p.waitForTimeout(400);
   ok(/GECKO answer/.test(await seen()), 'Kayla can ask and get an answer');
+  // the same for the "?" in the corner (Ask the app)
+  const sheet = () => t.p.evaluate(() => { const s = document.querySelector('.junesheet'); return s && !s.hidden ? s.innerText : ''; });
+  await tap('9999'); await go('checklists');
+  await t.p.evaluate(() => SSJune.openSheet('zebra profit last month')); await t.p.waitForTimeout(400);
+  await t.p.evaluate(() => { const f = window.answers.shift(); if (f) f('It was QUAGGA dollars'); }); await t.p.waitForTimeout(400);
+  ok(/zebra/.test(await sheet()), 'Ask the app: the owner sees the question');
+  await tap('2222'); await go('checklists'); await t.p.evaluate(() => SSJune.openSheet()); await t.p.waitForTimeout(300);
+  ok(/What do you need/.test(await sheet()) && !/zebra|QUAGGA/.test(await sheet()), 'Ask the app: Lee starts empty');
+  await t.p.evaluate(() => { location.hash = '#/kiosk'; }); await t.p.waitForTimeout(300);
+  await t.p.evaluate(() => SSJune.openSheet('lemur question')); await t.p.waitForTimeout(300);
+  await t.p.evaluate(() => SSApp.lockNow()); await t.p.waitForTimeout(1500);
+  ok(await sheet() === '' && await t.p.evaluate(() => !/lemur/.test(document.body.innerText)), 'Ask the app: a lock closes it on Who\'s working too');
   ok(t.errs.length === 0, 'no page errors ' + t.errs.slice(0, 2).join(' '));
   await t.b.close(); end();
 })().catch(e => { console.error(e); process.exit(1); });

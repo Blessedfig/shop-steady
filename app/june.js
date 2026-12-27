@@ -12,8 +12,12 @@
   const A = window.SSApp; if (!A) return;
   const {h, toast} = A;
   const S = () => A.state();
-  const log = []; // {who:'june'|'me', t, acts:[[label, href | fn]]}
+  let log = []; // {who:'june'|'me', t, acts:[[label, href | fn]]}
   let busy = false;
+  // On the store tablet the conversation belongs to the person tapped in: the next person starts empty (as on Ask a question).
+  let logFor = null;
+  const whoKey = () => { const kw = A.sharedTablet && A.sharedTablet() && A.whoNow(); return kw ? kw.id : ''; };
+  const freshFor = () => { const k = whoKey(); if (k === logFor) return; if (logFor !== null){ log = []; busy = false; } logFor = k; };
 
   // ---------- the cast ----------
   // June is the guide. The mentors from "How business works" (basics-data.js) chime in on their topics, each with a face.
@@ -301,10 +305,12 @@
     const send = h('button',{class:'btn sm',type:'submit'},'Send');
     const draw = () => { box.replaceChildren(...opener().map(bubble), ...log.map(m => bubble(Object.assign(m, {say})))); chips.replaceChildren(...prompts(where).filter(t => !(o.noNext && t === 'What\'s next?')).map(t => h('button',{type:'button',onclick:() => say(t)}, t))); };
     async function say(t){
-      t = String(t || '').trim(); if (!t || busy) return; busy = true; input.value = '';
-      reveal(); log.push({who:'me', t}); const think = {who:'june', t:'…'}; log.push(think); draw(); box.lastChild && box.lastChild.scrollIntoView({block:'nearest'});
-      try { const r = await answer(t); Object.assign(think, {t:r.t, acts:r.acts, list:r.list, ai:r.ai, as:r.as}); (r.more || []).forEach(x => log.push(x)); }
+      t = String(t || '').trim(); freshFor(); if (!t || busy) return; busy = true; input.value = '';
+      const mine = log; // an answer that comes in after someone else tapped in stays with the person who asked
+      reveal(); mine.push({who:'me', t}); const think = {who:'june', t:'…'}; mine.push(think); draw(); box.lastChild && box.lastChild.scrollIntoView({block:'nearest'});
+      try { const r = await answer(t); Object.assign(think, {t:r.t, acts:r.acts, list:r.list, ai:r.ai, as:r.as}); (r.more || []).forEach(x => mine.push(x)); }
       catch(e){ console.error(e); think.t = 'Something went wrong on my side. Try again?'; }
+      if (mine !== log) return;
       busy = false; draw(); const last = box.lastChild; if (last) last.scrollIntoView({block:'nearest'});
       said.textContent = ''; setTimeout(() => { said.textContent = [think.t].concat((think.list || []).map(x => x.t || x), (think.acts || []).length ? ['Links: '+think.acts.map(a => a[0]).join(', ')] : []).filter(x => typeof x === 'string').join('. ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim(); }, 60);
     }
@@ -347,6 +353,7 @@
       h('span',{class:'askline-ic','aria-hidden':'true'},'?'), input, h('button',{class:'askline-go',type:'submit','aria-label':'Ask'},'→'));
   }
   function openSheet(q){
+    freshFor();
     if (!sheet){
       sheet = h('div',{class:'chat junesheet',role:'dialog','aria-label':'Ask the app',hidden:true});
       document.body.append(sheet);
@@ -380,6 +387,8 @@
   window.addEventListener('hashchange', () => { if (sheet && !sheet.hidden) sheet.hidden = true; setTimeout(placeFab, 0); });
   window.SSApp.afterAll(() => setTimeout(placeFab, 300));
   setTimeout(placeFab, 600);
+  // a lock (or a tap-in) while it is open closes it, also when the page behind it stays the same
+  setInterval(() => { if (sheet && !sheet.hidden && whoKey() !== logFor){ sheet.replaceChildren(); sheet.hidden = true; placeFab(); } }, 1000);
 
   window.SSJune = {home, askLine, openSheet:q => openSheet(q), answer, search};
 })();
