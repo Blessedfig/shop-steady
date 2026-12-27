@@ -472,12 +472,81 @@
     })();
     return p;
   }
+  // Dec 27 (a07): Money jumped when the tax total came in or the month card redrew. Remember the first card on screen
+  // and where it sat; after the redraw, scroll so it sits there again.
+  function steady() {
+    const y = window.scrollY,
+      main = document.querySelector('main');
+    if (!main || y <= 0) return () => {};
+    const el = [...main.querySelectorAll('.card')].find(x => x.getBoundingClientRect().top >= 0);
+    if (!el) return () => {};
+    const top = el.getBoundingClientRect().top,
+      id = el.id;
+    return () => {
+      const now = el.isConnected ? el : id && document.getElementById(id);
+      if (now) window.scrollBy(0, now.getBoundingClientRect().top - top);
+    };
+  }
+  // the month to close, from the 1st to day `upTo` of the next month, while it is open and the store was open in it
+  function closeDue(upTo) {
+    const t = today();
+    if (!isOwner() || +t.slice(8) > upTo) return null;
+    const first = t.slice(0, 8) + '01',
+      from = addDays(first, -1).slice(0, 8) + '01',
+      k = from.slice(0, 7),
+      opened = A.books && A.books.openedFor ? A.books.openedFor(+k.slice(0, 4)) : (S().tax || {}).opened,
+      site = S().site,
+      any =
+        (opened && opened < first) ||
+        typed(from, first, site).length ||
+        (S().exp || []).some(x => x.site === site && x.date >= from && x.date < first);
+    return closedOf()[k] || !any ? null : k;
+  }
+  // Dec 27 (a07): the first 10 days of a month, "Close <last month>: N of 5 checks" at the top of Money (Today has
+  // its own line until the 15th). The count comes from the same Close card, worked out off screen.
+  function closeTop(v, c) {
+    const k = closeDue(10);
+    if (!k) return;
+    const name = monthName(k),
+      go = h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            monthBack = toClose = true;
+            fillMonth(c);
+            if (A.monthSpend) A.monthSpend(true);
+          },
+        },
+        'Check them ›',
+      ),
+      box = h('div', { class: 'card closetop' }, h('h2', null, 'Close ' + name), h('p', null, go));
+    v.append(box);
+    thisMonth(true)
+      .then(m => {
+        const ul = closeCard(m, name, c).querySelector('.closelist');
+        const count = () => {
+          const li = ul ? [...ul.children].filter(x => x.matches('li.ok, li.todo')) : [];
+          if (li.length < CLOSE_CHECKS) return false;
+          box.firstChild.textContent =
+            'Close ' + name + ': ' + li.filter(x => x.matches('.ok')).length + ' of ' + CLOSE_CHECKS + ' checks done';
+          return true;
+        };
+        if (ul && !count()) {
+          const mo = new MutationObserver(() => count() && mo.disconnect());
+          mo.observe(ul, { childList: true });
+        }
+      })
+      .catch(() => {});
+  }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   let toClose = false; // Anchor 10 (a07): #/money/close (Today's "Close November") opens Last month at the Close card
   function monthCard(v) {
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
     const c = h('div', { class: 'card thismonth' });
+    if (isOwner()) closeTop(v, c);
     // Anchor 11 (a05, a06): "Taxes from before the app" sits at the top of Money until it is answered (lateLine fills it)
     if (isOwner()) v.append(h('div', { class: 'card catchtop', hidden: true }));
     v.append(c);
@@ -489,6 +558,8 @@
       );
   }
   function fillMonth(c) {
+    const keep = steady();
+    if (c.offsetHeight) c.style.minHeight = c.offsetHeight + 'px'; // hold the height while it adds up again
     const first = today().slice(0, 8) + '01',
       name = new Date((monthBack ? addDays(first, -1) : first) + 'T12:00:00').toLocaleString('en-US', {
         month: 'long',
@@ -528,8 +599,15 @@
     const stat = (val, label, cls) =>
       h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label + ':'), h('b', null, val));
     const back = monthBack;
-    const oldClose = c.nextElementSibling;
-    if (oldClose && oldClose.classList.contains('monthclose')) oldClose.remove();
+    // the Close card stays until its new copy is ready (a redraw of the same month), so the page keeps its length
+    let oldClose = c.nextElementSibling;
+    if (oldClose && !oldClose.classList.contains('monthclose')) oldClose = null;
+    if (oldClose && !back) oldClose.remove();
+    const done = () => {
+      c.style.minHeight = '';
+      if (oldClose && oldClose.isConnected && !(back && isOwner())) oldClose.remove();
+      keep();
+    };
     thisMonth(back)
       .then(async m => {
         if (back !== monthBack) return; // switched again while adding up
@@ -650,9 +728,12 @@
               )
             : '',
         );
+        if (!(back && isOwner())) done();
         if (back && isOwner()) {
           const cc = closeCard(m, name, c);
-          c.after(cc);
+          if (oldClose && oldClose.isConnected) oldClose.replaceWith(cc);
+          else c.after(cc);
+          done();
           if (toClose) {
             toClose = false;
             setTimeout(() => cc.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
@@ -663,6 +744,8 @@
         console.error(e);
         if (back !== monthBack) return;
         c.lastChild.remove();
+        if (oldClose) oldClose.remove();
+        done();
         // Wave 11 (zv340): a month with nothing typed says so and where to type it, instead of "Could not add up"
         const t = today(),
           first = t.slice(0, 8) + '01',
@@ -1659,6 +1742,9 @@
             'Save',
           );
           btn.replaceWith(h('span', { class: 'row small' }, day, ' ', amt, ' ', save));
+          // Dec 27 (a07): it opened below the screen; bring it up and put the cursor in it
+          day.scrollIntoView({ block: 'nearest' });
+          day.focus();
         };
         cell.append(btn);
       }
@@ -1992,6 +2078,9 @@
   // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
   function setAsideInto(tx, back, name) {
     saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
+    // Dec 27 (a07): keep the height and the place on screen while it adds up again
+    const keep = steady();
+    if (tx.offsetHeight) tx.style.minHeight = tx.offsetHeight + 'px';
     tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
     const ts = A.taxState ? A.taxState() : { wi: true, label: 'Wisconsin' },
       state = ts.wi ? 'the Wisconsin Department of Revenue' : ts.picked ? ts.label + "'s tax department" : 'the state',
@@ -2156,6 +2245,8 @@
           // with the "can't tell yet" line the same box is already above
           st.unknown ? '' : h('p', { class: 'small' }, rateAsk(rate)),
         );
+        tx.style.minHeight = '';
+        keep();
       })
       .catch(() => tx.remove());
   }
@@ -2198,21 +2289,10 @@
   // last month is open (and the store was open in it), one line on Today goes straight to the Close card.
   if (window.SSAreas && SSAreas.needs)
     SSAreas.needs.push(() => {
-      const t = today();
-      if (!isOwner() || +t.slice(8) > 15) return [];
-      const first = t.slice(0, 8) + '01',
-        from = addDays(first, -1).slice(0, 8) + '01',
-        k = from.slice(0, 7),
-        opened = A.books && A.books.openedFor ? A.books.openedFor(+k.slice(0, 4)) : (S().tax || {}).opened,
-        site = S().site,
-        any =
-          (opened && opened < first) ||
-          typed(from, first, site).length ||
-          (S().exp || []).some(x => x.site === site && x.date >= from && x.date < first);
-      if (closedOf()[k] || !any) return [];
-      return [
-        { t: 'Close ' + monthName(k) + ' (' + CLOSE_CHECKS + ' checks) ›', href: '#/money/close', area: 'money' },
-      ];
+      const k = closeDue(15);
+      return k
+        ? [{ t: 'Close ' + monthName(k) + ' (' + CLOSE_CHECKS + ' checks) ›', href: '#/money/close', area: 'money' }]
+        : [];
     });
 
   // ---------- Today's sales ----------

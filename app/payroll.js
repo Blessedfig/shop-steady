@@ -219,21 +219,22 @@
       .sort((a, b) => a.start.localeCompare(b.start))[0];
     return !!first && first.start <= y + '-01-15';
   };
-  // wages already paid this calendar year, by person (paid runs, plus pay before the app), for the wage caps
-  function ytd(year, beforeRun) {
+  // wages already paid this calendar year, by person (pay before the app, plus earlier pay runs), for the wage caps.
+  // Dec 27 (a07): with a run, every run of the year paid before it counts, saved or paid, so a waiting run reaches
+  // the caps too (it used to count only paid runs). The year is the payday's year: the caps start over each January.
+  function ytd(year, run) {
     const by = {};
     Object.keys(P().people).forEach(id => {
       if (before(id, year)) by[id] = before(id, year);
     });
+    const earlier = r =>
+      run
+        ? r !== run &&
+          !(run.id && r.id === run.id) &&
+          (r.payday < run.payday || (r.payday === run.payday && r.start < run.start))
+        : r.status === 'paid';
     P()
-      .runs.filter(
-        r =>
-          r.status === 'paid' &&
-          r.site === site() &&
-          r.payday.slice(0, 4) === String(year) &&
-          r !== beforeRun &&
-          (!beforeRun || r.payday <= beforeRun.payday),
-      )
+      .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(year) && earlier(r))
       .forEach(r =>
         r.rows.forEach(x => {
           by[x.id] = (by[x.id] || 0) + x.gross;
@@ -735,7 +736,7 @@
 
   function costCard(run) {
     const y = run.payday.slice(0, 4),
-      c = employerCost(run.rows, y, run.status === 'paid' ? run : null),
+      c = employerCost(run.rows, y, run),
       gross = r2(run.rows.reduce((a, x) => a + x.gross, 0));
     // a07: until the year's earlier wages are in, the caps may look unreached
     const high = () =>
@@ -799,6 +800,18 @@
       ),
       // Anchor 8 (a07): a saved run says when these taxes are due, next to the amounts
       run.status ? taxDueLine(run) : null,
+      // Dec 27 (a07): a payday in January counts toward the new year, so the wage limits start over
+      run.payday.slice(0, 4) > run.end.slice(0, 4)
+        ? h(
+            'p',
+            { class: 'small newyear' },
+            'Payday is in ' +
+              y +
+              ', so this pay counts toward ' +
+              y +
+              ': the unemployment wage limits ($7,000 and $14,000) start over.',
+          )
+        : null,
       tipsLine(run),
     );
   }
@@ -987,12 +1000,23 @@
                   h(
                     'ol',
                     { class: 'paysteps' },
+                    // Dec 27 (a07): one plain line, and a worked example in a fold
                     h(
                       'li',
                       null,
-                      'Under Take-home below, type what you take out of each pay before taxes: ' +
+                      'Pay before taxes: ' +
                         run.rows.map(x => x.name + ' ' + money(x.gross)).join(', ') +
-                        '.',
+                        '. Under Take-home below, type the taxes you hold back from each pay.',
+                      h(
+                        'details',
+                        { class: 'small diyeg' },
+                        h('summary', null, 'Example ›'),
+                        h(
+                          'p',
+                          null,
+                          "Sam earns $500 before taxes. You hold back $30 federal tax, $15 state tax and $38.25 Social Security and Medicare (7.65%). Sam takes home $416.75. The check is for $416.75, and you send the $83.25, plus the store's own $38.25, to the tax offices.",
+                        ),
+                      ),
                     ),
                     h('li', null, 'Write each check for the take-home pay.'),
                     h('li', null, 'Print each pay stub there and give it with the check.'),
@@ -1034,10 +1058,29 @@
               class: 'btn quiet sm',
               type: 'button',
               onclick: () => {
-                if (!confirm('Delete this saved pay run and work it out again from the time clock?')) return;
-                P().runs = P().runs.filter(r => r !== run);
+                // Dec 27 (a07): it wiped typed take-home with no word. Say what goes, and Undo for a minute.
+                const lost = [
+                  'the saved hours',
+                  run.rows.some(x => x.wh) && 'the take-home you typed',
+                  run.provider && 'the pay choice on this run',
+                ].filter(Boolean);
+                const say = lost.length > 1 ? lost.slice(0, -1).join(', ') + ' and ' + lost.slice(-1) : lost[0];
+                if (!confirm('Start this run over? This clears ' + say + '. The hours come again from the time clock.'))
+                  return;
+                const drop = () => (P().runs = P().runs.filter(r => r !== run && r.id !== run.id));
+                drop();
                 A.save();
                 A.route();
+                A.undoToast(
+                  'Pay run started over.',
+                  () => {
+                    drop();
+                    P().runs.push(run);
+                    A.save();
+                    A.route();
+                  },
+                  60000,
+                );
               },
             },
             'Start this run over',
@@ -1046,7 +1089,7 @@
       ),
     );
     if (diy(pv)) v.append(takeHome(run));
-    const est = employerCost(run.rows, run.payday.slice(0, 4), null),
+    const est = employerCost(run.rows, run.payday.slice(0, 4), run),
       gross = r2(run.rows.reduce((a, x) => a + x.gross, 0));
     const f = h(
       'form',
@@ -1164,7 +1207,7 @@
   ];
   function empFica(run) {
     const y = +run.payday.slice(0, 4),
-      done = ytd(y, run.status === 'paid' ? run : null),
+      done = ytd(y, run),
       base = ssBaseFor(y),
       out = {};
     run.rows.forEach(x => {
@@ -1179,7 +1222,7 @@
   // a printable stub; every typed value is escaped
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   function stubHtml(run, x) {
-    const c = employerCost([x], run.payday.slice(0, 4), run.status === 'paid' ? run : null),
+    const c = employerCost([x], run.payday.slice(0, 4), run),
       row = (t, n) => '<tr><td>' + esc(t) + '</td><td class="r">' + esc(money(n)) + '</td></tr>';
     return (
       '<h1>' +
@@ -1329,7 +1372,7 @@
   // the federal deposit for a run doing it yourself: the store's half of Social Security and Medicare plus what the
   // owner typed (federal income tax, the person's Social Security and Medicare); state: the state income tax typed
   function depositOf(run) {
-    const emp = employerCost(run.rows, run.payday.slice(0, 4), run.status === 'paid' ? run : null).fica,
+    const emp = employerCost(run.rows, run.payday.slice(0, 4), run).fica,
       typed = run.rows.some(x => x.wh),
       held = r2(run.rows.reduce((a, x) => a + (+(x.wh || {}).fit || 0) + (+(x.wh || {}).fica || 0), 0)),
       state = r2(run.rows.reduce((a, x) => a + (+(x.wh || {}).sit || 0), 0));
@@ -1504,6 +1547,8 @@
       leadBox(f, () => ''),
       f.querySelector('button[type=submit]'),
     );
+    // Dec 27 (a07): days already paid that the new schedule would pay again, and paydays gone by with no pay
+    if (A.payPeriods.splitBox) f.insertBefore(A.payPeriods.splitBox(f), f.querySelector('button[type=submit]'));
     // Dec 27 (a07): picking "ourselves" says what the app does and doesn't, and the header follows, before Save
     const diyBox = h('div', { class: 'diybox' });
     f.provider.closest('label').after(diyBox);
@@ -2867,7 +2912,7 @@
       v.append(card('Payroll', h('p', null, msg + ' ', h('a', { href: '#/payroll' }, 'Open'))));
     });
   });
-  // a07: a payday that passed with no pay run saved goes at the top of Today's Needs you.
+  // a07: a payday that passed with no pay run saved (or, before the schedule was set, no pay) tops Today's Needs you.
   function overdue() {
     if (!isOwner() || !A.payPeriods || !PS().anchor || !S().shifts) return [];
     const out = [],
@@ -2875,7 +2920,9 @@
     for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 3; i++) {
       const pd = payday(per);
       if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end)) break;
-      if (pd < today() && pd >= since && figure(per).rows.length)
+      // Dec 27 (a07): a payday from before the schedule was set counts too when no pay is in Expenses for it
+      const pp = A.payPeriods.paidOut;
+      if (pd < today() && (pd >= since || (pp && !pp(per, pd))) && figure(per).rows.length)
         out.push({
           t:
             'Payday ' +

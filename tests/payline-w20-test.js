@@ -141,7 +141,7 @@ const ok = (c, m) => {
   ok(/1\. Pay your team/.test(t) && !/In Gusto/.test(t) && !/Submit by/.test(t), 'doing it yourself: no Gusto upload or deadline');
   const checks = await page.locator('main .paysteps li').first().innerText();
   ok(
-    /^Under Take-home below, type what you take out of each pay before taxes: .+ \$[\d,.]+, .+ \$[\d,.]+\.$/.test(checks) &&
+    /^Pay before taxes: .+ \$[\d,.]+, .+ \$[\d,.]+\. Under Take-home below, type the taxes you hold back from each pay\./.test(checks) &&
       ppl.every(n => checks.includes(n.replace(/ \(sample\)$/, ''))),
     'the checks to write, gross per person: ' + checks,
   );
