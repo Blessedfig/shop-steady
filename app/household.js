@@ -37,7 +37,7 @@
 
   // Starter lines: the usual bare-minimum costs, amounts left blank for the owner to fill.
   const STARTER = [
-    ['Utilities (heat, electric, water)','biz'], ['Property tax set-aside','biz'], ['Building insurance','biz'], ['Card and loan minimums','biz'],
+    ['Utilities (heat, electric, water)','biz'], ['Store rent','biz'], ['Property tax set-aside','biz'], ['Building insurance','biz'], ['Card and loan minimums','biz'],
     ['Store software (POS, apps)','biz'], ['Phone and internet','biz'],
     ['Food and gas','home'], ['Vehicle insurance','home'], ['Health insurance','home'], ['Rent or mortgage (home)','home'], ['Child support or family help','home', true]];
 
@@ -174,15 +174,22 @@
     const draw = () => { box.replaceChildren();
       const rows = list().filter(x => (x.who || 'me') === who);
       rows.forEach(x => box.append(h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
-        h('label',{class:'f',style:'flex:2;min-width:10rem'},'What', h('input',{value:x.t,onchange:e => { x.t = e.target.value; save(); }})),
-        h('label',{class:'f'},'Amount ($)', h('input',{type:'number',min:'0',step:'1',value:x.amt === '' || x.amt == null ? '' : String(x.amt),style:'width:7rem',onchange:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); A.route(); }})),
+        h('label',{class:'f',style:'flex:2;min-width:10rem'},'What', h('input',{value:x.t,'aria-label':'What',oninput:e => { x.t = e.target.value; save(); }})),
+        h('label',{class:'f'},'Amount ($)', h('input',{type:'number',min:'0',step:'1',value:x.amt === '' || x.amt == null ? '' : String(x.amt),style:'width:7rem',oninput:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); },onchange:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); A.route(); }})),
         h('label',{class:'f'},'How often', h('select',{onchange:e => { x.per = e.target.value; save(); A.route(); }}, Object.keys(PER).map(k => h('option',{value:k,selected:(x.per || 'month') === k}, PER[k])))),
         kind === 'cost' ? h('label',{class:'f'},'Side', h('select',{onchange:e => { x.side = e.target.value; save(); A.route(); }}, h('option',{value:'biz',selected:x.side === 'biz'},'Business'), h('option',{value:'home',selected:x.side !== 'biz'},'Personal'))) :
           who === 'me' ? h('label',{class:'f'},'Kind', h('select',{onchange:e => { x.kind = e.target.value; save(); A.route(); }}, h('option',{value:'rent',selected:x.kind === 'rent'},'Rentals'), h('option',{value:'other',selected:x.kind !== 'rent'},'Other'))) : null,
         kind === 'cost' && who === 'me' ? h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!x.support,onchange:e => { x.support = e.target.checked; save(); A.route(); }}),' Goes to my partner') : null,
         kind === 'in' && who === 'partner' ? h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!x.fromMe,onchange:e => { x.fromMe = e.target.checked; save(); A.route(); }}),' Comes from me') : null,
         h('button',{class:'linkbtn small',type:'button','aria-label':'Remove ' + (x.t || 'line'),onclick:() => { const L = list(); L.splice(L.indexOf(x), 1); save(); A.route(); }},'Remove'))));
-      box.append(h('button',{class:'btn ghost',type:'button',onclick:() => { list().push({id:uid(), t:'', amt:'', per:'month', who, side:'home', kind:'other'}); save(); draw(); }},'+ Add a line')); };
+      const add = (side, t) => { list().push({id:uid(), t:t || '', amt:'', per:'month', who, side:side || 'home', kind:'other'}); save(); draw(); };
+      // w19 (a02): a new cost asks which side first (it used to start as Personal); Store rent is one tap
+      const ask = () => { const rent = who === 'me' && !list().some(x => /store rent/i.test(x.t || ''));
+        btn.replaceWith(h('div',{class:'row small hhside',role:'group','aria-label':'Business or home?'}, h('b',null,'Business or home? '),
+          h('button',{class:'btn sm',type:'button',onclick:() => add('biz')},'Business'), h('button',{class:'btn sm',type:'button',onclick:() => add('home')},'Home'),
+          rent ? h('button',{class:'btn ghost sm',type:'button',onclick:() => add('biz', 'Store rent')},'+ Store rent') : null)); };
+      const btn = h('button',{class:'btn ghost',type:'button',onclick:() => kind === 'cost' ? ask() : add()},'+ Add a line');
+      box.append(btn); };
     draw(); return box; }
 
   function fromBills(){ // card and loan minimums and monthly bills from Bills and accounts / Cash forecast, every location

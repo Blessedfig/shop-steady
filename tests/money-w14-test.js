@@ -77,8 +77,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 2. the "already filed?" checklist ----------
   await go('#/money', 5000);
-  ok((await page.locator('.stbefore').count()) === 1, '2. the question shows');
-  await page.locator('.stbefore button:has-text("Mark them paid")').click();
+  // w19: one question for both kinds of tax; Some opens the sales tax checklist (bank-w19-test)
+  ok((await page.locator('.taxbefore').count()) === 1, '2. the question shows');
+  await page.locator('.taxbefore button:has-text("Some")').click();
   const boxes = page.locator('.stbefore .stpick input[type=checkbox]');
   ok((await boxes.count()) === 6 && (await page.locator('.stbefore .stpick input:checked').count()) === 6, '2. a checklist of the 6 past-due periods, all ticked');
   ok(/Q2 2025: \$3,000\.00/.test(await page.locator('.stbefore .stpick').innerText()), '2. each with its name and amount');
@@ -95,7 +96,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('#toasttray .toast button:has-text("Undo")').click();
   await page.waitForTimeout(2500);
   rec = await page.evaluate(() => [SSApp.state().duties[SSApp.state().site].stPaid.length, !!SSApp.state().duties[SSApp.state().site].stAsked]);
-  ok(rec[0] === 0 && !rec[1] && (await page.locator('.stbefore').count()) === 1, '2. Undo takes them off and asks again (' + rec + ')');
+  ok(rec[0] === 0 && !rec[1] && (await page.locator('.taxbefore').count()) === 1, '2. Undo takes them off and asks again (' + rec + ')');
 
   // ---------- 3. lender package ----------
   await go('#/loanpack', 5000);

@@ -4290,35 +4290,37 @@
     });
     return [fed > 1 && 'IRS about ' + usd(fed), st > 1 && name + ' about ' + usd(st)].filter(Boolean);
   };
-  const splitSay = amt => {
-    const x = incSplit(amt);
-    return x ? 'IRS about ' + usd(x.fed) + ', ' + x.name + ' about ' + usd(x.st) + '. ' : '';
-  };
   // w15 (a06): payments with no record get a tick-list, like sales tax: ticked ones are saved paid at about their
   // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
-  function estTick(list) {
+  // w16 (a06): amt: what the owner typed for each one ticked (else the estimate). The ones not picked are kept as
+  // not paid (estNo). Returns the records added (w19: "Yes, all paid" on Money uses it too, and can undo them).
+  function estSave(list, picked, amt) {
+    const p = (S().payroll = S().payroll || {}),
+      at = new Date().toISOString(),
+      out = [];
+    p.est = p.est || [];
+    p.estNo = p.estNo || [];
+    list.forEach(x => {
+      const k = x.y + '-Q' + x.q;
+      if (!picked.includes(x)) return p.estNo.includes(k) || p.estNo.push(k);
+      const v = amt ? amt[list.indexOf(x)] : x.suggest,
+        sp = incSplit(v),
+        parts = sp
+          ? [
+              ['fed', Math.round((v - sp.st) * 100) / 100],
+              ['wi', sp.st],
+            ]
+          : [['fed', v]];
+      parts.forEach(([to, amt]) => out.push({ id: uid(), y: x.y, q: 'Q' + x.q, to, date: '', amt, before: true, at }));
+    });
+    p.est.push(...out);
+    return out;
+  }
+  // open: start with the tick list showing (w19: "Mark them paid" on Money opens it)
+  function estTick(list, open) {
     const box = h('span', { class: 'esttick' });
-    // w16 (a06): amt: what the owner typed for each one ticked (else the estimate)
     const done = (picked, amt) => {
-      const p = (S().payroll = S().payroll || {}),
-        at = new Date().toISOString();
-      p.est = p.est || [];
-      p.estNo = p.estNo || [];
-      list.forEach(x => {
-        const k = x.y + '-Q' + x.q;
-        if (!picked.includes(x)) return p.estNo.includes(k) || p.estNo.push(k);
-        const v = amt ? amt[list.indexOf(x)] : x.suggest,
-          sp = incSplit(v),
-          parts = sp
-            ? [
-                ['fed', Math.round((v - sp.st) * 100) / 100],
-                ['wi', sp.st],
-              ]
-            : [['fed', v]];
-        parts.forEach(([to, amt]) =>
-          p.est.push({ id: uid(), y: x.y, q: 'Q' + x.q, to, date: '', amt, before: true, at }),
-        );
-      });
+      estSave(list, picked, amt);
       A.save();
       toast(picked.length ? 'Marked ' + picked.length + ' paid.' : 'Saved: not paid.');
       A.route();
@@ -4378,6 +4380,7 @@
       ' ',
       h('button', { class: 'linkbtn small', type: 'button', onclick: () => done([]) }, 'Not paid'),
     );
+    if (open) pick();
     return box;
   }
   // Wave 12 (a02): the toast says what was saved, not where. "Saved: $2,478 estimated tax, Q2 2025 (IRS)"
@@ -4442,7 +4445,6 @@
   // w16 (a02, a06): a date in another year than the tax year keeps its year (Q4's Jan 15 is next year's)
   const dayOf = x =>
     x.y && x.date.slice(0, 4) !== String(x.y) ? A.fmtDate(x.date) : A.fmtDate(x.date).replace(/, \d{4}$/, '');
-  const paidOf = x => usd(x.paid) + (x.paid < x.suggest - 1 ? ' of about ' + usd(x.suggest) : '');
   // Fixw13 (a05, a06): each year's lines start with the year, so no line reads as another year's
   const yrHead = y => h('b', { class: 'taxyr', style: 'display:block' }, y + ' estimated tax');
   // The opening-day question on the tax line (wave 8, zv315).
@@ -4488,22 +4490,16 @@
       h(
         'span',
         { class: 'small muted' },
-        ' · ' +
-          (d.pastYear ? 'all four payments' : d.q === 4 ? 'the last payment' : 'payment ' + d.q + ' of 4') +
-          ', all stores. ' +
-          (d.amount > 0 ? splitSay(d.amount) : '') +
-          'From Tax year profit x your tax rate, less what is paid. ',
+        ' · All stores. From Tax year profit x your tax rate, less what is paid. ',
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
+      estTable(d),
       d.askOpen && d.askOpen.length ? openAsk(d) : null,
       d.notRec && d.notRec.length
         ? h(
             'span',
             { class: 'small taxnotrec', style: 'display:block' },
-            'Not recorded: ' +
-              d.notRec.map(dayOf).join(', ') +
-              (d.notRec[0].suggest > 0 ? ' (about ' + usd(d.notRec[0].suggest) + ' each)' : '') +
-              '. Already paid? ',
+            'Not recorded: ' + d.notRec.map(dayOf).join(', ') + '. Already paid? ',
             estTick(d.notRec),
           )
         : null,
@@ -4513,34 +4509,56 @@
             { class: 'small taxmissed', style: 'display:block' },
             'No payment is recorded for ' +
               orJoin(d.missed.map(dayOf)) +
-              '. ' +
-              (d.missed[0].suggest > 0 ? 'About ' + usd(d.missed[0].suggest) + ' was due for each. ' : '') +
-              (d.quarters || [])
-                .filter(x => x.paid)
-                .map(x => 'Recorded for ' + dayOf(x) + ': ' + paidOf(x) + '. ')
-                .join('') +
-              'If you missed them, pay now to keep ' +
+              '. If you missed them, pay now to keep ' +
               lateWho() +
               ' small. Paid them already? ',
             iPaidIt(d.missed),
           )
-        : d.short && d.short.length
-          ? h(
-              'span',
-              { class: 'small taxmissed', style: 'display:block' },
-              // Anchor 7 (a05, a06): the share "due" comes from today's profit, not what was known then
-              d.short.map(x => 'Paid for ' + dayOf(x) + ': ' + usd(x.paid) + '. ').join('') +
-                "Based on today's profit, the year's estimate is about " +
-                usd(d.set) +
-                "; you've paid " +
-                usd(d.paid) +
-                // w16 (a02): who the gap is with, when only one side is short
-                (shortWho(d.short).length
-                  ? ' (by that estimate, still open: ' + shortWho(d.short).join(', ') + ')'
-                  : '') +
-                '.',
-            )
-          : null,
+        : null,
+    );
+  }
+  // w19 (a02, a05): one small table instead of sentences: due date | estimate | paid | still owed, one row for each
+  // payment that applies (not the ones before the store opened). The same shares as before (the year / payments open).
+  function estTable(d) {
+    const rows = (d.quarters || []).filter(x => !x.before);
+    if (d.amount == null || !rows.length || !(d.set > 0)) return null;
+    const td = (t, c) => h('td', { class: c || 'num' }, t),
+      // w16 (a02): a payment partly paid to one side names who is still owed ("$572 (Wisconsin)")
+      owedTo = x => {
+        const w = x.paid ? shortWho([x]) : [];
+        return w.length === 1 ? ' (' + w[0].replace(/ about .*$/, '') + ')' : '';
+      };
+    return h(
+      'div',
+      { class: 'tablewrap esttable' },
+      h(
+        'table',
+        { class: 't small' },
+        h('caption', { class: 'small muted', style: 'text-align:left' }, "Based on today's profit"),
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            ['Due', 'Estimate', 'Paid', 'Still owed'].map(t => h('th', null, t)),
+          ),
+        ),
+        h(
+          'tbody',
+          null,
+          rows.map(x =>
+            h(
+              'tr',
+              null,
+              td(dayOf(x), ''),
+              td(usd(x.suggest)),
+              td(x.paid ? usd(x.paid) : '—'),
+              td(x.paid >= x.suggest - 1 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -4654,6 +4672,8 @@
     gridCosts,
     missedPast,
     iPaidIt,
+    estTick,
+    estSave,
     estSaid,
     shortWho,
     orJoin,

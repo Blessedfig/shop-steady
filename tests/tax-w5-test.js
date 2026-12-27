@@ -70,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/books', 1800);
   let t = await txt();
   ok(t.includes('Next payment: about ' + want + ' by Jan 15, 2027'), 'Tax year shows the same amount at the top');
-  ok(/Not recorded: Apr 15, Jun 15, Sep 15 \(about \$[\d,]+ each\)\. Already paid\?/.test(t), 'Apr, Jun and Sep payments with nothing recorded are named in one line, "not recorded yet"');
+  ok(/Not recorded: Apr 15, Jun 15, Sep 15\. Already paid\?/.test(t), 'Apr, Jun and Sep payments with nothing recorded are named in one line, "not recorded yet"');
   ok(/Set aside for tax[^\n]*this store only/.test(t), 'the one-store set-aside says it is this store only');
   if (OUT) await page.locator('main .taxdue').first().screenshot({ path: path.join(OUT, 'w5-taxhead.png') });
   await go('#/yearend', 1800);

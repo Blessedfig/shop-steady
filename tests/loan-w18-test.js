@@ -92,14 +92,13 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   let pk = await page.locator('.lr-pack').innerText();
   ok(!/no shelf count|no Jan 1 shelf value/.test(pk) && /Inventory at cost, Dec 31, 2025[^\n]*\s+\$48,000/.test(pk), 'package: the P&L and the balance sheet both use the $48,000 shelf value');
   ok(await page.locator('.lr-invdiff').count() === 0, 'no red stock line when they match');
-  ok(/4\. Balance sheet, Dec 31, 2025/.test(pk), 'balance sheet dated Dec 31, 2025 (the P&L year), not today');
-  ok(/Cash, debts and taxes owed are today's figures \(Dec 27, 2026\)/.test(pk), 'it says cash and debts are today\'s');
+  // w19: the balance sheet is dated today by default (bank-w19-test checks the year-end date)
+  ok(/4\. Balance sheet, Dec 27, 2026/.test(pk), 'balance sheet dated today by default (w19)');
   const cf = await page.evaluate(() => { const r = [...document.querySelectorAll('.lr-pack tr')].map(x => x.innerText.replace(/\s+/g, ' ')); return r.filter(x => /Cash flow available/.test(x)); });
   const num = s => +String(s).replace(/[^\d.-]/g, '');
   const nine = cf.find(x => /for debt/.test(x)), yr = cf.find(x => /yearly estimate from 9 months/.test(x));
   ok(nine && yr && Math.abs(num(yr.split('months')[1]) - num(nine.split('debt')[1]) * 12 / 9) <= 2, 'coverage: 9 months of cash flow scaled to a year (' + cf.join(' | ') + ')');
   ok(/Cash flow is for 9 months of sales, not a full year; payments are for a full year\. So coverage uses a yearly estimate/.test(pk), 'the footnote stays and says the scaling in one line');
-  await page.selectOption('select[aria-label="Balance sheet date"]', 'today'); await page.waitForTimeout(500);
   pk = await page.locator('.lr-pack').innerText();
   ok(/4\. Balance sheet, Dec 27, 2026/.test(pk) && /Inventory is from Dec 31, 2025, not Dec 27, 2026/.test(pk), 'the owner picks today: the stock line says its own date');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'loan-w18-pack.png'), fullPage: true });
@@ -122,6 +121,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 4. Money: past-due periods not answered ----------
   await go('#/money', 3000);
+  await page.locator('.taxbefore button:has-text("No / not sure")').click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(1500);
   const late = page.locator('.stpastdue');
   await late.waitFor({ timeout: 5000 }).catch(() => {});
   const lt = await late.innerText().catch(() => '');

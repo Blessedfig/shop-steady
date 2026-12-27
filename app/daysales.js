@@ -1052,79 +1052,150 @@
   const stAskNow = () => !stAsked() && stOld().length >= 2;
   // w15 (a05, a06, a07): while it is asked, those periods are not confirmed: left out of the set-aside until answered
   const stUnsure = () => (stAskNow() ? stOld() : []);
-  function stBefore(redo) {
-    if (!stAskNow()) return '';
-    const un0 = stOld();
-    // yes: the periods ticked (w14, a06: one tap marked 7 quarters, $19.8k, paid; now a checklist first)
-    const done = (yes, picked) => {
-      const s = S();
-      s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
-      const d = (s.duties[s.site] = s.duties[s.site] || {}),
-        add = yes
-          ? picked.map(p => ({
-              id: A.uid(),
-              from: p.from,
-              to: p.to,
-              d: '',
-              amt: p.tax.amt,
-              by: A.me ? A.me() : '',
-              at: new Date().toISOString(),
-              before: true,
-            }))
-          : [];
+  const stRec = p => ({
+    id: A.uid(),
+    from: p.from,
+    to: p.to,
+    d: '',
+    amt: p.tax.amt,
+    by: A.me ? A.me() : '',
+    at: new Date().toISOString(),
+    before: true,
+  });
+  // w14 (a06): a tick list, not one tap for 7 quarters. Ticked periods are saved paid (day not known, amount = what was
+  // collected, before:true); the others stay not paid. Either way the "filed before the app?" question is answered.
+  function stTick(list, redo) {
+    const box = h('span', { class: 'stbefore small', style: 'display:block' }),
+      boxes = list.map(() => h('input', { type: 'checkbox', checked: '' })),
+      go = h('button', { class: 'btn sm', type: 'button' });
+    const done = picked => {
+      const d = dutyD(),
+        add = picked.map(stRec);
       d.stAsked = true;
       d.stPaid = (d.stPaid || []).concat(add);
       A.save();
       redo();
-      if (yes)
-        A.undoToast('Marked ' + add.length + (add.length === 1 ? ' period' : ' periods') + ' paid.', () => {
-          const ids = add.map(x => x.id),
-            e = S().duties[S().site];
-          e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
-          delete e.stAsked;
-          A.save();
-          redo();
-        });
+      if (!add.length) return toast('Saved: not paid.');
+      A.undoToast('Marked ' + add.length + (add.length === 1 ? ' period' : ' periods') + ' paid.', () => {
+        const ids = add.map(x => x.id),
+          e = dutyD();
+        e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
+        delete e.stAsked;
+        delete e.taxBefore;
+        A.save();
+        redo();
+      });
     };
-    const box = h('p', { class: 'stbefore small' });
-    const pick = () => {
-      const un = stOld(),
-        boxes = un.map(() => h('input', { type: 'checkbox', checked: '' })),
-        go = h('button', { class: 'btn sm', type: 'button' });
-      const count = () => {
-        const n = boxes.filter(b => b.checked).length;
-        go.textContent = 'Mark ' + (n === 1 ? 'this 1' : 'these ' + n) + ' paid';
-        go.disabled = !n;
-      };
-      boxes.forEach(b => (b.onchange = count));
-      go.onclick = () =>
-        done(
-          true,
-          un.filter((p, i) => boxes[i].checked),
-        );
-      count();
-      box.replaceChildren(
-        'Untick any you did not file:',
-        h(
-          'span',
-          { class: 'stpick', style: 'display:block' },
-          ...un.map((p, i) => h('label', { style: 'display:block' }, boxes[i], ' ' + p.name + ': ' + money(p.tax.amt))),
-        ),
-        go,
-        ' ',
-        h('button', { class: 'linkbtn small', type: 'button', onclick: () => done(false) }, 'No, none of them'),
-      );
+    const count = () => {
+      const n = boxes.filter(b => b.checked).length;
+      go.textContent = n ? 'Mark ' + (n === 1 ? 'this 1' : 'these ' + n) + ' paid' : 'None paid';
     };
+    boxes.forEach(b => (b.onchange = count));
+    go.onclick = () => done(list.filter((p, i) => boxes[i].checked));
+    count();
     box.append(
-      money(un0.reduce((a, p) => a + p.tax.amt, 0)) +
-        ' sales tax from ' +
-        un0.length +
-        ' earlier periods is not counted yet. Already filed these before using the app? ',
-      h('button', { class: 'btn sm', type: 'button', onclick: pick }, 'Mark them paid'),
-      ' ',
-      h('button', { class: 'linkbtn small', type: 'button', onclick: () => done(false) }, 'No'),
+      'Sales tax. Untick any you did not file:',
+      h(
+        'span',
+        { class: 'stpick', style: 'display:block' },
+        ...list.map((p, i) => h('label', { style: 'display:block' }, boxes[i], ' ' + p.name + ': ' + money(p.tax.amt))),
+      ),
+      go,
     );
     return box;
+  }
+  // w19 (a05, a06, a07): a store with history opened on "past due: about $31,960. Late fees grow every month." Now one
+  // calm question first, for sales tax and estimated income tax together. Yes marks every period the app has no
+  // payment for paid (before:true, the same records as the tick lists; Undo takes them off). Some opens both tick
+  // lists. No keeps them as not paid, and the past-due line says so. The answer is the owner's (duties, never S().tax).
+  const taxBefore = () => ((S().duties || {})[S().site] || {}).taxBefore || '';
+  function beforeCard(st, est, redo) {
+    const card = h('div', { class: 'card taxbefore' }),
+      estAmt = est.reduce((a, x) => a + (+x.suggest || 0), 0),
+      years = [...new Set(est.map(x => x.y))].sort();
+    const yes = () => {
+      const d = dutyD(),
+        add = st.map(stRec),
+        addE = A.books.estSave(est, est);
+      d.stPaid = (d.stPaid || []).concat(add);
+      d.stAsked = true;
+      d.taxBefore = 'yes';
+      A.save();
+      redo();
+      A.undoToast('Marked ' + (add.length + est.length) + ' paid.', () => {
+        const ids = add.map(x => x.id).concat(addE.map(x => x.id)),
+          e = dutyD(),
+          p = S().payroll || {};
+        e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
+        p.est = (p.est || []).filter(x => !ids.includes(x.id));
+        delete e.stAsked;
+        delete e.taxBefore;
+        A.save();
+        redo();
+      });
+    };
+    const no = () => {
+      const d = dutyD(),
+        p = (S().payroll = S().payroll || {});
+      p.estNo = p.estNo || [];
+      est.forEach(x => p.estNo.includes(x.y + '-Q' + x.q) || p.estNo.push(x.y + '-Q' + x.q));
+      d.stAsked = true;
+      d.taxBefore = 'no';
+      A.save();
+      redo();
+    };
+    const some = () => {
+      dutyD().taxBefore = 'some';
+      A.save();
+      card.replaceChildren(
+        h('b', null, 'Tick what you paid'),
+        st.length ? stTick(st, redo) : '',
+        est.length
+          ? h('span', { class: 'small', style: 'display:block' }, 'Estimated income tax. ', A.books.estTick(est, true))
+          : '',
+      );
+    };
+    card.append(
+      h('b', null, 'Did you file and pay your taxes before you started using this app?'),
+      h(
+        'ul',
+        { class: 'small' },
+        st.length
+          ? h(
+              'li',
+              null,
+              'Sales tax: ' +
+                st.map(p => p.name).join(', ') +
+                ' (' +
+                whole(st.reduce((a, p) => a + p.tax.amt, 0)) +
+                ')',
+            )
+          : '',
+        years.map(y => {
+          const l = est.filter(x => x.y === y);
+          return h(
+            'li',
+            null,
+            y +
+              ' estimated income tax: ' +
+              l.length +
+              (l.length === 1 ? ' payment' : ' payments') +
+              ' not recorded (about ' +
+              whole(l.reduce((a, x) => a + (+x.suggest || 0), 0)) +
+              ')',
+          );
+        }),
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn sm', type: 'button', onclick: yes }, 'Yes, all paid'),
+        h('button', { class: 'btn sm ghost', type: 'button', onclick: some }, 'Some'),
+        h('button', { class: 'btn sm ghost', type: 'button', onclick: no }, 'No / not sure'),
+      ),
+    );
+    card.dataset.est = String(Math.round(estAmt));
+    return card;
   }
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
   function salesTaxHeld() {
@@ -1236,7 +1307,12 @@
       else {
         if (ask.includes(p.from)) cell.append(h('span', { class: 'muted' }, 'Not answered '));
         else if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
-        const btn = h('button', { class: 'linkbtn small', type: 'button' }, 'I paid it');
+        // w19 (a07): a screen reader hears which period ("I paid Q3 2026")
+        const btn = h(
+          'button',
+          { class: 'linkbtn small', type: 'button', 'aria-label': 'I paid ' + p.name },
+          'I paid it',
+        );
         btn.onclick = () => {
           // w18 (a02): an old period starts on its due day, not today
           const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: p.due < t ? p.due : t }),
@@ -1446,55 +1522,114 @@
       o.unsureAmt > 0 ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.' : '',
     );
   }
-  // w18 (a02): periods not answered yet (sales tax "filed before the app?", estimated payments "not recorded") whose
-  // due dates have passed: one plain line. The set-aside math is unchanged.
-  function lateLine(o) {
-    const box = h('div', { class: 'msg err stpastdue small', hidden: true }),
+  // w18 (a02): past-due periods with no payment saved: one plain line, with "Mark them paid" and "How to pay".
+  // w19 (a05, a06, a07): until the "before the app?" question is answered, the question shows instead. The line names
+  // each part, and its total is the sum of those parts. "Late fees grow every month" only after the owner said No.
+  // The set-aside math is unchanged.
+  function lateLine(o, redo) {
+    const box = h('div', { class: 'stlate-box' }),
       t = today(),
-      est = l => (l || []).filter(x => x.date < t).reduce((a, x) => a + (+x.suggest || 0), 0),
+      due = l => (l || []).filter(x => x.date < t),
+      d = o.d || {},
       ty = +t.slice(0, 4);
     const last = A.books && A.books.missedPast ? A.books.missedPast(ty - 1).catch(() => null) : Promise.resolve(null);
     last.then(p => {
-      const amt = r2(
-        (o.unsureAmt || 0) + est(o.d && o.d.notRec) + (p && p.none && p.y !== (o.d || {}).y ? est(p.missed) : 0),
-      );
+      const lastL = p && p.y !== d.y ? due(p.missed) : [],
+        nowNR = due(d.notRec),
+        askSt = stAsked() ? [] : stOld(),
+        askEst = (p && p.none ? lastL : []).concat(nowNR);
+      if (!taxBefore() && (askSt.length || askEst.length)) return box.replaceChildren(beforeCard(askSt, askEst, redo));
+      const st = stUnpaid(),
+        est = lastL.concat(due((d.notRec || []).concat(d.missed || []))),
+        parts = [];
+      if (st.length)
+        parts.push([
+          'Sales tax: ' +
+            st.length +
+            (st.length === 1 ? ' period' : ' periods') +
+            ' not marked paid (' +
+            st.map(x => x.name).join(', ') +
+            ')',
+          Math.round(st.reduce((a, x) => a + x.tax.amt, 0)),
+        ]);
+      [...new Set(est.map(x => x.y))].sort().forEach(y => {
+        const l = est.filter(x => x.y === y);
+        parts.push([
+          y + ' estimated income tax: ' + l.length + (l.length === 1 ? ' payment' : ' payments') + ' not recorded',
+          Math.round(l.reduce((a, x) => a + (+x.suggest || 0), 0)),
+        ]);
+      });
+      const amt = parts.reduce((a, x) => a + x[1], 0);
       if (amt < 1) return;
-      const go = e => {
-        const el = document.querySelector('.stbefore, .taxnotrec');
-        if (!el) return;
+      const mark = h('a', { href: '#/money' }, 'Mark them paid'),
+        ticks = h('div', { class: 'latetick', hidden: true });
+      mark.onclick = e => {
         e.preventDefault();
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ticks.hidden = false;
+        ticks.replaceChildren(
+          st.length ? stTick(st, redo) : '',
+          est.length
+            ? h(
+                'span',
+                { class: 'small', style: 'display:block' },
+                'Estimated income tax. ',
+                A.books.estTick(est, true),
+              )
+            : '',
+        );
+        mark.remove();
       };
       const ts = A.taxState ? A.taxState() : {},
         site = A.stateTaxHelp ? A.stateTaxHelp(ts.code).site : null;
-      box.hidden = false;
       box.replaceChildren(
-        h('b', null, "If these weren't paid, they're past due: about " + whole(amt) + '. Late fees grow every month. '),
-        h('a', { href: '#/money', onclick: go }, 'Mark them paid'),
         h(
-          'details',
-          { class: 'howpay' },
-          h('summary', null, 'How to pay'),
+          'div',
+          { class: 'msg err stpastdue small' },
           h(
-            'ol',
+            'b',
             null,
+            "If these weren't paid, they're past due: about " +
+              whole(amt) +
+              '.' +
+              (taxBefore() === 'no' ? ' Late fees grow every month.' : '') +
+              ' ',
+          ),
+          h(
+            'ul',
+            { class: 'lateparts' },
+            parts.map(x => h('li', null, x[0] + ': ' + whole(x[1]))),
+          ),
+          mark,
+          ticks,
+          h(
+            'details',
+            { class: 'howpay' },
+            h('summary', null, 'How to pay'),
             h(
-              'li',
+              'ol',
               null,
-              'Sales tax: file and pay each period on ',
-              site
-                ? h('a', { href: site, target: '_blank', rel: 'noopener' }, (ts.label || 'your state') + "'s tax site")
-                : "your state's tax site",
-              '.',
+              h(
+                'li',
+                null,
+                'Sales tax: file and pay each period on ',
+                site
+                  ? h(
+                      'a',
+                      { href: site, target: '_blank', rel: 'noopener' },
+                      (ts.label || 'your state') + "'s tax site",
+                    )
+                  : "your state's tax site",
+                '.',
+              ),
+              h(
+                'li',
+                null,
+                'Income tax: pay the IRS at ',
+                h('a', { href: 'https://www.irs.gov/payments', target: '_blank', rel: 'noopener' }, 'irs.gov/payments'),
+                ' (pick estimated tax and the year).',
+              ),
+              h('li', null, 'Then mark them paid here. Not sure what you owe? Ask your tax preparer.'),
             ),
-            h(
-              'li',
-              null,
-              'Income tax: pay the IRS at ',
-              h('a', { href: 'https://www.irs.gov/payments', target: '_blank', rel: 'noopener' }, 'irs.gov/payments'),
-              ' (pick estimated tax and the year).',
-            ),
-            h('li', null, 'Then mark them paid here. Not sure what you owe? Ask your tax preparer.'),
           ),
         ),
       );
@@ -1528,8 +1663,7 @@
           stN = st.name + (st.span ? ' (' + st.span + ')' : '');
         tx.replaceChildren(
           // w15: asked first, above the sum it changes
-          stBefore(() => setAsideInto(tx, back, name)),
-          lateLine(o),
+          lateLine(o, () => setAsideInto(tx, back, name)),
           h(
             'p',
             null,

@@ -51,3 +51,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 7)
 - Drawer counts: counts saved in the last 7 days are now at the top, then "Days with no drawer count" (each day is one closed row; tap it for Add a late count / Give a reason), then the last 7 days, then older counts. Money > Cash also has a Drawer counts tile next to the Safe log. Money > Last month (owner): a new "Close <month>" card under the month card.
 - Store tablet PIN pad: "Sign out and leave store mode" is now "Sign out and leave store mode (owner or manager PIN)", same place; it asks for that PIN first. Closing safety box: "Walk the exit routes" has Done and Left for the owner right in the box ("How and Done ›" is now "How ›").
+
+## Dec 27 (anchor 8)
+- Money (owner): the sales tax "Already filed these before using the app? Mark them paid / No" line is now one card for sales tax and estimated income tax: "Did you file and pay your taxes before you started using this app? Yes, all paid / Some / No / not sure", same place. Lender package: the balance sheet date starts on today; picking Dec 31 asks for that day's cash and debts.

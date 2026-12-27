@@ -9,6 +9,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const num = s => +String(s || '').replace(/[^\d.-]/g, '');
 const ctx = { window: {}, console }; ctx.window.window = ctx.window; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'capital-data.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'capital.js'), 'utf8'), ctx);
@@ -81,7 +82,7 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
     bl.pays = [{ id: 'p1', loan_id: 'cap1', paid_on: SSApp.addDays(SSApp.isoDay(new Date()), -40), amount: 900 }, { id: 'p2', loan_id: 'cap1', paid_on: SSApp.addDays(SSApp.isoDay(new Date()), -10), amount: 900 }];
     (S.cashflow = S.cashflow || {})[S.site] = Object.assign((S.cashflow || {})[S.site] || {}, { bank: 6000, cushion: 1000 });
     (S.loanready = {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 2400 } };
-    S.household = { costs: [{ id: 'h0', t: 'Living', amt: 1000, per: 'month', who: 'me', side: 'home' }] }; // w17: coverage waits for household costs
+    S.household = { costs: [{ id: 'h0', t: 'Living', amt: 100, per: 'month', who: 'me', side: 'home' }] }; // w17: coverage waits for household costs (w19: small, as the income tax now counts too)
     SSApp.save(true); location.hash = '#/loanready'; });
   await page.waitForSelector('text=How likely is a yes?', { timeout: 10000 });
   const txt = () => page.innerText('main');
@@ -128,11 +129,13 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
     s.loanready[s.site].pfs.living = null; SSApp.save(true); location.hash = '#/home'; location.hash = '#/loanready'; });
   await page.waitForSelector('text=How likely is a yes', { timeout: 8000 }); await page.waitForTimeout(400);
   t = await txt();
-  ok(/Household living costs: \$21,720 a year from Household money/.test(t) && /\$18,120, plus \$3,600 income-tax set-aside/.test(t), 'an empty living-costs box reads Household money: Personal side $1,510 x 12 plus the $300 tax set-aside, business and partner lines left out');
+  // w19 (a02): the income tax is the Tax year estimate (profit x the tax rate), not Household money's set-aside
+  const hhTax = num((t.match(/\$18,120, plus \$([\d,]+) estimated income tax/) || [])[1]), hhRate = await page.evaluate(async () => { const N = await SSApp.capital.storeNumbers(); return N.c ? N.c.rate : SSApp.books.defaultRate(); });
+  ok(hhTax > 3600 && Math.abs(hhTax - 38000 * hhRate) <= 1 && new RegExp('Household living costs: \\$' + (18120 + hhTax).toLocaleString('en-US') + ' a year from Household money').test(t), 'an empty living-costs box reads Household money: Personal side $1,510 x 12 plus the Tax year income tax estimate (' + hhTax + '), business and partner lines left out');
   ok(/1 line isn't marked Business or Personal/.test(t) && !/Store only so far/.test(t), 'a line marked neither is named and left out; the coverage now counts the household');
   ok(/counting your household/.test(t), 'the coverage row says it counts the household');
   ok(!/negative cash flow/.test(t) || /after what your household lives on/.test(t), 'a profitable store isn\'t told it has a negative cash flow when the household is what leaves no room');
-  ok((await page.locator('input[aria-label="Household living costs (yearly)"]').getAttribute('placeholder') || '').startsWith('21720'), 'the personal statement box shows the linked number as a hint, not a typed value');
+  ok((await page.locator('input[aria-label="Household living costs (yearly)"]').getAttribute('placeholder') || '').startsWith(String(18120 + hhTax)), 'the personal statement box shows the linked number as a hint, not a typed value');
   ok(await page.locator('input[aria-label="Household living costs (yearly)"]').inputValue() === '', 'the linked number isn\'t saved into the box');
   if (OUT){ const li = page.locator('.lr-living').first(); await li.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'loanready-household-linked.png') }); }
   await page.evaluate(() => { const m = SSApp.state().loanready[SSApp.state().site]; m.pfs.living = 36000; m.pfs.home = 120000; m.pfs.mortgage = 80000; m.packPfs = true; SSApp.save(true); });

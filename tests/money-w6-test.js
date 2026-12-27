@@ -117,7 +117,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(d2.quarters[0].paid === 500 && d2.quarters[1].paid === 0 && d2.quarters[1].suggest > 0, 'each quarter: paid or not, with a suggested amount');
   await go('#/books', 1800);
   t = await txt();
-  ok(/No payment is recorded for Jun 15 or Sep 15\. About \$[\d,]+ was due for each\. Recorded for Apr 15: \$500( of about \$[\d,]+)?\./.test(t), 'Tax year names the two missed quarters and the one paid');
+  // w19 (a05): the amounts are in the estimated tax table (Due | Estimate | Paid | Still owed)
+  ok(/No payment is recorded for Jun 15 or Sep 15\. If you missed them/.test(t) && /Apr 15\s+\$[\d,]+\s+\$500\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
   await go('#/ownerpay', 2000);
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();

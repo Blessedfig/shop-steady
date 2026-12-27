@@ -55,7 +55,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 5000);
   const o1 = await owed();
   ok(o1.n === 4 && o1.unsure === 12000 && o1.late === 0 && Math.abs(o1.left - (o0.left)) < 0.01, '1. after Q3 2026 "I paid it": 4 older ($12,000) still not counted, set-aside unchanged (' + JSON.stringify(o1) + ')');
-  ok(/^\$12,000\.00 sales tax from 4 earlier periods is not counted yet\. Already filed these before using the app\?/.test(await page.locator('.setaside .stbefore').innerText().catch(() => '')), '1. the question is still there');
+  // w19: one question for both kinds of tax (bank-w19-test)
+  ok(/Did you file and pay your taxes before/.test(await page.locator('.setaside .taxbefore').innerText().catch(() => '')) && /Sales tax: [^\n]*\(\$12,000\)/.test(await page.locator('.setaside .taxbefore').innerText().catch(() => '')), '1. the question is still there');
   const rows = await page.evaluate(() => [...document.querySelectorAll('.setaside .stlist tbody tr')].map(tr => [...tr.cells].map(c => c.textContent.trim()).join(' | ')));
   const r = n => rows.find(x => x.startsWith(n + ' | ')) || '';
   ok(/Not answered/.test(r('Q2 2025')) && !/overdue|Not paid/.test(r('Q2 2025')) && /Paid \$3,000\.00/.test(r('Q3 2026')), '1. rows: Q2 2025 "' + r('Q2 2025') + '", Q3 2026 "' + r('Q3 2026') + '"');
@@ -119,8 +120,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const fed = await page.evaluate(n => { const R = window.Ripple, st = R.forState(Object.assign({}, R.DEFAULTS, SSApp.state().ripple || {})), t = R.taxRate(st); return Math.round(n) - Math.round((n * t.wi) / t.all); }, q[0]);
   await page.evaluate(([f, a]) => { const S = SSApp.state(); S.payroll.est = ['Q1', 'Q2', 'Q3'].map((qq, i) => ({ id: 'w16' + i, y: 2026, q: qq, to: 'fed', date: '2026-0' + (4 + i * 2) + '-15', amt: f })); SSApp.save(true); }, [fed, q[0]]);
   await go('#/money', 5000);
-  const miss = await page.locator('main .taxblock .taxdue .taxmissed').innerText().catch(() => '');
-  ok(/Based on today's profit, the year's estimate is about \$[\d,]+; you've paid \$[\d,]+ \(by that estimate, still open: Wisconsin about \$[\d,]+\)\./.test(miss) && !/Pay the rest now/.test(miss) && !/IRS late charge/.test(miss), '4. names Wisconsin: "' + miss + '"');
+  // w19 (a05): the estimated tax table's "still owed" names who, when only one side is short
+  const miss = (await page.locator('main .taxblock .esttable tbody tr').allInnerTexts().catch(() => [])).slice(0, 3).join(' | ');
+  ok(/\$[\d,]+ \(Wisconsin\)/.test(miss) && !/IRS\)/.test(miss) && !/Pay the rest now|IRS late charge/.test(await page.locator('main .taxblock').innerText()), '4. names Wisconsin: "' + miss.replace(/\t/g, ' ') + '"');
   await page.evaluate(() => { SSApp.state().payYear = 2026; SSApp.save(true); });
   await go('#/ownerpay', 5000);
   const li = await page.locator('main .card li', { hasText: 'Q1 due Apr 15, 2026' }).innerText();

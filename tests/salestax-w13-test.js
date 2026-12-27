@@ -71,29 +71,30 @@ const ok = T.ok;
   ok(/Jul 21/.test(rows[0]) && /\$82\.50/.test(rows[0]), '2. Q2 2025: $82.50, due Jul 21 (Jul 20 is a Sunday) (' + (rows[0] || '').replace(/\t/g, ' | ') + ')');
 
   // ---------- 1. the one-time question ----------
-  ok((await page.locator('.stbefore').count()) === 1, '1. the "Already filed these before using the app?" question shows');
-  ok(/Already filed these before using the app\? Mark them paid/.test(await page.locator('.stbefore').innerText()), '1. its words');
+  // w19: one question for sales tax and estimated income tax (bank-w19-test); Some opens the tick lists
+  ok((await page.locator('.taxbefore').count()) === 1, '1. the "Did you file and pay your taxes before…" question shows');
+  ok(/Did you file and pay your taxes before you started using this app\?/.test(await page.locator('.taxbefore').innerText()), '1. its words');
   await page.locator('.setaside').screenshot({ path: '/tmp/salestax-w13-ask.png' });
   // w15 (a05, a06, a07): while it is asked, those periods are not in the set-aside yet (named as not counted)
   ok((await page.locator('.stlate').count()) === 0 && /Not counted yet: \$232\.50 from earlier periods\./.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
-  await page.locator('.stbefore button:has-text("Mark them paid")').click();
+  await page.locator('.taxbefore button:has-text("Some")').click();
   await page.locator('.stbefore button:has-text("Mark these 4 paid")').click();
   await page.waitForTimeout(2500);
   let rec = await page.evaluate(() => { const S = SSApp.state(); return S.duties[S.site].stPaid; });
   ok(rec.length === 4 && rec.every(x => x.d === '' && x.before) && rec[0].amt === 82.5, '1. one tap: 4 past periods marked paid, day unknown, amount collected (' + rec.map(x => x.from + ':' + x.amt).join(' ') + ')');
   rows = await lst.locator('tbody tr').allTextContents(); // folded now: nothing left to pay
   ok(/Paid \$82\.50 \(before the app\)/.test(rows[0]), '1. Q2 2025 says Paid $82.50 (before the app) (' + rows[0] + ')');
-  ok((await page.locator('.stbefore').count()) === 0 && (await page.locator('.stlate').count()) === 0, '1. question gone, nothing late');
+  ok((await page.locator('.taxbefore').count()) === 0 && (await page.locator('.stlate').count()) === 0, '1. question gone, nothing late');
   await page.locator('#toasttray .toast button:has-text("Undo")').click();
   await page.waitForTimeout(2500);
   rec = await page.evaluate(() => { const S = SSApp.state(); return [S.duties[S.site].stPaid.length, !!S.duties[S.site].stAsked]; });
   ok(rec[0] === 0 && !rec[1], '1. Undo takes them all off and asks again (' + rec + ')');
-  ok((await page.locator('.stbefore').count()) === 1, '1. the question is back');
+  ok((await page.locator('.taxbefore').count()) === 1, '1. the question is back');
   // No: they stay Not paid and count in the set-aside on their own line (w15: only once answered)
   const before = await page.locator('.setaside p b').first().innerText();
-  await page.locator('.stbefore button:has-text("No")').click();
+  await page.locator('.taxbefore button:has-text("No / not sure")').click();
   await page.waitForTimeout(2500);
-  ok((await page.locator('.stbefore').count()) === 0, '1. after No, not asked again');
+  ok((await page.locator('.taxbefore').count()) === 0, '1. after No, not asked again');
   const late = await page.locator('.stlate').innerText().catch(() => '');
   ok(late === '+ $232.50 from earlier periods not marked paid.', '1. "' + late + '"');
   const after = await page.locator('.setaside p b').first().innerText();
