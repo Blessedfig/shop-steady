@@ -453,7 +453,8 @@
   const stepHref = (s, L) =>
     s.id === 'pay' && A.viewOn && A.viewOn('payperiod') ? '#/payperiod/final:' + encodeURIComponent(L.who) : s.href;
   function stepsFor(person) {
-    const out = [];
+    // First: a login that was never linked on Team keeps working, door codes included, until it is removed.
+    const out = [{ id: 'app', t: 'Turn off their login in this app first (Team logins)', href: '#/logins' }];
     X()
       .items.filter(it => knows(it, person))
       .forEach(it => {
@@ -494,7 +495,6 @@
     out.push(
       { id: 'dev', t: "Collect the store's devices, badges and anything with the store's logins on it" },
       ...codeAsk(),
-      { id: 'app', t: 'Turn off their login in this app (Team logins)', href: '#/logins' },
       { id: 'pay', t: 'Final pay and their file', href: '#/payroll' },
       { id: 'list', t: "Look down the list once more for anything they could get into that isn't on it, and add it" },
     );
