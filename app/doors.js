@@ -445,11 +445,20 @@
     const picked = new Set(d.people || []);
     const extra = h('div', null);
     const drawExtra = () => {
+      const own = min.value === 'owner',
+        mail = p => (((S().pay || {}).people || {})[p.id] || {}).email || '';
       const below = team().filter(p => (RANK[p.tier] || 1) < RANK[min.value]);
       extra.replaceChildren(
         ...(below.length
           ? [
               h('b', { class: 'small' }, 'And also'),
+              own
+                ? h(
+                    'p',
+                    { class: 'small muted' },
+                    'They see it only on their own login, never with a PIN on the tablet. Check that the email is really theirs. If it changes later, save this door again.',
+                  )
+                : '',
               h(
                 'div',
                 { class: 'row', style: 'flex-wrap:wrap' },
@@ -460,9 +469,10 @@
                     h('input', {
                       type: 'checkbox',
                       checked: picked.has(p.id),
+                      disabled: own && !mail(p),
                       onchange: e => (e.target.checked ? picked.add(p.id) : picked.delete(p.id)),
                     }),
-                    plain(p.n),
+                    plain(p.n) + (own ? ' (' + (mail(p) || 'no login linked on Team') + ')' : ''),
                   ),
                 ),
               ),
@@ -617,6 +627,15 @@
               'Change this code: ' + d.gone.map(plain).join(', ') + ' left and had looked it up.',
             )
           : '',
+        d.relink && d.relink.length
+          ? h(
+              'p',
+              { class: 'msg small' },
+              "Can't open this now, because their login changed or isn't linked: " +
+                d.relink.map(id => plain((team().find(p => p.id === id) || {}).n) || 'someone who left').join(', ') +
+                '. Check it on Team, then tap Change and Save.',
+            )
+          : '',
         showBox(d),
         canEdit && d.min
           ? h(
@@ -677,7 +696,7 @@
       let list;
       const who = A.whoNow && shared() ? A.whoNow() : null;
       try {
-        list = (await ask('door_list', { p_person: (who && who.id) || null })) || [];
+        list = (await ask('door_list', { p_person: shared() ? (who && who.id) || '' : null })) || [];
       } catch (e) {
         return doors.replaceChildren(h('p', { class: 'msg small', role: 'status' }, e.message));
       }

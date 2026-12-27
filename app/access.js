@@ -154,7 +154,7 @@
     if (!isMgr()) return;
     const x = X();
     let it = x.items.find(i => i.door === d.id);
-    if (d.min === 'owner' && !d.people.length) {
+    if (d.min === 'owner') {
       x.items = x.items.filter(i => i !== it); // the owner's own door: managers read this list
       return A.save();
     }

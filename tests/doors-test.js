@@ -28,9 +28,10 @@ const db = () => ({
     handbook: { data: { main: { stuck: { call1: 'Olive 715-555-0142', power: 'uses a 9-volt' } } }, version: 1 },
   },
   shows: [],
+  lists: [],
 });
 const rpcFor = d => ({
-  door_list: () => [{ id: 'front', name: 'Front door', kind: 'door', set: true, changed: T, fresh: true }],
+  door_list: a => d.lists.push(a) && [{ id: 'front', name: 'Front door', kind: 'door', set: true, changed: T, fresh: true }],
   door_show: a => {
     d.shows.push(a);
     if (d.tablet && !a.p_pin) return { need: 'pin' };
@@ -105,6 +106,7 @@ const rpcFor = d => ({
   ok(d.shows.length === 0, 'the tablet asks for a PIN before it asks the server');
   const names = await s.p.locator('#door-list select option').allTextContents();
   ok(names.includes('Kay') && !names.includes('Lee'), 'names to pick, without who left');
+  ok(d.lists.at(-1).p_person === '', 'the tablet asks for the list as nobody, not as the login');
   await s.p.locator('#door-list select').selectOption('p1');
   const type = async pin => {
     for (const k of pin) await s.p.locator('.pinkeys').getByRole('button', { name: k, exact: true }).click();
@@ -173,6 +175,14 @@ const rpcFor = d => ({
     return { left: it.leftBy, done: x.leaving[0].done['c-' + it.id] };
   });
   ok(after.done === true && after.left.length === 0, 'typing the new code ticks that step');
+  await p.evaluate(() => SSAccess.door({ id: 'secret', name: 'Owner vault', min: 'owner', people: ['x'] }, true));
+  ok(!(await p.evaluate(() => JSON.stringify(SSApp.state().handmoney))).includes('Owner vault'), "an owner-only door stays off the managers' list");
+  await p.getByRole('button', { name: 'Change Back door' }).click();
+  await p.getByLabel('Who can see it?').selectOption('owner');
+  ok(/only on their own login/.test(await main(p)), 'naming people on an owner-only door says how they get in');
+  await shot(p, 'owner-only');
+  await p.getByRole('button', { name: 'Cancel' }).click();
+  await p.waitForTimeout(300);
   await p.locator('#door-looks summary').click();
   await p.waitForTimeout(200);
   ok(/changed the code for Back door/.test(await main(p)), 'Who looked lists the change');

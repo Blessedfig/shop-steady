@@ -107,6 +107,46 @@ do $$ declare d jsonb; begin
   perform public.t_is(d -> 'fresh', 'true'::jsonb, 'Kay is told the code changed');
   perform public.t_is(public.door_show('main', 'front') ->> 'code', 'TEST-9', 'and gets the new one');
 end $$;
+-- an owner-only door with a clerk named on it (the ways in the Dec 27 security read found, tried again)
+select public.t_be('owner'); select public.door_save('main', 'vault', 'Vault', 'safe', 'TEST-V', '', 'owner', '{p2}');
+select public.t_be('lee'); select public.t_is(public.door_show('main', 'vault') ->> 'code', 'TEST-V', 'Lee, named by the owner, on Lee''s own login');
+select public.t_be('mgr');
+do $$ begin
+  perform public.t_is(public.set_pin('main', 'p2', '8305'), 'ok', 'a manager sets a clerk''s PIN');
+  perform public.t_is(public.door_show('main', 'vault', 'p2', '8305'), '{"no":true}'::jsonb, 'a manager used a PIN they set to open the owner''s door');
+  perform public.t_is(public.t_names() || public.t_names('p2') ~ 'vault', false, 'a manager saw the owner''s door');
+end $$;
+select public.t_be('desk'); select public.t_is(public.door_show('main', 'vault', 'p2', '8305'), '{"no":true}'::jsonb, 'the same on the store tablet');
+select public.t_be('owner'); select public.t_is(public.door_show('main', 'vault', 'p2', '8305'), '{"no":true}'::jsonb, 'the same on a tablet signed in as the owner');
+-- the manager points Lee at another login they can use (the tablet's), and saves it through the app's own way in
+select public.t_be('mgr');
+do $$ declare said text; begin
+  begin perform public.save_doc('pay', jsonb_set((select data from public.read_docs(array['pay'])), '{people,p2,email}', '"desk@test.local"'), (select version from public.read_docs(array['pay']))); exception when others then said := sqlerrm; end;
+  raise notice 'a manager points a clerk at another login: %', coalesce(said, 'saved'); end $$;
+-- even if that save goes through
+reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{people,p2,email}', '"desk@test.local"') where key = 'pay';
+select public.t_is((select data #>> '{people,p2,email}' from public.app_docs where key = 'pay'), 'desk@test.local', 'the test moved the login');
+select public.t_be('desk'); select public.t_is(public.door_show('main', 'vault'), '{"no":true}'::jsonb, 'another login wearing Lee''s name'); select public.t_is(public.t_names() ~ 'vault', false, 'or its name');
+select public.t_be('owner'); select public.t_is((select x -> 'relink' from jsonb_array_elements(public.door_list('main')) x where x ->> 'id' = 'vault'), '["p2"]'::jsonb, 'the owner is told Lee''s login changed');
+reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{people,p2,email}', '"lee@test.local"') where key = 'pay';
+
+-- a tablet signed in as the owner shows the tapped person's doors, and a name alone opens nothing
+select public.t_be('owner');
+select public.t_is(public.t_names('p1') || '/' || public.t_names(''), 'front/front', 'the owner''s tablet listed more than Kay may see');
+select public.t_is(public.door_list('main', 'p1')::text ~ 'people|seen', false, 'and gave the manager part');
+select public.t_is(public.door_show('main', 'front', 'p1'), '{"need":"pin"}'::jsonb, 'the owner''s tablet opened a code with no PIN');
+
+-- a manager marked as left, whose login still works
+reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{team,main,1,left}', '"2026-12-01"') where key = 'shifts';
+select public.t_be('mgr');
+do $$ begin
+  perform public.t_is(public.my_role(), 'manager', 'the login itself still works');
+  perform public.t_is(public.t_names(), '-', 'a manager who left saw the doors');
+  perform public.t_is(public.door_show('main', 'front'), '{"no":true}'::jsonb, 'a manager who left got a code');
+  perform public.t_is(public.t_try($q$select public.door_looks('main')$q$), 'manager-only', 'a manager who left read who looked');
+  perform public.t_is(public.t_try($q$select public.door_save('main','front','Front door','door','EVIL','','staff','{}')$q$), 'manager-only', 'a manager who left changed a code');
+  perform public.t_is(public.t_try($q$select public.door_remove('main','front')$q$), 'manager-only', 'a manager who left removed a door');
+end $$;
 -- the codes stay out of the download, the shared areas and the undo copies
 reset role;
 select public.t_is('store_doors' = any(public.takeout_left_out()), true, 'left out of the download');
@@ -114,4 +154,4 @@ select public.t_is((select count(*)::int from public.app_docs where data::text ~
 select public.t_is((select count(*)::int from public.store_door_looks x where x::text ~ 'TEST-'), 0, 'a code reached the list of looks');
 rollback;
 \o
-\echo 'Door codes check passed: own login, tablet PIN, owner-only doors, leavers, AI apps, looks.'
+\echo 'Door codes check passed: own login, tablet PIN, owner-only doors, borrowed PINs and logins, leavers, AI apps, looks.'
