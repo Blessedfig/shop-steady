@@ -59,7 +59,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/till', 'staff');
     const btn = page.locator('main button.clockoutnow');
     ok(await btn.count() === 1, '1. after the count-out the store tablet shows "Clock out now"');
-    await clearToasts(); await btn.click(); await page.waitForTimeout(600);
+    await clearToasts(); await btn.click(); await page.waitForTimeout(600); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(600); } // w28: closing steps not done are asked first
     const st = await page.evaluate(() => ({ kw: SSApp.state().kioskWho, hash: location.hash }));
     const t = await toasts();
     ok(!!(await punchOut()), '1. tablet: Clock out now clocks out (the punch has an end time)');
@@ -88,7 +88,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/till', 'lead');
     const btn = page.locator('main button.clockoutnow');
     ok(await btn.count() === 1, '1b. phone: "Clock out now" shows after the count-out');
-    await clearToasts(); await btn.click(); await page.waitForTimeout(700);
+    await clearToasts(); await btn.click(); await page.waitForTimeout(700); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(700); } // w28: closing steps not done are asked first
     ok(!!(await punchOut()) && /#\/home/.test(page.url()) && /Clocked out at/.test(await toasts()), '1b. phone: it clocks out, goes Home and says "Clocked out at …": ' + (await toasts()).trim().slice(0, 80));
     // the checklist's Clock out step does the real clock-out too
     await page.evaluate(P2 => { const S = SSApp.state(); S.shifts.punches[S.site] = [{ id: 'w25p', pid: P2.id, who: P2.n, in: new Date(Date.now() - 4 * 36e5).toISOString(), out: null, brk: 0, via: 'phone' }]; S.shifts.checks = {}; SSApp.save(true); }, P2);

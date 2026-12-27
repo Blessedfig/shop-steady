@@ -185,6 +185,8 @@
   let othersOpen = false; // the list stays open while the closer works down it (this device only)
   const higherOn = () => { try { return (window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
   // Anchor 6 (a10): once this person has clocked out for the day, "Nobody above you is on the clock" is not for them
+  // w28 (a10): "Nobody above you" next to "Still on the clock: Sam" read as wrong. It names who is meant.
+  const noneOn = () => rank() >= RANK.lead ? 'No manager or owner' : 'No shift lead, manager or owner';
   const leftToday = () => { try { return !!(window.SSShifts && SSShifts.outToday && SSShifts.outToday(SSShifts.meName())); } catch(e){ return false; } };
   // Wave 3 (zv277): each button names its job, a marked row folds to one line, a job marked Done tonight stays on the
   // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
@@ -205,14 +207,15 @@
     if (!due.length && !done.length) return null;
     const rows = due.concat(done).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
     return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (rows.length > 1 ? 's' : '') + ' due tonight'),
-      h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done', 'data-task':t.id}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
-        : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id}, '↷ ' + t.t + ' · ' + leftText(x, t))
-        : !mineTo(t) ? h('p', {class:'up-notmine', 'data-task':t.id}, h('b', null, t.t), h('span', {class:'muted'}, ' · Left for ' + (MAY[t.who] || WHO[t.who] || 'the owner').replace(/^A /, 'a ').replace(/^The /, 'the ')),
+      // w28 (a10): a screen reader read a check's buttons with the next check's name: each row is one named group
+      h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done', 'data-task':t.id, role:'group', 'aria-label':t.t}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
+        : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id, role:'group', 'aria-label':t.t}, '↷ ' + t.t + ' · ' + leftText(x, t))
+        : !mineTo(t) ? h('p', {class:'up-notmine', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), h('span', {class:'muted'}, ' · Left for ' + (MAY[t.who] || WHO[t.who] || 'the owner').replace(/^A /, 'a ').replace(/^The /, 'the ')),
           act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner')) : null)
-        : h('p', {'data-task':t.id}, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + ' (you can do it). ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
+        : h('p', {'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + ' (you can do it). ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
           h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner'))))),
-      due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? 'Nobody above you is on the clock: do yours, and tap Left for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+      due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? noneOn() + ' is on the clock: do yours, and tap Left for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   // Undo on a Done for 2 minutes, for the person who did it (or a manager), at a level that may do it
   function undoBtn(x, t){ const d = (x.done || {})[t.id], left = d && d.at ? 120000 - (Date.now() - Date.parse(d.at)) : 0;
     if (!d || left <= 0 || !mineTo(t) || !(isMgr() || (A.samePerson ? A.samePerson(d.by, A.me()) : d.by === A.me()))) return null;
@@ -252,7 +255,7 @@
     const tally = () => { const d = others.filter(o => doneText(peek(), o.t)).length, l = others.filter(o => !doneText(peek(), o.t) && leftText(peek(), o.t)).length;
       return [d ? d + ' done ✓' : '', l ? l + ' left for the owner ↷' : ''].filter(Boolean).join(', ') + '. '; };
     const sum = () => act && others.every(marked) ? (stepsLeft() ? 'All ' + rest + ' lead jobs marked: ' + tally() + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked: ' + tally() + 'Nothing more before you leave.')
-      : (n ? others.filter(o => !marked(o)).length + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : line.querySelector('.up-above') ? 'Tap to mark each one.' : 'Nobody above you is clocked in: tap to mark each one.'); // Dec 27 anchor 8 (a10): said once
+      : (n ? others.filter(o => !marked(o)).length + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : line.querySelector('.up-above') ? 'Tap to mark each one.' : noneOn() + ' is on the clock: tap to mark each one.'); // Dec 27 anchor 8 (a10): said once
     const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
     box.addEventListener('toggle', () => { othersOpen = box.open; });
     // Dec 27 anchor 8 (a10): the list stays open after each Done or Left for the owner, across a redraw too

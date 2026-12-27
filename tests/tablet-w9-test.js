@@ -105,7 +105,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   ok(!(await page.locator('main .traincloser').count()), 'no training line before clock-in');
   await page.locator('main .kioskin').tap(); await page.waitForTimeout(800);
   const tl = page.locator('main .traincloser');
-  ok(await tl.count() === 1 && /cash training now/.test(await tl.innerText()) && await tl.locator('a[href="#/cashtrain"]').count() === 1, 'clocked in for the closing shift: "Take the cash training now" with one link');
+  ok(await tl.count() === 1 && /cash training now|You close tonight: do the 5-min cash training/.test(await tl.innerText()) /* w28: on tonight's schedule */ && await tl.locator('a[href="#/cashtrain"]').count() === 1, 'clocked in for the closing shift: "Take the cash training now" with one link');
   await shot('tablet-w9-trainline');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained['Alex (sample)'] = true; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500);
   ok(!(await page.locator('main .traincloser').count()), 'a trained person does not see it');
@@ -119,7 +119,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 
   // ---------- 2. Clock out locks at once (Dec 27 anchor 8, a10): no Undo is ever left on "Who's working?" ----------
   await go('#/kiosk', 2700); // a second clock tap within 2.5 s is ignored
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
+  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).tap(); await page.waitForTimeout(800); } // w28: closing steps not done are asked first
   const anyway = page.locator('main button', { hasText: /clock out anyway|out anyway/i });
   if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
   ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count())

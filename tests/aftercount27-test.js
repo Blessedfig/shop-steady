@@ -46,9 +46,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.evaluate(() => SSApp.state().wants.list[0].envelope === true), 'council r52: the hold is marked "cash in an envelope" for the owner');
   // ticking a checklist step while clocked out asks to clock in, once
   const asked = await page.evaluate(async () => { const msgs = []; const real = SSApp.undoToast; SSApp.undoToast = (t, fn, ms, label) => msgs.push(t + ' | ' + label); location.hash = '#/checklists'; SSApp.route(); await new Promise(r => setTimeout(r, 500));
-    const boxes = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer/i.test(b.closest('label, div').innerText));
+    const boxes = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer|sold out/i.test(b.closest('label, div').innerText));
     if (boxes[0]) { boxes[0].click(); await new Promise(r => setTimeout(r, 400)); }
-    const again = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer/i.test(b.closest('label, div').innerText));
+    const again = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer|sold out/i.test(b.closest('label, div').innerText));
     if (again[0]) { again[0].click(); await new Promise(r => setTimeout(r, 400)); }
     SSApp.undoToast = real; return { n: boxes.length, msgs, on: !!(window.SSShifts && SSShifts.clockedIn && SSShifts.clockedIn(SSApp.me())) }; });
   ok(asked.n === 0 || asked.on || (asked.msgs.length === 1 && /clocked out.*Clock in now/.test(asked.msgs[0])), 'clocked out: one "Clock in now" ask, not one per tick: ' + JSON.stringify(asked));
@@ -57,7 +57,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.state().tier = 'staff'; Object.keys(sessionStorage).forEach(k => /^ss-clockasked:/.test(k) && sessionStorage.removeItem(k)); }); await page.waitForTimeout(200); // anchor 7: the ask is once a day for the tab, reloads included
   const fixStart = await page.evaluate(async () => { const got = []; const real = SSApp.undoToast; SSApp.undoToast = (t, fn, ms, label) => got.push({ t, fn, label });
     localStorage.removeItem('ss-needowner-draft:' + SSApp.me()); location.hash = '#/checklists'; SSApp.route(); await new Promise(r => setTimeout(r, 400));
-    const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer/i.test(b.closest('label, div').innerText));
+    const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer|sold out/i.test(b.closest('label, div').innerText));
     if (!c[0] || !got.length) { c[0] && c[0].click(); await new Promise(r => setTimeout(r, 400)); }
     const ask = got.find(x => x.label === 'Clock in now'); if (!ask) { SSApp.undoToast = real; return { skipped: true, got: got.map(x => x.label) }; }
     ask.fn(); await new Promise(r => setTimeout(r, 300));

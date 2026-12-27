@@ -192,7 +192,13 @@
         : h('span',null,'Next: ', typeIt('type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
     st.pinSay = pinSay;
-    const say = () => {
+    // w28 (a11): the answers picked, repeated in the result in short words ("Cash · receipt · like new")
+    const SHORT = {paid:{cash:'Cash', card:'Card', gift:'Gift card'}, rec:{yes:'receipt', gift:'gift receipt', no:'no receipt'}, cond:{new:'like new', used:'looks used'}, when:{in:'last '+days+' days', old:'longer ago'}};
+    const chosen = () => { const t = ['paid','rec','cond','when'].filter(k => q[k]).map(k => SHORT[k][q[k]]).join(' · '); return t ? h('p',{class:'small retchosen'}, h('b',null,'Your answers: '), t) : ''; };
+    // and the space under the questions only grows, so what is below doesn't jump while tapping
+    const hold = () => requestAnimationFrame(() => { if (out.isConnected && out.offsetHeight > (parseFloat(out.style.minHeight) || 0)) out.style.minHeight = out.offsetHeight+'px'; });
+    const say = () => { sayNow(); hold(); };
+    const sayNow = () => {
       st.paid = q.paid;
       st.ans = Object.keys(ANS).filter(k => q[k] && (ban || k !== 'ban')).map(k => ANS[k][q[k]]).join(', ');
       if (ban && q.ban === 'yes'){ st.v = 'rule'; pinSay(); return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: your store\'s rule says this can\'t be returned. '),
@@ -215,7 +221,7 @@
       const upto = st.lim ? ' if it\'s '+fmtLim('refund', st.lim)+' or less' : '', cash = full && q.paid === 'cash' && !st.lim ? cashSay() : ''; // with a limit, the line above says it
       // Wave 10 (zv332 #3): one limit line, not "yours to decide" next to "don't give it yet"
       // Anchor 4 (a11): three rules at once was too much with a customer waiting. The line above leads; these fold.
-      out.replaceChildren(h('details',{class:'retwhy'}, h('summary',null,'Why? The full rule and the register steps'), st.lim ? h('p',{class:'small refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Type the amount above: it goes to the owner first. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
+      out.replaceChildren(chosen(), h('details',{class:'retwhy'}, h('summary',null,'Why? The full rule and the register steps'), st.lim ? h('p',{class:'small refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Type the amount above: it goes to the owner first. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
         h('div',{class:'msg'}, h('b',null, full ? 'Full refund, '+({cash:'in cash', card:'back to their card', gift:'back to the gift card or store credit'}[q.paid] || 'the way they paid')+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another book. ' : 'Store credit'+upto+'. '),
         full ? (fit.except && !ban ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount above against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'),
@@ -438,14 +444,16 @@
     // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
     // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
     // Dec 27 (read of v398): staff logins can read where it is kept, so not "only". Private things go to Let it out.
-    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, 'Sent to the owner ✓ The owner and managers see this. It is under My questions on ', h('a',{href:'#/needowner'},'I need the owner ›'),
-      A.VIEWS.teamvoice ? h('span',null,' Something private about a coworker or you? Use ', h('a',{href:'#/teamvoice'},'Let it out ›')) : '')
+    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, 'Sent to the owner ✓ The owner and managers see this. It is under My questions on ', h('a',{href:'#/needowner'},'I need the owner ›'))
       : h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { delete noted[nk]; A.needOwnerDraft((log.topic ? log.topic+': ' : '')+said); }},'Need an answer? Ask the owner ›'));
     const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null, done = rough ? 'Sent ✓' : 'Written ✓';
-    return h('div',null, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
+    // w28 (a12): who reads it was said only after saving. Now before typing, with the private place next to it.
+    const pre = rough ? h('p',{class:'small roughwho'}, h('b',null,'The owner and managers will read this.'),
+      A.VIEWS.teamvoice ? h('span',null,' Something private about a coworker or you? Use ', h('a',{href:'#/teamvoice'},'Let it out ›')) : '') : null;
+    return h('div',null, pre, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
       if (rough && A.ownerAsk){ A.ownerAsk('Rough moment with a customer: '+log.last, false, true, {rough:true}); toast('Sent to the owner ✓ – the owner and managers see this.'); } // gap: not a call to the owner on the first-week score
-      const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? done : 'Save note')), n ? where(n.said) : null);
+      const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? done : rough ? 'Send to the owner and managers' : 'Save note')), n ? where(n.said) : null);
   }
 
   // ---------- owner: limits, away switch, before you go, while you were away ----------

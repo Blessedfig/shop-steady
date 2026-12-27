@@ -156,7 +156,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   }
   ok(stayed, 'the lead jobs list stays open after each "Left for the owner", through a redraw');
   const dl = await page.locator('main .up-dueline').innerText();
-  ok((dl.match(/[Nn]obody above you/g) || []).length === 1, '"Nobody above you" is said once (' + (dl.match(/[Nn]obody above you/g) || []).length + ')');
+  ok((dl.match(/is on the clock/g) || []).length === 1, '"No … is on the clock" is said once (' + (dl.match(/is on the clock/g) || []).length + ')'); // w28: was "Nobody above you"
   await shot('close2-upkeep');
 
   // ---------- 6. still on the clock, at the closer's Clock out ----------

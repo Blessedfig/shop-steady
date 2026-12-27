@@ -841,13 +841,38 @@
     );
     // Round 56 (zv259, council r119 #12): managers and owners are not asked to take the cash training.
     if (!trainedNow(me.n) && !(o && o.who === me.n) && !isMgr()) {
+      const late = new Date().getHours() >= 14;
       v.append(
         h(
           'div',
           { class: 'card' },
           h('h2', null, 'Cash training first'),
           // Dec 27 anchor 11 (a10): one big button and one line why. The other ways (paper count, the safe) wait folded.
-          h('a', { class: 'btn big cashtrainnow', href: '#/cashtrain' }, 'Take the 5-minute cash training now'),
+          h(
+            'a',
+            { class: 'btn big cashtrainnow', href: '#/cashtrain' },
+            late ? 'Take the 5-min quiz' : 'Take the 5-minute cash training now',
+          ),
+          // w28 (a10): at closing the other way is a second big button; its steps stay folded below until tapped
+          late
+            ? h(
+                'button',
+                {
+                  class: 'btn big ghost nosafe',
+                  type: 'button',
+                  onclick: e => {
+                    const c = e.currentTarget.closest('.card');
+                    c.querySelectorAll('details.tillcant, details.tillclose').forEach(d => (d.open = true));
+                    const b = c.querySelector('.safeuncounted');
+                    if (b) {
+                      b.scrollIntoView({ block: 'center' });
+                      b.focus();
+                    }
+                  },
+                },
+                'No time: lock the drawer in the safe',
+              )
+            : null,
           h('p', null, 'It shows you how to count the drawer, so the money count is right and safe for you.'),
           // Dec 27 anchor 14 (a10, a12): opening with no time for it, the way out was folded. One tap sends the ask.
           A.ownerAsk && A.viewOn && A.viewOn('needowner') ? cantAsk() : null,
@@ -1926,7 +1951,15 @@
           live.textContent = '';
         };
         if (big) {
-          big.after(live);
+          // w28 (a10, a12): say why no "should be" shows (a blind count). No expected amount here.
+          big.after(
+            h(
+              'p',
+              { class: 'small blindline' },
+              'This is a blind count: the app checks it when you tap Finish my drawer.',
+            ),
+            live,
+          );
           [fo, sales, refunds].forEach(x => x.addEventListener('input', draw));
           setTimeout(draw, 0); // after the cash refunds box fills itself (below)
         }
@@ -2859,7 +2892,7 @@
       'A coworker needs to make change from your drawer during your shift. What happens?',
       [
         'They use it quickly',
-        'You count out and they count in, or you make the change yourself',
+        'You make the change for them: nobody else uses your drawer',
         'They write it on a sticky note',
       ],
       1,
@@ -3172,6 +3205,12 @@
     const o = A.drawerOn() && openSession();
     if (!o || isWho(o.who, who, true) || MGR.includes(tier) || trained(who)) return null;
     if (closing === false) return h('p', { class: 'tillnext' }, A.tillTrainBadge(who, tier));
+    if (closing === 'tonight')
+      return h(
+        'p',
+        { class: 'tillnext traincloser', role: 'status' },
+        h('a', { href: '#/cashtrain' }, 'You close tonight: do the 5-min cash training before then ›'),
+      );
     return h(
       'p',
       { class: 'tillnext traincloser', role: 'status' },

@@ -50,7 +50,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(iNeed >= 0 && iRough > iNeed && iRough - iNeed <= 3, '1. it sits just after I need the owner, nothing before it moved (' + tiles.join(' / ') + ')');
   await rough.click(); await page.waitForTimeout(700);
   const rt = await main();
-  ok(/Sorry that happened/.test(rt) && await page.locator('main .away-ans a', { hasText: 'I need the owner' }).count() >= 1 && await page.locator('main .away-ans button', { hasText: 'Save note' }).count() === 1,
+  ok(/Sorry that happened/.test(rt) && await page.locator('main .away-ans a', { hasText: 'I need the owner' }).count() >= 1 && await page.locator('main .away-ans button', { hasText: 'Send to the owner and managers' }).count() === 1, // w28: the button says who reads it
     '1. it opens the kind help, I need the owner and the note box');
   await shot('staff6-rough');
 

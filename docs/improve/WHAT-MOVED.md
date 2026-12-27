@@ -94,3 +94,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 16)
 - Expenses: "This covers" (Rent, Utilities) and the Meals boxes now sit under Note, so picking a category never moves Amount, Paid to or Note.
 - Menu: the Store picker shows only when two locations have a name, and never to the front desk. An owner with one store sees "Add a second location" there instead.
+
+## Dec 27 (anchor 16)
+- Store tablet: "← Home" goes back to the "Hi, Sam" screen you started on. Rough moment: the button is now "Send to the owner and managers" (was "Save note"). Cash drawer at closing, not trained yet: "Take the 5-min quiz" and a new "No time: lock the drawer in the safe" button. A closer's Clock out first lists closing steps not done (Done / Left for the owner), then "Clock out, Sam".

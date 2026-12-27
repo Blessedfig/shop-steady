@@ -130,7 +130,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const safeIn = await safe();
   ok(await page.evaluate(() => !!SSApp.refundWaiting('Alex (sample)')), 'the refund counts as waiting on the owner');
   await go('staff', '#/clock', 600); await page.waitForTimeout(2600); await clearToasts();
-  await page.locator('main .myclock button', { hasText: /^Clock out$/ }).click(); await page.waitForTimeout(700);
+  await page.locator('main .myclock button', { hasText: /^Clock out$/ }).click(); await page.waitForTimeout(700); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(700); } // w28: closing steps not done are asked first
   const so = page.locator('main .myclock .stillopen');
   const sot = await so.count() ? await so.innerText() : '';
   ok(/Still open: refund for the customer waiting on the owner, closing checklist \d+\/\d+/.test(sot) && await so.locator('a[href="#/away/refund"]').count() === 1 && await so.locator('a[href="#/checklists"]').count() === 1, 'after Clock out: one "Still open" line with both links (' + sot + ')');
@@ -139,7 +139,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('clock3-stillopen');
   ok(!/Not on today's schedule/.test(await main()), 'after clocking out: no "Not on today\'s schedule" (before: ' + noShiftBefore + ')');
   const safeOut = await safe();
-  ok(!/Nobody above you is on the clock/.test(safeOut) && (!safeIn || /Nobody above you is on the clock/.test(safeIn)), 'safety box: "Nobody above you is on the clock" goes once you clocked out (in: ' + /Nobody above/.test(safeIn) + ')');
+  ok(!/manager or owner is on the clock/.test(safeOut) && (!safeIn || /manager or owner is on the clock/.test(safeIn)), 'safety box: "No … manager or owner is on the clock" goes once you clocked out (in: ' + /manager or owner is on the clock/.test(safeIn) + ')'); // w28 wording
   await page.evaluate(() => { const S = SSApp.state(); S.handbook[S.site].awayLog.find(x => x.id === 'w17ref').undone = new Date().toISOString(); SSApp.save(true); });
   ok(await page.evaluate(() => !SSApp.refundWaiting('Alex (sample)')), 'an undone refund is not waiting');
 

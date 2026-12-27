@@ -55,10 +55,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const nag = await page.evaluate(async () => { SSApp.state().tier = 'staff'; location.hash = '#/clock'; SSApp.route(); await new Promise(r => setTimeout(r, 500));
     const btn = t => [...document.querySelectorAll('main button')].find(b => b.textContent.trim().startsWith(t));
     const ci = btn('Clock in'); if (!ci) return { skipped: 'no clock in' }; ci.click(); await new Promise(r => setTimeout(r, 2600));
-    const co = btn('Clock out'); if (!co) return { skipped: [...document.querySelectorAll('main button')].map(b => b.textContent.trim()).join('|') }; co.click(); await new Promise(r => setTimeout(r, 600));
+    const co = btn('Clock out'); if (!co) return { skipped: [...document.querySelectorAll('main button')].map(b => b.textContent.trim()).join('|') }; co.click(); await new Promise(r => setTimeout(r, 600)); { const sa = [...document.querySelectorAll('main .stepsask button')].find(b => /^Clock out, /.test(b.textContent)); if (sa) { sa.click(); await new Promise(r => setTimeout(r, 600)); } } // w28: closing steps not done are asked first
     const got = []; const real = SSApp.undoToast; SSApp.undoToast = (t, fn, ms, label) => got.push(t + ' | ' + label);
     location.hash = '#/checklists'; SSApp.route(); await new Promise(r => setTimeout(r, 500));
-    const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer/i.test(b.closest('label, div').innerText));
+    const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer|sold out/i.test(b.closest('label, div').innerText));
     if (c[0]) { c[0].click(); await new Promise(r => setTimeout(r, 400)); }
     const cs = SSApp.clockState ? SSApp.clockState() : null; SSApp.undoToast = real; return { got, cs: cs && cs.in, n: c.length, btns: [...document.querySelectorAll('main button')].length };  });
   ok(!nag.skipped && nag.got.length === 1 && /You clocked out at .+That's fine: closing steps still save/.test(nag.got[0]) && /Still working\? Clock in/.test(nag.got[0]), 'just clocked out: a calm note, not "not being paid": ' + JSON.stringify(nag));
