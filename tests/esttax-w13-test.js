@@ -34,7 +34,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1. one block, each year under its own heading ----------
   const block = {};
   for (const [k, hs, sel] of [['Money', '#/money', 'main .taxblock'], ['Owner pay', '#/ownerpay', 'main .taxdue-box'], ['Tax summary', '#/taxsum', 'main .taxdue-box'], ['Tax year', '#/books', 'main .taxdue-box']]) {
-    await go(hs, 4000); block[k] = flat(await page.locator(sel).first().innerText()); }
+    await go(hs, 4000); block[k] = flat(await page.locator(sel).first().evaluate(b => [...b.querySelectorAll('.taxdue, .taxmissedpast')].map(x => x.innerText).join('\n'))); } // w16: Owner pay's own lines sit between the years
   const m = block.Money;
   ok(new Set(Object.values(block)).size === 1, '1. Money, Owner pay, Tax summary and Tax year say the same: ' + m);
   ok(/^2026 estimated tax Next payment: about (\$[\d,]+) by Jan 15, 2027 \(estimate, if the earlier ones were paid\)/.test(m), '1. 2026 heading first, then the next payment "if the earlier ones were paid"');
@@ -81,6 +81,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await setYear(2026, clean);
   const now26 = await page.evaluate(async () => (await SSApp.books.compute(2026, 'all')).salesTotal);
   await go('#/loanpack', 3500);
+  // w16 (a02): estimated tax with no payment is asked about first; "Still owed" puts it in the package
+  await page.locator('.lr-missing .lr-ask', { hasText: 'Estimated tax 2025' }).locator('button:has-text("Still owed")').click(); await page.waitForTimeout(500);
   let ms = await page.locator('.lr-missing').innerText().catch(() => ''), pk = await page.locator('.lr-pack').innerText();
   ok(/Did you file 2025\? Paid with the return: \$/.test(ms) && /The 2025 tax return was due Apr 15, 2026/.test(ms), '3. after Apr 15, 2026 the package asks if 2025 was filed');
   ok(/Income tax possibly owed for 2025/.test(pk) && /The 2025 tax return was due Apr 15, 2026\./.test(pk) && !/Settled with the 2025 tax return/.test(pk), '3. until answered, the debt note says the return was due, not "settled with" it');

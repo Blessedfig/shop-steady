@@ -1762,8 +1762,14 @@
       // still to cover: the same "paid" as the tax headline (recorded here or typed on Year-end plan, plus withheld)
       const tot = r2(paid('fed') + paid('wi')),
         owe = r2(Math.max(0, setAside - (c && A.books.taxPaid ? A.books.taxPaid(c) : tot)));
-      box.append(
-        ...(A.books && A.books.taxHeadFor ? [A.books.taxHeadFor(c, 'ownerpay')] : []),
+      // w16 (a02): a short payment names who is still owed (an IRS payment leaves the state part short)
+      const shortSay = (share, got, amt) => {
+        const wi = r2(got.filter(x => x.to === 'wi').reduce((a, x) => a + x.amt, 0)),
+          who = A.books.shortWho ? A.books.shortWho([{ suggest: share, paid: amt, paidSt: wi }]) : [];
+        return who.length ? who.join(', ') : 'about ' + money(r2(share - amt));
+      };
+      // w16 (a02): this year's own lines go under this year's heading, before last year's block (taxHeadFor's more)
+      const mine = [
         unsure
           ? h(
               'p',
@@ -1850,7 +1856,7 @@
                     ': paid ' +
                     money(gotAmt) +
                     (!hide && due < today() && gotAmt < share - 1
-                      ? ' of about ' + money(share) + ', short about ' + money(r2(share - gotAmt))
+                      ? ' of about ' + money(share) + ', short ' + shortSay(share, got, gotAmt)
                       : '')
                   : before
                     ? ': none due, the store was not open yet'
@@ -1875,7 +1881,7 @@
             : "Pay federal at irs.gov/payments (Direct Pay or your IRS Online Account, Form 1040-ES). Federal estimates are needed when you expect to owe $1,000 or more for the year. To avoid an underpayment penalty, pay at least 90% of this year's tax or 100% of last year's (110% if your income was over $150,000), in four equal parts. EFTPS no longer takes payments from individuals. Your accountant can give you the four amounts. " +
                 (ts.noIncome ? 'Federal only: ' + ts.label + ' has no state income tax.' : ts.check),
         ),
-      );
+      ];
       const nextQ = (dueDates(y).find(([, d]) => nextBizDay(d) >= today()) || dueDates(y)[3])[0];
       const ef = h(
         'form',
@@ -1935,9 +1941,9 @@
         toast(A.books && A.books.estSaid ? A.books.estSaid(r) : 'Recorded');
         A.route();
       });
-      box.append(ef);
+      mine.push(ef);
       if (est.length)
-        box.append(
+        mine.push(
           h(
             'ul',
             { class: 'small' },
@@ -1974,6 +1980,7 @@
               ),
           ),
         );
+      box.append(...(A.books && A.books.taxHeadFor ? [A.books.taxHeadFor(c, 'ownerpay', mine)] : mine));
     };
     (A.books && A.books.compute ? A.books.compute(y, 'all') : Promise.reject()).then(fill).catch(() => fill(null));
   }

@@ -99,6 +99,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. lender package ----------
   await go('#/loanpack', 5000);
+  // w16 (a02): back taxes with no payment are asked about first; "Still owed" puts them in the package
+  for (let i = 0; i < 4 && (await page.locator('.lr-missing button:has-text("Still owed")').count()); i++) { await page.locator('.lr-missing button:has-text("Still owed")').first().click(); await page.waitForTimeout(400); }
   let pk = await page.locator('.lr-pack').innerText();
   const miss = await page.locator('.lr-missing').innerText().catch(() => '');
   ok(/Sales tax collected, not paid yet \(Q2 2025, Q3 2025, Q4 2025, Q1 2026, Q2 2026, Q3 2026 past due\)\s+\$20,000/.test(pk), '3. balance sheet: sales tax not paid, $20,000');

@@ -99,12 +99,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Inventory at cost, Dec 31, 2025 \(you typed it\)\s+\$38,000/.test(pk) && /Inventory is from Dec 31, 2025, not Dec 24, 2026/.test(pk), 'balance sheet: the stock figure says its own date');
   ok(/Cash flow available, 10 months/.test(pk) && /Cash flow is for 10 months of sales, not a full year/.test(pk), 'coverage says 10 months, not a year');
   // ---------- 4. missed estimated tax ----------
+  // w16 (a02): asked first ("Record it / Still owed"); "Still owed" puts it in the package
+  ok(/Estimated tax 2025: no payment recorded for/.test(await page.locator('.lr-missing').innerText().catch(() => '')) && !/possibly owed/.test(pk), 'package: not answered yet, so asked and not a debt');
+  await page.locator('.lr-missing .lr-ask', { hasText: 'Estimated tax 2025' }).locator('button:has-text("Still owed")').click(); await page.waitForTimeout(500);
+  pk = await page.locator('.lr-pack').innerText();
   ok(/Income tax possibly owed for 2025 \(no estimated payment recorded for [^)]+\)\s+\$[\d,]+/.test(pk) && /Tax possibly owed: about \$[\d,]+ income tax for 2025/.test(pk), 'package: tax possibly owed in the liabilities and debts');
   ok(/Tax: no estimated payment recorded for 2025/.test(await page.locator('.lr-missing').innerText().catch(() => '')), 'package: the missing list names it, with "I paid it"');
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
   // wave 12 (a05, a06): nothing recorded for 2025 at all: "not recorded yet", not missed
-  ok(await line.count() === 1 && /2025 estimated tax\nNot recorded: Apr 15, Jun 16, Sep 15, Jan 15 \(about \$[\d,]+ each\)\. Already paid\?/.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
+  ok(await line.count() === 1 && /2025 estimated tax\nNot recorded: Apr 15, Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)\. Already paid\?/.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
   ok(await line.locator('button:has-text("Record it")').count() === 1 && await line.locator('a[href="#/books"]').count() === 1, 'the line has "Record it" and a link to Tax year');
   if (OUT) await line.screenshot({ path: path.join(OUT, 'money-w9-missed.png') });
   // wave 10 (zv333 #2): "I paid it" asks which payment, the day and the amount, and saves an Owner pay record each

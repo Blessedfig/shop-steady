@@ -98,15 +98,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.locator('.lr-missing input[aria-label="Stock on hand at cost ($)"]').count() === 1 && await page.locator('.lr-missing a[href="#/cashflow"]').count() === 1, '3. a box to type the stock value, and a link for the bank balance');
   ok(/Owner's equity\s+can't tell until stock and cash are entered/.test(pk) && !/Owner's equity\s+-?\$/.test(pk), '3. no owner\'s equity figure while stock and cash are blank');
   ok(/Cost of goods sold \(stock bought; no shelf count yet\)/.test(pk) && /Without a Dec 31 shelf count/.test(pk), '3. cost of goods carries the "no shelf count yet" caveat');
-  const tax1 = (ms.match(/Tax: [^\n]*/) || [''])[0];
-  ok(/no estimated payment recorded for 2025 on [^,]*Jun[^\n]*Sep 15[^\n]*Jan 15/.test(tax1), '3. the tax warning names the dates (' + tax1.slice(0, 120) + ')');
+  const tax1 = (ms.match(/Estimated tax 2025: [^\n]*/) || [''])[0]; // w16 (a02): asked first, before it is a debt
+  ok(/no payment recorded for [^,]*Jun[^\n]*Sep 15[^\n]*Jan 15/.test(tax1), '3. the tax warning names the dates (' + tax1.slice(0, 120) + ')');
   if (OUT) await page.locator('.lr-missing').screenshot({ path: path.join(OUT, 'state-w12-missing.png') });
   // record the June payment: the warning drops that date
   await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'w12e', y: 2025, q: 'Q2', to: 'fed', date: '2025-06-13', amt: 1478 }]; SSApp.save(true); });
   await go('#/loanpack', 3500);
   ms = await page.locator('.lr-missing').innerText().catch(() => '');
-  const tax2 = (ms.match(/Tax: [^\n]*/) || [''])[0];
-  ok(/no estimated payment recorded for 2025 on/.test(tax2) && !/Jun/.test(tax2.split(', so about')[0]) && /Sep 15/.test(tax2), '3. after the June payment the warning names only the dates still missing (' + tax2.slice(0, 120) + ')');
+  const tax2 = (ms.match(/Estimated tax 2025: [^\n]*/) || [''])[0];
+  ok(/no payment recorded for/.test(tax2) && !/Jun/.test(tax2.split(' (about')[0]) && /Sep 15/.test(tax2), '3. after the June payment the warning names only the dates still missing (' + tax2.slice(0, 120) + ')');
   // type the stock and the cash
   await page.locator('.lr-missing input[aria-label="Stock on hand at cost ($)"]').fill('150000');
   await page.locator('.lr-missing input[aria-label="Stock on hand at cost ($)"]').dispatchEvent('change'); await page.waitForTimeout(500);
