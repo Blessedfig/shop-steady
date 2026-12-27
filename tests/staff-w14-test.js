@@ -91,7 +91,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const tiles = await page.locator('main .bigtiles').first().locator('a.tile').evaluateAll(as => as.map(a => [a.textContent.trim(), a.getAttribute('href')]));
   const ri = tiles.findIndex(t => /Return or refund/.test(t[0])), ai = tiles.findIndex(t => /Need a decision\?/.test(t[0]));
   ok(ri >= 0 && tiles[ri][1] === '#/away/refund', 'Home has a "Return or refund" tile to the refund card');
-  ok(ai >= 0 && ri === ai + 1 && ri === tiles.length - 1, 'it comes last, right after Need a decision? (' + tiles.map(t => t[0].replace(/\s+/g, ' ').slice(0, 18)).join(' | ') + ')');
+  ok(ai >= 0 && ri === ai + 1 && ri >= tiles.length - 2, 'it comes right after Need a decision?, with only the anchor 14 Rough moment tile after it (' + tiles.map(t => t[0].replace(/\s+/g, ' ').slice(0, 18)).join(' | ') + ')');
   await page.locator('main a.tile', { hasText: 'Return or refund' }).click(); await page.waitForTimeout(700);
   ok(/#\/away\/refund/.test(page.url()) && await page.locator('main .retorder').count() === 1, 'the tile opens the refund card');
 

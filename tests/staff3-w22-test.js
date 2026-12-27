@@ -61,7 +61,7 @@ const T0 = new Date('2026-12-28T17:30:00');
   ok(await page.locator('main details.tillclose').isVisible() && await page.locator('main button.paperdone').count() === 1, 'opened: the closing-without-training steps are there');
   await shot('w22-untrained');
   await go('staff', '#/home');
-  ok(/Take the cash training before your first shift/.test(await page.locator('main .firstweek').innerText().catch(() => '')), 'Your first week: "Take the cash training before your first shift"');
+  ok(/(Do the 5-minute|Take the) cash training before your first shift/.test(await page.locator('main .firstweek').innerText().catch(() => '')), 'Your first week: "Take the cash training before your first shift"');
 
   // ---------- 2. closing, nobody counted in ----------
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained[SSApp.me()] = new Date().toISOString(); SSApp.save(true); });

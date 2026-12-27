@@ -815,6 +815,8 @@
           // Dec 27 anchor 11 (a10): one big button and one line why. The other ways (paper count, the safe) wait folded.
           h('a', { class: 'btn big cashtrainnow', href: '#/cashtrain' }, 'Take the 5-minute cash training now'),
           h('p', null, 'It shows you how to count the drawer, so the money count is right and safe for you.'),
+          // Dec 27 anchor 14 (a10, a12): opening with no time for it, the way out was folded. One tap sends the ask.
+          A.ownerAsk && A.viewOn && A.viewOn('needowner') ? cantAsk() : null,
           h(
             'details',
             { class: 'tillcant' },
@@ -2717,6 +2719,33 @@
     );
   }
 
+  // Dec 27 anchor 14 (a10, a12): "Can't now: ask Jordan (manager)" sends one needed-today note; the drawer stays closed.
+  const cantAsk = () => {
+    const who = A.askWho ? A.askWho() : 'the owner';
+    const b = h(
+      'button',
+      {
+        class: 'btn quiet sm tillcantask',
+        type: 'button',
+        onclick: () => {
+          const q =
+            "I haven't done the cash training yet and can't do it right now, so I'm leaving the cash drawer closed. What should I do about cash today?";
+          if (!A.ownerAsk(q, true)) return;
+          b.replaceWith(
+            h(
+              'p',
+              { class: 'msg small tillcantsent', role: 'status' },
+              'Sent to ' +
+                who +
+                '. Leave the drawer closed until they answer. Their answer shows under I need the owner.',
+            ),
+          );
+        },
+      },
+      "Can't now? Ask " + who,
+    );
+    return b;
+  };
   // ---------- cash training ----------
   const LESSONS = [
     [
@@ -2742,6 +2771,11 @@
     [
       'Drop the extra',
       'When the drawer has more bills than the drop limit, put the extra large bills in an envelope. Write the date, time, amount and your initials on it, log the drop, and put it in the drop safe straight away.',
+    ],
+    // Dec 27 anchor 14 (a11): the Return screen asks for this training before cash goes back, and no card said how
+    [
+      'Refund in cash',
+      'Do the Return on the register first, then count the cash back from the drawer, the same way as change. The register keeps the record.',
     ],
     [
       'Count out',
@@ -2800,6 +2834,15 @@
       1,
     ],
     [
+      'A customer gets a cash refund. What comes first?',
+      [
+        'Hand them the cash, then ring it up later',
+        'Do the Return on the register, then count the cash back from the drawer',
+        'Pay them from your own pocket',
+      ],
+      1,
+    ],
+    [
       'Someone demands the money in the drawer.',
       ['Refuse', 'Give it to them and stay safe, then call 911 and the manager', 'Chase them'],
       1,
@@ -2812,7 +2855,9 @@
       head(
         'Training',
         'Cash handling',
-        'How we handle the drawer and the safe. Read it through, then answer six questions. You need all six right to run the register.',
+        'How we handle the drawer and the safe. Read it through, then answer ' +
+          QUIZ.length +
+          ' questions. You need all of them right to run the register.',
       ),
     );
     if (trained(me.n))

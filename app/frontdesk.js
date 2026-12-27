@@ -193,7 +193,8 @@
       const lk = x.id+'|'+(l.id || norm(l.code));
       if (!l.t) titleShown.add(lk);
       const named = l.t && !titleShown.has(lk) ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
-        h('label',{class:'f small'}, h('span',{class:'cilab'}, 'Title on the cover', titleSaved.has(lk) && l.t ? savedMark() : null),
+        // Dec 27 anchor 14 (a12): a bare barcode and "Title on the cover" read as an error. It says what this is.
+        h('label',{class:'f small'}, h('span',{class:'cilab'}, (/^97[89]/.test(l.code || '') ? 'New book' : 'New item')+': type the title from the cover (optional)', titleSaved.has(lk) && l.t ? savedMark() : null),
           l.t && !titleTyping.has(lk) ? titleText(l.t) : titleBox(l, lk)));
       return h('div',{class:'item'}, named, l.t && l.code && !titleShown.has(lk) ? h('div',{class:'small muted'},'Barcode '+l.code) : null, h('div',{class:'cicount'}, plain(l)),
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
@@ -253,7 +254,15 @@
       fromBox.replaceChildren(h('p',{class:'fromsaved'}, h('b',null,'From: '), known ? x.ven : 'not written yet', ' ',
         h('button',{class:'btn quiet sm',type:'button',onclick:() => drawFrom(true)}, known ? 'Change' : 'Add who it\'s from'))); };
     drawFrom(false);
-    v.append(h('div',{class:'card'}, fromBox, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
+    // Dec 27 anchor 14 (a12): a surprise delivery of several boxes had no way to say which box you're on. A count only:
+    // nothing is matched to an order here.
+    const boxLine = x.surprise ? h('div',{class:'boxcount'}) : null;
+    const drawBoxes = () => { if (!boxLine) return; const n = +x.boxes || 0, on = Math.min(+x.boxOn || 1, n || 1);
+      const inp = h('input',{type:'number',min:'1',max:'99',inputmode:'numeric',value:n || '',style:'width:5rem','aria-label':'How many boxes?',onchange:() => { fresh(); x.boxes = Math.max(0, Math.min(99, Math.round(+inp.value || 0))); if ((+x.boxOn || 1) > x.boxes) x.boxOn = x.boxes || 1; A.save(); drawBoxes(); }});
+      boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), n > 1 ? h('p',{class:'small boxon'}, h('b',null,'Box '+on+' of '+n+'. '), on < n ? 'Empty? Tap Next box. ' : 'Last box: tap Done checking in when it is empty. ',
+        on < n ? h('button',{class:'btn quiet sm nextbox',type:'button',onclick:() => { fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box') : null) : ''); };
+    drawBoxes();
+    v.append(h('div',{class:'card'}, fromBox, boxLine, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, sofar, box),
       doneBox,

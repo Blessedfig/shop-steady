@@ -13,6 +13,9 @@
   const STEPS = ['Your store', 'You', 'A helper', 'Your register', 'Done'];
   const real = p => !/\(sample\)/.test(p.n);
   const helper = {}; // step 3, typed and not yet added
+  // Dec 27 anchor 14 (a01): a refused add ("Type a name") came back with the PIN empty. The PIN waits here, in memory
+  // only (never saved), until the person is added or the step changes; the box that needs fixing is marked.
+  let helperPin = '', helperBad = null;
   const one = {}; // step 1, typed and picked, not yet saved (w15)
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
   // w15 (a02): the owner name(s) typed in step 2, for Business details and the lender package when none is saved there
@@ -24,7 +27,7 @@
       h('li',{class:k < i ? 'done' : k === i ? 'here' : '', 'aria-current':k === i ? 'step' : null},
         k < i ? h('button',{type:'button',class:'qsdot',title:'Change: '+t,'aria-label':'Change step '+(k+1)+': '+t+' (done)',onclick:() => go(k)}) : h('span',{class:'sr'}, t))));
   }
-  function go(i){ Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
+  function go(i){ helperPin = ''; helperBad = null; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
   const reopen = () => h('p',{class:'small qsreopen'}, 'Change a step: ', STEPS.slice(0, -1).map((t, k) => [k ? ' · ' : '', h('button',{class:'linkbtn',type:'button',onclick:() => go(k)}, t)]));
   const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
 
@@ -152,7 +155,7 @@
       const keep = el => { const v = () => el.type === 'checkbox' ? el.checked : el.value; el.addEventListener('input', () => { helper[el.dataset.k] = v(); }); el.addEventListener('change', () => { helper[el.dataset.k] = v(); }); return el; };
       const n = keep(h('input',{type:'text',maxlength:'40',placeholder:'Their first name','aria-label':'Their name','data-k':'n',value:helper.n || ''}));
       const lvl = keep(h('select',{'aria-label':'Their level','data-k':'lvl'}, ['staff','lead','manager'].map(t => h('option',{value:t,selected:t === helper.lvl}, A.tierName(t)))));
-      const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Their PIN, 4 to 6 digits'});
+      const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Their PIN, 4 to 6 digits',value:helperPin,oninput:() => { helperPin = pin.value; }});
       const u16 = keep(h('input',{type:'checkbox','data-k':'u16',checked:!!helper.u16})); // wave 8 (zv322 #5)
       const teen = keep(h('input',{type:'checkbox','data-k':'teen',checked:!!helper.teen})); // wave 9 (zv330 #2)
       u16.addEventListener('change', () => { if (u16.checked){ teen.checked = false; helper.teen = false; } });
@@ -160,6 +163,10 @@
       const em = keep(h('input',{type:'email',maxlength:'120',autocomplete:'off',placeholder:'name@example.com (optional)','aria-label':'Their email, optional','data-k':'em',value:helper.em || ''}));
       const pay = keep(h('input',{type:'number',min:'0',step:'0.25',inputmode:'decimal',placeholder:'15.00','aria-label':'Their hourly pay in dollars, optional','data-k':'pay',value:helper.pay || ''}));
       const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
+      const fields = {n, pin, em, pay}, mark = () => { for (const k in fields) fields[k].removeAttribute('aria-invalid'); card.querySelectorAll('.qsbad').forEach(x => x.remove());
+        const el = helperBad && fields[helperBad.k]; if (!el) return; el.setAttribute('aria-invalid', 'true'); el.closest('label').append(h('span',{class:'msg err small qsbad',role:'alert'}, helperBad.msg)); };
+      for (const k in fields) fields[k].addEventListener('input', () => { if (helperBad && helperBad.k === k){ helperBad = null; mark(); } });
+      const refuse = msg => { helperBad = {k:/name|already a /i.test(msg) && !/email/i.test(msg) ? 'n' : /email|already on the team/i.test(msg) ? 'em' : /pay/i.test(msg) ? 'pay' : 'pin', msg}; mark(); fields[helperBad.k].focus(); toast(msg); };
       A.add(card, h('h2',null,'Add the first person who helps you'),
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
         h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl),
@@ -170,10 +177,11 @@
         h('label',{class:'f'},'Hourly pay in $ (optional)', pay),
         h('p',{class:'small muted'},'Only you and managers see pay. More people and sign-ins are under People › Team whenever you\'re ready.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async e => { e.target.disabled = true;
-          const rate = pay.value.trim() === '' ? 0 : +pay.value; if (!(rate >= 0)){ e.target.disabled = false; return toast('Type the pay as a number, like 15.50, or leave it empty.'); }
+          const rate = pay.value.trim() === '' ? 0 : +pay.value; if (!(rate >= 0)){ e.target.disabled = false; return refuse('Type the pay as a number, like 15.50, or leave it empty.'); }
           const r = await A.teamAdd({n:n.value, tier:lvl.value, pin:pin.value, email:em.value, rate, login:true, under16:u16.checked, teen:teen.checked}); e.target.disabled = false;
-          if (r !== 'ok') return toast(r); Object.keys(helper).forEach(k => delete helper[k]); const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
+          if (r !== 'ok') return refuse(r); Object.keys(helper).forEach(k => delete helper[k]); helperPin = ''; helperBad = null; const L = A.teamAdd.last; toast('Added.'+(L ? L.msg : ''));
           if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, () => go(3))); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
+      mark(); // a redraw keeps the mark on the box to fix
     }
     else if (i === 3){
       const st = S().setup[here.id] = S().setup[here.id] || {};
