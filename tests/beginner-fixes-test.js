@@ -25,7 +25,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForFunction(() => window.SSApp && window.SSApp.depositFor && window.SSApp.ringSteps && document.querySelector('main .view'));
   await page.waitForTimeout(1500);
   const txt = () => page.locator('main').innerText();
-  const open = (tier, hash) => page.evaluate(([t, hs]) => { const A = SSApp; A.state().tier = t; A.save(true); A.fillSwitchers && A.fillSwitchers(); if (location.hash === hs) A.route(); else location.hash = hs; }, [tier, hash]).then(() => page.waitForTimeout(500));
+  const open = (tier, hash) => page.evaluate(([t, hs]) => { const A = SSApp; A.state().tier = t; A.save(true); A.fillSwitchers && A.fillSwitchers(); if (location.hash === hs) A.route(); else location.hash = hs; }, [tier, hash]).then(() => page.waitForTimeout(500)).then(() => page.evaluate(() => document.querySelectorAll('details.othertopics').forEach(d => { d.open = true; })));
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
 
   // 1. ring up a cash sale on the real register
