@@ -118,7 +118,8 @@
     const m = on.find(p => A.RANK[p.tier] >= A.RANK.manager && !A.samePerson(p.n, A.me())), c = AW().charge;
     return m ? m.n : c && !A.samePerson(c, A.me()) ? c : 'a manager or the owner'; };
   const cashSay = () => { const b = A.cashRefundBlock && A.cashRefundBlock();
-    return b === 'train' ? 'Get '+fetchWho()+' to hand over the cash.' : b === 'count' ? 'Count the drawer in first (Cash drawer), then hand over the cash.' : ''; };
+    // Dec 27 anchor 12 (a11): it didn't say why. The reason is the cash training (the store's rule), so it says so.
+    return b === 'train' ? 'Get '+fetchWho()+' to hand over the cash, until you finish the cash training.' : b === 'count' ? 'Count the drawer in first (Cash drawer), then hand over the cash.' : ''; };
   A.refundCashSay = cashSay;
   // Round 42 (zv200, council r87): Saved by you today showed a 12% discount as "$12.00". One way to show a decision's amount.
   A.fmtSitAmt = (sit, v) => fmtLim((R.SITUATIONS.find(s => s[0] === sit) || [])[4], v);
