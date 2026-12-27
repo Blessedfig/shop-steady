@@ -87,7 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(800);
   ok(await page.evaluate(() => SSApp.state().duties[SSApp.state().site].a.salesTax) === 'quarter', 'the choice is saved as the Owner duties answer');
   const sa2 = await page.locator('.setaside').innerText();
-  ok(/: \$165\.00, \$165\.00 of it for Q4 2026 due Feb 1, 2027/.test(sa2), 'quarterly: Q4 held, due Feb 1 (' + sa2.replace(/\n/g, ' ') + ')');
+  ok(/: \$165\.00, \$165\.00 of it for Q4 2026 \(Oct–Dec\) due Feb 1, 2027/.test(sa2), 'quarterly: Q4 held, due Feb 1 (' + sa2.replace(/\n/g, ' ') + ')');
   ok(!/Sales tax: send/.test(await needs()), 'not in Needs you while more than 10 days away');
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow[S.site].days = {}; SSApp.save(true); });
 

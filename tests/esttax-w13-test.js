@@ -34,7 +34,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1. one block, each year under its own heading ----------
   const block = {};
   for (const [k, hs, sel] of [['Money', '#/money', 'main .taxblock'], ['Owner pay', '#/ownerpay', 'main .taxdue-box'], ['Tax summary', '#/taxsum', 'main .taxdue-box'], ['Tax year', '#/books', 'main .taxdue-box']]) {
-    await go(hs, 4000); block[k] = flat(await page.locator(sel).first().evaluate(b => [...b.querySelectorAll('.taxdue, .taxmissedpast')].map(x => x.innerText).join('\n'))); } // w16: Owner pay's own lines sit between the years
+    await go(hs, 4000); block[k] = flat(await page.locator(sel).first().evaluate(b => [...b.querySelectorAll('.taxdue, .taxmissedpast')].concat([...document.querySelectorAll('main .taxpastyr:not([hidden])')]).map(x => x.innerText).join('\n'))); } // w17: Tax year puts last year in its own card // w16: Owner pay's own lines sit between the years
   const m = block.Money;
   ok(new Set(Object.values(block)).size === 1, '1. Money, Owner pay, Tax summary and Tax year say the same: ' + m);
   ok(/^2026 estimated tax Next payment: about (\$[\d,]+) by Jan 15, 2027 \(estimate, if the earlier ones were paid\)/.test(m), '1. 2026 heading first, then the next payment "if the earlier ones were paid"');

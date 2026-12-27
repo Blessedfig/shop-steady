@@ -46,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const N = await page.evaluate(async () => { const n = await SSApp.capital.storeNumbers(); return { year: n.year, src: n.src, sales: n.sales, cogs: n.cogs, inv: n.inv, scaled: !!n.scaled }; });
   ok(N.year === 2025 && N.sales === 180000 && N.cogs === 98000 && N.inv === 10000 && !N.scaled, 'loan numbers: Tax year 2025 as it is, 9 months, not scaled (' + JSON.stringify(N) + ')');
   ok(/Tax year 2025 \(9 months of sales, open from Apr 1, 2025\)/.test(N.src), 'it says the months and the opening day (' + N.src + ')');
-  await page.evaluate(() => { const S = SSApp.state(), m = SSApp.capital.LR(); m.amount = 30000; m.set = { amount: true }; m.rate = 9.25; m.years = 5; m.purpose = 3; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), m = SSApp.capital.LR(); m.amount = 30000; m.set = { amount: true }; m.rate = 9.25; m.years = 5; m.purpose = 3; m.pfs = Object.assign({}, m.pfs, { living: 20000 }); SSApp.save(true); }); // w17: coverage waits for household costs
   await go('#/loanready', 3000);
   let t = await txt();
   ok(/your 46% margin/.test(t) && !/45% margin/.test(t), 'Get loan-ready: the margin is the books\' (46% after the stock count)');
@@ -55,7 +55,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Sales\s+\$180,000/.test(pk) && /Cost of goods sold\s+\$98,000/.test(pk) && !/Cash flow available for debt\s+\$0\b/.test(pk), 'package: sales and cost of goods from Tax year 2025, cash flow not $0');
   ok(/Inventory at cost, Dec 31, 2025[^\n]*\s+\$10,000/.test(pk), 'package: the Dec 31 stock count, not "not entered"');
   ok(/Amount\s+\$30,000/.test(pk) && /Payment at 9\.25%\s+\$[\d,]+ a month/.test(pk) && /Term asked\s+5 years/.test(pk) && !/not set yet/.test(pk), 'package: the loan set on Get loan-ready, rate and term included, no "not set yet"');
-  ok(/Coverage\s+[\d.]+x/.test(pk), 'package: coverage uses that loan');
+  ok(/Coverage[^\n\t]*\s+[\d.]+x/.test(pk), 'package: coverage uses that loan');
   if (OUT) await page.locator('.lr-pack').screenshot({ path: path.join(OUT, 'lender-w10-pack.png') });
 
   // ---------- 3. estimated tax spread over the payments due after opening ----------
