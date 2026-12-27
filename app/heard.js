@@ -309,13 +309,9 @@
     }
   }
 
-  // Dec 27 (a12): a harassment post about a customer reads "Customer was abusive". Only the label: who it goes to stays.
-  const CUST = /\b(customers?|shoppers?|buyers?|patrons?|client|a (man|woman|guy|lady|kid|teen) (came|walked) in)\b/i,
-    STAFFW = /\b(boss|manager|owner|supervisor|lead|coworkers?|co-workers?|cowork\w*)\b/i;
-  const label = (k, text) =>
-    k === 'harass' && CUST.test(text || '') && !STAFFW.test(text || '')
-      ? 'Customer was abusive'
-      : (H.SERIOUS[k] || {}).t || 'Serious';
+  // Dec 27 (security read): the label is never guessed from the words (a coworker's harassment that mentions customers
+  // must not read as a rude customer). Always the normal label.
+  const label = k => (H.SERIOUS[k] || {}).t || 'Serious';
 
   // ---------- the staff side ----------
   // What is being written survives a background redraw, and is dropped when someone else taps in on a shared tablet.

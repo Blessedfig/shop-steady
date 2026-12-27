@@ -2130,7 +2130,7 @@
         'div',
         { class: 'row' },
         h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
-        !e && !rung && !isShut(d) && d <= today()
+        !e && !rung && !isShut(d) && d <= today() && (isOwner() || ((S().shifts || {}).v === 1))
           ? h(
               'button',
               { class: 'btn ghost shutday', type: 'button', onclick: () => markShut(d, true) },

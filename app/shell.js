@@ -563,7 +563,7 @@
     putTyped(main, d.vals || {}); toast('The app locked while you typed. Your text is back.'); }
   setInterval(() => { if (!rendered) return; lockCheck(); if (!sharedTablet() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
   const LOCKED_OPEN = ['kiosk', 'clock', 'jot', 'needowner', 'doors']; // Door codes asks for a PIN itself (doors.js)
-  function lockNow(){ S.kioskWho = null; save(true); dropUndo(); location.hash = '#/kiosk'; route(); }
+  function lockNow(){ S.kioskWho = null; save(true); dropUndo(); try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} location.hash = '#/kiosk'; route(); }
   let routeLater = 0, inCarry = false, changedEl = null, clearing = false; // keep-typing redraws (council r110, below)
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the

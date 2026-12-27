@@ -918,7 +918,7 @@
       const bad = minorProblem(p, sh, sched()); if (bad) return toast(bad);
       const dup = overlapOf(sh, sched()); if (dup && !confirm(nm+' is already on '+tShort(dup.start)+' to '+tShort(dup.end)+' that day. Those hours would count twice. Give it anyway?')) return;
       s.who = p.n; delete s.gone; if (s.out && s.out.who === p.n) delete s.out;
-      tellOffer(p.n, 'You work '+tellSpan(s)+(s.out ? ' ('+outText(s.out).replace(' time off', ' is off').replace(' out sick', ' is out sick')+')' : '')+'.', s.date);
+      tellOffer(p.n, 'You work '+tellSpan(s)+(s.out ? ' (covering for '+s.out.who.replace(' (sample)','')+')' : '')+'.', s.date);
       schedLog('Gave the open shift '+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date)+' to '+nm); A.save();
       A.route(); tellToast('Saved: '+nm+', '+DOW[new Date(s.date+'T12:00:00').getDay()]+' '+fmtDay(s.date)+', '+tShort(s.start)+' to '+tShort(s.end)+'.', p.n); }},
       h('option',{value:''},'Pick a person'), ...active().filter(p => !pastLast(p, s.date)).map(p => h('option',{value:p.n}, p.n.replace(' (sample)','')+(offOn(p.n, s.date) ? ' ('+(OFFWORD[offOn(p.n, s.date).why] || 'out')+')' : ''))));

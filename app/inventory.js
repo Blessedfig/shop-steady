@@ -111,6 +111,8 @@
   // Dec 27 (a03): the photo picked on the form, kept across a redraw (a sync redraws the screen; the file box comes back
   // empty, and the photo was dropped while the typed numbers came back). Per store, until the expense is saved.
   let held = null;
+  // Dec 27 (security read): dropped when the store tablet locks or someone else taps in
+  document.addEventListener('ss-lock', () => { held = null; });
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
@@ -129,7 +131,7 @@
       h('label',{class:'f'},'Who was there', h('input',{type:'text',name:'who',maxlength:'160',placeholder:'Names, or "all 6 staff"'})),
       h('label',{class:'f'},'Business reason', h('input',{type:'text',name:'why',maxlength:'160',placeholder:'e.g. planning the holiday window with the author'})));
     const photo = h('input',{type:'file',name:'photo',accept:'image/*',capture:'environment','aria-label':'Receipt photo'});
-    let shot = held && held.site === S().site ? held.data : null;
+    let shot = held && held.site === S().site && held.by === ((A.me && A.me()) || '') ? held.data : null;
     const thumb = h('div',{class:'row rcptthumb'});
     const drawThumb = () => { thumb.hidden = !shot; thumb.replaceChildren(...(shot ? [h('img',{src:shot,alt:'Receipt photo',style:'max-height:64px;max-width:64px;border-radius:6px'}),
       h('span',{class:'small'},'✓ Photo attached'), h('button',{class:'linkbtn small',type:'button',onclick:() => { shot = null; held = null; photo.value = ''; drawThumb(); if (rr) rr.read(null); }},'Remove photo')] : [])); };
@@ -171,7 +173,7 @@
       form.append(rr.box); }
     photo.parentNode.after(thumb); drawThumb();
     photo.addEventListener('change', async () => { const fl = photo.files[0]; if (!fl) return; const d = await shrink(fl, 1500); if (!d) return toast('That photo could not be opened.');
-      shot = d; held = {site:S().site, data:d}; drawThumb(); if (rr) rr.read(shot); });
+      shot = d; held = {site:S().site, by:(A.me && A.me()) || '', data:d}; drawThumb(); if (rr) rr.read(shot); });
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
     form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
