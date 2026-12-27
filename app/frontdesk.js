@@ -833,10 +833,16 @@
     if (textCard && !mgr) v.append(textCard); // a manager's note box leads; the number goes under it
     // w23 (a08, a09): the app fills the note from what it knows changed today (shifts, time fixes, time off); they edit it
     const chg = () => (A.todayChanges ? A.todayChanges() : []);
-    const addChg = mgr ? h('button',{class:'btn ghost sm addchg',type:'button',onclick:() => { const L = chg();
-      if (!L.length) return toast('Nothing changed today in the app yet. Type your note.');
-      const add = 'Today: '+L.join('. ')+'.';
-      q.value = q.value.trim() ? q.value.trim()+'\n'+add : add; keep(); q.focus(); toast('Added. Check it and change anything before you send.'); }},"Add today's changes") : null;
+    // w24 (a08, a09): the first tap looked like nothing. The button says "Adding…" at once (and waits for the schedule
+    // to finish loading), then the grouped lines go in the box.
+    const addChg = mgr ? h('button',{class:'btn ghost sm addchg',type:'button',onclick:e => { const b = e.currentTarget, t0 = Date.now(); b.disabled = true; b.textContent = 'Adding…';
+      const run = () => { if (!A.todayChanges && Date.now() - t0 < 4000) return setTimeout(run, 200);
+        const fin = () => { b.disabled = false; b.textContent = "Add today's changes"; const L = chg();
+          if (!L.length) return toast('Nothing changed today in the app yet. Type your note.');
+          const add = 'Today: '+L.join('; ')+'.';
+          q.value = q.value.trim() ? q.value.trim()+'\n'+add : add; keep(); q.focus(); toast('Added. Check it and change anything before you send.'); };
+        window.SSShifts && SSShifts.ensure ? SSShifts.ensure().then(fin, fin) : fin(); };
+      setTimeout(run, 30); }},"Add today's changes") : null;
     const staffBits = [h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
         ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'My time is wrong today')),
       h('p',{class:'small rudelink'}, h('a',{href:'#/away/rudeme'},'Rude or angry customer? What to do now ›'))]; // anchor 10 (a12): where she looked first

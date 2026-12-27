@@ -113,7 +113,12 @@
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     const offs = A.askedOpen ? A.askedOpen().filter(a => a.off).length : 0; // anchor 11 (a09): time off asks, one tap away
-    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : null}; };
+    // w24 (a06): "0 on the clock" while Timesheets showed Sam still clocked in since yesterday: say so, with the fix one tap away
+    const SH = window.SSShifts, old = !on && isMgr() && SH && SH.staleOpen ? ((x.punches && x.punches[site()]) || []).filter(p => !p.out && SH.staleOpen(p)) : [];
+    const link = old.length ? {t:(old.length > 1 ? old.length+' open clock-ins from earlier days need fixing' : String(SH.whoOf(site(), old[0])).replace(' (sample)','')+'\'s open clock-in from '+new Date(old[0].in).toLocaleDateString('en-US', {weekday:'short'})+' needs fixing')+' ›', href:'#/timesheets/fix.'+old[0].id} : null;
+    // w24 (a09): a manager's Note to the owner, one tap from People
+    const note = isMgr() && !isOwner() ? {t:'Note to the owner', href:'#/needowner', hiddenOk:true} : null;
+    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
     if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
@@ -152,10 +157,12 @@
     if (!x && SSAreas.heads[area] && HEAD[area]) try { x = HEAD[area](); } catch(e){ console.error(e); }
     return x;
   }
+  const actOk = a => { const ak = a && (a.href.match(/^#\/([a-z]+)/) || [])[1]; return a && (A.listed(ak) || (a.hiddenOk && A.viewOn(ak))) ? a : null; }; // hiddenOk: a screen with no tile
   function headEl(x){
-    const ak = x.act && (x.act.href.match(/^#\/([a-z]+)/) || [])[1], act = x.act && (A.listed(ak) || (x.act.hiddenOk && A.viewOn(ak))) ? x.act : null; // hiddenOk: a screen with no tile
-    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
-      act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null);
+    const act = actOk(x.act), act2 = actOk(x.act2), link = actOk(x.link);
+    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
+      link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
+      act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null, act2 ? [' ', h('a',{class:'btn ghost sm act2',href:act2.href}, act2.t)] : null);
   }
   function headline(area){
     let el = null;
