@@ -130,7 +130,7 @@ const ok = (c, m) => {
   await page.waitForTimeout(500);
   t = await text();
   ok(
-    /Taxes for this pay: federal deposit by Jan 15, 2027 \(monthly depositor: by the 15th of next month\) · Form 941 for Q4 by Feb 1, 2027/.test(t),
+    /Taxes for this pay: federal deposit by Jan 15, 2027 \(monthly depositor: by the 15th of next month\)(: employer share [^·]+)? · Form 941 for Q4 by Feb 1, 2027/.test(t), // w22: doing it yourself adds the deposit sum
     'one due line: monthly deposit and 941 by quarter',
   );
   ok(await page.locator('main input[name=on]').count(), 'Mark as paid asks the day it left the bank');

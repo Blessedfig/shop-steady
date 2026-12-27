@@ -24,5 +24,8 @@ Each saved pay run on the Payroll screen (`app/payroll.js`, `taxDueLine`) shows 
 | Form 941 | Due the last day of the month after the quarter: April 30, July 31, October 31, January 31. | same IRS page; Publication 15 |
 | Wisconsin unemployment (UCT-101) | Quarterly report and payment due by the end of the month after the quarter (April 30, July 31, October 31, January 31); a weekend or holiday moves it to the next business day. Other states: the line says "Check your state's unemployment quarterly due date" (no state dates in the app yet). Checked 2026-12-27. | DWD UI Employer Handbook, Part 4 Section 2, https://dwd.wisconsin.gov/ui201/t4201.htm |
 
-Not in the line: the $100,000 next-day rule, and the Wisconsin WT-6 deposit schedule (the DOR assigns it). The payroll service handles both.
+| Wisconsin withholding (WT-6), doing payroll yourself | Monthly or quarterly filers: by the last day of the month after the period. Twice a month: pay dated the 1st to 15th by the last day of that month, the 16th on by the 15th of the next month. Once a year: no deposit report; pay with the WT-7 by January 31. The schedule is picked on Setup ("Monthly (or not sure)" by default; the DOR assigns it). Weekend or holiday: next business day (the app uses federal holidays). Checked 2026-12-27. | Wisconsin DOR Publication W-166, section 4.E "Filing Due Dates", https://www.revenue.wi.gov/DOR%20Publications/pb166.pdf |
+
+Not in the line: the $100,000 next-day rule. The payroll service handles it.
+Doing payroll yourself (Dec 27): the run's line shows the federal deposit as "employer share + withholding you typed = deposit", and Today's Needs you lists the coming federal deposit, Wisconsin WT-6 and the quarter's 941 and UCT-101 dates from the saved runs (`taxDates`, `taxNeeds`).
 The date used is the day the pay left the bank ("Day it left the bank" on Mark as paid), or the payday before it is paid.
