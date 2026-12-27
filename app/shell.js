@@ -551,8 +551,14 @@
     const typed = main && [...main.querySelectorAll(TYPED)].some(el => el.value.trim() && el.value !== dflt(el));
     // Private words stay off the device's storage: those two screens look after their own drafts.
     try { if (typed && !/^#\/(teamvoice|meetings)/.test(location.hash)) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
+    // Dec 27 anchor 10 (a10): after the PIN, the same person goes back to the screen they were on (not anyone else)
+    try { if (!/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
     S.kioskWho = null; save(true); dropUndo(); location.hash = '#/kiosk'; route();
   }
+  const LOCKBACK = 'ss-lockback';
+  // The screen to go back to for this person (30 minutes at most), or ''. Read once: any tap-in clears it.
+  function lockBack(id){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKBACK) || 'null'); localStorage.removeItem(LOCKBACK); } catch(e){}
+    return d && d.id === id && Date.now() - d.at < 30 * 60e3 ? d.hash : ''; }
   // Wave 9 (zv327 #8): an Undo belongs to the person who did it, so a lock takes it away.
   // Anchor 4 (a10): so does any other message or tip ("You are $2.00 over…" stayed on Who's working?).
   const dropUndo = () => document.querySelectorAll('#toasttray .toast, .lk-tip').forEach(x => x.remove());
@@ -979,7 +985,7 @@
   const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
   window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, fmtHrs, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
-    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
+    storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
   // Wave 6 (zv296): myRole is the login's level, or the tapped-in person's when that is lower. sync.js reads loginRole
   // for what this device may send, so a clerk's clock-in on the owner's tablet still goes out.

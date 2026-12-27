@@ -992,15 +992,20 @@
   const otherToday = () => {
     const day = new Date().toISOString().slice(0, 10),
       me = A.me(),
-      hb = (S().handbook || {})[S().site] || {};
+      hb = (S().handbook || {})[S().site] || {},
+      L = (hb.awayLog || []).filter(x => x.by === me && String(x.at || '').slice(0, 10) === day),
+      // Dec 27 anchor 10 (a12): a note (a rude customer, a spill) is something that happened, not a decision.
+      // A question asked there is already under asks.
+      note = x => !x.amt && x.ok == null;
     return {
       asks: (A.knowMine ? A.knowMine() : []).filter(a => String(a.at || '').slice(0, 10) === day),
-      decs: (hb.awayLog || []).filter(x => x.by === me && String(x.at || '').slice(0, 10) === day),
+      decs: L.filter(x => !note(x)),
+      happened: L.filter(x => note(x) && !x.asked),
     };
   };
   const otherCount = () => {
     const o = otherToday();
-    return o.asks.length + o.decs.filter(x => !x.undone).length;
+    return o.asks.length + o.decs.filter(x => !x.undone).length + o.happened.length;
   };
   // council r85: say what the number counts ("3: 1 request, 1 question, 1 decision")
   const savedLabel = () => {
@@ -1008,9 +1013,20 @@
       r = mineNow().length,
       q = o.asks.length,
       d = o.decs.filter(x => !x.undone).length,
+      t = o.happened.length,
       pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's'),
-      parts = [r ? pl(r, 'request') : '', q ? pl(q, 'question') : '', d ? pl(d, 'decision') : ''].filter(Boolean);
-    return '📝 Saved by you today (' + (r + q + d) + (parts.length > 1 || q || d ? ': ' + parts.join(', ') : '') + ')';
+      parts = [
+        r ? pl(r, 'request') : '',
+        q ? pl(q, 'question') : '',
+        d ? pl(d, 'decision') : '',
+        t ? (t === 1 ? '1 thing that happened' : t + ' things that happened') : '',
+      ].filter(Boolean);
+    return (
+      '📝 Saved by you today (' +
+      (r + q + d + t) +
+      (parts.length > 1 || q || d || t ? ': ' + parts.join(', ') : '') +
+      ')'
+    );
   };
   A.quickJot = () => {
     if (!A.viewOn('jot')) return null;
@@ -1800,12 +1816,12 @@
           h(
             'p',
             { class: 'card soft mysaved' },
-            o.asks.length || o.decs.length
+            o.asks.length || o.decs.length || o.happened.length
               ? 'No customer requests saved by you today.'
               : 'Nothing saved by you today yet.',
           ),
         );
-      if (o.asks.length || o.decs.length)
+      if (o.asks.length || o.decs.length || o.happened.length)
         v.append(
           h(
             'div',
@@ -1864,10 +1880,31 @@
                           { class: 'small muted' },
                           ' · ' + A.fmtTime(x.at) + '' + (x.undone ? ' · taken back' : ''),
                         ),
+                        // anchor 10 (a08): a decision sent as needed today says so
+                        x.sent && !x.undone ? h('span', { class: 'chip calm decsent' }, ' Sent to the owner ✓') : '',
                       ),
                     ),
                   ),
                   h('p', { class: 'small' }, h('a', { href: '#/away' }, 'See them under Need a decision? ›')),
+                ]
+              : '',
+            o.happened.length
+              ? [
+                  h('h2', null, 'Things that happened (' + o.happened.length + ')'),
+                  h(
+                    'ul',
+                    { class: 'list happened' },
+                    o.happened.map(x =>
+                      h(
+                        'li',
+                        null,
+                        ((A.situationInfo && (A.situationInfo(x.sit) || {}).t) || x.sit) +
+                          (x.note ? ' · ' + x.note : ''),
+                        h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at)),
+                      ),
+                    ),
+                  ),
+                  h('p', { class: 'small muted' }, 'The owner sees these too.'),
                 ]
               : '',
           ),

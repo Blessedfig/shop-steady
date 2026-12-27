@@ -53,6 +53,7 @@
   }
   A.learnThis = (view, id) => {
     const ids = (B.learnAt || {})[id]; if (!ids) return;
+    if (id === 'away' && A.param && A.param()) return; // anchor 10 (a11): a refund opened with the day-off lesson; one topic shows none
     const ls = ids.map(k => B.lessons[k]).filter(l => l && forMe(l)); if (!ls.length) return;
     const l = ls[0], expert = A.helpLevel && A.helpLevel() === 'expert', faded = !expert && A.helpFaded && A.helpFaded();
     // anchor 3: one line after the screen's first visit (A.whyFirst, fillin.js)

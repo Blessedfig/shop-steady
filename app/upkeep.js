@@ -76,7 +76,7 @@
   const who = n => String(n || '').replace(/ \(sample\)$/, '');
   const leftText = (x, t) => { const l = ((x || {}).left || {})[t.id];
     return l && l.d === today() ? 'left for the owner by ' + who(l.by) + ' at ' + A.fmtTime(l.at) : ''; };
-  function markLeft(t){ X().left[t.id] = {d:today(), by:A.me(), at:new Date().toISOString()}; A.save(true); toast('Left for the owner: ' + t.t); }
+  function markLeft(t){ X().left[t.id] = {d:today(), by:A.me(), at:new Date().toISOString()}; A.save(true); toast('↷ Left for the owner: ' + t.t); } // anchor 10 (a12): the same kind of word as Done's ✓
 
   // ---------- the screen ----------
   function taskRow(t, x, redraw, pre){

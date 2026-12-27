@@ -1801,6 +1801,38 @@
           [sales, refunds, outNote],
         ),
       );
+      // Dec 27 anchor 10 (a10): over or short showed only after Finish. A live line under the total, once cash sales are typed.
+      {
+        const fo = [...outCard.querySelectorAll('form')].find(f =>
+            /Finish my drawer/.test((f.querySelector('button[type=submit]') || {}).textContent || ''),
+          ),
+          big = fo && fo.querySelector('p.big'),
+          live = h('p', { class: 'small outlive', 'aria-live': 'polite' });
+        const draw = () => {
+          let t = 0,
+            any = false;
+          DENOMS.forEach(([k, v]) => {
+            const el = fo.elements[k],
+              n = +((el || {}).value || 0) || 0;
+            if (el && String(el.value).trim() !== '') any = true;
+            if (k === 'roll' || Number.isInteger(n)) t += n * v;
+          });
+          const sv = amt(sales);
+          if (!any || sales.value.trim() === '' || isNaN(sv)) return (live.textContent = '');
+          const want = expected(Object.assign({}, o, { sales: sv, refunds: amt(refunds) || 0 })),
+            d = r2(r2(t) - want);
+          live.textContent =
+            'Expected ' +
+            money(want) +
+            ' · ' +
+            (Math.abs(d) < 0.005 ? 'it matches' : "you're " + money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
+        };
+        if (big) {
+          big.after(live);
+          [fo, sales, refunds].forEach(x => x.addEventListener('input', draw));
+          setTimeout(draw, 0); // after the cash refunds box fills itself (below)
+        }
+      }
       // Wave 5 (zv289): a cash refund logged on Need a decision? had to be remembered at count-out. Cash refunds
       // logged since this drawer was counted in fill the box (still editable). Not with the app's own register (it
       // fills both boxes). Wave 6 (zv300): a Shopify reading no longer puts it back to 0 (see till_cash above).
