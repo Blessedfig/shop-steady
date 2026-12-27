@@ -220,14 +220,21 @@
     const opened = A.books && A.books.openedFor ? A.books.openedFor(+t.slice(0, 4)) : (S().tax || {}).opened,
       day1 = opened || Object.keys(Object.assign({}, rungOf(site), daysOf(site))).sort()[0] || t,
       start = day1 > from ? day1 : from,
-      of = start > end ? 0 : Math.round((new Date(end + 'T12:00:00') - new Date(start + 'T12:00:00')) / 864e5) + 1,
-      have = new Set(ty.filter(x => x.d >= start).map(x => x.d)).size + [...sh.days].filter(x => x >= start).length,
-      of2 = back || ty.some(x => x.d === t) ? of : of - 1,
+      // Dec 27 (a04): days marked "Closed that day" (or closed in the store's hours) are not missing
+      gone = d => isShut(d) || !hoursOpen(d),
+      dset = new Set(ty.map(x => x.d).concat([...sh.days])),
+      open = [];
+    for (let d = start; d <= end; d = addDays(d, 1)) if (dset.has(d) || !gone(d)) open.push(d);
+    const of = open.length,
+      have = open.filter(d => dset.has(d)).length,
+      of2 = back || dset.has(t) || !open.includes(t) ? of : of - 1,
       gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     // Dec 27 (a05, a06): no stock bought this month: item costs are an estimate, the Weekly summary's rule (weekly.js)
     const cogsEst = sales > 0 && !(stockExp + grid > 0) && A.cogsGuess ? A.cogsGuess(sales) : null;
     return {
       from,
+      end,
+      back,
       sales,
       src,
       gap,
@@ -321,10 +328,10 @@
         names(m.estWho) +
         ': no clock-ins yet, hourly pay only, no commission). '
       : '') +
-    (m.noPay && m.noPay.length
-      ? names(m.noPay) +
-        (m.noPay.length > 1 ? ' have' : ' has') +
-        ' hourly pay but no clock-ins or shifts, so that pay is not in yet.'
+    (m.noPay && m.noPay.length && A.noPaySay
+      ? [A.noPaySay(m.noPay, m.end, m.back ? 'that month' : 'this month')]
+          .map(x => [x.later, x.none].filter(Boolean).join(' '))
+          .join('')
       : '') +
     // Dec 27 (a05, a06): an open clock-in from an earlier day counts 0 h until it is fixed
     (m.missed ? ' ' + m.missed + ' Fix it on Timesheets.' : '');
@@ -1731,6 +1738,21 @@
       '. Check?'
     );
   }
+  // Dec 27 (a04): "Closed that day" on Today's sales, kept with the Close card's closed days (shut())
+  function markShut(d, on) {
+    const set = v => {
+      if (v) shut()[d] = true;
+      else {
+        delete shut()[d];
+        const o = ((S().duties || {})[S().site] || {}).shut;
+        if (o) delete o[d];
+      }
+      A.save();
+      A.route();
+    };
+    set(on);
+    A.undoToast(A.fmtDate(d) + (on ? ' is marked closed.' : ' is marked open.'), () => set(!on));
+  }
   function form(d) {
     const e = daysOf(S().site)[d],
       rung = rungOf(S().site)[d],
@@ -1914,6 +1936,15 @@
         }),
       ),
       A.closedWarn(d) ? h('p', { class: 'small warnc closedwarn' }, A.closedWarn(d)) : null,
+      // Dec 27 (a04): a day marked closed (the Close card's list, the Schedule's closed days) says so here
+      !e && !rung && isShut(d)
+        ? h(
+            'p',
+            { class: 'msg dayshut' },
+            '✓ Marked closed on ' + A.fmtDate(d) + '. Money does not count it as missing. ',
+            h('button', { class: 'btn sm ghost', type: 'button', onclick: () => markShut(d, false) }, 'It was open'),
+          )
+        : null,
       dr
         ? h(
             'p',
@@ -1956,6 +1987,13 @@
         'div',
         { class: 'row' },
         h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
+        !e && !rung && !isShut(d) && d <= today()
+          ? h(
+              'button',
+              { class: 'btn ghost shutday', type: 'button', onclick: () => markShut(d, true) },
+              'Closed that day',
+            )
+          : null,
         e
           ? h(
               'button',

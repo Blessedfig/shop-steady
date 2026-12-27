@@ -196,7 +196,9 @@
     const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
     if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about 11% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
     if (a.l.exp) out.push('Pay logged in Expenses (Payroll) this week: '+money(a.l.exp.amt)+'. It counts as labor'+(a.l.exp.skip === 'all' ? ', in place of the time clock and schedule this week.' : ' for '+names([...new Set(a.l.exp.names)])+', in place of their clock-ins.'));
-    if (a.l.noPay.length) out.push([names(a.l.noPay)+(a.l.noPay.length > 1 ? ' have' : ' has')+' hourly pay but no clock-ins or shifts this week, so that pay is not in Left over. ', h('a',{href:'#/schedule'},'Add shifts'), ' or ', h('a',{href:'#/timesheets'},'fix hours'), '.', hoursBox(a)]);
+    const np = A.noPaySay(a.l.noPay, addDays(a.wk, 6), 'this week');
+    if (np.later) out.push(np.later);
+    if (np.none) out.push([np.none+' ', h('a',{href:'#/schedule'},'Add shifts'), ' or ', h('a',{href:'#/timesheets'},'fix hours'), '.', hoursBox(a)]);
     const miss = A.missedNote && A.missedNote(a.wk, addDays(a.wk, 6)); if (miss) out.push([...miss.childNodes]); // Dec 27 (a05): an open clock-in counts 0 h until fixed
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
     if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. '+(A.words().isBook ? 'In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.' : 'Check it next to your own weeks before (the app has no checked payroll figure for your kind of store yet).'));
@@ -281,6 +283,17 @@
       lab += l.clock * (days(from, to) + 1)/7 + l.est; est += l.est;
       l.estWho.forEach(n => estWho.add(n)); l.clockWho.forEach(n => paid.add(n)); l.noPay.forEach(n => noPay.add(n)); }
     return {cost:lab, est, estWho:[...estWho], noPay:[...noPay].filter(n => !paid.has(n) && !estWho.has(n))};
+  };
+  // Dec 27 (a04): hourly people with no clock-ins or shifts yet. Shifts scheduled after `after` are said as such (pay
+  // comes once they clock in), not as missing. Money and the weekly summary both use these words.
+  A.noPaySay = (noPay, after, when) => {
+    const P = window.SSShifts && window.SSShifts.plan, later = [], none = [], names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    let first = '';
+    (noPay || []).forEach(n => { const d = P ? P.sched().filter(s => s.who === n && s.date > after).map(s => s.date).sort()[0] : '';
+      if (d){ later.push(n); if (!first || d < first) first = d; } else none.push(n); });
+    const day = first && new Date(first+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'});
+    return {later: later.length ? names(later)+': shifts are scheduled from '+day+'; their pay counts once they clock in.' : '',
+      none: none.length ? names(none)+(none.length > 1 ? ' have' : ' has')+' hourly pay but no clock-ins or shifts '+when+', so that pay is not in Left over.' : ''};
   };
   A.laborBetween = (start, end) => A.laborDetail(start, end).cost;
   // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).

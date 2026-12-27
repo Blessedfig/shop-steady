@@ -303,10 +303,15 @@
 
   // Every purchase by ISBN, from orders made here and shipments checked in from any site.
   async function historyView(v){
-    v.append(head('Buying · ' + A.site().name, 'Purchase history', 'Every title you bought: vendor, date, quantity, cost, list and shelf price, and margin. Orders from Faire, Amazon or the PRH portal are added when the shipment is checked in under Receiving.'));
+    // Dec 27 (a03): other kinds of store get plain shop words, and a way to log stock bought (Expenses, Inventory purchases)
+    const book = A.words().isBook;
+    v.append(head('Buying · ' + A.site().name, 'Purchase history', book ? 'Every title you bought: vendor, date, quantity, cost, list and shelf price, and margin. Orders from Faire, Amazon or the PRH portal are added when the shipment is checked in under Receiving.'
+      : 'Everything you bought for resale: supplier, date, quantity, cost, price and margin. Stock bought outside the app is added when the shipment is checked in under Receiving.'));
+    if (isMgr() && A.VIEWS.expenses && A.viewOn('expenses')) v.append(h('div',{class:'row'}, h('a',{class:'btn ghost sm buystock', href:'#/expenses', onclick:() => {
+      try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({date:isoDay(new Date()), cat:'Inventory purchases', from:'stock'})); } catch(e){} }}, 'I bought stock ›')));
     if (!live()) return v.append(h('div',{class:'card'}, h('p',null,'Purchase history uses the shared database.')));
     if (!isMgr()) return v.append(A.needLevel('manager','Purchase history'));
-    const inp = h('input',{type:'search', placeholder:'ISBN, title or vendor', 'aria-label':'Search purchase history'}), days = h('select',{'aria-label':'Period'}, [[90,'Last 90 days'],[365,'Last year'],[1095,'Last 3 years']].map(([d,t]) => h('option',{value:String(d), selected:d === 365}, t)));
+    const inp = h('input',{type:'search', placeholder:book ? 'ISBN, title or vendor' : 'Item, SKU or supplier', 'aria-label':'Search purchase history'}), days = h('select',{'aria-label':'Period'}, [[90,'Last 90 days'],[365,'Last year'],[1095,'Last 3 years']].map(([d,t]) => h('option',{value:String(d), selected:d === 365}, t)));
     const out = h('div',{class:'grid'}), f = h('form',{class:'card row', role:'search'}, inp, days, h('button',{class:'btn', type:'submit'}, 'Show'));
     v.append(f, out);
     async function run(){
@@ -314,7 +319,7 @@
       let rows; try { rows = await rpc('purchase_history', {p_q:inp.value || null, p_days:+days.value}); } catch(e){ out.replaceChildren(h('p',{class:'msg err'}, e.message)); return; }
       const spent = rows.reduce((a,r) => a + (r.line_cost || 0), 0), units = rows.reduce((a,r) => a + r.qty, 0);
       const withM = rows.filter(r => r.margin != null), avgM = withM.length ? withM.reduce((a,r) => a + r.margin * r.qty, 0) / withM.reduce((a,r) => a + r.qty, 0) : null;
-      out.replaceChildren(h('div',{class:'card'}, h('p',null, rows.length + ' lines · ' + units + ' copies · ' + fmt(spent) + (avgM != null ? ' · average margin ' + Math.round(avgM*100) + '%' : '')),
+      out.replaceChildren(h('div',{class:'card'}, h('p',null, rows.length + ' lines · ' + units + (book ? ' copies · ' : ' units · ') + fmt(spent) + (avgM != null ? ' · average margin ' + Math.round(avgM*100) + '%' : '')),
         h('button',{class:'btn quiet sm', type:'button', onclick:() => download('purchase-history-' + isoDay(new Date()) + '.csv', 'text/csv', toCsv([['Date','ISBN/SKU','Title','Author','Publisher','Vendor','Our PO','Their #','Qty','Cost each','List price','Shelf price','Margin','Line cost','Note'],
           ...rows.map(r => [String(r.at).slice(0,10), r.item_key.replace(/^sku:/,''), r.title, r.contributors||'', r.publisher||'', r.vendor, r.po_number, r.vendor_ref||'', r.qty, r.unit_cost ?? '', r.list_price ?? '', r.store_price ?? '', r.margin == null ? '' : Math.round(r.margin*1000)/10 + '%', r.line_cost ?? '', r.note||''])]))}, 'Download (.csv)')));
       rows.slice(0, 300).forEach(r => out.append(h('div',{class:'item'}, h('b',null, r.title), h('span',{class:'small muted'}, [String(r.at).slice(0,10), r.vendor, r.item_key.replace(/^sku:/,'SKU '), r.qty + ' × ' + (r.unit_cost != null ? fmt(+r.unit_cost) : 'cost unknown'),

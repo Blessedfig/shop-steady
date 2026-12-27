@@ -348,7 +348,7 @@
     tip:'Every receipt you snap today is the proof an auditor asks for in three years.',
     short:['The IRS can generally look back three years after you file, longer in some cases. States can go back further: Wisconsin usually has four years. Keep proof of every sale, expense, asset and payroll, and keep it somewhere safe and searchable.',
       'If an expense has no proof, an auditor can take it away: you pay the tax, a 20% accuracy penalty and interest.'],
-    steps:[{t:'Snap every receipt into Expenses the day you pay. Take the photo first: the app reads it and fills in the form; check the yellow fields, then save.', href:'#/expenses'},
+    steps:[{t:'Snap every receipt into Expenses the day you pay. Take the photo first. Where reading receipts is on, the app fills in the form; check it, then save.', href:'#/expenses'},
       {t:'Bring old papers into Business records once.', href:'#/records'},
       'Keep business and personal money in separate accounts.',
       'Keep tax returns forever; most records at least 4 years after filing (the IRS usually has 3 years, Wisconsin usually has 4, and other states set their own); payroll at least 4 years; equipment and building records until 4 years after you file the return for the year you sell them.'],

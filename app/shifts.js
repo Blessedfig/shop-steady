@@ -866,6 +866,31 @@
   const offLine = (d, list) => { const shown = n => list.some(s => (s.out && s.out.who === n) || s.coverFor === n);
     const recs = isMgr() ? away().filter(r => r.date === d && !shown(r.who)) : [];
     return recs.length ? h('p',{class:'small offday'}, recs.map(r => awayName(r)+': '+(OFFWORD[r.why] || 'out')).join(' · ')) : null; };
+  // Dec 27 (a04, a06, a08): people clock in but nobody made the schedule. Make this week's shifts from last week's
+  // clock-ins: same person and weekday, times to the nearest 15 minutes, each through the Add a shift checks; Undo.
+  const q15 = d => { const m = Math.round((d.getHours()*60 + d.getMinutes())/15)*15; return m >= 1440 ? null : String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+  function clockShifts(wk){
+    const out = [], skip = [], list = sched().slice();
+    punches().filter(p => p.in && p.out && !staleOpen(p)).forEach(p => {
+      const a = new Date(p.in), b = new Date(p.out), d0 = isoDay(a);
+      if (d0 < addDays(wk, -7) || d0 >= wk) return;
+      const per = (p.pid && team().find(x => x.id === p.pid)) || person(p.who);
+      if (!per || per.tier === 'owner') return;
+      const sh = {id:uid(), date:addDays(d0, 7), start:q15(a), end:isoDay(b) === d0 ? q15(b) : null, who:per.n};
+      const why = !sh.start || !sh.end || sh.end <= sh.start ? 'past midnight' : over(per) || pastLast(per, sh.date) ? 'last day passed' : minorProblem(per, sh, list) || (offOn(sh.who, sh.date) ? 'day off' : '') || (overlapOf(sh, list) ? 'already on' : '');
+      if (why){ skip.push(per.n.replace(' (sample)','')+' '+fmtDay(sh.date)+' ('+why+')'); return; }
+      list.push(sh); out.push(sh); });
+    return {out, skip};
+  }
+  function fromClock(wk){
+    if (!isMgr() || wk < weekStart(today()) || sched().some(s => s.date >= wk && s.date < addDays(wk, 7))) return null;
+    const n = clockShifts(wk).out.length; if (!n) return null;
+    return h('div',{class:'fromclock'}, h('p',{class:'small'},'People clocked in last week. Make this week\'s shifts from those times (same days, to the nearest 15 minutes)? You can change any of them after.'),
+      h('button',{class:'btn sm',type:'button',onclick:() => { const r = clockShifts(wk), ids = new Set(r.out.map(s => s.id));
+        r.out.forEach(s => sched().push(s)); schedLog('Made '+r.out.length+' shifts from last week\'s clock-ins for the week of '+fmtDay(wk)); A.save(); A.route();
+        A.undoToast('Added '+r.out.length+(r.out.length === 1 ? ' shift' : ' shifts')+' from last week\'s clock-ins.'+(r.skip.length ? ' Skipped '+r.skip.length+': '+r.skip.slice(0, 3).join(', ')+'.' : ''), () => {
+          X().sched[S().site] = sched().filter(s => !ids.has(s.id)); schedLog('Took back the shifts made from clock-ins'); A.save(); A.route(); }); }}, 'Start this week from last week\'s clock-ins'));
+  }
   function schedule(v){
     v.append(head('Shifts · '+A.site().name, 'Schedule', isMgr() ? 'Plan the week. Staff see their own shifts on their phones.' : 'Your upcoming shifts.'));
     const gate = A.pinGate('Your schedule and pay'); if (gate){ v.append(gate); return; }
@@ -979,7 +1004,7 @@
       const short = addDays(isoDay(new Date()), NOTICE_DAYS) > wk && wk >= weekStart(isoDay(new Date())) && Object.keys(planned).length;
       v.append(h('div',{class:'card'}, h('h2',null,'Planned hours this week'),
         Object.keys(planned).length || openMin ? h('ul',null, Object.entries(planned).map(([n,m]) => h('li',null, n+': '+hrs(m)+' h'+(isOwn(n) ? ownTag(n) : ''), m > OT_WEEK*60 && !isOwn(n) ? h('span',{class:'chip amber'},'over 40 h: overtime') : null)),
-          openMin ? h('li',{class:'openhrs'}, 'Unassigned (open shifts): '+hrs(openMin)+' h') : null) : h('p',{class:'muted'},'Nothing planned yet.'),
+          openMin ? h('li',{class:'openhrs'}, 'Unassigned (open shifts): '+hrs(openMin)+' h') : null) : [h('p',{class:'muted'},'Nothing planned yet.'), fromClock(wk)],
         gaps.length ? h('div',{class:'msg err'}, h('b',null,'Short rest between shifts. '), gaps.join(' ')) : null,
         short ? h('p',{class:'small muted'},'Good practice is to post the schedule two weeks ahead, so people can plan their lives. ' + (A.taxState().wi ? 'Wisconsin doesn\'t require it' : 'Federal law doesn\'t require it (check your state\'s rule)') + ', but it keeps people around.') : null,
         h('div',{class:'row'},

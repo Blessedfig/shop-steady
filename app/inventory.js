@@ -105,8 +105,12 @@
     async get(x){ if (A.demo || !A.sb) return (S().receiptsLocal || {})[x.id] || null;
       const r = await A.sb.from('receipts').select('image').eq('exp_id', x.id).maybeSingle(); if (r.error) throw r.error; return r.data && r.data.image; }};
   // A receipt is proof for the IRS, so it's kept big enough to read (about 1500 px, well under the table's limit).
-  async function addReceipt(x, file){ const data = typeof file === 'string' ? file : await shrink(file, 1500); if (!data) return toast('That photo could not be opened.');
-    try { await R.save(x, data); x.receipt = true; A.save(); toast('Receipt saved'); } catch(e){ toast(e.message || String(e)); } }
+  // Returns '' when saved, else what went wrong (quiet: the caller says it).
+  async function addReceipt(x, file, quiet){ const data = typeof file === 'string' ? file : await shrink(file, 1500); if (!data){ if (!quiet) toast('That photo could not be opened.'); return 'That photo could not be opened.'; }
+    try { await R.save(x, data); x.receipt = true; A.save(); if (!quiet) toast('Receipt saved'); return ''; } catch(e){ if (!quiet) toast(e.message || String(e)); return e.message || String(e); } }
+  // Dec 27 (a03): the photo picked on the form, kept across a redraw (a sync redraws the screen; the file box comes back
+  // empty, and the photo was dropped while the typed numbers came back). Per store, until the expense is saved.
+  let held = null;
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
@@ -125,6 +129,10 @@
       h('label',{class:'f'},'Who was there', h('input',{type:'text',name:'who',maxlength:'160',placeholder:'Names, or "all 6 staff"'})),
       h('label',{class:'f'},'Business reason', h('input',{type:'text',name:'why',maxlength:'160',placeholder:'e.g. planning the holiday window with the author'})));
     const photo = h('input',{type:'file',name:'photo',accept:'image/*',capture:'environment','aria-label':'Receipt photo'});
+    let shot = held && held.site === S().site ? held.data : null;
+    const thumb = h('div',{class:'row rcptthumb'});
+    const drawThumb = () => { thumb.hidden = !shot; thumb.replaceChildren(...(shot ? [h('img',{src:shot,alt:'Receipt photo',style:'max-height:64px;max-width:64px;border-radius:6px'}),
+      h('span',{class:'small'},'✓ Photo attached'), h('button',{class:'linkbtn small',type:'button',onclick:() => { shot = null; held = null; photo.value = ''; drawThumb(); if (rr) rr.read(null); }},'Remove photo')] : [])); };
     // A location with rental units (staymoney.js): which unit this was for, so Rental money shows profit per unit.
     const units = A.stayUnits ? A.stayUnits() : [];
     const unitBox = units.length ? h('label',{class:'f'},'Which unit', h('select',{name:'unit'}, h('option',{value:''},'Shared by all units'), units.map(u => h('option',null,u)))) : null;
@@ -143,10 +151,9 @@
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
       unitBox,
-      h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo),
+      h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo), thumb,
       h('button',{class:'btn',type:'submit'},'Add expense'));
     // Take the photo first and the app fills the form from it (receiptread.js); you check and press Add expense.
-    let shot = null;
     let pre = A.expPrefill ? A.expPrefill(form, cat) : null; // turnover supplies being bought (turnover.js)
     // A bill marked paid (bills.js, "Log it as an expense"): fill the form from it; you check and press Add expense.
     let fromBill = null; try { fromBill = JSON.parse(sessionStorage.getItem('ss-exp-prefill') || 'null'); sessionStorage.removeItem('ss-exp-prefill'); } catch(e){}
@@ -160,8 +167,11 @@
     const reads = A.demo || !A.ai || A.ai.ready();
     if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = reads ? '📷 Receipt photo (the app reads it and fills in the rest)' : '📷 Receipt photo (keep it for the IRS)';
       if (reads) form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
-      form.insertBefore(rr.box, form.lastChild); }
-    photo.addEventListener('change', async () => { shot = photo.files[0] ? await shrink(photo.files[0], 1500) : null; if (!shot && photo.files[0]) return toast('That photo could not be opened.'); if (rr) rr.read(shot); });
+      // Dec 27 (a04): the explainers go under Add expense, so the button stays under the fields on a phone
+      form.append(rr.box); }
+    photo.parentNode.after(thumb); drawThumb();
+    photo.addEventListener('change', async () => { const fl = photo.files[0]; if (!fl) return; const d = await shrink(fl, 1500); if (!d) return toast('That photo could not be opened.');
+      shot = d; held = {site:S().site, data:d}; drawThumb(); if (rr) rr.read(shot); });
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
     form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
@@ -179,8 +189,10 @@
       if (A.expSaved) A.expSaved(x);
       if (fromBill && fromBill.bill && A.billExpSaved) A.billExpSaved(fromBill, x);
       ex.push(x); A.timing && A.timing.unit(1); A.save();
-      if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
-      const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
+      const bad = shot || photo.files[0] ? await addReceipt(x, shot || photo.files[0], true) : '';
+      held = null;
+      const need = missing(x); toast(bad ? 'Saved, but the receipt photo was not kept: ' + bad + ' Tap Add receipt photo on the line to try again.'
+        : need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });
     upd(); cwUpd(form.date); if (pre) v.append(pre); v.append(form);
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
