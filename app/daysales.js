@@ -487,6 +487,23 @@
             ),
             h('a', { class: 'btn sm ghost', href: '#/sales/import' }, 'Bring in from another register'),
           ),
+          // Dec 27 (a07): a finished month in one file for the accountant (the Tax year figures, books.js)
+          back && isOwner() && A.books && A.books.monthCsv
+            ? h(
+                'p',
+                { class: 'small' },
+                h(
+                  'button',
+                  {
+                    class: 'btn sm ghost monthcsv',
+                    type: 'button',
+                    onclick: () => A.books.monthCsv(addDays(today().slice(0, 8) + '01', -1).slice(0, 7)),
+                  },
+                  'Download ' + name + ' (.csv)',
+                ),
+                ' Sales, sales tax, spending by kind and pay, for your accountant.',
+              )
+            : '',
         );
       })
       .catch(e => {

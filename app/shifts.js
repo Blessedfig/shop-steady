@@ -761,7 +761,9 @@
           isClosed(d) ? h('p',null, h('span',{class:'chip grey'},'Closed'), list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
             h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
-            isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button',onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); schedLog('Removed the shift '+(s.who ? 'for '+s.who.replace(' (sample)','')+' ' : '')+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date)); A.save(); A.route(); }},'Remove'),
+            isMgr() ? h('div',{class:'row'}, h('button',{class:'linkbtn',type:'button',onclick:()=>{ X().sched[S().site] = sched().filter(x => x.id !== s.id); const what = 'shift '+(s.who ? 'for '+s.who.replace(' (sample)','')+' ' : '')+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date); schedLog('Removed the '+what); A.save(); A.route();
+              // Dec 27 (a09): removing was silent. Say so, with Undo, like other saves.
+              A.undoToast('Removed the '+what+'.', () => { if (!sched().some(x => x.id === s.id)) sched().push(s); schedLog('Put back the '+what); A.save(); A.route(); toast('Put back.'); }); }},'Remove'),
               s.who && s.date >= today() ? h('button',{class:'linkbtn outsick',type:'button',onclick:() => markOut(s, 'sick')},'Mark out sick') : null,
               s.who && s.date >= today() ? h('button',{class:'linkbtn outoff',type:'button',onclick:() => markOut(s, 'off')},'Time off') : null) : null)))
             : isClosed(d) ? null : h('p',{class:'small muted'}, mine ? 'Not scheduled' : 'No shifts'),
@@ -863,7 +865,8 @@
   const usedLogin = em => { em = String(em).toLowerCase(); if (String(A.myEmail || '').toLowerCase() === em) return true;
     return Object.values(X().punches || {}).some(L => (L || []).some(q => String(q.by || '').toLowerCase() === em || String(q.outBy || '').toLowerCase() === em)); };
   function inviteAgain(p, em){
-    if (p.left || usedLogin(em)) return null;
+    // Dec 27 (a09): Timesheets marks a clock-in "📱 own phone" from via, so a phone clock-in of theirs counts here too
+    if (p.left || usedLogin(em) || punches().some(q => mine(q, p) && (q.via === 'phone' || q.outVia === 'phone'))) return null;
     const nm = p.n.replace(' (sample)',''), send = onServer() && A.myRole === 'owner' && A.sendInvite;
     return h('div',{class:'inviteagain'},
       h('p',{class:'small muted'},'No clock-in from their phone yet, so they may not have signed in. Stuck? '+(send ? 'Send the invite again, or copy' : 'Copy')+' a message to text them.'),
@@ -1826,13 +1829,36 @@
       h('p',{class:'small muted'}, wkShifts.length ? 'Did not work after all? Nothing to do.' : 'No shifts on the schedule '+(wk === weekStart(today()) ? 'this week' : 'that week')+', so this lists the '+(none.length === 1 ? 'person' : 'people')+' with 0 h. Not working? Nothing to do.'));
   }
 
+  // Dec 27 (a07, a09): a missed clock-out from last week was never flagged. Clock-ins of the last 3 weeks still open from
+  // an earlier day, longer than 12 h, or ending an hour or more after closing (store hours, when known), not fixed yet.
+  let tsOpen = false;
+  const closeMin = d => { let w = null; try { w = (A.facts && A.facts.get('hours.week')) || (((S().handbook || {})[S().site] || {}).hours); } catch(e){}
+    const x = w && w[DKEY[new Date(d+'T12:00:00').getDay()]]; return Array.isArray(x) && x[1] ? tmin(x[1]) : null; };
+  function clockChecks(){
+    const from = addDays(today(), -21);
+    return punches().filter(p => p.in && dayOf(p.in) >= from).map(p => {
+      if (!p.out) return dayOf(p.in) < today() || Date.now() - new Date(p.in) > 14*36e5 ? {p, f:'No clock-out'} : null;
+      if ((p.edits || []).length || okFor(p)) return null; // already fixed, or a fix is waiting
+      const m = minutesOf(p), c = closeMin(dayOf(p.in)), o = new Date(p.out), om = (dayOf(p.out) > dayOf(p.in) ? 1440 : 0) + o.getHours()*60 + o.getMinutes();
+      if (m > 12*60) return {p, f:'Long: '+hrs(m)+' h'};
+      if (c != null && om - c >= 60) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
+      return null; }).filter(Boolean).sort((a, b) => b.p.in.localeCompare(a.p.in));
+  }
+  A.clockChecks = () => S().shifts && S().shifts.v === 1 ? clockChecks() : [];
+  const checkTop = L => L.length ? h('div',{class:'msg warn clockcheck',role:'status'}, h('b',null,'Check these: '),
+    h('ul',null, L.map(x => h('li',null, whoOf(S().site, x.p).replace(' (sample)','')+': '+x.f+' ('+A.fmtTime(x.p.in)+'). ',
+      h('button',{class:'linkbtn',type:'button',onclick:() => { tsWk = weekStart(dayOf(x.p.in)); tsFocus = '[data-pu="'+x.p.id+'"]'; tsOpen = true; A.route(); }},'Fix times'))))) : null;
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const L = A.clockChecks(); if (!L.length) return [];
+    const x = L[0], nm = whoOf(S().site, x.p).replace(' (sample)','');
+    return [{t:L.length === 1 ? nm+': '+(x.f === 'No clock-out' ? 'no clock-out on '+dayName(dayOf(x.p.in)) : x.f.toLowerCase()+' on '+dayName(dayOf(x.p.in)))+'. Fix the time' : L.length+' clock times to check: missed clock-outs or long shifts', href:'#/timesheets', area:'people'}]; });
+
   // ---------- timesheets (managers): hours, overtime, pay estimate, payroll CSV ----------
   function timesheets(v){
     v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week (some states, like California, also owe overtime after 8 hours in a day: check yours before you pay), and a pay estimate before taxes.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Timesheets')); return; }
     if (A.backupNote) A.backupNote(v, 'the hours (download the timesheet each pay period)');
     ensure().then(() => {
-      const wk = tsWk || weekStart(today()), byWho = weekHours(S().site, wk), thisWk = wk === weekStart(today());
+      const wk = tsWk || weekStart(today()), byWho = weekHours(S().site, wk), thisWk = wk === weekStart(today()), checks = clockChecks();
       // Round 56 (zv259): the hours come first, right under the title; the how-and-why sits below them.
       const top = h('div',{class:'ts-top'}), hd = v.querySelector('.head'); hd ? hd.after(top) : v.append(top);
       A.add(top, A.sameNameCard && A.sameNameCard(A.route));
@@ -1840,7 +1866,7 @@
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,-7); A.route(); }},'‹ Last week'),
         h('b',null,(thisWk ? 'This week, ' : 'Week of ')+A.fmtDate(wk)),
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,7); A.route(); }},'Next week ›'),
-        thisWk ? null : h('button',{class:'linkbtn',type:'button',onclick:()=>{ tsWk = null; A.route(); }},'Back to this week')), payPeriodLink() || '', noClockLine(wk, byWho) || '');
+        thisWk ? null : h('button',{class:'linkbtn',type:'button',onclick:()=>{ tsWk = null; A.route(); }},'Back to this week')), checkTop(checks) || '', payPeriodLink() || '', noClockLine(wk, byWho) || '');
       const rows = team().filter(p => p.tier !== 'owner').map(p => { const m = hoursOf(byWho, p), x = payFor(rateOf(p), m), off = paidAway(wk, p);
         return {p, m, off, x:Object.assign({}, x, {pay:x.pay + Math.round(off*rateOf(p)*100)/100})}; });
       const outs = awayIn(wk);
@@ -1866,7 +1892,7 @@
         return ''; };
       const missed = sched().filter(s => s.who && s.date >= wk && s.date < addDays(wk,7) && (s.date < today() || (s.date === today() && tmin(s.end) < new Date().getHours()*60 + new Date().getMinutes()))
         && !punches().some(p => dayOf(p.in) === s.date && whoOf(S().site, p) === s.who)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
-      const flags = recent.map(p => ({p, f:flagOf(p)})).filter(x => x.f);
+      const flags = recent.filter(p => !checks.some(x => x.p === p)).map(p => ({p, f:flagOf(p)})).filter(x => x.f); // the rest are under Check these
       if (flags.length || missed.length) top.append(h('div',{class:'card tsflags'}, h('h2',null,'Check these before payroll'),
         h('ul',null, flags.map(x => h('li',null, h('b',null, whoOf(S().site, x.p)+': '), x.f+' ('+A.fmtTime(x.p.in)+'). '+(x.p.out ? (brkOdd(x.p) ? 'The break runs to the clock-out, so they may be short hours. ' : '') : 'Those hours keep counting until it\'s fixed. ')+'Fix it under Clock-ins below.')),
           missed.map(s => h('li',null, h('b',null, s.who+': '), 'Scheduled '+dayName(s.date)+' '+tShort(s.start)+' to '+tShort(s.end)+', never clocked in. If they did work, add it under Add a missed clock-in below. If not, nothing to do.')))));
@@ -1914,7 +1940,7 @@
         h('details',{class:'small'}, h('summary',null,'About these records'),
           h('p',{class:'small muted'},'Keep these for at least 3 years (' + (A.taxState().wi ? 'federal and Wisconsin rules' : 'the federal rule; check your state\'s rule') + '). Some states want longer: New York is 6 years. Fixes keep the original times and the reason. Each time shows how it was recorded: on the person\'s own phone (their login) or with their PIN on the store tablet.'))));
       // Wave 7 (zv311 #7): after adding or fixing a clock-in the page jumped to the bottom. It stays on that record.
-      if (tsFocus){ const sel = tsFocus; tsFocus = null; setTimeout(() => { const el = v.querySelector(sel); if (el && el.scrollIntoView) el.scrollIntoView({block:'center'}); }, 60); }
+      if (tsFocus){ const sel = tsFocus, op = tsOpen; tsFocus = null; tsOpen = false; setTimeout(() => { const el = v.querySelector(sel); if (op && el) el.querySelectorAll('details').forEach(d => { if (!d.closest('.brkfix')) d.open = true; }); if (el && el.scrollIntoView) el.scrollIntoView({block:'center'}); }, 60); }
     });
   }
 

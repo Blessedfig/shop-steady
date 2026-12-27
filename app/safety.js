@@ -318,9 +318,10 @@
   const MONEY = ['duties', 'payroll', 'pay', 'exp', 'tax', 'till', 'safe', 'handmoney', 'cashflow', 'household'];
   const near = (t, at) => !!t && Math.abs(new Date(t) - new Date(at)) < 3 * 60e3;
   const moneyName = r => { if (r.tbl !== 'app_docs') return ''; const s = A.state();
-    if (r.ref === 'duties' && Object.values(s.duties || {}).some(d => d && (d.stPaid || []).some(x => near(x.at, r.at)))) return 'Sales tax marked paid';
+    if (r.ref === 'duties' && Object.values(s.duties || {}).some(d => d && (d.stPaid || []).some(x => near(x.at, r.at)))) return 'Sales tax periods marked paid';
     const p = r.ref === 'payroll' ? s.payroll || {} : {};
-    if ((p.est || []).some(x => near(x.at, r.at))) return 'Estimated tax payment';
+    // Dec 27 (a05): named for what was done; the "I paid it" record on Money now has its time too (books.js)
+    if ((p.est || []).some(x => near(x.at, r.at))) return 'Estimated tax payment recorded';
     if ((p.runs || []).some(x => x.paid && near(x.paid.at, r.at))) return 'Pay run marked paid';
     return ''; };
   A.changeWords = Object.assign(A.changeWords || {}, {moneyName, MONEY});
