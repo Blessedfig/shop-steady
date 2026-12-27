@@ -2430,7 +2430,7 @@
         // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
         // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
         // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the tablet and did not know how it locks.
-        MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Lock / switch person, after '+(+opts().lockMin || 5)+' minutes with no tap, or when the app is closed.') : null,
+        MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Lock / switch person, after '+(+opts().lockMin || 2)+' minutes with no tap, or when the app is closed.') : null,
         open || !justTapped(tapped) ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); untap(); A.route(); }},'Enter my own PIN')),
         // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
         open && staleOpen(open) ? stopAsk(p, open, 'tablet') : null,
@@ -2456,7 +2456,7 @@
       const ql = A.quickLog && A.quickLog(); if (ql) v.append(ql);
       // Wave 6: the auto-lock time is the owner's (or a manager's) setting, here on the tablet.
       const lockSel = h('select',{'aria-label':'Lock after',onchange:e => { opts().lockMin = +e.target.value; A.save(); toast('Saved. It goes back to Who\'s working after '+e.target.value+' minutes without a tap.'); }},
-        [2, 5, 10, 15].map(m => h('option',{value:m,selected:(+opts().lockMin || 5) === m || null}, m+' minutes')));
+        [2, 5, 10, 15].map(m => h('option',{value:m,selected:(+opts().lockMin || 2) === m || null}, m+' minutes')));
       const lvl = A.levelOf(tapped), mgrHere = MGR.includes(lvl);
       if (lvl === 'owner' && !once && kioskOn()) { const r = ownLoginNote(tapped); if (r) v.append(r); }
       if (p && mgrHere && !once) v.append(h('div',{class:'card soft'}, h('b',null,'Manager options'),
@@ -2931,6 +2931,8 @@
   window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
+  // Dec 27 anchor 16 (a10): is this team member (by id) on the clock now (shell.js: leaving My hours and pay locks if not)
+  window.SSShifts.inNow = id => { const p = team().find(x => x.id === id), o = p && openPunch(p); return !!(o && !staleOpen(o)); };
   // Dec 27 anchor 8 (a12): when this person's last shift today ends ("16:00"), or '' (till.js folds the count-out until near it)
   // Dec 27 (a10): when `name` clocked out after `iso` and is not on the clock now (till.js recount, the no-PIN stop time)
   window.SSShifts.outSince = (name, iso) => { const L = punches().filter(p => A.samePerson(whoOf(S().site, p), name));

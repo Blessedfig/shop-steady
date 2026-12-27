@@ -73,7 +73,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(6000);
   ok(/#\/kiosk/.test(page.url()) && !(await page.evaluate(() => SSApp.state().kioskWho)), 'after 5 minutes with no tap, it locks by itself and goes back to Who\'s working');
   // taps keep it open
-  await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'manager'); S.kioskWho = { n: p.n, id: p.id, at: Date.now() - 290000 }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'manager'); S.kioskWho = { n: p.n, id: p.id, at: Date.now() - 100000 }; SSApp.save(true); });
   await page.mouse.click(200, 400); await page.waitForTimeout(200);
   ok(await page.evaluate(() => Date.now() - SSApp.state().kioskWho.at < 5000), 'a tap while unlocked counts as use and keeps it open');
   await page.evaluate(() => { SSApp.state().kioskWho = null; SSApp.save(true); });

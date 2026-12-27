@@ -662,9 +662,16 @@
 
   // draft: a localStorage key. What's typed survives a reload or a locked phone mid-count (round 3: a power blink
   // wiped a half-done count-out); extra inputs (cash sales, refunds) are kept with it.
+  // Dec 27 anchor 16 (a10): a draft belongs to the person who typed it (the store tablet locks mid-count; the next
+  // person tapped in starts empty, the same person picks up where they left off)
+  const draftWho = () => {
+    const kw = A.whoNow && A.whoNow();
+    return kw ? 'id:' + kw.id : A.me();
+  };
   const loadDraft = k => {
     try {
-      return JSON.parse(localStorage.getItem(k) || 'null');
+      const d = JSON.parse(localStorage.getItem(k) || 'null');
+      return d && d._by && d._by !== draftWho() ? null : d;
     } catch (e) {
       return null;
     }
@@ -683,7 +690,7 @@
       f.querySelectorAll('input[name]').forEach(i => i.value !== '' && (d[i.name] = i.value));
       (extra || []).forEach(i => i.value !== '' && (d['x:' + i.name] = i.value));
       try {
-        if (Object.keys(d).length) localStorage.setItem(draft, JSON.stringify(d));
+        if (Object.keys(d).length) localStorage.setItem(draft, JSON.stringify(Object.assign(d, { _by: draftWho() })));
         else localStorage.removeItem(draft); // council r91: an empty draft is nothing to pick up
       } catch (e) {}
     };
@@ -766,7 +773,7 @@
       );
     });
     const was = draft && loadDraft(draft);
-    if (was && Object.keys(was).length) {
+    if (was && Object.keys(was).some(k => k !== '_by')) {
       f.querySelectorAll('input[name]').forEach(i => was[i.name] != null && (i.value = was[i.name]));
       (extra || []).forEach(i => was['x:' + i.name] != null && (i.value = was['x:' + i.name]));
       calc();
