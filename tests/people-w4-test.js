@@ -238,8 +238,8 @@ const ok = (c, m) => {
   await go('#/schedule');
   await page.waitForSelector('main form input[name=rep]');
   ok(
-    (await page.locator('main form input[name=rep]:checked').evaluateAll(l => l.map(b => b.value).join(','))) === T,
-    'Add a shift: the Day starts on today, not last Sunday',
+    (await page.locator('main form input[name=rep]:checked').evaluateAll(l => l.map(b => b.value).join(','))) === '',
+    'Add a shift: no day is ticked until you tick one (w23)',
   );
   // mark the last day of this week that is today or later closed
   const target = await page.evaluate(() => {

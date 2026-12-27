@@ -110,7 +110,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Give to \(then tap Tell\)/.test(await gl.innerText()) && /Or leave it open: anyone can pick it up\./.test(await gl.innerText()), '4. Give to says Tell comes next, and open is fine');
   await clearToasts();
   await gl.locator('select').selectOption('Sam (sample)'); await page.waitForTimeout(600);
-  ok(/^Saved: Sam, Tue Dec 29, .*Sam isn't told until you tap Tell\./.test(await toasts()), '4. the saved message says Sam is not told yet: ' + (await toasts()));
+  ok(/^Saved: Sam has the shift \(Tue Dec 29, .*Sam isn't told until you tap Tell\./.test(await toasts()), '4. the saved message says Sam is not told yet: ' + (await toasts()));
 
   // ---------- 5. sick call, empty schedule ----------
   await set(() => { const s = SSApp.state(), site = s.site, T = s.shifts.team[site], alex = T.find(p => p.n === 'Alex (sample)'), jo = T.find(p => /^Jordan/.test(p.n)), me = T.find(p => SSApp.samePerson(p.n, SSShifts.meName()));

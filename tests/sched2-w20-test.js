@@ -46,7 +46,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await go('#/schedule');
   const f = page.locator('form', { has: page.locator('h2', { hasText: 'Add a shift' }) });
   const ticked = () => f.locator('input[name=rep]:checked').evaluateAll(l => l.map(x => x.value));
-  ok((await ticked()).length === 1 && await f.locator('select[name=date]').count() === 0, 'the form opens with one day box ticked, and no Day dropdown (' + (await ticked()).join(',') + ')');
+  ok((await ticked()).length === 0 && await f.locator('select[name=date]').count() === 0, 'the form opens with no day box ticked (w23), and no Day dropdown (' + (await ticked()).join(',') + ')');
   await pickDay(f, '2026-12-28');
   ok(JSON.stringify(await ticked()) === '["2026-12-28"]', 'changing Day moves the tick to Monday');
   await f.locator('select[name=who]').selectOption('Alex (sample)');
@@ -62,7 +62,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await go('#/schedule');
   dismiss = true; dialogs.length = 0;
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(600);
-  ok(dialogs.length === 1 && /^Add an open shift \w{3} .* to .* with nobody on it\?$/.test(dialogs[0]) && (await sched()).length === 0, 'an untouched form asks "' + (dialogs[0] || '') + '"; No adds nothing');
+  ok(dialogs.length === 0 && /Tick a day for the shift first/.test(await toasts()) && (await sched()).length === 0, 'an untouched form adds nothing: "Tick a day" (w23: no day is ticked on its own)');
   dismiss = false;
 
   // ---------- 2. after a save: Day stays, Who is cleared ----------
@@ -72,12 +72,12 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   dialogs.length = 0;
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(700);
   ok((await sched()).length === 1 && dialogs.length === 0, 'Alex Tue 10 to 2 is saved, with no question');
-  ok(JSON.stringify(await ticked()) === '["2026-12-29"]' && await f.locator('select[name=who]').inputValue() === '', 'Day stays Tuesday; Who is cleared');
+  ok(JSON.stringify(await ticked()) === '[]' && await f.locator('select[name=who]').inputValue() === '', 'after the save the day boxes and Who are cleared (w23)');
   ok(/Saved: Alex, Tue Dec 29, 10am to 2pm\. Pick who for the next one\./.test(await f.innerText()), 'the form says "Saved: Alex, Tue Dec 29, 10am to 2pm. Pick who for the next one."');
   await shot('sched2-saved');
   dismiss = true; dialogs.length = 0;
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(600);
-  ok((await sched()).length === 1 && dialogs.length === 1, 'a second tap asks (open shift) instead of saving another Alex shift');
+  ok((await sched()).length === 1 && dialogs.length === 0, 'a second tap saves nothing (no day ticked) instead of another Alex shift');
   dismiss = false;
 
   // ---------- 8. Tell has an optional line ----------
@@ -139,7 +139,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await page.locator('main textarea').fill('FYI no action needed: posted next week.');
   await page.locator('main textarea').dispatchEvent('input'); await page.waitForTimeout(200);
   ok(!(await page.locator('main .whofix').isVisible()) && !(await page.locator('main .endfix').isVisible()) && !(await page.locator('main .startfix').isVisible()), 'a plain note: no "Who are you?", start or end time fields');
-  await page.locator('main textarea').fill(''); await page.locator('main .dayfixlink').click(); await page.waitForTimeout(200);
+  await page.locator('main textarea').fill(''); await page.locator('main details.mgrown summary').click(); await page.locator('main .dayfixlink').click(); // w23: a manager's own time is folded under the note await page.waitForTimeout(200);
   ok(await page.locator('main .endfix').isVisible() && !(await page.locator('main .whofix').isVisible()), '"My time is wrong today": the end time shows, "Who are you?" does not (own phone)');
   await shot('sched2-needowner');
 

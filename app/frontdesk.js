@@ -754,9 +754,11 @@
   function needowner(v){
     // Dec 27 (a09): a manager is not at the front desk, and sometimes only wants the owner to know (no answer needed)
     const mgr = S().tier === 'manager';
-    v.append(head(mgr ? 'Manager' : 'Front desk', 'I need the owner', 'A question only the owner can answer, or a call they have to make.'));
+    // w23 (a08, a09): for a manager it is a note to the owner first (what changed today), not a front-desk question
+    v.append(head(mgr ? 'Manager' : 'Front desk', mgr ? 'Note to the owner' : 'I need the owner', mgr ? 'Tell the owner what changed today, or ask what only they can decide.' : 'A question only the owner can answer, or a call they have to make.'));
     const fyi = h('input',{type:'checkbox',class:'fyibox'});
-    const q = h('textarea',{rows:'3',maxlength:'1000','data-count':'','aria-label':'What do you need the owner for?',placeholder:'e.g. Where is the key? Can I give 20% off a bent cover?'});
+    const qLab = mgr ? 'Your note to the owner' : 'What do you need the owner for?';
+    const q = h('textarea',{rows:mgr ? '5' : '3',maxlength:'1000','data-count':'','aria-label':qLab,placeholder:mgr ? 'e.g. Sam is out sick Saturday; Lee covers. Fixed Ana\'s clock-out for Friday.' : 'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
     // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
     // so opening a ready answer and coming back loses nothing.
@@ -820,11 +822,21 @@
     if (on.text){ const fn = String(A.me() || '').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''), parts = on.text.split(/\s*(?:[;,·\n]|\bor\b)\s*/i).filter(Boolean);
       const keep = fn.length > 1 ? parts.filter(x => !new RegExp('\\b'+fn+'\\b', 'i').test(x)) : parts;
       on.text = keep.length === parts.length ? on.text : keep.join(' · '); }
-    if (on.text) v.append(h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.'))); // round 6: locked out at 6:45 with no number
-    else if (on.pinHid && A.pinHideNote) v.append(h('div',{class:'card soft'}, A.pinHideNote())); // wave 10 (zv336 #4)
+    const textCard = on.text ? h('p',{class:'card soft'}, h('b',null,'Can\'t wait? Text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')) // round 6: locked out at 6:45 with no number
+      : on.pinHid && A.pinHideNote ? h('div',{class:'card soft'}, A.pinHideNote()) : null; // wave 10 (zv336 #4)
+    if (textCard && !mgr) v.append(textCard); // a manager's note box leads; the number goes under it
+    // w23 (a08, a09): the app fills the note from what it knows changed today (shifts, time fixes, time off); they edit it
+    const chg = () => (A.todayChanges ? A.todayChanges() : []);
+    const addChg = mgr ? h('button',{class:'btn ghost sm addchg',type:'button',onclick:() => { const L = chg();
+      if (!L.length) return toast('Nothing changed today in the app yet. Type your note.');
+      const add = 'Today: '+L.join('. ')+'.';
+      q.value = q.value.trim() ? q.value.trim()+'\n'+add : add; keep(); q.focus(); toast('Added. Check it and change anything before you send.'); }},"Add today's changes") : null;
+    const staffBits = [h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
+        ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'My time is wrong today')),
+      h('p',{class:'small rudelink'}, h('a',{href:'#/away/rudeme'},'Rude or angry customer? What to do now ›'))]; // anchor 10 (a12): where she looked first
     // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
     // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
-    v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
+    v.append(h('div',{class:'card'}, h('label',{class:'f'},qLab, q), addChg,
       whoRow, startRow, endRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
       mgr ? h('label',{class:'checkrow'}, fyi, h('span',null,'Just so you know (no answer needed)')) : null,
@@ -845,11 +857,10 @@
       sendMsg,
       Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under My questions below.') : null,
       restored,
-      h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
-        ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'My time is wrong today')),
-      h('p',{class:'small rudelink'}, h('a',{href:'#/away/rudeme'},'Rude or angry customer? What to do now ›')), // anchor 10 (a12): where she looked first
+      mgr ? h('details',{class:'small mgrown'}, h('summary',null,'Your own time (forgot to clock in, time wrong), or a rude customer'), staffBits) : staffBits,
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),
       ready)); // wave 5 (zv289 #4): suggestions go last, so nothing you tap moves while you type
+    if (textCard && mgr) v.append(textCard);
     if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question
     const mine = A.knowMine ? A.knowMine().slice(0, 10) : [];
     // Round 39 (zv181, zv184, zv190; council r82): answers are seen here, so the Home tile stops saying "answer for you"
