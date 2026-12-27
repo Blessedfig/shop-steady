@@ -108,8 +108,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 2. each quarter on its own ----------
   await page.evaluate(() => { const S = SSApp.state(); S.payroll = S.payroll || {}; S.payroll.est = [{ id: 'q1', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-14', amt: 500 }]; SSApp.save(true); });
+  // w15 (a06): with no record they are asked about ("not recorded"); once the owner says not paid, they are missed
+  const d1 = await page.evaluate(async () => SSApp.books.taxDue());
+  ok(d1.notRec.map(x => x.q).join() === '2,3' && !d1.missed.length, 'one Q1 payment: Q2 and Q3 not recorded, not assumed missed (' + d1.notRec.map(x => x.q) + ')');
+  await page.evaluate(() => { SSApp.state().payroll.estNo = ['2026-Q2', '2026-Q3']; SSApp.save(true); });
   const d2 = await page.evaluate(async () => SSApp.books.taxDue());
-  ok(d2.amount > 0 && d2.missed.map(x => x.q).join() === '2,3', 'one Q1 payment: Q2 and Q3 still missed (' + d2.missed.map(x => x.q) + ')');
+  ok(d2.amount > 0 && d2.missed.map(x => x.q).join() === '2,3', 'said not paid: Q2 and Q3 missed (' + d2.missed.map(x => x.q) + ')');
   ok(d2.quarters[0].paid === 500 && d2.quarters[1].paid === 0 && d2.quarters[1].suggest > 0, 'each quarter: paid or not, with a suggested amount');
   await go('#/books', 1800);
   t = await txt();
@@ -118,7 +122,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();
   ok(/Q1 due Apr 15, 2026[^\n]*paid \$500\.00/.test(t) && /Q2 due Jun 15, 2026[^\n]*no payment recorded yet, about \$[\d,.]+ was due/.test(t), 'Owner pay: Q1 paid, Q2 no payment recorded with the amount');
-  await page.evaluate(() => { SSApp.state().payroll.est = []; SSApp.save(true); });
+  await page.evaluate(() => { SSApp.state().payroll.est = []; delete SSApp.state().payroll.estNo; SSApp.save(true); });
 
   // ---------- 5. month boxes save when the page is hidden, or on the next open ----------
   await setYear("Y.salesTypedBy = { [site]: { '2026-08': 30000 } };");

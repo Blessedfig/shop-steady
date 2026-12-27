@@ -82,14 +82,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let est = await page.evaluate(() => SSApp.state().payroll.est);
   ok(est.length === 1 && est[0].y === 2025 && est[0].q === 'Q4', 'moved to Q4 2025, not added twice (' + JSON.stringify(est) + ')');
   const l2 = page.locator('main .taxmissedpast');
-  ok(await l2.count() === 1 && /Jun 16 or Sep 15/.test(await l2.innerText()), 'the other two still show as missed');
-  await l2.locator('button:has-text("I paid it")').click(); await page.waitForTimeout(300);
+  // w15 (a06): still "not recorded" (asked), not called missed, after one is recorded
+  ok(await l2.count() === 1 && /Not recorded: Jun 16, Sep 15 /.test(await l2.innerText()), 'the other two are still asked about');
+  await l2.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
   await l2.locator('input[aria-label="Day you paid"]').fill('2025-06-13'); await l2.locator('input[aria-label="Amount paid ($)"]').fill('900');
   await l2.locator('button:has-text("Save payment")').click(); await page.waitForTimeout(2500);
   est = await page.evaluate(() => SSApp.state().payroll.est);
   ok(est.length === 2 && est[1].y === 2025 && est[1].q === 'Q2' && est[1].amt === 900 && est[1].date === '2025-06-13', 'a new payment is saved on Owner pay with its day and amount');
-  const q2 = await page.evaluate(async () => { const B = SSApp.books, c = await B.compute(2025, 'all'), d = B.taxDueFor(c, B.taxDates(2025)[3]); return { set: Math.round(d.set), amount: d.amount, missed: d.missed.map(x => x.q) }; });
-  ok(q2.missed.join() === '3' && Math.abs(q2.amount - (q2.set - 1600)) <= 1, 'totals count the payments: Q3 still missed, $1,600 less owed (' + JSON.stringify(q2) + ')');
+  const q2 = await page.evaluate(async () => { const B = SSApp.books, c = await B.compute(2025, 'all'), d = B.taxDueFor(c, B.taxDates(2025)[3]); return { set: Math.round(d.set), amount: d.total, missed: d.notRec.map(x => x.q) }; });
+  ok(q2.missed.join() === '3' && Math.abs(q2.amount - (q2.set - 1600)) <= 1, 'totals count the payments: Q3 still not recorded, $1,600 less owed (' + JSON.stringify(q2) + ')');
 
   // Owner pay for 2025: the per-payment lines add up to the year
   await page.evaluate(() => { SSApp.state().payYear = 2025; SSApp.save(true); });

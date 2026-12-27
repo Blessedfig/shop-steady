@@ -83,8 +83,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   for (const [k, hs, sel] of [['Money', '#/money', 'main .taxblock'], ['Owner pay', '#/ownerpay', 'main .taxdue-box'], ['Tax summary', '#/taxsum', 'main .taxdue-box']]) {
     await go(hs, 4000); block[k] = (await page.locator(sel).first().innerText()).replace(/^Estimated income tax\n+/, '').replace(/ Record a payment/, '').replace(/\s+/g, ' ').trim(); }
   ok(new Set(Object.values(block)).size === 1, '5. Money, Owner pay and Tax summary tell the same story: ' + block.Money);
-  ok(/^2026 estimated tax Next payment: about \$[\d,]+ by Jan 15, 2027 \(estimate, if the earlier ones were paid\)/.test(block.Money) && /Not recorded: Apr 15, Jun 15, Sep 15 \(about \$[\d,]+ each\)\. Already paid\? Record it/.test(block.Money), '5. 2026: this payment, the earlier ones "not recorded yet"');
-  ok(/2025 estimated tax Not recorded: Apr 15, Jun 16, Sep 15, Jan 15 \(about \$[\d,]+ each\)\. Already paid\? Record it/.test(block.Money), '5. 2025 on its own line, "not recorded yet"');
+  ok(/^2026 estimated tax Next payment: about \$[\d,]+ by Jan 15, 2027 \(estimate, if the earlier ones were paid\)/.test(block.Money) && /Not recorded: Apr 15, Jun 15, Sep 15 \(about \$[\d,]+ each\)\. Already paid\? Mark them paid Record it Not paid/.test(block.Money), '5. 2026: this payment, the earlier ones "not recorded yet"');
+  ok(/2025 estimated tax Not recorded: Apr 15, Jun 16, Sep 15, Jan 15 \(about \$[\d,]+ each\)\. Already paid\? Mark them paid Record it Not paid/.test(block.Money), '5. 2025 on its own line, "not recorded yet"');
   ok(!/missed|late charge|for earlier ones/.test(block.Money), '5. nothing recorded is not called missed or owed');
   const due = await page.evaluate(async () => (await SSApp.books.taxDue()));
   await go('#/home', 2500);
@@ -102,7 +102,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await line.locator('button:has-text("Save payment")').click(); await page.waitForTimeout(400);
   ok(/^Saved: \$2,478 estimated tax, Q2 2025 \(IRS\)/.test(await lastToast()), '6. the toast says what was saved: ' + await lastToast());
   await page.waitForTimeout(3000);
-  ok(/No payment recorded for Apr 15, Sep 15 or Jan 15/.test(await page.locator('main .taxmissedpast').innerText().catch(() => '')), '6. once one is recorded, the others are named as not paid');
+  // w15 (a06): the others stay "not recorded" (asked, not assumed unpaid) after one is recorded
+  ok(/Not recorded: Apr 15, Sep 15, Jan 15/.test(await page.locator('main .taxmissedpast').innerText().catch(() => '')), '6. once one is recorded, the others are still asked about, not called unpaid');
   if (OUT) await page.locator('main .taxblock').screenshot({ path: path.join(OUT, 'books-w12-tax.png') });
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

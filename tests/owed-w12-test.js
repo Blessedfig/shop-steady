@@ -80,6 +80,7 @@ const ok = T.ok;
     d.a = Object.assign(d.a || {}, { salesTax: 'quarter' });
     delete d.a.salesDay;
     d.stPaid = [];
+    d.stAsked = true; // w15: "Already filed these before the app?" answered, so these periods count
     SSApp.save(true);
   });
   await go('#/money', 3500);

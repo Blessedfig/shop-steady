@@ -626,11 +626,19 @@
     upd(); return d;
   }
 
+  // w15 (a02): stock on hand is one value. With the numbers from Tax year, typing it here saves Tax year's
+  // "Inventory Dec 31" for that year (the same box), so the two screens never differ.
+  async function setInv(N, m, v){
+    if (!(N.c && A.books && A.books.DB)){ m.over.inv = v; A.save(); return; }
+    try { const Y = await A.books.DB.year(N.c.y); Y.endInv = v; delete Y.linked; await A.books.DB.saveYear(N.c.y, Y); m.over.inv = null; A.save(); A.toast('Saved. Tax year shows it too (Inventory Dec 31, ' + N.c.y + ').'); }
+    catch (e){ A.toast('Could not save: ' + ((e && e.message) || e)); }
+    A.route();
+  }
   // ---------- 4. Your numbers ----------
   function numbersCard(v, N, m, val, redraw){
     const d = h('details', {class:'card', open:!N.c && !expert()}), per = perOf(N);
     const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:m.over[key] != null ? m.over[key] : '', placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
-      i.onchange = () => { m.over[key] = i.value === '' ? null : +i.value; A.save(); later(redraw); };
+      i.onchange = () => { if (key === 'inv') return setInv(N, m, i.value === '' ? null : +i.value); m.over[key] = i.value === '' ? null : +i.value; A.save(); later(redraw); };
       return h('tr', null, h('td', null, label, hint ? h('div', {class:'small muted'}, hint) : null), h('td', {class:'num'}, auto == null ? '—' : usd(auto)), h('td', null, i)); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : N.short ? 'not enough months yet' : 'type them, or fill Tax year'))),
       yearPick(m, N), ...(!N.c && N.short ? [h('p', {class:'small'}, shortTxt(N))] : []),
@@ -640,7 +648,7 @@
         row('Loan payments now, a year', 'debtYear', null, 'Leave empty to add up the debts below'), row('Other debt payments, a year', 'otherDebtYear', null, 'Cards, Faire invoices on a plan, anything not in Loans and capital'),
         row('Other cash advances open', 'otherAdvances', null, 'Not Shopify Capital (that one is counted from Loans and capital)'),
         row('Cash in the bank today', 'cash', null, 'Only if Can I pay my bills? has no bank balance'),
-        row('Stock on hand at cost', 'inv', N.inv, 'For the balance sheet in the lender package'),
+        row('Stock on hand at cost', 'inv', N.inv, N.c ? 'The same figure as Inventory Dec 31, ' + N.c.y + ' on Tax year' : 'For the balance sheet in the lender package'),
         row('Equipment and fixtures, worth today', 'equipNow', null, 'For the balance sheet; leave empty to use cost less tax depreciation'),
         row('Other debts owed (cards and the like)', 'otherLiab', null, 'For the balance sheet. Sales tax and income tax the app knows about are added by themselves'))),
       h('p', {class:'small muted'}, 'Not open yet? Type your first-year projection here, and tick "These are projections" so the package says so. ',
@@ -743,7 +751,7 @@
     const yr = N.year ? ' for ' + N.year : '';
     // wave 12 (a02): with no cash or stock figure the balance sheet shows a store worth less than nothing, so these come first
     const type = (k, label) => { const i = h('input', {type:'number', step:'any', min:'0', 'aria-label':label, class:'lr-in', placeholder:'type it'});
-      i.onchange = () => { if (i.value === '') return; m.over[k] = +i.value; A.save(); redraw(); }; return i; };
+      i.onchange = () => { if (i.value === '') return; if (k === 'inv') return setInv(N, m, +i.value); m.over[k] = +i.value; A.save(); redraw(); }; return i; };
     if (inv == null) li.push(h('li', {class:'lr-top'}, h('b', null, 'Stock on hand: '), 'not entered, so the balance sheet leaves out your biggest asset. Type its value at cost: ', type('inv', 'Stock on hand at cost ($)'), ' or count it on ', h('a', {href:'#/books'}, 'Tax year'), '.'));
     if (cash == null) li.push(h('li', {class:'lr-top'}, h('b', null, 'Cash in the bank: '), 'not entered. Type today\'s balance: ', type('cash', 'Cash in the bank today ($)'), ' or add it on ', h('a', {href:'#/cashflow'}, 'Can I pay my bills?'), '.'));
     if (!ask.amount || ask.purpose == null || !ask.years || ask.rate == null) li.push(h('li', null, h('b', null, 'The loan: '), [!ask.amount && 'amount', ask.purpose == null && 'what it\'s for', !ask.years && 'how many years', ask.rate == null && 'yearly rate'].filter(Boolean).join(', ') + ' not set yet. ', h('a', {href:'#/loanready'}, 'Set it on Get loan-ready')));
@@ -782,7 +790,9 @@
     owedAll.forEach(x => { x.retDue = retDue(x.y); x.late = A.isoDay(new Date()) > x.retDue; });
     // w14 (a02): sales tax collected and not paid (this store), and this year's estimated tax not recorded paid
     const tw = A.daySales && A.daySales.taxOwed ? await A.daySales.taxOwed().catch(() => null) : null;
-    const stOwed = tw && !tw.st.unknown && tw.sales > 0 ? tw : null;
+    // w15: periods the owner has not confirmed (left out of Money's set-aside until answered) still count here
+    const tw2 = tw && Object.assign({}, tw, {sales:tw.sales + (tw.unsureAmt || 0), late:tw.late.concat(tw.unsure || []), lateAmt:tw.lateAmt + (tw.unsureAmt || 0)});
+    const stOwed = tw2 && !tw2.st.unknown && tw2.sales > 0 ? tw2 : null;
     const incNow = tw && tw.known && tw.d.total > 0 && !owedAll.some(x => x.y === tw.d.y) ? {y:tw.d.y, owed:tw.d.total} : null;
     wait.remove();
     // zv288: the Borrower lines come from Business details when they are saved there; blank lines stay for the rest
@@ -815,13 +825,13 @@
       const cov = coverage({profit, interest, dep, debtYear:debtYr, newYear:(pay || 0) * 12, otherIncome:['salary','rental','invest','otheri'].reduce((a, k) => a + (+f[k] || 0), 0), living, persDebt:+f.persdebt || 0});
       const cf = (S().cashflow || {})[S().site] || {}, cash = cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
       const equipBook = (N.assets || []).filter(a => !a.sold_on).reduce((s, a) => { let acc = 0; const y0 = +String(a.in_service).slice(0, 4), y1 = new Date().getFullYear(); for (let y = y0; y <= y1; y++){ try { acc += A.books.depFor(a, y).fed || 0; } catch (e){} } return s + Math.max(0, (+a.cost * (+a.business_pct || 100) / 100) - acc); }, 0);
-      const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, inv = val('inv', N.inv);
+      const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, invOne = !!(N.c && N.c.Y && N.c.Y.endInv != null), inv = invOne ? N.inv : val('inv', N.inv);
       const owed = debts.reduce((a, d) => a + d.x.owed, 0), otherL = +m.over.otherLiab || 0, overdraft = cash != null && cash < 0 ? -cash : 0;
       const taxOwed = owedTax.reduce((a, x) => a + x.owed, 0), taxRow = x => 'Income tax possibly owed for ' + x.y + ' (no estimated payment recorded for ' + x.days.join(', ').replace(/, ([^,]+)$/, ' or $1') + ')';
       const stRow = stOwed ? ['Sales tax collected, not paid yet' + (stOwed.late.length ? ' (' + stOwed.late.map(p => p.name).join(', ') + ' past due)' : ''), usd(stOwed.sales)] : null;
       const incRow = incNow ? ['Estimated income tax for ' + incNow.y + ', not recorded paid', usd(incNow.owed)] : null;
       const assets = Math.max(0, cash || 0) + (inv || 0) + equip, liab = owed + otherL + overdraft + taxOwed + (stOwed ? stOwed.sales : 0) + (incNow ? incNow.owed : 0);
-      const invTyped = m.over.inv != null && m.over.inv !== '', invAt = invTyped ? 'owner\'s figure' : N.invAt;
+      const invTyped = !invOne && m.over.inv != null && m.over.inv !== '', invAt = invTyped ? 'owner\'s figure' : N.invAt;
       const lines = N.c && !typed ? Object.entries(N.lines || {}).filter(([, v2]) => v2).sort((a, b) => b[1] - a[1]) : [];
       const opex = sales != null && cogs != null && profit != null ? sales - cogs - profit : null;
       const todo = (t) => h('p', {class:'small'}, t);

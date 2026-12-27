@@ -679,8 +679,11 @@
   // what was collected; Undo takes them off); No leaves them. Either way it is not asked again.
   const stAsked = () => !!((S().duties || {})[S().site] || {}).stAsked;
   const stAskNow = () => !stAsked() && !stPaid().length && stUnpaid().length >= 2;
+  // w15 (a05, a06, a07): while it is asked, those periods are not confirmed: left out of the set-aside until answered
+  const stUnsure = () => (stAskNow() ? stUnpaid() : []);
   function stBefore(redo) {
     if (!stAskNow()) return '';
+    const un0 = stUnpaid();
     // yes: the periods ticked (w14, a06: one tap marked 7 quarters, $19.8k, paid; now a checklist first)
     const done = (yes, picked) => {
       const s = S();
@@ -742,7 +745,10 @@
       );
     };
     box.append(
-      'Already filed these before using the app? ',
+      money(un0.reduce((a, p) => a + p.tax.amt, 0)) +
+        ' sales tax from ' +
+        un0.length +
+        ' earlier periods is not counted yet. Already filed these before using the app? ',
       h('button', { class: 'btn sm', type: 'button', onclick: pick }, 'Mark them paid'),
       ' ',
       h('button', { class: 'linkbtn small', type: 'button', onclick: () => done(false) }, 'No'),
@@ -817,6 +823,8 @@
           ),
         );
       else if (!over) cell.append(h('span', { class: 'muted' }, 'Not due yet'));
+      // w15 (a02): nothing collected, nothing to mark paid
+      else if (!(p.tax.amt > 0) && !p.tax.unknown) cell.append(h('span', { class: 'muted' }, 'Nothing to pay'));
       else {
         if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
         const btn = h('button', { class: 'linkbtn small', type: 'button' }, 'I paid it');
@@ -868,7 +876,13 @@
         null,
         h('td', null, p.name),
         h('td', null, p.tax.unknown ? '?' : money(p.tax.amt) + (over ? '' : ' so far')),
-        h('td', null, stDay() ? A.fmtDate(p.due).replace(/, \d{4}$/, '') : '?'),
+        // w15 (a02): the due date with its year, and "overdue" once it has gone by unpaid
+        h(
+          'td',
+          null,
+          stDay() ? A.fmtDate(p.due) : '?',
+          stDay() && !p.paid && p.tax.amt > 0 && p.due < t ? h('b', { class: 'warnc' }, ' overdue') : '',
+        ),
         cell,
       );
     };
@@ -876,7 +890,6 @@
       'details',
       { class: 'stlist', open: un ? '' : null },
       h('summary', { class: 'small' }, 'Sales tax by period' + (un ? ': ' + un + ' not paid' : '')),
-      stBefore(redo),
       openedDay() ? '' : openAsk(),
       h(
         'table',
@@ -970,13 +983,27 @@
     // w13 (a02): earlier years' typed months too, back to the year the store opened (at most 3)
     for (let y = Math.max(+openedDay().slice(0, 4) || ty, ty - 3); y < ty; y++)
       if (y !== d.y) await A.books.compute(y, 'all').catch(() => null);
-    const late = stUnpaid(),
+    const unsure = stUnsure(),
+      late = unsure.length ? [] : stUnpaid(),
       lateAmt = r2(late.reduce((a, p) => a + p.tax.amt, 0)),
+      unsureAmt = r2(unsure.reduce((a, p) => a + p.tax.amt, 0)),
       st = salesTaxHeld(),
       inc = r2(Math.max(0, d.set || 0)),
       paid = r2(Math.min(inc, Math.max(0, d.paid || 0))),
       sales = r2(st.total + lateAmt);
-    return { d, st, late, lateAmt, sales, inc, paid, known: !d.noSales && !d.unsure, left: r2(sales + inc - paid) };
+    return {
+      d,
+      st,
+      late,
+      lateAmt,
+      unsure,
+      unsureAmt,
+      sales,
+      inc,
+      paid,
+      known: !d.noSales && !d.unsure,
+      left: r2(sales + inc - paid),
+    };
   }
   // The sum in parts, each part a link to its box (on Money; elsewhere all go to Money).
   function owedParts(o, here) {
@@ -997,6 +1024,7 @@
       part(money(o.inc) + ' income tax for ' + o.d.y, '.taxblock'),
       o.paid > 0 ? [' − ', part(money(o.paid) + ' estimated tax paid', '.taxblock')] : '',
       ' = ' + money(o.left) + ' still to set aside.',
+      o.unsureAmt > 0 ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.' : '',
     );
   }
   // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
@@ -1024,6 +1052,8 @@
         );
         const whose = back ? ' (all months still open, not just ' + name + ')' : '';
         tx.replaceChildren(
+          // w15: asked first, above the sum it changes
+          stBefore(() => setAsideInto(tx, back, name)),
           h(
             'p',
             null,
@@ -1150,7 +1180,13 @@
         un = stUnpaid(),
         out = [];
       // roadmap step 2 (a07): a past period with sales tax collected and no payment saved
-      if (un.length)
+      if (un.length && stAskNow())
+        out.push({
+          t: 'Sales tax: already filed ' + un.length + ' earlier periods before the app? Answer on Money.',
+          href: '#/money',
+          area: 'money',
+        });
+      else if (un.length)
         out.push({
           t:
             'Sales tax: no payment saved for ' +

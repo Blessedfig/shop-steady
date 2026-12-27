@@ -848,6 +848,20 @@
     return resale && !own && c.salesTotal > 0 && c.cogs < c.salesTotal * 0.1;
   }
   const SUPPLIERS = "Can't tell yet: add what you paid suppliers";
+  // w15 (a01): a supplier bill on Bills and accounts not paid yet is named (the books count stock when it is paid)
+  function termsSay() {
+    const l = Object.values(S().cashflow || {})
+      .flatMap(x => (x && x.accounts) || [])
+      .filter(a => a.kind === 'vendor' && (+a.balance || +a.min) > 0);
+    if (!l.length) return '';
+    const one = l.length === 1;
+    return (
+      ' Your ' +
+      l.map(a => usd(+a.balance || +a.min) + ' ' + (a.name || 'supplier')).join(' and ') +
+      (one ? ' bill counts once you mark it paid' : ' bills count once you mark them paid') +
+      ' on Bills.'
+    );
+  }
   // Wave 10 (zv331 #2, zv335 #5; council r127 E): what exactly is missing behind SUPPLIERS, and where to fix it.
   function supWhat(c) {
     const sup = c.rows.filter(r => r.x.cat === 'Supplies').reduce((a, r) => a + +r.x.amt, 0);
@@ -875,7 +889,8 @@
           '.' +
           (sup > 0
             ? ' ' + usd(sup) + ' is logged as Supplies: if that was stock you resell, change it to Inventory purchases.'
-            : ''),
+            : '') +
+          termsSay(),
         a: 'Add stock bought ›',
         href: '#/expenses',
       };
@@ -885,7 +900,8 @@
         usd(c.purchases) +
         ', under a tenth of your ' +
         usd(c.salesTotal) +
-        ' sales. Add the rest of what you paid suppliers.',
+        ' sales. Add the rest of what you paid suppliers.' +
+        termsSay(),
       a: 'Add stock bought ›',
       href: '#/expenses',
     };
@@ -2305,6 +2321,9 @@
   function building(box, c) {
     const by = {};
     c.exp.filter(x => BUILDING.includes(x.cat)).forEach(x => (by[x.cat] = (by[x.cat] || 0) + +x.amt));
+    // w15 (a02): rent typed by month on this screen counts here too, as it does in the profit
+    const rentT = c.months.reduce((a, m) => a + m.costs.rentTypedBy.counts, 0);
+    if (rentT) by['Rent or mortgage'] = (by['Rent or mortgage'] || 0) + rentT;
     const bdep = c.dep
       .filter(d => ['building', 'systems', 'improvement'].includes(d.a.class))
       .reduce((a, d) => a + d.fed, 0);
@@ -2381,7 +2400,11 @@
   }
   function burn(box, c) {
     const now = isoDay(new Date()).slice(0, 7),
-      done = c.months.filter(m => m.k < now && (m.sales != null || m.invBuy || m.other || m.loanPaid)).slice(-3);
+      // w15 (a02): the same month totals the profit uses: stock and bills typed by month count with Expenses
+      typedC = m => COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0),
+      done = c.months
+        .filter(m => m.k < now && (m.sales != null || m.invBuy || m.other || m.loanPaid || m.stockExtra || typedC(m)))
+        .slice(-3);
     if (!done.length) {
       box.append(
         card(
@@ -2397,8 +2420,8 @@
     }
     const avg = f => done.reduce((a, m) => a + f(m), 0) / done.length;
     const sales = avg(m => m.sales || 0),
-      stock = avg(m => m.invBuy),
-      other = avg(m => m.other + m.pay),
+      stock = avg(m => m.invBuy + (m.stockExtra || 0)),
+      other = avg(m => m.other + m.pay + typedC(m)),
       draws = avg(m => m.draws),
       debt = avg(m => m.loanPaid);
     const margin = c.shopCovered ? (c.shopCovered - c.shopCogs) / c.shopCovered : null,
@@ -3905,9 +3928,13 @@
       // Wave 12 (a05, a06): no payment recorded for the year at all: the earlier ones are "not recorded yet", not
       // missed, and the amount is this payment's own share. Once one is recorded, the others unpaid are missed.
       none = !recs.length && !paid,
-      notRec = opened && none ? gone : [],
+      // w15 (a06): a payment with no record is "not recorded yet" until the owner says it was not paid (estNo), even
+      // after another one is recorded, so recording one never makes the headline jump
+      no = (S().payroll || {}).estNo || [],
+      saidNo = x => no.includes(x.y + '-Q' + x.q),
+      notRec = opened ? gone.filter(x => !saidNo(x)) : [],
       // with no opening day, ask for it rather than say payments were missed
-      missed = opened && !none ? gone : [],
+      missed = opened ? gone.filter(saidNo) : [],
       askOpen = opened ? [] : gone,
       // zv308 F8: a payment well under its quarter's share says so
       short = amount > 0 ? due.filter(x => x.paid && x.paid < x.suggest - 1) : [],
@@ -3915,9 +3942,15 @@
       // figure as Year-end's "Still to pay"), split into this payment's own share and what earlier ones still lack
       thisQ = quarters[n.q - 1],
       qAmt = amount > 0 ? Math.min(amount, Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
+      // w15 (a06): with some not recorded, the figure is this payment plus the ones the owner said were not paid.
       // w15 (a02, a03, a04): with no opening day, no "$X for earlier ones": this payment only, and the line asks the day
-      earlier = amount > 0 && !notRec.length && opened ? amount - qAmt : 0,
-      shown = notRec.length || (!opened && askOpen.length) ? qAmt : amount,
+      shown =
+        notRec.length && amount > 0
+          ? Math.min(amount, qAmt + missed.reduce((a, x) => a + x.suggest, 0))
+          : !opened && askOpen.length
+            ? qAmt
+            : amount,
+      earlier = amount > 0 && opened ? shown - qAmt : 0,
       gapSay = gapMonths.length
         ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
         : '';
@@ -3953,7 +3986,7 @@
               ' by ' +
               when +
               ' (estimate, this payment only; tell us when you opened to check earlier ones)'
-            : amount > 0 && notRec.length
+            : amount > 0 && notRec.length && earlier <= 1
               ? // Fixw13 (a05, a06): with earlier ones not recorded, say this is the next one only, if they were paid
                 gapSay +
                 'Next payment: about ' +
@@ -3982,7 +4015,9 @@
       : d.amount == null
         ? 'Add your ' + c.y + ' sales to see the tax for ' + c.y + '.'
         : d.notRec.length
-          ? 'For ' + c.y + ': no estimated payment recorded yet.'
+          ? 'For ' +
+            c.y +
+            (d.none ? ': no estimated payment recorded yet.' : ': ' + d.notRec.length + ' payments not recorded yet.')
           : d.amount > 0
             ? 'For ' +
               c.y +
@@ -4038,7 +4073,8 @@
       // a record already there near this due day: say so first, and move it instead of adding a second one
       const look = () => {
         const near = nearRecs(x());
-        amt.placeholder = x().suggest > 0 ? String(x().suggest) : '';
+        const sp = incSplit(x().suggest);
+        amt.placeholder = sp ? String(to.value === 'fed' ? sp.fed : sp.st) : x().suggest > 0 ? String(x().suggest) : '';
         found.replaceChildren(
           ...near.map(r =>
             h(
@@ -4071,6 +4107,7 @@
         );
       };
       pick.onchange = look;
+      to.onchange = look;
       const save = h(
         'button',
         {
@@ -4104,6 +4141,85 @@
       look();
     }
     box.append(btn);
+    return box;
+  }
+  // w15 (a05): the IRS and state parts of a tax figure, where the app knows the state has income tax (the Ripple
+  // brackets, in the same shares as the rate). null: not known, or no state income tax.
+  function incSplit(amt) {
+    const R = window.Ripple,
+      ts = A.taxState ? A.taxState() : {};
+    if (!R || !R.taxRate || !R.forState || !(amt > 0) || ts.noIncome) return null;
+    const st = R.forState(Object.assign({}, R.DEFAULTS, S().ripple || {}));
+    if (!(st.wi > 0)) return null;
+    const t = R.taxRate(st),
+      part = Math.round((amt * t.wi) / t.all);
+    return { fed: Math.round(amt) - part, st: part, name: ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state' };
+  }
+  const splitSay = amt => {
+    const x = incSplit(amt);
+    return x ? 'IRS about ' + usd(x.fed) + ', ' + x.name + ' about ' + usd(x.st) + '. ' : '';
+  };
+  // w15 (a06): payments with no record get a tick-list, like sales tax: ticked ones are saved paid at about their
+  // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
+  function estTick(list) {
+    const box = h('span', { class: 'esttick' });
+    const done = picked => {
+      const p = (S().payroll = S().payroll || {}),
+        at = new Date().toISOString();
+      p.est = p.est || [];
+      p.estNo = p.estNo || [];
+      list.forEach(x => {
+        const k = x.y + '-Q' + x.q;
+        if (!picked.includes(x)) return p.estNo.includes(k) || p.estNo.push(k);
+        const sp = incSplit(x.suggest),
+          parts = sp
+            ? [
+                ['fed', sp.fed],
+                ['wi', sp.st],
+              ]
+            : [['fed', x.suggest]];
+        parts.forEach(([to, amt]) =>
+          p.est.push({ id: uid(), y: x.y, q: 'Q' + x.q, to, date: '', amt, before: true, at }),
+        );
+      });
+      A.save();
+      toast(picked.length ? 'Marked ' + picked.length + ' paid.' : 'Saved: not paid.');
+      A.route();
+    };
+    const pick = () => {
+      const boxes = list.map(() => h('input', { type: 'checkbox', checked: '' })),
+        go = h('button', { class: 'btn sm', type: 'button' });
+      const count = () => {
+        const n = boxes.filter(b => b.checked).length;
+        go.textContent = n ? 'Mark ' + (n === 1 ? 'this 1' : 'these ' + n) + ' paid' : 'None paid';
+      };
+      boxes.forEach(b => (b.onchange = count));
+      go.onclick = () => done(list.filter((x, i) => boxes[i].checked));
+      count();
+      box.replaceChildren(
+        'Untick any you did not pay:',
+        h(
+          'span',
+          { class: 'estpick', style: 'display:block' },
+          ...list.map((x, i) =>
+            h(
+              'label',
+              { style: 'display:block' },
+              boxes[i],
+              ' Q' + x.q + ' ' + x.y + ', due ' + dayOf(x) + (x.suggest > 0 ? ': about ' + usd(x.suggest) : ''),
+            ),
+          ),
+        ),
+        go,
+      );
+    };
+    box.append(
+      h('button', { class: 'btn sm', type: 'button', onclick: pick }, 'Mark them paid'),
+      ' ',
+      iPaidIt(list, 'Record it'),
+      ' ',
+      h('button', { class: 'linkbtn small', type: 'button', onclick: () => done([]) }, 'Not paid'),
+    );
     return box;
   }
   // Wave 12 (a02): the toast says what was saved, not where. "Saved: $2,478 estimated tax, Q2 2025 (IRS)"
@@ -4142,7 +4258,7 @@
       { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
       yrHead(d.y),
       d.none ? 'Not recorded: ' + days + each + '. Already paid? ' : 'No payment recorded for ' + days + each + '. ',
-      iPaidIt(d.missed, d.none ? 'Record it' : null),
+      d.none ? estTick(d.missed) : iPaidIt(d.missed),
       ' ',
       h(
         'a',
@@ -4218,7 +4334,9 @@
         { class: 'small muted' },
         ' · ' +
           (d.pastYear ? 'all four payments' : d.q === 4 ? 'the last payment' : 'payment ' + d.q + ' of 4') +
-          ', all stores. From Tax year profit x your tax rate, less what is paid. ',
+          ', all stores. ' +
+          (d.amount > 0 ? splitSay(d.amount) : '') +
+          'From Tax year profit x your tax rate, less what is paid. ',
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
       d.askOpen && d.askOpen.length ? openAsk(d) : null,
@@ -4230,7 +4348,7 @@
               d.notRec.map(dayOf).join(', ') +
               (d.notRec[0].suggest > 0 ? ' (about ' + usd(d.notRec[0].suggest) + ' each)' : '') +
               '. Already paid? ',
-            iPaidIt(d.notRec, 'Record it'),
+            estTick(d.notRec),
           )
         : null,
       d.missed && d.missed.length
