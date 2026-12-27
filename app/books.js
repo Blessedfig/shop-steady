@@ -4071,6 +4071,8 @@
       notRec,
       noSales,
       unsure,
+      // Anchor 9 (a05): Tax year's "likely low until you add shelf value", for Money's set-aside too (same test)
+      noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0,
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
       why: unsure ? supWhat(c) : null,
       rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paid)) : null,

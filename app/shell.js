@@ -985,7 +985,16 @@
   Object.defineProperty(window.SSApp, 'myRole', {get:roleNow, set:v => { loginRole = v; }, enumerable:true, configurable:true});
   // Wave 9 (zv324 #6, zv325 #4): one employer-tax share wherever labor includes it (Social Security, Medicare,
   // unemployment: about 11% for a small shop), said in words: "$198.50 pay + about $21.84 employer taxes".
-  window.SSApp.PAYROLL_TAX = 0.11;
+  // Anchor 9 (a07): once a pay run this year is marked paid, the estimate uses its real share (employer taxes / wages),
+  // so Money's estimate and Payroll's real run agree. Before that, or when the share looks wrong: the usual 11%.
+  window.SSApp.PAYROLL_TAX_STD = 0.11;
+  Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => {
+    try {
+      const S = window.SSApp.state(), y = isoDay(new Date()).slice(0, 4);
+      const r = (((S.payroll || {}).runs) || []).filter(x => x.site === S.site && x.status === 'paid' && x.paid && +x.paid.gross > 0 && String(x.paid.on || x.payday || '').slice(0, 4) === y)
+        .sort((a, b) => String(a.paid.on || a.payday).localeCompare(String(b.paid.on || b.payday))).pop(), k = r ? +r.paid.tax / +r.paid.gross : 0;
+      return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : 0.11;
+    } catch(e){ return 0.11; } }});
   window.SSApp.payTax = cost => { const pay = Math.round(cost / (1 + window.SSApp.PAYROLL_TAX) * 100) / 100; return money(pay) + ' pay + about ' + money(Math.round((cost - pay) * 100) / 100) + ' employer taxes'; };
   Object.defineProperty(window.SSApp, 'loginRole', {get:() => loginRole, enumerable:true, configurable:true});
 

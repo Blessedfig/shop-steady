@@ -90,11 +90,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   sum = await page.locator('main .drawersum').innerText();
   ok(/1 past the \$5\.00 limit/.test(sum) && /late count not known/.test(sum), 'with sales typed for one day: over/short known, the other not: ' + sum);
   const needT = () => page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' | '));
-  ok(/1 late drawer count over or short/.test(await needT()), 'Today\'s Needs you has the late count past the limit: ' + await needT());
+  ok(/Drawer: 1 count (short|over or short) past the limit/.test(await needT()), 'Today\'s Needs you has the late count past the limit: ' + await needT());
   await go('#/drawerlog');
   const rv = page.locator('main .drawerlog .lateitem', { hasText: 'should be' });
   await rv.locator('input[aria-label="What happened"]').fill('talked it through'); await rv.locator('button:text-is("Mark reviewed")').click(); await page.waitForTimeout(300);
-  ok(!/late drawer count over or short/.test(await needT()), 'marked reviewed: off Today');
+  ok(!/past the limit/.test(await needT()), 'marked reviewed: off Today');
   ok(/Counted/.test(await (async () => { await go('#/drawerlog'); return dayT('2026-12-22'); })()), 'the 7-day list says Counted for the late-counted day');
 
   // ---------- 3. refund helper: how they paid, cash refund to count-out, Undo labels ----------

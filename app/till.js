@@ -4134,54 +4134,57 @@
         },
       ];
     });
+  // Anchor 9 (a05): missing counts and counts past the limit were two lines at the foot of Needs you (folded under
+  // "more"), so an owner never saw them. Now one line near the top: "Drawer: 4 days with no count, 1 count short past
+  // the limit". Missing: days someone worked with no count (wave 5). Past the limit: late counts not yet reviewed
+  // (wave 5, zv292) and count-outs with no note (areas.js had that line). Managers and the owner.
+  // (placed after "Drawer still open" just above and "Payday today" from payperiod.js, so those still lead)
   if (window.SSAreas)
-    SSAreas.needs.push(() => {
-      const list = missedCounts().filter(x => !x.salesOnly);
-      if (!list.length) return [];
-      const x = list[0],
-        when = new Date(x.d + 'T12:00:00').toLocaleDateString(undefined, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-        }),
-        names = x.who.length > 2 ? x.who.slice(0, 2).join(', ') + ' and others' : x.who.join(' and ');
-      const more = list.length - 1;
+    SSAreas.needs.splice(Math.min(2, SSAreas.needs.length), 0, () => {
+      if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
+      const st = T(),
+        ml = missedCounts().filter(x => !x.salesOnly),
+        miss = ml.length,
+        late = Object.keys(st.missFix || {}).filter(d =>
+          fixesFor(d).some(f => {
+            const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt, f);
+            return w && w.diff != null && Math.abs(w.diff) > st.allow;
+          }),
+        ),
+        outs = A.drawerOn() ? st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > st.allow && !x.note) : [],
+        off = late.length + outs.length,
+        short =
+          off &&
+          late.every(d => fixesFor(d).every(f => !(f.kind === 'late' && lateWant(d, f.amt, f).diff > 0))) &&
+          outs.every(x => x.diff < 0);
+      if (!miss && !off) return [];
       return [
         {
           t:
-            when.replace(',', '') +
-            ': ' +
-            names +
-            ' worked, no drawer count' +
-            (more ? ' (and ' + more + ' more day' + (more > 1 ? 's' : '') + ')' : ''),
+            'Drawer: ' +
+            [
+              // one day: who worked, as before (they can say what happened); more: how many
+              miss === 1
+                ? new Date(ml[0].d + 'T12:00:00')
+                    .toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+                    .replace(',', '') +
+                  ': ' +
+                  (ml[0].who.length > 2 ? ml[0].who.slice(0, 2).join(', ') + ' and others' : ml[0].who.join(' and ')) +
+                  ' worked, no count'
+                : miss
+                  ? miss + ' days with no count'
+                  : '',
+              off
+                ? off + ' count' + (off > 1 ? 's' : '') + (short ? ' short' : ' over or short') + ' past the limit'
+                : '',
+            ]
+              .filter(Boolean)
+              .join(', '),
           href: '#/drawerlog',
           hiddenOk: true,
           area: 'home',
         },
       ];
-    });
-  // Wave 5 (zv292): a late count past the over/short limit never reached Today. Shift counts are already there
-  // (areas.js); late counts join them until a manager marks them reviewed or corrects them.
-  if (window.SSAreas)
-    SSAreas.needs.push(() => {
-      if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
-      const st = T(),
-        n = Object.keys(st.missFix || {}).filter(d =>
-          fixesFor(d).some(f => {
-            const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt, f);
-            return w && w.diff != null && Math.abs(w.diff) > st.allow;
-          }),
-        ).length;
-      return n
-        ? [
-            {
-              t: n + ' late drawer count' + (n > 1 ? 's' : '') + ' over or short',
-              href: '#/drawerlog',
-              hiddenOk: true,
-              area: 'home',
-            },
-          ]
-        : [];
     });
   A.ownerHooks.push(v => {
     if (!A.drawerOn()) return;

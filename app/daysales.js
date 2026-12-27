@@ -253,7 +253,7 @@
       day1 = opened || Object.keys(Object.assign({}, rungOf(site), daysOf(site))).sort()[0] || t,
       start = day1 > from ? day1 : from,
       // Dec 27 (a04): days marked "Closed that day" (or closed in the store's hours) are not missing
-      gone = d => isShut(d) || !hoursOpen(d),
+      gone = shutDay,
       dset = new Set(ty.map(x => x.d).concat([...sh.days])),
       open = [];
     for (let d = start; d <= end; d = addDays(d, 1)) if (dset.has(d) || !gone(d)) open.push(d);
@@ -380,6 +380,52 @@
     ' (' +
     A.payTax(m.pay) +
     ')';
+  // Anchor 9 (a07): "Mark as paid" moved the month's Spent with no word. One line, until "Got it" (or 14 days): the
+  // pay run replaced the time-clock estimate for its days. Owner only (pay runs are in the owner's payroll area).
+  function changedLine(m, c) {
+    const r = ((S().payroll || {}).runs || []).find(
+      x =>
+        x.site === S().site &&
+        x.status === 'paid' &&
+        x.paid &&
+        x.paid.was != null &&
+        !x.paid.told &&
+        x.paid.on >= m.from &&
+        x.paid.on <= m.end &&
+        Date.now() - new Date(x.paid.at || 0) < 14 * 864e5,
+    );
+    if (!r || !isOwner()) return '';
+    const p = r.paid,
+      now = r2((+p.gross || 0) + (+p.tax || 0) + (+p.fee || 0)),
+      days =
+        r.start.slice(0, 7) === r.end.slice(0, 7)
+          ? short(r.start) + '–' + +r.end.slice(8)
+          : short(r.start) + ' to ' + short(r.end);
+    return h(
+      'p',
+      { class: 'small msg paychanged', role: 'status' },
+      'Spending changed: staff pay now uses the ' +
+        days +
+        ' pay run (' +
+        money(now) +
+        ') instead of the time-clock estimate (' +
+        money(p.was) +
+        '). ',
+      h(
+        'button',
+        {
+          class: 'linkbtn',
+          type: 'button',
+          onclick: () => {
+            p.told = true;
+            A.save();
+            fillMonth(c);
+          },
+        },
+        'Got it',
+      ),
+    );
+  }
   // roadmap step 2 (a01): bills on Bills and accounts due in the next month, under Left (Left itself stays money in
   // minus money out so far)
   function owedLine() {
@@ -497,6 +543,7 @@
                 'Planned pay (not yet worked): ' + money(m.planPay) + ', for shifts later today. Not in Spent yet.',
               )
             : '',
+          changedLine(m, c),
           // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
           m.returns || m.tips
             ? h(
@@ -640,6 +687,31 @@
     const k = A.handbook && A.handbook.DAYKEY;
     return !(w && k && k.some(x => w[x])) || !!w[k[new Date(d + 'T12:00:00').getDay()]];
   };
+  // Anchor 9 (a07): one rule for "the store was closed that day": Money's count, the Close card and Weekly's labor %
+  const shutDay = d => isShut(d) || !hoursOpen(d);
+  // big days many stores close, named next to the day so "Closed that day" is an easy pick
+  const holiday = d => {
+    const md = d.slice(5),
+      x = new Date(d + 'T12:00:00');
+    if (md === '01-01') return "New Year's Day";
+    if (md === '07-04') return 'Fourth of July';
+    if (md === '12-25') return 'Christmas';
+    return md.slice(0, 2) === '11' && x.getDay() === 4 && x.getDate() > 21 && x.getDate() <= 28 ? 'Thanksgiving' : '';
+  };
+  const noHours = () => {
+    try {
+      const w = A.handbook && A.handbook.hoursOf();
+      return !(w && A.handbook.DAYKEY.some(x => w[x]));
+    } catch (e) {
+      return false;
+    }
+  };
+  const wkShut = l => {
+    const n = {};
+    l.forEach(d => (n[new Date(d + 'T12:00:00').getDay()] = (n[new Date(d + 'T12:00:00').getDay()] || 0) + 1));
+    const k = Object.keys(n).find(w => n[w] >= 2);
+    return k == null ? '' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][k];
+  };
   const dayLabel = d =>
     new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const NOT_USUAL = ['Payroll', 'Inventory purchases'];
@@ -744,7 +816,7 @@
         day1 = opened || [...have].sort()[0] || from,
         miss = [];
       for (let d = day1 > from ? day1 : from; d <= end; d = addDays(d, 1))
-        if (!have.has(d) && !isShut(d) && hoursOpen(d)) miss.push(d);
+        if (!have.has(d) && !shutDay(d)) miss.push(d);
       const mark = d => () => {
         shut()[d] = true;
         A.save();
@@ -763,8 +835,9 @@
             : row(
                 false,
                 plural(miss.length, 'day') + ' with no sales typed:',
+                // Anchor 9 (a07): "Closed that day" stays in sight for a usual month (a fold hid it at 6 days)
                 fold(
-                  miss.length > 5,
+                  miss.length > 10,
                   h(
                     'ul',
                     { class: 'small closedays' },
@@ -772,7 +845,7 @@
                       h(
                         'li',
                         { 'data-day': d },
-                        dayLabel(d) + ' ',
+                        dayLabel(d) + (holiday(d) ? ' (' + holiday(d) + ')' : '') + ' ',
                         h('button', { class: 'linkbtn', type: 'button', onclick: mark(d) }, 'Closed that day'),
                         ' · ',
                         h('a', { href: '#/sales/' + d }, 'Add sales'),
@@ -781,6 +854,16 @@
                   ),
                 ),
                 miss.length > 5 ? [' ', h('a', { href: '#/sales/import' }, 'Bring in many days at once')] : '',
+                // the same weekday missing twice and no store hours written: closed every week that day?
+                noHours() && wkShut(miss)
+                  ? h(
+                      'p',
+                      { class: 'small hoursask' },
+                      'Closed every ' + wkShut(miss) + '? ',
+                      h('a', { href: '#/handover/hours' }, 'Write your store hours'),
+                      ' and those days stop counting.',
+                    )
+                  : '',
               ),
       );
     });
@@ -1866,6 +1949,15 @@
                   ),
             lateAmt > 0
               ? h('li', { class: 'stlate' }, '+ ' + money(lateAmt) + ' from earlier periods not marked paid.')
+              : '',
+            // Anchor 9 (a05): Tax year's warning, carried here near year end (stock bought counts in full until then)
+            known && d.noShelf && (+today().slice(5, 7) >= 10 || +d.y < +today().slice(0, 4))
+              ? h(
+                  'li',
+                  { class: 'noshelfsa' },
+                  'Income tax runs low until a Dec 31 shelf value is typed. ',
+                  h('a', { href: '#/books' }, 'Type it on Tax year'),
+                )
               : '',
             h(
               'li',
@@ -2969,7 +3061,7 @@
     thisMonth,
     soFar,
     monthPay,
-    openDay: d => !isShut(d) && hoursOpen(d), // Anchor 8 (a04): a day the store was open (Weekly's labor %)
+    openDay: d => !shutDay(d), // Anchor 8 (a04): a day the store was open (Weekly's labor %)
     monthBack: () => monthBack,
     // Dec 27 (a07): Ask's "close last month" opens Money on Last month
     showLast: () => (monthBack = true),

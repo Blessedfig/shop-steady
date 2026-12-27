@@ -107,7 +107,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const missed = () => page.evaluate(() => SSApp.tillMissedCounts().map(x => x.d));
   ok(JSON.stringify(await missed()) === '["2026-12-22","2026-12-21"]', 'two days with no count: ' + JSON.stringify(await missed()));
   await go('#/home');
-  ok(/worked, no drawer count \(and 1 more day\)/.test(await page.locator('main').innerText()), 'Today has the alert');
+  ok(/Drawer: 2 days with no count/.test(await page.locator('main').innerText()), 'Today has the alert');
   await go('#/drawerlog');
   const days = page.locator('main .missedcounts .missday');
   ok(await days.count() === 2, 'Drawer counts lists each missing day (' + await days.count() + ')');

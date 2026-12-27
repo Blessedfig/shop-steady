@@ -118,6 +118,8 @@
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
   const FOOD = 'Food and ingredients';
   A.expCats = () => A.D.EXP_CATS.filter(c => c !== FOOD || (A.words && A.words().kind === 'food') || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
+  const COVER = ['Rent or mortgage', 'Utilities'];
+  const coverSay = x => x.covers ? ' · covers '+new Date(x.covers+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : '';
   function expenses(v){
     v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Today.'));
     const D = A.D, ex = S().exp;
@@ -143,12 +145,18 @@
       share.textContent = !m ? 'Pick who it was for: it decides how much counts.' : (m.share === 1 ? 'All of it counts' : m.share ? 'Half counts' : 'None of it counts') +
         (a ? ' (' + money(a * m.share) + ' of ' + money(a) + ').' : '.') + ' ' + m.need; };
     [cat, meal, amt].forEach(el => el.addEventListener('input', upd));
+    // Anchor 9 (a03, a04): rent or utilities paid ahead: the month it covers (the Weekly summary spreads it there)
+    const covSel = h('select',{name:'covers'}), covBox = h('label',{class:'f covers',hidden:true},'This covers', covSel);
+    const covUpd = () => { const d = form.date.value || isoDay(new Date()), k = d.slice(0, 7), nx = A.addDays(k+'-01', 32).slice(0, 7), was = covSel.value;
+      covBox.hidden = !COVER.includes(cat.value);
+      covSel.replaceChildren(...[k, nx].map(m => h('option',{value:m, selected:m === was}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'})))); };
+    cat.addEventListener('input', covUpd);
     // Dec 27 (a07): a date in a month the owner closed (Money > Last month) gets one line; it still saves
     const cw = h('p',{class:'small warnc closedwarn',hidden:true}), cwUpd = el => { const t = A.closedWarn ? A.closedWarn(el.value) : ''; cw.textContent = t; cw.hidden = !t; };
     const form = h('form',{class:'card grid'},
-      h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => cwUpd(e.target)})), cw,
+      h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => { cwUpd(e.target); covUpd(); }})), cw,
       h('label',{class:'f'},'Category', cat, where),
-      h('label',{class:'f'},'Amount ($)', amt),
+      h('label',{class:'f'},'Amount ($)', amt), covBox,
       mealBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
@@ -178,6 +186,7 @@
     form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
+      if (COVER.includes(x.cat) && f.get('covers') && f.get('covers') !== String(x.date).slice(0, 7)) x.covers = String(f.get('covers'));
       // Slips during a rush (playtest Dec 9: $0 and $99,999,999 saved silently; a 2019 date vanished from the list).
       // An odd amount or date asks for a second tap instead of a pop-up.
       if (!(x.amt > 0)) return toast('Type the amount (more than $0).');
@@ -196,12 +205,12 @@
       const need = missing(x); toast(bad ? 'Saved, but the receipt photo was not kept: ' + bad + ' Tap Add receipt photo on the line to try again.'
         : need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });
-    upd(); cwUpd(form.date); if (pre) v.append(pre); v.append(form);
+    upd(); cwUpd(form.date); covUpd(); if (pre) v.append(pre); v.append(form);
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });
       const view = async () => { try { let img = await R.get(x).catch(() => null); if (!img && typeof x.receipt === 'string' && A.photos) img = await A.photos.get(x.receipt); if (!img) return toast('No photo found (a photo from Tax records stays on the phone that took it)'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
-      return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+(x.unit?' · '+x.unit:'')+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
+      return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+coverSay(x)+(x.unit?' · '+x.unit:'')+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
         m ? h('div',{class:'small'}, (m.share === 1 ? 'All counts' : m.share ? 'Half counts' : 'Does not count') + ' (' + money((+x.amt||0) * m.share) + ') · ' + m.t + (x.who ? ' · ' + x.who : '') + (x.why ? ' · ' + x.why : '')) : null,
         need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'}, !x.receipt && noRcptOk(x) ? 'No receipt (bank transfer or lease)' : 'Proof complete')),
         h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
@@ -212,8 +221,8 @@
             A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); }},'Remove')),
         logOf(x)); };
     // Wave 11 (zv344 #3): fix a slip after saving. The receipt stays with the row; each change keeps the old and new values.
-    const FIELDS = [['amt','amount'],['date','date'],['cat','category'],['payee','paid to'],['note','note']];
-    const shown = (k, v) => k === 'amt' ? money(v) : k === 'date' ? A.fmtDate(v) : (v || '(blank)');
+    const FIELDS = [['amt','amount'],['date','date'],['cat','category'],['covers','covers'],['payee','paid to'],['note','note']];
+    const shown = (k, v) => k === 'amt' ? money(v) : k === 'date' ? A.fmtDate(v) : k === 'covers' ? (v ? new Date(v+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : 'the month paid') : (v || '(blank)');
     const logOf = x => (x.log || []).length ? h('details',{class:'small'}, h('summary',null,'Changed '+x.log.length+(x.log.length === 1 ? ' time' : ' times')),
       h('ul',null, x.log.map(l => h('li',null, (A.storeTime ? A.storeTime(l.at) : A.fmtTime(l.at))+' · '+(l.by || 'someone')+': '
         +Object.keys(l.now).map(k => ((FIELDS.find(f => f[0] === k) || [k, k])[1])+' '+shown(k, l.was[k])+' → '+shown(k, l.now[k])).join(', '))))) : null;
@@ -227,6 +236,8 @@
         h('label',{class:'f'},'Amount ($)', h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true,value:String(+x.amt || '')})),
         h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',required:true,value:x.date || '',oninput:e => { const t = A.closedWarn ? A.closedWarn(e.target.value) || A.closedWarn(x.date) : ''; ew.textContent = t; ew.hidden = !t; }})), ew,
         h('label',{class:'f'},'Category', h('select',{name:'cat'}, cats.map(c => h('option',{selected:c === x.cat},c)))),
+        COVER.includes(x.cat) ? h('label',{class:'f'},'This covers', h('select',{name:'covers'}, [String(x.date).slice(0, 7), A.addDays(String(x.date).slice(0, 7)+'-01', 32).slice(0, 7)].concat(x.covers ? [x.covers] : []).filter((m, i, l) => l.indexOf(m) === i)
+          .map(m => h('option',{value:m, selected:m === (x.covers || String(x.date).slice(0, 7))}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}))))) : null,
         h('label',{class:'f'},'Paid to', h('input',{type:'text',name:'payee',maxlength:'80',value:x.payee || ''})),
         h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120',value:x.note || ''})),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save changes'), h('button',{class:'btn ghost sm',type:'button',onclick:() => { f.remove(); btn.setAttribute('aria-expanded','false'); }},'Cancel')));
@@ -234,11 +245,14 @@
         // Removed on another device while this form was open (sync keeps the same list and records): save nothing.
         if (!(S().exp || []).includes(x)){ f.remove(); btn.setAttribute('aria-expanded','false'); toast('Not saved: this expense was removed on another device.'); return A.route(); }
         const next = {amt:+d.get('amt'), date:String(d.get('date') || ''), cat:String(d.get('cat') || x.cat), payee:String(d.get('payee') || '').trim(), note:String(d.get('note') || '')};
+        // Anchor 9: the month it covers (blank: the month it was paid, or not rent or utilities)
+        const cv = COVER.includes(next.cat) ? String(d.get('covers') || x.covers || '') : '';
+        next.covers = cv && cv !== next.date.slice(0, 7) ? cv : '';
         if (!(next.amt > 0)) return toast('Type the amount (more than $0).');
         if (!next.date) return toast('Pick the date.');
         FIELDS.forEach(([k]) => { if (String(next[k]) !== String(x[k] == null ? '' : x[k])){ was[k] = x[k] == null ? '' : x[k]; now[k] = next[k]; } });
         if (!Object.keys(now).length){ f.remove(); return toast('Nothing changed.'); }
-        Object.assign(x, now);
+        Object.assign(x, now); if (!x.covers) delete x.covers;
         (x.log = x.log || []).unshift({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was, now}); x.log.splice(20);
         A.save(); toast('Saved. Changed: '+Object.keys(now).map(k => FIELDS.find(q => q[0] === k)[1]).join(', ')+'.'); A.route(); });
       row.append(f); f.amt.focus();
