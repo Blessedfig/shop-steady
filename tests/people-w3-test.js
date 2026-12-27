@@ -201,8 +201,9 @@ const ok = (c, m) => {
   }, T);
   await page.click('main button:has-text("Add shift")');
   await page.waitForTimeout(400);
-  const nextPick = await page.evaluate(() => document.querySelector('main select[name=date]').value);
-  ok(wkEnd === T ? nextPick === T : nextPick > T, 'after adding a shift the Day picker moves to the next day');
+  const nextPick = await page.evaluate(() => [document.querySelector('main select[name=date]').value, document.querySelector('main select[name=who]').value]);
+  // anchor 9 (a08, a09): Day moving on with Who kept saved an extra shift by accident; now Day stays and Who is cleared
+  ok(nextPick[0] === T && nextPick[1] === '', 'after adding a shift the Day picker stays on that day and Who is cleared');
   await page.evaluate(([t, e]) => {
     const st = SSApp.state();
     for (let d = t; d <= e; d = SSApp.addDays(d, 1))

@@ -154,7 +154,7 @@
     site = site || S().site;
     const teams = (S().shifts || {}).team || {};
     if (site === 'all') {
-      const all = { cost: 0, est: 0, estWho: [], noPay: [], runs: 0, gaps: [] };
+      const all = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [] };
       let own = false;
       A.D.SITES.forEach(x => {
         if (!teams[x.id] && x.id !== S().site) return;
@@ -163,6 +163,7 @@
           const m = monthPay(from, end, x.id);
           all.cost = r2(all.cost + m.cost);
           all.est = r2(all.est + m.est);
+          all.plan = r2(all.plan + (m.plan || 0));
         } finally {
           A.laborNoOwner = false;
         }
@@ -180,7 +181,7 @@
         s.site = was;
       }
     }
-    const out = { cost: 0, est: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
+    const out = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
       ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date <= end && x.cat === 'Payroll');
     if (ex.some(x => !/^payroll:/.test(x.src || '')) || !A.laborDetail || site !== S().site) return out;
     const runs = ((S().payroll || {}).runs || [])
@@ -197,6 +198,7 @@
     lds.forEach(ld => {
       out.cost = r2(out.cost + ld.cost);
       out.est = r2(out.est + ld.est);
+      out.plan = r2(out.plan + (ld.plan || 0)); // anchor 9 (a04): shifts not worked yet, not in Spent
       out.estWho = [...new Set(out.estWho.concat(ld.estWho))];
     });
     // no pay in any of the days: paid hours or a schedule estimate in one part counts
@@ -286,6 +288,7 @@
       payExp,
       // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
       payEst: ld.est,
+      planPay: back ? 0 : ld.plan,
       estWho: ld.estWho,
       noPay: ld.noPay,
       // wave 12 (a07): pay runs marked paid are in Expenses; pay is the estimate for the other days
@@ -486,6 +489,14 @@
           ),
           back ? '' : owedLine(),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
+          // Anchor 9 (a04): pay for a shift later today is not spent yet
+          m.planPay > 0
+            ? h(
+                'p',
+                { class: 'small planpay' },
+                'Planned pay (not yet worked): ' + money(m.planPay) + ', for shifts later today. Not in Spent yet.',
+              )
+            : '',
           // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
           m.returns || m.tips
             ? h(

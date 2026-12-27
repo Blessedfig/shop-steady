@@ -133,7 +133,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const wk = '2026-12-20', lab = async () => (await page.locator('main table.tbl tr', { hasText: 'Labor (' }).first().innerText()).replace(/\s+/g, ' ');
   await go('#/week', 5000);
   const w0 = await page.locator('main').innerText();
-  ok(/⚠ uses scheduled pay/.test(w0) && /Pay for Jordan \(sample\) is an estimate/.test(w0), '5. start: Jordan counts from the schedule');
+  // anchor 9 (a04): Jordan's shift later on Saturday is not worked yet: planned pay on its own row, not in Labor
+  ok(/Planned pay \(not yet worked\)\s+\$150\.96/.test(w0) && !/uses scheduled pay/.test(w0), '5. start: Jordan\'s shift still to come is "Planned pay (not yet worked)"');
   // Jordan's pay typed in Expenses for the week
   await page.evaluate(w => { const S = SSApp.state(); S.exp.push({ id: 'w16p', site: S.site, date: '2026-12-24', cat: 'Payroll', amt: 200, payee: 'Jordan', note: 'Paycheck', status: 'ok' }); SSApp.save(true); }, wk);
   await go('#/week', 5000);
