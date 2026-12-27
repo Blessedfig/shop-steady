@@ -1998,7 +1998,9 @@
       left: r2(sales + inc - paid),
       // Dec 27 (a06): while "before the app?" is not answered the sum is a range: every earlier payment made (lo) to
       // none of them (hi). Money's headline says so instead of one figure that disagrees with Today.
-      lo: r2(Math.max(0, sales + inc - paid - (d.notRec || []).reduce((a, x) => a + (+x.suggest || 0), 0))),
+      // Dec 27 anchor 13 (a06): the same math as after answering (paidIf: taxPaid with each one recorded at its share),
+      // so "if paid" never differs from the result by a few dollars
+      lo: r2(Math.max(0, sales + inc - Math.min(inc, Math.max(0, d.paidIf != null ? d.paidIf : d.paid || 0)))),
       hi: r2(sales + inc - paid + unsureAmt),
       // how many parts of the before-the-app card are open (sales tax, estimated tax)
       asks: (unsure.length ? 1 : 0) + ((d.notRec || []).length ? 1 : 0),
@@ -2018,7 +2020,21 @@
     const part = (v, t, sel) => [money(v) + ' ', h('a', { href: '#/money', onclick: here ? go(sel) : null }, t)];
     // Dec 27 anchor 11 (a05, a06, a07): a payment the owner never recorded is never taken off. Until "before the app?"
     // is answered the sum is what is recorded, then both answers, and one link to the questions.
-    const ask = o.hi - o.lo >= 1;
+    const ask = o.hi - o.lo >= 1,
+      // Dec 27 anchor 13 (a05, a02): "those" said which payments
+      nr = (o.d.notRec || []).length,
+      them = [
+        nr > 0 &&
+          'the ' +
+            (nr === 1 ? 'estimated payment' : nr + ' estimated payments') +
+            ' for ' +
+            o.d.y +
+            (nr === 1 ? ' was' : ' were') +
+            ' made',
+        o.unsureAmt > 0 && 'the earlier sales tax was filed',
+      ]
+        .filter(Boolean)
+        .join(' and ');
     return h(
       'p',
       { class: 'small saparts' },
@@ -2028,7 +2044,7 @@
       o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid', '.taxblock')] : '',
       ' = ' + money(o.left) + ' still to set aside.',
       ask
-        ? [' If those were paid: ' + money(o.lo) + ' · if not: ' + money(o.hi) + '. ', askLink(here, o.asks)]
+        ? [' If ' + them + ': ' + money(o.lo) + ' · if not: ' + money(o.hi) + '. ', askLink(here, o.asks)]
         : o.unsureAmt > 0
           ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.'
           : '',
@@ -2094,12 +2110,24 @@
             ')',
           Math.round(st.reduce((a, x) => a + x.tax.amt, 0)),
         ]);
+      // Dec 27 anchor 13 (a02): a year gone by shows what is still owed for it (the Tax year table and the lender
+      // package figure), not only the payments with no record; the rest of it was due with that year's return
+      let rest = '';
       [...new Set(est.map(x => x.y))].sort().forEach(y => {
-        const l = est.filter(x => x.y === y);
-        parts.push([
-          y + ' estimated income tax: ' + l.length + (l.length === 1 ? ' payment' : ' payments') + ' not recorded',
-          Math.round(l.reduce((a, x) => a + (+x.suggest || 0), 0)),
-        ]);
+        const l = est.filter(x => x.y === y),
+          n = l.length + (l.length === 1 ? ' estimated payment' : ' estimated payments') + ' not recorded',
+          gone = p && y === p.y && y < ty && p.owed > 0;
+        if (gone)
+          rest =
+            'The rest of ' + y + ' tax was due with the return on ' + A.fmtDate(A.books.taxDates(y + 1)[0].date) + '.';
+        parts.push(
+          gone
+            ? [y + ' income tax still owed (' + n + ')', Math.round(p.owed)]
+            : [
+                y + ' estimated income tax: ' + n.replace(' estimated', ''),
+                Math.round(l.reduce((a, x) => a + (+x.suggest || 0), 0)),
+              ],
+        );
       });
       const amt = parts.reduce((a, x) => a + x[1], 0);
       if (amt < 1) return box.replaceChildren(estChange(redo));
@@ -2141,6 +2169,7 @@
             { class: 'lateparts' },
             parts.map(x => h('li', null, x[0] + ': ' + whole(x[1]))),
           ),
+          rest ? h('p', { class: 'small lateRest' }, rest) : '',
           mark,
           ticks,
           h(
@@ -2209,9 +2238,15 @@
               setAsideInto(tx, back, name);
             },
           },
-          st.chosen ? null : h('option', { value: '' }, 'Pick how often'),
           FREQ.map(([k, l]) => h('option', { value: k, selected: st.chosen && st.f === k ? '' : null }, l)),
         );
+        // Dec 27 anchor 13 (a05): the income tax pot: what is still to pay, and the next payment with its day
+        const stillSay =
+          inc - o.paid >= 1
+            ? '. Still to pay: ' +
+              whole(inc - o.paid) +
+              (d.amount > 0 ? ' (' + A.fmtDate(d.date) + ' payment: ' + whole(d.amount) + ')' : '')
+            : '';
         const whose = back ? ' (all months still open, not just ' + name + ')' : '',
           stN = st.name + (st.span ? ' (' + st.span + ')' : '');
         // Anchor 12 (a05, a06, a07): the sum sat under "December so far" with no time span. Its own heading, and what
@@ -2260,12 +2295,47 @@
                         whose +
                         ': about ' +
                         money(o.left) +
-                        ' (answer the questions above to be sure)'
+                        ' (answer ' +
+                        (o.asks === 1 ? 'the question' : 'the ' + o.asks + ' questions') +
+                        ' above to be sure)'
                       : 'Set aside for tax' + whose + ': about ' + money(o.left),
             ),
             forSay && forSay !== ' For .' ? h('span', { class: 'small saspan' }, forSay) : '',
           ),
           known && !st.unknown ? owedParts(o, true) : '',
+          // Dec 27 anchor 13 (a06): no filing schedule picked, but due dates shown: say what they assume, ask in one tap
+          st.chosen || stNone()
+            ? ''
+            : h(
+                'p',
+                { class: 'small stfreqask' },
+                'Assuming quarterly until you pick how often you file sales tax: ',
+                [
+                  ['month', 'Monthly'],
+                  ['quarter', 'Quarterly'],
+                  ['year', 'Yearly'],
+                ].map(([k, l]) => [
+                  h(
+                    'button',
+                    {
+                      class: 'btn sm ghost',
+                      type: 'button',
+                      onclick: () => {
+                        dutyA().salesTax = k;
+                        A.save();
+                        setAsideInto(tx, back, name);
+                      },
+                    },
+                    l,
+                  ),
+                  ' ',
+                ]),
+                h(
+                  'span',
+                  { class: 'muted', style: 'display:block' },
+                  "Your state's sales tax permit letter says which.",
+                ),
+              ),
           // Anchor 10 (a07): the catch-up question (or the past-due line) under the sum, not above the month
           lateLine(o, () => setAsideInto(tx, back, name)),
           h(
@@ -2330,6 +2400,7 @@
                       money(inc) +
                       ' so far' +
                       (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
+                      stillSay +
                       '. ' +
                       d.partSay,
                     h(
@@ -2345,6 +2416,7 @@
                     money(inc) +
                     ' for the year' +
                     (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
+                    stillSay +
                     '. Next payment: see Estimated income tax below. '
                   : d.unsure
                     ? [
@@ -2365,13 +2437,7 @@
           d.noSales
             ? h('a', { class: 'btn sm', href: '#/books', onclick: A.books.toMonths }, 'Add sales by month')
             : '',
-          h(
-            'label',
-            { class: 'small' },
-            'You file sales tax ',
-            freq,
-            st.chosen ? '' : ' (until you pick, the dates are for every quarter)',
-          ),
+          st.chosen ? h('label', { class: 'small' }, 'You file sales tax ', freq) : '',
           refigLine(() => setAsideInto(tx, back, name)),
           // wave 8 (zv315 #5, zv318 #2): which state these taxes are for, and the rate used
           h(

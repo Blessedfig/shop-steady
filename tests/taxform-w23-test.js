@@ -90,7 +90,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(JSON.stringify(saved.by) === JSON.stringify({ '2025-Q2': 1680, '2025-Q3': 1680, '2025-Q4': 1680, '2026-Q1': 1800, '2026-Q2': 1800, '2026-Q3': 1800 }), '1. each payment saved at what was typed, IRS + state parts adding up (' + JSON.stringify(saved.by) + ')');
   ok(!saved.no.length && saved.dates.join() === '' && saved.before, '1. none turned into "not paid"; no day typed is fine (estNo ' + JSON.stringify(saved.no) + ')');
   // the Estimated income tax table redraws at once (it showed "—" until a reload)
-  const paidCol = await page.evaluate(() => { const t = [...document.querySelectorAll('main .taxblock .esttable')][0]; return t ? [...t.querySelectorAll('tbody tr')].map(r => r.children[2].textContent) : []; });
+  const paidCol = await page.evaluate(() => { const t = [...document.querySelectorAll('main .taxblock .esttable')][0]; return t ? [...t.querySelectorAll('tbody tr')].map(r => { const v = i => +(r.children[i].textContent.replace(/[^\d.]/g, '') || 0); return v(2) + v(3) ? '$' + (v(2) + v(3)).toLocaleString('en-US') : '—'; }) : []; }); // anchor 13: IRS paid + state paid
   ok(paidCol.slice(0, 3).join(',') === '$1,800,$1,800,$1,800', '1. the 2026 table shows them paid without a reload (' + paidCol.join(', ') + ')');
   // set-aside by hand: sales tax not paid + income tax − 3 × $1,800
   const o1 = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { left: x.left, sales: x.sales, inc: x.inc, paid: x.paid, missed: x.d.missed.length, nr: x.d.notRec.length }; });
@@ -147,7 +147,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(d6.n === 11 && d6.part === "Jan to Nov 2026 aren't typed yet, so this counts December only. ", '6. "' + d6.part + '"');
   ok(!d6.amount || /\(partial estimate/.test(d6.text), '6. the payment is marked partial: "' + d6.text + '"');
   const incLi = await page.evaluate(() => { const l = [...document.querySelectorAll('main .setaside li')].find(x => /^Income tax for 2026/.test(x.textContent)); return l ? l.textContent : ''; });
-  ok(/^Income tax for 2026: about \$[\d,.]+ so far\. Jan to Nov 2026 aren't typed yet, so this counts December only\. Type them ›/.test(incLi) && !/for the year/.test(incLi), '6. Money: "' + incLi + '"');
+  ok(/^Income tax for 2026: about \$[\d,.]+ so far\. (Still to pay: \$[\d,]+ \(Jan 15, 2027 payment: \$[\d,]+\)\. )?Jan to Nov 2026 aren't typed yet, so this counts December only\. Type them ›/.test(incLi) && !/for the year/.test(incLi), '6. Money: "' + incLi + '"');
   ok(await page.locator('main .setaside li a:has-text("Type them ›")').count() === 1, '6. with a link to type them');
 
   // ---------- 5. no profit, nothing paid ----------

@@ -111,7 +111,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(await card.locator('.estbefore input[type=date]').count() === vals.length, '1. and a day box each');
   const head = async () => (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   const h0 = await head();
-  ok(/^Set aside for tax: about \$[\d,.]+ \(answer the questions above to be sure\)$/.test(h0), '7. money4-w22: one figure, nothing unrecorded taken off, until answered (' + h0 + ')');
+  ok(/^Set aside for tax: about \$[\d,.]+ \(answer the (question|\d questions) above to be sure\)$/.test(h0), '7. money4-w22: one figure, nothing unrecorded taken off, until answered (' + h0 + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'taxfix-w20-ask.png') });
 
   // Yes: sales tax only
