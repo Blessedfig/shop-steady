@@ -353,17 +353,26 @@
     // council r98: a person's typed name keeps its own capitals ("McKay"); only an all-lowercase one gets them
     const nice = v => (v === v.toLowerCase() ? cap(v) : v);
     // council r101: every name change says "Saved for X: title." with an Undo that puts the name and title back
+    // Dec 27 anchor 9 (a11): this Undo took the name off and the request left Customer pickup, which read as deleted.
+    // It says what it does, and after it, that the request is still saved.
     const told = (x, was) =>
       A.undoToast(
-        'Saved for ' + (x.name || 'no name') + ': ' + x.text + '.',
+        'Saved for ' +
+          (x.name || 'no name') +
+          (x.contact && x.contact !== was.contact ? ' · ' + x.contact : '') +
+          ': ' +
+          x.text +
+          '.',
         () => {
-          Object.assign(x, was);
-          delete x.nameFix;
+          const y = W().find(z => z.id === id) || x;
+          Object.assign(y, was);
+          delete y.nameFix;
           A.save();
           A.route();
+          toast('Name undone. The request is still saved: ' + y.text + (y.name ? ' (for ' + y.name + ')' : '') + '.');
         },
         20000,
-        'Undo',
+        'Undo the name',
       );
     // Round 51 (zv237, council r106): an old pop-up's "Yes" overwrote a name fixed by hand since. Its buttons act only
     // while the request is exactly as saved (name, title and its edit count); otherwise they just say what is saved.
@@ -377,7 +386,7 @@
         t.remove();
         return toast('Already fixed: saved for ' + (x.name || 'no name') + ': ' + x.text + '.');
       }
-      const was = { name: x.name, text: x.text };
+      const was = { name: x.name, text: x.text, contact: x.contact };
       const adding = addMode || mode === 'no';
       if (mode === 'no') {
         // council r106: "No" is a real answer: the word stays in the title, and the name is asked for
@@ -407,8 +416,26 @@
         autocapitalize: 'words',
         value: x.name || '',
       });
+      // Dec 27 anchor 9 (a11): adding a name can take a phone too (optional), so someone can call them back
+      const ph =
+        adding && !x.contact
+          ? h('input', {
+              class: 'namefixph',
+              type: 'tel',
+              'aria-label': 'Phone (optional)',
+              placeholder: 'Phone (optional)',
+              autocomplete: 'off',
+            })
+          : null;
       const save = () => {
-        const v = inp.value.trim();
+        const v = inp.value.trim(),
+          pv = ph ? ph.value.trim() : '';
+        if (pv) x.contact = pv;
+        if (pv && (!v || v === x.name)) {
+          A.save();
+          A.route();
+          return told(x, was);
+        }
         if (!v || v === x.name)
           return toast(
             x.name
@@ -435,6 +462,17 @@
       if (q && q.insertBefore) {
         q.insertBefore(inp, q.querySelector('button'));
         q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
+        if (ph) {
+          q.insertBefore(ph, q.querySelector('button'));
+          q.insertBefore(document.createTextNode(' '), q.querySelector('button'));
+          ph.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              q.remove();
+              save();
+            }
+          });
+        }
         q.append(
           ' ',
           h(
@@ -521,12 +559,12 @@
       };
       if (A.undoToast)
         A.undoToast(
-          'Taken back. Removed the ' + out.map(([, x]) => what(x)).join(' and ') + '.',
+          'Request deleted: the ' + out.map(([, x]) => what(x)).join(' and ') + '.',
           back,
           20000,
           'Put it back',
         );
-      else toast('Taken back. Removed the ' + what(gone) + '.');
+      else toast('Request deleted: the ' + what(gone) + '.');
     };
     // Round 33 (zv163, council r72): one save showed two messages, each with its own Undo, and after one Undo the other
     // still said "Saved". One message per saved item: a newer one replaces the older. "More room page" named a page

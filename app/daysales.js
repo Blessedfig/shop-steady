@@ -2069,6 +2069,11 @@
             // typed numbers along (still not saved); a day already typed or saved keeps its own.
             const nd = ev.target.value,
               nk = S().site + '|' + nd;
+            // Dec 27 anchor 9 (a04): a day after today snapped back without a word
+            if (nd > today()) {
+              ev.target.value = d;
+              return toast('You can type sales for today or earlier.');
+            }
             if (drafts[dk] && nd && !daysOf(S().site)[nd] && !drafts[nk]) {
               drafts[nk] = Object.assign({}, drafts[dk], { from: dk });
               toast('Your numbers came along to ' + A.fmtDate(nd) + '. Not saved yet: check them, then tap Save.');
@@ -2130,7 +2135,7 @@
         'div',
         { class: 'row' },
         h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
-        !e && !rung && !isShut(d) && d <= today() && (isOwner() || ((S().shifts || {}).v === 1))
+        !e && !rung && !isShut(d) && d <= today() && (isOwner() || (S().shifts || {}).v === 1)
           ? h(
               'button',
               { class: 'btn ghost shutday', type: 'button', onclick: () => markShut(d, true) },
@@ -2705,6 +2710,8 @@
     const p = A.param() || '',
       d = /^\d{4}-\d\d-\d\d$/.test(p) && p <= today() ? p : today();
     const note = h('div');
+    if (/^\d{4}-\d\d-\d\d$/.test(p) && p > today())
+      note.append(h('p', { class: 'msg warn futureday' }, 'You can type sales for today or earlier. This is today.'));
     if (ringsHere())
       note.append(
         h(
