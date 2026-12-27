@@ -282,7 +282,7 @@
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)
         const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner',role:'status'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+' (needed today).'), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, 'Their answer: '+ownerSaid(entry)) : 'Their answer shows here.')
           : (() => { const ph = h('input',{type:'tel',autocomplete:'off',placeholder:'If they\'ll leave it',value:phoneDrafts[entry.id] || '',oninput:() => { phoneDrafts[entry.id] = ph.value; }});
-            return h('div',{class:'row'}, h('label',{class:'f'},'Customer\'s phone', ph), h('button',{class:'btn',type:'button',onclick:() => {
+            return h('div',{class:'row'}, h('label',{class:'f'},'Customer\'s phone', ph), h('button',{class:'btn sendown',type:'button',onclick:() => {
               // the saved entry, read fresh (a sync may have swapped the list since this was drawn), so the send is kept
               const e2 = HB().awayLog.find(x => x.id === entry.id) || entry; if (e2.sent) return showRes(e2);
               e2.phone = ph.value.trim(); e2.sent = new Date().toISOString(); delete phoneDrafts[e2.id];
@@ -318,7 +318,9 @@
           const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)))
             // Wave 12 (a11): the same amount and answer sent under a minute ago (by anyone, any note) is asked about too
             || HB().awayLog.find(x => x.sit === id && !x.undone && x.amt === v && (x.how || null) === (rh.v || null) && Date.now() - Date.parse(x.at) < 6e4);
-          const rec = again => { delete amtDrafts[id]; const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay(); setTimeout(() => { out.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
+          const rec = again => { delete amtDrafts[id]; const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay();
+            // anchor 17 (a08): over the limit, Send sat below the screen. The Send button comes into view with the verdict.
+            setTimeout(() => { const sb = out.querySelector('.sendown'); out.scrollIntoView({block:'nearest'}); if (sb) sb.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
           if (prev){ lastRes[id] = prev.id; showRes(prev);
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), out, h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'));
@@ -504,8 +506,13 @@
     const c = h('div',{class:'card'}, h('h2',null,'While you were away'+(open.length ? ' · '+open.length+' to look over' : '')));
     if (!L.length){ c.append(h('p',{class:'small muted'},'Nothing yet. Every decision staff make here shows up in this list.')); return c; }
     const sitT = id => (R.SITUATIONS.find(s => s[0] === id) || [null, '', id])[2];
+    // Anchor 17 (a08): "Full refund to their card: $42.50 ⚠ over limit" read as given. Over the limit, it is an ask
+    // until someone answers: "Asked: full refund to their card $42.50 (over the $25.00 limit), not given yet".
+    const askedLine = x => { const key = (R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], said = ownerSaid(x);
+      const what = x.res ? x.res.charAt(0).toLowerCase()+x.res.slice(1)+' '+money(+x.amt) : fmtLim(key, x.amt);
+      return '⚠ Asked: '+what+(+x.lim > 0 ? ' (over the '+fmtLim(key, x.lim)+' limit)' : '')+(said ? '. Answer: '+said : x.undone ? '' : ', not given yet'); };
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
-      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt))+' · ' : '')+(x.note || '')),
+      h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok === false && x.how !== 'ask' ? askedLine(x) : (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)))+' · ' : '')+(x.note || '')),
       x.ans ? h('p',{class:'small muted retans'}, 'Their answers: '+x.ans) : null,
       x.phone && isOwner() ? h('p',{class:'small retphone'}, 'Customer phone: '+x.phone) : null, // Dec 27 (a11)
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),

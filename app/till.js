@@ -4222,6 +4222,44 @@
       ),
     );
   }
+  // anchor 17 (a06): 5 missing days took 5 forms. One reason for all of them; each day still gets its own record.
+  function sameReason(days) {
+    const why = h('input', {
+      type: 'text',
+      maxlength: '140',
+      'aria-label': 'Reason for all ' + days.length + ' days',
+      placeholder: 'e.g. counted on paper, sheets in the office',
+    });
+    return h(
+      'details',
+      { class: 'missfix missall' },
+      h('summary', { class: 'small' }, 'Give the same reason for all ' + days.length + ' days'),
+      h(
+        'form',
+        {
+          class: 'grid',
+          onsubmit: e => {
+            e.preventDefault();
+            const w = why.value.trim();
+            if (!w) {
+              why.focus();
+              return toast('Say why in a few words.');
+            }
+            days.forEach(d => addMissFix(d, { kind: 'reason', why: w }));
+            toast(
+              'Added the reason to ' +
+                days.length +
+                ' days, each with your name and the time. A late count can still be added.',
+            );
+            A.route();
+          },
+        },
+        h('p', { class: 'small muted' }, 'Each day gets its own record: ' + days.map(dayName).join(', ') + '.'),
+        h('label', { class: 'f' }, 'Why there was no count', why),
+        h('button', { class: 'btn sm', type: 'submit' }, 'Add the reason to all ' + days.length),
+      ),
+    );
+  }
   function missedCard(who) {
     const list = missedCounts().filter(x => !who || x.who.map(oneName).includes(who)),
       st = T(),
@@ -4231,7 +4269,32 @@
         .sort()
         .reverse()
         .slice(0, 14);
-    if (!list.length && !done.length) return null;
+    // anchor 17 (a05): worked days older than the last 7 dropped off. They fold under one line, by month.
+    const earlier = missedCounts(90, A.addDays(A.isoDay(new Date()), -7)).filter(
+      x => !who || x.who.map(oneName).includes(who),
+    );
+    if (!list.length && !done.length && !earlier.length) return null;
+    const missRow = x =>
+      h(
+        'div',
+        { class: 'item missday', 'data-day': x.d },
+        h(
+          'p',
+          { class: 'missdayline' },
+          h('b', null, dayName(x.d)),
+          h(
+            'span',
+            { class: 'small' },
+            ' · ' +
+              (x.salesOnly
+                ? 'Sales typed, nobody clocked in'
+                : 'Worked: ' + x.who.map(n => n.replace(/ \(sample\)$/, '')).join(', ')),
+          ),
+        ),
+        h('div', { class: 'row missacts' }, missForm(x.d, 'late'), missForm(x.d, 'reason')),
+      );
+    const months = {};
+    earlier.forEach(x => (months[x.d.slice(0, 7)] = months[x.d.slice(0, 7)] || []).push(x));
     return h(
       'div',
       { class: 'card missedcounts' },
@@ -4241,26 +4304,41 @@
         : null,
       // Dec 27 (a06): each day is one row; its two forms open from it
       // w28 (a06, a08): folded, the row showed two small buttons with no words. Now the two are in view, by name.
-      list.map(x =>
-        h(
-          'div',
-          { class: 'item missday', 'data-day': x.d },
-          h(
-            'p',
-            { class: 'missdayline' },
-            h('b', null, dayName(x.d)),
+      list.map(missRow),
+      list.length > 1 ? sameReason(list.map(x => x.d)) : null,
+      earlier.length
+        ? h(
+            'details',
+            { class: 'missearlier' },
             h(
-              'span',
+              'summary',
               { class: 'small' },
-              ' · ' +
-                (x.salesOnly
-                  ? 'Sales typed, nobody clocked in'
-                  : 'Worked: ' + x.who.map(n => n.replace(/ \(sample\)$/, '')).join(', ')),
+              (list.length ? 'and ' : '') +
+                earlier.length +
+                ' earlier worked day' +
+                (earlier.length > 1 ? 's' : '') +
+                ' never counted ›',
             ),
-          ),
-          h('div', { class: 'row missacts' }, missForm(x.d, 'late'), missForm(x.d, 'reason')),
-        ),
-      ),
+            Object.keys(months)
+              .sort()
+              .reverse()
+              .map(k =>
+                h(
+                  'div',
+                  { class: 'missmonth' },
+                  h(
+                    'h3',
+                    null,
+                    new Date(k + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) +
+                      ' · ' +
+                      months[k].length,
+                  ),
+                  months[k].map(missRow),
+                ),
+              ),
+            earlier.length > 1 ? sameReason(earlier.map(x => x.d)) : null,
+          )
+        : null,
       done.length
         ? h(
             'ul',
@@ -4294,11 +4372,12 @@
     );
   }
   // w22 (a06): a day the store was closed (regular closed day or "Closed that day") never needs a drawer count
-  function missedCounts() {
+  // back/upto (anchor 17, a05): the days before the last 7 too ("15 earlier worked days never counted"), same rules
+  function missedCounts(back, upto) {
     if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
     const st = T(),
-      today = A.isoDay(new Date()),
-      from = A.addDays(today, -7),
+      today = upto || A.isoDay(new Date()),
+      from = A.addDays(A.isoDay(new Date()), -(back || 7)),
       day = t => A.isoDay(new Date(t)),
       counted = new Set(),
       worked = {};
@@ -4324,6 +4403,7 @@
     );
     // Sales typed mean the store was open: no closed-day skip here.
     sold.forEach(x => {
+      if (upto && x.d >= upto) return;
       if (!anyIn.has(x.d) && !counted.has(x.d) && !fixesFor(x.d).length) worked[x.d] = worked[x.d] || new Set();
     });
     return Object.keys(worked)

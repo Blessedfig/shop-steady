@@ -21,14 +21,15 @@
   const tipOf = (l, id) => l.tipOn && !l.tipOn.includes(id) ? l.t : (l.tipStaff && (RANK[A.state().tier] || 1) < (RANK[l.who] || 3) ? l.tipStaff : l.tip);
   const learn = id => (window.SSLearnData || {})['lesson:'+id] || {};
   // Store-type words (Dec 24): lines about books in general read in this store's words; a bookstore's stay as written
-  const ow = t => A.ownWords ? A.ownWords(t) : t;
+  // anchor 17 (a09): a missing line never prints as "null" under Learn this
+  const ow = t => t == null ? '' : A.ownWords ? A.ownWords(t) : t;
   const STR = {strong:'Strong evidence', some:'Some evidence', thin:'Thin evidence'};
 
   function full(view, id, ls, l){
     const x = learn(l.id), course = B.learnCourse && B.learnCourse[id], c = course && A.viewOn && A.viewOn('training') ? course : null;
     const box = h('details',{class:'card learnthis', 'data-lesson':l.id},
       h('summary',null, h('span',{class:'lt-ic','aria-hidden':'true'},'🎓'),
-        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional · '+l.min+' min'), h('span',{class:'lt-tip small'}, ow(tipOf(l, id))))));
+        h('span',{class:'lt-head'}, h('b',null,'Learn this'), h('span',{class:'small muted'}, ' · optional'+(l.min ? ' · '+l.min+' min' : '')), h('span',{class:'lt-tip small'}, ow(tipOf(l, id))))));
     let drawn = false;
     // the inside is drawn on first open, so the screen stays light until someone asks
     box.addEventListener('toggle', () => { if (!box.open || drawn) return; drawn = true;

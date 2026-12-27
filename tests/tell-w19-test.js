@@ -78,7 +78,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   const sent = page.locator('main details.tellsent');
   await sent.locator('summary').click();
   const st = await sent.innerText();
-  ok(/Alex: .*Seen/.test(st) && /Sam: .*Not seen yet/.test(st), 'the manager sees Seen for Alex and Not seen yet for Sam');
+  ok(/Alex: .*Seen/.test(st) && /Sam: .*No login: .* · Copy/.test(st), 'the manager sees Seen for Alex and "No login" for Sam (anchor 17: no login, never "Not seen yet")');
   // Remove offers a note; Undo takes it back
   await dayCard().locator('button', { hasText: 'Remove Sam\'s shift' }).click(); await page.waitForTimeout(600);
   ok(await page.locator('main .tellcard button.tellbtn', { hasText: 'Tell Sam' }).count() === 1, 'Remove offers Tell Sam');
