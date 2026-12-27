@@ -8,7 +8,21 @@
   if (!A) return;
   const { h, head, toast } = A;
   const S = () => A.state();
-  const chat = []; // {role, content}
+  let chat = []; // {role, content}
+  // On the store tablet the conversation belongs to the person tapped in: the next person starts empty (an owner's
+  // question about money, and its answer, stayed on the screen for whoever tapped in after them).
+  let chatFor = null;
+  const freshFor = () => {
+    const kw = A.sharedTablet && A.sharedTablet() && A.whoNow(),
+      k = kw ? kw.id : '';
+    if (k === chatFor) return;
+    if (chatFor !== null) {
+      chat = [];
+      draft = '';
+      left = null;
+    }
+    chatFor = k;
+  };
   let left = null;
   const EXAMPLES = [
     'Who is working this Saturday?',
@@ -302,16 +316,18 @@
   async function send(q) {
     q = String(q || '').trim();
     if (!q) return;
+    freshFor();
     // Wave 3 (zv275): a typed question must never vanish. While one is on its way, the new one stays in the box.
     if (busy) return toast('One question at a time. Yours stays in the box: tap Ask again when this answer is in.');
-    chat.push({ role: 'user', content: q });
+    const mine = chat; // an answer that comes in after someone else tapped in stays with the person who asked
+    mine.push({ role: 'user', content: q });
     draft = '';
     if (live && live.input) live.input.value = '';
     // Someone hurt, a fire, a threat, or a known scam: that answer comes first, AI or not (stress test, Dec 24).
     const urgent = A.emergency && A.emergency(q);
     if (urgent) {
       const [a, b] = urgent.acts;
-      chat.push({
+      mine.push({
         role: 'assistant',
         content: urgent.t,
         link: a ? { t: a[0], href: a[1] } : null,
@@ -323,7 +339,7 @@
     const local = howto(q);
     if (local && !local.maybe) {
       const g = guideFor(q, local);
-      chat.push(
+      mine.push(
         g
           ? {
               role: 'assistant',
@@ -350,7 +366,7 @@
       // Every way it can go wrong ends here: the question goes on the owner's list, with a line for a waiting customer.
       // council r83: already waiting from you? Say so instead of a second copy
       const added = A.knowAsk ? A.knowAsk(q) !== false : true;
-      chat.push({
+      mine.push({
         role: 'assistant',
         content:
           (added
@@ -368,7 +384,7 @@
     let timer;
     try {
       if (A.demo || !A.sb) {
-        chat.push({
+        mine.push({
           role: 'assistant',
           content: "Ask answers from your store's real data once you sign in. In the demo it can't look anything up.",
           say: q,
@@ -401,7 +417,7 @@
         const guides = A.helpSearch ? A.helpSearch(q) : [],
           hits = (/^\s*how\b/i.test(q) ? cash.concat(guides, sits) : sits.concat(cash, guides)).slice(0, 3);
         if (!hits.length)
-          return chat.push({
+          return mine.push({
             role: 'assistant',
             content:
               why +
@@ -413,7 +429,7 @@
           body = String(top.body || '')
             .split('\n')[0]
             .slice(0, 400);
-        chat.push({
+        mine.push({
           role: 'assistant',
           content:
             'From your guides and rules: ' +
@@ -462,7 +478,7 @@
         if (j.error === 'ai-off') return fromGuides('This store runs without AI');
         if (navigator.onLine === false && A.helpSearch) return fromGuides("You're offline");
         if (j.error === 'limit')
-          return chat.push({
+          return mine.push({
             role: 'assistant',
             content:
               "You've used today's " + j.limit + ' questions. It resets tomorrow; the owner can raise the limit.',
@@ -482,11 +498,11 @@
             : "You look offline, so I can't look that up.",
         );
       }
-      chat.push({ role: 'assistant', content: data.answer });
+      mine.push({ role: 'assistant', content: data.answer });
       // The assistant says GAP when the store has no written rule for this. The owner gets it on Teach your store.
       if (data.gap && A.knowAsk) {
         A.knowAsk(q);
-        chat.push({
+        mine.push({
           role: 'assistant',
           content: "This one isn't written down for your store yet, so I added it to the owner's list.",
           link: { href: '#/away', t: 'Need a decision?' },
@@ -618,6 +634,7 @@
     if (box.lastChild) box.lastChild.scrollIntoView({ block: 'end' });
   }
   function view(v) {
+    freshFor();
     v.append(
       head(
         'Assistant',
