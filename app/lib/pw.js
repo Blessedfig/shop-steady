@@ -66,9 +66,17 @@
   const hasPassword = user => !!(user && user.user_metadata && user.user_metadata.password_set);
 
   // "Choose a password" dialog. mode 'first' (after a code or link sign-in) or 'change'.
+  // On the store tablet the login is often the owner's: only someone tapped in at that login's own level may set its
+  // password (loginIsMine, shell.js). Asked on opening, and again on saving: the tablet may have locked in between.
+  const notMine = () => !!(window.SSApp && SSApp.loginIsMine && !SSApp.loginIsMine());
+  const NOT_MINE = 'This is the store tablet. Change your own password on your own phone.';
   function dialog(sb, user, mode, done) {
     addCss();
     if (document.querySelector('.sspw-back')) return;
+    if (notMine()) {
+      if (SSApp.toast) SSApp.toast(NOT_MINE);
+      return;
+    }
     const p1 = el('input', {
       type: 'password',
       autocomplete: 'new-password',
@@ -181,6 +189,13 @@
       }
       if (p1.value !== p2.value) {
         msg.textContent = 'The two passwords do not match.';
+        msg.hidden = false;
+        return;
+      }
+      if (notMine()) {
+        p1.value = '';
+        p2.value = '';
+        msg.textContent = NOT_MINE;
         msg.hidden = false;
         return;
       }

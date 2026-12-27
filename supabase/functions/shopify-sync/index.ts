@@ -363,7 +363,7 @@ Deno.serve(async req => {
       if (r?.userErrors?.length) throw new Error(r.userErrors.map((e: { message: string }) => e.message).join("; "));
       const draft = r?.draftOrder;
       if (!draft?.invoiceUrl) throw new Error("Shopify made no checkout link");
-      await admin.from("pay_links").insert({
+      const { error: unsaved } = await admin.from("pay_links").insert({
         by_email: who,
         title,
         isbn: isbn || null,
@@ -373,6 +373,14 @@ Deno.serve(async req => {
         url: draft.invoiceUrl,
         note,
       });
+      // not written down, it could never be taken back from the app: undo it, so the person can try again
+      if (unsaved) {
+        await gql(
+          `mutation($input: DraftOrderDeleteInput!) { draftOrderDelete(input: $input) { deletedId userErrors { message } } }`,
+          { input: { id: draft.id } },
+        );
+        throw new Error("the pay link could not be saved");
+      }
       await log("paylink", true, `${draft.name} ${title} $${price.toFixed(2)} by ${who}`);
       return json({
         url: draft.invoiceUrl,

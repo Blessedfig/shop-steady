@@ -28,7 +28,7 @@ function from(table) {
   let act = null, one = false, max = 1e9, val = null;
   const run = () => {
     const rows = all.filter(r => tests.every(f => f(r))).slice(0, max);
-    if (act === 'insert') { [].concat(val).forEach(v => all.push({ at: new Date().toISOString(), ...v })); return { data: null, error: null }; }
+    if (act === 'insert') { if (G.noInsert === table) return { data: null, error: { message: 'down' } }; [].concat(val).forEach(v => all.push({ at: new Date().toISOString(), ...v })); return { data: null, error: null }; }
     if (act === 'update') rows.forEach(r => Object.assign(r, val));
     if (act === 'delete') rows.forEach(r => all.splice(all.indexOf(r), 1));
     return { data: one ? rows[0] || null : rows, count: rows.length, error: null };
@@ -233,6 +233,10 @@ const as = (role, who = role + '@test.local') => { G.role = role; G.who = who; }
   ok(G.db.pay_links.length === 1 && G.db.pay_links[0].price === 24.98, 'paylink: and it is written down once, with the sum');
   await sync({ action: 'paylink', lines: [{ ...lines[0], taxable: false }] });
   ok(sent.at(-1).variables.input.lineItems[0].taxable === true, 'paylink: a book paid in full always has tax, whatever the browser says');
+  G.noInsert = 'pay_links';
+  p = await sync({ action: 'paylink', lines });
+  G.noInsert = '';
+  ok(p.status === 502 && !p.j.url && /draftOrderDelete/.test(sent.at(-1).query), 'paylink: one that can’t be written down is undone, not handed out');
   const n = sent.length, bad = [];
   for (const l of [[], [{ title: 'Gift card', qty: 1, price: 5 }], [{ ...lines[0], price: -1 }], [{ ...lines[0], qty: 0.5 }], [{ ...lines[0], qty: 20, price: 99 }], [null], Array(41).fill(lines[1])]) bad.push((await sync({ action: 'paylink', lines: l })).status);
   ok(bad.every(x => x === 400) && sent.length === n, 'paylink: odd lines never reach Shopify ' + bad);
