@@ -148,7 +148,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/safety'); await page.waitForTimeout(600);
   const bc = () => page.locator('main .card', { has: page.locator('h2:text-is("Backups")') }).first();
   let bt = await bc().innerText();
-  ok(/Automatic backups aren't set up yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
+  ok(/The app can't back up by itself yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
   ok(!/Supabase|GitHub|docs\/|secrets/.test(bt), 'no tool names or paths showing: ' + bt.replace(/\s+/g, ' ').slice(0, 200));
   // w23 (a05): the tech steps moved off this screen, to Finish setup > For whoever set up your app (owner2-w23-test.js)
   ok(await bc().locator('details summary', { hasText: 'For whoever set up your app' }).count() === 0 && await page.evaluate(() => (SSApp.techNotes || []).some(x => x.t === 'Nightly backups')), 'the tech steps sit under Finish setup > "For whoever set up your app"');

@@ -3,7 +3,7 @@
 //   1. Payroll with "I do it myself": the choice is never pasted into a sentence; one plain line on what the app
 //      does not work out, with a link to IRS Publication 15-T. No Gusto steps.
 //   2. Gusto or QuickBooks: the submit deadline is a date, counted back in business days from payday; red when passed.
-//   3. Backups: plain owner words ("Automatic backups aren't set up yet", "Your copy from … is on this device").
+//   3. Backups: plain owner words ("The app can't back up by itself yet", "Your copy from … is on this device").
 //   4. Bills: the Plaid notes stay in the closed "For whoever set up your app" row. Rent, payroll and utilities
 //      expenses say "No receipt (bank transfer or lease)", not "Missing", and leave the no-receipt count.
 //   5. The receipt photo label says "reads it" only when reading is on.
@@ -149,7 +149,7 @@ const ok = (c, m) => {
 
   // ---------- 3. backups words (signed-in owner, no nightly backups) ----------
   const sf = fs.readFileSync(path.join(ROOT, 'app', 'safety.js'), 'utf8');
-  ok(!/Backups: not running yet/.test(sf) && /Automatic backups aren\\'t set up yet/.test(sf), '3. plain words: "Automatic backups aren\'t set up yet"');
+  ok(!/Backups: not running yet/.test(sf) && /The app can\\'t back up by itself yet/.test(sf), '3. plain words: "The app can\'t back up by itself yet"');
   ok(/'Your copy from '\+stamp\(t\)\+' is on this device/.test(sf), '3. after a full download: "Your copy from <date> is on this device."');
   await page.evaluate(() => {
     const A = SSApp;
@@ -162,7 +162,7 @@ const ok = (c, m) => {
   });
   await go('#/backups');
   t = await text();
-  ok(/Automatic backups aren't set up yet/.test(t) && !/Supabase|GitHub|BACKUPS\.md/.test(t), '3. Backups page: plain line, tech words only in the closed row');
+  ok(/The app can't back up by itself yet/.test(t) && !/Supabase|GitHub|BACKUPS\.md/.test(t), '3. Backups page: plain line, tech words only in the closed row');
   await page.evaluate(() => {
     SSApp.state().lastExport = new Date().toISOString();
     SSApp.backupNoteReset();

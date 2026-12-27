@@ -240,7 +240,7 @@
   const first = n => bare(n).split(/[ @]/)[0].toLowerCase();
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
   const dayOf = t => A.fmtDate(String(t).slice(0, 10));
-  const tm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const tm = t => A.clockAt(t);
   // Dec 27 (a09): "(was 12:02 PM)" read as a moved start when the clock-out was what was missing. Name the end that changed.
   // now: what this edit made (the next edit's "was", or the punch as it is).
   function fixLine(p, e, now) {

@@ -304,6 +304,7 @@
       gap,
       // wave 9 (zv330 #4): days saved with no sales tax and no rate: the sales still hold the sales tax
       taxUnknown: ty.some(x => x.taxAsk),
+      taxIn: r2(ty.reduce((a, x) => a + (+x.tax || 0), 0)),
       typedDays: ty.length,
       rungDays: ty.filter(x => x.rung).length,
       returns: r2(ty.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
@@ -503,7 +504,26 @@
   }
   // Dec 27 (a07): Money jumped when the tax total came in or the month card redrew. Remember the first card on screen
   // and where it sat; after the redraw, scroll so it sits there again.
+  // Dec 27 (a07): after "Closed that day" (and its Undo) the Close card redrew and the page jumped, so the next tap on
+  // "Close November" missed. pinAt(el, sel) keeps that button where it sat on screen through every redraw for 2 seconds
+  // (the new copy found by sel; "✓ Closed" takes the button's place), above any message at the bottom. Off screen: the
+  // card keeps its place instead (steady).
+  let pin = null;
+  const pinAt = (el, sel) => {
+    const y = el ? el.getBoundingClientRect().top : -1;
+    pin = y >= 0 && y < innerHeight ? { sel, y, until: Date.now() + 2000 } : null; // on screen only
+  };
+  function pinKeep() {
+    const el = pin && Date.now() < pin.until && document.querySelector(pin.sel);
+    if (!el) return;
+    window.scrollBy(0, el.getBoundingClientRect().top - pin.y);
+    const tr = document.getElementById('toasttray'),
+      r = el.getBoundingClientRect(),
+      tt = tr && tr.children.length ? tr.getBoundingClientRect().top : innerHeight;
+    if (r.bottom > tt - 8) window.scrollBy(0, r.bottom - tt + 16);
+  }
   function steady() {
+    if (pin && Date.now() < pin.until) return pinKeep;
     const y = window.scrollY,
       main = document.querySelector('main');
     if (!main || y <= 0) return () => {};
@@ -760,6 +780,8 @@
                   },
                   'Download ' + name + ' (.csv)',
                 ),
+                ' ',
+                printBtn(m, name),
                 ' Sales, sales tax, spending by kind and pay, for your accountant.',
               )
             : '',
@@ -770,6 +792,7 @@
           if (oldClose && oldClose.isConnected) oldClose.replaceWith(cc);
           else c.after(cc);
           done();
+          if (pin && cc.ready) cc.ready.then(() => pinKeep()).catch(() => {});
           if (toClose) {
             toClose = false;
             setTimeout(() => cc.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
@@ -944,6 +967,55 @@
           ],
     );
   }
+  // Dec 27 (a07): "Print November summary": one page for the accountant, the same numbers as the card (sales, sales
+  // tax, spent by kind, pay, left), next to the .csv. The page has its own print style.
+  function printMonth(m, name) {
+    const site = S().site,
+      k = m.from.slice(0, 7),
+      esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+      cats = {};
+    (S().exp || [])
+      .filter(x => x.site === site && String(x.date).slice(0, 7) === k)
+      .forEach(x => (cats[x.cat || 'Other'] = r2((cats[x.cat || 'Other'] || 0) + (+x.amt || 0))));
+    const row = (t, v, cls) =>
+      '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(t) + '</td><td class="r">' + esc(v) + '</td></tr>';
+    const w = window.open('', '_blank', 'width=640,height=800');
+    if (!w) return toast('Allow pop-ups to print the summary');
+    w.document.write(
+      '<!doctype html><html><head><meta charset="utf-8"><title>' +
+        esc(name + ' ' + k.slice(0, 4) + ' summary') +
+        '</title><style>body{font:14px system-ui,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}' +
+        'td{padding:5px 0;border-bottom:1px solid #ddd}.r{text-align:right}.sum td{font-weight:700;border-top:2px solid #111}' +
+        '.sub td{padding-left:1em;color:#444}.small{font-size:12px;color:#444}@media print{body{margin:0}}' +
+        '</style></head><body><h1>' +
+        esc(A.site().name) +
+        '</h1><h2>' +
+        esc(name + ' ' + k.slice(0, 4)) +
+        '</h2><table>' +
+        row('Sales (after discounts, before sales tax)', money(m.sales)) +
+        row('Sales tax collected', m.shopDays ? money(m.taxIn) + ' + Shopify (in its own report)' : money(m.taxIn)) +
+        row('Spent on bills and stock', money(m.spent)) +
+        Object.keys(cats)
+          .sort()
+          .map(c => row(c, money(cats[c]), 'sub'))
+          .join('') +
+        (m.grid || m.costs ? row('Typed for the month on Tax year', money(r2(m.grid + m.costs)), 'sub') : '') +
+        row('Pay (with employer taxes)', money(m.pay)) +
+        row((m.left >= 0 ? 'Left' : 'Short') + (m.cogsEst ? ' (estimate)' : ''), money(Math.abs(m.left)), 'sum') +
+        '</table><p class="small">From the app on ' +
+        esc(A.fmtDate(today())) +
+        '. Estimates for the accountant, not tax advice. The .csv download has every line.</p></body></html>',
+    );
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+  const printBtn = (m, name) =>
+    h(
+      'button',
+      { class: 'btn sm ghost monthprint', type: 'button', onclick: () => printMonth(m, name) },
+      'Print ' + name + ' summary',
+    );
   const CLOSE_CHECKS = 5; // sales days, usual bills, pay runs and clock-outs, stock and supplier bills (below)
   function closeCard(m, name, top) {
     const k = m.from.slice(0, 7),
@@ -952,7 +1024,10 @@
       end = addDays(to, -1),
       done = closedOf()[k],
       c = h('div', { class: 'card monthclose', id: 'monthclose' }),
-      redo = () => fillMonth(top);
+      redo = () => {
+        pinAt(c.isConnected && c.querySelector('.closebtn, .closedok'), 'main .monthclose :is(.closebtn, .closedok)');
+        fillMonth(top);
+      };
     const csv = () =>
       A.books && A.books.monthCsv
         ? h(
@@ -978,7 +1053,7 @@
         h('h2', null, name + ' is closed'),
         h(
           'p',
-          null,
+          { class: 'closedok', role: 'status' },
           '✓ Closed ' + A.fmtDate(done.at).replace(/, \d{4}$/, '') + (done.by ? ' by ' + done.by : '') + '.',
         ),
         cashProfit(m),
@@ -986,6 +1061,7 @@
           'div',
           { class: 'row' },
           csv(),
+          printBtn(m, name),
           h('button', { class: 'btn sm ghost', type: 'button', onclick: open }, 'Reopen ' + name),
         ),
       );
@@ -1000,7 +1076,7 @@
     const fold = (on, el) => (on ? h('details', null, h('summary', { class: 'small' }, 'Show the days'), el) : el);
     const salesLi = h('li', null, 'Checking the sales days…');
     ul.append(salesLi);
-    shopDays(from, to).then(sh => {
+    c.ready = shopDays(from, to).then(sh => {
       const site = S().site,
         have = new Set([...sh.days].concat(typed(from, to, site).map(x => x.d))),
         opened = A.books && A.books.openedFor ? A.books.openedFor(+from.slice(0, 4)) : (S().tax || {}).opened,

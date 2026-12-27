@@ -1597,10 +1597,7 @@
             .pop()
         : o.cashFrom || o.inAt;
       // Dec 27 anchor 14 (a10): one wording for the cash sales, from the same start time the expected cash uses
-      const fromT =
-          cashFrom >= dayStart()
-            ? new Date(cashFrom).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-            : A.fmtTime(cashFrom),
+      const fromT = cashFrom >= dayStart() ? A.clockAt(cashFrom) : A.fmtTime(cashFrom),
         salesWord = !o.closingIn
           ? 'Cash sales for your shift, since ' + fromT + ' ($)'
           : cashFrom === dayStart()
@@ -3206,7 +3203,7 @@
           'p',
           { class: 'small muted' },
           'At ' +
-            new Date(done.closeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
+            A.clockAt(done.closeAt) +
             ': ' +
             (!known(done)
               ? WITH_MGR

@@ -240,7 +240,7 @@
   // ---------- clocking in and out, the same for the store tablet (PIN) and a person's own phone ----------
   // via: 'tablet' (PIN on a shared device) or 'phone' (their own signed-in login, no PIN). Both are kept on the
   // punch with the login's email, so timesheets show how each time was recorded.
-  const clockT = iso => new Date(iso).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  const clockT = iso => A.clockAt(iso);
   const stamp = via => ({via, by:(!A.demo && A.myEmail) || null});
   // Doing the real thing ticks its checklist step (bot playtest round 2, Dec 10: clocked in and counted in, but the
   // opening list still showed both undone). Only a step that isn't ticked yet; the person keeps the credit.
@@ -2605,6 +2605,9 @@
       { const m = /^fix\.(.+)$/.exec((A.param && A.param()) || ''), p = m && punches().find(x => x.id === m[1]);
         if (m){ try { history.replaceState(null, '', '#/timesheets'); } catch(e){} }
         if (p){ tsWk = weekStart(dayOf(p.in)); tsFocus = '[data-pu="'+p.id+'"]'; tsOpen = true; } }
+      // Dec 27 (a07): "See the days ›" on a pay run (#/timesheets/who.<id>.<start>.<end>): that person's days in that period
+      const whoM = /^who\.([^.]+)\.(\d{4}-\d\d-\d\d)\.(\d{4}-\d\d-\d\d)$/.exec((A.param && A.param()) || ''), whoP = whoM && team().find(t => t.id === whoM[1]);
+      if (whoP && !tsWk) tsWk = weekStart(whoM[2]);
       // Anchor 9 (a05, a08, a09): on Sunday evening Timesheets opened on the new, empty week (0 h for everyone). Until
       // someone clocks in this week, it opens on last week, and says so. (Once someone has, is out sick or off, or a
       // scheduled shift has started, this week shows.)
@@ -2615,6 +2618,11 @@
       // Round 56 (zv259): the hours come first, right under the title; the how-and-why sits below them.
       const top = h('div',{class:'ts-top'}), hd = v.querySelector('.head'); hd ? hd.after(top) : v.append(top);
       A.add(top, A.sameNameCard && A.sameNameCard(A.route));
+      if (whoP){ const L = punches().filter(p => mine(p, whoP) && dayOf(p.in) >= whoM[2] && dayOf(p.in) <= whoM[3]).sort((a, b) => a.in.localeCompare(b.in));
+        top.append(h('div',{class:'card whodays'}, h('h2',null, bareN(whoP.n)+': days worked, '+A.fmtDate(whoM[2]).replace(/, \d{4}$/,'')+' to '+A.fmtDate(whoM[3]).replace(/, \d{4}$/,'')),
+          L.length ? h('ul',{class:'list'}, L.map(p => h('li',null, dayName(dayOf(p.in))+' · '+clockT(p.in)+' to '+(p.out ? clockT(p.out) : 'no clock-out')+' · '+A.fmtHrs(minutesOf(p))))) : h('p',{class:'muted'},'No clock-ins in these days.'),
+          h('p',null, h('b',null,'Total: '+A.fmtHrs(L.reduce((t, p) => t + minutesOf(p), 0)))),
+          h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/payroll'},'‹ Back to the pay run'), h('a',{class:'linkbtn',href:'#/timesheets'},'Close')))); }
       top.append(h('div',{class:'row'},
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,-7); A.route(); }},'‹ Last week'),
         h('b',null,(thisWk ? 'This week, ' : 'Week of ')+A.fmtDate(wk)),
@@ -2629,7 +2637,7 @@
       top.append(h('div',{class:'card'},
         h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Timesheet'},
           h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Person'),h('th',null,'Regular'),h('th',null,'Overtime'),h('th',null,'Rate'),h('th',null,'Pay before taxes'))), tb)),
-        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' Employer taxes add about '+Math.round(A.PAYROLL_TAX*100)+'% on top (Social Security, Medicare, unemployment). With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)),
+        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' '+A.payTaxSay()+' With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)),
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('payroll-'+wk+'.csv','text/csv',
           toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), hrs(r.off*60), rateOf(r.p).toFixed(2), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
       top.append(awayCard(wk));

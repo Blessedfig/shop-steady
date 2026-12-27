@@ -338,7 +338,7 @@
       return (r.data || []).sort((a, b) => exact(b) - exact(a)).map(x => ({t:x.product_title + (x.variant_title && !/default/i.test(x.variant_title) ? ' ('+x.variant_title+')' : ''), cat:x.product_type || '', price:+x.price || 0, have:+x.available || 0, live:true, at:x.updated_at || ''})); } catch(e){ return null; } };
   // "as of 2:05 PM", or the date and a warning when Shopify's numbers are more than 6 hours old
   A.haveAsOf = rows => { const at = rows.map(x => x.at).filter(Boolean).sort().pop(); if (!at) return ''; const d = new Date(at), old = Date.now() - d > 6 * 36e5;
-    return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+': it may be out of date)' : ' (as of '+d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+')'; };
+    return old ? ' (last updated '+A.fmtDate(at.slice(0, 10))+' '+A.clockAt(d)+': it may be out of date)' : ' (as of '+A.clockAt(d)+')'; };
   // Store-type words (Dec 24): read each time, so a store that changes its kind gets its own words
   Object.defineProperty(A, 'REG_LOOKUP', {configurable:true, get:() => A.words().isBook ? 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.'
     : 'On the register: tap Search at the top, type the '+A.words().name+', then tap the '+A.words().thing+': it shows how many are in stock.'});

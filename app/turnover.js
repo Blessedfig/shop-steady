@@ -27,7 +27,7 @@
   const peek = () => { const x = ((S().upkeep || {})[S().site]) || {}; return {units:x.units || [], turns:x.turns || [], supplies:x.supplies || [], notes:x.notes || {}}; };
   const who = () => String(A.me() || '').replace(/ \(sample\)$/, '');
   const open = () => peek().turns.find(t => !t.end) || null;
-  const fmtT = iso => { try { return new Date(iso).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}); } catch(e){ return ''; } };
+  const fmtT = iso => { try { return A.clockAt(iso); } catch(e){ return ''; } };
   const fmtD = iso => { try { return new Date(iso).toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return ''; } };
   const mins = t => t.end ? Math.round((new Date(t.end) - new Date(t.start)) / 60000) : null;
   const lesson = id => id && window.SSBasicsData && SSBasicsData.lessons[id] ? '#/lesson/' + id : null;

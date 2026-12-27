@@ -89,7 +89,7 @@ const RPC = {
   ok(!/\bMissing: records\b/.test(t), 'no bare "Missing: records"');
   ok(await p.locator('main button', { hasText: 'Try that part again' }).count() === 0, 'no "Try that part again" while the server part is missing');
   ok(/For whoever set up your app/.test(t) && !/takeout\.sql/.test(t), 'a folded tech-helper line; the file name stays folded');
-  ok(/Dec 2\d, \d+:\d\d [AP]M C[SD]T/.test(t), 'the try is shown in store time');
+  ok(/Dec 2\d, \d+:\d\d\s[AP]M/.test(t), 'the try is shown with its time (one clock, Dec 27 a05)');
   const zn = names(zfile);
   ok(zn.includes('this-device.json') && zn.includes('this-device/exp.csv'), 'the zip keeps this device\'s copy, one CSV per area');
   const csv = readZip(zfile, 'this-device/exp.csv');

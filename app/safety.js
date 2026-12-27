@@ -155,10 +155,9 @@
   }
   const when = t => { if (!t) return 'never'; const d = new Date(t), hrs = (Date.now() - d) / 36e5;
     return hrs < 1 ? 'less than an hour ago' : hrs < 36 ? Math.round(hrs)+' hours ago' : Math.round(hrs / 24)+' days ago'; };
-  // Wave 10 (zv335 #3): store time (the app's clock, D.TIMEZONE), not this device's zone or UTC. "Dec 24, 8:22 PM CST".
-  const stamp = t => { const d = new Date(t); if (isNaN(d)) return '';
-    try { return d.toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZone:A.D.TIMEZONE || 'America/Chicago', timeZoneName:'short'}); }
-    catch(e){ return d.toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); } };
+  // Wave 10 (zv335 #3) gave these their own zone ("8:22 PM CST"); Dec 27 (a05): that disagreed by 6 hours with the
+  // drawer and every other time on a device set to another zone. One clock now: "Dec 24, 8:22 PM", as A.fmtTime.
+  const stamp = t => A.fmtTime(t);
   A.storeTime = stamp;
   // What a shared area holds: records (objects in a list; a list inside a record is part of it), their dollar total and
   // the newest few. Counts the same way as doc_tally() in supabase/safekeep.sql.
@@ -207,15 +206,21 @@
   const dlBtn = onOk => { if (!A.downloadAll) return null;
     const box = h('span',{class:'row'});
     const go = again => async e => { const b = e.currentTarget, was = b.textContent; b.disabled = true; const r = await A.downloadAll(t => (b.textContent = t), again); b.disabled = false; b.textContent = was; toast(r.text);
+      if (r.ok && A.downloadCard) document.querySelectorAll('main .downloadcard').forEach(c => c.replaceWith(A.downloadCard()));
       if (r.ok && onOk) return onOk();
       box.replaceChildren(box.firstChild); if (!r.ok && !r.noServer) box.append(h('button',{class:'btn ghost sm',type:'button',onclick:go(true)},'Try that part again')); };
     box.append(h('button',{class:'btn sm',type:'button',onclick:go(false)},'Download a copy now')); return box; };
-  // Anchor 3 (a01, a05, a07): a complete download from the last 7 days counts, so the owner reads "Last copy: <date>"
-  // instead of the warning. After 7 days the warning comes back: that is the weekly reminder.
+  // Anchor 3 (a01, a05, a07): a recent complete download counts, so the owner reads "Last copy: <date>" instead of the
+  // warning. When it no longer counts, the warning comes back: that is the weekly reminder.
   // Dec 27 (a05): a download made on another device counts too (A.lastDownload, setup.js)
-  const lastCopy = () => { const l = A.lastDownload ? A.lastDownload() : {at:A.state().lastExport, here:true}, t = l && l.at; return t && Date.now() - new Date(t) < 7 * 864e5 ? t : null; };
+  // Dec 27 (a05): the reminder comes on Mondays: a copy counts from this week's Monday on (or from the last 2 days).
+  const monday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
+  const lastCopy = () => { const l = A.lastDownload ? A.lastDownload() : {at:A.state().lastExport, here:true}, t = l && l.at;
+    return t && (new Date(t) >= monday() || Date.now() - new Date(t) < 2 * 864e5) ? t : null; };
   const elsewhere = t => { const l = A.lastDownload ? A.lastDownload() : null; return l && !l.here ? 'Your copy from '+stamp(t)+' was downloaded on another device.' : ''; };
-  const NOTSET = 'Automatic backups aren\'t set up yet.';
+  const NOTSET = 'The app can\'t back up by itself yet.', WEEKLY = 'Download a copy weekly; we\'ll remind you on Mondays.';
+  // Dec 27 (a05): the two buttons on Backups make the same file; say so under this one
+  const sameFile = () => h('p',{class:'small muted'},'"Download a copy now" is the full backup: one .zip with every record and upload, the same file as "Download everything".');
   const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For whoever set up your app'), ...kids);
   // w23 (a05): tool names, file paths and GitHub are for whoever set up the app: Finish setup > For whoever set up your app
   let bkInfo = null; // the last backup check (safekeep_status), for that note
@@ -231,9 +236,9 @@
     sb.rpc('safekeep_status').then(({data, error}) => {
       // Anchor 6 (a05): plain words for the owner; "not running yet" read as broken even after a download
       const off = (lead) => { const t = lastCopy();
-        return [t ? h('div',{class:'card soft'}, h('p',null, elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you when your copy is a week old.'))
-          : h('div',{class:'card warn',role:'alert'}, h('p',null, lead),
-            h('p',null,'Download a copy now and keep it with your papers.'), h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))))]; };
+        return [t ? h('div',{class:'card soft'}, h('p',null, elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you on Mondays.'))
+          : h('div',{class:'card warn',role:'alert'}, h('p',null, lead+' '+WEEKLY),
+            h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))), A.downloadCard ? sameFile() : null)]; };
       bkInfo = error || !data ? {none:true} : data;
       if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET)); return; }
       const last = data.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
@@ -453,7 +458,7 @@
     backupsOk().then(ok => { if (ok !== false) return;
       if (lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
       const card = h('div',{class:'card soft early backupline',role:'status'},
-        h('p',null, h('b',null,NOTSET+' '), 'Download a copy now and keep it with your papers.'),
+        h('p',null, h('b',null,NOTSET+' '), WEEKLY),
         h('div',{class:'row'}, dlBtn(() => card.isConnected && card.replaceWith(copyLine())), h('a',{class:'btn ghost sm',href:'#/backups'},'Backups')));
       slot.replaceWith(card); });
   };
