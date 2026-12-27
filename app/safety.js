@@ -137,13 +137,16 @@
   }
 
   // Which login the store tablet uses: the one that recorded the newest clock-in made with a PIN.
-  function tabletLogin(){ const all = []; Object.values(((A.state().shifts || {}).punches) || {}).forEach(L => (L || []).forEach(p => {
+  // w22 (a06): the same punches Timesheets reads ("🔢 tablet PIN"); n counts them even when they carry no login.
+  function tabletLogin(){ const all = []; let n = 0; Object.values(((A.state().shifts || {}).punches) || {}).forEach(L => (L || []).forEach(p => {
+      if (p.via === 'tablet' || p.outVia === 'tablet') n++;
       if (p.via === 'tablet' && p.by) all.push([p.in, p.by]); if (p.outVia === 'tablet' && p.outBy) all.push([p.out, p.outBy]); }));
-    all.sort((a, b) => String(b[0]).localeCompare(String(a[0]))); return all[0] ? {email:all[0][1], at:all[0][0]} : null; }
+    all.sort((a, b) => String(b[0]).localeCompare(String(a[0]))); return all[0] ? {email:all[0][1], at:all[0][0]} : n ? {n} : null; }
   function tabletCard(){
-    const t = tabletLogin(), own = !!t && t.email.toLowerCase() === String(A.myEmail || '').toLowerCase();
+    const t = tabletLogin(), own = !!t && !!t.email && t.email.toLowerCase() === String(A.myEmail || '').toLowerCase();
     return h('div',{class:'card losttablet'}, h('h2',null,'Lost the store tablet?'),
-      t ? h('p',null,'The last clock-in with a PIN came from a tablet signed in as ', h('b',null, t.email), own ? ' (your own login).' : '.')
+      t && t.email ? h('p',null,'The last clock-in with a PIN came from a tablet signed in as ', h('b',null, t.email), own ? ' (your own login).' : '.')
+        : t ? h('p',null,'People have clocked in with a PIN on the tablet, but those clock-ins don\'t say which login the tablet uses. It is the email you typed when you set the tablet up.')
         : h('p',null,'Nobody has clocked in with a PIN yet, so the app can\'t say which login the tablet uses. It is the email you typed when you set the tablet up.'),
       own ? h('p',null,'You can\'t remove your own login, so use "Sign out other devices" below and change your password now. Then give the next tablet its own Front desk login, so a lost one never has your access.')
         : h('p',null,'Remove that login under Team logins and the tablet is cut off at once: it can\'t load or change anything. The copy on it comes off the next time the app opens there with internet.'),

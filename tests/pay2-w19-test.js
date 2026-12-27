@@ -8,7 +8,7 @@
 //   5. Close <Month>: Payroll expenses and no pay runs: "Pay: $3,252.00 logged as expenses (paid outside the app)".
 //   6. A month with clock-ins and a Payroll expense counts pay once (from the expense), and Money says so.
 //   7. Tips typed on Today's sales: "Tips to hand out and report" on Payroll and the weekly summary.
-//   8. Weekly: typed sales on 1 of 7 days: labor % waits for every day's sales; all 7 typed: the % shows.
+//   8. Weekly: typed sales on 1 of 7 days: labor % waits for sales on 6 days (w22); all 7 typed: the % shows.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -217,7 +217,7 @@ const ok = (c, m) => {
   await page.waitForTimeout(800);
   t = await text();
   const lab = (t.match(/Labor as % of sales[^\n]*/) || [''])[0];
-  ok(/waits for every day's sales/.test(lab) && !/\d%/.test(lab.split('\t')[1] || ''), 'one typed day: labor % waits (' + lab + ')');
+  ok(/waits for sales on 6 days/.test(lab) && !/\d%/.test(lab.split('\t')[1] || ''), 'one typed day: labor % waits (' + lab + ')');
   ok(/Labor as % of sales waits until every open day has its sales typed/.test(t) && (await page.locator('main .weekmiss li').count()) === 6, 'with a short note naming the 6 days (w21)');
   ok(/Tips to hand out and report this week: \$40\.00\./.test(t) && /Give your payroll service the tips per person\./.test(t), 'weekly: tips to hand out and report');
   await page.evaluate(() => {

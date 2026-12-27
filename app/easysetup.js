@@ -90,7 +90,7 @@
       id: 'hours',
       t: 'Your hours',
       line: 'Opening and closing lists show at the right time, and the schedule knows your open days.',
-      already: !!fact('hours.week'),
+      already: Object.values(fact('hours.week') || {}).some(Boolean), // w22: regular closed days alone are not hours
       ready: () =>
         ask.days.length && ask.from < ask.to ? '' : 'Pick your open days, with closing time after opening.',
       run: async () => {

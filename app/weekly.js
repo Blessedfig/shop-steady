@@ -51,7 +51,7 @@
   // so the two screens never differ by cents; hours to the minute, as Timesheets shows them (anchor 7).
   // w16 (a03): skip: people whose pay is logged in Expenses this week (ids), or 'all'; their pay counts from there.
   function labor(wk, lo, hi, skip){
-    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[], plan:0, planWho:[]};
+    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[], noPayHot:[], plan:0, planWho:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     const out = p => skip === 'all' || (skip && skip.has(p.id));
     let cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set();
@@ -62,18 +62,23 @@
       hrs += m/60; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * (1 + A.PAYROLL_TAX); });
     const min = hrs * 60;
     if (A.payroll && !A.laborNoOwner) cost += A.payroll.ownerWeekly() * (1 + A.PAYROLL_TAX); // an owner on salary (Payroll > Owner pay), owner's device only
-    let est = 0, estMin = 0, plan = 0; const estWho = [], noPay = [], noPayP = [], planWho = [], P = sh.plan;
+    let est = 0, estMin = 0, plan = 0; const estWho = [], noPay = [], noPayP = [], noPayHot = [], planWho = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);
     // Anchor 9 (a04): a shift later today counted as spent at 7:30 AM. Only shifts that have ended count; the rest is
     // planned pay (not yet worked), said on its own and left out of labor and Left over.
     const now = new Date(), t = isoDay(now), nm = now.getHours()*60 + now.getMinutes(), endM = s => { const [a, b] = String(s.end || '0:0').split(':').map(Number); return a*60 + (b || 0); };
     const ended = s => s.date < t || (s.date === t && s.end > s.start && endM(s) <= nm);
+    // w22 (a04): the "⚠ pay missing" warning only for someone who has worked here before (a clock-in or a shift up to this week),
+    // or when a pay run for the week is due (payday passed or within a week); not for a new team before anyone's first shift
+    const PP = A.payPeriods, due = !!(PP && PP.isSet && PP.isSet() && PP.payday(PP.periodOf(hi)) <= addDays(t, 7));
+    const pun = (S().shifts.punches || {})[S().site] || [], same = (a, b) => A.samePerson ? A.samePerson(a, b) : a === b;
+    const worked = (p, end) => pun.some(q => q.in && isoDay(new Date(q.in)) <= end && (q.pid ? q.pid === p.id : same(q.who, p.n))) || P.sched().some(s => s.date <= end && s.who === p.n);
     if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
       const L = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi), m = L.filter(ended).reduce((a, s) => a + shiftMin(s), 0), all = L.reduce((a, s) => a + shiftMin(s), 0);
       if (all > m){ plan += (sh.payFor(+P.rateOf(p), all).pay - sh.payFor(+P.rateOf(p), m).pay) * (1 + A.PAYROLL_TAX); planWho.push(p.n); }
-      if (!m){ if (!L.length){ noPay.push(p.n); noPayP.push(p); } return; }
+      if (!m){ if (!L.length){ noPay.push(p.n); noPayP.push(p); if (due || worked(p, hi)) noPayHot.push(p.n); } return; }
       est += sh.payFor(+P.rateOf(p), m).pay * (1 + A.PAYROLL_TAX); estMin += m; estWho.push(p.n); });
-    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, plan, planWho};
+    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho};
   }
   function other(wk){
     const end = addDays(wk, 7);
@@ -175,11 +180,11 @@
     const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
       return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
     const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
-    const warn = x => x.l.noPay.length ? '⚠ pay missing for '+x.l.noPay.length+(x.l.noPay.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
+    const warn = x => x.l.noPayHot.length ? '⚠ pay missing for '+x.l.noPayHot.length+(x.l.noPayHot.length > 1 ? ' people' : ' person') : x.l.unknown.length ? '⚠ no pay rate for '+x.l.unknown.length+(x.l.unknown.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
     const left = x => { const w = warn(x), v = est(h('b',null,m(x.left)), x); return w ? [v, h('br'), h('span',{class:'small warnc'}, w)] : v; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
-    const lp = x => !x.s ? '—' : x.s.salesMiss ? dash('waits for every day\'s sales') : pct(x.l.cost, x.s.net);
+    const lp = x => !x.s ? '—' : x.s.salesMiss ? dash(laborWait(x)) : pct(x.l.cost, x.s.net);
     // w18 (a03): every column says its week; services (the part not taxed) and products on lines of their own
     const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk);
     const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkOf(x).toLowerCase())];
@@ -217,13 +222,17 @@
   // w18 (a05, a06): with both weeks on the estimate, say so; the stock bought is on its own row
   const cogsSay = s => (s.bought > 0 ? 'Item costs are an estimate in both weeks, so the weeks compare like with like: '+s.cogsEst.say+'. The '+money(s.bought)+' of stock bought is on its own row.'
     : 'No item costs this week'+(s.cogsFrom === 'exp' ? ' (no stock bought)' : '')+', so they are an estimate'+(s.bought === 0 ? ' in both weeks, so the weeks compare like with like' : '')+': '+s.cogsEst.say+'.') + (s.typedUntaxed > 0 ? ' The part not taxed has no item cost.' : '');
+  // w22 (a06): one labor % rule for this screen and Today: it waits for every open day's sales, and says which day
+  const dayShort = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
+  const laborWait = x => { const l = x.s.missDays || []; return 'waits for sales on '+(l.length > 2 ? l.length+' days' : l.map(dayShort).join(' and ')); };
+  const laborSay = x => x.s.salesMiss ? ' Labor % '+laborWait(x)+'.' : x.s.net ? ' Labor was '+pct(x.l.cost, x.s.net)+' of sales.' : '';
   // Dec 27 (a05, a06): name the days with no sales, each with Add sales and (owner, or a store with a schedule) "Closed that day"
   function missLine(days){
     const D = A.daySales, lbl = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'})+(A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '');
     return ['Labor as % of sales waits until every open day has its sales typed, so it doesn\'t compare a week of pay with a few days of sales. No sales typed:',
       h('ul',{class:'weekmiss'}, days.map(d => h('li',{'data-day':d}, lbl(d)+' ', h('a',{href:'#/sales/'+d},'Add sales'),
         D.canShut && D.canShut() ? [' · ', h('button',{class:'linkbtn',type:'button',onclick:() => D.markShut(d, true)},'Closed that day')] : null))),
-      D.noHours && D.noHours() ? h('a',{class:'hourslink',href:'#/handover/hours'},'Write your store hours ›') : null];
+      D.noHours && D.noHours() ? h('a',{class:'hourslink',href:'#/facts'},'Closed the same day every week? Set regular closed days ›') : null];
   }
   function notes(a){
     const out = [];
@@ -380,7 +389,7 @@
     const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello', r = whole;
     const e = x => x.s.cogsEst ? ' (estimate)' : '';
     const before = b.s && b.s.lines ? ' The week before: sales '+r(b.s.net)+', left over '+r(b.left)+e(b)+'.' : '';
-    const lab = a.s.net ? ' Labor was '+pct(a.l.cost, a.s.net)+' of sales.' : '';
+    const lab = laborSay(a);
     const act = {t:'See last week', href:'#/week/'+wk};
     const est = a.s.cogsEst ? ' Item costs are an estimate: no stock bought.' : '';
     if (a.left >= 0) return {n:r(a.left), label:'left over last week'+e(a), sub:g+'. Sales '+r(a.s.net)+'.'+est+lab+before, act};
@@ -392,6 +401,6 @@
   A.ownerHooks.push(v => { if ((!A.demo && !A.sb) || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
     week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No sales in for last week yet. ', h('a',{href:'#/sales'},'Type them on Today\'s sales'), shopReg() ? [' or ', h('a',{href:'#/shopify'},'connect Shopify')] : null, '.')); return; }
-      c.append(h('p',null, 'Sales '+money(a.s.net)+' · labor '+pct(a.l.cost, a.s.net)+' of sales · left over '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
+      c.append(h('p',null, 'Sales '+money(a.s.net)+' · '+(a.s.salesMiss ? 'labor % '+laborWait(a) : 'labor '+pct(a.l.cost, a.s.net)+' of sales')+' · left over '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
       .catch(() => { c.lastChild.remove(); c.append(h('p',{class:'small muted'},'Could not load last week.')); }); });
 })();

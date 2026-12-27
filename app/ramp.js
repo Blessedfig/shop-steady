@@ -210,7 +210,8 @@
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
     // 2. The checklist the time of day calls for.
     const hrs = A.handbook && A.handbook.todayHours(), now = new Date(), m = now.getHours()*60 + now.getMinutes();
-    if (A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
+    // w22 (a06): not on a day the store is closed (regular closed day or "Closed that day")
+    if (A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount && !(A.storeShut && A.storeShut(A.isoDay(now)))){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
       // Wave 3 (zv275): a new clerk with no shift at 4 PM was told to close the store. Below manager, the closing card is
       // for whoever closes today (shifts.js); the list stays one tap away on Checklists.
       if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', href:'#/checklists'}; } }

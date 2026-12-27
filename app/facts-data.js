@@ -90,7 +90,7 @@
     'building.sqft_by_tax_use':['facts'],
     'building.shelf_ft':['compare'],
     'building.spaces':['compare'],
-    'hours.week':['easysetup','schedule','handover','handbook','home','aichats','bizplan','website'],
+    'hours.week':['easysetup','schedule','handover','handbook','home','aichats','bizplan','website','sales','week'],
     'routines.open':['checklists','kiosk','handover','handbook','bizplan'],
     'routines.close':['checklists','kiosk','handover','handbook','bizplan'],
     'money.margin_target':['listorder','tobuy','aichats'],

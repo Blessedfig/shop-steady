@@ -426,8 +426,33 @@
 
   // ---------- showing values ----------
   const t12 = t => { if (!t) return ''; const [hh, mm] = t.split(':').map(Number); return ((hh % 12) || 12) + (mm ? ':' + String(mm).padStart(2,'0') : '') + (hh < 12 ? ' AM' : ' PM'); };
+  // Dec 27 (a04, a05, a06, a08): regular closed days. A week with open hours: a day with no hours is closed. No hours
+  // typed yet: only the closed days are kept ({sun:null}) and the other days are left open. Screens ask closedDay(d)
+  // (or A.storeShut(d), which adds "Closed that day"), never their own copy of the week.
+  const WK = ['sun','mon','tue','wed','thu','fri','sat'];
+  const anyOpen = w => !!w && typeof w === 'object' && WK.some(k => w[k]);
+  function closedKeys(w){
+    w = w === undefined ? get('hours.week') : w; if (!w || typeof w !== 'object') return [];
+    const ks = anyOpen(w) ? WK.filter(k => !w[k]) : WK.filter(k => k in w && w[k] === null);
+    return ks.length < 7 ? ks : [];
+  }
+  const closedDay = d => closedKeys().includes(WK[new Date(d + 'T12:00:00').getDay()]);
+  // the week the hours editors start from: the typed hours, or a usual week with the closed days applied
+  const weekFor = dflt => { const w = get('hours.week'); if (anyOpen(w)) return JSON.parse(JSON.stringify(w));
+    const out = Object.assign({}, dflt); closedKeys(w).forEach(k => out[k] = null); return out; };
+  async function setClosedDays(keys){
+    if (keys.length >= 7) throw new Error('Tick only the days you are closed.');
+    const had = get('hours.week'); let w;
+    if (anyOpen(had)){ w = Object.assign({}, had);
+      const n = {}; WK.forEach(k => { if (w[k]) n[JSON.stringify(w[k])] = (n[JSON.stringify(w[k])] || 0) + 1; });
+      const pair = JSON.parse(Object.keys(n).sort((a, b) => n[b] - n[a])[0]);
+      WK.forEach(k => { if (keys.includes(k)) w[k] = null; else if (!w[k]) w[k] = pair.slice(); }); }
+    else { w = {}; keys.forEach(k => w[k] = null); }
+    await set('hours.week', Object.keys(w).length ? w : null);
+  }
   function hoursText(w){
     if (!w) return '';
+    if (!anyOpen(w)){ const c = closedKeys(w); return c.length ? 'Closed ' + FD.DAYS.filter(x => c.includes(x[0])).map(x => x[1]).join(', ') + ' (open hours not typed yet)' : ''; }
     const parts = []; let i = 0; const D = FD.DAYS;
     while (i < D.length){ const x = w[D[i][0]], key = JSON.stringify(x || null); let j = i; while (j + 1 < D.length && JSON.stringify(w[D[j + 1][0]] || null) === key) j++;
       const days = D[i][1].slice(0, 3) + (j > i ? '–' + D[j][1].slice(0, 3) : '');
@@ -472,7 +497,7 @@
     return wrap;
   }
   function hoursEditor(k, done){
-    const cur = get(k) || {mon:['10:00','18:00'], tue:['10:00','18:00'], wed:['10:00','18:00'], thu:['10:00','18:00'], fri:['10:00','18:00'], sat:['10:00','16:00'], sun:null};
+    const cur = weekFor({mon:['10:00','18:00'], tue:['10:00','18:00'], wed:['10:00','18:00'], thu:['10:00','18:00'], fri:['10:00','18:00'], sat:['10:00','16:00'], sun:null});
     const w = JSON.parse(JSON.stringify(cur)), grid = h('div',{class:'hohours'});
     FD.DAYS.forEach(([d, name]) => { const x = w[d];
       const o = h('input',{type:'time', value:x ? x[0] : '10:00', 'aria-label':name + ' opens', disabled:!x}), c = h('input',{type:'time', value:x ? x[1] : '18:00', 'aria-label':name + ' closes', disabled:!x});
@@ -512,7 +537,7 @@
       if (len > 0 && wid > 0 && len < 1000 && wid < 1000) out.push({space:{name:name.charAt(0).toUpperCase() + name.slice(1), kind:'room', len, wid, sqft:round1(len * wid),
         use:/apartment|airbnb|rental/i.test(name) ? 'rental' : /office/i.test(name) ? 'office' : /stock|back room|storage|basement|attic/i.test(name) ? 'stock' : /kitchen/i.test(name) ? 'kitchen' : 'sales'}, said:m[0].trim()}); }
     // hours: "Monday through Friday 10 to 6", "Saturday 10-4", "closed Sundays"
-    const had = base || get('hours.week'), w = Object.assign({}, had || {}); let hoursHit = [], spans = 0;
+    const g0 = get('hours.week'), had = base || (anyOpen(g0) ? g0 : null), w = Object.assign({}, had || g0 || {}); let hoursHit = [], spans = 0;
     const span = new RegExp(DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?\\s*(?:from\\s*)?' + TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE, 'gi');
     while ((m = span.exec(t))){ const a = dayKey(m[1]), b = m[2] ? dayKey(m[2]) : a; if (a == null || b == null) continue;
       const o = to24(m[3], m[4], m[5], false), c = to24(m[6], m[7], m[8], true, +o.slice(0, 2));
@@ -670,9 +695,22 @@
           h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
           help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
+      if (keys.includes('hours.week')) card.append(closedRow(draw));
       v.append(card);
     });
     v.append(h('p',{class:'small muted'}, '🔒 Each fact shows only to the levels that need it: open hours and rooms to everyone, the margin target to shift leads and up, your own hours and whether you own the building to you only. Passwords, bank and card numbers never go here.'));
+  }
+  // Dec 27 (a04, a05, a06, a08): "We're closed Sundays", said once. Weekly, Today, drawer reminders, the Close card and
+  // the Schedule all believe it.
+  function closedRow(done){
+    const on = closedKeys(), can = canWrite('hours.week'), msg = h('p',{class:'small savestate', role:'status'});
+    const nm = FD.DAYS.filter(x => on.includes(x[0])).map(x => x[1]).join(', ') || 'None';
+    const boxes = FD.DAYS.map(([d, n]) => h('label',{class:'checkrow'}, h('input',{type:'checkbox', value:d, checked:on.includes(d)}), n.slice(0, 3)));
+    const save = async () => { msg.textContent = 'Saving…';
+      try { await setClosedDays(boxes.map(b => b.firstChild).filter(c => c.checked).map(c => c.value)); msg.textContent = '✓ Saved';
+        toast('Saved. Those days are not counted as missing, and the Schedule shows them closed.'); done && done(); } catch(e){ said(msg, e); } };
+    return h('div',{class:'factrow closeddays', id:'facts-closed'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, 'Regular closed days'), h('b',null, nm)),
+      can ? h('div',{class:'row'}, boxes, h('button',{class:'btn sm', type:'button', onclick:save}, 'Save closed days'), msg) : null);
   }
   const openFacts = {}; // editors open on Store facts, kept across a redraw
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
@@ -704,7 +742,8 @@
     settingHref: '#/facts'
   };
 
-  A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
+  A.storeShut = d => closedDay(d) || !!((((S().shifts || {}).closed || {})[S().site] || {})[d] || (((S().duties || {})[S().site] || {}).shut || {})[d]);
+  A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, closedKeys, closedDay, setClosedDays, weekFor, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
     routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
   A.floorZones = floorZones;
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],

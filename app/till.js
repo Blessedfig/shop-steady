@@ -1823,7 +1823,9 @@
             d = r2(r2(t) - want);
           // Security read (Dec 27): no live over/short while counting, so a short drawer can't be counted "until it matches".
           // The difference shows only after Finish, as before.
-          void want; void d; live.textContent = '';
+          void want;
+          void d;
+          live.textContent = '';
         };
         if (big) {
           big.after(live);
@@ -3998,6 +4000,8 @@
         : null,
     );
   }
+  // w22 (a06): a day the store was closed (regular closed day or "Closed that day") never needs a drawer count
+  const shutOn = d => !!(A.storeShut && A.storeShut(d));
   function missedCounts() {
     if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
     const st = T(),
@@ -4011,7 +4015,8 @@
     (((S().shifts || {}).punches || {})[S().site] || []).forEach(p => {
       const d = p.in && day(p.in),
         per = team.find(x => x.id === p.pid) || team.find(x => x.n === p.who);
-      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length) return;
+      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length || shutOn(d))
+        return;
       if (per && per.tier === 'owner') return;
       (worked[d] = worked[d] || new Set()).add(p.who);
     });
@@ -4022,7 +4027,8 @@
     );
     const sold = A.daySales ? A.daySales.typed(from, today, S().site).filter(x => +x.total > 0) : [];
     sold.forEach(x => {
-      if (!anyIn.has(x.d) && !counted.has(x.d) && !fixesFor(x.d).length) worked[x.d] = worked[x.d] || new Set();
+      if (!anyIn.has(x.d) && !counted.has(x.d) && !fixesFor(x.d).length && !shutOn(x.d))
+        worked[x.d] = worked[x.d] || new Set();
     });
     return Object.keys(worked)
       .sort()
