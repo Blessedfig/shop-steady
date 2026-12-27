@@ -697,9 +697,10 @@
     // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
     const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
     if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
-    if (A.knowAsk) A.knowAsk((urgent ? 'TODAY: ' : '') + q);
+    const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q) === 'joined'; // Dec 27 (a12): one time fix a day
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    if (joined){ toast('Sent. It joins your earlier time fix for that day, so the owner sees one. The answer shows up under My questions on I need the owner.'); return true; }
     toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
     return true;
   };
@@ -791,7 +792,7 @@
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
-        if (fix && cs && !cs.in && /I started at/.test(q.value) && !/I stopped at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
+        if (fix && cs && !cs.in && /I started at/.test(q.value) && !/I stopped at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { location.hash = '#/clock'; const err = A.clockInNow ? A.clockInNow(' The owner moves your start back to the time you picked.') : 'x'; if (err) setTimeout(() => A.toast('You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.')), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real; Dec 27 (a12): the clock card says when it is saved, or that it was NOT
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       sendMsg,
       Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under My questions below.') : null,

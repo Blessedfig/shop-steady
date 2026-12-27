@@ -462,10 +462,22 @@
   A.knowCorpus = () => ready().filter(visibleTo).map(x => ({t:x.t, body:(x.steps || []).join(' ')+(placeName(x.where) ? '\nWhere: '+placeName(x.where) : '')+(x.why ? '\nWhy: '+x.why : ''), href:'#/know/'+x.id, label:'How we do it here'}));
   A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me()); // I need the owner: my questions
   A.knowAsksAbout = f => KH().asks.filter(a => a.site === site() && f(a)); // anchor 3 (a10): asks that name a person
+  // Dec 27 (a12): a second time fix for the same person and day (a start time, then "My time is wrong today") joins the
+  // one still waiting, so the owner sees one and can't fix the time twice. The new words lead; the earlier ones stay
+  // only if the new ones leave out a start or stop time.
+  const FIX = /^(?:TODAY: )?TIME FIX: /, fixDay = x => (String(x).match(/ on ([A-Z][a-z]+, [A-Z][a-z]+ \d{1,2})\b/) || [])[1] || '';
+  const fixWho = x => (String(x).match(/^(?:TODAY: )?TIME FIX: This is (.+?)\. /) || [])[1] || '';
+  function fixJoin(q){ const day = fixDay(q), who = fixWho(q); if (!FIX.test(q) || !day) return false;
+    const old = KH().asks.find(a => a.site === site() && a.by === me() && !a.done && FIX.test(a.q || '') && fixDay(a.q) === day
+      && (who ? A.samePerson(fixWho(a.q), who) : !fixWho(a.q))); if (!old) return false;
+    const body = x => x.replace(FIX, '').trim(), keep = ['started at', 'stopped at'].some(w => body(old.q).includes(w) && !body(q).includes(w));
+    old.q = ((/^TODAY: /.test(q) || /^TODAY: /.test(old.q) ? 'TODAY: ' : '')+'TIME FIX: '+body(q)+(keep ? ' Earlier I wrote: '+body(old.q) : '')).slice(0, 1200);
+    old.at = now(); old.joined = (old.joined || 0) + 1; KH().asks.splice(KH().asks.indexOf(old), 1); KH().asks.unshift(old); return true; }
   // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
   // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
   const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
   A.knowAsk = q => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
+    if (fixJoin(String(q))){ A.save(); return 'joined'; }
     const a = {id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()};
     if (A.askTest()) a.test = S().tier; // wave 2 (zv269): sent from "View as", under your own login: a test, and labelled so
     KH().asks.unshift(a);

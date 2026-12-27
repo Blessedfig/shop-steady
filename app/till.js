@@ -1004,13 +1004,11 @@
       const SH = window.SSShifts;
       const outNow = () => !!(SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock);
       const clockHere = () => {
-        const r = A.clockInNow ? A.clockInNow() : 'Clock in on the clock page.';
-        if (!r || /already/i.test(r)) {
-          toast(
-            'Clocked in at ' +
-              new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
-              '. Your hours count from now.',
-          );
+        // Dec 27 (a12): the clock says "Saved" only once the time is saved (or that it was NOT)
+        const r = A.clockInNow ? A.clockInNow(' Your hours count from now.') : 'Clock in on the clock page.';
+        if (!r) return A.route();
+        if (/already/i.test(r)) {
+          toast(r);
           return A.route();
         }
         toast(r);
