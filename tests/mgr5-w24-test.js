@@ -56,7 +56,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const t1 = await tells(), pu1 = await page.evaluate(() => { const s = SSApp.state(); return s.shifts.punches[s.site][0]; });
   ok(t1.length === 1 && /^Fixed: your clock-out on Sat Dec 26 is 6:00\s?PM\. Tell Jordan if that's wrong\.$/.test(t1[0].text), '1. the same note now says the fixed time: ' + (t1[0] || {}).text);
   ok(!pu1.asked && !!pu1.askDone, '1. "asked" is cleared on the record');
-  ok(/question is answered/.test(await toasts()), '1. the toast says the question is answered');
+  ok(/Your question to Sam is closed: you added /.test(await toasts()), '1. the toast says the manager\'s question is closed'); // w28 (a09): Sam asked nothing
 
   // ---------- 2. Add today's changes, grouped ----------
   await reset();

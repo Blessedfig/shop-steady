@@ -145,14 +145,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('owner', '#/drawerlog', 1300);
   let order = await page.evaluate(() => [...document.querySelectorAll('main .card')].map(c => c.classList.contains('drawerlog') ? (c.classList.contains('drawerold') ? 'old' : 'saved') : c.classList.contains('missedcounts') ? 'missing' : c.classList.contains('drawerweek') ? 'week' : '').filter(Boolean).join(','));
   ok(order === 'saved,missing,week,old', 'saved counts (this week) first, then missing days, the week, earlier counts (' + order + ')');
-  ok(await page.locator('main .missedcounts details.missday').count() >= 1 && await page.locator('main .missedcounts details.missday[open]').count() === 0, 'each missing day is one folded row');
-  const sd = await page.locator('main .missedcounts details.missday[data-day="2026-12-21"] > summary').innerText().catch(() => '');
+  // w28 (a06, a08): each missing day is one row with its two forms named and folded under it
+  ok(await page.locator('main .missedcounts .missday').count() >= 1 && await page.locator('main .missedcounts .missday details[open]').count() === 0, 'each missing day is one row, its forms folded');
+  const sd = await page.locator('main .missedcounts .missday[data-day="2026-12-21"] > .missdayline').innerText().catch(() => '');
   ok(/Mon Dec 21 · Sales typed, nobody clocked in/.test(sd), 'a day with sales and nobody clocked in is listed: "' + sd + '"');
   ok(/Sales typed, nobody clocked in, nobody counted/.test(await page.locator('main .drawerweek li[data-day="2026-12-21"]').innerText()), '… and the last 7 days list says the same');
   const needs = await page.evaluate(() => SSAreas.needs.map(f => { try { return f(); } catch (e) { return []; } }).flat().map(x => x.t).filter(t => /drawer count/.test(t)).join(' | '));
   ok(!/Dec 21: {2}worked/.test(needs) && !/Dec 21/.test(needs.replace(/and \d+ more/, '')), 'a sales-only day stays off Today\'s Needs you (' + needs + ')');
-  const row = page.locator('main .missedcounts details.missday[data-day="2026-12-23"]');
-  await row.locator('summary').first().click();
+  const row = page.locator('main .missedcounts .missday[data-day="2026-12-23"]');
   await row.locator('details.missfix summary', { hasText: 'Add a late count' }).click();
   const lf = row.locator('details.missfix form').first();
   ok(/Empty: uses \$90\.00 from that day's sales\./.test(await lf.innerText()), '"Empty: uses $90.00 from that day\'s sales."');

@@ -796,7 +796,7 @@
     // Round 40 (zv175, zv179, zv185, zv194; council r83): a message the app wrote (a time fix) isn't "your unsent message"
     const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
-      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back'); }},'Clear it'));
+      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back', {strict:true}); }},'Clear it'));
     if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
     const keep = () => { askMem[DK] = q.value.trim() ? {q:q.value, urg:urg.checked, at:Date.now()} : null;
       try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify(askMem[DK])); else localStorage.removeItem(DK); } catch(e){} };

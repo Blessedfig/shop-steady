@@ -1598,3 +1598,8 @@ button.pcchip{cursor:pointer}
 .moredaysbtn{display:none;justify-self:start}
 form.inday:not(.moredays) .repeaton{display:none}
 form.inday:not(.moredays) .moredaysbtn{display:inline-block}
+/* w28: Drawer counts, a day with no count: "Add a late count" and "Give a reason" in view (till.js) */
+.missdayline{margin:0}
+.missacts{align-items:flex-start;gap:.4rem}
+.missacts>details[open]{flex-basis:100%}
+.missacts>details>summary{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.35rem .7rem;cursor:pointer;font-weight:600;font-size:.88rem}

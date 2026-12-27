@@ -201,7 +201,9 @@
     // Wave 1 (zv259, zv260; council r119 items 1, 2, 11): the last shift's note, then what the team asked of you, lead Today
     // Wave 7 (zv306 #1, zv314 #3): the owner's "From your team" line and, back after 2+ days, "Changes while you were away"
     const tops = () => { if (isOwner()){ add(A.teamLine && A.teamLine()); add(A.changesLine && A.changesLine()); }
-      if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); }; // Dec 27 (a09): a schedule change told in the app
+      if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
+      if (isOwner() && A.drawerTop && (drawerUp = A.drawerTop())) add(drawerUp); }; // w28 (a05): 2+ worked days with no drawer count (till.js)
+    let drawerUp = null;
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
@@ -215,10 +217,14 @@
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
     let list = needsList();
+    if (drawerUp) list = list.filter(x => !(x.top && x.href === '#/drawerlog')); // already in the top block
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above
     // Wave 7 (zv314 #5): "Close the store: 0 of 7" led Needs you on a day nobody clocked in; then it goes last.
     const nobodyIn = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).punches || {})[site()] || []).some(p => p.in && isoDay(new Date(p.in)) === d); };
-    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && /^Close/.test(nx.t) && nobodyIn() ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
+    // w28 (a06): "Open the store: 0 of 7" led on a day with no shifts and nobody in (closed, but not marked closed): last too.
+    // A day marked closed (A.storeShut) never gets it (ramp.js).
+    const noShifts = () => { const d = isoDay(new Date()); return !(((S().shifts || {}).sched || {})[site()] || []).some(x => x.date === d && x.who); };
+    if (nx && ['list','rhythm','gap'].includes(nx.kind) && !big) list.splice(nx.kind === 'list' && nobodyIn() && (/^Close/.test(nx.t) || (/^Open/.test(nx.t) && noShifts())) ? list.length : list.filter(x => x.first).length, 0, {t:nx.t, href:nx.href || '#/checklists', area:'home'});
     // On someone's first days (guided), the plan leads: the rest of the list and the setup list fold away, one tap to open.
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
@@ -323,6 +329,8 @@
       if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
+      // w28 (a05): Money > Cash says when worked days have no drawer count (till.js)
+      if (id === 'money' && A.drawerTop){ const c = v.querySelector('section.areagroup[aria-label="Cash"]'), l = A.drawerTop(true); if (c && l) c.append(l); }
       cards(v, id);
     };
   }

@@ -1018,28 +1018,38 @@
   const tells = () => { const x = X(); x.tell = x.tell || {}; return (x.tell[S().site] = x.tell[S().site] || []); };
   let tellQ = []; // [{who, lines}] waiting on Schedule for a tap
   // w25 (a08): a reload lost "Tell Sam" (and the line typed for them). Kept for this tab until sent or Not now; a lock clears it.
-  const TQK = 'ss-tellq', keepQ = () => { try { tellQ.length ? sessionStorage.setItem(TQK, JSON.stringify({site:S().site, q:tellQ})) : sessionStorage.removeItem(TQK); } catch(e){} };
-  try { const o = JSON.parse(sessionStorage.getItem(TQK) || 'null'); if (o && o.site === S().site && Array.isArray(o.q)) tellQ = o.q; } catch(e){}
-  document.addEventListener('ss-lock', () => { tellQ = []; keepQ(); });
+  // w28 (a08): the line typed for Sam was gone after the cover pop-up. It is kept per person (tellX) until sent or Not
+  // now, so a Tell that leaves the list and comes back (an Undo, a redo) still has it. A lock clears it.
+  let tellX = {};
+  const TQK = 'ss-tellq', keepQ = () => { try { tellQ.length || Object.keys(tellX).length ? sessionStorage.setItem(TQK, JSON.stringify({site:S().site, q:tellQ, x:tellX})) : sessionStorage.removeItem(TQK); } catch(e){} };
+  try { const o = JSON.parse(sessionStorage.getItem(TQK) || 'null'); if (o && o.site === S().site && Array.isArray(o.q)){ tellQ = o.q; tellX = o.x || {}; } } catch(e){}
+  document.addEventListener('ss-lock', () => { tellQ = []; tellX = {}; keepQ(); });
   const notTold = s => s.who && tellQ.some(q => q.who === s.who && q.lines.some(l => l.includes(tellDay(s.date))));
   const bareN = n => String(n || '').replace(' (sample)','');
   const tLong = t => { const m = tmin(t), hh = Math.floor(m/60), mm = m%60; return (hh%12||12)+(mm?':'+pad(mm):'')+(hh<12?' AM':' PM'); };
   const tellDay = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
   const tellSpan = s => tellDay(s.date)+', '+tLong(s.start)+' to '+tLong(s.end);
   // extra: the manager's own short line (anchor 9, a09: "Sure, enjoy!"), sent as typed; the app adds no reason of its own
-  const tellText = (lines, extra) => { const x = String(extra || '').trim().slice(0, 120);
+  // w28 (a08): "Feel better. Feel better, Sam has your shift." With the manager's own line, the app's "Feel better." goes.
+  const tellText = (lines, extra) => { const x = String(extra || '').trim().slice(0, 120); if (x) lines = lines.map(l => l.replace(/ Feel better\.$/, ''));
     return (/^Approved: /.test(lines[0]) ? lines.join(' ') : 'Schedule change: '+lines.join(' ').replace(/^Y/, 'y'))+(x ? ' '+x+(/[.!?]$/.test(x) ? '' : '.') : '')+' From '+bareN(meName() || A.me())+'.'; };
   // line: one sentence for them. Not for the owner, yourself, or a day already past.
   function tellOffer(who, line, date){ const p = person(who);
     if (!p || p.tier === 'owner' || A.samePerson(p.n, meName()) || (date && date < today())) return;
-    const q = tellQ.find(x => x.who === p.n); if (q){ if (!q.lines.includes(line)) q.lines.push(line); } else tellQ.push({who:p.n, lines:[line]}); }
+    const q = tellQ.find(x => x.who === p.n); if (q){ if (!q.lines.includes(line)) q.lines.push(line); } else tellQ.push(Object.assign({who:p.n, lines:[line]}, tellX[p.n] ? {extra:tellX[p.n]} : {})); }
   // days: the shift dates the note is about (w27: a later note on the same day marks it replaced)
   function tellPost(who, text, days){ const p = person(who); if (!p) return null;
     const n = {id:uid(), to:p.n, pid:p.id, text, at:new Date().toISOString(), by:meName() || A.me()}; if (days && days.length) n.days = [...new Set(days)];
     tells().unshift(n); tells().splice(80); return n; }
   const textDays = t => [...Array(70)].map((_, i) => addDays(today(), i - 7)).filter(d => new RegExp(tellDay(d)+'(?!\\d)').test(t));
-  function tellSend(q){ tellPost(q.who, tellText(q.lines, q.extra), textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); keepQ(); A.save();
-    toast('Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); A.route(); }
+  // w28 (a09): "Sent to Sam" when Sam has no login to read it. Only someone with a login counts as sent; for anyone
+  // else the words are there to copy. The note still shows on the store tablet when they tap their PIN (myTells).
+  const reaches = p => !!(p && payOf(p).email);
+  const tellSaid = (who, text, ok) => { const p = person(who); if (reaches(p)) return toast(ok);
+    const nm = bareN(p ? p.n : who).split(' ')[0], t = tellShow(text);
+    A.undoToast(nm+' has no login, so the app can\'t reach them.'+(p && (onServer() || p.pinHash) ? ' It shows on the store tablet when they tap their PIN.' : '')+' Text or tell them: "'+t+'"', () => A.copy(t), 30000, 'Copy the message'); };
+  function tellSend(q){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
+    A.route(); tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); }
   // a save's message with its Tell button right there (the card at the top of Schedule may be out of view)
   // undo (anchor 10): the toast has Undo too, next to Tell
   const tellToast = (msg, who, undo) => { const q = tellQ.find(x => x.who === who);
@@ -1063,10 +1073,10 @@
     keepQ(); if (!tellQ.length && !sent.length) return null;
     return h('div',{class:'card soft tellcard'},
       tellQ.length ? [h('p',null, h('b',null,'Tell them in the app? '), 'They see a note at the top of Today until they tap Got it.'),
-        tellQ.map(q => h('div',{class:'row tellrow'}, h('input',{type:'text',class:'tellextra',maxlength:'120',value:q.extra || '',placeholder:'Add a line: Sure, enjoy!','aria-label':'Add a line for '+bareN(q.who)+' (optional)',oninput:e => { q.extra = e.target.value; keepQ(); }}),
+        tellQ.map(q => h('div',{class:'row tellrow'}, h('input',{type:'text',class:'tellextra',maxlength:'120',value:q.extra || tellX[q.who] || '',placeholder:'Add a line: Sure, enjoy!','aria-label':'Add a line for '+bareN(q.who)+' (optional)',oninput:e => { q.extra = tellX[q.who] = e.target.value; keepQ(); }}),
           h('button',{class:'btn sm tellbtn',type:'button',onclick:() => tellSend(q)}, 'Tell '+bareN(q.who)))),
         h('p',{class:'small muted'},'The line is optional. Keep health details out.'),
-        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { tellQ = []; keepQ(); A.route(); }},'Not now'))] : null,
+        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { tellQ = []; tellX = {}; keepQ(); A.route(); }},'Not now'))] : null,
       sent.length ? h('details',{class:'small tellsent'}, h('summary',null,'Notes sent this week ('+sent.length+')'),
         h('ul',null, sent.map(n => h('li',null, bareN(n.to)+': ', tellNote(n), ' ',
           h('span',{class:'chip'+(n.seen ? ' calm' : ' amber')}, n.seen ? 'Seen '+A.fmtTime(n.seen) : 'Not seen yet'))))) : null);
@@ -2722,15 +2732,17 @@
       const askLeft = p => { const own = team().find(t => mine(p, t)); if (!own || own.tier === 'owner' || selfPunch(p) || !missedOut(p)) return null; const nm = bareN(own.n).split(' ')[0];
         if (p.asked) return h('p',{class:'small askedleft'}, h('span',{class:'chip amber'},'Asked'), ' '+nm+' was asked when they left ('+A.fmtTime(p.asked.at)+'). Fix the time here once they answer.');
         return h('p',{class:'small'}, h('button',{class:'btn ghost sm askleft',type:'button',onclick:() => { const day = tellDay(dayOf(p.in));
-          if (!tellPost(own.n, 'When did you leave on '+day+'? You have no clock-out that day. Tell me the time so I can fix it. From '+bareN(meName() || A.me())+'.')) return toast('Could not find '+nm+' on the team list.');
-          p.asked = {at:new Date().toISOString(), by:(A.me && A.me()) || S().tier}; tsFocus = '[data-pu="'+p.id+'"]'; A.save(); toast('Asked '+nm+'. It shows at the top of their Today until they tap Got it.'); A.route(); }},'Ask '+nm+' for the time')); };
+          const txt = 'When did you leave on '+day+'? You have no clock-out that day. Tell me the time so I can fix it. From '+bareN(meName() || A.me())+'.';
+          if (!tellPost(own.n, txt)) return toast('Could not find '+nm+' on the team list.');
+          p.asked = {at:new Date().toISOString(), by:(A.me && A.me()) || S().tier}; tsFocus = '[data-pu="'+p.id+'"]'; A.save(); A.route(); tellSaid(own.n, txt, 'Asked '+nm+'. It shows at the top of their Today until they tap Got it.'); }},'Ask '+nm+' for the time')); };
       // w24 (a09): once the time is fixed, the "When did you leave?" note is answered: it now says the fixed time
       const askClose = p => { if (!p.asked || !p.out) return ''; const own = team().find(t => mine(p, t)), day = tellDay(dayOf(p.in));
         const txt = 'Fixed: your clock-out on '+day+' is '+clockT(p.out)+'. Tell '+bareN(meName() || A.me()).split(' ')[0]+' if that\'s wrong.';
         const n = own && tells().find(x => x.pid === own.id && x.text.indexOf('When did you leave on '+day) === 0);
         if (n && !n.seen) Object.assign(n, {text:txt, at:new Date().toISOString()}); else if (own) tellPost(own.n, txt);
         p.askDone = Object.assign({}, p.asked, {done:new Date().toISOString()}); delete p.asked;
-        return own ? bareN(own.n).split(' ')[0]+'\'s question is answered with the new time.' : ''; };
+        // w28 (a09): it said "Sam's question is answered" when Sam asked nothing. The manager asked.
+        return own ? 'Your question to '+bareN(own.n).split(' ')[0]+' is closed: you added '+clockT(p.out)+'.' : ''; };
       const fixForm = p => { const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Clocked in', h('input',{type:'datetime-local',name:'in',required:true,value:local(p.in)})),
           h('label',{class:'f'},'Clocked out', h('input',{type:'datetime-local',name:'out',value:local(p.out)})),
