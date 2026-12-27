@@ -76,7 +76,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await statFor('Set aside for tax') === "Can't tell yet" && await statFor('Still to pay') === "Can't tell yet", 'Year-end plan: set-aside and still to pay say "Can\'t tell yet"');
   await go('#/money', 2500);
   sa = await page.locator('.setaside').innerText().catch(() => '');
-  ok(/Set aside for tax: can't tell yet: add what you paid suppliers/.test(sa) && !/Income tax for 2026: about/.test(sa), 'Money: no income tax figure (' + sa.split('\n')[0] + ')');
+  // Dec 27 (a01): one figure, the rough one, labelled rough (no "can't tell yet" above a figure lower down)
+  ok(/Set aside for tax: about \$[\d,.]+, rough until supplier costs are in/.test(sa) && !/can't tell yet/i.test(sa.split('Income tax')[0]) && !/Income tax for 2026: about/.test(sa), 'Money: one rough figure, no income tax figure of its own (' + (sa.match(/Set aside[^\n]*/) || [''])[0] + ')');
   await go('#/home', 2500);
   const nd = await needs();
   ok(/Can't tell yet: add what you paid suppliers[^|]*@#\/books/.test(nd), 'Today: the tax line asks for supplier costs and goes to Tax year');
@@ -95,7 +96,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2500);
   await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(1500);
   sa = await page.locator('.setaside').innerText();
-  ok(/of it for Q4 2026 due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');
+  ok(/of it for Q4 2026 \(Oct–Dec\) due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');
   const st = await page.evaluate(() => SSApp.daySales.salesTaxHeld());
   ok(st.amt > 1900 && st.amt < 1900 + 34000 * 0.06, 'Q4 amount: Nov typed $1,900 plus Oct at the store rate (' + st.amt + ')');
 

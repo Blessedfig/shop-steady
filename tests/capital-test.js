@@ -81,6 +81,7 @@ ok(Object.keys(D.links).length === 9, 'nine lessons are linked to their evidence
     bl.pays = [{ id: 'p1', loan_id: 'cap1', paid_on: SSApp.addDays(SSApp.isoDay(new Date()), -40), amount: 900 }, { id: 'p2', loan_id: 'cap1', paid_on: SSApp.addDays(SSApp.isoDay(new Date()), -10), amount: 900 }];
     (S.cashflow = S.cashflow || {})[S.site] = Object.assign((S.cashflow || {})[S.site] || {}, { bank: 6000, cushion: 1000 });
     (S.loanready = {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 2400 } };
+    S.household = { costs: [{ id: 'h0', t: 'Living', amt: 1000, per: 'month', who: 'me', side: 'home' }] }; // w17: coverage waits for household costs
     SSApp.save(true); location.hash = '#/loanready'; });
   await page.waitForSelector('text=How likely is a yes?', { timeout: 10000 });
   const txt = () => page.innerText('main');

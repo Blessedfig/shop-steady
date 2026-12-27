@@ -223,6 +223,8 @@
       have = new Set(ty.filter(x => x.d >= start).map(x => x.d)).size + [...sh.days].filter(x => x >= start).length,
       of2 = back || ty.some(x => x.d === t) ? of : of - 1,
       gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
+    // Dec 27 (a05, a06): no stock bought this month: item costs are an estimate, the Weekly summary's rule (weekly.js)
+    const cogsEst = sales > 0 && !(stockExp + grid > 0) && A.cogsGuess ? A.cogsGuess(sales) : null;
     return {
       from,
       sales,
@@ -252,7 +254,8 @@
       payRuns: ld.runs,
       payGaps: ld.gaps,
       missed: A.missedText ? A.missedText(from, end) : '',
-      left: r2(sales - spent - pay),
+      cogsEst,
+      left: r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0)),
     };
   }
   const srcLine = m =>
@@ -296,6 +299,13 @@
         ? '; pay is in Expenses'
         : '') +
     '.' +
+    (m.cogsEst
+      ? ' No stock bought, so Left takes off about ' +
+        money(m.cogsEst.amt) +
+        ' item costs, an estimate: ' +
+        m.cogsEst.say +
+        '.'
+      : '') +
     (payNote(m) ? ' ' + payNote(m) : '');
   // "Dec 1 to 5 and Dec 20 to 26"
   const short = d => new Date(d + 'T12:00:00').toLocaleString('en-US', { month: 'short', day: 'numeric' });
@@ -405,7 +415,7 @@
       .then(async m => {
         if (back !== monthBack) return; // switched again while adding up
         c.lastChild.remove();
-        const out = m.sales - m.spent - m.pay;
+        const out = m.left;
         // zv291 #7, zv292 #7, zv288 #4: with no sales in, "Short $1,043" in orange read like missing money.
         // Say no sales are in yet, and keep the spending.
         const none = noSalesTxt(back, name);
@@ -420,7 +430,9 @@
               : m.src
                 ? stat(
                     money(Math.abs(out)),
-                    (out >= 0 ? 'Left' : 'Short') + (m.taxUnknown ? ', before sales tax' : ''),
+                    (out >= 0 ? 'Left' : 'Short') +
+                      (m.cogsEst ? ', estimate' : '') +
+                      (m.taxUnknown ? ', before sales tax' : ''),
                     out >= 0 ? 'good' : 'warnc',
                   )
                 : h(
@@ -563,13 +575,28 @@
         sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
         act: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
       };
+    // Dec 27 (a01): bills due in the next month (the Owed soon line) said next to it, so "$817 left" isn't read as free
+    const owe = back || !A.billsOwed ? 0 : r2(A.billsOwed(31).reduce((a, x) => a + x.amt, 0)),
+      after = owe > 0 ? ' · after bills due: ' + (m.left - owe < 0 ? '-' : '') + whole(Math.abs(m.left - owe)) : '';
     return m.src
       ? {
           n: whole(m.left),
-          label: (m.left >= 0 ? 'left ' : 'short ') + when + (m.taxUnknown ? ', before sales tax' : ''),
+          label:
+            (m.left >= 0 ? 'left ' : 'short ') +
+            when +
+            (m.cogsEst ? ' (estimate)' : '') +
+            (m.taxUnknown ? ', before sales tax' : '') +
+            after,
           sub:
-            ('Sales ' + whole(m.sales) + ' minus spending ' + whole(m.spent + m.pay) + '. ' + payNote(m)).trim() +
-            beforeTax(m),
+            (
+              'Sales ' +
+              whole(m.sales) +
+              ' minus spending ' +
+              whole(m.spent + m.pay) +
+              (m.cogsEst ? ' and about ' + whole(m.cogsEst.amt) + ' item costs (no stock bought)' : '') +
+              '. ' +
+              payNote(m)
+            ).trim() + beforeTax(m),
         }
       : m.spent || m.pay
         ? {
@@ -804,6 +831,13 @@
       amt: pt > 0 ? pt : ct,
       due: nx.due,
       name: nx.name,
+      // Dec 27 (a05, a06): under "December so far" a bare "Q4 2026" read as December's; the months are said
+      span:
+        f === 'quarter'
+          ? [nx.from, addDays(nx.to, -1)]
+              .map(d => new Date(d + 'T12:00:00').toLocaleString('en-US', { month: 'short' }))
+              .join('–')
+          : '',
       est: !!(pp.est || cp.est),
       unknown: !!(pp.unknown || cp.unknown),
     };
@@ -826,7 +860,15 @@
       t = today(),
       // w16 (a07): periods still asked about (filed before the app?) are not called overdue yet
       ask = stUnsure().map(p => p.from),
-      un = ps.filter(p => p.due < t && !p.paid && p.tax.amt > 0 && !ask.includes(p.from)).length;
+      un = ps.filter(p => p.due < t && !p.paid && p.tax.amt > 0 && !ask.includes(p.from)).length,
+      // Dec 27 (a02): a period that is over with nothing typed is not "Nothing to pay": no sales are in for it
+      noSales = p => {
+        if (p.paid || p.tax.amt > 0 || p.tax.unknown || p.to > t || typed(p.from, p.to, 'all').length) return false;
+        const ks = [];
+        for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) ks.push(d.slice(0, 7));
+        return !!(A.books && A.books.monthHadSales) && ks.every(k => A.books.monthHadSales(k) === false);
+      },
+      gaps = ps.filter(p => p.due < t && noSales(p)).length;
     if (!ps.length) return '';
     const row = p => {
       const over = p.to <= t,
@@ -854,6 +896,26 @@
           ),
         );
       else if (!over) cell.append(h('span', { class: 'muted' }, 'Not due yet'));
+      else if (noSales(p))
+        cell.append(
+          h(
+            p.due < t ? 'b' : 'span',
+            { class: 'stnosales ' + (p.due < t ? 'warnc' : 'muted') },
+            'No sales typed for this period ',
+          ),
+          h(
+            'a',
+            {
+              href: '#/books',
+              onclick: e => {
+                S().booksYear = +p.from.slice(0, 4);
+                A.save(true);
+                return A.books.toMonths(e);
+              },
+            },
+            'Add them',
+          ),
+        );
       // w15 (a02): nothing collected, nothing to mark paid
       else if (!(p.tax.amt > 0) && !p.tax.unknown) cell.append(h('span', { class: 'muted' }, 'Nothing to pay'));
       else {
@@ -922,8 +984,15 @@
     };
     return h(
       'details',
-      { class: 'stlist', open: un || ask.length ? '' : null },
-      h('summary', { class: 'small' }, 'Sales tax by period' + (un ? ': ' + un + ' not paid' : '')),
+      { class: 'stlist', open: un || ask.length || gaps ? '' : null },
+      h(
+        'summary',
+        { class: 'small' },
+        'Sales tax by period' +
+          (un || gaps
+            ? ': ' + [un && un + ' not paid', gaps && gaps + ' with no sales typed'].filter(Boolean).join(', ')
+            : ''),
+      ),
       openedDay() ? '' : openAsk(),
       h(
         'table',
@@ -966,7 +1035,7 @@
       'span',
       { class: 'small muted' },
       ' Due day from ',
-      h('a', { href: x.dueUrl, target: '_blank', rel: 'noopener' }, x.label + "'s tax site"),
+      h('a', { href: x.dueUrl, target: '_blank', rel: 'noopener' }, (x.label || 'the state') + "'s tax site"),
       ', checked ' + x.dueChecked + '. ',
       h('a', { href: '#/duties/answers' }, 'Change the day'),
       '.',
@@ -1084,7 +1153,8 @@
           st.chosen ? null : h('option', { value: '' }, 'Pick how often'),
           FREQ.map(([k, l]) => h('option', { value: k, selected: st.chosen && st.f === k ? '' : null }, l)),
         );
-        const whose = back ? ' (all months still open, not just ' + name + ')' : '';
+        const whose = back ? ' (all months still open, not just ' + name + ')' : '',
+          stN = st.name + (st.span ? ' (' + st.span + ')' : '');
         tx.replaceChildren(
           // w15: asked first, above the sum it changes
           stBefore(() => setAsideInto(tx, back, name)),
@@ -1101,9 +1171,18 @@
                     ' (sales tax not paid; income tax unknown until sales are in)'
                   : 'Set aside for tax: unknown until sales are in'
                 : d.unsure
-                  ? 'Set aside for tax: ' + A.books.SUPPLIERS.replace(/^C/, 'c')
+                  ? // Dec 27 (a01): one number when one is known: the rough figure the income tax line shows
+                    d.rough != null && !st.unknown
+                    ? 'Set aside for tax' +
+                      whose +
+                      ': about ' +
+                      money(r2(o.sales + d.rough)) +
+                      ', rough until supplier costs are in'
+                    : 'Set aside for tax: ' + A.books.SUPPLIERS.replace(/^C/, 'c')
                   : st.unknown
-                    ? "Set aside for tax: can't tell yet: type your sales tax rate"
+                    ? o.left > 0
+                      ? 'Set aside for tax: at least ' + money(o.left) + ' (some sales tax not counted: type your rate)'
+                      : "Set aside for tax: can't tell yet: type your sales tax rate"
                     : 'Set aside for tax' + whose + ': about ' + money(o.left),
             ),
           ),
@@ -1130,20 +1209,16 @@
                     '): ' +
                     money(st.total) +
                     (st.amt > 0
-                      ? ', ' +
-                        money(st.amt) +
-                        ' of it for ' +
-                        st.name +
-                        (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
+                      ? ', ' + money(st.amt) + ' of it for ' + stN + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
                       : st.dayKnown
                         ? '. Next return for ' +
-                          st.name +
+                          stN +
                           ' due ' +
                           A.fmtDate(st.due) +
                           (st.chosen ? '' : ' (if you file every quarter)')
                         : st.chosen
-                          ? '. Next return is for ' + st.name
-                          : '. Next return is for ' + st.name + ' (if you file every quarter)') +
+                          ? '. Next return is for ' + stN
+                          : '. Next return is for ' + stN + ' (if you file every quarter)') +
                     '.' +
                     (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
                   st.dayKnown ? dueSource(ts) : dueHelp(ts),
@@ -2035,6 +2110,25 @@
     );
   }
 
+  // Dec 27 (a06, a08): midday, "where are today's sales?" One line: what is in for today, or why nothing is yet.
+  // null when Shopify sends sales in. {t, link: [text, href] or null, typed: today has a day saved}
+  async function soFar() {
+    if (!ringsHere() && (await shopOn())) return null;
+    const l = typed(today(), addDays(today(), 1), S().site);
+    if (l.length)
+      return {
+        t: 'Sales so far today: ' + money(sum(l)) + (ringsHere() ? ', rung up here.' : ', typed.'),
+        typed: true,
+      };
+    if (ringsHere()) return null;
+    return {
+      t: "Sales so far today: your register isn't connected, so this fills in when the day's total is typed at closing.",
+      link:
+        A.usesShopify && !A.usesShopify()
+          ? ['Bring in from your register', '#/sales/import']
+          : ['Connect your register', '#/shopify'],
+    };
+  }
   function view(v) {
     v.append(
       head(
@@ -2058,6 +2152,10 @@
         ),
       );
     v.append(note, form(d), list(), importCard(p === 'import'));
+    soFar().then(x => {
+      if (x && !x.typed && d === today())
+        note.prepend(h('p', { class: 'small sofar' }, x.t + ' ', h('a', { href: x.link[1] }, x.link[0])));
+    });
     shopOn().then(on => {
       if (on)
         note.append(
@@ -2180,6 +2278,7 @@
     shopOn,
     shopDays,
     thisMonth,
+    soFar,
     monthPay,
     monthBack: () => monthBack,
     yearCard,

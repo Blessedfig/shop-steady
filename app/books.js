@@ -835,6 +835,9 @@
   // Typed months' sales tax for all stores, kept from the last time a year was added up (Money and Today read it).
   const taxMemo = {};
   const typedTax = k => (taxMemo[k.slice(0, 4)] || {})[k] || null;
+  // Dec 27 (a02): whether a month had any sales in (all stores), from the same add-up; null = that year not added up yet
+  const salesMemo = {};
+  const monthHadSales = k => (salesMemo[k.slice(0, 4)] ? !!salesMemo[k.slice(0, 4)][k] : null);
   // Days whose month the owner counts by its typed total: their own tax must not count a second time.
   const winMemo = {};
   const monthCounts = (site, k) => !!(winMemo[k.slice(0, 4)] || {})[site + '|' + k];
@@ -1060,6 +1063,7 @@
     if (site === 'all') {
       taxMemo[ys] = {};
       months.forEach(m => m.tax && (taxMemo[ys][m.k] = m.tax));
+      salesMemo[ys] = Object.fromEntries(months.map(m => [m.k, m.sales != null]));
       winMemo[ys] = Object.fromEntries(
         Object.keys(Y.monthWins || {})
           .filter(x => monthWins(Y, ...x.split('|')))
@@ -1364,11 +1368,12 @@
             ),
           )
         : null;
+    const pastC = h('div', { class: 'card taxpastyr', hidden: '' });
     box.append(
       card(
         y + ' at a glance',
         shelfNote,
-        taxHeadFor(c),
+        taxHeadFor(c, undefined, undefined, pastC),
         noSales
           ? h(
               'p',
@@ -1483,6 +1488,7 @@
             (A.taxState().noIncome ? ', ' + A.taxState().fedAnd + '.' : ' (' + A.taxState().fedAnd + ').'),
         ),
       ),
+      pastC,
     );
   }
   // zv287 F3: a typed month was lost. Each box saves on its own, one after another, onto a fresh copy of the year, so a
@@ -4365,13 +4371,13 @@
   }
   // Wave 12 (a05): last year's payments, one line under this year's in the shared tax block (Money, Owner pay, Tax
   // summary, Tax year), so every screen tells the same story for each year.
-  function pastLine(d) {
+  function pastLine(d, noHead) {
     const days = d.none ? d.days.join(', ') : orJoin(d.days),
       each = d.each > 0 ? ' (about ' + usd(d.each) + ' each)' : '';
     return h(
       'p',
       { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
-      yrHead(d.y),
+      noHead ? '' : yrHead(d.y),
       d.none ? 'Not recorded: ' + days + each + '. Already paid? ' : 'No payment recorded for ' + days + each + '. ',
       d.none ? estTick(d.missed) : iPaidIt(d.missed),
       ' ',
@@ -4496,9 +4502,10 @@
 
   // The headline for a screen that already has a year's numbers (c, may be null): the same figure, all stores.
   // more: the screen's own lines for year c.y (Owner pay), kept under that year's heading, before last year's block
-  function taxHeadFor(c, here, more) {
+  // pastTo: a box of its own for last year's line (Dec 27, a05: on a card titled for this year it read as this year's)
+  function taxHeadFor(c, here, more, pastTo) {
     const n = nextTaxDate(isoDay(new Date()));
-    if (c && c.y === n.y && c.site === 'all') return withPast(taxHead(taxDueFor(c, n), here), n, more);
+    if (c && c.y === n.y && c.site === 'all') return withPast(taxHead(taxDueFor(c, n), here), n, more, pastTo);
     // Wave 8 (zv320 #4): an earlier year picked: that year's payments, not this year's bill
     if (c && c.y < n.y) {
       const box = h('div', { class: 'taxdue-box' });
@@ -4516,15 +4523,21 @@
         box.replaceWith(h('p', { class: 'taxdue' }, h('b', null, 'Next estimated tax is due ' + A.fmtDate(n.date)))),
       );
     // w16 (a02): a later year picked on Owner pay: its lines get their own heading
-    return withPast(box, n, more && c && c.y > n.y ? [yrHead(c.y), ...more] : more);
+    return withPast(box, n, more && c && c.y > n.y ? [yrHead(c.y), ...more] : more, pastTo);
   }
   // This year's line, then last year's when a payment for it is not recorded (one block, the same on every screen).
-  function withPast(line, n, more) {
+  function withPast(line, n, more, pastTo) {
     const past = h('span');
     missedPast(n.y - 1)
-      .then(d => (d ? past.replaceWith(pastLine(d)) : past.remove()))
+      .then(d => {
+        if (!d) return past.remove();
+        if (!pastTo) return past.replaceWith(pastLine(d));
+        past.remove();
+        pastTo.append(h('h2', null, d.y + ' estimated tax'), pastLine(d, true));
+        pastTo.hidden = false;
+      })
       .catch(() => past.remove());
-    return h('div', { class: 'taxdue-box' }, line, ...(more || []), past);
+    return h('div', { class: 'taxdue-box' }, line, ...(more || []), pastTo ? '' : past);
   }
 
   // Today, owner only: the next estimated tax payment. Shown whenever money is still owed, and in the 3 weeks or so
@@ -4579,6 +4592,7 @@
     defaultRate,
     typedFor,
     typedTax,
+    monthHadSales,
     monthCounts,
     cogsLow,
     toStock,

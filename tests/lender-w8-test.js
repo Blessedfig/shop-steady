@@ -71,7 +71,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Pay: none in the books for 2025, so the team list and Schedule are used: about \$31,200 a year/.test(ms), 'missing list says the pay is an estimate');
   ok(loans > 0 || /Coverage\s+can't tell: loan amount not set yet/.test(pk), 'costs in, no loan: coverage "can\'t tell: loan amount not set yet"');
   // the owner sets the loan on Get loan-ready: now it is in the package
-  await page.evaluate(() => { const S = SSApp.state(), m = S.loanready[S.site]; Object.assign(m, { amount: 20000, rate: 9, years: 4, purpose: 5, set: { amount: true, rate: true, years: true, purpose: true } }); SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), m = S.loanready[S.site]; Object.assign(m, { amount: 20000, rate: 9, years: 4, purpose: 5, set: { amount: true, rate: true, years: true, purpose: true } }); m.pfs = Object.assign({}, m.pfs, { living: 20000 }); SSApp.save(true); }); // w17: coverage waits for household costs
   await go('#/loanpack', 2800);
   pk = await page.locator('.lr-pack').innerText();
   ok(/Amount\s+\$20,000/.test(pk) && /Term asked\s+4 years/.test(pk) && /Equipment or fixtures/.test(pk) && /Coverage[^\n]*\d\.\d\dx/.test(pk), 'a loan the owner set shows, with a coverage figure');

@@ -94,6 +94,16 @@
     const ps = ex.map(of), all = ps.some(l => l.length !== 1);
     return {amt:Math.round(ex.reduce((a, x) => a + (+x.amt || 0), 0)*100)/100, n:ex.length, skip:!ex.length ? null : all ? 'all' : new Set(ps.map(l => l[0].id)), names:all ? [] : ps.map(l => l[0].n)};
   }
+  // Dec 27 (a05, a06): sales with no item costs showed gross profit = sales ("left over $5,009" on $6,293). Then item
+  // costs are an estimate from the usual margin for the store's kind (the checked figure How you compare uses,
+  // compare-data.js). The Weekly summary, Today and Money use this one rule. No checked margin for the kind: null.
+  A.cogsGuess = sales => {
+    const CD = window.SSCompareData, w = A.words ? A.words() : {}, k = w.kind === 'food' ? 'cafe' : w.kind || 'bookstore';
+    const b = CD && sales > 0 ? CD.BENCH.find(x => x.metric === 'gm' && x.types[k] === 'close') : null;
+    if (!b) return null;
+    const who = b.label.replace(/\s*\(.*$/, '').replace(/^T/, 't');
+    return {amt:Math.round(sales * (1 - b.v / 100) * 100) / 100, pct:b.v, say:'the '+b.v+'% a '+who+' keeps ('+b.year+' data)'};
+  };
   async function week(wk){
     const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), o = other(wk) + rent.amt;
     if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
@@ -101,6 +111,8 @@
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
       s.cogs = (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && COGS_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
       s.cogsFrom = 'exp'; }
+    // Dec 27 (a05, a06): no item costs at all (no stock bought, none in Shopify): estimated from the usual margin
+    if (s && s.net > 0 && !s.covered && !(s.cogs > 0)){ const g = A.cogsGuess(s.net); if (g){ s.cogs = g.amt; s.cogsEst = g; } }
     const gross = s ? s.net - s.cogs : null;
     return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
   }
@@ -112,27 +124,28 @@
     // Wave 8 (zv316 #6): a dash always says why, so an empty row never looks like lost numbers
     const dash = why => [h('span',null,'—'), ' ', h('span',{class:'small muted'}, why)];
     const gp = x => x.gross == null ? dash('no sales in') : m(x.gross);
-    const gm = x => !x.s ? dash('no sales in') : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
+    const est = (v, x) => x && x.s && x.s.cogsEst ? [v, h('br'), h('span',{class:'small muted cogsest'},'estimate')] : v;
+    const gm = x => !x.s ? dash('no sales in') : x.s.cogsEst ? est(pct(x.s.net - x.s.cogs, x.s.net), x) : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
     // Wave 8 (zv315 #2, zv322 #2): scheduled pay is marked as an estimate; missing pay is said next to Left over
     // Wave 9 (zv325 #4, zv324 #6): labor has the employer taxes in it, so say the pay and the taxes apart
     const split = x => { const c = x.l.cost - (x.l.exp ? x.l.exp.amt : 0);
       return [c > 0 ? [h('br'), h('span',{class:'small muted'}, A.payTax(c))] : null, x.l.exp ? [h('br'), h('span',{class:'small muted payexp'}, 'pay logged in Expenses: '+money(x.l.exp.amt))] : null]; };
     const lab = x => x.l.est ? [m(x.l.cost), ...split(x), h('br'), h('span',{class:'small muted'}, x.l.clock ? 'part is an estimate from the schedule' : 'estimate from the schedule')] : [m(x.l.cost), ...split(x)];
     const warn = x => x.l.noPay.length ? '⚠ pay missing for '+x.l.noPay.length+(x.l.noPay.length > 1 ? ' people' : ' person') : x.l.est ? '⚠ uses scheduled pay' : '';
-    const left = x => { const w = warn(x); return w ? [h('b',null,m(x.left)), h('br'), h('span',{class:'small warnc'}, w)] : h('b',null,m(x.left)); };
+    const left = x => { const w = warn(x), v = est(h('b',null,m(x.left)), x); return w ? [v, h('br'), h('span',{class:'small warnc'}, w)] : v; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
     return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null, a.wk === weekStart(isoDay(new Date())) ? 'This week so far' : 'Week of '+A.fmtDate(a.wk)), h('th',null,'Week before'))),
       h('tbody',null,
         r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
         r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
-        r(a.s && a.s.cogsFrom === 'exp' ? 'Stock bought this week (Expenses)' : 'Cost of items sold', sh(m(a.s && a.s.cogs), m(b.s && b.s.cogs))),
-        r('Gross profit', sh(gp(a), gp(b))),
+        r(a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold', sh(est(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
+        r('Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r('Gross margin', sh(gm(a), gm(b))),
         row('Labor ('+Math.round(a.l.hours*10)/10+' h)', lab(a), lab(b)),
         r('Labor as % of sales', sh(a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—'), true),
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
-        noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, left(a)), h('td',{class:'muted'}, h('b',null,m(b.left))))));
+        noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, left(a)), h('td',{class:'muted'}, est(h('b',null,m(b.left)), b)))));
   }
   // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
   function example(){
@@ -148,10 +161,12 @@
         row('Left over', money(left), true))),
       h('p',{class:'small'}, A.ownWords('Read it top to bottom: what came in, minus what the books cost you, is gross profit. Take out pay and the bills, and what\'s left is the week\'s real result.')));
   }
+  const cogsSay = s => 'No item costs this week'+(s.cogsFrom === 'exp' ? ' (no stock bought)' : '')+', so they are an estimate: '+s.cogsEst.say+'.';
   function notes(a){
     const out = [];
     if (a.s && a.s.typedNet) out.push(a.s.shopLines ? a.s.typedDays+' typed day'+(a.s.typedDays > 1 ? 's' : '')+' ('+money(a.s.typedNet)+') are added to Shopify\'s sales. They have no item costs, so margin is for the Shopify days.'
-      : 'Sales are the '+a.s.typedDays+' day'+(a.s.typedDays > 1 ? 's' : '')+(A.registerKind && A.registerKind() === 'none' ? ' rung up in this app or typed' : ' typed on Today\'s sales')+'. With no item costs, the stock you bought that week (Expenses) stands in for them.');
+      : 'Sales are the '+a.s.typedDays+' day'+(a.s.typedDays > 1 ? 's' : '')+(A.registerKind && A.registerKind() === 'none' ? ' rung up in this app or typed' : ' typed on Today\'s sales')+'. '+(a.s.cogsEst ? cogsSay(a.s) : 'With no item costs, the stock you bought that week (Expenses) stands in for them.'));
+    else if (a.s && a.s.cogsEst) out.push(cogsSay(a.s));
     // Wave 7 (zv313 #3, zv310 #2): returns and tips from the typed days, on their own (never taken off twice)
     if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
     if (a.s && a.s.typedTips) out.push('Tips passed to staff: '+money(a.s.typedTips)+'. Not sales, so not in the numbers above.');
@@ -248,7 +263,10 @@
   async function yesterday(){
     const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
     const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello';
+    // Dec 27 (a06, a08): no register sending sales in: one line on what today has so far
+    const sf = A.daySales && A.daySales.soFar ? await A.daySales.soFar().catch(() => null) : null;
     if (!s || !s.lines || !(s.net > 0)){
+      if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
       // zv299 #4: no yesterday yet, but today typed in on Today's sales: show that, the same number Money shows
       const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
       return t.length && n > 0 ? {n:money(n).replace(/\.\d\d$/,''), label:'in sales today', sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
@@ -257,7 +275,7 @@
     let vs = '';
     if (wk && wk.lines && wk.net > 0){ const pct = Math.round((s.net - wk.net) / wk.net * 100);
       vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+money(wk.net).replace(/\.\d\d$/,'')+')'; }
-    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+g+'.'};
+    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
   }
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
   // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.
@@ -265,11 +283,13 @@
     const wk = addDays(weekStart(isoDay(new Date())), -7), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
     if (!a.s || !a.s.lines) return yesterday();
     const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello', r = v => money(v).replace(/\.\d\d$/,'');
-    const before = b.s && b.s.lines ? ' The week before: sales '+r(b.s.net)+', left over '+r(b.left)+'.' : '';
+    const e = x => x.s.cogsEst ? ' (estimate)' : '';
+    const before = b.s && b.s.lines ? ' The week before: sales '+r(b.s.net)+', left over '+r(b.left)+e(b)+'.' : '';
     const lab = a.s.net ? ' Labor was '+pct(a.l.cost, a.s.net)+' of sales.' : '';
     const act = {t:'See last week', href:'#/week/'+wk};
-    if (a.left >= 0) return {n:r(a.left), label:'left over last week', sub:g+'. Sales '+r(a.s.net)+'.'+lab+before, act};
-    return {n:r(a.s.net), label:'in sales last week', sub:g+'. After item costs, labor and other costs the week came out '+r(-a.left)+' short.'+lab+before, act};
+    const est = a.s.cogsEst ? ' Item costs are an estimate: no stock bought.' : '';
+    if (a.left >= 0) return {n:r(a.left), label:'left over last week'+e(a), sub:g+'. Sales '+r(a.s.net)+'.'+est+lab+before, act};
+    return {n:r(a.s.net), label:'in sales last week', sub:g+'. After item costs'+e(a)+', labor and other costs the week came out '+r(-a.left)+' short.'+lab+before, act};
   }
   const monday = () => new Date().getDay() === 1;
   if (window.SSAreas) window.SSAreas.headline('home', () => { if ((!A.demo && !A.sb) || !isMgr()) return null; return monday() ? lastWeek() : yesterday(); });
@@ -277,6 +297,6 @@
   A.ownerHooks.push(v => { if ((!A.demo && !A.sb) || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
     week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No sales in for last week yet. ', h('a',{href:'#/sales'},'Type them on Today\'s sales'), shopReg() ? [' or ', h('a',{href:'#/shopify'},'connect Shopify')] : null, '.')); return; }
-      c.append(h('p',null, 'Sales '+money(a.s.net)+' · labor '+pct(a.l.cost, a.s.net)+' of sales · left over '+money(a.left)+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
+      c.append(h('p',null, 'Sales '+money(a.s.net)+' · labor '+pct(a.l.cost, a.s.net)+' of sales · left over '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
       .catch(() => { c.lastChild.remove(); c.append(h('p',{class:'small muted'},'Could not load last week.')); }); });
 })();

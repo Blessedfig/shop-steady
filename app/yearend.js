@@ -675,10 +675,11 @@
         soon = goalBy - today < 62 * 864e5;
       const safe =
         P.lastTax !== '' && P.lastTax != null ? +P.lastTax * (profit + (+P.other || 0) > 150000 ? 1.1 : 1) : null;
+      const pastC = h('div', { class: 'card taxpastyr', hidden: '' }); // Dec 27 (a05): last year's line under its own year
       out.append(
         card(
           'Where you stand for ' + y,
-          B.taxHeadFor(cP),
+          B.taxHeadFor(cP, undefined, undefined, pastC),
           // Dec 10 check run: no sales in the app made this read as a loss year and "0¢ saved per $1".
           !withSales
             ? h(
@@ -812,6 +813,7 @@
               )
             : null,
         ),
+        pastC,
       );
 
       out.append(bigQuestion(profit, ext, now, marg));
