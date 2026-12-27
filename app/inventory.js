@@ -245,11 +245,13 @@
       ex.push(x); A.timing && A.timing.unit(1); A.save();
       const bad = shot || photo.files[0] ? await addReceipt(x, shot || photo.files[0], true) : '';
       held = null; keepDraft(null);
-      const need = missing(x); toast(bad ? 'Saved, but the receipt photo was not kept: ' + bad + ' Tap Add receipt photo on the line to try again.'
-        : need.length ? 'Saved. Still needed: ' + need.join(', ')
+      // w29 (a04): the toast says the day it saved for ("Saved: Sysco $612.40 on Wed, Dec 23.")
+      const said = 'Saved: ' + (x.payee || x.cat) + ' ' + money(x.amt) + ' on ' + new Date(x.date+'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'}) + '.';
+      const need = missing(x); toast(bad ? said + ' The receipt photo was not kept: ' + bad + ' Tap Add receipt photo on the line to try again.'
+        : need.length ? said + ' Still needed: ' + need.join(', ')
         // Dec 27 (a04): no photo on rent or a bank transfer: say what the proof is, not "everything the IRS asks for"
-        : !x.receipt && noRcptOk(x) ? (x.cat === 'Rent or mortgage' ? 'Saved. A lease or bank statement is your proof for rent.' : 'Saved. A bank statement is your proof for this.')
-        : 'Saved with everything the IRS asks for');
+        : !x.receipt && noRcptOk(x) ? said + (x.cat === 'Rent or mortgage' ? ' A lease or bank statement is your proof for rent.' : ' A bank statement is your proof for this.')
+        : said + ' It has everything the IRS asks for.');
       A.route(); });
     const dk = S().site+'|'+((A.me && A.me()) || ''), today = form.date.value, mineD = draft && draft.k === dk && !pre ? draft : null;
     if (mineD){ DF.forEach(n => { if (n !== 'covers' && mineD.v[n] != null) form[n].value = mineD.v[n]; }); covUpd(); if (mineD.v.covers) covSel.value = mineD.v.covers; }

@@ -147,9 +147,15 @@
   A.typeOptions = typeOptions;
   // Wave 10 (zv337, zv333): the kinds as tiles, the same full list in Quick start and on Today. A native list showed
   // only the first 12 on a tablet. The picked tile gets a check, and a line under the tiles says it out loud.
-  A.kindPicker = (cur, onPick) => {
+  // w29 (a01, a02): the pick and the way on (act: {t, fn, cls}) ride in a bar stuck to the bottom of the screen while the
+  // tiles are in view. The "Picked:" line and Save were about 1,300px below the tile tapped.
+  A.kindPicker = (cur, onPick, act) => {
     const T = D.BUSINESS_TYPES;
-    const said = h('p', { class: 'small kindsaid', 'aria-live': 'polite' }, T[cur] ? 'Picked: ' + T[cur].name : '');
+    const said = h(
+      'p',
+      { class: 'small kindsaid', 'aria-live': 'polite' },
+      T[cur] ? 'Picked: ' + T[cur].name : act ? 'Pick one above.' : '',
+    );
     const pick = h('div', { class: 'bizpick', role: 'radiogroup', 'aria-label': 'What do you run?' });
     const btn = id => {
       const t = T[id];
@@ -178,7 +184,13 @@
       if (ids.length)
         pick.append(label ? h('h3', { class: 'bizfam' }, label) : '', h('div', { class: 'qstypes' }, ids.map(btn)));
     });
-    return h('div', null, pick, said);
+    const bar = h(
+      'div',
+      { class: 'kindbar' },
+      said,
+      act ? h('button', { class: 'btn sm ' + (act.cls || ''), type: 'button', onclick: act.fn }, act.t) : null,
+    );
+    return h('div', null, pick, bar);
   };
   // "a gift shop", "an auto repair shop", "another kind of shop" (wave 8, zv317: "an another kind of shop")
   A.aKind = id => {
@@ -210,7 +222,11 @@
     // w24 (a04): a new store starts with no kind picked (it was pre-set to Bookstore, and Save kept it); a kind saved
     // before stays picked
     const kind = { value: dr.bkind || (D.BUSINESS_TYPES[(S().setup[here.id] || {}).type] ? here.type : '') };
-    const tiles = A.kindPicker(kind.value, id => (dr.bkind = kind.value = id));
+    const tiles = A.kindPicker(kind.value, id => (dr.bkind = kind.value = id), {
+      t: 'Save',
+      cls: 'sitesave',
+      fn: () => save(),
+    });
     const save = () => {
       const n = name.value.trim();
       if (!n) {
@@ -252,7 +268,6 @@
         h('label', { class: 'f' }, 'Its name', name),
         h('h3', null, 'What kind of business it is'),
         tiles,
-        h('div', { class: 'row' }, h('button', { class: 'btn sitesave', type: 'button', onclick: save }, 'Save')),
       ),
     );
   };
