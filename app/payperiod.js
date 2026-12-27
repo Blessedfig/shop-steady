@@ -197,7 +197,16 @@
   // ---------- the pay schedule form ----------
   function schedForm(done) {
     const st = sched(),
-      g = st.anchor ? null : guess();
+      g = st.anchor ? null : guess(),
+      // Anchor 8/9 (a07): the payday gap the payroll service needs (Payroll's one number), 0 before Payroll loads
+      need =
+        A.payroll && A.payroll.lagFor
+          ? A.payroll.lagFor(
+              A.payroll.pvNow(),
+              g && g.freq ? g.freq : st.freq,
+              st.anchor || (g ? g.anchor : sunday(today())),
+            )
+          : 0;
     const f = h(
       'form',
       { class: 'grid' },
@@ -237,30 +246,22 @@
           min: '0',
           max: '31',
           // Anchor 8 (a07): a first schedule starts with a payday gap that meets the payroll service's lead
-          value: String(
-            !st.anchor && A.payroll && A.payroll.lagFor
-              ? A.payroll.lagFor(
-                  ((S().payroll || {}).settings || {}).provider,
-                  g && g.freq ? g.freq : st.freq,
-                  g ? g.anchor : sunday(today()),
-                )
-              : st.lag == null
-                ? 5
-                : st.lag,
-          ),
+          value: String(!st.anchor && need ? need : st.lag == null ? 5 : st.lag),
         }),
       ),
       h(
         'p',
         { class: 'small muted' },
-        'Wisconsin: pay at least once a month, within 31 days of the work. Most stores pay every two weeks, on the Friday after (5 days).',
+        'Wisconsin: pay at least once a month, within 31 days of the work.' +
+          // Anchor 9 (a07): "5 days" only when the payroll service's lead allows it (one payday number)
+          (need > 5 ? '' : ' Most stores pay every two weeks, on the Friday after (5 days).'),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save the pay schedule'),
     );
     // Anchor 7 (a07): the payroll service's lead time against the payday (Payroll, once it has loaded)
     if (A.payroll && A.payroll.leadBox)
       f.insertBefore(
-        A.payroll.leadBox(f, () => ((S().payroll || {}).settings || {}).provider),
+        A.payroll.leadBox(f, () => A.payroll.pvNow()),
         f.querySelector('button[type=submit]'),
       );
     f.addEventListener('submit', e => {

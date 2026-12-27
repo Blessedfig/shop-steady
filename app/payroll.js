@@ -45,7 +45,13 @@
     semimonthly: 'Twice a month (1st to 15th, 16th to end)',
     monthly: 'Once a month',
   };
-  const PROVIDERS = { gusto: 'Gusto', quickbooks: 'QuickBooks Payroll', self: 'I do it myself' };
+  // Anchor 9 (a07): "We do payroll ourselves" and "Another service" change the steps (no Gusto file or deadline)
+  const PROVIDERS = {
+    gusto: 'Gusto',
+    quickbooks: 'QuickBooks Payroll',
+    self: 'We do payroll ourselves',
+    other: 'Another payroll service',
+  };
 
   // ---------- state ----------
   const P = () => {
@@ -351,7 +357,11 @@
   // a07: "I do it myself" is a choice, not a name: never paste it into a sentence
   const diy = pv => (pv || P().settings.provider) === 'self';
   const providerName = pv =>
-    diy(pv) ? 'your own payroll' : PROVIDERS[pv || P().settings.provider] || 'your payroll service';
+    diy(pv)
+      ? 'your own payroll'
+      : (pv || P().settings.provider) === 'other'
+        ? 'your payroll service'
+        : PROVIDERS[pv || P().settings.provider] || 'your payroll service';
   const diyNote = () =>
     h(
       'p',
@@ -401,13 +411,15 @@
   }
   // the fewest days after the period ends that meet the service's lead for these period ends (0: none needed)
   const needLag = (pv, ends) => (leadOf(pv) && ends.length ? Math.max(...ends.map(e => minLag(e, pv))) : 0);
-  // Anchor 8 (a07): the payday gap a new schedule starts with: the usual 5 days, or more when the service needs it
+  // Anchor 8 (a07): the payday gap a new schedule starts with: the usual 5 days, or more when the service needs it.
+  // Anchor 9 (a07): the one payday number. Pay period, Payroll's setup and its submit line all say this one.
   const lagFor = (pv, freq, anchor) => Math.max(5, needLag(pv, endsFor(freq, anchor)));
+  // the service picked on Payroll (Gusto until the owner picks another), for screens that only read it
+  const pvNow = () => ((S().payroll || {}).settings || {}).provider || 'gusto';
   // "With Gusto's 4-day lead, ..." or '' when the payday leaves time (or you do it yourself)
-  function leadSay(pv, lag, ends) {
-    if (!leadOf(pv) || !ends.length) return '';
-    const need = needLag(pv, ends);
-    return +lag >= need
+  function leadSay(pv, lag, freq, anchor) {
+    const need = lagFor(pv, freq, anchor);
+    return !leadOf(pv) || +lag >= needLag(pv, endsFor(freq, anchor))
       ? ''
       : 'With ' +
           PROVIDERS[pv] +
@@ -425,7 +437,8 @@
         t = leadSay(
           pvOf() || String(d.get('provider') || ''),
           d.get('lag'),
-          endsFor(String(d.get('freq')), String(d.get('anchor'))),
+          String(d.get('freq')),
+          String(d.get('anchor')),
         );
       box.className = 'small leadwarn' + (t ? ' msg warn' : '');
       box.replaceChildren(t);
@@ -451,7 +464,9 @@
         ? h(
             'b',
             null,
-            ' That is before this period ended. ' + leadSay(pv, 0, [end]).replace(/^.*ends\. /, '') + ' Change it on ',
+            ' That is before this period ended. ' +
+              leadSay(pv, -1, PS().freq, PS().anchor).replace(/^.*ends\. /, '') +
+              ' Change it on ',
             h('a', { href: '#/payperiod' }, 'Pay period'),
             '. For this run, check in ' + PROVIDERS[pv] + ' when your team will be paid.',
           )
@@ -739,7 +754,10 @@
           'span',
           { class: 'small muted' },
           (diy(run.provider) ? '' : ", plus the service's fee") +
-            '. Have it in the bank account two business days before payday.',
+            // Anchor 9 (a07): a payday already gone by asks "Already paid?" above instead
+            (run.status && run.payday < today()
+              ? '. Payday was ' + A.fmtDate(run.payday) + '.'
+              : '. Have it in the bank account two business days before payday.'),
         ),
       ),
       // Anchor 8 (a07): a saved run says when these taxes are due, next to the amounts
@@ -763,8 +781,78 @@
       : null;
   }
 
+  // Anchor 9 (a07): how this store pays, picked right on the waiting run (the steps above follow it)
+  const howPay = run =>
+    h(
+      'label',
+      { class: 'f small howpay' },
+      'How you pay',
+      h(
+        'select',
+        {
+          name: 'howpay',
+          onchange: e => {
+            run.provider = P().settings.provider = e.target.value;
+            A.save();
+            A.route();
+          },
+        },
+        Object.entries(PROVIDERS).map(([k, t]) =>
+          h('option', { value: k, selected: (run.provider || P().settings.provider) === k }, t),
+        ),
+      ),
+    );
+  const pastNo = {}; // runs whose payday has gone by where the owner said "Not yet" (this device, until a reload)
   function runCard(v, run) {
     const paid = run.status === 'paid';
+    // Anchor 9 (a07): payday has gone by and the run is still waiting: ask first, before the steps
+    const late = !paid && run.payday < today() && !pastNo[run.id];
+    if (late)
+      v.append(
+        h(
+          'div',
+          { class: 'card pastpay' },
+          h('h2', null, 'Payday was ' + A.fmtDate(run.payday) + '. Already paid?'),
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  const f = document.querySelector('main form.paidform');
+                  if (!f) return;
+                  f.on.value = run.payday;
+                  f.scrollIntoView({ block: 'center' });
+                  f.gross.focus();
+                },
+              },
+              'Yes: mark it paid',
+            ),
+            h(
+              'button',
+              {
+                class: 'btn ghost',
+                type: 'button',
+                onclick: () => {
+                  pastNo[run.id] = true;
+                  A.route();
+                },
+              },
+              'Not yet',
+            ),
+          ),
+          h(
+            'p',
+            { class: 'small muted' },
+            'Yes: type what left the bank under "2. After payday". Not yet: the steps are below.',
+          ),
+        ),
+      );
+    else if (!paid && run.payday < today())
+      v.append(h('p', { class: 'msg warn small pastpay' }, 'Not paid yet: pay your team as soon as you can.'));
     v.append(
       h(
         'div',
@@ -838,18 +926,53 @@
                 ),
                 submitBy('quickbooks', run.payday, run.end),
               )
-            : h(
-                'div',
-                null,
-                diyNote(),
-                h(
-                  'p',
-                  { class: 'small muted' },
-                  A.taxState().wi
-                    ? 'Work out federal withholding from each W-4 and Wisconsin withholding (DOR Publication W-166) from each WT-4, deposit the taxes on time and file 941, WT-6 and UCT-101. Setup has the list.'
-                    : "Work out withholding from each W-4 and your state's form, deposit the taxes on time and file Form 941 and your state's forms. Setup has the list.",
+            : pv === 'other'
+              ? h(
+                  'ol',
+                  { class: 'paysteps' },
+                  h('li', null, 'Download the totals file below.'),
+                  h(
+                    'li',
+                    null,
+                    "In your payroll service, type each person's regular and overtime hours from the file.",
+                  ),
+                  h(
+                    'li',
+                    null,
+                    "Check your service's deadline before payday. It works out take-home pay and the taxes.",
+                  ),
+                )
+              : h(
+                  'div',
+                  null,
+                  // Anchor 9 (a07): doing it yourself: write the checks, gross per person
+                  h(
+                    'ol',
+                    { class: 'paysteps' },
+                    h(
+                      'li',
+                      null,
+                      'Write the checks. Pay before taxes: ' +
+                        run.rows.map(x => x.name + ' ' + money(x.gross)).join(', ') +
+                        '.',
+                    ),
+                    h(
+                      'li',
+                      null,
+                      'Take out the withholding first. Your accountant or the IRS Pub 15-T tables give take-home pay.',
+                    ),
+                    h('li', null, 'Give each person a pay stub with the hours, pay and what was taken out.'),
+                  ),
+                  diyNote(),
+                  h(
+                    'p',
+                    { class: 'small muted' },
+                    A.taxState().wi
+                      ? 'Work out federal withholding from each W-4 and Wisconsin withholding (DOR Publication W-166) from each WT-4, deposit the taxes on time and file 941, WT-6 and UCT-101. Setup has the list.'
+                      : "Work out withholding from each W-4 and your state's form, deposit the taxes on time and file Form 941 and your state's forms. Setup has the list.",
+                  ),
                 ),
-              ),
+        howPay(run),
         h(
           'div',
           { class: 'row' },
@@ -892,7 +1015,7 @@
       gross = r2(run.rows.reduce((a, x) => a + x.gross, 0));
     const f = h(
       'form',
-      { class: 'grid' },
+      { class: 'grid paidform' },
       h(
         'label',
         { class: 'f' },
@@ -930,9 +1053,14 @@
       e.preventDefault();
       const d = new FormData(f),
         num = k => r2(+d.get(k) || 0);
+      // Anchor 9 (a07): what Money counted for these days before (the time-clock estimate), for its one "changed" line
+      let was = null;
+      try {
+        was = A.laborDetail ? r2(A.laborDetail(run.start, run.end).cost) : null;
+      } catch (e) {}
       run.status = 'paid';
       const on = String(d.get('on') || '') || today();
-      run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), on, at: new Date().toISOString() };
+      run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), on, at: new Date().toISOString(), was };
       const ex = (S().exp = S().exp || []),
         note = 'Payroll ' + run.start + ' to ' + run.end + (diy(pv) ? '' : ' (' + providerName(pv) + ')'),
         payee = diy(pv) ? 'Payroll' : providerName(pv);
@@ -1075,7 +1203,9 @@
           name: 'lag',
           min: '0',
           max: '31',
-          value: String(lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, sug)),
+          value: String(
+            ps.anchor && ps.lag != null ? ps.lag : lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, sug),
+          ),
         }),
       ),
       h(
@@ -1084,7 +1214,10 @@
         (A.taxState().wi
           ? 'Wisconsin law: pay at least once a month, within 31 days of the work. '
           : "Your state sets how often you must pay (some want twice a month): check your state's rule. ") +
-          'Every two weeks with payday the following Friday (5 days) is the most common.',
+          // Anchor 9 (a07): the "5 days" hint only when the service's lead allows it
+          (lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, ps.anchor || sug) > 5
+            ? ''
+            : 'Every two weeks with payday the following Friday (5 days) is the most common.'),
       ),
       h('button', { class: 'btn', type: 'submit' }, 'Save'),
     );
@@ -2417,6 +2550,7 @@
     leadBox,
     leadSay,
     lagFor,
+    pvNow,
     clockGuess,
     endsFor,
     mode: () => (S().payroll && S().payroll.settings && S().payroll.settings.ownerMode) || 'draws',

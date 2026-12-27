@@ -13,7 +13,7 @@
   const shopReg = () => !A.usesShopify || A.usesShopify(); // Wave 5 (zv287): Shopify links only for a Shopify POS store
   const MGR = ['manager','owner'];
   const isMgr = () => MGR.includes(S().tier) && (A.demo || MGR.includes(A.myRole));
-  const PAYROLL = 1 + A.PAYROLL_TAX, RENT = 'Rent or mortgage', COGS_EXP = ['Inventory purchases','Food and ingredients'], SKIP_EXP = COGS_EXP.concat(['Payroll','Payroll taxes',RENT]);
+  const RENT = 'Rent or mortgage', COGS_EXP = ['Inventory purchases','Food and ingredients'], SKIP_EXP = COGS_EXP.concat(['Payroll','Payroll taxes',RENT]);
   const weekStart = iso => { const d = new Date(iso+'T12:00:00'); return addDays(iso, -d.getDay()); }; // Sunday, like the timesheets
   const pct = (a, b) => b ? Math.round(1000*a/b)/10+'%' : '—';
 
@@ -56,33 +56,54 @@
     const out = p => skip === 'all' || (skip && skip.has(p.id));
     let cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set();
     (sh.weekPay ? sh.weekPay(wk, byWho) : []).forEach(r => { if (!r.m && !r.off) return; hrs += r.m/60; who.push(r.p.n); ids.add(r.p.id);
-      if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); cost += r.x.pay * PAYROLL; });
+      if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); cost += r.x.pay * (1 + A.PAYROLL_TAX); });
     // an owner with an hourly rate who clocks in (Timesheets leaves owners out)
     team.filter(p => p.tier === 'owner' && byWho[sh.keyOf(p)] && pay[p.id] && +pay[p.id].rate > 0).forEach(p => { const m = byWho[sh.keyOf(p)];
-      hrs += m/60; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * PAYROLL; });
+      hrs += m/60; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * (1 + A.PAYROLL_TAX); });
     const min = hrs * 60;
-    if (A.payroll) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
+    if (A.payroll) cost += A.payroll.ownerWeekly() * (1 + A.PAYROLL_TAX); // an owner on salary (Payroll > Owner pay), owner's device only
     let est = 0, estMin = 0; const estWho = [], noPay = [], noPayP = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);
     if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
       const m = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi).reduce((a, s) => a + shiftMin(s), 0);
       if (!m){ noPay.push(p.n); noPayP.push(p); return; }
-      est += sh.payFor(+P.rateOf(p), m).pay * PAYROLL; estMin += m; estWho.push(p.n); });
+      est += sh.payFor(+P.rateOf(p), m).pay * (1 + A.PAYROLL_TAX); estMin += m; estWho.push(p.n); });
     return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP};
   }
   function other(wk){
     const end = addDays(wk, 7);
-    return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && !SKIP_EXP.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0);
+    return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && !SKIP_EXP.includes(x.cat) && !spread(x)).reduce((a, x) => a + (+x.amt || 0), 0);
   }
+  // Anchor 9 (a03, a04): an expense can say the month it covers (x.covers, "2027-01"; else its own month). Rent, and a
+  // bill marked for another month, spread over the days of the month covered, never before the opening day. Money
+  // and Tax year still count it the day it was paid (cash basis); notes() says so in one line.
+  const covers = x => /^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7);
+  const spread = x => x.cat === RENT || covers(x) !== String(x.date || '').slice(0, 7);
+  const openDay = y => { try { return A.books && A.books.openedFor ? A.books.openedFor(y) || '' : (S().tax || {}).opened || ''; } catch(e){ return ''; } };
+  const moName = k => new Date(k+'-15T12:00:00').toLocaleString('en-US', {month:'long'});
   // Wave 10 (zv337 #3): rent is for the month, so a week takes its share of the rent logged in that month (each day
   // 1/days-in-month), not the whole month in the week it was paid. {amt, of: rent logged in those months}.
   function rentShare(wk){
-    const ex = (S().exp || []).filter(x => x.site === S().site && x.cat === RENT), byMo = {}; let amt = 0;
-    ex.forEach(x => { const k = String(x.date || '').slice(0, 7); byMo[k] = (byMo[k] || 0) + (+x.amt || 0); });
+    const ex = (S().exp || []).filter(x => x.site === S().site && spread(x)), byMo = {}, moved = []; let amt = 0;
+    ex.forEach(x => { const k = covers(x); byMo[k] = (byMo[k] || 0) + (+x.amt || 0); });
     const of = new Set();
     for (let i = 0; i < 7; i++){ const d = addDays(wk, i), k = d.slice(0, 7); if (!byMo[k]) continue;
-      const dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(); amt += byMo[k] / dim; of.add(k); }
-    return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0)};
+      // the days of that month the store was open (all of them once it had opened)
+      const op = openDay(+k.slice(0, 4)), dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(), last = k+'-'+String(dim).padStart(2, '0');
+      if (op && d < op) continue;
+      const from = op && op > k+'-01' ? op : k+'-01', n = from > last ? 0 : Math.round((new Date(last+'T12:00:00') - new Date(from+'T12:00:00')) / 864e5) + 1;
+      if (n) { amt += byMo[k] / n; of.add(k); } }
+    // a bill paid in one month for another, paid this week or counted in this week: said in one line
+    ex.forEach(x => { const k = covers(x); if (k !== String(x.date).slice(0, 7) && ((x.date >= wk && x.date < addDays(wk, 7)) || of.has(k))) moved.push(x); });
+    return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0), moved};
+  }
+  // Anchor 9 (a01): supplier bills on terms not paid yet (Bills and accounts), next to Left over
+  function owedStock(){
+    const l = ((((S().cashflow || {})[S().site] || {}).accounts) || []).filter(a => ['vendor', 'credit'].includes(a.kind) && +a.balance > 0)
+      .sort((x, y) => String(x.due || '9').localeCompare(String(y.due || '9')));
+    if (!l.length) return '';
+    const tot = l.reduce((a, x) => a + (+x.balance || 0), 0), each = l.slice(0, 2).map(x => (x.name || 'A supplier')+(x.due ? ', due '+A.fmtDate(x.due).replace(/, \d{4}$/, '') : ''));
+    return h('p',{class:'small owedstock'}, h('a',{href:'#/bills'},'Owed for stock, not yet paid'), ': '+money(tot)+' ('+each.join('; ')+(l.length > 2 ? '; and '+(l.length - 2)+' more' : '')+'). Not in Left over until you pay it.');
   }
   // w16 (a03): pay typed in Expenses (Payroll, not a pay run marked paid, which the clock already
   // counts) is labor in the week it was paid, as Money counts it. Named for a person on the team: it stands for their
@@ -201,7 +222,7 @@
     if (a.s && a.s.salesMiss) out.push('Labor as % of sales waits until every open day has its sales typed ('+a.s.salesMiss+' day'+(a.s.salesMiss > 1 ? 's' : '')+' missing), so it doesn\'t compare a week of pay with a few days of sales.');
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
-    if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about 11% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
+    if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about '+Math.round(A.PAYROLL_TAX*100)+'% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
     if (a.l.exp) out.push('Pay logged in Expenses (Payroll) this week: '+money(a.l.exp.amt)+'. It counts as labor'+(a.l.exp.skip === 'all' ? ', in place of the time clock and schedule this week.' : ' for '+names([...new Set(a.l.exp.names)])+', in place of their clock-ins.'));
     const np = A.noPaySay(a.l.noPay, addDays(a.wk, 6), 'this week');
     if (np.later) out.push(np.later);
@@ -212,8 +233,10 @@
     // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
     if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
-    if (a.rent.amt) out.push(['Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent logged for the month. Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
-    out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it is logged in. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
+    if (a.rent.amt) out.push(['Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month. Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
+    // Anchor 9 (a03, a04): "January rent, paid Dec 27: counts in January's weeks" (Money counts it on Dec 27)
+    a.rent.moved.slice(0, 2).forEach(x => out.push(moName(covers(x))+' '+(x.cat === RENT ? 'rent' : x.cat.toLowerCase())+', paid '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+': counts in '+moName(covers(x))+'\'s weeks. Money counts it the day it was paid.'));
+    out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it covers. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }
 
@@ -270,12 +293,12 @@
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       align(a, b);
-      box.replaceChildren(table(a, b, noShop), notes(a));
+      box.replaceChildren(table(a, b, noShop), owedStock(), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }
 
-  A.weekAlign = align; A.weekTable = table; // for tests (w18)
+  A.weekAlign = align; A.weekTable = table; A.weekRent = rentShare; // for tests (w18, w20)
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
     views:{week:{t:'Weekly summary', ic:'📈', render:v => { view(v); }, min:'manager'}}});
   // Pay from the time clock between two days (whole weeks; the first week counts only its days from `start`).
@@ -319,7 +342,8 @@
     let vs = '';
     if (wk && wk.lines && wk.net > 0){ const pct = Math.round((s.net - wk.net) / wk.net * 100);
       vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+money(wk.net).replace(/\.\d\d$/,'')+')'; }
-    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
+    // Anchor 9 (a05): the register tape has sales tax in it; this is the net figure the books use, so say so
+    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:'For the books (no sales tax). '+(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
   }
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
   // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.
