@@ -199,7 +199,9 @@
       if (q.here === 'else'){ st.v = 'elsewhere'; pinSay(); return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '),
         'Say kindly: "I\'m sorry, we can only take back things bought here. The place you got it from can help with the return." Don\'t give money or store credit for it unless the owner\'s rule says so.')); }
       st.v = null;
-      if ((ban && !q.ban) || !q.here || !q.cond || !q.when || !q.rec){ pinSay(); return out.replaceChildren(q.here === 'unsure' ? h('p',{class:'small'}, h('b',null,'Not sure? '), 'Look for our price sticker or stamp, or find the sale on the register (name, date or card). Still can\'t tell: treat it as no receipt, or ask the owner.') : ''); }
+      // w23 (a08): one question left blank gave no answer and no reason. Say which one is still to answer.
+      const left = Q.filter(([k]) => k !== 'paid' && !q[k]).map(x => x[1]), any = Q.some(([k]) => q[k]);
+      if (left.length){ pinSay(); return out.replaceChildren(any ? h('p',{class:'small retleft'}, h('b',null,'Still to answer: '), left.join(' · ')) : '', q.here === 'unsure' ? h('p',{class:'small'}, h('b',null,'Not sure? '), 'Look for our price sticker or stamp, or find the sale on the register (name, date or card). Still can\'t tell: treat it as no receipt, or ask the owner.') : ''); }
       // Wave 9 (zv326 #1): "Not sure" where they bought it, but a receipt or the sale was found: it was bought here
       const here = q.here === 'unsure' && q.rec !== 'no' ? 'yes' : q.here;
       const full = here === 'yes' && q.cond === 'new' && q.when === 'in' && q.rec === 'yes', gift = q.rec === 'gift' && q.cond === 'new';

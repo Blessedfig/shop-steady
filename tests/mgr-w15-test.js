@@ -69,7 +69,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   for (const t of ['manager', 'owner']) {
     await go(t, '#/home', 1000);
     const needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t + ' > ' + x.href));
-    ok(needs.some(x => /^3 clock times to check: missed clock-outs or long shifts > #\/timesheets$/.test(x)), t + ': Needs you has "3 clock times to check" to Timesheets');
+    ok(needs.some(x => /^3 clock times to check \(missed clock-outs or long shifts\)\. Fix .+'s first > #\/timesheets\/fix\./.test(x)), t + ': Needs you has "3 clock times to check" to Timesheets');
   }
   ok(await page.evaluate(() => { SSApp.state().tier = 'staff'; const n = SSAreas.needsList().filter(x => /clock times/.test(x.t)).length; SSApp.state().tier = 'owner'; return n; }) === 0, 'staff: not on their list');
   // Fix times opens that clock-in in its own week
@@ -87,7 +87,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.evaluate(() => SSApp.clockChecks().map(x => x.p.id).join()) === 'w15late', 'a long day already fixed (with a reason) is not asked again');
   await go('manager', '#/home', 900);
   const one = await page.evaluate(() => SSAreas.needsList().map(x => x.t).find(t => /Alex/.test(t)) || '');
-  ok(/^Alex: clocked out 1\.5 h after closing on Wed Dec 23\. Fix the time$/.test(one), 'one left: Needs you names it (' + one + ')');
+  ok(/^Alex: clocked out 1\.5 h after closing on Wed Dec 23\. Fix it$/.test(one), 'one left: Needs you names it (' + one + ')');
   // Ask
   const ask = (tier, q) => page.evaluate(([t, q]) => { SSApp.state().tier = t; const l = SSApp.askLocal(q); return l ? [l.href, l.t, l.say()] : null; }, [tier, q]);
   for (const q of ['Sam forgot to clock out yesterday', 'missed clock out', 'Someone forgot to clock out']) {

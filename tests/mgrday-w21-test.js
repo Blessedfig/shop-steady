@@ -117,8 +117,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const f = page.locator('form', { has: page.locator('h2', { hasText: 'Add a shift' }) });
   const ticked = () => f.locator('input[name=rep]:checked').evaluateAll(l => l.map(x => x.value));
   ok(await f.locator('select[name=date]').count() === 0 && await f.locator('input[name=rep]').count() === 7, '5. no Day dropdown; 7 day boxes');
-  ok(JSON.stringify(await ticked()) === '["2026-12-28"]', '5. one day is ticked to start: today (' + (await ticked()).join(',') + ')');
-  await f.locator('input[name=rep][value="2026-12-28"]').uncheck();
+  ok(JSON.stringify(await ticked()) === '[]', '5. no day is ticked to start (w23) (' + (await ticked()).join(',') + ')');
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(500);
   ok(/Tick a day for the shift first/.test(await toasts()), '5. nothing ticked: it asks for a day');
   await f.locator('input[name=rep][value="2026-12-31"]').check();
@@ -126,7 +125,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await f.locator('select[name=who]').selectOption('Sam (sample)');
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(700);
   L = (await sched()).filter(s => s.who === 'Sam (sample)');
-  ok(L.length === 1 && L[0].date === '2026-12-31' && JSON.stringify(await ticked()) === '["2026-12-31"]', '5. one box ticked adds that day; it stays ticked for the next one');
+  ok(L.length === 1 && L[0].date === '2026-12-31' && JSON.stringify(await ticked()) === '[]', '5. one box ticked adds that day; the boxes clear after (w23)');
   await shot('mgrday-addshift');
 
   // ---------- 10. "No shifts yet." ----------
