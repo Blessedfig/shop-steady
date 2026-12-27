@@ -390,10 +390,11 @@
       return null;
     }
   };
+  // Dec 27 anchor 14 (a11): on the store tablet it went Home still clocked in. It now clocks out through the same
+  // function as Home's Clock out (shifts.js A.clockOutNow): the tablet locks and says "Clocked out at … Locked."
   function clockOutNow() {
-    const back = tillBack(),
-      SH = window.SSShifts;
-    if (!back || !(SH && SH.clockedIn && SH.clockedIn(actor().n))) return null;
+    const back = tillBack();
+    if (!back || !(A.clockOutWho && A.clockOutWho())) return null;
     return h(
       'p',
       null,
@@ -402,16 +403,13 @@
         {
           class: 'btn big clockoutnow',
           type: 'button',
-          onclick: () => {
-            try {
-              sessionStorage.removeItem('ss-till-back');
-            } catch (e) {}
-            const r = A.clockOutNow ? A.clockOutNow() : 'PIN';
-            if (!r) {
-              toast('Clocked out. Thanks!');
-              location.hash = '#/home';
-            } else if (/PIN/.test(r)) location.hash = back;
-            else toast(r);
+          onclick: e => {
+            const r = A.clockOutNow(e.currentTarget.parentNode, { home: true });
+            if (r === null) location.hash = back; // nobody tapped in any more: the clock page asks for the PIN
+            if (r === '')
+              try {
+                sessionStorage.removeItem('ss-till-back');
+              } catch (err) {}
           },
         },
         'Clock out now',
@@ -534,17 +532,42 @@
         {
           class: 'btn sm',
           type: 'button',
-          onclick: () => {
+          onclick: e => {
             const v = r2(+box.value);
             if (box.value.trim() === '' || !(v >= 0)) return box.focus();
-            o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
-            o.outTotal = v;
-            o.diff = r2(v - o.expected);
-            o.left = Math.min(v, st.float);
-            o.toSafe = r2(v - o.left);
-            A.save();
-            toast('Recount saved: ' + money(v) + '. The owner sees the first count too.');
-            A.route();
+            // Dec 27 anchor 14 (a10): a big change asks first, and on the store tablet the recount needs the PIN of
+            // the person who counted (or a manager's or the owner's) again, since anyone can walk up to it.
+            const nd = r2(v - o.expected),
+              say = d => (Math.abs(d) < 0.005 ? 'balanced' : money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
+            if (
+              Math.abs(nd - (o.diff || 0)) > (st.allow || 0) + 0.004 &&
+              !confirm('Change ' + say(o.diff || 0) + ' to ' + say(nd) + '?')
+            )
+              return;
+            const save = by => {
+              o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
+              if (by && by !== actor().n) o.recountOut.pin = by;
+              o.outTotal = v;
+              o.diff = nd;
+              o.left = Math.min(v, st.float);
+              o.toSafe = r2(v - o.left);
+              A.save();
+              toast('Recount saved: ' + money(v) + '. The owner sees the first count too.');
+              A.route();
+            };
+            if (!(A.clockShared && A.clockShared())) return save();
+            if (!A.pinAsk) return toast('Ask a manager to fix this count.');
+            A.pinAsk(
+              e.currentTarget,
+              o.closedBy,
+              [
+                'To change a finished count on the store tablet, ' +
+                  first(o.closedBy) +
+                  ' or a manager types their PIN.',
+              ],
+              'PIN to recount',
+              save,
+            );
           },
         },
         'Save the recount',
@@ -1560,42 +1583,54 @@
         dupWarned = -1,
         zeroWarned = false,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
+      // a closing count (nobody counted in) takes the whole day's register cash, from midnight
+      // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
+      const cashFrom = o.closingIn
+        ? st.sessions
+            .filter(x => x.closeAt && x.closeAt >= dayStart())
+            .map(x => x.closeAt)
+            .concat(dayStart())
+            .sort()
+            .pop()
+        : o.cashFrom || o.inAt;
+      // Dec 27 anchor 14 (a10): one wording for the cash sales, from the same start time the expected cash uses
+      const fromT =
+          cashFrom >= dayStart()
+            ? new Date(cashFrom).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+            : A.fmtTime(cashFrom),
+        salesWord = !o.closingIn
+          ? 'Cash sales for your shift, since ' + fromT + ' ($)'
+          : cashFrom === dayStart()
+            ? 'Cash sales for the whole day ($)'
+            : 'Cash sales since ' + fromT + ' ($)';
+      // Dec 27 anchor 14 (a10): the boxes first. How to read the register folds under one line.
       const outCard = h(
         'div',
         { class: 'card grid' },
         h('h2', null, 'Count the drawer out'),
-        h(
-          'p',
-          { class: 'small muted' },
-          own
-            ? 'Cash sales and refunds rung up in this app during your shift are filled in. Count everything in the drawer.'
-            : 'From the register (' +
-                regName +
-                '): the cash taken in and cash refunds given during your shift, exactly as the register shows them. Then count everything in the drawer.',
-        ),
-        // Round 17 (council r20): the Day 1 rule points here for the limit (zv102), and cash taken without the register
-        // made a count look over (zv101).
-        h(
-          'p',
-          { class: 'small drawlimit' },
-          h('b', null, 'Over or short by ' + money(st.allow) + ' or less is OK. '),
-          'More than that: count again, then write a note for the manager.',
-        ),
-        h(
-          'p',
-          { class: 'small' },
-          "The count only matches the register's cash sales. Took any cash this shift without ringing it on the register (a special-order deposit, a sale written on paper)? Ring it on the register now, before you count out.",
-        ),
-        // Dec 27 (a10): the closing steps say "for the whole day", so the box says it too
-        h(
-          'label',
-          { class: 'f' },
-          o.closingIn ? 'Cash sales for the whole day ($)' : 'Cash sales on the register this shift ($)',
-          sales,
-        ),
+        h('label', { class: 'f' }, salesWord, sales),
         own ? null : whereCash(regKind),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
-        h('label', { class: 'f' }, noteFor() + ' (needed if off by more than ' + money(st.allow) + ')', outNote),
+        h(
+          'details',
+          { class: 'small readreg' },
+          h('summary', null, 'How to read the register ›'),
+          h(
+            'p',
+            null,
+            own
+              ? 'Cash sales and refunds rung up in this app are filled in. Count everything in the drawer.'
+              : 'From the register (' +
+                  regName +
+                  '): the cash taken in and cash refunds given, exactly as the register shows them. Then count everything in the drawer.',
+          ),
+          h(
+            'p',
+            null,
+            "The count only matches the register's cash sales. Took any cash without ringing it on the register (a special-order deposit, a sale written on paper)? Ring it on the register now, before you count out.",
+          ),
+          h('p', null, 'Paid-outs and drops you logged above are taken off the cash the drawer should hold.'),
+        ),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
@@ -1609,17 +1644,7 @@
         }, 80);
       }
       const fromPos = h('p', { class: 'small muted', 'aria-live': 'polite' }, '');
-      outCard.insertBefore(fromPos, sales.closest('label'));
-      // a closing count (nobody counted in) takes the whole day's register cash, from midnight
-      // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
-      const cashFrom = o.closingIn
-        ? st.sessions
-            .filter(x => x.closeAt && x.closeAt >= dayStart())
-            .map(x => x.closeAt)
-            .concat(dayStart())
-            .sort()
-            .pop()
-        : o.cashFrom || o.inAt;
+      (outCard.querySelector('.wherecash') || sales.closest('label')).after(fromPos);
       if (own) {
         // Sales rung up in this app (register.js, "No register") fill both boxes in by themselves.
         const c = A.registerCash(cashFrom);
@@ -1677,7 +1702,7 @@
                 (x.orders || 0) +
                 ' order' +
                 (x.orders === 1 ? '' : 's') +
-                (o.closingIn ? ' today' : ' since ' + A.fmtTime(o.inAt)) +
+                (o.closingIn && cashFrom === dayStart() ? ' today' : ' since ' + fromT) +
                 ', after change. Refunds for older sales are not in it. Check it matches the register, then count.' +
                 (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000
                   ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)'
@@ -1843,11 +1868,25 @@
             );
             A.route();
           },
-          'Count after you take the reading from the register.',
+          '',
           'ss-till-out-' + o.id,
           [sales, refunds, outNote],
         ),
       );
+      // The limit and the note sit right above Finish (Round 17, council r20: the Day 1 rule points here for the limit)
+      {
+        const fin = outCard.querySelector('form button[type=submit]');
+        if (fin)
+          fin.before(
+            h(
+              'p',
+              { class: 'small drawlimit' },
+              h('b', null, 'Over or short by ' + money(st.allow) + ' or less is OK. '),
+              'More than that: count again, then write a note for the manager.',
+            ),
+            h('label', { class: 'f' }, noteFor() + ' (needed if off by more than ' + money(st.allow) + ')', outNote),
+          );
+      }
       // Dec 27 anchor 10 (a10): over or short showed only after Finish. A live line under the total, once cash sales are typed.
       {
         const fo = [...outCard.querySelectorAll('form')].find(f =>
@@ -3716,7 +3755,12 @@
           ? h(
               'p',
               { class: 'small muted' },
-              'Recounted by ' + x.recountOut.by + ': first count-out was ' + money(x.recountOut.was) + '.',
+              'Recounted by ' +
+                x.recountOut.by +
+                (x.recountOut.pin ? ' with ' + x.recountOut.pin + "'s PIN" : '') +
+                ': first count-out was ' +
+                money(x.recountOut.was) +
+                '.',
             )
           : null,
         fx.length

@@ -473,8 +473,7 @@
     const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? (shiftLabel() || 'Your shift: ')+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
     const old = open && staleOpen(open);
     const btns = old ? stopAsk(per, open, 'phone') : h('div',{class:'row myclock-btns'},
-      open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const bye = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks, '+per.n.split(' ')[0]+'!', err = clockOut(per, 'phone');
-               if (err === DRAWER) return drawerAsk(btns, per, 'phone', () => { toast(bye); A.route(); }); if (err) return toast(err); A.route(); byeUndo(per, bye+leftSay(per)); }},'Clock out')
+      open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (tapOnce()) outTap(per, 'phone', btns); }},'Clock out')
            : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }},'Clock in'),
       open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
@@ -577,7 +576,11 @@
   // Round 36 (zv175, council r77): a "Clock in now" button that only opened the clock page left a fast tapper clocked out.
   // One tap clocks in on the person's own phone; '' = done, else the reason it didn't.
   // Wave 4 (zv282): the drawer's "Clock out now" after a count-out started from Clock out. '' = done.
-  A.clockOutNow = () => { if (!myClockOn()) return 'This device asks for a PIN. Clock out on the clock page.'; const per = mePerson(); if (!per) return 'No clock card for you yet.'; return clockOut(per, 'phone'); };
+  // Dec 27 anchor 14 (a11): on the store tablet it went back to the clock page, still clocked in. Now it clocks out
+  // whoever is tapped in (their PIN is already in), the same as Home's Clock out. null: nobody here to clock out.
+  A.clockOutWho = () => { const p = myClockOn() ? mePerson() : sharedDevice() && A.whoNow() ? tabletPer() : null, op = p && openPunch(p);
+    return op && !staleOpen(op) && !pendIn[op.id] ? p : null; };
+  A.clockOutNow = (where, o) => { const p = myClockOn() ? mePerson() : sharedDevice() && A.whoNow() ? tabletPer() : null; if (!p) return null; return outTap(p, myClockOn() ? 'phone' : 'tablet', where, o); };
   A.clockInNow = more => { if (!myClockOn()) return 'This device asks for a PIN. Clock in on the clock page.'; const per = mePerson(); if (!per) return 'No clock card for you yet.'; const err = clockIn(per, 'phone'); if (!err) confirmIn(per, null, more); return err; };
   // Round 32 (zv162, zv160; council r69): anyone could turn a shared tablet's PINs off in one tap, and the switch said
   // "my own phone", which a store laptop isn't. Now it takes a manager's or the owner's PIN every time (a signed-in
@@ -1854,17 +1857,22 @@
     return box;
   }
   // Dec 27 (a10): taking off a step someone else ticked needs their PIN or a manager's. done(name) runs once it matches.
-  function offAsk(row, was, done){
+  function offAsk(row, was, done){ const n = shownName(was.by), f = n.split(' ')[0];
+    pinAsk(row, was.by, [h('b',null, n+' ticked this.'), ' To untick it, '+f+' or a manager types their PIN.'], 'PIN to untick', done); }
+  // A PIN box under row: the PIN of `who` or of a manager or the owner. done(name) runs once it matches.
+  // Dec 27 anchor 14 (a10): the drawer's recount on the store tablet asks for it too (A.pinAsk).
+  function pinAsk(row, who, say, label, done){
     const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-offask')) return;
-    const n = shownName(was.by), f = n.split(' ')[0], box = h('div',{class:'card soft cl-offask',role:'group','aria-label':'PIN to untick'});
+    const f = shownName(who).split(' ')[0], box = h('div',{class:'card soft cl-offask',role:'group','aria-label':label});
     const pad = pinPad(async pin => { await ensure(); const {p, msg, lvl} = await findByPin(pin); if (!p) return toast(msg);
       const mgr = MGR.includes(p.tier) && (lvl === undefined || MGR.includes(lvl)); // same rule as a manager tapping in
-      if (!A.samePerson(p.n, was.by) && !mgr) return toast('That PIN is not '+f+'\'s or a manager\'s.');
+      if (!A.samePerson(p.n, who) && !mgr) return toast('That PIN is not '+f+'\'s or a manager\'s.');
       box.remove(); done(p.n); }, 'Enter the PIN');
-    box.append(h('p',{class:'small'}, h('b',null, n+' ticked this.'), ' To untick it, '+f+' or a manager types their PIN.'), pad,
+    box.append(h('p',{class:'small'}, ...say), pad,
       h('button',{class:'btn quiet sm',type:'button',onclick:() => box.remove()},'Cancel'));
     row.after(box);
   }
+  A.pinAsk = pinAsk;
   // The owner and managers see who took off someone else's tick (the last time, for this step today).
   // Dec 27 anchor 12 (a12): one name per person on the checklist. A login name ("Kayla Berg") shows as the team name ("Kayla").
   const shownName = n => { const m = team().filter(p => A.samePerson(p.n, n)); return String(m.length === 1 ? m[0].n : n || 'someone').replace(' (sample)',''); };
@@ -1972,9 +1980,8 @@
               if (ck === 'out') return clockBox(row, h('b',null,'Not ticked: you are still clocked in. '), h('a',{class:'btn sm',href:kioskOn() ? '#/kiosk' : '#/clock'},'Clock out now (PIN) ›'), ' Then this step ticks itself.');
               return toast('Not ticked: you are not clocked in yet. Clock in with your PIN on the Time clock, and this step ticks itself.'); } }
           else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } confirmIn(per); }
-          else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone');
-            if (err === DRAWER){ e.target.checked = false; return drawerAsk(row, per, 'phone', () => { saved(); toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); A.route(); }); }
-            if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'+leftSay(per)); }
+          else if (ck === 'out' && isIn){ const err = outTap(per, 'phone', row, {done:(t, now) => { if (!now) saved(); toast(t); if (!now) A.route(); }});
+            if (err){ e.target.checked = false; return; } }
           // Anchor 7 (a12): "Clock out" ticked with no clock-in all day ("All 7 done", no end time). Not ticked until the time is with the owner.
           if (ck === 'out' && S().tier !== 'owner'){ const p = per || person(who), why = p && noTimeToday(p);
             if (why === 'ask'){ e.target.checked = false; paint(); return stopBox(row, p, stopDone); }
@@ -2039,19 +2046,30 @@
   // The button says "Clocking in…" at once, the card says when it was saved, and a clock-in that did not save says so.
   let clockNote = null;
   // The store tablet's Clock out (the Hi card, and the top of Home: Dec 27 anchor 11, a11). once: the Clock in or out page.
-  const tabletOut = (p, once) => e=>{ if (!tapOnce()) return; const row = e.currentTarget.parentNode, err = clockOut(p, 'tablet'), bye = undo => { clockNote = null;
-      const t = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks!'+leftSay(p);
-      // Dec 27 anchor 8 (a10): on the store tablet it locks right away, so nobody walking up finds "Hi, Kayla" and
-      // an Undo. Clocked out by mistake? Tap in again and Clock in (Undo never works once it is locked).
-      if (!once && kioskOn()){ const ls = leftSay(p), lt = 'Clocked out at '+clockT(new Date().toISOString())+'. Locked.'+ls+(ls ? ' Tap your name to finish them.' : ''); A.lockNow(); window.scrollTo(0, 0); return toast(lt); }
-      // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
-      // locks (Done locks now). The locked "Who's working?" never shows it.
-      if (undo && !once){ A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
-      S().kioskWho = null; A.save(); once ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); };
-    if (err === DRAWER) return drawerAsk(row, p, 'tablet', () => bye(false)); if (err) return toast(err); bye(true); };
+  const tabletOut = (p, once) => e=>{ if (!tapOnce()) return; outTap(p, 'tablet', e.currentTarget.parentNode, {once}); };
+  // Dec 27 anchor 14 (a11): "Clock out now" after a count-out went Home still clocked in. Every Clock out button comes
+  // here, so each one clocks out the same way, says the same words, and locks the store tablet.
+  // where: the open-drawer question goes under it. o.once: the Clock in or out page. o.home: go Home after.
+  // o.done(text, now): the caller says it (the checklist row); now is false after "Clock out anyway".
+  function outTap(per, via, where, o){ o = o || {}; const err = clockOut(per, via);
+    if (err === DRAWER){ if (where) drawerAsk(where, per, via, () => outBye(per, via, o, false)); else toast('Your drawer is still open. Count it out first.'); return err; }
+    if (err){ toast(err); return err; }
+    outBye(per, via, o, true); return ''; }
+  function outBye(p, via, o, undo){ const at = clockT(new Date().toISOString()), ls = leftSay(p), f = p.n.replace(' (sample)','').split(' ')[0];
+    if (o.done) return o.done('Clocked out. Thanks, '+f+'!'+ls, undo);
+    if (via !== 'tablet'){ const t = 'Clocked out at '+at+'. Thanks, '+f+'!'+ls; if (o.home) A.go('home'); else A.route(); return undo ? byeUndo(p, t) : toast(t); }
+    clockNote = null; const t = 'Clocked out at '+at+'. Thanks!'+ls;
+    // Dec 27 anchor 8 (a10): on the store tablet it locks right away, so nobody walking up finds "Hi, Kayla" and
+    // an Undo. Clocked out by mistake? Tap in again and Clock in (Undo never works once it is locked).
+    if (!o.once && kioskOn()){ A.lockNow(); window.scrollTo(0, 0); return toast('Clocked out at '+at+'. Locked.'+ls+(ls ? ' Tap your name to finish them.' : '')); }
+    // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
+    // locks (Done locks now). The locked "Who's working?" never shows it.
+    if (undo && !o.once){ if (o.home) A.go('home'); else A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
+    S().kioskWho = null; A.save(); o.once || o.home ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); }
   // Dec 27 anchor 11 (a11): on the tablet's Home, Clock out sat in a tile ("Clock in or out · 1 on the clock").
   // Whoever is tapped in and on the clock gets it at the top.
-  A.homeClockOut = () => { const kw = sharedDevice() && A.whoNow(), p = kw && (kw.id ? team().find(x => x.id === kw.id) : person(kw.n));
+  const tabletPer = () => { const kw = A.whoNow(); return kw ? (kw.id ? team().find(x => x.id === kw.id) : person(kw.n)) || null : null; };
+  A.homeClockOut = () => { const p = sharedDevice() ? tabletPer() : null;
     const open = p && openPunch(p); if (!open || staleOpen(open) || pendIn[open.id]) return null;
     return h('div',{class:'card soft row homeout'}, h('span',null, (onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s) : 'Clocked in since '+sinceText(open))+'. '),
       h('button',{class:'btn sm',type:'button',onclick:tabletOut(p, false)},'Clock out'), h('a',{class:'small myhourslink',href:'#/myhours'},'My hours and pay ›')); };

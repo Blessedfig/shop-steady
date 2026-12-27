@@ -515,7 +515,9 @@
   // time is the owner's setting (minutes, default 5). Elsewhere a PIN tap still lasts 2 minutes.
   const lockMs = () => { const o = (S.shifts && S.shifts.opts && S.shifts.opts[S.site]) || {}; return Math.max(1, +o.lockMin || 5) * 60000; };
   const whoMs = () => sharedTablet() ? lockMs() : 120000;
-  const whoNow = () => { const kw = S.kioskWho; return kw && kw.n && Date.now() - kw.at < whoMs() ? kw : null; };
+  // Dec 27 anchor 14 (a10): real time on this device (Date.now, never an app clock offset). A tap-in stamped in the
+  // future (the device clock was set back) no longer stays open for good: it counts as timed out.
+  const whoNow = () => { const kw = S.kioskWho, d = kw && Date.now() - kw.at; return kw && kw.n && d > -60000 && d < whoMs() ? kw : null; };
   // Store mode: the manager or owner who tapped in with their PIN, while it is still open (no lock since the last tap).
   function storeOpenFor(){ const kw = whoNow(); if (!kw) return null;
     const p = ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
@@ -768,8 +770,10 @@
   // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
   const dflt = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value : el.defaultValue;
   function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== dflt(el)) out[k] = el.value; }); return out; }
+  // Dec 27 anchor 14 (a10): a box the person already typed in since this screen drew is never written over.
+  const touched = new WeakSet(); ['input', 'keydown'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && e.target && e.target.matches && e.target.matches(TYPED)) touched.add(e.target); }, true));
   function putTyped(main, vals){ const seen = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
-    if (vals[k] != null && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ }); }
+    if (vals[k] != null && !touched.has(el) && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ }); }
   // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
   const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
     seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };

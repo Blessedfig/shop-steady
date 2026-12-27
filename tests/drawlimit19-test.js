@@ -33,6 +33,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(400);
   ok(/At count-out, over or short by \$5\.00 or less is OK\./.test(await page.locator('main').innerText()), 'count-in card shows the limit');
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
+  // Dec 27 anchor 14 (a10): "ring unrung cash first" folds under How to read the register
+  await page.locator('main details.readreg summary').click(); await page.waitForTimeout(150);
   t = await page.locator('main').innerText();
   ok(/Count the drawer out/.test(t) && /Over or short by \$5\.00 or less is OK\./.test(t) && /without ringing it on the register/.test(t), 'count-out: the limit and "ring unrung cash first"');
   await shot('drawlimit19');

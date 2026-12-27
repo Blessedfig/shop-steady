@@ -198,18 +198,30 @@
   // Wave 6 (zv304, council B14): a safety check due tonight shows on the closing list itself, with who may do it
   const MAY = {staff:'Anyone', lead:'A shift lead, manager or owner', manager:'A manager or owner', owner:'The owner'};
   // Anchor 7 (a10): "Walk the exit routes" (anyone) gets Done and Left for the owner right here, like the lead jobs below
-  function safetyBox(all, act){ const x = peek();
+  // Dec 27 anchor 14 (a10, a12): a check above this person's level has no Done: its row says who it is left for. Rows keep
+  // the schedule's order, so a row marked Done stays in place as one line (with Undo for 2 minutes).
+  function safetyBox(all, act){ const x = peek(), order = tasks().map(t => t.id);
     const due = all.filter(o => o.t.area === 'safety' && tonight(o)).map(o => o.t), done = tasks().filter(t => t.area === 'safety' && doneText(x, t) && !due.includes(t));
     if (!due.length && !done.length) return null;
-    return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (due.length + done.length > 1 ? 's' : '') + ' due tonight'),
-      h('div', {class:'small'}, done.map(t => h('p', null, '✓ ' + t.t + ' · ' + doneText(x, t))).concat(due.map(t => leftText(x, t) ? h('p', {class:'up-left'}, '↷ ' + t.t + ' · ' + leftText(x, t))
-        : h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How ›') : null,
-          // Dec 27 anchor 11 (a10): every check has its own two buttons here (lead checks too, when nobody above is on), and
-          // neither looks picked before a tap. They are not listed again under Cleaning and upkeep.
-          !mineTo(t) && act && !leftToday() && t.how ? howBox(t) : null,
-          mineTo(t) || (act && !leftToday()) ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:mineTo(t) ? 'btn sm' : 'btn quiet sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
-            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner')) : null)))),
-      due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? 'Nobody above you is on the clock: do the ones you can, or tap Left for the owner on each.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+    const rows = due.concat(done).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (rows.length > 1 ? 's' : '') + ' due tonight'),
+      h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done'}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
+        : leftText(x, t) ? h('p', {class:'up-left'}, '↷ ' + t.t + ' · ' + leftText(x, t))
+        : !mineTo(t) ? h('p', {class:'up-notmine'}, h('b', null, t.t), h('span', {class:'muted'}, ' · Left for ' + (MAY[t.who] || WHO[t.who] || 'the owner').replace(/^A /, 'a ').replace(/^The /, 'the ')),
+          act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner')) : null)
+        : h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + ' (you can do it). ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
+          h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
+            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner'))))),
+      due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? 'Nobody above you is on the clock: do yours, and tap Left for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+  // Undo on a Done for 2 minutes, for the person who did it (or a manager), at a level that may do it
+  function undoBtn(x, t){ const d = (x.done || {})[t.id], left = d && d.at ? 120000 - (Date.now() - Date.parse(d.at)) : 0;
+    if (!d || left <= 0 || !mineTo(t) || !(isMgr() || (A.samePerson ? A.samePerson(d.by, A.me()) : d.by === A.me()))) return null;
+    const b = h('button', {type:'button', class:'linkbtn small up-undo', 'aria-label':'Undo Done: ' + t.t, onclick:e => { const y = X(), hs = y.hist[t.id] || [], cur = y.done[t.id];
+      if (!cur || Date.now() - Date.parse(cur.at) > 120000) return toast('Too late to undo. Tell the owner if it was not done.');
+      if (hs[0] && hs[0].at === cur.at) hs.shift();
+      if (hs[0]) y.done[t.id] = hs[0]; else delete y.done[t.id];
+      A.save(true); toast('Undone: ' + t.t); redo(e); }}, 'Undo');
+    setTimeout(() => b.remove(), left); return h('span', null, ' ', b); }
   const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (old) old.replaceWith(nb || ''); };
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null;
     // Dec 27 anchor 11 (a10): a safety check due tonight is in the safety box only, not counted again below it

@@ -101,10 +101,11 @@ const T0 = new Date('2026-12-28T17:30:00');
   const sb = page.locator('main .up-safety');
   const leads = ['Test the smoke and CO alarms', 'Look over the fire extinguishers', 'Test the exit signs and emergency lights (30 seconds)'];
   const rows = await Promise.all(leads.map(t => sb.locator('p', { hasText: t }).first().locator('.up-safebtns button').evaluateAll(bs => bs.map(x => x.textContent + ':' + x.className))));
-  ok(rows.every(r => r.length === 2 && /^Done:.*quiet/.test(r[0]) && /^Left for the owner:.*quiet/.test(r[1])), 'each lead safety check has its own Done and Left for the owner, neither looks picked: ' + JSON.stringify(rows[0]));
+  // Dec 27 anchor 14 (a10, a12): below the check's level there is no Done, only Left for the owner
+  ok(rows.every(r => r.length === 1 && /^Left for the owner:.*quiet/.test(r[0])), 'each lead safety check has its own Left for the owner (quiet), no Done: ' + JSON.stringify(rows[0]));
   const dl = await page.locator('main .up-dueline').innerText();
   ok(await page.locator('main .up-notyours').count() === 0 && !/more for the shift lead or owner|things? for the shift lead/.test(dl), 'no second closed row counting the same checks again');
-  ok(/do the ones you can, or tap Left for the owner on each/.test(dl) && !/below/.test(dl), 'the line says to tap each one, not "below"');
+  ok(/do yours, and tap Left for the owner on the others/.test(dl) && !/below/.test(dl), 'the line says to tap each one, not "below"');
   await sb.locator('button[aria-label="Left for the owner: Test the smoke and CO alarms"]').click(); await page.waitForTimeout(300);
   ok(/↷ Test the smoke and CO alarms/.test(await page.locator('main .up-safety').innerText()), 'Left for the owner marks that one row ↷');
   await shot('w22-safety');

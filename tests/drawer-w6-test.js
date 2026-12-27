@@ -120,7 +120,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; const x = S.upkeep[S.site] = S.upkeep[S.site] || {}; x.done = x.done || {}; x.off = {};
     x.done.smoke = { d: '2026-11-20', by: 'someone' }; S.tier = 'staff'; SSApp.save(true); });
   const line = await page.evaluate(() => { const e = SSApp.upkeepDueLine('close'); return e ? e.textContent : ''; });
-  ok(/Safety checks? due tonight/.test(line) && /Test the smoke and CO alarms/.test(line) && /Who: A shift lead, manager or owner/.test(line), 'the closing list names tonight\'s alarm test and who may do it: ' + line.slice(0, 200));
+  ok(/Safety checks? due tonight/.test(line) && /Test the smoke and CO alarms/.test(line) && /Left for a shift lead, manager or owner/.test(line), 'the closing list names tonight\'s alarm test and who may do it: ' + line.slice(0, 200));
   const open = await page.evaluate(() => { const e = SSApp.upkeepDueLine('open'); return e ? e.textContent : ''; });
   ok(!/due tonight/.test(open), 'the opening list has no "due tonight" box');
   // store tablet: a Front desk tap-in can't change or drop a safety check; a manager's tap-in can

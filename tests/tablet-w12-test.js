@@ -70,7 +70,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const p = [...el.querySelectorAll('.up-safety p')].find(x => /smoke and CO alarms/.test(x.textContent)); if (!p) return null;
     const bt = t => [...p.querySelectorAll('button')].find(x => x.textContent === t);
     return { left: bt('Left for the owner') && bt('Left for the owner').className, done: bt('Done') && bt('Done').className }; });
-  ok(cls && /quiet/.test(cls.left || '') && /quiet/.test(cls.done || ''), 'closing alone, the alarm test: its own Done and Left for the owner, both quiet: ' + JSON.stringify(cls));
+  // Dec 27 anchor 14 (a10, a12): a front desk closer gets no Done on a lead check, only Left for the owner
+  ok(cls && /quiet/.test(cls.left || '') && !cls.done, 'closing alone, the alarm test: its own Left for the owner (quiet), no Done: ' + JSON.stringify(cls));
 
   // ---------- 2. Done after Clock out locks ----------
   const pad = async pin => { for (const k of pin) await page.locator('main .pinkeys button[aria-label="' + k + '"]').tap(); await page.locator('main .pinkeys button[aria-label="Enter"]').tap(); await page.waitForTimeout(600); };
