@@ -341,8 +341,6 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
   body.simple main{padding-bottom:110px}
   /* w29: the kind bar and a first-time tip sit above the area tabs and the floating buttons */
   body:not(.simple):not(.kiosk) .kindbar{bottom:calc(68px + env(safe-area-inset-bottom))}
-  body:not(.simple):not(.kiosk) main aside.coach{bottom:calc(132px + env(safe-area-inset-bottom))}
-  body:not(.simple):not(.kiosk) main:has(aside.coach){padding-bottom:calc(320px + env(safe-area-inset-bottom))}
 }
 /* scanners and camera (scan.js) */
 .camwrap:empty{display:none}
@@ -453,8 +451,6 @@ code.sqlfix{display:block;font:600 .85rem/1.4 ui-monospace,Menlo,Consolas,monosp
 @keyframes coachin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.coach{animation:none}}
 /* w29 (a02): a screen's first-time tip floats at the bottom, so showing it or tapping Got it never moves what is under a finger */
-main aside.coach{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:31;max-width:640px;margin:0 auto;box-shadow:0 10px 30px -10px rgba(20,50,35,.45)}
-main:has(aside.coach){padding-bottom:14rem}
 @media (max-width:520px){.coach{grid-template-columns:auto 1fr}.coach .linkbtn{grid-column:2}}
 .card.later summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 /* Hand-over steps */

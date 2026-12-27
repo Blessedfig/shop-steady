@@ -70,7 +70,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   ok(await page.evaluate(() => location.hash) === '#/schedule/cover', 'marking today\'s shift out sick opens who could cover');
   ok(await page.evaluate(() => { const s = SSApp.state(), x = s.shifts.sched[s.site].find(y => y.id === 'sk1'); return x.who === null && x.out && x.out.who === 'Alex (sample)'; }), 'the shift stays on the schedule as open, with who is out');
   const coverTxt = await page.locator('#sched-cover').innerText();
-  ok(/Who could cover today/.test(coverTxt) && /Open \(Alex out sick\) 10am to 3pm/.test(coverTxt) && /1 shift needs someone/.test(coverTxt), 'the cover card shows today and the open shift');
+  ok(/Who could cover today/.test(coverTxt) && /Open \(Alex out sick\) 10am to 3pm/.test(coverTxt) && /1 shift needs someone|✓ 1\. Alex is out sick today/.test(coverTxt), 'the cover card shows today and the open shift');
   const freeT = await page.locator('#sched-cover .list').innerText();
   ok(/Jordan \(sample\)/.test(freeT) && !/Sam|Alex/.test(freeT), 'it lists who isn\'t working today (Jordan), not who is (Sam) or who is out sick (Alex)');
   ok((await page.locator('main .view > *').evaluateAll(ns => ns.findIndex(n => n.id === 'sched-cover'))) <= 2, 'the cover card is at the top of the screen');

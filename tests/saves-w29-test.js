@@ -7,7 +7,7 @@
 //      step reads "You (no PIN yet)", a saved one "(done)" with "PIN saved"
 //   4. The kind tiles: "Picked: …" and the way on ride in a bar at the bottom of the screen
 //   5. Rough moment: the box no longer says "optional" (Send needs words); the facts redraw keeps typed boxes
-//   6. A first-time tip floats at the bottom (showing it or Got it moves nothing)
+//   6. A first-time tip stays in the page (a floating tip covered buttons, so taps under it did nothing; reverted)
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -114,7 +114,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await go('#/expenses');
   const tip = await page.evaluate(() => { const v = document.querySelector('main .view'); const a = document.createElement('aside'); a.className = 'coach'; a.textContent = 'Tip'; v.prepend(a);
     const s = getComputedStyle(a).position; a.remove(); return s; });
-  ok(tip === 'fixed', '6. a tip floats at the bottom (' + tip + ')');
+  ok(tip !== 'fixed', '6. a tip never covers buttons (' + tip + ')');
 
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');
   await b.close(); done();

@@ -65,7 +65,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/From:\s*Faire/.test(await page.locator('main .fromline').innerText()), 'the sender typed before starting shows on the check-in (as text, round 12)');
   await page.fill('main input[aria-label="Barcode"]', '9781111111113'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   const tbox = page.locator('main input[placeholder="Type the title"]');
-  if (await tbox.count()){ await tbox.first().fill('Test Book Title'); await tbox.first().press('Tab'); await page.waitForTimeout(300); }
+  if (await tbox.count()){ await tbox.first().fill('Test Book Title'); const sv = page.locator('main .titleask button', { hasText: 'Save title' }); if (await sv.count()) await sv.first().click(); else await tbox.first().press('Tab'); await page.waitForTimeout(300); } // w29: the title ask right after the scan has Save title
   await shot('beginner-surprise-title-phone');
   ok(/Test Book Title/.test(await txt()), 'an unknown barcode can be named with the title on the cover');
 

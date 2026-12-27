@@ -82,7 +82,7 @@
     'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website'],
     'business.downtown':['opps','bizplan'],
     'business.street':['okay','bizinfo','govpath','website'], 'business.zip':['okay','bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan','books'],
+    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan','books','sales'],
     'building.ownership':['opps','building'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],
