@@ -4858,7 +4858,8 @@ end $$;
 -- able to make themselves the owner. Nothing is refused: what isn't theirs to change keeps its old value.
 --   staff, shift lead : people already on the list stay as they were (only the leaving-checklist mark may change). Someone new is staff.
 --   store manager     : can't make anyone owner, or change or remove an owner. Their own entry can't be taken off or renamed (a
---                       login that isn't linked is known by that name), and its old "rate" stays. A new manager needs the owner's OK
+--                       login that isn't linked is known by that name), and its old "rate" stays. Once they are marked as left, or
+--                       have a last day, only someone else can take that off. A new manager needs the owner's OK
 --                       (the app asks), so someone added or raised to manager here is a shift lead or keeps their level, unless
 --                       the list has no manager or owner yet.
 create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text[]) returns jsonb language sql immutable as $$
@@ -4874,7 +4875,8 @@ create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text
            else (case when h.np ->> 'tier' = 'owner' or (h.np ->> 'tier' = 'manager' and h.p ->> 'tier' is distinct from 'manager' and not first.yes) then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
                 - (case when h.id = any(mine) then 'rate' else '' end)
                 || case when h.id = any(mine) and h.p ? 'rate' then jsonb_build_object('rate', h.p -> 'rate') else '{}'::jsonb end
-                || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end end p
+                || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end
+                || case when h.id = any(mine) then (select coalesce(jsonb_object_agg(k, h.p -> k), '{}'::jsonb) from unnest(array['left','leaving']) k where coalesce(h.p ->> k, '') not in ('', 'false')) else '{}'::jsonb end end p
     from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h, first
    where h.np is not null or r < 3 or h.p ->> 'tier' = 'owner'
     union all

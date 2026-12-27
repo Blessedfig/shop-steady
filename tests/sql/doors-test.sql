@@ -20,6 +20,8 @@ insert into public.app_docs (key, data) values
  ('pay', '{"people":{"p1":{"email":"kay@test.local"},"p2":{"email":"lee@test.local"},"m1":{"email":"mgr@test.local"},"g1":{"email":"gone@test.local"}}}'),
  ('shifts', '{"v":1,"team":{"main":[{"id":"o1","n":"Olive","tier":"owner"},{"id":"m1","n":"Max","tier":"manager"},{"id":"p1","n":"Kay","tier":"staff"},{"id":"p2","n":"Lee","tier":"staff"},{"id":"g1","n":"Gus","tier":"staff"}]}}');
 
+create function public.t_mark(k text) returns text language sql security definer set search_path = public as $$ select data #>> array['team','main','1',k] from public.app_docs where key = 'shifts' $$;
+create function public.t_unmark() returns void language sql as $$ select public.save_doc('shifts', (select data #- '{team,main,1,left}' #- '{team,main,1,leaving}' from public.app_docs where key = 'shifts'), (select version from public.app_docs where key = 'shifts')) $$;
 select public.t_be('owner');
 do $$ begin
   perform public.t_is(public.door_save('main', 'front', 'Front door', 'door', 'TEST-1', 'Then press the check mark', 'staff', '{}'), true, 'the owner adds a door');
@@ -147,6 +149,15 @@ do $$ begin
   perform public.t_is(public.t_try($q$select public.door_save('main','front','Front door','door','EVIL','','staff','{}')$q$), 'manager-only', 'a manager who left changed a code');
   perform public.t_is(public.t_try($q$select public.door_remove('main','front')$q$), 'manager-only', 'a manager who left removed a door');
 end $$;
+-- they can't take their own "left" mark off through the team list, nor a last day; the owner can
+select public.t_unmark();
+select public.t_is(public.t_mark('left'), '2026-12-01', 'a manager who left took their own mark off');
+select public.t_is(public.door_show('main', 'front'), '{"no":true}'::jsonb, 'and got a code');
+reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data #- '{team,main,1,left}', '{team,main,1,leaving}', '"2026-12-01"') where key = 'shifts';
+select public.t_be('mgr'); select public.t_unmark();
+select public.t_is(public.t_mark('leaving'), '2026-12-01', 'a manager took their own last day off');
+select public.t_be('owner'); select public.t_unmark();
+select public.t_is(public.t_mark('leaving'), null, 'the owner could not take the mark off');
 -- the codes stay out of the download, the shared areas and the undo copies
 reset role;
 select public.t_is('store_doors' = any(public.takeout_left_out()), true, 'left out of the download');
