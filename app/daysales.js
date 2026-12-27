@@ -1515,9 +1515,35 @@
           h('button', { class: 'btn sm ghost', type: 'button', onclick: no }, 'No / not sure'),
         ),
       );
+    // Dec 27 (a02): "Yes, all paid" saves at once; with income tax still to answer, the card says so (the toast went)
+    const yesSaid =
+      !st.length && taxBefore() === 'yes'
+        ? h(
+            'p',
+            { class: 'small styessaid' },
+            h('b', null, 'Sales tax: '),
+            'saved as all paid ✓. ',
+            h(
+              'button',
+              {
+                class: 'linkbtn small',
+                type: 'button',
+                onclick: () => {
+                  const e = dutyD();
+                  e.stPaid = (e.stPaid || []).filter(x => !x.before);
+                  delete e.stAsked;
+                  delete e.taxBefore;
+                  A.save();
+                  redo();
+                },
+              },
+              'Undo',
+            ),
+          )
+        : '';
     card.append(
       h('b', null, 'Did you file and pay your taxes before you started using this app?'),
-      st.length ? stPart : '',
+      st.length ? stPart : yesSaid,
       est.length ? estBefore(est, redo) : '',
     );
     return card;

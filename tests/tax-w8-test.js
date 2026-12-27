@@ -68,10 +68,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 2. the year in the heading; an earlier year shows its own payments ----------
   await go('#/books', 2200);
-  ok(await page.locator('#salesbymonth h2 select').inputValue() === '2026', 'Sales by month: the year is picked in the heading (2026)');
-  await page.locator('#salesbymonth h2 select').selectOption('2025'); await page.waitForTimeout(2500);
+  // lender2-w24 (a02): one year picker (Tax year, at the top); the heading names the year and links to it
+  ok((await page.locator('#salesbymonth h2').innerText()).trim() === 'Sales by month for 2026' && await page.locator('#salesbymonth a.bkyearlink').count() === 1, 'Sales by month: the year is in the heading (2026), with a link to the year picker');
+  await page.locator('main select.bkyear').selectOption('2025'); await page.waitForTimeout(2500);
   t = await txt();
-  ok(await page.locator('#salesbymonth h2 select').inputValue() === '2025' && /These boxes are for 2025/.test(t), 'picking 2025 there makes the boxes 2025');
+  ok((await page.locator('#salesbymonth h2').innerText()).trim() === 'Sales by month for 2025' && /These boxes are for 2025/.test(t), 'picking 2025 makes the boxes 2025');
   ok(/2025 at a glance/.test(t) && !/by Jan 15, 2027/.test(t) && !/Next estimated tax is due Jan 15, 2027/.test(t), 'the tax line follows 2025, not the 2026 bill');
   await page.evaluate(() => { SSApp.state().booksYear = 2026; SSApp.save(true); });
 

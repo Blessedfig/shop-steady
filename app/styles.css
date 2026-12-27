@@ -1342,6 +1342,8 @@ input.bigtime,input.endtime{font-size:1.3rem;min-height:48px;min-width:10rem}
 .lr-in{width:100%;max-width:9rem}
 .lr-nofit>summary{cursor:pointer;margin:.4rem 0;font-weight:600}
 .lr-derog{margin-top:.6rem}
+.lr-btask{margin:.1rem 0 .3rem 1.6rem}
+.card.taxpastyr[hidden]{display:none}
 @media (max-width:560px){.lr-collat-t,.lr-collat-t tbody,.lr-collat-t tr,.lr-collat-t td{display:block;width:100%}.lr-collat-t thead{display:none}.lr-collat-t tr{border-bottom:1px solid var(--line,#ddd);padding:.4rem 0}.lr-collat-t td{padding:.15rem 0}.lr-collat-t input,.lr-collat-t select{width:100%;max-width:none}.lr-num td input{max-width:100%}}
 .lr-gauge span{display:block;height:100%;border-radius:8px}
 .lr-g-strong{background:var(--pine)}.lr-g-likely{background:var(--mustard)}.lr-g-long{background:var(--brandy)}.lr-g-notyet{background:#a33}

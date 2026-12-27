@@ -624,10 +624,12 @@
         h('div', null, h('b', null, x.f.t), ' ', h('span', {class:'small muted'}, '(' + x.f.c + ')'), chip1(x.f)),
         h('div', {class:'small'}, x.label), ctl(x.f.id))));
       const top = r.raise.slice(0, 3).map(x => h('li', null, raiseTip(x, c, vals)));
-      // w23 (a02): unpaid taxes in the personal statement (typed, or from the books until typed) tick the tax line and link to it
-      const owes = taxesOf(m.pfs, bt), owesWhy = owes > 0 ? h('span', {class:'muted lr-owes'}, ' (' + usd(owes) + (typedTax(m.pfs) ? ' in your personal statement: ' : ' from your books, check it: ') + ' ', jump('#lr-pfs', 'Unpaid or back taxes'), ')') : null;
+      // w23 (a02): unpaid taxes typed in the personal statement tick the tax line and link to it. Dec 27 (a02): the books'
+      // unconfirmed estimate never ticks it (it capped the score at 34); it shows as a question, the tick is the owner's
+      const owes = typedTax(m.pfs) ? +m.pfs.taxes || 0 : 0, owesWhy = owes > 0 ? h('span', {class:'muted lr-owes'}, ' (' + usd(owes) + ' in your personal statement: ', jump('#lr-pfs', 'Unpaid or back taxes'), ')') : null;
+      const btAsk = !typedTax(m.pfs) && bt ? h('div', {class:'small lr-btask'}, jump('#lr-pfs', 'Your books show about ' + usd(bt.amt) + ' of ' + bt.ys.join(' and ') + ' estimated tax not recorded: unpaid? ›')) : null;
       const dg = h('div', {class:'small lr-derog'}, h('b', null, 'Anything a lender will find? '), ...[['bk','Bankruptcy in the last 7 years'],['lien','Tax lien or back taxes'],['judg','Judgment or collections']].map(([k, t]) => {
-        const auto = k === 'lien' && owes > 0, b = h('input', {type:'checkbox', checked:auto || !!(m.derog || {})[k], disabled:auto}); b.onchange = () => { m.derog = m.derog || {}; m.derog[k] = b.checked; save(); later(drawOdds); }; return h('label', {class:'lr-tick'}, b, ' ' + t, auto ? owesWhy : null); }));
+        const auto = k === 'lien' && owes > 0, b = h('input', {type:'checkbox', checked:auto || !!(m.derog || {})[k], disabled:auto}); b.onchange = () => { m.derog = m.derog || {}; m.derog[k] = b.checked; save(); later(drawOdds); }; return [h('label', {class:'lr-tick'}, b, ' ' + t, auto ? owesWhy : null), k === 'lien' ? btAsk : null]; }));
       refill(box.odds, h('h2', null, '2. How likely is a yes?'),
         h('div', {role:'status'}, h('p', {class:'lr-band'}, h('b', null, r.band.t), r.incomplete ? null : h('span', {class:'lr-score'}, ' · ' + r.score + ' / 100')), bar,
           h('p', {class:'small'}, r.band.next)), r.gates.length ? h('ul', {class:'small warnlist'}, ...r.gates.map(g => h('li', null, g))) : null,
@@ -643,7 +645,8 @@
       return h('a', {class:'chip ' + (['solid','some'].includes(t.grade) ? 'calm' : 'grey'), href:t.url, target:'_blank', rel:'noopener', title:recs.map(x => x.src).join('; '), 'aria-label':(W.SSEvidence.grade[t.grade] || t.grade) + ' for ' + f.t + ': ' + t.src + (recs.length > 1 ? ', and ' + (recs.length - 1) + ' more' : '') + ' (opens a new tab)'},
         (W.SSEvidence.grade[t.grade] || t.grade) + (recs.length > 1 ? ' +' + (recs.length - 1) : ''));
     }
-    function derog(){ const d = m.derog || {}, pf = m.pfs || {}; return !!(d.bk || d.lien || d.judg || +pf.legal > 0 || taxesOf(pf, bt) > 0); }
+    // only what the owner ticked or typed counts (Dec 27, a02: never the books' estimate)
+    function derog(){ const d = m.derog || {}, pf = m.pfs || {}; return !!(d.bk || d.lien || d.judg || +pf.legal > 0 || (typedTax(pf) && +pf.taxes > 0)); }
     function debtLevel(c){ const adv = Math.max(0, c.capital - c.payoff.filter(d => d.x.l.kind === 'capital').length); return adv >= 2 ? 3 : adv === 1 ? 2 : c.debtYr > 0 ? 1 : 0; }
     function raiseTip(x, c, vals){
       const id = x.f.id;
@@ -651,7 +654,12 @@
         if (vals.dscr == null && c.gone.length) return h('span', null, 'Coverage: ' + c.gone.join(' and ') + ' missing from the books. ', gapLink(), ' (Tax year, by the month) or log them in Expenses.');
         if (vals.dscr == null && c.cov.store != null && c.noHome) return h('span', null, ...homeFirst());
         if (vals.dscr == null) return 'Add your profit (Your numbers) so coverage can be figured. Not open yet? Type a first-year projection and say so to the lender.';
-        if (c.cov.cf <= 0 || !(most >= 1)) return 'Coverage: grow profit first. No amount or term covers a payment from a negative cash flow; bring the lender why last year lost money and this year so far.';
+        // Dec 27 (a02): each reason says the number it comes from (a store with a profit read "why last year lost money")
+        if (c.cov.cf <= 0 || !(most >= 1)){ const cv = c.cov, home = cv.global != null && cv.global < cv.store;
+          if (c.profit != null && c.profit <= 0) return 'Coverage: the store lost money (' + usd(c.profit) + ' profit). No amount or term covers a payment from a loss; bring the lender why, and this year so far.';
+          if (cv.cf <= 0) return 'Coverage: after ' + (cv.byDraws ? 'owner draws' : 'income tax') + ', the store\'s cash flow is ' + usd(cv.cf) + ' a year, so nothing is left for a payment. ' + (cv.byDraws ? 'Smaller draws or more profit first.' : 'Grow profit first.');
+          if (home && cv.gcf <= 0) return 'Coverage: after household costs, nothing is left each month (' + usd(cv.gcf / 12) + ' a month). Trim the bare minimum, add other income, or grow profit first.';
+          return home ? 'Coverage: after household costs and the payments you already make, nothing is left for a new one. Pay off a debt, trim the bare minimum, or grow profit first.' : 'Coverage: the payments you already make use up the store\'s cash flow. Pay one off or grow profit first.'; }
         return 'Coverage: at ' + m.years + ' years, about ' + usd(most) + ' keeps you at 1.25' + (c.cov.global != null ? ' counting your household' : '') + '; or stretch the term, pay off a small debt first, or grow profit.'; }
       if (id === 'credit') return vals.credit == null ? 'Type your credit score (free from most card issuers or your bank).' : 'Credit: pay every card on time and keep balances under about 30% of the limit for a few months; dispute errors.';
       if (id === 'years') return vals.years == null ? 'Type how many years the store has been open.' : 'Time: until you have two tax years, lead with a short plan and more of your own money in the project.';
@@ -804,7 +812,7 @@
   // ---------- 6. Personal financial statement (owner only) ----------
   function pfsCard(v, m, bt, redraw, hhNow){
     const P = D().pfs, f = m.pfs, d = h('details', {class:'card', id:'lr-pfs'});
-    const tot = () => { const a = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), l = P.liabs.reduce((s, [k]) => s + (k === 'taxes' ? taxesOf(f, bt) : +f[k] || 0), 0); return {a, l, nw:a - l}; };
+    const tot = () => { const a = P.assets.reduce((s, [k]) => s + Math.round(+f[k] || 0), 0), l = P.liabs.reduce((s, [k]) => s + Math.round(k === 'taxes' ? taxesOf(f, bt) : +f[k] || 0), 0); return {a, l, nw:a - l}; };
     const btNote = h('div', {class:'small muted lr-btax'});
     const showBt = () => { btNote.textContent = bt && !typedTax(f) ? 'From your books, check it: ' + usd(bt.amt) + ' of ' + btWhat(bt) + '. Type the real amount (0 if it is paid).' : ''; };
     const nw = h('p', {class:'small'});
@@ -892,7 +900,7 @@
     if (books && N.wagesEst) li.push(h('li', null, h('b', null, 'Pay: '), 'none in the books' + yr + ', so the team list and Schedule are used: about ' + usd(N.wagesEst) + ' a year, an estimate. Add real pay in ', h('a', {href:'#/expenses'}, 'Expenses'), ' to replace it.'));
     else if (books && N.noWages && !m.noPay) li.push(h('li', null, h('b', null, 'Payroll: '), 'none in the books' + yr + (N.team ? '. ' + N.team.n + (N.team.n === 1 ? ' person is' : ' people are') + ' on the team list, but ' + (N.team.rated ? 'no shifts on the Schedule' : 'with no pay rate') + ' to count from. ' : ' and nobody on the team list. '), h('a', {href:'#/expenses'}, 'Add wages in Expenses'), '. ', tick('noPay', 'No one is on payroll')));
     // Anchor 10 (a02): payments the owner said were not paid read "Missed", with how to pay (books.js missedSay)
-    (owedTax || []).forEach(x => li.push(h('li', null, h('b', null, 'Tax: '), x.none || !A.books.missedSay ? 'no estimated payment recorded for ' + x.y + ' on ' + A.books.orJoin(x.days) + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ' : A.books.missedSay(x.missed), A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay'}, 'Record a payment'), x.late && !filedOf(x.y) ? fileAsk(x, redraw) : null)));
+    (owedTax || []).forEach(x => li.push(h('li', null, h('b', null, 'Tax: '), x.none || !A.books.missedSay ? 'no estimated payment recorded for ' + x.y + ' on ' + A.books.orJoin(x.days) + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ' : [h('span', {class:'lr-saidno'}, 'You said not paid, so about ' + usd(x.owed) + ' shows as owed. '), A.books.missedSay(x.missed)], A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay'}, 'Record a payment'), x.late && !filedOf(x.y) ? fileAsk(x, redraw) : null)));
     if (stOwed && stOwed.lateAmt > 0) li.push(h('li', {class:'lr-backst'}, h('b', null, 'Back sales tax: '), usd(stOwed.lateAmt) + ' not marked paid (' + stOwed.late.map(p => p.name).join(', ') + '). Explain it, or ', h('a', {href:'#/money'}, 'mark it paid on Money'), '.'));
     // w16 (a02): not answered yet: left off the balance sheet until the owner says paid or still owed
     const na = h('span', {class:'muted'}, ' Not answered, so on the balance sheet as not confirmed.');
@@ -972,8 +980,9 @@
       yearPick(m, N), bs ? h('label', {class:'f lr-bsat'}, 'Balance sheet date ', bs) : null, endAsk, h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:printIt}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready'))), miss, sane, doc);
     const T = (rows, cls) => h('table', {class:cls || ''}, h('tbody', null, ...rows.filter(Boolean).map(r => h('tr', {class:r[2] || ''}, h('td', null, r[0]), h('td', {class:'num'}, r[1])))));
     function draw(){
-      const said = owedSaid(), owedTax = owedAll.filter(x => !(filedOf(x.y) || {}).yes && said[x.key]);
-      const asks = {said:[stKey, incKey, ...owedAll.filter(x => !(filedOf(x.y) || {}).yes).map(x => x.key)].filter(Boolean), est:owedAll.filter(x => !(filedOf(x.y) || {}).yes && !said[x.key]),
+      // Dec 27 (a02): a payment the owner answered "not paid" (x.none false) is answered: owed, not "not confirmed"
+      const said = owedSaid(), isOwed = x => said[x.key] || !x.none, owedTax = owedAll.filter(x => !(filedOf(x.y) || {}).yes && isOwed(x));
+      const asks = {said:[stKey, incKey, ...owedAll.filter(x => !(filedOf(x.y) || {}).yes).map(x => x.key)].filter(Boolean), est:owedAll.filter(x => !(filedOf(x.y) || {}).yes && !isOwed(x)),
         st:stKey && !said[stKey] ? {key:stKey, amt:stAll.lateAmt, names:stAll.late.map(p => p.name)} : null,
         inc:incKey && !said[incKey] ? {key:incKey, y:incAll.y, owed:incAll.owed, missed:incMiss, days:incMiss.map(A.books.dayOf)} : null};
       // not answered: only the part not yet due counts as owed
@@ -997,20 +1006,22 @@
       const equipBook = (N.assets || []).filter(a => !a.sold_on).reduce((s, a) => { let acc = 0; const y0 = +String(a.in_service).slice(0, 4), y1 = new Date().getFullYear(); for (let y = y0; y <= y1; y++){ try { acc += A.books.depFor(a, y).fed || 0; } catch (e){} } return s + Math.max(0, (+a.cost * (+a.business_pct || 100) / 100) - acc); }, 0);
       const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, invOne = !!(N.c && N.c.Y && N.c.Y.endInv != null), inv = invOne ? N.inv : val('inv', N.inv);
       const owed = debts.reduce((a, d) => a + d.x.owed, 0), otherL = +m.over.otherLiab || 0, overdraft = cash != null && cash < 0 ? -cash : 0;
-      const taxOwed = owedTax.reduce((a, x) => a + x.owed, 0), taxRow = x => 'Income tax possibly owed for ' + x.y + ' (no estimated payment recorded for ' + A.books.orJoin(x.days) + ')';
+      const taxOwed = owedTax.reduce((a, x) => a + x.owed, 0), taxRow = x => x.none || said[x.key] ? 'Income tax possibly owed for ' + x.y + ' (no estimated payment recorded for ' + A.books.orJoin(x.days) + ')' : 'Income tax owed for ' + x.y + ' (estimated payments not paid: ' + A.books.orJoin(x.days).replace(' or ', ' and ') + ')';
       const stRow = stOwed ? ['Sales tax collected, not paid yet' + (stOwed.late.length ? ' (' + stOwed.late.map(p => p.name).join(', ') + ' past due)' : ''), usd(stOwed.sales)] : null;
       const incRow = incNow ? ['Estimated income tax for ' + incNow.y + ', not recorded paid', usd(incNow.owed)] : null;
       // Dec 27 (a02): back taxes not answered yet still print, as "not confirmed", until marked paid or still owed
       const nc = [asks.st && ['back sales tax', asks.st.amt], ...asks.est.map(x => ['estimated tax ' + x.y, x.owed]), asks.inc && ['estimated tax ' + asks.inc.y, asks.inc.owed]].filter(x => x && x[1] > 0);
       const ncAmt = nc.reduce((a, x) => a + x[1], 0); ncNow = ye ? 0 : ncAmt;
       const ncRow = nc.length ? ['Taxes owed, not confirmed (' + nc.map(x => x[0]).join(', ') + ')', usd(ncAmt)] : null;
-      const assets = Math.max(0, cash || 0) + (inv || 0) + equip, liab = ye ? (E.debts || 0) + overdraft : owed + otherL + overdraft + taxOwed + (stOwed ? stOwed.sales : 0) + (incNow ? incNow.owed : 0) + ncAmt;
+      // Dec 27 (a02): each line is rounded once and the totals add the rounded lines ($83,500 - $17,734 read $65,767)
+      const rd = x => Math.round(+x || 0), assets = rd(Math.max(0, cash || 0)) + rd(inv) + rd(equip),
+        liab = ye ? rd(E.debts) + rd(overdraft) : rd(owed) + rd(otherL) + rd(overdraft) + owedTax.reduce((a, x) => a + rd(x.owed), 0) + rd(stOwed ? stOwed.sales : 0) + rd(incNow ? incNow.owed : 0) + rd(ncAmt);
       const invTyped = !invOne && m.over.inv != null && m.over.inv !== '', invAt = invTyped ? 'owner\'s figure' : N.invAt;
       const lines = N.c && !typed ? Object.entries(N.lines || {}).filter(([, v2]) => v2).sort((a, b) => b[1] - a[1]) : [];
       const opex = sales != null && cogs != null && profit != null ? sales - cogs - profit : null;
       const todo = (t) => h('p', {class:'small'}, t);
       const plan = D().plan.filter(p => (m.plan[p.id] || '').trim());
-      const P = D().pfs, pv = k => k === 'taxes' ? taxesOf(f, bt) : +f[k] || 0, pa = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), pl = P.liabs.reduce((s, [k]) => s + pv(k), 0);
+      const P = D().pfs, pv = k => Math.round(k === 'taxes' ? taxesOf(f, bt) : +f[k] || 0), pa = P.assets.reduce((s, [k]) => s + Math.round(+f[k] || 0), 0), pl = P.liabs.reduce((s, [k]) => s + pv(k), 0);
       const purpose = (PURPOSES.find(p => p[0] === ask.purpose) || [0, ''])[1], NS = 'not set yet';
       // wave 8 (zv320 #2): a cost missing from the books makes the coverage look better than it is, so say so
       const books = N.c && !typed && !m.projected;
