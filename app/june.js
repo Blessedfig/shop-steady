@@ -149,6 +149,16 @@
     // Dec 27 (a05): the owner's "drawer counts this week" opens Drawer counts, not the staff how-to on counting.
     if (A.RANK[S().tier] >= A.RANK.manager && A.viewOn('drawerlog') && /\bdrawer counts\b|\bdrawer counts? (this|last|for|from|on|by)\b|\b(over|short) (this|last) week\b/.test(s))
       return {t:'🧾 Drawer counts: each count-out and late count, over or short, and the days with no count.', acts:[['🧾 Drawer counts','#/drawerlog']]};
+    // w23 (a06): "lock the tablet for the counter", "staff can't see the money" mean Store mode (owner or manager)
+    if (A.RANK[S().tier] >= A.RANK.manager && A.VIEWS.kiosk && (/\b(lock|set up|turn)\b[^?.!]{0,30}\b(tablet|ipad|counter|device|screen)\b|\bstore mode\b|\bkiosk\b/.test(s) || /\b(staff|employees?|clerks?|team|workers?|kids?)\b[^?.!]{0,25}\b(can'?t|cannot|not|don'?t|won'?t)\b[^?.!]{0,15}\bsee\b[^?.!]{0,25}\b(money|numbers|sales|profit|pay|books)\b/.test(s)))
+      return {t:'🔢 Store mode locks this device for the counter.\n1. On the counter tablet, open Store mode and tap Make this the store tablet.\n2. Staff tap their PIN: they see only their own work, never Money, pay or profit.\n3. To leave it, an owner or manager types their PIN.', acts:[['🔢 Store mode','#/kiosk']]};
+    // w23 (a03): "how much should I set aside for taxes" gets the set-aside number from Money, with the link to it (owner)
+    if (/\b(set|put|keep|save)( it)? (aside|away)\b[^?.!]{0,30}\btax(es)?\b|\btax(es)?\b[^?.!]{0,30}\b(set|put|keep|save) (aside|away)\b|\bhow much\b[^?.!]{0,20}\b(save|keep)\b[^?.!]{0,20}\btax(es)?\b/.test(s)){
+      if (S().tier !== 'owner' || !A.daySales || !A.daySales.taxOwed || !A.books) return {t:'Tax money is the owner\'s job. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
+      const o = await A.daySales.taxOwed().catch(() => null), go = [['💵 Where it comes from: Money','#/money']];
+      if (!o || !o.known || o.st.unknown) return {t:'Money works out what to set aside once your sales and sales tax rate are in. I won\'t guess a number.', acts:go};
+      return {t:'Set aside about '+A.money(o.left)+' for tax.\n'+A.money(o.sales)+' sales tax not paid + '+A.money(o.inc)+' income tax for '+o.d.y+(o.paid > 0 ? ' − '+A.money(o.paid)+' estimated tax paid' : '')+'.'
+        +(o.hi - o.lo >= 1 ? '\nIf your earlier payments were made: '+A.money(o.lo)+' · if not: '+A.money(o.hi)+'. Answer the questions on Money to be sure.' : ''), acts:go}; }
     // Dec 27 (a07): "close last month", "month end" open the Close <Month> card on Money > Last month (owner only).
     if (/\b(close|closing)( out)? (the |last |this |my )?(month|books)\b|\bmonth[- ]end\b/.test(s)){
       const nm = new Date(A.addDays(A.isoDay(new Date()).slice(0, 8) + '01', -1) + 'T12:00:00').toLocaleString('en-US', {month:'long'});

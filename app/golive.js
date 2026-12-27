@@ -140,10 +140,12 @@
         return d;
       };
       list.forEach((x, i) => box.append(stepCard(x, i)));
-      if (techList.length) { open = true; // never open a tech step by itself
+      // w23 (a01, a05, a06): server and tool details from other screens (invite, backups, bank link) live here only
+      const notes = (A.techNotes || []).map(x => h('details',{class:'card technote'}, h('summary',null, h('b',null,x.t)), x.body()));
+      if (techList.length || notes.length) { open = true; // never open a tech step by itself
         box.append(h('details',{class:'card techfold'}, h('summary',null, h('b',null,TECH),
-          h('span',{class:'small muted'},' · '+(techLeft ? techLeft+' of '+techList.length+' left' : 'all done')+'. You can skip these.')),
-          ...techList.map(stepCard),
+          h('span',{class:'small muted'},' · '+(techLeft ? techLeft+' of '+techList.length+' left' : techList.length ? 'all done' : 'notes')+'. You can skip these.')),
+          ...techList.map(stepCard), ...notes,
           ours() ? null : h('p',{class:'small'},'Optional: email purchase orders to vendors needs ', h('code',null,'RESEND_API_KEY'),' and ', h('code',null,'ORDER_FROM'),' in ', ext(A.SUPA.secrets(),'Supabase secrets','linkbtn'),'.'))); }
       const extras = st.fn && st.fn.keys || {};
       box.append(h('details',{class:'card'}, h('summary',null, h('b',null,'Optional, any time')),

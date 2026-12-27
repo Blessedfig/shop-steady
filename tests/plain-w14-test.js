@@ -122,7 +122,7 @@ const ok = (c, m) => {
   await go('#/backups');
   await page.waitForTimeout(400);
   const bc = page.locator('main .card', { has: page.locator('h2:text-is("Backups")') }).first();
-  ok(/Your copy from .* is on this device/.test(await bc.innerText()) && !/Supabase|GitHub/.test((await bc.innerText()).replace(await bc.locator('details').innerText(), '')), '2. Backups page: "Last copy", tech words only in the closed row');
+  ok(/Your copy from .* is on this device/.test(await bc.innerText()) && !/Supabase|GitHub/.test(await bc.innerText()), '2. Backups page: "Last copy", no tech words (w23: they are under Finish setup)');
 
   // ---------- 3. Recent changes names money actions ----------
   const at1 = new Date(Date.now() - 60e3).toISOString(),

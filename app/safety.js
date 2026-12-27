@@ -217,6 +217,15 @@
   const elsewhere = t => { const l = A.lastDownload ? A.lastDownload() : null; return l && !l.here ? 'Your copy from '+stamp(t)+' was downloaded on another device.' : ''; };
   const NOTSET = 'Automatic backups aren\'t set up yet.';
   const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For whoever set up your app'), ...kids);
+  // w23 (a05): tool names, file paths and GitHub are for whoever set up the app: Finish setup > For whoever set up your app
+  let bkInfo = null; // the last backup check (safekeep_status), for that note
+  (A.techNotes = A.techNotes || []).push({t:'Nightly backups', body:() => { const last = bkInfo && bkInfo.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
+    return h('div',null,
+      bkInfo && bkInfo.none ? h('p',{class:'small'},'The backup check turns on with supabase/safekeep.sql (part of go-live-everything.sql). ', h('a',{href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor'))
+        : hrs < 36 ? h('p',{class:'small'},'Last backup: '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files, locked with the passphrase. Putting one back: docs/BACKUPS.md.')
+        : h('p',{class:'small'},(last ? 'No nightly backup has run since '+when(last.at)+'.' : 'No backup has run yet.')+' Supabase\'s free plan keeps none. Set it up once (about 5 minutes) in a private GitHub repository, never in the app\'s public one. Steps: docs/BACKUPS.md.'),
+      bkInfo && bkInfo.last_failed && bkInfo.last_failed.note ? h('p',{class:'small'},'Last error: '+bkInfo.last_failed.note) : null,
+      hrs < 36 ? null : h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'https://github.com/Blessedfig/shop-steady/blob/main/docs/BACKUPS.md',target:'_blank',rel:'noopener'},'Read the steps'))); }});
   function backupCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Backups'), h('p',{class:'muted'},'Checking…'));
     sb.rpc('safekeep_status').then(({data, error}) => {
@@ -225,19 +234,14 @@
         return [t ? h('div',{class:'card soft'}, h('p',null, elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you when your copy is a week old.'))
           : h('div',{class:'card warn',role:'alert'}, h('p',null, lead),
             h('p',null,'Download a copy now and keep it with your papers.'), h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))))]; };
-      if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET),
-        techFold(h('p',{class:'small'},'The backup check turns on with supabase/safekeep.sql (part of go-live-everything.sql).'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor'))); return; }
+      bkInfo = error || !data ? {none:true} : data;
+      if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET)); return; }
       const last = data.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
       card.replaceChildren(h('h2',null,'Backups'));
       if (hrs < 36) card.append(h('p',{class:'backupok'}, 'Backed up '+(hrs < 24 && (new Date(last.at).getDate() !== new Date().getDate() || new Date(last.at).getHours() < 6) ? 'last night' : when(last.at))+' ✓'),
         h('p',{class:'small muted'},'A locked copy of everything is made each night and kept for 35 days.'));
       else card.append(...off(last ? 'Automatic backups stopped. The last one was '+when(last.at)+'.' : NOTSET));
       if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest backup didn\'t work ('+when(data.last_failed.at)+'). Ask whoever set up your app to look.'));
-      card.append(techFold(
-        hrs < 36 ? h('p',{class:'small'},'Last backup: '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files, locked with the passphrase. Putting one back: docs/BACKUPS.md.')
-          : h('p',{class:'small'},(last ? 'No nightly backup has run since '+when(last.at)+'.' : 'No backup has run yet.')+' Supabase\'s free plan keeps none. Set it up once (about 5 minutes) in a private GitHub repository, never in the app\'s public one. Steps: docs/BACKUPS.md.'),
-        data.last_failed && data.last_failed.note ? h('p',{class:'small'},'Last error: '+data.last_failed.note) : null,
-        hrs < 36 ? null : h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'https://github.com/Blessedfig/shop-steady/blob/main/docs/BACKUPS.md',target:'_blank',rel:'noopener'},'Read the steps'))));
     });
     return card;
   }
