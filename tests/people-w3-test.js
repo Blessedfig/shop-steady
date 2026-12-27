@@ -252,7 +252,7 @@ const ok = (c, m) => {
   });
   await go('#/timesheets');
   t = await page.locator('main .awaycard').innerText();
-  ok(/5 paid h/.test(t), 'paid sick hours show when the store records them');
+  ok(/5 h paid/.test(t), 'paid sick hours show when the store records them');
   await shot('w3-timesheets');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

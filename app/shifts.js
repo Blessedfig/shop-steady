@@ -663,7 +663,7 @@
 
   // A person's own week: hours from the time clock and, when their sign-in is linked, their pay estimate.
   // Wave 7 (zv309 #2): under an hour shows minutes, so a short clock-in never reads as "0 h".
-  const hm = m => m > 0 && m < 60 ? m+' min' : hrs(m)+' h';
+  const hm = m => A.fmtHrs(m); // Anchor 7: to the minute, so hours x rate matches the pay
   // Wave 7 (zv307 #2, zv309 #2): the box names the week it shows; "this week" and today's punches only on this week.
   function myWeek(wk){
     const cur = wk === weekStart(today()), wkName = 'Your hours and pay: '+(cur ? 'this week' : 'week of '+A.fmtDate(wk).replace(/, \d{4}$/,''));
@@ -672,7 +672,7 @@
     const m = hoursOf(weekHours(S().site, wk), me), rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m), fx = fixesWaiting(me);
     const body = [
       // council r63: with a time fix waiting, the number is "so far, not final", never a bare $0.00
-      h('p',null, hm(m)+' worked '+(cur ? 'this week' : 'that week')+(x.ot ? ' ('+hrs(x.ot)+' h overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
+      h('p',null, hm(m)+' worked '+(cur ? 'this week' : 'that week')+(x.ot ? ' ('+A.fmtHrs(x.ot)+' overtime)' : '')+(rate ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
       // Round 30 (zv152): "0 h · about $0.00" with a time fix waiting and nothing said about it. Show the fix and today's punches.
       fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
           fx[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : '',
@@ -1892,7 +1892,7 @@
       A.save(); toast('Saved: '+r.who.replace(' (sample)','')+', '+AWAY[r.why].toLowerCase()+', '+dayName(r.date)+'.'); A.route(); });
     return h('div',{class:'card awaycard'}, h('h2',null,'Out sick and time off'),
       recs.length ? h('ul',null, Object.entries(byWho).map(([n, list]) => h('li',null, h('b',null, n+': '),
-        list.map((r, i) => [i ? ' · ' : '', AWAY[r.why] || 'Out', ' ', dayName(r.date), r.hours ? ' ('+hrs(r.hours*60)+' paid h)' : '',
+        list.map((r, i) => [i ? ' · ' : '', AWAY[r.why] || 'Out', ' ', dayName(r.date), r.hours ? ' ('+A.fmtHrs(r.hours*60)+' paid)' : '',
           r.src === 'list' ? [' ', h('button',{class:'linkbtn',type:'button','aria-label':'Remove '+n+' '+dayName(r.date),onclick:() => {
             X().away[S().site] = away().filter(x => x.id !== r.id); schedLog('Removed the '+(AWAY[r.why] || 'out').toLowerCase()+' record for '+n.replace(' (sample)','')+' on '+fmtDay(r.date)); A.save(); toast('Removed'); A.route(); }},'Remove')] : null])))) : h('p',{class:'small muted'},'Nobody out this week.'),
       h('details',null, h('summary',null,'Someone was out sick or off'),
@@ -2079,8 +2079,8 @@
       const rows = weekPay(wk, byWho);
       const outs = awayIn(wk);
       const tb = h('tbody');
-      rows.forEach(r => tb.append(h('tr',null, h('td',null,r.p.n, outs.some(o => awayFor(o, r.p)) ? h('div',{class:'small muted'}, outs.filter(o => awayFor(o, r.p)).map(o => (AWAY[o.why] || 'Out')+' '+DOW[new Date(o.date+'T12:00:00').getDay()]).join(', ')+(r.off ? ' · '+hrs(r.off*60)+' paid h' : '')) : null), h('td',null,hrs(r.x.reg)+' h'),
-        h('td',null, r.x.ot ? h('span',{class:'chip amber'}, hrs(r.x.ot)+' h') : '0'), h('td',null,money(rateOf(r.p))), h('td',null,money(r.x.pay)))));
+      rows.forEach(r => tb.append(h('tr',null, h('td',null,r.p.n, outs.some(o => awayFor(o, r.p)) ? h('div',{class:'small muted'}, outs.filter(o => awayFor(o, r.p)).map(o => (AWAY[o.why] || 'Out')+' '+DOW[new Date(o.date+'T12:00:00').getDay()]).join(', ')+(r.off ? ' · '+A.fmtHrs(r.off*60)+' paid' : '')) : null), h('td',null,A.fmtHrs(r.x.reg)),
+        h('td',null, r.x.ot ? h('span',{class:'chip amber'}, A.fmtHrs(r.x.ot)) : '0'), h('td',null,money(rateOf(r.p))), h('td',null,money(r.x.pay)))));
       const total = rows.reduce((t,r) => t + r.x.pay, 0);
       top.append(h('div',{class:'card'},
         h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Timesheet'},

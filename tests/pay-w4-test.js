@@ -143,7 +143,7 @@ const ok = (c, m) => {
   const fx = await page.locator('main .card', { hasText: 'Fixes and days off' }).last().innerText();
   ok((fx.match(/Out sick /g) || []).length === 1, 'the sick day shows once in Fixes and days off');
   const row = await page.locator('main table tr', { hasText: 'Sam (sample)' }).first().innerText();
-  ok(/Sick|Out sick/.test(row) && /4 paid h/.test(row), 'the table row says sick, with paid hours (' + row.replace(/\s+/g, ' ') + ')');
+  ok(/Sick|Out sick/.test(row) && /4 h paid/.test(row), 'the table row says sick, with paid hours (' + row.replace(/\s+/g, ' ') + ')');
   ok(row.includes('$' + (4 * rate).toFixed(2)) || rate === 0, 'paid sick hours are in the pay');
   await shot('w4-pay-sick');
   const [dl] = await Promise.all([

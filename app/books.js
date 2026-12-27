@@ -4144,8 +4144,7 @@
       // a record already there near this due day: say so first, and move it instead of adding a second one
       const look = () => {
         const near = nearRecs(x());
-        const sp = incSplit(x().suggest);
-        amt.placeholder = sp ? String(to.value === 'fed' ? sp.fed : sp.st) : x().suggest > 0 ? String(x().suggest) : '';
+        amt.placeholder = 'what you paid'; // Anchor 7 (a05, a06): not today's estimate
         found.replaceChildren(
           ...near.map(r =>
             h(
@@ -4289,7 +4288,8 @@
     };
     const pick = () => {
       const boxes = list.map(() => h('input', { type: 'checkbox', checked: '' })),
-        // w16 (a06): the amount paid, starting at the estimate, so what is saved is what was really paid
+        // w16 (a06): the amount paid, so what is saved is what was really paid. Anchor 7 (a05, a06): empty, not
+        // today's estimate (a real owner paid what their accountant said)
         amts = list.map((x, i) =>
           h('input', {
             type: 'number',
@@ -4297,8 +4297,8 @@
             min: '0',
             inputmode: 'decimal',
             'aria-label': 'Amount paid for Q' + x.q + ' ' + x.y + ' ($)',
-            value: x.suggest > 0 ? String(x.suggest) : '',
-            style: 'width:6rem',
+            placeholder: 'what you paid',
+            style: 'width:7.5rem',
           }),
         ),
         go = h('button', { class: 'btn sm', type: 'button' });
@@ -4491,10 +4491,17 @@
           ? h(
               'span',
               { class: 'small taxmissed', style: 'display:block' },
-              d.short.map(x => 'Paid for ' + dayOf(x) + ': ' + paidOf(x) + ' that was due. ').join('') +
-                'Pay the rest now' +
-                (shortWho(d.short).length ? ' (' + shortWho(d.short).join(', ') + ')' : '') +
-                ' to keep the late charge small.',
+              // Anchor 7 (a05, a06): the share "due" comes from today's profit, not what was known then
+              d.short.map(x => 'Paid for ' + dayOf(x) + ': ' + usd(x.paid) + '. ').join('') +
+                "Based on today's profit, the year's estimate is about " +
+                usd(d.set) +
+                "; you've paid " +
+                usd(d.paid) +
+                // w16 (a02): who the gap is with, when only one side is short
+                (shortWho(d.short).length
+                  ? ' (by that estimate, still open: ' + shortWho(d.short).join(', ') + ')'
+                  : '') +
+                '.',
             )
           : null,
     );

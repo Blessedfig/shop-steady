@@ -97,7 +97,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/^Not recorded: Jun 15, Sep 15 \(about \$[\d,]+ each\)\. Already paid\? Mark them paid Record it Not paid$/.test((await nr.innerText()).replace(/\s+/g, ' ').trim()), '2. the others are asked about: ' + (await nr.innerText()).replace(/\s+/g, ' '));
   await nr.locator('button:has-text("Mark them paid")').click();
   const boxes = nr.locator('.estpick input[type=checkbox]');
-  ok((await boxes.count()) === 2 && (await nr.locator('.estpick input:checked').count()) === 2 && /Q2 2026, due Jun 15: paid \$/.test(await nr.innerText()) && +(await nr.locator('.estpick input[type=number]').first().inputValue()) > 0, '2. a tick-list, all ticked');
+  ok((await boxes.count()) === 2 && (await nr.locator('.estpick input:checked').count()) === 2 && /Q2 2026, due Jun 15: paid \$/.test(await nr.innerText()) && (await nr.locator('.estpick input[type=number]').first().inputValue()) === '', '2. a tick-list, all ticked, amounts empty (anchor 7)');
+  await nr.locator('.estpick input[type=number]').first().fill(String(q1amt)); // what the owner paid: the estimate here
   await boxes.nth(1).uncheck();
   if (OUT) await page.locator('main .taxblock').screenshot({ path: path.join(OUT, 'trust-w15-esttax.png') });
   await nr.locator('button:has-text("Mark this 1 paid")').click();

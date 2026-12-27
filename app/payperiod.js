@@ -164,7 +164,7 @@
     ' ' +
     short(o.date) +
     (o.start && o.end ? ' (shift ' + tShort(o.start) + ' to ' + tShort(o.end) + ')' : '') +
-    (o.hours ? ', ' + hrs(o.hours * 60) + ' paid h' : '') +
+    (o.hours ? ', ' + A.fmtHrs(o.hours * 60) + ' paid' : '') +
     (o.why && !WHY[o.why] ? ': ' + o.why : '');
   // a07: each fix says which shift it was on ("shift Dec 10: Out 9:06 PM → 8:00 PM, by …")
   const fixLines = pu =>
@@ -172,9 +172,32 @@
       ? window.SSShifts.fixText(pu).map(t => 'shift ' + short(window.SSShifts.dayOf(pu.in)) + ': ' + t)
       : [];
 
+  // Anchor 7 (a07): a store that paid people before the app: guess the first day from the last pay run, else from
+  // the last two Payroll expenses (paydays; the gap between them gives how often), at the usual 5 days after.
+  function guess() {
+    const runs = ((S().payroll || {}).runs || []).filter(r => r.site === site()).map(r => r.end),
+      days = (S().exp || [])
+        .filter(x => x.site === site() && x.cat === 'Payroll' && /^\d{4}-\d\d-\d\d$/.test(String(x.date || '')))
+        .map(x => x.date)
+        .filter((d, i, a) => d <= today() && a.indexOf(d) === i)
+        .sort();
+    if (runs.length) return { anchor: addDays(runs.sort().pop(), 1), from: 'your last pay run' };
+    if (!days.length) return null;
+    const d = days[days.length - 1],
+      gap = days.length > 1 ? Math.round((new Date(d) - new Date(days[days.length - 2])) / 864e5) : 14,
+      freq = gap <= 9 ? 'weekly' : gap <= 14 ? 'biweekly' : gap <= 17 ? 'semimonthly' : 'monthly',
+      len = freq === 'weekly' ? 7 : 14;
+    return {
+      freq,
+      anchor: ['weekly', 'biweekly'].includes(freq) ? sunday(addDays(d, -5 - (len - 1))) : d.slice(0, 8) + '01',
+      from: 'your Payroll expense on ' + A.fmtDate(d),
+    };
+  }
+
   // ---------- the pay schedule form ----------
   function schedForm(done) {
-    const st = sched();
+    const st = sched(),
+      g = st.anchor ? null : guess();
     const f = h(
       'form',
       { class: 'grid' },
@@ -185,14 +208,24 @@
         h(
           'select',
           { name: 'freq' },
-          Object.entries(FREQ).map(([k, t]) => h('option', { value: k, selected: st.freq === k }, t)),
+          Object.entries(FREQ).map(([k, t]) =>
+            h('option', { value: k, selected: (g && g.freq ? g.freq : st.freq) === k }, t),
+          ),
         ),
       ),
       h(
         'label',
         { class: 'f' },
         'First day of a pay period (every week or every two weeks: a Sunday)',
-        h('input', { type: 'date', name: 'anchor', value: st.anchor || sunday(today()), required: true }),
+        h('input', {
+          type: 'date',
+          name: 'anchor',
+          value: st.anchor || (g ? g.anchor : sunday(today())),
+          required: true,
+        }),
+        g
+          ? h('span', { class: 'small muted ppguess' }, 'A guess from ' + g.from + '. Change it if it is wrong.')
+          : null,
       ),
       h(
         'label',
@@ -207,6 +240,12 @@
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save the pay schedule'),
     );
+    // Anchor 7 (a07): the payroll service's lead time against the payday (Payroll, once it has loaded)
+    if (A.payroll && A.payroll.leadBox)
+      f.insertBefore(
+        A.payroll.leadBox(f, () => ((S().payroll || {}).settings || {}).provider),
+        f.querySelector('button[type=submit]'),
+      );
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f);
@@ -293,10 +332,9 @@
                   ' (payday ' +
                   short(payday(per)) +
                   '): ' +
-                  hrs(r.reg + r.ot) +
-                  ' h' +
-                  (r.ot ? ' (' + hrs(r.ot) + ' h overtime)' : '') +
-                  (r.off ? ' + ' + hrs(r.off * 60) + ' paid sick or off h' : '') +
+                  A.fmtHrs(r.reg + r.ot) +
+                  (r.ot ? ' (' + A.fmtHrs(r.ot) + ' overtime)' : '') +
+                  (r.off ? ' + ' + A.fmtHrs(r.off * 60) + ' paid sick or off' : '') +
                   ', ' +
                   money(r.pay),
               ),
@@ -306,7 +344,7 @@
       h(
         'p',
         null,
-        h('b', null, 'Not paid yet: ' + hrs(hTot) + ' h, about ' + money(tot)),
+        h('b', null, 'Not paid yet: ' + A.fmtHrs(hTot) + ', about ' + money(tot)),
         h('span', { class: 'small muted' }, ' before taxes.'),
       ),
       h(
@@ -499,7 +537,7 @@
                     'div',
                     { class: 'small muted' },
                     r.out.map(o => (WHY[o.why] || 'Out') + ' ' + short(o.date)).join(', ') +
-                      (r.off ? ' · ' + hrs(r.off * 60) + ' paid h' : ''),
+                      (r.off ? ' · ' + A.fmtHrs(r.off * 60) + ' paid' : ''),
                   )
                 : null,
               r.last
@@ -511,8 +549,8 @@
                   )
                 : null,
             ),
-            h('td', null, hrs(r.reg) + ' h'),
-            h('td', null, r.ot ? h('span', { class: 'chip amber' }, hrs(r.ot) + ' h') : '0'),
+            h('td', null, A.fmtHrs(r.reg)),
+            h('td', null, r.ot ? h('span', { class: 'chip amber' }, A.fmtHrs(r.ot)) : '0'),
             h('td', null, money(r.rate)),
             h('td', null, money(r.pay)),
           ),
@@ -690,5 +728,5 @@
         : [];
     });
 
-  A.payPeriods = { FREQ, sched, setSched, isSet, periodOf, payday, workweeks, duePeriod, figure };
+  A.payPeriods = { FREQ, sched, setSched, isSet, periodOf, payday, workweeks, duePeriod, figure, guess };
 })();

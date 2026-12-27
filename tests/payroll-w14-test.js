@@ -99,7 +99,8 @@ const ok = (c, m) => {
   // ---------- 1. year-to-date before the app ----------
   await go('#/payroll');
   let t = await text();
-  ok((t.match(/May be high/g) || []).length === 2, 'both unemployment lines say "May be high" until earlier wages are in');
+  // anchor 7 (a07): with old Payroll expenses, a step at the top asks first, and both lines say "not final"
+  ok((t.match(/Not final until "Before this pay run"/g) || []).length === 2 && /Before this pay run/.test(t), 'both unemployment lines say "not final" until earlier wages are in');
   await go('#/payrollpaid');
   t = await text();
   ok(/Wages so far this year \(pay runs in this app only\)/.test(t), 'the year total says pay runs in this app only');
@@ -122,7 +123,7 @@ const ok = (c, m) => {
   }, ids[0]);
   ok(cost.futa === 0 && cost.suta === 0, 'past both caps: no FUTA or state unemployment on more pay');
   await go('#/payroll');
-  ok(!/May be high/.test(await text()), 'no "May be high" once the year is known');
+  ok(!/May be high|Not final until/.test(await text()), 'no "not final" once the year is known');
 
   // ---------- 6 and 3. save, due line, mark as paid ----------
   await page.click('main button:has-text("Save this pay run")');
