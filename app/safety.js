@@ -209,7 +209,9 @@
     box.append(h('button',{class:'btn sm',type:'button',onclick:go(false)},'Download a copy now')); return box; };
   // Anchor 3 (a01, a05, a07): a complete download from the last 7 days counts, so the owner reads "Last copy: <date>"
   // instead of the warning. After 7 days the warning comes back: that is the weekly reminder.
-  const lastCopy = () => { const t = A.state().lastExport; return t && Date.now() - new Date(t) < 7 * 864e5 ? t : null; };
+  // Dec 27 (a05): a download made on another device counts too (A.lastDownload, setup.js)
+  const lastCopy = () => { const l = A.lastDownload ? A.lastDownload() : {at:A.state().lastExport, here:true}, t = l && l.at; return t && Date.now() - new Date(t) < 7 * 864e5 ? t : null; };
+  const elsewhere = t => { const l = A.lastDownload ? A.lastDownload() : null; return l && !l.here ? 'Your copy from '+stamp(t)+' was downloaded on another device.' : ''; };
   const NOTSET = 'Automatic backups aren\'t set up yet.';
   const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For whoever set up your app'), ...kids);
   function backupCard(sb){
@@ -217,7 +219,7 @@
     sb.rpc('safekeep_status').then(({data, error}) => {
       // Anchor 6 (a05): plain words for the owner; "not running yet" read as broken even after a download
       const off = (lead) => { const t = lastCopy();
-        return [t ? h('div',{class:'card soft'}, h('p',null, 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you when your copy is a week old.'))
+        return [t ? h('div',{class:'card soft'}, h('p',null, elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you when your copy is a week old.'))
           : h('div',{class:'card warn',role:'alert'}, h('p',null, lead),
             h('p',null,'Download a copy now and keep it with your papers.'), h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))))]; };
       if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET),
@@ -429,7 +431,7 @@
     if (!was || A.isoDay(new Date(was)) !== A.isoDay(now)) try { localStorage.setItem(NAG, now.toISOString()); } catch(e){}
     return true; };
   const copyLine = () => { const t = lastCopy();
-    return h('p',{class:'small muted early backupline'}, t ? 'Your copy from '+stamp(t)+' is on this device. ' : NOTSET+' ', h('a',{href:'#/backups'},'Backups ›')); };
+    return h('p',{class:'small muted early backupline'}, t ? (elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.')+' ' : NOTSET+' ', h('a',{href:'#/backups'},'Backups ›')); };
   A.backupLine = v => {
     if (A.demo || !A.sb || A.myRole !== 'owner') return;
     const slot = h('div'); v.append(slot);

@@ -390,7 +390,10 @@
         h(
           'p',
           { class: 'small muted' },
-          'Take the photo first: the app reads it and fills in the rest for you to check.',
+          // Dec 27 (a04): promise the reading only when it is on (the same test as receiptread.js)
+          A.demo || !A.ai || A.ai.ready()
+            ? 'Take the photo first: the app reads it and fills in the rest for you to check.'
+            : 'The photo is kept as proof. Type the rest below.',
         ),
         h(
           'label',

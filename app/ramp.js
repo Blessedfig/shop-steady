@@ -22,7 +22,7 @@
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
     const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).filter(t => !SSShifts.stepOff(t)).length : 0;
     return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n)); };
-  const lastExport = () => !!S().lastExport;
+  const lastExport = () => !!(S().lastExport || (A.lastDownload && A.lastDownload()));
   const decided = () => (S().decisions || []).some(x => x.site === S().site);
   const teamAdded = () => (((S().shifts || {}).team || {})[S().site] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n));
   const ho = step => () => !!(A.handbook && A.handbook.filled(step));
@@ -408,7 +408,8 @@
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
     taxlog:'Log mileage, receipts and write-offs as they happen.', vendorsetup:'Open a new vendor account, step by step.', catalogs:'Load vendor title lists so Title search covers them.',
-    schedule:'Your shifts and hours. No shifts? Ask the owner or a manager. Managers tap a day to change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
+    // Dec 27 (a04): the owner and managers make the shifts, so they get their own line
+    schedule:() => isMgr() ? 'Your team\'s shifts and hours. Tap a day to add or change who works.' : 'Your shifts and hours. No shifts? Ask the owner or a manager.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
     week:'Last week\'s sales, costs and what was left over.', hr:'One file per person. Medical papers stay out of the app.',
     ask:'Ask anything about the store or the app. It answers from the store\'s own records.', alerts:'Get a notice on this device when something needs you.'
   });
@@ -416,7 +417,7 @@
   const GUIDE_OF = {papers:'s211', shopify:'shopify', productfix:'shopify', bizinfo:'ein', social:'facebook', phone:'twilio', books:'quickbooks', records:'quickbooks', importrec:'quickbooks', payroll:'quickbooks', inbox:'mailbox', orders:'orderin'};
   const BASICS_OF = {vendors:'#/vendorbasics', vendorsetup:'#/vendorbasics'};
   // Other modules add their own one-liners (basics.js: a lesson link on Loans, Expenses...). One tip system, so a screen never gets two.
-  const tipText = x => typeof x === 'string' ? x : x && x.t;
+  const tipText = x => typeof x === 'function' ? x() : typeof x === 'string' ? x : x && x.t;
   A.addScreenTips = map => { for (const k in map) HELP[k] = typeof HELP[k] === 'string' && typeof map[k] !== 'string' && !map[k].t ? HELP[k] : map[k]; };
   function explain(id){
     const VI = A.VIEWS[id] || {}, mod = VI.mod && A.D.MODULES[VI.mod], x = HELP[id];

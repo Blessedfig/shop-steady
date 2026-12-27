@@ -77,6 +77,9 @@
         };
       }
       S().lastExport = new Date().toISOString();
+      // Dec 27 (a05): the store's own record of it too (owner only, synced), so another device doesn't nag right after
+      const du = (S().duties = S().duties && typeof S().duties === 'object' ? S().duties : {});
+      A.D.SITES.forEach(x => ((du[x.id] = du[x.id] || {}).dlAt = S().lastExport));
       delete S().lastTry;
       A.save(true);
       return {
@@ -218,6 +221,8 @@
       delete dr.bname;
       delete dr.bkind;
       toast('Saved. ' + n + ' is set up as: ' + D.BUSINESS_TYPES[kind.value].name + '.');
+      // Dec 27 (a04): this card goes away once saved; the redraw kept the old place, 2,000px down on an empty spot
+      window.scrollTo(0, 0);
       A.route();
     };
     name.addEventListener('keydown', e => {
@@ -452,9 +457,16 @@
   // download; a try with a part missing says which part and offers to fetch just that part.
   // Wave 11 (zv344 #6): store time, the same as the change log (A.storeTime, safety.js)
   const when = t => (A.storeTime ? A.storeTime(t) : A.fmtTime(t));
+  // The last complete download: this device's, or the store's (made on another device), whichever is newer.
+  A.lastDownload = () => {
+    const here = S().lastExport || '',
+      store = ((S().duties || {})[S().site] || {}).dlAt || '';
+    return store > here ? { at: store, here: false } : here ? { at: here, here: true } : null;
+  };
   A.downloadCard = () => {
     const says = h('p', { class: 'small', role: 'status' }),
-      last = S().lastExport,
+      ld = A.lastDownload(),
+      last = ld && ld.at,
       t = S().lastTry,
       open = t && (!last || t.at > last) ? t : null;
     const run = again => async e => {
@@ -493,7 +505,7 @@
         'p',
         { class: 'small' },
         last
-          ? 'Last complete download on this device: ' + when(last)
+          ? 'Last complete download ' + (ld.here ? 'on this device: ' : '(on another device): ') + when(last)
           : 'No complete download on this device yet. Once a month is a good habit.',
       ),
       open
@@ -525,7 +537,7 @@
   };
 
   A.ownerHooks.push(v => {
-    const last = A.state().lastExport,
+    const last = (A.lastDownload() || {}).at,
       days = last ? (Date.now() - new Date(last)) / 864e5 : 999;
     // Wave 10 (zv337): signed in, the backup reminder is one line on Today until nightly backups run (safety.js), not
     // another card on Money as well
@@ -539,7 +551,7 @@
           'p',
           null,
           last
-            ? 'Your last download from this device was ' + Math.floor(days) + ' days ago. '
+            ? 'Your last complete download was ' + Math.floor(days) + ' days ago. '
             : "You haven't downloaded a copy of your data on this device yet. ",
         ),
         h('a', { href: '#/setup' }, 'Download it under Setup'),

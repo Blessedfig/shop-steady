@@ -83,7 +83,7 @@
     // ---------- every week ----------
     {id:'receipts', area:'money', every:'week', due:{wd:3}, t:'Log the week\'s receipts and expenses', level:'half', detect:'receipts', show:() => true,
       why:'A receipt logged the week you got it is a write-off you keep; one found in April is a guess. It also keeps the cash forecast true.',
-      auto:'Take a photo and the receipt reader fills the form. Any expense logged that week ticks this.', next:'Card and bank feeds could bring every charge in by themselves (QuickBooks or Plaid). Needs your OK and a fee; until then, photos.',
+      auto:'Take a photo as proof; with reading on, the receipt reader fills the form. Any expense logged that week ticks this.', next:'Card and bank feeds could bring every charge in by themselves (QuickBooks or Plaid). Needs your OK and a fee; until then, photos.',
       steps:['Empty your wallet, car and email of receipts.','Expenses > photo each one; check what the reader filled in.','Save.'], href:'#/expenses'},
     {id:'bills', area:'money', every:'week', due:{wd:3}, t:'Pay or check the bills due in the next week', level:'auto', detect:'bills', show:() => true,
       why:'A missed minimum costs a late fee and can raise your interest rate; Faire pauses ordering until it\'s paid.',
