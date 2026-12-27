@@ -253,6 +253,14 @@
       say: () =>
         '1. Open I need the owner. 2. Type your message. 3. Tap Send to the owner. It waits under Asked of you for them. Managers: tick Just so you know when no answer is needed.',
     },
+    // w25 (a06): "leave a note for Max for tomorrow morning" went to Notes, which the next shift never sees.
+    {
+      re: /\b(note|message|tell)\b[^?.!]{0,30}\b(next|morning|evening|closing|opening) (shift|person|crew)\b|\bshift (log|note)s?\b|\bhand ?off note\b|\b(leave|write|pass)\b[^?.!]{0,20}\b(note|message)\b[^?.!]{0,30}\b(tomorrow|tonight|opener|closer|after me)\b/i,
+      href: '#/handoff',
+      t: 'Note for next shift',
+      say: () =>
+        '1. Open Note for next shift. 2. Write what they need to know. 3. Tap Pass it on. It shows at the top of Today for the next person until they tap Got it.',
+    },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
   const WORDS = {

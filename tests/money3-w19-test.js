@@ -168,7 +168,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const fc = page.locator('main .fromclock button');
   ok(await fc.count() === 1 && /Start this week from last week's clock-ins/.test(await fc.innerText()), '7. an empty week offers "Start this week from last week\'s clock-ins"');
   await shot('w19-7-fromclock');
-  await fc.click(); await page.waitForTimeout(900);
+  await fc.click(); await page.waitForTimeout(300); await page.locator('main .fromclockask button.fromclockyes').click(); await page.waitForTimeout(900); // w25: a list first, then Add
   const made = await page.evaluate(() => SSApp.state().shifts.sched[SSApp.state().site].filter(s => s.date >= '2026-12-27' && s.date <= '2027-01-02').map(s => [s.date, s.start, s.end, s.who.replace(/ \(sample\)/, '')].join(' ')).sort());
   ok(made.length === 2 && /^2026-12-28 10:00 15:45 Alex/.test(made[0]) && /^2026-12-30 09:00 13:00 Alex/.test(made[1]), '7. shifts on the same weekdays, to the nearest 15 minutes (' + made.join(', ') + ')');
   ok(await page.locator('main .fromclock').count() === 0, '7. with shifts in the week, the offer goes away');

@@ -76,3 +76,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 13)
 - Tax year: the tax rate box (and its Save) and the due days fold under "Tax rate and due days ›" in the "<year> at a glance" card. The year is picked only in the Tax year box at the top; "Sales by month for <year>" names the year with a "Change the year ›" link to that box.
 - Staff Home on a phone, clocked out with no shift today: a Clock in button sits under "Hi, <name>" (the clock card stays where it was). Cash drawer: after a closing count, the next count-in folds under "Someone starting a new shift? Count the drawer in ›". Let it out: the list of who reads it and your rights folds under "Your rights ›"; one line on who reads it stays above the box.
+
+## Dec 27 (anchor 14)
+- Schedule: each day from today has "+ Add shift" by its name; it ticks that day in Add a shift (still at the bottom) and goes there. Who stays as picked after a save. "Start this week from last week's clock-ins" lists the shifts first, with Add and Cancel. The back link at the top of a screen opened from Money, People, Stock, Grow or Learn goes back to that tab (it said "← Today").

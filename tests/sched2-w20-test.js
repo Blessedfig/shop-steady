@@ -57,7 +57,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   ok(L.join(',') === '2026-12-30,2026-12-31', 'Day Monday unticked, Wed and Thu ticked: only Wed and Thu are added (' + L.join(',') + ')');
   // an untouched form: Who empty asks first
   await set(() => { const s = SSApp.state(); s.shifts.sched[s.site] = []; SSApp.save(true); });
-  await go('#/home'); await page.evaluate(() => { location.reload(); }); await page.waitForFunction(() => window.SSApp && window.SSShifts && document.querySelector('main .view'), null, { timeout: 60000 });
+  await go('#/home'); await page.evaluate(() => { sessionStorage.removeItem('ss-tellq'); location.reload(); }); // w25: an untold Tell is kept through a reload await page.waitForFunction(() => window.SSApp && window.SSShifts && document.querySelector('main .view'), null, { timeout: 60000 });
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded(), null, { timeout: 20000 }); await page.evaluate(() => SSShifts.ensure());
   await go('#/schedule');
   dismiss = true; dialogs.length = 0;
@@ -72,8 +72,9 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   dialogs.length = 0;
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(700);
   ok((await sched()).length === 1 && dialogs.length === 0, 'Alex Tue 10 to 2 is saved, with no question');
-  ok(JSON.stringify(await ticked()) === '[]' && await f.locator('select[name=who]').inputValue() === '', 'after the save the day boxes and Who are cleared (w23)');
-  ok(/Saved: Alex, Tue Dec 29, 10am to 2pm\. Pick who for the next one\./.test(await f.innerText()), 'the form says "Saved: Alex, Tue Dec 29, 10am to 2pm. Pick who for the next one."');
+  // w25 (a09): Who stays as picked (the day boxes still clear, so a second tap adds nothing)
+  ok(JSON.stringify(await ticked()) === '[]' && await f.locator('select[name=who]').inputValue() === 'Alex (sample)', 'after the save the day boxes clear (w23) and Who stays (w25)');
+  ok(/Saved: Alex, Tue Dec 29, 10am to 2pm\. Tick the days for the next one\./.test(await f.innerText()), 'the form says "Saved: Alex, Tue Dec 29, 10am to 2pm. Tick the days for the next one."');
   await shot('sched2-saved');
   dismiss = true; dialogs.length = 0;
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(600);

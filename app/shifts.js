@@ -837,7 +837,7 @@
       sickPick = null; sickWho = null; coverAt = null; coverGone = null; A.save(); A.route(); tellToast(A.samePerson(p.n, meName()) ? 'You\'re covering '+tShort(sh.start)+' to '+tShort(sh.end)+' today.' : p.n.replace(' (sample)','')+' covers '+tShort(sh.start)+' to '+tShort(sh.end)+' today. Text or call them so they know.', p.n); }; // anchor 3 (a08): not "text them" when it's you
     const noOne = () => { sickPick = null; sickWho = null; toast('The shift stays open on Schedule. The sick day is saved on Timesheets.'); location.hash = '#/schedule'; };
     return h('div',{class:'card cover',id:'sched-cover',tabindex:'-1'}, h('h2',null,'Who could cover today'),
-      h('p',{class:'small'}, list.length ? 'Today: '+list.map(s => (s.who || 'Open'+(s.out ? ' ('+outText(s.out)+')' : ''))+' '+tShort(s.start)+' to '+tShort(s.end)).join(' · ') : 'No shifts on today\'s schedule yet.'),
+      h('p',{class:'small'}, list.length ? 'Today: '+list.map(s => (s.who || 'Open'+(s.out ? ' ('+outText(s.out)+')' : ''))+' '+tShort(s.start)+' to '+tShort(s.end)+(mgr && notTold(s) ? ' (not told yet)' : '')).join(' · ') : 'No shifts on today\'s schedule yet.'),
       list.length ? null : usualLine(d),
       // Wave 10 (zv332 #5): everyone on the team can be the one who is sick, shift today or not
       mgr && (on.length || free.length) && !sickWho ? h('div',{class:'sickpick'}, h('p',{class:'small'}, h('b',null,'1. Who is sick? '), on.length ? 'Tap their name. A shift stays on the schedule, open.' : 'Tap their name. They don\'t need a shift on the schedule.'),
@@ -963,6 +963,11 @@
   // or email). Kept with the schedule (shifts.tell), which staff already read; each person is shown only their own notes.
   const tells = () => { const x = X(); x.tell = x.tell || {}; return (x.tell[S().site] = x.tell[S().site] || []); };
   let tellQ = []; // [{who, lines}] waiting on Schedule for a tap
+  // w25 (a08): a reload lost "Tell Sam" (and the line typed for them). Kept for this tab until sent or Not now; a lock clears it.
+  const TQK = 'ss-tellq', keepQ = () => { try { tellQ.length ? sessionStorage.setItem(TQK, JSON.stringify({site:S().site, q:tellQ})) : sessionStorage.removeItem(TQK); } catch(e){} };
+  try { const o = JSON.parse(sessionStorage.getItem(TQK) || 'null'); if (o && o.site === S().site && Array.isArray(o.q)) tellQ = o.q; } catch(e){}
+  document.addEventListener('ss-lock', () => { tellQ = []; keepQ(); });
+  const notTold = s => s.who && tellQ.some(q => q.who === s.who && q.lines.some(l => l.includes(tellDay(s.date))));
   const bareN = n => String(n || '').replace(' (sample)','');
   const tLong = t => { const m = tmin(t), hh = Math.floor(m/60), mm = m%60; return (hh%12||12)+(mm?':'+pad(mm):'')+(hh<12?' AM':' PM'); };
   const tellDay = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
@@ -976,7 +981,7 @@
     const q = tellQ.find(x => x.who === p.n); if (q){ if (!q.lines.includes(line)) q.lines.push(line); } else tellQ.push({who:p.n, lines:[line]}); }
   function tellPost(who, text){ const p = person(who); if (!p) return null;
     const n = {id:uid(), to:p.n, pid:p.id, text, at:new Date().toISOString(), by:meName() || A.me()}; tells().unshift(n); tells().splice(80); return n; }
-  function tellSend(q){ tellPost(q.who, tellText(q.lines, q.extra)); tellQ = tellQ.filter(x => x !== q); A.save();
+  function tellSend(q){ tellPost(q.who, tellText(q.lines, q.extra)); tellQ = tellQ.filter(x => x !== q); keepQ(); A.save();
     toast('Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); A.route(); }
   // a save's message with its Tell button right there (the card at the top of Schedule may be out of view)
   // undo (anchor 10): the toast has Undo too, next to Tell
@@ -993,13 +998,13 @@
   // the manager's card on Schedule: who to tell, and what was sent this week (Seen or not yet)
   function tellCard(){
     const sent = tells().filter(n => Date.now() - Date.parse(n.at) < 7*864e5).slice(0, 8);
-    if (!tellQ.length && !sent.length) return null;
+    keepQ(); if (!tellQ.length && !sent.length) return null;
     return h('div',{class:'card soft tellcard'},
       tellQ.length ? [h('p',null, h('b',null,'Tell them in the app? '), 'They see a note at the top of Today until they tap Got it.'),
-        tellQ.map(q => h('div',{class:'row tellrow'}, h('input',{type:'text',class:'tellextra',maxlength:'120',value:q.extra || '',placeholder:'Add a line: Sure, enjoy!','aria-label':'Add a line for '+bareN(q.who)+' (optional)',oninput:e => { q.extra = e.target.value; }}),
+        tellQ.map(q => h('div',{class:'row tellrow'}, h('input',{type:'text',class:'tellextra',maxlength:'120',value:q.extra || '',placeholder:'Add a line: Sure, enjoy!','aria-label':'Add a line for '+bareN(q.who)+' (optional)',oninput:e => { q.extra = e.target.value; keepQ(); }}),
           h('button',{class:'btn sm tellbtn',type:'button',onclick:() => tellSend(q)}, 'Tell '+bareN(q.who)))),
         h('p',{class:'small muted'},'The line is optional. Keep health details out.'),
-        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { tellQ = []; A.route(); }},'Not now'))] : null,
+        h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { tellQ = []; keepQ(); A.route(); }},'Not now'))] : null,
       sent.length ? h('details',{class:'small tellsent'}, h('summary',null,'Notes sent this week ('+sent.length+')'),
         h('ul',null, sent.map(n => h('li',null, bareN(n.to)+': '+tellShow(n.text)+' ',
           h('span',{class:'chip'+(n.seen ? ' calm' : ' amber')}, n.seen ? 'Seen '+A.fmtTime(n.seen) : 'Not seen yet'))))) : null);
@@ -1106,7 +1111,7 @@
       const bad = sh.who && minorProblem(lv, sh, sched()); if (bad) return skip.push(tellDay(dt)+': '+bad);
       sched().push(sh); added.push(sh);
       schedLog('Added a shift '+(sh.who ? 'for '+bareN(sh.who)+' ' : '')+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(sh.date), 'add', sh.id); });
-    if (added.length){ A.timing && A.timing.unit(added.length); if (added.length > 2) tellWkMark(weekStart(added[0].date)); A.save(); lastShift = Object.assign({}, lastShift, {who:null, days:[]}); // anchor 9: Who is cleared after a save; w23: the days too
+    if (added.length){ A.timing && A.timing.unit(added.length); if (added.length > 2) tellWkMark(weekStart(added[0].date)); A.save(); lastShift = Object.assign({}, lastShift, {days:[]}); // w23: the day boxes clear after a save; w25 (a09): Who stays
       if (base.who) tellOffer(base.who, 'You work '+added.map(x => tellDay(x.date)).join(', ')+', '+tLong(base.start)+' to '+tLong(base.end)+'.', added[added.length - 1].date); }
     savedNote = added.length ? 'Saved: '+(base.who ? bareN(base.who) : 'Open shift')+', '+added.map(x => tellDay(x.date)).join(', ')+', '+tShort(base.start)+' to '+tShort(base.end)+'.' : '';
     const gap = added.length && base.who && (person(base.who) || {}).tier !== 'owner' && added.map(x => restProblem(base.who, sched(), null, x.id)).find(Boolean);
@@ -1115,29 +1120,44 @@
   // Dec 27 (a04, a06, a08): people clock in but nobody made the schedule. Make this week's shifts from last week's
   // clock-ins: same person and weekday, times to the nearest 15 minutes, each through the Add a shift checks; Undo.
   const q15 = d => { const m = Math.round((d.getHours()*60 + d.getMinutes())/15)*15; return m >= 1440 ? null : String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+  // w25 (a08): this week's own clock-ins up to today count too (same day, as worked), so "Nobody on the schedule today"
+  // while people are clocked in offers today. A clock-in still open today ends at closing time, if the hours are known.
   function clockShifts(wk){
-    const out = [], skip = [], list = sched().slice();
-    punches().filter(p => p.in && p.out && !staleOpen(p)).forEach(p => {
-      const a = new Date(p.in), b = new Date(p.out), d0 = isoDay(a);
-      if (d0 < addDays(wk, -7) || d0 >= wk) return;
+    const out = [], skip = [], list = sched().slice(), hrs = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
+    const shut = hrs && hrs.close < 1440 ? String(Math.floor(hrs.close/60)).padStart(2,'0')+':'+String(hrs.close%60).padStart(2,'0') : null;
+    const ps = punches().filter(p => p.in && !staleOpen(p) && (p.out || dayOf(p.in) === today()));
+    const now = ps.filter(p => dayOf(p.in) >= wk && dayOf(p.in) <= today()), last = ps.filter(p => p.out && dayOf(p.in) >= addDays(wk, -7) && dayOf(p.in) < wk);
+    [...now, ...last].forEach(p => {
+      const a = new Date(p.in), d0 = isoDay(a), mine = d0 >= wk, b = p.out ? new Date(p.out) : null;
       const per = (p.pid && team().find(x => x.id === p.pid)) || person(p.who);
       if (!per || per.tier === 'owner') return;
-      const sh = {id:uid(), date:addDays(d0, 7), start:q15(a), end:isoDay(b) === d0 ? q15(b) : null, who:per.n};
-      const why = !sh.start || !sh.end || sh.end <= sh.start ? 'past midnight' : over(per) || pastLast(per, sh.date) ? 'last day passed' : minorProblem(per, sh, list) || (offOn(sh.who, sh.date) ? 'day off' : '') || (overlapOf(sh, list) ? 'already on' : '');
+      const date = mine ? d0 : addDays(d0, 7);
+      if (!mine && out.some(x => x.who === per.n && x.date === date)) return; // this week's own clock-in is used for that day
+      const sh = {id:uid(), date, start:q15(a), end:b ? (isoDay(b) === d0 ? q15(b) : null) : shut, who:per.n};
+      const why = !b && !shut ? 'still on the clock' : !sh.start || !sh.end || sh.end <= sh.start ? (b ? 'past midnight' : 'still on the clock') : over(per) || pastLast(per, sh.date) ? 'last day passed' : minorProblem(per, sh, list) || (offOn(sh.who, sh.date) ? 'day off' : '') || (overlapOf(sh, list) ? 'already on' : '');
       if (why){ skip.push(per.n.replace(' (sample)','')+' '+fmtDay(sh.date)+' ('+why+')'); return; }
       list.push(sh); out.push(sh); });
+    out.sort((x, y) => (x.date+x.start).localeCompare(y.date+y.start));
     return {out, skip};
   }
   // short: the button alone (Today's "Nobody on the schedule today" line, anchor 10 a08)
+  // w25 (a06): it added and showed the shifts to staff at once. It lists them first: Add or Cancel.
   function fromClock(wk, short){
     if (!isMgr() || wk < weekStart(today()) || sched().some(s => s.date >= wk && s.date < addDays(wk, 7))) return null;
     const n = clockShifts(wk).out.length; if (!n) return null;
-    return h(short ? 'span' : 'div',{class:'fromclock'}, short ? null : h('p',{class:'small'},'People clocked in last week. Make this week\'s shifts from those times (same days, to the nearest 15 minutes)? You can change any of them after.'),
-      h('button',{class:'btn sm',type:'button',onclick:() => { const r = clockShifts(wk), ids = new Set(r.out.map(s => s.id));
-        r.out.forEach(s => sched().push(s)); schedLog('Made '+r.out.length+' shifts from last week\'s clock-ins for the week of '+fmtDay(wk)); tellWkMark(wk); A.save(); A.route();
-        const t = A.undoToast('Added '+r.out.length+(r.out.length === 1 ? ' shift' : ' shifts')+' from last week\'s clock-ins.'+(r.skip.length ? ' Skipped '+r.skip.length+': '+r.skip.slice(0, 3).join(', ')+'.' : ''), () => {
-          X().sched[S().site] = sched().filter(s => !ids.has(s.id)); delete tellWks()[wk]; schedLog('Took back the shifts made from clock-ins'); A.save(); A.route(); });
-        if (t) t.append(' · Staff see these now. ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => { t.remove(); tellWeek(wk); }},'Tell everyone ›')); }}, 'Start this week from last week\'s clock-ins'));
+    const put = r => { const ids = new Set(r.out.map(s => s.id));
+      r.out.forEach(s => sched().push(s)); schedLog('Made '+r.out.length+' shifts from last week\'s clock-ins for the week of '+fmtDay(wk)); tellWkMark(wk); A.save(); A.route();
+      const t = A.undoToast('Added '+r.out.length+(r.out.length === 1 ? ' shift' : ' shifts')+' from last week\'s clock-ins.'+(r.skip.length ? ' Skipped '+r.skip.length+': '+r.skip.slice(0, 3).join(', ')+'.' : ''), () => {
+        X().sched[S().site] = sched().filter(s => !ids.has(s.id)); delete tellWks()[wk]; schedLog('Took back the shifts made from clock-ins'); A.save(); A.route(); });
+      if (t) t.append(' · Staff see these now. ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => { t.remove(); tellWeek(wk); }},'Tell everyone ›')); };
+    const btn = h('button',{class:'btn sm',type:'button',onclick:() => { const r = clockShifts(wk); if (!r.out.length) return toast('Nothing to add from clock-ins now.');
+      const box = h('div',{class:'msg fromclockask',role:'group','aria-label':'Shifts from clock-ins'}, h('b',null,'Add these '+r.out.length+(r.out.length === 1 ? ' shift?' : ' shifts?')),
+        h('ul',{class:'small'}, r.out.map(s => h('li',null, bareN(s.who)+': '+tellDay(s.date)+', '+tShort(s.start)+' to '+tShort(s.end)))),
+        r.skip.length ? h('p',{class:'small muted'},'Left out: '+r.skip.join(', ')+'.') : null,
+        h('p',{class:'small muted'},'Staff see them once added. You can change any of them after.'),
+        h('div',{class:'row'}, h('button',{class:'btn sm fromclockyes',type:'button',onclick:() => put(r)},'Add'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { box.replaceWith(btn); btn.focus(); }},'Cancel')));
+      btn.replaceWith(box); box.querySelector('.fromclockyes').focus(); }}, 'Start this week from last week\'s clock-ins');
+    return h(short ? 'span' : 'div',{class:'fromclock'}, short ? null : h('p',{class:'small'},'People clocked in last week. Make this week\'s shifts from those times (same days, to the nearest 15 minutes; days so far this week as worked)? You can change any of them after.'), btn);
   }
   function schedule(v){
     v.append(head('Shifts · '+A.site().name, 'Schedule', isMgr() ? 'Plan the week. Staff see their own shifts on their phones.' : 'Your upcoming shifts.'));
@@ -1148,7 +1168,8 @@
       const days = [...Array(7)].map((_,i) => addDays(wk, i));
       const nav = h('div',{class:'weeknav'},
         h('button',{class:'btn quiet sm',type:'button','aria-label':'Last week',onclick:()=>{ schedWk = addDays(wk,-7); cover ? location.hash = '#/schedule' : A.route(); }},'‹'),
-        h('b',null,'Week of '+A.fmtDate(wk).replace(/, \d{4}$/,'')),
+        // w25 (a09): on a Sunday "Week of Dec 27" read as last week. It says "(starts today)", with the days under it.
+        h('span',{class:'wklabel'}, h('b',null,'Week of '+fmtDay(wk)+(wk === today() ? ' (starts today)' : '')), h('span',{class:'small muted wkrange'}, ' '+tellDay(wk)+' to '+tellDay(addDays(wk, 6)))),
         h('button',{class:'btn quiet sm',type:'button','aria-label':'Next week',onclick:()=>{ schedWk = addDays(wk,7); cover ? location.hash = '#/schedule' : A.route(); }},'›'));
       const mine = isMgr() ? null : meName();
       // Dec 27 (a08): the cover panel opens in view, so the tap visibly does something
@@ -1175,10 +1196,12 @@
         const list = sched().filter(s => s.date === d && (!mine || s.who === mine)).sort((a,b) => a.start.localeCompare(b.start));
         const day = new Date(d+'T12:00:00');
         const reg = !isClosed(d) && regShut(d);
-        grid.append(h('div',{class:'card'+(isClosed(d) || reg ? ' closedday' : '')}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)+(A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '')),
+        // w25 (a09): Add a shift is far down a phone page. "+ Add shift" on the day ticks that day there and goes to it.
+        grid.append(h('div',{class:'card'+(isClosed(d) || reg ? ' closedday' : '')}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)+(A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : ''),
+            isMgr() && d >= today() ? [' ', h('button',{class:'linkbtn small addonday',type:'button','aria-label':'Add a shift on '+tellDay(d),onclick:() => addOn(d)},'+ Add shift')] : null),
           isClosed(d) || reg ? h('p',null, h('span',{class:'chip grey'},'Closed'), reg ? h('span',{class:'small muted regshut'},' Closed every '+day.toLocaleDateString('en-US', {weekday:'long'})+' (Store facts).') : null, list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
-            h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
+            h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, isMgr() && notTold(s) ? h('span',{class:'chip amber nottold'},'Not told yet') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
             // Dec 27 (a08): who was out and who covered stays on the day
             s.who && (s.out || s.coverFor) ? h('span',{class:'small outnote'}, (s.out ? outText(s.out) : s.coverFor.replace(' (sample)','')+' out sick')+', covered by '+s.who.replace(' (sample)','')) : null,
             isMgr() && !s.who ? givePick(s) : null,
@@ -1219,7 +1242,7 @@
       const ticked = () => new FormData(f).getAll('rep').sort();
       const sayDays = () => { const on = ticked(); f.querySelector('.daysline').textContent = 'Days: '+(on.length ? on.map(x => DOW[new Date(x+'T12:00:00').getDay()]).join(', ') : 'none ticked yet'); };
       whoFor(ticked()[0] || pickDay); sayDays();
-      if (savedNote){ f.querySelector('.dupwarn').append(h('p',{class:'msg small',role:'status'}, savedNote+' Pick who for the next one.')); savedNote = ''; }
+      if (savedNote){ f.querySelector('.dupwarn').append(h('p',{class:'msg small',role:'status'}, savedNote+' Tick the days for the next one.')); savedNote = ''; }
       // Wave 8 (zv322 #1): a redraw (a sync, or after a refused shift) put Day and Who back, and the next add went on the
       // wrong day as an open shift. Remember what is picked as it changes, so a redraw keeps it.
       const picked = () => { const d = new FormData(f), on = d.getAll('rep').sort(); return {date:on[0] || null, days:on, start:d.get('start'), end:d.get('end'), who:d.get('who')||null}; };
@@ -1250,9 +1273,9 @@
         delete f.dataset.ok; delete f.dataset.okOff;
         coverTake(sh); sched().push(sh); schedLog('Added a shift '+(sh.who ? 'for '+sh.who.replace(' (sample)','')+' ' : '')+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(sh.date), 'add', sh.id); A.timing && A.timing.unit(1); A.save();
         if (sh.who) tellOffer(sh.who, 'You work '+tellSpan(sh)+'.', sh.date);
-        // the next shift starts from this one's times (zv276). Anchor 9 (a08, a09): Day moved on and Who stayed, so a second
-        // tap saved an extra shift for the same person. Day stays; Who is cleared.
-        lastShift = {date:sh.date, days:[], start:sh.start, end:sh.end, who:null}; // w23 (a09): the day boxes clear too
+        // the next shift starts from this one's times (zv276). w23 (a09): the day boxes clear, so a second tap adds nothing
+        // until a day is ticked. w25 (a09): so Who can stay as picked (the next shift is often the same person).
+        lastShift = {date:sh.date, days:[], start:sh.start, end:sh.end, who:sh.who};
         const notice = Math.round((new Date(sh.date+'T12:00:00') - new Date(isoDay(new Date())+'T12:00:00')) / 864e5), own = sh.who && (person(sh.who) || {}).tier === 'owner', gap = sh.who && !own && restProblem(sh.who, sched(), null, sh.id);
         // Wave 8 (zv322 #1): say what was saved, so a wrong day or person shows at once.
         savedNote = 'Saved: '+(sh.who ? sh.who.replace(' (sample)','') : 'Open shift')+', '+DOW[new Date(sh.date+'T12:00:00').getDay()]+' '+fmtDay(sh.date)+', '+tShort(sh.start)+' to '+tShort(sh.end)+'.';
@@ -1261,6 +1284,9 @@
         if (nag) noticeSaid.add(sh.who);
         toast(gap ? savedNote+' '+gap : nag ? savedNote+' Only '+notice+(notice === 1 ? ' day\'s' : ' days\'')+' notice. Check it works for '+sh.who.replace(' (sample)','')+' (two weeks\' notice is kind when you can).' : savedNote); A.route(); });
       v.append(f);
+      addOn = d => { const b = f.querySelector('input[name=rep][value="'+d+'"]'); if (!f.isConnected || !b) return;
+        if (!b.checked){ b.checked = true; b.dispatchEvent(new Event('change', {bubbles:true})); }
+        f.scrollIntoView({block:'start'}); f.querySelector('input[name=start]').focus({preventScroll:true}); };
       // week totals against overtime
       const planned = {}; sched().filter(s => s.date >= wk && s.date < addDays(wk,7) && s.who).forEach(s => planned[s.who] = (planned[s.who]||0) + shiftMin(s));
       // Wave 8 (zv322 #1): open shifts are hours too; count them on their own line so the week doesn't look smaller.
@@ -1760,6 +1786,7 @@
   const partNow = () => new Date().getHours() < 14 ? 'open' : 'close';
   let partPick = null; // this screen only, never saved
   A.closingPicked = () => partPick === 'close'; // Dec 27 anchor 13 (a10): the drawer leads with the closing count (till.js)
+  let addOn = () => {}; // w25: tick a day in Add a shift and go there (set when Schedule draws)
   let lastShift = {}; // the shift just added (or picked in the form), so adding a week of similar shifts is quick (this screen only)
   const ownTag = n => /owner/i.test(n) ? ' (no wage)' : ' (owner, no wage)';
   let savedNote = ''; // "Saved: who, day, time" shown once in the form after an add
@@ -2760,11 +2787,15 @@
     if (sh.length) return (shiftLabel() || 'Your shift today: ')+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')+(clk ? ' · '+clk : '');
     if (exampleShift()) return '';
     return clk || 'Not on the schedule today. Working anyway? Clock in below.'; }; // wave 9 (zv329 #5)
+  // w25 (a08): "Nobody on the schedule today" while the manager is clocked in. Say who clocked in today.
+  const clockedToday = () => { const by = new Map();
+    punches().filter(p => p.in && dayOf(p.in) === today()).sort((a, b) => a.in.localeCompare(b.in)).forEach(p => { const k = p.pid || whoOf(S().site, p); if (!by.has(k)) by.set(k, []); by.get(k).push(p); });
+    return by.size ? h('span',{class:'clockedtoday'}, h('b',null,'Clocked in today: '), [...by.values()].map(L => bareN(whoOf(S().site, L[0]))+' ('+L.map(p => p.out ? clockT(p.in)+' to '+clockT(p.out) : 'since '+clockT(p.in)).join(', ')+')').join(', ')+'. ') : null; };
   // Wave 9 (zv329 #5): Today says who works today, for a manager or the owner, one tap from Schedule.
   A.workingLine = () => { if (!ready2() || !isMgr() || !A.viewOn('schedule')) return null;
     const list = sched().filter(s => s.date === today() && s.who).sort((a,b) => a.start.localeCompare(b.start));
     return h('p',{class:'small workingline'}, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)).join(', ')+'. ']
-      : 'Nobody on the schedule today. ', h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : [' ', fromClock(weekStart(today()), true), ' ', usualLine(today(), 'span')],
+      : ['Nobody on the schedule today. ', clockedToday()], h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : [' ', fromClock(weekStart(today()), true), ' ', usualLine(today(), 'span')],
       tellWks()[weekStart(today())] ? [' Staff see these now. ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => tellWeek(weekStart(today()))},'Tell everyone ›')] : null); };
   // Wave 7 (zv309 #1): "when do I work, my hours" in Ask got the store's hours. The person's own shifts and hours.
   A.myShiftsText = () => { if (!ready2()) return null;

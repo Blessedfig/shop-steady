@@ -330,10 +330,16 @@
     const cur = view === 'home' || AREAS.some(a => a.id === view) ? view : areaOf(view);
     visibleAreas().forEach(a => el.append(h('a',{href:'#/'+a.id,class:a.owner?'settings':null,'aria-current':a.id===cur?'page':null}, A.icon(a.id, a.ic), a.t)));
   }
+  // w25 (a05, a09): Drawer counts opened from Money said "← Today". Opened from another tab, it goes back to that tab.
+  let cameFrom = null;
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;
-    const a = AREAS.find(x => x.id === areaOf(view)); if (!a) return;
-    v.append(h('a',{class:'crumb',href:'#/'+a.id}, '← '+a.t));
+    const ev = window.event, here = location.hash;
+    if (ev && ev.type === 'hashchange' && ev.oldURL){ const old = '#' + (ev.oldURL.split('#')[1] || ''), ov = (old.match(/^#\/([a-z]+)/) || [])[1] || 'home';
+      cameFrom = {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view))}; }
+    const from = cameFrom && cameFrom.to === here && cameFrom.area;
+    const a = from || AREAS.find(x => x.id === areaOf(view)); if (!a) return;
+    v.append(h('a',{class:'crumb',href:from ? cameFrom.hash : '#/'+a.id}, '← '+a.t));
   }
 
   const SSAreas = window.SSAreas = {greeting, AREAS, GROUPS, AREA_OF, areaOf, today, nav, crumb, needs, needsList, heads:{}, headline:(area, f) => { SSAreas.heads[area] = f; }};
