@@ -104,7 +104,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { unsure: d.unsure, amount: d.amount, set: d.set }; });
   ok(!d.unsure && d.amount > 0, 'with stock bought typed, the bill shows (' + d.amount + ')');
   // 6. a short payment says so
-  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'q3', y: 2026, q: 'Q3', to: 'fed', date: '2026-09-12', amt: 500 }]; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'q3', y: 2026, q: 'Q3', to: 'fed', date: '2026-09-12', amt: 500 }]; S.payroll.estNo = ['2026-Q1', '2026-Q2']; SSApp.save(true); }); // w15: Q1, Q2 said not paid
   await go('#/ownerpay', 2200);
   t = await txt();
   ok(/paid \$500\.00 of about \$[\d,.]+, short about \$[\d,.]+/.test(t), 'Owner pay: Q3 "paid $500.00 of about $X, short about $Y"');

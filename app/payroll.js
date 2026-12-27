@@ -1948,7 +1948,7 @@
                 h(
                   'li',
                   null,
-                  A.fmtDate(x.date) +
+                  (x.date ? A.fmtDate(x.date) : 'Before the app') +
                     ' · ' +
                     (x.to === 'fed' ? 'IRS' : ts.wi ? 'Wisconsin' : 'State') +
                     ' ' +

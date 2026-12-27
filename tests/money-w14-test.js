@@ -40,7 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     S.exp = []; S.cashflow = S.cashflow || {}; S.cashflow[S.site] = Object.assign(S.cashflow[S.site] || {}, { days: {} });
     S.tax = Object.assign({}, S.tax, { opened: '2025-04-01', filed: {} }); S.payroll = Object.assign({}, S.payroll, { est: [] });
     S.loanready = {}; S.booksSite = S.site; delete S.booksYear;
-    S.duties = S.duties || {}; S.duties[S.site] = { a: { salesTax: 'quarter' }, stPaid: [] }; SSApp.save(true); });
+    S.duties = S.duties || {}; S.duties[S.site] = { a: { salesTax: 'quarter' }, stPaid: [], stAsked: true }; SSApp.save(true); });
   // 2025: Apr-Dec; 2026: Jan-Nov. Sales tax typed $1,000 a month, so Q2 2025 to Q3 2026 are past due ($3,000 each)
   await setYear(2025, clean + 'Y.salesTypedBy = { [site]: ' + months(2025, M25, 20000) + ' }; Y.taxTypedBy = { [site]: ' + months(2025, M25, 1000) + ' }; Y.stockTypedBy = { [site]: ' + months(2025, M25, 12000) + ' }; Y.begInv = 0; Y.endInv = 10000;');
   await setYear(2026, clean + 'Y.salesTypedBy = { [site]: ' + months(2026, M26, 20000) + ' }; Y.taxTypedBy = { [site]: ' + months(2026, M26, 1000) + ' }; Y.stockTypedBy = { [site]: ' + months(2026, M26, 12000) + ' };');
@@ -65,7 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === p1, '1. the Tax year card shows the same parts (' + card.join(' | ') + ')');
   // record an estimated payment: the set-aside drops by that amount
-  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'w14', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-15', amt: 1500 }]; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'w14', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-15', amt: 1500 }]; S.payroll.estNo = ['2026-Q2', '2026-Q3']; SSApp.save(true); });
   await go('#/money', 5000);
   const p2 = await parts(), h2 = await head();
   ok(Math.abs(num(h1) - num(h2) - 1500) < 0.01, '1. recording $1,500 paid drops the headline by $1,500 (' + h1 + ' -> ' + h2 + ')');
@@ -73,7 +73,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const taxbox = await page.locator('main .taxblock').innerText().catch(() => '');
   const boxAmt = num((taxbox.match(/Pay about \$[\d,]+/) || [''])[0]);
   ok(boxAmt > 0 && Math.abs(boxAmt - (o1.inc - 1500)) <= 1, '1. on Dec 26 the income part left equals the estimated tax box (' + boxAmt + ' / ' + (o1.inc - 1500) + ')');
-  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = []; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = []; delete S.payroll.estNo; delete S.duties[S.site].stAsked; SSApp.save(true); });
 
   // ---------- 2. the "already filed?" checklist ----------
   await go('#/money', 5000);
