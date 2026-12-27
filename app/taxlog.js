@@ -960,7 +960,7 @@
       inY = x => x.date && x.date.startsWith(y) && x.status !== 'pending' && x.status !== 'no';
     v.append(
       head(
-        'Tax records · all locations',
+        'Tax records · ' + (A.liveSites && A.liveSites().length < 2 ? A.site().name : 'all locations'),
         'Year-end summary',
         'Everything logged for the year, in one place for your accountant. Record keeping only, not tax advice.',
       ),
@@ -1002,7 +1002,8 @@
         ),
       ),
     );
-    const ex = S().exp.filter(inY),
+    // Dec 27 (a05): only stores the owner made; expenses with no store are named below, with Move
+    const ex = S().exp.filter(x => inY(x) && !(A.siteGone && A.siteGone(x.site))),
       byCat = {};
     ex.forEach(x => (byCat[x.cat] = (byCat[x.cat] || 0) + x.amt));
     const trips = S().trips.filter(inY),
@@ -1048,6 +1049,7 @@
                 ),
             )
           : h('p', { class: 'muted' }, 'No expenses for ' + y + '.'),
+        A.strayLine ? A.strayLine() : null,
         noReceipt
           ? h('p', { class: 'small' }, '⚠ ' + noReceipt + ' expenses of $75 or more have no receipt photo.')
           : null,

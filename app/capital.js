@@ -476,15 +476,29 @@
   // w23 (a02): past years' estimated income tax with no payment recorded, once the return day has passed and the return
   // isn't marked filed (the lender package lists the same years). {amt, ys} or null. The personal statement's one tax
   // box shows it until the owner types the real figure (0 when paid).
-  async function backTaxes(N){
-    if (!A.books || !A.books.missedPast) return null;
-    const yNow = new Date().getFullYear(), ys = [...new Set([yNow - 1, N && N.year].filter(y => y && y < yNow))], t = A.isoDay(new Date());
-    const xs = (await Promise.all(ys.map(y => A.books.missedPast(y).catch(() => null)))).filter(x => x && x.owed > 0 && t > retDue(x.y) && !(filedOf(x.y) || {}).yes);
-    return xs.length ? {amt:Math.round(xs.reduce((a, x) => a + x.owed, 0)), ys:xs.map(x => x.y)} : null;
+  // Dec 27 (a02): one source for Get loan-ready and the lender package: past years' estimated tax with nothing
+  // recorded (not marked filed), sales tax collected and not paid (answered or not), and this year's estimated tax.
+  async function taxBits(N){
+    const yNow = new Date().getFullYear(), taxYrs = [...new Set([yNow - 1, N && N.year].filter(y => y && y < yNow))];
+    const owedAll = A.books && A.books.missedPast ? (await Promise.all(taxYrs.map(y => A.books.missedPast(y).catch(() => null)))).filter(x => x && x.owed > 0) : [];
+    owedAll.forEach(x => { x.retDue = retDue(x.y); x.late = A.isoDay(new Date()) > x.retDue; });
+    // w14 (a02): sales tax collected and not paid (this store), and this year's estimated tax not recorded paid
+    const tw = A.daySales && A.daySales.taxOwed ? await A.daySales.taxOwed().catch(() => null) : null;
+    // w15: periods the owner has not confirmed (left out of Money's set-aside until answered) still count here
+    const tw2 = tw && Object.assign({}, tw, {sales:tw.sales + (tw.unsureAmt || 0), late:tw.late.concat(tw.unsure || []), lateAmt:tw.lateAmt + (tw.unsureAmt || 0)});
+    const stAll = tw2 && !tw2.st.unknown && tw2.sales > 0 ? tw2 : null;
+    const incAll = tw && tw.known && tw.d.total > 0 && !owedAll.some(x => x.y === tw.d.y) ? {y:tw.d.y, owed:tw.d.total} : null;
+    return {owedAll, tw, stAll, incAll};
+  }
+  // {amt, ys, st} or null: the same total the lender package prints (owed, or owed but not confirmed)
+  async function backTaxes(N, bits){
+    const b = bits || await taxBits(N), est = b.owedAll.filter(x => !(filedOf(x.y) || {}).yes);
+    const amt = est.reduce((a, x) => a + Math.round(x.owed), 0) + Math.round(b.stAll ? b.stAll.sales : 0) + Math.round(b.incAll ? b.incAll.owed : 0);
+    return amt > 0 ? {amt, ys:est.map(x => x.y).concat(b.incAll ? [b.incAll.y] : []), st:b.stAll ? Math.round(b.stAll.sales) : 0} : null;
   }
   const typedTax = f => f && f.taxes != null && f.taxes !== '';
   const taxesOf = (f, bt) => typedTax(f) ? +f.taxes || 0 : bt ? bt.amt : 0;
-  const btWhat = bt => bt.ys.join(' and ') + ' estimated income tax with no payment recorded';
+  const btWhat = bt => [bt.ys.length ? bt.ys.join(' and ') + ' estimated income tax with no payment recorded' : '', bt.st ? 'sales tax collected and not marked paid' : ''].filter(Boolean).join(', and ');
 
   async function view(v){
     head(v);
@@ -632,7 +646,7 @@
       // w23 (a02): unpaid taxes typed in the personal statement tick the tax line and link to it. Dec 27 (a02): the books'
       // unconfirmed estimate never ticks it (it capped the score at 34); it shows as a question, the tick is the owner's
       const owes = typedTax(m.pfs) ? +m.pfs.taxes || 0 : 0, owesWhy = owes > 0 ? h('span', {class:'muted lr-owes'}, ' (' + usd(owes) + ' in your personal statement: ', jump('#lr-pfs', 'Unpaid or back taxes'), ')') : null;
-      const btAsk = !typedTax(m.pfs) && bt ? h('div', {class:'small lr-btask'}, jump('#lr-pfs', 'Your books show about ' + usd(bt.amt) + ' of ' + bt.ys.join(' and ') + ' estimated tax not recorded: unpaid? ›')) : null;
+      const btAsk = !typedTax(m.pfs) && bt ? h('div', {class:'small lr-btask'}, jump('#lr-pfs', 'The app sees possible back taxes of ' + usd(bt.amt) + ' (not answered) ›')) : null;
       const dg = h('div', {class:'small lr-derog'}, h('b', null, 'Anything a lender will find? '), ...[['bk','Bankruptcy in the last 7 years'],['lien','Tax lien or back taxes'],['judg','Judgment or collections']].map(([k, t]) => {
         const auto = k === 'lien' && owes > 0, b = h('input', {type:'checkbox', checked:auto || !!(m.derog || {})[k], disabled:auto}); b.onchange = () => { m.derog = m.derog || {}; m.derog[k] = b.checked; save(); later(drawOdds); }; return [h('label', {class:'lr-tick'}, b, ' ' + t, auto ? owesWhy : null), k === 'lien' ? btAsk : null]; }));
       refill(box.odds, h('h2', null, '2. How likely is a yes?'),
@@ -945,17 +959,9 @@
     if (v.firstElementChild) v.firstElementChild.classList.add('noprint');
     const m = LR(), wait = h('p', {class:'small muted noprint'}, 'Putting the package together…'); v.append(wait);
     const ask = asked(m);
-    const N = await storeNumbers(m.year), bz = A.bizDetails ? await A.bizDetails().catch(() => null) : null, bt = await backTaxes(N).catch(() => null);
+    const N = await storeNumbers(m.year), bz = A.bizDetails ? await A.bizDetails().catch(() => null) : null;
     // wave 9 (zv328 #3): estimated tax with no payment recorded, last year and the year the numbers come from
-    const yNow = new Date().getFullYear(), taxYrs = [...new Set([yNow - 1, N.year].filter(y => y && y < yNow))];
-    const owedAll = A.books && A.books.missedPast ? (await Promise.all(taxYrs.map(y => A.books.missedPast(y).catch(() => null)))).filter(x => x && x.owed > 0) : [];
-    owedAll.forEach(x => { x.retDue = retDue(x.y); x.late = A.isoDay(new Date()) > x.retDue; });
-    // w14 (a02): sales tax collected and not paid (this store), and this year's estimated tax not recorded paid
-    const tw = A.daySales && A.daySales.taxOwed ? await A.daySales.taxOwed().catch(() => null) : null;
-    // w15: periods the owner has not confirmed (left out of Money's set-aside until answered) still count here
-    const tw2 = tw && Object.assign({}, tw, {sales:tw.sales + (tw.unsureAmt || 0), late:tw.late.concat(tw.unsure || []), lateAmt:tw.lateAmt + (tw.unsureAmt || 0)});
-    const stAll = tw2 && !tw2.st.unknown && tw2.sales > 0 ? tw2 : null;
-    const incAll = tw && tw.known && tw.d.total > 0 && !owedAll.some(x => x.y === tw.d.y) ? {y:tw.d.y, owed:tw.d.total} : null;
+    const yNow = new Date().getFullYear(), bits = await taxBits(N), {owedAll, tw, stAll, incAll} = bits, bt = await backTaxes(N, bits).catch(() => null);
     // w16 (a02): past-due sales tax and estimated payments with nothing recorded: asked first (keys change with the list)
     const stKey = stAll && stAll.late.length ? 'st:' + stAll.late.map(p => p.from).sort().join(',') : '';
     owedAll.forEach(x => { x.key = 'est:' + x.y + ':' + x.missed.map(q => q.date).join(','); });
@@ -1099,7 +1105,7 @@
   // Business plan (bizplan.js) reads the same numbers and the same loan, so the plan and the lender package never disagree.
   // w23 (a02): what comes off the cash flow before coverage (income tax at the Tax year rate, or owner draws when more)
   const cashOut = (N, profit, m) => Math.max(incTaxYr(N, profit) || 0, drawsOf(N || {}, m || {over:{}}, 1));
-  A.capital = {storeNumbers, debtYear, LR, coverage, pmt, purposes:PURPOSES, hasPaper, asked, cashOut};
+  A.capital = {storeNumbers, debtYear, LR, coverage, pmt, purposes:PURPOSES, hasPaper, asked, cashOut, backTaxes};
   A.register({id:'loanready', name:'Get loan-ready', what:'Owner only. How likely a lender would say yes from your own books, a loan calculator with hidden effects, every way to fund it compared, and a lender package to print.', tiers:['owner'],
     views:{loanready:{t:'Get loan-ready', ic:'🏦', render:view, min:'owner'}, loanpack:{t:'Lender package', ic:'📁', render:pack, min:'owner', hidden:true}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('loanready')) t.modules.push('loanready'); });

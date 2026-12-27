@@ -334,13 +334,14 @@
   function spendFill(c, back){
     const t = isoDay(new Date()), first = t.slice(0,8)+'01', ym = (back ? A.addDays(first, -1) : first).slice(0,7),
       mo = new Date(ym+'-15T12:00:00').toLocaleString('en-US', {month:'long'});
-    const all = S().exp.filter(x => String(x.date).startsWith(ym)), ex = all.filter(x => x.site === S().site);
+    // Dec 27 (a05): "All stores together" only with two named stores; expenses with no store say so, with Move
+    const all = S().exp.filter(x => String(x.date).startsWith(ym) && A.siteLive(x.site)), ex = all.filter(x => x.site === S().site);
     const byCat = {}; ex.forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + (+x.amt || 0));
     const tot = ex.reduce((t, x) => t + (+x.amt || 0), 0), totAll = all.reduce((t, x) => t + (+x.amt || 0), 0);
     c.replaceChildren(h('h2',null,(back ? mo+' spending, ' : 'This month’s spending, ')+A.site().name),
       Object.keys(byCat).length ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([k,a]) => h('li',null,k+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store '+(back ? 'in '+mo : 'this month')+' yet.'),
       Object.keys(byCat).length ? h('p',null, h('b',null,'Total: '+money(tot))) : '',
-      Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : '');
+      A.liveSites().length > 1 && Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : '', A.strayLine() || '');
   }
   A.monthSpend = back => document.querySelectorAll('main .monthspend').forEach(c => spendFill(c, back));
   A.ownerHooks.push(v => {

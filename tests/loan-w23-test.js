@@ -83,17 +83,19 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const pf = await page.evaluate(() => { const m = SSApp.state().loanready[SSApp.state().site]; return m.pfs; });
   ok(pf.taxes === 500 && !('taxdue' in pf), '2. an older "Back taxes owed" answer moved into the one box (' + JSON.stringify(pf) + ')');
   await page.evaluate(() => { const S = SSApp.state(); S.loanready[S.site].pfs.taxes = null; S.loanready[S.site].packPfs = true; SSApp.save(true); });
+  // w29 (a02): the box is the lender package's own back-tax total (past estimated tax, this year's, sales tax)
+  const btA = await page.evaluate(async () => (await SSApp.capital.backTaxes(await SSApp.capital.storeNumbers())).amt);
   await go('#/loanpack', 3000);
   const pk = await page.locator('.lr-pack').innerText();
-  ok(new RegExp('Unpaid or back taxes \\(from the books: 2025 estimated income tax with no payment recorded; to be checked\\)\\s+\\$' + Math.round(c25.owed).toLocaleString('en-US')).test(pk), '2. the package statement lists the books figure, marked to be checked');
+  ok(new RegExp('Unpaid or back taxes \\(from the books: 2025 estimated income tax with no payment recorded, and sales tax collected and not marked paid; to be checked\\)\\s+\\$' + btA.toLocaleString('en-US')).test(pk), '2. the package statement lists the books figure, marked to be checked');
   await go('#/loanready', 3500);
   await page.evaluate(() => { document.querySelector('#lr-pfs').open = true; document.querySelectorAll('#lr-odds details').forEach(d => (d.open = true)); });
   const taxBox = page.locator('input[aria-label="Unpaid or back taxes"]');
-  ok(await page.locator('input[aria-label="Back taxes owed"]').count() === 0 && (await taxBox.getAttribute('placeholder') || '').startsWith(String(Math.round(c25.owed))), '2. one box, its hint from the books (' + await taxBox.getAttribute('placeholder') + ')');
-  ok(/From your books, check it: \$[\d,]+ of 2025 estimated income tax with no payment recorded\. Type the real amount \(0 if it is paid\)\./.test(await page.locator('.lr-btax').innerText()), '2. the box says it is from the books, check it');
+  ok(await page.locator('input[aria-label="Back taxes owed"]').count() === 0 && (await taxBox.getAttribute('placeholder') || '').startsWith(String(btA)), '2. one box, its hint from the books (' + await taxBox.getAttribute('placeholder') + ')');
+  ok(/From your books, check it: \$[\d,]+ of 2025 estimated income tax with no payment recorded, and sales tax collected and not marked paid\. Type the real amount \(0 if it is paid\)\./.test(await page.locator('.lr-btax').innerText()), '2. the box says it is from the books, check it');
   const lien = page.locator('.lr-derog label', { hasText: 'Tax lien or back taxes' });
   // lender2-w24 (a02): the books' estimate never ticks it; it asks, with a link to the box
-  ok(!(await lien.locator('input').isChecked()) && !(await lien.locator('input').isDisabled()) && await page.locator('.lr-derog .lr-btask a', { hasText: /unpaid\? ›$/ }).count() === 1, '2. the "Tax lien or back taxes" line is not ticked from the books and links to the box');
+  ok(!(await lien.locator('input').isChecked()) && !(await lien.locator('input').isDisabled()) && await page.locator('.lr-derog .lr-btask a', { hasText: /\(not answered\) ›$/ }).count() === 1, '2. the "Tax lien or back taxes" line is not ticked from the books and links to the box');
   await taxBox.fill('0'); await taxBox.dispatchEvent('change'); await page.waitForTimeout(500);
   ok(!(await page.locator('.lr-derog label', { hasText: 'Tax lien or back taxes' }).locator('input').isChecked()) && (await page.locator('.lr-btax').innerText()) === '', '2. typing 0 (paid) unticks it and drops the books note');
 

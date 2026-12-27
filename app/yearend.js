@@ -498,7 +498,7 @@
       thisYear = y === new Date().getFullYear();
     const out = h('div', { class: 'grid' });
     box.append(settings(), out);
-    if (allNote && A.D.SITES.length > 1)
+    if (allNote && A.liveSites().length > 1)
       box.prepend(
         h('p', { class: 'small muted' }, "Tax is yours, not one store's: this plan adds up all your stores."),
       );

@@ -172,7 +172,7 @@
       const all = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [] };
       let own = false;
       A.D.SITES.forEach(x => {
-        if (!teams[x.id] && x.id !== S().site) return;
+        if ((!teams[x.id] && x.id !== S().site) || A.siteGone(x.id)) return;
         A.laborNoOwner = own;
         try {
           const m = monthPay(from, end, x.id);
@@ -656,7 +656,7 @@
       ),
     );
     // Anchor 2 (a05): with more than one store, say which (Tax year can show all stores together)
-    const one = A.D.SITES.length > 1 ? ', ' + A.site().name + ' only' : '';
+    const one = A.liveSites().length > 1 ? ', ' + A.site().name + ' only' : '';
     c.replaceChildren(
       h('h2', null, (monthBack ? name : name + ' so far') + one),
       pick,
@@ -1520,7 +1520,7 @@
   // Dec 27 (a05): a location with no sales of its own, while another has sales, collected no sales tax: it says so,
   // not another store's periods
   const stNone = () =>
-    A.D.SITES.length > 1 &&
+    A.liveSites().length > 1 &&
     !stPaid().length &&
     !typed('2000-01-01', addDays(today(), 1), S().site).length &&
     typed('2000-01-01', addDays(today(), 1), 'all').length > 0 &&
@@ -3291,7 +3291,7 @@
                       d.partSay,
                     h(
                       'a',
-                      { href: '#/books', onclick: A.books.toMonths },
+                      { href: '#/books', onclick: e => A.books.toMonths(e, null, d.y) },
                       d.unTyped.length === 1 ? 'Type it ›' : 'Type them ›',
                     ),
                     ' ',
@@ -3326,7 +3326,11 @@
           ),
           stList(() => setAsideInto(tx, back, name)),
           d.noSales
-            ? h('a', { class: 'btn sm', href: '#/books', onclick: A.books.toMonths }, 'Add sales by month')
+            ? h(
+                'a',
+                { class: 'btn sm', href: '#/books', onclick: e => A.books.toMonths(e, null, d.y) },
+                'Add sales by month',
+              )
             : '',
           st.chosen ? h('label', { class: 'small' }, 'You file sales tax ', freq) : '',
           refigLine(() => setAsideInto(tx, back, name)),
@@ -4427,7 +4431,7 @@
     v.append(
       head(
         // with more than one store, say which one these sales are for (they count for this store only)
-        'Store manager and owner' + (A.D.SITES.length > 1 ? ' · ' + A.site().name : ''),
+        'Store manager and owner' + (A.liveSites().length > 1 ? ' · ' + A.site().name : ''),
         "Today's sales",
         'What the register took in, one line a day. Money, Tax year and the weekly summary add it up.',
       ),
