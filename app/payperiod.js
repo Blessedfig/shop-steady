@@ -63,9 +63,10 @@
   const isSet = () => !!sched().anchor;
 
   // Weekly and every-two-weeks periods start on a Sunday so each workweek sits wholly inside one period.
-  function periodOf(iso) {
-    const st = sched(),
-      f = st.freq;
+  const periodOf = iso => perFor(sched(), iso);
+  // Dec 27 (a07): the same for a schedule typed on the form, not saved yet
+  function perFor(st, iso) {
+    const f = st.freq;
     if (f === 'weekly' || f === 'biweekly') {
       const len = f === 'weekly' ? 7 : 14,
         anchor = sunday(st.anchor || '2026-01-04');
@@ -230,21 +231,101 @@
       'fieldset',
       { class: 'ppdates' },
       h('legend', { class: 'small' }, 'Which one matches your last paycheck?'),
-      Object.keys(FREQ).map(k => {
-        const x = lastPer(k, ank[k], lag),
-          r = h('input', { type: 'radio', name: 'ppd', checked: g && g.freq === k ? '' : null });
-        r.onchange = () => {
-          f.elements.freq.value = k;
-          f.elements.anchor.value = x.start;
-        };
-        return h(
-          'label',
-          { class: 'small', style: 'display:block' },
-          r,
-          ' ' + FREQ[k].replace(/ \(.*\)$/, '') + ': ' + x.span + ', payday ' + x.pay,
-        );
-      }),
+      // Dec 27 (a07): every two weeks can run on either week, so both are offered (it showed Dec 6-19 only, for a
+      // store whose last period was Dec 13-26)
+      Object.keys(FREQ)
+        .flatMap(k =>
+          k === 'biweekly'
+            ? [
+                [k, ank[k]],
+                [k, addDays(lastPer(k, ank[k], lag).start, 7)],
+              ]
+            : [[k, ank[k]]],
+        )
+        .map(([k, a]) => {
+          const x = lastPer(k, a, lag),
+            r = h('input', { type: 'radio', name: 'ppd', checked: g && g.freq === k && a === ank[k] ? '' : null });
+          r.onchange = () => {
+            f.elements.freq.value = k;
+            f.elements.anchor.value = x.start;
+            f.elements.anchor.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+          return h(
+            'label',
+            { class: 'small', style: 'display:block' },
+            r,
+            ' ' + FREQ[k].replace(/ \(.*\)$/, '') + ': ' + x.span + ', payday ' + x.pay,
+          );
+        }),
     );
+  }
+
+  // Dec 27 (a07): did pay go out for this period? A pay run on any of its days, or a Payroll expense from the day after
+  // it ends to two weeks after payday (pay typed in Expenses, made outside the app).
+  function paidOut(per, pd) {
+    const runs = ((S().payroll || {}).runs || []).filter(r => r.site === site());
+    if (runs.some(r => r.start <= per.end && per.start <= r.end)) return true;
+    const to = addDays(pd, 14);
+    return (S().exp || []).some(x => x.site === site() && x.cat === 'Payroll' && x.date > per.end && x.date <= to);
+  }
+  // someone clocked in during these days (a period nobody worked needs no pay)
+  const worked = per => {
+    const dayOf = (window.SSShifts || {}).dayOf || (iso => String(iso).slice(0, 10));
+    return ((X().punches || {})[site()] || []).some(p => p.in && dayOf(p.in) >= per.start && dayOf(p.in) <= per.end);
+  };
+  // Dec 27 (a07): for a schedule (saved or typed), the last finished periods whose payday passed with no pay recorded,
+  // newest first, and the days of the last pay run that a new schedule would put in two periods
+  function splitOf(st) {
+    const t = today(),
+      lag = +st.lag || 0,
+      missed = [];
+    for (let i = 0, per = perFor(st, addDays(perFor(st, t).start, -1)); i < 3; i++) {
+      const pd = addDays(per.end, lag);
+      if (pd < t && !paidOut(per, pd) && worked(per)) missed.push({ per, pd });
+      per = perFor(st, addDays(per.start, -1));
+    }
+    const last = ((S().payroll || {}).runs || [])
+        .filter(r => r.site === site())
+        .sort((a, b) => a.end.localeCompare(b.end))
+        .pop(),
+      nxt = last && perFor(st, addDays(last.end, 1)),
+      twice = nxt && nxt.start <= last.end ? { from: nxt.start, to: last.end, run: last } : null;
+    return { missed, twice };
+  }
+  // the line under the schedule form, as the owner types
+  function splitBox(f) {
+    const box = h('div', { class: 'small ppsplit', role: 'status' });
+    const look = () => {
+      const d = new FormData(f),
+        st = { freq: String(d.get('freq')), anchor: String(d.get('anchor')), lag: d.get('lag') };
+      if (!st.anchor) return box.replaceChildren();
+      if (['weekly', 'biweekly'].includes(st.freq)) st.anchor = sunday(st.anchor);
+      const x = splitOf(st),
+        lines = [];
+      if (x.twice)
+        lines.push(
+          'In two pay periods: ' +
+            short(x.twice.from) +
+            ' to ' +
+            short(x.twice.to) +
+            ' is already in the pay run ' +
+            short(x.twice.run.start) +
+            ' to ' +
+            short(x.twice.run.end) +
+            '. Start the new schedule the day after it ends.',
+        );
+      x.missed.forEach(m =>
+        lines.push(
+          'No pay recorded: ' + short(m.per.start) + ' to ' + short(m.per.end) + ', payday ' + short(m.pd) + ' passed.',
+        ),
+      );
+      box.className = 'small ppsplit' + (lines.length ? ' msg warn' : '');
+      box.replaceChildren(...lines.map(t => h('p', null, t)));
+    };
+    f.addEventListener('input', look);
+    f.addEventListener('change', look);
+    setTimeout(look);
+    return box;
   }
 
   // ---------- the pay schedule form ----------
@@ -312,6 +393,7 @@
       h('button', { class: 'btn sm', type: 'submit' }, 'Save the pay schedule'),
     );
     if (!st.anchor) f.prepend(datesPick(f, g, !st.anchor && need ? need : st.lag == null ? 5 : +st.lag));
+    f.insertBefore(splitBox(f), f.querySelector('button[type=submit]'));
     // Anchor 7 (a07): the payroll service's lead time against the payday (Payroll, once it has loaded)
     if (A.payroll && A.payroll.leadBox)
       f.insertBefore(
@@ -800,5 +882,19 @@
         : [];
     });
 
-  A.payPeriods = { FREQ, sched, setSched, isSet, periodOf, payday, workweeks, duePeriod, figure, guess };
+  A.payPeriods = {
+    FREQ,
+    sched,
+    setSched,
+    isSet,
+    periodOf,
+    payday,
+    workweeks,
+    duePeriod,
+    figure,
+    guess,
+    paidOut,
+    splitOf,
+    splitBox,
+  };
 })();
