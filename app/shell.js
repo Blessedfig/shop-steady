@@ -469,7 +469,8 @@
     if (br && sn) br.replaceChildren(h('span',{class:'mark','aria-hidden':'true'}), h('span',{class:'brand-txt'}, h('span',{class:'brand-store'}, sn), h('span',{class:'brand-app'}, 'Downtown Stube app')));
     const ts = $('tierSel'), ss = $('siteSel'); ts.textContent = ''; ss.textContent = '';
     clampTier();
-    D.TIERS.forEach(t => ts.append(h('option',{value:t.id,selected:t.id===S.tier,hidden:RANK[t.id] > myRank(),disabled:RANK[t.id] > myRank()},tierName(t.id))));
+    // Anchor 10 (a09, a08): a level above yours is left out of the list, not only hidden (still refused below if picked)
+    D.TIERS.forEach(t => { if (RANK[t.id] <= myRank()) ts.append(h('option',{value:t.id,selected:t.id===S.tier},tierName(t.id))); });
     D.SITES.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
   }
   // Wave 4 (zv286; council r122 #20): picking a lower level in "View as" is a preview. Signed in, your login says so;

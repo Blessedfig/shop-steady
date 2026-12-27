@@ -231,6 +231,8 @@
       : 'Sales are the '+a.s.typedDays+' day'+(a.s.typedDays > 1 ? 's' : '')+(A.registerKind && A.registerKind() === 'none' ? ' rung up in this app or typed' : ' typed on Today\'s sales')+'. '+(a.s.cogsEst ? cogsSay(a.s) : 'With no item costs, the stock you bought that week (Expenses) stands in for them.'));
     else if (a.s && a.s.cogsEst) out.push(cogsSay(a.s));
     // Wave 7 (zv313 #3, zv310 #2): returns and tips from the typed days, on their own (never taken off twice)
+    // Anchor 10 (a08): how people paid, from the cash and card typed on Today's sales (tips are in them)
+    if (a.s && a.s.ccDays) out.push('How people paid this week: cash '+money(a.s.typedCash)+' · card '+money(a.s.typedCard)+(a.s.ccDays < a.s.typedDays || a.s.shopLines ? ' ('+a.s.ccDays+(a.s.ccDays === 1 ? ' day' : ' days')+' with cash and card typed)' : '')+'.');
     if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
     // Anchor 8 (a04): tips are pay too: the total to hand out and report (the split per person waits on the owner)
     if (a.s && a.s.typedTips) out.push('Tips to hand out and report this week: '+money(a.s.typedTips)+'. Not sales, so not in the numbers above. Tips count as wages for payroll taxes. Give your payroll service the tips per person.');

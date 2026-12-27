@@ -166,7 +166,7 @@ const ok = (c, m) => {
     await page.waitForTimeout(400);
   }
   const fix = await page.locator('main .fixline').first().innerText().catch(() => '');
-  ok(/^Time fix, [A-Z][a-z]+, shift Dec 2\d: Out /.test(fix), 'the fix line has the name and shift date (' + fix + ')');
+  ok(/^Time fix, [A-Z][a-z]+, shift Dec 2\d: Clock-out /.test(fix), 'the fix line has the name and shift date (' + fix + ')');
 
   // ---------- 5. no developer text; the alone line ----------
   await go('#/payrollsetup');

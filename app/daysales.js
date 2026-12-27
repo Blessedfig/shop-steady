@@ -119,6 +119,10 @@
       typedRet: r2(t.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
       typedTips: r2(t.reduce((a, x) => a + (+x.tips || 0), 0)),
       typedUntaxed: r2(t.reduce((a, x) => a + (+x.untaxed || 0), 0)), // w18 (a03): services and the like, no item cost
+      // anchor 10 (a08): how people paid on the typed days that have cash and card
+      typedCash: r2(t.reduce((a, x) => a + (+x.cash || 0), 0)),
+      typedCard: r2(t.reduce((a, x) => a + (+x.card || 0), 0)),
+      ccDays: t.filter(x => x.cash != null || x.card != null).length,
       shopLines: b.lines,
       lines: b.lines + t.length,
     });
@@ -2492,6 +2496,7 @@
       );
     const name = new Date(t + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' }),
       tipsOn = all.some(x => x.tips),
+      ccOn = all.some(x => x.cash != null || x.card != null), // anchor 10 (a08): how people paid, per day
       ret = r2(mo.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
       tips = r2(mo.reduce((a, x) => a + (+x.tips || 0), 0));
     return h(
@@ -2520,8 +2525,10 @@
             h(
               'tr',
               null,
-              ['Day', 'Total', 'Refunds', 'Sales tax']
-                .concat(tipsOn ? ['Tips'] : [], ['For the books'])
+              ['Day', 'Total']
+                .concat(ccOn ? ['Cash', 'Card'] : [], ['Refunds', 'Sales tax'], tipsOn ? ['Tips'] : [], [
+                  'For the books',
+                ])
                 .map(x => h('th', null, x)),
             ),
           ),
@@ -2542,6 +2549,8 @@
                     x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
                   ),
                   h('td', null, money(x.total)),
+                  ccOn ? h('td', null, x.cash != null ? money(x.cash) : '—') : null,
+                  ccOn ? h('td', null, x.card != null ? money(x.card) : '—') : null,
                   h(
                     'td',
                     null,

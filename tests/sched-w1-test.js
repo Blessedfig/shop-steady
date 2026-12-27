@@ -8,6 +8,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checked').count()) await f.locator('input[name=rep]:checked').first().uncheck(); await f.locator('input[name=rep][value="' + d + '"]').check(); }; // anchor 10: the day boxes are the Day
 
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -32,7 +33,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 1. overlap
   const wed = await page.evaluate(w => SSApp.addDays(w, 3), wk0);
   const fill = async (date, st, en, who) => { const f = page.locator('form', { hasText: 'Add a shift' });
-    await f.locator('select[name=date]').selectOption(date); await f.locator('input[name=start]').fill(st); await f.locator('input[name=end]').fill(en);
+    await pickDay(f, date); await f.locator('input[name=start]').fill(st); await f.locator('input[name=end]').fill(en);
     await f.locator('select[name=who]').selectOption(who); await f.locator('button[type=submit]').click(); await page.waitForTimeout(500); };
   const count = () => page.evaluate(() => { const s = SSApp.state(); return s.shifts.sched[s.site].length; });
   await fill(wed, '06:30', '12:30', 'Alex (sample)');

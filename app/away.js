@@ -543,6 +543,10 @@
       h('a',{class:'btn sm',href:'#/away'},'Need a decision?'));
   }
   A.awayCard = card; A.awayNow = awayNow;
+  // Anchor 10 (a08): Store rules named no dollar limit. The money limits in one line at its top.
+  A.limitsLine = () => { const a = AW(), L = a.lim;
+    return h('p',{class:'msg small limitsline'}, h('b',null,'Money limits: '), 'refunds up to '+fmtLim('refund', L.refund)+' · discounts up to '+fmtLim('discount', L.discount)+' · making it right up to '+fmtLim('comp', L.comp)+'. ',
+      a.limAt ? null : h('span',{class:'small muted'},'(starter amounts; the owner can change them) '), h('a',{href:'#/away'},'Need a decision? ›')); };
   A.homeHooks.push(v => { if (S().tier === 'staff') return; const c = card(); if (c) v.prepend(c); });
   A.register({id:'away', name:'Need a decision?', what:'The owner\'s stand-in: staff tap the situation and get the owner\'s answer within the owner\'s limits; an "I\'m away" switch with who\'s in charge; every decision logged for the owner to look over.', tiers:['staff','lead','manager','owner'],
     views:{away:{t:'Need a decision?', ic:'🙋', render:view, area:'home', group:'Run the shift'}}});

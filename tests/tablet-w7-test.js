@@ -141,7 +141,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 8. View as: Owner for a tapped-in manager ----------
   await kioskOn();
   await tapIn('Jordan', '3333');
-  await page.evaluate(() => { const ts = document.getElementById('tierSel'), o = [...ts.options].find(x => x.value === 'owner'); o.disabled = false; ts.value = 'owner'; ts.dispatchEvent(new Event('change')); });
+  await page.evaluate(() => { const ts = document.getElementById('tierSel'), o = [...ts.options].find(x => x.value === 'owner') || ts.appendChild(Object.assign(document.createElement('option'), { value: 'owner' })); o.disabled = false; ts.value = 'owner'; ts.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(500);
   ok((await st()).tier === 'manager' && /You can view the app as .* or below/.test(await toasts()), 'View as Owner for a manager: stays Manager and says why: ' + await toasts());
 

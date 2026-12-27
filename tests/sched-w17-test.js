@@ -8,6 +8,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checked').count()) await f.locator('input[name=rep]:checked').first().uncheck(); await f.locator('input[name=rep][value="' + d + '"]').check(); }; // anchor 10: the day boxes are the Day
 
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -62,7 +63,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. warn before scheduling on a day off ----------
   const f = page.locator('form', { has: page.locator('h2', { hasText: 'Add a shift' }) });
-  await f.locator('select[name=date]').selectOption(tom); await page.waitForTimeout(200);
+  await pickDay(f, tom); await page.waitForTimeout(200);
   ok(/Alex \(sample\) \(off this day\)/.test(await f.locator('select[name=who]').innerText()), 'the Who list marks Alex "(off this day)"');
   await f.locator('select[name=who]').selectOption('Alex (sample)');
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(500);

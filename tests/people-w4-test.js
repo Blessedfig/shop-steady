@@ -236,9 +236,9 @@ const ok = (c, m) => {
 
   // ---------- D. schedule: closed day and Day picker ----------
   await go('#/schedule');
-  await page.waitForSelector('main form select[name=date]');
+  await page.waitForSelector('main form input[name=rep]');
   ok(
-    (await page.locator('main form select[name=date]').inputValue()) === T,
+    (await page.locator('main form input[name=rep]:checked').evaluateAll(l => l.map(b => b.value).join(','))) === T,
     'Add a shift: the Day starts on today, not last Sunday',
   );
   // mark the last day of this week that is today or later closed
@@ -274,8 +274,8 @@ const ok = (c, m) => {
     'the coverage line skips it and names it as closed (' + cov + ')',
   );
   ok(
-    /\(closed\)/.test(await page.locator('main form select[name=date] option').nth(6).innerText()),
-    'the Day picker marks it (closed)',
+    /\(closed\)/.test(await page.locator('main form fieldset.repeaton label').nth(6).innerText()),
+    'the day boxes mark it (closed)',
   );
   await shot('w4-schedule-closed');
   await dayCard().locator('button.closetoggle').click();
