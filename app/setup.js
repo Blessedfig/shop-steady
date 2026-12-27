@@ -213,6 +213,8 @@
         return toast('Type its name first.');
       }
       setSiteType(here.id, kind.value, n);
+      S().setup[here.id].kindOnToday = true; // w15 (a03, a04): Quick start then shows the kind folded, not asked again
+      A.save();
       delete dr.bname;
       delete dr.bkind;
       toast('Saved. ' + n + ' is set up as: ' + D.BUSINESS_TYPES[kind.value].name + '.');

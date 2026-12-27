@@ -665,7 +665,8 @@
     for (let i = 0; i < 40; i++) {
       if (opened ? p.to <= opened : p.to <= y0 && p.due < y0) break;
       Object.assign(p, { tax: taxIn(p), paid: paidFor(p), y: p.from.slice(0, 4) });
-      const near = f === 'month' ? i < 6 : p.to > y0 || p.due >= y0;
+      // w15 (a01, a03): with no opening day, an earlier period with nothing collected may be before the store opened
+      const near = !opened ? p.due >= t || !!p.paid : f === 'month' ? i < 6 : p.to > y0 || p.due >= y0;
       if (near || (p.tax.amt > 0 && !p.paid) || (f !== 'month' && (p.tax.amt > 0 || p.paid))) out.unshift(p);
       p = stPeriod(addDays(p.from, -1), f);
     }
@@ -772,6 +773,18 @@
       unknown: !!(pp.unknown || cp.unknown),
     };
   }
+  // w15 (a01, a02, a03): no opening day yet: earlier periods wait for it (the same day as Business details)
+  function openAsk() {
+    const inp = h('input', { type: 'date', max: today(), 'aria-label': 'Day the store opened' });
+    return h(
+      'p',
+      { class: 'small stopen' },
+      'Earlier periods: tell us when you opened. ',
+      inp,
+      ' ',
+      h('button', { class: 'btn sm', type: 'button', onclick: () => A.books.saveOpened(inp.value) }, 'Save'),
+    );
+  }
   // The compact list on Money, folded: period, collected, due, Paid or Not paid, and "I paid it" (day and amount).
   function stList(redo) {
     const ps = stPeriods(),
@@ -864,6 +877,7 @@
       { class: 'stlist', open: un ? '' : null },
       h('summary', { class: 'small' }, 'Sales tax by period' + (un ? ': ' + un + ' not paid' : '')),
       stBefore(redo),
+      openedDay() ? '' : openAsk(),
       h(
         'table',
         { class: 'tbl small' },

@@ -3825,7 +3825,7 @@
   // opened is the owner's answer (asked on the tax line). A year started before y counts as open all year. Unknown: null,
   // and the tax line asks instead of naming payments as missed. The sample store opened in 2022.
   function openedFor(y) {
-    const o = (S().tax || {}).opened;
+    const o = (S().tax || {}).opened || (S().tax || {}).notOpen; // w15: "Not open yet" in Quick start keeps that day
     if (o) return o;
     let ys = null;
     try {
@@ -3915,8 +3915,9 @@
       // figure as Year-end's "Still to pay"), split into this payment's own share and what earlier ones still lack
       thisQ = quarters[n.q - 1],
       qAmt = amount > 0 ? Math.min(amount, Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
-      earlier = amount > 0 && !notRec.length ? amount - qAmt : 0,
-      shown = notRec.length ? qAmt : amount,
+      // w15 (a02, a03, a04): with no opening day, no "$X for earlier ones": this payment only, and the line asks the day
+      earlier = amount > 0 && !notRec.length && opened ? amount - qAmt : 0,
+      shown = notRec.length || (!opened && askOpen.length) ? qAmt : amount,
       gapSay = gapMonths.length
         ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
         : '';
@@ -3945,28 +3946,36 @@
         ? SUPPLIERS + '. Next estimated tax is due ' + when + '.'
         : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
-          : amount > 0 && notRec.length
-            ? // Fixw13 (a05, a06): with earlier ones not recorded, say this is the next one only, if they were paid
-              gapSay +
+          : amount > 0 && !opened && askOpen.length
+            ? gapSay +
               'Next payment: about ' +
               usd(shown) +
               ' by ' +
               when +
-              ' (estimate, if the earlier ones were paid)'
-            : amount > 0
-              ? gapSay +
-                'Pay about ' +
+              ' (estimate, this payment only; tell us when you opened to check earlier ones)'
+            : amount > 0 && notRec.length
+              ? // Fixw13 (a05, a06): with earlier ones not recorded, say this is the next one only, if they were paid
+                gapSay +
+                'Next payment: about ' +
                 usd(shown) +
                 ' by ' +
                 when +
-                ' (estimate)' +
-                (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
-              : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
+                ' (estimate, if the earlier ones were paid)'
+              : amount > 0
+                ? gapSay +
+                  'Pay about ' +
+                  usd(shown) +
+                  ' by ' +
+                  when +
+                  ' (estimate)' +
+                  (earlier > 1 ? ': ' + usd(qAmt) + ' for this payment and ' + usd(earlier) + ' for earlier ones' : '')
+                : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
   }
   // A year whose four payments have all gone by: what is still unpaid is settled on that year's tax return.
   function pastYearDue(c) {
     const d = taxDueFor(c, taxDates(c.y)[3]);
+    if (!d.opened) d.amount = d.total; // a year gone by: its return settles the whole year
     d.pastYear = true;
     d.text = d.unsure
       ? SUPPLIERS + ' for ' + c.y + '.'
@@ -4347,6 +4356,7 @@
     taxPaid,
     taxDates,
     openedFor,
+    saveOpened,
     gridStock,
     gridCosts,
     missedPast,

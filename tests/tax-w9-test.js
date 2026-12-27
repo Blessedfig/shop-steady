@@ -57,11 +57,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('.qs .row .btn:has-text("Next")').click(); await page.waitForTimeout(400);
   ok(await page.evaluate(() => SSApp.taxState().picked) === false && await page.locator('select[aria-label="State the store is in"]').count() === 1, 'Next without a state stays on the step');
   await sel.selectOption('MN'); await page.waitForTimeout(200);
-  const sug = await page.locator('.qs .taxsuggest').innerText();
-  ok(/Minnesota's state rate is 6\.875%\. Your city or county may add to it/.test(sug), 'Minnesota: suggests 6.875% and says local tax may add (' + sug + ')');
+  // fixw15 (a01): in Quick start the state rate is words only (no one-tap state-only rate)
+  const sug = await page.locator('.qs label:has(input[aria-label="Sales tax rate (%), optional"])').innerText();
+  ok(/Minnesota: state 6\.875% \+ your county or city/.test(sug), 'Minnesota: names 6.875% and says local tax adds (' + sug + ')');
   ok((await rates()).one === null, 'the suggestion is not saved by itself');
   if (OUT) await page.locator('.qs').screenshot({ path: path.join(OUT, 'tax-w9-quickstart.png') });
-  await page.locator('.qs .taxsuggest button').click();
   await page.locator('input[aria-label="Sales tax rate (%), optional"]').fill('7.875');
   await page.locator('.qs .row .btn:has-text("Next")').click(); await page.waitForTimeout(800);
   let r = await rates();

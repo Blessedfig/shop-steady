@@ -191,6 +191,10 @@
     // Wave 10 (zv333): the kind picked in Quick start or on Today fills an empty "Kind of store" box (tap Save to keep it)
     if (!p.store_type && (A.state().setup[sid] || {}).type && kind.name && !/^Another kind/.test(kind.name))
       p = Object.assign({}, p, { store_type: kind.name });
+    // w15 (a02): the owner's name typed in Quick start fills an empty "Your name" box too (tap Save to keep it)
+    const owners = A.ownerNames ? A.ownerNames() : [];
+    if (!p.contact_name && !p.contact_first && owners.length)
+      p = Object.assign({}, p, { contact_name: owners.join(' and ') });
     const helpOf = (k, help) =>
       k === 'seller_permit' && !ts.wi
         ? "The number on the seller's permit or sales tax license your state gave you. Vendors ask for it with your state's resale certificate."

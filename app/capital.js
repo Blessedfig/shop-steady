@@ -786,7 +786,7 @@
     const incNow = tw && tw.known && tw.d.total > 0 && !owedAll.some(x => x.y === tw.d.y) ? {y:tw.d.y, owed:tw.d.total} : null;
     wait.remove();
     // zv288: the Borrower lines come from Business details when they are saved there; blank lines stay for the rest
-    const z = bz || {}, line = '______________________', yr0 = +z.year_started, own = z.contact_name || [z.contact_first, z.contact_last].filter(Boolean).join(' ');
+    const z = bz || {}, line = '______________________', yr0 = +z.year_started, own = z.contact_name || [z.contact_first, z.contact_last].filter(Boolean).join(' ') || (A.ownerNames ? A.ownerNames().join(' and ') : ''); // w15 (a02): else the name typed in Quick start
     const oy = openedYears();
     const yearsOpen = m.yearsIn != null && m.yearsIn !== '' ? String(m.yearsIn) : oy ? oy.txt + ' (since ' + A.fmtDate(oy.since) + ')' : yr0 > 1800 ? String(new Date().getFullYear() - yr0) + ' (since ' + yr0 + ')' : '______';
     const owners = own ? own + (/sole|single/i.test(z.entity_type || '') ? ', 100%' : '') : line;
