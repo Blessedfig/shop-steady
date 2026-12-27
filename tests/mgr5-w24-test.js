@@ -151,7 +151,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set(() => { const s = SSApp.state(), site = s.site, alex = s.shifts.team[site].find(p => p.n === 'Alex (sample)');
     s.shifts.punches[site] = [{ id: 'k1', pid: alex.id, who: alex.n, in: new Date('2026-12-22T09:00:00').toISOString(), out: new Date('2026-12-22T13:00:00').toISOString(), brk: 0 }]; SSApp.save(true); });
   await go('#/schedule', 'manager'); await clearToasts();
-  await page.locator('main button', { hasText: 'Start this week from last week\'s clock-ins' }).click(); await page.waitForTimeout(800);
+  await page.locator('main button', { hasText: 'Start this week from last week\'s clock-ins' }).click(); await page.waitForTimeout(300);
+  await page.locator('main .fromclockask button.fromclockyes').click(); await page.waitForTimeout(800); // w25: a list first, then Add
   ok(/Staff see these now\./.test(await toasts()) && await page.locator('.toast button.tellalllink').count() === 1, '6. the clock-ins toast says "Staff see these now. Tell everyone ›"');
 
   // ---------- 7. Opening alone ----------

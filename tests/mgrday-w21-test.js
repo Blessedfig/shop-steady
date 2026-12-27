@@ -59,7 +59,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const wl = page.locator('main .workingline');
   ok(/Nobody on the schedule today/.test(await wl.innerText().catch(() => '')) && await wl.locator('.fromclock button', { hasText: 'Start this week from last week\'s clock-ins' }).count() === 1, '2. Today\'s "Nobody on the schedule today" has the Start this week button');
   await shot('mgrday-today');
-  await wl.locator('.fromclock button').click(); await page.waitForTimeout(800);
+  await wl.locator('.fromclock button').click(); await page.waitForTimeout(300); await wl.locator('.fromclockask button.fromclockyes').click(); await page.waitForTimeout(800); // w25: a list first
   let L = (await sched()).filter(s => s.date >= '2026-12-27' && s.date <= '2027-01-02');
   ok(L.length === 1 && L[0].date === '2026-12-28' && L[0].start === '10:00' && /Added 1 shift/.test(await toasts()), '2. it makes the same shift as on Schedule (' + L.map(s => s.date + ' ' + s.start).join(', ') + ')');
   ok(/Working today: Alex 10am/.test(await page.locator('main .workingline').innerText().catch(() => '')), '2. Today then says who works today');

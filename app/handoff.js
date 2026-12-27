@@ -24,6 +24,8 @@
     ['coming', 'Coming in', 'Two boxes from the distributor tomorrow morning'],
     ['odd', 'Anything odd', 'The card reader dropped twice; the back door sticks'],
     ['numbers', "Today's numbers", 'Cash sales $212.40 (14 sales); drawer balanced'],
+    // w25 (a06): a "Shift log update" saved in Notes (notes.js), shown to the next shift too. No box of its own here.
+    ['log', 'From the shift log', '', true],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
   // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the
@@ -202,7 +204,7 @@
         else localStorage.removeItem(dk);
       } catch (e) {}
     };
-    FIELDS.forEach(([k, t, ex]) =>
+    FIELDS.filter(x => !x[3]).forEach(([k, t, ex]) =>
       f.append(
         h(
           'label',

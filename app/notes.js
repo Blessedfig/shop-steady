@@ -306,12 +306,24 @@
         h('input', { type: 'datetime-local', name: 'when', value: localNow(), required: true }),
       ),
       h('label', { class: 'f' }, 'Note', text),
+      // w25 (a06): a shift log update never reached the next shift. It goes to Note for next shift too, unless unticked.
+      A.handoffAdd
+        ? h(
+            'label',
+            { class: 'checkrow small tonext' },
+            h('input', { type: 'checkbox', name: 'tonext', checked: true }),
+            h('span', null, 'Also show it to the next shift (Note for next shift, top of Today)'),
+          )
+        : null,
       polishButton(text, () => {
         const d = new FormData(f);
         return { kind: d.get('kind'), about: d.get('about'), when: fmtWhen(d.get('when')) };
       }),
       h('button', { class: 'btn', type: 'submit' }, 'Save note'),
     );
+    const tn = f.querySelector('.tonext');
+    if (tn)
+      f.elements.kind.addEventListener('change', e => (tn.style.display = e.target.value === 'update' ? '' : 'none'));
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f),
@@ -330,8 +342,10 @@
         original: text.dataset.original && text.dataset.original !== t ? text.dataset.original : '',
       });
       if (L.length > 500) L.length = 500;
+      const next = d.get('kind') === 'update' && d.get('tonext') && A.handoffAdd;
+      if (next) A.handoffAdd({ log: t });
       A.save();
-      toast('Note saved');
+      toast(next ? 'Note saved. The next shift sees it at the top of Today, under Note for next shift.' : 'Note saved');
       A.route();
     });
     v.append(f);

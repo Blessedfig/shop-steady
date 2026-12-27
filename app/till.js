@@ -2118,7 +2118,7 @@
                           onclick: () => {
                             const at = new Date().toISOString();
                             x.reviewed = { by: actor().n, at };
-                            x.note = 'Reviewed by ' + actor().n + ', ' + A.fmtDate(at) + ' ' + A.fmtTime(at);
+                            x.note = 'Reviewed by ' + actor().n + ', ' + A.fmtTime(at); // w25 (a05, a06): the date once
                             A.save();
                             toast('Reviewed. It is off Today, and kept here with your name.');
                             A.route();
@@ -2146,6 +2146,7 @@
                           required: true,
                           'aria-label': 'What happened',
                           placeholder: 'What happened (talked it through, recount...)',
+                          value: x.outNote || x.staffNote || '', // w25 (a05): the counter's note to start from
                         }),
                         h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
                       )
@@ -3510,7 +3511,7 @@
             { class: 'small muted latereviewed' },
             'Reviewed by ' +
               f.src.reviewed.by +
-              (f.src.reviewed.at ? ', ' + A.fmtDate(f.src.reviewed.at) + ' ' + A.fmtTime(f.src.reviewed.at) : '') +
+              (f.src.reviewed.at ? ', ' + A.fmtTime(f.src.reviewed.at) : '') +
               (f.src.reviewed.why ? ': ' + f.src.reviewed.why : ''),
           )
         : null,
@@ -3541,7 +3542,7 @@
               f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: t };
               A.save();
               A.route();
-            }),
+            }, f.note),
           )
         : null,
       lateFixForm(f),
@@ -3606,7 +3607,8 @@
     );
   }
   // A count past the limit, looked at: a few words, kept with the name (clears it from Today's Needs you).
-  const reviewForm = save =>
+  // w25 (a05): with a note already written, "Mark reviewed" said "Fill in What happened first". The box starts with the note.
+  const reviewForm = (save, start) =>
     h(
       'form',
       {
@@ -3624,6 +3626,7 @@
         required: true,
         'aria-label': 'What happened',
         placeholder: 'What happened (talked it through, recount...)',
+        value: String(start || '').slice(0, 140),
       }),
       h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
     );
