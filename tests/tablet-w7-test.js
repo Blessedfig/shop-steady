@@ -1,6 +1,6 @@
 // Wave 7 (Dec 24, bot reports zv307, zv309, zv311, zv312): the store tablet and the time clock.
 //   1. My hours and pay on the shared tablet: both boxes start folded; "Last week" shows last week only.
-//   2. Clock out right after Clock in offers "Undo clock out"; Home says "Clocked in since" / "You worked ... ✓".
+//   2. Clock out locks the store tablet at once (Dec 27 anchor 8; it offered "Undo clock out"); Home says "Clocked in since" / "You worked ... ✓".
 //   3. The Clock page only says "Tap your PIN" when a PIN is asked for.
 //   4. Ask "when do I work" gives your own shifts and hours, not the store's hours.
 //   5. I need the owner: one tap sends, and "Sent to the owner ✓" stays under the button.
@@ -78,10 +78,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const drawer = page.locator('main button', { hasText: /clock out anyway|out anyway/i });
   if (await drawer.count()) { await drawer.first().tap(); await page.waitForTimeout(800); }
   let tt = await toasts();
-  ok(/Clocked out at .*Tapped by mistake\?/.test(tt) && await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 1, 'Clock out offers "Undo clock out": ' + tt);
-  await page.locator('#toasttray button', { hasText: 'Undo clock out' }).click(); await page.waitForTimeout(500);
-  const back = await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'); return S.shifts.punches[S.site].some(p => p.pid === a.id && !p.out); });
-  ok(back && /Undone\. You are still clocked in since/.test(await toasts()), 'Undo clock out: still clocked in');
+  // Dec 27 anchor 8 (a10): in store mode Clock out locks right away; no Undo on the locked tablet
+  ok(/Clocked out at .*\. Locked\./.test(tt) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()) && await page.evaluate(() => !SSApp.whoNow()), 'Clock out locks the tablet at once, no Undo: ' + tt);
+  await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'), o = S.shifts.punches[S.site].filter(p => p.pid === a.id && p.out).pop(); o.out = null; SSApp.save(true); });
   await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'), o = S.shifts.punches[S.site].find(p => p.pid === a.id && !p.out); o.out = new Date().toISOString(); S.kioskWho = { id: a.id, n: a.n, at: Date.now(), since: Date.now() }; SSApp.save(true); });
   today = await page.evaluate(() => SSApp.badges._today());
   ok(/You worked .* today ✓/.test(today), 'after clock-out, Home: "' + today + '"');

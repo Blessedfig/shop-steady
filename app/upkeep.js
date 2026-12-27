@@ -206,7 +206,7 @@
         : h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How ›') : null,
           mineTo(t) ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner')) : null)))),
-      due.some(t => !mineTo(t)) && !(act && leftToday()) ? h('p', {class:'small muted'}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+      due.some(t => !mineTo(t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (old) old.replaceWith(nb || ''); };
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
@@ -231,16 +231,19 @@
     const tally = () => { const d = others.filter(o => doneText(peek(), o.t)).length, l = others.filter(o => !doneText(peek(), o.t) && leftText(peek(), o.t)).length;
       return [d ? d + ' done ✓' : '', l ? l + ' left for the owner ↷' : ''].filter(Boolean).join(', ') + '. '; };
     const sum = () => act && others.every(marked) ? (stepsLeft() ? 'All ' + rest + ' lead jobs marked: ' + tally() + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked: ' + tally() + 'Nothing more before you leave.')
-      : (n ? others.filter(o => !marked(o)).length + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
+      : (n ? others.filter(o => !marked(o)).length + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : line.querySelector('.up-above') ? 'Tap to mark each one.' : 'Nobody above you is clocked in: tap to mark each one.'); // Dec 27 anchor 8 (a10): said once
     const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
     box.addEventListener('toggle', () => { othersOpen = box.open; });
+    // Dec 27 anchor 8 (a10): the list stays open after each Done or Left for the owner, across a redraw too
+    // (data-keepopen: a background sync waits for 5 seconds after the tap, so the list doesn't redraw under the next tap)
+    let kt = 0; const keepOpen = () => { othersOpen = true; box.open = true; box.dataset.keepopen = 'upothers'; clearTimeout(kt); kt = setTimeout(() => { delete box.dataset.keepopen; }, 5000); };
     // Anchor 3 (a10): marking the last job folded the rows, the page moved up, and the next tap hit "Lights off". The list
     // keeps its height (with "All N marked ✓" on top) until the person taps somewhere else.
     const hold = () => { if (box.style.minHeight) return; box.style.minHeight = box.offsetHeight + 'px'; box.style.overflowAnchor = 'none'; // no scroll jump either
       const off = e => { if (box.contains(e.target)) return; document.removeEventListener('click', off, true); setTimeout(() => { box.style.minHeight = ''; box.style.overflowAnchor = ''; }, 0); };
       document.addEventListener('click', off, true); };
     const draw = () => { head.textContent = sum(); box.replaceChildren(head,
-      act ? h('p', {class:'small'}, 'You are closing and nobody above you is on the clock. For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
+      act ? h('p', {class:'small'}, 'For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
         : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
       h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
         if (mk) return h('li', {class:'up-marked'}, doneText(peek(), o.t) ? '✓ ' : '↷ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
@@ -248,8 +251,8 @@
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
           act && o.t.how ? howBox(o.t) : null,
           // Wave 12 (a10): a safety check above this person's level: Left for the owner is the main button
-          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { hold(); markDone(o.t); draw(); }}, 'Done') : null,
-            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); safeNow(); }}, 'Left for the owner')) : null); }))); };
+          act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { hold(); markDone(o.t); draw(); keepOpen(); }}, 'Done') : null,
+            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); safeNow(); keepOpen(); }}, 'Left for the owner')) : null); }))); };
     const safeNow = () => { const sb = line.querySelector('.up-safety'); if (sb) sb.replaceWith(safetyBox(dueList(), act) || ''); }; // the box above says ↷ too
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };

@@ -2,7 +2,7 @@
 //   1. Clock in says "Saving…" until the time is saved; one turned down says NOT saved in red, its checklist tick comes off
 //   2. An open clock-in from an earlier day counts 0 h everywhere, and the totals say "Not counted: Sam's missing clock-out"
 //   3. Your own old open clock-in shows its date and asks "When did you stop on …?" (sent to the owner, 0 h until fixed)
-//   4. Closing: a coworker still on the clock shows, with "Gone? Tell the owner" (nobody clocks anyone else out)
+//   4. Closing: a coworker still on the clock shows, with "Jordan left: tell the owner when" (nobody clocks anyone else out)
 //   5. I need the owner: "My time is wrong today" with start and end boxes
 // Run: node tests/clock-w16-test.js [screenshot folder]
 const fs = require('fs');
@@ -107,7 +107,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const red = page.locator('main .myclock .inrefused');
   ok(await red.count() === 1 && /Your clock-in at 10:30 AM was NOT saved/.test(await red.innerText()) && /You are clocked out/.test(await page.locator('main .myclock').innerText()), 'the card keeps a red "NOT saved" note and says clocked out');
   await shot('clock-w16-refused');
-  await red.locator('button', { hasText: 'Ask the owner to add my time' }).click(); await page.waitForTimeout(900);
+  await red.locator('button', { hasText: 'Started at another time?' }).click(); await page.waitForTimeout(900);
   ok(/#\/needowner/.test(page.url()) && /TIME FIX: The app did not save my clock-in on Mon, Dec 28 \(it showed 10:30 AM\)\. I started at __/.test(await page.locator('main textarea').inputValue()), 'one tap writes the time fix, ready to send');
   // saved: success only then
   await page.evaluate(() => { window.__drop = false; });
@@ -122,8 +122,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('staff', '#/checklists', 900);
   await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
   const so = page.locator('main .stillon');
-  ok(await so.count() === 1 && /Jordan is still clocked in \(since 9:00 AM\)\. Still here\? Remind them to clock out\./.test(await so.innerText()) && !/Alex/.test(await so.innerText()), 'the closing list shows Jordan still on the clock (not the closer)');
-  await so.locator('button', { hasText: 'Gone? Tell the owner' }).click(); await page.waitForTimeout(600);
+  ok(await so.count() === 1 && /Still on the clock: Jordan \(since 9:00 AM\)\. Did Jordan leave\?/.test(await so.innerText()) && !/Alex/.test(await so.innerText()), 'the closing list shows Jordan still on the clock (not the closer)');
+  await so.locator('button', { hasText: 'Jordan left: tell the owner when' }).click(); await page.waitForTimeout(200); // Dec 27 anchor 8: with about when
+  await so.locator('.stillwhen button', { hasText: 'Send to the owner' }).click(); await page.waitForTimeout(600);
   const gone = await page.evaluate(() => { const S = SSApp.state(); return { open: !S.shifts.punches[S.site].find(p => p.id === 'w16jordan').out, q: SSApp.knowMine().some(a => /^TIME FIX: Jordan is still clocked in at closing/.test(a.q)) }; });
   ok(gone.open && gone.q, 'it goes to the owner as a time fix; Jordan is not clocked out by the closer');
   await shot('clock-w16-closing');

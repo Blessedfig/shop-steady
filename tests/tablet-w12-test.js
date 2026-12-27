@@ -2,7 +2,7 @@
 // Store tablet staff flows from the Dec 26 anchor playtest (a10, a11), in the demo app:
 //   1. store mode with no PINs: the owner's (or a manager's) login sets its own PIN on the pad, then opens Team;
 //      a Front desk login is told to ask the owner (no link to a Team screen it can't open)
-//   2. Done after Clock out locks the tablet ("Who's working?")
+//   2. Clock out locks the tablet at once (Dec 27 anchor 8), and Done locks it too ("Who's working?")
 //   3. a cash refund under the limit never says both "get someone to hand over the cash" and "nobody needs to call anyone"
 //   4. Check and tell the owner: the answer shows right under the button, and the same amount and answer sent again
 //      within a minute (another note) is not saved twice
@@ -83,7 +83,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
   const anyway = page.locator('main button', { hasText: /out anyway/i });
   if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  ok(await page.evaluate(() => !!SSApp.whoNow()) && /You are clocked out/.test(await main()), 'after Clock out: still tapped in, "You are clocked out"');
+  // Dec 27 anchor 8 (a10): Clock out itself locks now; Done still locks after tapping in again
+  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && /Clocked out at .*\. Locked\./.test(await toasts()), 'Clock out locks it at once: "Clocked out at … Locked."');
+  await page.locator('main .whotile', { hasText: 'Alex' }).first().tap(); await pad('1111'); await go('#/kiosk', 900);
+  ok(await page.evaluate(() => !!SSApp.whoNow()) && /You are clocked out/.test(await main()), 'tapped in again: "You are clocked out"');
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await page.locator('main .kioskdone').tap(); await page.waitForTimeout(600);
   ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && !/Hi, Alex/.test(await main()) && /Locked/.test(await toasts()), 'Done locks it: "Who\'s working?", nobody tapped in, "Locked"');
 

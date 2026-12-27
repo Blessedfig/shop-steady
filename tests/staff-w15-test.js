@@ -30,6 +30,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   });
   await ctx.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
   const page = await ctx.newPage(); const errs = [];
+  // Dec 27 anchor 8: the count-out folds until near the end of the shift (till.js); this test counts out at once, at any hour
+  await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true }));
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.accept());
   await page.clock.install({ time: new Date('2026-12-26T10:03:00') });

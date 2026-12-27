@@ -75,7 +75,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const line = page.locator('main .up-dueline');
   const box = line.locator('details.up-notyours');
   ok(await box.count() === 1, 'the "more for the shift lead or owner" part is a list that opens');
-  ok(/Nobody above you is clocked in/.test(await box.locator('summary').innerText()), 'closing alone: it says nobody above you is clocked in: ' + await box.locator('summary').innerText());
+  // Dec 27 anchor 8: said once, in the safety box above when it shows, else in the summary
+  { const sm = await box.locator('summary').innerText(), sf = await page.locator('main .up-safety .up-above').count();
+    ok(sf ? /^\d+ more for the shift lead or owner\. Tap to mark each one\.$/.test(sm) : /Nobody above you is clocked in/.test(sm), 'closing alone: it says nobody above you is clocked in, once: ' + sm); }
   await box.locator('summary').click(); await page.waitForTimeout(150);
   // wave 4 (zv284): yearly and book-a-pro jobs are left off the closing list unless due tonight
   const shown = await box.locator('li').count();

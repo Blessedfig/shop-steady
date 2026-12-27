@@ -1,7 +1,7 @@
 // Wave 9 (Dec 24, bot reports zv327, zv330; council r126 F): the store tablet.
 //   1. Name tile + PIN: a database whose check with a name is missing (an error that is not PostgREST's PGRST202) still
 //      lets the person in, by the same check as "Someone else". "Needs internet" only when the request never arrived.
-//   2. "Undo clock out" is for the person who clocked out, before the lock; never on the locked "Who's working?".
+//   2. Clock out locks the tablet at once (Dec 27 anchor 8); no "Undo clock out" on the locked "Who's working?".
 //   3. The button at the top reads "Lock / switch person".
 //   4. Front desk does not get "Log a receipt or note for the books" under the closing checklist; a manager does.
 //   5. An untrained closer is told about the cash training at clock-in.
@@ -117,40 +117,19 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await go('#/kiosk', 900);
   ok(!/for the books|receipt or write-off/.test(await main()), 'Front desk: no "Log a receipt or note for the books" in store mode');
 
-  // ---------- 2. Undo clock out: before the lock only ----------
+  // ---------- 2. Clock out locks at once (Dec 27 anchor 8, a10): no Undo is ever left on "Who's working?" ----------
   await go('#/kiosk', 2700); // a second clock tap within 2.5 s is ignored
   await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
   const anyway = page.locator('main button', { hasText: /clock out anyway|out anyway/i });
   if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  ok(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 1 && await page.evaluate(() => !!SSApp.whoNow()), 'right after Clock out: Undo shows, and the person is still tapped in');
-  await page.locator('main button', { hasText: /^Done$/ }).first().tap(); await page.waitForTimeout(600);
-  ok(/Who.s working\?/.test(await main()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'Done locks it: "Who\'s working?" with no Undo');
-  // by itself it locks after 10 seconds, and the Undo goes with it
-  await tapIn('Alex', '1111'); await go('#/kiosk', 2700);
-  await page.locator('main .kioskin').tap(); await page.waitForTimeout(2700);
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
-  if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  ok(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 1, 'Undo shows again after the next Clock out');
-  await page.waitForTimeout(10000);
-  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'after 10 seconds it locks, and no Undo is left on "Who\'s working?"');
+  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count())
+    && /Clocked out at .*\. Locked\./.test(await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '))), 'right after Clock out: locked, "Locked." and no Undo');
   await shot('tablet-w9-locked');
-  // Lock / switch person also takes the Undo away
+  // clocked out by mistake: tap in again and Clock in
   await tapIn('Alex', '1111'); await go('#/kiosk', 2700);
-  await page.locator('main .kioskin').tap(); await page.waitForTimeout(2700);
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
-  if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  await page.locator('main .whoswitch').tap(); await page.waitForTimeout(600);
-  ok(!(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'Lock / switch person takes the Undo away');
-  // the Undo still works for the person, before the lock
-  await tapIn('Alex', '1111'); await go('#/kiosk', 2700);
-  await page.locator('main .kioskin').tap(); await page.waitForTimeout(2700);
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
-  if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  await page.locator('#toasttray button', { hasText: 'Undo clock out' }).click(); await page.waitForTimeout(500);
+  await page.locator('main .kioskin').tap(); await page.waitForTimeout(800);
   const a = await alex();
-  ok(await page.evaluate(id => { const S = SSApp.state(); return S.shifts.punches[S.site].some(p => p.pid === id && !p.out); }, a.id), 'Undo clock out (before the lock): clocked in again');
-  await page.waitForTimeout(10000);
-  ok(await page.evaluate(() => !!SSApp.whoNow()), 'after an Undo it does not lock by itself');
+  ok(await page.evaluate(id => { const S = SSApp.state(); return S.shifts.punches[S.site].some(p => p.pid === id && !p.out); }, a.id), 'tapped in again: Clock in works');
 
   // ---------- 4. a manager still gets the form ----------
   await page.evaluate(() => { SSApp.state().kioskWho = null; SSApp.save(true); });
