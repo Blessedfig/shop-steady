@@ -127,6 +127,10 @@
     // w18 (a03): the part not taxed (services, classes) has no item cost, so the estimate is on the products part only
     if (s && s.net > 0 && !s.covered && !(s.cogs > 0)){ const g = A.cogsGuess(prodOf(s)); if (g){ s.cogs = g.amt; s.cogsEst = g; } }
     const gross = s ? s.net - s.cogs : null;
+    // Anchor 8 (a04): typed sales only: labor % waits until every open day so far has its sales (it compared a week
+    // of pay with one typed day). open: days the store was open up to yesterday (today too once it is typed).
+    if (s && s.typedNet && !s.shopLines && A.daySales && A.daySales.openDay){ const t = isoDay(new Date()), have = new Set(A.daySales.typed(wk, addDays(wk, 7), S().site).map(x => x.d));
+      for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d)) s.salesMiss = (s.salesMiss || 0) + 1; }
     return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
   }
 
@@ -148,6 +152,7 @@
     const left = x => { const w = warn(x), v = est(h('b',null,m(x.left)), x); return w ? [v, h('br'), h('span',{class:'small warnc'}, w)] : v; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
+    const lp = x => !x.s ? '—' : x.s.salesMiss ? dash('waits for every day\'s sales') : pct(x.l.cost, x.s.net);
     // w18 (a03): every column says its week; services (the part not taxed) and products on lines of their own
     const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk);
     const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkOf(x).toLowerCase())];
@@ -163,7 +168,7 @@
         r('Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r(split2 ? 'Gross margin on products' : 'Gross margin', sh(gm(a), gm(b))),
         row('Labor ('+A.fmtHrs(a.l.hours*60)+')', lab(a), lab(b)),
-        r('Labor as % of sales', sh(a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—'), true),
+        r('Labor as % of sales', sh(lp(a), lp(b)), true),
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
         noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
   }
@@ -191,7 +196,9 @@
     else if (a.s && a.s.cogsEst) out.push(cogsSay(a.s));
     // Wave 7 (zv313 #3, zv310 #2): returns and tips from the typed days, on their own (never taken off twice)
     if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
-    if (a.s && a.s.typedTips) out.push('Tips passed to staff: '+money(a.s.typedTips)+'. Not sales, so not in the numbers above.');
+    // Anchor 8 (a04): tips are pay too: the total to hand out and report (the split per person waits on the owner)
+    if (a.s && a.s.typedTips) out.push('Tips to hand out and report this week: '+money(a.s.typedTips)+'. Not sales, so not in the numbers above. Tips count as wages for payroll taxes. Give your payroll service the tips per person.');
+    if (a.s && a.s.salesMiss) out.push('Labor as % of sales waits until every open day has its sales typed ('+a.s.salesMiss+' day'+(a.s.salesMiss > 1 ? 's' : '')+' missing), so it doesn\'t compare a week of pay with a few days of sales.');
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
     if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about 11% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
