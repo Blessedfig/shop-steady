@@ -623,14 +623,31 @@
       } catch (e) {}
     };
     (extra || []).forEach(i => i.addEventListener('input', keep));
+    // Dec 27 (a10): "212.40" dimes counted as 21.24 dollars. Bills and coins take a whole count; a part is left out and flagged.
+    const part = (k, n) => k !== 'roll' && n && !Number.isInteger(n);
     const calc = () => {
       const d = new FormData(f);
       let t = 0;
       DENOMS.forEach(([k, v]) => {
         const n = +d.get(k) || 0,
-          o = f.querySelector('.rowsum[data-k="' + k + '"]');
-        t += n * v;
-        if (o) o.textContent = n ? '= ' + money(r2(n * v)) : '';
+          o = f.querySelector('.rowsum[data-k="' + k + '"]'),
+          bad = part(k, n);
+        if (!bad) t += n * v;
+        if (o) {
+          o.textContent = bad
+            ? k[0] === 'c'
+              ? 'Whole coins only'
+              : 'Whole bills only'
+            : n
+              ? '= ' + money(r2(n * v))
+              : '';
+          o.classList.toggle('warn', !!bad);
+        }
+        // the phone's own "not a valid value" pop-up says it in the same words
+        if (f.elements[k] && f.elements[k].setCustomValidity)
+          f.elements[k].setCustomValidity(
+            bad ? (k[0] === 'c' ? 'Whole coins only' : 'Whole bills only') + ': type how many, like 212' : '',
+          );
       });
       total.textContent = money(r2(t));
       return r2(t);
@@ -666,7 +683,12 @@
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f),
-        c = {};
+        c = {},
+        odd = DENOMS.find(([k]) => part(k, +d.get(k) || 0));
+      if (odd) {
+        f.elements[odd[0]].focus();
+        return toast(odd[2].replace(/ \(how many\)/, '') + ': type how many, a whole number (like 212). Not dollars.');
+      }
       DENOMS.forEach(([k]) => {
         const n = +d.get(k) || 0;
         if (n) c[k] = n;
@@ -1014,7 +1036,24 @@
         toast(r);
         location.hash = '#/clock';
       };
-      if (outNow())
+      // Dec 27 (a08, a12): after this device's clock-in was turned down, "Clock in now" only failed again. The clock card
+      // has the one way out (send the start time).
+      const refused = () => !!(SH && SH.clockRefused && SH.clockRefused(me.n));
+      if (outNow() && refused())
+        v.append(
+          h(
+            'div',
+            { class: 'card soft small clockfirst', role: 'note' },
+            h('b', null, 'Your clock-in was not saved. '),
+            "This device's time looks off. Send your start time from the clock card. You can count the drawer now. ",
+            h(
+              'a',
+              { class: 'btn sm ghost', href: A.clockShared && A.clockShared() ? '#/kiosk' : '#/clock' },
+              'Clock card ›',
+            ),
+          ),
+        );
+      else if (outNow())
         v.append(
           h(
             'div',
@@ -1153,7 +1192,7 @@
             (tot, c) => {
               // council r109: once per count-in, a clocked-out start pauses with Clock in now (main) or count anyway
               // (managers and owners set their own hours: only staff and leads get the pause)
-              if (outNow() && !isMgr() && !clockAsked) {
+              if (outNow() && !isMgr() && !clockAsked && !refused()) {
                 clockAsked = true;
                 const f = card.querySelector('form');
                 const pause = h(
@@ -1235,6 +1274,7 @@
               inOffState = null;
               // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
               if (A.autoTick && !closingIn) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
+              const closeCount = closingIn;
               closingIn = false;
               dropDraft(inDraft);
               A.save();
@@ -1251,7 +1291,9 @@
                       (tot > want ? ' more than' : ' less than') +
                       " what should be there. It's on the drawer record the owner sees" +
                       (inNote.value.trim() ? ', with your note.' : '.')
-                    : 'Drawer started. It matches.',
+                    : closeCount
+                      ? 'Drawer started with ' + money(tot) + '. Count it out below.' // Dec 27 (a10): nothing to match at closing
+                      : 'Drawer started. It matches.',
               );
               A.route();
             },
@@ -1493,7 +1535,13 @@
           { class: 'small' },
           "The count only matches the register's cash sales. Took any cash this shift without ringing it on the register (a special-order deposit, a sale written on paper)? Ring it on the register now, before you count out.",
         ),
-        h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
+        // Dec 27 (a10): the closing steps say "for the whole day", so the box says it too
+        h(
+          'label',
+          { class: 'f' },
+          o.closingIn ? 'Cash sales for the whole day ($)' : 'Cash sales on the register this shift ($)',
+          sales,
+        ),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
         h(
           'label',
@@ -1781,7 +1829,30 @@
             ),
           );
       }
-      v.append(outCard);
+      // Dec 27 (a12): right after counting in, the count-out form sat under it. It folds until the closing part of the
+      // day (2 PM), an hour before this person's shift ends, a count-out already started, or a drawer from an earlier day.
+      const SHo = window.SSShifts,
+        end = SHo && SHo.endToday ? SHo.endToday(o.who) : '',
+        mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5),
+        nowM = new Date().getHours() * 60 + new Date().getMinutes();
+      const outOpen =
+        o.closingIn ||
+        nowM >= 14 * 60 ||
+        (end && mins(end) - nowM <= 60) ||
+        (A.param && A.param() === 'out') ||
+        !!loadDraft('ss-till-out-' + o.id) ||
+        o.inAt < dayStart() ||
+        !!o.leftOpen;
+      v.append(
+        outOpen
+          ? outCard
+          : h(
+              'details',
+              { class: 'card tillout-fold' },
+              h('summary', null, h('b', null, 'End of shift: count out ›')),
+              outCard,
+            ),
+      );
     }
     // Round 26 (council r48): paper counts made at closing by someone without cash training, for the owner to count out
     const papers = ((S().till || {}).paperCloses || []).filter(x => x.site === S().site && !x.checkedAt);

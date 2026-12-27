@@ -81,7 +81,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('clock3-refused');
 
   // ---------- 2. the time fixes for Mon, Dec 28 stay one ----------
-  await page.locator('main .myclock .inrefused button', { hasText: 'Ask the owner to add my time' }).click(); await page.waitForTimeout(900);
+  await page.locator('main .myclock .inrefused button', { hasText: 'Started at another time?' }).click(); await page.waitForTimeout(900);
   await page.locator('main .startfix input').fill('09:05');
   await clearToasts();
   await page.locator('main button', { hasText: 'Send to the owner' }).click(); await page.waitForTimeout(500);

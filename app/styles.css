@@ -1585,3 +1585,4 @@ button.pcchip{cursor:pointer}
 .stucklist>details+details{border-top:1px solid var(--line)}
 .stucklist>details>summary{cursor:pointer;padding:.6rem 0}
 .stucklist li{margin:.35rem 0}
+.rowsum.warn{color:var(--red);font-weight:700}
