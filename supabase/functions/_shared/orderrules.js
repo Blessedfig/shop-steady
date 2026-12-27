@@ -4329,24 +4329,44 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   };
   let draft = null; // the request being built on this device
   // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
-  const DKEY = 'ss-wantdraft';
+  // w29 (security): on the store tablet it is the tapped-in person's (A.personKey), and a lock clears it from the screen.
+  const DKEY = 'ss-wantdraft',
+    dkey = () => (A.personKey ? A.personKey(DKEY) : DKEY);
+  document.addEventListener('ss-lock', () => {
+    draft = null;
+  });
   const keepDraft = () => {
     try {
-      if (draft) localStorage.setItem(DKEY, JSON.stringify({ ...draft, cands: null, at: Date.now() }));
+      if (draft) localStorage.setItem(dkey(), JSON.stringify({ ...draft, cands: null, byN: A.me(), at: Date.now() }));
     } catch (e) {}
   };
   const dropDraft = () => {
     try {
-      localStorage.removeItem(DKEY);
+      localStorage.removeItem(dkey());
     } catch (e) {}
   };
+  const fresh = o => o && Date.now() - o.at < 12 * 36e5;
   const oldDraft = () => {
     try {
-      const o = JSON.parse(localStorage.getItem(DKEY) || 'null');
-      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
+      const o = JSON.parse(localStorage.getItem(dkey()) || 'null');
+      return fresh(o) && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
     } catch (e) {
       return null;
     }
+  };
+  // w29 (security): orders someone else left on this tablet with a deposit taken stay for the store, with who started
+  // them and the book only (never the customer's name, phone or words)
+  A.wantLeft = () => {
+    const out = [];
+    try {
+      Object.keys(localStorage)
+        .filter(k => (k === DKEY || k.startsWith(DKEY + ':')) && k !== dkey())
+        .forEach(k => {
+          const o = JSON.parse(localStorage.getItem(k) || 'null');
+          if (fresh(o) && +o.paid > 0) out.push({ title: o.title || '', paid: +o.paid, byN: o.byN || '' });
+        });
+    } catch (e) {}
+    return out;
   };
   const blankDraft = () => ({
     id: uid(),

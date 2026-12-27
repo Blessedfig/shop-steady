@@ -685,6 +685,7 @@
     const back = pendingPlace && pendingPlace.hash === location.hash ? pendingPlace : null;
     // Dec 27 (read of v398): another person tapped in is not a redraw: nothing typed is carried over to them
     const wk = (whoNow() || {}).id || '', same = (rendered && location.hash === lastHash && wk === lastWho) || !!back, y = back ? back.y : window.scrollY;
+    if (rendered && lastWho && wk && wk !== lastWho) lockEvent(); // w29 (security): one person to the next, no lock between: drafts go too
     clampTier();
     basicTier();
     retitle();
@@ -1091,7 +1092,9 @@
   // team id), not by first name, so two people with one name never see each other's draft. No id known: the name, as before.
   const needOwnerKey = () => { const w = whoNow(), A = window.SSApp || {}, id = w ? w.id : !sharedTablet() && A.myPay && A.myPay.id;
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
+  const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

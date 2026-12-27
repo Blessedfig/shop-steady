@@ -1353,9 +1353,26 @@
       wd = A.wantDraft
         ? A.wantDraft()
         : (o => (o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.title || +o.paid > 0) ? o : null))(
-            JSON.parse(localStorage.getItem('ss-wantdraft') || 'null'),
+            JSON.parse(localStorage.getItem(A.personKey ? A.personKey('ss-wantdraft') : 'ss-wantdraft') || 'null'),
           );
     } catch (e) {}
+    // w29 (security): one left by someone else on the store tablet says who started it, never the customer
+    const left = (A.wantLeft ? A.wantLeft() : []).map(o => {
+      const n = String(o.byN).replace(/ \(sample\)$/, '');
+      return h(
+        'p',
+        { class: 'small wantleft' },
+        h('b', null, 'Unfinished order started by ' + (n || 'someone') + ': '),
+        (o.title || 'a book') +
+          ' · $' +
+          o.paid.toFixed(2) +
+          ' deposit taken. ' +
+          (n || 'They') +
+          ' finish' +
+          (n ? 'es' : '') +
+          ' it after tapping in.',
+      );
+    });
     const unfinished = wd
       ? h(
           'div',
@@ -1376,6 +1393,7 @@
       { class: 'card soft jotcard' },
       h('b', { class: 'jothead' }, 'A customer wants…'),
       unfinished,
+      ...left,
       hNote,
       h(
         'div',

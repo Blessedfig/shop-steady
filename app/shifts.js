@@ -782,6 +782,12 @@
   // Wave 7 (zv309 #2): under an hour shows minutes, so a short clock-in never reads as "0 h".
   const hm = m => A.fmtHrs(m); // Anchor 7: to the minute, so hours x rate matches the pay
   // Wave 7 (zv307 #2, zv309 #2): the box names the week it shows; "this week" and today's punches only on this week.
+  // w29 (security): "Show my pay" stays open across a redraw for the same person and week (My hours draws after the
+  // redraw puts open sections back, so it shut within seconds). A lock or another screen closes it; shell.js's 30-second
+  // pay lock still runs.
+  let payOpen = '';
+  document.addEventListener('ss-lock', () => { payOpen = ''; });
+  window.addEventListener('hashchange', () => { payOpen = ''; });
   function myWeek(wk){
     const cur = wk === weekStart(today()), wkName = 'Your hours and pay: '+(cur ? 'this week' : 'week of '+A.fmtDate(wk).replace(/, \d{4}$/,''));
     const act = activeP(), signedIn = !!A.myRole && !act, me = act || (signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI()));
@@ -798,7 +804,7 @@
     // Wave 5 (zv293 #2, council r123 #5): on a shared device the next person may be looking. Pay and hours wait for a
     // tap, and the card doesn't promise "only you can see this".
     if (sharedDevice()) return h('div',{class:'card soft'}, h('h2',null, wkName),
-      h('details',{class:'mypay'}, h('summary',null,'Show my pay'), ...body),
+      h('details',{class:'mypay',open:payOpen === me.id+'|'+wk,ontoggle:e => { const k = me.id+'|'+wk; if (e.target.open) payOpen = k; else if (payOpen === k) payOpen = ''; }}, h('summary',null,'Show my pay'), ...body),
       h('p',{class:'small muted'},'This is a shared device. Others near it can see this screen, so close it when you are done.'));
     return h('div',{class:'card soft'}, h('h2',null, wkName), ...body,
       h('p',{class:'small muted'},'Only you, managers and the owner can see this.'));

@@ -341,7 +341,12 @@
       || (n >= 1 && r.amt_after != null && r.amt_before != null ? one(g.filter(l => l.length === n && Math.abs(l.reduce((a, x) => a + (+x.amt || 0), 0) - (r.amt_after - r.amt_before)) < 0.01)) : null); };
   const one = l => (l.length === 1 ? l[0] : null);
   // {t: the name, at: the record's own time (this device's clock, as the record shows it)} or null
-  const named = r => { if (r.tbl !== 'app_docs') return null; const s = A.state();
+  // w29 (security): rows passed in, a time clock fix (or filed answer) names ONE row only, the closest to it in time
+  // (it named every row within 3 minutes: two "Fixed Sam's clock-out" rows for two changes).
+  const gap = (a, b) => Math.abs(new Date(a) - new Date(b));
+  const fits = (x, r) => r.tbl === 'app_docs' && (x.ref === r.ref || r.op === 'insert') && near(x.at, r.at);
+  const closer = (x, o, r, rows) => o !== r && fits(x, o) && (gap(x.at, o.at) < gap(x.at, r.at) || (gap(x.at, o.at) === gap(x.at, r.at) && rows.indexOf(o) < rows.indexOf(r)));
+  const named = (r, rows) => { if (r.tbl !== 'app_docs') return null; const s = A.state();
     const st = r.ref === 'duties' && batch([].concat(...Object.values(s.duties || {}).map(d => (d && d.stPaid) || [])), r);
     if (st) return {t:st[0].before ? 'Marked '+st.length+' sales tax period'+(st.length === 1 ? '' : 's')+' paid (before the app)' : 'Sales tax periods marked paid', at:st[0].at};
     const p = r.ref === 'payroll' ? s.payroll || {} : {}, est = batch(p.est || [], r), n = est ? new Set(est.map(x => x.y+x.q)).size : 0;
@@ -351,9 +356,8 @@
     if (run) return {t:'Pay run marked paid', at:run.paid.at};
     // Dec 27 (a05): one tap can save more than one area (a clock-out fix also started the Payroll area: "Payroll added";
     // "2025 settled" showed as "Tax records added"). The record's own area, or an area just made, takes the act's name.
-    const a = acts(s).filter(x => (x.ref === r.ref || r.op === 'insert') && near(x.at, r.at))
-      .sort((x, y) => Math.abs(new Date(x.at) - new Date(r.at)) - Math.abs(new Date(y.at) - new Date(r.at)))[0];
-    return a || null; };
+    const a = acts(s).filter(x => fits(x, r) && !(rows || []).some(o => closer(x, o, r, rows))).sort((x, y) => gap(x.at, r.at) - gap(y.at, r.at))[0];
+    return a ? Object.assign({act:true}, a) : null; };
   const plainN = n => String(n || 'someone').replace(/ \(sample\)$/, '');
   const dayN = iso => A.fmtDate(String(iso).slice(0, 10)).replace(/, \d{4}$/, '');
   // what was done, with its time: years marked filed, time clock fixes ("Fixed Sam's clock-out Dec 26")
@@ -366,26 +370,29 @@
         out.push({ref:'shifts', at:e.at, t:'Fixed '+who+'\'s '+k+' '+day}); }); }));
     return out; }
   const moneyName = r => (named(r) || {}).t || '';
-  A.changeWords = Object.assign(A.changeWords || {}, {moneyName, moneyAt:r => (named(r) || {}).at || '', MONEY});
+  const TBL = {app_docs:'', desk_members:'Logins', desk_pins:'Tablet PINs', security_settings:'Security setting', store_facts:'Store facts', business_papers:'Business papers', business_profile:'Business details',
+    receipts:'Receipts', vendors:'Vendors', shopify_conn:'Shopify connection', social_accounts:'Social accounts', phone_settings:'Phone line', purchase_orders:'Orders'};
+  const OP = {insert:'added', update:'changed', delete:'removed', restore:'put back'};
+  const what = r => TBL[r.tbl] !== undefined ? (TBL[r.tbl] || plainRef(r.ref)) : String(r.tbl || '').replace(/_/g, ' ');
+  // w29 (security): a fix keeps the area's label first: "Schedule and clock changed: fixed Sam's clock-out Dec 26"
+  const rowTitle = (r, rows) => { const n = named(r, rows), base = what(r)+' '+(OP[r.op] || r.op);
+    return !n ? base : n.act ? base+': '+n.t.charAt(0).toLowerCase()+n.t.slice(1) : n.t; };
+  A.changeWords = Object.assign(A.changeWords || {}, {moneyName, moneyAt:r => (named(r) || {}).at || '', rowTitle, MONEY});
   function changesCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Recent changes'), h('p',{class:'muted'},'Checking…'));
-    const TBL = {app_docs:'', desk_members:'Logins', desk_pins:'Tablet PINs', security_settings:'Security setting', store_facts:'Store facts', business_papers:'Business papers', business_profile:'Business details',
-      receipts:'Receipts', vendors:'Vendors', shopify_conn:'Shopify connection', social_accounts:'Social accounts', phone_settings:'Phone line', purchase_orders:'Orders'};
-    const OP = {insert:'added', update:'changed', delete:'removed', restore:'put back'};
     const draw = async (onlyBig) => {
       const {data, error} = await sb.rpc('audit_recent', {p_limit:60, p_tbl:null, p_ref:null});
       if (error) return safekeepMissing(card, 'Recent changes');
       const rows = (data || []).filter(r => !onlyBig || r.note || r.tbl !== 'app_docs' || MONEY.includes(r.ref));
       const flag = r => r.note === 'big removal' || r.tbl === 'desk_members' || r.tbl === 'security_settings' || r.op === 'delete';
-      const what = r => TBL[r.tbl] !== undefined ? (TBL[r.tbl] || plainRef(r.ref)) : String(r.tbl || '').replace(/_/g, ' ');
       const toUndo = r => { const u = document.querySelector('main .undowipe'); if (u && u.showChange) u.showChange(r.ref, r.at); else if (u) u.scrollIntoView({block:'start'}); };
       card.replaceChildren(h('h2',null,'Recent changes'),
         h('p',{class:'small muted'},'Who changed what, newest first. Contents are never copied here. Logins, removals and big wipes are marked.'),
         h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:onlyBig,onchange:e => draw(e.target.checked)}), 'Only the important ones'),
         rows.length ? h('ul',{class:'setuplist'}, rows.map(r => h('li',{class:flag(r) ? 'warn' : ''},
-          h('b',null, (flag(r) ? '⚠ ' : '')+(moneyName(r) || what(r)+' '+(OP[r.op] || r.op))),
-          // Dec 27 (a05): a named act shows the time on its own record, so the log and the record agree
-          h('span',{class:'small muted'}, ' · '+stamp((named(r) || {}).at || r.at)+' · '+plainWho(r.actor)
+          h('b',null, (flag(r) ? '⚠ ' : '')+rowTitle(r, rows)),
+          // w29 (security): always the database's time; a device's clock can be off
+          h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+plainWho(r.actor)
             +(r.tbl !== 'app_docs' && r.ref ? ' · '+plainRef(r.ref) : '')
             +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r)+(counted(r) ? ': '+counted(r) : '') : (r.note ? ' · '+r.note : '')+(r.tbl === 'app_docs' && counted(r) ? ' · '+counted(r) : ''))
             +(r.fields && r.fields.length ? ' · '+r.fields.map(f => String(f).replace(/_/g, ' ')).join(', ') : '')),

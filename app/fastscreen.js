@@ -562,6 +562,11 @@
     held = { id: '', el: null };
     r = ans = null;
   }
+  // w29 (security): the talk, the customer's name and phone are the tapped-in person's; a lock clears them
+  document.addEventListener('ss-lock', () => {
+    clear();
+    done = null;
+  });
 
   const day = i => A.fmtDate(i);
   const btn = (t, on, cls) => h('button', { class: cls || 'btn quiet sm', type: 'button', onclick: on }, t);

@@ -960,6 +960,9 @@
     return b;
   }
   let last = ''; // what was typed, kept when they open an order and come back
+  document.addEventListener('ss-lock', () => {
+    last = ''; // w29 (security): the tapped-in person's only; the next person starts empty
+  });
   function view(v) {
     v.append(
       head(
