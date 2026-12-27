@@ -2207,10 +2207,8 @@
         { class: 'f' },
         label,
         h('input', {
-          type: 'number',
+          type: 'text', // Dec 27 (a02): takes "1,250" and "$1,250"
           name: k,
-          step: '0.01',
-          min: '0',
           inputmode: 'decimal',
           // an estimated sales tax is worked out again from the total, so it is shown as the suggestion, not typed
           value: dr ? dr[k] || '' : e && e[k] != null && !(k === 'tax' && e.taxEst) ? String(e[k]) : '',
@@ -2228,7 +2226,7 @@
       const x = {};
       ['total', 'cash', 'card', 'tips'].forEach(k => {
         const v = f.querySelector('input[name=' + k + ']').value.trim();
-        if (v !== '') x[k] = r2(+v);
+        if (v !== '') x[k] = r2(A.amt(v));
       });
       ccSay.textContent = ccOff(x);
       ccSay.hidden = !ccSay.textContent;
@@ -2236,9 +2234,9 @@
     const taxUpd = () => {
       const tb = f.querySelector('input[name=tax]'),
         x = {
-          total: +f.querySelector('input[name=total]').value || 0,
-          refunds: +f.querySelector('input[name=refunds]').value || 0,
-          untaxed: +f.querySelector('input[name=untaxed]').value || 0,
+          total: A.amt(f.querySelector('input[name=total]').value) || 0,
+          refunds: A.amt(f.querySelector('input[name=refunds]').value) || 0,
+          untaxed: A.amt(f.querySelector('input[name=untaxed]').value) || 0,
         },
         pct = storeTaxPct(S().site),
         g = taxGuess(x, pct),
@@ -2270,9 +2268,10 @@
           if (!/^\d{4}-\d\d-\d\d$/.test(day)) return toast('Pick the day first.');
           if (day > today()) return toast('That day has not happened yet.');
           const x = {};
-          for (const [k] of FIELDS) {
-            const v = String(fd.get(k) || '').trim();
-            if (v !== '') x[k] = r2(+v);
+          for (const [k, l] of FIELDS) {
+            const v = A.amt(fd.get(k));
+            if (Number.isNaN(v) || v < 0) return toast(l.replace(' ($)', '') + ': numbers only, like 1250.50');
+            if (v != null) x[k] = r2(v);
           }
           if (x.total == null || !(x.total >= 0)) return toast('Type the total taken in.');
           if (x.untaxed > x.total) return toast('The part not taxed is more than the total. Check the numbers.');
@@ -2379,7 +2378,10 @@
               toast('Your numbers came along to ' + A.fmtDate(nd) + '. Not saved yet: check them, then tap Save.');
             } else if (drafts[dk])
               toast('Not saved yet: your numbers stay with ' + A.fmtDate(d) + '. Go back to that day to save them.');
+            // Dec 27 (a04): open the new day now, so the next box typed is on its form (a number typed before the
+            // redraw went to the old day and the total came back empty).
             location.hash = '#/sales/' + nd;
+            A.route();
           },
         }),
       ),
@@ -2417,6 +2419,21 @@
         k === 'tax' ? [inp(k, l, hp), taxBox] : inp(k, l, hp),
       ]),
       ccSay,
+      // Dec 27 (a04): what is saved for this day, in sight while you type over it
+      e
+        ? h(
+            'p',
+            { class: 'small muted savedline' },
+            'Saved for ' +
+              A.fmtDate(d) +
+              ': ' +
+              ['total', 'tips', 'cash', 'card']
+                .filter(k => e[k] != null)
+                .map(k => k + ' ' + money(e[k]))
+                .join(' · ') +
+              '.',
+          )
+        : null,
       isNetDay(e)
         ? h(
             'p',

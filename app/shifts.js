@@ -291,9 +291,11 @@
   // Dec 27 (a11): a clock-in left open since Saturday said "Clocked in since 12:02 PM", and Clock out closed a 22-hour
   // shift without a word. The card asks when they stopped. It goes to the owner as a time fix (they set it on
   // Timesheets); the old clock-in closes at its own start (0 h, no pay) so today's clock-in can start.
+  // Dec 27 (a11): a time box is not kept by a redraw (a sync), so the picked stop time is kept here until it is sent.
+  const stopPicked = {};
   function stopAsk(per, open, via){
     const d = dayOf(open.in), dl = new Date(d+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}), day = d === today() ? 'today' : 'on '+dl;
-    const t = h('input',{type:'time',class:'bigtime','aria-label':'When did you stop '+day+'?'});
+    const t = h('input',{type:'time',class:'bigtime','aria-label':'When did you stop '+day+'?',value:stopPicked[open.id] || '',oninput:() => { stopPicked[open.id] = t.value; }});
     const send = () => { if (!t.value){ t.focus(); return toast('Pick the time you stopped first.'); }
       const [hh, mm] = t.value.split(':').map(Number), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
       if (at <= new Date(open.in)) at.setDate(at.getDate() + 1); // a stop after midnight falls on the next day
@@ -303,6 +305,7 @@
       const nd = dayOf(at.toISOString()) !== d ? ' on '+at.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}) : '';
       const q = 'TIME FIX: I did not clock out on '+dl+'. I clocked in at '+clockT(open.in)+' and stopped at '+clockT(at.toISOString())+nd+'. Please add my end time.';
       if (!A.ownerAsk || !A.ownerAsk(q)) return;
+      delete stopPicked[open.id];
       open.out = open.in; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); A.route(); };
     return h('div',{class:'msg warn stopask'}, h('p',null, h('b',null,'Your clock-in from '+sinceText(open)+' is still open.'), ' It counts 0 hours until the owner adds your stop time.'),
       h('label',{class:'f'}, 'When did you stop '+day+'?', t),

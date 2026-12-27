@@ -676,25 +676,43 @@
     const terms = a.kind === 'vendor' || a.kind === 'credit';
     // Dec 27 (a01): a supplier bill is one amount and a due date, in sight (not behind Change the details). The amount
     // is both what you owe them (balance: Weekly, Money) and the invoice due (min: past due); Net 15/30/60 fills the date.
+    // Dec 27 (a01): the amount saves as you type ("Saved ✓"), takes "$642.80" or "1,200", and Net 30 keeps it.
+    let owedBox = null,
+      bitsEl = null;
+    const owedSave = () => {
+      if (!owedBox) return true;
+      const v = A.amt(owedBox.value);
+      if (Number.isNaN(v) || v < 0)
+        return ((owedBox.nextElementSibling.textContent = 'Numbers only, like 642.80'), false);
+      if (v === (a.balance != null ? a.balance : a.min != null ? a.min : null)) return true;
+      a.balance = a.min = v;
+      a.updated = today();
+      a.from = 'you';
+      syncForecast();
+      A.save();
+      owedBox.nextElementSibling.textContent = 'Saved ✓';
+      if (bitsEl) bitsEl.textContent = bitsOf();
+      return true;
+    };
     const owed = () => {
-      const i = h('input', {
-        type: 'number',
-        step: '0.01',
-        min: '0',
+      owedBox = h('input', {
+        type: 'text',
         inputmode: 'decimal',
         value: a.balance != null ? a.balance : a.min != null ? a.min : '',
         'aria-label': 'Amount you owe them ($)',
       });
-      i.addEventListener('change', () => {
-        a.balance = a.min = i.value === '' ? null : +i.value;
-        a.updated = today();
-        a.from = 'you';
-        syncForecast();
-        A.save();
-      });
-      return h('label', { class: 'f' }, 'Amount you owe them ($)', i);
+      owedBox.addEventListener('input', owedSave);
+      owedBox.addEventListener('change', owedSave);
+      return h(
+        'label',
+        { class: 'f' },
+        'Amount you owe them ($)',
+        owedBox,
+        h('span', { class: 'small muted', 'aria-live': 'polite' }),
+      );
     };
     const net = n => () => {
+      if (!owedSave()) return;
       a.due = addDays(today(), n);
       a.terms = n;
       syncForecast();
@@ -780,11 +798,15 @@
               : h('button', { class: 'linkbtn small', type: 'button', onclick: logExp }, ' Log it as an expense'),
         )
       : null;
-    const bits = [
-      a.balance != null ? ['Balance', whole(a.balance)] : null,
-      a.min ? [terms ? 'Invoice' : 'Due now', whole(a.min)] : null,
-      a.limit ? ['Limit', whole(a.limit)] : null,
-    ].filter(Boolean);
+    const bitsOf = () =>
+      [
+        a.balance != null ? ['Balance', whole(a.balance)] : null,
+        a.min ? [terms ? 'Invoice' : 'Due now', whole(a.min)] : null,
+        a.limit ? ['Limit', whole(a.limit)] : null,
+      ]
+        .filter(Boolean)
+        .map(b => b[0] + ' ' + b[1])
+        .join(' · ');
     const el = h(
       'details',
       { class: 'card billacct ' + s.cls, open },
@@ -798,7 +820,7 @@
           a.who && a.who !== a.name ? h('span', { class: 'small muted' }, ' · held by ' + a.who) : null,
         ),
         h('span', { class: 'billstate' }, (s.cls === 'short' ? '✕ ' : s.cls === 'thin' ? '! ' : '') + s.t),
-        bits.length ? h('span', { class: 'small' }, bits.map(b => b[0] + ' ' + b[1]).join(' · ')) : null,
+        (bitsEl = h('span', { class: 'small' }, bitsOf())),
         last ? h('span', { class: 'small' }, 'Paid ' + A.fmtDate(last.d) + ' ' + whole(last.amt) + ' ✓') : null,
         h('span', { class: 'small muted' }, AUTOPAY[a.autopay || '?']),
       ),

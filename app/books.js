@@ -1540,6 +1540,10 @@
           note.style.color = cls;
         }
       };
+    // Dec 27 (a02): "31,200" and "$31,200" are fine; letters are not saved
+    const raw = v;
+    v = A.amt(v);
+    if (Number.isNaN(v)) return say('Numbers only, like 31200', 'var(--red)');
     monthBusy++;
     say('Saving…', 'var(--muted)');
     const run = monthQ.then(async () => {
@@ -1553,7 +1557,7 @@
     run
       .then(
         () => {
-          if (pending[id] && pending[id].v === v) {
+          if (pending[id] && pending[id].v === raw) {
             delete pending[id];
             stash();
           }
@@ -1567,7 +1571,7 @@
         const redraw = () => {
           if (monthBusy || !location.hash.startsWith('#/books')) return;
           const a = document.activeElement;
-          if (a && a.matches && a.matches('#salesbymonth input[type=number]'))
+          if (a && a.matches && a.matches('#salesbymonth input'))
             a.addEventListener('blur', () => setTimeout(redraw, 300), { once: true });
           else A.route();
         };
@@ -1696,9 +1700,8 @@
         const own = ask ? mine[m.k] : m.typed,
           id = c.y + typeSite + m.k;
         const inp = h('input', {
-          type: 'number',
-          step: '0.01',
-          min: '0',
+          type: 'text',
+          inputmode: 'decimal',
           'aria-label': 'Sales typed for ' + m.n,
           value: pending[id] ? pending[id].v : own != null ? String(own) : '',
           placeholder: m.synced != null ? m.synced.toFixed(2) : '',
@@ -1728,9 +1731,8 @@
           if (said2) n2.style.color = said2.t === 'Saved' ? 'var(--pine)' : 'var(--red)';
           return [
             h('input', {
-              type: 'number',
-              step: '0.01',
-              min: '0',
+              type: 'text',
+              inputmode: 'decimal',
               'aria-label': label + ' ' + m.n,
               value: pending[id2] ? pending[id2].v : val != null ? String(val) : '',
               placeholder: ph || '',

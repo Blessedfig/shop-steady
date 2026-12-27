@@ -727,6 +727,7 @@
   // Wave 7 (zv311 #1): a send looked like it didn't go: suggestions could still pop up after the tap. Now a send stops
   // them, and a "Sent ✓" line stays under the button for a minute.
   let sentAt = 0;
+  const askMem = {}; // Dec 27 (a11): the draft in memory too, if this device's storage would not keep it
   function needowner(v){
     // Dec 27 (a09): a manager is not at the front desk, and sometimes only wants the owner to know (no answer needed)
     const mgr = S().tier === 'manager';
@@ -737,13 +738,14 @@
     // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
     // so opening a ready answer and coming back loses nothing.
     // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
-    const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null'); } catch(e){ return null; } })();
+    const DK = 'ss-needowner-draft:'+A.me(), dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null') || askMem[DK]; } catch(e){ return askMem[DK]; } })();
     // Round 40 (zv175, zv179, zv185, zv194; council r83): a message the app wrote (a time fix) isn't "your unsent message"
-    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
+    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
       A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back'); }},'Clear it'));
     if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
-    const keep = () => { try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify({q:q.value, urg:urg.checked, at:Date.now()})); else localStorage.removeItem(DK); } catch(e){} };
+    const keep = () => { askMem[DK] = q.value.trim() ? {q:q.value, urg:urg.checked, at:Date.now()} : null;
+      try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify(askMem[DK])); else localStorage.removeItem(DK); } catch(e){} };
     // Council r57: the start time is picked, not typed; "__" stays until it is.
     const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
     const startLab = h('span',null,'Your real start time'), startRow = h('label',{class:'f startfix',hidden:true}, startLab, startAt);
@@ -810,7 +812,7 @@
         if (wo) q.value = q.value.trim()+' (The app shows '+wm[1]+' already clocked out at '+wo+' today.)'; // the owner sees it
         const fy = mgr && fyi.checked && !fix; if (fy && !q.value.trim()) return notSent('Write the note first.');
         let ok = false; try { ok = A.ownerAsk(fy ? 'FYI: '+q.value.trim().replace(/^FYI:\s*/i, '') : q.value, urg.checked && !fy, false, nopin() ? {tablet:true, noPin:true} : fy ? {fyi:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
-        if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
+        if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
         // Dec 27 (a12): not after this phone's clock-in was turned down: "Clock in now" would fail again (a loop)

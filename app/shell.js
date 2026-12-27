@@ -54,6 +54,8 @@
       : m === 11 && w === 4 && n > 21 ? 'Thanksgiving' : m === 5 && w === 1 && n > 24 ? 'Memorial Day' : m === 9 && w === 1 && n <= 7 ? 'Labor Day' : ''; };
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : TIME_FMT.format(d); };
   // Anchor 7 (a05, a07, a09): hours next to pay, to the minute, so hours x rate checks by hand ("9 h 58 min", not "10 h")
+  // Dec 27 (a02): a money box takes "31,200" or "$642.80". '' is null; anything else not a number is NaN.
+  const amt = v => { const s = String(v == null ? '' : v).replace(/[$,\s]/g, ''); return s === '' ? null : /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? +s : NaN; };
   const fmtHrs = m => { m = Math.round(+m || 0); const H = Math.floor(m/60), M = m % 60; return M ? (H ? H+' h '+M+' min' : M+' min') : H+' h'; };
   // $1,800.00 with thousands commas, the same way on every screen (en-US, whatever the device's language).
   const money = n => (n < 0 ? '-$' : '$') + MONEY_FMT.format(Math.abs(+n || 0));
@@ -989,7 +991,7 @@
   // On the store tablet with nobody tapped in (after Switch or the auto-lock) it is the tablet itself, never the name on the
   // login: work done at the counter was written down as the owner's (Dec 24 stress test).
   const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, fmtHrs, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
