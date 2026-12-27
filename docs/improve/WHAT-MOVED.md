@@ -72,3 +72,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 12)
 - Bills and accounts, a supplier bill: "Amount you owe them", the due date and Net 15 / 30 / 60 now come first on the card; on a new bill "I paid this" folds under "I paid this ›". Invite trouble, the backup card and Bills: the technical notes moved to Finish setup > For whoever set up your app.
 - Managers: "I need the owner" is now "Note to the owner". The note box leads; "Forgot to clock in?", "My time is wrong today" and the rude-customer link fold under "Your own time …" below it, and the "Can't wait? Text" number moved under the box. Add a shift: no day box is ticked until you tick one, and they clear after each save.
+
+## Dec 27 (anchor 13)
+- Staff Home on a phone, clocked out with no shift today: a Clock in button sits under "Hi, <name>" (the clock card stays where it was). Cash drawer: after a closing count, the next count-in folds under "Someone starting a new shift? Count the drawer in ›". Let it out: the list of who reads it and your rights folds under "Your rights ›"; one line on who reads it stays above the box.

@@ -241,7 +241,9 @@
     const recent = ins.length && Date.now() - new Date(ins[0]) < 7 * 864e5;
     if (cash && fd && !recent) return null;
     const team = (((S().shifts || {}).team || {})[site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
-    const boss = ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => nm(x).toLowerCase() === x.tier ? 'the '+x.tier : nm(x)+' ('+x.tier+')');
+    // Dec 27 anchor 13 (a11, a12): a stand-in name like "Store Owner" read as "Store (owner)": it says "the owner"
+    const stand = x => /^(store|shop|the|my|owner|manager|boss|admin|test)$/i.test(nm(x)) || /\b(owner|manager)\b/i.test(x.n || '');
+    const boss = ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => stand(x) ? 'the '+x.tier : nm(x)+' ('+x.tier+')');
     const on = k => A.VIEWS[k] && A.viewOn(k);
     const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
     return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),
@@ -382,12 +384,18 @@
     if (!A.demo && A.myEmail) out.push(fp(String(A.myEmail).trim().toLowerCase()));
     return out.length ? out : [String(A.me() || '').trim().toLowerCase()]; };
   const modes = () => { const s = S(); s.ramp = s.ramp || {}; return (s.ramp.modes = s.ramp.modes || {}); };
-  const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); return k ? all[k].m : null; };
+  // Dec 27 anchor 13 (a10, a11): the choice is also kept on this device under the person's key, so it is never asked
+  // again here even before (or without) the synced copy arriving.
+  const WHOKEY = 'shop-steady-helpwho';
+  const whoLocal = () => { try { return JSON.parse(localStorage.getItem(WHOKEY) || '{}') || {}; } catch(e){ return {}; } };
+  const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); if (k) return all[k].m;
+    const lo = whoLocal(), j = whoKeys().find(x => x && lo[x]); return j ? lo[j] : null; };
   const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
   const chosen = () => !!(myMode() || myPlan() || localMode());
   function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
   function setMode(m){ const p = myPlan(); if (p) p.mode = m; const at = new Date().toISOString(); whoKeys().forEach(k => { if (k) modes()[k] = {m, at}; }); A.save();
+    try { const lo = whoLocal(); whoKeys().forEach(k => { if (k) lo[k] = m; }); localStorage.setItem(WHOKEY, JSON.stringify(lo)); } catch(e){}
     if (!shared()) try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
   // One line per screen: what it is for and the first thing to do. "?" shows it; guided mode shows it once by itself.
   const HELP = Object.assign({}, ...Object.entries(TIPS).map(([k, v]) => ({[k.slice(2)]:v})), {

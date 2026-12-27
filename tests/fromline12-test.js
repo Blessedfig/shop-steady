@@ -51,7 +51,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // no name given: offers to add one
   await page.evaluate(() => { location.hash = '#/checkin'; SSApp.route(); }); await page.waitForTimeout(400);
   const det = page.locator('details.surprisebox'); if (!(await det.getAttribute('open') !== null)) await det.locator('summary').click();
-  await page.locator('button', { hasText: 'Start checking it in' }).first().click(); await page.waitForTimeout(500);
+  await page.locator('button', { hasText: 'Start checking it in' }).first().click(); await page.waitForTimeout(300);
+  // Dec 27 anchor 13 (a12): with no name it first stays on the screen; a box with no label still starts
+  await page.locator('.fromneed button', { hasText: 'No name on it? Start anyway' }).click(); await page.waitForTimeout(500);
   t = await text();
   ok(/From:\s*not written yet/.test(t) && /Add who it's from/.test(t), 'no name: says so and offers to add it');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
