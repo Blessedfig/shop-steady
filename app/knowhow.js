@@ -538,6 +538,8 @@
       // Dec 27 (a09): a day off asked in the app: Approve keeps it as a day off on Schedule (shifts.js), Decline says so
       a.off && A.offAnswer ? h('div',{class:'row offask'}, h('button',{class:'btn sm',type:'button',onclick:() => A.offAnswer(a, true)},'Approve'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { form.hidden = false; box.value = box.value || 'Sorry, not that day. '; box.focus(); }},'Decline')) : null,
+      // Dec 27 (a09): a manager's FYI needs no answer: Seen, not Reply
+      a.fyi ? h('div',{class:'row'}, h('button',{class:'btn sm fyiseen',type:'button',onclick:() => { Object.assign(a, {done:'seen', repliedBy:me(), repliedAt:now()}); A.save(); A.route(); }},'Seen')) :
       h('div',{class:'row'}, a.off ? null : h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),
         h('button',{class:'btn ghost sm',type:'button',onclick:() => { a.done = 'closed'; a.repliedBy = me(); a.repliedAt = now(); A.save(); A.route();
           A.undoToast('Marked done.', () => { delete a.done; delete a.repliedBy; delete a.repliedAt; A.save(); A.route(); }, 15000, 'Undo'); }},'Done'),
@@ -571,7 +573,7 @@
     const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);
     if (past.length) v.append(h('section',{class:'card','aria-label':'Answered'}, h('h2',null,'Answered lately'),
       h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h('span',null, a.q.replace(/^TODAY: /,'')),
-        h('span',{class:'small'}, a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
+        h('span',{class:'small'}, a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
   }
 
   // Owner's Today: one training question (staff questions are on Asked of you, above).
