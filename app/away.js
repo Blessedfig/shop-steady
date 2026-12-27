@@ -315,6 +315,7 @@
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};
       if (/^(building|lockout|firstaid)$/.test(key) && on.text) box.append(h('p',null, h('b',null,'Who to text: '), on.text, h('span',{class:'small muted'},' · For staff only: never give this number to customers.')));
       else if (/^(building|lockout|firstaid)$/.test(key) && on.pinHid && A.pinHideNote) box.append(A.pinHideNote()); // wave 10 (zv336 #4)
+      if (key === 'lockout' && A.VIEWS.doors && A.viewOn('doors')) box.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/doors'},'🔑 Look up the code'), ' ', h('a',{class:'small',href:'#/doors/stuck-nobody'},'Nobody answers?'))); // Dec 26: codes are in Door codes
       if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
       if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule/cover'},'See who could cover')); }
       // Round 26 (zv138, council r49; open since round 23): the wrong-change answer named a make-it-right limit with no number.

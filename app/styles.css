@@ -1579,3 +1579,9 @@ button.pcchip{cursor:pointer}
 .fs-compare th[scope=row]{text-align:left;font-weight:600;min-width:11rem}
 .fs-compare td,.fs-compare th{padding:.4rem .6rem}
 .fs-say{background:var(--calm-soft);padding:.6rem .8rem;border-radius:12px;margin:.6rem 0}
+/* Door codes (doors.js): the code itself, readable at arm's length in the cold */
+.doorcode{font:800 2.4rem/1.2 var(--display);letter-spacing:.12em;margin:0;overflow-wrap:anywhere;color:var(--ink)}
+.doorcodein{letter-spacing:.08em}
+.stucklist>details+details{border-top:1px solid var(--line)}
+.stucklist>details>summary{cursor:pointer;padding:.6rem 0}
+.stucklist li{margin:.35rem 0}

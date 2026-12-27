@@ -26,6 +26,7 @@ mobile/ios/
 !docs/ARCHITECTURE.md
 !docs/CLEANUP-PLAN.md
 !app/access.js
+!app/doors.js
 !app/ask.js
 !app/bills.js
 !app/bizinfo.js
