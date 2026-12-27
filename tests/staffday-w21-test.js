@@ -177,9 +177,9 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await kc.locator('.stillon button', { hasText: 'Tell the owner' }).click(); await page.waitForTimeout(500);
   const q12 = await page.evaluate(() => (SSApp.knowAsksAbout(a => /Sam's clock-in from/.test(a.q || ''))[0] || {}).q || '');
   ok(/^TIME FIX: Sam's clock-in from Sun Dec 27, 12:02 PM is still open at closing today, and Sam is not here\. Told by Alex\. Please add their end time\.$/.test(q12), 'one tap tells the owner (' + q12 + ')');
-  ok(/Sam's clock-in: sent to the owner ✓/.test(await page.locator('main .kioskcard').first().innerText()), 'then "Sam\'s clock-in: sent to the owner ✓" (anchor 12: one line)');
+  ok(/Someone is still clocked in from (yesterday|an earlier day|earlier today); the owner has been told\./.test(await page.locator('main .kioskcard').first().innerText()), 'then "Someone is still clocked in from yesterday; the owner has been told." (anchor 12: one line; w27 wording)');
   await go('owner', '#/checklists', 900);
-  ok(/Sam's clock-in: sent to the owner ✓/.test(await main()), 'the tablet\'s closing checklist shows it too, as the one sent line');
+  ok(/Someone is still clocked in from (yesterday|an earlier day|earlier today); the owner has been told\./.test(await main()), 'the tablet\'s closing checklist shows it too, as the one sent line');
   // first week: the card shows after the PIN (Alex has not done the courses)
   await go('owner', '#/kiosk', 900);
   const fwShown = await page.locator('main .firstweek').count();

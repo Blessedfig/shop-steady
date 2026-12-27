@@ -120,10 +120,10 @@ const MORNING = new Date('2026-12-28T10:00:00');
   ok(/Still on the clock: Sam/.test(await so.innerText()), 'Sam\'s old clock-in shows');
   await so.locator('button.stillgone').click(); await page.waitForTimeout(400);
   ok(await page.locator('main .cl-clockbox a', { hasText: 'Clock out now (PIN)' }).count() === 1, 'after Tell the owner the PIN box is still there');
-  ok(/^Sam's clock-in: sent to the owner ✓$/.test((await so.innerText()).trim()) && !(await so.evaluate(x => x.classList.contains('warn'))), 'one quiet line: "Sam\'s clock-in: sent to the owner ✓"');
+  ok(/^Someone is still clocked in from (yesterday|an earlier day|earlier today); the owner has been told\.$/.test((await so.innerText()).trim()) && !(await so.evaluate(x => x.classList.contains('warn'))), 'one quiet line: "Someone is still clocked in from …; the owner has been told." (w27)');
   await go('owner', '#/checklists');
   await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
-  ok((await page.locator('main .stillon').innerText()).trim() === "Sam's clock-in: sent to the owner ✓", 'and after a redraw it stays that one line');
+  ok(/^Someone is still clocked in from (yesterday|an earlier day|earlier today); the owner has been told\.$/.test((await page.locator('main .stillon').innerText()).trim()), 'and after a redraw it stays that one line');
   await shot('w23-sent');
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
 

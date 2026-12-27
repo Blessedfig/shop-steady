@@ -524,6 +524,10 @@
     const others = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'manager' && !mine(p)).map(p => p.n.replace(/ \(sample\)$/, ''));
     return h('p',{class:'small ownfixline'}, h('span',{class:'chip amber'},'Your time fix'), ' It went to the owner'+(others.length ? ' and '+others.join(', ') : '')+'. A manager can\'t OK their own time fix, so it isn\'t in your list.'); };
   const urgentQ = a => /^TODAY: /.test(a.q);
+  // Dec 27 (a10): a no-PIN stop time names whoever was picked. If that person clocked out with their PIN that day, say so.
+  const pinOutLine = a => { const m = /^(?:TODAY: )?TIME FIX: This is (.+?)\. /.exec(a.q || ''), SH = window.SSShifts;
+    const at = m && (a.noPin || /I have no PIN/.test(a.q)) && SH && SH.pinOutOn ? SH.pinOutOn(m[1], a.at) : '';
+    return at ? h('p',{class:'small pinout'}, h('b',null, m[1].replace(/ \(sample\)$/, '').split(' ')[0]+' clocked out with PIN at '+new Date(at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})+'.'), ' Check before you add this time.') : null; };
   function askRow(a){
     const box = h('textarea',{rows:'2',maxlength:'600','aria-label':'Your reply to '+(a.by || 'them'),placeholder:'e.g. Yes, up to 20% off a bent cover. Write it on the receipt.'});
     const form = h('form',{class:'grid askreply',hidden:true,onsubmit:e => { e.preventDefault(); const t = box.value.trim(); if (!t) return box.focus();
@@ -534,6 +538,7 @@
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
       // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
       a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
+      pinOutLine(a), // Dec 27 (a10)
       /^(?:TODAY: )?TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       // Dec 27 (a09): a day off asked in the app: Approve keeps it as a day off on Schedule (shifts.js), Decline says so
       // Anchor 11 (a09): Approve and Decline show the message first, with an optional line (shifts.js offPanel)

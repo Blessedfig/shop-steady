@@ -1101,6 +1101,9 @@
   // person on this phone or tablet can't read it. If changes can't be sent (offline), ask first: only those changes are
   // kept aside, and they go out when the same person signs in here again. One way out for every sign-out button.
   async function signOutHere(){
+    // Dec 27 (a03): a form half filled (Today's sales) asks first. Screens add a check to SSApp.unsaved.
+    const un = (window.SSApp.unsaved || []).map(f => { try { return f(); } catch(e){ return ''; } }).filter(Boolean);
+    if (un.length && !confirm('Sign out? '+un.join(' '))) return false;
     const sy = window.SSApp.sync;
     if (sy && sy.flush){
       const left = await sy.flush();

@@ -345,7 +345,7 @@
       if (id === 'rude' || id === 'rudeme' || id === 'online') box.append(h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner'));
       if (id === 'online') box.append(h('div',{class:'row'}, on2('titles') ? go('#/titles','Title search') : null, go('#/away/holds','The hold rule')));
       if (id === 'job'){ box.append(jobForm(log)); return box; }
-      box.append(noteForm(log, 'Write down what happened (optional)'));
+      box.append(noteForm(log, 'Write down what happened (optional)', id === 'rudeme'));
     } else if (kind === 'close'){
       const e = lim.early;
       box.append(h('p',null, e === 'yes' ? 'Yes, you can close early when it isn\'t safe to stay open or nobody can cover. Put a sign on the door, update the hours online if you can, and write it here.'
@@ -420,15 +420,19 @@
   // Wave 5 (zv289 #3): the save redrew the screen, so "Ask the owner ›" was gone before the tap ("reset to Save note").
   // What was just written is kept here, so a redraw shows the same line, and the link opens I need the owner filled in.
   const noted = {};
-  function noteForm(log, label){
+  // rough: a rough moment with a customer (Dec 27, a12: the note "went nowhere"). It goes the way I need the owner goes,
+  // so it is under My questions, and the owner and managers see it under Asked of you. Only the person's own words go.
+  function noteForm(log, label, rough){
     const t = h('input',{maxlength:'300',placeholder:label,'aria-label':label}), drop = keepDraft(t, 'note:'+label), nk = (log.topic || '')+'|'+label;
     // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
     // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
-    const where = said => h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
+    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, 'Sent to the owner ✓ Only the owner and managers see this. It is under My questions on ', h('a',{href:'#/needowner'},'I need the owner ›'))
+      : h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { delete noted[nk]; A.needOwnerDraft((log.topic ? log.topic+': ' : '')+said); }},'Need an answer? Ask the owner ›'));
-    const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null;
-    return h('div',null, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = 'Written ✓';
-      const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? 'Written ✓' : 'Save note')), n ? where(n.said) : null);
+    const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null, done = rough ? 'Sent ✓' : 'Written ✓';
+    return h('div',null, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
+      if (rough && A.ownerAsk){ A.ownerAsk('Rough moment with a customer: '+log.last, false, false, {rough:true}); toast('Sent to the owner ✓ – only the owner and managers see this.'); }
+      const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? done : 'Save note')), n ? where(n.said) : null);
   }
 
   // ---------- owner: limits, away switch, before you go, while you were away ----------

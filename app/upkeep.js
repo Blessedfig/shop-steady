@@ -205,11 +205,11 @@
     if (!due.length && !done.length) return null;
     const rows = due.concat(done).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
     return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (rows.length > 1 ? 's' : '') + ' due tonight'),
-      h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done'}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
-        : leftText(x, t) ? h('p', {class:'up-left'}, '↷ ' + t.t + ' · ' + leftText(x, t))
-        : !mineTo(t) ? h('p', {class:'up-notmine'}, h('b', null, t.t), h('span', {class:'muted'}, ' · Left for ' + (MAY[t.who] || WHO[t.who] || 'the owner').replace(/^A /, 'a ').replace(/^The /, 'the ')),
+      h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done', 'data-task':t.id}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
+        : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id}, '↷ ' + t.t + ' · ' + leftText(x, t))
+        : !mineTo(t) ? h('p', {class:'up-notmine', 'data-task':t.id}, h('b', null, t.t), h('span', {class:'muted'}, ' · Left for ' + (MAY[t.who] || WHO[t.who] || 'the owner').replace(/^A /, 'a ').replace(/^The /, 'the ')),
           act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner')) : null)
-        : h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + ' (you can do it). ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
+        : h('p', {'data-task':t.id}, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + ' (you can do it). ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
           h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner'))))),
       due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? 'Nobody above you is on the clock: do yours, and tap Left for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
@@ -222,7 +222,10 @@
       if (hs[0]) y.done[t.id] = hs[0]; else delete y.done[t.id];
       A.save(true); toast('Undone: ' + t.t); redo(e); }}, 'Undo');
     setTimeout(() => b.remove(), left); return h('span', null, ' ', b); }
-  const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (old) old.replaceWith(nb || ''); };
+  // Dec 27 (a10): a row that folds to one line keeps its height, so the rows under it don't move up under the next tap
+  const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (!old) return;
+    const hs = {}; old.querySelectorAll('[data-task]').forEach(r => { hs[r.dataset.task] = Math.max(r.offsetHeight, parseFloat(r.style.minHeight) || 0); });
+    old.replaceWith(nb || ''); if (nb) nb.querySelectorAll('[data-task]').forEach(r => { const hh = hs[r.dataset.task]; if (hh && r.offsetHeight < hh) r.style.minHeight = hh + 'px'; }); };
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null;
     // Dec 27 anchor 11 (a10): a safety check due tonight is in the safety box only, not counted again below it
     const inBox = t => part === 'close' && t.area === 'safety', all = dueList().filter(o => !(inBox(o.t) && tonight(o)));

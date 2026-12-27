@@ -383,8 +383,10 @@
   // Wave 8 (zv317, zv318): a sign-in has two keys (its email, and its team id once linked; the team id also loads a
   // moment later). A choice saved under one was "not chosen yet" under the other, so a second device asked again.
   // It is read under any of them and saved under all of them.
-  const whoKeys = () => { const tapped = A.whoNow();
-    if (tapped) return [tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase()];
+  // Dec 27 (a11): on the store tablet the choice is kept under the tapped person's id and name both, so a tap-in
+  // with or without the id finds it and "How much help?" is not asked again.
+  const whoKeys = () => { const tapped = A.whoNow(), nk = tapped && String(tapped.n || '').trim().toLowerCase();
+    if (tapped) return [tapped.id ? 'p' + tapped.id : '', nk].filter(Boolean);
     const out = [];
     if (!A.demo && A.myPay && A.myPay.id) out.push('p' + A.myPay.id);
     if (!A.demo && A.myEmail) out.push(fp(String(A.myEmail).trim().toLowerCase()));
