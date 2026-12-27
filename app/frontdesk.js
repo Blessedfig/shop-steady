@@ -733,7 +733,7 @@
     // Council r57: the start time is picked, not typed; "__" stays until it is.
     const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
     const startLab = h('span',null,'Your real start time'), startRow = h('label',{class:'f startfix',hidden:true}, startLab, startAt);
-    const endAt = h('input',{type:'time','aria-label':'The time you stopped working',class:'bigtime'}), endRow = h('label',{class:'f endfix',hidden:true}, 'The time you stopped working', endAt);
+    const endAt = h('input',{type:'time','aria-label':'Your end time',class:'endtime'}), endRow = h('label',{class:'f endfix',hidden:true}, 'Your end time', endAt);
     const both = () => /I started at/.test(q.value) && /I stopped at/.test(q.value);
     const fixShown = () => { const stop = /I stopped at/.test(q.value) && !both(); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
       startRow.hidden = !/^\s*TIME FIX:/.test(q.value); endRow.hidden = startRow.hidden || !both(); }; // wave 5 (zv289 #4): only for a clock fix, never for other words
