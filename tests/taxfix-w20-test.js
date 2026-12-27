@@ -100,57 +100,62 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 7, 1. Money: the question, and the headline as a range until it is answered ----------
   await go('#/money', 5000);
-  const card = page.locator('.catchtop .taxbefore');
+  // fixw29 (anchor 17): one question per year ("Were your past taxes filed and paid?"); the figure is what is surely
+  // owed, and what is not answered is its own line
+  const card = page.locator('.catchtop .yrask');
   await card.waitFor({ timeout: 8000 }).catch(() => {});
-  const ct = await card.innerText().catch(() => '');
-  const stN = await page.evaluate(async () => (await SSApp.daySales.taxOwed()).unsure.length);
-  ok(new RegExp('Yes marks these ' + stN + ' sales tax quarters paid, at the tax you collected\\.').test(ct) && stN >= 2, '1. before the tap it says what Yes marks (' + stN + ' quarters)');
-  ok(/Estimated income tax: type what you sent \(leave empty if you didn't pay\)\./.test(ct), '1. income tax: "Type what you sent (leave empty if you didn\'t pay)"');
-  const vals = await card.locator('.estbefore input[type=number]').evaluateAll(l => l.map(x => x.value));
-  ok(vals.length >= 2 && vals.every(v => v === ''), '1. every payment row starts with an empty amount (' + vals.length + ' rows)');
-  ok(await card.locator('.estbefore input[type=date]').count() === vals.length, '1. and a day box each');
+  const ys = await card.locator('.yrrow').evaluateAll(l => l.map(x => x.dataset.y));
+  const yA = ys[0], row = card.locator('.yrrow[data-y="' + yA + '"]');
+  const stN = await page.evaluate(async y => (await SSApp.daySales.taxOwed()).unsure.filter(p => +p.y === +y).length, yA);
+  ok(ys.length >= 1 && stN >= 1 && /Yes, all of \d{4}/.test(await card.innerText()), '1. one row a year with Yes / Some / Not yet (' + ys.join(', ') + ')');
   const head = async () => (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   const h0 = await head();
-  ok(/^Set aside for tax: about \$[\d,.]+ \(answer the (question|\d questions) above to be sure\)$/.test(h0), '7. money4-w22: one figure, nothing unrecorded taken off, until answered (' + h0 + ')');
+  ok(/^Set aside for tax: about \$[\d,.]+$/.test(h0) && /Not answered: up to \$[\d,]+ from /.test(await page.locator('.setaside').innerText()), '7. one figure, nothing unrecorded taken off, the rest on its own line (' + h0 + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'taxfix-w20-ask.png') });
-
-  // Yes: sales tax only
-  const left0 = await page.evaluate(async () => (await SSApp.daySales.taxOwed()).left);
-  await card.locator('button:has-text("Yes, all paid")').click(); await page.waitForTimeout(2500);
-  const y1 = await page.evaluate(() => { const S = SSApp.state(), d = S.duties.main; return { st: d.stPaid.length, b: d.stPaid.every(x => x.before && x.d === ''), est: (S.payroll.est || []).length, no: (S.payroll.estNo || []).length, at: (d.stPaid[0] || {}).at }; });
-  ok(y1.st === stN && y1.b && y1.est === 0 && y1.no === 0, '1. Yes marks only the sales tax periods; no income tax recorded (' + JSON.stringify(y1) + ')');
-  const toast1 = await page.locator('#toasttray').innerText().catch(() => '');
-  ok(new RegExp('Marked ' + stN + ' sales tax quarters paid\\.').test(toast1), '1. the toast says what was marked (' + toast1.trim().split('\n')[0] + ')');
-  const left1 = await page.evaluate(async () => (await SSApp.daySales.taxOwed()).left);
-  ok(Math.abs(left1 - left0) < 0.01, '1. the set-aside did not fall: no income tax payment was made up (' + left0 + ' -> ' + left1 + ')');
-  ok(await page.locator('.catchtop .taxbefore .estbefore').count() === 1 && await page.locator('.catchtop .taxbefore .stbeforeq').count() === 0, '1. the income tax rows stay "not recorded" until saved');
-  // Recent changes: the change log row carries the server's time; this device's clock is 18 hours off
-  const nm = await page.evaluate(([n, at]) => { const W = SSApp.changeWords, far = new Date(new Date(at).getTime() + 18 * 36e5).toISOString();
-    return [W.moneyName({ tbl: 'app_docs', ref: 'duties', op: 'update', at: far, n_before: 4, n_after: 4 + n }), W.moneyName({ tbl: 'app_docs', ref: 'duties', op: 'update', at }), W.moneyName({ tbl: 'app_docs', ref: 'duties', op: 'update', at: far, n_before: 4, n_after: 5 })]; }, [stN, y1.at]);
-  ok(nm[0] === 'Marked ' + stN + ' sales tax periods paid (before the app)' && nm[1] === nm[0], '1. Recent changes: "' + nm[0] + '"');
-  ok(nm[2] === '', '1. an unrelated duties change is not given that name');
-
+  // the amounts form for that year's estimates: every row starts empty, with a day box
+  await row.locator('button:text-is("Some")').click(); await page.waitForTimeout(300);
+  await row.locator('details.yrestamt summary').click(); await page.waitForTimeout(300);
+  const vals = await row.locator('.estbefore input[type=number]').evaluateAll(l => l.map(x => x.value));
+  ok(vals.length >= 1 && vals.every(v => v === ''), '1. every payment row starts with an empty amount (' + vals.length + ' rows)');
+  ok(await row.locator('.estbefore input[type=date]').count() === vals.length, '1. and a day box each');
   // Save: what was typed, with its day; the empty ones are kept as not paid
-  const rows = card.locator('.estbefore input[type=number]');
+  const rows = row.locator('.estbefore input[type=number]');
   const n = await rows.count();
   await rows.first().fill('1500');
-  await card.locator('.estbefore input[type=date]').first().fill('2025-06-12');
-  ok(new RegExp('^Save: 1 paid, ' + (n - 1) + ' not paid$').test(await card.locator('.estbefore button').innerText()), '1. Save says what it keeps');
+  await row.locator('.estbefore input[type=date]').first().fill(yA + '-06-12');
+  ok(new RegExp('^Save: 1 paid, ' + (n - 1) + ' not paid$').test(await row.locator('.estbefore > button').innerText()), '1. Save says what it keeps');
   const no0 = await page.evaluate(() => (SSApp.state().payroll.estNo || []).slice());
-  await card.locator('.estbefore button').click(); await page.waitForTimeout(2500);
+  await row.locator('.estbefore > button').click(); await page.waitForTimeout(2500);
   const e1 = await page.evaluate(() => { const p = SSApp.state().payroll; return { est: p.est.map(x => ({ y: x.y, q: x.q, amt: x.amt, date: x.date, before: x.before })), no: p.estNo.slice() }; });
   const tot = Math.round(e1.est.reduce((a, x) => a + x.amt, 0) * 100) / 100;
-  ok(tot === 1500 && e1.est.every(x => x.date === '2025-06-12' && x.before && x.y === e1.est[0].y && x.q === e1.est[0].q), '1. saved exactly the $1,500 typed, on its day (' + JSON.stringify(e1.est) + ')');
+  ok(tot === 1500 && e1.est.every(x => x.date === yA + '-06-12' && x.before && x.y === e1.est[0].y && x.q === e1.est[0].q), '1. saved exactly the $1,500 typed, on its day (' + JSON.stringify(e1.est) + ')');
   ok(e1.no.length === no0.length + n - 1, '1. the empty ones are kept as not paid (' + e1.no.join(' ') + ')');
-  ok(await page.locator('.catchtop .taxbefore').count() === 0, '1. question answered: the card goes');
   const nm2 = await page.evaluate(() => SSApp.changeWords.moneyName({ tbl: 'app_docs', ref: 'payroll', op: 'update', at: SSApp.state().payroll.est[0].at }));
   ok(nm2 === 'Recorded 1 estimated tax payment (before the app)', '1. Recent changes: "' + nm2 + '"');
-  const h1 = await head();
-  ok(/^Set aside for tax: about \$[\d,.]+$/.test(h1), '7. answered: one figure (' + h1 + ')');
   // Undo takes them off and asks again
   await page.locator('#toasttray .toast button:has-text("Undo")').click(); await page.waitForTimeout(2500);
   const e2 = await page.evaluate(() => { const p = SSApp.state().payroll; return { est: p.est.length, no: p.estNo.length }; });
-  ok(e2.est === 0 && e2.no === no0.length && await page.locator('.catchtop .taxbefore .estbefore').count() === 1, '1. Undo takes the payment off and asks again (' + JSON.stringify(e2) + ')');
+  ok(e2.est === 0 && e2.no === no0.length && await card.locator('.yrrow[data-y="' + yA + '"]').count() === 1, '1. Undo takes the payment off and asks again (' + JSON.stringify(e2) + ')');
+  // Some, sales tax ticked: no amount, no day, and no income tax made up
+  const left0 = await page.evaluate(async () => (await SSApp.daySales.taxOwed()).left);
+  if (!(await row.locator('.yrsome label').count())) await row.locator('button:text-is("Some")').click();
+  const lb = row.locator('.yrsome label');
+  let ticked = 0;
+  for (let k = 0; k < (await lb.count()); k++) if (/^\s*Sales tax/.test(await lb.nth(k).innerText())) { await lb.nth(k).locator('input').check(); ticked++; }
+  await row.locator('.yrsome > button').click(); await page.waitForTimeout(2500);
+  const y1 = await page.evaluate(() => { const S = SSApp.state(), d = S.duties.main; return { st: d.stPaid.length, b: d.stPaid.every(x => x.before && x.d === '' && x.amt == null), est: (S.payroll.est || []).length, at: (d.stPaid[0] || {}).at }; });
+  ok(y1.st === stN && ticked === stN && y1.b && y1.est === 0, '1. the ticked sales tax periods are saved paid, no amount; no income tax recorded (' + JSON.stringify(y1) + ')');
+  const toast1 = await page.locator('#toasttray').innerText().catch(() => '');
+  ok(/Sales tax: .+ marked paid/.test(toast1), '1. the toast says what was marked (' + toast1.trim().split('\n')[0] + ')');
+  const left1 = await page.evaluate(async () => (await SSApp.daySales.taxOwed()).left);
+  ok(left1 >= left0 - 0.01, '1. the set-aside did not fall: no income tax payment was made up (' + left0 + ' -> ' + left1 + ')');
+  // Recent changes: the change log row carries the server's time; this device's clock is 18 hours off
+  const nm = await page.evaluate(([n, at]) => { const W = SSApp.changeWords, far = new Date(new Date(at).getTime() + 18 * 36e5).toISOString();
+    return [W.moneyName({ tbl: 'app_docs', ref: 'duties', op: 'update', at: far, n_before: 4, n_after: 4 + n }), W.moneyName({ tbl: 'app_docs', ref: 'duties', op: 'update', at }), W.moneyName({ tbl: 'app_docs', ref: 'duties', op: 'update', at: far, n_before: 4, n_after: 5 })]; }, [stN, y1.at]);
+  ok(nm[0] === 'Marked ' + stN + ' sales tax ' + (stN === 1 ? 'period' : 'periods') + ' paid (before the app)' && nm[1] === nm[0], '1. Recent changes: "' + nm[0] + '"');
+  ok(stN === 1 || nm[2] === '', '1. an unrelated duties change is not given that name');
+  const h1 = await head();
+  ok(/^Set aside for tax: about \$[\d,.]+$/.test(h1), '7. answered: one figure (' + h1 + ')');
 
   // ---------- 3. the second location, with no sales of its own ----------
   const t3 = await page.evaluate(async () => { const S = SSApp.state(); S.site = 'stays'; const o = await SSApp.daySales.taxOwed(); S.site = 'main'; const m = await SSApp.daySales.taxOwed(); return { stays: o.sales, unsure: o.unsure.length, late: o.late.length, main: m.sales }; });

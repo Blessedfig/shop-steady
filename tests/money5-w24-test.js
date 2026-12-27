@@ -113,7 +113,8 @@ const ok = (c, m) => {
   const incW = '$' + Math.round(inc).toLocaleString('en-US');
   ok(m1.label.includes(" · after bills and " + incW + " income tax (this month's share): " + want) && !/tax set-aside/.test(m1.label), 'owner: "' + m1.label + '" (want ' + want + ')');
   ok(/after bills due: /.test(m1.label), 'the "after bills due" figure stays');
-  ok(m1.asks > 0 ? /^Still to send: answer \d questions? to see/.test(m1.send) : m1.tax > 0 ? /^Still to send: \$/.test(m1.send) : !m1.send, 'still to send on its own line: "' + m1.send + '"');
+  // fixw29 (anchor 17): with questions open, what is surely owed, then "Not answered: up to …" (never folded)
+  ok(m1.asks > 0 ? /^Still to send: \$.*Not answered: up to \$[\d,]+ from /.test(m1.send) : m1.tax > 0 ? /^Still to send: \$/.test(m1.send) : !m1.send, 'still to send on its own line: "' + m1.send + '"');
   await go('#/money', 'owner', 2500);
   const l2 = await page.evaluate(() => (document.querySelector('main .head .headline .biglabel') || {}).textContent || '');
   ok((l2.match(/this month's share/g) || []).length === 1, 'after a redraw: once (' + l2 + ')');

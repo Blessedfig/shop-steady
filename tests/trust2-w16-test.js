@@ -56,18 +56,21 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const o1 = await owed();
   ok(o1.n === 4 && o1.unsure === 12000 && o1.late === 0 && Math.abs(o1.left - (o0.left)) < 0.01, '1. after Q3 2026 "I paid it": 4 older ($12,000) still not counted, set-aside unchanged (' + JSON.stringify(o1) + ')');
   // w19: one question for both kinds of tax (bank-w19-test)
-  ok(/Did you already pay these taxes outside the app\?/.test(await page.locator('.catchtop .taxbefore').innerText().catch(() => '')) && /Sales tax: [^\n]*\(\$12,000\)/.test(await page.locator('.catchtop .taxbefore').innerText().catch(() => '')), '1. the question is still there');
+  // fixw29 (anchor 17): one question per year, sales tax and estimated tax together
+  const yq = (await page.locator('.catchtop .yrask').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  ok(/Were your past taxes filed and paid\?/.test(yq) && /2025: 3 sales tax quarters/.test(yq) && /2026: 1 sales tax quarter/.test(yq), '1. the question is still there (' + yq.slice(0, 200) + ')');
   const rows = await page.evaluate(() => [...document.querySelectorAll('.setaside .stlist tbody tr')].map(tr => [...tr.cells].map(c => c.textContent.trim()).join(' | ')));
   const r = n => rows.find(x => x.startsWith(n + ' | ')) || '';
   ok(/Not answered/.test(r('Q2 2025')) && !/overdue|Not paid/.test(r('Q2 2025')) && /Paid \$3,000\.00/.test(r('Q3 2026')), '1. rows: Q2 2025 "' + r('Q2 2025') + '", Q3 2026 "' + r('Q3 2026') + '"');
   ok(!/: \d+ not paid/.test(await page.locator('.setaside .stlist summary').innerText()), '1. the period list does not say "not paid" for them');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
-  ok(/already filed 4 earlier periods before the app\?/.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm (' + needs.slice(0, 160) + ')');
+  ok(/Sales tax: no payment answer for 4 periods \(up to \$12,000\)\. Paid these\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm (' + needs.slice(0, 160) + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'trust2-w16-stask.png') });
   // a payment saved in the app long ago: periods that fell due after it count as usual (only one older one: no question)
   await page.evaluate(() => { const S = SSApp.state(); S.duties[S.site].stPaid = [{ id: 'w16old', from: '2025-07-01', to: '2025-10-01', d: '2025-11-15', amt: 3000, by: 'Owner', at: '2025-11-15T15:00:00.000Z' }]; SSApp.save(true); });
   const o2 = await owed();
-  ok(o2.n === 0 && o2.nl === 4 && o2.late === 12000, '1. paid in the app in Nov 2025: later periods count as late, no question (' + JSON.stringify(o2) + ')');
+  // fixw29 (anchor 17): the one older period (Q2 2025) is asked too; no "2 or more" rule
+  ok(o2.n === 1 && o2.nl === 3 && o2.late === 9000, '1. paid in the app in Nov 2025: later periods count as late, the older one is asked (' + JSON.stringify(o2) + ')');
   await page.evaluate(() => { const S = SSApp.state(); S.duties[S.site].stPaid = [{ id: 'w16q3', from: '2026-07-01', to: '2026-10-01', d: '2026-12-26', amt: 3000, by: 'Owner', at: '2026-12-26T14:00:00.000Z' }]; SSApp.save(true); });
 
   // ---------- 2. lender package: asked before they print as debts ----------

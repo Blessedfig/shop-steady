@@ -105,19 +105,18 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const o4 = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { left: x.left, lo: x.lo, hi: x.hi, asks: x.asks, nr: x.d.notRec.length, un: x.unsureAmt, inc: x.inc, paid: x.paid, amount: x.d.amount, date: x.d.date, by: !!(x.back && x.back.none) }; });
   const sa = async () => ({ head: (await page.locator('main .setaside p b').first().innerText().catch(() => '')).trim(), parts: (await page.locator('main .setaside .saparts').innerText().catch(() => '')).trim() });
   let t4 = await sa();
-  ok(o4.asks === 2 && o4.nr === 3 && o4.un > 0 && t4.head === 'Set aside for tax: about ' + m$(o4.left) + ' (answer the 2 questions above to be sure)', '4. headline counts the questions: "' + t4.head + '"');
-  ok(t4.parts.includes('Not known yet: whether the 3 estimated payments for 2026' + (o4.by ? ' and the 2025 tax were paid' : ' were made') + ' and the earlier sales tax was filed.'), '4. "those" are named: "' + t4.parts + '"');
+  // fixw29 (anchor 17): one figure (what is surely owed) and the not answered line, by year
+  ok(o4.asks === 2 && o4.nr === 3 && o4.un > 0 && t4.head === 'Set aside for tax: about ' + m$(o4.left), '4. headline is one figure: "' + t4.head + '"');
+  ok(/Not answered: up to \$[\d,]+ from 2025 and 2026 \(\d sales tax quarters, \d estimates\) · Paid these\? ›$/.test(t4.parts.replace(/\s+/g, ' ')), '4. "those" are named: "' + t4.parts + '"');
   const incLi = (await page.locator('main .setaside li', { hasText: 'Income tax for 2026' }).innerText().catch(() => '')).trim();
   ok(incLi.includes('Still to pay: ' + w$(o4.inc - o4.paid) + ' (Jan 15, 2027 payment: ' + w$(o4.amount) + ')'), '4. income tax: still to pay and the next payment (' + incLi + ')');
-  // sales tax answered: one question left
-  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300);
-  await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(3500);
+  // 2025 answered: one year left
+  await page.locator('main .catchtop .yrrow[data-y="2025"] button:has-text("Yes, all of 2025")').click(); await page.waitForTimeout(3500);
   t4 = await sa();
-  ok(/\(answer the question above to be sure\)$/.test(t4.head) && /Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid)\. Answer 1 question to finish this ›$/.test(t4.parts), '4. one part left: "' + t4.head + '" / "' + t4.parts + '"');
-  // income tax answered (not paid): no reminder
-  await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(3500);
+  ok(/Not answered: up to \$[\d,]+ from 2026 \(/.test(t4.parts), '4. one year left: "' + t4.head + '" / "' + t4.parts + '"');
+  await page.locator('main .catchtop .yrrow[data-y="2026"] button:has-text("Not yet")').click(); await page.waitForTimeout(3500);
   t4 = await sa();
-  ok(!/answer/i.test(t4.head) && !/If the|Answer \d/.test(t4.parts), '4. all answered: no reminder ("' + t4.head + '" / "' + t4.parts + '")');
+  ok(!/answer/i.test(t4.head) && !/Not answered/.test(t4.parts), '4. all answered: no reminder ("' + t4.head + '" / "' + t4.parts + '")');
 
   // ---------- 5. "if paid" = the answered result ----------
   // Q1 recorded ($300) and a Year-end plan total paid ($2,000): the old preview took $2,000 off as well as the

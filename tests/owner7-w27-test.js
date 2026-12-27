@@ -294,11 +294,12 @@ const ok = (c, m) => {
     await page.evaluate(() => { const d = document.querySelector('main details.stlist'); if (d) d.open = true; });
     const b = page.locator('main .stallok button');
     const say = flat(await page.locator('main .stallok').innerText().catch(() => ''));
-    ok(/^I filed and paid all of these on time 7 periods, \$420, each on its due day\.$/.test(say), '3. one button for 7 quarters: "' + say + '"');
+    // fixw29 (anchor 17, a05): no invented amounts or days
+    ok(/^I filed and paid all of these on time 7 periods, marked paid with no amount or day\./.test(say), '3. one button for 7 quarters: "' + say + '"');
     await b.click();
     await page.waitForTimeout(1500);
     const paid = await page.evaluate(() => SSApp.state().duties[SSApp.state().site].stPaid.map(x => x.from + ' ' + x.d + ' ' + x.amt));
-    ok(paid.length === 7 && paid[0] === '2025-01-01 2025-04-30 60', '3. all 7 saved paid on their due days (' + paid.slice(0, 2).join(', ') + ')');
+    ok(paid.length === 7 && paid[0] === '2025-01-01  null', '3. all 7 saved paid, no amount or day (' + paid.slice(0, 2).join(', ') + ')');
     await page.evaluate(() => { const d = document.querySelector('main details.stlist'); if (d) d.open = true; });
     ok((await page.locator('main .stallok').count()) === 0 && (await page.locator('main details.stlist button:has-text("Undo")').count()) >= 7, '3. each row keeps its own Undo');
     await page.locator('.toast button:has-text("Undo")').first().click();

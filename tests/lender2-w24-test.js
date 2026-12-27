@@ -123,30 +123,24 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
     await setYear(2025, clean + 'Y.salesTypedBy = { [site]: ' + ms(2025, M25, 30000) + ' }; Y.taxTypedBy = { [site]: ' + ms(2025, M25, 1650) + ' }; Y.stockTypedBy = { [site]: ' + ms(2025, M25, 15000) + ' }; Y.rentTypedBy = { [site]: ' + ms(2025, M25, 2500) + ' }; Y.begInv = 0; Y.endInv = 20000;');
     await setYear(2026, clean + 'Y.salesTypedBy = { [site]: ' + ms(2026, M26, 30000) + ' }; Y.taxTypedBy = { [site]: ' + ms(2026, M26, 1650) + ' }; Y.stockTypedBy = { [site]: ' + ms(2026, M26, 15000) + ' }; Y.rentTypedBy = { [site]: ' + ms(2026, M26, 2500) + ' };');
   };
-  const st = () => page.evaluate(() => { const d = SSApp.state().duties.main; return { tb: d.taxBefore || '', n: (d.stPaid || []).length }; });
+  // fixw29 (anchor 17): "Yes, all of 2026" on the year question saves at once (no amounts), says so, and stays saved
+  const st = () => page.evaluate(() => { const d = SSApp.state().duties.main; return { tb: ((d.yrPaid || {})[2026] || {}).a || '', n: (d.stPaid || []).length }; });
   await taxStore();
   await go('#/money', 6000);
-  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300); // anchor 16: it stays open for the tab
-  await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(2500);
-  const said = (await page.locator('main .catchtop .styessaid').innerText().catch(() => '')).trim();
-  ok(said === 'Sales tax: saved as all paid ✓. Undo', '5. the card says the Yes is saved: "' + said + '"');
+  await page.locator('main .catchtop button:has-text("Yes, all of 2026")').click(); await page.waitForTimeout(2500);
+  const said = (await page.locator('main .setaside .yrsaid').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+  ok(/You said for 2026: all of 2026 filed and paid \(no amounts entered\)\. Change/.test(said), '5. it says the Yes is saved: "' + said + '"');
   const s1 = await st();
-  ok(s1.tb === 'yes' && s1.n === 6, '5. saved at once (' + JSON.stringify(s1) + ')');
-  if (OUT) await page.locator('main .catchtop').screenshot({ path: path.join(OUT, 'lender2-w24-yes.png') });
-  const est = page.locator('main .catchtop .estbefore input[type=number]');
-  for (let i = 0; i < await est.count(); i++) await est.nth(i).fill('1500');
-  await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(2500);
+  ok(s1.tb === 'yes' && s1.n === 3, '5. saved at once (' + JSON.stringify(s1) + ')');
+  if (OUT) await page.locator('main .setaside').screenshot({ path: path.join(OUT, 'lender2-w24-yes.png') });
   await page.reload(); await boot(); await page.waitForTimeout(3000);
   const s2 = await st();
-  ok(s2.tb === 'yes' && s2.n === 6 && await page.evaluate(() => (SSApp.state().payroll.est || []).length) > 0, '5. after Save answers and a reload, still saved (' + JSON.stringify(s2) + ')');
-  // the card's Undo takes it back
-  await taxStore();
+  ok(s2.tb === 'yes' && s2.n === 3 && await page.evaluate(() => (SSApp.state().payroll.est || []).length) > 0, '5. after a reload, still saved (' + JSON.stringify(s2) + ')');
+  // Change takes it back
   await go('#/money', 6000);
-  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300); // anchor 16: it stays open for the tab
-  await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(2500);
-  await page.locator('main .catchtop .styessaid button:has-text("Undo")').click(); await page.waitForTimeout(2500);
+  await page.locator('main .setaside .yrsaid button:has-text("Change")').click(); await page.waitForTimeout(2500);
   const s3 = await st();
-  ok(s3.tb === '' && s3.n === 0 && await page.locator('main .catchtop button:has-text("Yes, all paid")').count() === 1, '5. Undo on the card takes it back (' + JSON.stringify(s3) + ')');
+  ok(s3.tb === '' && s3.n === 0 && await page.locator('main .catchtop button:has-text("Yes, all of 2026")').count() === 1, '5. Change takes it back (' + JSON.stringify(s3) + ')');
 
   // ---------- 6. Tax year order and one year picker ----------
   await page.evaluate(() => { const S = SSApp.state(); S.booksYear = 2025; delete S.booksYearAt; SSApp.save(true); });

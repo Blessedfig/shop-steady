@@ -122,10 +122,14 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 4. Money: past-due periods not answered ----------
   await go('#/money', 3000);
-  await page.locator('.taxbefore button:has-text("No / not sure")').click({ timeout: 5000 }).catch(() => {});
-  await page.waitForTimeout(800);
-  await page.locator('.estbefore button:has-text("Save")').click({ timeout: 3000 }).catch(() => {}); // taxfix-w20: empty = not paid
-  await page.waitForTimeout(1500);
+  // fixw29 (anchor 17): "Not yet" on each year of the "Were your past taxes filed and paid?" question
+  await page.locator('.catchtop .yrrow').first().waitFor({ timeout: 8000 }).catch(() => {});
+  for (let i = 0; i < 4; i++) {
+    const nb = page.locator('.catchtop .yrrow button:has-text("Not yet")').first();
+    if (!(await nb.count())) break;
+    await nb.click();
+    await page.waitForTimeout(3000);
+  }
   const late = page.locator('.stpastdue');
   await late.waitFor({ timeout: 5000 }).catch(() => {});
   const lt = await late.innerText().catch(() => '');

@@ -57,7 +57,15 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   };
   const r2 = n => Math.round(n * 100) / 100;
   const owed = () => page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { left: x.left, lo: x.lo, hi: x.hi, asks: x.asks, sales: x.sales, inc: x.inc, paid: x.paid, backAmt: x.backAmt, nr: x.d.notRec.map(q => q.y + '-Q' + q.q), noData: (x.d.noData || []).map(q => 'Q' + q.q) }; });
-  const openCatch = () => page.evaluate(() => { const d = document.querySelector('main details.taxcatch'); if (d) d.open = true; });
+  // fixw29 (anchor 17): the amounts form sits in each year's "Some" ("Type the amounts ›"); open both years'
+  const openCatch = async () => {
+    for (const y of ['2025', '2026']) {
+      const r = page.locator('main .catchtop .yrrow[data-y="' + y + '"]');
+      if (!(await r.count())) continue;
+      if (!(await r.locator('.yrsome label').count())) { await r.locator('button:text-is("Some")').click(); await page.waitForTimeout(200); }
+      await r.locator('details.yrestamt').evaluate(d => { if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } }).catch(() => {});
+    }
+  };
   const amtBoxes = () => page.locator('main .catchtop .estbefore input[type=number]');
   const vals = () => page.evaluate(() => [...document.querySelectorAll('main .catchtop .estbefore input[type=number]')].map(x => x.value));
 
@@ -70,12 +78,10 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const o7 = await owed();
   // anchor 15: the headline takes off this month's income tax only; the questions are on the "Still to send" line
   const send = (await page.locator('main .head .headline .headsend').innerText().catch(() => '')).trim();
-  ok(o7.asks === 2 && /Still to send: answer 2 questions to see/.test(send) && !/tax set-aside/.test(lab), '7. headline: "' + lab + '" / "' + send + '"');
+  ok(o7.asks === 2 && /^Still to send: \$.*Not answered: up to \$[\d,]+ from 2025 and 2026/.test(send.replace(/\s+/g, ' ')) && !/tax set-aside/.test(lab), '7. headline: "' + lab + '" / "' + send + '"');
 
   // ---------- 1. typed amounts are kept ----------
   await openCatch(); await page.waitForTimeout(300);
-  await page.locator('main .catchtop button:has-text("Yes, all paid")').click();
-  await page.waitForTimeout(300);
   const n1 = await amtBoxes().count();
   for (let i = 0; i < 3; i++) { await amtBoxes().nth(i).click(); await page.keyboard.type('1680', { delay: 60 }); }
   await page.waitForTimeout(6000);
@@ -86,8 +92,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.reload(); await page.waitForFunction(() => window.SSApp && SSApp.allLoaded && SSApp.allLoaded() && SSApp.daySales, null, { timeout: 20000 }); await page.waitForTimeout(6000); await openCatch(); await page.waitForTimeout(300);
   ok(JSON.stringify(await vals()) === JSON.stringify(['1680', '1680', '1680', '1800', '1800', '1800']), '1. a reload keeps them too');
   if (OUT) await page.locator('main .catchtop').screenshot({ path: path.join(OUT, 'taxin-w25-before.png') });
-  const btn1 = (await page.locator('main .catchtop .estbefore > button').innerText()).trim();
-  ok(btn1 === 'Save: 6 paid, 0 not paid', '1. the count is on Save: "' + btn1 + '"');
+  const btn1 = (await page.locator('main .catchtop .yrrow[data-y="2026"] .estbefore > button').innerText()).trim();
+  ok(btn1 === 'Save: 3 paid, 0 not paid', '1. the count is on Save: "' + btn1 + '"');
 
   // ---------- 2. never split ----------
   // 2025: empty (not paid); 2026 Q1: not said (not split); Q2: IRS; Q3: both, Wisconsin's part typed ($300)
@@ -97,7 +103,9 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await to(4).selectOption('fed');
   await to(5).selectOption('split');
   await page.locator('main .catchtop .estbefore input[aria-label^="Wisconsin\'s part of Q3 2026"]').fill('300');
-  await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(4000);
+  await page.locator('main .catchtop .yrrow[data-y="2025"] .estbefore > button').click(); await page.waitForTimeout(4000);
+  await openCatch(); await page.waitForTimeout(300);
+  await page.locator('main .catchtop .yrrow[data-y="2026"] .estbefore > button').click(); await page.waitForTimeout(4000);
   const recs = await page.evaluate(() => SSApp.state().payroll.est.map(r => r.y + ' ' + r.q + ' ' + r.to + ' ' + r.amt).join(' | '));
   ok(recs === '2026 Q1 both 1800 | 2026 Q2 fed 1800 | 2026 Q3 fed 1500 | 2026 Q3 wi 300', '2. saved as typed, nothing split by the app (' + recs + ')');
   const head = (await page.locator('main .taxblock .esttable thead th').first().evaluate(t => [...t.parentNode.children].map(x => x.textContent).join(' | ')));
@@ -160,25 +168,21 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const nd = (await page.locator('main .stnodata').first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   ok(/^Estimated tax for Q1, Q2 and Q3 2026: type Jan(uary)? to Nov(ember)? 2026 first on Tax year \(or the amount you actually sent: .*Record it.*\)\.$/.test(nd), '5. "' + nd + '"');
 
-  // ---------- 6. Some ----------
+  // ---------- 6. Some (fixw29: the year question; ticks only, kept across a redraw, no amounts made up) ----------
   await store('quarter');
   await go('#/money', 6000);
-  await openCatch(); await page.waitForTimeout(300);
-  await page.locator('main .catchtop .taxbefore button:text-is("Some")').click(); await page.waitForTimeout(300);
-  const rows6 = page.locator('main .catchtop .stpick .stpickrow');
+  await page.locator('main .catchtop .yrrow[data-y="2025"] button:text-is("Some")').click(); await page.waitForTimeout(300);
+  const rows6 = page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > label');
   const n6 = await rows6.count();
-  ok(n6 >= 2 && await page.locator('main .catchtop .stpick input[type=checkbox]').count() === n6 && await page.locator('main .catchtop .stpick input[aria-label^="Amount you sent"]').count() === n6, '6. one line per period, each with a paid tick and an amount (' + n6 + ')');
-  if (OUT) await page.locator('main .catchtop .stpick').screenshot({ path: path.join(OUT, 'taxin-w25-some.png') });
-  const st6 = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .stpick input[aria-label^="Amount you sent"]')].map(x => +x.value));
-  // anchor 16 (a07): the list starts unticked; tick all but the first
-  for (let i = 1; i < n6; i++) await rows6.nth(i).locator('input[type=checkbox]').check();
-  await rows6.nth(1).locator('input[aria-label^="Amount you sent"]').fill('1,500');
-  await page.evaluate(() => SSApp.route()); await page.waitForTimeout(2500); await openCatch(); await page.waitForTimeout(300);
-  const kept6 = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .stpick .stpickrow')].map(r => [r.querySelector('input[type=checkbox]').checked, r.querySelector('input[aria-label^="Amount you sent"]').value]));
-  ok(kept6.length === n6 && kept6[0][0] === false && kept6[1][1] === '1,500', '6. still open after a redraw, ticks and amounts kept (' + JSON.stringify(kept6.slice(0, 2)) + ')');
-  await page.locator('main .catchtop .stpick + button').click(); await page.waitForTimeout(3000);
+  ok(n6 >= 2 && (await page.locator('main .catchtop .yrsome input:checked').count()) === 0, '6. one line per period and payment, none ticked (' + n6 + ')');
+  if (OUT) await page.locator('main .catchtop').screenshot({ path: path.join(OUT, 'taxin-w25-some.png') });
+  await rows6.nth(1).locator('input').check();
+  await page.evaluate(() => SSApp.route()); await page.waitForTimeout(2500);
+  const kept6 = await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
+  ok(kept6.length === n6 && kept6[0] === false && kept6[1] === true, '6. still open after a redraw, ticks kept (' + kept6.join() + ')');
+  await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > button').click(); await page.waitForTimeout(3000);
   const sp6 = await page.evaluate(() => SSApp.state().duties.main.stPaid.map(x => x.amt));
-  ok(sp6.length === n6 - 1 && sp6[0] === 1500 && sp6.slice(1).every((v, i) => v === st6[i + 2]), '6. saved: ' + (n6 - 1) + ' paid, the first at the $1,500 typed, the rest at the tax collected (' + sp6.join(', ') + ')');
+  ok(sp6.length === 1 && sp6[0] == null, '6. saved: the one ticked, no amount made up (' + sp6.join(', ') + ')');
 
   ok(!errs.length, 'No page errors ' + errs.join(' | '));
   await b.close();

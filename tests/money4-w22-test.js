@@ -61,32 +61,20 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 1. Money: nothing unrecorded taken off ----------
   await go('#/money', 6000);
-  const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, sales: x.sales, inc: x.inc, paid: x.paid, asks: x.asks, nr: x.d.notRec.map(q => q.suggest) }; });
-  ok(o.nr.length >= 2 && o.lo < o.left && o.asks === 2 && Math.abs(o.left - (o.sales + o.inc - o.paid)) < 0.01, '1. payments not recorded exist, and the sum is sales tax + income tax - recorded paid (' + JSON.stringify(o) + ')');
+  // fixw29 (anchor 17): the headline is what is surely owed; what is not answered is its own line, never subtracted
+  const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, sales: x.sales, inc: x.inc, incLeft: x.incLeft, paid: x.paid, asks: x.asks, nr: x.d.notRec.map(q => q.suggest) }; });
+  ok(o.nr.length >= 2 && o.hi > o.left && o.asks === 2 && Math.abs(o.left - (o.sales + o.incLeft)) < 0.01, '1. payments not recorded exist, and the sum is sales tax + income tax surely owed (' + JSON.stringify(o) + ')');
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
-  ok(head === 'Set aside for tax: about ' + m$(o.left) + ' (answer the 2 questions above to be sure)', '1. headline: "' + head + '"');
-  const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
-  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.inc)) + ' income tax for 2026 = ' + esc(m$(o.left)) + ' still to set aside\\. Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed\\. Answer 2 questions to finish this ›$').test(parts), '1. parts line: "' + parts + '"');
+  ok(head === 'Set aside for tax: about ' + m$(o.left), '1. headline: "' + head + '"');
+  const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.incLeft)) + ' 2026 income tax not in those = ' + esc(m$(o.left)) + ' surely owed\\. Not answered: up to \\$[\\d,]+ from 2025 and 2026 \\(\\d sales tax quarters, \\d estimates\\) · Paid these\\? ›$').test(parts), '1. parts line: "' + parts + '"');
   ok(!/earlier payments, if made|−/.test(parts), '1. no unrecorded payment is subtracted');
-  // a timesheet change moves the estimate, never the sum's recorded part
   const order = await page.evaluate(() => { const t = document.querySelector('main .catchtop'), m = document.querySelector('main .thismonth');
-    return !!(t && m && !t.hidden && t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING && t.querySelector('details.taxcatch') && !document.querySelector('.setaside details.taxcatch')); });
-  ok(order, '1. the before-the-app card is at the top of Money, above the month, and not repeated under the sum');
-  ok(!(await page.locator('main .catchtop details.taxcatch').evaluate(d => d.open).catch(() => true)), '1. it starts folded');
-  await page.locator('.setaside .saparts a.askbefore').click(); await page.waitForTimeout(600);
-  ok(await page.locator('main .catchtop details.taxcatch').evaluate(d => d.open).catch(() => false), '1. "Answer 2 questions" opens it');
+    return !!(t && m && !t.hidden && t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING && t.querySelector('.yrask') && !document.querySelector('.setaside .yrask')); });
+  ok(order, '1. the year question is at the top of Money, above the month, and not repeated under the sum');
+  ok((await page.locator('.setaside .saparts a.askbefore').innerText()) === 'Paid these? ›', '1. "Paid these? ›" leads to it');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'money4-w22-top.png') });
-
-  // ---------- 2. "Save answers" until something is typed ----------
-  const save = page.locator('main .catchtop .estbefore > button');
-  const s0 = (await save.innerText().catch(() => '')).trim();
-  ok(s0 === 'Save answers', '2. before any amount: "' + s0 + '"');
-  await page.locator('main .catchtop .estbefore input[type=number]').first().fill('1800'); await page.waitForTimeout(200);
-  const s1 = (await save.innerText().catch(() => '')).trim();
-  ok(/^Save: 1 paid, \d+ not paid$/.test(s1), '2. after typing one: "' + s1 + '"');
-  await page.locator('main .catchtop .estbefore input[type=number]').first().fill(''); await page.waitForTimeout(200);
-  ok((await save.innerText().catch(() => '')).trim() === 'Save answers', '2. cleared again: "Save answers"');
-  if (OUT) await page.locator('main .catchtop').screenshot({ path: path.join(OUT, 'money4-w22-save.png') });
+  // (2. the old "Save answers" card is gone: fixw29's year question replaces it, tests/tax-w29-test.js)
 
   // ---------- 6. "Mark them paid" asks first; one due day everywhere ----------
   await page.evaluate(() => { SSApp.state().booksYear = 2025; SSApp.save(true); });
@@ -154,11 +142,14 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   // ---------- 7. federal + state, not IRS ----------
   await store(true);
   await go('#/money', 6000);
-  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300);
-  const amts = page.locator('main .catchtop .estbefore input[type=number]'), na = await amts.count();
+  // fixw29: the amounts form for 2026's estimates sits in that year's "Some"
+  const r26 = page.locator('main .catchtop .yrrow[data-y="2026"]');
+  await r26.locator('button:text-is("Some")').click(); await page.waitForTimeout(300);
+  await r26.locator('details.yrestamt summary').click(); await page.waitForTimeout(300);
+  const amts = r26.locator('.estbefore input[type=number]'), na = await amts.count();
   const sug2 = await page.evaluate(async () => (await SSApp.daySales.taxOwed()).d.notRec.map(q => q.suggest));
   for (let i = 0; i < na; i++) await amts.nth(i).fill(String(Math.max(1, (sug2[i] || 1000) - 200)));
-  await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(1500);
+  await r26.locator('.estbefore > button').click(); await page.waitForTimeout(1500);
   await go('#/money', 5000);
   const owed = await page.evaluate(() => [...document.querySelectorAll('main .esttable tbody tr td:last-child')].map(x => x.textContent));
   const nsplit = await page.evaluate(() => [...document.querySelectorAll('main .esttable thead th')].some(x => x.textContent === 'Not split'));

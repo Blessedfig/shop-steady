@@ -344,8 +344,10 @@
       st = (a.s && a.s.typedTax) || 0, inc = D && D.monthInc ? D.monthInc(a.left, r, cap) : 0;
     if (!(st + inc > 0)) return '';
     // Anchor 12 (a06, a07): "this week's share", and the link goes to the one set-aside sum on Money, not Owner pay
-    const rateSay = ' ('+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
-    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' for this week\'s share of income tax'), rateSay+'.');
+    // anchor 17 (a04): capped at what the year still needs, "23% of this week's left over" did not match the figure
+    const capped = inc > 0 && inc < Math.round(a.left * r * 100) / 100 - 0.005,
+      rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money)' : ' ('+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
+    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+(capped ? ' income tax' : ' for this week\'s share of income tax')), rateSay+'.');
     return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(Math.round((st + inc) * 100) / 100)+' for this week'),
       ': '+money(st)+' sales tax collected (not yours)'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+rateSay : '')+'.');
   }

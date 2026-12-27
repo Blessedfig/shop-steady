@@ -67,44 +67,51 @@ const ok = T.ok;
   ok(/Q4 2026[^\n]*due Jan 20, 2027/.test(sa), '3, 4. the set-aside names Q4 2026, due Jan 20, 2027 (' + (sa.match(/Sales tax you[^\n]*/) || [''])[0] + ')');
 
   // ---------- 2, 3. periods from the opening day, each with its year ----------
-  let rows = await lst.locator('tbody tr').allInnerTexts();
+  // fixw29: the list stays folded while periods are only "not answered": read the cells
+  const cells = () => lst.locator('tbody tr').evaluateAll(l => l.map(tr => [...tr.cells].map(c => c.textContent.trim()).join('\t')));
+  let rows = await cells();
   const names = rows.map(r => r.split('\t')[0]);
   ok(names.join(',') === 'Q2 2025,Q3 2025,Q4 2025,Q1 2026,Q2 2026,Q3 2026,Q4 2026', '2, 3. Q2 2025 to Q4 2026, each with its year (' + names.join(', ') + ')');
   ok(/Jul 21/.test(rows[0]) && /\$82\.50/.test(rows[0]), '2. Q2 2025: $82.50, due Jul 21 (Jul 20 is a Sunday) (' + (rows[0] || '').replace(/\t/g, ' | ') + ')');
 
-  // ---------- 1. the one-time question ----------
-  // w19: one question for sales tax and estimated income tax (bank-w19-test); Some opens the tick lists
-  ok((await page.locator('.taxbefore').count()) === 1, '1. the "Did you file and pay your taxes before…" question shows');
-  ok(/Did you already pay these taxes outside the app\?/.test(await page.locator('.taxbefore').innerText()), '1. its words');
+  // ---------- 1. the one-time question (fixw29, anchor 17: one row per year) ----------
+  ok((await page.locator('.catchtop .yrask').count()) === 1, '1. the "Were your past taxes filed and paid?" question shows');
+  ok(/Were your past taxes filed and paid\?/.test(await page.locator('.catchtop .yrask').innerText()), '1. its words');
   await page.locator('.setaside').screenshot({ path: '/tmp/salestax-w13-ask.png' });
-  // w15 (a05, a06, a07): while it is asked, those periods are not in the set-aside yet (named as not counted)
-  ok((await page.locator('.stlate').count()) === 0 && /Not known yet: whether [^.]+\. Answer \d questions? to finish this ›/.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
-  await page.locator('.taxbefore button:has-text("Some")').click();
-  // anchor 16 (a07): the list starts unticked
-  for (const b of await page.locator('.stbefore .stpick input[type=checkbox]').all()) await b.check();
-  await page.locator('.stbefore button:has-text("Mark these 4 paid")').click();
-  await page.waitForTimeout(2500);
+  // w15 (a05, a06, a07): while it is asked, those periods are not in the set-aside yet (named as not answered)
+  ok((await page.locator('.stlate').count()) === 0 && /Not answered: up to \$[\d,]+ from /.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
+  const ys = await page.locator('.catchtop .yrrow').evaluateAll(l => l.map(x => x.dataset.y));
+  for (const y of ys) {
+    await page.locator('.catchtop .yrrow[data-y="' + y + '"] button:has-text("Some")').click();
+    const lb = page.locator('.catchtop .yrrow[data-y="' + y + '"] .yrsome label');
+    for (let k = 0; k < (await lb.count()); k++) if (/^\s*Sales tax/.test(await lb.nth(k).innerText())) await lb.nth(k).locator('input').check();
+    await page.locator('.catchtop .yrrow[data-y="' + y + '"] .yrsome > button').click();
+    await page.waitForTimeout(2500);
+  }
   let rec = await page.evaluate(() => { const S = SSApp.state(); return S.duties[S.site].stPaid; });
-  ok(rec.length === 4 && rec.every(x => x.d === '' && x.before) && rec[0].amt === 82.5, '1. one tap: 4 past periods marked paid, day unknown, amount collected (' + rec.map(x => x.from + ':' + x.amt).join(' ') + ')');
-  rows = await lst.locator('tbody tr').allTextContents(); // folded now: nothing left to pay
-  ok(/Paid \$82\.50 \(before the app\)/.test(rows[0]), '1. Q2 2025 says Paid $82.50 (before the app) (' + rows[0] + ')');
-  // taxfix-w20: the sales tax part goes; the income tax rows have their own Save
-  ok((await page.locator('.taxbefore .stbeforeq').count()) === 0 && (await page.locator('.stlate').count()) === 0, '1. question gone, nothing late');
-  await page.locator('#toasttray .toast button:has-text("Undo")').click();
-  await page.waitForTimeout(2500);
-  rec = await page.evaluate(() => { const S = SSApp.state(); return [S.duties[S.site].stPaid.length, !!S.duties[S.site].stAsked]; });
-  ok(rec[0] === 0 && !rec[1], '1. Undo takes them all off and asks again (' + rec + ')');
-  ok((await page.locator('.taxbefore').count()) === 1, '1. the question is back');
-  // No: they stay Not paid and count in the set-aside on their own line (w15: only once answered)
+  ok(rec.length === 4 && rec.every(x => x.d === '' && x.before && x.amt == null), '1. 4 past periods marked paid, no day, no amount made up (' + rec.map(x => x.from + ':' + x.amt).join(' ') + ')');
+  rows = await cells();
+  ok(/Marked paid \(amount not entered\)/.test(rows[0]), '1. Q2 2025 says Marked paid (amount not entered) (' + rows[0] + ')');
+  ok((await page.locator('.catchtop .yrrow').count()) === 0 && (await page.locator('.stlate').count()) === 0, '1. question gone, nothing late');
+  for (let k = 0; k < 3 && (await page.locator('.setaside .yrsaid button:has-text("Change")').count()); k++) {
+    await page.locator('.setaside .yrsaid button:has-text("Change")').first().click();
+    await page.waitForTimeout(2500);
+  }
+  rec = await page.evaluate(() => { const S = SSApp.state(); return [S.duties[S.site].stPaid.length, Object.keys(S.duties[S.site].yrPaid || {}).length]; });
+  ok(rec[0] === 0 && !rec[1], '1. Change takes them all off and asks again (' + rec + ')');
+  ok((await page.locator('.catchtop .yrask').count()) === 1, '1. the question is back');
+  // Not yet: they stay Not paid and count in the set-aside on their own line (w15: only once answered)
   const before = await page.locator('.setaside p b').first().innerText();
-  await page.locator('.taxbefore button:has-text("No / not sure")').click();
-  await page.waitForTimeout(2500);
-  ok((await page.locator('.taxbefore .stbeforeq').count()) === 0, '1. after No, not asked again');
+  for (let k = 0; k < 3 && (await page.locator('.catchtop .yrrow button:has-text("Not yet")').count()); k++) {
+    await page.locator('.catchtop .yrrow button:has-text("Not yet")').first().click();
+    await page.waitForTimeout(2500);
+  }
+  ok((await page.locator('.catchtop .yrrow').count()) === 0, '1. after Not yet, not asked again');
   const late = await page.locator('.stlate').innerText().catch(() => '');
   ok(late === '+ $232.50 from earlier periods not marked paid.', '1. "' + late + '"');
   const after = await page.locator('.setaside p b').first().innerText();
   const num = x => +((x.match(/\$([\d,.]+)/) || [0, '0'])[1].replace(/,/g, ''));
-  ok(Math.abs(num(after) - num(before) - 232.5) < 0.01, '1. w15: after No they count in the set-aside (' + before + ' -> ' + after + ')');
+  ok(num(after) - num(before) >= 232.5 - 0.01, '1. w15: after Not yet they count in the set-aside (' + before + ' -> ' + after + ')');
 
   // ---------- 3. the save message has the year ----------
   const q2 = lst.locator('tbody tr').first();

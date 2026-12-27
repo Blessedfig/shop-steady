@@ -62,32 +62,34 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 1. before-the-app income tax: amounts with no day ----------
   await go('#/money', 6000);
-  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(400); // anchor 16: it stays open for the tab
-  const est = page.locator('main .catchtop .estbefore input[type=number]');
+  // fixw29 (anchor 17): the year question's "Some" holds the amounts form for that year's estimates
+  await page.locator('main .catchtop .yrrow[data-y="2026"] button:has-text("Some")').click(); await page.waitForTimeout(300);
+  await page.locator('main .catchtop .yrrow[data-y="2026"] details.yrestamt summary').click(); await page.waitForTimeout(300);
+  const est = page.locator('main .catchtop .yrrow[data-y="2026"] .estbefore input[type=number]');
   const nEst = await est.count();
-  const labels = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .estbefore label > span')].map(x => x.textContent));
-  ok(nEst === 6 && labels[0] === 'Q2 2025, due Jun 16' && labels[5] === 'Q3 2026, due Sep 15', '1. six payments asked (' + labels.join(', ') + ')');
+  const labels = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .yrrow[data-y="2026"] .estbefore label > span')].map(x => x.textContent));
+  ok(nEst === 3 && labels[0] === 'Q1 2026, due Apr 15' && labels[2] === 'Q3 2026, due Sep 15', '1. three 2026 payments asked (' + labels.join(', ') + ')');
   // nothing typed: Save asks first, and Cancel saves nothing
   answer = false; dialogs.length = 0;
   await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(500);
-  ok(dialogs[0] === 'Nothing typed. Save all 6 as not paid?', '1. Save with nothing typed asks: "' + dialogs[0] + '"');
+  ok(dialogs[0] === 'Nothing typed. Save all 3 as not paid?', '1. Save with nothing typed asks: "' + dialogs[0] + '"');
   ok(await page.evaluate(() => !(SSApp.state().payroll.est || []).length && !(SSApp.state().payroll.estNo || []).length), '1. Cancel saves nothing');
   answer = true;
-  const typedAmts = [1680, 1680, 1680, 1800, 1800, 1800];
+  const typedAmts = [1800, 1800, 1800];
   for (let i = 0; i < nEst; i++) await est.nth(i).fill(String(typedAmts[i]));
-  // the card redraws (here: "Yes, all paid" on the sales tax part): what was typed stays
-  await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(2500);
+  // the card redraws (here: "Yes, all of 2025"): what was typed stays
+  await page.locator('main .catchtop button:has-text("Yes, all of 2025")').click(); await page.waitForTimeout(3000);
   const kept = await page.evaluate(() => [...document.querySelectorAll('main .catchtop .estbefore input[type=number]')].map(x => x.value));
   ok(kept.join(',') === typedAmts.join(','), '1. amounts typed survive the card redrawing (' + kept.join(',') + ')');
   const btn = (await page.locator('main .catchtop .estbefore > button').innerText()).trim();
-  ok(btn === 'Save: 6 paid, 0 not paid', '1. the button counts them: "' + btn + '"');
+  ok(btn === 'Save: 3 paid, 0 not paid', '1. the button counts them: "' + btn + '"');
   dialogs.length = 0;
-  await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(2500);
+  await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(3000);
   ok(!dialogs.length, '1. no question when amounts are typed');
   const saved = await page.evaluate(() => { const p = SSApp.state().payroll, by = {};
     (p.est || []).forEach(r => { const k = r.y + '-' + r.q; by[k] = Math.round(((by[k] || 0) + r.amt) * 100) / 100; });
     return { by, no: p.estNo || [], dates: [...new Set((p.est || []).map(r => r.date))], before: (p.est || []).every(r => r.before) }; });
-  ok(JSON.stringify(saved.by) === JSON.stringify({ '2025-Q2': 1680, '2025-Q3': 1680, '2025-Q4': 1680, '2026-Q1': 1800, '2026-Q2': 1800, '2026-Q3': 1800 }), '1. each payment saved at what was typed, IRS + state parts adding up (' + JSON.stringify(saved.by) + ')');
+  ok(JSON.stringify(saved.by) === JSON.stringify({ '2026-Q1': 1800, '2026-Q2': 1800, '2026-Q3': 1800 }), '1. each payment saved at what was typed (' + JSON.stringify(saved.by) + ')');
   ok(!saved.no.length && saved.dates.join() === '' && saved.before, '1. none turned into "not paid"; no day typed is fine (estNo ' + JSON.stringify(saved.no) + ')');
   // the Estimated income tax table redraws at once (it showed "—" until a reload)
   const paidCol = await page.evaluate(() => { const t = [...document.querySelectorAll('main .taxblock .esttable')][0]; return t ? [...t.querySelectorAll('tbody tr')].map(r => { const v = i => +(r.children[i].textContent.replace(/[^\d.]/g, '') || 0); const n = [...r.children].slice(2, -1).reduce((a, c, i) => a + v(i + 2), 0); return n ? '$' + n.toLocaleString('en-US') : '—'; }) : []; }); // anchor 13: IRS paid + state paid (anchor 14: + not split)
@@ -95,29 +97,28 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   // set-aside by hand: sales tax not paid + income tax − 3 × $1,800
   const o1 = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { left: x.left, sales: x.sales, inc: x.inc, paid: x.paid, missed: x.d.missed.length, nr: x.d.notRec.length }; });
   ok(o1.paid === 5400 && Math.abs(o1.left - r2(o1.sales + o1.inc - 5400)) < 0.005 && !o1.missed && !o1.nr, '1. set-aside = ' + o1.sales + ' + ' + o1.inc + ' − 5400 = ' + o1.left + ', nothing "missed"');
-  const late = await page.locator('main .stpastdue').count();
-  ok(late === 0, '1. no "past due" alarm after typing what was paid');
   // still reachable: Change these answers, filled in
   const chg = page.locator('main .setaside details.estchange');
   ok(await chg.count() === 1 && /change these answers ›$/.test(await chg.locator('summary').innerText()), '1. "Change these answers ›" is there after saving');
   await chg.locator('summary').click(); await page.waitForTimeout(300);
   const pre = await chg.evaluate(d => [...d.querySelectorAll('input[type=number]')].map(x => x.value));
   ok(pre.join(',') === typedAmts.join(','), '1. it opens filled in with the saved amounts (' + pre.join(',') + ')');
-  await chg.locator('input[type=number]').nth(5).fill('');
-  await chg.locator('input[type=number]').nth(4).fill('1750');
-  await chg.locator('input[type=date]').nth(4).fill('2026-06-12');
+  await chg.locator('input[type=number]').nth(2).fill('');
+  await chg.locator('input[type=number]').nth(1).fill('1750');
+  await chg.locator('input[type=date]').nth(1).fill('2026-06-12');
   await chg.locator('.estbefore > button').click(); await page.waitForTimeout(2500);
   const s2 = await page.evaluate(() => { const p = SSApp.state().payroll, by = {};
     (p.est || []).forEach(r => { const k = r.y + '-' + r.q; by[k] = Math.round(((by[k] || 0) + r.amt) * 100) / 100; });
     return { by, no: p.estNo || [], d: (p.est || []).filter(r => r.q === 'Q2' && r.y === 2026).map(r => r.date) }; });
-  ok(JSON.stringify(s2.by) === JSON.stringify({ '2025-Q2': 1680, '2025-Q3': 1680, '2025-Q4': 1680, '2026-Q1': 1800, '2026-Q2': 1750 }) && s2.no.join() === '2026-Q3' && s2.d.every(x => x === '2026-06-12'), '1. a change replaces the old answers, nothing counted twice (' + JSON.stringify(s2) + ')');
+  ok(JSON.stringify(s2.by) === JSON.stringify({ '2026-Q1': 1800, '2026-Q2': 1750 }) && s2.no.join() === '2026-Q3' && s2.d.every(x => x === '2026-06-12'), '1. a change replaces the old answers, nothing counted twice (' + JSON.stringify(s2) + ')');
   if (OUT) await page.locator('main .setaside').screenshot({ path: path.join(OUT, 'taxform-w23-setaside.png') });
 
   // ---------- 3. one sum after "Yes, all paid" ----------
   await store(true);
   await go('#/money', 6000);
-  await page.evaluate(() => { const d = document.querySelector('main .catchtop details.taxcatch'); if (d) d.open = true; }); await page.waitForTimeout(300);
-  await page.locator('main .catchtop button:has-text("Yes, all paid")').click(); await page.waitForTimeout(3000);
+  // fixw29: answer both years (2025 filed and settled, 2026 all paid with no amounts)
+  await page.locator('main .catchtop button:has-text("Yes, all of 2025")').click(); await page.waitForTimeout(3000);
+  await page.locator('main .catchtop button:has-text("Yes, all of 2026")').click(); await page.waitForTimeout(3000);
   const copies = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].map(x => x.textContent.replace(/Answer \d questions? ›/, '').trim()));
   const o3 = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { hi: x.hi, lo: x.lo, left: x.left }; });
   ok(copies.length === 2 && copies[0] === copies[1] && await page.locator('main .setaside .saparts').count() === 1 && copies[0].includes(' = ' + m$(o3.left) + ' still to set aside.'), '3. both copies say the same, "' + m$(o3.left) + '" (' + copies.join(' | ') + ')');

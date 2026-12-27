@@ -4125,10 +4125,27 @@
   }
   // Paid so far for year y: payments recorded on Owner pay (or the total typed on Year-end plan), plus wages withheld.
   // more: payments not recorded yet, as if they were (Money's "if they were made" figure uses the same math)
+  // Dec 27 anchor 17 (a05): a payment the owner marked paid with no amount (noAmt: "Yes, all of 2026") counts at its
+  // quarter's share of the year's tax (the same share the payment table shows), never an amount saved as typed
+  function shareOf(c) {
+    const set = Math.max(0, planProfit(c).profit) * c.rate,
+      opened = openedFor(c.y),
+      open = taxDates(c.y).map(x => !(opened && x.end <= opened)),
+      nOpen = Math.max(1, open.filter(Boolean).length);
+    return q => (open[q - 1] ? set / nOpen : 0);
+  }
+  const noAmtQs = y => [
+    ...new Set(
+      ((S().payroll || {}).est || []).filter(x => x.y === y && x.noAmt).map(x => +String(x.q).replace('Q', '')),
+    ),
+  ];
   function taxPaid(c, more) {
     const P = c.Y.plan || {},
+      sh = noAmtQs(c.y).length ? shareOf(c) : null,
       rec =
-        ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0) + (more || 0);
+        ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0) +
+        (sh ? noAmtQs(c.y).reduce((a, q) => a + sh(q), 0) : 0) +
+        (more || 0);
     return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
   }
   // The four estimated tax payments for tax year y (a weekend date moves to Monday).
@@ -4239,7 +4256,14 @@
       },
       quarters = taxDates(n.y).map(x =>
         Object.assign({}, x, {
-          paid: Math.round(recs.filter(r => r.q === 'Q' + x.q).reduce((a, r) => a + (+r.amt || 0), 0) * 100) / 100,
+          paid:
+            Math.round(
+              (recs.filter(r => r.q === 'Q' + x.q).reduce((a, r) => a + (+r.amt || 0), 0) +
+                (recs.some(r => r.q === 'Q' + x.q && r.noAmt) ? share(x.q) : 0)) *
+                100,
+            ) / 100,
+          // anchor 17: marked paid, no amount entered
+          noAmt: recs.some(r => r.q === 'Q' + x.q && r.noAmt),
           // w16 (a02): the state part on its own, so a short payment names who is still owed
           paidSt:
             Math.round(
@@ -4273,7 +4297,8 @@
       missed = opened ? gone.filter(saidNo) : [],
       askOpen = opened ? [] : gone,
       // zv308 F8: a payment well under its quarter's share says so
-      short = amount > 0 ? due.filter(x => x.paid && x.paid < x.suggest - 1) : [],
+      // anchor 17 (a06): "Q1 2026 is short $2" was rounding: under $5 is not short
+      short = amount > 0 ? due.filter(x => x.paid && x.paid < x.suggest - 5) : [],
       // Wave 11 (zv348): one big Jan 15 figure read as disagreeing with the quarter row. The total stays (the same
       // figure as Year-end's "Still to pay"), split into this payment's own share and what earlier ones still lack
       thisQ = quarters[n.q - 1],
@@ -4281,12 +4306,16 @@
       // w15 (a06): with some not recorded, the figure is this payment plus the ones the owner said were not paid.
       // w15 (a02, a03, a04): with no opening day, no "$X for earlier ones": this payment only, and the line asks the day
       // Dec 27 anchor 14 (a02): payments with no sales typed for their months are not sized either
+      // anchor 17 (a06): earlier payments each within $5 of their share: no "$6 for earlier ones", this payment only
+      evenBefore = due.filter(x => x !== thisQ).every(x => x.paid > 0 && x.suggest - x.paid < 5),
       shown =
-        (notRec.length || noDataDue.length) && amount > 0
-          ? Math.min(amount, qAmt + missed.reduce((a, x) => a + x.suggest, 0))
-          : !opened && askOpen.length
-            ? qAmt
-            : amount,
+        amount > 0 && opened && evenBefore
+          ? qAmt
+          : (notRec.length || noDataDue.length) && amount > 0
+            ? Math.min(amount, qAmt + missed.reduce((a, x) => a + x.suggest, 0))
+            : !opened && askOpen.length
+              ? qAmt
+              : amount,
       earlier = amount > 0 && opened ? shown - qAmt : 0,
       gapSay = gapMonths.length
         ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
@@ -4341,8 +4370,17 @@
       partSay,
       noData: noDataDue,
       noDataSay: noDataDue.length && unTyped.length ? monthRun(unTyped) + ' ' + c.y : '',
+      // anchor 17 (a01): "Can't tell yet: 1 supplier bill not paid yet: counts when paid. Next…" read garbled. One action.
       text: unsure
-        ? supSay() + '. Next estimated tax is due ' + when + '.'
+        ? unpaidSup().length
+          ? 'Income tax estimate firms up when you mark the ' +
+            (unpaidSup().length === 1
+              ? (unpaidSup()[0].name || 'supplier') + ' bill'
+              : unpaidSup().length + ' supplier bills') +
+            ' paid. Next estimated tax is due ' +
+            when +
+            '.'
+          : supSay() + '. Next estimated tax is due ' + when + '.'
         : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
           : amount > 0 && !opened && askOpen.length
@@ -4726,6 +4764,24 @@
     p.est.push(...out);
     return out;
   }
+  // Dec 27 anchor 17 (a05): "Yes, all of 2026" / ticked in "Some": paid, no amount and no day entered. Returns them.
+  function estMark(list) {
+    const p = (S().payroll = S().payroll || {}),
+      at = new Date().toISOString(),
+      out = list.map(x => ({
+        id: uid(),
+        y: x.y,
+        q: 'Q' + x.q,
+        to: 'both',
+        date: '',
+        amt: 0,
+        noAmt: true,
+        before: true,
+        at,
+      }));
+    (p.est = p.est || []).push(...out);
+    return out;
+  }
   // open: start with the tick list showing (w19: "Mark them paid" on Money opens it)
   function estTick(list, open) {
     const box = h('span', { class: 'esttick' });
@@ -4826,7 +4882,7 @@
     const x = incSplit(1000),
       who = x ? 'The IRS and ' + x.name + ' add' : 'The IRS adds',
       left = q => Math.max(0, (q.suggest || 0) - (q.paid || 0)),
-      sh = (short || []).filter(q => left(q) >= 1 && !list.includes(q)),
+      sh = (short || []).filter(q => left(q) >= 5 && !list.includes(q)),
       days = list.map(q => A.fmtDate(q.date) + ' (' + usd(left(q)) + ')'),
       say = [
         days.length &&
@@ -5094,10 +5150,18 @@
               { 'data-q': x.y + '-Q' + x.q },
               td(dayOf(x), ''),
               td(usd(x.suggest)),
-              two
-                ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true)), both ? paidTd(paidBoth(x)) : '']
-                : td(x.paid ? usd(x.paid) : '—'),
-              td(x.paid >= x.suggest - 1 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
+              // anchor 17 (a05): marked paid with no amount says so, in place of the amounts
+              x.noAmt
+                ? h(
+                    'td',
+                    { class: 'noamt', colspan: two ? (both ? 3 : 2) : 1, style: pad },
+                    'marked paid (amount not entered)',
+                  )
+                : two
+                  ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true)), both ? paidTd(paidBoth(x)) : '']
+                  : td(x.paid ? usd(x.paid) : '—'),
+              // anchor 17 (a06): under $5 apart is even, not short
+              td(x.paid >= x.suggest - 5 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
             ),
           ),
         ),
@@ -5182,7 +5246,9 @@
         dueMemo.past = past && !past.none && past.y !== d.y ? past : null;
         if (!was && overdue().amt && onToday()) return A.route();
         const el = [
-          ...document.querySelectorAll('.needlist a[href="#/ownerpay"] span, .needlist a[href="#/books"] span'),
+          ...document.querySelectorAll(
+            '.needlist a[href="#/ownerpay"] span, .needlist a[href="#/books"] span, .needlist a[href="#/bills"] span',
+          ),
         ].find(x => /estimated tax|income tax estimate/i.test(x.textContent));
         if (el) el.textContent = todayText(d);
         else if (!had && owes(d, n) && onToday()) A.route();
@@ -5244,7 +5310,7 @@
       return late.concat([
         {
           t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
-          href: d && d.unsure ? '#/books' : '#/ownerpay',
+          href: d && d.unsure ? (unpaidSup().length ? '#/bills' : '#/books') : '#/ownerpay',
           area: 'money',
         },
       ]);
@@ -5286,6 +5352,7 @@
     iPaidIt,
     estTick,
     estSave,
+    estMark,
     estSaid,
     shortWho,
     payTo,

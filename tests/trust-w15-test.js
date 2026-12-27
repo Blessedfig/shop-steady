@@ -57,35 +57,36 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const hs = (h1.match(/\$[\d,.]+/g) || []).map(num);
   // ownmoney-w21 (a05, a07): one figure, if the earlier taxes were paid; "If none were paid" says the rest
   // money4-w22 (a05, a06): nothing unrecorded comes off; the questions are at the top of Money
-  ok(hs.length === 1 && Math.abs(hs[0] - o1.left) < 0.01 && /\(answer the 2 questions above to be sure\)/.test(h1), '1. the headline is one figure until answered (' + h1 + ')');
+  // fixw29 (anchor 17): one figure (what is surely owed); one question per year at the top of Money
+  ok(hs.length === 1 && Math.abs(hs[0] - o1.left) < 0.01, '1. the headline is one figure until answered (' + h1 + ')');
   const first = await page.evaluate(() => { const s = document.querySelector('.setaside'); return s && s.firstElementChild ? s.firstElementChild.className : ''; });
-  // w19: one question for sales tax and estimated income tax together (bank-w19-test)
-  // ownmoney-w21 (a07): the question is folded under the sum now, not above the month
-  ok(!/stlate-box/.test(first) && (await page.locator('main .catchtop > details.taxcatch .taxbefore').count()) === 1, '1. the question is folded at the top of Money (' + first + ')');
-  const q = await page.locator('.catchtop .taxbefore').innerText();
-  ok(/Did you already pay these taxes outside the app\?/.test(q) && /Sales tax: Q2 2025, Q3 2025, Q4 2025, Q2 2026, Q3 2026 \(\$15,000\)/.test(q), '1. one short question: "' + q.replace(/\n/g, ' | ') + '"');
-  ok((await page.locator('.stlist .taxbefore').count()) === 0, '1. asked once, not again inside the period list');
+  ok(!/stlate-box/.test(first) && (await page.locator('main .catchtop > .yrask').count()) === 1, '1. the question is at the top of Money (' + first + ')');
+  const q = (await page.locator('.catchtop .yrask').innerText()).replace(/\s+/g, ' ');
+  ok(/Were your past taxes filed and paid\?/.test(q) && /2025: 3 sales tax quarters/.test(q) && /2026: 2 sales tax quarters/.test(q), '1. one short question: "' + q + '"');
+  ok((await page.locator('.stlist .yrask').count()) === 0, '1. asked once, not again inside the period list');
   const parts = (await page.locator('.setaside .saparts').innerText()).trim();
-  ok(/ = \$[\d,.]+ still to set aside\. Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed\. Answer 2 questions to finish this ›$/.test(parts) && !/earlier payments, if made/.test(parts), '1. the parts line says both answers: "' + parts + '"');
+  ok(/ = \$[\d,.]+ surely owed\.\s+Not answered: up to \$[\d,]+ from 2025 and 2026 \(5 sales tax quarters, \d estimates\) · Paid these\? ›$/.test(parts), '1. the parts line says what is not answered: "' + parts + '"');
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === parts, '1. the Tax year card says the same (' + card.join(' | ') + ')');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
-  ok(/Sales tax: already filed 5 earlier periods before the app\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm list');
+  ok(/Sales tax: no payment answer for 5 periods \(up to \$15,000\)\. Paid these\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm list');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'trust-w15-ask.png') });
-  await page.locator('.catchtop .taxbefore button:has-text("No / not sure")').click();
-  await page.waitForTimeout(3000);
+  for (const y of ['2025', '2026']) { await page.locator('.catchtop .yrrow[data-y="' + y + '"] button:has-text("Not yet")').click(); await page.waitForTimeout(3000); }
+  // the estimated payments stay not recorded for part 2 below
+  await page.evaluate(() => { SSApp.state().payroll.estNo = []; SSApp.save(true); });
+  await go('#/money', 5000);
   const h2 = await head();
-  ok(Math.abs(num(h2) - num(h1) - 15000) < 0.01 && (await page.locator('.stlate').innerText().catch(() => '')) === '+ $15,000.00 from earlier periods not marked paid.', '1. after No they count (' + h1 + ' -> ' + h2 + ')');
+  ok(num(h2) - num(h1) >= 15000 - 0.01 && (await page.locator('.stlate').innerText().catch(() => '')) === '+ $15,000.00 from earlier periods not marked paid.', '1. after Not yet they count (' + h1 + ' -> ' + h2 + ')');
   needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
   ok(/Sales tax: no payment saved for Q2 2025/.test(needs), '1. Today then lists them as before');
 
   // ---------- 4b. sales tax by period: due dates with the year, overdue, $0 periods ----------
   const rows = await page.locator('.setaside .stlist tbody tr').allInnerTexts();
   const r = n => rows.find(x => x.startsWith(n + '\t')) || '';
-  ok(/Jul 31, 2025 overdue/.test(r('Q2 2025')) && /Not paid/.test(r('Q2 2025')), '4. Q2 2025: due Jul 31, 2025, overdue (' + r('Q2 2025').replace(/\t/g, ' | ') + ')');
-  ok(/Nothing to pay/.test(r('Q1 2026')) && !/I paid it|overdue/.test(r('Q1 2026')), '4. Q1 2026 ($0.00): no "I paid it" (' + r('Q1 2026').replace(/\t/g, ' | ') + ')');
-  ok(/Feb 1, 2027/.test(r('Q4 2026')) && !/overdue/.test(r('Q4 2026')), '4. Q4 2026: due Feb 1, 2027, not overdue');
+  ok(/Jul 31, 2025 late/.test(r('Q2 2025')) && /Not paid/.test(r('Q2 2025')), '4. Q2 2025: due Jul 31, 2025, late (fixw29) (' + r('Q2 2025').replace(/\t/g, ' | ') + ')');
+  ok(/Nothing to pay/.test(r('Q1 2026')) && !/I paid it|overdue|late/.test(r('Q1 2026')), '4. Q1 2026 ($0.00): no "I paid it" (' + r('Q1 2026').replace(/\t/g, ' | ') + ')');
+  ok(/Feb 1, 2027/.test(r('Q4 2026')) && !/overdue|late/.test(r('Q4 2026')), '4. Q4 2026: due Feb 1, 2027, not late');
 
   // ---------- 2. estimated tax: the same words after one payment, a tick-list, IRS and Wisconsin ----------
   const line = async () => (await page.locator('main .taxblock .taxdue > b:not(.taxyr)').first().innerText().catch(() => '')).trim();

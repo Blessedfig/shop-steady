@@ -97,3 +97,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 16)
 - Store tablet: "← Home" goes back to the "Hi, Sam" screen you started on. Rough moment: the button is now "Send to the owner and managers" (was "Save note"). Cash drawer at closing, not trained yet: "Take the 5-min quiz" and a new "No time: lock the drawer in the safe" button. A closer's Clock out first lists closing steps not done (Done / Left for the owner), then "Clock out, Sam".
+
+## Dec 27 (anchor 17)
+- Money (owner): "Taxes paid outside the app" is now one question at the top, "Were your past taxes filed and paid?", one row a year with "Yes, all of 2025" / "Some" / "Not yet" (the estimate amounts are inside "Some"). "Sales tax to pay" shows only after a year is answered.

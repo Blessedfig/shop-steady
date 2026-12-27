@@ -114,6 +114,10 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // ---------- 1. the store used the app all year: Q3 2026 is a quarter to pay, first on Money ----------
   await store({ estNo: ['2026-Q1', '2026-Q2', '2026-Q3'], settle: true });
   await go('#/money');
+  // fixw29 (anchor 17): 2026's quarters are asked first ("Were your past taxes filed and paid?"); "Not yet" makes them
+  // periods to pay
+  await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: 'Not yet' }).click();
+  await page.waitForTimeout(5000);
   const top = page.locator('main .sttop');
   const topT = flat(await top.innerText().catch(() => ''));
   const order = await page.evaluate(() => {
@@ -123,13 +127,13 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     return !!t && !!m && !t.hidden && !!(t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   ok(
-    order && /^Sales tax to pay/.test(topT) && /Q3 2026 \$3,196\.95 Nov 2, 2026 overdue Not paid I paid Q3 2026/.test(topT),
+    order && /^Sales tax to pay/.test(topT) && /Q3 2026 \$3,196\.95 Nov 2, 2026 late Not paid I paid Q3 2026/.test(topT),
     '1. Q3 2026 is the first card on Money, above the month: "' + topT + '"',
   );
-  ok(/\+ 6 earlier periods not marked paid/.test(topT), '1. the earlier ones are one line under it');
+  ok(/\+ 2 earlier periods not marked paid/.test(topT), '1. the earlier ones are one line under it (2025 is settled: fixw29)');
   const cq = flat(await page.locator('main .catchtop').innerText().catch(() => ''));
   ok(!/sales tax quarter/.test(cq) && (await page.locator('main .taxbefore .stbeforeq').count()) === 0, '1. no sales tax quarter is "before the app" ("' + cq.slice(0, 120) + '")');
-  ok((await page.locator('main .stlist tbody').innerText()).includes('Not paid I paid Q1 2025'), '1. 2025 quarters are periods to pay, not "Not answered"');
+  ok((await page.locator('main .stlist tbody').textContent()).includes('Settled with 2025 (you said so)'), '1. 2025 filed and settled settles its sales tax too (fixw29)');
   await shot('taxpaid-w28-top', 'main .sttop');
   await top.locator('button', { hasText: 'I paid Q3 2026' }).click();
   await page.waitForTimeout(300);
@@ -145,34 +149,29 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const top2 = flat(await top.innerText().catch(() => ''));
   ok(/Q2 2026/.test(top2) && !/Q3 2026/.test(top2), '1. the top card moves on to Q2 2026 ("' + top2.slice(0, 80) + '")');
 
-  // ---------- 1, 2. days brought in from the old register are before the app; Some starts unticked ----------
+  // ---------- 1, 2. Some starts unticked; ticks kept across a redraw and a reload (fixw29: the year question) ----------
   await store({ importBefore: '2026-01-01', settle: true, estNo: ['2026-Q1', '2026-Q2', '2026-Q3'] });
   await go('#/money');
-  const ask = flat(await page.locator('main .taxbefore').textContent().catch(() => ''));
-  ok(/Sales tax: Q1 2025, Q2 2025, Q3 2025, Q4 2025 \(/.test(ask), '1. the four 2025 quarters brought in are asked about, 2026 ones are not: "' + ask.slice(0, 140) + '"');
-  ok(/Taxes paid outside the app: 4 sales tax quarters/.test(flat(await page.locator('main .taxcatch summary').innerText())), '1. the card is named "Taxes paid outside the app"');
-  await page.evaluate(() => (document.querySelector('main details.taxcatch').open = true));
-  await page.locator('main .taxbefore button', { hasText: /^Some$/ }).click();
+  const ask = flat(await page.locator('main .catchtop').textContent().catch(() => ''));
+  ok(/2026: 3 sales tax quarters\./.test(ask) && !/2025:/.test(ask), '1. 2025 is settled; 2026 quarters are asked: "' + ask.slice(0, 160) + '"');
+  await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: /^Some$/ }).click();
   await page.waitForTimeout(300);
-  const boxes = page.locator('main .stbefore .stpick input[type=checkbox]');
-  const btn = () => page.locator('main .stbefore > button').innerText();
-  ok((await boxes.count()) === 4 && (await page.locator('main .stbefore .stpick input:checked').count()) === 0 && (await btn()) === 'None paid', '2. Some starts unticked: "' + (await btn()) + '"');
+  const boxes = page.locator('main .catchtop .yrsome input[type=checkbox]');
+  ok((await boxes.count()) === 3 && (await page.locator('main .catchtop .yrsome input:checked').count()) === 0, '2. Some starts unticked');
   await boxes.nth(2).check();
-  ok((await btn()) === 'Mark this 1 paid', '2. one ticked: "' + (await btn()) + '"');
   await page.evaluate(() => SSApp.route());
   await page.waitForTimeout(5000);
-  const kept = await page.locator('main .stbefore .stpick input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
-  ok(kept.join() === 'false,false,true,false' && (await btn()) === 'Mark this 1 paid', '2. a redraw keeps the tick (' + kept + ')');
+  const kept = await page.locator('main .catchtop .yrsome input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
+  ok(kept.join() === 'false,false,true', '2. a redraw keeps the tick (' + kept + ')');
   await page.reload();
   await page.waitForFunction(() => window.SSApp && SSApp.allLoaded && SSApp.allLoaded() && SSApp.daySales, null, { timeout: 20000 });
   await go('#/money');
-  const open = await page.evaluate(() => !!(document.querySelector('main details.taxcatch') || {}).open);
-  const kept2 = await page.locator('main .stbefore .stpick input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
-  ok(open && kept2.join() === 'false,false,true,false' && (await btn()) === 'Mark this 1 paid', '2, 4. after a reload: still open, the tick kept (' + open + ', ' + kept2 + ')');
-  await page.locator('main .stbefore > button').click();
+  const kept2 = await page.locator('main .catchtop .yrsome input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
+  ok(kept2.join() === 'false,false,true', '2, 4. after a reload: still open, the tick kept (' + kept2 + ')');
+  await page.locator('main .catchtop .yrsome > button', { hasText: 'Save' }).click();
   await page.waitForTimeout(4000);
-  const rec2 = await page.evaluate(() => SSApp.state().duties.main.stPaid.map(x => x.from + (x.before ? ':before' : '')));
-  ok(rec2.join() === '2025-07-01:before', '2. only the ticked quarter is saved (' + rec2 + ')');
+  const rec2 = await page.evaluate(() => SSApp.state().duties.main.stPaid.map(x => x.from + ':' + x.amt));
+  ok(rec2.join() === '2026-07-01:null', '2. only the ticked quarter is saved, with no amount (' + rec2 + ')');
 
   // ---------- 3, 4. no profit this year: no income tax anywhere; before answering: one figure ----------
   await store({ exp: [{ id: 'big', site: 'main', date: '2026-01-05', cat: 'Rent or mortgage', amt: 400000, note: 'test' }] });
@@ -193,7 +192,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const o4 = await owed();
   const parts = flat(await page.locator('main .setaside .saparts').innerText().catch(() => ''));
   ok(
-    o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' still to set aside.') && /Not known yet: whether .+\. Answer \d questions? to finish this ›$/.test(parts) && !/if not|If the/.test(parts),
+    // fixw29 (anchor 17): what is surely owed, then "Not answered: up to $X from …" on its own line
+    o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' surely owed.') && /Not answered: up to \$[\d,]+ from .+ · Paid these\? ›$/.test(parts) && !/if not|If the/.test(parts),
     '4. one figure, no best and worst case: "' + parts + '"',
   );
   const lab4 = flat(await page.locator('main .head .headline').innerText().catch(() => ''));

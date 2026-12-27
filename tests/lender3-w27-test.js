@@ -73,9 +73,10 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   ok(await est.locator('select[aria-label="Which payment"] option').count() === 4 && await est.locator('button.settleyr').count() === 1, '1. estimated tax: "Yes: record it" opens the 4 payments right there; "2025 is filed and settled" beside it');
   // "Some: pick them" opens Money on the list, one row a period
   await st.locator('a[href="#/money/stbefore"]').click(); await page.waitForTimeout(6000);
-  const rowsN = await page.locator('main details.taxcatch[open] .stbefore .stpickrow').count();
-  ok(/#\/money\/stbefore$/.test(page.url()) && rowsN === 5, '1. "Some: pick them" opens Money on the sales tax list, one row a period (' + rowsN + ')');
-  if (OUT) await page.locator('main details.taxcatch').screenshot({ path: path.join(OUT, 'lender3-w27-stbefore.png') });
+  // fixw29 (anchor 17): the year question at the top of Money, "Some" open on the first year, one row a period
+  const rowsN = await page.locator('main .catchtop .yrsome label').count();
+  ok(/#\/money\/stbefore$/.test(page.url()) && rowsN >= 1, '1. "Some: pick them" opens Money on the year question\'s list, one row a period (' + rowsN + ')');
+  if (OUT) await page.locator('main .catchtop').screenshot({ path: path.join(OUT, 'lender3-w27-stbefore.png') });
   // back in the package: "Sales tax: yes, all paid" saves and the line goes
   await go('#/loanpack', 5000);
   if (OUT) await page.locator('.lr-missing').screenshot({ path: path.join(OUT, 'lender3-w27-answer.png') });

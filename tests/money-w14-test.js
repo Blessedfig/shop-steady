@@ -50,14 +50,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const parts = async () => (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
   const head = async () => (await page.locator('.setaside p b').first().innerText().catch(() => '')).trim();
   let p1 = await parts(), h1 = await head();
-  const o1 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { sales: o.sales, inc: o.inc, paid: o.paid, left: o.left, lo: o.lo, late: o.lateAmt, held: o.st.total }; });
+  const o1 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { sales: o.sales, inc: o.inc, incLeft: o.incLeft, paid: o.paid, left: o.left, lo: o.lo, hi: o.hi, late: o.lateAmt, held: o.st.total }; });
   ok(o1.late === 18000 && o1.held === 2000, '1. sales tax not paid: 6 past-due quarters ($18,000) + Q4 so far ($2,000) (' + JSON.stringify(o1) + ')');
   // taxfix-w20 (a06): while payments are not recorded the headline is a range; its top is the sum
   // ownmoney-w21 (a07): until answered, one figure "if your earlier taxes were paid": the earlier payments come off
   h1 = (h1.match(/\$[\d,.]+/g) || ['']).shift();
   // money4-w22 (a05, a06, a07): nothing unrecorded comes off: the headline is the recorded sum, then both answers
-  ok(Math.abs(num(h1) - o1.left) < 0.01 && o1.lo < o1.left && Math.abs(o1.left - (o1.sales + o1.inc - o1.paid)) < 0.01, '1. headline is sales tax + income tax - paid (' + h1 + ')');
-  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ income tax for 2026 = \$[\d,.]+ still to set aside\. Not known yet: whether the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid)\. Answer 1 question to finish this ›$/.test(p1), '1. the parts line: "' + p1 + '"');
+  // fixw29 (anchor 17): while estimated payments are not answered, the headline is what is surely owed, and the rest
+  // is its own "Not answered: up to …" line
+  ok(Math.abs(num(h1) - o1.left) < 0.01 && o1.hi > o1.left && Math.abs(o1.left - (o1.sales + o1.incLeft)) < 0.01, '1. headline is sales tax + income tax surely owed (' + h1 + ')');
+  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ 2026 income tax not in those = \$[\d,.]+ surely owed\. Not answered: up to \$[\d,]+ from (2025 and )?2026 \(\d estimates\) · Paid these\? ›$/.test(p1.replace(/\s+/g, ' ')), '1. the parts line: "' + p1 + '"');
   ok((await page.locator('.setaside .saparts a').count()) === 3, '1. each part is a link to its box');
   // the sales tax part opens the period list
   await page.evaluate(() => { const d = document.querySelector('.setaside .stlist'); if (d) d.open = false; });
@@ -72,7 +74,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'w14', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-15', amt: 1500 }]; S.payroll.estNo = ['2026-Q2', '2026-Q3']; SSApp.save(true); });
   await go('#/money', 5000);
   const p2 = await parts(), h2 = await head();
-  ok(Math.abs(o1.left - num(h2) - 1500) < 0.01, '1. recording $1,500 paid (the rest answered not paid) drops the sum by $1,500 (' + o1.left + ' -> ' + h2 + ')');
+  ok(Math.abs(o1.sales + o1.inc - num(h2) - 1500) < 0.01, '1. recording $1,500 paid (the rest answered not paid): the whole year less $1,500 (' + (o1.sales + o1.inc) + ' -> ' + h2 + ')');
   ok(/ − \$1,500\.00 estimated tax paid = /.test(p2), '1. the paid part shows: "' + p2 + '"');
   const taxbox = await page.locator('main .taxblock').innerText().catch(() => '');
   const boxAmt = num((taxbox.match(/Pay about \$[\d,]+/) || [''])[0]);
@@ -81,27 +83,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 2. the "already filed?" checklist ----------
   await go('#/money', 5000);
-  // w19: one question for both kinds of tax; Some opens the sales tax checklist (bank-w19-test)
-  ok((await page.locator('.taxbefore').count()) === 1, '2. the question shows');
-  await page.locator('.taxbefore button:has-text("Some")').click();
-  const boxes = page.locator('.stbefore .stpick input[type=checkbox]');
-  // anchor 16 (a07): the list starts unticked; tick the ones paid
-  ok((await boxes.count()) === 6 && (await page.locator('.stbefore .stpick input:checked').count()) === 0, '2. a checklist of the 6 past-due periods, none ticked');
-  ok(/Q2 2025: \$3,000\.00/.test(await page.locator('.stbefore .stpick').innerText()), '2. each with its name and amount');
-  ok((await page.locator('.stbefore button:has-text("None paid")').count()) === 1, '2. "None paid" until one is ticked');
-  ok((await page.evaluate(() => SSApp.state().duties[SSApp.state().site].stPaid.length)) === 0, '2. nothing marked before the second tap');
-  for (let i = 0; i < 5; i++) await boxes.nth(i).check();
-  ok((await page.locator('.stbefore button:has-text("Mark these 5 paid")').count()) === 1, '2. ticking five: "Mark these 5 paid"');
-  if (OUT) await page.locator('.setaside .stlist').screenshot({ path: path.join(OUT, 'money-w14-checklist.png') });
-  await page.locator('.stbefore button:has-text("Mark these 5 paid")').click();
+  // fixw29 (anchor 17): one question per year; "Some" lists that year's periods and payments, none ticked
+  ok((await page.locator('.catchtop .yrask').count()) === 1, '2. the question shows');
+  await page.locator('.catchtop .yrrow[data-y="2025"] button:has-text("Some")').click();
+  const boxes = page.locator('.catchtop .yrrow[data-y="2025"] .yrsome input[type=checkbox]');
+  ok((await boxes.count()) >= 3 && (await page.locator('.catchtop .yrsome input:checked').count()) === 0, '2. a checklist of 2025, none ticked');
+  ok(/Sales tax Q2 2025 \(\$3,000\.00 collected\)/.test(await page.locator('.catchtop .yrrow[data-y="2025"] .yrsome').innerText()), '2. each with its name and amount');
+  ok((await page.evaluate(() => SSApp.state().duties[SSApp.state().site].stPaid.length)) === 0, '2. nothing marked before Save');
+  for (let i = 0; i < 2; i++) await boxes.nth(i).check();
+  if (OUT) await page.locator('.catchtop').screenshot({ path: path.join(OUT, 'money-w14-checklist.png') });
+  await page.locator('.catchtop .yrsome > button').click();
   await page.waitForTimeout(2500);
   let rec = await page.evaluate(() => SSApp.state().duties[SSApp.state().site].stPaid.map(x => x.from));
-  ok(rec.length === 5 && !rec.includes('2026-07-01'), '2. 5 marked paid, Q3 2026 left unpaid (' + rec.join(' ') + ')');
+  ok(rec.join() === '2025-04-01,2025-07-01', '2. the 2 ticked marked paid, Q4 2025 left unpaid (' + rec.join(' ') + ')');
   ok((await page.locator('.stlate').innerText().catch(() => '')) === '+ $3,000.00 from earlier periods not marked paid.', '2. the one left still counts in the set-aside');
   await page.locator('#toasttray .toast button:has-text("Undo")').click();
   await page.waitForTimeout(2500);
-  rec = await page.evaluate(() => [SSApp.state().duties[SSApp.state().site].stPaid.length, !!SSApp.state().duties[SSApp.state().site].stAsked]);
-  ok(rec[0] === 0 && !rec[1] && (await page.locator('.taxbefore').count()) === 1, '2. Undo takes them off and asks again (' + rec + ')');
+  rec = await page.evaluate(() => [SSApp.state().duties[SSApp.state().site].stPaid.length, !!(SSApp.state().duties[SSApp.state().site].yrPaid || {})[2025]]);
+  ok(rec[0] === 0 && !rec[1] && (await page.locator('.catchtop .yrrow[data-y="2025"]').count()) === 1, '2. Undo takes them off and asks again (' + rec + ')');
 
   // ---------- 3. lender package ----------
   await go('#/loanpack', 5000);

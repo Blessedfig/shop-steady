@@ -76,8 +76,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Sales tax you collected \(not yours[^)]*\): \$165\.00, \$55\.00 of it for November 2026 due Dec 31, 2026/.test(sa), 'monthly filer: Nov + Dec sales tax held, Nov due Dec 31 (' + sa.replace(/\n/g, ' ') + ')');
   const incTxt = (sa.match(/Income tax for 2026: about (\$[\d,.]+)/) || [])[1];
   ok(Math.abs(num(incTxt) - due.set) < 0.01, 'income tax part is the tax headline figure (' + incTxt + ' / ' + due.set + ')');
-  ok(Math.abs(num((sa.match(/Set aside for tax: about (\$[\d,.]+)/) || [])[1]) - (165 + 27.5 + num(incTxt))) < 0.02, 'one set-aside: sales tax + income tax + September, past due and not marked paid (w13)');
-  ok(/\+ \$27\.50 from earlier periods not marked paid\./.test(sa), 'September on its own line (w13)');
+  // fixw29 (anchor 17): September has no payment answer: out of the set-aside, on its own "Not answered" line
+  const ow = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { left: o.left, sales: o.sales, incLeft: o.incLeft, back: o.backAmt }; });
+  ok(Math.abs(num((sa.match(/Set aside for tax: about (\$[\d,.]+)/) || [])[1]) - ow.left) < 0.02 && ow.sales === 165 && Math.abs(ow.left - (165 + ow.incLeft + ow.back)) < 0.02, 'one set-aside: sales tax held + income tax surely owed (' + JSON.stringify(ow) + ')');
+  ok(/Not answered: up to \$[\d,]+ from 2026 \(1 sales tax month/.test(sa), 'September on its own line, not answered (fixw29)');
   await page.waitForFunction(() => /Jan 15, 2027/.test((document.querySelector('main .taxblock') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
   ok(/Income tax for 2026: [^\n]*about \$[\d,.]+ (for the year|so far\. [^\n]* 2026 aren't typed yet)/.test(sa) /* w23: partial when months are missing */ && /by Jan 15, 2027|due Jan 15, 2027/.test(await page.locator('main .taxblock').innerText()), 'income tax for the year, and the due date in the tax block below');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w6-money.png') });
