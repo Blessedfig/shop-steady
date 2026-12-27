@@ -321,11 +321,16 @@
   // and they count as important.
   const MONEY = ['duties', 'payroll', 'pay', 'exp', 'tax', 'till', 'safe', 'handmoney', 'cashflow', 'household'];
   const near = (t, at) => !!t && Math.abs(new Date(t) - new Date(at)) < 3 * 60e3;
+  // Dec 27 (a05): records saved in one tap share their time; a device clock off from the server's still finds them by
+  // how many were added. "Marked 7 sales tax periods paid (before the app)", not "Owner duties changed".
+  const batch = (list, r) => { const by = {}, n = r.n_after - r.n_before; list.forEach(x => x && x.at && (by[x.at] = (by[x.at] || []).concat(x)));
+    const g = Object.values(by); return g.find(l => near(l[0].at, r.at)) || (n > 1 && g.filter(l => l.length === n).length === 1 ? g.find(l => l.length === n) : null); };
   const moneyName = r => { if (r.tbl !== 'app_docs') return ''; const s = A.state();
-    if (r.ref === 'duties' && Object.values(s.duties || {}).some(d => d && (d.stPaid || []).some(x => near(x.at, r.at)))) return 'Sales tax periods marked paid';
-    const p = r.ref === 'payroll' ? s.payroll || {} : {};
+    const st = r.ref === 'duties' && batch([].concat(...Object.values(s.duties || {}).map(d => (d && d.stPaid) || [])), r);
+    if (st) return st[0].before ? 'Marked '+st.length+' sales tax period'+(st.length === 1 ? '' : 's')+' paid (before the app)' : 'Sales tax periods marked paid';
+    const p = r.ref === 'payroll' ? s.payroll || {} : {}, est = batch(p.est || [], r), n = est ? new Set(est.map(x => x.y+x.q)).size : 0;
     // Dec 27 (a05): named for what was done; the "I paid it" record on Money now has its time too (books.js)
-    if ((p.est || []).some(x => near(x.at, r.at))) return 'Estimated tax payment recorded';
+    if (est) return est[0].before ? 'Recorded '+n+' estimated tax payment'+(n === 1 ? '' : 's')+' (before the app)' : 'Estimated tax payment recorded';
     if ((p.runs || []).some(x => x.paid && near(x.paid.at, r.at))) return 'Pay run marked paid';
     return ''; };
   A.changeWords = Object.assign(A.changeWords || {}, {moneyName, MONEY});

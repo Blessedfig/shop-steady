@@ -833,8 +833,11 @@
     return any ? { amt: Math.round(amt * 100) / 100, est, unknown } : null;
   }
   // Typed months' sales tax for all stores, kept from the last time a year was added up (Money and Today read it).
-  const taxMemo = {};
-  const typedTax = k => (taxMemo[k.slice(0, 4)] || {})[k] || null;
+  // Dec 27 (a05): with a store given, that store's own months only (each store files its own sales tax)
+  const taxMemo = {},
+    taxMemoBy = {};
+  const typedTax = (k, site) =>
+    (site ? ((taxMemoBy[k.slice(0, 4)] || {})[site] || {})[k] : (taxMemo[k.slice(0, 4)] || {})[k]) || null;
   // Dec 27 (a02): whether a month had any sales in (all stores), from the same add-up; null = that year not added up yet
   const salesMemo = {};
   const monthHadSales = k => (salesMemo[k.slice(0, 4)] ? !!salesMemo[k.slice(0, 4)][k] : null);
@@ -975,9 +978,7 @@
         tday = isoDay(new Date()),
         end = A.addDays(last, -1) < tday ? A.addDays(last, -1) : tday,
         pay =
-          k + '-01' <= tday && A.daySales && A.daySales.monthPay
-            ? A.daySales.monthPay(k + '-01', end, site === 'all' ? S().site : site).cost
-            : 0;
+          k + '-01' <= tday && A.daySales && A.daySales.monthPay ? A.daySales.monthPay(k + '-01', end, site).cost : 0;
       // wave 9 (zv328 #2): rent, payroll and other bills typed for the month (years before the app). Each counts only
       // when nothing of its kind is logged that month (payroll: and no pay from the time clock), so nothing counts twice.
       const costs = monthCosts(Y, k, site, spent, pay > 0);
@@ -995,6 +996,7 @@
         stockTyped,
         stockExtra: stockTyped != null ? Math.max(0, stockTyped - invBuy) : 0,
         tax: monthTax(Y, k, site, daySites),
+        daySites,
         days: days.length ? { n: days.length, net: dayNet, tax: dayTax } : null,
         // with days typed in one store, another store's typed month still adds in (All locations)
         // Typed days replace the month's typed total for that store (zv278), unless the owner said the month total counts.
@@ -1067,6 +1069,12 @@
     if (site === 'all') {
       taxMemo[ys] = {};
       months.forEach(m => m.tax && (taxMemo[ys][m.k] = m.tax));
+      taxMemoBy[ys] = Object.fromEntries(
+        A.D.SITES.map(x => [
+          x.id,
+          Object.fromEntries(months.map(m => [m.k, monthTax(Y, m.k, x.id, m.daySites)]).filter(e => e[1])),
+        ]),
+      );
       salesMemo[ys] = Object.fromEntries(months.map(m => [m.k, m.sales != null]));
       winMemo[ys] = Object.fromEntries(
         Object.keys(Y.monthWins || {})
@@ -4294,7 +4302,8 @@
   // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
   // w16 (a06): amt: what the owner typed for each one ticked (else the estimate). The ones not picked are kept as
   // not paid (estNo). Returns the records added (w19: "Yes, all paid" on Money uses it too, and can undo them).
-  function estSave(list, picked, amt) {
+  // Dec 27 (a05): days: the day each was sent, where typed
+  function estSave(list, picked, amt, days) {
     const p = (S().payroll = S().payroll || {}),
       at = new Date().toISOString(),
       out = [];
@@ -4311,7 +4320,8 @@
               ['wi', sp.st],
             ]
           : [['fed', v]];
-      parts.forEach(([to, amt]) => out.push({ id: uid(), y: x.y, q: 'Q' + x.q, to, date: '', amt, before: true, at }));
+      const date = (days && days[list.indexOf(x)]) || '';
+      parts.forEach(([to, amt]) => out.push({ id: uid(), y: x.y, q: 'Q' + x.q, to, date, amt, before: true, at }));
     });
     p.est.push(...out);
     return out;

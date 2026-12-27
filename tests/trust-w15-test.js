@@ -53,7 +53,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const o1 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { left: o.left, late: o.lateAmt, unsure: o.unsureAmt, n: o.unsure.length }; });
   ok(o1.late === 0 && o1.unsure === 15000 && o1.n === 5, '1. 5 old periods ($15,000) not confirmed, none counted as late (' + JSON.stringify(o1) + ')');
   const h1 = await head();
-  ok(Math.abs(num(h1) - o1.left) < 0.01, '1. the headline leaves them out (' + h1 + ')');
+  // taxfix-w20 (a06): until answered the headline is a range; the top adds the periods not answered
+  const hs = (h1.match(/\$[\d,.]+/g) || []).map(num);
+  ok(hs.length === 2 && hs[0] <= o1.left && Math.abs(hs[1] - o1.left - 15000) < 0.01 && /depending on your earlier payments/.test(h1), '1. the headline is a range until answered (' + h1 + ')');
   const first = await page.evaluate(() => { const s = document.querySelector('.setaside'); return s && s.firstElementChild ? s.firstElementChild.className : ''; });
   // w19: one question for sales tax and estimated income tax together (bank-w19-test)
   ok(/stlate-box/.test(first) && (await page.locator('.setaside > .stlate-box > .taxbefore').count()) === 1, '1. the question comes first, above the headline (' + first + ')');

@@ -307,10 +307,16 @@
       // Wave 10 (zv333 #1, council r127 C): a past year with every month since opening filled is that year's Tax year,
       // as it is (one source of figures per year), never scaled; the package says how many months it covers.
       const whole = cc => !!cc && filled(cc) > 0 && !cc.monthsMissing.length && filled(cc) >= 12 - (cc.preOpen || 0);
-      const use = yy => { const cc = byY[yy], n = filled(cc); out.year = yy;
+      // Dec 27 (a02): the month the store opened counts as the part it was open (opened Apr 15: half of April), so a
+      // year from 9 months with a half April is scaled x12/8.5, not x12/9. partM: that month, left out of "slowest".
+      const partM = cc => { const o = A.books.openedFor ? A.books.openedFor(cc.y) : null; if (!o || !o.startsWith(String(cc.y)) || o.slice(8) === '01') return null;
+        const k = o.slice(0, 7), m = cc.months.find(x => x.k === k && x.sales != null), dim = new Date(+k.slice(0, 4), +k.slice(5), 0).getDate();
+        return m ? {k, f:(dim - +o.slice(8) + 1) / dim} : null; };
+      const eff = cc => { const p = partM(cc); return Math.round((filled(cc) - (p ? 1 - p.f : 0)) * 10) / 10; };
+      const use = yy => { const cc = byY[yy], n = filled(cc), ne = cc ? eff(cc) : n; out.year = yy; out.monthsEff = ne !== n ? ne : null;
         // w18 (a02): coverage compares a year with a year, so a part year is scaled to 12 months for coverage only
-        if (yy < y && (n >= 10 || whole(cc))){ c = cc; if (n < 12) out.part = 12 / n; out.src = 'Tax year ' + yy + (n < 12 ? ' (' + n + ' months of sales' + (cc.preOpen ? ', open from ' + A.fmtDate(A.books.openedFor(yy)) : '') + ')' : ''); }
-        else if (n >= 6){ c = cc; scale = 12 / n; out.scaled = true; out.src = 'Tax year ' + yy + (yy === y ? ' so far' : '') + ', scaled to 12 months (' + n + ' months in)'; }
+        if (yy < y && (n >= 10 || whole(cc))){ c = cc; if (ne < 12) out.part = 12 / ne; out.src = 'Tax year ' + yy + (n < 12 ? ' (' + n + ' months of sales' + (cc.preOpen ? ', open from ' + A.fmtDate(A.books.openedFor(yy)) : '') + ')' : ''); }
+        else if (n >= 6){ c = cc; scale = 12 / ne; out.scaled = true; out.src = 'Tax year ' + yy + (yy === y ? ' so far' : '') + ', scaled to 12 months (' + n + ' months in)'; }
         else if (n >= 1) out.short = n; };
       if (want && byY[want] && filled(byY[want])) use(+want);
       else if (filled(last) >= 10 || whole(last)) use(y - 1);
@@ -319,7 +325,9 @@
         out.months = filled(c); out.sales = c.salesTotal * scale; out.cogs = c.cogs * scale; out.profit = c.profit * scale; out.interest = c.loanInt * scale; out.dep = c.depFed * scale; // de minimis items are expensed as supplies: cash did leave, so they aren't added back
         out.lines = {}; Object.entries(c.lines || {}).forEach(([k, v]) => out.lines[k] = v * scale); out.draws = c.months.reduce((a, m) => a + (m.draws || 0), 0) * scale; out.inv = c.end ? c.end.v : null; out.invAt = !c.end ? null : c.end.soFar ? c.end.src : 'Dec 31, ' + c.y + ' (' + ({'your Dec 31 count':'your count', 'Shopify value on Dec 31':'Shopify value'}[c.end.src] || c.end.src) + ')'; out.c = c;
         // a slowest month means something only with a few months to compare
-        out.slowMonth = filled(c) >= 3 ? Math.min.apply(null, c.months.filter(m => m.sales != null).map(m => m.sales)) : null;
+        // Dec 27 (a02): not the month it opened part way through, nor this month so far
+        const pm = partM(c), full = c.months.filter(m => m.sales != null && m.k !== (pm && pm.k) && m.k !== A.isoDay(new Date()).slice(0, 7));
+        out.slowMonth = full.length >= 3 ? Math.min.apply(null, full.map(m => m.sales)) : null;
         // wave 8 (zv320 #2): no wages in the books but people with pay on the team list: count their pay (an estimate)
         out.team = teamPay();
         if (!(out.lines['26'] > 0) && out.team && out.team.year > 0){ out.lines['26'] = out.team.year; out.profit -= out.team.year; out.wagesEst = out.team.year; }
@@ -364,7 +372,8 @@
     return {yrs:Math.round(mo / 12 * 10) / 10, txt, since:o};
   }
   // "a year", or "10 months" when the books hold less than a full year and it is not scaled (wave 9, zv328 #4)
-  const perOf = N => N.c && !N.scaled && N.months && N.months < 12 ? N.months + ' months' : 'a year';
+  const moOf = N => N.monthsEff || N.months;
+  const perOf = N => N.c && !N.scaled && N.months && moOf(N) < 12 ? moOf(N) + ' months' : 'a year';
   // w18 (a02): what a part year's cash flow is multiplied by for coverage (1 when typed, projected or a full year)
   const yearK = (N, m) => N.part && !typedOverOf(m) && !m.projected ? N.part : 1;
   const times = (x, k) => x == null || !Number.isFinite(+x) ? x : x * k;
@@ -439,7 +448,9 @@
       const cf = (S().cashflow || {})[S().site] || {}, bank = cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
       const costsDay = sales != null && profit != null ? Math.max(1, (sales - profit) / 365) : null;
       const cushion = bank != null && costsDay ? bank / costsDay : null;
-      const covAt = (py, pr) => { const c2 = coverage({profit:times(pr != null ? pr : profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:py, otherIncome, living, persDebt}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
+      // Dec 27 (a02): a lower profit (the stress test) has a lower income tax too, at the same Tax year rate
+      const covAt = (py, pr) => { const lv = pr != null && L.books ? livingYear(pf, incTaxYr(N, times(pr, yk)), yk !== 1).v : living;
+        const c2 = coverage({profit:times(pr != null ? pr : profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:py, otherIncome, living:lv, persDebt}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
       const capital = (N.loans || []).filter(x => x.l.kind === 'capital').length + (+m.over.otherAdvances || 0);
       // Margin: typed or booked cost of goods. None at all (a service business) uses 45% so a sales drop isn't treated as all profit.
       const cg = val('cogs', N.cogs), service = cg != null && +cg === 0, guess = !(sales && cg != null) || service;
@@ -490,7 +501,7 @@
             'Each year, the store has ' + covD(cv.store) + ' of spare cash for every $1 of loan payments, this new loan included' + (cv.global != null ? '; counting your household, ' + covD(cv.global) : '') + '. ' +
             'Lenders call this coverage (DSCR); many want at least $1.25. ' +
             (best >= 1.25 ? 'You\'re at or above that.' : best >= 1.1 ? 'You meet SBA\'s $1.10 floor for small loans, under the $1.25 most banks want.' : best >= 1 ? 'It covers the payments, with nothing to spare.' : 'Under $1: not enough to cover the payments.')),
-          cv.store != null && cv.global == null && !c2.noHome ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#/household'}, 'fill the bare minimum in Household money'), ' or ', jump('#lr-pfs', 'type it in Your personal statement'), '.') : null, c2.yk !== 1 && cv.store != null ? h('div', {class:'small muted lr-part'}, 'A yearly estimate from ' + N.months + ' months of cash flow: the store was open part of ' + N.year + '.') : null, cv.global != null ? livingNote(c2.L, m.pfs) : null, chips(['sbasmall2026'])));
+          cv.store != null && cv.global == null && !c2.noHome ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#/household'}, 'fill the bare minimum in Household money'), ' or ', jump('#lr-pfs', 'type it in Your personal statement'), '.') : null, c2.yk !== 1 && cv.store != null ? h('div', {class:'small muted lr-part'}, 'A yearly estimate from ' + moOf(N) + ' months of cash flow: the store was open part of ' + N.year + '.') : null, cv.global != null ? livingNote(c2.L, m.pfs) : null, chips(['sbasmall2026'])));
         if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow and keep $1.25 for each $1 of payments: '), cv.cf <= 0 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : mostNow < 1 ? (cv.global != null && cv.global < cv.store ? 'nothing yet: after what your household lives on, nothing is left for a new payment. Grow profit, trim the bare minimum, or pay off a debt first.' : 'nothing yet: the payments you already make use up the cash flow. Pay one off or grow profit first.') : usd(mostNow) + ' at ' + m.rate + '% over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
         // Tax: plain, short, and honest in a loss year.
         pts.push(h('li', null, h('b', null, 'Taxes: '), loss ? 'no tax saving this year: the store had no taxable profit. Unused losses may carry forward; ask your tax preparer.' :
@@ -500,6 +511,7 @@
           'what it buys has to bring about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at ' + (c2.service ? 'a 45% margin (a guess for a service business)' : c2.guess ? 'a 45% margin (a guess: no sales and cost of goods yet)' : 'your ' + Math.round(c2.margin * 100) + '% margin') + '.'));
         const s15 = cv.cf > 0 && !c2.noHome ? c2.stressAt(c2.pay * 12, 0.15) : null, s20 = cv.cf > 0 && !c2.noHome ? c2.stressAt(c2.pay * 12, 0.2) : null;
         if (s15 != null) pts.push(h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, ' + covD(s15) + ' for each $1 of payments; 20% lower, ' + covD(s20) + '. ' +
+          'The test lowers sales, so gross profit' + (c2.L.books ? ' and income tax are' : ' is') + ' lower; costs and payments stay the same. ' +
           (s20 >= 1.25 ? 'Still covered with room to spare.' : s20 >= 1 ? 'Still covered in a bad year, but tight.' : s15 >= 1 ? 'Covered if sales fall 15%, not if they fall 20%.' : 'A bad year would leave the payment uncovered: borrow less or wait.')));
         if (c2.slow != null && isFinite(c2.slow) && c2.slow > 0) pts.push(h('li', null, h('b', null, 'Slow months: '), 'your slowest month had ' + usd(c2.slow) + ' in sales; this payment is ' + Math.round(c2.pay / c2.slow * 100) + '% of that month.'));
         fill(out, pts);
@@ -861,7 +873,10 @@
     if (bs) bs.onchange = () => { m.bsAt = bs.value; A.save(); draw(); };
     const endTyped = () => bsEnd().cash != null && bsEnd().debts != null;
     // the year-end sheet with that day's cash or debts not typed yet: ask before printing
-    const printIt = () => { if (bsAt() !== today && !endTyped() && !W.confirm('The ' + A.fmtDate(endDay) + ' cash and debts are not typed yet, so the balance sheet is not complete. Print anyway?')) return; W.print(); };
+    // Dec 27 (a02): back taxes not answered print as owed; ask first, like the year-end check below
+    let ncNow = 0;
+    const printIt = () => { if (ncNow > 0 && W.confirm('These taxes aren\'t answered yet; the bank will read ' + usd(ncNow) + ' as owed. Answer them first?')){ const el = W.document.querySelector('.lr-missing'); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+      if (bsAt() !== today && !endTyped() && !W.confirm('The ' + A.fmtDate(endDay) + ' cash and debts are not typed yet, so the balance sheet is not complete. Print anyway?')) return; W.print(); };
     const doc = h('div', {class:'lr-pack'}), sane = h('div', {class:'noprint'}), miss = h('div', {class:'noprint'});
     v.append(h('div', {class:'card noprint'}, h('p', null, 'Check it, then print or save as PDF (in the print box, pick "Save as PDF"). Add your tax returns and bank statements behind it.'),
       yearPick(m, N), bs ? h('label', {class:'f lr-bsat'}, 'Balance sheet date ', bs) : null, endAsk, h('label', null, incl, ' Include my personal financial statement'), h('div', {class:'row'}, h('button', {class:'btn', type:'button', onclick:printIt}, 'Print or save as PDF'), h('a', {class:'btn ghost', href:'#/loanready'}, 'Back to Get loan-ready'))), miss, sane, doc);
@@ -896,7 +911,8 @@
       const incRow = incNow ? ['Estimated income tax for ' + incNow.y + ', not recorded paid', usd(incNow.owed)] : null;
       // Dec 27 (a02): back taxes not answered yet still print, as "not confirmed", until marked paid or still owed
       const nc = [asks.st && ['back sales tax', asks.st.amt], ...asks.est.map(x => ['estimated tax ' + x.y, x.owed]), asks.inc && ['estimated tax ' + asks.inc.y, asks.inc.owed]].filter(x => x && x[1] > 0);
-      const ncAmt = nc.reduce((a, x) => a + x[1], 0), ncRow = nc.length ? ['Taxes owed, not confirmed (' + nc.map(x => x[0]).join(', ') + ')', usd(ncAmt)] : null;
+      const ncAmt = nc.reduce((a, x) => a + x[1], 0); ncNow = ye ? 0 : ncAmt;
+      const ncRow = nc.length ? ['Taxes owed, not confirmed (' + nc.map(x => x[0]).join(', ') + ')', usd(ncAmt)] : null;
       const assets = Math.max(0, cash || 0) + (inv || 0) + equip, liab = ye ? (E.debts || 0) + overdraft : owed + otherL + overdraft + taxOwed + (stOwed ? stOwed.sales : 0) + (incNow ? incNow.owed : 0) + ncAmt;
       const invTyped = !invOne && m.over.inv != null && m.over.inv !== '', invAt = invTyped ? 'owner\'s figure' : N.invAt;
       const lines = N.c && !typed ? Object.entries(N.lines || {}).filter(([, v2]) => v2).sort((a, b) => b[1] - a[1]) : [];
@@ -944,7 +960,7 @@
             h('td', null, d.x.l.kind === 'capital' ? usd(d.x.l.fee) + ' fee' + (d.x.l.holdback ? ', ' + d.x.l.holdback + '% of sales' : '') : (+d.x.l.rate || 0) + '%'), h('td', {class:'num'}, usd(d.x.owed)), h('td', {class:'num'}, usd(d.year))))))) : h('p', null, owedTax.length || stRow || incRow || ncRow ? 'No open loans.' : 'No open business debts.'),
           stRow || incRow || ncRow ? h('p', {class:'lr-other'}, h('b', null, 'Other debts owed: '), [stRow, incRow, ncRow].filter(Boolean).map(r => r[0].charAt(0).toLowerCase() + r[0].slice(1) + ' ' + r[1]).join('; ') + '.') : null,
           ...owedTax.map(x => h('p', null, h('b', null, 'Tax possibly owed: '), 'about ' + usd(x.owed) + ' income tax for ' + x.y + '. No estimated payment is recorded for ' + A.books.orJoin(x.days) + '. ' + (!x.late ? 'Settled with the ' + x.y + ' tax return.' : filedOf(x.y) ? 'The ' + x.y + ' tax return is not filed yet (it was due ' + A.fmtDate(x.retDue) + ').' : 'The ' + x.y + ' tax return was due ' + A.fmtDate(x.retDue) + '.')))),
-        h('section', null, h('h2', null, '6. Debt service coverage'), perOf(N) !== 'a year' && !typed && !m.projected ? h('p', {class:'small'}, 'Cash flow is for ' + perOf(N) + ' of sales, not a full year; payments are for a full year.' + (yk !== 1 ? ' So coverage uses a yearly estimate: ' + perOf(N) + ' of cash flow times 12/' + N.months + '.' : '')) : null,
+        h('section', null, h('h2', null, '6. Debt service coverage'), perOf(N) !== 'a year' && !typed && !m.projected ? h('p', {class:'small'}, 'Cash flow is for ' + perOf(N) + ' of sales, not a full year; payments are for a full year.' + (yk !== 1 ? ' So coverage uses a yearly estimate: ' + perOf(N) + ' of cash flow times 12/' + moOf(N) + '.' : '')) : null,
           T([['Cash flow available' + (yk !== 1 ? ', yearly estimate from ' + perOf(N) : perOf(N) !== 'a year' && !typed && !m.projected ? ', ' + perOf(N) : ''), noP ? NE : usd(cov.cf)], ['Existing payments, a year' + (payoff.length ? ' (after the payoff)' : ''), usd(debtYr)], ['New loan payments, a year', pay == null ? NS : usd(pay * 12)],
           ['Coverage' + (cov.global != null && !cant ? ', the lower of the two below' : ''), cant || (cov.lead == null ? '—' : covTxt(cov.lead) + (cov.lead >= 0 ? 'x (' + covD(cov.lead) + ' for each $1 of payments)' : '')), 'sub'],
           cov.global != null && !cant ? ['Coverage, the store', covTxt(cov.store) + (cov.store >= 0 ? 'x' : '')] : null, cov.global != null && !cant ? ['Coverage with household income and costs', covTxt(cov.global) + (cov.global >= 0 ? 'x' : '')] : null])),
@@ -955,7 +971,7 @@
           T([...P.assets.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total assets', usd(pa), 'sub'], ...P.liabs.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total liabilities', usd(pl), 'sub'], ['Net worth', usd(pa - pl), 'sub'],
             ...P.income.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ...P.contingent.filter(([k]) => +f[k]).map(([k, l]) => ['Contingent: ' + l, usd(f[k])])]),
           h('p', {class:'small'}, 'Signed: ______________________  Date: __________')) : null,
-        h('p', {class:'small muted lr-foot'}, 'Made with Downtown Stube. Figures are the owner\'s; please ask for anything missing.'));
+        h('p', {class:'small muted lr-foot'}, 'Figures are the owner\'s; please ask for anything missing.')); // Dec 27 (a02): no app name on the bank's papers
     }
     draw();
   }

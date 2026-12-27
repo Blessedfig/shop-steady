@@ -67,7 +67,7 @@ const ok = T.ok;
   await go('#/money', 2800);
   const box = page.locator('.setaside input[aria-label="Your sales tax rate (%)"]');
   ok(await box.count() === 1 && /^6\.25/.test(await box.getAttribute('placeholder')), '2. Money: a box for the full rate, Texas 6.25% as the hint');
-  await box.fill('8.25'); await page.locator('.setaside button:has-text("Save")').first().click(); await page.waitForTimeout(2500);
+  await box.fill('8.25'); await page.locator('.setaside .raterow button:has-text("Save")').first().click(); await page.waitForTimeout(2500);
   ok(await page.evaluate(() => SSApp.storeTax() === 8.25 && SSApp.salesTax() === 8.25), '2. it saves the one store rate (8.25%)');
   ok(await page.locator('.setaside input[aria-label="Your sales tax rate (%)"]').inputValue() === '8.25', '2. and the box shows it to change later');
 

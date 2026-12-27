@@ -84,7 +84,8 @@ const ok = T.ok;
   ok(rec.length === 4 && rec.every(x => x.d === '' && x.before) && rec[0].amt === 82.5, '1. one tap: 4 past periods marked paid, day unknown, amount collected (' + rec.map(x => x.from + ':' + x.amt).join(' ') + ')');
   rows = await lst.locator('tbody tr').allTextContents(); // folded now: nothing left to pay
   ok(/Paid \$82\.50 \(before the app\)/.test(rows[0]), '1. Q2 2025 says Paid $82.50 (before the app) (' + rows[0] + ')');
-  ok((await page.locator('.taxbefore').count()) === 0 && (await page.locator('.stlate').count()) === 0, '1. question gone, nothing late');
+  // taxfix-w20: the sales tax part goes; the income tax rows have their own Save
+  ok((await page.locator('.taxbefore .stbeforeq').count()) === 0 && (await page.locator('.stlate').count()) === 0, '1. question gone, nothing late');
   await page.locator('#toasttray .toast button:has-text("Undo")').click();
   await page.waitForTimeout(2500);
   rec = await page.evaluate(() => { const S = SSApp.state(); return [S.duties[S.site].stPaid.length, !!S.duties[S.site].stAsked]; });
@@ -94,7 +95,7 @@ const ok = T.ok;
   const before = await page.locator('.setaside p b').first().innerText();
   await page.locator('.taxbefore button:has-text("No / not sure")').click();
   await page.waitForTimeout(2500);
-  ok((await page.locator('.taxbefore').count()) === 0, '1. after No, not asked again');
+  ok((await page.locator('.taxbefore .stbeforeq').count()) === 0, '1. after No, not asked again');
   const late = await page.locator('.stlate').innerText().catch(() => '');
   ok(late === '+ $232.50 from earlier periods not marked paid.', '1. "' + late + '"');
   const after = await page.locator('.setaside p b').first().innerText();

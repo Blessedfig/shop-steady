@@ -52,6 +52,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let p1 = await parts(), h1 = await head();
   const o1 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { sales: o.sales, inc: o.inc, paid: o.paid, left: o.left, late: o.lateAmt, held: o.st.total }; });
   ok(o1.late === 18000 && o1.held === 2000, '1. sales tax not paid: 6 past-due quarters ($18,000) + Q4 so far ($2,000) (' + JSON.stringify(o1) + ')');
+  // taxfix-w20 (a06): while payments are not recorded the headline is a range; its top is the sum
+  h1 = (h1.match(/\$[\d,.]+/g) || ['']).pop();
   ok(Math.abs(num(h1) - o1.left) < 0.01 && Math.abs(o1.left - (o1.sales + o1.inc - o1.paid)) < 0.01, '1. headline is sales tax + income tax - paid (' + h1 + ')');
   ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ income tax for 2026 = \$[\d,.]+ still to set aside\.$/.test(p1), '1. the parts line: "' + p1 + '"');
   ok((await page.locator('.setaside .saparts a').count()) === 2, '1. each part is a link to its box');

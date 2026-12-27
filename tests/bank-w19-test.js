@@ -141,16 +141,18 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   await card.waitFor({ timeout: 8000 }).catch(() => {});
   const ct = await card.innerText().catch(() => '');
   ok(/Did you file and pay your taxes before you started using this app\?/.test(ct) && /Yes, all paid/.test(ct) && /Some/.test(ct) && /No \/ not sure/.test(ct), 'Money: one question card with Yes, all paid / Some / No / not sure');
-  ok(/Sales tax: /.test(ct) && /2025 estimated income tax: \d+ payments? not recorded/.test(ct), 'it covers sales tax and estimated income tax together (' + ct.replace(/\n/g, ' | ').slice(0, 220) + ')');
+  // taxfix-w20: two parts in the one card; income tax rows have empty amount boxes (taxfix-w20-test)
+  ok(/Sales tax: /.test(ct) && /Estimated income tax: type what you sent/.test(ct) && /Q\d 2025, due /.test(ct), 'it covers sales tax and estimated income tax together (' + ct.replace(/\n/g, ' | ').slice(0, 220) + ')');
   ok(await page.locator('.stpastdue').count() === 0 && !/Late fees grow/.test(await page.locator('main').innerText()), 'no alarm line and no "Late fees grow" before the answer');
   if (OUT) await card.screenshot({ path: path.join(OUT, 'bank-w19-ask.png') });
-  // Some: both tick lists
+  // Some: the sales tax tick list (income tax has its own rows)
   await card.locator('button:has-text("Some")').click(); await page.waitForTimeout(400);
-  ok(await card.locator('.stpick input[type=checkbox]').count() > 0 && await card.locator('.esttick input[type=checkbox]').count() > 0, 'Some opens both tick lists');
+  ok(await card.locator('.stpick input[type=checkbox]').count() > 0 && await card.locator('.estbefore input[type=number]').count() > 0, 'Some opens the sales tax tick list; the income tax rows stay');
   // No: the past-due line
   await page.evaluate(() => { delete SSApp.state().duties[SSApp.state().site].taxBefore; SSApp.save(true); });
   await go('#/money', 3500);
   await page.locator('.taxbefore button:has-text("No / not sure")').click(); await page.waitForTimeout(2000);
+  await page.locator('.estbefore button:has-text("Save")').click(); await page.waitForTimeout(2000); // all empty: not paid
   const late = page.locator('.stpastdue');
   const lt = await late.innerText().catch(() => '');
   ok(/If these weren't paid, they're past due: about \$[\d,]+\. Late fees grow every month\./.test(lt), 'No: the past-due line, with late fees (' + lt.split('\n')[0] + ')');
@@ -167,10 +169,14 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   await page.evaluate(() => { const S = SSApp.state(), d = S.duties[S.site]; delete d.taxBefore; delete d.stAsked; d.stPaid = []; S.payroll.est = []; S.payroll.estNo = []; SSApp.save(true); });
   await go('#/money', 3500);
   await page.locator('.taxbefore button:has-text("Yes, all paid")').click(); await page.waitForTimeout(2500);
-  const yes = await page.evaluate(() => { const S = SSApp.state(), d = S.duties[S.site]; return { ans: d.taxBefore, st: (d.stPaid || []).length, stB: (d.stPaid || []).every(x => x.before), est: S.payroll.est.length, estB: S.payroll.est.every(x => x.before), tax: JSON.stringify(S.tax) }; });
-  ok(yes.ans === 'yes' && yes.st > 0 && yes.stB && yes.est > 0 && yes.estB, 'Yes marks both kinds paid, before:true (' + JSON.stringify(Object.assign({}, yes, { tax: undefined })) + ')');
+  const yes = await page.evaluate(() => { const S = SSApp.state(), d = S.duties[S.site]; return { ans: d.taxBefore, st: (d.stPaid || []).length, stB: (d.stPaid || []).every(x => x.before), est: S.payroll.est.length, tax: JSON.stringify(S.tax) }; });
+  // taxfix-w20 (a05, a06): Yes is for sales tax only; no income tax amount is made up
+  ok(yes.ans === 'yes' && yes.st > 0 && yes.stB && yes.est === 0, 'Yes marks the sales tax periods paid, before:true, and no income tax (' + JSON.stringify(Object.assign({}, yes, { tax: undefined })) + ')');
   ok(!/taxBefore|stPaid/.test(yes.tax), 'the answer is kept with the owner\'s duties, not S().tax');
-  ok(await page.locator('.taxbefore').count() === 0 && await page.locator('.stpastdue').count() === 0, 'after Yes: no question and no past-due line');
+  const amts = page.locator('.estbefore input[type=number]');
+  for (let i = 0; i < await amts.count(); i++) await amts.nth(i).fill('100');
+  await page.locator('.estbefore button:has-text("Save")').click(); await page.waitForTimeout(2500);
+  ok(await page.locator('.taxbefore').count() === 0 && await page.locator('.stpastdue').count() === 0, 'after Yes and the typed payments: no question and no past-due line');
 
   // ---------- 7. "I paid it" names its period ----------
   await page.evaluate(() => { const S = SSApp.state(), d = S.duties[S.site]; d.stPaid = d.stPaid.slice(1); SSApp.save(true); });

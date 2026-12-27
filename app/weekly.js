@@ -61,7 +61,7 @@
     team.filter(p => p.tier === 'owner' && byWho[sh.keyOf(p)] && pay[p.id] && +pay[p.id].rate > 0).forEach(p => { const m = byWho[sh.keyOf(p)];
       hrs += m/60; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * PAYROLL; });
     const min = hrs * 60;
-    if (A.payroll) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
+    if (A.payroll && !A.laborNoOwner) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
     let est = 0, estMin = 0; const estWho = [], noPay = [], noPayP = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);
     if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {

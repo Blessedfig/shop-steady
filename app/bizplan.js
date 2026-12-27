@@ -393,7 +393,7 @@
       h('section', null, h('h2', null, 'Contents'), h('ol', {class:'small'}, ...secs.map(s => h('li', null, s.t)), h('li', null, 'Attached papers'))),
       ...body,
       h('section', null, h('h2', null, (secs.length + 1) + '. Attached papers'), h('ul', {class:'small'}, ...att.map(([t]) => h('li', null, (paperOn(t) ? '☑ ' : '☐ ') + t)))),
-      h('p', {class:'small muted lr-foot'}, 'Made with Downtown Stube. ' + a.t + ' version.'));
+      h('p', {class:'small muted lr-foot'}, a.t + ' version.')); // Dec 27 (a02): no app name on papers for a bank
   }
 
   // ---------- #/building ----------

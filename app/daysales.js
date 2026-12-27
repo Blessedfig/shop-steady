@@ -148,8 +148,38 @@
   // Expenses on its payday; the time clock estimates the days no paid run covers. A Payroll expense typed by hand
   // can't say which days it paid, so it stands for the whole month (no estimate), as before.
   // {cost, est, estWho, noPay, runs: paid runs in the month, gaps: [[from, to], ...] the estimate is for}
+  // Dec 27 (a05): 'all' adds up every store's own pay, and another store's pay is read as that store (it was 0, so
+  // "All stores" income tax changed with the store picked). An owner on salary counts once, in the first team with one.
   function monthPay(from, end, site) {
     site = site || S().site;
+    const teams = (S().shifts || {}).team || {};
+    if (site === 'all') {
+      const all = { cost: 0, est: 0, estWho: [], noPay: [], runs: 0, gaps: [] };
+      let own = false;
+      A.D.SITES.forEach(x => {
+        if (!teams[x.id] && x.id !== S().site) return;
+        A.laborNoOwner = own;
+        try {
+          const m = monthPay(from, end, x.id);
+          all.cost = r2(all.cost + m.cost);
+          all.est = r2(all.est + m.est);
+        } finally {
+          A.laborNoOwner = false;
+        }
+        own = own || (teams[x.id] || []).some(p => p.tier === 'owner');
+      });
+      return all;
+    }
+    if (site !== S().site && teams[site] && A.laborDetail) {
+      const s = S(),
+        was = s.site;
+      s.site = site;
+      try {
+        return monthPay(from, end, site);
+      } finally {
+        s.site = was;
+      }
+    }
     const out = { cost: 0, est: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
       ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date <= end && x.cat === 'Payroll');
     if (ex.some(x => !/^payroll:/.test(x.src || '')) || !A.laborDetail || site !== S().site) return out;
@@ -1010,7 +1040,7 @@
       a = 0;
     // wave 7 (zv308 F2): plus sales tax for months typed as a whole on Tax year (books.js keeps them)
     for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) {
-      const m = A.books && A.books.typedTax ? A.books.typedTax(d.slice(0, 7)) : null;
+      const m = A.books && A.books.typedTax ? A.books.typedTax(d.slice(0, 7), S().site) : null;
       if (m) {
         a += m.amt;
         if (m.est) est = true;
@@ -1018,7 +1048,8 @@
       }
     }
     // wave 8 (zv319 #2): a day saved with no sales tax and no rate to work it out: can't tell yet
-    const ds = typed(p.from, p.to, 'all').filter(x => !A.books?.monthCounts?.(x.site, x.d.slice(0, 7)));
+    // Dec 27 (a05): this store's own sales only; its payments (stPaid) are its own too
+    const ds = typed(p.from, p.to, S().site).filter(x => !A.books?.monthCounts?.(x.site, x.d.slice(0, 7)));
     if (ds.some(x => x.taxAsk)) unknown = true;
     if (ds.some(x => x.taxEst)) est = true;
     return { amt: r2(ds.reduce((s, x) => s + (+x.tax || 0), 0) + a), est, unknown };
@@ -1050,6 +1081,14 @@
     }
     return out;
   }
+  // Dec 27 (a05): a location with no sales of its own, while another has sales, collected no sales tax: it says so,
+  // not another store's periods
+  const stNone = () =>
+    A.D.SITES.length > 1 &&
+    !stPaid().length &&
+    !typed('2000-01-01', addDays(today(), 1), S().site).length &&
+    typed('2000-01-01', addDays(today(), 1), 'all').length > 0 &&
+    stPeriods().every(p => !(p.tax.amt > 0) && !p.tax.unknown);
   // Periods that are over and past due, with sales tax collected and no payment saved
   const stUnpaid = () => stPeriods().filter(p => p.due < today() && !p.paid && p.tax.amt > 0);
   // w13 (a05, a06, a07): a store that paid before it used the app gets one question, not a list of alarms. Asked
@@ -1121,29 +1160,27 @@
     return box;
   }
   // w19 (a05, a06, a07): a store with history opened on "past due: about $31,960. Late fees grow every month." Now one
-  // calm question first, for sales tax and estimated income tax together. Yes marks every period the app has no
-  // payment for paid (before:true, the same records as the tick lists; Undo takes them off). Some opens both tick
-  // lists. No keeps them as not paid, and the past-due line says so. The answer is the owner's (duties, never S().tax).
+  // calm question first. The answer is the owner's (duties, never S().tax).
+  // Dec 27 (a05, a06): two parts. Sales tax: "Yes, all paid" marks those periods paid at the tax collected (it says how
+  // many first; Undo takes them off). Estimated income tax: never an amount the owner didn't type. Each payment has an
+  // empty amount and a day; Save keeps what was typed, and the empty ones as not paid (estNo). Until then: not recorded.
   const taxBefore = () => ((S().duties || {})[S().site] || {}).taxBefore || '';
   function beforeCard(st, est, redo) {
     const card = h('div', { class: 'card taxbefore' }),
-      estAmt = est.reduce((a, x) => a + (+x.suggest || 0), 0),
-      years = [...new Set(est.map(x => x.y))].sort();
+      f = stFreq() || 'quarter',
+      unit = n => (f === 'month' ? 'month' : f === 'year' ? 'year' : 'quarter') + (n === 1 ? '' : 's');
     const yes = () => {
       const d = dutyD(),
-        add = st.map(stRec),
-        addE = A.books.estSave(est, est);
+        add = st.map(stRec);
       d.stPaid = (d.stPaid || []).concat(add);
       d.stAsked = true;
       d.taxBefore = 'yes';
       A.save();
       redo();
-      A.undoToast('Marked ' + (add.length + est.length) + ' paid.', () => {
-        const ids = add.map(x => x.id).concat(addE.map(x => x.id)),
-          e = dutyD(),
-          p = S().payroll || {};
+      A.undoToast('Marked ' + add.length + ' sales tax ' + unit(add.length) + ' paid.', () => {
+        const ids = add.map(x => x.id),
+          e = dutyD();
         e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
-        p.est = (p.est || []).filter(x => !ids.includes(x.id));
         delete e.stAsked;
         delete e.taxBefore;
         A.save();
@@ -1151,67 +1188,124 @@
       });
     };
     const no = () => {
-      const d = dutyD(),
-        p = (S().payroll = S().payroll || {});
-      p.estNo = p.estNo || [];
-      est.forEach(x => p.estNo.includes(x.y + '-Q' + x.q) || p.estNo.push(x.y + '-Q' + x.q));
+      const d = dutyD();
       d.stAsked = true;
       d.taxBefore = 'no';
       A.save();
       redo();
     };
+    const stPart = h('div', { class: 'stbeforeq' });
     const some = () => {
       dutyD().taxBefore = 'some';
       A.save();
-      card.replaceChildren(
-        h('b', null, 'Tick what you paid'),
-        st.length ? stTick(st, redo) : '',
-        est.length
-          ? h('span', { class: 'small', style: 'display:block' }, 'Estimated income tax. ', A.books.estTick(est, true))
-          : '',
-      );
+      stPart.replaceChildren(stTick(st, redo));
     };
+    if (st.length)
+      stPart.append(
+        h(
+          'div',
+          { class: 'small' },
+          h('b', null, 'Sales tax: '),
+          st.map(p => p.name).join(', ') + ' (' + whole(st.reduce((a, p) => a + p.tax.amt, 0)) + ').',
+        ),
+        h(
+          'p',
+          { class: 'small muted styesays' },
+          'Yes marks these ' + st.length + ' sales tax ' + unit(st.length) + ' paid, at the tax you collected.',
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { class: 'btn sm', type: 'button', onclick: yes }, 'Yes, all paid'),
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: some }, 'Some'),
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: no }, 'No / not sure'),
+        ),
+      );
     card.append(
       h('b', null, 'Did you file and pay your taxes before you started using this app?'),
-      h(
-        'ul',
-        { class: 'small' },
-        st.length
-          ? h(
-              'li',
-              null,
-              'Sales tax: ' +
-                st.map(p => p.name).join(', ') +
-                ' (' +
-                whole(st.reduce((a, p) => a + p.tax.amt, 0)) +
-                ')',
-            )
-          : '',
-        years.map(y => {
-          const l = est.filter(x => x.y === y);
-          return h(
-            'li',
-            null,
-            y +
-              ' estimated income tax: ' +
-              l.length +
-              (l.length === 1 ? ' payment' : ' payments') +
-              ' not recorded (about ' +
-              whole(l.reduce((a, x) => a + (+x.suggest || 0), 0)) +
-              ')',
-          );
+      st.length ? stPart : '',
+      est.length ? estBefore(est, redo) : '',
+    );
+    return card;
+  }
+  // The estimated income tax part: one row per payment, amount empty, a day, and one Save.
+  function estBefore(est, redo) {
+    const t = today(),
+      amts = est.map(x =>
+        h('input', {
+          type: 'number',
+          step: '0.01',
+          min: '0',
+          inputmode: 'decimal',
+          'aria-label': 'Amount you sent for Q' + x.q + ' ' + x.y + ' ($)',
+          style: 'width:5.5rem;min-width:0',
         }),
       ),
-      h(
-        'div',
-        { class: 'row' },
-        h('button', { class: 'btn sm', type: 'button', onclick: yes }, 'Yes, all paid'),
-        h('button', { class: 'btn sm ghost', type: 'button', onclick: some }, 'Some'),
-        h('button', { class: 'btn sm ghost', type: 'button', onclick: no }, 'No / not sure'),
+      days = est.map(x =>
+        h('input', {
+          type: 'date',
+          max: t,
+          'aria-label': 'Day you sent Q' + x.q + ' ' + x.y,
+          style: 'width:9rem;min-width:0',
+        }),
       ),
+      go = h('button', { class: 'btn sm', type: 'button' });
+    const vals = () => amts.map(a => (a.value.trim() === '' ? null : r2(+a.value)));
+    const count = () => {
+      const v = vals(),
+        n = v.filter(x => x > 0).length;
+      go.textContent = 'Save: ' + n + ' paid, ' + (est.length - n) + ' not paid';
+    };
+    amts.forEach(a => (a.oninput = count));
+    go.onclick = () => {
+      const v = vals();
+      if (v.some(x => x != null && !(x >= 0))) return toast('Type an amount, like 1500.');
+      const picked = est.filter((x, i) => v[i] > 0),
+        p = (S().payroll = S().payroll || {}),
+        no0 = (p.estNo || []).slice(),
+        add = A.books.estSave(
+          est,
+          picked,
+          v.map(x => x || 0),
+          days.map(d => d.value),
+        );
+      A.save();
+      redo();
+      A.undoToast(
+        picked.length
+          ? 'Saved ' + picked.length + ' paid, ' + (est.length - picked.length) + ' not paid.'
+          : 'Saved: not paid.',
+        () => {
+          const ids = add.map(x => x.id),
+            q = S().payroll || {};
+          q.est = (q.est || []).filter(x => !ids.includes(x.id));
+          q.estNo = no0;
+          A.save();
+          redo();
+        },
+      );
+    };
+    count();
+    return h(
+      'div',
+      { class: 'estbefore small' },
+      h('div', null, h('b', null, 'Estimated income tax: '), "type what you sent (leave empty if you didn't pay)."),
+      ...est.map((x, i) =>
+        h(
+          'label',
+          { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin:.3rem 0' },
+          h(
+            'span',
+            { style: 'flex-basis:100%' },
+            'Q' + x.q + ' ' + x.y + ', due ' + A.fmtDate(x.date).replace(/, \d{4}$/, ''),
+          ),
+          '$',
+          amts[i],
+          days[i],
+        ),
+      ),
+      go,
     );
-    card.dataset.est = String(Math.round(estAmt));
-    return card;
   }
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
   function salesTaxHeld() {
@@ -1265,13 +1359,13 @@
       un = ps.filter(p => p.due < t && !p.paid && p.tax.amt > 0 && !ask.includes(p.from)).length,
       // Dec 27 (a02): a period that is over with nothing typed is not "Nothing to pay": no sales are in for it
       noSales = p => {
-        if (p.paid || p.tax.amt > 0 || p.tax.unknown || p.to > t || typed(p.from, p.to, 'all').length) return false;
+        if (p.paid || p.tax.amt > 0 || p.tax.unknown || p.to > t || typed(p.from, p.to, S().site).length) return false;
         const ks = [];
         for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) ks.push(d.slice(0, 7));
         return !!(A.books && A.books.monthHadSales) && ks.every(k => A.books.monthHadSales(k) === false);
       },
       gaps = ps.filter(p => p.due < t && noSales(p)).length;
-    if (!ps.length) return '';
+    if (!ps.length || stNone()) return '';
     const row = p => {
       const over = p.to <= t,
         cell = h('td', null);
@@ -1514,6 +1608,10 @@
       paid,
       known: !d.noSales && !d.unsure,
       left: r2(sales + inc - paid),
+      // Dec 27 (a06): while "before the app?" is not answered the sum is a range: every earlier payment made (lo) to
+      // none of them (hi). Money's headline says so instead of one figure that disagrees with Today.
+      lo: r2(Math.max(0, sales + inc - paid - (d.notRec || []).reduce((a, x) => a + (+x.suggest || 0), 0))),
+      hi: r2(sales + inc - paid + unsureAmt),
     };
   }
   // The sum in parts, each part a link to its box (on Money; elsewhere all go to Money).
@@ -1554,7 +1652,7 @@
         nowNR = due(d.notRec),
         askSt = stAsked() ? [] : stOld(),
         askEst = (p && p.none ? lastL : []).concat(nowNR);
-      if (!taxBefore() && (askSt.length || askEst.length)) return box.replaceChildren(beforeCard(askSt, askEst, redo));
+      if (askSt.length || askEst.length) return box.replaceChildren(beforeCard(askSt, askEst, redo));
       const st = stUnpaid(),
         est = lastL.concat(due((d.notRec || []).concat(d.missed || []))),
         parts = [];
@@ -1705,46 +1803,56 @@
                     ? o.left > 0
                       ? 'Set aside for tax: at least ' + money(o.left) + ' (some sales tax not counted: type your rate)'
                       : "Set aside for tax: can't tell yet: type your sales tax rate"
-                    : 'Set aside for tax' + whose + ': about ' + money(o.left),
+                    : o.hi - o.lo >= 1
+                      ? 'Set aside for tax' +
+                        whose +
+                        ': about ' +
+                        money(o.lo) +
+                        ' to ' +
+                        money(o.hi) +
+                        ', depending on your earlier payments: answer above'
+                      : 'Set aside for tax' + whose + ': about ' + money(o.left),
             ),
           ),
           known && !st.unknown ? owedParts(o, true) : '',
           h(
             'ul',
             { class: 'small' },
-            st.unknown
-              ? h(
-                  'li',
-                  null,
-                  'Sales tax you collected (not yours, it goes to ' +
-                    state +
-                    "): can't tell yet. Some sales have no sales tax typed, and the app has no rate for " +
-                    (ts.picked ? ts.label : 'your state') +
-                    '. ',
-                  rateAsk(),
-                )
-              : h(
-                  'li',
-                  null,
-                  'Sales tax you collected (not yours, it goes to ' +
-                    state +
-                    '): ' +
-                    money(st.total) +
-                    (st.amt > 0
-                      ? ', ' + money(st.amt) + ' of it for ' + stN + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
-                      : st.dayKnown
-                        ? '. Next return for ' +
-                          stN +
-                          ' due ' +
-                          A.fmtDate(st.due) +
-                          (st.chosen ? '' : ' (if you file every quarter)')
-                        : st.chosen
-                          ? '. Next return is for ' + stN
-                          : '. Next return is for ' + stN + ' (if you file every quarter)') +
-                    '.' +
-                    (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
-                  st.dayKnown ? dueSource(ts) : dueHelp(ts),
-                ),
+            stNone()
+              ? h('li', { class: 'stnone' }, 'No sales tax collected at this location.')
+              : st.unknown
+                ? h(
+                    'li',
+                    null,
+                    'Sales tax you collected (not yours, it goes to ' +
+                      state +
+                      "): can't tell yet. Some sales have no sales tax typed, and the app has no rate for " +
+                      (ts.picked ? ts.label : 'your state') +
+                      '. ',
+                    rateAsk(),
+                  )
+                : h(
+                    'li',
+                    null,
+                    'Sales tax you collected (not yours, it goes to ' +
+                      state +
+                      '): ' +
+                      money(st.total) +
+                      (st.amt > 0
+                        ? ', ' + money(st.amt) + ' of it for ' + stN + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
+                        : st.dayKnown
+                          ? '. Next return for ' +
+                            stN +
+                            ' due ' +
+                            A.fmtDate(st.due) +
+                            (st.chosen ? '' : ' (if you file every quarter)')
+                          : st.chosen
+                            ? '. Next return is for ' + stN
+                            : '. Next return is for ' + stN + ' (if you file every quarter)') +
+                      '.' +
+                      (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
+                    st.dayKnown ? dueSource(ts) : dueHelp(ts),
+                  ),
             lateAmt > 0
               ? h('li', { class: 'stlate' }, '+ ' + money(lateAmt) + ' from earlier periods not marked paid.')
               : '',
@@ -2130,7 +2238,7 @@
         'div',
         { class: 'row' },
         h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
-        !e && !rung && !isShut(d) && d <= today() && (isOwner() || ((S().shifts || {}).v === 1))
+        !e && !rung && !isShut(d) && d <= today() && (isOwner() || (S().shifts || {}).v === 1)
           ? h(
               'button',
               { class: 'btn ghost shutday', type: 'button', onclick: () => markShut(d, true) },

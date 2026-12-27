@@ -96,9 +96,10 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(/4\. Balance sheet, Dec 27, 2026/.test(pk), 'balance sheet dated today by default (w19)');
   const cf = await page.evaluate(() => { const r = [...document.querySelectorAll('.lr-pack tr')].map(x => x.innerText.replace(/\s+/g, ' ')); return r.filter(x => /Cash flow available/.test(x)); });
   const num = s => +String(s).replace(/[^\d.-]/g, '');
-  const nine = cf.find(x => /for debt/.test(x)), yr = cf.find(x => /yearly estimate from 9 months/.test(x));
-  ok(nine && yr && Math.abs(num(yr.split('months')[1]) - num(nine.split('debt')[1]) * 12 / 9) <= 2, 'coverage: 9 months of cash flow scaled to a year (' + cf.join(' | ') + ')');
-  ok(/Cash flow is for 9 months of sales, not a full year; payments are for a full year\. So coverage uses a yearly estimate/.test(pk), 'the footnote stays and says the scaling in one line');
+  // taxfix-w20 (a02): opened Apr 12, so April counts as 19/30 of a month: 8.6 months, not 9
+  const nine = cf.find(x => /for debt/.test(x)), yr = cf.find(x => /yearly estimate from 8\.6 months/.test(x));
+  ok(nine && yr && Math.abs(num(yr.split('months')[1]) - num(nine.split('debt')[1]) * 12 / 8.6) <= 2, 'coverage: 8.6 months of cash flow scaled to a year (' + cf.join(' | ') + ')');
+  ok(/Cash flow is for 8\.6 months of sales, not a full year; payments are for a full year\. So coverage uses a yearly estimate/.test(pk), 'the footnote stays and says the scaling in one line');
   pk = await page.locator('.lr-pack').innerText();
   ok(/4\. Balance sheet, Dec 27, 2026/.test(pk) && /Inventory is from Dec 31, 2025, not Dec 27, 2026/.test(pk), 'the owner picks today: the stock line says its own date');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'loan-w18-pack.png'), fullPage: true });
@@ -116,12 +117,14 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   t = await page.locator('#lr-opts').innerText();
   ok(!/WWBIC/.test(t) && /A CDFI near you/.test(t) && !/Faire 60-day terms/.test(t), 'Ohio hardware store: no WWBIC, one CDFI line, no Faire terms');
   ok(await page.locator('#lr-opts a[href="https://www.cdfifund.gov/faq"]').count() === 1, 'the CDFI line links to cdfifund.gov');
-  ok(/A yearly estimate from 9 months of cash flow/.test(await page.locator('#lr-loan').innerText()), 'Get loan-ready says coverage is a yearly estimate from 9 months');
+  ok(/A yearly estimate from 8\.6 months of cash flow/.test(await page.locator('#lr-loan').innerText()), 'Get loan-ready says coverage is a yearly estimate from 8.6 months');
   await page.evaluate(() => { const S = SSApp.state(); S.facts.facts[S.site]['business.state'] = { val: 'WI', source: 'typed' }; S.setup[S.site].type = 'bookstore'; SSApp.save(true); });
 
   // ---------- 4. Money: past-due periods not answered ----------
   await go('#/money', 3000);
   await page.locator('.taxbefore button:has-text("No / not sure")').click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  await page.locator('.estbefore button:has-text("Save")').click({ timeout: 3000 }).catch(() => {}); // taxfix-w20: empty = not paid
   await page.waitForTimeout(1500);
   const late = page.locator('.stpastdue');
   await late.waitFor({ timeout: 5000 }).catch(() => {});
