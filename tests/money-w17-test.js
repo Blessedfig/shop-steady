@@ -170,7 +170,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Q4 2026 \(Oct–Dec\) due Feb 1, 2027/.test(li) && /Due day from Wisconsin's tax site, checked/.test(li), '7. "' + li.slice(0, 200) + '"');
   await go('#/books', 7000);
   const past = await page.evaluate(() => { const p = document.querySelector('main .taxpastyr'); const g = [...document.querySelectorAll('main .card')].find(x => /at a glance/.test(x.querySelector('h2') ? x.querySelector('h2').innerText : ''));
-    return { t: p && !p.hidden ? p.innerText : '', inGlance: g ? /Not recorded: Jun 16/.test(g.innerText) : null, after: !!(p && g && g.nextElementSibling === p) }; });
+    return { t: p && !p.hidden ? p.innerText : '', inGlance: g ? /Not recorded: Jun 16/.test(g.innerText) : null, after: !!(p && g && (g.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING)) }; /* round 24: below Sales by month */ });
   ok(/^2025 estimated tax\s+Not recorded: Jun 16, Sep 15, Jan 15, 2026/.test(past.t) && past.inGlance === false && past.after, '7. Tax year: 2025 has its own card after "2026 at a glance" (' + JSON.stringify(past).slice(0, 200) + ')');
   if (OUT) await page.locator('main .taxpastyr').screenshot({ path: path.join(OUT, 'money-w17-past.png') });
 

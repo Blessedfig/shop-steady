@@ -69,7 +69,7 @@ const done = () => { console.log(fails ? fails + ' failed' : 'all passed'); proc
   await page.evaluate(() => { const S = SSApp.state(); S.household = Object.assign(S.household || {}, { tab: 'taxes' }); SSApp.save(true); });
   await go('#/household', 2500); t = await txt();
   ok(/Your \d{4} tax, about/.test(t) && !/Wisconsin/.test(t) && /Check your state's rules/.test(t), 'Household money taxes: no Wisconsin, a neutral state line');
-  await go('#/books', 2500); t = await txt();
+  await go('#/books', 2500); t = await page.evaluate(() => document.querySelector('main').textContent); // round 24: the due days fold under "Tax rate and due days"
   ok(!/\(federal and Wisconsin\)/.test(t) && /federal and your state/.test(t), 'Tax year: the estimated tax dates say federal and your state');
   await go('#/duties', 1500); t = await txt();
   ok(!/Wisconsin estimated tax/.test(t), 'Coming due: no Wisconsin estimated tax reminder for an Ohio store');

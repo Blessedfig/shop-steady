@@ -80,7 +80,7 @@ const ok = (c, m) => {
       S.pay = S.pay || {};
       S.pay.period = { freq: 'weekly', anchor: '2026-12-13', lag: 2, at: '2026-12-01', ok: true };
       S.payPer = { start: '2026-12-13', end: '2026-12-19' };
-      S.payroll = { settings: { provider: pv }, runs: [] };
+      S.payroll = { settings: { provider: pv, picked: true }, runs: [] };
       SSApp.save(true);
     }, provider);
 

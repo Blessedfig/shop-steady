@@ -30,6 +30,8 @@ const ok = T.ok;
   ok(await t.p.evaluate(() => !SSApp.taxState().wi && SSApp.salesTax() == null), '1. no Wisconsin and no 5.5% before a state is picked');
   await sel.selectOption('OH'); await t.p.waitForTimeout(200);
   await t.p.locator('input[aria-label="Sales tax rate (%), optional"]').fill('7.5');
+  // round 24: a new store picks its kind before Next
+  await t.p.locator('.qs .qstype[data-kind=bookstore]').click();
   await t.p.locator('.qs .row .btn:has-text("Next")').click(); await t.p.waitForTimeout(800);
   let r = await t.p.evaluate(() => ({ code: SSApp.taxState().code, rate: SSApp.storeTax() }));
   ok(r.code === 'OH' && r.rate === 7.5, '1. while the facts load: Ohio and 7.5% show at once (' + JSON.stringify(r) + ')');

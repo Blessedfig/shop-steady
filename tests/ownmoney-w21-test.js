@@ -103,8 +103,9 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   // last year: both 2025 payments said not paid: the lender list says Missed too
   await page.evaluate(() => { const p = SSApp.state().payroll; p.estNo = p.estNo.concat(['2025-Q2', '2025-Q3', '2025-Q4']); SSApp.save(true); });
   await go('#/loanpack', 5000);
-  const miss = await page.locator('.lr-missing').innerText().catch(() => '');
-  ok(/Estimated tax 2025: Missed: Jun 16, 2025 \(\$[\d,]+\)/.test(miss) && /irs\.gov\/payments/.test(miss), '7. lender missing list: "' + (miss.match(/Estimated tax 2025: Missed[^\n]*/) || [''])[0].slice(0, 160) + '"');
+  const miss = await page.locator('.lr-missing').first().innerText().catch(() => '');
+  // round 24 (lender2): answered "not paid" reads as owed, not as a question
+  ok(/Tax: You said not paid, so about \$[\d,]+ shows as owed\. Missed: Jun 16, 2025 \(\$[\d,]+\)/.test(miss) && /irs\.gov\/payments/.test(miss), '7. lender missing list: "' + (miss.match(/Tax: You said not paid[^\n]*/) || [''])[0].slice(0, 160) + '"');
   await page.evaluate(() => { const p = SSApp.state().payroll; p.est = []; p.estNo = []; SSApp.save(true); });
 
   // ---------- 8. Get loan-ready: coverage as x, and the banker check ----------
