@@ -138,6 +138,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), mb.click()]);
   const csv = fs.readFileSync(await dl.path(), 'utf8');
   ok(/^month-2026-11-main\.csv$/.test(dl.suggestedFilename()), 'file name ' + dl.suggestedFilename());
+  const cells = await page.evaluate(() => ['-12.00', '-5', '=1+1', '-1+2', '@x'].map(SSApp.csvCell));
+  ok(cells.join('|') === "-12.00|-5|'=1+1|'-1+2|'@x", 'CSV: plain negative numbers stay numbers; formulas are still made harmless (' + cells.join('|') + ')');
   ok(/Sales after discounts, before sales tax/.test(csv) && /Sales tax,Collected/.test(csv) && /Spending,/.test(csv) && /Pay,"?From the time clock/.test(csv), 'it has sales, sales tax, spending by kind and pay');
   ok(/^"?Date"?,"?Paid to"?/m.test(csv) && /2026-11-\d\d/.test(csv) && !/2026-10-\d\d|2026-12-\d\d/.test(csv.split('\n').slice(3).join('\n')), 'then each November expense, and only November');
   await page.locator('main .thismonth .seg button', { hasText: 'This month' }).click(); await page.waitForTimeout(1200);

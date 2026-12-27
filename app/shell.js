@@ -785,7 +785,7 @@
     });
     L.push('END:VCALENDAR'); return L.map(icsFold).join('\r\n')+'\r\n';
   }
-  const csvCell = s => { s = String(s==null?'':s); if (/^[=+\-@]/.test(s)) s = "'"+s; return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const csvCell = s => { s = String(s==null?'':s); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'"+s; /* plain numbers like -12.00 stay numbers */ return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
   const toCsv = rows => rows.map(r => r.map(csvCell).join(',')).join('\r\n')+'\r\n';
   function download(name, type, text){
     const a = h('a',{href:URL.createObjectURL(new Blob([text],{type})), download:name});
