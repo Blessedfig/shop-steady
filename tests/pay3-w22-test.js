@@ -147,7 +147,8 @@ const ok = (c, m) => {
   ok((await page.locator('main .takehome .net').first().innerText()) === '$' + net0.toFixed(2), 'take-home works out as you type ($' + net0.toFixed(2) + ')');
   await page.click('main button:has-text("Save take-home")');
   await page.waitForTimeout(700);
-  ok((await page.locator('main button:has-text("Print pay stub")').count()) === 2, 'a Print pay stub button per person');
+  // w25 (a07): the second person's withholding is still blank, so only the first gets a stub until it is typed
+  ok((await page.locator('main button:has-text("Print pay stub")').count()) === 1, 'a Print pay stub button for the person whose withholding is typed');
   const stub = await page.evaluate(() => {
     const r = SSApp.state().payroll.runs[0];
     return SSApp.payroll.stubHtml(r, r.rows[0]);

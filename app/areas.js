@@ -171,9 +171,11 @@
     el = headEl(x); return el;
   }
   const tileGrid = (list, say) => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t))));
+  // Dec 27 (a07): two lookalike tiles under People > Pay, named by their job (the screens keep their names)
+  const TILE_SAY = {payroll:'Pay the team (Payroll)', payperiod:'Hours for this pay period'};
   function groupTiles(sc){
     const wrap = h('div',{class:'areagroups'});
-    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g])));
+    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], TILE_SAY)));
     return wrap;
   }
   const tiles = area => groupTiles(screens(area));
