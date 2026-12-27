@@ -73,7 +73,7 @@ const ok = (c, m) => {
   const setup = async () => page.evaluate(([asn, fpage]) => {
     const A = window.SSApp, s = A.state(), X = window.SSAllIn, d = new Date().toISOString().slice(0, 10);
     s.arrivals = []; s.receiving = [];
-    X.addNotices(X.readNotices(asn), 'test');
+    X.addNotices(X.readNotices(asn).map(n => Object.assign(n, {date:d})), 'test'); // the fixture is dated Dec 3 2026; boxes older than 21 days drop off the list
     X.addNotices([{kind:'order', ven:'Faire', order:'TESTORD123', ref:'Sample Book Clearance', whole:true, autoCounted:true, size:9,
       lines:[{code:'t:book of bears', t:'Book of Bears', qty:3}], date:d}], 'test');
     X.addNotices([{kind:'ship', ven:'Faire', order:'TESTORD123', ref:'Sample Book Clearance', whole:true, autoCounted:true, lines:[], tracking:'1Z2GF3460337144418', merge:true, date:d}], 'test');
