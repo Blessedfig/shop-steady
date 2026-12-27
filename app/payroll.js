@@ -374,8 +374,66 @@
     }
     return d;
   };
-  const submitBy = (pv, payday) => {
+  // Anchor 7 (a07): business days the service needs before payday; doing it yourself: none
+  const leadOf = pv => (pv === 'gusto' ? 4 : pv === 'quickbooks' ? 1 : 0);
+  // the fewest days after the period ends for payday so the submit day comes after the period is over
+  const minLag = (end, pv) => {
+    let n = 0;
+    while (n < 31 && bizBefore(addDays(end, n), leadOf(pv)) <= end) n++;
+    return n;
+  };
+  // the next few period ends for a schedule typed on a form (not saved yet)
+  function endsFor(freq, anchor) {
+    const out = [],
+      t = today();
+    if (freq === 'weekly' || freq === 'biweekly') {
+      const len = freq === 'weekly' ? 7 : 14;
+      let st = sunday(anchor || t);
+      while (addDays(st, len - 1) < t) st = addDays(st, len);
+      for (let i = 0; i < 6; i++) out.push(addDays(st, len * (i + 1) - 1));
+    } else
+      for (let i = 0; out.length < 6; i++) {
+        const d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1 + i, 1, 12);
+        if (freq === 'semimonthly') out.push(isoDay(new Date(d.getFullYear(), d.getMonth(), 15, 12)));
+        out.push(isoDay(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12)));
+      }
+    return out;
+  }
+  // "With Gusto's 4-day lead, ..." or '' when the payday leaves time (or you do it yourself)
+  function leadSay(pv, lag, ends) {
+    if (!leadOf(pv) || !ends.length) return '';
+    const need = Math.max(...ends.map(e => minLag(e, pv)));
+    return +lag >= need
+      ? ''
+      : 'With ' +
+          PROVIDERS[pv] +
+          "'s " +
+          leadOf(pv) +
+          "-day lead, you'd have to submit before the period ends. Pick payday at least " +
+          need +
+          ' days after the period ends.';
+  }
+  // a box under a pay schedule form that says it as the owner types; pvOf: the payroll service picked
+  function leadBox(f, pvOf) {
+    const box = h('p', { class: 'small leadwarn', role: 'status' });
+    const look = () => {
+      const d = new FormData(f),
+        t = leadSay(
+          pvOf() || String(d.get('provider') || ''),
+          d.get('lag'),
+          endsFor(String(d.get('freq')), String(d.get('anchor'))),
+        );
+      box.className = 'small leadwarn' + (t ? ' msg warn' : '');
+      box.replaceChildren(t);
+    };
+    f.addEventListener('input', look);
+    f.addEventListener('change', look);
+    setTimeout(look);
+    return box;
+  }
+  const submitBy = (pv, payday, end) => {
     const by = bizBefore(payday, pv === 'gusto' ? 4 : 1),
+      early = end && by <= end,
       late = by < today();
     return h(
       'li',
@@ -385,7 +443,17 @@
       pv === 'gusto'
         ? " (Gusto's usual deadline: 4 business days before payday, or the day before with next-day pay)."
         : ' at 5 PM Pacific (the business day before payday, for next-day direct deposit).',
-      late ? h('b', null, ' That day has passed: check in ' + PROVIDERS[pv] + ' when your team will be paid.') : null,
+      early
+        ? h(
+            'b',
+            null,
+            ' That is before this period ended. ' + leadSay(pv, 0, [end]).replace(/^.*ends\. /, '') + ' Change it on ',
+            h('a', { href: '#/payperiod' }, 'Pay period'),
+            '. For this run, check in ' + PROVIDERS[pv] + ' when your team will be paid.',
+          )
+        : late
+          ? h('b', null, ' That day has passed: check in ' + PROVIDERS[pv] + ' when your team will be paid.')
+          : null,
     );
   };
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
@@ -444,6 +512,7 @@
         );
       const f = figure(per),
         run = { start: per.start, end: per.end, payday: pd, rows: f.rows };
+      A.add(v, beforeStep(pd.slice(0, 4), per.start));
       if (per.end >= today())
         v.append(
           h('div', { class: 'card' }, h('p', null, 'This pay period is not over yet. These are the hours so far.')),
@@ -551,10 +620,10 @@
           h(
             'td',
             null,
-            hrs(x.reg) + ' h',
-            x.off ? h('span', { class: 'small muted' }, ' + ' + hrs(x.off) + ' h paid time off') : null,
+            A.fmtHrs(x.reg),
+            x.off ? h('span', { class: 'small muted' }, ' + ' + A.fmtHrs(x.off) + ' paid time off') : null,
           ),
-          h('td', null, x.ot ? h('span', { class: 'chip amber' }, hrs(x.ot) + ' h') : '0'),
+          h('td', null, x.ot ? h('span', { class: 'chip amber' }, A.fmtHrs(x.ot)) : '0'),
           h('td', null, x.salaried ? 'Salary' : money(x.rate)),
           h(
             'td',
@@ -623,12 +692,14 @@
     const high = () =>
       ytdKnown(y)
         ? null
-        : h(
-            'span',
-            { class: 'small muted' },
-            ' May be high: ',
-            h('a', { href: '#/payrollpaid' }, 'add wages paid before the app'),
-          );
+        : beforeAsk(y)
+          ? h('b', { class: 'small' }, ' Not final until "Before this pay run" above is answered.')
+          : h(
+              'span',
+              { class: 'small muted' },
+              ' May be high: ',
+              h('a', { href: '#/payrollpaid' }, 'add wages paid before the app'),
+            );
     return card(
       'What it costs the store',
       h(
@@ -690,6 +761,7 @@
         taxDueLine(run),
       ),
     );
+    if (!paid) A.add(v, beforeStep(run.payday.slice(0, 4), run.start));
     v.append(table(run));
     if (paid) {
       v.append(
@@ -730,7 +802,7 @@
                 'Check each name matches Gusto. If a name is different, set it under Setup (Names in the payroll service).',
               ),
               h('li', null, 'Review it in Gusto.'),
-              submitBy('gusto', run.payday),
+              submitBy('gusto', run.payday, run.end),
             )
           : pv === 'quickbooks'
             ? h(
@@ -742,7 +814,7 @@
                   null,
                   "In QuickBooks: Payroll, then Run payroll. Type each person's regular and overtime hours from the file.",
                 ),
-                submitBy('quickbooks', run.payday),
+                submitBy('quickbooks', run.payday, run.end),
               )
             : h(
                 'div',
@@ -921,8 +993,13 @@
         q +
         ' by ' +
         A.fmtDate(nextBizDay(f941)) +
+        // Anchor 7 (a07): the state unemployment report and payment too. Wisconsin: by the end of the month after the
+        // quarter, next business day (DWD UI Employer Handbook, Part 4 Section 2). Other states: not in the app's data.
+        (A.taxState().wi
+          ? ' · Wisconsin unemployment (UCT-101 report and payment) for Q' + q + ' by ' + A.fmtDate(nextBizDay(f941))
+          : ". Check your state's unemployment quarterly due date") +
         '.' +
-        (diy(run.provider) ? ' ' : ' ' + providerName(run.provider) + ' does both; check it did. '),
+        (diy(run.provider) ? ' ' : ' ' + providerName(run.provider) + ' does these; check it did. '),
       dep ? null : h('a', { href: '#/payrollsetup' }, 'Set your deposit schedule'),
     );
   }
@@ -930,7 +1007,8 @@
   function setupFirst(v) {
     const st = P().settings,
       ps = PS(),
-      sug = sunday(today());
+      g = A.payPeriods.guess ? A.payPeriods.guess() : null, // Anchor 7 (a07): from past pay, not today
+      sug = g ? g.anchor : sunday(today());
     const f = h(
       'form',
       { class: 'card grid' },
@@ -952,7 +1030,9 @@
         h(
           'select',
           { name: 'freq' },
-          Object.entries(FREQ).map(([k, t]) => h('option', { value: k, selected: ps.freq === k }, t)),
+          Object.entries(FREQ).map(([k, t]) =>
+            h('option', { value: k, selected: (g && g.freq ? g.freq : ps.freq) === k }, t),
+          ),
         ),
       ),
       h(
@@ -960,6 +1040,9 @@
         { class: 'f' },
         'First day of a pay period (weekly or every two weeks: a Sunday)',
         h('input', { type: 'date', name: 'anchor', value: ps.anchor || sug, required: true }),
+        g
+          ? h('span', { class: 'small muted ppguess' }, 'A guess from ' + g.from + '. Change it if it is wrong.')
+          : null,
       ),
       h(
         'label',
@@ -976,6 +1059,10 @@
           'Every two weeks with payday the following Friday (5 days) is the most common.',
       ),
       h('button', { class: 'btn', type: 'submit' }, 'Save'),
+    );
+    f.insertBefore(
+      leadBox(f, () => ''),
+      f.querySelector('button[type=submit]'),
     );
     f.addEventListener('submit', e => {
       e.preventDefault();
@@ -1129,10 +1216,10 @@
                     ': ' +
                     money(r2(e.gross + (e.pre || 0))) +
                     (e.pre ? ' (' + money(e.pre) + ' before the app; ' : ' (') +
-                    hrs(e.reg) +
-                    ' h regular, ' +
-                    hrs(e.ot) +
-                    ' h overtime)',
+                    A.fmtHrs(e.reg) +
+                    ' regular, ' +
+                    A.fmtHrs(e.ot) +
+                    ' overtime)',
                 ),
               ),
             )
@@ -1198,8 +1285,8 @@
     );
   }
   // a07: "Wages paid this year before the app", per person. Saving (even all 0) marks the year as known.
-  function beforeForm(y, who, known, out) {
-    if (!who.length) return null;
+  // the boxes, one per person; saving (even all 0) marks the year as known
+  function beforeBoxes(y, who) {
     const f = h(
       'form',
       { class: 'grid' },
@@ -1223,16 +1310,110 @@
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f);
-      who.forEach(m => {
-        const pe = (P().people[m.id] = P().people[m.id] || {});
-        pe.before = pe.before || {};
-        pe.before[y] = r2(+d.get(m.id) || 0);
-      });
-      (P().ytdSet = P().ytdSet || {})[site() + ':' + y] = today();
-      A.save();
-      toast('Saved');
-      A.route();
+      saveBefore(
+        y,
+        who.map(m => [m.id, +d.get(m.id) || 0]),
+      );
     });
+    return f;
+  }
+  function saveBefore(y, list) {
+    list.forEach(([id, amt]) => {
+      const pe = (P().people[id] = P().people[id] || {});
+      pe.before = pe.before || {};
+      pe.before[y] = r2(amt);
+    });
+    (P().ytdSet = P().ytdSet || {})[site() + ':' + y] = today();
+    A.save();
+    toast('Saved');
+    A.route();
+  }
+  // Anchor 7 (a07): pay from clock-ins this year before the first pay run here, at today's rate (no overtime): a guess
+  // upTo: the first day of the pay run being made (or of the first one here, when earlier)
+  function clockGuess(y, who, start) {
+    const upTo = P()
+        .runs.filter(r => r.site === site() && r.start.slice(0, 4) === String(y))
+        .map(r => r.start)
+        .concat(start)
+        .sort()[0],
+      T = window.SSShifts || {},
+      mins = T.minutesOf || (p => Math.max(0, Math.round((new Date(p.out) - new Date(p.in)) / 60000))),
+      dayOf = T.dayOf || (iso => iso.slice(0, 10)),
+      by = {};
+    (((S().shifts || {}).punches || {})[site()] || []).forEach(p => {
+      const d = dayOf(p.in);
+      if (!p.out || d < y + '-01-01' || d >= upTo) return;
+      const m = who.find(x => (T.keyOf ? T.keyOf(x) : x.n) === (T.whoKey ? T.whoKey(site(), p) : p.who));
+      if (m) by[m.id] = (by[m.id] || 0) + mins(p);
+    });
+    const g = who.map(m => [m.id, r2(((by[m.id] || 0) / 60) * rateOf(m))]);
+    return g.some(([, a]) => a > 0) ? { g, upTo } : null;
+  }
+  // Anchor 7 (a07): Expenses show payroll no pay run here made and the earlier wages are not typed: a step at the top
+  // of the pay run, so unemployment tax stops at its wage limit (it was a small "May be high" line)
+  const beforeAsk = y => !ytdKnown(y) && outsidePay(y) > 0;
+  function beforeStep(y, start) {
+    const who = staff().concat(salaryMode() ? owners() : []);
+    if (!who.length || !beforeAsk(y)) return null;
+    const f = beforeBoxes(y, who),
+      guess = clockGuess(y, who, start);
+    return h(
+      'div',
+      { class: 'card beforestep' },
+      h('h2', null, 'Before this pay run'),
+      h(
+        'p',
+        null,
+        'Type what each person was paid earlier this year (from your old payroll or bank), so unemployment tax stops when it should.',
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'Expenses show ' +
+          money(outsidePay(y)) +
+          ' of Payroll in ' +
+          y +
+          ' that no pay run here made. Gross pay, before taxes.',
+      ),
+      guess
+        ? h(
+            'p',
+            { class: 'small' },
+            h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: () =>
+                  guess.g.forEach(([id, a]) => {
+                    const i = f.querySelector('input[name="' + id + '"]');
+                    if (i) i.value = a ? a.toFixed(2) : '0';
+                  }),
+              },
+              'Fill in a guess from clock-ins',
+            ),
+            ' Clock-ins before ' + A.fmtDate(guess.upTo) + ' × pay rate. A guess: check it against your old payroll.',
+          )
+        : null,
+      f,
+      h(
+        'button',
+        {
+          class: 'linkbtn small',
+          type: 'button',
+          onclick: () =>
+            saveBefore(
+              y,
+              who.map(m => [m.id, 0]),
+            ),
+        },
+        'None of them were paid before',
+      ),
+    );
+  }
+  function beforeForm(y, who, known, out) {
+    if (!who.length) return null;
+    const f = beforeBoxes(y, who);
     return h(
       'details',
       { class: 'item beforeapp', open: !known || null },
@@ -2109,6 +2290,9 @@
   };
   A.payroll = {
     ownerWeekly,
+    leadBox,
+    leadSay,
+    endsFor,
     mode: () => (S().payroll && S().payroll.settings && S().payroll.settings.ownerMode) || 'draws',
     periodOf,
     workweeks,

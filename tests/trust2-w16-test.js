@@ -103,7 +103,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const past = page.locator('main .taxblock .taxmissedpast');
   await past.locator('button:has-text("Mark them paid")').click();
   const amts = past.locator('.estpick input[type=number]');
-  ok((await amts.count()) === 3 && +(await amts.first().inputValue()) > 0, '3. an amount box per payment, starting at the estimate (' + (await amts.first().inputValue()) + ')');
+  ok((await amts.count()) === 3 && (await amts.first().inputValue()) === '' && (await amts.first().getAttribute('placeholder')) === 'what you paid', '3. an amount box per payment, empty (anchor 7: not the estimate) (' + (await amts.first().inputValue()) + ')');
   ok(/Q4 2025, due Jan 15, 2026: paid \$/.test(await past.innerText()), '3. Q4 2025 says Jan 15, 2026');
   await amts.nth(0).fill('2500'); await amts.nth(1).fill('2600.50');
   await past.locator('.estpick input[type=checkbox]').nth(2).uncheck();
@@ -120,7 +120,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(([f, a]) => { const S = SSApp.state(); S.payroll.est = ['Q1', 'Q2', 'Q3'].map((qq, i) => ({ id: 'w16' + i, y: 2026, q: qq, to: 'fed', date: '2026-0' + (4 + i * 2) + '-15', amt: f })); SSApp.save(true); }, [fed, q[0]]);
   await go('#/money', 5000);
   const miss = await page.locator('main .taxblock .taxdue .taxmissed').innerText().catch(() => '');
-  ok(/Pay the rest now \(Wisconsin about \$[\d,]+\) to keep the late charge small\./.test(miss) && !/IRS late charge/.test(miss), '4. names Wisconsin: "' + miss + '"');
+  ok(/Based on today's profit, the year's estimate is about \$[\d,]+; you've paid \$[\d,]+ \(by that estimate, still open: Wisconsin about \$[\d,]+\)\./.test(miss) && !/Pay the rest now/.test(miss) && !/IRS late charge/.test(miss), '4. names Wisconsin: "' + miss + '"');
   await page.evaluate(() => { SSApp.state().payYear = 2026; SSApp.save(true); });
   await go('#/ownerpay', 5000);
   const li = await page.locator('main .card li', { hasText: 'Q1 due Apr 15, 2026' }).innerText();
@@ -148,17 +148,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 6. weekly summary and Timesheets: the same labor and hours ----------
   await page.evaluate(() => { const S = SSApp.state(), j = S.shifts.team[S.site].find(p => /Jordan/.test(p.n)), a = S.shifts.team[S.site].find(p => /Sam/.test(p.n));
     S.shifts.away = S.shifts.away || {}; S.shifts.away[S.site] = [{ id: 'w16s', pid: j.id, who: j.n, date: '2026-12-26', why: 'sick', hours: 4 }];
-    // a punch of 7 minutes: Timesheets shows 0.1 h
+    // a punch of 7 minutes: Timesheets shows 7 min (anchor 7: to the minute)
     S.shifts.punches[S.site].push({ id: 'w16pu', pid: a.id, who: a.n, in: '2026-12-21T16:00:00', out: '2026-12-21T16:07:00' }); SSApp.save(true); });
   await go('#/timesheets', 4000);
   const ts = await page.locator('main').innerText();
   const tsTot = num((ts.match(/this week costs about (\$[\d,.]+)/) || [])[1]);
-  const tsH = (await page.locator('main table.t tbody tr').allInnerTexts()).reduce((a, x) => a + (+(x.split('\t')[1] || '').replace(/ h$/, '') || 0) + (+(x.split('\t')[2] || '').replace(/ h$/, '') || 0), 0);
+  // "9 h 58 min", "7 min", "26 h" to hours
+  const hOf = t => { const H = /(\d+) h/.exec(t || ''), M = /(\d+) min/.exec(t || ''); return (H ? +H[1] : 0) + (M ? +M[1] / 60 : 0); };
+  const tsH = (await page.locator('main table.t tbody tr').allInnerTexts()).reduce((a, x) => a + hOf(x.split('\t')[1]) + hOf(x.split('\t')[2]), 0);
   await go('#/week', 5000);
   const l3 = await lab();
-  const wkH = +((l3.match(/Labor \(([\d.]+) h\)/) || [])[1]);
+  const wkH = hOf((l3.match(/Labor \(([^)]+)\)/) || [])[1]);
   ok(tsTot > 0 && Math.abs(num(l3) - tsTot) < 0.005, '6. labor matches Timesheets with taxes, sick pay in it (' + tsTot + ' vs ' + l3 + ')');
-  ok(Math.abs(wkH - Math.round(tsH * 10) / 10) < 0.001, '6. hours match the Timesheets rows (' + wkH + ' vs ' + tsH + ')');
+  ok(Math.abs(wkH - tsH) < 0.001, '6. hours match the Timesheets rows (' + wkH + ' vs ' + tsH + ')');
   if (OUT) await page.locator('main table.tbl', { hasText: 'Labor (' }).first().screenshot({ path: path.join(OUT, 'trust2-w16-weekly.png') });
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

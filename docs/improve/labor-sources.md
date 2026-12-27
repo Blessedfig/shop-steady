@@ -22,6 +22,7 @@ Each saved pay run on the Payroll screen (`app/payroll.js`, `taxDueLine`) shows 
 | Weekend or holiday | A due date on a weekend or federal holiday moves to the next business day. | same IRS page; IRS Publication 15 (2027), "Deposits Due on Business Days Only", https://www.irs.gov/publications/p15 |
 | New employers | Usually monthly in their first year (Publication 15, Monthly Deposit Schedule, "New employers"). The IRS tells each employer its schedule. | https://www.irs.gov/publications/p15 |
 | Form 941 | Due the last day of the month after the quarter: April 30, July 31, October 31, January 31. | same IRS page; Publication 15 |
+| Wisconsin unemployment (UCT-101) | Quarterly report and payment due by the end of the month after the quarter (April 30, July 31, October 31, January 31); a weekend or holiday moves it to the next business day. Other states: the line says "Check your state's unemployment quarterly due date" (no state dates in the app yet). Checked 2026-12-27. | DWD UI Employer Handbook, Part 4 Section 2, https://dwd.wisconsin.gov/ui201/t4201.htm |
 
 Not in the line: the $100,000 next-day rule, and the Wisconsin WT-6 deposit schedule (the DOR assigns it). The payroll service handles both.
 The date used is the day the pay left the bank ("Day it left the bank" on Mark as paid), or the payday before it is paid.

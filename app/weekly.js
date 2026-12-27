@@ -48,18 +48,18 @@
     let d = t(s.end) - t(s.start); if (d <= 0) d += 1440; return d; };
   // Anchor 2 (a04): the empty answer has every list, clockWho too (Money threw on a store with no clock-ins yet)
   // w16 (a05): clocked pay is Timesheets' own figure per person (SSShifts.weekPay: the same rate, paid time off, rounding),
-  // so the two screens never differ by cents; hours are each person's to a tenth, as Timesheets shows them.
+  // so the two screens never differ by cents; hours to the minute, as Timesheets shows them (anchor 7).
   // w16 (a03): skip: people whose pay is logged in Expenses this week (ids), or 'all'; their pay counts from there.
   function labor(wk, lo, hi, skip){
     const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     const out = p => skip === 'all' || (skip && skip.has(p.id));
     let cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set();
-    (sh.weekPay ? sh.weekPay(wk, byWho) : []).forEach(r => { if (!r.m && !r.off) return; hrs += Math.round(r.m/6)/10; who.push(r.p.n); ids.add(r.p.id);
+    (sh.weekPay ? sh.weekPay(wk, byWho) : []).forEach(r => { if (!r.m && !r.off) return; hrs += r.m/60; who.push(r.p.n); ids.add(r.p.id);
       if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); cost += r.x.pay * PAYROLL; });
     // an owner with an hourly rate who clocks in (Timesheets leaves owners out)
     team.filter(p => p.tier === 'owner' && byWho[sh.keyOf(p)] && pay[p.id] && +pay[p.id].rate > 0).forEach(p => { const m = byWho[sh.keyOf(p)];
-      hrs += Math.round(m/6)/10; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * PAYROLL; });
+      hrs += m/60; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * PAYROLL; });
     const min = hrs * 60;
     if (A.payroll) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
     let est = 0, estMin = 0; const estWho = [], noPay = [], noPayP = [], P = sh.plan;
@@ -142,7 +142,7 @@
         r(a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold', sh(est(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
         r('Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r('Gross margin', sh(gm(a), gm(b))),
-        row('Labor ('+Math.round(a.l.hours*10)/10+' h)', lab(a), lab(b)),
+        row('Labor ('+A.fmtHrs(a.l.hours*60)+')', lab(a), lab(b)),
         r('Labor as % of sales', sh(a.s ? pct(a.l.cost, a.s.net) : '—', b.s ? pct(b.l.cost, b.s.net) : '—'), true),
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
         noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, left(a)), h('td',{class:'muted'}, est(h('b',null,m(b.left)), b)))));
