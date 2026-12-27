@@ -228,6 +228,18 @@
     // A saved kind the app no longer knows reads as a plain shop, never as a bookstore (Store-type words, Dec 24).
     return {id:base.id, name:o.name || (named ? base.name : unnamed(base.id)), named, type:(D.BUSINESS_TYPES[o.type] ? o.type : o.type ? 'retail' : base.type) || 'retail', tiers:o.tiers || {}}; };
   const site = () => setupOf(S.site);
+  // Dec 27 (a01, a02, a05): the places the owner made: the named ones and the one you are in. Store pickers, "All
+  // stores" lines and all-store sums use these, so a second place nobody made never shows or counts.
+  const liveSites = () => D.SITES.filter(s => s.id === S.site || setupOf(s.id).named);
+  const siteLive = id => liveSites().some(s => s.id === id);
+  // a place the app knows that nobody made (all-store sums leave its records out; records with no store still count)
+  const siteGone = id => D.SITES.some(s => s.id === id) && !siteLive(id);
+  // Expenses saved for no store, or for a place nobody made: one line says so, with a button to move them here.
+  const strayExp = () => (S.exp || []).filter(x => !siteLive(x.site));
+  function strayLine(){ const st = strayExp(); if (!st.length || S.tier !== 'owner') return null;
+    const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), b = h('button',{class:'linkbtn',type:'button',onclick:() => {
+      st.forEach(x => { x.site = S.site; }); save(); toast('Moved '+st.length+(st.length === 1 ? ' expense' : ' expenses')+' to '+site().name+'.'); route(); }},'Move to '+site().name+' ›');
+    return h('p',{class:'small stray-exp'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store: ', b); }
   const btype = () => D.BUSINESS_TYPES[site().type] || D.BUSINESS_TYPES.retail || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
   const tier = () => { const t = D.TIERS.find(t => t.id === S.tier) || D.TIERS[0]; return {id:t.id, name:tierName(t.id)}; };
@@ -497,7 +509,7 @@
     // Dec 27 (a01): the store picker listed a "Second location" nobody made. It lists the places that have a name (and
     // the one you are in), shows only when there are two, and never to the front desk. The owner of one store gets
     // "Add a second location" in its place.
-    const live = D.SITES.filter(s => s.id === S.site || setupOf(s.id).named), sw = ss.closest('label');
+    const live = liveSites(), sw = ss.closest('label');
     live.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
     if (sw) sw.hidden = live.length < 2 || S.tier === 'staff';
     let add = $('addSite'); const more = D.SITES.find(s => !live.includes(s));
@@ -1075,7 +1087,7 @@
   // On the store tablet with nobody tapped in (after Switch or the auto-lock) it is the tablet itself, never the name on the
   // login: work done at the counter was written down as the owner's (Dec 24 stress test).
   const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

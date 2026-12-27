@@ -89,17 +89,22 @@
   // Anchor 15: Money and Tax year's months count it in that month too; the tax return counts it when paid.
   const covers = x => /^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7);
   const spread = x => x.cat === RENT || covers(x) !== String(x.date || '').slice(0, 7);
-  const openDay = y => { try { return A.books && A.books.openedFor ? A.books.openedFor(y) || '' : (S().tax || {}).opened || ''; } catch(e){ return ''; } };
+  // Dec 27 (a03): opening day not given yet: the store's first record (a sales day, clock-in or expense), so a bill
+  // typed on day one is never spread into the weeks before it
+  const firstRec = () => { const site = S().site, pu = ((S().shifts || {}).punches || {})[site] || [];
+    return [...(A.daySales ? A.daySales.typed('2000-01-01', addDays(isoDay(new Date()), 1), site).map(x => x.d) : []),
+      ...pu.filter(q => q.in).map(q => isoDay(new Date(q.in))), ...(S().exp || []).filter(x => x.site === site && x.date).map(x => x.date)].sort()[0] || ''; };
+  const openDay = (y, fr) => { try { return (A.books && A.books.openedFor ? A.books.openedFor(y) : (S().tax || {}).opened) || (fr ? fr() : firstRec()); } catch(e){ return ''; } };
   const moName = k => new Date(k+'-15T12:00:00').toLocaleString('en-US', {month:'long'});
   // Wave 10 (zv337 #3): rent is for the month, so a week takes its share of the rent logged in that month (each day
   // 1/days-in-month), not the whole month in the week it was paid. {amt, of: rent logged in those months}.
   function rentShare(wk){
     const ex = (S().exp || []).filter(x => x.site === S().site && spread(x)), byMo = {}, moved = []; let amt = 0;
     ex.forEach(x => { const k = covers(x); byMo[k] = (byMo[k] || 0) + (+x.amt || 0); });
-    const of = new Set();
+    const of = new Set(); let f1 = null; const fr = () => (f1 = f1 != null ? f1 : firstRec());
     for (let i = 0; i < 7; i++){ const d = addDays(wk, i), k = d.slice(0, 7); if (!byMo[k]) continue;
       // Dec 27 (a03): each day is 1/days-in-month of the rent; days before opening are dropped, not moved onto open days
-      const op = openDay(+k.slice(0, 4)), dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+      const op = openDay(+k.slice(0, 4), fr), dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
       if (op && d < op) continue;
       amt += byMo[k] / dim; of.add(k); }
     // a bill paid in one month for another, paid this week or counted in this week: said in one line

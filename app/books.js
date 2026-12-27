@@ -651,14 +651,24 @@
   // w23 (a02): a year picked on an earlier visit no longer sticks (December 2026 went into 2025). Tax year opens on this
   // year unless a year was picked since the app opened: booksYearAt = {y, at} marks who picked it and when. A year set
   // by another screen's link (no mark, or a new value) counts as just picked.
-  const SESSION = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  // Dec 27 (a02): "since the app opened" is this browser tab, so a reload keeps the year picked (sessionStorage).
+  let SESSION = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try {
+    SESSION = sessionStorage.getItem('ss-books-session') || SESSION;
+    sessionStorage.setItem('ss-books-session', SESSION);
+  } catch (e) {}
+  // No pick yet: a store that opened last year, with last year's months still empty, opens on last year (lastFirst)
+  let dfltYear = null;
   const curYear = () => {
     const s = S(),
-      now = new Date().getFullYear(),
+      now = dfltYear || new Date().getFullYear(),
       at = s.booksYearAt;
     if (!s.booksYear) return now;
     if (at && at.y === +s.booksYear && at.at !== SESSION) return now;
-    if (!at || at.y !== +s.booksYear) s.booksYearAt = { y: +s.booksYear, at: SESSION };
+    if (!at || at.y !== +s.booksYear) {
+      s.booksYearAt = { y: +s.booksYear, at: SESSION };
+      A.save(true);
+    }
     return +s.booksYear;
   };
   // a year saved before this mark existed is from an earlier visit
@@ -668,8 +678,15 @@
   } catch (e) {
     /* state not ready */
   }
-  const siteSel = () => S().booksSite || 'all';
+  // Dec 27 (a02): only places the owner made; a saved pick of one nobody made reads as all
+  const live = () => (A.liveSites ? A.liveSites() : A.D.SITES);
+  const siteSel = () => {
+    const b = S().booksSite || 'all';
+    return b === 'all' || live().some(x => x.id === b) ? b : 'all';
+  };
   const counted = x => x.status !== 'pending' && x.status !== 'no';
+  // Dec 27 (a05): "All locations" leaves out a place nobody made (the year-end summary and Money agree with the store)
+  const inSiteOf = (x, site) => (site === 'all' ? !(A.siteGone && A.siteGone(x.site)) : x.site === site);
   // Dec 27 anchor 15 (a03, a04): the month an expense is for: "This covers" (x.covers, "2027-01"), else the month paid.
   // Month views (Money, Tax year's months, the Weekly summary) use it; year totals stay cash basis (the day paid).
   const covK = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7));
@@ -695,7 +712,7 @@
       x =>
         x.date &&
         counted(x) &&
-        (site === 'all' || x.site === site) &&
+        inSiteOf(x, site) &&
         covK(x) !== x.date.slice(0, 7) &&
         (x.date.startsWith(y + '-') || covK(x).startsWith(y + '-')),
     );
@@ -783,7 +800,7 @@
   function typedFor(Y, k, site, skip, key) {
     const by = typedBy(Y, key);
     let t = null;
-    (site === 'all' ? Object.keys(by) : [site]).forEach(s => {
+    (site === 'all' ? Object.keys(by).filter(s => !(A.siteGone && A.siteGone(s))) : [site]).forEach(s => {
       const v = (by[s] || {})[k];
       if (v != null && !(skip && skip.has(s))) t = (t || 0) + +v;
     });
@@ -795,7 +812,7 @@
     const t = typedFor(Y, k, site, null, 'stockTypedBy');
     if (t == null) return 0;
     const inv = (S().exp || [])
-      .filter(x => x.date && x.date.startsWith(k) && counted(x) && (site === 'all' || x.site === site))
+      .filter(x => x.date && x.date.startsWith(k) && counted(x) && inSiteOf(x, site))
       .filter(x => rule(x.cat).how === 'cogs')
       .reduce((a, x) => a + (+x.amt || 0), 0);
     return Math.max(0, Math.round((t - inv) * 100) / 100);
@@ -831,9 +848,7 @@
   }
   // The typed costs that count for month k on Money (payKnown: pay already counted from the time clock or Schedule).
   function gridCosts(Y, k, site, payKnown) {
-    const spent = (S().exp || []).filter(
-      x => x.date && covK(x) === k && counted(x) && (site === 'all' || x.site === site),
-    );
+    const spent = (S().exp || []).filter(x => x.date && covK(x) === k && counted(x) && inSiteOf(x, site));
     const c = monthCosts(Y, k, site, spent, payKnown);
     return Math.round(COSTS.reduce((a, [key]) => a + c[key].counts, 0) * 100) / 100;
   }
@@ -862,7 +877,7 @@
       est = false,
       unknown = false,
       any = false;
-    (site === 'all' ? Object.keys(sales) : [site]).forEach(s => {
+    (site === 'all' ? Object.keys(sales).filter(s => !(A.siteGone && A.siteGone(s))) : [site]).forEach(s => {
       const v = (sales[s] || {})[k];
       if (v == null || (skip && skip.has(s))) return;
       any = true;
@@ -1019,7 +1034,7 @@
   }
   async function compute(y, site) {
     site = site || siteSel();
-    const inSite = x => site === 'all' || x.site === site;
+    const inSite = x => inSiteOf(x, site);
     const Y = await DB.year(y),
       assets = await DB.assets(),
       inv = await DB.inv();
@@ -1352,7 +1367,7 @@
             class: 'bkyear',
             onchange: e => {
               S().booksYear = +e.target.value;
-              delete S().booksYearAt;
+              S().booksYearAt = { y: +e.target.value, at: SESSION }; // kept for this tab, after a reload too
               A.save(true);
               A.route();
             },
@@ -1362,7 +1377,7 @@
       ),
       h(
         'label',
-        { class: 'f' },
+        { class: 'f', hidden: live().length < 2 },
         'Location',
         h(
           'select',
@@ -1374,9 +1389,10 @@
             },
           },
           h('option', { value: 'all', selected: siteSel() === 'all' }, 'All locations'),
-          A.D.SITES.map(s => h('option', { value: s.id, selected: siteSel() === s.id }, A.setupOf(s.id).name)),
+          live().map(s => h('option', { value: s.id, selected: siteSel() === s.id }, A.setupOf(s.id).name)),
         ),
       ),
+      A.strayLine ? A.strayLine() : null,
       h(
         'nav',
         { class: 'row small' },
@@ -1390,12 +1406,35 @@
       ),
     );
   }
+  async function lastFirst() {
+    const s = S(),
+      now = new Date().getFullYear(),
+      o = openedFor(now) || '';
+    dfltYear = null;
+    if (s.booksYear && s.booksYearAt && s.booksYearAt.at === SESSION) return;
+    if (!o.startsWith(String(now - 1))) return;
+    try {
+      const Y = await DB.year(now - 1),
+        shop = (await DB.sales(now - 1).catch(() => [])) || [];
+      for (let m = +o.slice(5, 7); m <= 12; m++) {
+        const k = now - 1 + '-' + String(m).padStart(2, '0');
+        const days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', 'all') : [];
+        if (typedFor(Y, k, 'all') == null && !days.length && !shop.some(x => x.month === k && +x.net)) {
+          dfltYear = now - 1;
+          return;
+        }
+      }
+    } catch (e) {
+      /* this year, as before */
+    }
+  }
   async function guarded(v, title, lede, body) {
     v.append(head('Owner only', title, lede));
     if (!isOwner()) {
       v.append(A.needLevel('owner', 'The books'));
       return;
     }
+    await lastFirst();
     v.append(controls());
     const box = h('div', { class: 'grid' }, h('p', { class: 'muted' }, 'Adding it up…'));
     v.append(box);
@@ -1552,7 +1591,7 @@
               ', income tax only, all of ' +
               c.y +
               // the payment line above is for all stores; say so when this is one store's share
-              (c.site !== 'all' && A.D.SITES.length > 1 ? ', this store only' : ''),
+              (c.site !== 'all' && live().length > 1 ? ', this store only' : ''),
           ),
         ),
         h(
@@ -1681,9 +1720,10 @@
         const redraw = () => {
           if (monthBusy || !location.hash.startsWith('#/books')) return;
           const a = document.activeElement;
-          if (a && a.matches && a.matches('#salesbymonth input'))
+          if (a && a.matches && a.matches('#salesbymonth input')) {
             a.addEventListener('blur', () => setTimeout(redraw, 300), { once: true });
-          else A.route();
+            liveNet(c.y).catch(() => {});
+          } else A.route();
         };
         setTimeout(redraw, 300);
       });
@@ -1734,9 +1774,19 @@
   });
   // "Type it here" and "Type your sales by month" land on the month table (zv297 #6).
   // toStock: the same, at the first empty "Stock bought" box (wave 7, zv308 F1).
-  function toMonths(e, box) {
+  // y: the year to land on (Dec 27, a02: links from Money for a year other than the one on Tax year)
+  function toMonths(e, box, y) {
     if (e && e.preventDefault) e.preventDefault();
     box = box || 'Sales typed for';
+    if (y && +y !== curYear()) {
+      S().booksYear = +y;
+      delete S().booksYearAt;
+      A.save(true);
+      A.booksJump = box;
+      if (location.hash === '#/books') A.route();
+      else location.hash = '#/books';
+      return;
+    }
     const go = () => {
       const t = document.getElementById('salesbymonth');
       if (!t) return false;
@@ -1797,12 +1847,39 @@
       ),
     );
   }
+  // Cash left for a month on Tax year: sales less stock, bills, typed costs, pay and loan payments (null: no sales)
+  const netOf = m =>
+    m.sales == null
+      ? null
+      : m.sales -
+        m.invBuy -
+        m.stockExtra -
+        m.other -
+        COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0) -
+        m.pay -
+        m.loanPaid;
+  // Dec 27 (a02): while you type down the table the redraw waits, so Cash left showed old figures (— or $0.00) until a
+  // reload. It is refigured after each save, in place.
+  async function liveNet(y) {
+    const t = document.getElementById('salesbymonth');
+    if (!t) return;
+    const c = await compute(y);
+    let tot = 0;
+    c.months.forEach(m => {
+      const n = netOf(m),
+        td = t.querySelector('td.bknet[data-k="' + m.k + '"]');
+      tot += n || 0;
+      if (td) td.replaceChildren(n == null ? '—' : h('b', null, money(n)));
+    });
+    const tt = t.querySelector('td.bknettot');
+    if (tt) tt.replaceChildren(h('b', null, money(tot)));
+  }
   function monthly(box, c) {
     // Typed sales are for one store. With more than one and "All locations" picked, the boxes are for this store
     // (zv297 #6: they were hidden until a store was picked); the store can be changed above the table, and the
     // Typed column says what all stores add up to, so one month is never counted in every store.
     const all = siteSel() === 'all',
-      ask = all && A.D.SITES.length > 1,
+      ask = all && live().length > 1,
       typeSite = all ? (A.D.SITES.some(x => x.id === S().site) ? S().site : firstSite()) : siteSel(),
       mine = typedBy(c.Y)[typeSite] || {};
     const ys = String(c.y),
@@ -1869,8 +1946,7 @@
         const ownStock = (typedBy(c.Y, 'stockTypedBy')[typeSite] || {})[m.k],
           ownTax = (typedBy(c.Y, 'taxTypedBy')[typeSite] || {})[m.k],
           hasTyped = own != null && !m.days;
-        const typedCosts = COSTS.reduce((a, [key]) => a + m.costs[key].counts, 0),
-          net = m.sales == null ? null : m.sales - m.invBuy - m.stockExtra - m.other - typedCosts - m.pay - m.loanPaid;
+        const net = netOf(m);
         // Dec 27 (a02): a month before the store opened, with nothing in it, is not typed in
         const empty =
           m.sales == null &&
@@ -1996,7 +2072,7 @@
           ...COSTS.map(costBox),
           // wave 8 (zv320 #7): loan payments are not typed here; they come from Loans and capital
           h('td', null, h('a', { href: '#/loans', title: 'Add these in Loans and capital' }, money(m.loanPaid))),
-          h('td', null, net == null ? '—' : h('b', null, money(net))),
+          h('td', { class: 'bknet', 'data-k': m.k }, net == null ? '—' : h('b', null, money(net))),
         );
       });
     const fi = h('input', { type: 'file', accept: '.csv,text/csv', 'aria-label': 'Shopify sales report CSV' });
@@ -2061,7 +2137,7 @@
                   A.route();
                 },
               },
-              A.D.SITES.map(x =>
+              live().map(x =>
                 h('option', { value: x.id, selected: x.id === typeSite ? '' : null }, A.setupOf(x.id).name),
               ),
             ),
@@ -2088,7 +2164,7 @@
               { class: 'bktotal' },
               h('th', { scope: 'row' }, 'Total ' + c.y),
               ...['synced', 'typed', 'stock', 'tax', ...COSTS.map(([key]) => key), 'loan', 'net'].map(k =>
-                h('td', null, h('b', null, money(tot[k] || 0))),
+                h('td', k === 'net' ? { class: 'bknettot' } : null, h('b', null, money(tot[k] || 0))),
               ),
             ),
           ),
@@ -4010,7 +4086,10 @@
                       'Open ' + p.y,
                     ),
                     ' · ',
-                    h('a', { href: '#/sales' }, 'Type ' + c.y + ' sales'),
+                    // Dec 27 (a02): with months already gone by, the month boxes, not the one-day form
+                    new Date().getMonth() > 0 || c.y < new Date().getFullYear()
+                      ? h('a', { href: '#/books', onclick: e => toMonths(e, null, c.y) }, 'Type ' + c.y + ' sales')
+                      : h('a', { href: '#/sales' }, 'Type ' + c.y + ' sales'),
                   ),
                 );
               c0.append(
@@ -4931,7 +5010,7 @@
       h(
         'span',
         { class: 'small muted' },
-        ' · All stores. From Tax year profit x your tax rate, less what is paid. ',
+        (live().length > 1 ? ' · All stores.' : ' ·') + ' From Tax year profit x your tax rate, less what is paid. ',
         here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
       ),
       rateNote(d),

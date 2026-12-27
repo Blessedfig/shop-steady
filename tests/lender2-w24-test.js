@@ -3,7 +3,7 @@
 //   1. "What would raise it most" words each reason from its number: a store with a profit whose household costs use
 //      up the cash flow reads "after household costs, nothing is left each month", never "why last year lost money"
 //   2. The books' unconfirmed estimated tax never ticks "Tax lien or back taxes" (no score cap); it is a link that
-//      asks ("Your books show about $X of 2025 estimated tax not recorded: unpaid? ›"). A typed amount still ticks it.
+//      asks ("The app sees possible back taxes of $X (not answered) ›", w29). A typed amount still ticks it.
 //   3. Lender balance sheet: each line rounded once, equity = the rounded totals' difference; a payment answered
 //      "not paid" reads "You said not paid", not "Not answered, so ... not confirmed"
 //   4. Household starter list: store lines say "skip if the store pays it"; home lines don't
@@ -71,12 +71,13 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
 
   // ---------- 2. the books' estimate asks, never ticks ----------
   await loanStore({ living: 30000 });
-  const bt = await page.evaluate(async () => { const d = await SSApp.books.missedPast(2025); return d && Math.round(d.owed); });
+  // w29 (a02): the same back-tax total as the lender package (estimated tax and sales tax not recorded paid)
+  const bt = await page.evaluate(async () => { const d = await SSApp.capital.backTaxes(await SSApp.capital.storeNumbers()); return d && d.amt; });
   await go('#/loanready', 4000);
   await page.evaluate(() => document.querySelectorAll('#lr-odds details').forEach(d => (d.open = true)));
   const lien = page.locator('.lr-derog label', { hasText: 'Tax lien or back taxes' });
   const ask = (await page.locator('.lr-derog .lr-btask').innerText().catch(() => '')).trim();
-  ok(bt > 0 && ask === 'Your books show about $' + bt.toLocaleString('en-US') + ' of 2025 estimated tax not recorded: unpaid? ›', '2. the books figure is a question: "' + ask + '"');
+  ok(bt > 0 && ask === 'The app sees possible back taxes of $' + bt.toLocaleString('en-US') + ' (not answered) ›', '2. the books figure is a question: "' + ask + '"');
   ok(!(await lien.locator('input').isChecked()) && !(await lien.locator('input').isDisabled()), '2. the tick is left to the owner');
   ok(!/A judgment, lien, back taxes/.test(await page.locator('#lr-odds').innerText()), '2. no lien cap on the score from the books');
   if (OUT) await page.locator('.lr-derog').screenshot({ path: path.join(OUT, 'lender2-w24-derog.png') });
