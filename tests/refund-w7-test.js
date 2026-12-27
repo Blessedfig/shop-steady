@@ -54,14 +54,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let t = await main();
   ok(/In the last 14 days/.test(t) && !/In the last 30 days/.test(t), 'owner\'s rule "within 14 days": the button says "In the last 14 days"');
   ok(/Then do the return on the register/.test(t) && /don't also log it as a Paid out/.test(t), 'the helper says: register first, then log it, not as a Paid out');
-  for (const [g, v] of [['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 14 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name']])
+  for (const [g, v] of [['Is it something your rule says can\'t be returned?', 'No'], ['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 14 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name']])
     await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click();
   await page.waitForTimeout(200);
-  ok(/First check the store rule above: some things get no refund/.test(await main()), 'full refund answer points to the rule\'s no-refund items first');
+  // anchor 5 (a01): the rule's no-refund items are now asked first (rules-w16-test), so the answer doesn't repeat it
+  ok(/Is it something your rule says can't be returned\?/.test(await main()) && /Full refund/.test(await main()), 'the rule\'s no-refund items are asked first, then a full refund');
   await shot('refund-w7-helper');
   await go('owner', '#/rules');
   const fit = await page.locator('main .rulecard .retfit').first().innerText();
-  ok(/In the last 14 days/.test(fit) && /no refund or no cash/.test(fit), 'Store rules: the Returns rule says what the helper asks, and warns about the no-refund items');
+  ok(/In the last 14 days/.test(fit) && /no refund/.test(fit), 'Store rules: the Returns rule says what the helper asks, and warns about the no-refund items');
   await page.evaluate(() => { const S = SSApp.state(); S.handbook[S.site].rules.find(x => x.sid === 'returns').rule = 'Returns with a receipt get a full refund.'; SSApp.save(true); });
   await go('owner', '#/rules');
   ok(/no number of days/.test(await page.locator('main .rulecard .retfit').first().innerText()), 'a Returns rule with no day count: the owner is warned the helper still uses 30');

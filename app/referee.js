@@ -132,8 +132,8 @@
       w = t.match(/\b(\d{1,2}|a|one|two|three|four|six)[\s-]*weeks?\b/), m = t.match(/\b(\d{1,2}|a|one|two|three)[\s-]*months?\b/);
     const days = d ? n(d[1]) : w ? n(w[1]) * 7 : m ? n(m[1]) * 30 : null, off = [];
     if (!days) off.push('It has no number of days, so the refund helper still asks staff "In the last 30 days?". Add one, like "within 14 days".');
-    const except = /\b(no (refunds?|returns?|cash)|final sale|non-?refundable|not refundable|store credit only|exchanges? only|only (store credit|exchanges?))\b/.test(t);
-    if (except) off.push('It names things with no refund or no cash. The helper can\'t tell those items apart and may still say "Full refund". Staff see your rule above its buttons: tell them about these items too.');
+    const except = /\b(no (refunds?|returns?|cash)|final sale|non-?(refundable|returnable)|not (refundable|returnable)|(can'?t|cannot|can not) be (returned|refunded)|store credit only|exchanges? only|only (store credit|exchanges?))\b/.test(t);
+    if (except) off.push('It names things with no refund. The helper shows staff your rule first and asks "Is it something your rule says can\'t be returned?" Tell them about these items too.');
     return {days:days && days > 0 && days <= 400 ? days : null, off, except};
   }
   A.returnFit = returnFit;
@@ -143,7 +143,7 @@
       r.store && isMgr() ? h('p',{class:'small'}, h('b',null,'Why it helps the store: '), r.store) : r.store ? h('p',{class:'small'}, h('b',null,'Why the store needs it: '), r.store) : null,
       r.reason ? h('p',{class:'small'}, h('b',null,'In the owner\'s words: '), r.reason) : null,
       r.broken ? h('p',{class:'small muted'}, h('b',null,'If it\'s broken: '), r.broken) : null,
-      edit && r.sid === 'returns' ? fitNote(r) : null,
+      edit && A.storeRule('returns') === r ? fitNote(r) : null,
       h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => show(r)},'Show this'),
         edit ? h('button',{class:'linkbtn small',type:'button',onclick:() => { editing = r.id; A.route(); }},'Edit') : null));
     return c;
@@ -352,6 +352,10 @@
   A.fairLink = pid => h('a',{class:'btn ghost sm',href:'#/fair/'+encodeURIComponent(pid)},'⚖️ Performance or personal? (2 min)');
   A.fairLast = pid => { const f = file(pid).fair; return f[f.length - 1] || null; };
   A.storeRules = rules;
+  // Anchor 5 (a01): an owner who wrote their own rule under the area "Returns" (not from the starter) never reached the
+  // staff refund card. The starter's rule first, else the newest own rule in a Returns or Refunds area.
+  const AREA_OF = {returns:/^\s*(returns?|refunds?)\b/i};
+  A.storeRule = sid => rules().find(x => x.sid === sid) || (AREA_OF[sid] ? rules().slice().reverse().find(x => !x.sid && AREA_OF[sid].test(x.area || '')) : null) || null;
   A.register({id:'referee', name:'Fair and clear', what:'Store rules with the why, a page that explains decisions about hours and pay, and a "performance or personal?" check before any write-up.', tiers:['staff','lead','manager','owner'],
     views:{rules:{t:'Store rules', ic:'⚖️', render:rulesView, area:'home', group:'Start here'},
            calls:{t:'Explain a decision', ic:'🧭', render:callsView, min:'manager', area:'people', group:'Fair and clear'},
