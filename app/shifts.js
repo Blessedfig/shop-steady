@@ -630,7 +630,8 @@
   const sinceText = p => (dayOf(p.in) === today() ? '' : DOW[new Date(dayOf(p.in)+'T12:00:00').getDay()]+' '+A.fmtDate(dayOf(p.in)).replace(/, \d{4}$/,'')+', ')+clockT(p.in);
   const possess = n => n + (/s$/i.test(n) ? '\'' : '\'s');
   // "Not counted: Sam's missing clock-out." for the missed clock-outs of those days (each total that leaves one out)
-  const missedIn = (from, to) => punches().filter(p => missedOut(p) && (!from || dayOf(p.in) >= from) && (!to || dayOf(p.in) <= to));
+  // Anchor 10 (a02): a store with no staff or time clock yet has no punches list; read it without making one
+  const missedIn = (from, to) => (((X() || {}).punches || {})[S().site] || []).filter(p => missedOut(p) && (!from || dayOf(p.in) >= from) && (!to || dayOf(p.in) <= to));
   A.missedText = (from, to) => { const L = missedIn(from, to); if (!L.length) return '';
     const n = [...new Set(L.map(p => possess(whoOf(S().site, p).replace(' (sample)',''))))]; return 'Not counted: '+n.join(', ').replace(/, ([^,]*)$/, ' and $1')+' missing clock-out'+(L.length > 1 ? 's' : '')+'.'; };
   A.missedNote = (from, to) => { const t = A.missedText(from, to); if (!t) return null; const p = missedIn(from, to)[0];
