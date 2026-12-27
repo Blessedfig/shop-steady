@@ -96,7 +96,7 @@ const ok = (c, m) => {
   await as(null);
   await go('#/home');
   await page.waitForTimeout(300);
-  ok((await page.locator('main .backupline').count()) === 1 && /Automatic backups aren't set up yet/.test(await page.locator('main .backupline').innerText()), '3. Today: one owner line says backups aren\'t running yet');
+  ok((await page.locator('main .backupline').count()) === 1 && /The app can't back up by itself yet/.test(await page.locator('main .backupline').innerText()), '3. Today: one owner line says backups aren\'t running yet');
   ok((await page.locator('main .backupline button:has-text("Download a copy now")').count()) === 1, '3. ...with "Download a copy now"');
   await shot('w9-today-backups');
   await go('#/timesheets');

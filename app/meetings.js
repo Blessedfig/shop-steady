@@ -26,7 +26,7 @@
   const isMgr = () => RANK[A.tierHere()] >= 3 && (A.demo || !A.sb || RANK[A.myRole] >= 3);
   const isOwner = () => A.tierHere() === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
   const today = () => isoDay(new Date());
-  const clock = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const clock = at => A.clockAt(at);
   const kindOf = id => D.KINDS[id] || D.KINDS.team;
 
   const WORDS_DAYS = 30; // a kept word-for-word text deletes itself after this many days (never for HR talks)

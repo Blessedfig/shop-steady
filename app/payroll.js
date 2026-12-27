@@ -678,7 +678,19 @@
         h(
           'tr',
           null,
-          h('td', null, x.name),
+          h(
+            'td',
+            null,
+            x.name,
+            // Dec 27 (a07): the hours by day, on Timesheets
+            !x.salaried && x.reg + x.ot > 0 && A.viewOn('timesheets')
+              ? h(
+                  'div',
+                  { class: 'small' },
+                  h('a', { href: '#/timesheets/who.' + x.id + '.' + run.start + '.' + run.end }, 'See the days ›'),
+                )
+              : null,
+          ),
           h(
             'td',
             null,

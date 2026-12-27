@@ -11,7 +11,7 @@
   const { h, head, toast, money, isoDay, addDays } = A;
   const n = x => Number(x) || 0;
   const r2 = x => Math.round(x * 100) / 100;
-  const clock = s => new Date(s).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const clock = s => A.clockAt(s);
   const SRC = { pos: 'In store', web: 'Online', shopify_draft_order: 'Admin order' };
   let timers = [];
   const stop = () => {

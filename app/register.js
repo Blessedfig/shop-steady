@@ -392,7 +392,7 @@
   }
   function saleRow(s){
     const lf = left(s), canReturn = !s.voided && lf.some(x => x > 0);
-    const row = h('details',{open:open === s.id}, h('summary',null, new Date(s.at).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}) + ' · ' + s.no + ' · ' + s.items + ' item' + (s.items === 1 ? '' : 's') + ' · ',
+    const row = h('details',{open:open === s.id}, h('summary',null, A.clockAt(s.at) + ' · ' + s.no + ' · ' + s.items + ' item' + (s.items === 1 ? '' : 's') + ' · ',
       h('b',null, money(s.total)), ' · ' + s.pay.method + (s.voided ? ' · VOIDED' : '') + ((s.refunds || []).length ? ' · returns ' + money(r2(s.refunds.reduce((a, r) => a + r.amt, 0))) : '')));
     row.addEventListener('toggle', () => { if (row.open) open = s.id; });
     row.append(h('pre',{class:'small', style:'white-space:pre-wrap'}, receiptText(s, store())),

@@ -6,6 +6,10 @@
   if (window.STUBE && window.STUBE.hold) return; // leaving for another store's page (stores.js): touch nothing
   const D = window.APP_DATA;
   const $ = id => document.getElementById(id);
+  // Dec 27 (a02, a04, a06, a11): signed out or on a new device, show this device's last store name (name only, kept by
+  // the sign-in code below) or nothing, never the app's built-in store name, which read as someone else's store.
+  try { const nm = localStorage.getItem('shop-steady-store-name'), fl = document.querySelector('#firstload b');
+    if (nm){ if (fl) fl.textContent = 'Opening '+nm+'…'; document.title = nm; } } catch(e){}
 
   // ---------- tiny element builder (never sets innerHTML from user text) ----------
   // Only web, mail, phone, in-app (#) and relative links, plus image data: a vendor website saved as "javascript:..." is dropped.
@@ -45,7 +49,11 @@
   function addDays(s, n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return isoDay(d); }
   // Kept, not made anew for every date and price: building one of these is the slow part, and a busy screen asks hundreds of times.
   const DAY_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',year:'numeric'});
+  // Dec 27 (a05): one clock. Every time on screen is this device's time, through these two (the backup panel and Recent
+  // changes too, A.storeTime): a backup said "1:07 PM CST" while the drawer said "7:07 PM" on a device set to UTC.
+  // Today, the schedule and the time clock all go by the device's clock, so the times shown do too.
   const TIME_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const CLOCK_FMT = new Intl.DateTimeFormat(undefined, {hour:'numeric',minute:'2-digit'});
   const MONEY_FMT = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
   const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : DAY_FMT.format(d); };
   // Dec 27 (a07, a09): the big days many stores close, by name (Schedule, Weekly, the Close card). One helper for all.
@@ -53,6 +61,8 @@
     return m === 1 && n === 1 ? 'New Year\'s Day' : m === 7 && n === 4 ? 'Fourth of July' : m === 12 && n === 25 ? 'Christmas'
       : m === 11 && w === 4 && n > 21 ? 'Thanksgiving' : m === 5 && w === 1 && n > 24 ? 'Memorial Day' : m === 9 && w === 1 && n <= 7 ? 'Labor Day' : ''; };
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : TIME_FMT.format(d); };
+  // "7:07 PM": the time of day alone (see TIME_FMT). Use this, not toLocaleTimeString.
+  const clockAt = s => { const d = new Date(s); return isNaN(d) ? '' : CLOCK_FMT.format(d); };
   // Anchor 7 (a05, a07, a09): hours next to pay, to the minute, so hours x rate checks by hand ("9 h 58 min", not "10 h")
   // Dec 27 (a02): a money box takes "31,200" or "$642.80". '' is null; anything else not a number is NaN.
   const amt = v => { const s = String(v == null ? '' : v).replace(/[$,\s]/g, ''); return s === '' ? null : /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? +s : NaN; };
@@ -1019,7 +1029,7 @@
   // On the store tablet with nobody tapped in (after Switch or the auto-lock) it is the tablet itself, never the name on the
   // login: work done at the counter was written down as the owner's (Dec 24 stress test).
   const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
@@ -1031,19 +1041,30 @@
   // Anchor 9 (a07): once a pay run this year is marked paid, the estimate uses its real share (employer taxes / wages),
   // so Money's estimate and Payroll's real run agree. Before that, or when the share looks wrong: the usual 11%.
   window.SSApp.PAYROLL_TAX_STD = 0.11;
-  Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => {
-    try {
-      const S = window.SSApp.state(), y = isoDay(new Date()).slice(0, 4);
-      const r = (((S.payroll || {}).runs) || []).filter(x => x.site === S.site && x.status === 'paid' && x.paid && +x.paid.gross > 0 && String(x.paid.on || x.payday || '').slice(0, 4) === y)
-        .sort((a, b) => String(a.paid.on || a.payday).localeCompare(String(b.paid.on || b.payday))).pop(), k = r ? +r.paid.tax / +r.paid.gross : 0;
-      return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : 0.11;
-    } catch(e){ return 0.11; } }});
+  // Dec 27 (a07): with no paid run yet, the newest saved pay run this year (its figured employer taxes / wages), so
+  // Timesheets doesn't say 11% while the pay run says 8.9%. null: no run to go by.
+  const runTax = () => { try {
+    const A = window.SSApp, S = A.state(), y = isoDay(new Date()).slice(0, 4), runs = ((S.payroll || {}).runs) || [];
+    const r = runs.filter(x => x.site === S.site && x.status === 'paid' && x.paid && +x.paid.gross > 0 && String(x.paid.on || x.payday || '').slice(0, 4) === y)
+      .sort((a, b) => String(a.paid.on || a.payday).localeCompare(String(b.paid.on || b.payday))).pop();
+    let k = r ? +r.paid.tax / +r.paid.gross : 0;
+    const u = !r && A.payroll && A.payroll.employerCost && runs.filter(x => x.site === S.site && x.status !== 'paid' && String(x.payday || '').slice(0, 4) === y && (x.rows || []).length)
+      .sort((a, b) => String(a.payday).localeCompare(String(b.payday))).pop();
+    if (u){ const g = u.rows.reduce((t, x) => t + (+x.gross || 0), 0); if (g > 0) k = A.payroll.employerCost(u.rows, y, u).total / g; }
+    return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : null;
+  } catch(e){ return null; } };
+  Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => runTax() || 0.11});
+  // Timesheets: "Employer taxes add about 8.9% on top (from your last pay run: ...)", or the usual 11% with why it varies
+  window.SSApp.payTaxSay = () => { const k = runTax();
+    return 'Employer taxes add about ' + (k ? Math.round(k * 1000) / 10 + '% on top (from your last pay run: Social Security, Medicare, unemployment).'
+      : '11% on top (Social Security, Medicare, unemployment; less once someone passes the yearly wage caps).'); };
   window.SSApp.payTax = cost => { const pay = Math.round(cost / (1 + window.SSApp.PAYROLL_TAX) * 100) / 100; return money(pay) + ' pay + about ' + money(Math.round((cost - pay) * 100) / 100) + ' employer taxes'; };
   Object.defineProperty(window.SSApp, 'loginRole', {get:() => loginRole, enumerable:true, configurable:true});
 
   // ---------- sign-in: password, emailed code fallback, persistent session, invite only ----------
   function gate(msg, err){ $('app').hidden = true; if (!user) $('main').textContent = ''; // the last screen doesn't stay behind the sign-in
-    $('gate').hidden = false; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
+    $('gate').hidden = false; let nm = ''; try { nm = localStorage.getItem('shop-steady-store-name') || ''; } catch(e){}
+    document.title = nm ? nm+': sign in' : 'Sign in'; const m = $('gateMsg'); m.textContent = msg||''; m.hidden = !msg; m.className = 'msg'+(err?' err':''); }
   // The second step of two-step sign-in: only the code form shows until it is done (see safety.js).
   function mfaStep(on){ ['pwForm','codeForm'].forEach(id => { if ($(id)) $(id).hidden = on || (id === 'codeForm'); });
     const soft = $('sendBtn') && $('sendBtn').closest('.card'); if (soft) soft.hidden = on;

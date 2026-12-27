@@ -510,7 +510,7 @@
         { class: 'small' },
         last
           ? 'Last complete download ' + (ld.here ? 'on this device: ' : '(on another device): ') + when(last)
-          : 'No complete download on this device yet. Once a month is a good habit.',
+          : 'No complete download on this device yet. Once a week is a good habit.',
       ),
       open
         ? h(

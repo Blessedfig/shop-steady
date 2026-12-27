@@ -104,7 +104,7 @@
   let dirty = false;
   // Dec 27 (a02): after Save, a redraw put back "Nothing changed yet". The last save per store, said until reload.
   const savedAt = {};
-  const savedSay = t => '✓ Saved ' + new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const savedSay = t => '✓ Saved ' + A.clockAt(t);
   window.addEventListener('beforeunload', e => {
     if (dirty && location.hash.startsWith('#/bizinfo')) {
       e.preventDefault();

@@ -178,7 +178,9 @@ const ok = (c, m) => {
   ok(!/Already paid\?/.test(t) && /Not paid yet: pay your team as soon as you can/.test(t), '"Not yet": the steps, with one line');
 
   // ---------- 2. Mark as paid: real rate, and Money says what changed ----------
-  ok((await page.evaluate(() => SSApp.PAYROLL_TAX)) === 0.11, 'before a paid run: the usual 11% estimate');
+  // Dec 27 (a07): before it is paid, the saved run's figured share (Timesheets said 11% while the run said 8.9%)
+  ok(await page.evaluate(() => { const S = SSApp.state(), r = S.payroll.runs.filter(x => x.site === S.site && x.status !== 'paid').pop(), g = r.rows.reduce((t, x) => t + x.gross, 0);
+    return Math.abs(SSApp.PAYROLL_TAX - SSApp.payroll.employerCost(r.rows, r.payday.slice(0, 4), r).total / g) < 0.001; }), 'before a paid run: the saved run\'s figured share');
   const was = await page.evaluate(() => Math.round(SSApp.laborDetail('2026-12-13', '2026-12-26').cost * 100) / 100);
   await page.fill('main form.paidform input[name=gross]', '200');
   await page.fill('main form.paidform input[name=tax]', '18');
