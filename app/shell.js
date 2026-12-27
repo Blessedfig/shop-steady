@@ -48,6 +48,10 @@
   const TIME_FMT = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const MONEY_FMT = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
   const fmtDate = s => { if(!s) return ''; const d = new Date(s.length === 10 ? s+'T12:00:00' : s); return isNaN(d) ? s : DAY_FMT.format(d); };
+  // Dec 27 (a07, a09): the big days many stores close, by name (Schedule, Weekly, the Close card). One helper for all.
+  const holidayName = d => { const x = new Date(String(d).slice(0, 10)+'T12:00:00'), m = x.getMonth() + 1, n = x.getDate(), w = x.getDay();
+    return m === 1 && n === 1 ? 'New Year\'s Day' : m === 7 && n === 4 ? 'Fourth of July' : m === 12 && n === 25 ? 'Christmas'
+      : m === 11 && w === 4 && n > 21 ? 'Thanksgiving' : m === 5 && w === 1 && n > 24 ? 'Memorial Day' : m === 9 && w === 1 && n <= 7 ? 'Labor Day' : ''; };
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : TIME_FMT.format(d); };
   // Anchor 7 (a05, a07, a09): hours next to pay, to the minute, so hours x rate checks by hand ("9 h 58 min", not "10 h")
   const fmtHrs = m => { m = Math.round(+m || 0); const H = Math.floor(m/60), M = m % 60; return M ? (H ? H+' h '+M+' min' : M+' min') : H+' h'; };
@@ -575,7 +579,8 @@
     try { localStorage.setItem(PLACE, JSON.stringify({hash:location.hash, y:window.scrollY, open:[...openParts($('main'))], at:Date.now()})); } catch(e){} }
   function takePlace(){ let p = null;
     try { p = JSON.parse(localStorage.getItem(PLACE) || 'null'); localStorage.removeItem(PLACE); } catch(e){}
-    return p && p.hash === location.hash && Date.now() - p.at < 60 * 60e3 && p.y > 0 ? p : null; }
+    // Dec 27 (a02): Business details opens at the top after a reload (it landed mid-form, so a save looked lost)
+    return p && p.hash === location.hash && !/^#\/bizinfo/.test(p.hash) && Date.now() - p.at < 60 * 60e3 && p.y > 0 ? p : null; }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlace(); });
   window.addEventListener('pagehide', savePlace);
   function route(){
@@ -977,7 +982,7 @@
   // On the store tablet with nobody tapped in (after Switch or the auto-lock) it is the tablet itself, never the name on the
   // login: work done at the counter was written down as the owner's (Dec 24 stress test).
   const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, fmtTime, fmtHrs, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, fmtHrs, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

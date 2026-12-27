@@ -60,3 +60,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 9)
 - Schedule > Add a shift: after Add shift, Day stays on the same day and Who goes back to empty (it used to move Day to the next day and keep Who). Day's own Repeat box is ticked for you. Today (managers): a "Message the owner" button joins Every day (it opens I need the owner, which is still under More too). A manager's turned-down clock-in: the button is "Log my start (9:48 AM) now: the owner OKs it", same place. Timesheets opens on last week until someone clocks in this week ("Back to this week" goes there).
 - Payroll: the payroll service choice "I do it myself" is now "We do payroll ourselves", and there is a new "Another payroll service". A waiting pay run has a "How you pay" box under step 1, and a run whose payday has passed opens with "Already paid?" (Yes: mark it paid / Not yet). Today: the two drawer lines (no count, over or short) are now one "Drawer: …" line near the top.
+
+## Dec 27 (anchor 10)
+- Expenses: "This covers" (Rent, Utilities) now sits after Note, so picking a category doesn't move the boxes. Bills: "+ Supplier on terms" is now "+ Supplier bill (pay later)"; its amount, due date and Net 15 / 30 / 60 sit open on the card (no longer behind "Change the details").

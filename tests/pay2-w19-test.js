@@ -218,7 +218,7 @@ const ok = (c, m) => {
   t = await text();
   const lab = (t.match(/Labor as % of sales[^\n]*/) || [''])[0];
   ok(/waits for every day's sales/.test(lab) && !/\d%/.test(lab.split('\t')[1] || ''), 'one typed day: labor % waits (' + lab + ')');
-  ok(/Labor as % of sales waits until every open day has its sales typed \(6 days missing\)/.test(t), 'with a short note');
+  ok(/Labor as % of sales waits until every open day has its sales typed/.test(t) && (await page.locator('main .weekmiss li').count()) === 6, 'with a short note naming the 6 days (w21)');
   ok(/Tips to hand out and report this week: \$40\.00\./.test(t) && /Give your payroll service the tips per person\./.test(t), 'weekly: tips to hand out and report');
   await page.evaluate(() => {
     const S = SSApp.state();

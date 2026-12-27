@@ -112,7 +112,13 @@
   // empty, and the photo was dropped while the typed numbers came back). Per store, until the expense is saved.
   let held = null;
   // Dec 27 (security read): dropped when the store tablet locks or someone else taps in
-  document.addEventListener('ss-lock', () => { held = null; });
+  // Dec 27 (a04): leaving Expenses mid-entry lost every typed box (the photo stayed). A draft per person and store keeps
+  // date, category, amount, month covered, paid to and note until Add expense or Clear (this tab only).
+  const DRAFT = 'ss-expdraft', DF = ['date', 'cat', 'amt', 'payee', 'note', 'covers'];
+  let draft = null; try { draft = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); if (draft) draft.away = true; } catch(e){}
+  const keepDraft = d => { draft = d; try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch(e){} };
+  window.addEventListener('hashchange', () => { if (draft && !/^#\/expenses/.test(location.hash)) draft.away = true; });
+  document.addEventListener('ss-lock', () => { held = null; keepDraft(null); });
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
@@ -150,16 +156,17 @@
     const covUpd = () => { const d = form.date.value || isoDay(new Date()), k = d.slice(0, 7), nx = A.addDays(k+'-01', 32).slice(0, 7), was = covSel.value;
       covBox.hidden = !COVER.includes(cat.value);
       covSel.replaceChildren(...[k, nx].map(m => h('option',{value:m, selected:m === was}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'})))); };
-    cat.addEventListener('input', covUpd);
+    cat.addEventListener('input', covUpd); cat.addEventListener('change', covUpd);
     // Dec 27 (a07): a date in a month the owner closed (Money > Last month) gets one line; it still saves
     const cw = h('p',{class:'small warnc closedwarn',hidden:true}), cwUpd = el => { const t = A.closedWarn ? A.closedWarn(el.value) : ''; cw.textContent = t; cw.hidden = !t; };
     const form = h('form',{class:'card grid'},
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => { cwUpd(e.target); covUpd(); }})), cw,
       h('label',{class:'f'},'Category', cat, where),
-      h('label',{class:'f'},'Amount ($)', amt), covBox,
+      h('label',{class:'f'},'Amount ($)', amt),
       mealBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
+      covBox, // Dec 27 (a04): after Note, so picking Rent never moves the boxes under the thumb
       unitBox,
       h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo), thumb,
       h('button',{class:'btn',type:'submit'},'Add expense'));
@@ -201,11 +208,21 @@
       if (fromBill && fromBill.bill && A.billExpSaved) A.billExpSaved(fromBill, x);
       ex.push(x); A.timing && A.timing.unit(1); A.save();
       const bad = shot || photo.files[0] ? await addReceipt(x, shot || photo.files[0], true) : '';
-      held = null;
+      held = null; keepDraft(null);
       const need = missing(x); toast(bad ? 'Saved, but the receipt photo was not kept: ' + bad + ' Tap Add receipt photo on the line to try again.'
         : need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });
-    upd(); cwUpd(form.date); covUpd(); if (pre) v.append(pre); v.append(form);
+    const dk = S().site+'|'+((A.me && A.me()) || ''), today = form.date.value, mineD = draft && draft.k === dk && !pre ? draft : null;
+    if (mineD){ DF.forEach(n => { if (n !== 'covers' && mineD.v[n] != null) form[n].value = mineD.v[n]; }); covUpd(); if (mineD.v.covers) covSel.value = mineD.v.covers; }
+    const dSave = () => { const v = {}; DF.forEach(n => { v[n] = form[n].value; });
+      const any = v.amt || v.payee.trim() || v.note.trim() || v.date !== today || v.cat !== A.expCats()[0];
+      keepDraft(any ? {k:dk, v} : null); }; // typing again: the "is back" line has done its job (away stays off)
+    form.addEventListener('input', dSave); form.addEventListener('change', dSave);
+    upd(); cwUpd(form.date); covUpd(); if (pre) v.append(pre);
+    if (mineD && mineD.away){
+      v.append(h('p',{class:'msg small expdraft',role:'status'}, 'Your unsaved expense is back. ',
+        h('button',{class:'linkbtn',type:'button',onclick:() => { keepDraft(null); held = null; A.route(); }},'Clear'))); }
+    v.append(form);
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });

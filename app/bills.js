@@ -149,7 +149,7 @@
   const GENERIC = [
     ['card', 'Credit card', 'e.g. Business credit card'],
     ['loan', 'Loan', 'e.g. Equipment loan'],
-    ['vendor', 'Supplier on terms', 'e.g. Main supplier, net 30'],
+    ['vendor', 'Supplier bill (pay later)', 'e.g. Main supplier, net 30'],
     ['utility', 'Utility', 'e.g. Gas and electric'],
   ];
   // a link is only offered if it is a real web page (no javascript:, no data:)
@@ -674,6 +674,54 @@
     };
     // a supplier on terms sends invoices: no minimum, limit or monthly plan (a01)
     const terms = a.kind === 'vendor' || a.kind === 'credit';
+    // Dec 27 (a01): a supplier bill is one amount and a due date, in sight (not behind Change the details). The amount
+    // is both what you owe them (balance: Weekly, Money) and the invoice due (min: past due); Net 15/30/60 fills the date.
+    const owed = () => {
+      const i = h('input', {
+        type: 'number',
+        step: '0.01',
+        min: '0',
+        inputmode: 'decimal',
+        value: a.balance != null ? a.balance : a.min != null ? a.min : '',
+        'aria-label': 'Amount you owe them ($)',
+      });
+      i.addEventListener('change', () => {
+        a.balance = a.min = i.value === '' ? null : +i.value;
+        a.updated = today();
+        a.from = 'you';
+        syncForecast();
+        A.save();
+      });
+      return h('label', { class: 'f' }, 'Amount you owe them ($)', i);
+    };
+    const net = n => () => {
+      a.due = addDays(today(), n);
+      a.terms = n;
+      syncForecast();
+      A.save();
+      toast('Due ' + A.fmtDate(a.due) + ' (net ' + n + ' from today).');
+      A.route();
+    };
+    const termsBox = terms
+      ? h(
+          'div',
+          { class: 'grid termsbox' },
+          owed(),
+          field('due', 'Due date', 'date'),
+          h(
+            'div',
+            { class: 'row' },
+            h('span', { class: 'small' }, 'Or terms from today:'),
+            [15, 30, 60].map(n =>
+              h(
+                'button',
+                { class: 'btn ' + (a.terms === n ? '' : 'ghost ') + 'sm', type: 'button', onclick: net(n) },
+                'Net ' + n,
+              ),
+            ),
+          ),
+        )
+      : null;
     const ap = h(
       'select',
       { 'aria-label': 'AutoPay' },
@@ -848,7 +896,7 @@
                 : null,
             )
           : null,
-        terms ? null : payPanel(a),
+        terms ? termsBox : payPanel(a),
         h(
           'details',
           null,
@@ -876,9 +924,9 @@
                 return k;
               })(),
             ),
-            field('balance', terms ? 'Total you owe them ($)' : 'Balance ($)'),
-            field('min', terms ? 'Invoice amount ($)' : 'Due now: minimum or invoice ($)'),
-            field('due', 'Due date', 'date'),
+            terms ? null : field('balance', 'Balance ($)'),
+            terms ? null : field('min', 'Due now: minimum or invoice ($)'),
+            terms ? null : field('due', 'Due date', 'date'),
             h(
               'label',
               { class: 'f' },

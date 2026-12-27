@@ -79,7 +79,8 @@
       const hint = h('span',{class:'small muted'});
       const suggest = () => { const x = stPick.value && A.stateTaxHelp ? A.stateTaxHelp(stPick.value) : null;
         hint.textContent = rate.value !== '' || !x || x.base == null ? 'Optional. Leave it empty if you don\'t know yet.'
-          : x.base ? x.label+': state '+x.base+'% + your county or city. Look up your total rate.' : x.label+' has no state sales tax. A city may still have one.'; };
+          : x.base ? x.label+': state '+x.base+'% + your county or city. Look up your total rate.' : x.label+' has no state sales tax. A city may still have one.';
+        if (x && x.license) hint.textContent += ' ' + x.license; }; // Dec 27 (a01): a state's license step
       rate.addEventListener('input', () => { one.rate = rate.value; suggest(); });
       stPick.addEventListener('change', () => { one.state = stPick.value;
         if (mine && stPick.value !== mine && saved != null && rate.value === String(saved)) one.rate = rate.value = ''; // the old state's rate

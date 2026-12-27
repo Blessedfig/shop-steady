@@ -102,6 +102,9 @@
   // contact are the business's (shared); the store name, kind, address, phone, website, year and floor are the store's.
   const PER = ['dba'].concat(Object.keys(SHARED));
   let dirty = false;
+  // Dec 27 (a02): after Save, a redraw put back "Nothing changed yet". The last save per store, said until reload.
+  const savedAt = {};
+  const savedSay = t => '✓ Saved ' + new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   window.addEventListener('beforeunload', e => {
     if (dirty && location.hash.startsWith('#/bizinfo')) {
       e.preventDefault();
@@ -268,7 +271,11 @@
       ),
     );
     // One Save that stays on screen while you scroll, and says plainly whether what's typed is saved (zv285)
-    const status = h('span', { class: 'small savestate', 'aria-live': 'polite' }, 'Nothing changed yet');
+    const status = h(
+      'span',
+      { class: 'small savestate', 'aria-live': 'polite' },
+      savedAt[sid] ? savedSay(savedAt[sid]) : 'Nothing changed yet',
+    );
     f.append(
       h(
         'div',
@@ -420,7 +427,8 @@
       status.textContent = 'Saving…';
       const done = msg => {
         dirty = false;
-        status.textContent = '✓ Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        savedAt[sid] = Date.now();
+        status.textContent = savedSay(savedAt[sid]);
         toast(msg);
       };
       // this store's own facts (another store's: always; the first store's in the demo, where nothing keeps them in step)
