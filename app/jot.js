@@ -326,9 +326,8 @@
         (extra && extra.needBy && A.fmtDate ? ' · needed by ' + A.fmtDate(extra.needBy) : '') +
         (extra ? (extra.paid ? ' · $' + (+extra.paid).toFixed(2) + ' deposit' : ' · no deposit') : '') +
         // Only requests with a name or phone are listed on Customer pickup (round 20, zv111 looked there and found nothing).
-        (s.name || s.contact
-          ? '. Find it again under Customer pickup (Saved requests).'
-          : ". No name or phone, so it goes on the owner's list.") +
+        // Dec 27 anchor 14 (a12): the toast's own end names Customer pickup, so it is said once, there.
+        (s.name || s.contact ? '.' : ". No name or phone, so it goes on the owner's list.") +
         // council r86: on a training week, say when a save doesn't count as taking an order (and what would)
         (!(extra && (extra.hold || +extra.paid > 0 || extra.needBy)) &&
         !(s.name && okContact(s.contact)) &&

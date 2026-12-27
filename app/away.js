@@ -522,6 +522,10 @@
     // Dec 27 (a11): a direct link (Return or refund) opens on that topic; the other topics fold under it.
     const direct = !!s && pick === prm, rest = [h('label',{class:'f'}, 'Find what\'s going on', find), urgent, payhint, gifthint, none, grid];
     if (!direct) v.append(...rest);
+    // Dec 27 anchor 14 (a11): a refund sent to the owner vanished from Return or refund. Today's sends wait on top, with the answer.
+    if (s && s[0] === 'refund') HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && A.samePerson(x.by, A.me()) && new Date(x.sent).toDateString() === new Date().toDateString()).slice(0, 3).forEach(x => {
+      const said = ownerSaid(x), tm = new Date(x.sent).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+      v.append(h('p',{class:'msg '+(said ? 'ok' : 'warn')+' refundwait'}, h('b',null, (said ? 'The owner answered' : 'Waiting on the owner')+': '+fmtLim('refund', x.amt)+' refund, sent '+tm+'.'), x.phone ? ' Customer: '+x.phone+'.' : '', said ? ' Their answer: '+said : '')); });
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
       if (direct) v.append(h('details',{class:'card othertopics'}, h('summary',null,'Other topics ›'), ...rest));

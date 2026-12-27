@@ -313,8 +313,12 @@
       if (!A.ownerAsk || !A.ownerAsk(q)) return;
       delete stopPicked[open.id];
       open.out = open.in; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); A.route(); };
-    return h('div',{class:'msg warn stopask'}, h('p',null, h('b',null,'Your clock-in from '+sinceText(open)+' is still open.'), ' It counts 0 hours until the owner adds your stop time.'),
-      h('label',{class:'f'}, 'When did you stop '+day+'?', t),
+    // Dec 27 anchor 14 (a11): a nervous new person met this first thing. Yesterday's says it softer, same flow.
+    const yday = d === addDays(today(), -1);
+    if (yday) t.setAttribute('aria-label', 'When did you leave yesterday?');
+    return h('div',{class:'msg warn stopask'}, yday ? h('p',null, h('b',null,'Looks like you didn\'t clock out yesterday. No problem: when did you leave?'), ' Until the owner adds it, that shift counts 0 hours.')
+      : h('p',null, h('b',null,'Your clock-in from '+sinceText(open)+' is still open.'), ' It counts 0 hours until the owner adds your stop time.'),
+      h('label',{class:'f'}, yday ? 'When did you leave yesterday?' : 'When did you stop '+day+'?', t),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:send},'Send my stop time to the owner')),
       h('p',{class:'small muted'},'Then you can clock in for today. The owner OKs the time before it counts in pay.'));
   }
@@ -2272,7 +2276,7 @@
       const fw = !once && sharedDevice() && window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null;
       if (fw) v.append(fw, (SSRamp.askMode && SSRamp.askMode()) || '');
       // Anchor 5 (a11): after a reload a clerk lands here, not on Home, and thought the buttons were gone. The main ones show here too.
-      const bt = !once && sharedDevice() && A.homeTiles && A.homeTiles(['ringup', 'sell', 'cwant', 'refund', 'needowner']);
+      const bt = !once && sharedDevice() && A.homeTiles && A.homeTiles(['ringup', 'sell', 'cwant', 'refund', 'needowner', 'rough']);
       if (bt) v.append(h('section',{class:'card soft kioskbtns','aria-label':'Your buttons'}, h('b',null,'Your buttons'), bt, h('a',{class:'small',href:'#/home'},'All your buttons ›')));
       if (A.tillCard) v.append(A.tillCard(who)); v.append(checklistCard(who, !!card.querySelector('.stillon')));
       const ql = A.quickLog && A.quickLog(); if (ql) v.append(ql);

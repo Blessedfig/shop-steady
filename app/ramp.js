@@ -232,22 +232,28 @@
   // A clerk new to the store (no Cash handling or Front desk basics yet, or a first clock-in this week) gets three
   // numbered steps at the top of Home: the two courses and who to ask. A first-days plan already does this job.
   const FW = () => 'ss-firstweek-hide:'+A.me();
+  // Who a clerk asks: the owner and the first manager, by first name. Dec 27 anchor 13 (a11, a12): a stand-in name like
+  // "Store Owner" read as "Store (owner)": it says "the owner".
+  const bosses = () => { const team = (((S().shifts || {}).team || {})[S().site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
+    const stand = x => /^(store|shop|the|my|owner|manager|boss|admin|test)$/i.test(nm(x)) || /\b(owner|manager)\b/i.test(x.n || '');
+    return ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => stand(x) ? 'the '+x.tier : nm(x)+' ('+x.tier+')'); };
+  A.askWho = () => bosses().join(' or ') || 'the owner';
+  const CASHFIRST = 'Do the 5-minute cash training before your first shift';
   function firstWeek(){
     if (S().tier !== 'staff') return null;
     try { if (localStorage.getItem(FW())) return null; } catch(e){}
-    const p = myPlan(); if (p && !status(p).finished) return null;
     const me = A.me(), c = {who:me}, cash = cashOk(c), fd = trained('frontdesk')(c), site = S().site;
     const ins = (((S().shifts || {}).punches || {})[site] || []).filter(x => window.SSShifts && A.samePerson(SSShifts.whoOf(site, x), me)).map(x => x.in).sort();
+    const p = myPlan(); if (p && !status(p).finished){
+      // Dec 27 anchor 14 (a10, a12): with a first-days plan, nothing on Home said the cash training comes before the first shift
+      return A.drawerOn() && !cash && !ins.length && A.VIEWS.cashtrain && A.viewOn('cashtrain') ? h('p',{class:'msg cashfirst'}, h('a',{href:'#/cashtrain'}, CASHFIRST+' ›')) : null; }
     const recent = ins.length && Date.now() - new Date(ins[0]) < 7 * 864e5;
     if (cash && fd && !recent) return null;
-    const team = (((S().shifts || {}).team || {})[site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
-    // Dec 27 anchor 13 (a11, a12): a stand-in name like "Store Owner" read as "Store (owner)": it says "the owner"
-    const stand = x => /^(store|shop|the|my|owner|manager|boss|admin|test)$/i.test(nm(x)) || /\b(owner|manager)\b/i.test(x.n || '');
-    const boss = ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => stand(x) ? 'the '+x.tier : nm(x)+' ('+x.tier+')');
+    const boss = bosses();
     const on = k => A.VIEWS[k] && A.viewOn(k);
     const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
     return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),
-      h('ol',null, A.drawerOn() ? step(cash, cash ? 'Cash handling course' : 'Take the cash training before your first shift', '#/cashtrain', 5) : null, step(fd, 'Front desk basics', '#/course/frontdesk', 5),
+      h('ol',null, A.drawerOn() ? step(cash, cash ? 'Cash handling course' : ins.length ? 'Take the cash training' : CASHFIRST, '#/cashtrain', cash || ins.length ? 5 : 0) : null, step(fd, 'Front desk basics', '#/course/frontdesk', 5),
         h('li',null, 'Who to ask: '+(boss.length ? boss.join(' or ') : 'the owner')+'. ', on('needowner') ? h('a',{href:'#/needowner'},'I need the owner ›') : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { try { localStorage.setItem(FW(), new Date().toISOString()); } catch(e){} toast('Hidden. Training is under More on Today.'); A.route(); }},'Hide this'));
   }
@@ -418,7 +424,7 @@
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
     taxlog:'Log mileage, receipts and write-offs as they happen.', vendorsetup:'Open a new vendor account, step by step.', catalogs:'Load vendor title lists so Title search covers them.',
     // Dec 27 (a04): the owner and managers make the shifts, so they get their own line
-    schedule:() => isMgr() ? 'Your team\'s shifts and hours. Tap a day to add or change who works.' : 'Your shifts and hours. No shifts? Ask the owner or a manager.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
+    schedule:() => isMgr() ? 'Your team\'s shifts and hours. Tap a day to add or change who works.' : 'Your shifts and hours. No shifts? Ask the owner or a manager.', kiosk:() => S().tier === 'owner' ? 'Turn this device into the store tablet: people clock in with a PIN.' : 'The store tablet: tap your name and PIN to clock in or out.',
     week:'Last week\'s sales, costs and what was left over.', hr:'One file per person. Medical papers stay out of the app.',
     ask:'Ask anything about the store or the app. It answers from the store\'s own records.', alerts:'Get a notice on this device when something needs you.'
   });
@@ -492,11 +498,15 @@
     let hit = null;
     // Only today's day or earlier: never a later day's tip (bot playtest round 2: a Day 7 tip on Day 1).
     if (p){ const st = status(p); st.days.some((x, i) => (st.cur < 0 || i <= Math.max(st.cur, st.cal - 1)) && x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
-    const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(); if (s0[k]) return;
+    if (id === 'kiosk' && S().tier !== 'owner') return; // anchor 14 (a11): setting up the store tablet is the owner's job
+    // Anchor 14 (a11): Got it is kept for this person (here, and synced to their other devices); older device-wide marks still count
+    const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(), pk = whoKeys()[0] || '', mine = ((S().ramp || {}).tips || {})[pk] || {};
+    if (s0[k] || s0[pk+'|'+k] || mine[k]) return;
     const hx = id !== 'home' ? HELP[id] : null, tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : tipText(hx); if (!tip) return;
     const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'💡'),
       h('div',null, h('span',{class:'coachwho'}, hit ? 'Tip · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'Tip · first time here'), h('p',null, tip, !hit && hx && hx.href ? [' ', h('a',{href:hx.href}, hx.label || 'Learn more')] : null)),
-      h('button',{class:'linkbtn small',type:'button',onclick:() => { const s1 = seen(); s1[k] = 1; try { localStorage.setItem(TIPKEY, JSON.stringify(s1)); } catch(e){} el.remove(); }},'Got it'));
+      h('button',{class:'linkbtn small',type:'button',onclick:() => { const s1 = seen(); s1[pk+'|'+k] = 1; try { localStorage.setItem(TIPKEY, JSON.stringify(s1)); } catch(e){}
+        if (pk){ const r = S().ramp = S().ramp || {}, t = (r.tips = r.tips || {}); (t[pk] = t[pk] || {})[k] = 1; A.save(); } el.remove(); }},'Got it'));
     const after = view.querySelector('.crumb, .backhome, .viewbar'); if (after) after.after(el); else view.prepend(el);
   }
   // The first time Today opens on a device with no choice yet: pick how much help, like a game's first menu. One tap.

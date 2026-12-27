@@ -73,7 +73,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const card = page.locator('main .myclock');
   const ct = await card.innerText();
   ok(/Clocked in since Sun Dec 27, 9:00 AM/.test(ct), 'the card says the date of the old clock-in (' + ct.split('\n')[0] + ')');
-  ok(await card.locator('button', { hasText: /^Clock out$/ }).count() === 0 && /When did you stop on Sun, Dec 27\?/.test(ct), 'no silent Clock out: it asks "When did you stop on Sun, Dec 27?"');
+  ok(await card.locator('button', { hasText: /^Clock out$/ }).count() === 0 && /Looks like you didn't clock out yesterday\. No problem: when did you leave\?/.test(ct), 'no silent Clock out: it asks "Looks like you didn\'t clock out yesterday. No problem: when did you leave?" (anchor 14 wording)');
   ok(/still open/.test(await page.evaluate(() => SSApp.clockOutNow())), 'Clock out from elsewhere does not close a 25-hour shift either');
   await shot('clock-w16-stopask');
   await card.locator('.stopask button').click(); await page.waitForTimeout(300);

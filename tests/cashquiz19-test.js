@@ -26,7 +26,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; if (S.till) S.till.trained = {}; location.hash = '#/cashtrain'; SSApp.route(); }); await page.waitForTimeout(500);
   const n = await page.locator('main fieldset').count();
-  ok(n === 6, 'six questions');
+  ok(n === 7, 'seven questions (anchor 14 added the cash refund one)');
   // answer all right except question 2, leave question 5 empty
   const right = await page.evaluate(() => [...document.querySelectorAll('main fieldset')].map(() => null));
   for (let i = 0; i < n; i++) {
@@ -41,11 +41,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(marked.length >= 1 && marked.includes('quiz-q5'), 'questions to look at again are marked (incl. the unanswered one): ' + marked.join(','));
   ok(/Not answered yet: pick one/.test(await page.locator('#quiz-q5').innerText()), 'the empty one says "Not answered yet"');
   const kept = await page.evaluate(() => [...document.querySelectorAll('main input[type=radio]:checked')].length);
-  ok(kept === 5, 'the five answers given are kept (' + kept + ')');
+  ok(kept === n - 1, 'the answers given are kept (' + kept + ')');
   const top = await page.evaluate(() => document.querySelector('main fieldset.quizwrong').getBoundingClientRect().top);
   ok(top > -5 && top < 300, 'the page goes to the first one to look at');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => [...document.querySelectorAll('main input[type=radio]:checked')].length) === 5, 'answers survive a redraw');
+  ok(await page.evaluate(() => [...document.querySelectorAll('main input[type=radio]:checked')].length) === n - 1, 'answers survive a redraw');
   ok(/to look at again \(marked above\)\. Your other answers are kept\./.test(await page.locator('main').innerText()), 'a summary by the button says how many and that the rest are kept');
   await shot('cashquiz19');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
