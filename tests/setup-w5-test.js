@@ -61,7 +61,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.inputValue('main input[aria-label="Their name"]') === 'Riley' && await page.inputValue('main input[aria-label^="Their hourly pay"]') === '16', 'after a redraw: the typed name and pay are still there');
   await shot('setup-w5-helper');
   await page.fill('main input[aria-label^="Their PIN"]', '4826');
-  await page.locator('main button', { hasText: 'Add and go on' }).click(); await page.waitForTimeout(500);
+  await page.locator('main button', { hasText: /^Add$/ }).click(); await page.waitForTimeout(500);
   const riley = await page.evaluate(() => { const p = SSApp.teamNow().find(x => x.n === 'Riley'); return p ? ((SSApp.state().pay.people || {})[p.id] || {}).rate : null; });
   ok(riley === 16, 'Riley is on the team with $16 an hour: ' + riley);
   await page.evaluate(() => SSApp.teamAdd({ n: 'Sam', tier: 'staff', pin: '5937' }));

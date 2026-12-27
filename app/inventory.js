@@ -175,10 +175,15 @@
         (a ? ' (' + money(a * m.share) + ' of ' + money(a) + ').' : '.') + ' ' + m.need; };
     [cat, meal, amt].forEach(el => el.addEventListener('input', upd));
     // Anchor 9 (a03, a04): rent or utilities paid ahead: the month it covers (the Weekly summary spreads it there)
-    const covSel = h('select',{name:'covers'}), covBox = h('label',{class:'f covers',hidden:true},'This covers', covSel);
+    // w30 (a03): the month is asked, not guessed ("Pick a month"), and its slot keeps its height for every category, so
+    // picking Rent never moves Add expense
+    const covSel = h('select',{name:'covers'}), covAsk = h('span',null,'This covers'), covBox = h('label',{class:'f covers',hidden:true,style:'grid-template-columns:1fr'}, covAsk, covSel); // .covers is also findit's tile grid
+    const covNo = h('p',{class:'small muted covno'},'Rent or utilities? You pick the month they are for here.');
+    const covSlot = h('div',{class:'covslot',style:'min-height:4.6rem'}, covBox, covNo);
     const covUpd = () => { const d = form.date.value || isoDay(new Date()), k = d.slice(0, 7), nx = A.addDays(k+'-01', 32).slice(0, 7), was = covSel.value;
-      covBox.hidden = !COVER.includes(cat.value);
-      covSel.replaceChildren(...[k, nx].map(m => h('option',{value:m, selected:m === was}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'})))); };
+      covBox.hidden = !COVER.includes(cat.value); covNo.hidden = !covBox.hidden;
+      covAsk.textContent = cat.value === 'Utilities' ? 'Which month is this bill for?' : 'Which month is this rent for?';
+      covSel.replaceChildren(h('option',{value:''},'Pick a month'), ...[k, nx].map(m => h('option',{value:m, selected:m === was}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'})))); };
     cat.addEventListener('input', covUpd); cat.addEventListener('change', covUpd);
     // Dec 27 (a07): a date in a month the owner closed (Money > Last month) gets one line; it still saves
     const cw = h('p',{class:'small warnc closedwarn',hidden:true}), cwUpd = el => { const t = A.closedWarn ? A.closedWarn(el.value) : ''; cw.textContent = t; cw.hidden = !t; };
@@ -195,7 +200,7 @@
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
       // Dec 27 (a03): boxes that show for one category (Rent: This covers; Meals: who it was for) come after the boxes
       // everyone fills, so picking Rent never moves Amount, Paid to or Note while you type
-      covBox, mealBox,
+      covSlot, mealBox,
       unitBox,
       h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo), thumb,
       h('button',{class:'btn',type:'submit'},'Add expense'));
@@ -233,6 +238,7 @@
         held = null; keepDraft(null); billSaved = {name:b.name, due, amt:x.amt};
         toast('Saved as a bill to pay by '+A.fmtDate(due)+'. Not in spent until you pay it.');
         return A.route(); }
+      if (COVER.includes(x.cat) && !f.get('covers')){ covSel.focus(); return toast(covAsk.textContent+' Pick it above Add expense.'); }
       const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : x.date > addDaysIso(31) ? 'That date is in the future ('+A.fmtDate(x.date)+').' : '';
       const sig = x.amt+'|'+x.date;
       if (odd && form.dataset.sure !== sig){ form.dataset.sure = sig; return toast(odd+' If it\'s right, tap Add expense again.'); }

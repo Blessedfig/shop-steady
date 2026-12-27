@@ -476,6 +476,8 @@
   const lagFor = (pv, freq, anchor) => Math.max(5, needLag(pv, endsFor(freq, anchor)));
   // the service picked on Payroll (Gusto until the owner picks another), for screens that only read it
   const pvNow = () => ((S().payroll || {}).settings || {}).provider || 'gusto';
+  // w30 (a07): the service the owner picked, or '' (none picked yet, or doing it yourself: no lead to warn about)
+  const pvPicked = () => (S().payroll && picked() && !diy(pvNow()) ? pvNow() : '');
   // "With Gusto's 4-day lead, ..." or '' when the payday leaves time (or you do it yourself)
   // shown: the service is on screen (a form's choice), so it is named
   function leadSay(pv, lag, freq, anchor, shown) {
@@ -2071,6 +2073,9 @@
     return f;
   }
   const beforeEst = (id, y) => !!((P().people[id] || {}).beforeEst || {})[y];
+  // w30 (a07): earlier wages only move the yearly wage limits of the unemployment taxes (federal $7,000, state's own)
+  const GUESS_WHAT =
+    "If it's off, only the unemployment tax lines change, usually by a few dollars. Pay and take-home don't.";
   const guessSay = how => 'Guess' + (how ? ': ' + how : '') + '. Type real year-to-date wages from your records.';
   function saveBefore(y, list, est) {
     list.forEach(([id, amt]) => {
@@ -2192,6 +2197,8 @@
                   ' × pay rate. This covers only the clock-ins in the app since ' +
                   A.fmtDate(guess.since) +
                   '.',
+            // w30 (a07): what a wrong guess changes
+            h('span', { class: 'muted guesswhat' }, ' ' + GUESS_WHAT),
           )
         : null,
       f,
@@ -2240,7 +2247,7 @@
     return h(
       'p',
       { class: 'msg warn small beforeest' },
-      'Estimated, check against your old payroll: ' + est.map(m => payName(m)).join(', ') + '. ',
+      'Estimated, check against your old payroll: ' + est.map(m => payName(m)).join(', ') + '. ' + GUESS_WHAT + ' ',
       h(
         'button',
         {
@@ -3253,6 +3260,7 @@
     leadSay,
     lagFor,
     pvNow,
+    pvPicked,
     clockGuess,
     endsFor,
     mode: () => (S().payroll && S().payroll.settings && S().payroll.settings.ownerMode) || 'draws',

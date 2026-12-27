@@ -233,7 +233,7 @@ const ok = (c, m) => {
         kids = [...f.children],
         c = f.querySelector('label.covers'),
         note = f.querySelector('input[name=note]').closest('label');
-      return { shown: !c.hidden, next: kids.indexOf(c) === kids.indexOf(note) + 1 };
+      return { shown: !c.hidden, next: kids.indexOf(c.closest('.covslot')) === kids.indexOf(note) + 1 }; // w30: in its own slot
     });
     // Dec 27 (saves-w28): under Note, so Amount, Paid to and Note never move when Rent is picked
     ok(pos.shown && pos.next, '5. "This covers" shows at once, under Note (' + JSON.stringify(pos) + ')');
@@ -242,7 +242,7 @@ const ok = (c, m) => {
     const y1 = await page.evaluate(() => document.querySelector('main form button[type=submit]').getBoundingClientRect().top + scrollY);
     await page.selectOption('main form select[name=covers]', '2027-01');
     const y2 = await page.evaluate(() => document.querySelector('main form button[type=submit]').getBoundingClientRect().top + scrollY);
-    ok(y1 > y0 && y2 === y1, '5. Add expense does not move after typing (' + [y0, y1, y2].join(', ') + ')');
+    ok(y1 === y0 && y2 === y1, '5. Add expense never moves, not even when Rent is picked (w30) (' + [y0, y1, y2].join(', ') + ')');
     const n = await page.evaluate(() => SSApp.state().exp.length);
     await page.click('main form button[type=submit]');
     await page.waitForTimeout(800);

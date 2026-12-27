@@ -244,6 +244,7 @@ const ok = (c, m) => {
   await go('#/expenses');
   await page.selectOption('main select[name=cat]', 'Rent or mortgage');
   await page.fill('main input[name=amt]', '1200');
+  await page.selectOption('main select[name=covers]', { index: 1 }); // w30: the month is asked
   await page.locator('main form button[type=submit]').click();
   await page.waitForTimeout(700);
   const ts = await toasts();

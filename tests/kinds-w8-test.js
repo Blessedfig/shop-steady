@@ -55,14 +55,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => [SSApp.aKind('retail'), SSApp.aKind('autorepair'), SSApp.aKind('gift')].join('|')) === 'another kind of shop|an auto repair shop|a gift shop', '3. "another kind of shop", "an auto repair shop", "a gift shop"');
   await page.evaluate(() => { const S = SSApp.state(); S.setup.main.quick = { step: 0 }; SSApp.save(true); });
   await go('#/start');
-  ok(/Starter version: the words, checklists and tools fit this kind/.test(await main()), '3. Quick start says what "Starter version" means');
+  ok(/Starter version: checklists and guides made for this kind of business are coming\. Money and tax numbers work the same for every store\./.test(await main()), '3. Quick start says what "Starter version" means');
   await kind('retail');
   await page.evaluate(() => { SSApp.state().setup.main.quick = { step: 4 }; SSApp.save(true); }); await go('#/start');
   let t = await main();
   ok(/filled in for another kind of shop/.test(t) && !/an another/.test(t), '3. done screen: "filled in for another kind of shop"');
   await shot('kinds-w8-start-done');
   await go('#/whatittakes');
-  ok(/Starter version: the words/.test(await main()), '3. What it takes explains "Starter version" too');
+  ok(/Starter version: checklists and guides made for that kind of business are coming/.test(await main()), '3. What it takes explains "Starter version" too');
 
   // ---------- 2. book words for other kinds ----------
   await kind('salon'); await go('#/home');

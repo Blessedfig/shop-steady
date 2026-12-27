@@ -143,7 +143,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(800);
   await page.locator('main input[type=password]').fill('4821');
   await page.locator('main label:has-text("16 or 17") input').check();
-  await clearToasts(); await page.locator('main button', { hasText: 'Add and go on' }).click(); await page.waitForTimeout(800);
+  await clearToasts(); await page.locator('main button', { hasText: /^Add$/ }).click(); await page.waitForTimeout(800);
   const kept = async () => [await page.locator('main input[type=password]').inputValue(), await page.locator('main label:has-text("16 or 17") input').isChecked(),
     await page.locator('main input[aria-label="Their name"]').getAttribute('aria-invalid'), await page.locator('main .qsbad').innerText().catch(() => '')];
   let k = await kept();

@@ -103,3 +103,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 17)
 - Store tablet: "Done" next to Clock out now says what it does: "Done: lock for the next person" (on Clock in or out: "Done: back to Home"). Counting the drawer out: "Ringing up a sale? / Customer wants a refund?" and the drawer words fold under "Ringing up, refunds and drawer words ›".
+
+## Dec 27 (anchor 18)
+- Quick start, step 3: "Add and go on" is now "Add"; after it, "Added Kylie ✓" offers "Next ›" or "Add another". Expenses: Rent and Utilities ask "Which month is this rent for?" (no month picked for you), and Add expense no longer moves when you pick them.

@@ -97,7 +97,12 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   await setYear(2025, clean + 'Y.salesTypedBy = { [site]: ' + ms(2025, ALL.slice(3), 30000) + ' };');
   await page.evaluate(() => { delete SSApp.state().booksYear; delete SSApp.state().booksYearAt; sessionStorage.removeItem('ss-books-session'); SSApp.save(true); });
   await page.reload(); await boot(); await go('#/books', 4000);
-  ok(await yr() === '2026', '3. last year all typed: opens on this year (' + await yr() + ')');
+  // fixw30 (a02): last year all typed and nothing for this year yet: last year, with nothing to hide it
+  ok(await yr() === '2025', '3. last year all typed, this year empty: opens on 2025 (w30) (' + await yr() + ')');
+  await setYear(2026, clean + "Y.salesTypedBy = { [site]: { '2026-01': 30000 } };");
+  await page.evaluate(() => { delete SSApp.state().booksYear; delete SSApp.state().booksYearAt; sessionStorage.removeItem('ss-books-session'); SSApp.save(true); });
+  await page.reload(); await boot(); await go('#/books', 4000);
+  ok(await yr() === '2026', '3. last year all typed, this year started: opens on this year (' + await yr() + ')');
 
   // ---------- 4. one back-tax figure ----------
   await oneStore("S.exp = []; S.cashflow = { main: { bank: 20000, accounts: [], days: {} } }; S.tax = Object.assign({}, S.tax, { opened: '2025-04-12', filed: {} }); delete S.tax.paidOut; S.payroll = Object.assign({}, S.payroll, { est: [], estNo: [] }); S.household = { costs: [] }; S.loanready = { main: { noPay: true, credit: 720, amount: 25000, rate: 9.25, years: 5, purpose: 3, set: { amount: true }, over: {}, pfs: { living: 30000 } } };");

@@ -15,11 +15,11 @@
   const helper = {}; // step 3, typed and not yet added
   // Dec 27 anchor 14 (a01): a refused add ("Type a name") came back with the PIN empty. The PIN waits here, in memory
   // only (never saved), until the person is added or the step changes; the box that needs fixing is marked.
-  let helperPin = '', helperBad = null;
+  let helperPin = '', helperBad = null, justAdded = ''; // w30 (a03): name of the helper just added, for "Add another"
   // w29 (a02): step 2 the same way. A redraw emptied the owner's PIN with no word (password boxes are not kept on a
   // redraw), and a refused PIN said nothing in place. Name and PIN wait here (memory only) until saved or the step changes.
   let ownPin = '', ownName = null, ownBad = '';
-  document.addEventListener('ss-lock', () => { helperPin = ''; ownPin = ''; });
+  document.addEventListener('ss-lock', () => { helperPin = ''; ownPin = ''; justAdded = ''; });
   const one = {}; // step 1, typed and picked, not yet saved (w15)
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
   // w15 (a02): the owner name(s) typed in step 2, for Business details and the lender package when none is saved there
@@ -33,7 +33,7 @@
   }
   // w29 (a02): "You (done)" only once the owner is on the team with a PIN; a skipped step says so
   const ownerPinSet = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner' && (p.pinSet || p.pinHash));
-  function go(i){ helperPin = ''; helperBad = null; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
+  function go(i){ helperPin = ''; helperBad = null; justAdded = ''; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
   const reopen = () => h('p',{class:'small qsreopen'}, 'Change a step: ', STEPS.slice(0, -1).map((t, k) => [k ? ' · ' : '', h('button',{class:'linkbtn',type:'button',onclick:() => go(k)}, t)]));
   const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
 
@@ -114,7 +114,7 @@
         h('label',{class:'checkrow'}, notYet, 'Not open yet'),
         h('p',{class:'small muted'},'Optional. Tax dates count from this day.'),
         // Wave 8 (zv317, zv318): say what "Starter version" means
-        folded && (D.BUSINESS_TYPES[type] || {}).depth !== 'starter' ? '' : h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'the words, checklists and tools fit this kind. Its money numbers and deeper guides are still being written.'),
+        folded && (D.BUSINESS_TYPES[type] || {}).depth !== 'starter' ? '' : h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for this kind of business are coming. Money and tax numbers work the same for every store.'), // w30 (a01-a03)
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
           const code = stPick.value, r = rate.value.trim(), day = notYet.checked ? '' : opened.value;
@@ -164,6 +164,15 @@
           toast('You\'re on the team. PIN saved.'); go(2); }},'Next'), skip(1)));
       [n, pin].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); nextBtn.click(); } }));
     }
+    else if (i === 2 && justAdded){
+      // w30 (a03): one helper added: offer another in the same step, or go on
+      const others = A.teamNow().filter(p => p.tier !== 'owner' && real(p));
+      card.append(h('h2',null,'Added '+justAdded+' ✓'),
+        others.length > 1 ? h('p',{class:'small'},'On the team: '+others.map(p => p.n).join(', ')+'.') : '',
+        h('p',null,'Anyone else who helps you?'),
+        h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => go(3)},'Next ›'),
+          h('button',{class:'btn ghost',type:'button',onclick:() => { justAdded = ''; A.route(); }},'Add another')));
+    }
     else if (i === 2){
       // Wave 5 (zv294): a redraw emptied the typed name. What is typed here stays until it is added (the PIN is never kept).
       const keep = el => { const v = () => el.type === 'checkbox' ? el.checked : el.value; el.addEventListener('input', () => { helper[el.dataset.k] = v(); }); el.addEventListener('change', () => { helper[el.dataset.k] = v(); }); return el; };
@@ -181,7 +190,7 @@
         const el = helperBad && fields[helperBad.k]; if (!el) return; el.setAttribute('aria-invalid', 'true'); el.closest('label').append(h('span',{class:'msg err small qsbad',role:'alert'}, helperBad.msg)); };
       for (const k in fields) fields[k].addEventListener('input', () => { if (helperBad && helperBad.k === k){ helperBad = null; mark(); } });
       const refuse = msg => { helperBad = {k:/name|already a /i.test(msg) && !/email/i.test(msg) ? 'n' : /email|already on the team/i.test(msg) ? 'em' : /pay/i.test(msg) ? 'pay' : 'pin', msg}; mark(); fields[helperBad.k].focus(); toast(msg); };
-      A.add(card, h('h2',null,'Add the first person who helps you'),
+      A.add(card, h('h2',null, others.length ? 'Add another person who helps you' : 'Add the first person who helps you'),
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
         h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl),
         h('label',{class:'checkrow'}, u16, 'Under 16 (the schedule keeps to the hour limits for young workers)'),
@@ -201,7 +210,8 @@
           const noPay = rate > 0 && Math.abs((+got.rate || 0) - rate) > 0.004 ? ' The pay did not save: set it on People › Team.' : '';
           Object.keys(helper).forEach(k => delete helper[k]); helperPin = ''; helperBad = null;
           toast('Added '+got.n+(got.rate ? ', '+A.money(got.rate)+'/h' : '')+'.'+noPay+(L ? L.msg : ''));
-          if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, () => go(3))); go(3); }},'Add and go on'), skip(2, others.length ? 'Next' : 'Just me for now')));
+          const more = () => { justAdded = got.n; A.route(); }; // w30 (a03): stay here and offer "Add another"
+          if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, more)); more(); }},'Add'), skip(2, others.length ? 'Next' : 'Just me for now')));
       mark(); // a redraw keeps the mark on the box to fix
     }
     else if (i === 3){
