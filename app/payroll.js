@@ -1044,8 +1044,12 @@
                         ),
                       ),
                     ),
-                    h('li', null, 'Write each check for the take-home pay.'),
-                    h('li', null, 'Print each pay stub there and give it with the check.'),
+                    ...(run.rows.every(whReady)
+                      ? [
+                          h('li', null, 'Write each check for the take-home pay.'),
+                          h('li', null, 'Print each pay stub there and give it with the check.'),
+                        ]
+                      : [h('li', { class: 'whwait' }, whNotReady())]),
                   ),
                   diyNote(run),
                   h(
@@ -1269,6 +1273,18 @@
     return out;
   }
   const whTotal = w => r2(WH().reduce((a, [k]) => a + (+(w || {})[k] || 0), 0));
+  // Dec 27 (a07): a blank box is not $0. Take-home is final only once federal (and state, if it has income tax)
+  // withholding was typed, or "No withholding" ticked on purpose (x.whOk, set on Save; older saves ask again).
+  const whReady = x => !!(x.wh && x.whOk);
+  const whNeed = () => {
+    const ts = A.taxState();
+    return ts.noIncome
+      ? 'fill federal withholding (IRS Pub 15-T)'
+      : ts.wi
+        ? 'fill federal and Wisconsin withholding (IRS Pub 15-T, DOR Publication W-166)'
+        : "fill federal and state withholding (IRS Pub 15-T, your state's tables)";
+  };
+  const whNotReady = () => 'Take-home not ready: ' + whNeed() + '.';
   const netOf = x => r2(x.gross - whTotal(x.wh));
   // a printable stub; every typed value is escaped
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -1323,6 +1339,11 @@
       } catch (e) {}
     }, 250);
   }
+  // filled: federal typed (and state, where it has income tax), or "No withholding" ticked
+  const okOf = (d, x) => {
+    const typed = k => String(d.get(x.id + ':' + k) || '').trim() !== '';
+    return !!d.get(x.id + ':none') || (typed('fit') && (A.taxState().noIncome || typed('sit')));
+  };
   function takeHome(run) {
     const fica = empFica(run),
       f = h('form', { class: 'takehome' });
@@ -1343,19 +1364,27 @@
                 name: x.id + ':' + k,
                 step: '0.01',
                 min: '0',
-                value: w[k] ? (+w[k]).toFixed(2) : '',
-                placeholder: '0',
+                value: w[k] != null && w[k] !== '' && (w[k] || x.whOk) ? (+w[k]).toFixed(2) : '',
+                placeholder: k === 'fit' || (k === 'sit' && !A.taxState().noIncome) ? 'Type it' : '0',
               }),
             ),
           ),
+          h(
+            'label',
+            { class: 'small' },
+            h('input', { type: 'checkbox', name: x.id + ':none', checked: x.whNone ? '' : null }),
+            ' No withholding: their W-4 says exempt',
+          ),
           h('p', null, 'Take-home: ', net),
-          x.wh
+          whReady(x)
             ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => printStub(run, x) }, 'Print pay stub')
             : null,
         );
       const look = () => {
         const d = new FormData(f);
-        net.textContent = money(r2(x.gross - WH().reduce((a, [k]) => a + (+d.get(x.id + ':' + k) || 0), 0)));
+        net.textContent = okOf(d, x)
+          ? money(r2(x.gross - WH().reduce((a, [k]) => a + (+d.get(x.id + ':' + k) || 0), 0)))
+          : 'not ready';
       };
       box.addEventListener('input', look);
       f.append(box);
@@ -1366,6 +1395,8 @@
       e.preventDefault();
       const d = new FormData(f);
       run.rows.forEach(x => {
+        x.whOk = okOf(d, x);
+        x.whNone = !!d.get(x.id + ':none');
         x.wh = {};
         WH().forEach(([k]) => (x.wh[k] = r2(+d.get(x.id + ':' + k) || 0)));
       });
@@ -1617,7 +1648,29 @@
     // Anchor 8 (a07): until the owner types a payday gap, it follows the service picked (Gusto: enough days for its lead)
     let lagTyped = false;
     f.lag.addEventListener('input', () => (lagTyped = true));
+    // Dec 27 (a07): a saved payday gap never changes on a service switch; say it stays, and what the service needs
+    const kept = ps.anchor && ps.lag != null,
+      stays = h('p', { class: 'small muted lagstays', role: 'status' });
+    if (kept) f.lag.closest('label').after(stays);
     f.addEventListener('change', e => {
+      if (kept) {
+        const pv = String(f.provider.value || ''),
+          n = leadOf(pv),
+          need = pv ? lagFor(pv, String(f.freq.value), String(f.anchor.value)) : +ps.lag;
+        stays.textContent =
+          need !== +ps.lag && e.target === f.provider
+            ? 'Payday stays ' +
+              ps.lag +
+              ' days after (' +
+              (n
+                ? PROVIDERS[pv] + ' needs ' + n + ' business day' + (n === 1 ? '' : 's')
+                : diy(pv)
+                  ? 'yourself: any'
+                  : 'check your service') +
+              '). Change it above if you want.'
+            : stays.textContent;
+        return;
+      }
       if (lagTyped || e.target === f.lag) return;
       const d = new FormData(f);
       f.lag.value = String(
@@ -1870,10 +1923,17 @@
             value: before(m.id, y) ? String(before(m.id, y)) : '',
             placeholder: '0',
           }),
+          // Dec 27 (a07): a guessed figure moves unemployment tax a lot: said by the box, not only in small text
+          h('span', { class: 'msg warn small guesstag', hidden: !beforeEst(m.id, y) || null }, guessSay()),
         ),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save wages before the app'),
     );
+    // typing over a guess takes its label away
+    f.addEventListener('input', e => {
+      const t = e.target.closest('label') && e.target.closest('label').querySelector('.guesstag');
+      if (t && e.target.name && r2(+e.target.value || 0) !== (f._guess || {})[e.target.name]) t.hidden = true;
+    });
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f);
@@ -1888,6 +1948,7 @@
     return f;
   }
   const beforeEst = (id, y) => !!((P().people[id] || {}).beforeEst || {})[y];
+  const guessSay = how => 'Guess' + (how ? ': ' + how : '') + '. Type real year-to-date wages from your records.';
   function saveBefore(y, list, est) {
     list.forEach(([id, amt]) => {
       const pe = (P().people[id] = P().people[id] || {});
@@ -1978,10 +2039,20 @@
                 type: 'button',
                 onclick: () => {
                   f._guess = {};
+                  const how = guess.out
+                    ? guess.even
+                      ? 'the same for each'
+                      : 'split by hours'
+                    : 'clock-ins × pay rate';
                   guess.g.forEach(([id, a]) => {
                     const i = f.querySelector('input[name="' + id + '"]');
                     if (i) i.value = a ? a.toFixed(2) : '0';
                     f._guess[id] = r2(a);
+                    const t = i && i.closest('label').querySelector('.guesstag');
+                    if (t) {
+                      t.textContent = guessSay(how);
+                      t.hidden = false;
+                    }
                   });
                 },
               },
@@ -2421,8 +2492,11 @@
   ];
   // Federal holidays that can touch these dates: a due date on one moves to the next business day, like a weekend.
   // The bank holidays live in payperiod.js (paydays move off them too); IRS dates also skip DC's Emancipation Day.
+  // Dec 27 (a07): IRS legal holidays on a Saturday are kept the Friday before (Sunday ones the Monday after, as banks).
   const fedHoliday = iso =>
-    A.payPeriods.bankHoliday(iso) || (+iso.slice(5, 7) === 4 && emancipation(+iso.slice(0, 4)) === +iso.slice(8, 10));
+    A.payPeriods.bankHoliday(iso) ||
+    (new Date(iso + 'T12:00:00').getDay() === 5 && A.payPeriods.fixedHoliday(addDays(iso, 1))) ||
+    (+iso.slice(5, 7) === 4 && emancipation(+iso.slice(0, 4)) === +iso.slice(8, 10));
   // Emancipation Day (Washington, DC, April 16; Friday if Saturday, Monday if Sunday) also moves the April date.
   const emancipation = y => {
     const w = new Date(y, 3, 16).getDay();
@@ -3032,6 +3106,7 @@
     taxDueLine,
     taxDates,
     taxNeeds,
+    fedHoliday,
     stubHtml,
     ytd,
     byWeekCsv,

@@ -82,7 +82,13 @@
   }
   // Bank holidays (Federal Reserve): no direct deposit lands on these days. The IRS dates in payroll.js use them too.
   const nth = (y, m, n, wd) => 1 + ((wd - new Date(y, m, 1).getDay() + 7) % 7) + (n - 1) * 7;
-  const bankHoliday = iso => {
+  // Dec 27 (a07): the fixed-date ones (Jan 1, Jun 19, Jul 4, Nov 11, Dec 25) on a Sunday close banks the Monday after
+  // (Jul 4, 2027 is a Sunday: Monday Jul 5 is off). On a Saturday banks don't move them. Source: Federal Reserve
+  // holiday schedule (federalreserve.gov/aboutthefed/k8.htm).
+  const fixedHoliday = iso => ['01-01', '06-19', '07-04', '11-11', '12-25'].includes(iso.slice(5, 10));
+  const wdOf = iso => new Date(iso + 'T12:00:00').getDay();
+  const bankHoliday = iso => onHoliday(iso) || (wdOf(iso) === 1 && fixedHoliday(addDays(iso, -1)));
+  const onHoliday = iso => {
     const [y, m, d] = iso.split('-').map(Number);
     return (
       (m === 1 && (d === 1 || d === nth(y, 0, 3, 1))) || // New Year's Day, Martin Luther King Jr. Day
@@ -967,6 +973,7 @@
     payOn,
     movedNote,
     bankHoliday,
+    fixedHoliday,
     workweeks,
     duePeriod,
     figure,
