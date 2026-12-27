@@ -3478,6 +3478,12 @@
       ta.value = await f.text();
       show();
     });
+    // A file dropped on Bring in your old system (bringin.js) arrives here already added up by day.
+    if (A.bringSales) {
+      ta.value = A.bringSales;
+      delete A.bringSales;
+      check();
+    }
     return h(
       'details',
       { class: 'card', open: open ? '' : null, id: 'salesimport' },

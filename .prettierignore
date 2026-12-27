@@ -75,6 +75,9 @@ mobile/ios/
 !app/payroll.js
 !app/restock.js
 !app/easysetup.js
+!app/bringin.js
+!app/lib/bringin-read.js
+!tests/bringin-test.js
 !tests/easysetup-test.js
 !app/customer-order.js
 !app/sale-ask.js

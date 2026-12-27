@@ -554,6 +554,12 @@
           'Add people',
         ),
         row(
+          'Coming from another system?',
+          'Drop in the file it gives you: team, shifts, hours, customers, items or sales.',
+          '#/bringin',
+          'Bring it in',
+        ),
+        row(
           'Your vendor accounts',
           'You sign up and pay them yourself. The app writes the order; it never holds a vendor password or a card.',
           '#/vendors',

@@ -194,6 +194,8 @@
     'runweek.js',
     'storesim.js',
     'easysetup.js',
+    'lib/bringin-read.js',
+    'bringin.js',
   ];
   window.SSLater = LATER;
   let left = LATER.length;
