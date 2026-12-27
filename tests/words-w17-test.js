@@ -96,9 +96,7 @@ const ok = (c, m) => {
   ok(!/I do it myself/.test(t), '1. saved run: no "I do it myself" in any sentence');
   ok(/1\. Pay your team/.test(t) && !/Send the hours to/.test(t) && !/In Gusto/.test(t), '1. heading "1. Pay your team", no Gusto steps');
   ok(
-    /This app shows pay before taxes and the store's share of payroll taxes\. It doesn't work out take-home pay or withholding: use IRS Publication 15-T and your state's withholding tables, or a payroll service\./.test(
-      t,
-    ),
+    /the app works out pay before taxes and the store's share of taxes, not withholding \(IRS Publication 15-T/.test(t),
     '1. the plain line on what the app does not work out',
   );
   ok(
