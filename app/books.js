@@ -1041,7 +1041,11 @@
         ? { v: +Y.begInv, src: 'you typed it' }
         : begSnap
           ? { v: +begSnap.value_cost, src: begSnap.kind === 'count' ? 'your Dec 31 count' : 'Shopify value on Dec 31' }
-          : null;
+          : // w18 (a02): opened this year, so there was no stock on Jan 1 (the owner can still type one).
+            // openedFor(0) also knows a year typed in Business details with no day.
+            (opened || openedFor(0) || '').startsWith(ys)
+            ? { v: 0, src: '0 (opened ' + (opened ? A.fmtDate(opened) : 'in ' + y) + ')', opened: true }
+            : null;
     const end =
       Y.endInv != null
         ? { v: +Y.endInv, src: 'you typed it' }
@@ -1185,6 +1189,22 @@
   const pct = (a, b) => (b ? Math.round((1000 * a) / b) / 10 + '%' : '—');
   const card = (title, ...kids) => h('div', { class: 'card' }, h('h2', null, title), ...kids);
   const stat = (v, l, cls) => h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('b', null, v), h('span', null, l));
+  // w18 (a02): a wide table that doesn't fit says so above it, naming the columns out of sight
+  function sideHint(wrap, cols) {
+    const hint = h(
+      'p',
+      { class: 'small muted sidehint', hidden: true },
+      'Scroll the table sideways for ' + cols + ' ›',
+    );
+    const look = () => {
+      hint.hidden =
+        !(wrap.scrollWidth > wrap.clientWidth + 2) || wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2;
+    };
+    wrap.addEventListener('scroll', look);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(look).observe(wrap);
+    else setTimeout(look, 0);
+    return h('div', null, hint, wrap);
+  }
   const tbl = (heads, body) =>
     h(
       'div',
@@ -1889,20 +1909,23 @@
             ),
           )
         : null,
-      tbl(
-        [
-          'Month',
-          'Synced',
-          'Typed (wins)',
-          'Stock bought',
-          'Sales tax',
-          'Rent',
-          'Payroll',
-          'Other bills',
-          'Loan payments',
-          ask ? 'Cash left, all stores' : 'Cash left',
-        ],
-        rows,
+      sideHint(
+        tbl(
+          [
+            'Month',
+            'Synced',
+            'Typed (wins)',
+            'Stock bought',
+            'Sales tax',
+            'Rent',
+            'Payroll',
+            'Other bills',
+            'Loan payments',
+            ask ? 'Cash left, all stores' : 'Cash left',
+          ],
+          rows,
+        ),
+        'Loan payments and Cash left',
       ),
       // Anchor 2 (a05): Money shows one store, so its "Left" differs by the other stores' spending
       ask
@@ -2065,7 +2088,12 @@
             toast('Saved');
         },
       },
-      inp('beg', c.Y.begInv, 'Inventory Jan 1' + (c.shopOn ? ' (blank = automatic)' : ', at cost')),
+      inp(
+        'beg',
+        c.Y.begInv,
+        'Inventory Jan 1' +
+          (c.beg && c.beg.opened ? ': ' + c.beg.src : c.shopOn ? ' (blank = automatic)' : ', at cost'),
+      ),
       inp('end', c.Y.endInv, 'Inventory Dec 31' + (c.shopOn ? ' (blank = automatic)' : ', at cost (your count)')),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
     );
@@ -4176,8 +4204,17 @@
           ),
         );
       };
-      pick.onchange = look;
+      // w18 (a02): the day starts on the payment's due day while that is past (a 2025 payment is not paid today)
+      const dayDef = () => {
+        if (!day.dataset.typed) day.value = x().date < isoDay(new Date()) ? x().date : isoDay(new Date());
+      };
+      day.addEventListener('input', () => (day.dataset.typed = '1'));
+      pick.onchange = () => {
+        dayDef();
+        look();
+      };
       to.onchange = look;
+      dayDef();
       const save = h(
         'button',
         {
