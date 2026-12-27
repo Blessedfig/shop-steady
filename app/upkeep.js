@@ -184,6 +184,8 @@
   // nobody of a higher level on the clock, the closer marks each "Done" or "Left for the owner" (name and time kept).
   let othersOpen = false; // the list stays open while the closer works down it (this device only)
   const higherOn = () => { try { return (window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
+  // Anchor 6 (a10): once this person has clocked out for the day, "Nobody above you is on the clock" is not for them
+  const leftToday = () => { try { return !!(window.SSShifts && SSShifts.outToday && SSShifts.outToday(SSShifts.meName())); } catch(e){ return false; } };
   // Wave 3 (zv277): each button names its job, a marked row folds to one line, a job marked Done tonight stays on the
   // list (so the count holds), and the end reads "All N marked ✓". Done redraws the list in place (no page redraw).
   const doneText = (x, t) => { const d = ((x || {}).done || {})[t.id];
@@ -201,7 +203,7 @@
     return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (due.length + done.length > 1 ? 's' : '') + ' due tonight'),
       h('div', {class:'small'}, done.map(t => h('p', null, '✓ ' + t.t + ' · ' + doneText(x, t))).concat(due.map(t => h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) +
         (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How and Done ›') : null)))),
-      due.some(t => !mineTo(t)) ? h('p', {class:'small muted'}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+      due.some(t => !mineTo(t)) && !(act && leftToday()) ? h('p', {class:'small muted'}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
     const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];

@@ -234,6 +234,8 @@
   // Anchor 4 (a11): the owner's answer to a decision sent as needed today (I need the owner's reply), if any
   const ownerSaid = x => { const a = x.askId && A.knowAsksAbout ? A.knowAsksAbout(y => y.id === x.askId)[0] : null;
     return !a ? '' : a.done === 'reply' ? a.reply : a.done ? 'the owner marked it done' : ''; };
+  // Dec 27 (a11): a refund this person sent as needed today, still without the owner's answer (shifts.js says so at clock-out)
+  A.refundWaiting = name => HB().awayLog.find(x => x.sit === 'refund' && x.sent && !x.undone && !ownerSaid(x) && new Date(x.sent).toDateString() === new Date().toDateString() && A.samePerson(x.by, name)) || null;
   // Wave 6 (zv300 #6): the finished drawer count a logged cash refund went into (counted out later the same day), if any
   const countedIn = x => { if (x.sit !== 'refund' || x.paid !== 'cash' || x.how !== 'full' || !x.ok) return null;
     const ss = ((((S().till || {}).sites || {})[S().site]) || {}).sessions || [];
