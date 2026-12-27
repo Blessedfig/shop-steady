@@ -2418,6 +2418,8 @@
   let tsOpen = false;
   const closeMin = d => { let w = null; try { w = (A.facts && A.facts.get('hours.week')) || (((S().handbook || {})[S().site] || {}).hours); } catch(e){}
     const x = w && w[DKEY[new Date(d+'T12:00:00').getDay()]]; return Array.isArray(x) && x[1] ? tmin(x[1]) : null; };
+  // Dec 27 (security): "These are fine" OKs live in opts (staff can't change those), never on the punch itself.
+  const lateOkOf = p => ((opts().lateOk || {})[p.id]) || null;
   function clockChecks(){
     const from = addDays(today(), -21);
     return punches().filter(p => p.in && dayOf(p.in) >= from).map(p => {
@@ -2426,16 +2428,16 @@
       if ((p.edits || []).length || okFor(p)) return null; // already fixed, or a fix is waiting
       const m = minutesOf(p), c = closeMin(dayOf(p.in)), o = new Date(p.out), om = (dayOf(p.out) > dayOf(p.in) ? 1440 : 0) + o.getHours()*60 + o.getMinutes();
       if (m > 12*60) return {p, f:'Long: '+hrs(m)+' h'};
-      if (c != null && om - c >= 60 && !p.lateOk) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
+      if (c != null && om - c >= 60 && !lateOkOf(p)) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
       return null; }).filter(Boolean).sort((a, b) => b.p.in.localeCompare(a.p.in));
   }
   A.clockChecks = () => S().shifts && S().shifts.v === 1 ? clockChecks() : [];
   // Dec 27 anchor 12 (a06): typing open hours "10 to 6" made 10 evening clock-outs "after closing" without a word.
   // facts.js asks for these before and after the hours change; the new ones are named, with "These are fine" and "Change hours".
   A.lateChecks = () => A.clockChecks().filter(x => / after closing$/.test(x.f)).map(x => x.p.id);
-  A.hoursFlagsSay = before => { if (!isMgr()) return; const ids = A.lateChecks().filter(id => !before.includes(id)), n = ids.length; if (!n) return;
+  A.hoursFlagsSay = before => { if (!isMgr()) return; const ids = A.lateChecks().filter(id => !before.includes(id) && !selfPunch(punches().find(p => p.id === id) || {})), n = ids.length; if (!n) return;
     const t = A.undoToast('This marks '+n+' clock-out'+(n === 1 ? '' : 's')+' after closing as worth a look.', () => { const at = new Date().toISOString();
-      punches().filter(p => ids.includes(p.id)).forEach(p => { p.lateOk = {by:A.me(), at}; }); A.save(); toast(n === 1 ? 'OK. That clock-out stays as it is.' : 'OK. Those '+n+' clock-outs stay as they are.'); A.route(); },
+      const ok = opts().lateOk = opts().lateOk || {}; ids.forEach(id => { ok[id] = {by:A.me(), at}; }); A.save(); toast(n === 1 ? 'OK. That clock-out stays as it is.' : 'OK. Those '+n+' clock-outs stay as they are.'); A.route(); },
     30000, 'These are fine', {keep:true});
     t.append(' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); location.hash = '#/facts'; }},'Change hours')); };
   A.fixPunch = id => { const p = punches().find(x => x.id === id); if (!p) return; tsWk = weekStart(dayOf(p.in)); tsFocus = '[data-pu="'+id+'"]'; tsOpen = true;

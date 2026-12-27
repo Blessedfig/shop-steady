@@ -168,7 +168,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await tw.locator('button', { hasText: 'These are fine' }).count() === 1 && await tw.locator('button', { hasText: 'Change hours' }).count() === 1, '6. with "These are fine" and "Change hours"');
     await shot('w23-hours-flags');
     await tw.locator('button', { hasText: 'These are fine' }).click(); await page.waitForTimeout(400);
-    const after = await page.evaluate(() => { const S = SSApp.state(); return { n: SSApp.lateChecks().length, ok: S.shifts.punches[S.site].filter(p => p.lateOk && p.lateOk.by && p.lateOk.at).length }; });
+    const after = await page.evaluate(() => { const S = SSApp.state(); return { n: SSApp.lateChecks().length, ok: Object.values((S.shifts.opts[S.site] || {}).lateOk || {}).filter(o => o.by && o.at).length }; });
     ok(after.n === 0 && after.ok === 6, '6. "These are fine" clears them, with who and when on each (' + JSON.stringify(after) + ')');
     ok(!/clock times to check/.test(await needT()), '6. and Today no longer lists them');
     await page.evaluate(async () => { const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); await SSApp.facts.set('hours.week', null); });

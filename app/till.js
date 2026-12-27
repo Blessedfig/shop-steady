@@ -2048,7 +2048,12 @@
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
-                  isMgr() && Math.abs(x.diff) > st.allow && !x.note && (x.outNote || x.staffNote)
+                  isMgr() && Math.abs(x.diff) > st.allow && !x.note && ownCount([x.who, x.closedBy]) ? ownWait() : null,
+                  isMgr() &&
+                    Math.abs(x.diff) > st.allow &&
+                    !x.note &&
+                    (x.outNote || x.staffNote) &&
+                    !ownCount([x.who, x.closedBy])
                     ? h(
                         'button',
                         {
@@ -2066,7 +2071,7 @@
                         'Reviewed',
                       )
                     : null,
-                  isMgr() && Math.abs(x.diff) > st.allow && !x.note
+                  isMgr() && Math.abs(x.diff) > st.allow && !x.note && !ownCount([x.who, x.closedBy])
                     ? h(
                         'form',
                         {
@@ -3185,6 +3190,10 @@
   // owner taps Seen (on Asked of you or Drawer counts).
   const sameP = (a, b) => !!a && !!b && String(a).replace(/ \(sample\)$/, '') === String(b).replace(/ \(sample\)$/, '');
   const ownOf = names => actor().tier !== 'owner' && names.some(n => sameP(n, actor().n));
+  // Dec 27 (security): a manager may not mark their own short count reviewed (it would leave the owner's Today).
+  const ownCount = names =>
+    actor().tier !== 'owner' && names.some(n => n && (A.samePerson ? A.samePerson(n, actor().n) : sameP(n, actor().n)));
+  const ownWait = () => h('p', { class: 'small muted ownwait' }, 'Waits for the owner (your own count)');
   function addFix(x, field, now, why) {
     const was = field === 'in' ? x.inTotal : x.outTotal,
       own = ownOf([x.who, x.closedBy]);
@@ -3408,7 +3417,8 @@
         : null,
       // Dec 27 anchor 12 (a06): the count already had a note and Today still said "1 count short past the limit".
       // One tap marks it reviewed (who and when stay on the record); the box is there for a few more words.
-      f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed
+      f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed && ownCount([f.by]) ? ownWait() : null,
+      f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed && !ownCount([f.by])
         ? h(
             'div',
             { class: 'latereview' },
