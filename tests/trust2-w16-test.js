@@ -97,7 +97,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { SSApp.state().payYear = 2026; SSApp.save(true); });
   await go('#/ownerpay', 5000);
   const card = await page.locator('main .card', { hasText: 'Quarterly estimated tax' }).innerText();
-  const i26 = card.indexOf('2026 estimated tax'), iQ4 = card.indexOf('Q4 due Jan 15, 2027'), i25 = card.indexOf('2025 estimated tax'), iNR = card.indexOf('Not recorded: Jun 16, Sep 15, Jan 15, 2026');
+  const i26 = card.indexOf('2026 estimated tax'), iQ4 = card.indexOf('Q4 due Jan 15, 2027'), i25 = card.indexOf('2025 estimated tax'), iNR = card.search(/(Not recorded: |Not answered: did you pay 2025\? Due )Jun 16, Sep 15, Jan 15, 2026/); // anchor 14 wording
   ok(i26 >= 0 && i26 < iQ4 && iQ4 < i25 && i25 < iNR, '3. Owner pay: 2026 heading, 2026 list, then 2025 heading and its payments (' + [i26, iQ4, i25, iNR].join(',') + ')');
   if (OUT) await page.locator('main .card', { hasText: 'Quarterly estimated tax' }).screenshot({ path: path.join(OUT, 'trust2-w16-ownerpay.png') });
   await go('#/money', 5000);

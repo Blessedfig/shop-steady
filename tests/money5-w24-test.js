@@ -101,10 +101,17 @@ const ok = (c, m) => {
       o = await SSApp.daySales.taxOwed(),
       m = await SSApp.daySales.thisMonth(false),
       owe = SSApp.billsOwed(31).reduce((a, x) => a + x.amt, 0);
-    return { label: lab ? lab.textContent : '', left: m.left, owe, tax: o.left, known: o.known && !o.st.unknown && !o.d.noSales };
+    return { label: lab ? lab.textContent : '', left: m.left, owe, tax: o.left, asks: o.asks, known: o.known && !o.st.unknown && !o.d.noSales };
   });
   ok(m1.owe >= 300, 'bills owed include the supplier bill (' + m1.owe + ')');
-  if (m1.known && m1.tax > 0) {
+  // anchor 14 (a05, a06, a07): with before-the-app questions open, no figure: "answer N questions to see what to set aside"
+  if (m1.known && m1.tax > 0 && m1.asks > 0) {
+    const say = ' · answer ' + (m1.asks === 1 ? '1 question' : m1.asks + ' questions') + ' to see what to set aside';
+    ok(m1.label.includes(say) && !/tax set-aside/.test(m1.label), 'owner, questions open: "' + m1.label + '"');
+    await go('#/money', 'owner', 2500);
+    const l2 = await page.evaluate(() => (document.querySelector('main .head .headline .biglabel') || {}).textContent || '');
+    ok(l2.split('to see what to set aside').length === 2, 'after a redraw: once (' + l2 + ')');
+  } else if (m1.known && m1.tax > 0) {
     const v = Math.round(m1.left - m1.owe - m1.tax),
       want = (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US');
     ok(m1.label.includes(' · after bills and tax set-aside: ' + want), 'owner: "' + m1.label + '" (want ' + want + ')');

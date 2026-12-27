@@ -2663,7 +2663,7 @@
           .reduce((a, r) => a + r.rows.filter(x => x.salaried).reduce((b, x) => b + x.gross, 0), 0),
       );
       // still to cover: the same "paid" as the tax headline (recorded here or typed on Year-end plan, plus withheld)
-      const tot = r2(paid('fed') + paid('wi')),
+      const tot = r2(paid('fed') + paid('wi') + paid('both')),
         owe = r2(Math.max(0, setAside - (c && A.books.taxPaid ? A.books.taxPaid(c) : tot)));
       // w16 (a02): a short payment names who is still owed (an IRS payment leaves the state part short)
       const shortSay = (share, got, amt) => {
@@ -2730,6 +2730,7 @@
             (ts.noIncome && !paid('wi')
               ? 'no state income tax in ' + ts.label
               : (ts.wi ? 'Wisconsin ' : 'state ') + money(paid('wi'))) +
+            (paid('both') ? ', not split ' + money(paid('both')) : '') +
             (noSales || unsure ? ')' : ') · '),
           noSales || unsure ? null : h('b', null, 'still to cover about ' + money(owe)),
         ),

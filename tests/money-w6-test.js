@@ -107,6 +107,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { SSApp.state().booksSite = SSApp.state().site; SSApp.save(true); });
 
   // ---------- 2. each quarter on its own ----------
+  // anchor 14 (a02): a payment whose months have no sales typed is not asked about, so every month is typed here
+  await setYear("Y.salesTypedBy = { [site]: Object.fromEntries(['01','02','03','04','05','06','07','08','09','10','11'].map(m => ['2026-' + m, 30000])) }; Y.stockTypedBy = { [site]: Object.fromEntries(['01','02','03','04','05','06','07','08','09','10','11'].map(m => ['2026-' + m, 16000])) };");
   await page.evaluate(() => { const S = SSApp.state(); S.payroll = S.payroll || {}; S.payroll.est = [{ id: 'q1', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-14', amt: 500 }]; SSApp.save(true); });
   // w15 (a06): with no record they are asked about ("not recorded"); once the owner says not paid, they are missed
   const d1 = await page.evaluate(async () => SSApp.books.taxDue());

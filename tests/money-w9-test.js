@@ -108,7 +108,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
   // wave 12 (a05, a06): nothing recorded for 2025 at all: "not recorded yet", not missed
-  ok(await line.count() === 1 && /2025 estimated tax\nNot recorded: Apr 15, Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)\. Already paid\?/.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
+  ok(await line.count() === 1 && /2025 estimated tax\n(?:Not recorded: |Not answered: did you pay 2025\? Due )Apr 15, Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)\./.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
   ok(await line.locator('button:has-text("Record it")').count() === 1 && await line.locator('a[href="#/books"]').count() === 1, 'the line has "Record it" and a link to Tax year');
   if (OUT) await line.screenshot({ path: path.join(OUT, 'money-w9-missed.png') });
   // wave 10 (zv333 #2): "I paid it" asks which payment, the day and the amount, and saves an Owner pay record each

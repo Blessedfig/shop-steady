@@ -70,7 +70,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(/^Set aside for tax: about \$[\d,.]+ \(answer the 2 questions above to be sure\)$/.test(head) && Math.abs(num(head) - o.left) < 0.01, '1. one figure, not a range: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
   const m$ = v => '\\$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  ok(new RegExp('If the 3 estimated payments for 2026 were made and the earlier sales tax was filed: ' + m$(o.lo) + ' · if not: ' + m$(o.hi) + '\\. Answer 2 questions ›$').test(parts), '1. "If those were paid: $X · if not: $Y" (' + parts + ')');
+  ok(new RegExp('If the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed: ' + m$(o.lo) + ' · if not: ' + m$(o.hi) + '\\. Answer 2 questions ›$').test(parts), '1. "If those were paid: $X · if not: $Y" (' + parts + ')');
   // the page reader in the playtests keeps only plain text: the sum must still read whole
   const plain = await page.evaluate(() => [...document.querySelector('.setaside .saparts').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' '));
   ok(!/\+\s*=|\+\s*−|−\s*=|\+\s*\+/.test(plain) && /\$[\d,.]+ \+ \$[\d,.]+/.test(plain), '1. without its links the sum still reads whole: "' + plain + '"');

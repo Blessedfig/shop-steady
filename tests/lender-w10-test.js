@@ -70,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { SSApp.state().payroll.est = [{ id: 'w10e', y: 2026, q: 'Q4', to: 'fed', date: '2026-01-15', amt: 700 }]; SSApp.save(true); });
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
-  ok(await line.count() === 1 && /Not recorded: Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments not recorded from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
+  ok(await line.count() === 1 && /(?:Not recorded: |Not answered: did you pay 2025\? Due )Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments not recorded from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
   await line.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
   ok(await line.locator('select[aria-label="Which payment"] option').count() === 3 && await page.locator('main .taxmissedpast').count() === 1, '"Record it" asks which of the three; none hidden');
   await line.locator('select[aria-label="Which payment"]').selectOption({ label: 'Q4 2025, due Jan 15, 2026' });
@@ -83,7 +83,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(est.length === 1 && est[0].y === 2025 && est[0].q === 'Q4', 'moved to Q4 2025, not added twice (' + JSON.stringify(est) + ')');
   const l2 = page.locator('main .taxmissedpast');
   // w15 (a06): still "not recorded" (asked), not called missed, after one is recorded
-  ok(await l2.count() === 1 && /Not recorded: Jun 16, Sep 15 /.test(await l2.innerText()), 'the other two are still asked about');
+  ok(await l2.count() === 1 && /(?:Not recorded: |Not answered: did you pay 2025\? Due )Jun 16, Sep 15 /.test(await l2.innerText()), 'the other two are still asked about');
   await l2.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
   await l2.locator('input[aria-label="Day you paid"]').fill('2025-06-13'); await l2.locator('input[aria-label="Amount paid ($)"]').fill('900');
   await l2.locator('button:has-text("Save payment")').click(); await page.waitForTimeout(2500);

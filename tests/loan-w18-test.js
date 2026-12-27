@@ -138,7 +138,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   if (OUT) await late.screenshot({ path: path.join(OUT, 'loan-w18-late.png') });
 
   // ---------- 6b. "Day you paid" for an old payment starts on its due day ----------
-  const rec = page.locator('.taxnotrec button:has-text("Record it"), .ipaid button').first();
+  const rec = page.locator('.taxnotrec button:has-text("Record it"), .ipaid button:not(.stnodata button)').first(); // anchor 14: not the 2026 "type those months first" line
   if (await rec.count()) {
     await rec.click(); await page.waitForTimeout(300);
     const day = await page.locator('input[aria-label="Day you paid"]').first().inputValue().catch(() => '');
