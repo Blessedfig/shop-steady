@@ -60,6 +60,7 @@
     'govpath-data.js',
     'govpath.js',
     'access.js',
+    'doors.js',
     'ownerexit.js',
     'connectai.js',
     'okdrafts.js',

@@ -238,11 +238,11 @@
         ", and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
     },
     {
-      re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
-      href: '#/needowner',
-      t: 'I need the owner',
+      re: /\b(alarm|door code|(front|back|safe|gate|building) code|forgot (the|a|my) code|keys?|lock(ed)? out|can'?t get in)\b/i,
+      href: '#/doors',
+      t: 'Door codes',
       say: () =>
-        "Open Today's checklist (Opening): the Opening alone box says where the key is, where the alarm panel is, how you get the code and who to text. The code itself is never in the app. Nothing written there yet? Don't open alone: text the owner and tap I need the owner.",
+        "Open Door codes and tap Show code: it works on your own phone, or with your PIN on the store tablet. Can't get in, or a lost key or an alarm? The steps and who to call are on the same screen, under If you're stuck. Where the key and the alarm panel are is in Opening alone, on Today's checklist (Opening).",
     },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).

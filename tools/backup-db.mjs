@@ -9,7 +9,7 @@ import fs from 'node:fs'; import path from 'node:path';
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), KEY = process.env.SUPABASE_SERVICE_KEY || '';
 const OUT = process.env.OUT || 'db-backup';
 if (!URL_ || !KEY){ console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_KEY (repo secrets).'); process.exit(1); }
-const SKIP = new Set(['ai_pass','shopify_conn','social_accounts','phone_settings','desk_pin_fails','ai_usage','ask_usage','page_assist_uses','page_assist_cap','backup_runs']);
+const SKIP = new Set(['ai_pass','shopify_conn','social_accounts','phone_settings','desk_pin_fails','store_doors','ai_usage','ask_usage','page_assist_uses','page_assist_cap','backup_runs']);
 const H = {apikey:KEY, Authorization:'Bearer '+KEY};
 fs.mkdirSync(OUT, {recursive:true});
 const problems = [];

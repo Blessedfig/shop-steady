@@ -328,7 +328,7 @@
     now:'Every password, key and code a person knew still works the day after they leave, until someone changes it. The list makes that a ten-minute checklist instead of a guess.',
     tip:'Keep the list current: when you give someone a key or a login, tick their name. That tick is what builds their checklist later.',
     short:['A store collects logins, keys and codes over the years, and nobody remembers them all on the day a manager quits, gets let go, or the owner gets sick. That\'s when a store gets locked out of its own bank, or someone who left can still open the back door.',
-      'This screen is the map: what exists, who can get in, and where each password or key is kept. The secrets themselves stay in a password manager or a sealed envelope in the safe, never in the app. When someone leaves, the checklist comes straight from their ticks.'],
+      'This screen is the map: what exists, who can get in, and where each password or key is kept. Passwords stay in a password manager or a sealed envelope in the safe, never in the app. Door, alarm and safe codes go in Door codes, a locked screen where each person sees only the doors they use. When someone leaves, the checklist comes straight from their ticks.'],
     steps:['Tap "Add the usual list", then remove what the store doesn\'t have and add what\'s missing.',
       'For each one, tick who can get in, and say whether it\'s one shared login or everyone has their own.',
       'Write WHERE the password or key is kept. Never the password itself; the app refuses anything that looks like one.',
@@ -341,13 +341,13 @@
       owner:'Name your successor, keep the emergency kit somewhere they can reach, and ask a lawyer to put the successor in the operating agreement.'},
     deep:[
       {t:'Shared login or everyone their own?', p:['Wherever a site lets each person have their own login (Shopify, the bank, social pages), use that: when someone leaves you turn off just theirs and nobody else is bothered. A shared login means changing it for everyone each time anyone leaves.']},
-      {t:'Why not keep the passwords in the app?', p:['A list of every password in one place is the most valuable thing a thief could find. A password manager is built for exactly that, with encryption and emergency access; this app keeps only the map.']},
+      {t:'Why not keep the passwords in the app?', p:['A list of every password in one place is the most valuable thing a thief could find. A password manager is built for exactly that, with encryption and emergency access; this app keeps only the map. Door codes are different: they only work standing at the door, staff need them at 6:45 in the morning, and changing one takes a minute. So Door codes hands them out one at a time, and writes down who looked.']},
       {t:'If the owner dies or can\'t work', p:['Two papers decide who can act: the LLC\'s operating agreement (who runs the business) and a will or power of attorney (who can get into the owner\'s accounts). Many big sites also let you name a legacy contact, and in Wisconsin that setting wins over the will for that site. A lawyer can add a successor clause in one visit.']}],
     ev:[['"Verifiers and CSPs SHALL NOT require subscribers to change passwords periodically," but "SHALL force a change if there is evidence that the authenticator has been compromised."', 'NIST SP 800-63B (SP 800-63-4), sec. 3.1.1.2', 'https://pages.nist.gov/800-63-4/sp800-63b.html', 'strong'],
       ['"As soon as an employee departs, remove their access." If one employee leaves, change or reset shared passwords immediately.', 'U.S. Chamber of Commerce CO-, Aug 2025', 'https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips', 'some'],
       ['The FTC tells small businesses to "allow access only to those who need it" and never to share passwords "on the phone, in texts, or by email."', 'FTC, Cybersecurity for Small Business fact sheets', 'https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf', 'strong'],
       ['A Wisconsin user may allow disclosure of digital property to a fiduciary in a will or power of attorney; a custodian\'s online tool direction overrides a contrary will.', 'Wis. Stat. 711.04', 'https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/', 'strong']],
-    links:[['Keys and access','#/access'],['Team logins','#/logins']],
+    links:[['Keys and access','#/access'],['Door codes','#/doors'],['Team logins','#/logins']],
     sources:['https://pages.nist.gov/800-63-4/sp800-63b.html','https://www.uschamber.com/co/good-company/growth-studio/expert-secure-offboarding-tips','https://www.ftc.gov/system/files/attachments/cybersecurity-small-business/cybersecuirty_sb_factsheets_all.pdf','https://law.justia.com/codes/wisconsin/chapter-711/section-711-04/'],
     unsure:['Applying NIST\'s "change on compromise" to a person leaving is our reading. The succession steps are general; a lawyer licensed in your state should write the operating agreement and will.']},
 
@@ -641,13 +641,14 @@
   });
 
   // Which screens offer which lessons: counter.js draws the optional "Learn this" strip from this (first = main lesson).
-  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'],
+  B.learnAt = Object.assign(B.learnAt || {}, {aichats:['aichats'], phone:['dayoff','takeorder'], away:['dayoff'], wantbook:['wantbook','takeorder'], listorder:['listorder','takeorder'], tobuy:['orderonce','listorder'], papers:['papers'], bills:['bills'], access:['access'], doors:['alone','access'],
     mailwatch:['orderonce','allin'], orderlog:['orderonce','allin'], keepstock:['keepmin','orderonce'], whois:['regulars'], regular:['regulars'],
     trends:['trends','keepmin'], bookmix:['bookmix','trends'], buybudget:['buybudget','keepmin'], reinvest:['buybudget','keepmin','bookmix'], shelf:['shelfphoto'], damage:['damage'], allin:['allin','damage'], trace:['takeorder','allin'], neworder:['takeorder','allin'], fast:['takeorder','wantbook'], desk:['takeorder'], restock:['orderonce','keepmin'], expenses:['records','writeoffs']});
 
   // The missing "?" one-liners (ramp.js loads later, so add them once it has).
   // allin.js, keepstock.js and shelf.js add theirs before ramp.js has loaded, so those lines were lost; they're repeated here.
   const HELP = {
+    doors:'Tap Show code on the door you need: your own phone is enough, the store tablet asks for your PIN. Stuck outside? The steps under "If you\'re stuck" open even with no internet.',
     ringup:'Pick cash or card, then follow the steps with the register (Shopify POS) in front of you. Stuck? The last section covers the usual snags.',
     register:'Pick where sales ring up. "No register" turns on Ring up a sale in this app; picking Shopify again puts its screens back.',
     sell:'Scan or search, take the money, then Next customer. Card? Charge the reader first, then tap Paid.',

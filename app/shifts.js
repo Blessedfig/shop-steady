@@ -1339,10 +1339,10 @@
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
     return {done:L.filter((t,i) => !stepOff(t) && tickId(done, part, i)).length, total:L.filter(t => !stepOff(t)).length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
-  // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept in the app.
+  // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept here: it goes in Door codes (doors.js).
   // Not every store has an alarm (Christian, Dec 11: "it's just a door code downstairs"), so the fields say "if any".
   const OPEN_F = [['key','How you get in: which door, key or door code (where the key is, or who has it)'],['panel','Alarm: where the panel is and how many seconds you have, or "No alarm"'],
-    ['code','How you get any code (from the owner in person; codes are never written in the app)'],['text','Who to text if something is wrong, and their number'],
+    ['code','How you get any code (never the code itself here: it goes in Door codes)'],['text','Who to text if something is wrong, and their number'],
     ['solo','If you can\'t get in (or an alarm goes off)']];
   // Wave 10 (zv336 #4): on the store tablet with nobody tapped in, a customer at the counter could read the owner's and
   // managers' cell numbers. They show once someone taps their name and PIN.
@@ -1354,9 +1354,10 @@
     if (has) box.append(h('dl',{class:'small'}, OPEN_F.filter(([k]) => n[k] && !(hid && k === 'text')).flatMap(([k, t]) => [h('dt',null,t), h('dd',null,n[k])])), hid ? A.pinHideNote() : h('p',{class:'small muted'},'For staff only: never give these numbers to customers.'));
     else box.append(h('p',{class:'small'}, isMgr() ? 'Write this once so anyone can open alone: how they get in (key or door code), any alarm, how they get the code, who to text.'
       : 'The owner hasn\'t written this down yet. Don\'t open alone without it: text the owner or a manager now, and tap "I need the owner" so it gets written down.'));
+    if (A.VIEWS.doors && A.viewOn('doors')) box.append(h('p',null, h('a',{class:'btn ghost sm doorslink',href:'#/doors'},'🔑 Forgot the code? Door codes')));
     if (isMgr() && !pinHide()){ const ins = OPEN_F.map(([k, t]) => h('label',{class:'f'}, t, h('input',{maxlength:'200',value:n[k] || ''}))); box.append(...ins,
       h('button',{class:'btn sm',type:'button',onclick:() => { all[S().site] = Object.fromEntries(OPEN_F.map(([k], i) => [k, ins[i].querySelector('input').value.trim()]));
-        if (/\b\d{4,}\b/.test(all[S().site].code)) { all[S().site].code = ''; toast('Saved, but not the code itself: keep codes out of the app.'); } else toast('Saved. Everyone opening sees it here.'); A.save(); A.route(); }}, 'Save'));
+        if (/\b\d{4,}\b/.test(all[S().site].code)) { all[S().site].code = ''; toast('Saved, but not the code itself: that goes in Door codes.'); } else toast('Saved. Everyone opening sees it here.'); A.save(); A.route(); }}, 'Save'));
     } else if (A.ownerAsk) box.append(h('button',{class:'btn quiet sm',type:'button',onclick:() => A.ownerAsk('Opening alone: how do I get in (key or door code), is there an alarm, and who do I text?')}, '🙋 I need the owner'));
     return box;
   }
@@ -2005,6 +2006,7 @@
     onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
   window.SSShifts.fixText = fixText; // each fix on a punch, before and after (payperiod.js)
+  window.SSShifts.pinPad = pinPad; // the same pad for Door codes (doors.js)
   window.SSShifts.brkOdd = brkOdd;
   window.SSShifts.awayIn = awayIn; // out sick and time off for a week, both sources, one per person and day (payperiod.js)
 

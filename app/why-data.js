@@ -323,6 +323,7 @@
     safetysign:['The sign at the size the law needs, so the store\'s no-weapons rule actually counts.', 'agelimit'],
     incidents:['A dated note of what happened and who was told not to come back is what lets the law back you up next time.', 'agelimit'],
     security:['Know what theft really costs, put cameras where they help, and watch what people do, not who they are: fewer losses without treating a single customer like a suspect.', 'security'],
+    doors:['Codes are easy to forget, and calling the owner at 6:45 is no fun for anybody. Here you look it up yourself, only the doors you use, and if a lock acts up you already know the next step.', 'access'],
     access:['When someone leaves, the list tells you exactly what to change, so nobody who left can still get in, and the next person isn\'t locked out.', 'access'],
     okay:['The AI does the looking-up and the typing while you sleep, and you spend a minute saying yes or no in the morning: the hours come back, and nothing reaches an order, an expense, a supplier or a customer without a person\'s OK.', 'aiagent'],
     connectai:['Ask your own AI and get answers from the store\'s real records instead of guesses, without giving it the keys: it reads at your level and every change waits for a person.', 'aiagent'],

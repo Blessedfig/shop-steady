@@ -2,7 +2,7 @@
 -- supplier orders, team posts and the OK list, and several of those tables can't be read directly by any login. These
 -- two functions hand the OWNER every record the store has made, a page at a time. Read only; nothing is changed.
 -- Two-step sign-in still counts: my_role() is not 'owner' until it is done.
--- Never handed out: keys, tokens, PINs, who sent a team post with no name, and the app's own counters (see takeout_left_out).
+-- Never handed out: keys, tokens, PINs, door codes, who sent a team post with no name, and the app's own counters (see takeout_left_out).
 -- A new table must be added to one of the two lists; tests/sql/takeout-test.sql fails until it is.
 begin;
 -- table -> columns that stay behind
@@ -18,11 +18,11 @@ create or replace function public.takeout_tables() returns jsonb language sql im
     "rewards_ledger":[], "rewards_members":[], "rewards_pending":[], "rewards_program":[], "shipment_notices":[],
     "shopify_capital_txns":[], "shopify_changes":[], "shopify_costs":[], "shopify_customers":[], "shopify_order_lines":[],
     "shopify_orders":[], "shopify_variants":[], "social_log":[], "social_team":[], "stock_adds":[], "stock_counts":[],
-    "store_facts":[], "store_routines":[], "store_spaces":[], "team_voice":["by_email","key_hash"], "trial_codes":[], "trials":[],
+    "store_door_looks":[], "store_facts":[], "store_routines":[], "store_spaces":[], "team_voice":["by_email","key_hash"], "trial_codes":[], "trials":[],
     "vendor_aliases":[], "vendor_discounts":[], "vendor_docs":[], "vendor_mail":[], "vendor_offers":[], "vendors":[]
   }'::jsonb $$;
 create or replace function public.takeout_left_out() returns text[] language sql immutable as $$
-  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets',
+  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets','store_doors',
     'project_home','security_settings','setup_applied','backup_runs','app_docs_history','book_lookup_cache','product_lookups',
     'store_fact_keys','shopify_stock_seen','shopify_sync_log','ai_spend','ai_usage','ask_usage','page_assist_cap',
     'page_assist_uses','ok_seen','records_ai','rewards_join_log'] $$;
