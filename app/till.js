@@ -1892,7 +1892,9 @@
               'p',
               { class: 'small drawlimit' },
               h('b', null, 'Over or short by ' + money(st.allow) + ' or less is OK. '),
-              'More than that: count again, then write a note for the manager.',
+              // w27 (a08): a manager counting out was told to write a note "for the manager" (themselves)
+              'More than that: count again, then write a note' +
+                (actor().tier === 'owner' ? '.' : actor().tier === 'manager' ? ' for the owner.' : ' for the manager.'),
             ),
             h('label', { class: 'f' }, noteFor() + ' (needed if off by more than ' + money(st.allow) + ')', outNote),
           );

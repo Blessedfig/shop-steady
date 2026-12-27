@@ -293,8 +293,11 @@
           entry.sent ? null : h('p',{class:'small sentok'}, 'Logged for the owner at '+hm(entry.at)+', not sent yet. Customer waiting? Add their phone and send it now:'), sendBox, h('p',null, undo)].filter(Boolean)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
         if (e.amt && !noRef(e.how)){ amt.value = String(e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
+      { const dr = amtDrafts[id]; if (dr && Date.now() - dr.at < 2 * 36e5 && !amt.value && !note.value){ amt.value = dr.v; note.value = dr.n; } }
+      const keepDraft = () => { amtDrafts[id] = {v:amt.value, n:note.value, at:Date.now()}; }; amt.addEventListener('input', keepDraft); note.addEventListener('input', keepDraft);
       // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks
-      box.append(h('p',null, L && isMgr() && !isOwner() ? 'You\'re a manager: up to '+fmtLim(key, L)+' is yours to approve, yours or a clerk\'s. More than that, the owner decides.'
+      // w27 (a08): it didn't say what the clerk's own limit is. The owner sets one limit for both.
+      box.append(h('p',null, L && isMgr() && !isOwner() ? 'You\'re a manager: up to '+fmtLim(key, L)+' is yours to approve, yours or a clerk\'s. A clerk\'s own limit is the same. More than that, the owner decides.'
         : L ? 'Up to '+fmtLim(key, L)+' is yours to decide. '+(a.limAt ? 'The owner set this so you don\'t have to wait.' : 'Starter limit; the owner can change it.') : 'The owner hasn\'t set a limit for this, so it needs a yes from them or '+inCharge()+'.'),
         h('div',{class:'grid g2'}, h('label',{class:'f'}, key === 'discount' ? 'How much off (%)' : 'How much', amt, key === 'refund' ? h('span',{class:'small muted taxin',id:'taxin'},'Type the total on the receipt, tax included.') : ''), h('label',{class:'f'},'Note', note)),
         h('button',{class:'btn',type:'button',onclick:e => { let v = +amt.value || 0;
@@ -309,7 +312,7 @@
           const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)))
             // Wave 12 (a11): the same amount and answer sent under a minute ago (by anyone, any note) is asked about too
             || HB().awayLog.find(x => x.sit === id && !x.undone && x.amt === v && (x.how || null) === (rh.v || null) && Date.now() - Date.parse(x.at) < 6e4);
-          const rec = again => { const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay(); setTimeout(() => { out.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
+          const rec = again => { delete amtDrafts[id]; const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay(); setTimeout(() => { out.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
           if (prev){ lastRes[id] = prev.id; showRes(prev);
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500); }},'Check and tell the owner'), out, h('p',{class:'small muted'},'Tapping it checks the limit and writes your decision on the owner\'s list.'));
@@ -409,6 +412,7 @@
   let lastAsk = null; // Something else: the question just asked and its answer, kept on screen across redraws (round 31)
   const phoneDrafts = {}; // typed phone numbers kept on this device until sent (a sync can replace the saved entries)
   const lastRes = {}; // situation -> the entry just checked, so a redraw keeps its result on screen
+  const amtDrafts = {}; // w27 (a08): an amount (and note) typed but not checked yet, so a redraw doesn't empty the box
   // Round 28 (zv144 lost a typed question; council r55): anything typed in a box here is kept on this device, per
   // signed-in person, until it is saved or asked, the same day only (8 hours at most), so helping a customer in between loses nothing.
   function keepDraft(inp, k){
@@ -461,9 +465,11 @@
   // Wave 10 (zv332 #3, #7): a manager sees what they may approve, not the owner's settings form
   function mgrPart(v){
     const a = AW();
+    // w27 (a08): one list didn't say what a clerk may do. The clerk's and the manager's limits side by side (read only).
     v.append(h('div',{class:'card mylimits'}, h('h2',null,'What you can approve yourself'),
-      h('ul',{class:'list'}, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('li',null, s[5].replace(/ \(%\)$/, '')+': '+fmtLim(s[4], a.lim[s[4]])))),
-      h('p',{class:'small muted'}, 'The owner sets these, and who\'s in charge. More than a limit: tap the situation above and it goes to the owner.')), review());
+      h('table',{class:'mtable limtable'}, h('thead',null, h('tr',null, h('th',{scope:'col'},'Decision'), h('th',{scope:'col'},'A clerk'), h('th',{scope:'col'},'You (manager)'))),
+        h('tbody',null, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('tr',null, h('th',{scope:'row'}, s[5].replace(/ \(%\)$/, '').replace(/ up to\b/, '')), h('td',null, fmtLim(s[4], a.lim[s[4]])), h('td',null, fmtLim(s[4], a.lim[s[4]])))))),
+      h('p',{class:'small muted'}, 'The owner sets these (one limit for clerks and managers), and who\'s in charge. More than a limit: tap the situation above and it goes to the owner.')), review());
   }
   // Before you go: what the stand-in can answer from, built from what's already in the app.
   function ready(){
@@ -487,7 +493,7 @@
       x.phone && isOwner() ? h('p',{class:'small retphone'}, 'Customer phone: '+x.phone) : null, // Dec 27 (a11)
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
       open.length > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
-      h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.'));
+      isOwner() ? h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.') : ''); // w27 (a08): the owner's tip
     return c;
   }
 
