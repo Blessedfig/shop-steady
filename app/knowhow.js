@@ -536,8 +536,8 @@
       a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
       /^(?:TODAY: )?TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       // Dec 27 (a09): a day off asked in the app: Approve keeps it as a day off on Schedule (shifts.js), Decline says so
-      a.off && A.offAnswer ? h('div',{class:'row offask'}, h('button',{class:'btn sm',type:'button',onclick:() => A.offAnswer(a, true)},'Approve'),
-        h('button',{class:'btn ghost sm',type:'button',onclick:() => { form.hidden = false; box.value = box.value || 'Sorry, not that day. '; box.focus(); }},'Decline')) : null,
+      // Anchor 11 (a09): Approve and Decline show the message first, with an optional line (shifts.js offPanel)
+      a.off && A.offPanel ? A.offPanel(a) : null,
       // Dec 27 (a09): a manager's FYI needs no answer: Seen, not Reply
       a.fyi ? h('div',{class:'row'}, h('button',{class:'btn sm fyiseen',type:'button',onclick:() => { Object.assign(a, {done:'seen', repliedBy:me(), repliedAt:now()}); A.save(); A.route(); }},'Seen')) :
       h('div',{class:'row'}, a.off ? null : h('button',{class:'btn sm',type:'button',onclick:() => { form.hidden = false; box.focus(); }},'Reply'),

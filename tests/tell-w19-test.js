@@ -92,7 +92,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await go('#/asked');
   const row = page.locator('.askrow', { hasText: 'TIME OFF' });
   ok(await row.count() === 1, 'the manager sees the staff ask under Asked of you');
-  await row.locator('button', { hasText: 'Approve' }).click(); await page.waitForTimeout(800);
+  await row.locator('button', { hasText: 'Approve' }).click(); await page.waitForTimeout(200); await row.locator('button.offsend').click(); await page.waitForTimeout(800); // round 22: the message shows first, then Send the OK
   T = await tells();
   ok(T.length === 1 && T[0].to === 'Alex (sample)' && /^Schedule change: your day off Thu Dec 31 is approved\. You don't work 9 AM to 1 PM that day\. From /.test(T[0].text), 'Approve posts a note to Alex: ' + (T[0] || {}).text);
 
@@ -139,14 +139,14 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await page.fill('main textarea[aria-label="What do you need the owner for?"]', 'Gave Sam Tuesday so Alex could be off.');
   await page.locator('main input.fyibox').check();
   await page.locator('main button', { hasText: 'Send to the owner' }).first().click(); await page.waitForTimeout(600);
-  const my = page.locator('main section[aria-label^="My questions"]');
+  const my = page.locator('main section[aria-label$="questions"]');
   ok(/FYI: Gave Sam Tuesday/.test(await my.innerText()) && /Sent · no answer needed/.test(await my.innerText()) && !/Waiting/.test(await my.innerText()), 'My questions: "Sent · no answer needed", not Waiting');
   await go('#/asked', 'owner');
   const frow = page.locator('.askrow', { hasText: 'FYI: Gave Sam' });
   ok(await frow.locator('button.fyiseen').count() === 1 && await frow.locator('button', { hasText: /^Reply$/ }).count() === 0, 'the owner gets Seen, not Reply');
   await frow.locator('button.fyiseen').click(); await page.waitForTimeout(500);
   await go('#/needowner', 'manager');
-  ok(/FYI: Gave Sam[\s\S]*Seen/.test(await page.locator('main section[aria-label^="My questions"]').innerText()), 'the manager sees Seen');
+  ok(/FYI: Gave Sam[\s\S]*Seen/.test(await page.locator('main section[aria-label$="questions"]').innerText()), 'the manager sees Seen');
   await go('#/needowner', 'staff');
   ok(await page.locator('main .head .eyebrow').textContent() === 'Front desk' && await page.locator('main input.fyibox').count() === 0, 'staff: Front desk, no FYI box');
 

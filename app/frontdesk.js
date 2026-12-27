@@ -832,7 +832,8 @@
     const gate = mine.length && A.pinGate ? A.pinGate('My questions ('+mine.length+')') : null;
     if (gate) v.append(gate);
     else if (mine.length){ seeAnswers(mine);
-      v.append(h('section',{class:'card','aria-label':'My questions'}, h('h2',null,'My questions ('+mine.length+')'),
+      const myT = mine.some(a => a.fyi) ? 'My notes and questions' : 'My questions'; // anchor 11 (a08): an FYI is a note, not a question
+      v.append(h('section',{class:'card','aria-label':myT}, h('h2',null,myT+' ('+mine.length+')'),
       h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done || a.fyi ? '' : ' amber')}, a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
         a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
           : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }

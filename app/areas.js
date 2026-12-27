@@ -112,7 +112,8 @@
     const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+Math.round(last*10)/10+' hours.' : Math.round(hrs*10)/10+' hours worked this week so far.';
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
-    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: hsub}; };
+    const offs = A.askedOpen ? A.askedOpen().filter(a => a.off).length : 0; // anchor 11 (a09): time off asks, one tap away
+    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : null}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
     if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
@@ -152,7 +153,7 @@
     return x;
   }
   function headEl(x){
-    const act = x.act && A.listed((x.act.href.match(/^#\/([a-z]+)/) || [])[1]) ? x.act : null;
+    const ak = x.act && (x.act.href.match(/^#\/([a-z]+)/) || [])[1], act = x.act && (A.listed(ak) || (x.act.hiddenOk && A.viewOn(ak))) ? x.act : null; // hiddenOk: a screen with no tile
     return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
       act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null);
   }
