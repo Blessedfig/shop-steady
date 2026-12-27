@@ -136,7 +136,9 @@
   let draft = null; try { draft = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); if (draft) draft.away = true; } catch(e){}
   const keepDraft = d => { draft = d; try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch(e){} };
   window.addEventListener('hashchange', () => { if (draft && !/^#\/expenses/.test(location.hash)) draft.away = true; });
-  document.addEventListener('ss-lock', () => { held = null; keepDraft(null); });
+  // Dec 27 (security read of v397): the lock drops the photo too; say so once on the next visit
+  let photoGone = false;
+  document.addEventListener('ss-lock', () => { if (held) photoGone = true; held = null; keepDraft(null); });
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
@@ -161,6 +163,7 @@
     const photo = h('input',{type:'file',name:'photo',accept:'image/*',capture:'environment','aria-label':'Receipt photo'});
     let shot = held && held.site === S().site && held.by === ((A.me && A.me()) || '') ? held.data : null;
     const thumb = h('div',{class:'row rcptthumb'});
+    const goneNote = photoGone && !shot ? h('p',{class:'small msg photogone',role:'status'},'The tablet locked, so the receipt photo was cleared for privacy. Take the photo again.') : null; photoGone = false;
     const drawThumb = () => { thumb.hidden = !shot; thumb.replaceChildren(...(shot ? [h('img',{src:shot,alt:'Receipt photo',style:'max-height:64px;max-width:64px;border-radius:6px'}),
       h('span',{class:'small'},'✓ Photo attached'), h('button',{class:'linkbtn small',type:'button',onclick:() => { shot = null; held = null; photo.value = ''; drawThumb(); if (rr) rr.read(null); }},'Remove photo')] : [])); };
     // A location with rental units (staymoney.js): which unit this was for, so Rental money shows profit per unit.
@@ -212,7 +215,7 @@
       if (reads) form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
       // Dec 27 (a04): the explainers go under Add expense, so the button stays under the fields on a phone
       form.append(rr.box); }
-    photo.parentNode.after(thumb); drawThumb();
+    photo.parentNode.after(thumb); if (goneNote) thumb.before(goneNote); drawThumb();
     photo.addEventListener('change', async () => { const fl = photo.files[0]; if (!fl) return; const d = await shrink(fl, 1500); if (!d) return toast('That photo could not be opened.');
       shot = d; held = {site:S().site, by:(A.me && A.me()) || '', data:d}; drawThumb(); if (rr) rr.read(shot); });
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense

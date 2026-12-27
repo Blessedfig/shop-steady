@@ -13,7 +13,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 global.window = global;
 require('../app/lib/bringin-read.js');
 const R = global.window.SSBringRead;
-const PRIV = ['SS#', 'Soc. Sec. No.', 'Acct #', 'Account No', 'TIN', 'Passcode', 'Password', 'Driver License', 'SSN', 'Social Security', 'Routing', 'Bank Account', 'Account Number', 'Tax ID', 'EIN', 'License No', 'DL#', 'PIN', 'Pass code'];
+const PRIV = ['SS#', 'Soc. Sec. No.', 'Acct #', 'Account No', 'TIN', 'Passcode', 'Password', 'Driver License', 'SSN', 'Social Security', 'Routing', 'Bank Account', 'Account Number', 'Tax ID', 'EIN', 'License No', 'DL#', 'PIN', 'Pass code', 'Direct deposit', 'Medical notes', 'W-4 allowances'];
 {
   const head = ['First Name', 'Last Name', 'Phone', 'Job'].concat(PRIV);
   const row = ['Jo', 'Day', '555-0100', 'Clerk'].concat(PRIV.map((_, i) => 'SECRET' + i));

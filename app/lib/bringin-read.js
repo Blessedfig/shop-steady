@@ -106,8 +106,9 @@
   const COLUMNS = [
     [
       'never',
+      // Dec 27 (security, v397): "Direct deposit", "Medical notes" and "W-4 allowances" too.
       // Dec 27 (security, v396): "SS#", "Soc. Sec. No.", "Acct #", "TIN", "Password" and "Driver License" got through.
-      /\bssn?\b|soc(ial)? sec|tax ?id|taxpayer|\btin\b|\bein\b|birth|\bdob\b|bank|routing|\bacct\b|^account$|account (no|num|number)|card number|\bcvv\b|\bpin\b|pass ?(code|word)|passwd|passport|licen[cs]e|\bdl\b|gender|\brace\b|pan suffix/,
+      /\bssn?\b|soc(ial)? sec|tax ?id|taxpayer|\btin\b|\bein\b|birth|\bdob\b|bank|routing|\bacct\b|^account$|account (no|num|number)|card number|\bcvv\b|\bpin\b|pass ?(code|word)|passwd|passport|licen[cs]e|\bdl\b|gender|\brace\b|pan suffix|direct deposit|medical|health|w-?4|allowances|withholding allow/,
     ],
     ['skip', /subscription|subscribed|following|accepts|marketing|^street|^address( |$)|time zone|timezone|payroll id/],
     ['first', /^(first|first name|given name|employee first name|team member first name|customer first name)$/],
