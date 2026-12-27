@@ -1250,7 +1250,7 @@
     v.append(
       h(
         'details',
-        { class: 'card techfold' },
+        { class: 'small muted techfold' },
         h(
           'summary',
           null,

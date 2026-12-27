@@ -43,3 +43,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 5)
 - Owner pay > Quarterly estimated tax: last year's "Not recorded… Mark them paid / Record it" line now sits at the bottom of the card, under this year's list and the Record payment form, so each year is under its own heading.
+
+## Dec 27 (anchor 6)
+- Expenses, Payroll, Timesheets and Weekly summary: the "Why … is here" card and "What fills this screen" moved below the form and numbers, into one closed "Why this screen ›" row. Today's sales: Tips now sits right under Total, then Cash and Card under "How it was paid (tips included)". No buttons moved.

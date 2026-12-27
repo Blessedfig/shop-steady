@@ -148,7 +148,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/safety'); await page.waitForTimeout(600);
   const bc = () => page.locator('main .card', { has: page.locator('h2:text-is("Backups")') }).first();
   let bt = await bc().innerText();
-  ok(/Backups: not running yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
+  ok(/Automatic backups aren't set up yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
   ok(!/Supabase|GitHub|docs\/|secrets/.test(bt), 'no tool names or paths showing: ' + bt.replace(/\s+/g, ' ').slice(0, 200));
   ok(await bc().locator('details summary', { hasText: 'For whoever set up your app' }).count() === 1, 'the tech steps sit under "For whoever set up your app"');
   const rc = await page.locator('main .card', { has: page.locator('h2:text-is("Recent changes")') }).first().innerText();

@@ -41,7 +41,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // C: demo first (before), the summary table with the why card on top
   await page.evaluate(() => { SSApp.state().tier = 'owner'; SSApp.save(true); });
   let t = await go('#/week');
-  ok(/Why the weekly summary is here/.test(t), 'demo: why card on Weekly summary');
+  ok(/Why this screen/.test(t), 'demo: why row on Weekly summary (at the foot since anchor 6)');
   ok(/Gross margin/.test(t) && /Labor as % of sales/.test(t), 'demo: the table still shows');
 
   // B: a real store, signed in, nothing connected yet
@@ -56,9 +56,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Nothing to add up for this week yet/.test(t), 'real store: plain empty state instead of zeros');
   ok(!/\$0\.00/.test(t), 'real store: no $0.00 anywhere on the weekly summary');
   ok(/Connect Shopify/.test(t) && /Add an expense/.test(t), 'real store: buttons to connect Shopify and add an expense');
+  ok(/Why this screen/.test(t), 'real store: why row on the screen');
+  await page.evaluate(() => { document.querySelectorAll('details.whyfoot').forEach(d => d.open = true); });
+  t = await page.locator('main').innerText();
   ok(/What fills this screen/.test(t) && /Not yet/.test(t) && /Not needed/.test(t), 'real store: sources listed; labor "Not needed" while it is just the owner');
   ok(/See an example week/.test(t) && /Example, not your store/.test(t), 'real store: the example only behind a labelled tap');
-  ok(/Why the weekly summary is here/.test(t), 'real store: why card on the screen');
   await page.evaluate(() => { document.querySelectorAll('details.fillwhy, details.fillwhy-mini').forEach(d => d.open = true); });
   t = await page.locator('main').innerText();
   ok(/46\.6%/.test(t) && /24%/.test(t), 'why card: what good looks like, with the ABA numbers');

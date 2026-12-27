@@ -96,7 +96,7 @@ const ok = (c, m) => {
   await page.waitForTimeout(300);
   const line = page.locator('main .backupline');
   ok((await line.count()) === 1 && (await line.locator('button', { hasText: 'Download a copy now' }).count()) === 1, '2. first Today of the day: the backup card with Download');
-  ok(/Backups: not running yet/.test(await line.innerText()) && /remind you weekly/.test(await line.innerText()), '2. it says it plainly: ' + (await line.innerText()).replace(/\s+/g, ' '));
+  ok(/Automatic backups aren't set up yet/.test(await line.innerText()) && /Download a copy now/.test(await line.innerText()), '2. it says it plainly: ' + (await line.innerText()).replace(/\s+/g, ' '));
   await shot('w14-today-backup');
   await go('#/home');
   await page.waitForTimeout(300);
@@ -118,11 +118,11 @@ const ok = (c, m) => {
   await go('#/week');
   await go('#/home');
   await page.waitForTimeout(300);
-  ok((await line.locator('button').count()) === 0 && /Last copy:/.test(await line.innerText()), '2. after a complete download: "Last copy" instead of the warning');
+  ok((await line.locator('button').count()) === 0 && /Your copy from .* is on this device/.test(await line.innerText()), '2. after a complete download: "Last copy" instead of the warning');
   await go('#/backups');
   await page.waitForTimeout(400);
   const bc = page.locator('main .card', { has: page.locator('h2:text-is("Backups")') }).first();
-  ok(/Last copy:/.test(await bc.innerText()) && !/Supabase|GitHub/.test((await bc.innerText()).replace(await bc.locator('details').innerText(), '')), '2. Backups page: "Last copy", tech words only in the closed row');
+  ok(/Your copy from .* is on this device/.test(await bc.innerText()) && !/Supabase|GitHub/.test((await bc.innerText()).replace(await bc.locator('details').innerText(), '')), '2. Backups page: "Last copy", tech words only in the closed row');
 
   // ---------- 3. Recent changes names money actions ----------
   const at1 = new Date(Date.now() - 60e3).toISOString(),
@@ -167,9 +167,9 @@ const ok = (c, m) => {
     if (A.setHelpLevel) A.setHelpLevel('new');
   });
   await go('#/expenses');
-  ok((await page.locator('main details.fillwhy').count()) === 1, '4. first visit to Expenses: the why card');
+  ok((await page.locator('main details.fillwhy').count()) === 0 && (await page.locator('main details.whyfoot').count()) === 1, '4. Expenses: no why card above the form, one row at the foot (anchor 6)');
   await go('#/expenses');
-  ok((await page.locator('main details.fillwhy').count()) === 1, '4. a redraw on that visit keeps it');
+  ok((await page.locator('main details.whyfoot').count()) === 1, '4. a redraw keeps one row');
   await go('#/week');
   await go('#/expenses');
   ok((await page.locator('main details.fillwhy').count()) === 0 && (await page.locator('main details.fillwhy-mini').count()) === 1, '4. next visit: one closed "Why" row');

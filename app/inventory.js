@@ -87,7 +87,10 @@
     {k:'self', t:'Just me, on a regular work day', share:0, line:'—', need:'Your own meals do not count.'}];
   const mealOf = x => MEALS.find(m => m.k === x.meal) || null;
   // What proof an expense still needs: shown on each line so it can be fixed on the spot.
-  const missing = x => { const out = []; if (!x.receipt && (+x.amt || 0) >= 0) out.push('receipt photo');
+  // Anchor 6 (a03, a04, a07): rent, payroll and utilities are paid by bank transfer or lease, so no receipt is asked for
+  const NO_RCPT = ['Rent or mortgage', 'Utilities', 'Payroll', 'Payroll taxes'];
+  const noRcptOk = x => NO_RCPT.includes(x.cat);
+  const missing = x => { const out = []; if (!x.receipt && !noRcptOk(x) && (+x.amt || 0) >= 0) out.push('receipt photo');
     if (x.cat === 'Meals (business)'){ if (!x.meal) out.push('who the meal was for'); else if (mealOf(x).share > 0){ if (!x.who) out.push('who was there'); if (!x.why) out.push('business reason'); } }
     return out; };
 
@@ -151,8 +154,10 @@
       pre = h('p',{class:'msg small'}, fromBill.from === 'stock' ? '📦 Stock bought: what you paid a supplier for things you resell. Type the amount and who you paid, then press Add expense. Money and the Weekly summary count it the week you pay; Tax year counts it when it sells.'
         : '🧾 From the bill you marked paid. Check the category and amount, add the receipt if you have one, then press Add expense.'); } else fromBill = null;
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
-    if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = '📷 Receipt photo (the app reads it and fills in the rest)';
-      form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
+    // Anchor 6 (a04): say "reads it" only when reading is switched on (the same test as receiptread.js)
+    const reads = A.demo || !A.ai || A.ai.ready();
+    if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = reads ? '📷 Receipt photo (the app reads it and fills in the rest)' : '📷 Receipt photo (keep it for the IRS)';
+      if (reads) form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
       form.insertBefore(rr.box, form.lastChild); }
     photo.addEventListener('change', async () => { shot = photo.files[0] ? await shrink(photo.files[0], 1500) : null; if (!shot && photo.files[0]) return toast('That photo could not be opened.'); if (rr) rr.read(shot); });
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
@@ -182,7 +187,7 @@
       const view = async () => { try { let img = await R.get(x).catch(() => null); if (!img && typeof x.receipt === 'string' && A.photos) img = await A.photos.get(x.receipt); if (!img) return toast('No photo found (a photo from Tax records stays on the phone that took it)'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
       return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+(x.unit?' · '+x.unit:'')+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
         m ? h('div',{class:'small'}, (m.share === 1 ? 'All counts' : m.share ? 'Half counts' : 'Does not count') + ' (' + money((+x.amt||0) * m.share) + ') · ' + m.t + (x.who ? ' · ' + x.who : '') + (x.why ? ' · ' + x.why : '')) : null,
-        need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'},'Proof complete')),
+        need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'}, !x.receipt && noRcptOk(x) ? 'No receipt (bank transfer or lease)' : 'Proof complete')),
         h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'),
           h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'),
@@ -224,7 +229,7 @@
     v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }
-  A.MEALS = MEALS; A.expMissing = missing; A.receiptStore = R; A.shrinkPhoto = shrink;
+  A.MEALS = MEALS; A.expMissing = missing; A.noRcptOk = noRcptOk; A.receiptStore = R; A.shrinkPhoto = shrink;
 
   A.register({id:'inventory', name:'Inventory and reorders', what:'Stock by ISBN or SKU, low-stock flags, suggested orders per vendor, consignment and used copies.', tiers:['lead','manager','owner'],
     views:{inventory:{t:'Inventory', ic:'📚', render:inventory}}});

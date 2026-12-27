@@ -210,21 +210,23 @@
   // Anchor 3 (a01, a05, a07): a complete download from the last 7 days counts, so the owner reads "Last copy: <date>"
   // instead of the warning. After 7 days the warning comes back: that is the weekly reminder.
   const lastCopy = () => { const t = A.state().lastExport; return t && Date.now() - new Date(t) < 7 * 864e5 ? t : null; };
+  const NOTSET = 'Automatic backups aren\'t set up yet.';
   const techFold = (...kids) => h('details',{class:'techfold'}, h('summary',{class:'small'},'For whoever set up your app'), ...kids);
   function backupCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Backups'), h('p',{class:'muted'},'Checking…'));
     sb.rpc('safekeep_status').then(({data, error}) => {
+      // Anchor 6 (a05): plain words for the owner; "not running yet" read as broken even after a download
       const off = (lead) => { const t = lastCopy();
-        return [t ? h('div',{class:'card soft'}, h('p',null, lead+' Last copy: '+stamp(t)+'.'), h('p',{class:'small muted'},'We\'ll remind you when it is a week old.'))
+        return [t ? h('div',{class:'card soft'}, h('p',null, 'Your copy from '+stamp(t)+' is on this device.'), h('p',{class:'small muted'},lead+' We\'ll remind you when your copy is a week old.'))
           : h('div',{class:'card warn',role:'alert'}, h('p',null, lead),
-            h('p',null,'Download a copy now and keep it with your papers. We\'ll remind you weekly.'), h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))))]; };
-      if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off('Backups: not running yet.'),
+            h('p',null,'Download a copy now and keep it with your papers.'), h('div',{class:'row'}, dlBtn(() => sb && card.isConnected && card.replaceWith(backupCard(sb)))))]; };
+      if (error || !data){ card.replaceChildren(h('h2',null,'Backups'), ...off(NOTSET),
         techFold(h('p',{class:'small'},'The backup check turns on with supabase/safekeep.sql (part of go-live-everything.sql).'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor'))); return; }
       const last = data.last_backup, hrs = last ? (Date.now() - new Date(last.at)) / 36e5 : Infinity;
       card.replaceChildren(h('h2',null,'Backups'));
       if (hrs < 36) card.append(h('p',{class:'backupok'}, 'Backed up '+(hrs < 24 && (new Date(last.at).getDate() !== new Date().getDate() || new Date(last.at).getHours() < 6) ? 'last night' : when(last.at))+' ✓'),
         h('p',{class:'small muted'},'A locked copy of everything is made each night and kept for 35 days.'));
-      else card.append(...off(last ? 'Backups stopped. The last one was '+when(last.at)+'.' : 'Backups: not running yet.'));
+      else card.append(...off(last ? 'Automatic backups stopped. The last one was '+when(last.at)+'.' : NOTSET));
       if (data.last_failed) card.append(h('p',{class:'msg err'},'The newest backup didn\'t work ('+when(data.last_failed.at)+'). Ask whoever set up your app to look.'));
       card.append(techFold(
         hrs < 36 ? h('p',{class:'small'},'Last backup: '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files, locked with the passphrase. Putting one back: docs/BACKUPS.md.')
@@ -406,11 +408,17 @@
   };
   // Wave 9 (zv325 #1; council r126 G): the warning lives in one owner line on Today, with "Download a copy now",
   // until backups run. Pay screens keep only a one-line link, so Timesheets and Payroll don't read as broken.
+  // Anchor 6 (a05): at most once a day, and not at all with a copy from this week
+  const NOTE = 'shop-steady-backup-note';
   A.backupNote = (v, what) => {
-    if (A.demo || !A.sb || A.myRole !== 'owner') return;
+    if (A.demo || !A.sb || A.myRole !== 'owner' || lastCopy()) return;
+    let was = ''; try { was = localStorage.getItem(NOTE) || ''; } catch(e){}
+    const now = new Date(); // redraws in the first minute keep it
+    if (was && A.isoDay(new Date(was)) === A.isoDay(now) && now - new Date(was) > 60e3) return;
     const slot = h('div'); v.append(slot);
     backupsOk().then(ok => { if (ok !== false) return;
-      slot.replaceWith(h('p',{class:'small muted early'}, 'Keep your own copy of '+(what || 'this')+'. ', h('a',{href:'#/safety'},'Backups ›'))); });
+      if (!was || A.isoDay(new Date(was)) !== A.isoDay(now)) try { localStorage.setItem(NOTE, now.toISOString()); } catch(e){}
+      slot.replaceWith(h('p',{class:'small muted early'}, 'Keep your own copy of '+(what || 'this')+'. ', h('a',{href:'#/backups'},'Download a copy now ›'))); });
   };
   // Anchor 3 (a01, a05, a07): the card came back on every visit to Today and right after a download. Now it shows on
   // one day at most once (redraws in the first minute keep it), and a recent complete download turns it into one line.
@@ -421,14 +429,14 @@
     if (!was || A.isoDay(new Date(was)) !== A.isoDay(now)) try { localStorage.setItem(NAG, now.toISOString()); } catch(e){}
     return true; };
   const copyLine = () => { const t = lastCopy();
-    return h('p',{class:'small muted early backupline'}, t ? 'Last copy: '+stamp(t)+'. ' : 'Backups: not running yet. ', h('a',{href:'#/backups'},'Backups ›')); };
+    return h('p',{class:'small muted early backupline'}, t ? 'Your copy from '+stamp(t)+' is on this device. ' : NOTSET+' ', h('a',{href:'#/backups'},'Backups ›')); };
   A.backupLine = v => {
     if (A.demo || !A.sb || A.myRole !== 'owner') return;
     const slot = h('div'); v.append(slot);
     backupsOk().then(ok => { if (ok !== false) return;
       if (lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
       const card = h('div',{class:'card soft early backupline',role:'status'},
-        h('p',null, h('b',null,'Backups: not running yet. '), 'Download a copy now; we\'ll remind you weekly.'),
+        h('p',null, h('b',null,NOTSET+' '), 'Download a copy now and keep it with your papers.'),
         h('div',{class:'row'}, dlBtn(() => card.isConnected && card.replaceWith(copyLine())), h('a',{class:'btn ghost sm',href:'#/backups'},'Backups')));
       slot.replaceWith(card); });
   };
