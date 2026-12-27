@@ -85,7 +85,7 @@
         href: '#/notes',
       }),
     );
-    (s.notes || []).forEach(x =>
+    (Array.isArray(s.notes) ? s.notes : []).forEach(x =>
       out.push({
         key: 'notes',
         x,

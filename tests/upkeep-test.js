@@ -107,7 +107,7 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
     await p.evaluate(() => { const s = SSApp.state(); s.site = 'stays'; SSApp.save(true); }); await go('#/home'); await go('#/turnover');
     t = await main();
     if (/Turnover between guests/.test(t) && /Start a turnover/.test(t)) ok(label + ': staff open Turnover on the rental location'); else bad(label + ' no turnover screen');
-    await p.fill('input[aria-label="Unit name"]', 'Unit B'); await p.click('button:has-text("Add")'); await p.waitForTimeout(150);
+    await p.fill('input[aria-label="Unit name"]', 'Unit B'); await p.click('main button:has-text("Add")'); await p.waitForTimeout(150);
     await p.click('button:has-text("Unit B")'); await p.waitForTimeout(200);
     t = await main();
     if (/Unit B · turnover/.test(t) && /Why: /.test(t) && /Different people, different feet/.test(t)) ok(label + ': steps show with their why'); else bad(label + ' turnover steps');

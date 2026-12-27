@@ -252,7 +252,7 @@
   // Dec 27 (a02): a money box that keeps what is typed: it saves after a short pause and says "Saved $24,000 ✓" beside
   // it (the box stays put); Enter, Save or leaving the box saves and then redraws. "$24,000" and "24,000" both work.
   function keepBox(i, put, done){
-    const said = h('span', {class:'small muted lr-said', 'aria-live':'polite'}); let t = 0;
+    const said = h('span', {class:'small muted lr-keepsaid', 'aria-live':'polite'}); let t = 0;
     const read = () => { const v = A.amt(i.value); if (v == null) return null; if (Number.isNaN(v) || v < 0){ said.textContent = 'Numbers only, like 24000'; return undefined; } return v; };
     const keep = () => { clearTimeout(t); t = 0; const v = read(); if (v === undefined) return false; put(v); A.save(); said.textContent = v == null ? '' : 'Saved ' + usd(v) + ' ✓'; return true; };
     const go = () => { if (keep() && done) later(done); };

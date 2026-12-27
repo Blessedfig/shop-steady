@@ -64,7 +64,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await box.fill('$24,000'); await page.waitForTimeout(900);
     const got = await page.evaluate(() => SSApp.state().loanready[SSApp.state().site].over.cash);
     ok(got === 24000 && (await box.count()) === 1, '2. saved while typing, the box stays (' + got + ')');
-    ok(/Saved \$24,000 ✓/.test(await page.locator('main .lr-said').first().innerText()), '2. says "Saved $24,000 ✓"');
+    ok(/Saved \$24,000 ✓/.test(await page.locator('main .lr-keepsaid').first().innerText()), '2. says "Saved $24,000 ✓"');
     await box.press('Enter'); await page.waitForTimeout(800);
     ok((await box.count()) === 0 && /Cash in bank\s+\$24,000/.test(await page.locator('main .lr-pack').innerText()), '2. Enter applies it: the balance sheet shows $24,000');
   });

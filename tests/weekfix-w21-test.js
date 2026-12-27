@@ -99,12 +99,12 @@ const ok = (c, m) => {
   await go('#/expenses');
   await page.selectOption('main form select[name=cat]', 'Rent or mortgage');
   ok(await page.locator('main label.covers').isVisible(), 'rent: "This covers" shows');
-  // w25 (a03): right under Category, so it shows the moment Rent is picked, before the rest is typed
+  // w28 (a03): under Note, so picking Rent never moves Amount, Paid to or Note
   const after = await page.evaluate(() => {
-    const c = document.querySelector('main label.covers');
-    return !!(c.previousElementSibling && c.previousElementSibling.querySelector('select[name=cat]'));
+    const c = document.querySelector('main label.covers'), n = document.querySelector('main form [name=note]');
+    return !!(c && n && (n.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
-  ok(after, '"This covers" sits right under Category (w25)');
+  ok(after, '"This covers" sits after Note (w28)');
   await page.selectOption('main select[name=covers]', '2027-01');
   await page.evaluate(() => SSApp.route()); // a redraw (a sync)
   await page.waitForTimeout(400);

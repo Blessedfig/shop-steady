@@ -79,8 +79,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(c25.pay === 3000 && Math.abs(c25.profit - (c25.sales - c25.cogs - c25.rent - c25.pay)) < 0.01, 'payroll typed for March counts in profit (' + c25.pay + ')');
   await page.evaluate(() => { SSApp.state().booksYear = 2025; SSApp.save(true); });
   await go('#/books', 3000);
-  const jan = page.locator('input[aria-label="Rent for Jan"]'), aprNote = await page.locator('#salesbymonth tbody tr').nth(3).innerText();
-  ok(await jan.count() === 1 && await jan.getAttribute('placeholder') === 'not entered' && await page.locator('input[aria-label="Payroll for Jan"]').count() === 1 && await page.locator('input[aria-label="Other bills for Jan"]').count() === 1, 'month table: Rent, Payroll and Other bills boxes; a blank one says "not entered"');
+  // w28 (a02): months before the Mar 1 opening show "Before you opened", so the box check uses May
+  const jan = page.locator('input[aria-label="Rent for May"]'), aprNote = await page.locator('#salesbymonth tbody tr').nth(3).innerText();
+  ok(await jan.count() === 1 && await jan.getAttribute('placeholder') === 'not entered' && await page.locator('input[aria-label="Payroll for May"]').count() === 1 && await page.locator('input[aria-label="Other bills for May"]').count() === 1 && /Before you opened/.test(await page.locator('#salesbymonth tbody tr').nth(0).innerText()), 'month table: Rent, Payroll and Other bills boxes; a blank one says "not entered"');
   ok(/In Expenses: \$2,500\.00, so the box is not counted/.test(aprNote), 'April says the Expenses bill counts instead of the box');
   // Money counts a typed month too, once (this month: payroll typed, no pay from the time clock)
   await setYear(2026, "Y.billsTypedBy = { [site]: { '2026-12': 400 } };");
