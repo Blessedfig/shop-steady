@@ -51,3 +51,12 @@ body.playing{overflow:hidden}
 .plbtn[aria-label=Music][aria-pressed=false]{opacity:.65}
 .plleft.pack{list-style:none;padding-left:0}
 .plleft.pack li.ok{color:#1B4332;opacity:.75}
+.plsand{margin:10px 0;padding:10px 12px;border:2px dashed #A8461A;border-radius:12px;background:#FFF6E6}
+.plsand p{margin:0 0 6px}
+.plsand label{display:flex;gap:8px;align-items:flex-start;margin:4px 0 6px;min-height:32px}
+.plsandg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
+.plsandf{display:flex;flex-direction:column;gap:4px;font-size:15px;font-weight:600;color:#1B4332}
+.plsandf input{min-height:48px;font-size:17px;padding:8px 10px;border:1px solid #b9a789;border-radius:8px}
+@media (max-width:640px){.plsandg{grid-template-columns:1fr}}
+.plleft.pack li a{display:inline;min-height:0}
+.plsandy input{width:24px;height:24px;flex:none;margin-top:2px}

@@ -333,7 +333,8 @@
       const r = A.knowMe.result() || [];
       act.append(h('ul',{class:'plknow'}, r.map(x => h('li',null, h('b',null, x.name + ' (' + x.level + '): '), x.good, x.watch ? h('span',null,' Watch for: ' + x.watch) : null,
         x.hire ? h('span',{class:'small muted'},' Hire beside you: ' + x.hire + '.') : null))),
-        h('p',{class:'small muted'}, '🔒 Only you see this. It stays on this device. It isn\'t shared with staff, sent to an AI or used in hiring.'));
+        h('p',{class:'small muted'}, '🔒 Only you see this. It stays on this device. It isn\'t shared with staff, sent to an AI or used in hiring. ',
+          h('a',{href:'#/knowme', onclick:() => close()}, 'Change your answers any time'), '; the settings below follow your new answers.'));
       const sug = (A.knowMe.suggest && A.knowMe.suggest()) || [];
       if (sug.length) act.append(h('p',{class:'small'}, 'Settings that may suit you (nothing changes unless you tick it):'),
         h('div',{class:'plopts'}, sug.map(s => s.set ? h('label',{class:'plopt'}, h('input',{type:'checkbox', checked:!!s.on, onchange:e => s.set(e.target.checked)}), ' ' + s.t, h('span',{class:'small muted'}, ' ' + s.why))
@@ -372,8 +373,75 @@
     else add(false, 'Paperwork guide (coming in the next update)');
     const left = items.filter(x => !x.classList.contains('ok')).length;
     act.append(h('p',{class:'small'}, left ? left + ' left. Each fee is paid by you on the official page; nothing is filed for you.' : 'All done. Pay the fees on the official pages, press Submit, and open the door.'),
-      h('ul',{class:'plleft pack'}, items),
-      row(h('a',{class:'btn',href:'#/home',onclick:() => close()}, 'Go to my shop ▸'), h('button',{class:'linkbtn',type:'button',onclick:() => { P().i = 0; P().done = false; A.save(); show(); }}, 'Start over')));
+      h('ul',{class:'plleft pack'}, items));
+    sandboxBox(act);
+    act.append(row(h('a',{class:'btn',href:'#/home',onclick:() => close()}, 'Go to my shop ▸'), h('button',{class:'linkbtn',type:'button',onclick:() => { P().i = 0; P().done = false; A.save(); show(); }}, 'Start over')));
+  }
+
+  // ---------- Hand-off to the store sandbox ----------
+  // The plan as one plain file (format sandbox-plan/1) that the sandbox game opens. It goes nowhere by itself:
+  // the person saves or copies it. Their own Big Five goes in only if they tick the box (format you/1, 0-100,
+  // n = worry), and never into a link. knowMe's 1-5 traits: curious=o, order=c, people=e, warmth=a, calm=100-n.
+  function youScores(){
+    const r = A.knowMe && A.knowMe.result && A.knowMe.result();
+    if (!r) return null;
+    const by = Object.fromEntries(r.map(x => [x.id, Math.round((x.score - 1) / 4 * 100)]));
+    if ([by.curious, by.order, by.people, by.warmth, by.calm].some(v => typeof v !== 'number')) return null;
+    return {format:'you/1', source:'own', big5:{o:by.curious, c:by.order, e:by.people, a:by.warmth, n:100 - by.calm}};
+  }
+  // Numbers the sandbox needs that Opening Day doesn't ask elsewhere. Typed here, kept with the game's progress.
+  const SAND = () => { P().sand = P().sand || {}; return P().sand; };
+  const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return isFinite(n) && n >= 0 ? n : null; };
+  function hoursOf(){
+    const w = fact('hours.week'); if (!w || typeof w !== 'object') return {};
+    const days = Object.values(w).filter(d => Array.isArray(d) && d[0] && d[1]);
+    if (!days.length) return {};
+    const len = d => { const [h1, m1] = d[0].split(':').map(Number), [h2, m2] = d[1].split(':').map(Number); return Math.max(0, (h2 * 60 + m2 - h1 * 60 - m1) / 60); };
+    const total = days.reduce((t, d) => t + len(d), 0);
+    return {daysWeek:days.length, hoursDay:Math.min(24, Math.max(1, Math.round(total / days.length * 2) / 2)), openHours:Math.round(total * 10) / 10};
+  }
+  // Format sandbox-plan/1, agreed with the sandbox: no name, address, city or research answers, and nothing
+  // guessed; unknown numbers are left out.
+  function sandboxPlan(withYou){
+    const st = SETUP(), bt = (A.D && A.D.BUSINESS_TYPES) || {}, sd = SAND(), hrs = hoursOf();
+    const type = st.type || fact('business.type') || null, m = fact('money.margin_target');
+    const plan = {format:'sandbox-plan/1', sample:false, field:(type && bt[type] && bt[type].name) || P().into || type || null};
+    const put = (k, v) => { if (v != null && v !== '') plan[k] = v; };
+    put('salesYear', num(sd.salesYear));
+    if (typeof m === 'number' && m > 0 && m < 1) put('cogsPct', Math.round((1 - m) * 100) / 100);
+    const mon = {};
+    if (num(sd.rent) != null) mon.rent = num(sd.rent);
+    if (num(sd.payroll) != null) mon.payroll = num(sd.payroll);
+    if (Object.keys(mon).length) plan.monthly = mon;
+    put('cash', num(sd.cash));
+    put('hoursDay', hrs.hoursDay); put('daysWeek', hrs.daysWeek); put('openHours', hrs.openHours);
+    put('sqft', num(fact('building.sales_floor_sqft')) || num(fact('building.total_sqft')));
+    if (typeof m === 'number') put('marginTarget', m);
+    if (withYou){ const y = youScores(); if (y) plan.you = y; }
+    return plan;
+  }
+  function sandboxBox(act){
+    const y = youScores(), sd = SAND();
+    const use = h('input',{type:'checkbox'});
+    const field = (k, label, hint) => {
+      const i = h('input',{type:'text', inputmode:'decimal', value:sd[k] != null ? sd[k] : '', placeholder:hint, 'aria-label':label,
+        onchange:e => { sd[k] = e.target.value.trim(); A.save(); }});
+      return h('label',{class:'plsandf'}, h('span',null,label), i);
+    };
+    const file = () => JSON.stringify(sandboxPlan(use.checked), null, 2);
+    const ready = () => { if (num(sd.salesYear) != null) return true; toast('Put in a guess at a year\'s sales first. A rough one is fine.'); act.querySelector('.plsandf input').focus(); return false; };
+    const save = h('button',{class:'btn ghost',type:'button',onclick:() => { if (!ready()) return;
+      const url = URL.createObjectURL(new Blob([file()], {type:'application/json'}));
+      const a = h('a',{href:url, download:'sandbox-plan.json'}); document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Saved sandbox-plan.json. In the sandbox, choose Open my plan.'); }}, 'Save plan for the sandbox');
+    const copy = h('button',{class:'linkbtn',type:'button',onclick:async () => { if (!ready()) return;
+      try { await navigator.clipboard.writeText(file()); toast('Copied. In the sandbox, choose Open my plan and paste it.'); } catch(e){ toast('Copy didn\'t work here. Use Save instead.'); } }}, 'Copy it');
+    act.append(h('div',{class:'plsand'},
+      h('p',null, h('b',null,'Try it before you sign anything. '), 'Take this plan into the sandbox, run a pretend year, and see what changes. Three numbers it needs (your best guess):'),
+      h('div',{class:'plsandg'}, field('salesYear','Sales in a year ($)','e.g. 150000'), field('rent','Rent a month ($)','0 if you own'), field('cash','Cash on day one ($)','in the bank')),
+      y ? h('label',{class:'small plsandy'}, use, ' Use my personality scores there too (off unless you tick it)') : null,
+      h('p',{class:'small muted'}, 'The file has no name, address or town in it. Your hours and margin come from what you already told us.'),
+      row(save, copy)));
   }
 
   // The owner's short personality check, one statement at a time, in the den.
@@ -403,8 +471,9 @@
     if (P().did.papers) left.push(['Snap your business papers', '#/papers']);
     if (P().did.fixOpen) left.push(['Make the opening list yours', '#/checklists']);
     left.push(['Set up the store tablet', '#/start']);
-    act.append(h('ol',{class:'plleft'}, left.map(([t, href]) => h('li',null, h('a',{href, onclick:() => close()}, t)))),
-      row(h('a',{class:'btn',href:'#/home',onclick:() => close()}, 'Go to my shop ▸'), h('button',{class:'linkbtn',type:'button',onclick:() => { P().i = 0; P().done = false; A.save(); show(); }}, 'Play it again')));
+    act.append(h('ol',{class:'plleft'}, left.map(([t, href]) => h('li',null, h('a',{href, onclick:() => close()}, t)))));
+    sandboxBox(act);
+    act.append(row(h('a',{class:'btn',href:'#/home',onclick:() => close()}, 'Go to my shop ▸'), h('button',{class:'linkbtn',type:'button',onclick:() => { P().i = 0; P().done = false; A.save(); show(); }}, 'Play it again')));
   }
 
   function leave(){ close(); if (location.hash.startsWith('#/play')) location.hash = '#/home'; }
@@ -439,7 +508,7 @@
 
   // Leaving by the back button or a link closes the game (progress is kept).
   window.addEventListener('hashchange', () => { if (root && !location.hash.startsWith('#/play')) close(); });
-  A.play = {open, steps:STEPS};
+  A.play = {open, steps:STEPS, sandboxPlan, youScores};
   A.register({id:'setup', name:'Setup', what:'Location name, business type and role names.', tiers:['owner'],
     views:{play:{t:'Opening Day', ic:'🎬', render:view, area:'settings', group:'This store'}}});
 })();
