@@ -212,7 +212,10 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       open: true,
       sheet: 'list',
       site: q => 'https://www.faire.com/search?q=' + encodeURIComponent(q),
-      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API.",
+      // Dec 26 2026: an order went in about $32 short of free shipping. Each Faire shop sets its own free-shipping line
+      // (one at $300, another at $200, another free at about $100), so there is no single default: the group says to
+      // check the shop's line unless the owner typed one under Your ordering rules.
+      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API. Check each shop's free-shipping line before you order.",
     },
     ssd: {
       t: 'Simon & Schuster (direct)',
@@ -2444,7 +2447,9 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
               ? ' · free shipping at ' +
                 money(gr.ship) +
                 (gr.toShip ? ': ' + money(gr.toShip) + ' to go' : ' reached ✓')
-              : ''),
+              : gr.ch === 'faire'
+                ? " · free shipping: each shop has its own line, so check the shop's before you order"
+                : ''),
         ),
         gr.toMin || gr.toShip
           ? h(
