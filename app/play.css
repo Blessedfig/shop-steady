@@ -60,3 +60,6 @@ body.playing{overflow:hidden}
 @media (max-width:640px){.plsandg{grid-template-columns:1fr}}
 .plleft.pack li a{display:inline;min-height:0}
 .plsandy input{width:24px;height:24px;flex:none;margin-top:2px}
+.plstory{background:#F2E6CC;border-left:4px solid #A8461A;padding:6px 10px;border-radius:6px;margin:0 0 8px}
+.plh{margin:2px 0 6px;font-size:20px;color:#1B4332}
+.plans{margin:4px 0 10px 12px;font-style:italic}

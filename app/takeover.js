@@ -378,7 +378,7 @@
     v.append(h('div',{class:'row noprint'}, h('button',{class:'btn ghost sm',type:'button',onclick:() => print()},'Print it')));
   }
 
-  A.handbook = {HB, HM, todayHours, hoursOf, DAYKEY, DAYS, moneySummary, filled, STEPS, modeOf};
+  A.handbook = {HB, HM, todayHours, hoursOf, DAYKEY, DAYS, moneySummary, filled, STEPS, modeOf, KNOW_QS, CONTACT_ROLES};
   A.register({id:'handover', name:'Hand-over and first days', what:'Set the store up once so someone new can run it within days: how the store runs (hours, weekly rhythm, opening and closing, vendors, regulars, the money picture, who to call), and a day-by-day plan for a new owner, manager, hire or first-time founder.', tiers:['staff','lead','manager','owner'],
     views:{handover:{t:'Hand-over', ic:'🤝', render:handover, min:'manager', area:'home', group:'Start here'},
            handbook:{t:'How this store runs', ic:'📖', render:handbook, area:'home', group:'Start here'}}});

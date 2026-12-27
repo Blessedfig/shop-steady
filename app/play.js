@@ -51,7 +51,7 @@
     // 1. Out front
     {set:'shop-E', who:'walt', mood:'happy', say:'Well, look at that. A storefront with your name on it. Or it will be.'},
     {set:'shop-E', who:'walt', mood:'proud', id:'route', say:'I\'m Walt. I\'ve run a shop on Main Street longer than I\'ve had this mustache. So tell me: is your store already open, or are we opening a new one together?',
-      ask:{kind:'choice', opts:() => [['run','My store is already open'],['new','I\'m opening a new store']], cur:() => P().route, save:v => { P().route = v; return true; }}},
+      ask:{kind:'choice', opts:() => [['run','My store is already open'],['new','I\'m opening a new store'],['takeover','I\'m taking over a store someone else ran']], cur:() => P().route, save:v => { P().route = v; return true; }}},
     // ---------- Playthrough 1: opening a real store (Christian, Dec 26 2026). Each chapter hands over the real screen
     // that does the work, so it ends with a plan, the paperwork in order and one launch list. Never files or pays. ----------
     // 1. Pick a field
@@ -115,6 +115,18 @@
 
     // 8. Launch day
     {set:'shop-E', who:'walt', mood:'celebrating', route:'new', id:'launch', say:'Look at you. Here\'s your launch packet. What\'s done is done, and what\'s left is in order. When it\'s all ticked, you pay the fees, press Submit, and open the door.', ask:{kind:'launch'}},
+    // ---------- Playthrough 2: taking over (Christian, Dec 27 2026). The hand-off game: it teaches what the last person
+    // left in the app, and turns every hole into a question to ask them. It never invents an answer. With nothing left
+    // (or by choice) it plays Augustus's old shop from play-story.js, labelled as made-up story notes. ----------
+    {set:'shop-E', who:'walt', mood:'happy', route:'takeover', say:'Taking over? Good. Most people get a key, a handshake and a "you\'ll figure it out." You\'re getting more than that.'},
+    {set:'den-A', who:'augustus', mood:'thinking', route:'takeover', id:'tsource', say:() => (STORY() ? STORY().intro + ' ' : '') + 'Whose notes do you want to learn from?',
+      ask:{kind:'choice', opts:() => [['real', 'What this store left in the app' + (leftCount() ? '' : ' (nothing yet)')], ['story', 'Practice with Augustus\'s old shop (made-up notes)']],
+        cur:() => P().tsrc, save:v => { P().tsrc = v; return true; }}},
+    {set:'shop-C', who:'june', mood:'thinking', route:'takeover', say:() => tStory() ? 'Here\'s what Augustus left behind. These are story notes, made up for practice, not rules for your store.' : 'Here\'s everything the last person left in the app. Green is there; a circle means nobody wrote it down yet.', ask:{kind:'left'}},
+    {set:'shop-D', who:'sam', mood:'happy', route:'takeover', say:() => tStory() ? 'Okay, I read these three times. They\'re actually good. Let\'s go one at a time.' : 'These are the jobs they wrote down, step by step. One at a time, so it sticks.', ask:{kind:'routines'}},
+    {set:'roscoe-A', who:'roscoe', mood:'thinking', route:'takeover', say:'Who you call when it breaks. Names and roles live here. Passwords and codes never do: you get those from the last person, in person, and you change them.', ask:{kind:'contacts'}},
+    {set:'den-A', who:'augustus', mood:'proud', route:'takeover', say:() => tStory() ? 'Now the holes. Every store has them. Tap one and ask me. That\'s the whole trick: ask while the person is still around.' : 'Now the holes. Nobody guesses these. Send the questions to the person who ran it while they still pick up the phone.', ask:{kind:'gaps'}},
+    {set:'shop-E', who:'walt', mood:'celebrating', route:'takeover', say:'That\'s the hand-over. Here\'s your first week, one thing at a time.', ask:{kind:'tfinish'}},
     // ---------- Setting up the app for a store that's already open ----------
     {set:'shop-E', who:'walt', mood:'happy', route:'run', say:'Then let\'s set the app up around it. About ten minutes, and you can stop any time.'},
 
@@ -344,6 +356,11 @@
     else if (a.kind === 'finish') finale(act);
     else if (a.kind === 'go') goStep(a, act);
     else if (a.kind === 'launch') launch(act);
+    else if (a.kind === 'left') leftStep(act);
+    else if (a.kind === 'routines') routinesStep(act);
+    else if (a.kind === 'contacts') contactsStep(act);
+    else if (a.kind === 'gaps') gapsStep(act);
+    else if (a.kind === 'tfinish') tFinish(act);
   }
 
   // A chapter that hands over a real screen: open it now (the game remembers where you were), or put it on the launch list.
@@ -376,6 +393,91 @@
       h('ul',{class:'plleft pack'}, items));
     sandboxBox(act);
     act.append(row(h('a',{class:'btn',href:'#/home',onclick:() => close()}, 'Go to my shop ▸'), h('button',{class:'linkbtn',type:'button',onclick:() => { P().i = 0; P().done = false; A.save(); show(); }}, 'Start over')));
+  }
+
+  // ---------- Playthrough 2: what the last person left ----------
+  const STORY = () => window.SSPlayStory || null;
+  const tStory = () => P().tsrc === 'story' && !!STORY();
+  const HBK = () => A.handbook || null;
+  function realLeft(){
+    const hb = HBK() ? HBK().HB() : {know:[], contacts:[]}, s = A.state(), here = s.site;
+    const kh = (s.knowhow && Array.isArray(s.knowhow.items) ? s.knowhow.items : []).filter(x => x.site === here && x.status === 'ready' && (x.steps || []).length);
+    const cl = part => { try { return (A.facts && A.facts.checklist && A.facts.checklist(part)) || []; } catch(e){ return []; } };
+    return {
+      routines:kh.map(x => ({t:x.t, steps:x.steps, why:x.why || '', href:'#/know/' + x.id})),
+      know:(hb.know || []).filter(k => k.a && String(k.a).trim()),
+      contacts:(hb.contacts || []).filter(c => c.name && String(c.name).trim()),
+      hours:!!fact('hours.week'), open:cl('open').length, close:cl('close').length};
+  }
+  const leftCount = () => { const r = realLeft(); return r.routines.length + r.know.length + r.contacts.length + (r.hours ? 1 : 0) + r.open + r.close; };
+  function left(){
+    if (!tStory()) return realLeft();
+    const st = STORY();
+    return {routines:st.routines, know:[], contacts:st.contacts, hours:true, open:3, close:3, story:true};
+  }
+  const storyTag = () => tStory() ? h('p',{class:'small plstory'}, '📖 Story notes from ' + STORY().shop + ', made up for practice. Not rules for your store.') : '';
+  function leftStep(act){
+    const L = left(), item = (ok, t) => h('li',{class:ok ? 'ok' : ''}, ok ? '✓ ' : '○ ', t);
+    const qs = (HBK() && HBK().KNOW_QS) || [];
+    act.append(storyTag(), h('ul',{class:'plleft pack'},
+      item(L.hours, 'Open hours'),
+      item(L.open || L.close, 'Opening and closing lists' + (L.open || L.close ? ' (' + L.open + ' and ' + L.close + ' steps)' : '')),
+      item(L.routines.length, 'How we do it here: ' + (L.routines.length ? L.routines.length + (L.routines.length === 1 ? ' job' : ' jobs') + ' written step by step' : 'no jobs written down')),
+      item(L.contacts.length, 'Who to call: ' + (L.contacts.length ? L.contacts.length + (L.contacts.length === 1 ? ' name' : ' names') : 'nobody listed')),
+      L.story ? null : item(L.know.length, 'Things only they knew: ' + L.know.length + ' of ' + qs.length + ' answered')));
+    if (!L.story && !leftCount()) act.append(h('p',{class:'small'}, 'Nothing was left in the app. That\'s common, and it\'s fixable: the next steps turn it into questions for the person who ran it.'));
+    const b = nextBtn(); act.append(row(b)); b.focus({preventScroll:true});
+  }
+  function routinesStep(act){
+    const rs = left().routines.slice(0, 3);
+    if (!rs.length){ act.append(h('p',{class:'small'}, 'No jobs were written down. Your first week, write the three you do every day: ', h('a',{href:'#/teach', onclick:() => close()}, 'Teach your store'), '.'));
+      const b = nextBtn(); act.append(row(b)); b.focus({preventScroll:true}); return; }
+    let k = 0;
+    const one = () => {
+      const r = rs[k]; act.textContent = '';
+      act.append(storyTag(), h('p',{class:'small muted'}, (k + 1) + ' of ' + rs.length), h('h3',{class:'plh'}, r.t), h('ol',{class:'plleft'}, r.steps.map(t => h('li',null, t))),
+        r.why ? h('p',{class:'small'}, h('b',null,'Why: '), r.why) : '');
+      const b = k < rs.length - 1 ? nextBtn('Got it, next one ▸', () => { k++; one(); }) : nextBtn('Got it ▸');
+      act.append(row(b, r.href ? h('a',{class:'linkbtn',href:r.href,onclick:() => close()}, 'Open it in the app') : null)); b.focus({preventScroll:true});
+    };
+    one();
+  }
+  function contactsStep(act){
+    const cs = left().contacts, roles = (HBK() && HBK().CONTACT_ROLES) || [];
+    const have = new Set(cs.map(c => c.role));
+    act.append(storyTag(), cs.length ? h('ul',{class:'plleft'}, cs.map(c => h('li',null, h('b',null, c.role + ': '), c.name))) : h('p',{class:'small'}, 'Nobody is listed yet.'));
+    const miss = tStory() ? [] : roles.filter(r => !have.has(r)).slice(0, 5);
+    if (miss.length) act.append(h('p',{class:'small'}, 'Still to find out: ' + miss.join(', ') + '. ', h('a',{href:'#/handover', onclick:() => close()}, 'Add them in Hand-over')));
+    const b = nextBtn(); act.append(row(b)); b.focus({preventScroll:true});
+  }
+  function gapsStep(act){
+    if (tStory()){
+      act.append(storyTag(), h('div',{class:'plopts'}, STORY().gaps.map(g => {
+        const ans = h('p',{class:'small plans', hidden:true}, 'Augustus: "' + g.a + '"');
+        return h('div',null, h('button',{class:'plopt',type:'button',onclick:e => { ans.hidden = false; e.currentTarget.setAttribute('aria-expanded','true'); }, 'aria-expanded':'false'}, 'Ask: ' + g.q), ans);
+      })));
+      const b = nextBtn(); act.append(row(b)); return;
+    }
+    const hb = HBK() ? HBK().HB() : {know:[]}, qs = (HBK() && HBK().KNOW_QS) || [];
+    const open = qs.filter(q => !(hb.know || []).some(k => k.q === q && k.a && String(k.a).trim()));
+    if (!open.length){ act.append(h('p',{class:'small'}, 'Every question already has an answer. That\'s rare. Read them in ', h('a',{href:'#/handbook', onclick:() => close()}, 'How this store runs'), '.'));
+      const b = nextBtn(); act.append(row(b)); b.focus({preventScroll:true}); return; }
+    const msg = 'Hi! I\'m taking over at ' + ((A.site && A.site().name) || 'the store') + '. Could you help me with a few things only you know? Short answers are perfect.\n\n' + open.map((q, k) => (k + 1) + '. ' + q).join('\n') + '\n\nThank you so much.';
+    act.append(h('p',{class:'small'}, open.length + ' things nobody wrote down. Never guess these; ask:'), h('ol',{class:'plleft'}, open.map(q => h('li',null, q))),
+      row(h('button',{class:'btn ghost',type:'button',onclick:async () => { try { await navigator.clipboard.writeText(msg); toast('Copied. Send it to the person who ran the store.'); } catch(e){ toast('Copy didn\'t work here. The questions are in Hand-over too.'); } }}, 'Copy the questions'),
+        h('a',{class:'linkbtn',href:'#/handover', onclick:() => close()}, 'Write the answers in Hand-over')));
+    const b = nextBtn(); act.append(row(b));
+  }
+  function tFinish(act){
+    P().done = true; A.save(true);
+    const st = tStory(), todo = [
+      ['Read How this store runs, start to end', '#/handbook'],
+      [st ? 'Write your own store\'s first three jobs (the story notes stay in the game)' : 'Write down one job they didn\'t', '#/teach'],
+      ['Change every code and password the last person knew', '#/handover'],
+      ['Learn three regulars\' names by Friday', null]];
+    act.append(h('ol',{class:'plleft'}, todo.map(([t, href]) => h('li',null, href ? h('a',{href, onclick:() => close()}, t) : t))));
+    sandboxBox(act);
+    act.append(row(h('a',{class:'btn',href:'#/home',onclick:() => close()}, 'Go to my shop ▸'), h('button',{class:'linkbtn',type:'button',onclick:() => { P().i = 0; P().done = false; A.save(); show(); }}, 'Play it again')));
   }
 
   // ---------- Hand-off to the store sandbox ----------
