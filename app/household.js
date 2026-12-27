@@ -36,9 +36,10 @@
   const save = () => A.save();
 
   // Starter lines: the usual bare-minimum costs, amounts left blank for the owner to fill.
+  // w27 (a02): lines start on Personal unless they are a store bill (Side can be changed on each line)
   const STARTER = [
-    ['Utilities (heat, electric, water)','biz'], ['Store rent','biz'], ['Property tax set-aside','biz'], ['Building insurance','biz'], ['Card and loan minimums','biz'],
-    ['Store software (POS, apps)','biz'], ['Phone and internet','biz'],
+    ['Utilities (heat, electric, water)','home'], ['Store rent','biz'], ['Property tax set-aside','biz'], ['Building insurance','biz'], ['Card and loan minimums','home'],
+    ['Store software (POS, apps)','biz'], ['Phone and internet','home'],
     ['Food and gas','home'], ['Vehicle insurance','home'], ['Health insurance','home'], ['Rent or mortgage (home)','home'], ['Child support or family help','home', true]];
 
   // ---------- the store's real profit (Tax year math: Shopify sales, cost of goods, write-offs) ----------

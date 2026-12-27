@@ -403,17 +403,10 @@
   // this kind of store, or a coverage far above what stores show, usually means a number is missing (no shelf value,
   // stock bought not logged). Says what to fill first. Rough usual margins: ABA ABACUS for bookstores; others a guess.
   // Anchor 10 (a02): one table of usual shares of sales, by kind of store: gross margin, payroll, rent. Deliberately wide.
-  // Sources: bookstores, ABA ABACUS (typical gross margin about 46%, payroll about 24%); the others are rough trade rules
-  // of thumb (hardware: NHPA cost-of-doing-business studies, about 35-45% margin), not checked line by line. A flag only
-  // means "be ready to explain", never "wrong".
-  const BANK = {
-    bookstore:{t:'bookstores', gm:[38, 46], pay:[15, 28], rent:[5, 12]},
-    hardware:{t:'hardware stores', gm:[35, 45], pay:[12, 22], rent:[3, 9]},
-    cafe:{t:'coffee shops', gm:[60, 75], pay:[25, 38], rent:[6, 12]},
-    salon:{t:'salons', gm:null, pay:[35, 55], rent:[6, 14]},
-    other:{t:'small shops', gm:[35, 55], pay:[10, 28], rent:[4, 12]},
-  };
-  const bankKind = () => { const t = (A.site() || {}).type, b = ((A.D.BUSINESS_TYPES || {})[t] || {}).base || t; return BANK[t] ? t : b === 'bookstore' ? 'bookstore' : 'other'; };
+  // w27 (a02): the table lives in compare-data.js (SSCompareData.RANGES), so How you compare shows the same ranges.
+  // A flag only means "be ready to explain", never "wrong".
+  const BANK = window.SSCompareData.RANGES;
+  const bankKind = () => { const t = (A.site() || {}).type, b = ((A.D.BUSINESS_TYPES || {})[t] || {}).base || t; return window.SSCompareData.rangeKind(t, b); };
   const USUAL = {bookstore:BANK.bookstore.gm.concat('bookstore'), retail:BANK.other.gm.concat('shop'), cafe:BANK.cafe.gm.concat('café')};
   // "Before the banker sees it": each share against the usual range, and a first part year scaled up to 12 months
   function banker(N, sales, cogs, typed){
@@ -877,7 +870,7 @@
   // here (duties[site].lpOwed[key] = true, owner only); "Record it" saves the payment where it lives.
   const owedSaid = () => { const s = S(); s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
     const d = (s.duties[s.site] = s.duties[s.site] || {}); return (d.lpOwed = d.lpOwed || {}); };
-  const owedBtn = (k, redraw) => h('button', {class:'btn sm ghost', type:'button', onclick:() => { owedSaid()[k] = true; A.save(); redraw(); }}, 'Still owed');
+  const owedBtn = (k, redraw) => h('button', {class:'btn sm ghost', type:'button', onclick:() => { owedSaid()[k] = true; A.save(); redraw(); }}, 'No, still owed');
   function retDue(y){ let d = (+y + 1) + '-04-15'; while ([0, 6].includes(new Date(d + 'T12:00:00').getDay())) d = A.addDays(d, 1); return d; }
   function fileAsk(x, redraw){
     const amt = h('input', {type:'number', step:'0.01', min:'0', class:'lr-in', placeholder:'0', 'aria-label':'Paid with the ' + x.y + ' return ($)'});
@@ -894,7 +887,9 @@
     const type = (k, label) => { const i = h('input', {type:'number', step:'any', min:'0', 'aria-label':label, class:'lr-in', placeholder:'type it'});
       i.onchange = () => { if (i.value === '') return; if (k === 'inv') return setInv(N, m, +i.value); m.over[k] = +i.value; A.save(); redraw(); }; return i; };
     if (inv == null) li.push(h('li', {class:'lr-top'}, h('b', null, 'Stock on hand: '), 'not entered, so the balance sheet leaves out your biggest asset. Type its value at cost: ', type('inv', 'Stock on hand at cost ($)'), ' or count it on ', h('a', {href:'#/books'}, 'Tax year'), '.'));
-    if (cash == null) li.push(h('li', {class:'lr-top'}, h('b', null, 'Cash in the bank: '), 'not entered. Type today\'s balance: ', type('cash', 'Cash in the bank today ($)'), ' or add it on ', h('a', {href:'#/cashflow'}, 'Can I pay my bills?'), '.'));
+    // w27 (a02): the answers only the owner has (cash, back taxes) come first, each with its buttons right here
+    const qs = [];
+    if (cash == null && !asks.ye) qs.push(h('li', {class:'lr-top'}, h('b', null, 'Cash in the bank: '), 'not entered. Type today\'s balance: ', type('cash', 'Cash in the bank today ($)'), ' or add it on ', h('a', {href:'#/cashflow'}, 'Can I pay my bills?'), '.'));
     if (!ask.amount || ask.purpose == null || !ask.years || ask.rate == null) li.push(h('li', null, h('b', null, 'The loan: '), [!ask.amount && 'amount', ask.purpose == null && 'what it\'s for', !ask.years && 'how many years', ask.rate == null && 'yearly rate'].filter(Boolean).join(', ') + ' not set yet. ', h('a', {href:'#/loanready'}, 'Set it on Get loan-ready')));
     if (books && N.noRent && !m.noRent) li.push(h('li', null, h('b', null, 'Rent: '), 'none in the books' + yr + '. Add it in ', h('a', {href:'#/expenses'}, 'Expenses'), '. ', tick('noRent', 'I pay no rent')));
     if (books && N.wagesEst) li.push(h('li', null, h('b', null, 'Pay: '), 'none in the books' + yr + ', so the team list and Schedule are used: about ' + usd(N.wagesEst) + ' a year, an estimate. Add real pay in ', h('a', {href:'#/expenses'}, 'Expenses'), ' to replace it.'));
@@ -904,9 +899,13 @@
     if (stOwed && stOwed.lateAmt > 0) li.push(h('li', {class:'lr-backst'}, h('b', null, 'Back sales tax: '), usd(stOwed.lateAmt) + ' not marked paid (' + stOwed.late.map(p => p.name).join(', ') + '). Explain it, or ', h('a', {href:'#/money'}, 'mark it paid on Money'), '.'));
     // w16 (a02): not answered yet: left off the balance sheet until the owner says paid or still owed
     const na = h('span', {class:'muted'}, ' Not answered, so on the balance sheet as not confirmed.');
-    if (asks.st) li.push(h('li', {class:'lr-backst lr-ask'}, h('b', null, 'Back sales tax: '), usd(asks.st.amt) + ' with no payment saved (' + asks.st.names.join(', ') + '). Paid these? ', h('a', {class:'btn sm', href:'#/money'}, 'Record it'), ' ', owedBtn(asks.st.key, redraw), na));
-    asks.est.forEach(x => li.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + x.y + ': '), x.none || !A.books.missedSay ? 'no payment recorded for ' + A.books.orJoin(x.days) + ' (about ' + usd(x.owed) + '). Paid these? ' : A.books.missedSay(x.missed), A.books.iPaidIt(x.missed, 'Record it'), ' ', owedBtn(x.key, redraw), na.cloneNode(true))));
-    if (asks.inc) li.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + asks.inc.y + ': '), 'no payment recorded for ' + A.books.orJoin(asks.inc.days) + ' (about ' + usd(asks.inc.owed) + ' for the year so far). Paid these? ', A.books.iPaidIt(asks.inc.missed, 'Record it'), ' ', owedBtn(asks.inc.key, redraw), na.cloneNode(true)));
+    // w27 (a02): "Sales tax: yes, all paid" saves here (as on Money); "Some" opens Money on the list, one row a period
+    if (asks.st) qs.push(h('li', {class:'lr-backst lr-ask'}, h('b', null, 'Back sales tax: '), usd(asks.st.amt) + ' with no payment saved (' + asks.st.names.join(', ') + '). Paid these? ',
+      A.daySales && A.daySales.stYes ? h('button', {class:'btn sm', type:'button', onclick:() => A.daySales.stYes(asks.st.list, () => A.route())}, 'Sales tax: yes, all paid') : null, ' ',
+      h('a', {class:'btn sm ghost', href:'#/money/stbefore'}, 'Some: pick them'), ' ', owedBtn(asks.st.key, redraw), na));
+    const settle = y => y < new Date().getFullYear() && A.books.settleBtn ? [' ', A.books.settleBtn(y)] : [];
+    asks.est.forEach(x => qs.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + x.y + ': '), x.none || !A.books.missedSay ? 'no payment recorded for ' + A.books.orJoin(x.days) + ' (about ' + usd(x.owed) + '). Paid these? ' : A.books.missedSay(x.missed), A.books.iPaidIt(x.missed, 'Yes: record it'), ...settle(x.y), ' ', owedBtn(x.key, redraw), na.cloneNode(true))));
+    if (asks.inc) qs.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + asks.inc.y + ': '), 'no payment recorded for ' + A.books.orJoin(asks.inc.days) + ' (about ' + usd(asks.inc.owed) + ' for the year so far). Paid these? ', A.books.iPaidIt(asks.inc.missed, 'Yes: record it'), ' ', owedBtn(asks.inc.key, redraw), na.cloneNode(true)));
     // Fixw13 (a02): no sales typed this year: a lender asks how this year is going
     const yNow = new Date().getFullYear();
     if (N.now && !(N.now.salesTotal > 0)) li.push(h('li', null, h('b', null, 'This year: '), 'no sales typed for ' + yNow + ' yet. A lender will ask how this year is going. ', h('a', {href:'#/books', onclick:e => { S().booksYear = yNow; delete S().booksYearAt; A.save(true); return A.books.toMonths && A.books.toMonths(e); }}, 'Type them on Tax year'), '.'));
@@ -919,8 +918,9 @@
     const said = none.length || filed.length || owes.length ? h('p', {class:'small muted noprint lr-said'}, 'You said: ', ...none.map(([k, t]) => tick(k, t + ' ')),
       ...filed.map(([y, f]) => h('span', null, 'the ' + y + ' tax return is filed' + (f.paid != null ? ', ' + usd(f.paid) + ' paid with it' : '') + '. ', undo(y), ' ')),
       ...owes.map(k => h('span', null, (k.startsWith('st:') ? 'back sales tax' : 'estimated tax for ' + k.split(':')[1]) + ' is still owed. ', unOwe(k), ' '))) : null;
-    if (!li.length) return said;
-    return h('div', {class:'msg lr-missing'}, h('p', null, h('b', null, 'Before you print, these are missing:')), h('ul', {class:'small'}, ...li), said,
+    if (!li.length && !qs.length) return said;
+    return h('div', {class:'msg lr-missing'}, qs.length ? h('p', null, h('b', null, 'Answer these before the bank sees them:')) : null, qs.length ? h('ul', {class:'small lr-answer'}, ...qs) : null,
+      li.length ? h('p', null, h('b', null, qs.length ? 'Also missing:' : 'Before you print, these are missing:')) : null, li.length ? h('ul', {class:'small'}, ...li) : null, said,
       gone.length ? h('p', {class:'small'}, 'Until then, coverage says "can\'t tell": without ' + gone.join(' and ') + ' it looks better than it is.') : null,
       h('p', {class:'small muted'}, 'You can still print it.'));
   }
@@ -983,7 +983,7 @@
       // Dec 27 (a02): a payment the owner answered "not paid" (x.none false) is answered: owed, not "not confirmed"
       const said = owedSaid(), isOwed = x => said[x.key] || !x.none, owedTax = owedAll.filter(x => !(filedOf(x.y) || {}).yes && isOwed(x));
       const asks = {said:[stKey, incKey, ...owedAll.filter(x => !(filedOf(x.y) || {}).yes).map(x => x.key)].filter(Boolean), est:owedAll.filter(x => !(filedOf(x.y) || {}).yes && !isOwed(x)),
-        st:stKey && !said[stKey] ? {key:stKey, amt:stAll.lateAmt, names:stAll.late.map(p => p.name)} : null,
+        st:stKey && !said[stKey] ? {key:stKey, amt:stAll.lateAmt, names:stAll.late.map(p => p.name), list:stAll.late} : null,
         inc:incKey && !said[incKey] ? {key:incKey, y:incAll.y, owed:incAll.owed, missed:incMiss, days:incMiss.map(A.books.dayOf)} : null};
       // not answered: only the part not yet due counts as owed
       const stHeld = stAll && asks.st ? Object.assign({}, stAll, {sales:stAll.sales - stAll.lateAmt, late:[], lateAmt:0}) : stAll;
@@ -1020,6 +1020,7 @@
       const lines = N.c && !typed ? Object.entries(N.lines || {}).filter(([, v2]) => v2).sort((a, b) => b[1] - a[1]) : [];
       const opex = sales != null && cogs != null && profit != null ? sales - cogs - profit : null;
       const todo = (t) => h('p', {class:'small'}, t);
+      const none0 = x => Math.round(+x || 0) === 0 ? ' (none recorded)' : ''; // w27 (a02): a $0 says why
       const plan = D().plan.filter(p => (m.plan[p.id] || '').trim());
       const P = D().pfs, pv = k => Math.round(k === 'taxes' ? taxesOf(f, bt) : +f[k] || 0), pa = P.assets.reduce((s, [k]) => s + Math.round(+f[k] || 0), 0), pl = P.liabs.reduce((s, [k]) => s + pv(k), 0);
       const purpose = (PURPOSES.find(p => p[0] === ask.purpose) || [0, ''])[1], NS = 'not set yet';
@@ -1027,6 +1028,7 @@
       const books = N.c && !typed && !m.projected;
       const gone = costGaps(N, m);
       const cant = gone.length ? 'can\'t tell: ' + gone.join(' and ') + ' missing' : pay == null ? 'can\'t tell: loan amount not set yet' : living == null && !noP ? 'Add your household costs first' : null;
+      asks.ye = ye; // the year-end sheet asks for that day's cash in its own box
       fill(miss, missing(N, m, ask, z, books, gone, draw, owedTax, cash, inv, stOwed, asks));
       const noShelf = N.noShelf && !typed && !m.projected, noJan = noShelf && !!N.c.end, at = bsAt(), blank = [inv == null && 'stock', cash == null && 'cash', ye && E.debts == null && 'debts'].filter(Boolean);
       // w19 (a02): the year-end date: that day's cash and debts, typed by the owner; red until both are in
@@ -1047,7 +1049,7 @@
           (m.plan.ask || '').trim() ? h('p', null, m.plan.ask) : todo('How the money will be spent, line by line, and how it pays back: add it in the business plan on Get loan-ready (quotes attached).')),
         h('section', null, h('h2', null, '3. Profit and loss'), h('p', {class:'small'}, src), !N.c && N.short && !typed && !m.projected ? todo(shortTxt(N)) : null,
           T([['Sales', usd(sales)], [noShelf ? 'Cost of goods sold (stock bought; no ' + (noJan ? 'Jan 1 shelf value' : 'shelf count') + ' yet)' : 'Cost of goods sold', usd(cogs)], ['Gross profit', usd(sales - cogs), 'sub'], ...(lines.length ? lines.map(([k, v2]) => [k === '26' && N.wagesEst ? 'Wages (estimate from the team list and Schedule)' : (A.books.LINES && A.books.LINES[k]) || 'Other expenses', usd(v2)]) : opex != null ? [['Operating expenses', usd(opex)]] : []), ['Net profit', noP ? NE : usd(profit), 'sub'],
-            ['Add back interest', interest == null ? NE : usd(interest)], ['Add back depreciation', dep == null ? NE : usd(dep)], ['Cash flow available for debt', noP ? NE : usd(cf0), 'sub'], N.draws && !typed ? ['Owner draws taken', usd(N.draws)] : null]),
+            ['Add back interest', interest == null ? NE : usd(interest) + none0(interest)], ['Add back depreciation', dep == null ? NE : usd(dep) + none0(dep)], ['Cash flow available for debt', noP ? NE : usd(cf0), 'sub'], N.draws && !typed ? ['Owner draws taken', usd(N.draws)] : null]),
           noShelf ? todo('Cost of goods is everything bought in ' + N.year + '. Without a ' + (noJan ? 'Jan 1 shelf value' : 'Dec 31 shelf count') + ', the stock still on the shelf is counted as sold, so profit shows low.') : null,
           interest > 0 && !debts.length && !(+m.over.debtYear) && !(+m.over.otherDebtYear) ? todo('Note: interest was paid but no debts are listed. List the loan it was on so its payments are counted.') : null,
           N.last && N.prev && !typed && !m.projected ? h('p', {class:'small'}, 'This year so far: sales ' + usd(N.prev.salesTotal) + ', profit ' + usd(N.prev.profit) + ' (' + N.prev.months.filter(x => x.sales != null).length + ' months).') : null),

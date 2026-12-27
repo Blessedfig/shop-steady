@@ -73,7 +73,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 2. lender package: asked before they print as debts ----------
   await go('#/loanpack', 6000);
   const asks = await page.locator('.lr-missing .lr-ask').allInnerTexts();
-  ok(asks.length === 3 && /^Back sales tax: \$12,000 with no payment saved \(Q2 2025, Q3 2025, Q4 2025, Q2 2026\)\. Paid these\? Record it Still owed Not answered/.test(asks[0]), '2. back sales tax asked: ' + (asks[0] || '').replace(/\s+/g, ' '));
+  ok(asks.length === 3 && /^Back sales tax: \$12,000 with no payment saved \(Q2 2025, Q3 2025, Q4 2025, Q2 2026\)\. Paid these\? Sales tax: yes, all paid Some: pick them No, still owed Not answered/.test(asks[0]), '2. back sales tax asked: ' + (asks[0] || '').replace(/\s+/g, ' '));
   ok(asks.some(x => /^Estimated tax 2025: no payment recorded for/.test(x)) && asks.some(x => /^Estimated tax 2026: no payment recorded for/.test(x)), '2. estimated tax 2025 and 2026 asked (' + asks.map(x => x.slice(0, 50)).join(' | ') + ')');
   let bal = await page.locator('.lr-pack section', { hasText: '4. Balance sheet' }).innerText();
   ok(!/past due/.test(bal) && !/Income tax possibly owed/.test(bal) && !/Estimated income tax for 2026/.test(bal), '2. not on the balance sheet yet');

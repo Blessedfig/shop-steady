@@ -584,6 +584,8 @@
   function monthCard(v) {
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
+    stSome = A.param() === 'stbefore' && isOwner();
+    if (stSome) catchOpen = true;
     // Anchor 12 (a06): #/money/setaside (the weekly summary's income tax line) opens at the set-aside sum
     if (A.param() === 'setaside' && isOwner()) {
       monthBack = false;
@@ -1543,21 +1545,19 @@
   // many first; Undo takes them off). Estimated income tax: never an amount the owner didn't type. Each payment has an
   // empty amount and a day; Save keeps what was typed, and the empty ones as not paid (estNo). Until then: not recorded.
   const taxBefore = () => ((S().duties || {})[S().site] || {}).taxBefore || '';
-  function beforeCard(st, est, redo) {
-    const card = h('div', { class: 'card taxbefore' }),
-      f = stFreq() || 'quarter',
-      unit = n =>
-        (f === 'month' ? 'month' : f === 'year' ? 'year' : f === 'half' ? 'half-year' : 'quarter') +
-        (n === 1 ? '' : 's');
-    const yes = () => {
-      const d = dutyD(),
-        add = st.map(stRec);
-      d.stPaid = (d.stPaid || []).concat(add);
-      d.stAsked = true;
-      d.taxBefore = 'yes';
-      A.save();
-      redo();
-      A.undoToast('Marked ' + add.length + ' sales tax ' + unit(add.length) + ' paid.', () => {
+  // "Yes, all paid": these periods paid at the tax collected (day not known), with Undo. w27 (a02): the lender package
+  // asks the same question and saves it here (A.daySales.stYes)
+  function stYes(st, redo, units) {
+    const d = dutyD(),
+      add = st.map(stRec);
+    d.stPaid = (d.stPaid || []).concat(add);
+    d.stAsked = true;
+    d.taxBefore = 'yes';
+    A.save();
+    redo();
+    A.undoToast(
+      'Marked ' + add.length + ' sales tax ' + (units || (add.length === 1 ? 'period' : 'periods')) + ' paid.',
+      () => {
         const ids = add.map(x => x.id),
           e = dutyD();
         e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
@@ -1565,8 +1565,18 @@
         delete e.taxBefore;
         A.save();
         redo();
-      });
-    };
+      },
+    );
+  }
+  // w27 (a02): #/money/stbefore (the lender package's "Some: pick them") opens the card on the list, one row a period
+  let stSome = false;
+  function beforeCard(st, est, redo) {
+    const card = h('div', { class: 'card taxbefore' }),
+      f = stFreq() || 'quarter',
+      unit = n =>
+        (f === 'month' ? 'month' : f === 'year' ? 'year' : f === 'half' ? 'half-year' : 'quarter') +
+        (n === 1 ? '' : 's');
+    const yes = () => stYes(st, redo, unit(st.length));
     const no = () => {
       const d = dutyD();
       d.stAsked = true;
@@ -1581,7 +1591,7 @@
       A.save();
       stPart.replaceChildren(stTick(st, redo));
     };
-    if (st.length && taxBefore() === 'some') stPart.append(stTick(st, redo));
+    if (st.length && (taxBefore() === 'some' || stSome)) stPart.append(stTick(st, redo));
     else if (st.length)
       stPart.append(
         h(
@@ -1660,6 +1670,7 @@
       beforeCard(st, est, redo),
     );
     d.addEventListener('toggle', () => (catchOpen = d.open));
+    if (stSome && st.length) setTimeout(() => d.isConnected && d.scrollIntoView({ block: 'start' }), 0);
     return d;
   }
   // The estimated income tax part: one row per payment, amount empty, a day, and one Save.
@@ -4126,5 +4137,6 @@
     storeTaxPct,
     taxOwed,
     owedParts,
+    stYes,
   };
 })();
