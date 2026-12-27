@@ -108,7 +108,7 @@
   };
   function est(due, to){ const p = (S().payroll || {}).est || [], y = +due.slice(0,4), m = +due.slice(5,7);
     const [yy, q] = m === 1 ? [y - 1, 'Q4'] : [y, m <= 4 ? 'Q1' : m <= 6 ? 'Q2' : 'Q3'];
-    const x = p.find(e => e.y === yy && e.q === q && e.to === to); return x ? 'Payment recorded on Owner pay ('+A.money(x.amt)+')' : ''; }
+    const x = p.find(e => e.y === yy && e.q === q && (e.to === to || e.to === 'both')); return x ? 'Payment recorded on Owner pay ('+A.money(x.amt)+')' : ''; }
 
   const key = (x, due) => x.id+'|'+due;
   function stateOf(x, due){

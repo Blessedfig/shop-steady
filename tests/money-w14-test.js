@@ -57,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   h1 = (h1.match(/\$[\d,.]+/g) || ['']).shift();
   // money4-w22 (a05, a06, a07): nothing unrecorded comes off: the headline is the recorded sum, then both answers
   ok(Math.abs(num(h1) - o1.left) < 0.01 && o1.lo < o1.left && Math.abs(o1.left - (o1.sales + o1.inc - o1.paid)) < 0.01, '1. headline is sales tax + income tax - paid (' + h1 + ')');
-  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ income tax for 2026 = \$[\d,.]+ still to set aside\. If the 3 estimated payments for 2026 were made: \$[\d,.]+ · if not: \$[\d,.]+\. Answer 1 question ›$/.test(p1), '1. the parts line: "' + p1 + '"');
+  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ income tax for 2026 = \$[\d,.]+ still to set aside\. If the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid): \$[\d,.]+ · if not: \$[\d,.]+\. Answer 1 question ›$/.test(p1), '1. the parts line: "' + p1 + '"');
   ok((await page.locator('.setaside .saparts a').count()) === 3, '1. each part is a link to its box');
   // the sales tax part opens the period list
   await page.evaluate(() => { const d = document.querySelector('.setaside .stlist'); if (d) d.open = false; });

@@ -66,7 +66,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   ok(head === 'Set aside for tax: about ' + m$(o.left) + ' (answer the 2 questions above to be sure)', '1. headline: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
-  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.inc)) + ' income tax for 2026 = ' + esc(m$(o.left)) + ' still to set aside\\. If the 3 estimated payments for 2026 were made and the earlier sales tax was filed: ' + esc(m$(o.lo)) + ' · if not: ' + esc(m$(o.hi)) + '\\. Answer 2 questions ›$').test(parts), '1. parts line: "' + parts + '"');
+  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.inc)) + ' income tax for 2026 = ' + esc(m$(o.left)) + ' still to set aside\\. If the 3 estimated payments for 2026 (?:were made|and the 2025 tax were paid) and the earlier sales tax was filed: ' + esc(m$(o.lo)) + ' · if not: ' + esc(m$(o.hi)) + '\\. Answer 2 questions ›$').test(parts), '1. parts line: "' + parts + '"');
   ok(!/earlier payments, if made|−/.test(parts), '1. no unrecorded payment is subtracted');
   // a timesheet change moves the estimate, never the sum's recorded part
   const order = await page.evaluate(() => { const t = document.querySelector('main .catchtop'), m = document.querySelector('main .thismonth');
@@ -161,7 +161,9 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.locator('main .catchtop .estbefore > button').click(); await page.waitForTimeout(1500);
   await go('#/money', 5000);
   const owed = await page.evaluate(() => [...document.querySelectorAll('main .esttable tbody tr td:last-child')].map(x => x.textContent));
-  ok(owed.some(x => /\(federal \+ Wisconsin\)$/.test(x)) && !owed.some(x => /\(IRS\)$/.test(x)), '7. a short payment typed as one amount is owed to "federal + Wisconsin" (' + owed.join(', ') + ')');
+  const nsplit = await page.evaluate(() => [...document.querySelectorAll('main .esttable thead th')].some(x => x.textContent === 'Not split'));
+  // anchor 14 (a05): one amount typed is never split; it sits in its own "Not split" column and is never owed to "IRS"
+  ok(nsplit && !owed.some(x => /\(IRS\)$/.test(x)), '7. a short payment typed as one amount is not split and not owed to "IRS" (' + owed.join(', ') + ')');
   await page.evaluate(async () => { await SSApp.facts.set('business.state', 'Ohio'); }); await page.waitForTimeout(300);
   const oh = await page.evaluate(() => ({ to: SSApp.books.payTo({ to: 'fed', before: true }), typed: SSApp.books.payTo({ to: 'fed' }), saidOh: SSApp.books.estSaid({ to: 'fed', before: true, amt: 500, q: 'Q2', y: 2026 }), short: SSApp.books.shortWho([{ suggest: 1000, paid: 500, paidSt: 0 }]) }));
   ok(oh.to === 'federal + Ohio' && oh.typed === 'IRS' && /\(federal \+ Ohio\)$/.test(oh.saidOh) && oh.short[0] === 'federal + Ohio about $500', '7. Ohio (no split known): "' + oh.saidOh + '", "' + oh.short[0] + '"; a payment typed to the IRS stays IRS');

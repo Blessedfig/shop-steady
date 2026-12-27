@@ -4108,18 +4108,28 @@
     // plan with no payment recorded here can't be split by quarter, so it names none.
     const t = isoDay(new Date()),
       recs = ((S().payroll || {}).est || []).filter(x => x.y === n.y),
+      // Dec 27 anchor 14 (a02): a payment whose months have no sales typed is not sized from the other months, or asked
+      tk0 = t.slice(0, 7),
+      noData = x => {
+        const from = x.q === 1 ? x.y + '-01' : taxDates(x.y)[x.q - 2].end.slice(0, 7),
+          ms = (c.months || []).filter(
+            m => m.k >= from && m.k < x.end.slice(0, 7) && m.k <= tk0 && !(opened && m.k < opened.slice(0, 7)),
+          );
+        return !noSales && ms.length > 0 && ms.every(m => m.sales == null);
+      },
       quarters = taxDates(n.y).map(x =>
         Object.assign({}, x, {
           paid: Math.round(recs.filter(r => r.q === 'Q' + x.q).reduce((a, r) => a + (+r.amt || 0), 0) * 100) / 100,
           // w16 (a02): the state part on its own, so a short payment names who is still owed
           paidSt:
             Math.round(
-              recs.filter(r => r.q === 'Q' + x.q && r.to === 'wi').reduce((a, r) => a + (+r.amt || 0), 0) * 100,
+              recs
+                .filter(r => r.q === 'Q' + x.q && r.to === 'wi' && !unsplit(r, recs))
+                .reduce((a, r) => a + (+r.amt || 0), 0) * 100,
             ) / 100,
-          // anchor 11 (a05): one amount the owner typed, split by the app into IRS and state parts
-          split: recs.some(
-            r => r.q === 'Q' + x.q && r.to === 'wi' && recs.some(f => f.q === r.q && f.to === 'fed' && f.at === r.at),
-          ),
+          // anchor 11 (a05): one amount the owner typed and did not say who it went to (Dec 27 anchor 14: never split)
+          split: recs.some(r => r.q === 'Q' + x.q && unsplit(r, recs)),
+          noData: noData(x),
           past: x.date < t,
           // wave 8 (zv315): the store was not open yet in the months this payment is for
           before: !open[x.q - 1],
@@ -4128,7 +4138,9 @@
       ),
       due = quarters.filter(x => x.past && !x.before),
       // wave 9 (council r126 B): the owner may have paid outside the app ("I paid it" on the line)
-      gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid) : [],
+      gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid && !x.noData) : [],
+      // Dec 27 anchor 14 (a02): gone by with no sales typed for its months and nothing paid: "type those months first"
+      noDataDue = due.filter(x => x.noData && !x.paid),
       // Wave 12 (a05, a06): no payment recorded for the year at all: the earlier ones are "not recorded yet", not
       // missed, and the amount is this payment's own share. Once one is recorded, the others unpaid are missed.
       none = !recs.length && !paid,
@@ -4148,8 +4160,9 @@
       qAmt = amount > 0 ? Math.min(amount, Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
       // w15 (a06): with some not recorded, the figure is this payment plus the ones the owner said were not paid.
       // w15 (a02, a03, a04): with no opening day, no "$X for earlier ones": this payment only, and the line asks the day
+      // Dec 27 anchor 14 (a02): payments with no sales typed for their months are not sized either
       shown =
-        notRec.length && amount > 0
+        (notRec.length || noDataDue.length) && amount > 0
           ? Math.min(amount, qAmt + missed.reduce((a, x) => a + x.suggest, 0))
           : !opened && askOpen.length
             ? qAmt
@@ -4206,6 +4219,8 @@
       gapSay,
       unTyped,
       partSay,
+      noData: noDataDue,
+      noDataSay: noDataDue.length && unTyped.length ? monthRun(unTyped) + ' ' + c.y : '',
       text: unsure
         ? supSay() + '. Next estimated tax is due ' + when + '.'
         : amount == null
@@ -4217,7 +4232,7 @@
               ' by ' +
               when +
               ' (estimate, this payment only; tell us when you opened to check earlier ones)'
-            : amount > 0 && notRec.length && earlier <= 1
+            : amount > 0 && (notRec.length || noDataDue.length) && earlier <= 1
               ? // Fixw13 (a05, a06): with earlier ones not recorded, say this is the next one only, if they were paid
                 gapSay +
                 'Next payment: about ' +
@@ -4246,6 +4261,12 @@
     const d = taxDueFor(c, taxDates(c.y)[3]);
     if (!d.opened) d.amount = d.total; // a year gone by: its return settles the whole year
     d.pastYear = true;
+    // Dec 27 anchor 14 (a06): the owner said the year is filed and settled: nothing is past due or owed for it
+    if (filedYes(c.y)) {
+      Object.assign(d, { settled: true, notRec: [], missed: [], noData: [], short: [], amount: 0, total: 0 });
+      d.text = 'For ' + c.y + ': filed and settled (you said so).';
+      return d;
+    }
     d.text = d.unsure
       ? supSay() + ' for ' + c.y + '.'
       : d.amount == null
@@ -4497,15 +4518,59 @@
   // who a saved payment went to: a "before the app" amount the app could not split covers both
   const payTo = r => {
     const ts = A.taxState ? A.taxState() : {};
+    if (r.to === 'both') return bothName() + ' (not split)';
     if (r.to !== 'fed') return ts.wi ? 'Wisconsin' : ts.picked ? ts.label : 'your state';
     return r.before && !incSplit(1000) ? bothName() : 'IRS';
   };
+  // Dec 27 anchor 14 (a05): an amount the owner did not say who it went to ('both'), or an older "before the app" amount
+  // the app split by itself (an IRS and a state part saved at the same moment, not typed as parts: no own flag)
+  function unsplit(r, recs) {
+    if (r.to === 'both') return true;
+    return (
+      !!r.before &&
+      !r.own &&
+      (recs || []).some(f => f !== r && f.y === r.y && f.q === r.q && f.at === r.at && f.before && f.to !== r.to)
+    );
+  }
+  // Dec 27 anchor 14 (a06): a year the owner said is filed (the lender package's record, duties[site].filed, owner
+  // only). Tax is the owner's, so any store's answer counts.
+  const filedYes = y => Object.values(S().duties || {}).some(d => d && d.filed && d.filed[y] && d.filed[y].yes);
+  // one tap: "2025 is filed and settled", which closes the year everywhere (Money, Today, Tax year, the lender)
+  function settleBtn(y, after) {
+    return h(
+      'button',
+      {
+        class: 'btn sm ghost settleyr',
+        type: 'button',
+        onclick: () => {
+          const s = S(),
+            d = ((s.duties = s.duties || {})[s.site] = s.duties[s.site] || {}),
+            f = (d.filed = d.filed || {}),
+            was = f[y];
+          f[y] = { yes: true, settled: true, at: new Date().toISOString() };
+          A.save();
+          if (after) after();
+          else A.route();
+          A.undoToast(y + ' marked filed and settled.', () => {
+            if (was) f[y] = was;
+            else delete f[y];
+            A.save();
+            if (after) after();
+            else A.route();
+          });
+        },
+      },
+      y + ' is filed and settled (paid with the return or by my preparer)',
+    );
+  }
   // w15 (a06): payments with no record get a tick-list, like sales tax: ticked ones are saved paid at about their
   // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
   // w16 (a06): amt: what the owner typed for each one ticked (else the estimate). The ones not picked are kept as
   // not paid (estNo). Returns the records added (w19: "Yes, all paid" on Money uses it too, and can undo them).
   // Dec 27 (a05): days: the day each was sent, where typed
-  function estSave(list, picked, amt, days) {
+  // Dec 27 anchor 14 (a05): never split by the app. to: who each was sent to ('fed', 'wi', 'both' = not split, or
+  // 'split' with stAmt the state part the owner typed). Not said: 'both' (one record, "Paid (not split)").
+  function estSave(list, picked, amt, days, to, stAmt) {
     const p = (S().payroll = S().payroll || {}),
       at = new Date().toISOString(),
       out = [];
@@ -4514,16 +4579,29 @@
     list.forEach(x => {
       const k = x.y + '-Q' + x.q;
       if (!picked.includes(x)) return p.estNo.includes(k) || p.estNo.push(k);
-      const v = amt ? amt[list.indexOf(x)] : x.suggest,
-        sp = incSplit(v),
-        parts = sp
-          ? [
-              ['fed', Math.round((v - sp.st) * 100) / 100],
-              ['wi', sp.st],
-            ]
-          : [['fed', v]];
-      const date = (days && days[list.indexOf(x)]) || '';
-      parts.forEach(([to, amt]) => out.push({ id: uid(), y: x.y, q: 'Q' + x.q, to, date, amt, before: true, at }));
+      const i = list.indexOf(x),
+        v = amt ? amt[i] : x.suggest,
+        ts = A.taxState ? A.taxState() : {},
+        t = ts.noIncome ? 'fed' : (to && to[i]) || 'both',
+        s = stAmt ? +stAmt[i] || 0 : 0,
+        parts =
+          t === 'split'
+            ? s > 0 && s < v
+              ? [
+                  ['fed', Math.round((v - s) * 100) / 100],
+                  ['wi', s],
+                ]
+              : [[s >= v ? 'wi' : 'both', v]]
+            : [[t, v]];
+      const date = (days && days[i]) || '';
+      parts.forEach(([to, amt]) =>
+        out.push(
+          Object.assign(
+            { id: uid(), y: x.y, q: 'Q' + x.q, to, date, amt, before: true, at },
+            parts.length > 1 ? { own: true } : {},
+          ),
+        ),
+      );
     });
     p.est.push(...out);
     return out;
@@ -4647,9 +4725,11 @@
       'p',
       { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
       noHead ? '' : yrHead(d.y),
-      d.none ? 'Not recorded: ' + days + each + '. Already paid? ' : missedSay(d.missed),
+      // Dec 27 anchor 14 (a06): nothing answered is not "owed"; a year done with its return closes in one tap
+      d.none ? 'Not answered: did you pay ' + d.y + '? Due ' + days + each + '. ' : missedSay(d.missed),
       d.none ? estTick(d.missed) : iPaidIt(d.missed),
       ' ',
+      d.y < new Date().getFullYear() ? [settleBtn(d.y), ' '] : '',
       h(
         'a',
         {
@@ -4730,12 +4810,22 @@
         ? h(
             'span',
             { class: 'small taxnotrec', style: 'display:block' },
-            'Not recorded: ' + d.notRec.map(dayOf).join(', ') + '. Already paid? ',
+            // Dec 27 anchor 14 (a06): a year gone by with nothing answered is asked, not called owed
+            d.pastYear
+              ? 'Not answered: did you pay ' + d.y + '? Due ' + d.notRec.map(dayOf).join(', ') + '. '
+              : 'Not recorded: ' + d.notRec.map(dayOf).join(', ') + '. Already paid? ',
             estTick(d.notRec),
+            d.pastYear ? [' ', settleBtn(d.y)] : '',
           )
         : null,
       d.missed && d.missed.length
-        ? h('span', { class: 'small taxmissed', style: 'display:block' }, missedSay(d.missed), iPaidIt(d.missed))
+        ? h(
+            'span',
+            { class: 'small taxmissed', style: 'display:block' },
+            missedSay(d.missed),
+            iPaidIt(d.missed),
+            d.pastYear ? [' ', settleBtn(d.y)] : '',
+          )
         : null,
       // a payment just saved with nothing else left to record this year: its form still opens (the other part)
       estAgain && estAgain.open && estAgain.y === d.y && !d.pastYear
@@ -4803,20 +4893,21 @@
     const ts = A.taxState ? A.taxState() : {},
       two = !ts.noIncome,
       recs = ((S().payroll || {}).est || []).filter(r => r.y === d.y),
-      // a "before the app" amount the app could not split counts for both (payTo says so); it sits under IRS
+      // Dec 27 anchor 14 (a05): an amount not said to be IRS or state is never split: it has its own column
+      sum = l => Math.round(l.reduce((a, r) => a + (+r.amt || 0), 0) * 100) / 100,
       paidTo = (x, st) =>
-        Math.round(
-          recs.filter(r => r.q === 'Q' + x.q && (r.to === 'fed') !== st).reduce((a, r) => a + (+r.amt || 0), 0) * 100,
-        ) / 100,
+        sum(recs.filter(r => r.q === 'Q' + x.q && !(two && unsplit(r, recs)) && (r.to === 'fed') !== st)),
+      paidBoth = x => sum(recs.filter(r => r.q === 'Q' + x.q && unsplit(r, recs))),
+      both = two && rows.some(x => paidBoth(x) > 0),
       // short headers, so Still owed fits on a phone: "WI paid"
       stName = ts.code && ts.code.length === 2 ? ts.code : 'State',
       paidTd = v => td(v ? usd(v) : '—');
     // five columns: tighter cells, so Still owed stays on a 390-wide phone
-    const pad = two ? 'padding:.5rem .3rem' : null,
+    const pad = two ? (both ? 'padding:.4rem .15rem' : 'padding:.5rem .3rem') : null,
       td = (t, c) => h('td', { class: c || 'num', style: pad }, t),
       // w16 (a02): a payment partly paid to one side names who is still owed ("$572 (Wisconsin)")
       owedTo = x => {
-        const w = x.paid ? shortWho([x]) : [];
+        const w = x.paid && !both ? shortWho([x]) : []; // with a Not split column, no room (and no one to name)
         return w.length === 1 ? ' (' + w[0].replace(/ about .*$/, '') + ')' : '';
       };
     return h(
@@ -4824,7 +4915,7 @@
       { class: 'tablewrap esttable' },
       h(
         'table',
-        { class: 't small' },
+        { class: 't small', style: both ? 'font-size:.78rem' : null },
         h('caption', { class: 'small muted', style: 'text-align:left' }, "Based on today's profit"),
         h(
           'thead',
@@ -4833,7 +4924,7 @@
             'tr',
             null,
             (two
-              ? ['Due', 'Estimate', 'IRS paid', stName + ' paid', 'Still owed']
+              ? ['Due', 'Estimate', 'IRS paid', stName + ' paid'].concat(both ? ['Not split'] : [], 'Still owed')
               : ['Due', 'Estimate', 'Paid', 'Still owed']
             ).map(t => h('th', { style: pad }, t)),
           ),
@@ -4847,7 +4938,9 @@
               { 'data-q': x.y + '-Q' + x.q },
               td(dayOf(x), ''),
               td(usd(x.suggest)),
-              two ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true))] : td(x.paid ? usd(x.paid) : '—'),
+              two
+                ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true)), both ? paidTd(paidBoth(x)) : '']
+                : td(x.paid ? usd(x.paid) : '—'),
               td(x.paid >= x.suggest - 1 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
             ),
           ),
@@ -5024,6 +5117,9 @@
     gridStock,
     gridCosts,
     missedPast,
+    filedYes,
+    settleBtn,
+    unsplit,
     missedSay,
     iPaidIt,
     estTick,
