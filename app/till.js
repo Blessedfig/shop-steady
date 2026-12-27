@@ -4013,7 +4013,6 @@
     );
   }
   // w22 (a06): a day the store was closed (regular closed day or "Closed that day") never needs a drawer count
-  const shutOn = d => !!(A.storeShut && A.storeShut(d));
   function missedCounts() {
     if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
     const st = T(),
@@ -4024,10 +4023,15 @@
       worked = {};
     st.sessions.forEach(x => [x.inAt, x.closeAt].forEach(t => t && counted.add(day(t))));
     const team = teamHere();
+    const sold = A.daySales ? A.daySales.typed(from, today, S().site).filter(x => +x.total > 0) : [];
+    const soldOn = new Set(sold.map(x => x.d));
+    // Security read (Dec 27): a day people clocked in is skipped only when it is a regular closed day with no sales
+    // typed, never because someone tapped "Closed that day" (that would let a skipped count hide from the owner).
+    const regClosed = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) && !soldOn.has(d);
     (((S().shifts || {}).punches || {})[S().site] || []).forEach(p => {
       const d = p.in && day(p.in),
         per = team.find(x => x.id === p.pid) || team.find(x => x.n === p.who);
-      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length || shutOn(d))
+      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length || regClosed(d))
         return;
       if (per && per.tier === 'owner') return;
       (worked[d] = worked[d] || new Set()).add(p.who);
@@ -4037,10 +4041,9 @@
     const anyIn = new Set(
       (((S().shifts || {}).punches || {})[S().site] || []).filter(p => p.in && p.via !== 'sample').map(p => day(p.in)),
     );
-    const sold = A.daySales ? A.daySales.typed(from, today, S().site).filter(x => +x.total > 0) : [];
+    // Sales typed mean the store was open: no closed-day skip here.
     sold.forEach(x => {
-      if (!anyIn.has(x.d) && !counted.has(x.d) && !fixesFor(x.d).length && !shutOn(x.d))
-        worked[x.d] = worked[x.d] || new Set();
+      if (!anyIn.has(x.d) && !counted.has(x.d) && !fixesFor(x.d).length) worked[x.d] = worked[x.d] || new Set();
     });
     return Object.keys(worked)
       .sort()

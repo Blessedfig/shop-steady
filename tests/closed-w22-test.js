@@ -263,6 +263,20 @@ const ok = (c, m) => {
   });
   ok(today.shut && !today.badge, 'closed today: no opening checklist badge');
   ok(!today.miss.includes('2026-12-20'), 'no drawer "no count" for the closed Sunday Dec 20 (' + today.miss.join(', ') + ')');
+  // Security read: "Closed that day" on a day people clocked in must not hide the missing count from the owner
+  const hid = await page.evaluate(() => {
+    const S = SSApp.state();
+    S.shifts.punches[S.site].push({ id: 'c22s', pid: 'c22b', who: 'Lee', in: '2026-12-24T15:00:00.000Z', out: '2026-12-24T20:00:00.000Z', brk: 0, via: 'phone' });
+    S.shifts.closed = S.shifts.closed || {};
+    (S.shifts.closed[S.site] = S.shifts.closed[S.site] || {})['2026-12-24'] = true;
+    SSApp.save(true);
+    const m = SSApp.tillMissedCounts().map(x => x.d);
+    delete S.shifts.closed[S.site]['2026-12-24'];
+    S.shifts.punches[S.site] = S.shifts.punches[S.site].filter(p => p.id !== 'c22s');
+    SSApp.save(true);
+    return m;
+  });
+  ok(hid.includes('2026-12-24'), '"Closed that day" does not hide a worked day with no drawer count (' + hid.join(', ') + ')');
 
   // ---------- 7. Sign-in safety and PIN punches ----------
   await page.evaluate(() => {
