@@ -238,11 +238,24 @@
       gap = days.length > 1 ? Math.round((new Date(d) - new Date(days[days.length - 2])) / 864e5) : 14,
       freq = gap <= 9 ? 'weekly' : gap <= 14 ? 'biweekly' : gap <= 17 ? 'semimonthly' : 'monthly',
       len = freq === 'weekly' ? 7 : 14;
+    // Dec 27 (a05): twice a month or once a month, payday from the past dates (pay dated the 15th and 30th: the
+    // period's last day, 0 days after), not the service's usual gap
+    const dd = +d.slice(8),
+      semi = freq === 'semimonthly',
+      lag =
+        !semi && freq !== 'monthly'
+          ? null
+          : d === lastDay(+d.slice(0, 4), +d.slice(5, 7)) || (semi && dd === 15)
+            ? 0
+            : semi && dd > 15
+              ? dd - 15
+              : dd;
     return {
       freq,
       anchor: ['weekly', 'biweekly'].includes(freq) ? sunday(addDays(d, -5 - (len - 1))) : d.slice(0, 8) + '01',
-      from: 'your Payroll expense on ' + A.fmtDate(d),
+      from: 'your Payroll expense on ' + A.fmtDate(d) + (lag === 0 ? ' (paid on the period’s last day)' : ''),
       day: d,
+      lag,
     };
   }
 
@@ -368,6 +381,29 @@
       twice = nxt && nxt.start <= last.end ? { from: nxt.start, to: last.end, run: last } : null;
     return { missed, twice, before };
   }
+  // Dec 27 (a07): a switched schedule leaves days no pay covers: from the day after the last pay (a saved run, or a
+  // Payroll expense typed before the new schedule's first payday) to the day before the schedule's first day.
+  // {start, end, bridge: true}, or null (none, nobody worked then, over a month, or "We paid these another way").
+  function bridge(st) {
+    st = st || sched();
+    if (!st.anchor || st.anchor > today() || addDays(st.anchor, 62) < today()) return null; // a recent switch only
+    const first = payOn(perFor(st, st.anchor).end, st.lag),
+      runs = ((S().payroll || {}).runs || []).filter(r => r.site === site() && r.start < st.anchor),
+      cov = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? lastDay(+x.covers.slice(0, 4), +x.covers.slice(5)) : x.date),
+      last = runs
+        .map(r => r.end)
+        .concat(
+          outPay()
+            .filter(x => x.date < first)
+            .map(cov),
+        )
+        .sort()
+        .pop();
+    if (!last) return null;
+    const per = { start: addDays(last, 1), end: addDays(st.anchor, -1), bridge: true };
+    if (per.start > per.end || addDays(per.start, 31) <= per.end || !worked(per)) return null;
+    return (S().pay || {}).bridgeOff === per.start + '|' + per.end ? null : per;
+  }
   // the line under the schedule form, as the owner types
   function splitBox(f) {
     const box = h('div', { class: 'small ppsplit', role: 'status' });
@@ -409,6 +445,14 @@
         x.before
           ? h('p', { class: 'ppbefore' }, 'Before ' + short(x.before) + ' you paid on a different schedule.')
           : '',
+        // Dec 27 (a07): the days between the old pay and the new schedule
+        bridge(st)
+          ? h(
+              'p',
+              { class: 'ppbridge' },
+              'Not paid yet: ' + span(bridge(st)) + '. Payroll offers one pay run for those days.',
+            )
+          : '',
       );
     };
     f.addEventListener('input', look);
@@ -429,7 +473,9 @@
               g && g.freq ? g.freq : st.freq,
               st.anchor || (g ? g.anchor : sunday(today())),
             )
-          : 0;
+          : 0,
+      // Dec 27 (a05): a guess from past pay keeps its payday (pay dated the period's last day: 0 days after)
+      lag0 = g && g.lag != null ? g.lag : !st.anchor && need ? need : st.lag == null ? 5 : +st.lag;
     const f = h(
       'form',
       { class: 'grid' },
@@ -469,7 +515,7 @@
           min: '0',
           max: '31',
           // Anchor 8 (a07): a first schedule starts with a payday gap that meets the payroll service's lead
-          value: String(!st.anchor && need ? need : st.lag == null ? 5 : st.lag),
+          value: String(lag0),
         }),
       ),
       h(
@@ -481,7 +527,7 @@
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save the pay schedule'),
     );
-    if (!st.anchor) f.prepend(datesPick(f, g, !st.anchor && need ? need : st.lag == null ? 5 : +st.lag));
+    if (!st.anchor) f.prepend(datesPick(f, g, lag0));
     f.insertBefore(splitBox(f), f.querySelector('button[type=submit]'));
     // Anchor 7 (a07): the payroll service's lead time against the payday (Payroll, once it has loaded)
     if (A.payroll && A.payroll.leadBox)
@@ -611,6 +657,30 @@
     );
   }
 
+  // Dec 27 (a09): each person's hours for some days, from the time clock (no schedule set: the last 14 days)
+  function recentCard(from, to) {
+    const T = window.SSShifts;
+    if (!T || !T.minutesOf) return '';
+    const ps = ((X().punches || {})[site()] || []).filter(p => p.in && T.dayOf(p.in) >= from && T.dayOf(p.in) <= to),
+      rows = team()
+        .filter(p => p.tier !== 'owner')
+        .map(p => [p.n, ps.filter(pu => T.whoKey(site(), pu) === T.keyOf(p)).reduce((t, pu) => t + T.minutesOf(pu), 0)])
+        .filter(([, m]) => m);
+    return h(
+      'div',
+      { class: 'card pprecent' },
+      h('h2', null, 'Hours, ' + short(from) + ' to ' + short(to)),
+      rows.length
+        ? h(
+            'ul',
+            null,
+            rows.map(([n, m]) => h('li', null, n.replace(/ \(sample\)$/, '') + ': ' + A.fmtHrs(m))),
+          )
+        : h('p', { class: 'small muted' }, 'No clock-ins in these days.'),
+      h('p', { class: 'small muted' }, 'The last 14 days, until the owner sets the pay schedule.'),
+    );
+  }
+
   // ---------- the screen ----------
   let shown = null; // the period you browse to, kept only while you stay (like Timesheets)
   window.addEventListener('hashchange', () => {
@@ -648,9 +718,28 @@
           'div',
           { class: 'card ppnotset' },
           h('p', null, h('b', null, "The owner hasn't set the pay schedule yet.")),
+          // Dec 27 (a09): a way to ask, with the note written for them
+          h(
+            'button',
+            {
+              class: 'btn sm ppask',
+              type: 'button',
+              onclick: () =>
+                A.needOwnerDraft
+                  ? A.needOwnerDraft(
+                      'Please set the pay schedule (People, then Hours for this pay period), so I can check hours for payday.',
+                      true,
+                    )
+                  : (location.hash = '#/needowner'),
+            },
+            'Ask the owner to set it',
+          ),
           h('p', { class: 'small' }, "Each week's hours are on ", h('a', { href: '#/timesheets' }, 'Timesheets'), '.'),
         ),
       );
+      // Dec 27 (a09): the last 14 days' hours anyway, so the hours can be checked before payday
+      const ready = window.SSShifts ? window.SSShifts.ensure() : Promise.resolve();
+      ready.then(() => box.append(recentCard(addDays(today(), -13), today())));
       return;
     }
     if (!isSet()) {
@@ -996,5 +1085,7 @@
     loggedMonthly,
     splitOf,
     splitBox,
+    bridge,
+    span,
   };
 })();

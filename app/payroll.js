@@ -99,9 +99,11 @@
   // minutes worked by person in the workweek starting wk; open punches are left out and reported.
   // The time clock's own rules (shifts.js): the store's local day, each timed meal break of 30+ minutes unpaid,
   // and the person by their team id, so phone and tablet punches add up for the same person.
-  function weekMinutes(wk) {
+  // Dec 27 (a07): from/to keep only those days (a one-time pay run for part of a week); all: the whole week
+  function weekMinutes(wk, from, to) {
     const end = addDays(wk, 7),
       by = {},
+      all = {},
       open = [],
       T = window.SSShifts || {};
     const dayOf = T.dayOf || (iso => iso.slice(0, 10)),
@@ -110,40 +112,52 @@
       T.minutesOf ||
       (p => Math.max(0, Math.round((new Date(p.out) - new Date(p.in)) / 60000) - ((p.brk || 0) >= 30 ? p.brk : 0)));
     (((S().shifts || {}).punches || {})[site()] || []).forEach(p => {
-      const d = dayOf(p.in);
+      const d = dayOf(p.in),
+        mine = (!from || d >= from) && (!to || d <= to);
       if (d < wk || d >= end) return;
       if (!p.out) {
-        open.push(p);
+        if (mine) open.push(p);
         return;
       }
-      if (T.brkOdd && T.brkOdd(p)) open.push(p);
+      if (mine && T.brkOdd && T.brkOdd(p)) open.push(p);
       const n = whoOf(site(), p);
       if (!n) return; // a shared name: whose it is isn't known yet, and the run waits (unclear, below)
-      by[n] = (by[n] || 0) + mins(p);
+      all[n] = (all[n] || 0) + mins(p);
+      if (mine) by[n] = (by[n] || 0) + mins(p);
     });
-    return { by, open };
+    return { by, all, open };
   }
 
   // the pay run for a period, worked out fresh from the time clock
+  // Dec 27 (a07): a one-time pay run (per.bridge) pays only its own days of each week it touches; overtime is the
+  // week's hours over 40, counted on those days (the days before were paid already)
+  const bridgeWeeks = per => {
+    const out = [];
+    for (let wk = sunday(per.start); wk <= per.end; wk = addDays(wk, 7)) out.push(wk);
+    return out;
+  };
   function figure(per) {
-    const weeks = workweeks(per),
+    const weeks = per.bridge ? bridgeWeeks(per) : workweeks(per),
+      from = per.bridge ? per.start : '',
+      to = per.bridge ? per.end : '',
       open = [],
       rows = [];
     // Paid sick time and time off, the way Pay period adds it (payperiod.js): it was missing here and in the files.
     const T = window.SSShifts || {},
-      offIn = weeks.map(wk => (T.awayIn ? T.awayIn(wk) : []));
+      offIn = weeks.map(wk => (T.awayIn ? T.awayIn(wk) : []).filter(o => !from || (o.date >= from && o.date <= to)));
     const mins = weeks.map(wk => {
-      const x = weekMinutes(wk);
+      const x = weekMinutes(wk, from, to);
       open.push(...x.open);
-      return x.by;
+      return x;
     });
     staff().forEach(p => {
       const rate = rateOf(p),
+        k = T.keyOf ? T.keyOf(p) : p.n,
         wks = weeks
           .map((wk, i) => {
-            const m = mins[i][T.keyOf ? T.keyOf(p) : p.n] || 0,
-              reg = Math.min(m, 2400),
-              ot = Math.max(0, m - 2400),
+            const m = mins[i].by[k] || 0,
+              ot = Math.min(m, Math.max(0, (mins[i].all[k] || 0) - 2400)),
+              reg = m - ot,
               off = offIn[i]
                 .filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n))
                 .reduce((t, o) => t + (+o.hours || 0) * 60, 0);
@@ -193,7 +207,7 @@
       });
     const unclear =
       T.unclear && weeks.length
-        ? T.unclear(weeks[0], addDays(weeks[weeks.length - 1], 6)).filter(x => x.kind !== 'shift')
+        ? T.unclear(from || weeks[0], to || addDays(weeks[weeks.length - 1], 6)).filter(x => x.kind !== 'shift')
         : [];
     return { weeks, rows, open, unclear };
   }
@@ -538,7 +552,11 @@
     ready().then(() => {
       const st = P().settings;
       if (!PS().anchor) return setupFirst(v);
+      // Dec 27 (a07): days between the old pay and the new schedule: one pay run for exactly those days
+      const br = A.payPeriods.bridge ? A.payPeriods.bridge() : null;
+      if (br && A.param && A.param() === 'bridge') S().payPer = br;
       const per = S().payPer && S().payPer.start ? S().payPer : periodOf(addDays(periodOf(today()).start, -1)); // default: the last finished period
+      if (br) v.append(bridgeCard(br, per));
       const pd = payday(per),
         done = P().runs.find(r => r.site === site() && r.start === per.start && r.end === per.end);
       const move = dir => {
@@ -557,14 +575,30 @@
             null,
             A.fmtDate(per.start) + ' to ' + A.fmtDate(per.end) + ' · payday ' + A.fmtDate(pd),
             A.payPeriods.movedNote ? A.payPeriods.movedNote(per) : '',
+            per.bridge ? ' · one-time pay run' : '',
           ),
           h('button', { class: 'btn quiet sm', type: 'button', onclick: () => move(1) }, 'Later ›'),
         ),
       );
       if (done) return runCard(v, done);
       // A changed pay schedule offered days that were already paid (stress test, Dec 24).
-      const clash = P().runs.find(r => r.site === site() && r.start <= per.end && per.start <= r.end);
-      if (clash)
+      // Dec 27 (a07): an old-schedule period next to the one-time run holds days paid before: it is switched off
+      const clash =
+        P().runs.find(r => r.site === site() && r.start <= per.end && per.start <= r.end) ||
+        (br && !per.bridge && per.start < PS().anchor ? { old: true } : null);
+      if (clash && clash.old)
+        v.append(
+          h(
+            'div',
+            { class: 'msg warn ppold' },
+            'Before ' +
+              A.fmtDate(PS().anchor) +
+              ' you paid on a different schedule, so some of these days are paid already. Use the pay run for ' +
+              A.payPeriods.span(br) +
+              ' above.',
+          ),
+        );
+      else if (clash)
         v.append(
           h(
             'div',
@@ -639,6 +673,7 @@
                 site: site(),
                 start: per.start,
                 end: per.end,
+                ...(per.bridge ? { bridge: true } : {}),
                 payday: pd,
                 rows: f.rows,
                 status: 'ready',
@@ -675,6 +710,67 @@
         ),
       );
     });
+  }
+
+  // Dec 27 (a07): "1 pay period not paid: Dec 1–12", with its pay run one tap away, or "We paid these another way"
+  const bridgeSay = br => '1 pay period not paid: ' + A.payPeriods.span(br);
+  function bridgeCard(br, per) {
+    const here = per.bridge && per.start === br.start && per.end === br.end;
+    return h(
+      'div',
+      { class: 'card ppbridge' },
+      h('p', null, h('b', null, bridgeSay(br) + '. ')),
+      h(
+        'p',
+        { class: 'small' },
+        'Your pay schedule changed on ' +
+          A.fmtDate(PS().anchor) +
+          ' and the pay before it ended ' +
+          A.fmtDate(addDays(br.start, -1)) +
+          '. These days are in no pay period yet. One pay run pays exactly them.',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        here
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn sm',
+                type: 'button',
+                onclick: () => {
+                  S().payPer = br;
+                  A.save();
+                  A.route();
+                },
+              },
+              'Open the pay run for ' + A.payPeriods.span(br),
+            ),
+        h(
+          'button',
+          {
+            class: 'btn quiet sm',
+            type: 'button',
+            onclick: () => {
+              const was = S().pay.bridgeOff;
+              S().pay.bridgeOff = br.start + '|' + br.end;
+              if (here) delete S().payPer;
+              A.save();
+              A.route();
+              A.undoToast
+                ? A.undoToast('Noted: ' + A.payPeriods.span(br) + ' was paid another way.', () => {
+                    S().pay.bridgeOff = was;
+                    A.save();
+                    A.route();
+                  })
+                : toast('Noted.');
+            },
+          },
+          'We paid these another way',
+        ),
+      ),
+    );
   }
 
   function table(run) {
@@ -1632,8 +1728,13 @@
           name: 'lag',
           min: '0',
           max: '31',
+          // Dec 27 (a05): a guess from past pay keeps its payday (dated the period's last day: 0)
           value: String(
-            ps.anchor && ps.lag != null ? ps.lag : lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, sug),
+            ps.anchor && ps.lag != null
+              ? ps.lag
+              : g && g.lag != null
+                ? g.lag
+                : lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, sug),
           ),
         }),
       ),
@@ -3133,7 +3234,13 @@
       },
     ];
   }
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue, payNext, payDue, taxNeeds);
+  // Dec 27 (a07): days a schedule change left in no pay period lead Today until paid or "paid another way"
+  function bridgeNeed() {
+    if (!isOwner() || !A.payPeriods || !A.payPeriods.bridge || !S().shifts) return [];
+    const br = A.payPeriods.bridge();
+    return br ? [{ t: bridgeSay(br), href: '#/payroll/bridge', area: 'people', first: true }] : [];
+  }
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(bridgeNeed, overdue, payNext, payDue, taxNeeds);
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,
@@ -3156,6 +3263,7 @@
     overdue,
     payNext,
     payDue,
+    bridgeNeed,
     taxDueLine,
     taxDates,
     taxNeeds,
