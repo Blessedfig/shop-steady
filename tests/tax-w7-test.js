@@ -94,7 +94,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. sales tax due date once a frequency is picked ----------
   await go('#/money', 2500);
-  await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(1500);
+  await page.locator('.setaside .stfreqask button:has-text("Quarterly")').click(); await page.waitForTimeout(1500);
   sa = await page.locator('.setaside').innerText();
   ok(/of it for Q4 2026 \(Oct–Dec\) due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');
   const st = await page.evaluate(() => SSApp.daySales.salesTaxHeld());
@@ -111,7 +111,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/paid \$500\.00 of about \$[\d,.]+, short (about|IRS about|Wisconsin about) \$[\d,.]+/.test(t), 'Owner pay: Q3 "paid $500.00 of about $X, short (who) about $Y"');
   await go('#/books', 2200);
   // w19 (a05): the estimated tax table row says it
-  ok(/Sep 15\s+\$[\d,]+\s+\$500\s+\$[\d,]+/.test(await page.locator('main .esttable').first().innerText().catch(() => '')), 'Tax year: the table row "Sep 15 | $X | $500 | still owed"');
+  ok(/Sep 15\s+\$[\d,]+\s+\$500\s+(—\s+)?\$[\d,]+/.test(await page.locator('main .esttable').first().innerText().catch(() => '')), 'Tax year: the table row "Sep 15 | $X | $500 | still owed"');
 
   // ---------- 7. last month: staff pay counts only that month's days; the tax line says it is not just that month ----------
   // a steady week of pay (stubbed hours): November alone is 30 days of it, not 5 whole weeks

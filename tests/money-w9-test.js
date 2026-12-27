@@ -114,7 +114,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // wave 10 (zv333 #2): "I paid it" asks which payment, the day and the amount, and saves an Owner pay record each
   await line.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
   ok(await line.locator('select[aria-label="Which payment"]').count() === 1, '"Record it" asks which payment, nothing hidden yet');
-  for (let i = 0; i < 4; i++){ const l2 = page.locator('main .taxmissedpast'); if (!await l2.count()) break;
+  for (let i = 0; i < 8; i++){ const l2 = page.locator('main .taxmissedpast'); if (!await l2.count()) break;
     if (!await l2.locator('select[aria-label="Which payment"]').count()) await l2.locator('.ipaid button').first().click();
     await l2.locator('input[aria-label="Day you paid"]').fill('2025-06-01'); await l2.locator('input[aria-label="Amount paid ($)"]').fill('100');
     await l2.locator('button:has-text("Save payment")').click(); await page.waitForTimeout(2000); }

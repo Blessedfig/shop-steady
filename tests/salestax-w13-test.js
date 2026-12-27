@@ -77,7 +77,7 @@ const ok = T.ok;
   ok(/Did you file and pay your taxes before you started using this app\?/.test(await page.locator('.taxbefore').innerText()), '1. its words');
   await page.locator('.setaside').screenshot({ path: '/tmp/salestax-w13-ask.png' });
   // w15 (a05, a06, a07): while it is asked, those periods are not in the set-aside yet (named as not counted)
-  ok((await page.locator('.stlate').count()) === 0 && /If those were paid: \$[\d,.]+ · if not: \$[\d,.]+\./.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
+  ok((await page.locator('.stlate').count()) === 0 && /If [^:]+: \$[\d,.]+ · if not: \$[\d,.]+\./.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
   await page.locator('.taxbefore button:has-text("Some")').click();
   await page.locator('.stbefore button:has-text("Mark these 4 paid")').click();
   await page.waitForTimeout(2500);

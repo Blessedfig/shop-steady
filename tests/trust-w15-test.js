@@ -57,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const hs = (h1.match(/\$[\d,.]+/g) || []).map(num);
   // ownmoney-w21 (a05, a07): one figure, if the earlier taxes were paid; "If none were paid" says the rest
   // money4-w22 (a05, a06): nothing unrecorded comes off; the questions are at the top of Money
-  ok(hs.length === 1 && Math.abs(hs[0] - o1.left) < 0.01 && /\(answer the questions above to be sure\)/.test(h1), '1. the headline is one figure until answered (' + h1 + ')');
+  ok(hs.length === 1 && Math.abs(hs[0] - o1.left) < 0.01 && /\(answer the 2 questions above to be sure\)/.test(h1), '1. the headline is one figure until answered (' + h1 + ')');
   const first = await page.evaluate(() => { const s = document.querySelector('.setaside'); return s && s.firstElementChild ? s.firstElementChild.className : ''; });
   // w19: one question for sales tax and estimated income tax together (bank-w19-test)
   // ownmoney-w21 (a07): the question is folded under the sum now, not above the month
@@ -66,7 +66,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Did you file and pay your taxes before you started using this app\?/.test(q) && /Sales tax: Q2 2025, Q3 2025, Q4 2025, Q2 2026, Q3 2026 \(\$15,000\)/.test(q), '1. one short question: "' + q.replace(/\n/g, ' | ') + '"');
   ok((await page.locator('.stlist .taxbefore').count()) === 0, '1. asked once, not again inside the period list');
   const parts = (await page.locator('.setaside .saparts').innerText()).trim();
-  ok(/ = \$[\d,.]+ still to set aside\. If those were paid: \$[\d,.]+ · if not: \$[\d,.]+\. Answer 2 questions ›$/.test(parts) && !/earlier payments, if made/.test(parts), '1. the parts line says both answers: "' + parts + '"');
+  ok(/ = \$[\d,.]+ still to set aside\. If the 3 estimated payments for 2026 were made and the earlier sales tax was filed: \$[\d,.]+ · if not: \$[\d,.]+\. Answer 2 questions ›$/.test(parts) && !/earlier payments, if made/.test(parts), '1. the parts line says both answers: "' + parts + '"');
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === parts, '1. the Tax year card says the same (' + card.join(' | ') + ')');

@@ -3983,9 +3983,11 @@
     };
   }
   // Paid so far for year y: payments recorded on Owner pay (or the total typed on Year-end plan), plus wages withheld.
-  function taxPaid(c) {
+  // more: payments not recorded yet, as if they were (Money's "if they were made" figure uses the same math)
+  function taxPaid(c, more) {
     const P = c.Y.plan || {},
-      rec = ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0);
+      rec =
+        ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0) + (more || 0);
     return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
   }
   // The four estimated tax payments for tax year y (a weekend date moves to Monday).
@@ -4155,6 +4157,12 @@
       set,
       rate: c.rate,
       paid,
+      paidIf: notRec.length
+        ? taxPaid(
+            c,
+            notRec.reduce((a, x) => a + (+x.suggest || 0), 0),
+          )
+        : paid,
       amount: shown,
       // the year so far less what is recorded paid, even when nothing is recorded (the lender package)
       total: amount,
@@ -4252,9 +4260,21 @@
       return !(r.y === x.y && r.q === 'Q' + x.q) && near(r.date, x.date) && !(own && near(r.date, own.date));
     });
   }
+  // Dec 27 anchor 13 (a05): after a save the form opened again on the next payment, so a Wisconsin payment for Q1 was
+  // saved as Q2. The payment just saved: the next form drawn for that year opens on the same quarter and day.
+  let estAgain = null;
+  const againFor = list => {
+    const a = estAgain;
+    if (!a || Date.now() - a.t > 60000 || (list.length && list[0].y !== a.y)) return null;
+    estAgain = null;
+    return a;
+  };
   function iPaidIt(list, label) {
     const box = h('span', { class: 'ipaid' });
     const btn = h('button', { class: 'btn sm ghost', type: 'button', onclick: () => form() }, label || 'I paid it');
+    const again = againFor(list);
+    if (again && again.open && !list.some(x => x.y === again.y && x.q === again.q))
+      list = [taxDates(again.y)[again.q - 1]].concat(list);
     function form() {
       const ts = A.taxState ? A.taxState() : {},
         pick = h(
@@ -4272,6 +4292,14 @@
         ),
         found = h('span', { class: 'small', style: 'display:block' });
       const x = () => list[+pick.value];
+      const said = h('span', { class: 'small estsaid', role: 'status', style: 'display:block' });
+      if (again) {
+        pick.value = String(list.findIndex(q => q.y === again.y && q.q === again.q));
+        day.value = again.date;
+        day.dataset.typed = '1';
+        to.value = again.to;
+        said.textContent = again.say;
+      }
       const done = t => {
         A.save();
         toast(t);
@@ -4343,6 +4371,30 @@
               at: new Date().toISOString(),
             };
             estRecs().push(r);
+            // the other one still unpaid for this quarter: To switches to it, and the form asks
+            const other = r.to === 'fed' ? 'wi' : 'fed',
+              left = !ts.noIncome && !estRecs().some(e => e.y === r.y && e.q === r.q && e.to === other),
+              nm = t => payTo({ to: t });
+            estAgain = {
+              t: Date.now(),
+              y: r.y,
+              q: x().q,
+              date: r.date,
+              to: other,
+              open: left, // both parts recorded: the form stays shut, so the next one starts fresh
+              say:
+                'Saved ' +
+                r.q +
+                ' ' +
+                nm(r.to) +
+                ' ' +
+                (v % 1 ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2 }) : usd(v)) +
+                '. Also paying ' +
+                nm(other) +
+                ' for ' +
+                r.q +
+                '?',
+            };
             done(estSaid(r));
           },
         },
@@ -4358,6 +4410,7 @@
           h('label', { class: 'f' }, 'To', to),
           save,
         ),
+        said,
         found,
         h('span', { class: 'small muted' }, 'Paid more than one? Save each one. All payments: '),
         h('a', { class: 'small', href: '#/ownerpay' }, 'Owner pay'),
@@ -4365,6 +4418,22 @@
       look();
     }
     box.append(btn);
+    if (again) {
+      if (again.open) form();
+      // Dec 27 anchor 13 (a05): Money jumped to the bottom after Save payment. Bring the table and the form into view,
+      // and put focus on the row just saved.
+      setTimeout(() => {
+        const blk = box.closest('.taxdue'),
+          tbl = blk && blk.querySelector('.esttable'),
+          row = tbl && tbl.querySelector('tr[data-q="' + again.y + '-Q' + again.q + '"]');
+        (tbl || box).scrollIntoView({ block: 'start' });
+        if (row) {
+          row.tabIndex = -1;
+          row.classList.add('justsaved');
+          row.focus({ preventScroll: true });
+        }
+      }, 50);
+    }
     return box;
   }
   // w15 (a05): the IRS and state parts of a tax figure, where the app knows the state has income tax (the Ripple
@@ -4647,6 +4716,10 @@
       d.missed && d.missed.length
         ? h('span', { class: 'small taxmissed', style: 'display:block' }, missedSay(d.missed), iPaidIt(d.missed))
         : null,
+      // a payment just saved with nothing else left to record this year: its form still opens (the other part)
+      estAgain && estAgain.open && estAgain.y === d.y && !d.pastYear
+        ? h('span', { class: 'small', style: 'display:block' }, iPaidIt([], 'Record a payment'))
+        : null,
     );
   }
   // Anchor 10 (a02): picking Wisconsin moved the worked-out rate from 23% to 28% (state income tax joins federal and
@@ -4704,7 +4777,22 @@
   function estTable(d) {
     const rows = (d.quarters || []).filter(x => !x.before);
     if (d.amount == null || !rows.length || !(d.set > 0)) return null;
-    const td = (t, c) => h('td', { class: c || 'num' }, t),
+    // Dec 27 anchor 13 (a05, a07): the IRS and state parts side by side, so a payment saved to the wrong one shows.
+    // A state with no income tax: one Paid column.
+    const ts = A.taxState ? A.taxState() : {},
+      two = !ts.noIncome,
+      recs = ((S().payroll || {}).est || []).filter(r => r.y === d.y),
+      // a "before the app" amount the app could not split counts for both (payTo says so); it sits under IRS
+      paidTo = (x, st) =>
+        Math.round(
+          recs.filter(r => r.q === 'Q' + x.q && (r.to === 'fed') !== st).reduce((a, r) => a + (+r.amt || 0), 0) * 100,
+        ) / 100,
+      // short headers, so Still owed fits on a phone: "WI paid"
+      stName = ts.code && ts.code.length === 2 ? ts.code : 'State',
+      paidTd = v => td(v ? usd(v) : '—');
+    // five columns: tighter cells, so Still owed stays on a 390-wide phone
+    const pad = two ? 'padding:.5rem .3rem' : null,
+      td = (t, c) => h('td', { class: c || 'num', style: pad }, t),
       // w16 (a02): a payment partly paid to one side names who is still owed ("$572 (Wisconsin)")
       owedTo = x => {
         const w = x.paid ? shortWho([x]) : [];
@@ -4723,7 +4811,10 @@
           h(
             'tr',
             null,
-            ['Due', 'Estimate', 'Paid', 'Still owed'].map(t => h('th', null, t)),
+            (two
+              ? ['Due', 'Estimate', 'IRS paid', stName + ' paid', 'Still owed']
+              : ['Due', 'Estimate', 'Paid', 'Still owed']
+            ).map(t => h('th', { style: pad }, t)),
           ),
         ),
         h(
@@ -4732,10 +4823,10 @@
           rows.map(x =>
             h(
               'tr',
-              null,
+              { 'data-q': x.y + '-Q' + x.q },
               td(dayOf(x), ''),
               td(usd(x.suggest)),
-              td(x.paid ? usd(x.paid) : '—'),
+              two ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true))] : td(x.paid ? usd(x.paid) : '—'),
               td(x.paid >= x.suggest - 1 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
             ),
           ),
@@ -4832,10 +4923,21 @@
   // Anchor 12 (a02): payments the owner said were not paid (this year's and last year's), still owed: {amt, say}
   function overdue() {
     const d = dueMemo.d,
-      l = ((d && d.missed) || []).concat((dueMemo.past && dueMemo.past.missed) || []);
+      p = dueMemo.past,
+      l = ((d && d.missed) || []).concat((p && p.missed) || []),
+      short = q => Math.max(0, (q.suggest || 0) - (q.paid || 0));
     const ys = [...new Set(l.map(q => q.y))].sort();
     return {
-      amt: Math.round(l.reduce((a, q) => a + Math.max(0, (q.suggest || 0) - (q.paid || 0)), 0)),
+      // Dec 27 anchor 13 (a02): last year's part is what is still owed for that year (Money, Tax year, the lender)
+      amt: Math.round(
+        ((d && d.missed) || []).reduce((a, q) => a + short(q), 0) +
+          (p && p.missed.length
+            ? Math.max(
+                p.owed || 0,
+                p.missed.reduce((a, q) => a + short(q), 0),
+              )
+            : 0),
+      ),
       // "3 for 2025, 3 for 2026": a bare "Jan 15" could be either year's
       say:
         l.length === 1

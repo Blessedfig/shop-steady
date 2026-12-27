@@ -64,9 +64,9 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, sales: x.sales, inc: x.inc, paid: x.paid, asks: x.asks, nr: x.d.notRec.map(q => q.suggest) }; });
   ok(o.nr.length >= 2 && o.lo < o.left && o.asks === 2 && Math.abs(o.left - (o.sales + o.inc - o.paid)) < 0.01, '1. payments not recorded exist, and the sum is sales tax + income tax - recorded paid (' + JSON.stringify(o) + ')');
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
-  ok(head === 'Set aside for tax: about ' + m$(o.left) + ' (answer the questions above to be sure)', '1. headline: "' + head + '"');
+  ok(head === 'Set aside for tax: about ' + m$(o.left) + ' (answer the 2 questions above to be sure)', '1. headline: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
-  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.inc)) + ' income tax for 2026 = ' + esc(m$(o.left)) + ' still to set aside\\. If those were paid: ' + esc(m$(o.lo)) + ' · if not: ' + esc(m$(o.hi)) + '\\. Answer 2 questions ›$').test(parts), '1. parts line: "' + parts + '"');
+  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.inc)) + ' income tax for 2026 = ' + esc(m$(o.left)) + ' still to set aside\\. If the 3 estimated payments for 2026 were made and the earlier sales tax was filed: ' + esc(m$(o.lo)) + ' · if not: ' + esc(m$(o.hi)) + '\\. Answer 2 questions ›$').test(parts), '1. parts line: "' + parts + '"');
   ok(!/earlier payments, if made|−/.test(parts), '1. no unrecorded payment is subtracted');
   // a timesheet change moves the estimate, never the sum's recorded part
   const order = await page.evaluate(() => { const t = document.querySelector('main .catchtop'), m = document.querySelector('main .thismonth');
