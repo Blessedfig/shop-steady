@@ -1541,7 +1541,7 @@
     row.after(box);
   }
   // The owner and managers see who took off someone else's tick (the last time, for this step today).
-  const offLine = (done, task) => { const o = isMgr() && (done._off || []).filter(x => x.t === task).pop(); if (!o) return null; const nm = x => String(x || 'someone').replace(' (sample)','');
+  const untickNote = (done, task) => { const o = isMgr() && (done._off || []).filter(x => x.t === task).pop(); if (!o) return null; const nm = x => String(x || 'someone').replace(' (sample)','');
     return h('span',{class:'small cl-off'},' · Unticked by '+nm(o.off)+' '+A.fmtTime(o.offAt)+(o.ok ? ' with '+nm(o.ok)+'\'s PIN' : '')+' (ticked by '+nm(o.by)+' '+A.fmtTime(o.at)+')'); };
   function checklistCard(who){
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
@@ -1629,7 +1629,7 @@
       const lastCust = /^last customer/i.test(task) ? (() => { const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
         const at = hr && hr.close != null ? ' Closes at '+tShort(String(Math.floor(hr.close/60)).padStart(2,'0')+':'+String(hr.close%60).padStart(2,'0'))+'.' : '';
         return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until tomorrow."'); })() : null;
-      row.append(tick, h('span',null, h('span',null,stepText(task)), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, offLine(done, task)));
+      row.append(tick, h('span',null, h('span',null,stepText(task)), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
       list.append(row); });
     card.append(list);
     const upk = A.upkeepDueLine && A.upkeepDueLine(part); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
