@@ -116,6 +116,14 @@
     // Wave 7 (zv309 #1): "when i work this week how many hours" got the store's hours. "I / my" means your own schedule.
     if (/\bmy (hours|shifts?|schedule)\b|\bwhen (do |am |will )?i (work|start|on)\b|\bhow many hours (do|did|have|will) i\b|\b(do|am) i work\b/.test(s) && A.myShiftsText){
       const t = A.myShiftsText(); if (t) return {t, acts:[['My hours and pay','#/myhours']].concat(A.VIEWS.schedule ? [['My schedule','#/schedule']] : [])}; }
+    // Dec 27 (a09): "who is working right now" got lessons. Who is on the clock is on People; hours are on Timesheets.
+    { const mgr = A.RANK[S().tier] >= A.RANK.manager, ts = mgr && A.viewOn('timesheets') ? [['⏱️ Timesheets','#/timesheets']] : [];
+      if (/\bwho(?:'?s| is| are)? (?:working|on the clock|clocked in|in today|here|on today|on now|on shift|in the store|at work)\b|\b(?:anyone|anybody|someone) (?:on the clock|clocked in)\b/.test(s)){
+        if (/\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s) || !mgr) return {t:'Who works when is on Schedule.', acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []};
+        const on = window.SSShifts && SSShifts.onClock ? [...new Set(SSShifts.onClock().map(p => p.n.replace(' (sample)','')))] : [];
+        return {t:on.length ? 'On the clock now: '+on.join(', ')+'.' : 'Nobody is on the clock right now.', acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [])}; }
+      if (ts.length && /\bhow (many|much) hours\b|\bhours (worked|this week|last week)\b|\b(team|staff|their|his|her)(?:'s)? hours\b/.test(s))
+        return {t:'Everyone\'s hours, week by week, are on Timesheets.', acts:ts}; }
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
     // sure" with the closest few. (Round 17: "dog in a vest" got Dog Man books; round 18: "what's left" got gift cards.)

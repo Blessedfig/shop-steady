@@ -118,7 +118,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
     const row = page.locator('.askrow', { hasText: 'TIME OFF' });
     ok(await row.locator('button', { hasText: 'Approve' }).count() === 1 && await row.locator('button', { hasText: 'Decline' }).count() === 1, 'Asked of you shows Approve and Decline');
     if (OUT) await page.screenshot({ path: path.join(OUT, 'sched-w17-asked.png') });
-    await row.locator('button', { hasText: 'Approve' }).click(); await page.waitForTimeout(900);
+    await row.locator('button', { hasText: 'Approve' }).click(); await page.waitForTimeout(200); await row.locator('button.offsend').click(); await page.waitForTimeout(900); // round 22: the message shows first, then Send the OK
     ok((await awayL()).some(r => r.date === off && r.why === 'off'), 'Approve saves the day off');
     ok((await sched()).find(x => x.id === 'o1').who === null, 'their shift that day goes open');
     await page.evaluate(n => { SSApp.myName = n; }, me);

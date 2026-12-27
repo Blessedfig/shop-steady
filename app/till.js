@@ -234,6 +234,13 @@
     }
   }; // counting takes a while: keep them tapped in
   const isMgr = () => MGR.includes(actor().tier);
+  // Anchor 11 (a08): a manager's drawer note goes to the owner, not "the manager" (themselves)
+  const noteFor = () =>
+    actor().tier === 'owner'
+      ? 'Note (kept with the count)'
+      : actor().tier === 'manager'
+        ? 'Note for the owner'
+        : 'Note for the manager';
   // Training is saved under the login's name ("Kayla Berg"), the time clock uses the team name ("Kayla"): match either.
   const first = x =>
     String(x || '')
@@ -1553,12 +1560,7 @@
           sales,
         ),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
-        h(
-          'label',
-          { class: 'f' },
-          'Note for the manager (needed if off by more than ' + money(st.allow) + ')',
-          outNote,
-        ),
+        h('label', { class: 'f' }, noteFor() + ' (needed if off by more than ' + money(st.allow) + ')', outNote),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
@@ -2142,7 +2144,7 @@
         name: 'qnote',
         maxlength: '300',
         oninput: touch,
-        'aria-label': 'Note for the manager',
+        'aria-label': noteFor(),
       }),
       say = h('p', { class: 'small muted', 'aria-live': 'polite' }, ''),
       result = h('p', { class: 'quicksay', role: 'status' }, '');

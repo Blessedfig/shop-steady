@@ -72,7 +72,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
   ok(await amt().inputValue() === '25.32', 'after Check the amount stays in the box (' + (await amt().inputValue()) + ')');
   p = await pin();
-  ok(/32¢ over your \$25\.00 limit\. Next: send it to the owner, just above\./.test(p), 'and the line still says over the limit, next: send it: ' + p);
+  ok(/32¢ over your \$25\.00 limit\.$/.test(p), 'and the line still says over the limit (the send step is just above, once): ' + p);
   ok(/^\$25\.32 with tax is 32¢ over your \$25\.00 limit: not given\./.test(await page.locator('main .awayres').innerText()), 'the Check result says 32¢ over too');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(500);
   ok(await amt().inputValue() === '25.32' && /32¢ over/.test(await pin()), 'after a redraw: still $25.32 and still over the limit');
@@ -91,7 +91,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(e && e.sent && e.phone === '715-555-0199' && e.askId, 'the saved decision (not the old copy) has the send, the phone and the owner question');
   const ask = await page.evaluate(id => (SSApp.knowAsksAbout(a => a.id === id)[0] || {}).q || '', e && e.askId);
   ok(/^TODAY: A customer wants a refund or return: \$25\.32 asked, over the \$25\.00 limit\. Not given yet\./.test(ask) && /Customer: 715-555-0199/.test(ask), 'the owner gets it as needed today, with the phone');
-  ok(/Next: Sent to the owner|Sent to the owner: wait for their answer above/.test(await pin()), 'the line above says it was sent: ' + (await pin()));
+  ok(/32¢ over/.test(await pin()) && !/Next:/.test(await pin()) && await page.locator('main .awayres .sentok').count() === 0, 'one status line: the line says over, only the box above says sent: ' + (await pin()));
   await shot('staff-w15-sent');
   await go('staff', '#/away');
   let row = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();

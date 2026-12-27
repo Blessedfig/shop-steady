@@ -186,7 +186,7 @@
       pin.replaceChildren(h('b',{class:'retline'}, '→ '+(noRef(how) ? line+'.' : how === 'ask' ? 'Ask the owner. The store rule doesn\'t decide this one.'
         : over ? 'Over your limit: send it to the owner.' : !st.lim ? line+'. The owner set no limit, so ask them first.' : (cashNow ? '' : 'You can do this. ')+line+(st.lim && !amt ? (/,/.test(line) ? ',' : '')+' if it\'s '+fmtLim('refund', st.lim)+' or less' : '')+'.')), ' ',
         how === 'full' && fit.except && !ban && !over ? 'First check the store rule above: some things get no refund. ' : '',
-        noRef(how) ? 'Say it kindly, as below.' : over ? overSay(amt, st.lim)+(logged ? (logged.sent ? '. Sent to the owner: wait for their answer above.' : '. Next: send it to the owner, just above.') : '. Next: tap Check and tell the owner, then send it.')
+        noRef(how) ? 'Say it kindly, as below.' : over ? overSay(amt, st.lim)+(logged ? '.' : '. Next: tap Check and tell the owner, then send it.') // anchor 11 (a08): once logged, the one status line is just above
         : how === 'full' && !q.paid ? 'Next: tap How did they pay?' : amt ? (st.lim && how !== 'ask' ? 'Inside your '+fmtLim('refund', st.lim)+' limit. ' : '')+'Next: tap Check and tell the owner.'
         : h('span',null,'Next: ', typeIt('type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
@@ -285,7 +285,8 @@
               A.save(); showRes(e2); if (rh.pinSay) rh.pinSay();
               toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
         out.replaceChildren(h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' && (taxOver(v, L) || v - L < 1) ? overSay(v, L)+': not given. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
-          h('p',{class:'small sentok'}, '✓ On the owner\'s list since '+hm(entry.at)+'.'+(entry.sent ? '' : ' Need their answer today? Send it now:')), sendBox, h('p',null, undo)); };
+          // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
+          entry.sent ? null : h('p',{class:'small sentok'}, 'Logged for the owner at '+hm(entry.at)+', not sent yet. Customer waiting? Add their phone and send it now:'), sendBox, h('p',null, undo)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
         if (e.amt && !noRef(e.how)){ amt.value = String(e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
       // Wave 10 (zv332 #3): a manager is told what they may approve, for themselves or for a clerk who asks
