@@ -48,3 +48,4 @@ body.playing{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){.plspr,.plprog i{transition:none}}
 @media print{.play{display:none}}
+.plbtn[aria-label=Music][aria-pressed=false]{opacity:.65}

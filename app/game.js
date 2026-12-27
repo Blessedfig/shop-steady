@@ -39,6 +39,7 @@
     if (scene.dataset.set !== set){
       scene.dataset.set = set;
       scene.style.backgroundImage = 'url("art/sets/set-' + set + '.webp")';
+      if (window.SSMusic) SSMusic.place(set);
     }
     document.body.dataset.tod = timeOfDay();
     if (clock){
@@ -52,6 +53,8 @@
     document.body.classList.toggle('game', g);
     const fs = $('gameFs'); if (fs) fs.hidden = !g || !document.fullscreenEnabled;
     if (clock) clock.hidden = !g;
+    const mb = $('gameMusic'); if (mb) mb.hidden = !g;
+    if (window.SSMusic){ if (!g && !document.querySelector('.play')) SSMusic.pause(); else if (g) SSMusic.resume(); }
     if (g) paint();
     else { if (scene){ scene.remove(); scene = null; } delete document.body.dataset.tod; }
     const sel = $('lookSel'); if (sel) sel.value = g ? 'game' : 'plain';
@@ -85,6 +88,8 @@
     fs.title = 'Full screen (Esc to leave)'; fs.setAttribute('aria-label','Full screen'); fs.textContent = '⛶';
     fs.addEventListener('click', fullscreen);
     if (brand){ brand.after(clock); clock.after(fs); }
+    // Music for the place you're in (music.js): off until tapped, shown only in the game look.
+    if (window.SSMusic && brand){ const mb = SSMusic.button('gfs'); mb.id = 'gameMusic'; mb.hidden = true; fs.after(mb); }
   }
 
   function start(){

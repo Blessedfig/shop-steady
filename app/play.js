@@ -154,10 +154,12 @@
     if (root.dataset.set === set) return;
     root.dataset.set = set;
     root.style.backgroundImage = 'url("art/sets/set-' + set + '.webp")';
+    if (window.SSMusic) SSMusic.place(set); // each place has its own tune (music.js), when music is on
     stage.textContent = ''; // a new room: everyone steps off
   }
 
   function close(){
+    if (window.SSMusic){ const g = document.querySelector('.gscene'); if (g && window.SSGame && SSGame.on()) SSMusic.place(g.dataset.set); else SSMusic.pause(); }
     if ('speechSynthesis' in window) speechSynthesis.cancel(); if (audio) audio.pause();
     document.removeEventListener('keydown', onKey); if (root) root.remove(); root = null;
     document.body.classList.remove('playing');
@@ -309,6 +311,7 @@
       h('span',{class:'plprog','aria-hidden':'true'}, h('i')),
       h('button',{class:'plbtn',type:'button',title:'Back one line',onclick:back}, '◂'),
       vbtn,
+      window.SSMusic ? SSMusic.button('plbtn') : null,
       h('button',{class:'plbtn',type:'button',title:'Leave (your progress is saved)',onclick:leave}, '✕'));
     root.append(top, stage, box);
     document.body.append(root); document.body.classList.add('playing');
