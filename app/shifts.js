@@ -302,29 +302,40 @@
   // Timesheets); the old clock-in closes at its own start (0 h, no pay) so today's clock-in can start.
   // Dec 27 (a11): a time box is not kept by a redraw (a sync), so the picked stop time is kept here until it is sent.
   const stopPicked = {};
+  document.addEventListener('ss-lock', () => Object.keys(stopPicked).forEach(k => delete stopPicked[k])); // the tapped-in person's only
+  // w29 (a11): the time box was hard to fill on the tablet, and Send with no time did nothing anyone saw. Two plain lists
+  // (hour, minutes) or "I don't remember", and an empty Send says so in the card. The server turns down a new clock-in while
+  // an old one is open, so the stop time still comes first.
+  const hrOpt = hh => (hh % 12 || 12)+' '+(hh < 12 ? 'AM' : 'PM');
   function stopAsk(per, open, via){
     const d = dayOf(open.in), dl = new Date(d+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}), day = d === today() ? 'today' : 'on '+dl;
-    const t = h('input',{type:'time',class:'bigtime','aria-label':'When did you stop '+day+'?',value:stopPicked[open.id] || '',oninput:() => { stopPicked[open.id] = t.value; },onchange:() => { stopPicked[open.id] = t.value; }});
-    // Dec 27 anchor 12 (a11): some phone time pickers only say "change"; the kept time is used if the box came back empty
-    const send = () => { if (!t.value && stopPicked[open.id]) t.value = stopPicked[open.id]; if (!t.value){ t.focus(); return toast('Pick the time you stopped first.'); }
-      const [hh, mm] = t.value.split(':').map(Number), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
+    const yday = d === addDays(today(), -1), q0 = yday ? 'When did you leave yesterday?' : 'When did you stop '+day+'?';
+    const [ph, pm] = (stopPicked[open.id] || ':').split(':'), keep = () => { stopPicked[open.id] = hr.value ? hr.value+':'+(mi.value || '00') : ''; if (hr.value) err.hidden = true; };
+    const hr = h('select',{class:'stophr','aria-label':q0+' Hour',onchange:keep}, h('option',{value:''},'Hour'),
+      Array.from({length:24}, (x, i) => h('option',{value:String(i).padStart(2, '0'),selected:ph === String(i).padStart(2, '0')}, hrOpt(i))));
+    const mi = h('select',{class:'stopmin','aria-label':q0+' Minutes',onchange:keep},
+      Array.from({length:12}, (x, i) => { const v = String(i*5).padStart(2, '0'); return h('option',{value:v,selected:pm === v}, ':'+v); }));
+    const err = h('p',{class:'msg err stoperr',role:'alert',hidden:true},'Pick the time you left first: the hour, then the minutes. Or tap I don\'t remember.');
+    const close = q => { if (!A.ownerAsk || !A.ownerAsk(q)) return;
+      delete stopPicked[open.id];
+      open.out = open.in; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); A.route();
+      setTimeout(() => toast('Sent to the owner. Now tap Clock in to start today.'), 1200); };
+    const send = () => { if (!hr.value){ err.hidden = false; hr.focus(); return; }
+      const hh = Number(hr.value), mm = Number(mi.value || 0), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
       if (at <= new Date(open.in)) at.setDate(at.getDate() + 1); // a stop after midnight falls on the next day
       if (at - new Date(open.in) > 24*36e5) return toast('That is more than a day after your clock-in at '+clockT(open.in)+'. Pick the time you stopped.');
       if (at > new Date()) return toast('That time has not come yet. Pick the time you stopped.');
       // Dec 27 (security): a stop after midnight says its own date, so the owner doesn't set it on the clock-in's day
       const nd = dayOf(at.toISOString()) !== d ? ' on '+at.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}) : '';
-      const q = 'TIME FIX: I did not clock out on '+dl+'. I clocked in at '+clockT(open.in)+' and stopped at '+clockT(at.toISOString())+nd+'. Please add my end time.';
-      if (!A.ownerAsk || !A.ownerAsk(q)) return;
-      delete stopPicked[open.id];
-      open.out = open.in; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); A.route(); };
+      close('TIME FIX: I did not clock out on '+dl+'. I clocked in at '+clockT(open.in)+' and stopped at '+clockT(at.toISOString())+nd+'. Please add my end time.'); };
+    const forgot = () => close('TIME FIX: I did not clock out on '+dl+'. I clocked in at '+clockT(open.in)+' and I don\'t remember when I stopped. Please add my end time.');
     // Dec 27 anchor 14 (a11): a nervous new person met this first thing. Yesterday's says it softer, same flow.
-    const yday = d === addDays(today(), -1);
-    if (yday) t.setAttribute('aria-label', 'When did you leave yesterday?');
     return h('div',{class:'msg warn stopask'}, yday ? h('p',null, h('b',null,'Looks like you didn\'t clock out yesterday. No problem: when did you leave?'), ' Until the owner adds it, that shift counts 0 hours.')
       : h('p',null, h('b',null,'Your clock-in from '+sinceText(open)+' is still open.'), ' It counts 0 hours until the owner adds your stop time.'),
-      h('label',{class:'f'}, yday ? 'When did you leave yesterday?' : 'When did you stop '+day+'?', t),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:send},'Send my stop time to the owner')),
-      h('p',{class:'small muted'},'Then you can clock in for today. The owner OKs the time before it counts in pay.'));
+      h('div',{class:'f',role:'group','aria-label':q0}, h('span',null, q0), h('div',{class:'row stoppick'}, hr, mi)), err,
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:send},'Send my stop time to the owner'),
+        h('button',{class:'linkbtn stopforgot',type:'button',onclick:forgot},'I don\'t remember')),
+      h('p',{class:'small muted'},'Next: Clock in for today shows here. The owner OKs the time before it counts in pay.'));
   }
   // Dec 27 (a08, a12): Clock in said "Clocked in at 9:56 AM", then the database turned the time down (this device's clock
   // looked wrong) and the card went back to clocked out. Signed in, it now says "Saving…" until the time is saved. A
@@ -427,7 +438,7 @@
   let clockTapAt = 0; const tapOnce = () => { if (Date.now() - clockTapAt < 2500) return false; clockTapAt = Date.now(); return true; };
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
   const WHY_CLOCK = 'The clock is your pay. Every minute you tap in is a minute you get paid for, with nobody\'s memory involved.';
-  const fixBtn = () => h('button',{class:'linkbtn timefixlink',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText ? A.startFixText('') : 'I forgot to clock in today.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Forgot to clock in, or clocked in late? Ask the owner or a manager to fix my time');
+  const fixBtn = () => h('button',{class:'linkbtn timefixlink',type:'button',onclick:() => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:A.startFixText ? A.startFixText('') : 'I forgot to clock in today.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Forgot to clock in, or clocked in late? Ask the owner or a manager to fix my time');
   // Wave 2 (zv270): on a device that asks for PINs, Home kept no way to the time fix. One line under the clock button.
   A.sharedClockLine = () => sharedDevice() && A.VIEWS.clock && A.viewOn('kiosk') ? h('p',{class:'small sharedfix'}, fixBtn()) : null;
   // Wave 5 (zv291 #1): "Waiting for the owner" stayed after the time was fixed. A time fix counts as answered once
@@ -651,7 +662,7 @@
     const {p, msg, lvl} = pin.trim() ? await findByPin(pin.trim()) : {msg:'No PIN typed.'};
     if (!p || !MGR.includes(A.levelOf({id:p.id, n:p.n, lvl}))){
       toast(p ? 'That PIN isn\'t a manager\'s or the owner\'s. Ask the owner (I need the owner) to turn it off.' : msg+' Ask the owner (I need the owner) to turn it off.');
-      try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:'Please turn off PINs on the device I use for the clock (it was marked as a shared tablet).', urg:false, at:Date.now(), app:true})); } catch(e){}
+      try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:'Please turn off PINs on the device I use for the clock (it was marked as a shared tablet).', urg:false, at:Date.now(), app:true})); } catch(e){}
       return;
     }
     setShared(false); toast('This device stops asking for a PIN. Clock in and out with one tap again.'); if (after) after(); else A.route();
@@ -2165,7 +2176,7 @@
           else
           A.undoToast('You are clocked out, so this shift is not being paid or recorded.', () => { const err = clockIn(per, 'phone'); const at = clockT(new Date().toISOString());
             // Round 28 (zv143): "Tell the owner the real start time" had no way to do it. One tap opens I need the owner with it written.
-            if (err) return toast(err); confirmIn(per, () => (A.undoToast('Clocked in at '+at+'. Started earlier?', () => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText(at), urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }, 60000, 'Tell the owner my real start time'), true)); }, 12000, 'Clock in now'); } }
+            if (err) return toast(err); confirmIn(per, () => (A.undoToast('Clocked in at '+at+'. Started earlier?', () => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:A.startFixText(at), urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }, 60000, 'Tell the owner my real start time'), true)); }, 12000, 'Clock in now'); } }
       };
       // okBy: whose PIN allowed taking off someone else's tick. That kind of untick is kept in _off for the owner.
       const untick = (was, okBy) => { const now = X().checks[key] = X().checks[key] || {}, wid = id = idNow(); if (!now[wid]){ paint(); return true; }
@@ -2387,7 +2398,7 @@
           h('p',null,'Ask the owner or a manager to set one for you now (on the Team screen, under your name). Until then, ask them to clock you in, or tell them the time you started.'),
           h('p',null, fixBtn()));
         const ask = h('button',{class:'btn ghost sm nopinbtn',type:'button','aria-expanded':'false','aria-controls':'nopinhelp',onclick:() => { help.hidden = !help.hidden; ask.setAttribute('aria-expanded', String(!help.hidden)); }}, 'No PIN yet? What to do');
-        v.append(h('div',{class:'small'}, ask, help, h('p',null, h('button',{class:'linkbtn nopinstop',type:'button',onclick:() => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.stopFixText ? A.stopFixText() : 'I have no PIN and could not clock out.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Done for today and no PIN? Send my stop time to the owner'))));
+        v.append(h('div',{class:'small'}, ask, help, h('p',null, h('button',{class:'linkbtn nopinstop',type:'button',onclick:() => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:A.stopFixText ? A.stopFixText() : 'I have no PIN and could not clock out.', urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }}, 'Done for today and no PIN? Send my stop time to the owner'))));
         if (once){ if (A.demo) v.append(h('p',{class:'small muted'},'Sample PINs: 1111 or 2222 staff, 3333 manager, 9999 owner.'));
           if (markedShared() && !kioskOn()) v.append(h('p',{class:'small muted pinson'},h('b',null,'PINs are on for this device'),' (it was marked as a shared tablet). ',
             h('button',{class:'linkbtn small',type:'button',onclick:()=>A.pinOff()},'Stop asking for a PIN on this device')));
@@ -2439,7 +2450,9 @@
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:liveSave() ? 'Clocking in… saving your time.' : 'Clocked in'}; if (!liveSave()) toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
           // Wave 12 (a11): on the store tablet Done locks, the same as Lock / switch person, and says so
           h('button',{class:'btn quiet kioskdone',type:'button',onclick:()=>{ if (!once && kioskOn()){ A.lockNow(); window.scrollTo(0, 0); return toast('Locked. The next person taps their name.'); }
-            S().kioskWho = null; A.save(); untap(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},'Done')),
+            S().kioskWho = null; A.save(); untap(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},
+            // w29 (a11): a bare "Done" next to Clock out said nothing about what it finishes
+            !once && kioskOn() ? 'Done: lock for the next person' : once ? 'Done: back to Home' : 'Done: next person')),
         // Wave 5 (zv293 #1): a PIN typed by the wrong person, or a name left tapped in. The way out: back to the PIN pad.
         // Under the buttons, so Clock in and Done don't move when it goes away (wave 4).
         // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the tablet and did not know how it locks.
@@ -2941,7 +2954,7 @@
     st.forEach(x => { if (mineT(x.who) && x.inAt && dayOf(x.inAt) === d0 && x.inTotal != null && !x.closeAt) out.push('Drawer counted in: '+money(x.inTotal));
       if (mineT(x.closedBy) && x.closeAt && dayOf(x.closeAt) === d0 && x.diff != null) out.push('Drawer counted out: '+(Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff))+(x.diff > 0 ? ' over' : ' short'))); });
     return [...new Set(out)]; };
-  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
   // Dec 27 anchor 16 (a10): is this team member (by id) on the clock now (shell.js: leaving My hours and pay locks if not)

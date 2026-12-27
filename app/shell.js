@@ -1087,7 +1087,11 @@
   // On the store tablet with nobody tapped in (after Switch or the auto-lock) it is the tablet itself, never the name on the
   // login: work done at the counter was written down as the owner's (Dec 24 stress test).
   const me = () => (whoNow() || {}).n || (sharedTablet() ? 'Store tablet' : '') || (window.SSApp && window.SSApp.myName) || tier().name;
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  // w29 (security): the "I need the owner" draft on this device is kept by person id (the tapped-in person, or this login's
+  // team id), not by first name, so two people with one name never see each other's draft. No id known: the name, as before.
+  const needOwnerKey = () => { const w = whoNow(), A = window.SSApp || {}, id = w ? w.id : !sharedTablet() && A.myPay && A.myPay.id;
+    return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

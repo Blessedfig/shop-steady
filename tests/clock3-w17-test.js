@@ -49,8 +49,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 4. a stop after midnight carries its date ----------
   await go('staff', '#/clock', 1000);
   const card = page.locator('main .myclock');
-  await card.locator('.stopask input[type="time"]').fill('01:00');
-  await card.locator('.stopask button').click(); await page.waitForTimeout(700);
+  await card.locator('.stopask select.stophr').selectOption('01');
+  await card.locator('.stopask button.btn').click(); await page.waitForTimeout(700);
   const q4 = await page.evaluate(() => SSApp.knowMine().map(a => a.q).find(q => /did not clock out/.test(q)) || '');
   ok(/^TIME FIX: I did not clock out on Sun, Dec 27\. I clocked in at 6:00 PM and stopped at 1:00 AM on Mon, Dec 28\. Please add my end time\.$/.test(q4), 'stop time after midnight says its date (' + q4 + ')');
 

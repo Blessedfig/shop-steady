@@ -834,7 +834,7 @@
         ),
         weekCard(true),
       );
-    v.append(
+    const tips = [
       h(
         'p',
         { class: 'small' },
@@ -845,7 +845,13 @@
         h('a', { href: '#/away/refund', class: 'tillrefund' }, 'Do it on the register first ›'),
       ),
       words(),
-    );
+    ];
+    // w29 (a12): counting out, the page above the count read as a wall. Those lines fold; the count leads.
+    if (o && /^#\/till\/out/.test(location.hash))
+      v.append(
+        h('details', { class: 'small outhelp' }, h('summary', null, 'Ringing up, refunds and drawer words ›'), ...tips),
+      );
+    else v.append(...tips);
     // Round 56 (zv259, council r119 #12): managers and owners are not asked to take the cash training.
     if (!trainedNow(me.n) && !(o && o.who === me.n) && !isMgr()) {
       const late = new Date().getHours() >= 14;
@@ -925,7 +931,7 @@
                           onclick: () => {
                             try {
                               localStorage.setItem(
-                                'ss-needowner-draft:' + A.me(),
+                                A.needOwnerKey(),
                                 JSON.stringify({
                                   q: "I'm opening and haven't done the cash training yet, so I'm leaving the cash drawer closed. What should I do about cash today?",
                                   urg: true,
@@ -1449,7 +1455,13 @@
       // Dec 27 anchor 13 (a10): after a closing count (anyone's, all evening) the next count-in stays folded too
       const lateClose =
         prev && prev.closeAt >= dayStart() && (prev.closingIn || new Date(prev.closeAt).getHours() >= 14);
-      if ((fresh || lateClose) && !isQuick())
+      // w29 (a10): after a count-out the next count-in form ($0.00) could still sit open on the page. Folded after any
+      // count-out in the last 30 minutes, or one by this person today.
+      const justOut =
+        !!prev &&
+        (Date.now() - new Date(prev.closeAt) < 30 * 60000 ||
+          (prev.closeAt >= dayStart() && A.samePerson(prev.closedBy || '', me.n)));
+      if ((fresh || lateClose || justOut) && !isQuick())
         v.append(
           h(
             'details',

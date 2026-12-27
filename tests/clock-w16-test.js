@@ -76,10 +76,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await card.locator('button', { hasText: /^Clock out$/ }).count() === 0 && /Looks like you didn't clock out yesterday\. No problem: when did you leave\?/.test(ct), 'no silent Clock out: it asks "Looks like you didn\'t clock out yesterday. No problem: when did you leave?" (anchor 14 wording)');
   ok(/still open/.test(await page.evaluate(() => SSApp.clockOutNow())), 'Clock out from elsewhere does not close a 25-hour shift either');
   await shot('clock-w16-stopask');
-  await card.locator('.stopask button').click(); await page.waitForTimeout(300);
-  ok(/Pick the time you stopped first/.test(await toasts()), 'it cannot go with no time');
-  await card.locator('.stopask input[type="time"]').fill('17:00');
-  await card.locator('.stopask button').click(); await page.waitForTimeout(700);
+  await card.locator('.stopask button.btn').click(); await page.waitForTimeout(300);
+  ok(await card.locator('.stopask .stoperr').isVisible(), 'it cannot go with no time (w29: the card says pick the time first)');
+  await card.locator('.stopask select.stophr').selectOption('17');
+  await card.locator('.stopask button.btn').click(); await page.waitForTimeout(700);
   const after = await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.punches[S.site].find(x => x.id === 'w16alex');
     return { out: p.out === p.in, m: SSShifts.minutesOf(p), q: SSApp.knowMine().map(a => a.q).find(q => /did not clock out/.test(q)) || '' }; });
   ok(after.out && after.m === 0, 'the old clock-in closes at its start: 0 h until the owner fixes it');

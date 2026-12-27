@@ -175,7 +175,7 @@ const ok = (c, m) => {
   ok((await page.locator('main .clockas').count()) === 0, 'after Clock in the line is gone');
   t = await main();
   ok(/Clock in with your PIN/.test(t) || !/tap your PIN on the store tablet/.test(t), 'Store mode checklist: the clock-in step says "with your PIN", not both ways');
-  await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap();
+  await page.locator('main .kioskcard .kioskdone').tap();
   await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); SSApp.route(); }); // leaving store mode brings this device's own level back
 
