@@ -196,7 +196,10 @@
       return [v, ab ? [h('br'), ab] : null, n ? [h('br'), n] : null, w ? [h('br'), h('span',{class:'small warnc'}, w)] : null]; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
-    const lp = x => !x.s ? '—' : x.s.salesMiss ? dash(laborWait(x)) : pct(x.l.cost, x.s.net);
+    // w24 (a05, a06, a08): "Closed that day" right next to each day it waits for (same rule as Today's sales)
+    const shutBtns = x => { const l = x.s.missDays || [], D = A.daySales;
+      return l.length && l.length < 3 && D.canShut && D.canShut() ? l.map(d => [h('br'), h('button',{class:'linkbtn small weekshut',type:'button','data-day':d,onclick:() => D.markShut(d, true)},'Closed '+dayShort(d)+'?')]) : null; };
+    const lp = x => !x.s ? '—' : x.s.salesMiss ? [dash(laborWait(x)), shutBtns(x)] : pct(x.l.cost, x.s.net);
     // w18 (a03): every column says its week; services (the part not taxed) and products on lines of their own
     const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk);
     const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkOf(x).toLowerCase())];
@@ -244,7 +247,7 @@
     return ['Labor as % of sales waits until every open day has its sales typed, so it doesn\'t compare a week of pay with a few days of sales. No sales typed:',
       h('ul',{class:'weekmiss'}, days.map(d => h('li',{'data-day':d}, lbl(d)+' ', h('a',{href:'#/sales/'+d},'Add sales'),
         D.canShut && D.canShut() ? [' · ', h('button',{class:'linkbtn',type:'button',onclick:() => D.markShut(d, true)},'Closed that day')] : null))),
-      D.noHours && D.noHours() ? h('a',{class:'hourslink',href:'#/facts'},'Closed the same day every week? Set regular closed days ›') : null];
+      D.noHours && D.noHours() ? h('a',{class:'hourslink',href:'#/facts/closed'},'Closed the same day every week? Set regular closed days ›') : null];
   }
   function notes(a){
     const out = [];

@@ -21,6 +21,7 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const today = () => isoDay(new Date());
   const r2 = n => Math.round(n * 100) / 100;
+  const COGS_CATS = ['Inventory purchases', 'Food and ingredients'];
   const whole = n => money(Math.round(n)).replace(/\.\d\d$/, '');
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
@@ -226,7 +227,8 @@
       grid = 0,
       costs = 0;
     const payExp = ex.some(x => x.cat === 'Payroll'),
-      stockExp = r2(ex.filter(x => x.cat === 'Inventory purchases').reduce((a, x) => a + (+x.amt || 0), 0)),
+      // w24 (a04): food kinds buy "Food and ingredients": cost of goods too (as on Tax year and the Weekly summary)
+      stockExp = r2(ex.filter(x => COGS_CATS.includes(x.cat)).reduce((a, x) => a + (+x.amt || 0), 0)),
       ld = monthPay(from, end, site),
       pay = ld.cost;
     let sales = r2(sh.net + tn),
@@ -862,7 +864,7 @@
   };
   const dayLabel = d =>
     new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  const NOT_USUAL = ['Payroll', 'Inventory purchases'];
+  const NOT_USUAL = ['Payroll'].concat(COGS_CATS);
   // Kinds of bills logged in both of the 2 months before, not this one: [{cat, months: ['Oct', 'Sep']}]
   function usualMissing(k) {
     const site = S().site,
@@ -1045,7 +1047,10 @@
                             { class: 'linkbtn', type: 'button', onclick: everyWeek(wkShut(miss), redo) },
                             'Yes, closed every ' + wkShut(miss),
                           )
-                        : [h('a', { href: '#/facts' }, 'Set regular closed days'), ' and those days stop counting.'],
+                        : [
+                            h('a', { href: '#/facts/closed' }, 'Set regular closed days'),
+                            ' and those days stop counting.',
+                          ],
                     )
                   : '',
               ),
@@ -1240,7 +1245,8 @@
             (m.cogsEst ? ' (estimate)' : '') +
             (m.taxUnknown ? ', before sales tax' : '') +
             (why.length ? ': ' + why.join(', and ') : '') +
-            after,
+            after +
+            (back ? '' : setTxt((lastHead = { left: m.left, owe }))),
           act: wk || undefined,
           sub:
             (
@@ -2004,6 +2010,23 @@
       asks: (unsure.length ? 1 : 0) + ((d.notRec || []).length ? 1 : 0),
     };
   }
+  // w24 (a01): "$781 left · after bills due: $141" left out the tax set-aside. Same numbers: bills owed + the set-aside
+  // (owner only). The set-aside adds up later (setAsideInto), so the headline takes it then, and keeps it on a redraw.
+  let lastHead = null,
+    lastTax = null;
+  const SET_RE = / · after (bills and )?tax set-aside: [^·]*$/;
+  function setTxt(x) {
+    const tax = lastTax && lastTax.site === S().site ? lastTax.v : null;
+    if (!x || !isOwner() || !(tax > 0)) return '';
+    const v = x.left - (x.owe || 0) - tax;
+    return ' · after ' + (x.owe > 0 ? 'bills and ' : '') + 'tax set-aside: ' + (v < 0 ? '−' : '') + whole(Math.abs(v));
+  }
+  function afterSet(tax) {
+    lastTax = { site: S().site, v: tax };
+    const lab = document.querySelector('main .head .headline .biglabel');
+    if (lab && lastHead && monthBack === false && / so far this month/.test(lab.textContent))
+      lab.textContent = lab.textContent.replace(SET_RE, '') + setTxt(lastHead);
+  }
   // The sum in parts, each part a link to its box (on Money; elsewhere all go to Money).
   function owedParts(o, here) {
     // plain links in the sentence; on Money they open and scroll to the box instead of going anywhere
@@ -2195,6 +2218,7 @@
       .then(o => {
         if (gen !== tx.gen) return;
         const { d, st, lateAmt, inc, known } = o;
+        afterSet(known && !st.unknown && !d.noSales ? o.left : null);
         // Anchor 12 (a06): the Tax year card's copy of this sum ("Yes, all paid" left it on the old figure)
         document
           .querySelectorAll('main .sacopy')
@@ -2249,7 +2273,7 @@
                       ': about ' +
                       money(r2(o.sales + d.rough)) +
                       ', rough until supplier costs are in'
-                    : 'Set aside for tax: ' + A.books.SUPPLIERS.replace(/^C/, 'c')
+                    : 'Set aside for tax: ' + A.books.supSay().replace(/^C/, 'c')
                   : st.unknown
                     ? o.left > 0
                       ? 'Set aside for tax: at least ' + money(o.left) + ' (some sales tax not counted: type your rate)'
@@ -2349,7 +2373,7 @@
                   : d.unsure
                     ? [
                         // wave 10 (zv331 #2, zv335 #5; council r127 E): exactly what is missing, and a figure labelled rough
-                        A.books.SUPPLIERS + '. ' + (d.why ? d.why.t + ' ' : ''),
+                        A.books.supSay() + '. ' + (d.why ? d.why.t + ' ' : ''),
                         d.why && d.why.href === '#/books'
                           ? h('a', { href: '#/books' }, d.why.a)
                           : h('a', { href: '#/expenses', onclick: toStockExp }, 'Add stock bought ›'),

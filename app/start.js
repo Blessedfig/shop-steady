@@ -51,7 +51,8 @@
       if (one.site !== here.id) Object.keys(one).forEach(k => delete one[k]);
       one.site = here.id;
       const st0 = S().setup[here.id] || {}, tx = S().tax || {};
-      let type = one.type || here.type;
+      // w24 (a04): a new store starts with no kind picked (it was pre-set to Bookstore); a saved or named one keeps its kind
+      let type = one.type || (D.BUSINESS_TYPES[st0.type] || here.named ? here.type : '');
       // Store-type words (Dec 24): the example name fits the kind picked ("Main Street Books" only for a bookstore)
       const phFor = id => { const t = D.BUSINESS_TYPES[id] || {}, p = (t.words || {}).place || 'shop';
         return t.base === 'bookstore' || id === 'bookstore' ? 'Main Street Books' : 'Main Street ' + p.charAt(0).toUpperCase() + p.slice(1); };
@@ -105,6 +106,7 @@
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
           const code = stPick.value, r = rate.value.trim(), day = notYet.checked ? '' : opened.value;
+          if (!D.BUSINESS_TYPES[type]){ pick.scrollIntoView({block:'center'}); return toast('Pick what you run first. Not on the list? Pick "Another kind of shop".'); }
           if (!code){ stPick.focus(); return toast('Pick your state first. It sets your sales tax and tax dates.'); }
           if (r !== '' && !(+r >= 0 && +r <= 20)){ rate.focus(); return toast('Type the rate as a percent, like 7.25, or leave it empty.'); }
           if (day && day > today){ opened.focus(); return toast('That day has not happened yet. Tick "Not open yet" instead.'); }

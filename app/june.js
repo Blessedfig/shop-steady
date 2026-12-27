@@ -78,6 +78,23 @@
     const today = A.handbook.DAYKEY[new Date().getDay()], x = hrs[today], t12 = s => { const [hh, mm] = s.split(':').map(Number); return ((hh % 12) || 12)+(mm ? ':'+String(mm).padStart(2,'0') : '')+(hh < 12 ? ' AM' : ' PM'); };
     return {t: x ? 'Today we\'re open '+t12(x[0])+' to '+t12(x[1])+'.' : 'We\'re closed today.', acts:[['All the hours','#/handbook']]};
   }
+  // w24 (a06, a08): a day the store was closed is marked on Today's sales (the same "Closed that day" as Weekly)
+  function closedReply(s){
+    const D = A.daySales, mgr = A.RANK[S().tier] >= A.RANK.manager, t = A.isoDay(new Date()), y = +t.slice(0, 4);
+    const day = /christmas/.test(s) ? (t >= y + '-12-25' ? y : y - 1) + '-12-25' : /yesterday/.test(s) ? A.isoDay(new Date(Date.now() - 864e5)) : '';
+    if (!mgr || !(D && D.canShut && D.canShut())) return {t:'The owner marks closed days. Tell them which day: they tap "Closed that day" on Today\'s sales.'};
+    return {t:'1. Open Today\'s sales'+(day ? ' for '+A.fmtDate(day) : ' and pick the day')+'.\n2. Tap "Closed that day".\nThat day stops counting as missing sales. Closed the same day every week? Set regular closed days once on Store facts.',
+      acts:[['Today\'s sales','#/sales'+(day ? '/'+day : '')]].concat(A.viewOn('facts') ? [['Regular closed days','#/facts/closed']] : [])};
+  }
+  // w24 (a08): "sales today": what is in for today (Today's sales), or where to look when the register isn't connected
+  async function salesTodayReply(){
+    const D = A.daySales;
+    if (A.RANK[S().tier] < A.RANK.manager || !D || !D.soFar) return {t:A.drawerOn() ? 'Your cash sales are on Cash drawer when you count out. A manager sees all of today\'s sales.' : 'Ask a manager: they see today\'s sales.', acts:A.viewOn('till') ? [['Cash drawer','#/till']] : []};
+    const x = await D.soFar().catch(() => null), acts = [['Today\'s sales','#/sales']];
+    if (x && x.typed) return {t:x.t, acts};
+    if (x) return {t:'Your register isn\'t connected, so today\'s sales are not in the app yet. Check the register\'s reports screen for today\'s total. Type it on Today\'s sales at closing.', acts};
+    return {t:A.usesShopify && A.usesShopify() ? 'Shopify sends today\'s sales in. The total so far is on Money.' : 'Nothing rung up here yet today.', acts:A.usesShopify && A.usesShopify() ? [['Money','#/money']] : acts};
+  }
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
@@ -124,6 +141,9 @@
         return {t:on.length ? 'On the clock now: '+on.join(', ')+'.' : 'Nobody is on the clock right now.', acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [])}; }
       if (ts.length && /\bhow (many|much) hours\b|\bhours (worked|this week|last week)\b|\b(team|staff|their|his|her)(?:'s)? hours\b/.test(s))
         return {t:'Everyone\'s hours, week by week, are on Timesheets.', acts:ts}; }
+    // w24 (a06, a08): "we were closed on Christmas, how do I tell it" got nothing useful; "sales today" got the deposit rule
+    if (/\bclosed\b/.test(s) && /\b(tell|mark\w*|log|record|missing|were closed|christmas|thanksgiving|holiday|new year'?s|easter|that day|all day)\b/.test(s) && !/\b(drawer|safe|door|alarm)\b/.test(s)) return closedReply(s);
+    if (/\bsales (so far )?(for )?today\b|\b(sold|made|taken|took in|brought in) (so far )?today\b|\btoday'?s sales\b(?!.*\b(share|send|tell)\b)/.test(s) && !/\b(share|send)\b/.test(s)) return salesTodayReply();
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
     // sure" with the closest few. (Round 17: "dog in a vest" got Dog Man books; round 18: "what's left" got gift cards.)

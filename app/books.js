@@ -874,10 +874,22 @@
   }
   const SUPPLIERS = "Can't tell yet: add what you paid suppliers";
   // w15 (a01): a supplier bill on Bills and accounts not paid yet is named (the books count stock when it is paid)
-  function termsSay() {
-    const l = Object.values(S().cashflow || {})
+  const unpaidSup = () =>
+    Object.values(S().cashflow || {})
       .flatMap(x => (x && x.accounts) || [])
       .filter(a => a.kind === 'vendor' && (+a.balance || +a.min) > 0);
+  // w24 (a04): with a supplier bill logged but not paid, "add what you paid suppliers" read as "you forgot it"
+  function supSay() {
+    const n = unpaidSup().length;
+    return n
+      ? "Can't tell yet: " +
+          n +
+          (n > 1 ? ' supplier bills not paid yet: they count' : ' supplier bill not paid yet: counts') +
+          ' when paid'
+      : SUPPLIERS;
+  }
+  function termsSay() {
+    const l = unpaidSup();
     if (!l.length) return '';
     const one = l.length === 1;
     return (
@@ -3893,7 +3905,7 @@
             'p',
             null,
             low
-              ? 'Profit and the tax to set aside: ' + SUPPLIERS.replace(/^C/, 'c') + '. '
+              ? 'Profit and the tax to set aside: ' + supSay().replace(/^C/, 'c') + '. '
               : 'Profit so far about ' +
                   money(c.profit) +
                   ' · write-offs ' +
@@ -4178,7 +4190,7 @@
       unTyped,
       partSay,
       text: unsure
-        ? SUPPLIERS + '. Next estimated tax is due ' + when + '.'
+        ? supSay() + '. Next estimated tax is due ' + when + '.'
         : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
           : amount > 0 && !opened && askOpen.length
@@ -4218,7 +4230,7 @@
     if (!d.opened) d.amount = d.total; // a year gone by: its return settles the whole year
     d.pastYear = true;
     d.text = d.unsure
-      ? SUPPLIERS + ' for ' + c.y + '.'
+      ? supSay() + ' for ' + c.y + '.'
       : d.amount == null
         ? 'Add your ' + c.y + ' sales to see the tax for ' + c.y + '.'
         : d.notRec.length
@@ -4887,6 +4899,7 @@
     cogsLow,
     toStock,
     SUPPLIERS,
+    supSay,
     roughSay,
     LINES,
     toMonths,
