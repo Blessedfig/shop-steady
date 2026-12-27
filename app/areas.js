@@ -317,7 +317,9 @@
   }
 
   function door(x){
-    const line = hd => hd ? h('span',null, h('strong',null,hd.n), ' '+hd.label) : h('span',null,x.what);
+    // anchor 18 (a06): a headline can give its tile a shorter figure (Money: left after income tax, before tax small)
+    const line = hd => hd && hd.door ? h('span',null, h('strong',null,hd.door.n), ' '+hd.door.label, hd.door.small ? [' ', h('small',{class:'muted doorsmall'},'('+hd.door.small+')')] : null)
+      : hd ? h('span',null, h('strong',null,hd.n), ' '+hd.label) : h('span',null,x.what);
     let sp = null;
     const hd = headData(x.id, y => { const n = line(y); if (sp && sp.isConnected) sp.replaceWith(n); sp = n; });
     sp = line(hd);

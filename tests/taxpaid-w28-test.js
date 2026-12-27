@@ -197,7 +197,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     '4. one figure, no best and worst case: "' + parts + '"',
   );
   const lab4 = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/after \$[\d,]+ income tax \(this month's share\): \$[\d,]+/.test(lab4) && /How we got this ›/.test(lab4), '3. the headline names this month\'s share and links how: "' + lab4.slice(0, 200) + '"');
+  ok(/after \$[\d,]+ income tax to set aside so far: \$[\d,]+/.test(lab4) && /How we got this ›/.test(lab4), '3. the headline names this month\'s share and links how: "' + lab4.slice(0, 200) + '"');
   ok((await page.locator('main .head .headline a', { hasText: 'How we got this' }).getAttribute('href')) === '#/money/setaside', '3. "How we got this" opens the set-aside');
   await shot('taxpaid-w28-head', 'main .head');
 

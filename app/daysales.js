@@ -299,12 +299,17 @@
       };
     });
     const big = Object.values(byPayee).sort((a, b) => b.amt - a.amt)[0] || null;
+    // Dec 27 anchor 18 (a04): what left the bank this month (by the day paid), when a bill paid now counts in another month
+    const paidEx = (S().exp || []).filter(x => x.site === site && x.date && x.date.slice(0, 7) === mk && x.date < to),
+      early = moved.filter(x => x.date.slice(0, 7) === mk && covK(x) !== mk);
     // Dec 27 (a03, a04): this week's figure always, so Money and the Weekly summary each point at the other
     const wkLeft = !back && A.weekLeft ? await A.weekLeft().catch(() => null) : null;
     return {
       big,
       wkLeft,
       moved,
+      paidOut: early.length ? r2(paidEx.reduce((a, x) => a + (+x.amt || 0), 0)) : null,
+      early,
       from,
       end,
       back,
@@ -1328,8 +1333,42 @@
     (ringsHere() ? 'ring them up or type them.' : 'connect your register or type them.');
   const beforeTax = m =>
     m.taxUnknown ? ' This is before sales tax: some days have no sales tax typed and there is no rate yet.' : '';
+  // "Paid out this month: $2,200, incl. January rent (counts in January). "
+  const paidOutTxt = m => {
+    if (m.paidOut == null) return '';
+    const mo = x => new Date(x.covers + '-15T12:00:00').toLocaleString('en-US', { month: 'long' }),
+      say = m.early
+        .slice(0, 2)
+        .map(x => mo(x) + ' ' + (x.cat === 'Rent or mortgage' ? 'rent' : String(x.cat || 'bill').toLowerCase()));
+    const ms = [...new Set(m.early.map(mo))];
+    return (
+      'Paid out this month: ' +
+      whole(m.paidOut) +
+      ', incl. ' +
+      say.join(' and ') +
+      ' (counts in ' +
+      ms.join(' and ') +
+      '). '
+    );
+  };
+  // Dec 27 anchor 18 (a03): typed days of the week so far (Money's "This week" line when the month has few sales days)
+  const weekTyped = () => {
+    const t = today(),
+      wk = addDays(t, -new Date(t + 'T12:00:00').getDay());
+    return new Set(typed(wk, addDays(t, 1), S().site).map(x => x.d)).size;
+  };
   function headFor(m, back, name) {
     const when = back ? 'in ' + name : 'so far this month';
+    // Dec 27 anchor 18 (a03): fewer than 3 days with sales: the top line is how the week is going, missing days under it
+    const wn = m.src && m.gap && !back && m.wkLeft != null && m.gap.of - m.gap.miss < 3 ? weekTyped() : 0;
+    if (wn)
+      return {
+        n: (m.wkLeft < 0 ? '−' : '') + whole(Math.abs(m.wkLeft)),
+        label: 'this week (only ' + wn + (wn === 1 ? ' day' : ' days') + ' of sales typed)',
+        sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
+        act: { t: 'Weekly summary ›', href: '#/week' },
+        act2: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
+      };
     if (m.src && m.gap)
       return {
         n: String(m.gap.miss),
@@ -1379,8 +1418,20 @@
             after +
             (back ? '' : setTxt((lastHead = { left: m.left, owe }))),
           act: wk || undefined,
+          // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax), from setTxt's sum
+          door: (() => {
+            const a = back ? null : headTax(lastHead);
+            return a
+              ? {
+                  n: (a.v < 0 ? '−' : '') + whole(Math.abs(a.v)),
+                  label: 'left after ' + (owe > 0 ? 'bills and ' : '') + 'income tax',
+                  small: 'before tax ' + whole(m.left),
+                }
+              : null;
+          })(),
           sub:
             (
+              paidOutTxt(m) +
               'Sales ' +
               whole(m.sales) +
               ' minus spending ' +
@@ -1405,7 +1456,15 @@
         name = new Date(addDays(today().slice(0, 8) + '01', -1) + 'T12:00:00').toLocaleString('en-US', {
           month: 'long',
         });
-      return thisMonth(back).then(m => {
+      // anchor 18 (a06): the income tax figure is ready before the headline draws (Today's tile has no set-aside box)
+      const tx =
+        back || !isOwner()
+          ? null
+          : (A.whenAll ? A.whenAll(8000) : Promise.resolve())
+              .then(taxOwed)
+              .then(afterSet)
+              .catch(() => null);
+      return Promise.all([thisMonth(back), tx]).then(([m]) => {
         // anchor 15: the "Still to send" line is drawn again once this headline replaces the old one
         if (!back) setTimeout(sendAgain, 0);
         return headFor(m, back, name);
@@ -2631,7 +2690,8 @@
   // comes off (Left x the rate). What is still to send for every open period is its own line under it.
   let lastHead = null,
     lastTax = null;
-  const SET_RE = / · after (bills and )?\S+ income tax \(this month's share\): [^·]*$/;
+  // Dec 27 anchor 18 (a04): named for what it is (capped at the year, it was the year's figure, not "this month's share")
+  const SET_RE = / · after (bills and )?\S+ income tax to set aside so far: [^·]*$/;
   // Dec 27 anchor 16 (a03, a05): one rule for every "income tax to set aside" on a stretch's Left (Money's headline,
   // the Weekly summary): Left x the Tax year rate, never more than the year still needs (incCap: the tax box's own
   // figure, less what is paid), and nothing when the year has no income tax so far (no profit yet, or not known).
@@ -2653,19 +2713,23 @@
     taxOwed()
       .then(incCap)
       .catch(() => null);
-  function setTxt(x) {
+  // {tax, v: left after bills and that tax}, or null: Money's headline and Today's Money tile use this one sum
+  function headTax(x) {
     const t = lastTax && lastTax.site === S().site ? lastTax : null;
-    if (!x || !isOwner() || !t || !(t.rate > 0)) return '';
-    const tax = monthInc(x.left, t.rate, t.cap),
-      v = x.left - (x.owe || 0) - tax;
-    if (!tax) return '';
+    if (!x || !isOwner() || !t || !(t.rate > 0)) return null;
+    const tax = monthInc(x.left, t.rate, t.cap);
+    return tax ? { tax, v: x.left - (x.owe || 0) - tax } : null;
+  }
+  function setTxt(x) {
+    const a = headTax(x);
+    if (!a) return '';
     return (
       ' · after ' +
       (x.owe > 0 ? 'bills and ' : '') +
-      whole(tax) +
-      " income tax (this month's share): " +
-      (v < 0 ? '−' : '') +
-      whole(Math.abs(v))
+      whole(a.tax) +
+      ' income tax to set aside so far: ' +
+      (a.v < 0 ? '−' : '') +
+      whole(Math.abs(a.v))
     );
   }
   // "Still to send: $3,522 sales tax by Feb 1 · $7,846 2026 income tax (next payment $1,961 by Jan 15)": each tax with

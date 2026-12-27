@@ -101,15 +101,20 @@
   function rentShare(wk){
     const ex = (S().exp || []).filter(x => x.site === S().site && spread(x)), byMo = {}, moved = []; let amt = 0;
     ex.forEach(x => { const k = covers(x); byMo[k] = (byMo[k] || 0) + (+x.amt || 0); });
-    const of = new Set(); let f1 = null; const fr = () => (f1 = f1 != null ? f1 : firstRec());
+    const of = new Set(), parts = []; let f1 = null; const fr = () => (f1 = f1 != null ? f1 : firstRec());
     for (let i = 0; i < 7; i++){ const d = addDays(wk, i), k = d.slice(0, 7); if (!byMo[k]) continue;
       // Dec 27 (a03): each day is 1/days-in-month of the rent; days before opening are dropped, not moved onto open days
       const op = openDay(+k.slice(0, 4), fr), dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
       if (op && d < op) continue;
-      amt += byMo[k] / dim; of.add(k); }
+      amt += byMo[k] / dim; of.add(k);
+      const pt = parts.find(q => q.k === k); if (pt){ pt.to = d; pt.n++; pt.amt += byMo[k] / dim; } else parts.push({k, from:d, to:d, n:1, amt:byMo[k] / dim}); }
     // a bill paid in one month for another, paid this week or counted in this week: said in one line
     ex.forEach(x => { const k = covers(x); if (k !== String(x.date).slice(0, 7) && ((x.date >= wk && x.date < addDays(wk, 7)) || of.has(k))) moved.push(x); });
-    return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0), moved};
+    // anchor 18 (a04): the days each month's share is for ("the Jan 1–2 share of January rent"), when not a whole week
+    const md = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'}),
+      span = q => md(q.from)+(q.to > q.from ? '–'+q.to.slice(8).replace(/^0/, '') : ''),
+      part = parts.length && !(parts.length === 1 && parts[0].n === 7) ? parts.map(q => money(Math.round(q.amt*100)/100)+' = the '+span(q)+' share of '+moName(q.k)+' rent ('+money(byMo[q.k])+')').join(' + ') : '';
+    return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0), moved, part, spans:parts.map(span).join(' + ')};
   }
   // Anchor 9 (a01): supplier bills on terms not paid yet (Bills and accounts), next to Left over
   function owedStock(){
@@ -227,7 +232,7 @@
         // Dec 27 (a04): the employer taxes are inside it, so say them apart as Labor and Timesheets do
         a.l.plan > 0 ? row('Planned pay (not yet worked)', [m(a.l.plan), h('br'), h('span',{class:'small muted plansplit'}, A.payTax(a.l.plan)+' (estimate)'), h('br'), h('span',{class:'small muted planpay'},'shifts still to come; not in Labor or Left over')], '—') : null,
         r('Labor as % of sales', sh(lp(a), lp(b)), true),
-        row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
+        row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: '+(a.rent.part ? 'the '+a.rent.spans+' share' : 'this week\'s share')+', '+money(a.rent.amt))] : m(a.o), m(b.o)),
         noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null, now ? 'Left over this week' : 'Left over'), a.rent.amt || b.rent.amt ? [h('br'), h('span',{class:'small muted leftrent'},'(rent counted as this week\'s share)')] : null), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
   }
   // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
@@ -295,7 +300,7 @@
     // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
     if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
-    if (a.rent.amt) out.push(['Rent is this week\'s share: '+money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month. Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
+    if (a.rent.amt) out.push(['Rent is this week\'s share: '+(a.rent.part ? a.rent.part+'.' : money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month.')+' Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
     // Anchor 9 (a03, a04): "January rent, paid Dec 27: counts in January's weeks" (Money counts it on Dec 27)
     a.rent.moved.slice(0, 2).forEach(x => out.push(moName(covers(x))+' '+(x.cat === RENT ? 'rent' : x.cat.toLowerCase())+', paid '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+': counts in '+moName(covers(x))+'\'s weeks. Money counts it in '+moName(covers(x))+' too; your tax return counts it when paid.'));
     out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it covers. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
@@ -338,23 +343,38 @@
     return addDays(cur, -7);
   }
   // Anchor 10 (a06): the owner's income tax on the week's left over, at the Tax year rate (books.js). Nothing at or under 0.
-  async function taxLine(a){
+  async function taxBits(a){
     const B = A.books;
-    if (!B || !B.isOwner || !B.isOwner()) return '';
+    if (!B || !B.isOwner || !B.isOwner()) return null;
     const Y = await B.DB.year(+a.wk.slice(0, 4)).catch(() => ({})), r = Y && Y.rate != null ? +Y.rate : B.defaultRate();
     // Dec 27 (a03, a04): the sales tax collected that week is the state's money, so it is in the set-aside too
     // anchor 16 (a03, a05): the same rule as Money's headline (daysales.js monthInc): capped at what the year still
     // needs, and nothing while the year has no income tax so far
     const D = A.daySales, cap = D && D.incCapNow ? await D.incCapNow() : null,
       st = (a.s && a.s.typedTax) || 0, inc = D && D.monthInc ? D.monthInc(a.left, r, cap) : 0;
-    if (!(st + inc > 0)) return '';
+    return {st, inc, r};
+  }
+  function taxLine(a, t){
+    if (!t || !(t.st + t.inc > 0)) return '';
+    const {st, inc, r} = t;
     // Anchor 12 (a06, a07): "this week's share", and the link goes to the one set-aside sum on Money, not Owner pay
     // anchor 17 (a04): capped at what the year still needs, "23% of this week's left over" did not match the figure
+    // anchor 18 (a04): "this week's part", so it is not read as the year's figure Money shows
     const capped = inc > 0 && inc < Math.round(a.left * r * 100) / 100 - 0.005,
-      rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money)' : ' ('+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
-    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+(capped ? ' income tax' : ' for this week\'s share of income tax')), rateSay+'.');
+      rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money)' : ' (this week\'s part: '+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
+    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'), rateSay+'.');
     return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(Math.round((st + inc) * 100) / 100)+' for this week'),
       ': '+money(st)+' sales tax collected (not yours)'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+rateSay : '')+'.');
+  }
+  // Dec 27 anchor 18 (a01): one "Free to spend" figure first (Left over less bills due and the income tax set-aside, the
+  // same parts as Money's headline), the parts under it. Sales tax is not in Left over, so it is not taken off again.
+  function freeLine(a, t){
+    if (!t || a.left == null || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
+    const owe = A.billsOwed ? Math.round(A.billsOwed(31).reduce((x, y) => x + y.amt, 0)*100)/100 : 0, inc = t.inc || 0;
+    if (!(owe > 0 || inc > 0)) return '';
+    const v = Math.round((a.left - owe - inc)*100)/100, both = owe > 0 && inc > 0;
+    return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), ' (after '+(owe > 0 ? 'bills due' : '')+(both ? ' and ' : '')+(inc > 0 ? 'income tax set-aside' : '')+')'),
+      h('p',{class:'small muted'}, 'Left over '+money(a.left)+(owe > 0 ? ' − bills due '+money(owe) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')));
   }
   // Dec 27 (a03, a04): Money's month-so-far figure (rent in full), one tap away, so the two screens point at each other
   async function monthLine(a){
@@ -366,7 +386,7 @@
     const B = A.books, Y = B && B.isOwner && B.isOwner() ? await B.DB.year(+m.from.slice(0, 4)).catch(() => null) : null,
       r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, cap = Y && D.incCapNow ? await D.incCapNow() : null,
       tax = D.monthInc ? D.monthInc(m.left, r, cap) : 0, v = m.left - tax;
-    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' income tax (this month\'s share)' : '')+' ›'));
+    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' income tax to set aside so far' : '')+' ›'));
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));
@@ -386,7 +406,8 @@
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       align(a, b);
-      box.replaceChildren(table(a, b, noShop), noShop ? '' : await taxLine(a), noShop ? '' : await monthLine(a), owedStock(), notes(a));
+      const tb = noShop ? null : await taxBits(a);
+      box.replaceChildren(freeLine(a, tb), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), owedStock(), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }

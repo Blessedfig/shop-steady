@@ -134,7 +134,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow.main.days['2026-12-23'] = { total: 2110, tax: 110, at: '2026-12-23T21:00:00Z' }; SSApp.save(true); });
   await go('#/week', 5000);
   const wt = (await page.locator('main .weektax').innerText().catch(() => '')).trim();
-  ok(/^Set aside about \$[\d,.]+ for this week(: \$[\d,.]+ sales tax collected \(not yours\) \+ \$[\d,.]+ income tax|'s share of income tax) \(\d+% of this week's left over, your Tax year rate\)\.$/.test(wt), '4. weekly: "' + wt + '"');
+  ok(/^Set aside about \$[\d,.]+( for this week: \$[\d,.]+ sales tax collected \(not yours\) \+ \$[\d,.]+ income tax| income tax) \(this week's part: \d+% of this week's left over, your Tax year rate\)\.$/.test(wt), '4. weekly: "' + wt + '"');
   ok(await page.locator('main .weektax a[href="#/money/setaside"]').count() === 1, '4. weekly links to the set-aside on Money');
   await page.locator('main .weektax a').click(); await page.waitForTimeout(5000);
   const inView = await page.evaluate(() => { const s = document.querySelector('main .setaside'); if (!s) return false; const r = s.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
