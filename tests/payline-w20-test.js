@@ -141,11 +141,11 @@ const ok = (c, m) => {
   ok(/1\. Pay your team/.test(t) && !/In Gusto/.test(t) && !/Submit by/.test(t), 'doing it yourself: no Gusto upload or deadline');
   const checks = await page.locator('main .paysteps li').first().innerText();
   ok(
-    /^Write the checks\. Pay before taxes: .+ \$[\d,.]+, .+ \$[\d,.]+\.$/.test(checks) &&
+    /^Under Take-home below, type what you take out of each pay before taxes: .+ \$[\d,.]+, .+ \$[\d,.]+\.$/.test(checks) &&
       ppl.every(n => checks.includes(n.replace(/ \(sample\)$/, ''))),
     'the checks to write, gross per person: ' + checks,
   );
-  ok(/your accountant or the IRS Pub 15-T tables give take-home pay/i.test(t), 'the withholding note');
+  ok(/not withholding \(IRS Publication 15-T/.test(t) && /Take-home \(from your tables or accountant\)/.test(t), 'the withholding note (w22: and the Take-home boxes)');
   ok(await page.evaluate(() => SSApp.state().payroll.settings.provider === 'self'), 'the choice is kept for next time');
   await shot('w20-payline-self');
   await page.selectOption('main select[name=howpay]', 'other');

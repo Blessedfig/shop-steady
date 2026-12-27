@@ -470,7 +470,7 @@
       : h(
           'p',
           { class: 'small' },
-          'Payroll (sending pay to the payroll service) is the owner’s screen: People, then Pay. Download this file and give it to the owner, or to whoever runs payroll.',
+          'Payroll (paying the team and the payroll taxes) is the owner’s screen: People, then Pay. Download this file and give it to the owner, or to whoever runs payroll.',
         );
     if (!isSet()) {
       box.append(

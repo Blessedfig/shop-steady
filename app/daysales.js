@@ -631,8 +631,9 @@
             ),
             h('a', { class: 'btn sm ghost', href: '#/sales/import' }, 'Bring in from another register'),
           ),
-          // Dec 27 (a07): a finished month in one file for the accountant (the Tax year figures, books.js)
-          back && isOwner() && A.books && A.books.monthCsv
+          // Dec 27 (a07): a finished month in one file for the accountant (the Tax year figures, books.js).
+          // Once the month is closed, the "<Month> is closed" card below has the same button: show it once.
+          back && isOwner() && A.books && A.books.monthCsv && !closedOf()[m.from.slice(0, 7)]
             ? h(
                 'p',
                 { class: 'small' },

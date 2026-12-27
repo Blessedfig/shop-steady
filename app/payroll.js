@@ -362,17 +362,57 @@
       : (pv || P().settings.provider) === 'other'
         ? 'your payroll service'
         : PROVIDERS[pv || P().settings.provider] || 'your payroll service';
-  const diyNote = () =>
-    h(
+  // Dec 27 (a07): said up front, in one line, with the way back to a service. run: the waiting run, if any.
+  const diyNote = run => {
+    const out = h(
       'p',
-      { class: 'small' },
-      "This app shows pay before taxes and the store's share of payroll taxes. It doesn't work out take-home pay or withholding: use ",
+      { class: 'small diynote' },
+      "Doing it yourself: the app works out pay before taxes and the store's share of taxes, not withholding (",
       h(
         'a',
         { href: 'https://www.irs.gov/publications/p15t', target: '_blank', rel: 'noopener' },
         'IRS Publication 15-T',
       ),
-      " and your state's withholding tables, or a payroll service.",
+      ", your state's tables or your accountant). ",
+    );
+    const btn = h(
+      'button',
+      {
+        class: 'linkbtn small',
+        type: 'button',
+        onclick: () => {
+          const sel = document.querySelector('main select[name=provider], main select[name=howpay]');
+          if (sel) return sel.focus();
+          btn.replaceWith(
+            svcPick(k => {
+              P().settings.provider = k;
+              if (run) run.provider = k;
+              A.save();
+              A.route();
+            }),
+          );
+        },
+      },
+      'Use a payroll service instead',
+    );
+    out.append(btn);
+    return out;
+  };
+  // Dec 27 (a07): the header follows the choice, also while the setup form is not saved yet
+  const headLede = pv =>
+    'Hours from the time clock become a pay run. ' +
+    (diy(pv)
+      ? 'You withhold the taxes, pay your team and file the forms; the app works out pay before taxes.'
+      : providerName(pv) + ' withholds the taxes, pays your team and files the forms.');
+  // the payroll service picks, without "ourselves", for "Use a payroll service instead"
+  const svcPick = onPick =>
+    h(
+      'select',
+      { 'aria-label': 'Payroll service', onchange: e => e.target.value && onPick(e.target.value) },
+      h('option', { value: '' }, 'Pick a service'),
+      Object.entries(PROVIDERS)
+        .filter(([k]) => k !== 'self')
+        .map(([k, t]) => h('option', { value: k }, t)),
     );
   // a07: the service's submit deadline as a date, counted back in business days from payday
   const bizBefore = (iso, n) => {
@@ -478,17 +518,7 @@
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
 
   function runView(v) {
-    v.append(
-      head(
-        'Owner · ' + A.site().name,
-        'Payroll',
-        'Hours from the time clock become a pay run. ' +
-          (P().settings.provider === 'self'
-            ? 'You withhold the taxes, pay your team and file the forms; the app works out pay before taxes.'
-            : providerName() + ' withholds the taxes, pays your team and files the forms.'),
-      ),
-      tabs('payroll'),
-    );
+    v.append(head('Owner · ' + A.site().name, 'Payroll', headLede(P().settings.provider)), tabs('payroll'));
     if (ownerOnly(v)) return;
     if (A.backupNote) A.backupNote(v, 'each pay run (the payroll file and the hours)');
     ready().then(() => {
@@ -710,7 +740,14 @@
     // a07: until the year's earlier wages are in, the caps may look unreached
     const high = () =>
       ytdKnown(y)
-        ? null
+        ? staff().some(m => beforeEst(m.id, y))
+          ? h(
+              'span',
+              { class: 'small muted' },
+              ' Earlier wages are a guess: ',
+              h('a', { href: '#/payrollpaid' }, 'check them'),
+            )
+          : null
         : beforeAsk(y)
           ? h('b', { class: 'small' }, ' Not final until "Before this pay run" above is answered.')
           : h(
@@ -889,6 +926,7 @@
           ),
         ),
       );
+      if (diy(run.provider)) v.append(takeHome(run));
       return;
     }
     v.append(costCard(run));
@@ -952,18 +990,14 @@
                     h(
                       'li',
                       null,
-                      'Write the checks. Pay before taxes: ' +
+                      'Under Take-home below, type what you take out of each pay before taxes: ' +
                         run.rows.map(x => x.name + ' ' + money(x.gross)).join(', ') +
                         '.',
                     ),
-                    h(
-                      'li',
-                      null,
-                      'Take out the withholding first. Your accountant or the IRS Pub 15-T tables give take-home pay.',
-                    ),
-                    h('li', null, 'Give each person a pay stub with the hours, pay and what was taken out.'),
+                    h('li', null, 'Write each check for the take-home pay.'),
+                    h('li', null, 'Print each pay stub there and give it with the check.'),
                   ),
-                  diyNote(),
+                  diyNote(run),
                   h(
                     'p',
                     { class: 'small muted' },
@@ -1011,6 +1045,7 @@
         ),
       ),
     );
+    if (diy(pv)) v.append(takeHome(run));
     const est = employerCost(run.rows, run.payday.slice(0, 4), null),
       gross = r2(run.rows.reduce((a, x) => a + x.gross, 0));
     const f = h(
@@ -1117,41 +1152,285 @@
     );
   }
 
+  // ---------- doing payroll yourself: take-home and pay stubs (Dec 27, a07) ----------
+  // The owner types each withholding (from Pub 15-T, the state's tables or the accountant): the app does not work
+  // out income tax. Social Security and Medicare (7.65%, to the wage base) is filled in to check. Saved on the run's
+  // rows (x.wh), in the owner-only payroll area.
+  const WH = () => [
+    ['fit', 'Federal income tax'],
+    ['sit', A.taxState().wi ? 'Wisconsin income tax' : 'State income tax'],
+    ['fica', 'Social Security and Medicare'],
+    ['other', 'Other (health, garnishment)'],
+  ];
+  function empFica(run) {
+    const y = +run.payday.slice(0, 4),
+      done = ytd(y, run.status === 'paid' ? run : null),
+      base = ssBaseFor(y),
+      out = {};
+    run.rows.forEach(x => {
+      const b = done[x.id] || 0,
+        inB = Math.max(0, Math.min(b + x.gross, base) - Math.min(b, base));
+      out[x.id] = r2(inB * RATES.ss + x.gross * RATES.med);
+    });
+    return out;
+  }
+  const whTotal = w => r2(WH().reduce((a, [k]) => a + (+(w || {})[k] || 0), 0));
+  const netOf = x => r2(x.gross - whTotal(x.wh));
+  // a printable stub; every typed value is escaped
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  function stubHtml(run, x) {
+    const c = employerCost([x], run.payday.slice(0, 4), run.status === 'paid' ? run : null),
+      row = (t, n) => '<tr><td>' + esc(t) + '</td><td class="r">' + esc(money(n)) + '</td></tr>';
+    return (
+      '<h1>' +
+      esc(A.site().name) +
+      '</h1><h2>Pay stub: ' +
+      esc(x.name) +
+      '</h2><p>Pay period ' +
+      esc(A.fmtDate(run.start)) +
+      ' to ' +
+      esc(A.fmtDate(run.end)) +
+      ' · Pay date ' +
+      esc(A.fmtDate(paidOn(run))) +
+      '</p><table>' +
+      (x.salaried ? '' : '<tr><td>Hours</td><td class="r">' + esc(A.fmtHrs(x.reg + x.ot)) + '</td></tr>') +
+      row('Pay before taxes', x.gross) +
+      WH()
+        .filter(([k]) => +(x.wh || {})[k])
+        .map(([k, t]) => row('− ' + t, +x.wh[k]))
+        .join('') +
+      '<tr class="net"><td>Take-home pay</td><td class="r">' +
+      esc(money(netOf(x))) +
+      '</td></tr></table><p class="small">The store also paid ' +
+      esc(money(c.total)) +
+      ' in employer taxes (Social Security and Medicare ' +
+      esc(money(c.fica)) +
+      ', unemployment ' +
+      esc(money(r2(c.futa + c.suta))) +
+      '). Not taken from your pay.</p>'
+    );
+  }
+  function printStub(run, x) {
+    const w = window.open('', '_blank', 'width=480,height=640');
+    if (!w) return toast('Allow pop-ups to print the pay stub');
+    w.document.write(
+      '<!doctype html><html><head><meta charset="utf-8"><title>Pay stub</title><style>' +
+        'body{font:14px system-ui,sans-serif;margin:24px}table{border-collapse:collapse;width:100%}' +
+        'td{padding:4px 0;border-bottom:1px solid #ddd}.r{text-align:right}.net td{font-weight:700}.small{font-size:12px}' +
+        '</style></head><body>' +
+        stubHtml(run, x) +
+        '</body></html>',
+    );
+    w.document.close();
+    w.focus();
+    setTimeout(() => {
+      try {
+        w.print();
+      } catch (e) {}
+    }, 250);
+  }
+  function takeHome(run) {
+    const fica = empFica(run),
+      f = h('form', { class: 'takehome' });
+    run.rows.forEach(x => {
+      const w = x.wh || { fica: fica[x.id] },
+        net = h('b', { class: 'net' }),
+        box = h(
+          'fieldset',
+          { class: 'grid' },
+          h('legend', null, x.name + ': ' + money(x.gross) + ' before taxes'),
+          ...WH().map(([k, t]) =>
+            h(
+              'label',
+              { class: 'f' },
+              t + ' ($)',
+              h('input', {
+                type: 'number',
+                name: x.id + ':' + k,
+                step: '0.01',
+                min: '0',
+                value: w[k] ? (+w[k]).toFixed(2) : '',
+                placeholder: '0',
+              }),
+            ),
+          ),
+          h('p', null, 'Take-home: ', net),
+          x.wh
+            ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => printStub(run, x) }, 'Print pay stub')
+            : null,
+        );
+      const look = () => {
+        const d = new FormData(f);
+        net.textContent = money(r2(x.gross - WH().reduce((a, [k]) => a + (+d.get(x.id + ':' + k) || 0), 0)));
+      };
+      box.addEventListener('input', look);
+      f.append(box);
+      setTimeout(look);
+    });
+    f.append(h('button', { class: 'btn', type: 'submit' }, 'Save take-home'));
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const d = new FormData(f);
+      run.rows.forEach(x => {
+        x.wh = {};
+        WH().forEach(([k]) => (x.wh[k] = r2(+d.get(x.id + ':' + k) || 0)));
+      });
+      run.whAt = new Date().toISOString();
+      A.save();
+      toast('Take-home saved');
+      A.route();
+    });
+    return card(
+      'Take-home (from your tables or accountant)',
+      h(
+        'p',
+        { class: 'small muted' },
+        'Type what you take out of each pay. Social Security and Medicare (7.65%) is filled in: check it. ' +
+          'Save, then print each pay stub.',
+      ),
+      run.rows.length ? f : null,
+      run.whAt ? h('p', { class: 'small muted' }, 'Saved ' + A.fmtTime(run.whAt) + '.') : null,
+    );
+  }
+
   // a07: one due line for a saved run's taxes. Federal deposit by the store's IRS schedule (monthly: the 15th of
   // next month; semiweekly: Wed to Fri paydays by the next Wednesday, Sat to Tue by the next Friday), and
   // Form 941 by the last day of the month after the quarter. Sources: docs/improve/labor-sources.md.
-  function taxDueLine(run) {
+  // Dec 27 (a07): the dates for a run's taxes, shared by the run's due line and Today's Needs you.
+  // Wisconsin WT-6 (DOR Publication W-166, 4.E "Filing Due Dates"): monthly or quarterly, by the last day of the month
+  // after the period; semimonthly, pay on the 1st to 15th by the month's last day, the 16th on by the 15th of next
+  // month; yearly filers send no deposit report and pay with the WT-7 by January 31.
+  function taxDates(run) {
     const on = paidOn(run),
       y = +on.slice(0, 4),
       m = +on.slice(5, 7),
       q = Math.ceil(m / 3),
-      dep = P().settings.dep;
+      dep = P().settings.dep,
+      wt = P().settings.wt6 || 'monthly',
+      eom = (yy, mm) => isoDay(new Date(yy, mm, 0, 12)); // mm 1-12, may run past 12
     let fed;
     if (dep === 'semiweekly') {
       const w = new Date(on + 'T12:00:00').getDay();
       fed = addDays(on, w >= 3 && w <= 5 ? (3 - w + 7) % 7 || 7 : (5 - w + 7) % 7 || 7);
     } else fed = m === 12 ? y + 1 + '-01-15' : y + '-' + String(m + 1).padStart(2, '0') + '-15';
-    const f941 = isoDay(new Date(y, q * 3 + 1, 0, 12));
+    const f941 = eom(y, q * 3 + 1),
+      wt6 =
+        wt === 'quarterly'
+          ? f941
+          : wt === 'yearly'
+            ? y + 1 + '-01-31'
+            : wt === 'semimonthly'
+              ? +on.slice(8, 10) <= 15
+                ? eom(y, m)
+                : isoDay(new Date(y, m, 15, 12))
+              : eom(y, m + 1);
+    return { on, q, fed: nextBizDay(fed), f941: nextBizDay(f941), wt6: nextBizDay(wt6), dep, wt };
+  }
+  // the federal deposit for a run doing it yourself: the store's half of Social Security and Medicare plus what the
+  // owner typed (federal income tax, the person's Social Security and Medicare); state: the state income tax typed
+  function depositOf(run) {
+    const emp = employerCost(run.rows, run.payday.slice(0, 4), run.status === 'paid' ? run : null).fica,
+      typed = run.rows.some(x => x.wh),
+      held = r2(run.rows.reduce((a, x) => a + (+(x.wh || {}).fit || 0) + (+(x.wh || {}).fica || 0), 0)),
+      state = r2(run.rows.reduce((a, x) => a + (+(x.wh || {}).sit || 0), 0));
+    return { emp, typed, held, state, total: r2(emp + held) };
+  }
+  // a07: one due line for a saved run's taxes. Federal deposit by the store's IRS schedule (monthly: the 15th of
+  // next month; semiweekly: Wed to Fri paydays by the next Wednesday, Sat to Tue by the next Friday), and
+  // Form 941 by the last day of the month after the quarter. Sources: docs/improve/labor-sources.md.
+  function taxDueLine(run) {
+    const t = taxDates(run),
+      me = diy(run.provider),
+      dp = me && run.rows ? depositOf(run) : null,
+      wi = A.taxState().wi;
     return h(
       'p',
       { class: 'small taxdue' },
       h('b', null, 'Taxes for this pay: '),
+      // Dec 27 (a07): doing it yourself, the deposit as a sum of the store's share and the withholding typed
       'federal deposit by ' +
-        A.fmtDate(nextBizDay(fed)) +
-        (dep ? '' : ' (monthly depositor: by the 15th of next month)') +
+        A.fmtDate(t.fed) +
+        (t.dep ? '' : ' (monthly depositor: by the 15th of next month)') +
+        (dp
+          ? ': employer share ' +
+            money(dp.emp) +
+            (dp.typed
+              ? ' + withholding you typed ' + money(dp.held) + ' = deposit ' + money(dp.total)
+              : ' + the withholding (type it under Take-home)')
+          : '') +
+        (dp && wi && dp.state > 0
+          ? ' · Wisconsin withholding ' +
+            money(dp.state) +
+            (t.wt === 'yearly' ? ' with the WT-7' : ' (WT-6)') +
+            ' by ' +
+            A.fmtDate(t.wt6)
+          : '') +
         ' · Form 941 for Q' +
-        q +
+        t.q +
         ' by ' +
-        A.fmtDate(nextBizDay(f941)) +
+        A.fmtDate(t.f941) +
         // Anchor 7 (a07): the state unemployment report and payment too. Wisconsin: by the end of the month after the
         // quarter, next business day (DWD UI Employer Handbook, Part 4 Section 2). Other states: not in the app's data.
-        (A.taxState().wi
-          ? ' · Wisconsin unemployment (UCT-101 report and payment) for Q' + q + ' by ' + A.fmtDate(nextBizDay(f941))
+        (wi
+          ? ' · Wisconsin unemployment (UCT-101 report and payment) for Q' + t.q + ' by ' + A.fmtDate(t.f941)
           : ". Check your state's unemployment quarterly due date") +
         '.' +
-        (diy(run.provider) ? ' ' : ' ' + providerName(run.provider) + ' does these; check it did. '),
-      dep ? null : h('a', { href: '#/payrollsetup' }, 'Set your deposit schedule'),
+        (me ? ' ' : ' ' + providerName(run.provider) + ' does these; check it did. '),
+      t.dep ? null : h('a', { href: '#/payrollsetup' }, 'Set your deposit schedule'),
     );
+  }
+  // Dec 27 (a07): doing payroll yourself, Today's Needs you lists the coming tax dates from the saved pay runs:
+  // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
+  function taxNeeds() {
+    if (!isOwner() || !S().payroll) return [];
+    const by = {},
+      t0 = today(),
+      wi = A.taxState().wi,
+      add = (k, due, amt, say) => {
+        if (due < t0) return;
+        const e = (by[k + due] = by[k + due] || { due, amt: 0, say });
+        e.amt = r2(e.amt + amt);
+      };
+    P()
+      .runs.filter(r => r.site === site() && diy(r.provider))
+      .forEach(r => {
+        const t = taxDates(r),
+          dp = depositOf(r);
+        add(
+          'fed',
+          t.fed,
+          dp.total,
+          a => 'Payroll tax: federal deposit ' + (dp.typed ? 'about ' + money(a) + ' ' : '') + 'by ' + A.fmtDate(t.fed),
+        );
+        if (wi)
+          add(
+            'wt6',
+            t.wt6,
+            dp.state,
+            a =>
+              'Wisconsin withholding ' +
+              (a ? money(a) + ' ' : '') +
+              (t.wt === 'yearly' ? 'with the WT-7' : '(WT-6)') +
+              ' by ' +
+              A.fmtDate(t.wt6),
+          );
+        add(
+          'q',
+          t.f941,
+          0,
+          () =>
+            'Form 941' +
+            (wi ? ' and Wisconsin unemployment (UCT-101)' : '') +
+            ' for Q' +
+            t.q +
+            ' by ' +
+            A.fmtDate(t.f941) +
+            (wi ? '' : "; also your state's unemployment report"),
+        );
+      });
+    return Object.values(by)
+      .sort((a, b) => a.due.localeCompare(b.due))
+      .map(e => ({ t: e.say(e.amt), href: '#/payroll', area: 'people' }));
   }
 
   function setupFirst(v) {
@@ -1225,6 +1504,17 @@
       leadBox(f, () => ''),
       f.querySelector('button[type=submit]'),
     );
+    // Dec 27 (a07): picking "ourselves" says what the app does and doesn't, and the header follows, before Save
+    const diyBox = h('div', { class: 'diybox' });
+    f.provider.closest('label').after(diyBox);
+    const showPv = () => {
+      const pv = f.provider.value,
+        hd = v.querySelector('.head p.muted');
+      diyBox.replaceChildren(diy(pv) ? diyNote() : '');
+      if (hd && /^Hours from the time clock/.test(hd.textContent)) hd.textContent = headLede(pv);
+    };
+    f.provider.addEventListener('change', showPv);
+    showPv();
     // Anchor 8 (a07): until the owner types a payday gap, it follows the service picked (Gusto: enough days for its lead)
     let lagTyped = false;
     f.lag.addEventListener('input', () => (lagTyped = true));
@@ -1485,18 +1775,24 @@
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f);
+      // Dec 27 (a07): a box still holding the guess stays marked "estimated" until the owner says it is right
+      const g = f._guess || {};
       saveBefore(
         y,
         who.map(m => [m.id, +d.get(m.id) || 0]),
+        who.filter(m => g[m.id] && r2(+d.get(m.id) || 0) === g[m.id]).map(m => m.id),
       );
     });
     return f;
   }
-  function saveBefore(y, list) {
+  const beforeEst = (id, y) => !!((P().people[id] || {}).beforeEst || {})[y];
+  function saveBefore(y, list, est) {
     list.forEach(([id, amt]) => {
       const pe = (P().people[id] = P().people[id] || {});
       pe.before = pe.before || {};
       pe.before[y] = r2(amt);
+      if (est && est.includes(id)) (pe.beforeEst = pe.beforeEst || {})[y] = true;
+      else if (pe.beforeEst) delete pe.beforeEst[y];
     });
     (P().ytdSet = P().ytdSet || {})[site() + ':' + y] = today();
     A.save();
@@ -1578,11 +1874,14 @@
               {
                 class: 'btn ghost sm',
                 type: 'button',
-                onclick: () =>
+                onclick: () => {
+                  f._guess = {};
                   guess.g.forEach(([id, a]) => {
                     const i = f.querySelector('input[name="' + id + '"]');
                     if (i) i.value = a ? a.toFixed(2) : '0';
-                  }),
+                    f._guess[id] = r2(a);
+                  });
+                },
               },
               'Fill in a guess',
             ),
@@ -1620,7 +1919,7 @@
     const f = beforeBoxes(y, who);
     return h(
       'details',
-      { class: 'item beforeapp', open: !known || null },
+      { class: 'item beforeapp', open: !known || who.some(m => beforeEst(m.id, y)) || null },
       h('summary', null, h('b', null, 'Wages paid in ' + y + ' before the app')),
       out > 0 && !who.some(m => before(m.id, y))
         ? h(
@@ -1634,7 +1933,32 @@
           )
         : null,
       h('p', { class: 'small muted' }, 'Gross pay from your old payroll reports. Type 0 for anyone not paid before.'),
+      estLine(y, who),
       f,
+    );
+  }
+  // Dec 27 (a07): guessed earlier wages say so until one tap confirms them
+  function estLine(y, who) {
+    const est = who.filter(m => beforeEst(m.id, y));
+    if (!est.length) return null;
+    return h(
+      'p',
+      { class: 'msg warn small beforeest' },
+      'Estimated, check against your old payroll: ' + est.map(m => payName(m)).join(', ') + '. ',
+      h(
+        'button',
+        {
+          class: 'btn sm',
+          type: 'button',
+          onclick: () => {
+            est.forEach(m => delete P().people[m.id].beforeEst[y]);
+            A.save();
+            toast('Saved');
+            A.route();
+          },
+        },
+        'These are right',
+      ),
     );
   }
 
@@ -1882,6 +2206,31 @@
               ].map(([k, t]) => h('option', { value: k, selected: (st.dep || '') === k }, t)),
             ),
           ),
+          // Dec 27 (a07): the Wisconsin withholding (WT-6) dates on each run and on Today follow this
+          A.taxState().wi
+            ? h(
+                'label',
+                { class: 'f' },
+                'Wisconsin withholding schedule (on your DOR letter)',
+                h(
+                  'select',
+                  {
+                    name: 'wt6',
+                    onchange: e => {
+                      st.wt6 = e.target.value;
+                      A.save();
+                      toast('Saved');
+                    },
+                  },
+                  [
+                    ['monthly', 'Monthly (or not sure)'],
+                    ['semimonthly', 'Twice a month'],
+                    ['quarterly', 'Quarterly'],
+                    ['yearly', 'Once a year'],
+                  ].map(([k, t]) => h('option', { value: k, selected: (st.wt6 || 'monthly') === k }, t)),
+                ),
+              )
+            : null,
           h(
             'ul',
             null,
@@ -2544,7 +2893,7 @@
     }
     return out;
   }
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue);
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue, taxNeeds);
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,
@@ -2566,6 +2915,9 @@
     employerCost,
     overdue,
     taxDueLine,
+    taxDates,
+    taxNeeds,
+    stubHtml,
     ytd,
     byWeekCsv,
     totalsCsv,
