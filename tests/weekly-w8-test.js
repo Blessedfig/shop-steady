@@ -66,7 +66,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.sched[S.site] = [{ id: 's1', date: '2026-12-21', start: '10:00', end: '16:00', who: 'Pat' }, { id: 's2', date: '2026-12-26', start: '10:00', end: '14:00', who: 'Pat' }]; SSApp.save(true); });
   await go('#/week/2026-12-20');
   t = await txt();
-  ok(/Labor \(10 h\)\s+\$183\.15\s+\$165\.00 pay \+ about \$18\.15 employer taxes\s+estimate from the schedule/.test(t), 'labor = 10 scheduled h x $16.50 + 11% (pay and employer taxes said apart), labelled "estimate from the schedule"');
+  // anchor 9 (a04): only shifts that have ended count (Thu 3 PM: Monday's 6 h); Saturday's 4 h is planned pay on its own row
+  ok(/Labor \(6 h\)\s+\$109\.89\s+\$99\.00 pay \+ about \$10\.89 employer taxes\s+estimate from the schedule/.test(t), 'labor = 6 worked scheduled h x $16.50 + 11% (pay and employer taxes said apart), labelled "estimate from the schedule"');
+  ok(/Planned pay \(not yet worked\)\s+\$73\.26/.test(t), 'Saturday\'s shift still to come: "Planned pay (not yet worked) $73.26", not in Labor');
   ok(/⚠ uses scheduled pay/.test(t) && /Pay for Pat is an estimate from the schedule/.test(t) && /Commission or other pay is not in it/.test(t), 'Left over warns; note says hourly only, no commission');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'weekly-w8-estimate.png'), fullPage: true });
   // Money: "left so far" carries the same note; only shifts up to today count

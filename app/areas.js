@@ -106,10 +106,13 @@
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
   HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out && !(window.SSShifts && SSShifts.staleOpen && SSShifts.staleOpen(p))).length; // Dec 27: a missed clock-out is not on the clock
-    let hrs = 0; try { const d = new Date(); const wk = addDays(isoDay(d), -d.getDay()); const by = window.SSShifts ? window.SSShifts.weekHours(site(), wk) : {}; hrs = Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; } catch(e){} // weekHours gives minutes
+    let hrs = 0, last = 0, wk = ''; const sum = w => { const by = window.SSShifts ? window.SSShifts.weekHours(site(), w) : {}; return Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; }; // weekHours gives minutes
+    try { const d = new Date(); wk = addDays(isoDay(d), -d.getDay()); hrs = sum(wk); if (!hrs) last = sum(addDays(wk, -7)); } catch(e){}
+    // Anchor 9 (a05, a09): on Sunday "0 hours this week" hid last week's real hours
+    const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+Math.round(last*10)/10+' hours.' : Math.round(hrs*10)/10+' hours worked this week so far.';
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
-    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: Math.round(hrs*10)/10+' hours worked this week so far.'}; };
+    return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', sub: hsub}; };
   HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
     if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
@@ -160,7 +163,7 @@
     if (!x) return null;
     el = headEl(x); return el;
   }
-  const tileGrid = list => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,VIEWS[k].t))));
+  const tileGrid = (list, say) => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t))));
   function groupTiles(sc){
     const wrap = h('div',{class:'areagroups'});
     for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g])));
@@ -237,8 +240,10 @@
     // every screen is still one tap away here and in its area.
     const sc = screens('home'), all = [].concat(...Object.values(sc));
     const daily = DAILY.filter(k => all.includes(k)).slice(0, 6), rest = {};
+    // Anchor 9 (a09): a manager had to dig under More for I need the owner. It is one more everyday button for them.
+    if (isMgr() && !isOwner() && all.includes('needowner')) daily.push('needowner');
     for (const g in sc){ const l = sc[g].filter(k => !daily.includes(k)); if (l.length) rest[g] = l; }
-    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily)));
+    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily, {needowner:'Message the owner'})));
     v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
     const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
     const n = Object.values(rest).reduce((t, l) => t + l.length, 0);

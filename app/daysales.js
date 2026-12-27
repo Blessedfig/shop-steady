@@ -150,7 +150,7 @@
   // {cost, est, estWho, noPay, runs: paid runs in the month, gaps: [[from, to], ...] the estimate is for}
   function monthPay(from, end, site) {
     site = site || S().site;
-    const out = { cost: 0, est: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
+    const out = { cost: 0, est: 0, plan: 0, estWho: [], noPay: [], runs: 0, gaps: [] },
       ex = (S().exp || []).filter(x => x.site === site && x.date >= from && x.date <= end && x.cat === 'Payroll');
     if (ex.some(x => !/^payroll:/.test(x.src || '')) || !A.laborDetail || site !== S().site) return out;
     const runs = ((S().payroll || {}).runs || [])
@@ -167,6 +167,7 @@
     lds.forEach(ld => {
       out.cost = r2(out.cost + ld.cost);
       out.est = r2(out.est + ld.est);
+      out.plan = r2(out.plan + (ld.plan || 0)); // anchor 9 (a04): shifts not worked yet, not in Spent
       out.estWho = [...new Set(out.estWho.concat(ld.estWho))];
     });
     // no pay in any of the days: paid hours or a schedule estimate in one part counts
@@ -256,6 +257,7 @@
       payExp,
       // wave 8 (zv322 #2): pay from the schedule for people with no clock-ins, and paid people with no hours at all
       payEst: ld.est,
+      planPay: back ? 0 : ld.plan,
       estWho: ld.estWho,
       noPay: ld.noPay,
       // wave 12 (a07): pay runs marked paid are in Expenses; pay is the estimate for the other days
@@ -456,6 +458,14 @@
           ),
           back ? '' : owedLine(),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
+          // Anchor 9 (a04): pay for a shift later today is not spent yet
+          m.planPay > 0
+            ? h(
+                'p',
+                { class: 'small planpay' },
+                'Planned pay (not yet worked): ' + money(m.planPay) + ', for shifts later today. Not in Spent yet.',
+              )
+            : '',
           // zv313 #3, zv310 #2: returns and tips shown on their own, never taken off twice or counted as sales
           m.returns || m.tips
             ? h(
@@ -2130,7 +2140,7 @@
         'div',
         { class: 'row' },
         h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
-        !e && !rung && !isShut(d) && d <= today() && (isOwner() || ((S().shifts || {}).v === 1))
+        !e && !rung && !isShut(d) && d <= today() && (isOwner() || (S().shifts || {}).v === 1)
           ? h(
               'button',
               { class: 'btn ghost shutday', type: 'button', onclick: () => markShut(d, true) },

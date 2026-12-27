@@ -244,6 +244,15 @@
       say: () =>
         "Open Door codes and tap Show code: it works on your own phone, or with your PIN on the store tablet. Can't get in, or a lost key or an alarm? The steps and who to call are on the same screen, under If you're stuck. Where the key and the alarm panel are is in Opening alone, on Today's checklist (Opening).",
     },
+    // Anchor 9 (a09): "leave a note for the owner" got "Not sure" and a note-taking lesson.
+    {
+      re: /\b(leave|send|write|give|get|pass)\b[^?.!]{0,20}\b(note|message|msg|word|fyi)\b[^?.!]{0,20}\b(owner|boss)\b|\b(tell|message|text|reach|contact|let)\b (the )?(owner|boss)\b/i,
+      href: '#/needowner',
+      t: 'I need the owner',
+      toOwner: true,
+      say: () =>
+        '1. Open I need the owner. 2. Type your message. 3. Tap Send to the owner. It waits under Asked of you for them. Managers: tick Just so you know when no answer is needed.',
+    },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
   const WORDS = {
@@ -276,7 +285,7 @@
     const l = word(q) || HOWTO.find(x => x.re.test(q));
     // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe.
     // Wave 5: the refund answer is not a rule about the asked thing ("do we buy used comics… store credit?").
-    return l && POLICY.test(q) && !l.sit ? Object.assign({}, l, { maybe: true }) : l;
+    return l && POLICY.test(q) && !l.sit && !l.toOwner ? Object.assign({}, l, { maybe: true }) : l;
   };
   // Wave 4 (zv282, council r122): "how do I do a return" got the rule (can I?) before the steps (how do I?). A "how"
   // question about a register job links Guide me in Shopify POS first and the owner's rule second.

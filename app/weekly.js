@@ -51,7 +51,7 @@
   // so the two screens never differ by cents; hours to the minute, as Timesheets shows them (anchor 7).
   // w16 (a03): skip: people whose pay is logged in Expenses this week (ids), or 'all'; their pay counts from there.
   function labor(wk, lo, hi, skip){
-    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[]};
+    const sh = window.SSShifts; if (!sh || !S().shifts) return {cost:0, hours:0, unknown:[], clock:0, clockHours:0, clockWho:[], est:0, estHours:0, estWho:[], noPay:[], noPayP:[], plan:0, planWho:[]};
     const byWho = sh.weekHours(S().site, wk), team = (S().shifts.team && S().shifts.team[S().site]) || [], pay = (S().pay && S().pay.people) || {};
     const out = p => skip === 'all' || (skip && skip.has(p.id));
     let cost = 0, hrs = 0; const unknown = [], who = [], ids = new Set();
@@ -62,13 +62,18 @@
       hrs += m/60; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * PAYROLL; });
     const min = hrs * 60;
     if (A.payroll) cost += A.payroll.ownerWeekly() * PAYROLL; // an owner on salary (Payroll > Owner pay), owner's device only
-    let est = 0, estMin = 0; const estWho = [], noPay = [], noPayP = [], P = sh.plan;
+    let est = 0, estMin = 0, plan = 0; const estWho = [], noPay = [], noPayP = [], planWho = [], P = sh.plan;
     lo = lo || wk; hi = hi || addDays(wk, 6);
+    // Anchor 9 (a04): a shift later today counted as spent at 7:30 AM. Only shifts that have ended count; the rest is
+    // planned pay (not yet worked), said on its own and left out of labor and Left over.
+    const now = new Date(), t = isoDay(now), nm = now.getHours()*60 + now.getMinutes(), endM = s => { const [a, b] = String(s.end || '0:0').split(':').map(Number); return a*60 + (b || 0); };
+    const ended = s => s.date < t || (s.date === t && s.end > s.start && endM(s) <= nm);
     if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
-      const m = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi).reduce((a, s) => a + shiftMin(s), 0);
-      if (!m){ noPay.push(p.n); noPayP.push(p); return; }
+      const L = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi), m = L.filter(ended).reduce((a, s) => a + shiftMin(s), 0), all = L.reduce((a, s) => a + shiftMin(s), 0);
+      if (all > m){ plan += (sh.payFor(+P.rateOf(p), all).pay - sh.payFor(+P.rateOf(p), m).pay) * PAYROLL; planWho.push(p.n); }
+      if (!m){ if (!L.length){ noPay.push(p.n); noPayP.push(p); } return; }
       est += sh.payFor(+P.rateOf(p), m).pay * PAYROLL; estMin += m; estWho.push(p.n); });
-    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP};
+    return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, plan, planWho};
   }
   function other(wk){
     const end = addDays(wk, 7);
@@ -168,6 +173,7 @@
         r('Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r(split2 ? 'Gross margin on products' : 'Gross margin', sh(gm(a), gm(b))),
         row('Labor ('+A.fmtHrs(a.l.hours*60)+')', lab(a), lab(b)),
+        a.l.plan > 0 ? row('Planned pay (not yet worked)', [m(a.l.plan), h('br'), h('span',{class:'small muted planpay'},'shifts still to come; not in Labor or Left over')], '—') : null,
         r('Labor as % of sales', sh(lp(a), lp(b)), true),
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
         noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null,'Left over')), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
@@ -282,14 +288,14 @@
   // daysales.js uses it for Money's "This month" card and headline.
   // Wave 8 (zv322 #2): A.laborDetail also says how much is a schedule estimate and whose hourly pay is missing.
   A.laborDetail = (start, end) => {
-    let lab = 0, est = 0; const estWho = new Set(), paid = new Set(), noPay = new Set();
+    let lab = 0, est = 0, plan = 0; const estWho = new Set(), paid = new Set(), noPay = new Set();
     // wave 7 (zv308 F6): a past month's last week counts only its days up to `end` (Nov 30 left out Dec's hours)
     const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00'))/864e5), past = end < isoDay(new Date());
     for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const from = wk < start ? start : wk, to = past && addDays(wk, 6) > end ? end : addDays(wk, 6);
       const l = labor(wk, from, to > end ? end : to); // shifts count only from `start` up to `end` (today, this month)
-      lab += l.clock * (days(from, to) + 1)/7 + l.est; est += l.est;
+      lab += l.clock * (days(from, to) + 1)/7 + l.est; est += l.est; plan += l.plan;
       l.estWho.forEach(n => estWho.add(n)); l.clockWho.forEach(n => paid.add(n)); l.noPay.forEach(n => noPay.add(n)); }
-    return {cost:lab, est, estWho:[...estWho], noPay:[...noPay].filter(n => !paid.has(n) && !estWho.has(n))};
+    return {cost:lab, est, plan, estWho:[...estWho], noPay:[...noPay].filter(n => !paid.has(n) && !estWho.has(n))};
   };
   // Dec 27 (a04): hourly people with no clock-ins or shifts yet. Shifts scheduled after `after` are said as such (pay
   // comes once they clock in), not as missing. Money and the weekly summary both use these words.

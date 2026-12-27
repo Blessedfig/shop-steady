@@ -51,11 +51,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!(await txt()).includes('Week of ' + label), 'browsing to next week works while you stay');
   await go('#/home'); await go('#/schedule');
   ok((await txt()).includes('Week of ' + label), 'leaving and coming back opens this week again');
-  await go('#/timesheets'); await page.waitForSelector('text=Clock-ins this week', { timeout: 8000 });
+  await go('#/timesheets'); await page.locator('h2', { hasText: /^Clock-ins( this week|, week of)/ }).waitFor({ timeout: 8000 });
   await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(400); await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(400);
   ok(/Back to this week/.test(await txt()), 'timesheets browse to an older week, with a way back');
   await go('#/home'); await go('#/timesheets');
-  ok(/This week, /.test(await txt()), 'timesheets open on this week again when you come back');
+  ok(/This week, |; showing last week\./.test(await txt()), 'timesheets open on this week again when you come back (or last week, said so, before anyone clocks in: anchor 9)');
   ok(await page.evaluate(() => !('tsWeek' in SSApp.state()) && !('schedWeek' in SSApp.state())), 'the browsed week isn\'t saved');
 
   // 3. sick call
@@ -88,7 +88,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     s.shifts.punches[site] = [{ id: 'p1', pid: id('Alex (sample)'), who: 'Alex (sample)', in: at(y, '10:00'), out: null, brk: 0 },
       { id: 'p2', pid: id('Sam (sample)'), who: 'Sam (sample)', in: at(y, '10:00'), out: at(y, '21:00'), brk: 0 }];
     SSApp.save(true); });
-  await go('#/home'); await go('#/timesheets'); await page.waitForSelector('text=Clock-ins this week', { timeout: 8000 });
+  await go('#/home'); await go('#/timesheets'); await page.locator('h2', { hasText: /^Clock-ins( this week|, week of)/ }).waitFor({ timeout: 8000 });
   t = await txt();
   // w15: an open clock-in from an earlier day is listed under "Check these" at the top (.clockcheck), whatever week shows
   const fl = await page.locator('main .clockcheck').innerText().catch(() => '');

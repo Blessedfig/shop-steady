@@ -54,7 +54,7 @@ const attempt = async (name, fn) => { try { await fn(); } catch (e) { ok(false, 
     return rows.filter(r => /Kayla|Sam/.test(r[0]));
   });
   await attempt('timesheets', async () => {
-    await go('owner', '#/timesheets'); await page.locator('main button', { hasText: 'Last week' }).first().click(); await page.waitForTimeout(300);
+    await go('owner', '#/timesheets'); if (/This week,/.test(await main())) await page.locator('main button', { hasText: 'Last week' }).first().click(); await page.waitForTimeout(300); // anchor 9: may open on last week already
     const r = await pay();
     ok(r.length === 3 && /^5 h/.test(r[0][1]) && /^3 h/.test(r[1][1]), 'each Kayla has only her own hours: ' + JSON.stringify(r.map(x => x[1])));
     ok(r.length === 3 && r[0][4] === '$50.00' && r[1][4] === '$60.00', 'and only her own pay: ' + JSON.stringify(r.map(x => x[4])));
