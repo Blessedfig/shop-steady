@@ -2202,19 +2202,10 @@
     const left = () => (due && float.value.trim() !== '' ? asMoney(float) : st.float);
     const off = () => r2(asMoney(env) + left() - st.float - want());
     const bad = () => [env, sales, refunds, paid, float].find(i => isNaN(asMoney(i)));
+    // Security read (Dec 27): no live over/short (or expected envelope) while counting, here too; the result
+    // shows only after "Drawer closed and locked", same as the full count-out.
     const draw = () => {
-      if (env.value.trim() === '' || sales.value.trim() === '' || bad()) return (result.textContent = '');
-      const d = off();
-      result.textContent =
-        'The envelope should hold about ' +
-        money(Math.max(0, want())) +
-        '. ' +
-        (Math.abs(d) < 0.005
-          ? 'It matches.'
-          : 'You are ' +
-            money(Math.abs(d)) +
-            (d > 0 ? ' over' : ' short') +
-            (Math.abs(d) <= st.allow + 0.004 ? ', within the store’s limit.' : '.'));
+      result.textContent = '';
     };
     [env, sales, refunds, paid, float].forEach(i => i.addEventListener('input', draw));
     const since = 'since ' + (from.at === dayStart() ? 'this morning' : A.fmtTime(from.at));
