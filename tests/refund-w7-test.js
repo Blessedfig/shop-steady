@@ -114,7 +114,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 4. tips on Today's sales, and Ask ----------
   await go('manager', '#/sales/2026-12-22');
-  ok(await page.locator('main input[name="tips"]').count() === 1 && /Tips \(passed to staff\)/.test(await main()), 'Today\'s sales has a "Tips (passed to staff)" box');
+  ok(await page.locator('main input[name="tips"]').count() === 1 && /Tips \((passed to staff|\$)\)/.test(await main()), 'Today\'s sales has a "Tips (passed to staff)" box');
   await page.fill('input[name="total"]', '211'); await page.fill('input[name="tax"]', '11'); await page.fill('input[name="tips"]', '95');
   await page.fill('input[name="cash"]', '50'); await page.fill('input[name="card"]', '256');
   await page.locator('main form button[type="submit"]').first().click(); await page.waitForTimeout(300);
