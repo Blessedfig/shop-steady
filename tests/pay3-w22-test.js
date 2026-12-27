@@ -82,7 +82,7 @@ const ok = (c, m) => {
     S.pay = S.pay || {};
     delete S.pay.period;
     delete S.payPer;
-    S.payroll = { settings: { provider: 'gusto' }, runs: [] };
+    S.payroll = { settings: { provider: 'gusto', picked: true }, runs: [] };
     S.exp = (S.exp || []).filter(x => x.cat !== 'Payroll' && x.cat !== 'Payroll taxes');
     S.exp.push({ id: 'old1', site, date: '2026-06-30', cat: 'Payroll', amt: 3000, payee: 'Old payroll', status: 'ok' });
     const T = S.shifts.team[site].filter(x => x.tier !== 'owner').slice(0, 2);

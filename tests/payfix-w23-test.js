@@ -143,7 +143,8 @@ const ok = (c, m) => {
   await page.dispatchEvent('main input[name=anchor]', 'change');
   await page.waitForTimeout(200);
   let sp = await page.locator('main .ppsplit').first().innerText();
-  ok(/No pay recorded: Dec 6 to Dec 19, payday Dec 26 passed\./.test(sp), 'the form says which payday passed with no pay: ' + sp);
+  // w24: Saturday Dec 26 moves back past Christmas to Thursday Dec 24
+  ok(/No pay recorded: Dec 6 to Dec 19, payday Dec 24 passed\./.test(sp), 'the form says which payday passed with no pay: ' + sp);
   // a saved run Dec 13-26 and a schedule that starts Dec 20: those days would be in two periods
   await page.evaluate(() => {
     const S = SSApp.state();
@@ -240,7 +241,7 @@ const ok = (c, m) => {
   ok(moved.clicked && Math.abs(moved.now - moved.was) < 40, 'the Close card stays put after "Closed that day" (' + Math.round(moved.was) + ' → ' + Math.round(moved.now) + ')');
   // "I paid it" opens in view with the cursor in it
   const paid = await page.evaluate(async () => {
-    const b = [...document.querySelectorAll('main button')].find(x => x.textContent === 'I paid it');
+    const b = [...document.querySelectorAll('main button')].find(x => /^I paid /.test(x.textContent));
     if (!b) return null;
     const d = b.closest('details');
     if (d) d.open = true;

@@ -185,8 +185,9 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   // ---------- 7. "I paid it" names its period ----------
   await page.evaluate(() => { const S = SSApp.state(), d = S.duties[S.site]; d.stPaid = d.stPaid.slice(1); SSApp.save(true); });
   await go('#/money', 3500);
-  const lab = await page.locator('button:has-text("I paid it")').first().getAttribute('aria-label').catch(() => '');
-  ok(/^I paid Q\d \d{4}$/.test(lab || ''), '"I paid it" says the period to a screen reader (' + lab + ')');
+  // w24: the button itself names the period now (screen readers read the same text)
+  const lab = await page.locator('.stlist button, .stnext button').filter({ hasText: /^I paid / }).first().textContent().catch(() => '');
+  ok(/^I paid Q\d \d{4}$/.test(lab || ''), '"I paid it" names the period (' + lab + ')');
 
   // ---------- 5. estimated tax: one small table ----------
   const tb = page.locator('.taxblock .esttable').first();

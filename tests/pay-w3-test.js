@@ -41,7 +41,8 @@ const ok = (c, m) => {
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   // The shifts it makes end at 8 PM today: run at 9 PM, so the test doesn't depend on the hour it is run.
-  await ctx.clock.install({ time: new Date(new Date().setHours(21, 0, 0, 0)) });
+  // w24: a fixed Tuesday: a payday on a weekend or bank holiday now moves to the business day before
+  await ctx.clock.install({ time: new Date(2026, 11, 29, 21) });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));

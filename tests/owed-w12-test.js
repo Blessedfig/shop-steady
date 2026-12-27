@@ -96,7 +96,7 @@ const ok = T.ok;
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
   ok(/Sales tax: no payment saved for Q2 2026, Q3 2026/.test(needs), '3. Today Needs you: Q2 and Q3 unpaid');
   // I paid it, Q3
-  await lst.locator('tbody tr:has-text("Q3") button:has-text("I paid it")').click();
+  await lst.locator('tbody tr:has-text("Q3") button:has-text("I paid Q3")').click();
   await lst.locator('tbody tr:has-text("Q3") input[aria-label="Day you paid"]').fill('2026-10-20');
   await lst.locator('tbody tr:has-text("Q3") input[aria-label="Amount paid ($)"]').fill('140');
   await lst.locator('tbody tr:has-text("Q3") button:has-text("Save")').click();

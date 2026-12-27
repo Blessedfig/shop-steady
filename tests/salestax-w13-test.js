@@ -105,7 +105,7 @@ const ok = T.ok;
 
   // ---------- 3. the save message has the year ----------
   const q2 = lst.locator('tbody tr').first();
-  await q2.locator('button:has-text("I paid it")').click();
+  await q2.locator('button:has-text("I paid ")').click();
   await q2.locator('input[aria-label="Day you paid"]').fill('2025-07-18');
   await q2.locator('button:has-text("Save")').click();
   await page.waitForTimeout(800);
