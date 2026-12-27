@@ -99,7 +99,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('roles-w6-myhours');
   await sw();
   await go('#/myhours', 1000);
-  ok(/Show it \(PIN\)/.test(await main()) && !/h worked this week/.test(await main()), 'after Switch, My hours and pay waits for a PIN');
+  ok(/#\/kiosk/.test(page.url()) && /Who's working\?/.test(await main()) && !/h worked this week/.test(await main()), 'after Switch, My hours and pay waits for a PIN (Who\'s working?, lock-w17)');
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.state().tier = 'owner'; SSApp.save(true); });
   await go('#/ask', 1200);
   t = await main();

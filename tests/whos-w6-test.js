@@ -111,8 +111,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(!(await who()) && /#\/kiosk/.test(page.url()) && await page.locator('main .whotile').count() === 5, 'Switch goes back to Who\'s working, nobody tapped in');
   await go('#/schedule', 1200);
   t = await main();
-  ok(/Show it \(PIN\)/.test(t) && !/Your hours and pay|Your next shift/.test(t), 'with nobody tapped in, schedule and pay wait for a PIN');
-  await page.locator('main button', { hasText: 'Show it (PIN)' }).tap(); await pad('2222'); await page.waitForTimeout(500);
+  // Dec 27 (lock-w17): with nobody tapped in, the schedule is behind "Who's working?" itself
+  ok(/#\/kiosk/.test(page.url()) && !/Your hours and pay|Your next shift/.test(t), 'with nobody tapped in, schedule and pay wait for a PIN');
+  await tile('Sam').tap(); await pad('2222'); await go('#/schedule', 1200);
   t = await main();
   ok((await who()) === 'Sam (sample)' && /Your next shift/.test(t) && !/Alex/.test(t), 'after Sam\'s PIN: Sam\'s schedule only, and Sam is tapped in');
 

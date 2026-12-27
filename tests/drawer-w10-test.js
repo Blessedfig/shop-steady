@@ -109,11 +109,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   m = await page.locator('main').innerText();
   ok(!/555-01/.test(m) && /numbers show after you tap your name and PIN/.test(m), 'locked tablet, I need the owner: no cell numbers, and how to see them');
   await clearToasts(); await shot('drawer-w10-needowner');
-  await go('#/checklists'); await page.locator('main .seg button[data-part="open"]').first().click(); await page.waitForTimeout(400);
-  const oa = page.locator('main details.openalone'); if (await oa.count() && !(await oa.evaluate(e => e.open))) await oa.locator('summary').click();
+  // Dec 27 (a10, lock-w17): with nobody tapped in, Checklists (and Opening alone on it) waits behind "Who's working?"
+  await go('#/checklists');
   m = await page.locator('main').innerText();
-  const inputs = await page.locator('main .openalone input').evaluateAll(es => es.map(e => e.value).join(' '));
-  ok(!/555-01/.test(m) && !/555-01/.test(inputs) && /Back door key/.test(m), 'locked tablet, Opening alone: the way in shows, the numbers do not');
+  ok(!/555-01/.test(m) && /#\/kiosk/.test(page.url()) && /Who's working\?/.test(m), 'locked tablet, Checklists: Who\'s working? instead, no numbers');
   const kid = await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'staff' && !x.left); S.kioskWho = { id: p.id, n: p.n, at: Date.now() }; SSApp.save(true); return p.id; });
   await go('#/needowner');
   ok(/555-0100/.test(await page.locator('main').innerText()), 'after a PIN tap the numbers show');

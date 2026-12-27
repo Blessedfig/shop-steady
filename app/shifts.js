@@ -1447,6 +1447,21 @@
           const q = 'TIME FIX: '+n+' is still clocked in at closing (since '+clockT(p.in)+'), but has gone home. Told by '+String(who || 'the closer').replace(' (sample)','')+'. Please add their end time.';
           if (A.ownerAsk && A.ownerAsk(q)){ goneSent[p.id] = true; A.route(); } }},'Gone? Tell the owner')); }));
   }
+  // Dec 27 (a10): taking off a step someone else ticked needs their PIN or a manager's. done(name) runs once it matches.
+  function offAsk(row, was, done){
+    const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-offask')) return;
+    const n = String(was.by).replace(' (sample)',''), f = n.split(' ')[0], box = h('div',{class:'card soft cl-offask',role:'group','aria-label':'PIN to untick'});
+    const pad = pinPad(async pin => { await ensure(); const {p, msg, lvl} = await findByPin(pin); if (!p) return toast(msg);
+      const mgr = MGR.includes(p.tier) && (lvl === undefined || MGR.includes(lvl)); // same rule as a manager tapping in
+      if (!A.samePerson(p.n, was.by) && !mgr) return toast('That PIN is not '+f+'\'s or a manager\'s.');
+      box.remove(); done(p.n); }, 'Enter the PIN');
+    box.append(h('p',{class:'small'}, h('b',null, n+' ticked this.'), ' To untick it, '+f+' or a manager types their PIN.'), pad,
+      h('button',{class:'btn quiet sm',type:'button',onclick:() => box.remove()},'Cancel'));
+    row.after(box);
+  }
+  // The owner and managers see who took off someone else's tick (the last time, for this step today).
+  const offLine = (done, task) => { const o = isMgr() && (done._off || []).filter(x => x.t === task).pop(); if (!o) return null; const nm = x => String(x || 'someone').replace(' (sample)','');
+    return h('span',{class:'small cl-off'},' · Unticked by '+nm(o.off)+' '+A.fmtTime(o.offAt)+(o.ok ? ' with '+nm(o.ok)+'\'s PIN' : '')+' (ticked by '+nm(o.by)+' '+A.fmtTime(o.at)+')'); };
   function checklistCard(who){
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
@@ -1487,9 +1502,10 @@
         if (!want && ck0){ const per = myClockOn() ? mePerson() : null, on = per ? !!openPunch(per) : onClockAs(who);
           if (ck0 === 'out' ? !on : on){ e.target.checked = true; paint(); return toast(ck0 === 'out' ? 'This step follows the time clock: you are clocked out, so it stays ticked.' : 'This step follows the time clock: you are clocked in, so it stays ticked.'); } }
         // Wave 10 (zv336 #3): a mis-tap took a done step off with no word. Say so, with Undo.
-        if (!want){ const was = now[id], wid = id; delete now[id]; const okU = saved();
-          if (okU && was && A.undoToast) A.undoToast('Unticked: '+task+'.', () => { const n2 = X().checks[key] = X().checks[key] || {}; if (!n2[wid]){ n2[wid] = was; saved(); if (!row.isConnected) A.route(); } }, 10000);
-          return okU; }
+        if (!want){ const was = now[id];
+          // Dec 27 (a10): someone else's tick comes off only with their PIN or a manager's, and the owner sees who took it off.
+          if (was && was.by && !A.samePerson(was.by, who) && !isMgr()){ e.target.checked = true; paint(); return offAsk(row, was, ok => untick(was, ok)); }
+          return untick(was); }
         if (now[id]){ e.target.checked = true; paint(); return toast('Already ticked by '+String(now[id].by || 'someone').replace(' (sample)','')); } // the first person keeps the credit
         // A clock step does the real thing (round 3: ticking "Clock out" left a person on the clock, and their pay with it).
         const ck = /\bclock in\b/i.test(task) ? 'in' : /\bclock out\b/i.test(task) ? 'out' : null;
@@ -1518,12 +1534,21 @@
             // Round 28 (zv143): "Tell the owner the real start time" had no way to do it. One tap opens I need the owner with it written.
             if (err) toast(err); else A.undoToast('Clocked in at '+at+'. Started earlier?', () => { try { localStorage.setItem('ss-needowner-draft:'+A.me(), JSON.stringify({q:A.startFixText(at), urg:false, at:Date.now(), app:true})); } catch(e){} location.hash = '#/needowner'; }, 60000, 'Tell the owner my real start time'); }, 12000, 'Clock in now'); } }
       };
+      // okBy: whose PIN allowed taking off someone else's tick. That kind of untick is kept in _off for the owner.
+      const untick = (was, okBy) => { const now = X().checks[key] = X().checks[key] || {}, wid = id = idNow(); if (!now[wid]){ paint(); return true; }
+        delete now[wid]; let note = null;
+        if (was && was.by && !A.samePerson(was.by, who)){ note = {t:task, by:was.by, at:was.at, off:who || '', offAt:new Date().toISOString()};
+          if (okBy && !A.samePerson(okBy, who)) note.ok = okBy; now._off = (now._off || []).concat(note).slice(-20); }
+        const okU = saved();
+        if (okU && was && A.undoToast) A.undoToast('Unticked: '+task+'.', () => { const n2 = X().checks[key] = X().checks[key] || {}; if (!n2[wid]){ n2[wid] = was;
+          if (note && n2._off) n2._off = n2._off.filter(o => !(o.t === note.t && o.offAt === note.offAt)); saved(); if (!row.isConnected) A.route(); } }, 10000);
+        return okU; };
       const why = A.facts && A.facts.ready() ? (A.facts.routines({when:part}).find(r => r.title === task) || {}).why : ''; // the why from Teach your store
       // The last-customer step carries the closing time and the words to say (round 5: a nervous closer had neither).
       const lastCust = /^last customer/i.test(task) ? (() => { const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
         const at = hr && hr.close != null ? ' Closes at '+tShort(String(Math.floor(hr.close/60)).padStart(2,'0')+':'+String(hr.close%60).padStart(2,'0'))+'.' : '';
         return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until tomorrow."'); })() : null;
-      row.append(tick, h('span',null, h('span',null,stepText(task)), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta));
+      row.append(tick, h('span',null, h('span',null,stepText(task)), lastCust, ...stepLinks(task), A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, offLine(done, task)));
       list.append(row); });
     card.append(list);
     const upk = A.upkeepDueLine && A.upkeepDueLine(part); if (upk) card.append(upk); // upkeep.js: cleaning and building upkeep that's due
