@@ -28,7 +28,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const clearToasts = () => page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   const ready = () => page.waitForFunction(() => window.SSShifts && SSApp.state().shifts && SSApp.state().shifts.v === 1 && SSApp.tillMissedCounts && SSApp.upkeepDueLine, null, { timeout: 15000 });
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view')); await ready();
-  const openD = async (box, t) => { for (let i = 0; i < 5; i++) { const d = box.locator('details', { has: page.locator('summary:text-is("' + t + '")') }).first();
+  const openD = async (box, t) => { if (await box.evaluate(e => e.tagName === 'DETAILS' && !e.open)) await box.locator(':scope > summary').click(); for (let i = 0; i < 5; i++) { const d = box.locator('details', { has: page.locator('summary:text-is("' + t + '")') }).first();
     if (await d.evaluate(e => e.open)) return; await d.locator('summary').click(); await page.waitForTimeout(300); } };
 
   // a staff member (Sam's part) and a manager "Max" whose login name is "Max Ruiz"
@@ -96,7 +96,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/drawerlog/Max');
   const mv = await page.locator('main').innerText();
   ok(/cash stayed in the safe/.test(mv) && /Counted in \$150\.00 \(by Max Ruiz\)/.test(mv), 'Show: Max has the count saved under the login name "Max Ruiz", and Max\'s reason');
-  ok(!/412\.35/.test(mv), 'Show: Max does not list the late count for the other person\'s day');
+  // Dec 27 (a06): Show lists the counts a person made too, so Max sees the late count Max typed (it still says who worked)
+  ok(/412\.35/.test(mv) && /worked by/.test(mv), 'Show: Max lists the late count Max made for the other person\'s day');
   await clearToasts(); await shot('drawer-w6-show');
 
   // ---------- 4. far-off check: "Let me retype" ----------

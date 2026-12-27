@@ -138,6 +138,15 @@
         const nm = who ? who.charAt(0).toUpperCase() + who.slice(1) : '';
         return {t:'🕘 Changes: '+(who ? nm+' made '+n+' change'+(n === 1 ? '' : 's')+' on record.' : n+' change'+(n === 1 ? '' : 's')+' on record.')+'\nTime fixes, pay and PINs, people added, notes, drawer reasons and store rules, with who and when, newest first.',
           acts:[['🕘 Changes'+(who ? ' by '+nm : ''), '#/changes'+(who ? '/'+encodeURIComponent(nm) : '')]]}; } }
+    // Dec 27 (a05): the owner's "drawer counts this week" opens Drawer counts, not the staff how-to on counting.
+    if (A.RANK[S().tier] >= A.RANK.manager && A.viewOn('drawerlog') && /\bdrawer counts\b|\bdrawer counts? (this|last|for|from|on|by)\b|\b(over|short) (this|last) week\b/.test(s))
+      return {t:'🧾 Drawer counts: each count-out and late count, over or short, and the days with no count.', acts:[['🧾 Drawer counts','#/drawerlog']]};
+    // Dec 27 (a07): "close last month", "month end" open the Close <Month> card on Money > Last month (owner only).
+    if (/\b(close|closing)( out)? (the |last |this |my )?(month|books)\b|\bmonth[- ]end\b/.test(s)){
+      const nm = new Date(A.addDays(A.isoDay(new Date()).slice(0, 8) + '01', -1) + 'T12:00:00').toLocaleString('en-US', {month:'long'});
+      if (S().tier !== 'owner' || !A.daySales || !A.daySales.showLast) return {t:'Closing the month is the owner\'s job, on Money.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
+      return {t:'📅 Close '+nm+' is on Money, under Last month. It lists days with no sales, usual bills not logged, pay and stock. Then tap Close '+nm+'.',
+        acts:[['📅 Close '+nm, Object.assign(() => { A.daySales.showLast(); location.hash = '#/money'; A.route(); }, {href:'#/money'})]]}; }
     // Wave 6 (zv302 #2, council r124 B12): "time fix" and "what did staff ask" mean Asked of you (a manager's list).
     if (/\btime[- ]?fix(es)?\b|\b(staff|team|clerks?|employees?|someone|anyone|anybody|people)\b[^?.!]{0,20}\b(asked|ask|sent|requests?|questions?)\b|\basked (of )?(me|you)\b|\b(fix|change)(es)? (to|in|on) (their|his|her|the) (hours|times?|punch\w*|clock\w*)\b/.test(s)){
       if (A.askedOpen && A.RANK[S().tier] >= A.RANK.manager){ const n = A.askedOpen().length;

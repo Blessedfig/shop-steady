@@ -47,3 +47,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 27 (anchor 6)
 - Schedule (managers): each shift's Remove now names whose shift it removes ("Remove Sam's shift", "Remove open shift"). Same place.
 - Expenses, Payroll, Timesheets and Weekly summary: the "Why … is here" card and "What fills this screen" moved below the form and numbers, into one closed "Why this screen ›" row. Today's sales: Tips now sits right under Total, then Cash and Card under "How it was paid (tips included)". No buttons moved.
+
+## Dec 27 (anchor 7)
+- Drawer counts: counts saved in the last 7 days are now at the top, then "Days with no drawer count" (each day is one closed row; tap it for Add a late count / Give a reason), then the last 7 days, then older counts. Money > Cash also has a Drawer counts tile next to the Safe log. Money > Last month (owner): a new "Close <month>" card under the month card.

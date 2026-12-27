@@ -411,6 +411,8 @@
     const stat = (val, label, cls) =>
       h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label + ':'), h('b', null, val));
     const back = monthBack;
+    const oldClose = c.nextElementSibling;
+    if (oldClose && oldClose.classList.contains('monthclose')) oldClose.remove();
     thisMonth(back)
       .then(async m => {
         if (back !== monthBack) return; // switched again while adding up
@@ -520,6 +522,7 @@
               )
             : '',
         );
+        if (back && isOwner()) c.after(closeCard(m, name, c));
       })
       .catch(e => {
         console.error(e);
@@ -549,6 +552,317 @@
               ),
         );
       });
+  }
+  // ---------- Dec 27 (a07): close last month ----------
+  // The owner's month-end check on Money > Last month, then "Close November": duties[site].closed[month] = {month, at,
+  // by}, owner only (never S().tax: staff can read it). Changing a closed month only warns (A.closedWarn), never blocks.
+  // "Closed that day" goes on the Schedule's closed days (shifts.closed[site]); "Not this month" on a usual bill is
+  // duties[site].closeSkip[month].
+  const dutyD = () => {
+    const s = S();
+    s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
+    return (s.duties[s.site] = s.duties[s.site] || {});
+  };
+  const closedOf = () => ((S().duties || {})[S().site] || {}).closed || {};
+  const monthName = k => new Date(k + '-15T12:00:00').toLocaleString('en-US', { month: 'long' });
+  A.monthClosed = d => (d && isOwner() ? closedOf()[String(d).slice(0, 7)] || null : null);
+  A.closedWarn = d => {
+    const c = A.monthClosed(d);
+    return c ? monthName(c.month) + ' is closed. Changing it changes what your accountant has.' : '';
+  };
+  // the Schedule's closed days, or (no schedule yet) the owner's own list, so the schedule is never made here
+  const shut = () => {
+    const s = S();
+    if (s.shifts && s.shifts.v === 1) {
+      s.shifts.closed = s.shifts.closed || {};
+      return (s.shifts.closed[s.site] = s.shifts.closed[s.site] || {});
+    }
+    const d = dutyD();
+    return (d.shut = d.shut || {});
+  };
+  const isShut = d =>
+    !!((((S().shifts || {}).closed || {})[S().site] || {})[d] || (((S().duties || {})[S().site] || {}).shut || {})[d]);
+  // the store's hours (Store facts, through the handbook); no hours written: every day counts
+  const hoursOpen = d => {
+    let w = null;
+    try {
+      w = A.handbook && A.handbook.hoursOf();
+    } catch (e) {}
+    const k = A.handbook && A.handbook.DAYKEY;
+    return !(w && k && k.some(x => w[x])) || !!w[k[new Date(d + 'T12:00:00').getDay()]];
+  };
+  const dayLabel = d =>
+    new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const NOT_USUAL = ['Payroll', 'Inventory purchases'];
+  // Kinds of bills logged in both of the 2 months before, not this one: [{cat, months: ['Oct', 'Sep']}]
+  function usualMissing(k) {
+    const site = S().site,
+      p1 = addDays(k + '-01', -1).slice(0, 7),
+      prev = [p1, addDays(p1 + '-01', -1).slice(0, 7)],
+      catsIn = mk =>
+        new Set((S().exp || []).filter(x => x.site === site && String(x.date).slice(0, 7) === mk).map(x => x.cat)),
+      now = catsIn(k),
+      p = prev.map(catsIn),
+      skip = ((dutyD().closeSkip || {})[k] || []).slice();
+    return [...p[0]]
+      .filter(c => c && p[1].has(c) && !now.has(c) && !NOT_USUAL.includes(c) && !skip.includes(c))
+      .map(c => ({ cat: c, months: prev.map(mk => monthName(mk).slice(0, 3)) }));
+  }
+  // Shipments checked in that month with a cost, and no Inventory purchases expense for them
+  function stockUnpaid(from, to) {
+    const site = S().site,
+      ex = (S().exp || []).filter(x => x.site === site && x.cat === 'Inventory purchases');
+    return (S().receiving || [])
+      .filter(x => x.site === site && x.status === 'done')
+      .map(x => ({
+        x,
+        d: String(x.docDate || x.arrivedAt || x.doneAt || x.at || '').slice(0, 10),
+        amt: r2(
+          (x.lines || []).reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0) +
+            (x.charges || []).reduce((a, c) => a + (c.amount || 0), 0),
+        ),
+      }))
+      .filter(
+        s =>
+          s.d >= from &&
+          s.d < to &&
+          s.amt > 0 &&
+          !ex.some(
+            e =>
+              (s.x.ref && String(e.note || '').includes('Shipment ' + s.x.ref)) ||
+              (e.payee === s.x.ven && Math.abs((+e.amt || 0) - s.amt) < 0.01),
+          ),
+      );
+  }
+  function closeCard(m, name, top) {
+    const k = m.from.slice(0, 7),
+      from = m.from,
+      to = addDays(from, 32).slice(0, 8) + '01',
+      end = addDays(to, -1),
+      done = closedOf()[k],
+      c = h('div', { class: 'card monthclose', id: 'monthclose' }),
+      redo = () => fillMonth(top);
+    const csv = () =>
+      A.books && A.books.monthCsv
+        ? h(
+            'button',
+            { class: 'btn sm ghost', type: 'button', onclick: () => A.books.monthCsv(k) },
+            'Download ' + name + ' (.csv)',
+          )
+        : '';
+    function open() {
+      const d = dutyD();
+      const was = (d.closed || {})[k];
+      if (d.closed) delete d.closed[k];
+      A.save();
+      redo();
+      A.undoToast(name + ' is open again.', () => {
+        (dutyD().closed = dutyD().closed || {})[k] = was;
+        A.save();
+        redo();
+      });
+    }
+    if (done) {
+      c.append(
+        h('h2', null, name + ' is closed'),
+        h(
+          'p',
+          null,
+          '✓ Closed ' + A.fmtDate(done.at).replace(/, \d{4}$/, '') + (done.by ? ' by ' + done.by : '') + '.',
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          csv(),
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: open }, 'Reopen ' + name),
+        ),
+      );
+      return c;
+    }
+    c.append(h('h2', null, 'Close ' + name), h('p', { class: 'small muted' }, 'Check these, then close the month.'));
+    const ul = h('ul', { class: 'list closelist' });
+    const row = (ok, ...kids) =>
+      h('li', { class: ok ? 'ok' : 'todo' }, h('b', { 'aria-hidden': 'true' }, ok ? '✓ ' : '! '), ...kids);
+    c.append(ul);
+    // 1. days with no sales (from the day the store opened; days it was shut, or the hours say closed, don't count)
+    const fold = (on, el) => (on ? h('details', null, h('summary', { class: 'small' }, 'Show the days'), el) : el);
+    const salesLi = h('li', null, 'Checking the sales days…');
+    ul.append(salesLi);
+    shopDays(from, to).then(sh => {
+      const site = S().site,
+        have = new Set([...sh.days].concat(typed(from, to, site).map(x => x.d))),
+        opened = A.books && A.books.openedFor ? A.books.openedFor(+from.slice(0, 4)) : (S().tax || {}).opened,
+        day1 = opened || [...have].sort()[0] || from,
+        miss = [];
+      for (let d = day1 > from ? day1 : from; d <= end; d = addDays(d, 1))
+        if (!have.has(d) && !isShut(d) && hoursOpen(d)) miss.push(d);
+      const mark = d => () => {
+        shut()[d] = true;
+        A.save();
+        redo();
+        A.undoToast(dayLabel(d) + ' is marked closed.', () => {
+          delete shut()[d];
+          A.save();
+          redo();
+        });
+      };
+      salesLi.replaceWith(
+        m.src === 'month'
+          ? row(true, 'Sales typed as a month total on Tax year.')
+          : !miss.length
+            ? row(true, 'Sales are in for every day the store was open.')
+            : row(
+                false,
+                plural(miss.length, 'day') + ' with no sales typed:',
+                fold(
+                  miss.length > 5,
+                  h(
+                    'ul',
+                    { class: 'small closedays' },
+                    miss.map(d =>
+                      h(
+                        'li',
+                        { 'data-day': d },
+                        dayLabel(d) + ' ',
+                        h('button', { class: 'linkbtn', type: 'button', onclick: mark(d) }, 'Closed that day'),
+                        ' · ',
+                        h('a', { href: '#/sales/' + d }, 'Add sales'),
+                      ),
+                    ),
+                  ),
+                ),
+                miss.length > 5 ? [' ', h('a', { href: '#/sales/import' }, 'Bring in many days at once')] : '',
+              ),
+      );
+    });
+    // 2. usual bills not logged
+    const um = usualMissing(k);
+    const skipIt = cat => () => {
+      const d = dutyD();
+      d.closeSkip = d.closeSkip || {};
+      d.closeSkip[k] = (d.closeSkip[k] || []).concat([cat]);
+      A.save();
+      redo();
+    };
+    const addIt = cat => () => {
+      try {
+        sessionStorage.setItem('ss-exp-prefill', JSON.stringify({ date: end, cat }));
+      } catch (e) {}
+    };
+    ul.append(
+      um.length
+        ? row(
+            false,
+            'Not logged for ' + name + ':',
+            h(
+              'ul',
+              { class: 'small closebills' },
+              um.map(x =>
+                h(
+                  'li',
+                  null,
+                  x.cat + ' (logged in ' + x.months.join(', ') + ') ',
+                  h('a', { href: '#/expenses', onclick: addIt(x.cat) }, 'Add it'),
+                  ' · ',
+                  h('button', { class: 'linkbtn', type: 'button', onclick: skipIt(x.cat) }, 'Not this month'),
+                ),
+              ),
+            ),
+          )
+        : row(true, 'The usual monthly bills are logged.'),
+    );
+    // 3. pay runs, and clock-ins with no clock-out
+    const runs = ((S().payroll || {}).runs || []).filter(
+        r => r.site === S().site && (r.payday || r.end) >= from && (r.payday || r.end) < to,
+      ),
+      runTot = r2(runs.reduce((a, r) => a + (r.rows || []).reduce((b, x) => b + (+x.gross || 0), 0), 0)),
+      unpaid = runs.filter(r => r.status !== 'paid').length,
+      miss = A.missedText ? A.missedText(from, end) : '';
+    ul.append(
+      row(
+        !unpaid,
+        runs.length
+          ? 'Pay runs: ' +
+              runs.length +
+              ', ' +
+              money(runTot) +
+              ' gross' +
+              (unpaid ? ' (' + unpaid + ' not marked paid). ' : '. ')
+          : 'Pay runs: none in ' + name + '. ',
+        A.viewOn('payroll') ? h('a', { href: '#/payroll' }, 'Payroll') : '',
+      ),
+      row(
+        !miss,
+        miss ? miss + ' ' : 'Every clock-in has a clock-out.',
+        miss && A.viewOn('timesheets') ? h('a', { href: '#/timesheets' }, 'Fix it on Timesheets') : '',
+      ),
+    );
+    // 4. stock checked in but not in Expenses, and supplier balances still owed
+    const st = stockUnpaid(from, to),
+      owe = (((S().cashflow || {})[S().site] || {}).accounts || []).filter(a => a.kind === 'vendor' && +a.balance > 0);
+    ul.append(
+      !st.length && !owe.length
+        ? row(true, 'No stock or supplier bills left unpaid.')
+        : row(
+            false,
+            [
+              st.length &&
+                'Stock checked in, not in Expenses: ' +
+                  st.map(s => s.x.ven + ' ' + money(s.amt) + ' (' + dayLabel(s.d) + ')').join(', ') +
+                  '. ',
+              owe.length &&
+                'Still owed to suppliers: ' +
+                  owe.map(a => (a.name || 'A supplier') + ' ' + money(+a.balance)).join(', ') +
+                  '. ',
+            ]
+              .filter(Boolean)
+              .join(''),
+            st.length ? h('a', { href: '#/receiving' }, 'Receiving') : '',
+            st.length && owe.length ? ' · ' : '',
+            owe.length ? h('a', { href: '#/bills' }, 'Bills') : '',
+          ),
+    );
+    // 5. the month's numbers, the same as the card above
+    ul.append(
+      h(
+        'li',
+        { class: 'closesum' },
+        name +
+          ': sales ' +
+          money(m.sales) +
+          ', spent ' +
+          money(r2(m.spent + m.pay)) +
+          ', ' +
+          (m.left >= 0 ? 'left ' : 'short ') +
+          money(Math.abs(m.left)) +
+          (m.cogsEst ? ' (estimate)' : '') +
+          '.',
+      ),
+    );
+    c.append(
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn sm closebtn',
+            type: 'button',
+            onclick: () => {
+              const d = dutyD();
+              d.closed = d.closed || {};
+              d.closed[k] = { month: k, at: new Date().toISOString(), by: A.me ? A.me() : '' };
+              A.save();
+              toast(name + ' is closed. Download the file for your accountant.');
+              redo();
+            },
+          },
+          'Close ' + name,
+        ),
+      ),
+      h('p', { class: 'small muted' }, 'You can still change it later: the app warns, and you can reopen it here.'),
+    );
+    return c;
   }
   A.areaTop = A.areaTop || {};
   A.areaTop.money = monthCard;
@@ -1541,6 +1855,7 @@
           },
         }),
       ),
+      A.closedWarn(d) ? h('p', { class: 'small warnc closedwarn' }, A.closedWarn(d)) : null,
       dr
         ? h(
             'p',
@@ -2290,6 +2605,8 @@
     soFar,
     monthPay,
     monthBack: () => monthBack,
+    // Dec 27 (a07): Ask's "close last month" opens Money on Last month
+    showLast: () => (monthBack = true),
     yearCard,
     parse,
     salesTaxHeld,

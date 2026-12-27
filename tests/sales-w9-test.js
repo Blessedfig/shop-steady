@@ -83,6 +83,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { location.hash = '#/x'; location.hash = '#/drawerlog'; }); await page.waitForTimeout(900);
   const d1 = page.locator('main .missday[data-day="2026-12-19"]');
   ok(await d1.count() === 1, '4. Dec 19 is listed with no count');
+  await d1.locator(':scope > summary').click(); // Dec 27 (a06): each day is a folded row
   await d1.locator('summary:text-is("Add a late count")').click();
   ok(await d1.locator('input[aria-label="That day\'s cash sales ($)"]').count() === 1 && await d1.locator('input[aria-label="Cash in the drawer at the start ($)"]').count() === 1, '4. the late count form asks cash sales and the starting cash');
   await d1.locator('input[aria-label="Cash counted ($)"]').fill('345'); await d1.locator('input[aria-label="That day\'s cash sales ($)"]').fill('200'); await d1.locator('input[aria-label="Cash in the drawer at the start ($)"]').fill('150');

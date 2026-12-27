@@ -133,8 +133,10 @@
       share.textContent = !m ? 'Pick who it was for: it decides how much counts.' : (m.share === 1 ? 'All of it counts' : m.share ? 'Half counts' : 'None of it counts') +
         (a ? ' (' + money(a * m.share) + ' of ' + money(a) + ').' : '.') + ' ' + m.need; };
     [cat, meal, amt].forEach(el => el.addEventListener('input', upd));
+    // Dec 27 (a07): a date in a month the owner closed (Money > Last month) gets one line; it still saves
+    const cw = h('p',{class:'small warnc closedwarn',hidden:true}), cwUpd = el => { const t = A.closedWarn ? A.closedWarn(el.value) : ''; cw.textContent = t; cw.hidden = !t; };
     const form = h('form',{class:'card grid'},
-      h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true})),
+      h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => cwUpd(e.target)})), cw,
       h('label',{class:'f'},'Category', cat, where),
       h('label',{class:'f'},'Amount ($)', amt),
       mealBox,
@@ -180,7 +182,7 @@
       if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
       const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
       A.route(); });
-    upd(); if (pre) v.append(pre); v.append(form);
+    upd(); cwUpd(form.date); if (pre) v.append(pre); v.append(form);
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });
@@ -206,9 +208,10 @@
       if (old){ old.remove(); btn.setAttribute('aria-expanded','false'); return; }
       btn.setAttribute('aria-expanded','true');
       const cats = A.expCats().includes(x.cat) ? A.expCats() : A.expCats().concat(x.cat);
+      const ewT = A.closedWarn ? A.closedWarn(x.date) : '', ew = h('p',{class:'small warnc closedwarn',hidden:!ewT}, ewT);
       const f = h('form',{class:'grid expedit'},
         h('label',{class:'f'},'Amount ($)', h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true,value:String(+x.amt || '')})),
-        h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',required:true,value:x.date || ''})),
+        h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',required:true,value:x.date || '',oninput:e => { const t = A.closedWarn ? A.closedWarn(e.target.value) || A.closedWarn(x.date) : ''; ew.textContent = t; ew.hidden = !t; }})), ew,
         h('label',{class:'f'},'Category', h('select',{name:'cat'}, cats.map(c => h('option',{selected:c === x.cat},c)))),
         h('label',{class:'f'},'Paid to', h('input',{type:'text',name:'payee',maxlength:'80',value:x.payee || ''})),
         h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120',value:x.note || ''})),

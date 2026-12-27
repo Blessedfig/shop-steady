@@ -3201,6 +3201,7 @@
             ? ' · should be ' + money(f.want) + ' (start ' + money(f.start) + ' + cash sales ' + money(f.cash) + ')'
             : ''),
       ),
+      f.note ? h('p', { class: 'small' }, 'Note: ' + f.note) : null,
       f.want != null
         ? null
         : h(
@@ -3355,8 +3356,8 @@
       people = [
         ...new Set(
           all
-            .map(x => oneName(x.who))
-            .concat(lates.flatMap(f => dayOwners(f.d, f.by)))
+            .flatMap(x => [oneName(x.who), x.closedBy && oneName(x.closedBy)])
+            .concat(lates.flatMap(f => dayOwners(f.d, f.by).concat([oneName(f.by)])))
             .concat(
               teamHere()
                 .filter(p => !p.left)
@@ -3367,8 +3368,11 @@
         .filter(Boolean)
         .sort(),
       who = A.param() && people.includes(A.param()) ? A.param() : '',
-      list = all.filter(x => !who || oneName(x.who) === who).slice(0, 60),
-      lateList = lates.filter(f => !who || dayOwners(f.d, f.by).includes(who));
+      // Dec 27 (a06): a person's counts are the shifts they worked and the counts they made (counted out, late count)
+      list = all
+        .filter(x => !who || oneName(x.who) === who || (x.closedBy && oneName(x.closedBy) === who))
+        .slice(0, 60),
+      lateList = lates.filter(f => !who || dayOwners(f.d, f.by).includes(who) || oneName(f.by) === who);
     const pick = h(
       'select',
       {
@@ -3421,7 +3425,7 @@
               'p',
               { class: 'muted' },
               who
-                ? 'No drawer counts for ' + who + "'s shifts yet."
+                ? 'No drawer counts by or for ' + who + ' yet.'
                 : // Wave 5 (zv291): "No drawer counted out yet" read as nothing ever counted; say what there is
                   (openSession()
                     ? 'No count-outs to list. ' + openSession().who + ' has the drawer counted in now. '
@@ -3430,99 +3434,121 @@
             ),
       ),
     );
+    // Dec 27 (a06): counts saved in the last 7 days come first (a late count sat under five open forms), then the
+    // days still missing, the week, and older counts last.
+    const wk = A.addDays(A.isoDay(new Date()), -7);
+    const boxOf = (items, lates, title) => {
+      let day = '';
+      const box = h(
+        'div',
+        { class: 'card drawerlog' + (title ? ' drawerold' : '') },
+        title ? h('h2', null, title) : null,
+      );
+      const dayHead = d => {
+        if (d !== day) {
+          day = d;
+          box.append(h('h3', null, A.fmtDate(d)));
+        }
+      };
+      const lateQ = lates.slice();
+      const lateUpTo = d => {
+        while (lateQ.length && lateQ[0].d >= d) {
+          const f = lateQ.shift();
+          dayHead(f.d);
+          box.append(lateItem(f, st.allow));
+        }
+      };
+      items.forEach(x => {
+        const d = x.closeAt.slice(0, 10);
+        lateUpTo(d);
+        dayHead(d);
+        box.append(shiftItem(x));
+      });
+      lateUpTo('');
+      return items.length || lates.length ? box : null;
+    };
+    const shiftItem = x => {
+      const fx = fixesOf(x);
+      return h(
+        'div',
+        { class: 'item' },
+        h('b', null, x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt), ' ', offChip(x, st.allow)),
+        h(
+          'span',
+          { class: 'small' },
+          !known(x)
+            ? 'The numbers are with the manager.'
+            : 'Counted in ' +
+                money(x.inTotal) +
+                ' (by ' +
+                x.who +
+                ') · counted out ' +
+                money(x.outTotal) +
+                ' (by ' +
+                (x.closedBy || x.who) +
+                ') · should be ' +
+                money(x.expected),
+        ),
+        [
+          x.inNote && 'Count-in note: ' + x.inNote,
+          x.outNote && 'Count-out note: ' + x.outNote,
+          x.staffNote && x.who + ': ' + x.staffNote,
+          x.note,
+        ]
+          .filter(Boolean)
+          .map(t => h('p', { class: 'small' }, t)),
+        x.recountOut
+          ? h(
+              'p',
+              { class: 'small muted' },
+              'Recounted by ' + x.recountOut.by + ': first count-out was ' + money(x.recountOut.was) + '.',
+            )
+          : null,
+        fx.length
+          ? h(
+              'ul',
+              { class: 'small muted drawerfixes' },
+              fx.map(f =>
+                h(
+                  'li',
+                  null,
+                  ownChip(f),
+                  S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
+                  'Corrected ' +
+                    A.fmtTime(f.at) +
+                    ' by ' +
+                    f.by +
+                    ': count-' +
+                    f.field +
+                    ' ' +
+                    money(f.was) +
+                    ' → ' +
+                    money(f.now) +
+                    ' (' +
+                    f.why +
+                    ')',
+                ),
+              ),
+            )
+          : null,
+        fixForm(x),
+      );
+    };
+    const recent = x => x.closeAt.slice(0, 10) >= wk,
+      first = boxOf(
+        list.filter(recent),
+        lateList.filter(f => f.d >= wk),
+      );
+    if (first) v.append(first);
     const miss = missedCard(who);
     if (miss) v.append(miss);
     if (!who) v.append(weekCard());
-    let day = '';
-    const box = h('div', { class: 'card drawerlog' });
-    const dayHead = d => {
-      if (d !== day) {
-        day = d;
-        box.append(h('h3', null, A.fmtDate(d)));
-      }
-    };
-    const lateQ = lateList.slice();
-    const lateUpTo = d => {
-      while (lateQ.length && lateQ[0].d >= d) {
-        const f = lateQ.shift();
-        dayHead(f.d);
-        box.append(lateItem(f, st.allow));
-      }
-    };
-    list.forEach(x => {
-      const d = x.closeAt.slice(0, 10);
-      lateUpTo(d);
-      dayHead(d);
-      const fx = fixesOf(x);
-      box.append(
-        h(
-          'div',
-          { class: 'item' },
-          h('b', null, x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt), ' ', offChip(x, st.allow)),
-          h(
-            'span',
-            { class: 'small' },
-            !known(x)
-              ? 'The numbers are with the manager.'
-              : 'Counted in ' +
-                  money(x.inTotal) +
-                  ' (by ' +
-                  x.who +
-                  ') · counted out ' +
-                  money(x.outTotal) +
-                  ' (by ' +
-                  (x.closedBy || x.who) +
-                  ') · should be ' +
-                  money(x.expected),
-          ),
-          [
-            x.inNote && 'Count-in note: ' + x.inNote,
-            x.outNote && 'Count-out note: ' + x.outNote,
-            x.staffNote && x.who + ': ' + x.staffNote,
-            x.note,
-          ]
-            .filter(Boolean)
-            .map(t => h('p', { class: 'small' }, t)),
-          x.recountOut
-            ? h(
-                'p',
-                { class: 'small muted' },
-                'Recounted by ' + x.recountOut.by + ': first count-out was ' + money(x.recountOut.was) + '.',
-              )
-            : null,
-          fx.length
-            ? h(
-                'ul',
-                { class: 'small muted drawerfixes' },
-                fx.map(f =>
-                  h(
-                    'li',
-                    null,
-                    ownChip(f),
-                    S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
-                    'Corrected ' +
-                      A.fmtTime(f.at) +
-                      ' by ' +
-                      f.by +
-                      ': count-' +
-                      f.field +
-                      ' ' +
-                      money(f.was) +
-                      ' → ' +
-                      money(f.now) +
-                      ' (' +
-                      f.why +
-                      ')',
-                  ),
-                ),
-              )
-            : null,
-          fixForm(x),
-        ),
-      );
-    });
-    lateUpTo('');
-    if (n) v.append(box);
+    const older = boxOf(
+      list.filter(x => !recent(x)),
+      lateList.filter(f => f.d < wk),
+      first ? 'Earlier counts' : '',
+    );
+    if (older) v.append(older);
     v.append(
       h(
         'p',
@@ -3697,6 +3723,12 @@
       known = dayCash(d),
       cash = num("That day's cash sales ($)", known),
       start = num('Cash in the drawer at the start ($)', T().float || 0),
+      // Dec 27 (a06): a late count off by more than the limit asks for a note, like a count-out (same rule)
+      note = h('input', {
+        type: 'text',
+        maxlength: '140',
+        'aria-label': 'Note (needed if off by more than ' + money(T().allow) + ')',
+      }),
       why = h('input', {
         type: 'text',
         maxlength: '140',
@@ -3727,11 +3759,27 @@
             if (kind === 'late' && ((cs != null && !(cs >= 0)) || (sv != null && !(sv >= 0))))
               return toast('Type just the number, like 86.50');
             const more = Object.assign({}, cs != null ? { cash: cs } : {}, sv != null ? { start: sv } : {});
+            const nt = note.value.trim(),
+              form = e.target;
             const go = n => {
+              const off = kind === 'late' ? lateWant(d, n, more).diff : null;
+              if (off != null && Math.abs(off) > T().allow + 0.004 && !nt) {
+                if (form.dataset.asked !== String(n)) {
+                  form.dataset.asked = String(n);
+                  amt.focus();
+                  return toast(
+                    money(Math.abs(off)) +
+                      (off > 0 ? ' over' : ' short') +
+                      '. Count it once more. Same number? Write a note and tap again.',
+                  );
+                }
+                note.focus();
+                return toast('Write a few words in the note. "Don’t know why" is fine.');
+              }
               addMissFix(
                 d,
                 kind === 'late'
-                  ? Object.assign({ kind, amt: n, why: why.value.trim() }, more)
+                  ? Object.assign({ kind, amt: n, why: why.value.trim() }, more, nt ? { note: nt } : {})
                   : { kind, why: why.value.trim() },
               );
               toast('Added for ' + dayName(d) + ', with your name and the time. It is off the Today list now.');
@@ -3757,7 +3805,7 @@
                   'span',
                   { class: 'small muted' },
                   known != null
-                    ? 'Empty: uses ' + money(known) + " from Today's sales."
+                    ? 'Empty: uses ' + money(known) + " from that day's sales."
                     : 'Optional. Without it, over or short is not known.',
                 ),
               ),
@@ -3771,6 +3819,9 @@
             ]
           : null,
         h('label', { class: 'f' }, kind === 'late' ? 'What you counted' : 'Why there was no count', why),
+        kind === 'late'
+          ? h('label', { class: 'f' }, 'Note (needed if off by more than ' + money(T().allow) + ')', note)
+          : null,
         h('button', { class: 'btn sm', type: 'submit' }, kind === 'late' ? 'Add the late count' : 'Add the reason'),
       ),
     );
@@ -3792,12 +3843,24 @@
       list.length
         ? h('p', { class: 'small' }, 'Someone worked, but nobody counted the drawer. Fix each day one of two ways:')
         : null,
+      // Dec 27 (a06): each day is one row; its two forms open from it
       list.map(x =>
         h(
-          'div',
+          'details',
           { class: 'item missday', 'data-day': x.d },
-          h('b', null, dayName(x.d)),
-          h('span', { class: 'small' }, 'Worked: ' + x.who.map(n => n.replace(/ \(sample\)$/, '')).join(', ')),
+          h(
+            'summary',
+            null,
+            h('b', null, dayName(x.d)),
+            h(
+              'span',
+              { class: 'small' },
+              ' · ' +
+                (x.salesOnly
+                  ? 'Sales typed, nobody clocked in'
+                  : 'Worked: ' + x.who.map(n => n.replace(/ \(sample\)$/, '')).join(', ')),
+            ),
+          ),
           missForm(x.d, 'late'),
           missForm(x.d, 'reason'),
         ),
@@ -3851,10 +3914,19 @@
       if (per && per.tier === 'owner') return;
       (worked[d] = worked[d] || new Set()).add(p.who);
     });
+    // Dec 27 (a05): a day with sales typed and nobody clocked in is listed too ("sales typed, nobody clocked in"),
+    // in both lists on Drawer counts. It stays off Today's Needs you (an owner who works alone doesn't clock in).
+    const anyIn = new Set(
+      (((S().shifts || {}).punches || {})[S().site] || []).filter(p => p.in && p.via !== 'sample').map(p => day(p.in)),
+    );
+    const sold = A.daySales ? A.daySales.typed(from, today, S().site).filter(x => +x.total > 0) : [];
+    sold.forEach(x => {
+      if (!anyIn.has(x.d) && !counted.has(x.d) && !fixesFor(x.d).length) worked[x.d] = worked[x.d] || new Set();
+    });
     return Object.keys(worked)
       .sort()
       .reverse()
-      .map(d => ({ d, who: [...worked[d]] }));
+      .map(d => ({ d, who: [...worked[d]], salesOnly: !worked[d].size }));
   }
   A.tillMissedCounts = missedCounts;
   // Wave 5 (zv291): yesterday was listed nowhere when nobody worked. One line for each of the last 7 days: counted,
@@ -3913,7 +3985,9 @@
         [k, c, t] = [
           'Missing',
           'amber',
-          who.join(', ') + ' worked, nobody counted. ' + (away ? 'Fix it on Drawer counts.' : 'Fix it above.'),
+          (who.length ? who.join(', ') + ' worked' : 'Sales typed, nobody clocked in') +
+            ', nobody counted. ' +
+            (away ? 'Fix it on Drawer counts.' : 'Fix it above.'),
         ];
       } else if (who.length) {
         [k, c, t] = ['No count', '', who.join(', ') + ' worked.'];
@@ -3991,7 +4065,7 @@
     });
   if (window.SSAreas)
     SSAreas.needs.push(() => {
-      const list = missedCounts();
+      const list = missedCounts().filter(x => !x.salesOnly);
       if (!list.length) return [];
       const x = list[0],
         when = new Date(x.d + 'T12:00:00').toLocaleDateString(undefined, {
