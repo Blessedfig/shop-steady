@@ -1598,3 +1598,5 @@ button.pcchip{cursor:pointer}
 .moredaysbtn{display:none;justify-self:start}
 form.inday:not(.moredays) .repeaton{display:none}
 form.inday:not(.moredays) .moredaysbtn{display:inline-block}
+/* Dec 27 anchor 16 (a10): "Still here?" before the store tablet locks itself */
+.lockwarn{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;gap:.75rem;align-items:center;justify-content:center;flex-wrap:wrap;background:var(--amber-soft);border-bottom:2px solid var(--amber);color:var(--ink);font-weight:600;padding:.65rem max(16px,env(safe-area-inset-left))}

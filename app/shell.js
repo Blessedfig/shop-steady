@@ -524,7 +524,8 @@
   // Wave 6 (zv293, Christian picked "Build it next"): on a shared device (store mode, or marked shared) the person who
   // tapped their name and PIN on "Who's working?" is the one using the app until Switch or the auto-lock. The lock
   // time is the owner's setting (minutes, default 5). Elsewhere a PIN tap still lasts 2 minutes.
-  const lockMs = () => { const o = (S.shifts && S.shifts.opts && S.shifts.opts[S.site]) || {}; return Math.max(1, +o.lockMin || 5) * 60000; };
+  // Dec 27 anchor 16 (a10): 2 minutes by default (it was 5); the owner's own pick stays.
+  const lockMs = () => { const o = (S.shifts && S.shifts.opts && S.shifts.opts[S.site]) || {}; return Math.max(1, +o.lockMin || 2) * 60000; };
   const whoMs = () => sharedTablet() ? lockMs() : 120000;
   // Dec 27 anchor 14 (a10): real time on this device (Date.now, never an app clock offset). A tap-in stamped in the
   // future (the device clock was set back) no longer stays open for good: it counts as timed out.
@@ -566,23 +567,54 @@
   }
   // Wave 4 (zv283): an unlock stayed open until someone found Done. Each tap keeps it open; the lock time with no tap,
   // a new PIN, Done or Switch closes it, and the screen goes back to "Who's working?".
-  let wasOpen = null, bumped = 0;
-  const bump = () => { const kw = whoNow(); if (!sharedTablet() || !kw || Date.now() - bumped < 5000) return;
-    bumped = Date.now(); kw.at = bumped; save(true); };
+  let wasOpen = null, bumped = 0, lastAct = 0;
+  const bump = e => { lastAct = Date.now(); const kw = whoNow(); if (!sharedTablet() || !kw) return; if (!(e && warnEl && warnEl.contains(e.target))) hideWarn();
+    if (Date.now() - bumped < 5000) return; bumped = Date.now(); kw.at = bumped; save(true); };
   ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, bump, true));
   // Wave 6: typed text on the screen is kept as a draft for the same person before the auto-lock, and put back when
   // they come back to that screen (8 hours at most).
   const LOCKDRAFT = 'ss-lockdraft';
   function lockCheck(){
     if (!rendered || !sharedTablet() || !S.kioskWho || whoNow()) return;
-    const kw = S.kioskWho, main = $('main');
+    autoLock(); }
+  function autoLock(){ hideWarn(); payAt = 0;
+    const kw = S.kioskWho, main = $('main'), pay = payShown();
     const typed = main && [...main.querySelectorAll(TYPED)].some(el => el.value.trim() && el.value !== dflt(el));
     // Private words stay off the device's storage: those two screens look after their own drafts.
     try { if (typed && !/^#\/(teamvoice|meetings)/.test(location.hash)) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
     // Dec 27 anchor 10 (a10): after the PIN, the same person goes back to the screen they were on (not anyone else)
-    try { if (!/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
+    // Anchor 16 (a10): never back to a screen with pay showing
+    try { if (!pay && !/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
     S.kioskWho = null; save(true); dropUndo(); lockEvent(); location.hash = '#/kiosk'; route(); // v396: the auto-lock clears held drafts too
   }
+  // Dec 27 anchor 16 (a10): a clerk checked their pay and walked away. With pay showing it locks after 30 s with no tap,
+  // and leaving that screen locks at once if they are not clocked in and it showed for 30 s. Before any idle lock a
+  // "Still here?" bar gives 10 s and an "I'm here" button (a drawer count keeps its typed numbers for the same person).
+  const PAY_MS = 30e3, WARN_MS = 10e3;
+  let payAt = 0, warnEl = null;
+  const payShown = () => !!document.querySelector('main details.mypay[open]');
+  function hideWarn(){ if (warnEl){ warnEl.remove(); warnEl = null; } }
+  function showWarn(left){ const s = Math.max(1, Math.ceil(left / 1000));
+    if (!warnEl){ const till = /^#\/till/.test(location.hash);
+      warnEl = h('div',{class:'lockwarn',role:'alert'}, h('span',{class:'sr'}, 'Still here? The tablet locks in 10 seconds.'+(till ? ' Your typed counts stay for you.' : '')),
+        h('span',{'aria-hidden':'true'}, 'Still here? Locking in ', h('b',{class:'lw-s'}), ' s'+(till ? '. Your typed counts stay for you.' : '')),
+        h('button',{class:'btn sm',type:'button',onclick:() => { bump(); hideWarn(); }}, 'I\'m here'));
+      document.body.append(warnEl); }
+    warnEl.querySelector('.lw-s').textContent = s; }
+  function idleTick(){ if (!rendered) return; lockCheck();
+    const kw = sharedTablet() && whoNow(); if (!kw){ hideWarn(); return; }
+    const now = Date.now(), pay = payShown();
+    // a tap inside the 5 s save gap still counts
+    if (lastAct > kw.at + 1000 && now - kw.at > whoMs() - WARN_MS - 2000){ kw.at = lastAct; save(true); }
+    if (pay && !payAt) payAt = now; else if (!pay && !/^#\/myhours/.test(location.hash)) payAt = 0;
+    const left = Math.max(kw.at, lastAct) + (pay ? Math.min(PAY_MS, whoMs()) : whoMs()) - now;
+    if (left <= 0) autoLock(); else if (left <= WARN_MS) showWarn(left); else hideWarn(); }
+  setInterval(idleTick, 1000);
+  document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.mypay') && e.target.open && !payAt) payAt = Date.now(); }, true);
+  window.addEventListener('hashchange', e => { const was = payAt, kw = sharedTablet() && whoNow(); payAt = 0;
+    if (!was || !kw || !/#\/myhours/.test(e.oldURL || '') || /#\/myhours/.test(location.hash) || Date.now() - was < PAY_MS) return;
+    if (window.SSShifts && SSShifts.inNow && SSShifts.inNow(kw.id)) return;
+    autoLock(); });
   const LOCKBACK = 'ss-lockback';
   // The screen to go back to for this person (30 minutes at most), or ''. Read once: any tap-in clears it.
   function lockBack(id){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKBACK) || 'null'); localStorage.removeItem(LOCKBACK); } catch(e){}
@@ -596,7 +628,7 @@
     if (d.id !== kw.id || d.hash !== location.hash) return;
     try { localStorage.removeItem(LOCKDRAFT); } catch(e){}
     putTyped(main, d.vals || {}); toast('The app locked while you typed. Your text is back.'); }
-  setInterval(() => { if (!rendered) return; lockCheck(); if (!sharedTablet() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
+  setInterval(() => { if (!rendered) return; if (!sharedTablet() || wasOpen === null) return; const open = !!storeOpenFor(); if (open !== wasOpen) route(); }, 5000);
   const LOCKED_OPEN = ['kiosk', 'clock', 'jot', 'needowner', 'doors']; // Door codes asks for a PIN itself (doors.js)
   // Dec 27 anchor 11 (a10): Lock / switch person keeps the screen too, like the auto-lock (the same person's PIN only).
   // Clock out and Done lock without it: the next tap-in starts on the Hi card.

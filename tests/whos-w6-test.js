@@ -1,6 +1,6 @@
 // Wave 6 (Dec 24, bot report zv293 and three waves before it; Christian picked "Build it next"):
 //   "Who's working?" on the shared store tablet. A tile per person, tap your name, then your PIN; the app acts as that
-//   person ("<Name> · Switch" on every screen) until Switch or the auto-lock (owner setting, 5 minutes by default).
+//   person ("<Name> · Switch" on every screen) until Switch or the auto-lock (owner setting, 2 minutes by default).
 //   1. tiles show (on the clock or working today first, then Someone else), big enough to tap, phone and tablet
 //   2. a wrong PIN for the name tapped is turned down; the right one taps that person in
 //   3. clock-in, a checklist tick and a drawer count are saved under the person tapped in, not the login
@@ -123,7 +123,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await box.fill('The shelf by the window is loose');
   await page.locator('main h1').first().click();
   await page.clock.fastForward('05:30'); await page.waitForTimeout(700);
-  ok(!(await who()) && /#\/kiosk/.test(page.url()), 'after 5 minutes with no tap it goes back to Who\'s working');
+  ok(!(await who()) && /#\/kiosk/.test(page.url()), 'after the lock time with no tap it goes back to Who\'s working');
   ok(await page.evaluate(() => !!localStorage.getItem('ss-lockdraft')), 'what was typed was kept as a draft first');
   await tile('Sam').tap(); await pad('2222');
   await go('#/needowner', 1000);
@@ -139,11 +139,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => localStorage.removeItem('ss-lockback')); // Dec 27 anchor 11: Switch keeps the screen for the same PIN; start on the Hi card here
   await go('#/kiosk'); await tile('Jordan').tap(); await pad('3333');
   const sel = page.locator('main select[aria-label="Lock after"]');
-  ok(await sel.count() === 1 && await sel.inputValue() === '5', 'the manager sees the lock time, 5 minutes by default');
-  await sel.selectOption('2'); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => { const S = SSApp.state(); return S.shifts.opts[S.site].lockMin; }) === 2, 'the lock time is saved');
+  ok(await sel.count() === 1 && await sel.inputValue() === '2', 'the manager sees the lock time, 2 minutes by default (anchor 16)');
+  await sel.selectOption('5'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => { const S = SSApp.state(); return S.shifts.opts[S.site].lockMin; }) === 5, 'the lock time is saved');
   await page.clock.fastForward('02:10'); await page.waitForTimeout(700);
-  ok(!(await who()), 'with 2 minutes set, it locks after 2 minutes');
+  ok(!!(await who()), 'with 5 minutes set, still open after 2 minutes');
+  await page.clock.fastForward('03:00'); await page.waitForTimeout(700);
+  ok(!(await who()), 'with 5 minutes set, it locks after 5 minutes');
 
   // ---------- 8. no PINs yet ----------
   const saved = await page.evaluate(() => { const S = SSApp.state(), t = S.shifts.team[S.site], was = t.map(p => p.pinHash); t.forEach(p => { delete p.pinHash; }); SSApp.save(true); return was; });
