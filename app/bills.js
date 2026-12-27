@@ -719,7 +719,18 @@
       a.terms = n;
       syncForecast();
       A.save();
-      toast('Due ' + A.fmtDate(a.due) + ' (net ' + n + ' from today).');
+      // Dec 27 (a01): say what was saved, not only the day
+      const amt = a.balance != null ? a.balance : a.min;
+      toast(
+        'Saved: ' +
+          (amt != null ? A.money(amt) + ' to ' : '') +
+          (a.name || 'this supplier') +
+          ', due ' +
+          A.fmtDate(a.due).replace(/, \d{4}$/, '') +
+          ' (net ' +
+          n +
+          ').',
+      );
       A.route();
     };
     const termsBox = terms

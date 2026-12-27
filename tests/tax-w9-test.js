@@ -109,17 +109,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => SSApp.taxSuggest(() => {})) === null, 'a state whose rate we are not sure of gets no suggestion');
 
   // ---------- 4. due date line ----------
-  await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); SSApp.setStoreTax(6.875); });
+  // w25 (a01): due days show once the filing schedule is picked
+  await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); SSApp.setStoreTax(6.875); const S0 = SSApp.state(); S0.duties = S0.duties || {}; S0.duties[S0.site] = S0.duties[S0.site] || {}; S0.duties[S0.site].a = Object.assign({}, S0.duties[S0.site].a, { salesTax: 'quarter' }); SSApp.save(true); });
   await go('#/money', 2800);
   const dep = page.locator('.setaside a[href*="revenue.state.mn.us"]');
-  ok(await dep.count() === 1 && /Minnesota's tax department/.test(await dep.innerText()), 'Money: links to Minnesota\'s own tax site for the due date');
+  ok(await dep.count() === 1 && /Minnesota's site/.test(await dep.innerText()), 'Money: links to Minnesota\'s own tax site for the due date');
   ok(!/Texas, want it by the 20th/.test(await page.locator('.setaside').innerText()), 'no guessed due-date rule');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'tax-w9-money.png') });
   await page.locator('.setaside a:has-text("Pick the day on Owner duties")').click(); await page.waitForTimeout(1500);
   ok(/#\/duties\/answers/.test(await page.evaluate(() => location.hash)) && /What day of the next month is your sales tax due\?/.test(await txt()), 'the Owner duties link opens Your answers with the due-day question');
   await page.evaluate(() => SSApp.facts.set('business.state', 'AK'));
   await go('#/money', 2800);
-  ok(/Due date: confirm with your state's tax department, then pick the day on Owner duties\./.test(await page.locator('.setaside').innerText()), 'a state with no known site: "confirm with your state\'s tax department"');
+  ok(/Due day: check your state's site, then pick the day on Owner duties\./.test(await page.locator('.setaside').innerText()), 'a state with no known site: "check your state\'s site"');
 
   // ---------- 5. Business details ----------
   await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); const S = SSApp.state(); S.bizDemo = Object.assign({}, S.bizDemo || {}, { state: '' }); SSApp.save(true); });

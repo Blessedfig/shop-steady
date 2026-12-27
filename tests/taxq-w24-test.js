@@ -10,7 +10,7 @@
 //   5. "If paid" uses the same math as the answered result (no $6, or $500, gap)
 //   6. Last year's income tax still owed is one number on Money, Tax year and the lender's list, plus "The rest of 2025
 //      tax was due with the return on Apr 15, 2026."
-//   7. No sales tax schedule picked: "Assuming quarterly until you pick", one tap (Monthly / Quarterly / Yearly)
+//   7. No sales tax schedule picked: "Pick how often <state> has you file" (w25: no due day until then), one tap
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -160,7 +160,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await go('#/money', 6000);
   const ask = page.locator('main .setaside .stfreqask');
   const at = (await ask.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-  ok(/^Assuming quarterly until you pick how often you file sales tax: Monthly Quarterly Yearly Your state's sales tax permit letter says which\.$/.test(at), '7. "' + at + '"');
+  ok(/^Pick how often Wisconsin has you file sales tax \(your permit letter says\) to see the due day: Monthly Quarterly Yearly$/.test(at), '7. "' + at + '"');
   ok(await page.locator('main .setaside select[aria-label="How often you file sales tax"]').count() === 0, '7. no "Pick how often" box at the bottom');
   if (OUT) await page.locator('main .setaside').screenshot({ path: path.join(OUT, 'taxq-w24-freq.png') });
   await ask.locator('button:has-text("Monthly")').click(); await page.waitForTimeout(2500);
