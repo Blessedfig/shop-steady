@@ -197,13 +197,17 @@
   const tonight = o => o.t.who !== 'pro' && (U.everyOf(o.t, today(), (peek().every || {})[o.t.id]) < 90 || (((peek().done || {})[o.t.id] || {}).d && o.s.late === 0));
   // Wave 6 (zv304, council B14): a safety check due tonight shows on the closing list itself, with who may do it
   const MAY = {staff:'Anyone', lead:'A shift lead, manager or owner', manager:'A manager or owner', owner:'The owner'};
+  // Anchor 7 (a10): "Walk the exit routes" (anyone) gets Done and Left for the owner right here, like the lead jobs below
   function safetyBox(all, act){ const x = peek();
     const due = all.filter(o => o.t.area === 'safety' && tonight(o)).map(o => o.t), done = tasks().filter(t => t.area === 'safety' && doneText(x, t) && !due.includes(t));
     if (!due.length && !done.length) return null;
     return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (due.length + done.length > 1 ? 's' : '') + ' due tonight'),
-      h('div', {class:'small'}, done.map(t => h('p', null, '✓ ' + t.t + ' · ' + doneText(x, t))).concat(due.map(t => h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) +
-        (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How and Done ›') : null)))),
+      h('div', {class:'small'}, done.map(t => h('p', null, '✓ ' + t.t + ' · ' + doneText(x, t))).concat(due.map(t => leftText(x, t) ? h('p', {class:'up-left'}, '↷ ' + t.t + ' · ' + leftText(x, t))
+        : h('p', null, h('b', null, t.t), '. Who: ' + (MAY[t.who] || WHO[t.who]) + (mineTo(t) ? ' (you can do it). ' : '.'), mineTo(t) ? h('a', {href:'#/upkeep/' + t.id}, 'How ›') : null,
+          mineTo(t) ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done'),
+            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Left for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Left for the owner')) : null)))),
       due.some(t => !mineTo(t)) && !(act && leftToday()) ? h('p', {class:'small muted'}, act ? 'Nobody above you is on the clock: do those if you can, or mark each one Left for the owner below.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
+  const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (old) old.replaceWith(nb || ''); };
   A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null; const all = dueList();
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
     const doneOthers = part === 'close' && !isMgr() ? tasks().filter(t => !mineTo(t) && doneText(peek(), t) && !all.some(o => o.t.id === t.id)).map(t => ({t})) : [];
@@ -223,8 +227,11 @@
     // Wave 4 (zv284): "Nothing more before you leave" while the drawer, doors and clock out were still open. It counts the
     // closing steps left first.
     const stepsLeft = () => { const c = window.SSShifts && SSShifts.checkCount ? SSShifts.checkCount('close') : {done:0, total:0}; return Math.max(0, c.total - c.done); };
-    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'All ' + rest + ' lead jobs marked ✓. ' + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked ✓. Nothing more before you leave.')
-      : (n ? rest + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
+    // Anchor 7 (a10): "Left for the owner" read as ✓ done. Done and left are counted apart, and "N more" counts down.
+    const tally = () => { const d = others.filter(o => doneText(peek(), o.t)).length, l = others.filter(o => !doneText(peek(), o.t) && leftText(peek(), o.t)).length;
+      return [d ? d + ' done ✓' : '', l ? l + ' left for the owner ↷' : ''].filter(Boolean).join(', ') + '. '; };
+    const sum = () => act && others.every(marked) ? (stepsLeft() ? 'All ' + rest + ' lead jobs marked: ' + tally() + stepsLeft() + ' closing step' + (stepsLeft() > 1 ? 's' : '') + ' left.' : 'All ' + rest + ' marked: ' + tally() + 'Nothing more before you leave.')
+      : (n ? others.filter(o => !marked(o)).length + ' more for ' + above + '. ' : 'See them. ') + (!act ? 'Not yours: nothing to do before you leave.' : 'Nobody above you is clocked in: tap to mark each one.');
     const head = h('summary', {class:'muted'}, sum()), box = h('details', {class:'up-notyours', open:othersOpen || null}, head);
     box.addEventListener('toggle', () => { othersOpen = box.open; });
     // Anchor 3 (a10): marking the last job folded the rows, the page moved up, and the next tap hit "Lights off". The list
@@ -236,13 +243,14 @@
       act ? h('p', {class:'small'}, 'You are closing and nobody above you is on the clock. For each one, tap Done if you did it, or Left for the owner. Your name and the time are kept.')
         : h('p', {class:'small muted'}, 'The shift lead or owner does these. Ask the owner if you are not sure they are yours.'),
       h('ul', {class:'up-others'}, others.map(o => { const mk = marked(o);
-        if (mk) return h('li', {class:'up-marked'}, '✓ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
+        if (mk) return h('li', {class:'up-marked'}, doneText(peek(), o.t) ? '✓ ' : '↷ ', h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + mk));
         // council r123 B17: the closer sees how to do it, what to see and hear, and what to do if it fails
         return h('li', null, h('b', null, o.t.t), h('span', {class:'muted'}, ' · ' + (WHO[o.t.who] || '')),
           act && o.t.how ? howBox(o.t) : null,
           // Wave 12 (a10): a safety check above this person's level: Left for the owner is the main button
           act ? h('div', {class:'row'}, o.t.who !== 'pro' ? h('button', {type:'button', class:o.t.area === 'safety' ? 'btn quiet sm' : 'btn sm', 'aria-label':'Done: ' + o.t.t, onclick:() => { hold(); markDone(o.t); draw(); }}, 'Done') : null,
-            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); }}, 'Left for the owner')) : null); }))); };
+            h('button', {type:'button', class:o.t.area === 'safety' ? 'btn sm up-leftmain' : 'btn quiet sm', 'aria-label':'Left for the owner: ' + o.t.t, onclick:() => { hold(); markLeft(o.t); draw(); safeNow(); }}, 'Left for the owner')) : null); }))); };
+    const safeNow = () => { const sb = line.querySelector('.up-safety'); if (sb) sb.replaceWith(safetyBox(dueList(), act) || ''); }; // the box above says ↷ too
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
 

@@ -471,19 +471,21 @@
   // words always stay when any time in them differs, so a second fix can't erase someone's first.
   const tabletDev = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
   const fixTimes = x => (String(x).match(/\d{1,2}:\d\d\s*[AP]M/gi) || []).map(t => t.replace(/\s+/g, '').toUpperCase());
-  function fixJoin(q){ const day = fixDay(q), who = fixWho(q); if (!FIX.test(q) || !day || (!who && tabletDev())) return false;
+  function fixJoin(q, more){ const day = fixDay(q), who = fixWho(q); if (!FIX.test(q) || !day || (!who && tabletDev())) return false;
     const old = KH().asks.find(a => a.site === site() && a.by === me() && !a.done && FIX.test(a.q || '') && fixDay(a.q) === day
       && (who ? A.samePerson(fixWho(a.q), who) : !fixWho(a.q))); if (!old) return false;
     const body = x => x.replace(FIX, '').trim(), nowT = new Set(fixTimes(body(q)));
     const keep = ['started at', 'stopped at'].some(w => body(old.q).includes(w) && !body(q).includes(w)) || fixTimes(body(old.q)).some(t => !nowT.has(t));
-    const pre = (/^TODAY: /.test(q) || /^TODAY: /.test(old.q) ? 'TODAY: ' : '')+'TIME FIX: ', was = keep ? ' Earlier I wrote: '+body(old.q).slice(0, 560) : '';
-    old.q = pre+body(q).slice(0, 1200 - pre.length - was.length)+was; // the earlier words (and their times) are never cut off
+    const pre = (/^TODAY: /.test(q) || /^TODAY: /.test(old.q) ? 'TODAY: ' : '')+'TIME FIX: ', was = keep ? ' Earlier I wrote: '+body(old.q) : '';
+    // Anchor 7 (security): words that don't fit whole start a new ask, so nothing anyone wrote is cut off
+    if ((pre+body(q)+was).length > 1200) return false;
+    old.q = pre+body(q)+was; if (more) Object.assign(old, more);
     old.at = now(); old.joined = (old.joined || 0) + 1; KH().asks.splice(KH().asks.indexOf(old), 1); KH().asks.unshift(old); return true; }
   // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
   // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).
   const sameQ = x => String(x || '').replace(/^TODAY: /, '').replace(/[?.!\s]+$/, '').trim().toLowerCase();
   A.knowAsk = (q, more) => { if (KH().asks.some(a => a.site === site() && a.by === me() && !a.done && sameQ(a.q) === sameQ(q) && !/^TODAY: /.test(q))) return false;
-    if (fixJoin(String(q))){ A.save(); return 'joined'; }
+    if (fixJoin(String(q), more)){ A.save(); return 'joined'; }
     const a = Object.assign({id:'q'+uid(), site:site(), q:String(q).slice(0, 1200), by:me(), at:now()}, more || {}); // more: {off:day, pid} for a day off (shifts.js)
     if (A.askTest()) a.test = S().tier; // wave 2 (zv269): sent from "View as", under your own login: a test, and labelled so
     KH().asks.unshift(a);
@@ -531,7 +533,7 @@
       h('span',{class:'small muted'}, (urgentQ(a) ? '⚠ Needed today · ' : '')+(a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)), testChip(a),
       h('p',null, '“'+a.q.replace(/^TODAY: /,'')+'”'),
       // sec w14: the no-PIN stop time names whoever was picked on the tablet; nothing checked it
-      /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
+      a.noPin || /^(TODAY: )?TIME FIX: This is .+?\. I have no PIN/.test(a.q) ? h('p',{class:'small chip amber nopinpick'},'Name picked on the tablet, not checked by a PIN') : null,
       /^(?:TODAY: )?TIME FIX:/.test(a.q) && A.viewOn('timesheets') ? h('p',{class:'small'}, h('a',{href:'#/timesheets'},'Fix or add the time on Timesheets ›'), ' Then tap Done here.') : null,
       // Dec 27 (a09): a day off asked in the app: Approve keeps it as a day off on Schedule (shifts.js), Decline says so
       a.off && A.offAnswer ? h('div',{class:'row offask'}, h('button',{class:'btn sm',type:'button',onclick:() => A.offAnswer(a, true)},'Approve'),

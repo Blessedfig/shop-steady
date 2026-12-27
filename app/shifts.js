@@ -310,13 +310,14 @@
   // clock-in that did not save says so in red on the card, its checklist tick comes off, and the time fix is one tap.
   const pendIn = {}, liveSave = () => A.clockLive != null ? !!A.clockLive : !A.demo && !!A.sb && !!(A.sync && A.sync.flush);
   let inRefused = null; // {pid, n, at, when, held}
-  A.clockQuiet = id => !!pendIn[id]; // sync.js leaves the message to the card
+  // Anchor 7 (a08): the red NOT saved message came back on later saves. A clock-in the card already called NOT saved stays quiet.
+  A.clockQuiet = id => !!pendIn[id] || !!(inRefused && inRefused.pu === id); // sync.js leaves the message to the card
   async function inSaved(per, pu){ // 'ok' | 'local' (not sent yet) | 'held' (waits for an OK) | 'lost'
     try { await A.sync.flush(); } catch(e){}
     if (punches().some(x => x.id === pu.id)) return !A.sync.onServer || A.sync.onServer('shifts', pu.id) ? 'ok' : 'local';
     const held = okList().some(o => o.pu === pu.id && !o.done), done = X().checks[S().site+':'+dayOf(pu.in)] || {};
     Object.keys(done).forEach(k => { const t = done[k]; if (t && /\bclock in\b/i.test(t.t || '') && A.samePerson(t.by, per.n) && t.at >= addSec(pu.in, -5)) delete done[k]; });
-    inRefused = {pid:per.id, n:per.n, at:Date.now(), when:clockT(pu.in), held}; A.save(); return held ? 'held' : 'lost';
+    inRefused = {pid:per.id, pu:pu.id, n:per.n, at:Date.now(), when:clockT(pu.in), held}; A.save(); return held ? 'held' : 'lost';
   }
   const addSec = (iso, s) => new Date(Date.parse(iso) + s*1000).toISOString();
   // A clock-in from this device that did not save in the last 2 hours (till.js: the drawer count doesn't call it clocked out)
@@ -335,7 +336,8 @@
     if (!liveSave()){ A.route(); if (!(after && after('ok'))) toast(ok+(more || '')); return; }
     inRefused = null; pendIn[pu.id] = true; A.route();
     inSaved(per, pu).then(r => { delete pendIn[pu.id]; A.route();
-      if (r === 'lost' && A.undoToast) A.undoToast('Your clock-in was NOT saved: this device\'s clock looks wrong. Set its date and time to automatic and tap Clock in again.', () => A.needOwnerDraft(refusedFix(inRefused), true), 30000, 'Ask the owner to add my time');
+      // Anchor 7 (a08): the NOT saved words stay on the clock card; off that card, one short line that points to it
+      if (r === 'lost') setTimeout(() => { if (document.querySelector('.myclock .inrefused, .kioskcard')) toast('Your clock-in was NOT saved. The red note on the clock card says why.'); else if (A.undoToast) A.undoToast('Your clock-in was NOT saved.', () => { location.hash = '#/clock'; }, 8000, 'See why'); }, 60);
       else if (!((r === 'ok' || r === 'local') && after && after(r))) toast(r === 'ok' ? ok+' Saved.'+(more || '') : r === 'local' ? ok+' Kept on this device for now. It sends by itself when you are back online.'+(more || '') : 'Your clock-in was NOT saved yet. It waits for the owner or a manager to OK it.'); }); }
   // Wave 7 (zv307 #3): Clock out sits where Clock in was, so a second tap clocked out by mistake with no way back.
   // The thank-you message has "Undo clock out" for 10 seconds; it opens the same punch again.
@@ -406,7 +408,7 @@
       noShift ? h('b',null, 'Not on today\'s schedule. Clocking in is fine. ') : null, 'Using the app as '+first+'. Not you? ', out);
   }
   // Anchor 3 (a10): a no-PIN stop time sent in this person's name (by anyone) shows when they tap in, until the owner acts.
-  const askedFor = per => { const L = A.knowAsksAbout ? A.knowAsksAbout(a => { const m = !a.done && String(a.q || '').match(/^(?:TODAY: )?TIME FIX: This is (.+?)\. I have no PIN/);
+  const askedFor = per => { const L = A.knowAsksAbout ? A.knowAsksAbout(a => { const m = !a.done && (a.noPin || /I have no PIN/.test(a.q || '')) && String(a.q || '').match(/^(?:TODAY: )?TIME FIX: This is (.+?)\. /);
     return !!m && A.samePerson(m[1], per.n) && !fixedSince(per, a); }) : [];
     if (!L.length) return null; const m = L[0].q.match(/clock out on (.+?)\. I stopped at (.+?)\./);
     return h('p',{class:'msg warn timeasked',role:'status'}, h('b',null,'Someone asked to change your time: '), m ? 'stopped at '+m[2]+' on '+m[1]+'.' : L[0].q.replace(/^(?:TODAY: )?TIME FIX: /, ''), ' Not you? Tell the owner or a manager.'); };
@@ -440,7 +442,10 @@
     if (!open && big) btns.after(notYou(per, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { if (signOut && A.sb && !A.demo) signOut.click(); else toast('Sign out (in the menu), then sign in as yourself. No login of your own? Ask a manager.'); }},'Sign out')));
     // Round 56 (zv261, council r119 #12): right after clock-in, the next money step (count in, training first if needed).
     // Wave 3 (zv274): clocked out with the drawer still counted in, the card says so until it is counted out.
-    const nxt = old ? null : open ? (!br && A.tillNext ? A.tillNext(per.n, per.tier) : null) : A.tillStillOpen ? A.tillStillOpen(per.n) : null; if (nxt) card.append(nxt);
+    // Anchor 7 (a12): "Drawer still open. Count it out now" showed in the morning right after counting in (a clock-in that
+    // didn't save). Only after this person clocked out today, in the closing part of the day, or after their shift ends.
+    const endNow = !!outAtToday(per.n) || (partNow() === 'close' && closesNow(per)) || (sch.length > 0 && sch.every(s => tmin(s.end) <= new Date().getHours()*60 + new Date().getMinutes()));
+    const nxt = old ? null : open ? (!br && A.tillNext ? A.tillNext(per.n, per.tier) : null) : A.tillStillOpen && endNow ? A.tillStillOpen(per.n) : null; if (nxt) card.append(nxt);
     const tl = open && !old && !nxt ? trainLine(per, per.tier) : null; if (tl) card.append(tl);
     // Round 29 (zv148): noticed at lunch she never clocked in at 9, and the clock card gave no way to get it fixed.
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
@@ -1474,7 +1479,8 @@
   const stepLinks = task => { const vs = [];
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });
     return vs.map(v => h('a',{class:'small cl-go',href:'#/'+v,onclick:e => e.stopPropagation()},' '+A.VIEWS[v].t+' ›')); };
-  const clockAsked = {}; // one clock-in reminder per checklist day on this device
+  const clockAsked = {}; // one clock-in reminder per checklist day on this device (kept for the tab, so a reload doesn't ask again)
+  const askOnce = key => { let was = clockAsked[key]; try { was = was || sessionStorage.getItem('ss-clockasked:'+key) === '1'; sessionStorage.setItem('ss-clockasked:'+key, '1'); } catch(e){} clockAsked[key] = true; return !was; };
   const onClockAs = who => punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), who));
   // A store that doesn't count a drawer never sees those steps. Ticks are kept by a step's place in the list, so a step is
   // passed over, not taken out: turning the drawer back on brings it back, and today's other ticks stay put.
@@ -1543,6 +1549,24 @@
   // The owner and managers see who took off someone else's tick (the last time, for this step today).
   const untickNote = (done, task) => { const o = isMgr() && (done._off || []).filter(x => x.t === task).pop(); if (!o) return null; const nm = x => String(x || 'someone').replace(' (sample)','');
     return h('span',{class:'small cl-off'},' · Unticked by '+nm(o.off)+' '+A.fmtTime(o.offAt)+(o.ok ? ' with '+nm(o.ok)+'\'s PIN' : '')+' (ticked by '+nm(o.by)+' '+A.fmtTime(o.at)+')'); };
+  // Anchor 7 (a12): today's time fixes for this person still waiting, and whether "Clock out" has nothing to close today.
+  const dayLbl = () => new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+  const fixesToday = p => { if (!p || !A.knowAsksAbout) return []; const mineL = A.samePerson(p.n, meName()) && A.knowMine ? A.knowMine() : [];
+    return A.knowAsksAbout(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.q.includes(dayLbl()) && !fixedSince(p, a)
+      && (mineL.includes(a) || A.samePerson(a.by, p.n) || A.samePerson((a.q.match(/TIME FIX: This is (.+?)\. /) || [])[1] || '', p.n))); };
+  const noTimeToday = p => { if (punches().some(pu => mine(pu, p) && (dayOf(pu.in) === today() || (pu.out && dayOf(pu.out) === today())))) return '';
+    const L = fixesToday(p); return !L.length ? 'none' : L.some(a => /I stopped at \d/.test(a.q)) ? '' : 'ask'; };
+  const clockBox = (row, ...kids) => { const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-clockbox')) nx.remove();
+    row.after(h('div',{class:'msg warn cl-clockbox',role:'status'}, ...kids)); };
+  // A time fix is waiting for today: "What time did you stop?" goes to the owner (it joins that fix), then the step ticks.
+  function stopBox(row, p, done){ const t = h('input',{type:'time',class:'bigtime','aria-label':'What time did you stop?'});
+    const send = () => { if (!t.value){ t.focus(); return toast('Pick the time you stopped first.'); }
+      const [hh, mm] = t.value.split(':').map(Number), at = new Date(); at.setHours(hh, mm, 0, 0);
+      if (at > new Date()) return toast('That time has not come yet. Pick the time you stopped.');
+      if (!A.ownerAsk || !A.ownerAsk('TIME FIX: The app did not record my time right on '+dayLbl()+'. I stopped at '+clockT(at.toISOString())+'. Please add my end time.')) return;
+      done(); A.route(); };
+    clockBox(row, h('b',null,'Not ticked yet: you were not clocked in today. '), 'Your time fix is with the owner.', h('label',{class:'f'},'What time did you stop?', t),
+      h('button',{class:'btn sm',type:'button',onclick:send},'Send my stop time')); }
   function checklistCard(who){
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
@@ -1595,18 +1619,27 @@
           // when the clock already agrees (clocked in with a PIN, or already clocked out); otherwise it stays empty.
           // An owner who isn't on the clock (owners are paid by draw, not by the hour) can still finish the list.
           if (!per){ const on = onClockAs(who), free = S().tier === 'owner' && !on;
-            if (!free && (ck === 'in' ? !on : on)){ e.target.checked = false; paint(); return toast(ck === 'in' ? 'Not ticked: you are not clocked in yet. Clock in with your PIN on the Time clock, and this step ticks itself.' : 'Not ticked: you are still clocked in. Clock out with your PIN on the Time clock, and this step ticks itself.'); } }
+            if (!free && (ck === 'in' ? !on : on)){ e.target.checked = false; paint();
+              if (ck === 'out') return clockBox(row, h('b',null,'Not ticked: you are still clocked in. '), h('a',{class:'btn sm',href:kioskOn() ? '#/kiosk' : '#/clock'},'Clock out now (PIN) ›'), ' Then this step ticks itself.');
+              return toast('Not ticked: you are not clocked in yet. Clock in with your PIN on the Time clock, and this step ticks itself.'); } }
           else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } confirmIn(per); }
           else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone');
             if (err === DRAWER){ e.target.checked = false; return drawerAsk(row, per, 'phone', () => { saved(); toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); A.route(); }); }
-            if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'+leftSay(per)); } }
+            if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'+leftSay(per)); }
+          // Anchor 7 (a12): "Clock out" ticked with no clock-in all day ("All 7 done", no end time). Not ticked until the time is with the owner.
+          if (ck === 'out' && S().tier !== 'owner'){ const p = per || person(who), why = p && noTimeToday(p);
+            if (why === 'ask'){ e.target.checked = false; paint(); return stopBox(row, p, () => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow(); if (!n2[id]) n2[id] = {t:task, by:who, at:new Date().toISOString(), photo:null}; saved(); }); }
+            if (why === 'none'){ e.target.checked = false; paint(); return clockBox(row, h('b',null,'Not ticked: you were not clocked in today, so there is nothing to clock out. '),
+              h('button',{class:'btn sm',type:'button',onclick:() => A.needOwnerDraft(A.dayFixText(), true)},'Send my times to the owner ›')); } } }
         // The drawer steps tick themselves from a real count (round 4 bots ticked "count out" without counting).
         if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = '#/till'; return; }
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
         now[id] = {t:task, by:who, at:new Date().toISOString(), photo}; if (!saved()) return; if (ck) A.route();
         // Round 27 (zv141, council r52): a whole closing done while clocked out was an unpaid, unrecorded shift. Ask once.
-        if (!ck){ const per = myClockOn() ? mePerson() : null; if (per && !openPunch(per) && A.undoToast && !clockAsked[key]){ clockAsked[key] = true;
+        if (!ck){ const per = myClockOn() ? mePerson() : null; if (per && !openPunch(per) && A.undoToast && askOnce(key)){
+          // Anchor 7 (a12): clock-in turned down and a time fix sent: one calm line, not "this shift is not being paid"
+          if (fixesToday(per).length || refusedFor(per)) return toast(fixesToday(per).length ? 'Your time fix is with the owner. Your steps still save.' : 'Your clock-in did not save. The clock card on Today says what to do. Your steps still save.');
           // Round 37 (zv182, council r78): right after clocking out (closing steps may come after), say it calmly; clocking in is the second choice.
           const lastOut = punches().filter(p => p.pid === per.id && p.out).map(p => p.out).sort().slice(-1)[0];
           if (lastOut && Date.now() - Date.parse(lastOut) < 60 * 6e4){ A.undoToast('You clocked out at '+clockT(lastOut)+'. That\'s fine: closing steps still save, and nothing is running.', () => { const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }, 12000, 'Still working? Clock in'); }
@@ -1780,9 +1813,17 @@
         const leave = () => { setKiosk(false); S().kioskWho = null; A.save(); location.hash = '#/home'; location.reload(); };
         const exits = h('div',{class:'row',style:'justify-content:center;margin-top:1rem'});
         v.append(exits);
-        if (A.sb && !A.demo) exits.append(h('button',{class:'linkbtn small',type:'button',onclick:async ()=>{
-          if (!confirm('Sign this device out and leave store mode? The store\'s records come off this device. Getting back in needs the email sign-in.')) return;
-          if (await A.signOutHere()) leave(); }},'Sign out and leave store mode'));
+        // Anchor 7 (a11): anyone could sign the tablet out from here, and then nobody got back in without the owner's email
+        // sign-in. It takes an owner's or a manager's PIN first (the same rule as a manager tapping in).
+        const outBtn = h('button',{class:'linkbtn small signoutkiosk',type:'button',onclick:() => { if (exits.nextElementSibling && exits.nextElementSibling.classList.contains('leavepin')) return;
+          const box = h('div',{class:'card soft leavepin',role:'group','aria-label':'Owner or manager PIN'}, h('p',{class:'small'}, h('b',null,'Sign out and leave store mode. '), 'An owner or a manager types their PIN.'),
+            pinPad(async pin => { await ensure(); const {p, msg, lvl} = await findByPin(pin); if (!p) return toast(msg);
+              if (!MGR.includes(A.levelOf({id:p.id, n:p.n, lvl}))) return toast('That PIN is not an owner\'s or a manager\'s.');
+              if (!confirm('Sign this device out and leave store mode? The store\'s records come off this device. Getting back in needs the email sign-in.')) return;
+              if (await A.signOutHere()) leave(); }, 'Owner or manager PIN'),
+            h('button',{class:'btn quiet sm',type:'button',onclick:() => box.remove()},'Cancel'));
+          exits.after(box); }},'Sign out and leave store mode (owner or manager PIN)');
+        if (A.sb && !A.demo) exits.append(outBtn);
         // some: someone (Front desk) has a PIN, so the "not set up yet" box with its own button isn't shown
         const noMgrPin = some => { exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
           if (some && loginMgr()) exits.prepend(ownPinBtn()); };

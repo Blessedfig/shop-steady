@@ -692,12 +692,12 @@
   // Round 4 bots (7 of 8): "Tell the owner" opened Team voice (gripes), which counted nowhere, and the button that did
   // count was hidden on the challenge page. Now one Home tile: it goes on the owner's Teach your store list, pings
   // managers, counts on the week challenge, and the answer comes back in How we do it here.
-  A.ownerAsk = (q, urgent, gap) => { // gap: the app had no answer for it (not counted against the person)
+  A.ownerAsk = (q, urgent, gap, more) => { // gap: the app had no answer for it (not counted against the person); more: kept on the ask
     q = String(q || '').trim(); if (!q) return false;
     // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
     const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
     if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
-    const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q) === 'joined'; // Dec 27 (a12): one time fix a day
+    const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q, more || undefined) === 'joined'; // Dec 27 (a12): one time fix a day
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : 'A question for the owner', q.slice(0, 120), '#/teach');
     if (joined){ toast('Sent. It joins your earlier time fix for that day, so the owner sees one. The answer shows up under My questions on I need the owner.'); return true; }
@@ -746,11 +746,17 @@
     // Anchor 3 (a10): anyone could pick a person who already clocked out today. They are left off the list.
     const outAt = n => window.SSShifts && SSShifts.outToday ? SSShifts.outToday(n) : '';
     const all = window.SSShifts && SSShifts.teamNames ? SSShifts.teamNames() : [], names = all.filter(n => !outAt(n));
-    const nopin = () => all.length > 0 && /no PIN for the shared tablet/.test(q.value), WHO = /^\s*TIME FIX: This is (.+?)\. I have no PIN/;
-    const whoSel = h('select',{'aria-label':'Who are you?'}, h('option',{value:''},'Pick your name'), ...names.map(n => h('option',{value:n}, n)));
-    const whoRow = h('label',{class:'f whofix',hidden:true}, 'Who are you?', whoSel);
-    const whoShown = () => { whoRow.hidden = !nopin(); const m = q.value.match(WHO); if (m && !whoSel.value) whoSel.value = m[1]; };
-    whoSel.addEventListener('change', () => { q.value = q.value.replace(/^(\s*TIME FIX: )(This is .+?\. )?(?=I have no PIN)/, '$1'+(whoSel.value ? 'This is '+whoSel.value+'. ' : '')); sendMsg.hidden = true; keep(); });
+    // Anchor 7 (security): on the store tablet with nobody tapped in, any time fix (start, "My time is wrong today") asks
+    // Who are you? too, and the owner sees it came from the tablet without a PIN.
+    const untapped = () => !!(A.clockShared && A.clockShared()) && !(A.whoNow && A.whoNow());
+    const stopFix = () => /no PIN for the shared tablet/.test(q.value), nopin = () => all.length > 0 && (stopFix() || (untapped() && /^\s*TIME FIX:/.test(q.value)));
+    const WHO = /^\s*TIME FIX: This is (.+?)\. /, pickFrom = () => stopFix() ? names : all;
+    const whoSel = h('select',{'aria-label':'Who are you?'});
+    const whoRow = h('label',{class:'f whofix',hidden:true}, 'Who are you?', whoSel, h('span',{class:'small muted nopinnote'},'The owner sees this was sent from the store tablet without a PIN.'));
+    const whoShown = () => { whoRow.hidden = !nopin(); const m = q.value.match(WHO), L = pickFrom(), was = whoSel.value || (m ? m[1] : '');
+      if (whoSel.options.length !== L.length + 1) whoSel.replaceChildren(h('option',{value:''},'Pick your name'), ...L.map(n => h('option',{value:n}, n)));
+      whoSel.value = L.includes(was) ? was : ''; };
+    whoSel.addEventListener('change', () => { q.value = q.value.replace(/^(\s*TIME FIX: )(This is .+?\. )?/, '$1'+(whoSel.value ? 'This is '+whoSel.value+'. ' : '')); sendMsg.hidden = true; keep(); });
     q.addEventListener('input', whoShown);
     q.addEventListener('input', fixShown);
     urg.addEventListener('change', keep);
@@ -783,12 +789,12 @@
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
       whoRow, startRow, endRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(names.length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(pickFrom().length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
         if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; const endOnly = both() && !/I started at __/.test(q.value); (endOnly ? endAt : startAt).focus();
           return notSent(/I started at __/.test(q.value) ? 'Pick your real start time first.' : 'Pick the time you stopped first.'); }
-        const fix = /^TIME FIX:/.test(q.value.trim()), wm = nopin() && q.value.match(WHO), wo = wm && outAt(wm[1]);
+        const fix = /^TIME FIX:/.test(q.value.trim()), wm = stopFix() && q.value.match(WHO), wo = wm && outAt(wm[1]);
         if (wo) q.value = q.value.trim()+' (The app shows '+wm[1]+' already clocked out at '+wo+' today.)'; // the owner sees it
-        let ok = false; try { ok = A.ownerAsk(q.value, urg.checked); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
+        let ok = false; try { ok = A.ownerAsk(q.value, urg.checked, false, nopin() ? {tablet:true, noPin:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
@@ -829,7 +835,9 @@
   // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
   A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
     const seen = seenIds(), fresh = mine.filter(a => a.done && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done).length;
-    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:plural(wait, 'question waiting', 'questions waiting')} : null; };
+    // Anchor 7 (a11): "2 questions waiting" read as waiting for me. They are mine, sent and waiting; time fixes say so.
+    const fx = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')).length, qs = wait - fx;
+    return fresh ? {t:'🔔 '+plural(fresh, 'answer for you', 'answers for you'), hot:true} : wait ? {t:[qs ? plural(qs, 'question', 'questions') : '', fx ? plural(fx, 'time fix', 'time fixes') : ''].filter(Boolean).join(' and ')+' sent, waiting for the owner'} : null; };
   // Counts on the Front desk tiles (shell.js): what is waiting behind each button.
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
   A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => HERE.includes(o.status)).length, 0);

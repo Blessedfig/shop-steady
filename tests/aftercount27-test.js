@@ -52,7 +52,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(asked.n === 0 || asked.on || (asked.msgs.length === 1 && /clocked out.*Clock in now/.test(asked.msgs[0])), 'clocked out: one "Clock in now" ask, not one per tick: ' + JSON.stringify(asked));
   // Round 28 (zv143): after "Clock in now", one tap writes the real start time to the owner
   await page.reload(); await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
-  await page.evaluate(() => { SSApp.state().tier = 'staff'; }); await page.waitForTimeout(200);
+  await page.evaluate(() => { SSApp.state().tier = 'staff'; Object.keys(sessionStorage).forEach(k => /^ss-clockasked:/.test(k) && sessionStorage.removeItem(k)); }); await page.waitForTimeout(200); // anchor 7: the ask is once a day for the tab, reloads included
   const fixStart = await page.evaluate(async () => { const got = []; const real = SSApp.undoToast; SSApp.undoToast = (t, fn, ms, label) => got.push({ t, fn, label });
     localStorage.removeItem('ss-needowner-draft:' + SSApp.me()); location.hash = '#/checklists'; SSApp.route(); await new Promise(r => setTimeout(r, 400));
     const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer/i.test(b.closest('label, div').innerText));

@@ -129,7 +129,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   const y1 = (await lights.boundingBox()).y, sm = await box.locator('summary').innerText();
   ok(Math.abs(y1 - y0) < 2, 'marking the last job: "Lights off" stays put (' + Math.round(y0) + ' → ' + Math.round(y1) + ')');
-  ok(await box.evaluate(d => d.open) && /^All \d+ lead jobs marked ✓\. 3 closing steps left\.$/.test(sm), 'the list stays open: ' + sm);
+  ok(await box.evaluate(d => d.open) && /^All \d+ lead jobs marked: \d+ left for the owner ↷\. 3 closing steps left\.$/.test(sm), 'the list stays open: ' + sm);
   await shot('staff-w14-close');
   await page.locator('main h1').first().click(); await page.waitForTimeout(150);
   ok(await box.evaluate(d => !d.style.minHeight), 'a tap somewhere else lets the list fold');
