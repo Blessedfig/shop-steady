@@ -16,6 +16,10 @@
   // Dec 27 anchor 14 (a01): a refused add ("Type a name") came back with the PIN empty. The PIN waits here, in memory
   // only (never saved), until the person is added or the step changes; the box that needs fixing is marked.
   let helperPin = '', helperBad = null;
+  // w29 (a02): step 2 the same way. A redraw emptied the owner's PIN with no word (password boxes are not kept on a
+  // redraw), and a refused PIN said nothing in place. Name and PIN wait here (memory only) until saved or the step changes.
+  let ownPin = '', ownName = null, ownBad = '';
+  document.addEventListener('ss-lock', () => { helperPin = ''; ownPin = ''; });
   const one = {}; // step 1, typed and picked, not yet saved (w15)
   const ownerOnTeam = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner');
   // w15 (a02): the owner name(s) typed in step 2, for Business details and the lender package when none is saved there
@@ -25,9 +29,11 @@
   function dots(i){
     return h('ol',{class:'qsdots','aria-label':'Step '+(i+1)+' of '+STEPS.length}, STEPS.map((t, k) =>
       h('li',{class:k < i ? 'done' : k === i ? 'here' : '', 'aria-current':k === i ? 'step' : null},
-        k < i ? h('button',{type:'button',class:'qsdot',title:'Change: '+t,'aria-label':'Change step '+(k+1)+': '+t+' (done)',onclick:() => go(k)}) : h('span',{class:'sr'}, t))));
+        k < i ? h('button',{type:'button',class:'qsdot',title:'Change: '+t,'aria-label':'Change step '+(k+1)+': '+t+(k === 1 && !ownerPinSet() ? ' (no PIN yet)' : ' (done)'),onclick:() => go(k)}) : h('span',{class:'sr'}, t))));
   }
-  function go(i){ helperPin = ''; helperBad = null; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
+  // w29 (a02): "You (done)" only once the owner is on the team with a PIN; a skipped step says so
+  const ownerPinSet = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner' && (p.pinSet || p.pinHash));
+  function go(i){ helperPin = ''; helperBad = null; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
   const reopen = () => h('p',{class:'small qsreopen'}, 'Change a step: ', STEPS.slice(0, -1).map((t, k) => [k ? ' · ' : '', h('button',{class:'linkbtn',type:'button',onclick:() => go(k)}, t)]));
   const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
 
@@ -63,7 +69,8 @@
       name.addEventListener('input', () => { one.name = name.value; });
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
       // Wave 10 (zv337, zv333): the tiles are shared with Today's setup card (setup.js); the pick is checked and said
-      const pick = A.kindPicker(type, id => { type = one.type = id; name.placeholder = phFor(id); });
+      const pick = A.kindPicker(type, id => { type = one.type = id; name.placeholder = phFor(id); },
+        {t:'On to your state ›', fn:() => { stPick.scrollIntoView({block:'center'}); stPick.focus({preventScroll:true}); }}); // w29 (a02)
       // w15 (a03, a04): a kind already picked on Today's card shows folded here, with Change (not asked twice)
       const kindName = (D.BUSINESS_TYPES[type] || {}).name;
       const folded = st0.kindOnToday && kindName && !one.kindOpen;
@@ -138,18 +145,23 @@
     else if (i === 1){
       if (ownerOnTeam()){ card.append(h('h2',null,'You\'re already on the team'), h('p',null,'Your PIN works on the store tablet. Change it any time under People › Team.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => go(2)},'Next'))); return; }
-      const n = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your name'});
-      const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Your PIN, 4 to 6 digits'});
+      const n = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your name',value:ownName || ''});
+      const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Your PIN, 4 to 6 digits',value:ownPin});
+      const bad = h('p',{class:'msg err small qsbad',role:'alert',hidden:!ownBad}, ownBad);
+      const say = m => { ownBad = m; bad.textContent = m; bad.hidden = !m; }, aboutName = m => /name|already a /i.test(m);
+      n.addEventListener('input', () => { ownName = n.value; if (aboutName(ownBad)) say(''); });
+      pin.addEventListener('input', () => { ownPin = pin.value; if (ownBad && !aboutName(ownBad)) say(''); });
       let nextBtn;
       card.append(h('h2',null,'And you are?'), n,
-        h('h2',null,'Pick a PIN for the store tablet'), pin,
+        h('h2',null,'Pick a PIN for the store tablet'), pin, bad,
         h('p',{class:'small muted'},'4 to 6 digits. You use it to clock in and to open owner tools on the shared tablet. Nobody can read it, not even you, so pick one you\'ll remember.'),
         h('div',{class:'row'}, nextBtn = h('button',{class:'btn',type:'button',onclick:async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving…'; // Dec 27 (a03): the tap shows at once
           const r = await A.teamAdd({n:n.value, tier:'owner', pin:pin.value, email:A.myEmail || ''}); b.disabled = false; b.textContent = 'Next';
-          if (r !== 'ok') return toast(r);
+          // w29 (a02): why it was refused, under the boxes; the name and PIN stay as typed
+          if (r !== 'ok'){ say(r); (aboutName(r) ? n : pin).focus(); return toast(r); }
           // The name typed here is the owner's name everywhere (playtest Dec 9: the login kept showing an old name).
           if (A.sb && !A.demo && A.myEmail && A.myRole === 'owner'){ A.myName = n.value.trim(); A.sb.rpc('set_member', {p_email:A.myEmail, p_role:'owner', p_name:n.value.trim()}).then(() => {}, () => {}); }
-          toast('You\'re on the team'); go(2); }},'Next'), skip(1)));
+          toast('You\'re on the team. PIN saved.'); go(2); }},'Next'), skip(1)));
       [n, pin].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); nextBtn.click(); } }));
     }
     else if (i === 2){

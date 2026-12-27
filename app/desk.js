@@ -96,7 +96,7 @@
       A.sync.pull().then(() => {
         const now = stamp(); if (now === sig) return;
         const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.closest('#view, main');
-        if (!typing) A.route();
+        if (!typing) { A.keepTyped = true; A.route(); } // w29: keep what was typed in a box not in focus
       }).catch(() => {});
     }, FAST);
   }

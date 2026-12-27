@@ -354,7 +354,8 @@
       if (id === 'rude' || id === 'rudeme' || id === 'online') box.append(h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner'));
       if (id === 'online') box.append(h('div',{class:'row'}, on2('titles') ? go('#/titles','Title search') : null, go('#/away/holds','The hold rule')));
       if (id === 'job'){ box.append(jobForm(log)); return box; }
-      box.append(noteForm(log, 'Write down what happened (optional)', id === 'rudeme'));
+      // w29 (a12): the rough-moment box goes to the owner, so it needs words (it said "optional", then Send asked for them)
+      box.append(noteForm(log, id === 'rudeme' ? 'What happened (a few words)' : 'Write down what happened (optional)', id === 'rudeme'));
     } else if (kind === 'close'){
       const e = lim.early;
       box.append(h('p',null, e === 'yes' ? 'Yes, you can close early when it isn\'t safe to stay open or nobody can cover. Put a sign on the door, update the hours online if you can, and write it here.'

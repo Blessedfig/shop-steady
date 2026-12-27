@@ -363,7 +363,8 @@
     // unless someone is typing (then the next screen change shows it). Playtest Dec 9: a saved checklist looked lost after reopening.
     if (!wasLive || before !== JSON.stringify([cache.facts, cache.spaces, cache.routines])) setTimeout(() => {
       const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.value;
-      const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.route(); } catch(e){ console.error(e); } } }, 0);
+      // w29 (a07, a11, a12): this redraw kept nothing typed in a box no longer in focus; it now keeps it, like a sync redraw
+      const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.keepTyped = true; A.route(); } catch(e){ console.error(e); } } }, 0);
     return true;
   }
   async function flush(){

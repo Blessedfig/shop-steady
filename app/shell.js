@@ -113,7 +113,7 @@
   // Wave 11 (zv344 #8): offline, signed in, a plain "Saved" says where it is saved
   const offSaved = t => { const a = window.SSApp; if (navigator.onLine !== false || !a || a.demo || !a.sb) return t;
     if (!/^Saved\b/.test(t) || /on this device|kept here/.test(t)) return t;
-    const up = 'It goes up when you\'re online.', m = /^Saved([.!]|$)\s*/.exec(t);
+    const up = 'It goes up when you\'re online.', m = /^Saved([.!:]|$)\s*/.exec(t); // w29: "Saved: Sysco $612.40 on …" too
     return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
   function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;

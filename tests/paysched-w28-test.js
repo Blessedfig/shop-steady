@@ -247,7 +247,7 @@ const ok = (c, m) => {
   await page.locator('main form button[type=submit]').click();
   await page.waitForTimeout(700);
   const ts = await toasts();
-  ok(/Saved\. A lease or bank statement is your proof for rent\./.test(ts) && !/everything the IRS asks for/.test(ts), 'rent toast: ' + ts);
+  ok(/^Saved: .* on \w+, \w+ \d+\. A lease or bank statement is your proof for rent\./.test(ts) && !/everything the IRS asks for/.test(ts), 'rent toast: ' + ts);
 
   // ---------- 8. Recent changes ----------
   const nm = await page.evaluate(() => {

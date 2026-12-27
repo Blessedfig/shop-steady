@@ -3605,6 +3605,8 @@
         'div',
         { class: 'row' },
         h('button', { class: 'btn', type: 'submit' }, e ? 'Save changes' : 'Save'),
+        // w29 (a02): the day it saves for, in sight beside Save (a total once went on today while the Day box said otherwise)
+        h('span', { class: 'small savingfor', 'aria-live': 'polite' }, 'Saving for ' + dayLabel(d)),
         !e && !rung && !isShut(d) && d <= today() && (isOwner() || (S().shifts || {}).v === 1)
           ? h(
               'button',
@@ -3642,7 +3644,11 @@
     f.addEventListener('input', ccUpd);
     // keep what is typed with this day (not the Day box itself: changing it opens the other day)
     f.addEventListener('input', ev => {
-      if (ev.target.name === 'd') return;
+      if (ev.target.name === 'd') {
+        const v = ev.target.value;
+        if (/^\d{4}-\d\d-\d\d$/.test(v)) f.querySelector('.savingfor').textContent = 'Saving for ' + dayLabel(v);
+        return;
+      }
       const o = {};
       FIELDS.forEach(([k]) => (o[k] = f.querySelector('input[name=' + k + ']').value));
       o.noTax = noTax.checked;
