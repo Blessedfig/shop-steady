@@ -340,15 +340,33 @@
       // Anchor 12 (a05): one payment saved on a device whose clock is off: found by its amount ("Payroll changed $1,800")
       || (n >= 1 && r.amt_after != null && r.amt_before != null ? one(g.filter(l => l.length === n && Math.abs(l.reduce((a, x) => a + (+x.amt || 0), 0) - (r.amt_after - r.amt_before)) < 0.01)) : null); };
   const one = l => (l.length === 1 ? l[0] : null);
-  const moneyName = r => { if (r.tbl !== 'app_docs') return ''; const s = A.state();
+  // {t: the name, at: the record's own time (this device's clock, as the record shows it)} or null
+  const named = r => { if (r.tbl !== 'app_docs') return null; const s = A.state();
     const st = r.ref === 'duties' && batch([].concat(...Object.values(s.duties || {}).map(d => (d && d.stPaid) || [])), r);
-    if (st) return st[0].before ? 'Marked '+st.length+' sales tax period'+(st.length === 1 ? '' : 's')+' paid (before the app)' : 'Sales tax periods marked paid';
+    if (st) return {t:st[0].before ? 'Marked '+st.length+' sales tax period'+(st.length === 1 ? '' : 's')+' paid (before the app)' : 'Sales tax periods marked paid', at:st[0].at};
     const p = r.ref === 'payroll' ? s.payroll || {} : {}, est = batch(p.est || [], r), n = est ? new Set(est.map(x => x.y+x.q)).size : 0;
     // Dec 27 (a05): named for what was done; the "I paid it" record on Money now has its time too (books.js)
-    if (est) return est[0].before ? 'Recorded '+n+' estimated tax payment'+(n === 1 ? '' : 's')+' (before the app)' : 'Estimated tax payment recorded';
-    if ((p.runs || []).some(x => x.paid && near(x.paid.at, r.at))) return 'Pay run marked paid';
-    return ''; };
-  A.changeWords = Object.assign(A.changeWords || {}, {moneyName, MONEY});
+    if (est) return {t:est[0].before ? 'Recorded '+n+' estimated tax payment'+(n === 1 ? '' : 's')+' (before the app)' : 'Estimated tax payment recorded', at:est[0].at};
+    const run = (p.runs || []).find(x => x.paid && near(x.paid.at, r.at));
+    if (run) return {t:'Pay run marked paid', at:run.paid.at};
+    // Dec 27 (a05): one tap can save more than one area (a clock-out fix also started the Payroll area: "Payroll added";
+    // "2025 settled" showed as "Tax records added"). The record's own area, or an area just made, takes the act's name.
+    const a = acts(s).filter(x => (x.ref === r.ref || r.op === 'insert') && near(x.at, r.at))
+      .sort((x, y) => Math.abs(new Date(x.at) - new Date(r.at)) - Math.abs(new Date(y.at) - new Date(r.at)))[0];
+    return a || null; };
+  const plainN = n => String(n || 'someone').replace(/ \(sample\)$/, '');
+  const dayN = iso => A.fmtDate(String(iso).slice(0, 10)).replace(/, \d{4}$/, '');
+  // what was done, with its time: years marked filed, time clock fixes ("Fixed Sam's clock-out Dec 26")
+  function acts(s){ const out = [];
+    Object.values(s.duties || {}).forEach(d => Object.entries((d && d.filed) || {}).forEach(([y, f]) => f && f.at && out.push({ref:'duties', at:f.at, t:f.settled ? 'Marked '+y+' filed and settled' : 'Answered whether '+y+' is filed'})));
+    Object.values(((s.shifts || {}).punches) || {}).forEach(l => (l || []).forEach(p => { if (!p || !p.in) return; const who = plainN(p.who), day = dayN(p.in);
+      if (p.added && p.added.at) out.push({ref:'shifts', at:p.added.at, t:'Added '+who+'\'s clock-in '+day});
+      (p.edits || []).forEach((e, i, E) => { if (!e.at) return; const was = e.was || {}, now = i + 1 < E.length ? (E[i+1].was || {}) : {in:p.in, out:p.out};
+        const k = was.in !== now.in && was.out !== now.out ? 'times' : was.in !== now.in ? 'clock-in' : was.out !== now.out ? 'clock-out' : 'time';
+        out.push({ref:'shifts', at:e.at, t:'Fixed '+who+'\'s '+k+' '+day}); }); }));
+    return out; }
+  const moneyName = r => (named(r) || {}).t || '';
+  A.changeWords = Object.assign(A.changeWords || {}, {moneyName, moneyAt:r => (named(r) || {}).at || '', MONEY});
   function changesCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Recent changes'), h('p',{class:'muted'},'Checking…'));
     const TBL = {app_docs:'', desk_members:'Logins', desk_pins:'Tablet PINs', security_settings:'Security setting', store_facts:'Store facts', business_papers:'Business papers', business_profile:'Business details',
@@ -366,7 +384,8 @@
         h('label',{class:'checkrow'}, h('input',{type:'checkbox',checked:onlyBig,onchange:e => draw(e.target.checked)}), 'Only the important ones'),
         rows.length ? h('ul',{class:'setuplist'}, rows.map(r => h('li',{class:flag(r) ? 'warn' : ''},
           h('b',null, (flag(r) ? '⚠ ' : '')+(moneyName(r) || what(r)+' '+(OP[r.op] || r.op))),
-          h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+plainWho(r.actor)
+          // Dec 27 (a05): a named act shows the time on its own record, so the log and the record agree
+          h('span',{class:'small muted'}, ' · '+stamp((named(r) || {}).at || r.at)+' · '+plainWho(r.actor)
             +(r.tbl !== 'app_docs' && r.ref ? ' · '+plainRef(r.ref) : '')
             +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r)+(counted(r) ? ': '+counted(r) : '') : (r.note ? ' · '+r.note : '')+(r.tbl === 'app_docs' && counted(r) ? ' · '+counted(r) : ''))
             +(r.fields && r.fields.length ? ' · '+r.fields.map(f => String(f).replace(/_/g, ' ')).join(', ') : '')),

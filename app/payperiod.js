@@ -350,9 +350,14 @@
     const t = today(),
       lag = +st.lag || 0,
       missed = [];
+    let before = '';
     for (let i = 0, per = perFor(st, addDays(perFor(st, t).start, -1)); i < 3; i++) {
       const pd = payOn(per.end, lag);
-      if (pd < t && !paidOut(per, pd) && worked(per)) missed.push({ per, pd, monthly: loggedMonthly(per.start) });
+      // Dec 27 (a07): a period that starts before the schedule's first day never existed: no alarm, one line instead
+      if (st.anchor && per.start < st.anchor) {
+        if (pd < t && (worked(per) || paidOut(per, pd))) before = st.anchor;
+      } else if (pd < t && !paidOut(per, pd) && worked(per))
+        missed.push({ per, pd, monthly: loggedMonthly(per.start) });
       per = perFor(st, addDays(per.start, -1));
     }
     const last = ((S().payroll || {}).runs || [])
@@ -361,7 +366,7 @@
         .pop(),
       nxt = last && perFor(st, addDays(last.end, 1)),
       twice = nxt && nxt.start <= last.end ? { from: nxt.start, to: last.end, run: last } : null;
-    return { missed, twice };
+    return { missed, twice, before };
   }
   // the line under the schedule form, as the owner types
   function splitBox(f) {
@@ -399,7 +404,12 @@
         ),
       );
       box.className = 'small ppsplit' + (lines.length ? ' msg warn' : '');
-      box.replaceChildren(...lines.map(t => h('p', null, t)));
+      box.replaceChildren(
+        ...lines.map(t => h('p', null, t)),
+        x.before
+          ? h('p', { class: 'ppbefore' }, 'Before ' + short(x.before) + ' you paid on a different schedule.')
+          : '',
+      );
     };
     f.addEventListener('input', look);
     f.addEventListener('change', look);
@@ -504,20 +514,16 @@
   };
 
   // Wave 4 (zv281): a manager who set the schedule is told so, and who changes it now.
-  // Wave 7 (zv311 #3): whoever set it can change it until the owner confirms it. Then only the owner.
+  // Dec 27 (a09): only the owner changes it (a manager's schedule from before stays until the owner confirms it).
   const plain = x => String(x || '').replace(/ \(sample\)$/, '');
   const mineSet = st => !!st.by && !!A.me && plain(st.by) === plain(A.me());
-  const canChange = st => isOwner() || (st.ok === false && mineSet(st)); // saved before wave 7 (no ok): as before
   const setByLine = st => {
     const by = plain(st.by),
       on = st.at ? ' on ' + A.fmtDate(st.at) : '';
     return (
       (by ? 'Set by ' + (mineSet(st) ? 'you' : by) + on + '. ' : '') +
-      (st.ok !== false
-        ? (st.ok ? 'The owner confirmed it. ' : '') + 'To change it, ask the owner.'
-        : canChange(st)
-          ? 'Not confirmed by the owner yet: you can still change it below.'
-          : 'Not confirmed by the owner yet. To change it, ask the owner.')
+      (st.ok === false ? 'Not confirmed by the owner yet. ' : st.ok ? 'The owner confirmed it. ' : '') +
+      'To change it, ask the owner.'
     );
   };
   function confirmSched() {
@@ -635,6 +641,18 @@
           { class: 'small' },
           'Payroll (paying the team and the payroll taxes) is the owner’s screen: People, then Pay. Download this file and give it to the owner, or to whoever runs payroll.',
         );
+    // Dec 27 (a09): the pay schedule is the owner's call. A manager sees hours only: no picker, no pay-missing alarm.
+    if (!isSet() && !isOwner()) {
+      box.append(
+        h(
+          'div',
+          { class: 'card ppnotset' },
+          h('p', null, h('b', null, "The owner hasn't set the pay schedule yet.")),
+          h('p', { class: 'small' }, "Each week's hours are on ", h('a', { href: '#/timesheets' }, 'Timesheets'), '.'),
+        ),
+      );
+      return;
+    }
     if (!isSet()) {
       box.append(
         h(
@@ -642,11 +660,7 @@
           { class: 'card' },
           h('h2', null, 'First, the pay schedule'),
           h('p', null, 'How often does the store pay? Pick it once. Timesheets and Payroll use the same one.'),
-          h(
-            'p',
-            { class: 'small muted' },
-            isOwner() ? 'You can change it later, at the bottom of this screen.' : 'Not sure? Ask the owner first.',
-          ),
+          h('p', { class: 'small muted' }, 'You can change it later, at the bottom of this screen.'),
           schedForm(),
         ),
       );
@@ -923,7 +937,7 @@
               )
             : null,
           isOwner() ? null : h('p', { class: 'small muted' }, setByLine(sc)),
-          canChange(sc) ? schedForm() : null,
+          isOwner() ? schedForm() : null,
         ),
       );
     });

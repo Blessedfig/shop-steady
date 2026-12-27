@@ -2461,7 +2461,8 @@
   // Wave 3 (zv273, zv263 F4): Timesheets go one week at a time; payday needs the whole pay period (payperiod.js).
   function payPeriodLink(){
     const P = A.payPeriods; if (!P || !A.viewOn('payperiod')) return null;
-    if (!P.isSet()) return h('p',{class:'small pplink'}, 'Pay every two weeks or twice a month? ', h('a',{href:'#/payperiod'},'Set the pay schedule and see the whole pay period ›'));
+    if (!P.isSet()) return S().tier === 'owner' ? h('p',{class:'small pplink'}, 'Pay every two weeks or twice a month? ', h('a',{href:'#/payperiod'},'Set the pay schedule and see the whole pay period ›'))
+      : h('p',{class:'small pplink muted'}, 'The owner hasn\'t set the pay schedule yet.'); // Dec 27 (a09): the owner's call
     const per = P.duePeriod();
     return h('p',{class:'small pplink'}, h('a',{class:'btn ghost sm',href:'#/payperiod'}, 'Pay period '+A.fmtDate(per.start).replace(/, \d{4}$/,'')+' to '+A.fmtDate(per.end).replace(/, \d{4}$/,'')+' ›'), ' Hours, fixes and pay for payday, in one file.');
   }

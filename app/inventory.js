@@ -245,7 +245,10 @@
       const bad = shot || photo.files[0] ? await addReceipt(x, shot || photo.files[0], true) : '';
       held = null; keepDraft(null);
       const need = missing(x); toast(bad ? 'Saved, but the receipt photo was not kept: ' + bad + ' Tap Add receipt photo on the line to try again.'
-        : need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
+        : need.length ? 'Saved. Still needed: ' + need.join(', ')
+        // Dec 27 (a04): no photo on rent or a bank transfer: say what the proof is, not "everything the IRS asks for"
+        : !x.receipt && noRcptOk(x) ? (x.cat === 'Rent or mortgage' ? 'Saved. A lease or bank statement is your proof for rent.' : 'Saved. A bank statement is your proof for this.')
+        : 'Saved with everything the IRS asks for');
       A.route(); });
     const dk = S().site+'|'+((A.me && A.me()) || ''), today = form.date.value, mineD = draft && draft.k === dk && !pre ? draft : null;
     if (mineD){ DF.forEach(n => { if (n !== 'covers' && mineD.v[n] != null) form[n].value = mineD.v[n]; }); covUpd(); if (mineD.v.covers) covSel.value = mineD.v.covers; }

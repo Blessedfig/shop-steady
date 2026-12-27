@@ -1,6 +1,6 @@
 // Run: node tests/pay-w3-test.js [screenshot folder]
 // Wave 3 (zv273 items 3 and 4, zv263 F4; council r121 item 17), in the demo store:
-//   A. A manager with no pay schedule is asked for it once on Pay period; it is saved in 'pay' (one copy) and an older
+//   A. The owner with no pay schedule is asked for it once on Pay period (a manager is told it isn't set); it is saved in 'pay' (one copy) and an older
 //      Payroll setup moves there. Staff can't open Pay period.
 //   B. Pay period adds up both weeks of an every-two-weeks period per person, with overtime by week, a period total,
 //      out-sick days and fixes, and one "Download for payroll (.csv)" for the whole period.
@@ -92,7 +92,11 @@ const ok = (c, m) => {
   ok(!/First, the pay schedule/.test(await text()), 'staff do not get the Pay period screen');
   await go('#/payperiod', 'manager');
   let t = await text();
-  ok(/First, the pay schedule/.test(t), 'a manager with no pay schedule is asked for it first');
+  // Dec 27 (a09): the pay schedule is the owner's call; a manager is told it isn't set
+  ok(/The owner hasn't set the pay schedule yet/.test(t) && !/First, the pay schedule/.test(t), 'a manager with no pay schedule is told the owner sets it');
+  await go('#/payperiod', 'owner');
+  t = await text();
+  ok(/First, the pay schedule/.test(t), 'the owner with no pay schedule is asked for it first');
   await shot('w3-pay-schedule');
   await page.selectOption('main select[name=freq]', 'biweekly');
   await page.fill('main input[name=anchor]', plan.start);

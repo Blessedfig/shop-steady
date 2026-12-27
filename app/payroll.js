@@ -368,10 +368,11 @@
     A.save();
     A.route();
   };
+  // Dec 27 (a07): a run saved before "Who pays your team?" holds the Gusto default: no name until one is picked
   const providerName = pv =>
     diy(pv)
       ? 'your own payroll'
-      : (pv || (picked() ? P().settings.provider : 'other')) === 'other'
+      : (picked() ? pv || P().settings.provider : 'other') === 'other'
         ? 'your payroll service'
         : PROVIDERS[pv || P().settings.provider] || 'your payroll service';
   // Dec 27 (a07): said up front, in one line, with the way back to a service. run: the waiting run, if any.
@@ -462,13 +463,16 @@
   // the service picked on Payroll (Gusto until the owner picks another), for screens that only read it
   const pvNow = () => ((S().payroll || {}).settings || {}).provider || 'gusto';
   // "With Gusto's 4-day lead, ..." or '' when the payday leaves time (or you do it yourself)
-  function leadSay(pv, lag, freq, anchor) {
+  // shown: the service is on screen (a form's choice), so it is named
+  function leadSay(pv, lag, freq, anchor, shown) {
     const need = lagFor(pv, freq, anchor);
     return !leadOf(pv) || +lag >= needLag(pv, endsFor(freq, anchor))
       ? ''
       : 'With ' +
-          PROVIDERS[pv] +
-          "'s " +
+          // Dec 27 (a07): the stored Gusto default is not a choice: name no service until one is picked
+          (shown || pv !== pvNow() || (S().payroll && picked())
+            ? PROVIDERS[pv] + "'s "
+            : "a payroll service's usual ") +
           leadOf(pv) +
           "-day lead, you'd have to submit before the period ends. Pick payday at least " +
           need +
@@ -479,11 +483,13 @@
     const box = h('p', { class: 'small leadwarn', role: 'status' });
     const look = () => {
       const d = new FormData(f),
+        pv = pvOf(),
         t = leadSay(
-          pvOf() || String(d.get('provider') || ''),
+          pv || String(d.get('provider') || ''),
           d.get('lag'),
           String(d.get('freq')),
           String(d.get('anchor')),
+          !pv,
         );
       box.className = 'small leadwarn' + (t ? ' msg warn' : '');
       box.replaceChildren(t);
@@ -1512,7 +1518,11 @@
           ? ' · Wisconsin unemployment (UCT-101 report and payment) for Q' + t.q + ' by ' + A.fmtDate(t.f941)
           : ". Check your state's unemployment quarterly due date") +
         '.' +
-        (me ? ' ' : ' ' + providerName(run.provider) + ' does these; check it did. '),
+        (me
+          ? ' '
+          : picked()
+            ? ' ' + providerName(run.provider) + ' does these; check it did. '
+            : ' Who files these follows your answer to "Who pays your team?". '),
       t.dep ? null : h('a', { href: '#/payrollsetup' }, 'Set your deposit schedule'),
     );
   }
@@ -3049,6 +3059,8 @@
     for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 3; i++) {
       const pd = payday(per);
       if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end)) break;
+      // Dec 27 (a07): a period that starts before the schedule's first day never existed (paid on the old schedule)
+      if (per.start < PS().anchor) break;
       // Dec 27 (a07): a payday from before the schedule was set counts too when no pay is in Expenses for it
       const pp = A.payPeriods.paidOut;
       const soft = pd < since && A.payPeriods.loggedMonthly && A.payPeriods.loggedMonthly(per.start);
@@ -3094,7 +3106,34 @@
       },
     ];
   }
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue, payNext, taxNeeds);
+  // Dec 27 (a07): a pay run saved, not marked paid: "Pay the team by Jan 5 · have $1,776 in the bank 2 business days
+  // before" (wages plus the store's taxes, as What it costs the store says). Payday gone by: pay now.
+  function payDue() {
+    if (!isOwner() || !S().payroll) return [];
+    const run = P()
+      .runs.filter(r => r.site === site() && r.status !== 'paid' && r.payday && (r.rows || []).length)
+      .sort((a, b) => a.payday.localeCompare(b.payday))[0];
+    if (!run) return [];
+    const gross = r2(run.rows.reduce((a, x) => a + (+x.gross || 0), 0)),
+      tot = Math.round(gross + employerCost(run.rows, run.payday.slice(0, 4), run).total),
+      day = A.fmtDate(run.payday).replace(/, \d{4}$/, '');
+    return [
+      {
+        t:
+          run.payday < today()
+            ? 'Payday ' + day + ' has passed: pay the team, then mark the pay run paid'
+            : 'Pay the team by ' +
+              day +
+              ' · have $' +
+              tot.toLocaleString('en-US') +
+              ' in the bank 2 business days before',
+        href: '#/payroll',
+        area: 'people',
+        first: run.payday < today(),
+      },
+    ];
+  }
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(overdue, payNext, payDue, taxNeeds);
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,
@@ -3116,6 +3155,7 @@
     employerCost,
     overdue,
     payNext,
+    payDue,
     taxDueLine,
     taxDates,
     taxNeeds,

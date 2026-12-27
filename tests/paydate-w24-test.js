@@ -226,7 +226,8 @@ const ok = (c, m) => {
     return { a, b, od };
   });
   ok(!mo.a.some(x => /^2026-11-29/.test(x)) && !mo.a.some(x => /^2026-11-15/.test(x)), 'a monthly Payroll expense in November counts for Nov 15-28 and Nov 29-Dec 12: ' + mo.a.join(','));
-  ok(mo.b.includes('2026-11-15:true') && mo.b.includes('2026-11-29:true'), 'no November expense, but pay was logged monthly: flagged softly: ' + mo.b.join(','));
+  // Dec 27 (a07, anchor 16): Nov 15-28 starts before the schedule's first day (Nov 29), so it is not flagged at all
+  ok(!mo.b.some(x => /^2026-11-15/.test(x)) && mo.b.includes('2026-11-29:true'), 'no November expense, but pay was logged monthly: flagged softly: ' + mo.b.join(','));
   ok(mo.od.some(x => /^Earlier pay was logged monthly; check it covers Nov 29, 2026 to Dec 12, 2026\.$/.test(x)), 'Needs you says it softly: ' + mo.od.join(' | '));
   await go('#/payperiod');
   await page.evaluate(() => document.querySelectorAll('main details').forEach(d => (d.open = true)));

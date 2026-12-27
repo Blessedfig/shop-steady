@@ -160,7 +160,10 @@
     // Anchor 8 (a04): typed sales only: labor % waits until every open day so far has its sales (it compared a week
     // of pay with one typed day). open: days the store was open up to yesterday (today too once it is typed).
     if (s && s.typedNet && !s.shopLines && A.daySales && A.daySales.openDay){ const t = isoDay(new Date()), have = new Set(A.daySales.typed(wk, addDays(wk, 7), S().site).map(x => x.d));
-      for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d)){ s.salesMiss = (s.salesMiss || 0) + 1; (s.missDays = s.missDays || []).push(d); } }
+      // Dec 27 (a04, a06, a08): with the time clock in use that week, a day with no clock-ins and no sales counts as closed
+      // for labor % (Christmas, closed Sundays). It is not saved as closed: Money, the Close card and the drawer log keep their rules.
+      const sh = window.SSShifts, worked = new Set(((((S().shifts || {}).punches) || {})[S().site] || []).filter(p => p.in).map(p => sh && sh.dayOf ? sh.dayOf(p.in) : String(p.in).slice(0, 10)).filter(d => d >= wk && d < addDays(wk, 7)));
+      for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d) && (!worked.size || worked.has(d))){ s.salesMiss = (s.salesMiss || 0) + 1; (s.missDays = s.missDays || []).push(d); } }
     return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
   }
 
@@ -216,7 +219,8 @@
         r('Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r(split2 ? 'Gross margin on products' : 'Gross margin', sh(gm(a), gm(b))),
         row('Labor ('+A.fmtHrs(a.l.hours*60)+')', lab(a), lab(b)),
-        a.l.plan > 0 ? row('Planned pay (not yet worked)', [m(a.l.plan), h('br'), h('span',{class:'small muted planpay'},'shifts still to come; not in Labor or Left over')], '—') : null,
+        // Dec 27 (a04): the employer taxes are inside it, so say them apart as Labor and Timesheets do
+        a.l.plan > 0 ? row('Planned pay (not yet worked)', [m(a.l.plan), h('br'), h('span',{class:'small muted plansplit'}, A.payTax(a.l.plan)+' (estimate)'), h('br'), h('span',{class:'small muted planpay'},'shifts still to come; not in Labor or Left over')], '—') : null,
         r('Labor as % of sales', sh(lp(a), lp(b)), true),
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: this week\'s share, '+money(a.rent.amt))] : m(a.o), m(b.o)),
         noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null, now ? 'Left over this week' : 'Left over'), a.rent.amt || b.rent.amt ? [h('br'), h('span',{class:'small muted leftrent'},'(rent counted as this week\'s share)')] : null), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
