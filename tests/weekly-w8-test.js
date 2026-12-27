@@ -55,7 +55,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Gross profit\s+\$2,523\.50/.test(t), 'Gross profit is filled (sales minus stock bought)');
   // ---- 3a. paid staff, no clock-ins, no shifts: warning next to Left over ----
   // w22 (a04): Pat has never worked a shift, so no warning next to Left over yet; the note below names Pat
-  ok(/Left over\s+\$2,523\.50/.test(t) && !/⚠ pay missing/.test(t), 'no warning next to Left over before anyone has worked (w22)');
+  ok(/Left over( this week)?\s+\$2,523\.50/.test(t) && !/⚠ pay missing/.test(t), 'no warning next to Left over before anyone has worked (w22)');
   ok(/Pat has hourly pay but no clock-ins or shifts this week, so that pay is not in Left over/.test(t), 'the note names who and why');
   // ---- 2. no bookstore figures for a cafe; no "running it yourself" with staff ----
   let w = await why();

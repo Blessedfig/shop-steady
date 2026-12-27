@@ -93,9 +93,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await setYear(2026, clean + 'Y.salesTypedBy = { [site]: ' + months(2026, M26, 20000) + ' }; Y.taxTypedBy = { [site]: ' + months(2026, M26, 1000) + ' };');
   await page.evaluate(() => { const S = SSApp.state(); S.duties[S.site].stAsked = true; S.exp = []; SSApp.save(true); });
   await go('#/money', 6000);
-  const sa = flat(await page.locator('.setaside > p b').first().innerText().catch(() => ''));
+  const sa = flat(await page.locator('.setaside .salead').first().innerText().catch(() => ''));
   const d3 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { unsure: o.d.unsure, rough: o.d.rough, sales: o.sales }; });
-  ok(d3.unsure && d3.rough > 0 && new RegExp('^Set aside for tax: about \\$' + (Math.round((d3.sales + d3.rough) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ', rough until supplier costs are in$').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
+  // w25 (a01): one number and day per tax, then what brings it down
+  const wh = v => '\\$' + Math.round(v).toLocaleString('en-US');
+  ok(d3.unsure && d3.rough > 0 && new RegExp('^(Put aside ' + wh(d3.sales) + ' for sales tax )?Put aside ' + wh(d3.rough) + ' for income tax by Jan 15 Goes down when you ').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
   ok(!/can't tell/i.test(sa), '3. no "can\'t tell" above a figure');
 
   // ---------- 4. Sales tax by period: no sales typed ----------

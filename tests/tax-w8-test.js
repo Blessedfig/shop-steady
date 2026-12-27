@@ -123,7 +123,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   sa = await page.locator('.setaside').innerText();
   t = await txt();
   // Dec 27 (a01): the rough figure is the one number, labelled rough, never under "can't tell yet"
-  ok(/Set aside for tax: about \$[\d,.]+, rough until supplier costs are in/.test(sa) && !/Set aside for tax: can't tell/.test(sa) && !/set aside about \$/i.test(t), 'Money: one rough set-aside figure, no "can\'t tell yet" above it');
+  ok(/Put aside \$[\d,]+ for income tax (by|for) /.test(sa) && !/Set aside for tax: can't tell/.test(sa) && !/set aside about \$/i.test(t), 'Money: one rough set-aside figure, no "can\'t tell yet" above it');
   await setYear(2026, "Y.stockTypedBy = { [site]: Object.fromEntries(" + JSON.stringify(MONTHS) + ".map(m => ['2026-' + m, 18000])) };");
 
   // ---------- 6. state ----------

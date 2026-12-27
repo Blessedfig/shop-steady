@@ -209,7 +209,7 @@ const ok = (c, m) => {
 
   // ---------- 9. Today: for the books ----------
   await go('#/home');
-  ok(/in sales yesterday\s+For the books \(no sales tax\)\./.test(await text()), 'Today: "For the books (no sales tax)"');
+  ok(/in sales yesterday\s+Sales without the tax\./.test(await text()), 'Today: "Sales without the tax" (w25)');
 
   // ---------- 8. set-aside: the shelf value warning ----------
   await page.evaluate(() => {

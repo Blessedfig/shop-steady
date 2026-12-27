@@ -97,7 +97,7 @@ const ok = (c, m) => {
   ok(/short so far this month: all of December's rent \(\$2,200\) is counted, and \$1,346\.80 for Sysco/.test(hd), '1. the reason is in the headline: ' + hd.replace(/\s+/g, ' ').slice(0, 200));
   const wl = await page.evaluate(() => SSApp.weekLeft());
   const wTxt = (wl < 0 ? '−' : '+') + '$' + Math.round(Math.abs(wl)).toLocaleString('en-US');
-  ok((await page.locator('main .head .headline a.act').count()) === 1 && (await page.locator('main .head .headline a.act').innerText()) === 'This week alone: ' + wTxt + ' ›' && (await page.locator('main .head .headline a.act').getAttribute('href')) === '#/week', '1. "This week alone: ' + wTxt + ' ›" opens the Weekly summary');
+  ok((await page.locator('main .head .headline a.act').count()) === 1 && (await page.locator('main .head .headline a.act').innerText()) === 'This week alone (rent as this week\'s share): ' + wTxt + ' ›' && (await page.locator('main .head .headline a.act').getAttribute('href')) === '#/week', '1. "This week alone: ' + wTxt + ' ›" opens the Weekly summary');
   await shot('w23-money');
 
   // ---------- 2. Add expense: Due on ----------

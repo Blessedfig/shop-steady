@@ -124,6 +124,16 @@
       typedCash: r2(t.reduce((a, x) => a + (+x.cash || 0), 0)),
       typedCard: r2(t.reduce((a, x) => a + (+x.card || 0), 0)),
       ccDays: t.filter(x => x.cash != null || x.card != null).length,
+      // Dec 27 (a03, a06): sales tax on the typed days (the Weekly set-aside), and what the cash and card days hold
+      typedTax: r2(t.reduce((a, x) => a + (+x.tax || 0), 0)),
+      taxAsk: t.some(x => x.taxAsk),
+      cc: ['tax', 'refunds', 'returned', 'tips'].reduce(
+        (o, k) => (
+          (o[k] = r2(t.filter(x => x.cash != null || x.card != null).reduce((a, x) => a + (+x[k] || 0), 0))),
+          o
+        ),
+        {},
+      ),
       shopLines: b.lines,
       lines: b.lines + t.length,
     });
@@ -281,7 +291,8 @@
       };
     });
     const big = Object.values(byPayee).sort((a, b) => b.amt - a.amt)[0] || null;
-    const wkLeft = !back && left < 0 && A.weekLeft ? await A.weekLeft().catch(() => null) : null;
+    // Dec 27 (a03, a04): this week's figure always, so Money and the Weekly summary each point at the other
+    const wkLeft = !back && A.weekLeft ? await A.weekLeft().catch(() => null) : null;
     return {
       big,
       wkLeft,
@@ -1234,7 +1245,14 @@
           : [],
       wk =
         m.wkLeft != null
-          ? { t: 'This week alone: ' + (m.wkLeft < 0 ? '−' : '+') + whole(Math.abs(m.wkLeft)) + ' ›', href: '#/week' }
+          ? {
+              t:
+                "This week alone (rent as this week's share): " +
+                (m.wkLeft < 0 ? '−' : '+') +
+                whole(Math.abs(m.wkLeft)) +
+                ' ›',
+              href: '#/week',
+            }
           : null;
     return m.src
       ? {
@@ -1242,7 +1260,14 @@
           label:
             (m.left >= 0 ? 'left ' : 'short ') +
             when +
-            (m.cogsEst ? ' (estimate)' : '') +
+            // Dec 27 (a03, a04): the Weekly summary spreads rent by week; here it is the month's rent in full
+            (m.rent > 0 && !(m.left < 0)
+              ? m.cogsEst
+                ? ' (full rent, estimate)'
+                : ' (full rent)'
+              : m.cogsEst
+                ? ' (estimate)'
+                : '') +
             (m.taxUnknown ? ', before sales tax' : '') +
             (why.length ? ': ' + why.join(', and ') : '') +
             after +
@@ -1996,7 +2021,7 @@
         h(
           'td',
           null,
-          stDay() ? A.fmtDate(p.due) : '?',
+          stDay() && stFreq() ? A.fmtDate(p.due) : '?',
           stDay() && !p.paid && p.tax.amt > 0 && p.due < t && !ask.includes(p.from)
             ? h('b', { class: 'warnc' }, ' overdue')
             : '',
@@ -2043,10 +2068,11 @@
     return h(
       'span',
       null,
-      ' Due date: confirm with ',
+      // Dec 27 (a01): no checked due day for this state: no date, just where to look
+      ' Due day: check ',
       x.site
-        ? h('a', { href: x.site, target: '_blank', rel: 'noopener' }, (x.label || 'your state') + "'s tax department")
-        : "your state's tax department",
+        ? h('a', { href: x.site, target: '_blank', rel: 'noopener' }, (x.label || 'your state') + "'s site")
+        : "your state's site",
       ', then ',
       h('a', { href: '#/duties/answers' }, 'pick the day on Owner duties'),
       '.',
@@ -2474,46 +2500,102 @@
                 .join(' + ') +
               '.'
             : '';
+        // Dec 27 (a01): supplier costs missing: one number and day per tax, then what brings it down
+        const sd = x => A.fmtDate(x).replace(/, \d{4}$/, ''),
+          sup = A.books.unpaidSup ? A.books.unpaidSup() : [],
+          supAmt = r2(sup.reduce((a, x) => a + (+x.balance || +x.min || 0), 0)),
+          perTax = d.unsure && d.rough != null && !st.unknown && !d.noSales;
+        const lead = perTax
+          ? h(
+              'div',
+              { class: 'salead' },
+              o.sales > 0
+                ? h(
+                    'p',
+                    null,
+                    h(
+                      'b',
+                      null,
+                      'Put aside ' +
+                        whole(o.sales) +
+                        ' for sales tax' +
+                        (st.chosen && st.dayKnown && !(o.late || []).length ? ' by ' + sd(st.due) : ''),
+                    ),
+                  )
+                : '',
+              h(
+                'p',
+                null,
+                h(
+                  'b',
+                  null,
+                  'Put aside ' + whole(d.rough) + ' for income tax ' + (d.pastYear ? 'for ' + d.y : 'by ' + sd(d.date)),
+                ),
+              ),
+              h(
+                'p',
+                { class: 'small sadown' },
+                sup.length
+                  ? h(
+                      'a',
+                      { href: '#/bills' },
+                      'Goes down when you mark the ' +
+                        (sup.length === 1
+                          ? whole(supAmt) + ' ' + (sup[0].name || 'supplier') + ' bill'
+                          : sup.length + ' supplier bills (' + whole(supAmt) + ')') +
+                        ' paid ›',
+                    )
+                  : h(
+                      'a',
+                      { href: '#/expenses', onclick: toStockExp },
+                      'Goes down when you add what you paid suppliers ›',
+                    ),
+              ),
+            )
+          : null;
         tx.replaceChildren(
           h('h3', { class: 'sahead' }, back ? 'Taxes still to pay' : 'Taxes still to pay (not only ' + name + ')'),
-          h(
-            'p',
-            null,
+          lead ||
             h(
-              'b',
+              'p',
               null,
-              d.noSales
-                ? o.sales > 0 && !st.unknown
-                  ? 'Set aside for tax: at least ' +
-                    money(o.sales) +
-                    ' (sales tax not paid; income tax unknown until sales are in)'
-                  : 'Set aside for tax: unknown until sales are in'
-                : d.unsure
-                  ? // Dec 27 (a01): one number when one is known: the rough figure the income tax line shows
-                    d.rough != null && !st.unknown
-                    ? 'Set aside for tax' +
-                      whose +
-                      ': about ' +
-                      money(r2(o.sales + d.rough)) +
-                      ', rough until supplier costs are in'
-                    : 'Set aside for tax: ' + A.books.supSay().replace(/^C/, 'c')
-                  : st.unknown
-                    ? o.left > 0
-                      ? 'Set aside for tax: at least ' + money(o.left) + ' (some sales tax not counted: type your rate)'
-                      : "Set aside for tax: can't tell yet: type your sales tax rate"
-                    : o.hi - o.lo >= 1
-                      ? // Anchor 10 (a05, a07): one figure, not a range. Anchor 11 (a05, a06): nothing unrecorded taken off
-                        'Set aside for tax' +
+              h(
+                'b',
+                null,
+                d.noSales
+                  ? o.sales > 0 && !st.unknown
+                    ? 'Set aside for tax: at least ' +
+                      money(o.sales) +
+                      ' (sales tax not paid; income tax unknown until sales are in)'
+                    : 'Set aside for tax: unknown until sales are in'
+                  : d.unsure
+                    ? // Dec 27 (a01): one number when one is known: the rough figure the income tax line shows
+                      d.rough != null && !st.unknown
+                      ? 'Set aside for tax' +
                         whose +
                         ': about ' +
-                        money(o.left) +
-                        ' (answer ' +
-                        (o.asks === 1 ? 'the question' : 'the ' + o.asks + ' questions') +
-                        ' above to be sure)'
-                      : 'Set aside for tax' + whose + ': about ' + money(o.left),
+                        money(r2(o.sales + d.rough)) +
+                        ', rough until supplier costs are in'
+                      : 'Set aside for tax: ' + A.books.supSay().replace(/^C/, 'c')
+                    : st.unknown
+                      ? o.left > 0
+                        ? 'Set aside for tax: at least ' +
+                          money(o.left) +
+                          ' (some sales tax not counted: type your rate)'
+                        : "Set aside for tax: can't tell yet: type your sales tax rate"
+                      : o.hi - o.lo >= 1
+                        ? // Anchor 10 (a05, a07): one figure, not a range. Anchor 11 (a05, a06): nothing unrecorded taken off
+                          'Set aside for tax' +
+                          whose +
+                          ': about ' +
+                          money(o.left) +
+                          ' (answer ' +
+                          (o.asks === 1 ? 'the question' : 'the ' + o.asks + ' questions') +
+                          ' above to be sure)'
+                        : 'Set aside for tax' + whose + ': about ' + money(o.left),
+              ),
+              forSay && forSay !== ' For .' ? h('span', { class: 'small saspan' }, forSay) : '',
             ),
-            forSay && forSay !== ' For .' ? h('span', { class: 'small saspan' }, forSay) : '',
-          ),
           known && !st.unknown ? owedParts(o, true) : '',
           // Dec 27 anchor 13 (a06): no filing schedule picked, but due dates shown: say what they assume, ask in one tap
           st.chosen || stNone()
@@ -2521,7 +2603,10 @@
             : h(
                 'p',
                 { class: 'small stfreqask' },
-                'Assuming quarterly until you pick how often you file sales tax: ',
+                // Dec 27 (a01): no due day is shown until the owner picks; a guessed schedule gave wrong dates
+                'Pick how often ' +
+                  (ts.wi || ts.picked ? ts.label : 'your state') +
+                  ' has you file sales tax (your permit letter says) to see the due day: ',
                 [
                   ['month', 'Monthly'],
                   ['quarter', 'Quarterly'],
@@ -2542,11 +2627,6 @@
                   ),
                   ' ',
                 ]),
-                h(
-                  'span',
-                  { class: 'muted', style: 'display:block' },
-                  "Your state's sales tax permit letter says which.",
-                ),
               ),
           // Anchor 10 (a07): the catch-up question (or the past-due line) under the sum, not above the month
           lateLine(o, () => setAsideInto(tx, back, name)),
@@ -2573,20 +2653,20 @@
                       state +
                       '): ' +
                       money(st.total) +
-                      (st.amt > 0
-                        ? ', ' + money(st.amt) + ' of it for ' + stN + (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
-                        : st.dayKnown
-                          ? '. Next return for ' +
+                      (!st.chosen
+                        ? ''
+                        : st.amt > 0
+                          ? ', ' +
+                            money(st.amt) +
+                            ' of it for ' +
                             stN +
-                            ' due ' +
-                            A.fmtDate(st.due) +
-                            (st.chosen ? '' : ' (if you file every quarter)')
-                          : st.chosen
-                            ? '. Next return is for ' + stN
-                            : '. Next return is for ' + stN + ' (if you file every quarter)') +
+                            (st.dayKnown ? ' due ' + A.fmtDate(st.due) : '')
+                          : st.dayKnown
+                            ? '. Next return for ' + stN + ' due ' + A.fmtDate(st.due)
+                            : '. Next return is for ' + stN) +
                       '.' +
                       (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
-                    st.dayKnown ? dueSource(ts) : dueHelp(ts),
+                    !st.chosen ? null : st.dayKnown ? dueSource(ts) : dueHelp(ts),
                   ),
             lateAmt > 0
               ? h('li', { class: 'stlate' }, '+ ' + money(lateAmt) + ' from earlier periods not marked paid.')
@@ -2633,12 +2713,17 @@
                   : d.unsure
                     ? [
                         // wave 10 (zv331 #2, zv335 #5; council r127 E): exactly what is missing, and a figure labelled rough
-                        A.books.supSay() + '. ' + (d.why ? d.why.t + ' ' : ''),
+                        (perTax ? 'rough until supplier costs are in. ' : A.books.supSay() + '. ') +
+                          (d.why ? d.why.t + ' ' : ''),
                         d.why && d.why.href === '#/books'
                           ? h('a', { href: '#/books' }, d.why.a)
                           : h('a', { href: '#/expenses', onclick: toStockExp }, 'Add stock bought ›'),
                         ' ' +
-                          (A.books.roughSay ? A.books.roughSay(d) : 'Next payment due ' + A.fmtDate(d.date) + '.') +
+                          (perTax
+                            ? ''
+                            : A.books.roughSay
+                              ? A.books.roughSay(d)
+                              : 'Next payment due ' + A.fmtDate(d.date) + '.') +
                           ' ',
                       ]
                     : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
@@ -2701,7 +2786,7 @@
           href: '#/money',
           area: 'money',
         });
-      if (st.amt > 0 && st.dayKnown && st.due <= addDays(today(), 10))
+      if (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), 10))
         out.push({
           t: 'Sales tax: send about ' + money(st.amt) + ' to the state by ' + A.fmtDate(st.due) + ' (not your money)',
           href: '#/duties',

@@ -79,3 +79,4 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 14)
 - People > Pay: the "Payroll" tile now reads "Pay the team (Payroll)" and the "Pay period" tile "Hours for this pay period" (same screens, same place).
+- Expenses: "This covers" (rent and utilities) now shows right under Category, the moment Rent is picked, so Add expense does not move after you type. Money: "Pick how often you file" replaces "Assuming quarterly"; no sales tax due day shows until you pick.

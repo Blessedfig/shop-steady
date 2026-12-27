@@ -185,11 +185,11 @@
     const form = h('form',{class:'card grid'},
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => { cwUpd(e.target); covUpd(); }})), cw,
       h('label',{class:'f'},'Category', cat, where),
+      covBox, // Dec 27 (a03): right under Category, so it shows the moment Rent is picked and never moves Add expense later
       h('label',{class:'f'},'Amount ($)', amt), payBox,
       mealBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
-      covBox, // Dec 27 (a04): after Note, so picking Rent never moves the boxes under the thumb
       unitBox,
       h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo), thumb,
       h('button',{class:'btn',type:'submit'},'Add expense'));
@@ -305,7 +305,12 @@
         A.save(); toast('Saved. Changed: '+Object.keys(now).map(k => FIELDS.find(q => q[0] === k)[1]).join(', ')+'.'); A.route(); });
       row.append(f); f.amt.focus();
     }
-    v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, mine.slice(0, 60).map(line)),
+    // Dec 27 (a04): a bill saved "Due on" is not an expense yet, but it stays in sight here until it is paid
+    const bills = ((((S().cashflow || {})[S().site] || {}).accounts) || []).filter(a => a.kind === 'vendor' && +a.balance > 0 && a.due)
+      .sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    const billLine = a => h('div',{class:'item billdue'}, h('b',null,money(+a.balance)+' · Bill, due '+A.fmtDate(a.due).replace(/, \d{4}$/, '')+' (not paid yet)'),
+      h('span',{class:'small muted'}, [a.name, a.cat, a.note].filter(Boolean).join(' · ')), h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')));
+    v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, bills.map(billLine), mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }
   A.MEALS = MEALS; A.expMissing = missing; A.noRcptOk = noRcptOk; A.receiptStore = R; A.shrinkPhoto = shrink;
