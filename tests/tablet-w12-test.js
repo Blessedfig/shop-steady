@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => { const r = document.querySelector('main .awayres'), btn = [...document.querySelectorAll('main button')].find(x => x.textContent === 'Check and tell the owner');
     return btn.nextElementSibling === r && r.getBoundingClientRect().top < innerHeight && r.getBoundingClientRect().bottom > 0; }), 'the answer is right under the button, on screen');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'tablet-w12-refund.png') });
-  ok(await page.locator('main .card.away input[type=number]').inputValue() === '', 'the boxes are empty for the next case');
+  ok(await page.locator('main .card.away input[type=number]').inputValue() === '24', 'the amount stays with its answer (anchor 4, a08)');
   await page.locator('main .card.away input[type=number]').fill('24');
   await page.locator('main .card.away input[maxlength="200"]').fill('like new, receipt');
   await clearToasts();

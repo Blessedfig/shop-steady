@@ -44,11 +44,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.locator('main button', { hasText: /Undo/ }).count() === 1, 'only one Undo for it on screen');
   await page.locator('.away-ans button', { hasText: /^Send to the owner \(needed today\)$/ }).click(); await page.waitForTimeout(400);
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(400);
-  ok(/Sent to the owner ✓/.test(await page.locator('.away-ans').innerText()), 'after sending (and a redraw) it says Sent to the owner ✓');
+  ok(/✓ Sent to the owner at \d/.test(await page.locator('.away-ans').innerText()), 'after sending (and a redraw) it says ✓ Sent to the owner at (time)');
   const e = await page.evaluate(() => { const s = SSApp.state(); return s.handbook[s.site].awayLog[0]; });
   ok(e && e.ok === false && e.sent && e.phone === '715-555-0101', 'the entry keeps sent + phone');
   const sec = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
-  ok(/Not given · asked the owner ✓/.test(sec), 'What you asked or decided today: "Not given · asked the owner ✓"');
+  ok(/Sent to the owner \d.* · needed today/.test(sec), 'What you asked or decided today: "Sent to the owner (time) · needed today"');
   // refund over the limit: "check with the owner", not "I can do $X today"
   await page.evaluate(() => { location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(400);
   await page.locator('.away-ans input[aria-label="Amount in dollars"]').fill('999');

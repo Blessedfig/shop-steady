@@ -546,7 +546,8 @@
     S.kioskWho = null; save(true); dropUndo(); location.hash = '#/kiosk'; route();
   }
   // Wave 9 (zv327 #8): an Undo belongs to the person who did it, so a lock takes it away.
-  const dropUndo = () => document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove());
+  // Anchor 4 (a10): so does any other message or tip ("You are $2.00 over…" stayed on Who's working?).
+  const dropUndo = () => document.querySelectorAll('#toasttray .toast, .lk-tip').forEach(x => x.remove());
   function lockDraft(main){ let d = null; try { d = JSON.parse(localStorage.getItem(LOCKDRAFT) || 'null'); } catch(e){}
     const kw = whoNow(); if (!d || !kw) return;
     if (Date.now() - d.at > 8 * 3600e3){ try { localStorage.removeItem(LOCKDRAFT); } catch(e){} return; }

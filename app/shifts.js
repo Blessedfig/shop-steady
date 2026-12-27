@@ -1395,6 +1395,10 @@
       const doTick = async (e, want) => {
         // Read today's ticks fresh: the shared copy may have changed since this screen was drawn (someone else ticked it).
         const now = X().checks[key] = X().checks[key] || {}; id = idNow();
+        // Anchor 4 (a10): a clock step follows the time clock only, so it can't be unticked while the clock agrees with it
+        const ck0 = /\bclock in\b/i.test(task) ? 'in' : /\bclock out\b/i.test(task) ? 'out' : null;
+        if (!want && ck0){ const per = myClockOn() ? mePerson() : null, on = per ? !!openPunch(per) : onClockAs(who);
+          if (ck0 === 'out' ? !on : on){ e.target.checked = true; paint(); return toast(ck0 === 'out' ? 'This step follows the time clock: you are clocked out, so it stays ticked.' : 'This step follows the time clock: you are clocked in, so it stays ticked.'); } }
         // Wave 10 (zv336 #3): a mis-tap took a done step off with no word. Say so, with Undo.
         if (!want){ const was = now[id], wid = id; delete now[id]; const okU = saved();
           if (okU && was && A.undoToast) A.undoToast('Unticked: '+task+'.', () => { const n2 = X().checks[key] = X().checks[key] || {}; if (!n2[wid]){ n2[wid] = was; saved(); if (!row.isConnected) A.route(); } }, 10000);

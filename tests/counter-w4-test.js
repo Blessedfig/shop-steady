@@ -57,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(picked.length === 3, 'after a redraw the three picks are still picked: ' + picked.join(' | '));
   await card.locator('.seg button', { hasText: 'Receipt, or I found it under their name' }).click(); await page.waitForTimeout(400);
   const pin = await card.locator('.retpin').innerText().catch(() => '');
-  ok(/→ Full refund, the way they paid/.test(pin), 'all four answered: the answer line shows by the questions: ' + pin);
+  ok(/→ You can do this\. Full refund, the way they paid/.test(pin), 'all four answered: the answer line shows by the questions: ' + pin);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('retout')), 'focus moves to the full answer');
   await clearToasts(); await shot('counter-w4-refund');
   await card.locator('input[type=number]').fill('12'); await card.locator('button:text-is("Check and tell the owner")').click(); await page.waitForTimeout(300);

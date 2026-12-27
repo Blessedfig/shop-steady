@@ -540,10 +540,14 @@
         x0 ? 'Undo: ' + what(x0).replace(/ \(for .*\)$/, '') : 'Undo',
       );
       // Round 38 (zv179, zv185, zv186; council r80): "Saved by you today" was named but not a link, and hard to find.
+      // Anchor 4 (a11): a request with a name or phone is listed on Customer pickup, not on Quick note: link there.
       if (t && t.dataset) {
         t.dataset.saveid = id;
+        const req = x0 && (x0.name || x0.contact || +x0.paid > 0 || x0.hold);
         t.insertBefore(
-          h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
+          req
+            ? h('a', { class: 'linkbtn mysavedlink', href: '#/pickup' }, 'Customer pickup (Saved requests)')
+            : h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
           t.querySelector('button'),
         );
         t.insertBefore(document.createTextNode('. '), t.querySelector('button'));

@@ -45,16 +45,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('staff', '#/away/refund');
     ok(await page.evaluate(() => SSApp.cashRefundBlock()) === 'train', 'a clerk who is not cash-trained is blocked from the drawer ("train")');
     await answer(fullCash);
-    let t = await page.locator('main .cashfetch').innerText().catch(() => '');
+    let t = await page.locator('main .cashfetch').textContent().catch(() => ''); // folded under Why? (anchor 4)
     ok(/^Get .+ to hand over the cash\.$/.test(t.trim()), 'full cash refund, not trained: one line, who to fetch: ' + t);
-    const steps = await page.locator('main .regsteps').innerText();
+    const steps = await page.locator('main .regsteps').textContent();
     ok(/refund it in cash/.test(steps) && !/store credit/.test(steps), 'the register steps are for a cash refund only: ' + steps);
     await shot('staff-w10-cash');
     await page.evaluate(() => { const S = SSApp.state(); S.till.trained[SSApp.me()] = new Date().toISOString(); SSApp.save(true); });
     ok(await page.evaluate(() => SSApp.cashRefundBlock()) === 'count' && /Count the drawer in first/.test(await page.evaluate(() => SSApp.refundCashSay())), 'trained but nobody counted in: count the drawer in first');
     await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; SSApp.save(true); });
     await answer([['How is it?', 'Looks read or used']]);
-    const st2 = await page.locator('main .regsteps').innerText();
+    const st2 = await page.locator('main .regsteps').textContent();
     ok(/store credit/.test(st2) && !(await page.locator('main .cashfetch').count()), 'store credit: the store-credit steps, no cash line');
   } else ok(true, 'drawer is off in the demo: cash checks skipped');
 

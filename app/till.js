@@ -315,20 +315,34 @@
           class: 'btn sm',
           type: 'button',
           onclick: () => {
-            let n = null;
-            try {
-              n = A.handoffAdd({
-                numbers: line + ' Last week: ' + (extra.value.trim() || "couldn't compare (no manager to ask)."),
-              });
-            } catch (e) {
-              console.error(e);
+            // Anchor 4 (a12): the first tap looked like nothing happened. The saved count is read fresh, the button turns
+            // into the ✓ line at once, and a second tap (or a note already passed on) adds nothing.
+            const live = (T().sessions || []).find(y => y.id === x.id) || x;
+            if (!live.shared) {
+              const nums = line + ' Last week: ' + (extra.value.trim() || "couldn't compare (no manager to ask).");
+              let n = (A.state().handoff || []).find(
+                y =>
+                  y.site === S().site &&
+                  y.by === A.me() &&
+                  y.numbers === nums &&
+                  Date.now() - Date.parse(y.at) < 12 * 36e5,
+              );
+              try {
+                n = n || A.handoffAdd({ numbers: nums });
+              } catch (e) {
+                console.error(e);
+              }
+              if (!n) return toast("Couldn't pass them on. Try again, or write them in Note for next shift.");
+              live.shared = new Date().toISOString();
+              live.sharedId = n.id;
+              if (A.runWeek && A.runWeek.tickJob) A.runWeek.tickJob('wnum');
+              A.save();
             }
-            if (!n) return toast("Couldn't pass them on. Try again, or write them in Note for next shift.");
-            x.shared = new Date().toISOString();
-            x.sharedId = n.id;
-            if (A.runWeek && A.runWeek.tickJob) A.runWeek.tickJob('wnum');
-            A.save();
-            A.route();
+            if (live !== x) Object.assign(x, { shared: live.shared, sharedId: live.sharedId });
+            const box = document.querySelector('main .sharenums'),
+              done = shareNums(live);
+            if (box && done) box.replaceWith(done);
+            else A.route();
           },
         },
         "Pass on today's numbers",
