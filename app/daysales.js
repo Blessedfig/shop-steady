@@ -461,6 +461,7 @@
         if (!c || !(c.salesTotal > 0)) continue;
         const go = () => {
           S().booksYear = yy;
+          delete S().booksYearAt;
           A.save(true);
         };
         return p.append(
@@ -1753,6 +1754,7 @@
               href: '#/books',
               onclick: e => {
                 S().booksYear = +p.from.slice(0, 4);
+                delete S().booksYearAt;
                 A.save(true);
                 return A.books.toMonths(e);
               },

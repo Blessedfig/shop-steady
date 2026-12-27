@@ -52,19 +52,18 @@
     return {owe:r2(owe), perMonth:r2(owe / months), fee:r2(owe - amount), apr:rateFor(amount, owe / days, days, 252)};
   }
   // Household living costs for the household coverage, typed once (round 55): the personal statement's box wins; left empty, it
-  // reads Household money's Personal-side bare minimum (x12) plus that screen's income-tax set-aside, live (never saved as typed).
+  // reads Household money's Personal-side bare minimum (x12), live (never saved as typed).
   // Business-side lines are already in the store's costs, so they are left out; lines marked neither are counted nowhere and named.
-  // w19 (a02): the income tax is the Tax year estimate (profit x the tax rate, as books.js works it out), not the
-  // Household money set-aside, which read $0 while Tax year said $11,830. taxYr: that yearly figure, or null.
-  function livingYear(pf, taxYr, scaled){
+  // w23 (a02): income tax is no longer folded in here (a typed box skipped it): coverage takes it off the cash flow itself.
+  function livingYear(pf){
     if (pf && pf.living != null && pf.living !== '') return {v:+pf.living, from:'typed'};
     const hh = S().household; if (!hh || !(hh.costs || []).length) return {v:null, from:'none'};
     const mo = x => { const a = +x.amt || 0; return x.per === 'year' ? a / 12 : x.per === 'week' ? a * 52 / 12 : a; };
     const mine = hh.costs.filter(x => x.who !== 'partner' && mo(x) > 0), home = mine.filter(x => x.side === 'home');
     const unmarked = mine.filter(x => x.side !== 'home' && x.side !== 'biz').length;
     if (!home.length) return {v:null, from:'none', unmarked};
-    const basics = home.reduce((a, x) => a + mo(x), 0), tax = taxYr != null ? Math.max(0, taxYr) / 12 : hh.taxMonth != null ? Math.max(0, +hh.taxMonth || 0) : null;
-    return {v:Math.round((basics + (tax || 0)) * 12), from:'household', basics:Math.round(basics * 12), tax:tax == null ? null : Math.round(tax * 12), books:taxYr != null, scaled:!!scaled, unmarked};
+    const basics = home.reduce((a, x) => a + mo(x), 0);
+    return {v:Math.round(basics * 12), from:'household', basics:Math.round(basics * 12), unmarked};
   }
   // The yearly income tax estimate for coverage: the year's profit (scaled like the coverage) x the Tax year rate
   function incTaxYr(N, profitYr){
@@ -75,22 +74,27 @@
   // w19 (a02): a link to a box on Get loan-ready opens and scrolls to it; a bare '#lr-pfs' went to Today
   const jump = (sel, t, cls) => h('a', {href:'#/loanready', class:cls || null, onclick:e => { const el = W.document.querySelector(sel); if (!el) return; e.preventDefault(); if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({behavior:'smooth', block:'start'}); }}, t);
   const livingNote = (L, pf) => L.from !== 'household' ? null : h('div', {class:'small muted lr-living'}, 'Household living costs: ' + usd(L.v) + ' a year from ',
-    h('a', {href:'#/household'}, 'Household money'), ' (your Personal-side bare minimum, ' + usd(L.basics) + (L.tax != null ? (L.books ? ', plus ' + usd(L.tax) + ' estimated income tax' + (L.scaled ? ' for a full year (profit x your tax rate, as on Tax year)' : ', the Tax year estimate') : ', plus ' + usd(L.tax) + ' income-tax set-aside') : ', before income tax: open Household money once to add its tax set-aside') + '). ' +
+    h('a', {href:'#/household'}, 'Household money'), ' (your Personal-side bare minimum). ' +
     'A bare minimum is the least a lender will see; many expect fuller costs. Type a number in Your personal statement to use your own; clear it to go back.' +
     (L.unmarked ? ' ' + L.unmarked + ' line' + (L.unmarked === 1 ? ' isn\'t' : 's aren\'t') + ' marked Business or Personal there, so ' + (L.unmarked === 1 ? 'it is' : 'they are') + ' left out: mark ' + (L.unmarked === 1 ? 'it' : 'them') + '.' : '') +
     (pf && +pf.persdebt ? ' Personal debt payments count from the personal statement only; leave them off Household money\'s Personal side so they aren\'t counted twice.' : ''));
+  // w23 (a02): the line that says what came off the cash flow before coverage
+  const taxOutTxt = cv => !(cv.out > 0) ? null : cv.byDraws ? 'owner draws of ' + usd(cv.out) + ' a year (more than the ' + usd(cv.tax) + ' estimated income tax)' : 'about ' + usd(cv.tax) + ' a year of estimated income tax';
 
   // DSCR for the store and for the household (global). Inputs are yearly dollars.
   function coverage(o){
     // No profit known (not typed, no books) means coverage is unknown, never 0.
     const known = o.profit != null && o.profit !== '' && isFinite(+o.profit);
-    const cf = (+o.profit || 0) + (+o.interest || 0) + (+o.dep || 0);
+    // w23 (a02): income tax leaves before any payment, so it comes off first; for the store, owner draws instead when
+    // they were more. The household side counts living costs instead of draws, so it takes off the tax only.
+    const pre = (+o.profit || 0) + (+o.interest || 0) + (+o.dep || 0), tax = Math.max(0, +o.tax || 0), drw = Math.max(0, +o.draws || 0);
+    const out = Math.max(tax, drw), cf = pre - out;
     const ds = (+o.debtYear || 0) + (+o.newYear || 0);
-    const gcf = cf + (+o.otherIncome || 0) - (+o.living || 0), gds = ds + (+o.persDebt || 0);
+    const gcf = pre - tax + (+o.otherIncome || 0) - (+o.living || 0), gds = ds + (+o.persDebt || 0);
     const store = known && ds > 0 ? cf / ds : null, global = known && gds > 0 && (o.living != null && o.living !== '') ? gcf / gds : null;
     // lead: the one coverage figure both Get loan-ready and the lender package show first (wave 4, zv285: they showed
     // 7.34 and 7.85 for the same numbers): the lower of the store's and the household's, as lenders read it.
-    return {cf:r2(cf), ds:r2(ds), store, gcf:r2(gcf), gds:r2(gds), global, lead:store == null ? null : global != null ? Math.min(store, global) : store};
+    return {pre:r2(pre), tax:r2(tax), out:r2(out), byDraws:drw > tax, cf:r2(cf), ds:r2(ds), store, gcf:r2(gcf), gds:r2(gds), global, lead:store == null ? null : global != null ? Math.min(store, global) : store};
   }
   // Score one factor: its steps are [threshold, share, label], checked in order; the first the value meets wins.
   function stepFor(f, v){
@@ -162,7 +166,8 @@
       } else { note = c.note; total = o.id === 'cash' || o.id === 'faire' ? 0 : null; }
       if (total != null && Math.abs(total) < 1) total = 0;
       const fit = fitFor(o, p, monthly);
-      return {o, apr:apr == null ? null : Math.round(apr * 10) / 10, total, monthly, note, years, fit};
+      // w23 (a02): rates keep two decimals, the way the loan's own rate shows (9.25%, not 9.3%)
+      return {o, apr:apr == null ? null : r2(apr), total, monthly, note, years, fit};
     }).sort((a, b) => (a.fit.k === 'no') - (b.fit.k === 'no') || R(a) - R(b) || FITN[a.fit.k] - FITN[b.fit.k]);
   }
   const FITN = {good:0, maybe:1, no:2};
@@ -240,6 +245,10 @@
   let down = false;
   if (W.document){ W.document.addEventListener('pointerdown', () => { down = true; }, true); W.document.addEventListener('pointerup', () => { down = false; }, true); W.document.addEventListener('pointercancel', () => { down = false; }, true); }
   const later = f => { if (down) W.document.addEventListener('pointerup', () => setTimeout(f, 0), {once:true}); else setTimeout(f, 0); };
+  // w23 (a02): a number box applies while typing, after a short pause (the loan amount waited for Enter); Enter or
+  // leaving the box applies it at once
+  function onType(el, f, ms){ let t = 0; const run = () => { clearTimeout(t); t = 0; f(); };
+    el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, ms || 450); }); el.addEventListener('change', run); return el; }
   const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
   // Redraw a card but keep what the person was doing: which panels were open and which control had focus.
   const keyOf = el => el && (el.getAttribute('aria-label') || (el.closest('label') && el.closest('label').textContent.trim().slice(0, 60)) || (el.tagName === 'SUMMARY' ? 'S:' + el.textContent.trim().slice(0, 60) : null));
@@ -260,6 +269,8 @@
   // Math.round first, so -0.4 shows $0, never -$0 (wave 8, zv320 #1)
   const usd = n => (n == null || !isFinite(n)) ? '—' : (Math.round(n) < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
   // Coverage in words: a ratio below 0 means the cash flow itself is negative, so say that.
+  // one rule for every yearly rate on these screens: up to two decimals, no trailing zeros (9.25%, 9.3%, 13%)
+  const pctTxt = x => r2(+x) + '%';
   const covTxt = x => x == null ? '—' : x < 0 ? 'below 0' : x.toFixed(2);
   // Coverage in dollars first (round 55: "coverage 30.33" and "DSCR" meant nothing to new owners): $1.34 for each $1 of loan payments.
   const covD = x => x == null ? '—' : x < 0 ? 'less than $0' : '$' + x.toFixed(2);
@@ -271,7 +282,10 @@
   const chips = ids => h('span', {class:'sec-chips'}, ...(ids || []).map(id => { const f = rec(id); return f ? h('a', {class:'chip ' + (['solid','some'].includes(f.grade) ? 'calm' : 'grey'), href:f.url, target:'_blank', rel:'noopener', title:f.src}, (W.SSEvidence.grade[f.grade] || f.grade)) : null; }).filter(Boolean));
   const whereKept = () => A.plansShared ? 'Saved to your login, owner only: it opens on your other devices, and managers and staff never see it.' : 'Stays on this device for now. Once the Dec 20 setup file has run, it follows your login (owner only).';
   const LR = () => { const s = S(); s.loanready = s.loanready || {}; const m = s.loanready[s.site] = s.loanready[s.site] || {};
-    ['ticks','plan','pfs','over','pay','have'].forEach(k => m[k] = m[k] || {}); m.collat = m.collat || []; return m; };
+    ['ticks','plan','pfs','over','pay','have'].forEach(k => m[k] = m[k] || {}); m.collat = m.collat || [];
+    // w23 (a02): "Back taxes owed" joined "Unpaid taxes" (one box); an older answer moves over, the larger kept
+    const f = m.pfs; if (f.taxdue != null && f.taxdue !== ''){ f.taxes = f.taxes != null && f.taxes !== '' ? Math.max(+f.taxes, +f.taxdue) : +f.taxdue; } delete f.taxdue;
+    return m; };
   const save = () => A.save();
   // The loan the owner asked for: only what they set on Get loan-ready (m.set), never the sliders' starting values
   // (wave 8, zv320 #1: a $25,000 request went into the package untyped). Older copies count a value moved off the start.
@@ -381,6 +395,8 @@
   // w18 (a02): what a part year's cash flow is multiplied by for coverage (1 when typed, projected or a full year)
   const yearK = (N, m) => N.part && !typedOverOf(m) && !m.projected ? N.part : 1;
   const times = (x, k) => x == null || !Number.isFinite(+x) ? x : x * k;
+  // w23 (a02): owner draws from the books for the same year (none when the figures are typed or projected)
+  const drawsOf = (N, m, yk) => N.c && N.draws > 0 && !typedOverOf(m) && !m.projected ? N.draws * yk : 0;
   // Fewer than 6 months in the books: say so instead of guessing a year.
   const shortTxt = N => 'Only ' + N.short + (N.short === 1 ? ' month' : ' months') + ' of sales in the books so far. That is not enough to make a year from yet: type your yearly numbers in 4. Your numbers (last year\'s tax return works), or wait until 6 months are in.';
   // zv297 #3 (council r124 B15): a soft check before printing, never a block. A gross margin far outside the usual for
@@ -452,11 +468,24 @@
   // True when a debt's yearly payment above is an estimate the owner should replace with the real one.
   function debtEst(x, m){ const t = m.pay[x.l.id]; return !(t != null && t !== '') && !x.pays.some(p => p.paid_on >= A.addDays(A.isoDay(new Date()), -365)) && x.l.kind !== 'capital'; }
 
+  // w23 (a02): past years' estimated income tax with no payment recorded, once the return day has passed and the return
+  // isn't marked filed (the lender package lists the same years). {amt, ys} or null. The personal statement's one tax
+  // box shows it until the owner types the real figure (0 when paid).
+  async function backTaxes(N){
+    if (!A.books || !A.books.missedPast) return null;
+    const yNow = new Date().getFullYear(), ys = [...new Set([yNow - 1, N && N.year].filter(y => y && y < yNow))], t = A.isoDay(new Date());
+    const xs = (await Promise.all(ys.map(y => A.books.missedPast(y).catch(() => null)))).filter(x => x && x.owed > 0 && t > retDue(x.y) && !(filedOf(x.y) || {}).yes);
+    return xs.length ? {amt:Math.round(xs.reduce((a, x) => a + x.owed, 0)), ys:xs.map(x => x.y)} : null;
+  }
+  const typedTax = f => f && f.taxes != null && f.taxes !== '';
+  const taxesOf = (f, bt) => typedTax(f) ? +f.taxes || 0 : bt ? bt.amt : 0;
+  const btWhat = bt => bt.ys.join(' and ') + ' estimated income tax with no payment recorded';
+
   async function view(v){
     head(v);
     if (!isOwner()){ v.append(h('div', {class:'card'}, h('p', null, 'Get loan-ready is for the owner: it reads the books and holds the owner\'s own money.'))); return; }
     const m = LR(), wait = h('p', {class:'small muted'}, 'Adding up your books…'); v.append(wait);
-    const N = await storeNumbers(m.year); wait.remove();
+    const N = await storeNumbers(m.year), bt = await backTaxes(N).catch(() => null); wait.remove();
     const val = (k, def) => m.over[k] != null && m.over[k] !== '' ? +m.over[k] : def;
     const set = (k, x) => { m[k] = x; m.set = m.set || {}; m.set[k] = true; save(); };
     m.amount = m.amount != null ? m.amount : 25000; m.rate = m.rate != null ? m.rate : r2(D().prime.rate + 2); m.years = m.years != null ? m.years : 5; m.purpose = m.purpose != null ? m.purpose : 3;
@@ -476,16 +505,16 @@
       debts.filter(d => d.x.l.kind === 'capital' || d.x.l.kind === 'card').sort((a, b) => b.year - a.year).forEach(d => { if (d.x.owed <= left){ left -= d.x.owed; payoff.push(d); } });
       const payoffYr = payoff.reduce((a, d) => a + d.year, 0);
       const debtYr = Math.max(0, val('debtYear', debts.reduce((a, d) => a + d.year, 0)) - payoffYr + (+m.over.otherDebtYear || 0));
-      const yk = yearK(N, m), gone = costGaps(N, m), pf = m.pfs, taxYr = gone.length ? null : incTaxYr(N, times(profit, yk)), L = livingYear(pf, taxYr, yk !== 1), living = L.v, otherIncome = ['salary','rental','invest','otheri'].reduce((a, k) => a + (+pf[k] || 0), 0), persDebt = +pf.persdebt || 0;
-      const pay = pmt(m.amount, m.rate, m.years);
+      const yk = yearK(N, m), gone = costGaps(N, m), pf = m.pfs, taxYr = gone.length ? null : incTaxYr(N, times(profit, yk)), L = livingYear(pf), living = L.v, otherIncome = ['salary','rental','invest','otheri'].reduce((a, k) => a + (+pf[k] || 0), 0), persDebt = +pf.persdebt || 0;
+      const pay = pmt(m.amount, m.rate, m.years), draws = drawsOf(N, m, yk);
       // with rent or payroll missing, coverage is unknown (as on the lender package), never a strong-looking number
-      const cov = coverage({profit:gone.length ? null : times(profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:pay * 12, otherIncome, living, persDebt});
+      const cov = coverage({profit:gone.length ? null : times(profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:pay * 12, otherIncome, living, persDebt, tax:taxYr, draws});
       const cf = (S().cashflow || {})[S().site] || {}, bank = cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
       const costsDay = sales != null && profit != null ? Math.max(1, (sales - profit) / 365) : null;
       const cushion = bank != null && costsDay ? bank / costsDay : null;
       // Dec 27 (a02): a lower profit (the stress test) has a lower income tax too, at the same Tax year rate
-      const covAt = (py, pr) => { const lv = pr != null && L.books ? livingYear(pf, incTaxYr(N, times(pr, yk)), yk !== 1).v : living;
-        const c2 = coverage({profit:times(pr != null ? pr : profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:py, otherIncome, living:lv, persDebt}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
+      const covAt = (py, pr) => { const tx = pr != null && taxYr != null ? incTaxYr(N, times(pr, yk)) : taxYr;
+        const c2 = coverage({profit:times(pr != null ? pr : profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:py, otherIncome, living, persDebt, tax:tx, draws}); return c2.global != null ? Math.min(c2.store, c2.global) : c2.store; };
       const capital = (N.loans || []).filter(x => x.l.kind === 'capital').length + (+m.over.otherAdvances || 0);
       // Margin: typed or booked cost of goods. None at all (a service business) uses 45% so a sales drop isn't treated as all profit.
       const cg = val('cogs', N.cogs), service = cg != null && +cg === 0, guess = !(sales && cg != null) || service;
@@ -507,11 +536,16 @@
 
     function drawLoan(){
       const sl = (label, key, min, max, step, fmt) => { const r = h('input', {type:'range', min:String(min), max:String(max), step:String(step), value:String(m[key]), 'aria-label':label, 'aria-valuetext':fmt(m[key])}), o = h('output', null, fmt(m[key]));
-        r.addEventListener('input', () => { m[key] = +r.value; m.set = m.set || {}; m.set[key] = true; o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', () => { m.set = m.set || {}; m.set[key] = true; save(); });
+        r.addEventListener('input', () => { m[key] = +r.value; m.set = m.set || {}; m.set[key] = true; o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', () => { m.set = m.set || {}; m.set[key] = true; save(); later(() => { drawTop(); drawSane(); }); });
         // the amount also takes typing: a slider is too coarse on a phone ($1,000 to $350,000)
         let box2 = null;
         if (key === 'amount'){ box2 = h('input', {type:'number', inputmode:'numeric', min:String(min), max:String(max), step:'500', value:String(m[key]), 'aria-label':'Amount in dollars', class:'lr-amt'});
-          box2.addEventListener('change', () => { const x = clamp(Math.round(+box2.value || 0), min, max); m[key] = x; box2.value = x; r.value = x; o.textContent = fmt(x); m.set = m.set || {}; m.set.amount = true; save(); drawOut(); later(() => { drawOdds(); drawOpts(); }); }); }
+          // w23 (a02): applied while typing ($30,000 kept the $25,000 payment until Enter); the box is only tidied
+          // (kept in range) once the person leaves it, so typing 3 on the way to 30000 isn't turned into 1000
+          const use = tidy => { if (box2.value === '' || isNaN(+box2.value)) return; const x = clamp(Math.round(+box2.value), min, max); if (tidy) box2.value = x; if (x === m[key] && !tidy) return;
+            m[key] = x; r.value = x; o.textContent = fmt(x); r.setAttribute('aria-valuetext', fmt(x)); m.set = m.set || {}; m.set.amount = true; save(); drawOut(); later(() => { drawTop(); drawSane(); drawOdds(); drawOpts(); }); };
+          box2.addEventListener('input', () => { clearTimeout(box2.t); box2.t = setTimeout(() => use(false), 450); });
+          box2.addEventListener('change', () => { clearTimeout(box2.t); use(true); }); }
         return h('label', {class:'f lr-sl'}, label + ': ', o, r, box2); };
       const out = h('ul', {class:'small lr-out'});
       const top = h('p', {class:'lr-answer', role:'status'});
@@ -536,8 +570,8 @@
             'Each year, the store has ' + covD(cv.store) + ' of spare cash for every $1 of loan payments, this new loan included' + (cv.global != null ? '; counting your household, ' + covD(cv.global) : '') + '. ' +
             'Lenders call this coverage (DSCR); many want at least $1.25. ' +
             (best >= 1.25 ? 'You\'re at or above that.' : best >= 1.1 ? 'You meet SBA\'s $1.10 floor for small loans, under the $1.25 most banks want.' : best >= 1 ? 'It covers the payments, with nothing to spare.' : 'Under $1: not enough to cover the payments.')),
-          cv.store != null && cv.global == null && !c2.noHome ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#/household'}, 'fill the bare minimum in Household money'), ' or ', jump('#lr-pfs', 'type it in Your personal statement'), '.') : null, c2.yk !== 1 && cv.store != null ? h('div', {class:'small muted lr-part'}, 'A yearly estimate from ' + moOf(N) + ' months of cash flow: the store was open part of ' + N.year + '.') : null, cv.global != null ? livingNote(c2.L, m.pfs) : null, chips(['sbasmall2026'])));
-        if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow and keep $1.25 for each $1 of payments: '), cv.cf <= 0 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : mostNow < 1 ? (cv.global != null && cv.global < cv.store ? 'nothing yet: after what your household lives on, nothing is left for a new payment. Grow profit, trim the bare minimum, or pay off a debt first.' : 'nothing yet: the payments you already make use up the cash flow. Pay one off or grow profit first.') : usd(mostNow) + ' at ' + m.rate + '% over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
+          cv.store != null && cv.global == null && !c2.noHome ? h('div', {class:'small muted'}, 'Store only so far. Lenders also count what your household lives on: ', h('a', {href:'#/household'}, 'fill the bare minimum in Household money'), ' or ', jump('#lr-pfs', 'type it in Your personal statement'), '.') : null, cv.store != null && !c2.noHome && taxOutTxt(cv) ? h('div', {class:'small muted lr-taxout'}, 'Taken off the cash flow first: ' + taxOutTxt(cv) + (cv.byDraws ? '.' : ' (profit x your Tax year rate).')) : null, c2.yk !== 1 && cv.store != null ? h('div', {class:'small muted lr-part'}, 'A yearly estimate from ' + moOf(N) + ' months of cash flow: the store was open part of ' + N.year + '.') : null, cv.global != null ? livingNote(c2.L, m.pfs) : null, chips(['sbasmall2026'])));
+        if (mostNow != null) pts.push(h('li', null, h('b', null, 'Most you could borrow and keep $1.25 for each $1 of payments: '), cv.cf <= 0 ? 'nothing yet: grow profit first. No amount or term fixes a negative cash flow.' : mostNow < 1 ? (cv.global != null && cv.global < cv.store ? 'nothing yet: after what your household lives on, nothing is left for a new payment. Grow profit, trim the bare minimum, or pay off a debt first.' : 'nothing yet: the payments you already make use up the cash flow. Pay one off or grow profit first.') : usd(mostNow) + ' at ' + pctTxt(m.rate) + ' over ' + yrs + (mostNow < m.amount ? '. Borrow less, stretch the years, or grow profit first.' : '.')));
         // Tax: plain, short, and honest in a loss year.
         pts.push(h('li', null, h('b', null, 'Taxes: '), loss ? 'no tax saving this year: the store had no taxable profit. Unused losses may carry forward; ask your tax preparer.' :
           'interest on money spent on the business is usually deductible. In year one that is about ' + usd(y1) + ', worth about ' + usd(y1 * tx.r) + ' in tax at ' + Math.round(tx.r * 100) + '%' + (tx.guess ? ' (a guess: set your rate in Tax year)' : '') + '. Paying back the loan itself is not deductible. Check with your tax preparer.'));
@@ -546,13 +580,13 @@
           'what it buys has to bring about ' + usd(c2.pay / c2.margin) + ' a month in extra sales at ' + (c2.service ? 'a 45% margin (a guess for a service business)' : c2.guess ? 'a 45% margin (a guess: no sales and cost of goods yet)' : 'your ' + Math.round(c2.margin * 100) + '% margin') + '.'));
         const s15 = cv.cf > 0 && !c2.noHome ? c2.stressAt(c2.pay * 12, 0.15) : null, s20 = cv.cf > 0 && !c2.noHome ? c2.stressAt(c2.pay * 12, 0.2) : null;
         if (s15 != null) pts.push(h('li', null, h('b', null, 'If sales drop: '), 'with sales 15% lower, ' + covD(s15) + ' for each $1 of payments; 20% lower, ' + covD(s20) + '. ' +
-          'The test lowers sales, so gross profit' + (c2.L.books ? ' and income tax are' : ' is') + ' lower; costs and payments stay the same. ' +
+          'The test lowers sales, so gross profit' + (c2.taxYr != null ? ' and income tax are' : ' is') + ' lower; costs and payments stay the same. ' +
           (s20 >= 1.25 ? 'Still covered with room to spare.' : s20 >= 1 ? 'Still covered in a bad year, but tight.' : s15 >= 1 ? 'Covered if sales fall 15%, not if they fall 20%.' : 'A bad year would leave the payment uncovered: borrow less or wait.')));
         if (c2.slow != null && isFinite(c2.slow) && c2.slow > 0) pts.push(h('li', null, h('b', null, 'Slow months: '), 'your slowest month had ' + usd(c2.slow) + ' in sales; this payment is ' + Math.round(c2.pay / c2.slow * 100) + '% of that month.'));
         fill(out, pts);
       }
       fill(box.loan, h('h2', null, '1. Your loan'), top,
-        h('div', {class:'grid'}, sl('Amount', 'amount', 1000, 350000, 1000, usd), sl('Yearly rate', 'rate', 3, 30, 0.25, x => x + '%'), sl('Years', 'years', 1, 25, 1, x => x + (x === 1 ? ' year' : ' years')),
+        h('div', {class:'grid'}, sl('Amount', 'amount', 1000, 350000, 1000, usd), sl('Yearly rate', 'rate', 3, 30, 0.25, pctTxt), sl('Years', 'years', 1, 25, 1, x => x + (x === 1 ? ' year' : ' years')),
           h('label', {class:'f'}, 'What it\'s for', sel)), out,
         h('p', {class:'small muted'}, 'Prime was ' + D().prime.rate + '% on ' + A.fmtDate(D().prime.asOf) + '. Credit unions and banks often lend at prime plus a few points; SBA caps its rates (see the compare list).'));
       drawOut();
@@ -590,8 +624,10 @@
         h('div', null, h('b', null, x.f.t), ' ', h('span', {class:'small muted'}, '(' + x.f.c + ')'), chip1(x.f)),
         h('div', {class:'small'}, x.label), ctl(x.f.id))));
       const top = r.raise.slice(0, 3).map(x => h('li', null, raiseTip(x, c, vals)));
+      // w23 (a02): unpaid taxes in the personal statement (typed, or from the books until typed) tick the tax line and link to it
+      const owes = taxesOf(m.pfs, bt), owesWhy = owes > 0 ? h('span', {class:'muted lr-owes'}, ' (' + usd(owes) + (typedTax(m.pfs) ? ' in your personal statement: ' : ' from your books, check it: ') + ' ', jump('#lr-pfs', 'Unpaid or back taxes'), ')') : null;
       const dg = h('div', {class:'small lr-derog'}, h('b', null, 'Anything a lender will find? '), ...[['bk','Bankruptcy in the last 7 years'],['lien','Tax lien or back taxes'],['judg','Judgment or collections']].map(([k, t]) => {
-        const b = h('input', {type:'checkbox', checked:!!(m.derog || {})[k]}); b.onchange = () => { m.derog = m.derog || {}; m.derog[k] = b.checked; save(); later(drawOdds); }; return h('label', {class:'lr-tick'}, b, ' ' + t); }));
+        const auto = k === 'lien' && owes > 0, b = h('input', {type:'checkbox', checked:auto || !!(m.derog || {})[k], disabled:auto}); b.onchange = () => { m.derog = m.derog || {}; m.derog[k] = b.checked; save(); later(drawOdds); }; return h('label', {class:'lr-tick'}, b, ' ' + t, auto ? owesWhy : null); }));
       refill(box.odds, h('h2', null, '2. How likely is a yes?'),
         h('div', {role:'status'}, h('p', {class:'lr-band'}, h('b', null, r.band.t), r.incomplete ? null : h('span', {class:'lr-score'}, ' · ' + r.score + ' / 100')), bar,
           h('p', {class:'small'}, r.band.next)), r.gates.length ? h('ul', {class:'small warnlist'}, ...r.gates.map(g => h('li', null, g))) : null,
@@ -607,7 +643,7 @@
       return h('a', {class:'chip ' + (['solid','some'].includes(t.grade) ? 'calm' : 'grey'), href:t.url, target:'_blank', rel:'noopener', title:recs.map(x => x.src).join('; '), 'aria-label':(W.SSEvidence.grade[t.grade] || t.grade) + ' for ' + f.t + ': ' + t.src + (recs.length > 1 ? ', and ' + (recs.length - 1) + ' more' : '') + ' (opens a new tab)'},
         (W.SSEvidence.grade[t.grade] || t.grade) + (recs.length > 1 ? ' +' + (recs.length - 1) : ''));
     }
-    function derog(){ const d = m.derog || {}, pf = m.pfs || {}; return !!(d.bk || d.lien || d.judg || +pf.legal > 0 || +pf.taxdue > 0); }
+    function derog(){ const d = m.derog || {}, pf = m.pfs || {}; return !!(d.bk || d.lien || d.judg || +pf.legal > 0 || taxesOf(pf, bt) > 0); }
     function debtLevel(c){ const adv = Math.max(0, c.capital - c.payoff.filter(d => d.x.l.kind === 'capital').length); return adv >= 2 ? 3 : adv === 1 ? 2 : c.debtYr > 0 ? 1 : 0; }
     function raiseTip(x, c, vals){
       const id = x.f.id;
@@ -642,7 +678,7 @@
       const card = r => h('div', {class:'lr-opt lr-fit-' + r.fit.k},
         h('div', {class:'lr-opt-h'}, h('b', null, r.o.ic + ' ' + r.o.t), ' ', h('span', {class:'chip ' + FIT[r.fit.k][0]}, FIT[r.fit.k][1])),
         h('div', {class:'small muted'}, r.o.kind + ' · ' + r.o.speed),
-        h('div', {class:'lr-opt-n'}, h('span', null, h('b', null, r.apr == null ? '—' : r.apr.toFixed(1) + '%'), ' a year'), h('span', null, h('b', null, r.monthly == null ? '—' : usd(r.monthly)), ' a month'), h('span', null, h('b', null, r.total == null ? '—' : usd(r.total)), ' total cost')),
+        h('div', {class:'lr-opt-n'}, h('span', null, h('b', null, r.apr == null ? '—' : pctTxt(r.apr)), ' a year'), h('span', null, h('b', null, r.monthly == null ? '—' : usd(r.monthly)), ' a month'), h('span', null, h('b', null, r.total == null ? '—' : usd(r.total)), ' total cost')),
         h('details', {class:'small'}, h('summary', null, r.fit.why[0] || r.o.good), h('p', null, r.note + '.'), h('p', null, h('b', null, 'Good: '), r.o.good), h('p', null, h('b', null, 'Watch: '), r.o.watch),
           h('p', null, h('b', null, 'Needs: '), r.o.needs, r.o.url ? [' ', h('a', {href:r.o.url, target:'_blank', rel:'noopener'}, 'Open cdfifund.gov ›')] : null), ...r.fit.why.slice(1).map(w => h('p', null, w)), chips(r.o.src)));
       const yes = rows.filter(r => r.fit.k !== 'no'), nos = rows.filter(r => r.fit.k === 'no');
@@ -685,7 +721,7 @@
     drawTop(); drawSane(); drawLoan(); drawOdds(); drawOpts();
     numbersCard(v, N, m, val, () => { drawTop(); drawSane(); drawLoan(); drawOdds(); drawOpts(); });
     collatCard(v, m, () => { drawOdds(); });
-    pfsCard(v, m, () => { drawTop(); drawLoan(); drawOdds(); drawOpts(); }, () => { const c = C(); return c.pf.living != null && c.pf.living !== '' ? livingYear(null, c.taxYr, c.yk !== 1) : c.L; });
+    pfsCard(v, m, bt, () => { drawTop(); drawSane(); drawLoan(); drawOdds(); drawOpts(); }, () => livingYear(null));
     checkCard(v, m);
     planCard(v, m);
     v.append(pathCard(m));
@@ -723,7 +759,8 @@
   function numbersCard(v, N, m, val, redraw){
     const d = h('details', {class:'card', id:'lr-num', open:!N.c && !expert()}), per = perOf(N);
     const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:m.over[key] != null ? m.over[key] : '', placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
-      i.onchange = () => { if (key === 'inv') return setInv(N, m, i.value === '' ? null : +i.value); m.over[key] = i.value === '' ? null : +i.value; A.save(); later(redraw); };
+      if (key === 'inv') i.onchange = () => setInv(N, m, i.value === '' ? null : +i.value);
+      else onType(i, () => { const x = i.value === '' ? null : +i.value; if (x === (m.over[key] != null && m.over[key] !== '' ? +m.over[key] : null)) return; m.over[key] = x; A.save(); later(redraw); });
       return h('tr', null, h('td', null, label, hint ? h('div', {class:'small muted'}, hint) : null), h('td', {class:'num'}, auto == null ? '—' : usd(auto)), h('td', null, i)); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : N.short ? 'not enough months yet' : 'type them, or fill Tax year'))),
       yearPick(m, N), ...(!N.c && N.short ? [h('p', {class:'small'}, shortTxt(N))] : []),
@@ -739,7 +776,7 @@
       h('p', {class:'small muted'}, 'Not open yet? Type your first-year projection here, and tick "These are projections" so the package says so. ',
         (() => { const b = h('input', {type:'checkbox', checked:!!m.projected}); b.onchange = () => { m.projected = b.checked; A.save(); }; return h('label', {class:'lr-tick'}, b, ' These are projections'); })()),
       N.loans && N.loans.length ? h('div', null, h('h3', null, 'Debts from Loans and capital'), h('table', null, h('tbody', null, ...N.loans.map(x => { const i = h('input', {type:'number', step:'any', value:m.pay[x.l.id] != null ? m.pay[x.l.id] : '', placeholder:'auto', 'aria-label':'Monthly payment for ' + x.l.lender, style:'width:7rem'});
-        i.onchange = () => { m.pay[x.l.id] = i.value === '' ? null : Math.max(0, +i.value); A.save(); later(redraw); };
+        onType(i, () => { m.pay[x.l.id] = i.value === '' ? null : Math.max(0, +i.value); A.save(); later(redraw); });
         return h('tr', null, h('td', null, x.l.lender), h('td', {class:'num'}, usd(x.owed) + ' owed'), h('td', null, 'Monthly payment ', i)); })))) :
         h('p', {class:'small'}, 'No open debts in ', h('a', {href:'#/loans'}, 'Loans and capital'), '. Add them there so the package lists them.'),
       h('p', {class:'small muted'}, 'Fill ', h('a', {href:'#/books'}, 'Tax year'), ' and ', h('a', {href:'#/loans'}, 'Loans and capital'), ' once and these fill themselves.'));
@@ -765,20 +802,26 @@
     draw(); v.append(d);
   }
   // ---------- 6. Personal financial statement (owner only) ----------
-  function pfsCard(v, m, redraw, hhNow){
+  function pfsCard(v, m, bt, redraw, hhNow){
     const P = D().pfs, f = m.pfs, d = h('details', {class:'card', id:'lr-pfs'});
-    const tot = () => { const a = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), l = P.liabs.reduce((s, [k]) => s + (+f[k] || 0), 0); return {a, l, nw:a - l}; };
+    const tot = () => { const a = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), l = P.liabs.reduce((s, [k]) => s + (k === 'taxes' ? taxesOf(f, bt) : +f[k] || 0), 0); return {a, l, nw:a - l}; };
+    const btNote = h('div', {class:'small muted lr-btax'});
+    const showBt = () => { btNote.textContent = bt && !typedTax(f) ? 'From your books, check it: ' + usd(bt.amt) + ' of ' + btWhat(bt) + '. Type the real amount (0 if it is paid).' : ''; };
     const nw = h('p', {class:'small'});
     const showNw = () => { const t = tot(); nw.textContent = 'Assets ' + usd(t.a) + ' − debts ' + usd(t.l) + ' = net worth ' + usd(t.nw) + '.'; };
     const grp = (title, list) => h('fieldset', null, h('legend', null, title), ...list.map(([k, lab]) => { const i = h('input', {type:'number', step:'any', value:f[k] != null ? f[k] : '', 'aria-label':lab, style:'width:9rem'});
       if (k === 'living'){ const L = hhNow ? hhNow() : livingYear(null); if (L.v != null) i.placeholder = Math.round(L.v) + ' from Household money'; }
-      i.onchange = () => { f[k] = i.value === '' ? null : +i.value; A.save(); showNw(); redraw(); }; return h('label', {class:'f'}, lab, i); }));
+      if (k === 'taxes' && bt) i.placeholder = bt.amt + ' from your books';
+      // w23 (a02): applied while typing (after a short pause), not only on Enter or leaving the box
+      const apply = () => { f[k] = i.value === '' ? null : +i.value; A.save(); showNw(); showBt(); redraw(); };
+      onType(i, apply);
+      return h('label', {class:'f'}, lab, i, k === 'taxes' ? btNote : null); }));
     const asOf = h('input', {type:'date', value:f.asOf || '', 'aria-label':'As of'}); asOf.onchange = () => { f.asOf = asOf.value; A.save(); };
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '6. Your personal financial statement'), h('span', {class:'small muted'}, A.plansShared ? ' · owner only' : ' · stays on this device')),
       h('p', {class:'small'}, 'Lenders ask every owner for this (SBA uses Form 413, dated within 90 days). It is yours, not the store\'s: only you (the owner) can open it, never managers or staff. Household costs and other income here feed the household coverage above.'),
       h('label', {class:'f'}, 'As of ', asOf), h('div', {class:'grid'}, grp('What you own', P.assets), grp('What you owe', P.liabs), grp('Income, a year', P.income), grp('Household, a year', P.yearly), grp('Could come due', P.contingent)), nw,
       h('p', {class:'small muted'}, 'SBA Form 413: ', h('a', {href:'https://www.sba.gov/document/sba-form-413-personal-financial-statement', target:'_blank', rel:'noopener'}, 'sba.gov')));
-    showNw(); v.append(d);
+    showNw(); showBt(); v.append(d);
   }
   // ---------- 7. Checklists ----------
   function checkCard(v, m){
@@ -858,7 +901,7 @@
     if (asks.inc) li.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + asks.inc.y + ': '), 'no payment recorded for ' + A.books.orJoin(asks.inc.days) + ' (about ' + usd(asks.inc.owed) + ' for the year so far). Paid these? ', A.books.iPaidIt(asks.inc.missed, 'Record it'), ' ', owedBtn(asks.inc.key, redraw), na.cloneNode(true)));
     // Fixw13 (a02): no sales typed this year: a lender asks how this year is going
     const yNow = new Date().getFullYear();
-    if (N.now && !(N.now.salesTotal > 0)) li.push(h('li', null, h('b', null, 'This year: '), 'no sales typed for ' + yNow + ' yet. A lender will ask how this year is going. ', h('a', {href:'#/books', onclick:e => { S().booksYear = yNow; A.save(true); return A.books.toMonths && A.books.toMonths(e); }}, 'Type them on Tax year'), '.'));
+    if (N.now && !(N.now.salesTotal > 0)) li.push(h('li', null, h('b', null, 'This year: '), 'no sales typed for ' + yNow + ' yet. A lender will ask how this year is going. ', h('a', {href:'#/books', onclick:e => { S().booksYear = yNow; delete S().booksYearAt; A.save(true); return A.books.toMonths && A.books.toMonths(e); }}, 'Type them on Tax year'), '.'));
     const who = [!(z.contact_name || z.contact_first || z.contact_last) && 'owner', !z.entity_type && 'legal form', !(z.street || z.city) && 'address', !z.phone && 'phone'].filter(Boolean);
     if (who.length) li.push(h('li', null, h('b', null, 'Your details: '), who.join(', ') + ' not filled in, so those lines print blank. ', h('a', {href:'#/bizinfo'}, 'Fill them in Business details')));
     // what the owner said there is none of, with a way back
@@ -881,7 +924,7 @@
     if (v.firstElementChild) v.firstElementChild.classList.add('noprint');
     const m = LR(), wait = h('p', {class:'small muted noprint'}, 'Putting the package together…'); v.append(wait);
     const ask = asked(m);
-    const N = await storeNumbers(m.year), bz = A.bizDetails ? await A.bizDetails().catch(() => null) : null;
+    const N = await storeNumbers(m.year), bz = A.bizDetails ? await A.bizDetails().catch(() => null) : null, bt = await backTaxes(N).catch(() => null);
     // wave 9 (zv328 #3): estimated tax with no payment recorded, last year and the year the numbers come from
     const yNow = new Date().getFullYear(), taxYrs = [...new Set([yNow - 1, N.year].filter(y => y && y < yNow))];
     const owedAll = A.books && A.books.missedPast ? (await Promise.all(taxYrs.map(y => A.books.missedPast(y).catch(() => null)))).filter(x => x && x.owed > 0) : [];
@@ -945,10 +988,11 @@
       const payoffYr = payoff.reduce((a, d) => a + d.year, 0);
       const debtYr = Math.max(0, val('debtYear', debts.reduce((a, d) => a + d.year, 0)) - payoffYr + (+m.over.otherDebtYear || 0));
       // no payment is made up: with no amount, rate or term set, the payment and the coverage say so
-      const pay = ask.amount && ask.rate != null && ask.years ? pmt(ask.amount, ask.rate, ask.years) : null, f = m.pfs, yk0 = yearK(N, m), living = livingYear(f, costGaps(N, m).length ? null : incTaxYr(N, times(profit, yk0)), yk0 !== 1).v;
+      const pay = ask.amount && ask.rate != null && ask.years ? pmt(ask.amount, ask.rate, ask.years) : null, f = m.pfs, yk0 = yearK(N, m), living = livingYear(f).v;
+      const taxYr = costGaps(N, m).length ? null : incTaxYr(N, times(profit, yk0));
       const typed = ['sales','cogs','profit'].some(k => m.over[k] != null && m.over[k] !== ''), src = m.projected ? 'Projection for the first year, typed by the owner' : typed ? 'Owner\'s figures, typed (they differ from the books' + (N.c ? ': ' + N.src : '') + ')' : N.c ? N.src : 'Typed by the owner';
       const yk = yearK(N, m), cf0 = noP ? null : profit + (interest || 0) + (dep || 0);
-      const cov = coverage({profit:times(profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:(pay || 0) * 12, otherIncome:['salary','rental','invest','otheri'].reduce((a, k) => a + (+f[k] || 0), 0), living, persDebt:+f.persdebt || 0});
+      const cov = coverage({profit:times(profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:(pay || 0) * 12, otherIncome:['salary','rental','invest','otheri'].reduce((a, k) => a + (+f[k] || 0), 0), living, persDebt:+f.persdebt || 0, tax:taxYr, draws:drawsOf(N, m, yk0)});
       const ye = bsAt() !== today, E = bsEnd(), cf = (S().cashflow || {})[S().site] || {}, cash = ye ? E.cash : cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
       const equipBook = (N.assets || []).filter(a => !a.sold_on).reduce((s, a) => { let acc = 0; const y0 = +String(a.in_service).slice(0, 4), y1 = new Date().getFullYear(); for (let y = y0; y <= y1; y++){ try { acc += A.books.depFor(a, y).fed || 0; } catch (e){} } return s + Math.max(0, (+a.cost * (+a.business_pct || 100) / 100) - acc); }, 0);
       const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, invOne = !!(N.c && N.c.Y && N.c.Y.endInv != null), inv = invOne ? N.inv : val('inv', N.inv);
@@ -966,7 +1010,7 @@
       const opex = sales != null && cogs != null && profit != null ? sales - cogs - profit : null;
       const todo = (t) => h('p', {class:'small'}, t);
       const plan = D().plan.filter(p => (m.plan[p.id] || '').trim());
-      const P = D().pfs, pa = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), pl = P.liabs.reduce((s, [k]) => s + (+f[k] || 0), 0);
+      const P = D().pfs, pv = k => k === 'taxes' ? taxesOf(f, bt) : +f[k] || 0, pa = P.assets.reduce((s, [k]) => s + (+f[k] || 0), 0), pl = P.liabs.reduce((s, [k]) => s + pv(k), 0);
       const purpose = (PURPOSES.find(p => p[0] === ask.purpose) || [0, ''])[1], NS = 'not set yet';
       // wave 8 (zv320 #2): a cost missing from the books makes the coverage look better than it is, so say so
       const books = N.c && !typed && !m.projected;
@@ -987,7 +1031,7 @@
         h('header', {class:'lr-cover'}, h('h1', null, name), h('p', null, 'Loan request package · ' + A.fmtDate(today)),
           h('p', {class:'small'}, 'Prepared by the owner' + (typed || m.projected ? '' : ' from the store\'s own books') + '. Not audited or reviewed by an accountant. Tax returns and bank statements attached separately.')),
         h('section', null, h('h2', null, '1. Borrower'), T([['Business', z.legal_name && z.legal_name !== name ? name + ' (' + z.legal_name + ')' : name], ['Years open', yearsOpen], ['Owner(s) and share', owners], ['Legal form and EIN', form], ['Address and phone', addr]])),
-        h('section', null, h('h2', null, '2. The request and use of funds'), T([['Amount', ask.amount ? usd(ask.amount) : NS], ['For', purpose || NS], ['Term asked', ask.years ? ask.years + (ask.years === 1 ? ' year' : ' years') : NS], pay != null ? ['Payment at ' + ask.rate + '%', usd(pay) + ' a month'] : ['Payment', NS],
+        h('section', null, h('h2', null, '2. The request and use of funds'), T([['Amount', ask.amount ? usd(ask.amount) : NS], ['For', purpose || NS], ['Term asked', ask.years ? ask.years + (ask.years === 1 ? ' year' : ' years') : NS], pay != null ? ['Payment at ' + pctTxt(ask.rate), usd(pay) + ' a month'] : ['Payment', NS],
             payoff.length ? ['Debts it pays off', usd(payoff.reduce((a, d) => a + d.x.owed, 0)) + ' (payments of ' + usd(payoffYr) + ' a year stop)'] : null]),
           (m.plan.ask || '').trim() ? h('p', null, m.plan.ask) : todo('How the money will be spent, line by line, and how it pays back: add it in the business plan on Get loan-ready (quotes attached).')),
         h('section', null, h('h2', null, '3. Profit and loss'), h('p', {class:'small'}, src), !N.c && N.short && !typed && !m.projected ? todo(shortTxt(N)) : null,
@@ -1008,14 +1052,17 @@
           stRow || incRow || ncRow ? h('p', {class:'lr-other'}, h('b', null, 'Other debts owed: '), [stRow, incRow, ncRow].filter(Boolean).map(r => r[0].charAt(0).toLowerCase() + r[0].slice(1) + ' ' + r[1]).join('; ') + '.') : null,
           ...owedTax.map(x => h('p', null, h('b', null, 'Tax possibly owed: '), 'about ' + usd(x.owed) + ' income tax for ' + x.y + '. No estimated payment is recorded for ' + A.books.orJoin(x.days) + '. ' + (!x.late ? 'Settled with the ' + x.y + ' tax return.' : filedOf(x.y) ? 'The ' + x.y + ' tax return is not filed yet (it was due ' + A.fmtDate(x.retDue) + ').' : 'The ' + x.y + ' tax return was due ' + A.fmtDate(x.retDue) + '.')))),
         h('section', null, h('h2', null, '6. Debt service coverage'), perOf(N) !== 'a year' && !typed && !m.projected ? h('p', {class:'small'}, 'Cash flow is for ' + perOf(N) + ' of sales, not a full year; payments are for a full year.' + (yk !== 1 ? ' So coverage uses a yearly estimate: ' + perOf(N) + ' of cash flow times 12/' + moOf(N) + '.' : '')) : null,
-          T([['Cash flow available' + (yk !== 1 ? ', yearly estimate from ' + perOf(N) : perOf(N) !== 'a year' && !typed && !m.projected ? ', ' + perOf(N) : ''), noP ? NE : usd(cov.cf)], ['Existing payments, a year' + (payoff.length ? ' (after the payoff)' : ''), usd(debtYr)], ['New loan payments, a year', pay == null ? NS : usd(pay * 12)],
+          T([['Cash flow available' + (yk !== 1 ? ', yearly estimate from ' + perOf(N) : perOf(N) !== 'a year' && !typed && !m.projected ? ', ' + perOf(N) : '') + (cov.out > 0 ? ', before income tax' : ''), noP ? NE : usd(cov.pre)],
+          // w23 (a02): the income tax the books estimate (or the owner draws, when more) comes off before coverage
+          cov.out > 0 && !noP ? [cov.byDraws ? 'Less owner draws (more than the ' + usd(cov.tax) + ' estimated income tax)' : 'Less estimated income tax', '-' + usd(cov.out)] : null,
+          cov.out > 0 && !noP ? ['Cash flow after income tax', usd(cov.cf), 'sub'] : null, ['Existing payments, a year' + (payoff.length ? ' (after the payoff)' : ''), usd(debtYr)], ['New loan payments, a year', pay == null ? NS : usd(pay * 12)],
           ['Coverage' + (cov.global != null && !cant ? ', the lower of the two below' : ''), cant || (cov.lead == null ? '—' : covTxt(cov.lead) + (cov.lead >= 0 ? 'x (' + covD(cov.lead) + ' for each $1 of payments)' : '')), 'sub'],
           cov.global != null && !cant ? ['Coverage, the store', covTxt(cov.store) + (cov.store >= 0 ? 'x' : '')] : null, cov.global != null && !cant ? ['Coverage with household income and costs', covTxt(cov.global) + (cov.global >= 0 ? 'x' : '')] : null])),
         !m.collat.length ? h('section', null, h('h2', null, '7. Collateral offered'), todo('Not listed yet (to follow).')) : h('section', null, h('h2', null, '7. Collateral offered'), h('table', null, h('thead', null, h('tr', null, ...['Item','Kind','Value','Owed on it'].map(x => h('th', null, x)))),
           h('tbody', null, ...m.collat.map(r => h('tr', null, h('td', null, r.what || ''), h('td', null, (D().advance[r.kind] || D().advance.other)[1]), h('td', {class:'num'}, usd(r.value)), h('td', {class:'num'}, usd(r.owed))))))),
         h('section', null, h('h2', null, '8. Business plan'), ...(plan.length ? plan.map(p => h('div', null, h('h3', null, p.t), h('p', null, m.plan[p.id]))) : [todo('Not written yet (to follow).')])),
         m.packPfs ? h('section', {class:'lr-pfs'}, h('h2', null, '9. Personal financial statement' + (f.asOf ? ', as of ' + A.fmtDate(f.asOf) : '')),
-          T([...P.assets.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total assets', usd(pa), 'sub'], ...P.liabs.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total liabilities', usd(pl), 'sub'], ['Net worth', usd(pa - pl), 'sub'],
+          T([...P.assets.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total assets', usd(pa), 'sub'], ...P.liabs.filter(([k]) => pv(k)).map(([k, l]) => [k === 'taxes' && !typedTax(f) ? l + ' (from the books: ' + btWhat(bt) + '; to be checked)' : l, usd(pv(k))]), ['Total liabilities', usd(pl), 'sub'], ['Net worth', usd(pa - pl), 'sub'],
             ...P.income.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ...P.contingent.filter(([k]) => +f[k]).map(([k, l]) => ['Contingent: ' + l, usd(f[k])])]),
           h('p', {class:'small'}, 'Signed: ______________________  Date: __________')) : null,
         h('p', {class:'small muted lr-foot'}, 'Figures are the owner\'s; please ask for anything missing.')); // Dec 27 (a02): no app name on the bank's papers
@@ -1024,7 +1071,9 @@
   }
 
   // Business plan (bizplan.js) reads the same numbers and the same loan, so the plan and the lender package never disagree.
-  A.capital = {storeNumbers, debtYear, LR, coverage, pmt, purposes:PURPOSES, hasPaper, asked};
+  // w23 (a02): what comes off the cash flow before coverage (income tax at the Tax year rate, or owner draws when more)
+  const cashOut = (N, profit, m) => Math.max(incTaxYr(N, profit) || 0, drawsOf(N || {}, m || {over:{}}, 1));
+  A.capital = {storeNumbers, debtYear, LR, coverage, pmt, purposes:PURPOSES, hasPaper, asked, cashOut};
   A.register({id:'loanready', name:'Get loan-ready', what:'Owner only. How likely a lender would say yes from your own books, a loan calculator with hidden effects, every way to fund it compared, and a lender package to print.', tiers:['owner'],
     views:{loanready:{t:'Get loan-ready', ic:'🏦', render:view, min:'owner'}, loanpack:{t:'Lender package', ic:'📁', render:pack, min:'owner', hidden:true}}});
   Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => { if (t.modules && !t.modules.includes('loanready')) t.modules.push('loanready'); });
