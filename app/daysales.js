@@ -717,7 +717,11 @@
             ? h(
                 'p',
                 { class: 'small planpay' },
-                'Planned pay (not yet worked): ' + money(m.planPay) + ', for shifts later today. Not in Spent yet.',
+                'Planned pay (not yet worked): ' +
+                  money(m.planPay) +
+                  ' (' +
+                  A.payTax(m.planPay) +
+                  ', estimate), for shifts later today. Not in Spent yet.',
               )
             : '',
           changedLine(m, c),

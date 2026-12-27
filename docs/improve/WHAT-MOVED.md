@@ -87,3 +87,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 16)
 - Money (owner): the latest sales tax period not paid now has its own small card at the very top ("Sales tax to pay", with "I paid Q3 2026"); the full "Sales tax by period" list stays where it was. "Taxes from before the app" is renamed "Taxes paid outside the app" (same place).
+
+## Dec 27 (anchor 16)
+- Pay period (managers): no pay schedule form any more; the owner sets it. Managers see "The owner hasn't set the pay schedule yet" and their hours on Timesheets.

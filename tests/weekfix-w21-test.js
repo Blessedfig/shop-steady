@@ -153,6 +153,10 @@ const ok = (c, m) => {
     S.cashflow[S.site] = S.cashflow[S.site] || {};
     S.cashflow[S.site].days = { '2026-12-22': { total: 500 } };
     S.shifts.closed = {};
+    // Dec 27 (anchor 16): someone clocked in every day, so no day counts as closed for labor % (no clock-ins, no sales)
+    const p = S.shifts.team[S.site].filter(x => x.tier !== 'owner')[0];
+    for (let i = 20; i <= 26; i++)
+      S.shifts.punches[S.site].push({ id: 'w21d' + i, pid: p.id, who: p.n, in: '2026-12-' + i + 'T10:00:00', out: '2026-12-' + i + 'T12:00:00', brk: 0 });
     S.setup[S.site] = Object.assign(S.setup[S.site] || {}, { pos: 'none' }); // typed sales only, no register
     SSApp.save();
   });

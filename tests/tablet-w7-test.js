@@ -5,7 +5,7 @@
 //   4. Ask "when do I work" gives your own shifts and hours, not the store's hours.
 //   5. I need the owner: one tap sends, and "Sent to the owner ✓" stays under the button.
 //   6. Timesheets: who has no clock-ins this week, with "Add a missed clock-in" for that person.
-//   7. Pay period: a manager can change the schedule they set until the owner confirms it.
+//   7. Pay period: a manager gets no schedule picker; one they set before waits for the owner to confirm it.
 //   8. View as: a level above yours is hidden; picked anyway, a message says why.
 // Run: node tests/tablet-w7-test.js [screenshot folder]
 const fs = require('fs');
@@ -120,15 +120,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Sam/.test(sel), 'its "Add a missed clock-in" opens with Sam picked (' + sel + ')');
   await shot('tablet-w7-timesheets');
 
-  // ---------- 7. Pay period: the setter can change it until the owner confirms ----------
+  // ---------- 7. Pay period: the owner sets and confirms the schedule ----------
   await page.evaluate(() => { const s = SSApp.state(); delete (s.pay || {}).period; if (s.payroll && s.payroll.settings) ['freq', 'anchor', 'lag'].forEach(k => delete s.payroll.settings[k]); s.tier = 'manager'; SSApp.save(true); });
+  // Dec 27 (a09): the schedule is the owner's call now: a manager gets no picker. One a manager set before still waits
+  // for the owner's OK.
   await go('#/payperiod', 1000);
-  await page.selectOption('main select[name=freq]', 'weekly').catch(() => page.selectOption('main select[name=freq]', 'biweekly'));
-  await page.fill('main input[name=anchor]', await page.evaluate(() => SSApp.addDays(SSApp.isoDay(new Date()), -new Date().getDay())));
-  await page.fill('main input[name=lag]', '5');
-  await page.click('main button:has-text("Save the pay schedule")'); await page.waitForTimeout(600);
   let t = await main();
-  ok(/you can still change it below/.test(t) && await page.locator('main button', { hasText: 'Save the pay schedule' }).count() === 1, 'the manager who set it can still change it');
+  ok(/The owner hasn't set the pay schedule yet/.test(t) && !(await page.locator('main select[name=freq]').count()), 'a manager gets no schedule picker');
+  await page.evaluate(() => SSApp.payPeriods.setSched({ freq: 'weekly', anchor: SSApp.addDays(SSApp.isoDay(new Date()), -new Date().getDay()), lag: 5 }));
+  await go('#/payperiod', 1000);
+  t = await main();
+  ok(/Not confirmed by the owner yet\. To change it, ask the owner\./.test(t) && await page.locator('main button', { hasText: 'Save the pay schedule' }).count() === 0, 'a manager\'s earlier schedule: the owner changes it');
   await page.evaluate(() => { SSApp.state().tier = 'owner'; SSApp.save(true); });
   await go('#/payperiod', 1000);
   ok(/owner to confirm/.test(await main()), 'the owner sees "owner to confirm"');

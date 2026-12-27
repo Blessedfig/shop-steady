@@ -202,6 +202,11 @@ const ok = (c, m) => {
     ['21', '22', '23', '24', '26'].forEach(d => (days['2026-12-' + d] = { total: 400 }));
     S.cashflow[S.site] = Object.assign(S.cashflow[S.site] || {}, { days });
     S.setup[S.site] = Object.assign(S.setup[S.site] || {}, { pos: 'none' });
+    // Dec 27 (anchor 16): a day with no clock-ins and no sales counts as closed, so someone clocked in on Dec 20 and 25
+    const p = S.shifts.team[S.site].filter(x => x.tier !== 'owner')[0];
+    ['20', '25'].forEach(d =>
+      S.shifts.punches[S.site].push({ id: 'w24c' + d, pid: p.id, who: p.n, in: '2026-12-' + d + 'T10:00:00', out: '2026-12-' + d + 'T12:00:00', brk: 0 }),
+    );
     SSApp.save();
   });
   await go('#/week/2026-12-20', 'owner', 1500);

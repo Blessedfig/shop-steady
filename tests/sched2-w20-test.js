@@ -57,7 +57,8 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   ok(L.join(',') === '2026-12-30,2026-12-31', 'Day Monday unticked, Wed and Thu ticked: only Wed and Thu are added (' + L.join(',') + ')');
   // an untouched form: Who empty asks first
   await set(() => { const s = SSApp.state(); s.shifts.sched[s.site] = []; SSApp.save(true); });
-  await go('#/home'); await page.evaluate(() => { sessionStorage.removeItem('ss-tellq'); location.reload(); }); // w25: an untold Tell is kept through a reload await page.waitForFunction(() => window.SSApp && window.SSShifts && document.querySelector('main .view'), null, { timeout: 60000 });
+  await go('#/home'); await page.evaluate(() => { sessionStorage.removeItem('ss-tellq'); location.reload(); }); // w25: an untold Tell is kept through a reload
+  await page.waitForTimeout(500); await page.waitForFunction(() => window.SSApp && window.SSShifts && document.querySelector('main .view'), null, { timeout: 60000 });
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded(), null, { timeout: 20000 }); await page.evaluate(() => SSShifts.ensure());
   await go('#/schedule');
   dismiss = true; dialogs.length = 0;
@@ -173,7 +174,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await page.clock.setSystemTime(new Date('2026-12-28T07:30:00'));
   await go('#/week/2026-12-27', 'owner'); await page.waitForTimeout(1500);
   const wt = await main();
-  ok(/Labor \(0 h\)\s+\$0\.00/.test(wt) && /Planned pay \(not yet worked\)\s+\$\d[\d.,]*\s+shifts still to come; not in Labor or Left over/.test(wt), 'Weekly this week: Labor $0.00 and a "Planned pay (not yet worked)" row of its own (' + (wt.match(/Planned pay[^\n]*\n?[^\n]*/) || [''])[0].replace(/\s+/g, ' ') + ')');
+  ok(/Labor \(0 h\)\s+\$0\.00/.test(wt) && /Planned pay \(not yet worked\)\s+\$\d[\d.,]*\s+\$[\d.,]+ pay \+ about \$[\d.,]+ employer taxes \(estimate\)\s+shifts still to come; not in Labor or Left over/.test(wt), 'Weekly this week: Labor $0.00 and a "Planned pay (not yet worked)" row of its own (' + (wt.match(/Planned pay[^\n]*\n?[^\n]*/) || [''])[0].replace(/\s+/g, ' ') + ')');
 
   // ---------- 4. Sunday evening ----------
   await page.clock.setSystemTime(new Date('2027-01-03T19:00:00')); // a Sunday
