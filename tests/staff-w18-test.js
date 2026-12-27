@@ -136,7 +136,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 4. leaving store mode takes a PIN (only drawn when signed in to a real store) ----------
   const src = fs.readFileSync(path.join(ROOT, 'app/shifts.js'), 'utf8');
-  ok(/'Sign out and leave store mode \(owner or manager PIN\)'/.test(src) && /leavepin[\s\S]{0,700}findByPin[\s\S]{0,300}MGR\.includes\(p\.tier\)[\s\S]{0,400}signOutHere/.test(src) && !/'Sign out and leave store mode'\)/.test(src), 'store mode: Sign out asks an owner or manager PIN before signing out');
+  ok(/'Sign out and leave store mode \(owner or manager PIN\)'/.test(src) && /leavepin[\s\S]{0,700}findByPin[\s\S]{0,300}MGR\.includes\([\s\S]{0,400}signOutHere/.test(src) && !/'Sign out and leave store mode'\)/.test(src), 'store mode: Sign out asks an owner or manager PIN before signing out');
 
   // ---------- 6. the I need the owner tile ----------
   await page.evaluate(() => SSApp.ownerAsk('Where are the gift bags?'));

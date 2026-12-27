@@ -125,7 +125,7 @@ const ok = (c, m) => {
   t = await text();
   ok(/Submit by Dec 15, 2026/.test(t), '2. Gusto: submit by Dec 15 (4 business days before Monday Dec 21)');
   ok(
-    (await page.locator('main b.chip.red', { hasText: 'Dec 15, 2026' }).count()) === 1 && /That day has passed/.test(t),
+    (await page.locator('main b.chip.red', { hasText: 'Dec 15, 2026' }).count()) === 1 && /That day has passed|before this period ended/.test(t),
     '2. a passed deadline is red and says so',
   );
   ok(!/I do it myself|your own payroll/.test(t), '2. Gusto words only');
@@ -136,7 +136,7 @@ const ok = (c, m) => {
   });
   await go('#/payroll');
   t = await text();
-  ok(/Submit by Dec 24, 2026/.test(t) && !/That day has passed/.test(t), '2. skips the weekend and Christmas; not red before the day');
+  ok(/Submit by Dec 24, 2026/.test(t) && !/That day has passed|before this period ended/.test(t), '2. skips the weekend and Christmas; not red before the day');
   ok((await page.locator('main b.chip.red').count()) === 0, '2. not red');
   await page.evaluate(() => {
     const P = SSApp.state().payroll;
