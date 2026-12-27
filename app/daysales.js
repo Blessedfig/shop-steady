@@ -297,7 +297,7 @@
         ')' +
         (m.payRuns ? ', an estimate for the days no paid pay run covers (' + runGaps(m.payGaps) + ')' : '')
       : m.payExp
-        ? '; pay is in Expenses'
+        ? '; staff pay is from Payroll expenses, not the time clock, so it counts once'
         : '') +
     '.' +
     (m.cogsEst
@@ -778,18 +778,27 @@
       ),
       runTot = r2(runs.reduce((a, r) => a + (r.rows || []).reduce((b, x) => b + (+x.gross || 0), 0), 0)),
       unpaid = runs.filter(r => r.status !== 'paid').length,
-      miss = A.missedText ? A.missedText(from, end) : '';
+      miss = A.missedText ? A.missedText(from, end) : '',
+      // Anchor 8 (a07): pay typed in Expenses (paid outside the app) counts as the month's pay
+      outPay = r2(
+        (S().exp || [])
+          .filter(x => x.site === S().site && x.cat === 'Payroll' && x.date >= from && x.date < to)
+          .filter(x => !/^payroll:/.test(x.src || ''))
+          .reduce((a, x) => a + (+x.amt || 0), 0),
+      );
     ul.append(
       row(
         !unpaid,
-        runs.length
-          ? 'Pay runs: ' +
+        !runs.length && outPay > 0
+          ? 'Pay: ' + money(outPay) + ' logged as expenses (paid outside the app). '
+          : runs.length
+            ? 'Pay runs: ' +
               runs.length +
               ', ' +
               money(runTot) +
               ' gross' +
               (unpaid ? ' (' + unpaid + ' not marked paid). ' : '. ')
-          : 'Pay runs: none in ' + name + '. ',
+            : 'Pay runs: none in ' + name + '. ',
         A.viewOn('payroll') ? h('a', { href: '#/payroll' }, 'Payroll') : '',
       ),
       row(
@@ -2662,6 +2671,7 @@
     thisMonth,
     soFar,
     monthPay,
+    openDay: d => !isShut(d) && hoursOpen(d), // Anchor 8 (a04): a day the store was open (Weekly's labor %)
     monthBack: () => monthBack,
     // Dec 27 (a07): Ask's "close last month" opens Money on Last month
     showLast: () => (monthBack = true),

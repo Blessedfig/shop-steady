@@ -399,10 +399,14 @@
       }
     return out;
   }
+  // the fewest days after the period ends that meet the service's lead for these period ends (0: none needed)
+  const needLag = (pv, ends) => (leadOf(pv) && ends.length ? Math.max(...ends.map(e => minLag(e, pv))) : 0);
+  // Anchor 8 (a07): the payday gap a new schedule starts with: the usual 5 days, or more when the service needs it
+  const lagFor = (pv, freq, anchor) => Math.max(5, needLag(pv, endsFor(freq, anchor)));
   // "With Gusto's 4-day lead, ..." or '' when the payday leaves time (or you do it yourself)
   function leadSay(pv, lag, ends) {
     if (!leadOf(pv) || !ends.length) return '';
-    const need = Math.max(...ends.map(e => minLag(e, pv)));
+    const need = needLag(pv, ends);
     return +lag >= need
       ? ''
       : 'With ' +
@@ -738,7 +742,25 @@
             '. Have it in the bank account two business days before payday.',
         ),
       ),
+      // Anchor 8 (a07): a saved run says when these taxes are due, next to the amounts
+      run.status ? taxDueLine(run) : null,
+      tipsLine(run),
     );
+  }
+  // Anchor 8 (a04): tips typed on Today's sales in the period never reached pay. Only the total: the split per person
+  // waits on the owner's pick of how tips are shared.
+  function tipsLine(run) {
+    const t = A.daySales
+      ? r2(A.daySales.typed(run.start, addDays(run.end, 1), site()).reduce((a, x) => a + (+x.tips || 0), 0))
+      : 0;
+    return t > 0
+      ? h(
+          'p',
+          { class: 'small tipsline' },
+          h('b', null, 'Tips to hand out and report this period: ' + money(t) + '. '),
+          'Tips count as wages for payroll taxes. Give your payroll service the tips per person.',
+        )
+      : null;
   }
 
   function runCard(v, run) {
@@ -758,7 +780,7 @@
                 '. Locked.'
             : ' Saved ' + A.fmtTime(run.made) + '.',
         ),
-        taxDueLine(run),
+        paid ? taxDueLine(run) : null, // not paid yet: under What it costs the store
       ),
     );
     if (!paid) A.add(v, beforeStep(run.payday.slice(0, 4), run.start));
@@ -1048,7 +1070,13 @@
         'label',
         { class: 'f' },
         'Payday: days after the period ends',
-        h('input', { type: 'number', name: 'lag', min: '0', max: '31', value: String(ps.lag == null ? 5 : ps.lag) }),
+        h('input', {
+          type: 'number',
+          name: 'lag',
+          min: '0',
+          max: '31',
+          value: String(lagFor(st.provider || 'gusto', g && g.freq ? g.freq : ps.freq, sug)),
+        }),
       ),
       h(
         'p',
@@ -1064,6 +1092,16 @@
       leadBox(f, () => ''),
       f.querySelector('button[type=submit]'),
     );
+    // Anchor 8 (a07): until the owner types a payday gap, it follows the service picked (Gusto: enough days for its lead)
+    let lagTyped = false;
+    f.lag.addEventListener('input', () => (lagTyped = true));
+    f.addEventListener('change', e => {
+      if (lagTyped || e.target === f.lag) return;
+      const d = new FormData(f);
+      f.lag.value = String(lagFor(String(d.get('provider')), String(d.get('freq')), String(d.get('anchor'))));
+      f.lag.dispatchEvent(new Event('input', { bubbles: true })); // the lead warning looks again
+      lagTyped = false;
+    });
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f);
@@ -1334,6 +1372,9 @@
   }
   // Anchor 7 (a07): pay from clock-ins this year before the first pay run here, at today's rate (no overtime): a guess
   // upTo: the first day of the pay run being made (or of the first one here, when earlier)
+  // Anchor 8 (a07): clock-ins alone came to $1,531 next to $38,983 of Payroll in Expenses. With Payroll expenses, the
+  // guess splits that total by each person's share of clock-in hours x rate this year (the same for each, with no
+  // clock-ins). Clock-ins alone only when there are no Payroll expenses. {g: [[id, amt]], upTo, out, even, since}
   function clockGuess(y, who, start) {
     const upTo = P()
         .runs.filter(r => r.site === site() && r.start.slice(0, 4) === String(y))
@@ -1343,15 +1384,31 @@
       T = window.SSShifts || {},
       mins = T.minutesOf || (p => Math.max(0, Math.round((new Date(p.out) - new Date(p.in)) / 60000))),
       dayOf = T.dayOf || (iso => iso.slice(0, 10)),
-      by = {};
+      by = {},
+      all = {};
+    let since = '';
     (((S().shifts || {}).punches || {})[site()] || []).forEach(p => {
       const d = dayOf(p.in);
-      if (!p.out || d < y + '-01-01' || d >= upTo) return;
+      if (!p.out || !d.startsWith(y + '-')) return;
       const m = who.find(x => (T.keyOf ? T.keyOf(x) : x.n) === (T.whoKey ? T.whoKey(site(), p) : p.who));
-      if (m) by[m.id] = (by[m.id] || 0) + mins(p);
+      if (!m) return;
+      all[m.id] = (all[m.id] || 0) + mins(p);
+      if (d >= upTo) return;
+      by[m.id] = (by[m.id] || 0) + mins(p);
+      if (!since || d < since) since = d;
     });
+    const out = outsidePay(y);
+    if (out > 0) {
+      const hrs = Object.keys(by).length ? by : all,
+        w = who.map(m => ((hrs[m.id] || 0) / 60) * rateOf(m)),
+        tot = w.reduce((a, x) => a + x, 0),
+        g = who.map((m, i) => [m.id, r2(tot > 0 ? (out * w[i]) / tot : out / who.length)]),
+        big = g.reduce((a, x) => (x[1] > a[1] ? x : a), g[0]);
+      big[1] = r2(big[1] + out - g.reduce((a, x) => a + x[1], 0)); // the cents left over, so it adds up to the total
+      return { g, upTo, out, even: !(tot > 0) };
+    }
     const g = who.map(m => [m.id, r2(((by[m.id] || 0) / 60) * rateOf(m))]);
-    return g.some(([, a]) => a > 0) ? { g, upTo } : null;
+    return g.some(([, a]) => a > 0) ? { g, upTo, since } : null;
   }
   // Anchor 7 (a07): Expenses show payroll no pay run here made and the earlier wages are not typed: a step at the top
   // of the pay run, so unemployment tax stops at its wage limit (it was a small "May be high" line)
@@ -1394,9 +1451,19 @@
                     if (i) i.value = a ? a.toFixed(2) : '0';
                   }),
               },
-              'Fill in a guess from clock-ins',
+              'Fill in a guess',
             ),
-            ' Clock-ins before ' + A.fmtDate(guess.upTo) + ' × pay rate. A guess: check it against your old payroll.',
+            guess.out
+              ? ' A split of the ' +
+                  money(guess.out).replace(/\.00$/, '') +
+                  ' in Expenses ' +
+                  (guess.even ? 'the same for each person' : 'by hours') +
+                  ': about right?'
+              : ' Clock-ins before ' +
+                  A.fmtDate(guess.upTo) +
+                  ' × pay rate. This covers only the clock-ins in the app since ' +
+                  A.fmtDate(guess.since) +
+                  '.',
           )
         : null,
       f,
@@ -2349,6 +2416,8 @@
     ownerWeekly,
     leadBox,
     leadSay,
+    lagFor,
+    clockGuess,
     endsFor,
     mode: () => (S().payroll && S().payroll.settings && S().payroll.settings.ownerMode) || 'draws',
     periodOf,

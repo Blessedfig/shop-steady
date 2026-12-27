@@ -231,7 +231,24 @@
         'label',
         { class: 'f' },
         'Payday: days after the period ends',
-        h('input', { type: 'number', name: 'lag', min: '0', max: '31', value: String(st.lag == null ? 5 : st.lag) }),
+        h('input', {
+          type: 'number',
+          name: 'lag',
+          min: '0',
+          max: '31',
+          // Anchor 8 (a07): a first schedule starts with a payday gap that meets the payroll service's lead
+          value: String(
+            !st.anchor && A.payroll && A.payroll.lagFor
+              ? A.payroll.lagFor(
+                  ((S().payroll || {}).settings || {}).provider,
+                  g && g.freq ? g.freq : st.freq,
+                  g ? g.anchor : sunday(today()),
+                )
+              : st.lag == null
+                ? 5
+                : st.lag,
+          ),
+        }),
       ),
       h(
         'p',

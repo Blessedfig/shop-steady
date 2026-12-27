@@ -1,7 +1,7 @@
 // Run: node tests/paytax-w18-test.js [screenshot folder]
 // Anchor 7 (a05, a06, a07, a09): payroll numbers an owner can check by hand, in the demo store.
-//   1. Payroll expenses no pay run covers: "Before this pay run" asks the earlier wages at the top (a guess from
-//      clock-ins, "None of them were paid before"); the unemployment lines say "not final" until then.
+//   1. Payroll expenses no pay run covers: "Before this pay run" asks the earlier wages at the top (a guess,
+//      "None of them were paid before"); the unemployment lines say "not final" until then.
 //   2. A saved run's due line has the Wisconsin unemployment report (UCT-101) date; another state is told to check.
 //   3. Hours next to pay are to the minute ("9 h 58 min"), so hours x rate matches the pay.
 //   4. Gusto's 4-day lead before payday: the pay schedule form and the run warn when the submit day is before the
@@ -135,16 +135,11 @@ const ok = (c, m) => {
   ok((t.match(/Not final until "Before this pay run" above is answered\./g) || []).length === 2, 'both unemployment lines: not final');
   ok(await page.locator('main .beforestep button:has-text("None of them were paid before")').count(), 'a "None of them were paid before" choice');
   await shot('w18-before', 'main .beforestep');
-  await page.click('main .beforestep button:has-text("Fill in a guess from clock-ins")');
+  // w19 (a07): with Payroll expenses, the guess splits them by hours (tests/pay2-w19-test.js checks the split)
+  await page.click('main .beforestep button:has-text("Fill in a guess")');
   const g = await page.inputValue('main .beforestep input[name="' + who.id + '"]');
-  const rate = await page.evaluate(id => {
-    const S = SSApp.state(),
-      p = S.shifts.team[S.site].find(x => x.id === id),
-      e = ((S.pay || {}).people || {})[id] || {};
-    return e.rate != null ? +e.rate : +(p.rate || 0);
-  }, who.id);
-  ok(+g >= 8 * rate - 0.01 && +g > 0, 'the guess counts clock-ins before Dec 13 x pay rate, not this period (' + g + ' at ' + rate + '/h)');
-  ok(/A guess: check it against your old payroll\./.test(await text()), 'the guess is labelled a guess');
+  ok(+g > 0, 'the guess fills a figure (' + g + ')');
+  ok(/A split of the \$38,983 in Expenses by hours: about right\?/.test(await text()), 'the guess says what it is');
   await page.fill('main .beforestep input[name="' + who.id + '"]', '15000');
   await page.click('main .beforestep button:has-text("Save wages before the app")');
   await page.waitForTimeout(700);
