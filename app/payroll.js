@@ -1922,10 +1922,15 @@
         ),
       ];
       const nextQ = (dueDates(y).find(([, d]) => nextBizDay(d) >= today()) || dueDates(y)[3])[0];
+      // w18 (a02): "Paid on" starts on the picked payment's due day while that is past (a 2025 payment isn't paid today)
+      const dueOf = q => nextBizDay((dueDates(y).find(x => x[0] === q) || [])[1] || today()),
+        paidDef = q => (dueOf(q) < today() ? dueOf(q) : today()),
+        paidOn = h('input', { type: 'date', name: 'd', value: paidDef(nextQ), required: true });
+      paidOn.addEventListener('input', () => (paidOn.dataset.typed = '1'));
       const ef = h(
         'form',
         { class: 'row' },
-        h('label', { class: 'f' }, 'Paid on', h('input', { type: 'date', name: 'd', value: today(), required: true })),
+        h('label', { class: 'f' }, 'Paid on', paidOn),
         h(
           'label',
           { class: 'f' },
@@ -1944,7 +1949,12 @@
           'For',
           h(
             'select',
-            { name: 'q' },
+            {
+              name: 'q',
+              onchange: e => {
+                if (!paidOn.dataset.typed) paidOn.value = paidDef(e.target.value);
+              },
+            },
             // zv297 #5: starts on the next payment due, not Q1
             dueDates(y).map(([q, d]) =>
               h(

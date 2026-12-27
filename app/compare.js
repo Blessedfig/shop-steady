@@ -298,23 +298,18 @@
     );
     // inventory turns: cost of goods / average stock at cost
     const invNow = ((S().inv && S().inv[S().site]) || []).reduce((s, r) => s + (+r.have || 0) * (+r.cost || 0), 0);
-    const avgInv =
-      cur.beg && cur.end ? (cur.beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : cur.beg ? cur.beg.v : invNow || null;
+    // a store that opened this year had no Jan 1 stock, but 0 is not its average stock
+    const beg = cur.beg && !cur.beg.opened ? cur.beg : null;
+    const avgInv = beg && cur.end ? (beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : beg ? beg.v : invNow || null;
     set(
       'turns',
       avgInv && cur.cogs ? (partYear ? (cur.cogs / haveM) * 12 : cur.cogs) / avgInv : null,
-      cur.beg && cur.end && !partYear ? 'real' : 'est',
+      beg && cur.end && !partYear ? 'real' : 'est',
       avgInv
         ? 'Cost of goods over ' +
             whole(avgInv) +
             ' of stock at cost (' +
-            (cur.beg && cur.end
-              ? 'Dec 31 values'
-              : cur.end
-                ? cur.end.src
-                : cur.beg
-                  ? cur.beg.src
-                  : "today's stock list") +
+            (beg && cur.end ? 'Dec 31 values' : cur.end ? cur.end.src : beg ? beg.src : "today's stock list") +
             ')'
         : '',
       ["Count stock on Dec 31 (Shelf count), or let Shopify's stock value sync", '#/books'],

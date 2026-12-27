@@ -923,7 +923,8 @@
         else if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
         const btn = h('button', { class: 'linkbtn small', type: 'button' }, 'I paid it');
         btn.onclick = () => {
-          const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: t }),
+          // w18 (a02): an old period starts on its due day, not today
+          const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: p.due < t ? p.due : t }),
             amt = h('input', {
               type: 'number',
               step: '0.01',
@@ -1130,6 +1131,61 @@
       o.unsureAmt > 0 ? ' Not counted yet: ' + money(o.unsureAmt) + ' from earlier periods.' : '',
     );
   }
+  // w18 (a02): periods not answered yet (sales tax "filed before the app?", estimated payments "not recorded") whose
+  // due dates have passed: one plain line. The set-aside math is unchanged.
+  function lateLine(o) {
+    const box = h('div', { class: 'msg err stpastdue small', hidden: true }),
+      t = today(),
+      est = l => (l || []).filter(x => x.date < t).reduce((a, x) => a + (+x.suggest || 0), 0),
+      ty = +t.slice(0, 4);
+    const last = A.books && A.books.missedPast ? A.books.missedPast(ty - 1).catch(() => null) : Promise.resolve(null);
+    last.then(p => {
+      const amt = r2(
+        (o.unsureAmt || 0) + est(o.d && o.d.notRec) + (p && p.none && p.y !== (o.d || {}).y ? est(p.missed) : 0),
+      );
+      if (amt < 1) return;
+      const go = e => {
+        const el = document.querySelector('.stbefore, .taxnotrec');
+        if (!el) return;
+        e.preventDefault();
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      const ts = A.taxState ? A.taxState() : {},
+        site = A.stateTaxHelp ? A.stateTaxHelp(ts.code).site : null;
+      box.hidden = false;
+      box.replaceChildren(
+        h('b', null, "If these weren't paid, they're past due: about " + whole(amt) + '. Late fees grow every month. '),
+        h('a', { href: '#/money', onclick: go }, 'Mark them paid'),
+        h(
+          'details',
+          { class: 'howpay' },
+          h('summary', null, 'How to pay'),
+          h(
+            'ol',
+            null,
+            h(
+              'li',
+              null,
+              'Sales tax: file and pay each period on ',
+              site
+                ? h('a', { href: site, target: '_blank', rel: 'noopener' }, (ts.label || 'your state') + "'s tax site")
+                : "your state's tax site",
+              '.',
+            ),
+            h(
+              'li',
+              null,
+              'Income tax: pay the IRS at ',
+              h('a', { href: 'https://www.irs.gov/payments', target: '_blank', rel: 'noopener' }, 'irs.gov/payments'),
+              ' (pick estimated tax and the year).',
+            ),
+            h('li', null, 'Then mark them paid here. Not sure what you owe? Ask your tax preparer.'),
+          ),
+        ),
+      );
+    });
+    return box;
+  }
   // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
   function setAsideInto(tx, back, name) {
     saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
@@ -1158,6 +1214,7 @@
         tx.replaceChildren(
           // w15: asked first, above the sum it changes
           stBefore(() => setAsideInto(tx, back, name)),
+          lateLine(o),
           h(
             'p',
             null,

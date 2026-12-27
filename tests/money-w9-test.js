@@ -96,8 +96,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/loanpack', 3000);
   let pk = await page.locator('.lr-pack').innerText();
   ok(/Years open\s+1 year 9 months \(since Mar 1, 2025\)/.test(pk), 'years open from the opening day (' + (pk.match(/Years open[^\n]*\n?[^\n]*/) || [''])[0].replace(/\n/g, ' ') + ')');
-  ok(/Inventory at cost, Dec 31, 2025 \(you typed it\)\s+\$38,000/.test(pk) && /Inventory is from Dec 31, 2025, not Dec 24, 2026/.test(pk), 'balance sheet: the stock figure says its own date');
-  ok(/Cash flow available, 10 months/.test(pk) && /Cash flow is for 10 months of sales, not a full year/.test(pk), 'coverage says 10 months, not a year');
+  ok(/Inventory at cost, Dec 31, 2025 \(you typed it\)\s+\$38,000/.test(pk) && /4\. Balance sheet, Dec 31, 2025/.test(pk), 'balance sheet: dated the day the stock figure is from (w18: Dec 31, not today)');
+  ok(/Cash flow available, yearly estimate from 10 months/.test(pk) && /Cash flow is for 10 months of sales, not a full year/.test(pk), 'coverage says 10 months, scaled to a year (w18)');
   // ---------- 4. missed estimated tax ----------
   // w16 (a02): asked first ("Record it / Still owed"); "Still owed" puts it in the package
   ok(/Estimated tax 2025: no payment recorded for/.test(await page.locator('.lr-missing').innerText().catch(() => '')) && !/possibly owed/.test(pk), 'package: not answered yet, so asked and not a debt');
