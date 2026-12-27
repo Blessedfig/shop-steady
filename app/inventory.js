@@ -56,7 +56,7 @@
         h('p',null, shop ? 'Your titles, counts and costs come in from Shopify once it is connected, and stay in step every 15 minutes. No Shopify? Count a shelf and add what you find.'
           : 'Add the products you sell, with what each costs you.' + (cnt ? ' Or count a shelf and add what you find.' : '')),
         shop ? null : addForm(),
-        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : null, cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
+        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : A.VIEWS.bringin && S().tier === 'owner' ? h('a',{class:'btn',href:'#/bringin'},'Bring in a list from another system') : null, cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
       return;
     }
     const low = list.filter(it => it.have <= it.min && it.src !== 'used');

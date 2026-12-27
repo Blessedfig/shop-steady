@@ -553,6 +553,44 @@
     team().push(np); setRate(np, +rate || 0, ok); if (em) setPay(np, 'email', em); A.save();
     A.teamAdd.last = login && em ? await loginFor(np, em, null) : null; return 'ok';
   };
+  // Bring in your old system (bringin.js, owner only): people, coming shifts and old hours from another scheduler's file.
+  // Everyone comes in without a PIN or a login (the owner gives those on Team). A name already here is never added twice.
+  // Old hours are a record kept with pay (managers and the owner). They never become punches: a pay run would pay them again.
+  const bringId = n => { const low = s => String(s || '').replace(' (sample)','').trim().toLowerCase(), all = team().filter(p => !p.left);
+    const same = all.filter(p => low(p.n) === low(n)); if (same.length) return same[0];
+    const near = all.filter(p => A.samePerson(p.n, n)); return near.length === 1 ? near[0] : null; };
+  A.bringStaff = {
+    ready: ensure,
+    find: bringId,
+    people(list){
+      if (S().tier !== 'owner') return {ids:[], left:[]};
+      const ids = [], left = [];
+      list.forEach(x => { const em = String(x.email || '').toLowerCase(), low = x.rate > 0 && x.rate < MINW;
+        if (nameTaken(x.n) || bringId(x.n)){ left.push(x.n); return; }
+        const np = {id:uid(), n:x.n, tier:x.tier || 'staff', added:{by:(A.me && A.me()) || 'owner', at:new Date().toISOString()}};
+        team().push(np); setRate(np, low ? 0 : +x.rate || 0, {}); if (em && EMAIL.test(em) && !linkedTo(em)) setPay(np, 'email', em);
+        ids.push(np.id); });
+      return {ids, left};
+    },
+    shifts(list){
+      if (S().tier !== 'owner') return {ids:[], twice:0, noOne:0};
+      const ids = []; let twice = 0, noOne = 0;
+      list.forEach(x => { const p = bringId(x.n); if (!p){ noOne++; return; }
+        if (sched().some(s => s.who === p.n && s.date === x.date && s.start === x.start)){ twice++; return; }
+        const s = {id:uid(), date:x.date, start:x.start, end:x.end, who:p.n}; sched().push(s); ids.push(s.id); });
+      if (ids.length) schedLog(ids.length+' shifts brought in from another system');
+      return {ids, twice, noOne};
+    },
+    // Takes back what was just brought in. Someone who has clocked in since stays.
+    undo({people = [], shifts = []}){
+      const gone = id => people.includes(id) && !punches().some(u => u.pid === id);
+      X().sched[S().site] = sched().filter(s => !shifts.includes(s.id));
+      team().filter(p => gone(p.id)).forEach(p => { delete PAY().people[p.id]; });
+      X().team[S().site] = team().filter(p => !gone(p.id));
+    },
+    // {name key: {n, d:{day: hours}}}
+    hours(){ const s = PAY(); s.oldHours = s.oldHours || {}; return (s.oldHours[S().site] = s.oldHours[S().site] || {}); }
+  };
   // Wave 8 (zv317 #4, zv322 #4, council r125 G): Store mode sat under the closed "More on Today". With a helper on the
   // team and no store tablet yet, the owner's Today shows this card until it is set up (or "Not now").
   const TABLETHIDE = 'ss-tabletcard-hidden';

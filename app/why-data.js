@@ -333,6 +333,7 @@
     alerts:['A notice when something needs you, instead of checking all day.', null],
     start:['The few things to set up first, in order. Everything else can wait.', null],
     easysetup:['Most new owners never write their rules down, so every odd moment lands on their phone. Putting in a working set and changing the few that don\'t fit takes minutes; starting from a blank page takes months.', null],
+    bringin:['Your team, shifts, items and customers are already typed somewhere. Bringing the file over takes minutes and skips the typing mistakes; nothing is saved until you have looked at it.', null],
     golive:['Ticks off what is already done, so you only do the few clicks nobody else can make, once.', null],
     backing:['A tutorial is only as good as what it rests on. This shows which lessons are backed by real studies and which still need checking, so nobody teaches a myth.', null],
     designwhy:['The app asks you to learn a lot. This shows the research behind how it teaches, so you can trust the method and see where the studies disagree.', null],

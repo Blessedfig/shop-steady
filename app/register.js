@@ -124,7 +124,7 @@
   }
   // Stock: a sale takes items off the shelf count, a return (or a void) puts them back. Only lines that matched an
   // Inventory item (stock:true) move anything.
-  const sameCode = (it, code) => { const c = String(code || '').toUpperCase(); return !!c && (String(it.isbn || '').toUpperCase() === c || String(it.sku || '').toUpperCase() === c); };
+  const sameCode = (it, code) => { const c = String(code || '').toUpperCase(); return !!c && (String(it.isbn || '').toUpperCase() === c || String(it.sku || '').toUpperCase() === c || String(it.barcode || '').toUpperCase() === c); };
   function moveStock(inv, lines, sign){
     let n = 0; (lines || []).forEach(l => { if (!l.stock || !l.code) return; const it = (inv || []).find(x => sameCode(x, l.code)); if (!it) return;
       it.have = Math.max(0, (Number(it.have) || 0) + sign * l.qty); n++; });
