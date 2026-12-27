@@ -208,10 +208,10 @@
   const PFS = {
     assets:[['cash','Cash in banks'],['savings','Savings, CDs'],['retire','Retirement accounts (IRA, 401k)'],['stocks','Stocks and bonds'],['lifeins','Life insurance cash value'],
       ['home','Home (market value)'],['realestate','Other real estate'],['vehicles','Vehicles'],['personal','Other personal property'],['notes','Money owed to you']],
-    liabs:[['cards','Credit cards'],['autoloan','Vehicle loans'],['mortgage','Mortgage on home'],['remort','Mortgages on other real estate'],['otherloans','Other loans'],['taxes','Unpaid taxes'],['otherl','Other debts']],
+    liabs:[['cards','Credit cards'],['autoloan','Vehicle loans'],['mortgage','Mortgage on home'],['remort','Mortgages on other real estate'],['otherloans','Other loans'],['taxes','Unpaid or back taxes'],['otherl','Other debts']],
     income:[['salary','Wages or salary (yearly)'],['draw','Owner draws from the business (yearly)'],['rental','Net rental income (yearly)'],['invest','Investment income (yearly)'],['otheri','Other income (yearly)']],
     yearly:[['living','Household living costs (yearly)'],['persdebt','Personal debt payments (yearly)']],
-    contingent:[['guar','Loans you\'ve guaranteed for others'],['legal','Legal claims or judgments'],['taxdue','Back taxes owed']]
+    contingent:[['guar','Loans you\'ve guaranteed for others'],['legal','Legal claims or judgments']]
   };
 
   // The loan tutorial (Get loan-ready, top card): lesson id, step, what to do on the screen, where.

@@ -105,9 +105,11 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   await go('#/loanready', 3500);
   const liv = await page.locator('.lr-living').first().innerText().catch(() => '');
   const want = await page.evaluate(async () => { const N = await SSApp.capital.storeNumbers(); const rate = N.c ? N.c.rate : SSApp.books.defaultRate(); return Math.round(Math.max(0, N.profit * (N.part || 1)) * rate); });
-  const m3 = liv.match(/plus \$([\d,]+) estimated income tax/);
-  ok(m3 && want > 0 && Math.abs(num(m3[1]) - want) <= 1 && !/plus \$0 /.test(liv), 'coverage adds the Tax year estimate: ' + (m3 ? m3[0] : liv.slice(0, 160)) + ' (want ' + want + ')');
-  ok(m3 && /\$([\d,]+) a year/.test(liv) && num(liv.match(/\$([\d,]+) a year/)[1]) === 18000 + num(m3[1]), 'the yearly household figure is bare minimum + that tax');
+  // w23 (loan-w23): the tax is its own line taken off the cash flow; the household figure is the bare minimum
+  const tout = await page.locator('.lr-taxout').first().innerText().catch(() => '');
+  const m3 = tout.match(/about \$([\d,]+) a year of estimated income tax/);
+  ok(m3 && want > 0 && Math.abs(num(m3[1]) - want) <= 1, 'coverage takes off the Tax year estimate: ' + (m3 ? m3[0] : tout.slice(0, 160)) + ' (want ' + want + ')');
+  ok(/\$18,000 a year from Household money/.test(liv), 'the yearly household figure is the bare minimum');
 
   // ---------- 4. Household money: new lines ----------
   await page.evaluate(() => { const S = SSApp.state(); S.household = { costs: [], tab: 'basics' }; SSApp.save(true); });

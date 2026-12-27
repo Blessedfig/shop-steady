@@ -648,7 +648,26 @@
 
   // ---------- the year's numbers ----------
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const curYear = () => +(S().booksYear || new Date().getFullYear());
+  // w23 (a02): a year picked on an earlier visit no longer sticks (December 2026 went into 2025). Tax year opens on this
+  // year unless a year was picked since the app opened: booksYearAt = {y, at} marks who picked it and when. A year set
+  // by another screen's link (no mark, or a new value) counts as just picked.
+  const SESSION = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const curYear = () => {
+    const s = S(),
+      now = new Date().getFullYear(),
+      at = s.booksYearAt;
+    if (!s.booksYear) return now;
+    if (at && at.y === +s.booksYear && at.at !== SESSION) return now;
+    if (!at || at.y !== +s.booksYear) s.booksYearAt = { y: +s.booksYear, at: SESSION };
+    return +s.booksYear;
+  };
+  // a year saved before this mark existed is from an earlier visit
+  try {
+    const s0 = S();
+    if (s0 && s0.booksYear && !s0.booksYearAt) s0.booksYearAt = { y: +s0.booksYear, at: 'before' };
+  } catch (e) {
+    /* state not ready */
+  }
   const siteSel = () => S().booksSite || 'all';
   const counted = x => x.status !== 'pending' && x.status !== 'no';
   const WO = {
@@ -1252,6 +1271,7 @@
           {
             onchange: e => {
               S().booksYear = +e.target.value;
+              delete S().booksYearAt;
               A.save(true);
               A.route();
             },
@@ -1882,6 +1902,7 @@
           'aria-label': 'Which year these months are for',
           onchange: e => {
             S().booksYear = +e.target.value;
+            delete S().booksYearAt;
             A.save(true);
             A.booksJump = 'months';
             A.route();
@@ -2142,10 +2163,13 @@
             row(
               '+ Inventory bought',
               c.purchases,
-              'Expenses marked Inventory purchases' +
-                (A.words().kind === 'food' ? ' or Food and ingredients' : '') +
-                ' (Receiving adds these)' +
-                (c.stockTyped ? ', plus ' + money(c.stockTyped) + ' more typed as Stock bought by month' : '') +
+              // w23 (a02): with no inventory expenses, "Expenses marked … plus $165,000 more" misread: say where it is from
+              (c.stockTyped && c.purchases + (c.promo || 0) - c.stockTyped < 0.005
+                ? 'Typed as Stock bought by month (Sales by month)'
+                : 'Expenses marked Inventory purchases' +
+                  (A.words().kind === 'food' ? ' or Food and ingredients' : '') +
+                  ' (Receiving adds these)' +
+                  (c.stockTyped ? ', plus ' + money(c.stockTyped) + ' more typed as Stock bought by month' : '')) +
                 (c.promo
                   ? ', minus ' +
                     money(c.promo) +
@@ -2230,7 +2254,7 @@
               ),
           h('a', { class: 'btn ghost sm', href: '#/count' }, 'Do a physical count'),
         ),
-        h('details', null, h('summary', null, 'Type a counted value'), countForm()),
+        h('details', null, h('summary', null, 'Type a counted value'), countForm(c)),
         h(
           'p',
           { class: 'small muted' },
@@ -2241,7 +2265,10 @@
       ),
     );
   }
-  function countForm() {
+  // w23 (a02): one stock figure for the year end. A count dated Dec 31 goes into the Inventory Dec 31 box above (the
+  // two boxes disagreed); a count on another day is kept as the latest value until Dec 31 has one.
+  function countForm(c) {
+    const end = c.y + '-12-31';
     const f = h(
       'form',
       { class: 'row' },
@@ -2258,10 +2285,27 @@
         keepDraft('countV', h('input', { type: 'number', name: 'v', step: '0.01', min: '0', required: true })),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Save count'),
+      h(
+        'p',
+        { class: 'small muted invone' },
+        c.Y.endInv != null
+          ? 'Inventory Dec 31 is ' + money(+c.Y.endInv) + ' (the box above). A Dec 31 count here replaces it.'
+          : 'A Dec 31 count fills the Inventory Dec 31 box above. A count on another day is kept as the latest value.',
+      ),
     );
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const d = new FormData(f);
+      if (String(d.get('d')) === end) {
+        const v = +d.get('v');
+        if (await saveY(c, Y => (Y.endInv = v))) {
+          delete invDraft.countD;
+          delete invDraft.countV;
+          delete invDraft[c.y + 'end'];
+          toast('Saved as Inventory Dec 31, ' + c.y + ' (the box above)');
+        }
+        return;
+      }
       try {
         await DB.addCount(String(d.get('d')), +d.get('v'), 'Physical count');
         delete invDraft.countD;
@@ -3816,6 +3860,7 @@
                         href: '#/books',
                         onclick: () => {
                           S().booksYear = p.y;
+                          delete S().booksYearAt;
                           A.save(true);
                         },
                       },
@@ -4494,6 +4539,7 @@
           href: '#/books',
           onclick: () => {
             S().booksYear = d.y;
+            delete S().booksYearAt;
             A.save(true);
           },
         },
