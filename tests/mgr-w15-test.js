@@ -128,7 +128,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     const W = SSApp.changeWords; return W && W.moneyName ? [W.moneyName({ tbl: 'app_docs', ref: 'payroll', at }), W.moneyName({ tbl: 'app_docs', ref: 'duties', at })] : []; });
   ok(names[0] === 'Estimated tax payment recorded' && names[1] === 'Sales tax periods marked paid', 'Recent changes: "' + names.join('", "') + '"');
   const bk = fs.readFileSync(path.join(ROOT, 'app/books.js'), 'utf8');
-  ok(/const r = \{ id: uid\(\), y: x\(\)\.y, q: 'Q' \+ x\(\)\.q, to: to\.value, date: day\.value, amt: v, at: new Date\(\)\.toISOString\(\) \};/.test(bk), '"I paid it" on the estimated tax block keeps when it was saved');
+  ok(/const r = \{\s*id: uid\(\),\s*y: x\(\)\.y,\s*q: 'Q' \+ x\(\)\.q,\s*to: to\.value,\s*date: day\.value,\s*amt: v,\s*at: new Date\(\)\.toISOString\(\),?\s*\};/.test(bk), '"I paid it" on the estimated tax block keeps when it was saved');
 
   // ---------- 6. month export ----------
   await go('owner', '#/money', 1500);

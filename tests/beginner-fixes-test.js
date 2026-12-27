@@ -236,14 +236,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await txt();
   ok(/You can offer up to 10% now/.test(t) && /Send to the owner \(needed today\)/.test(t), 'over the discount limit: offer what you can, and send it in one tap');
   await page.locator('text=Send to the owner (needed today)').click(); await page.waitForTimeout(300);
-  ok(/Sent to the owner ✓/.test(await txt()), 'the send button confirms');
+  ok(/Sent to the owner( ✓| at )/.test(await txt()), 'the send button confirms');
   await open('staff', '#/away');
   ok(/What you asked or decided today/.test(await txt()), 'Need a decision? lists what I decided today');
   await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600);
   if (!(await page.locator('text=Gift receipt').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600); }
   await page.locator('.away-ans [aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
   await page.waitForTimeout(200);
-  t = await txt();
+  t = await page.locator('main').textContent(); // w15: the full rule and register steps sit in a "Why?" fold
   ok(/Store credit( if it's \$[\d.]+ or less)?, or swap it/.test(t) && /On the register:/.test(t), 'a gift return gets store credit, with the register steps');
   await open('staff', '#/checklists');
   await page.locator('.seg button', { hasText: /^Closing/ }).first().click(); await page.waitForTimeout(300);

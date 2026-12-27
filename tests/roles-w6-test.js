@@ -108,21 +108,23 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 3. a manager's own time waits for the owner ----------
   await page.evaluate(() => { const S = SSApp.state(); localStorage.setItem('shop-steady-kiosk', S.site); document.body.classList.add('kiosk');
     const j = S.shifts.team[S.site].find(p => p.tier === 'manager'), d = SSApp.addDays(SSApp.isoDay(new Date()), -1);
-    S.shifts.punches[S.site].push({ id: 'r6own', pid: j.id, who: j.n, in: new Date(d + 'T09:00:00').toISOString(), out: new Date(d + 'T13:00:00').toISOString(), brk: 0, via: 'tablet' });
+    S.shifts.punches[S.site].push({ id: 'r6own', pid: j.id, who: j.n, in: new Date(d + 'T05:00:00').toISOString(), out: new Date(d + 'T07:00:00').toISOString(), brk: 0, via: 'tablet' }); // early, so it never overlaps the sample shifts
     SSApp.save(true); });
   await tapIn('Jordan', '3333');
   await go('#/timesheets', 1500);
   const add = page.locator('main details.addmissedcard');
   await add.locator('summary').click();
   ok(await add.locator('select[name=who]').inputValue() === '', 'Add a missed clock-in: Who starts empty');
-  const item = page.locator('main .item', { has: page.locator('summary', { hasText: 'Fix times' }) }).filter({ hasText: 'Jordan (sample)' }).first();
+  const item = page.locator('main .item[data-pu="r6own"]');
+  // on a Sunday, "yesterday" is in last week's timesheet
+  if (!(await item.count())) { await page.locator('main button', { hasText: '‹ Last week' }).first().click(); await page.waitForTimeout(800); }
   await item.locator('summary', { hasText: 'Fix times' }).click();
   const outBox = item.locator('input[name=out]'), outWas = await outBox.inputValue();
-  await outBox.fill(outWas.replace('T13:00', 'T17:00'));
+  await outBox.fill(outWas.replace('T07:00', 'T08:00'));
   await item.locator('input[name=why]').fill('Stayed late');
   await item.locator('button', { hasText: 'Save the fix' }).click(); await page.waitForTimeout(600);
   let pu = await page.evaluate(() => { const S = SSApp.state(); return S.shifts.punches[S.site].find(p => p.id === 'r6own'); });
-  ok(new Date(pu.out).getHours() === 13, 'the manager\'s own fix does not change the punch (pay unchanged)');
+  ok(new Date(pu.out).getHours() === 7, 'the manager\'s own fix does not change the punch (pay unchanged)');
   ok(/Waiting for the owner's OK/.test(await main()), 'Timesheets say "Waiting for the owner\'s OK"');
   await add.locator('summary').click().catch(() => {});
   if (!(await add.locator('select[name=who]').isVisible())) await add.locator('summary').click();
@@ -164,7 +166,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const after = await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.punches[S.site].find(x => x.id === 'r6own');
     return { h: new Date(p.out).getHours(), edits: (p.edits || []).length, n: S.shifts.punches[S.site].length, left: (S.shifts.pendOK[S.site] || []).filter(o => !o.done).length,
       seen: !!S.till.sites[S.site].sessions.find(x => x.id === 'r6drawer').fixes[0].seen }; });
-  ok(after.h === 17 && after.edits === 1, 'OK it: the fix is applied, with the original times kept');
+  ok(after.h === 8 && after.edits === 1, 'OK it: the fix is applied, with the original times kept');
   ok(after.n === n0 && after.left === 0, 'Turn down: the added clock-in never counts; nothing left waiting');
   ok(after.seen && await page.locator('main .okasks').count() === 0, 'Seen: the drawer flag leaves Asked of you');
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });

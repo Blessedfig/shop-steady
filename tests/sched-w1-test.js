@@ -90,13 +90,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     SSApp.save(true); });
   await go('#/home'); await go('#/timesheets'); await page.waitForSelector('text=Clock-ins this week', { timeout: 8000 });
   t = await txt();
-  const flagsT = await page.locator('.tsflags').innerText().catch(() => '');
-  // yesterday may fall in last week on a Sunday; then browse back
-  if (!flagsT) { await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(500); }
-  const fl = await page.locator('.tsflags').innerText().catch(() => '');
-  ok(/Check these before payroll/.test(fl) && /Alex \(sample\): No clock-out/.test(fl), 'a missing clock-out is flagged');
-  ok(/Sam \(sample\): Long: 11 h, scheduled 4 h/.test(fl), 'a punch much longer than the scheduled shift is flagged');
-  ok(/Jordan \(sample\): Scheduled .*never clocked in/.test(fl), 'a scheduled shift with no clock-in is flagged');
+  // w15: an open clock-in from an earlier day is listed under "Check these" at the top (.clockcheck), whatever week shows
+  const fl = await page.locator('main .clockcheck').innerText().catch(() => '');
+  ok(/^Check these:/.test(fl) && /Alex( \(sample\))?: No clock-out/.test(fl), 'a missing clock-out is flagged (' + fl.replace(/\s+/g, ' ').slice(0, 120) + ')');
+  // the other flags stay on that week's "Check these before payroll" card; yesterday may fall in last week on a Sunday
+  if (!(await page.locator('.tsflags').count())) { await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(500); }
+  const tsf = await page.locator('.tsflags').innerText().catch(() => '');
+  ok(/Sam \(sample\): Long: 11 h, scheduled 4 h/.test(tsf), 'a punch much longer than the scheduled shift is flagged');
+  ok(/Jordan \(sample\): Scheduled .*never clocked in/.test(tsf), 'a scheduled shift with no clock-in is flagged');
   ok(await page.locator('.item .chip.amber', { hasText: 'No clock-out' }).count() === 1, 'the punch itself carries the flag');
   const order = await page.evaluate(() => { const m = document.querySelector('main'), tb = m.querySelector('[aria-label=Timesheet]'), why = [...m.querySelectorAll('summary')].find(x => /Why Timesheets is here/.test(x.textContent));
     return { tb: !!tb, before: !why || !!(tb.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING) }; });
