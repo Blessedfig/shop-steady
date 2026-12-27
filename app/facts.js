@@ -661,6 +661,8 @@
   }
 
   // ---------- the screen ----------
+  let closedGo = false;
+  window.addEventListener('hashchange', () => { closedGo = false; });
   function view(v){
     if (A.param() === 'rooms') return roomsView(v);
     v.append(head('This store · ' + (siteName() || A.site().name), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
@@ -700,6 +702,9 @@
       if (keys.includes('hours.week')) card.append(closedRow(draw));
       v.append(card);
     });
+    // w24 (a05, a06, a08): "Set regular closed days ›" (#/facts/closed) opens on that row, once per visit
+    if (A.param() === 'closed' && !closedGo) setTimeout(() => { const r = document.getElementById('facts-closed');
+      if (r && !closedGo){ closedGo = true; r.scrollIntoView({block:'center'}); const b = r.querySelector('input'); if (b) b.focus({preventScroll:true}); } }, 0);
     v.append(h('p',{class:'small muted'}, '🔒 Each fact shows only to the levels that need it: open hours and rooms to everyone, the margin target to shift leads and up, your own hours and whether you own the building to you only. Passwords, bank and card numbers never go here.'));
   }
   // Dec 27 (a04, a05, a06, a08): "We're closed Sundays", said once. Weekly, Today, drawer reminders, the Close card and

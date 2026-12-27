@@ -2677,7 +2677,7 @@
           ? h(
               'p',
               { class: 'nosales' },
-              h('b', null, A.books.SUPPLIERS + '. '),
+              h('b', null, (A.books.supSay ? A.books.supSay() : A.books.SUPPLIERS) + '. '),
               'Your stock bought is under a tenth of your sales, so profit shows far too high. ',
               h('a', { href: '#/books', onclick: A.books.toStock }, 'Add stock bought by month on Tax year'),
             )

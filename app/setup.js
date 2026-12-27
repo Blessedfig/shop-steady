@@ -207,13 +207,19 @@
     });
     name.addEventListener('input', () => (dr.bname = name.value));
     // Wave 10 (zv337): the same tiles as Quick start, every kind, with the picked one checked
-    const kind = { value: dr.bkind || here.type };
+    // w24 (a04): a new store starts with no kind picked (it was pre-set to Bookstore, and Save kept it); a kind saved
+    // before stays picked
+    const kind = { value: dr.bkind || (D.BUSINESS_TYPES[(S().setup[here.id] || {}).type] ? here.type : '') };
     const tiles = A.kindPicker(kind.value, id => (dr.bkind = kind.value = id));
     const save = () => {
       const n = name.value.trim();
       if (!n) {
         name.focus();
         return toast('Type its name first.');
+      }
+      if (!D.BUSINESS_TYPES[kind.value]) {
+        tiles.scrollIntoView({ block: 'center' });
+        return toast('Pick what kind of business it is. Not on the list? Pick "Another kind of shop".');
       }
       setSiteType(here.id, kind.value, n);
       S().setup[here.id].kindOnToday = true; // w15 (a03, a04): Quick start then shows the kind folded, not asked again
@@ -239,11 +245,9 @@
         h(
           'p',
           { class: 'small' },
-          'Right now it shows as "' +
-            here.name +
-            '", ' +
-            D.BUSINESS_TYPES[here.type].name.toLowerCase() +
-            '. The kind sets the words, the checklists and which tools show.',
+          (kind.value
+            ? 'Right now it shows as "' + here.name + '", ' + D.BUSINESS_TYPES[here.type].name.toLowerCase() + '. '
+            : '') + 'The kind sets the words, the checklists and which tools show.',
         ),
         h('label', { class: 'f' }, 'Its name', name),
         h('h3', null, 'What kind of business it is'),

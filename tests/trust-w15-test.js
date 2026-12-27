@@ -125,7 +125,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow[S.site].accounts = [{ id: 'w15v', kind: 'vendor', name: 'Lakeside Yarn Co', balance: 840, due: '2027-01-25' }]; SSApp.save(true); });
   await go('#/money', 5000);
   const sa = await page.locator('.setaside').innerText();
-  ok(/Can't tell yet: add what you paid suppliers/.test(sa) && /Your \$840 Lakeside Yarn Co bill counts once you mark it paid on Bills\./.test(sa), '3. Money names the bill (' + (sa.match(/No stock bought[^\n]*/) || [''])[0] + ')');
+  ok(/Can't tell yet: 1 supplier bill not paid yet: counts when paid/.test(sa) && /Your \$840 Lakeside Yarn Co bill counts once you mark it paid on Bills\./.test(sa), '3. Money names the bill (' + (sa.match(/No stock bought[^\n]*/) || [''])[0] + ')');
   const tb = await page.locator('main .taxblock').innerText();
   ok(/Your \$840 Lakeside Yarn Co bill counts once you mark it paid on Bills\./.test(tb), '3. the estimated tax block says the same');
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow[S.site].accounts = []; SSApp.save(true); });

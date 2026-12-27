@@ -10,6 +10,7 @@
 //   short [sentences], steps [text | {t, href}], proof [..], numbers [[label, value], ...], pro (when to get a professional),
 //   deep [{t, p:[..], list:[..], table:[[head..],[row..]]}], calc ('ripple:<kind>' | 'claim' | 'reserve' | 'coins' | 'estimate'),
 //   roles {staff, lead, manager} (their part), links [[label, href]], sources [..], unsure [..].
+//   tipOn [view ids] (optional): the only screens whose "Learn this" strip shows the tip; elsewhere it names the lesson.
 // Re-check numbers each January (with books.js YEARLY, payroll.js RATES, lib/ripple.js RATES).
 (function(){
   const CHECKED = '2026-12-02';
@@ -169,6 +170,7 @@
   cash: {ch:'money', ic:'💵', t:'Cash flow and a safety cushion', min:4, who:'manager',
     now:'Half of small businesses hold less than a month of cash, and a typical store about 19 days. A cushion buys time to fix things before a slow month turns into a closing.',
     tip:'Profit is on paper; cash is in the bank. A store can be profitable and still not make payroll in March.',
+    tipOn:['week','cashflow','moneymap','loans','decide','decision'],
     short:['Cash flow is the timing of money in and out. In a bookstore, December brings cash in and January through March take it out. Stock you buy in September is cash gone until it sells.',
       'A cushion (reserve) is money set aside only for emergencies and slow months. A common goal is three months of fixed costs: rent, utilities, insurance, loan payments and payroll.'],
     steps:['Add up one month of fixed costs (rent or mortgage, utilities, insurance, loan payments, payroll, software).',
@@ -309,6 +311,7 @@
   disaster: {ch:'protect', ic:'🌪️', t:'Disaster plan: fire, flood, power, hackers', min:4, who:'manager',
     now:'Shops that plan reopen; shops that don\'t, often never do. An hour now saves weeks later.',
     tip:'If the store burned tonight, could you prove what was in it? A five-minute video of every shelf answers that.',
+    tipOn:['safety','safetyplan','backups','records'],
     short:['A disaster plan answers three questions: how do we keep people safe, how do we prove what we lost, and how do we keep the business running while closed.',
       'The cheapest protection is records stored somewhere other than the store: a video of the shelves, your policy, your data backups and your key contacts.'],
     steps:['Walk the store with your phone and record a video of every shelf, fixture and the back room. Redo it every year before the holidays.',
