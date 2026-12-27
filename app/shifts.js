@@ -818,7 +818,7 @@
   // Dec 27 (a09): staff ask for a day off in the app. A manager taps Approve under Asked of you (knowhow.js): it becomes
   // the day-off record, their shift that day goes open with why, and the answer shows on their Schedule.
   A.offAnswer = (a, yes) => { if (!isMgr() || !yes || !a || !a.off) return; ensure().then(() => {
-    const per = (a.pid && team().find(p => p.id === a.pid)) || team().find(p => A.samePerson(p.n, a.by)), nm = String(a.by || 'them').replace(' (sample)','');
+    const byPid = a.pid && team().find(p => p.id === a.pid), per = (byPid && A.samePerson(byPid.n, a.by) ? byPid : null) || team().find(p => A.samePerson(p.n, a.by)), nm = String(per ? per.n : a.by || 'them').replace(' (sample)',''); // security read: the pid must match who asked
     if (!per) return toast('Could not find '+nm+' on the team list. Tap Decline to write back instead.');
     const at = new Date().toISOString(), by = A.me && A.me(), dn = dayName(a.off);
     if (!offOn(per.n, a.off)) away().push({id:uid(), who:per.n, pid:per.id, date:a.off, why:'off', at, by});

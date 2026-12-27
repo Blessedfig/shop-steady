@@ -93,12 +93,25 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .startfix input').fill('09:00'); await page.locator('main .endfix input').fill('16:00');
   await page.locator('main button', { hasText: 'Send to the owner' }).click(); await page.waitForTimeout(500);
   fx = await mon();
-  ok(fx.length === 1 && /started at 9:00 AM and I stopped at 4:00 PM/.test(fx[0]) && !/Earlier I wrote/.test(fx[0]), '"My time is wrong today" after it: still one, with both times (' + JSON.stringify(fx) + ')');
+  ok(fx.length === 1 && /started at 9:00 AM and I stopped at 4:00 PM/.test(fx[0]) && /Earlier I wrote: .*9:05 AM/.test(fx[0]), '"My time is wrong today" after it: still one, with both times, and the earlier 9:05 AM kept (' + JSON.stringify(fx) + ')');
   ok((await page.evaluate(() => SSApp.knowMine().filter(a => /did not clock out/.test(a.q) && !a.done).length)) === 1, 'the Sun, Dec 27 stop time stays its own ask');
 
   ok(await page.evaluate(() => { SSApp.ownerAsk('TIME FIX: I forgot to clock in on Mon, Dec 28. I started at 8:55 AM. Please fix my start time.');
     const L = SSApp.knowMine().filter(a => !a.done && /Mon, Dec 28/.test(a.q) && !/did not clock out/.test(a.q)); return L.length === 1 && /started at 8:55 AM.*Earlier I wrote: .*stopped at 4:00 PM/.test(L[0].q); }), 'a start-only fix after it keeps the earlier stop time in the same ask');
   ok(/joins your earlier time fix/.test(await toasts()), 'and says it joined the earlier one');
+
+  // Security read Dec 27: on the store tablet a fix with no name never joins, and a named one keeps the earlier time.
+  const tab = await page.evaluate(() => { const S = SSApp.state(); localStorage.setItem('shop-steady-kiosk', S.site);
+    const all = () => SSApp.knowAsksAbout(a => !a.done && /Tue, Dec 29/.test(a.q || ''));
+    SSApp.knowAsk('TIME FIX: I forgot to clock in on Tue, Dec 29. I started at 9:00 AM. Please fix my start time.');
+    SSApp.knowAsk('TIME FIX: I forgot to clock in on Tue, Dec 29. I started at 1:00 PM. Please fix my start time.');
+    const noName = all().length;
+    SSApp.knowAsk('TIME FIX: This is Kit. I did not clock out on Tue, Dec 29. I stopped at 9:00 PM. Please fix my stop time.');
+    SSApp.knowAsk('TIME FIX: This is Kit. I did not clock out on Tue, Dec 29. I stopped at 5:00 PM. Please fix my stop time.');
+    const kit = all().filter(a => /This is Kit/.test(a.q)); localStorage.removeItem('shop-steady-kiosk');
+    return { noName, kit: kit.map(a => a.q) }; });
+  ok(tab.noName === 2, 'tablet: two fixes with no name stay two asks (' + tab.noName + ')');
+  ok(tab.kit.length === 1 && /stopped at 5:00 PM.*Earlier I wrote: .*stopped at 9:00 PM/.test(tab.kit[0]), 'tablet: Kit\'s second stop time keeps the first one (' + JSON.stringify(tab.kit) + ')');
 
   // ---------- 1b. saved: success only then ----------
   await page.evaluate(() => { window.__drop = false; });

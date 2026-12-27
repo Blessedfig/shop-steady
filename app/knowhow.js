@@ -467,11 +467,17 @@
   // only if the new ones leave out a start or stop time.
   const FIX = /^(?:TODAY: )?TIME FIX: /, fixDay = x => (String(x).match(/ on ([A-Z][a-z]+, [A-Z][a-z]+ \d{1,2})\b/) || [])[1] || '';
   const fixWho = x => (String(x).match(/^(?:TODAY: )?TIME FIX: This is (.+?)\. /) || [])[1] || '';
-  function fixJoin(q){ const day = fixDay(q), who = fixWho(q); if (!FIX.test(q) || !day) return false;
+  // Security read Dec 27: a store tablet's fix with no name never joins (anyone can send one there), and the earlier
+  // words always stay when any time in them differs, so a second fix can't erase someone's first.
+  const tabletDev = () => { try { return !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){ return false; } };
+  const fixTimes = x => (String(x).match(/\d{1,2}:\d\d\s*[AP]M/gi) || []).map(t => t.replace(/\s+/g, '').toUpperCase());
+  function fixJoin(q){ const day = fixDay(q), who = fixWho(q); if (!FIX.test(q) || !day || (!who && tabletDev())) return false;
     const old = KH().asks.find(a => a.site === site() && a.by === me() && !a.done && FIX.test(a.q || '') && fixDay(a.q) === day
       && (who ? A.samePerson(fixWho(a.q), who) : !fixWho(a.q))); if (!old) return false;
-    const body = x => x.replace(FIX, '').trim(), keep = ['started at', 'stopped at'].some(w => body(old.q).includes(w) && !body(q).includes(w));
-    old.q = ((/^TODAY: /.test(q) || /^TODAY: /.test(old.q) ? 'TODAY: ' : '')+'TIME FIX: '+body(q)+(keep ? ' Earlier I wrote: '+body(old.q) : '')).slice(0, 1200);
+    const body = x => x.replace(FIX, '').trim(), nowT = new Set(fixTimes(body(q)));
+    const keep = ['started at', 'stopped at'].some(w => body(old.q).includes(w) && !body(q).includes(w)) || fixTimes(body(old.q)).some(t => !nowT.has(t));
+    const pre = (/^TODAY: /.test(q) || /^TODAY: /.test(old.q) ? 'TODAY: ' : '')+'TIME FIX: ', was = keep ? ' Earlier I wrote: '+body(old.q).slice(0, 560) : '';
+    old.q = pre+body(q).slice(0, 1200 - pre.length - was.length)+was; // the earlier words (and their times) are never cut off
     old.at = now(); old.joined = (old.joined || 0) + 1; KH().asks.splice(KH().asks.indexOf(old), 1); KH().asks.unshift(old); return true; }
   // Round 40 (zv192, zv191, zv181; council r83): the Ask box and I need the owner both land here, so the same question
   // still waiting from the same person isn't added twice ("TODAY: " counts as the same words).

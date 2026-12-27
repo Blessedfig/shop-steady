@@ -102,6 +102,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set(() => { const s = SSApp.state(); s.shifts.sched[s.site] = []; s.shifts.away = {}; SSApp.save(true); });
   await go('#/schedule', 'staff');
   const me = await page.evaluate(() => SSShifts.meName());
+  await page.evaluate(n => { SSApp.myName = n; }, me); // a staff login linked on Team: its name is the team name (the asker is checked against the day-off pid)
   const ask = page.locator('details.offask');
   ok(await ask.count() === 1, 'staff Schedule has "Need a day off? Ask here" (as ' + me + ')');
   if (await ask.count()) {
@@ -111,6 +112,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await ask.locator('summary').click();
     await ask.locator('input[name=off]').fill(off); await ask.locator('button', { hasText: 'Ask' }).click(); await page.waitForTimeout(600);
     ok(/waiting for an answer/.test(await page.locator('details.offask').innerText()), 'staff see their ask as waiting');
+    await page.evaluate(() => { SSApp.myName = undefined; });
     await go('#/asked', 'manager');
     const row = page.locator('.askrow', { hasText: 'TIME OFF' });
     ok(await row.locator('button', { hasText: 'Approve' }).count() === 1 && await row.locator('button', { hasText: 'Decline' }).count() === 1, 'Asked of you shows Approve and Decline');
@@ -118,8 +120,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await row.locator('button', { hasText: 'Approve' }).click(); await page.waitForTimeout(900);
     ok((await awayL()).some(r => r.date === off && r.why === 'off'), 'Approve saves the day off');
     ok((await sched()).find(x => x.id === 'o1').who === null, 'their shift that day goes open');
+    await page.evaluate(n => { SSApp.myName = n; }, me);
     await go('#/schedule', 'staff');
     ok(/approved/.test(await page.locator('details.offask').innerText()), 'staff see "approved"');
+    // Security read Dec 27: a made-up pid can't put a coworker off; the person who asked is the one changed.
+    const off2 = await page.evaluate(() => SSApp.addDays(SSApp.isoDay(new Date()), 6));
+    const other = await page.evaluate(n => { const T = (Object.values(SSApp.state().shifts.team || {})[0] || []).filter(p => p.n && !SSApp.samePerson(p.n, n)); return T[0] ? { id: T[0].id, n: T[0].n } : null; }, me);
+    if (other) {
+      await page.evaluate(([d, n, pid]) => { SSApp.state().tier = 'manager'; SSApp.offAnswer({ id: 'qx', q: 'TIME OFF: ' + n + ' asks for a day off.', by: n, off: d, pid }, true); }, [off2, me, other.id]);
+      await page.waitForTimeout(900);
+      const recs = (await awayL()).filter(r => r.date === off2);
+      ok(recs.length === 1 && recs[0].who === me, 'a pid that is not the asker\'s is ignored: ' + me + ' is off, not ' + other.n + ' (' + JSON.stringify(recs) + ')');
+    } else ok(false, 'test team has a second person');
   }
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
