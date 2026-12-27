@@ -334,13 +334,13 @@ const ok = (c, m) => {
   const x = await page.evaluate(() => SSApp.state().exp.find(e => e.cat === 'Rent or mortgage'));
   ok(x && x.covers === '2027-01' && x.date === '2026-12-27', 'saved with the month it covers');
   ok(/covers January 2027/.test(await text()), 'the list says so');
-  // The store opens Jan 4: January rent spreads over Jan 4 to 31 (28 days), nothing in December's weeks
+  // The store opens Jan 4: each day is 1/31 of January rent (w21: days before opening are dropped), nothing in December's weeks
   const sh = await page.evaluate(() => {
     SSApp.state().tax = Object.assign(SSApp.state().tax || {}, { opened: '2027-01-04' });
     return [SSApp.weekRent('2026-12-20'), SSApp.weekRent('2026-12-27'), SSApp.weekRent('2027-01-03')];
   });
   ok(sh[0].amt === 0 && sh[1].amt === 0, 'nothing before the opening day or in December (' + sh[0].amt + ', ' + sh[1].amt + ')');
-  ok(Math.abs(sh[2].amt - (1500 / 28) * 6) < 0.02, 'Jan 4 to 9: 6 of 28 open days (' + sh[2].amt + ')');
+  ok(Math.abs(sh[2].amt - (1500 / 31) * 6) < 0.02, 'Jan 4 to 9: 6 of 31 days (' + sh[2].amt + ')');
   await page.evaluate(() => {
     SSApp.state().tax.opened = '2022-01-01';
   });

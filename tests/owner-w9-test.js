@@ -127,7 +127,7 @@ const ok = (c, m) => {
   await go('#/bills');
   t = await main();
   ok(!/U\.S\. Bank|CoVantage|City utility/.test(t), '4. a hardware store sees no other store\'s banks');
-  ok(/\+ Credit card/.test(t) && /\+ Loan/.test(t) && /\+ Supplier on terms/.test(t) && /\+ Utility/.test(t), '4. ...but plain choices: card, loan, supplier, utility');
+  ok(/\+ Credit card/.test(t) && /\+ Loan/.test(t) && /\+ Supplier bill \(pay later\)/.test(t) && /\+ Utility/.test(t), '4. ...but plain choices: card, loan, supplier, utility');
   ok(!/Plaid/.test(t), '4. Plaid notes are folded away');
   ok((await page.locator('main details.techfold summary').innerText()).includes('For whoever set up your app'), '4. ...under "For whoever set up your app"');
   const n0 = await page.evaluate(() => SSApp.state().cashflow.main.accounts.length);

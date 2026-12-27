@@ -4668,7 +4668,17 @@
         pastTo.hidden = false;
       })
       .catch(() => past.remove());
-    return h('div', { class: 'taxdue-box' }, line, ...(more || []), pastTo ? '' : past);
+    // Dec 27 (a01): a state's city income tax (Ohio), one line from the state table in facts.js
+    const ts = A.taxState ? A.taxState() : {},
+      city = A.stateTaxHelp ? A.stateTaxHelp(ts.code).city : '';
+    return h(
+      'div',
+      { class: 'taxdue-box' },
+      line,
+      ...(more || []),
+      city ? h('p', { class: 'small citytax' }, city) : '',
+      pastTo ? '' : past,
+    );
   }
 
   // Today, owner only: the next estimated tax payment. Shown whenever money is still owed, and in the 3 weeks or so

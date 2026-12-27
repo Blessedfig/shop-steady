@@ -255,7 +255,7 @@ const ok = (c, m) => {
   await page.waitForSelector('main .covered');
   const dayCard = () => page.locator('main .grid.g3 > .card').nth(6);
   ok(
-    /nobody yet/.test(await page.locator('main .covered').innerText()),
+    /Nobody yet/.test(await page.locator('main .covered').innerText()),
     'with nobody on the last day, the coverage line says so',
   );
   await dayCard().locator('button.closetoggle').click();
@@ -269,7 +269,7 @@ const ok = (c, m) => {
   ok(
     /Closed: /.test(cov) &&
       !new RegExp(
-        (await page.evaluate(d => SSApp.fmtDate(d).replace(/, \d{4}$/, ''), target)) + '[^:]*: nobody yet',
+        'Nobody yet:[^.]*' + (await page.evaluate(d => SSApp.fmtDate(d).replace(/, \d{4}$/, ''), target)),
       ).test(cov.split('Closed:')[0]),
     'the coverage line skips it and names it as closed (' + cov + ')',
   );

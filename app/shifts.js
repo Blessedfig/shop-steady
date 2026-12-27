@@ -835,9 +835,11 @@
   function coveredLine(days){
     const open = openDays(days), left = open.filter(d => d >= today()), none = left.filter(d => !sched().some(s => s.date === d && s.who));
     if (!left.length) return null;
-    const nm = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d);
+    const nm = d => DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d), hol = d => A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '';
     const shut = days.filter(isClosed);
-    return h('p',{class:'msg small covered'}, none.length ? [h('b',null, none.slice(0,3).map(nm).join(', ')+(none.length > 3 ? ' and '+(none.length-3)+' more' : '')+': '), 'nobody yet.']
+    // Dec 27 (a07, a09): "Nobody yet: Sun Dec 27, Fri Jan 1 (New Year's Day)." A holiday is named, so closing it is an easy pick.
+    const say = none.filter((d, i) => i < 3 || hol(d)); // a holiday is always named, even past the first 3
+    return h('p',{class:'msg small covered'}, none.length ? ['Nobody yet: ', h('b',null, say.map(d => nm(d)+hol(d)).join(', ')+(none.length > say.length ? ' and '+(none.length-say.length)+' more' : '')), '.']
       : left.length === open.length ? 'All '+open.length+(open.length < 7 ? ' open' : '')+' days covered.' : 'Every day left this week is covered.',
       shut.length ? ' Closed: '+shut.map(nm).join(', ')+'.' : '');
   }
@@ -1026,7 +1028,7 @@
       days.forEach(d => {
         const list = sched().filter(s => s.date === d && (!mine || s.who === mine)).sort((a,b) => a.start.localeCompare(b.start));
         const day = new Date(d+'T12:00:00');
-        grid.append(h('div',{class:'card'+(isClosed(d) ? ' closedday' : '')}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)),
+        grid.append(h('div',{class:'card'+(isClosed(d) ? ' closedday' : '')}, h('h3',null, DOW[day.getDay()]+' '+A.fmtDate(d)+(A.holidayName && A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '')),
           isClosed(d) ? h('p',null, h('span',{class:'chip grey'},'Closed'), list.length ? h('span',{class:'small muted'},' Shifts here still count. Remove them if nobody works.') : null) : null,
           list.length ? h('div',{class:'list'}, list.map(s => h('div',{class:'item'},
             h('b',null, s.who || 'Open shift'+(s.out ? ' ('+outText(s.out)+')' : '')), !s.who && s.gone ? h('span',{class:'chip amber'},'Uncovered: '+s.gone+' left') : null, h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),

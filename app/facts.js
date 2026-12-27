@@ -251,9 +251,12 @@
     ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
     OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026'}};
   const DUE_CHECKED = 'Dec 25, 2026';
-  A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code];
+  // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
+  const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
+    license:'Ohio needs a vendor\'s license from your county auditor.'}};
+  A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code], n = NOTES[code] || {};
     return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '',
-      due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null}; };
+      due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };
   // The store's sales tax due day from its saved state ('' when not verified for that state).
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
@@ -513,6 +516,13 @@
     const span = new RegExp(DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?\\s*(?:from\\s*)?' + TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE, 'gi');
     while ((m = span.exec(t))){ const a = dayKey(m[1]), b = m[2] ? dayKey(m[2]) : a; if (a == null || b == null) continue;
       const o = to24(m[3], m[4], m[5], false), c = to24(m[6], m[7], m[8], true, +o.slice(0, 2));
+      for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
+      hoursHit.push(m[0]); spans++; }
+    // Dec 27 (a05): times before days, "open 10 to 6 Monday to Saturday" (only when no day-first hours were heard)
+    const span2 = new RegExp(TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE + '\\s*(?:on\\s+|every\\s+|,\\s*)?' + DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?', 'gi');
+    const dayFirst = spans;
+    while (!dayFirst && (m = span2.exec(t))){ const a = dayKey(m[7]), b = m[8] ? dayKey(m[8]) : a; if (a == null || b == null) continue;
+      const o = to24(m[1], m[2], m[3], false), c = to24(m[4], m[5], m[6], true, +o.slice(0, 2));
       for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
       hoursHit.push(m[0]); spans++; }
     const shut = new RegExp('closed\\s+(?:on\\s+)?' + DAYRE + '(?:\\s*(?:and|&|,)\\s*' + DAYRE + ')?', 'gi');

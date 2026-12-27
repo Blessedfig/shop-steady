@@ -193,7 +193,7 @@ const ok = (c, m) => {
   }, [T, wkEnd]);
   await go('#/schedule');
   t = await text();
-  ok(/: nobody yet\./.test(t), 'the week says which days have nobody yet');
+  ok(/Nobody yet: /.test(t), 'the week says which days have nobody yet');
   await page.evaluate(t => {
     const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('select[name=who]'));
     f.querySelector('select[name=date]').value = t;

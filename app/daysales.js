@@ -699,14 +699,7 @@
   // Anchor 9 (a07): one rule for "the store was closed that day": Money's count, the Close card and Weekly's labor %
   const shutDay = d => isShut(d) || !hoursOpen(d);
   // big days many stores close, named next to the day so "Closed that day" is an easy pick
-  const holiday = d => {
-    const md = d.slice(5),
-      x = new Date(d + 'T12:00:00');
-    if (md === '01-01') return "New Year's Day";
-    if (md === '07-04') return 'Fourth of July';
-    if (md === '12-25') return 'Christmas';
-    return md.slice(0, 2) === '11' && x.getDay() === 4 && x.getDate() > 21 && x.getDate() <= 28 ? 'Thanksgiving' : '';
-  };
+  const holiday = d => (A.holidayName ? A.holidayName(d) : '');
   const noHours = () => {
     try {
       const w = A.handbook && A.handbook.hoursOf();
@@ -1722,6 +1715,10 @@
       ),
       // wave 9: the state base rate to start from, saved only on a tap
       (cur == null && A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || null,
+      // Dec 27 (a01): a state's license step (Ohio: vendor's license), from the state table in facts.js
+      A.stateTaxHelp && A.stateTaxHelp(ts.code).license
+        ? h('p', { class: 'small stlicense' }, A.stateTaxHelp(ts.code).license)
+        : null,
     ];
   }
   // Wave 8 (zv319 #1): "Add stock bought" opens Expenses with Inventory purchases picked, the one home for stock
@@ -3201,6 +3198,10 @@
     soFar,
     monthPay,
     openDay: d => !shutDay(d), // Anchor 8 (a04): a day the store was open (Weekly's labor %)
+    // Dec 27 (a05, a06): Weekly names the days with no sales, with "Closed that day" (same rule as Today's sales)
+    markShut,
+    canShut: () => isOwner() || (S().shifts || {}).v === 1,
+    noHours,
     monthBack: () => monthBack,
     // Dec 27 (a07): Ask's "close last month" opens Money on Last month
     showLast: () => (monthBack = true),

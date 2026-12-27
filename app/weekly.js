@@ -93,11 +93,10 @@
     ex.forEach(x => { const k = covers(x); byMo[k] = (byMo[k] || 0) + (+x.amt || 0); });
     const of = new Set();
     for (let i = 0; i < 7; i++){ const d = addDays(wk, i), k = d.slice(0, 7); if (!byMo[k]) continue;
-      // the days of that month the store was open (all of them once it had opened)
-      const op = openDay(+k.slice(0, 4)), dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(), last = k+'-'+String(dim).padStart(2, '0');
+      // Dec 27 (a03): each day is 1/days-in-month of the rent; days before opening are dropped, not moved onto open days
+      const op = openDay(+k.slice(0, 4)), dim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
       if (op && d < op) continue;
-      const from = op && op > k+'-01' ? op : k+'-01', n = from > last ? 0 : Math.round((new Date(last+'T12:00:00') - new Date(from+'T12:00:00')) / 864e5) + 1;
-      if (n) { amt += byMo[k] / n; of.add(k); } }
+      amt += byMo[k] / dim; of.add(k); }
     // a bill paid in one month for another, paid this week or counted in this week: said in one line
     ex.forEach(x => { const k = covers(x); if (k !== String(x.date).slice(0, 7) && ((x.date >= wk && x.date < addDays(wk, 7)) || of.has(k))) moved.push(x); });
     return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0), moved};
@@ -156,7 +155,7 @@
     // Anchor 8 (a04): typed sales only: labor % waits until every open day so far has its sales (it compared a week
     // of pay with one typed day). open: days the store was open up to yesterday (today too once it is typed).
     if (s && s.typedNet && !s.shopLines && A.daySales && A.daySales.openDay){ const t = isoDay(new Date()), have = new Set(A.daySales.typed(wk, addDays(wk, 7), S().site).map(x => x.d));
-      for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d)) s.salesMiss = (s.salesMiss || 0) + 1; }
+      for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d)){ s.salesMiss = (s.salesMiss || 0) + 1; (s.missDays = s.missDays || []).push(d); } }
     return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
   }
 
@@ -218,6 +217,14 @@
   // w18 (a05, a06): with both weeks on the estimate, say so; the stock bought is on its own row
   const cogsSay = s => (s.bought > 0 ? 'Item costs are an estimate in both weeks, so the weeks compare like with like: '+s.cogsEst.say+'. The '+money(s.bought)+' of stock bought is on its own row.'
     : 'No item costs this week'+(s.cogsFrom === 'exp' ? ' (no stock bought)' : '')+', so they are an estimate'+(s.bought === 0 ? ' in both weeks, so the weeks compare like with like' : '')+': '+s.cogsEst.say+'.') + (s.typedUntaxed > 0 ? ' The part not taxed has no item cost.' : '');
+  // Dec 27 (a05, a06): name the days with no sales, each with Add sales and (owner, or a store with a schedule) "Closed that day"
+  function missLine(days){
+    const D = A.daySales, lbl = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'})+(A.holidayName(d) ? ' ('+A.holidayName(d)+')' : '');
+    return ['Labor as % of sales waits until every open day has its sales typed, so it doesn\'t compare a week of pay with a few days of sales. No sales typed:',
+      h('ul',{class:'weekmiss'}, days.map(d => h('li',{'data-day':d}, lbl(d)+' ', h('a',{href:'#/sales/'+d},'Add sales'),
+        D.canShut && D.canShut() ? [' · ', h('button',{class:'linkbtn',type:'button',onclick:() => D.markShut(d, true)},'Closed that day')] : null))),
+      D.noHours && D.noHours() ? h('a',{class:'hourslink',href:'#/handover/hours'},'Write your store hours ›') : null];
+  }
   function notes(a){
     const out = [];
     if (a.s && a.s.typedNet) out.push(a.s.shopLines ? a.s.typedDays+' typed day'+(a.s.typedDays > 1 ? 's' : '')+' ('+money(a.s.typedNet)+') are added to Shopify\'s sales. They have no item costs, so margin is for the Shopify days.'
@@ -227,7 +234,7 @@
     if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
     // Anchor 8 (a04): tips are pay too: the total to hand out and report (the split per person waits on the owner)
     if (a.s && a.s.typedTips) out.push('Tips to hand out and report this week: '+money(a.s.typedTips)+'. Not sales, so not in the numbers above. Tips count as wages for payroll taxes. Give your payroll service the tips per person.');
-    if (a.s && a.s.salesMiss) out.push('Labor as % of sales waits until every open day has its sales typed ('+a.s.salesMiss+' day'+(a.s.salesMiss > 1 ? 's' : '')+' missing), so it doesn\'t compare a week of pay with a few days of sales.');
+    if (a.s && a.s.salesMiss) out.push(missLine(a.s.missDays || []));
     if (a.s && a.s.missing) out.push(a.s.missing+' sales lines had no cost in Shopify, so cost and margin are only for the rest. Receiving fills costs in.');
     const names = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
     if (a.l.est) out.push(['Pay for '+names(a.l.estWho)+' is an estimate from the schedule: '+Math.round(a.l.estHours*10)/10+' scheduled hours x hourly pay, plus about '+Math.round(A.PAYROLL_TAX*100)+'% payroll taxes. Once they clock in, their clock-ins count instead. Commission or other pay is not in it.']);
@@ -342,6 +349,8 @@
       none: none.length ? names(none)+(none.length > 1 ? ' have' : ' has')+' hourly pay but no clock-ins or shifts '+when+', so that pay is not in Left over.' : ''};
   };
   A.laborBetween = (start, end) => A.laborDetail(start, end).cost;
+  // Dec 27 (a01): whole dollars rounded, as Money rounds ($607.55 is $608 on both, not $607 here)
+  const whole = v => money(Math.round(+v || 0)).replace(/\.00$/, '');
   // Today's good-news line: yesterday's sales, once Shopify sales sync (managers and owners).
   async function yesterday(){
     const today = isoDay(new Date()), y = addDays(today, -1), s = await sales(y, today);
@@ -352,21 +361,21 @@
       if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
       // zv299 #4: no yesterday yet, but today typed in on Today's sales: show that, the same number Money shows
       const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
-      return t.length && n > 0 ? {n:money(n).replace(/\.\d\d$/,''), label:'in sales today', sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
+      return t.length && n > 0 ? {n:whole(n), label:'in sales today', sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
     // Next to the same day last week (Christian, Dec 9: one line, how yesterday went), so a slow Tuesday isn't compared to a Saturday.
     const wk = await sales(addDays(y, -7), addDays(today, -7)), day = new Date(y+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
     let vs = '';
     if (wk && wk.lines && wk.net > 0){ const pct = Math.round((s.net - wk.net) / wk.net * 100);
-      vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+money(wk.net).replace(/\.\d\d$/,'')+')'; }
+      vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+whole(wk.net)+')'; }
     // Anchor 9 (a05): the register tape has sales tax in it; this is the net figure the books use, so say so
-    return {n:money(s.net).replace(/\.\d\d$/,''), label:'in sales yesterday', sub:'For the books (no sales tax). '+(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
+    return {n:whole(s.net), label:'in sales yesterday', sub:'For the books (no sales tax). '+(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
   }
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
   // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.
   async function lastWeek(){
     const wk = addDays(weekStart(isoDay(new Date())), -7), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
     if (!a.s || !a.s.lines) return yesterday();
-    const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello', r = v => money(v).replace(/\.\d\d$/,'');
+    const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello', r = whole;
     const e = x => x.s.cogsEst ? ' (estimate)' : '';
     const before = b.s && b.s.lines ? ' The week before: sales '+r(b.s.net)+', left over '+r(b.left)+e(b)+'.' : '';
     const lab = a.s.net ? ' Labor was '+pct(a.l.cost, a.s.net)+' of sales.' : '';
