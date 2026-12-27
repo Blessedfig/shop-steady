@@ -261,6 +261,7 @@
   // blocking; "Clock out anyway" (anyway) goes ahead and marks the drawer, so Today says it is still open.
   function clockOut(per, via, anyway){
     const open = openPunch(per); if (!open) return 'You are not clocked in.';
+    if (staleOpen(open)) return 'Your clock-in from '+sinceText(open)+' is still open. Pick when you stopped on the clock card, and it goes to the owner.';
     const self = via === 'phone', holds = A.tillHolds && A.tillHolds(per.n, self) && per.tier !== 'owner';
     if (holds && !anyway) return DRAWER;
     if (holds) A.tillLeftOpen(per.n, self);
@@ -270,6 +271,55 @@
     return '';
   }
   const DRAWER = 'DRAWER';
+  // Dec 27 (a11): a clock-in left open since Saturday said "Clocked in since 12:02 PM", and Clock out closed a 22-hour
+  // shift without a word. The card asks when they stopped. It goes to the owner as a time fix (they set it on
+  // Timesheets); the old clock-in closes at its own start (0 h, no pay) so today's clock-in can start.
+  function stopAsk(per, open, via){
+    const d = dayOf(open.in), dl = new Date(d+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}), day = d === today() ? 'today' : 'on '+dl;
+    const t = h('input',{type:'time',class:'bigtime','aria-label':'When did you stop '+day+'?'});
+    const send = () => { if (!t.value){ t.focus(); return toast('Pick the time you stopped first.'); }
+      const [hh, mm] = t.value.split(':').map(Number), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
+      if (at <= new Date(open.in)) return toast('That is before your clock-in at '+clockT(open.in)+'. Pick the time you stopped.');
+      if (at > new Date()) return toast('That time has not come yet. Pick the time you stopped.');
+      const q = 'TIME FIX: I did not clock out on '+dl+'. I clocked in at '+clockT(open.in)+' and stopped at '+clockT(at.toISOString())+'. Please add my end time.';
+      if (!A.ownerAsk || !A.ownerAsk(q)) return;
+      open.out = open.in; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); A.route(); };
+    return h('div',{class:'msg warn stopask'}, h('p',null, h('b',null,'Your clock-in from '+sinceText(open)+' is still open.'), ' It counts 0 hours until the owner adds your stop time.'),
+      h('label',{class:'f'}, 'When did you stop '+day+'?', t),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:send},'Send my stop time to the owner')),
+      h('p',{class:'small muted'},'Then you can clock in for today. The owner OKs the time before it counts in pay.'));
+  }
+  // Dec 27 (a08, a12): Clock in said "Clocked in at 9:56 AM", then the database turned the time down (this device's clock
+  // looked wrong) and the card went back to clocked out. Signed in, it now says "Saving…" until the time is saved. A
+  // clock-in that did not save says so in red on the card, its checklist tick comes off, and the time fix is one tap.
+  const pendIn = {}, liveSave = () => A.clockLive != null ? !!A.clockLive : !A.demo && !!A.sb && !!(A.sync && A.sync.flush);
+  let inRefused = null; // {pid, n, at, when, held}
+  A.clockQuiet = id => !!pendIn[id]; // sync.js leaves the message to the card
+  async function inSaved(per, pu){ // 'ok' | 'local' (not sent yet) | 'held' (waits for an OK) | 'lost'
+    try { await A.sync.flush(); } catch(e){}
+    if (punches().some(x => x.id === pu.id)) return !A.sync.onServer || A.sync.onServer('shifts', pu.id) ? 'ok' : 'local';
+    const held = okList().some(o => o.pu === pu.id && !o.done), done = X().checks[S().site+':'+dayOf(pu.in)] || {};
+    Object.keys(done).forEach(k => { const t = done[k]; if (t && /\bclock in\b/i.test(t.t || '') && A.samePerson(t.by, per.n) && t.at >= addSec(pu.in, -5)) delete done[k]; });
+    inRefused = {pid:per.id, n:per.n, at:Date.now(), when:clockT(pu.in), held}; A.save(); return held ? 'held' : 'lost';
+  }
+  const addSec = (iso, s) => new Date(Date.parse(iso) + s*1000).toISOString();
+  // A clock-in from this device that did not save in the last 2 hours (till.js: the drawer count doesn't call it clocked out)
+  const refusedFor = per => inRefused && per && inRefused.pid === per.id && Date.now() - inRefused.at < 2*36e5 && !openPunch(per) ? inRefused : null;
+  const refusedFix = r => 'TIME FIX: The app did not save my clock-in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+' (it showed '+r.when+'). I started at __. Please fix my start time.';
+  const refusedBox = per => { const r = refusedFor(per); if (!r) return null;
+    return h('div',{class:'msg err inrefused',role:'alert'}, h('b',null,'Your clock-in at '+r.when+' was NOT saved. '),
+      r.held ? 'This device\'s clock looked off, so the time waits for the owner or a manager to OK it. You are not clocked in right now.'
+        : 'This device\'s clock looks wrong, so the time was turned down. Set the date and time to automatic, then tap Clock in again. ',
+      r.held ? null : h('button',{class:'linkbtn',type:'button',onclick:() => A.needOwnerDraft ? A.needOwnerDraft(refusedFix(r), true) : null},'Ask the owner to add my time')); };
+  // After clockIn: one message once the time is saved (or why not). after(result) is optional.
+  function confirmIn(per, after){
+    const pu = openPunch(per); if (!pu) return; const ok = 'Clocked in at '+clockT(pu.in)+'.';
+    if (!liveSave()){ toast(ok); A.route(); if (after) after('ok'); return; }
+    inRefused = null; pendIn[pu.id] = true; A.route();
+    inSaved(per, pu).then(r => { delete pendIn[pu.id]; A.route();
+      if (r === 'lost' && A.undoToast) A.undoToast('Your clock-in was NOT saved: this device\'s clock looks wrong. Set its date and time to automatic and tap Clock in again.', () => A.needOwnerDraft(refusedFix(inRefused), true), 30000, 'Ask the owner to add my time');
+      else toast(r === 'ok' ? ok+' Saved.' : r === 'local' ? ok+' Kept on this device for now. It sends by itself when you are back online.' : 'Your clock-in was NOT saved yet. It waits for the owner or a manager to OK it.');
+      if (after) after(r); }); }
   // Wave 7 (zv307 #3): Clock out sits where Clock in was, so a second tap clocked out by mistake with no way back.
   // The thank-you message has "Undo clock out" for 10 seconds; it opens the same punch again.
   function byeUndo(per, msg){
@@ -356,24 +406,25 @@
     const sch = sched().filter(s => s.date === today() && s.who === per.n);
     // Wave 7 (zv309 #3): the message said 11:00 while the card said 11:01 (the time was taken when the card was drawn).
     const act = (fn, msg) => () => { if (!tapOnce()) return; const err = fn(); if (err) return toast(err); toast(typeof msg === 'function' ? msg() : msg); A.route(); };
-    const status = open ? (br ? 'On break since '+clockT(br.s) : 'Clocked in since '+clockT(open.in)) : 'You are clocked out';
+    const saving = open && pendIn[open.id], status = saving ? 'Clocking in… saving your time' : open ? (br ? 'On break since '+clockT(br.s) : 'Clocked in since '+sinceText(open)) : 'You are clocked out';
     const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? (shiftLabel() || 'Your shift: ')+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
-    const btns = h('div',{class:'row myclock-btns'},
+    const old = open && staleOpen(open);
+    const btns = old ? stopAsk(per, open, 'phone') : h('div',{class:'row myclock-btns'},
       open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const bye = 'Clocked out at '+clockT(new Date().toISOString())+'. Thanks, '+per.n.split(' ')[0]+'!', err = clockOut(per, 'phone');
                if (err === DRAWER) return drawerAsk(btns, per, 'phone', () => { toast(bye); A.route(); }); if (err) return toast(err); A.route(); byeUndo(per, bye); }},'Clock out')
-           : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:act(() => clockIn(per, 'phone'), () => 'Clocked in at '+clockT((openPunch(per) || {in:new Date().toISOString()}).in))},'Clock in'),
+           : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }},'Clock in'),
       open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
-      h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, open ? (br ? '☕' : '🟢') : '⏱️'),
+      h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, saving ? '⏳' : open ? (br ? '☕' : '🟢') : '⏱️'),
         h('div',null, h('b',null, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+(exampleShift() ? ' · an example person' : ' · signed in as you')))),
-      btns);
+      btns, refusedBox(per));
     // On your own phone the way out is Sign out (the next person signs in as themselves).
     const signOut = document.getElementById('signOut');
     if (!open && big) btns.after(notYou(per, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { if (signOut && A.sb && !A.demo) signOut.click(); else toast('Sign out (in the menu), then sign in as yourself. No login of your own? Ask a manager.'); }},'Sign out')));
     // Round 56 (zv261, council r119 #12): right after clock-in, the next money step (count in, training first if needed).
     // Wave 3 (zv274): clocked out with the drawer still counted in, the card says so until it is counted out.
-    const nxt = open ? (!br && A.tillNext ? A.tillNext(per.n, per.tier) : null) : A.tillStillOpen ? A.tillStillOpen(per.n) : null; if (nxt) card.append(nxt);
-    const tl = open && !nxt ? trainLine(per, per.tier) : null; if (tl) card.append(tl);
+    const nxt = old ? null : open ? (!br && A.tillNext ? A.tillNext(per.n, per.tier) : null) : A.tillStillOpen ? A.tillStillOpen(per.n) : null; if (nxt) card.append(nxt);
+    const tl = open && !old && !nxt ? trainLine(per, per.tier) : null; if (tl) card.append(tl);
     // Round 29 (zv148): noticed at lunch she never clocked in at 9, and the clock card gave no way to get it fixed.
     // The fix goes to the owner (staff never edit punches); one waiting shows here so the hours don't look lost.
     const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
@@ -526,7 +577,20 @@
     return byWho;
   }
   // Worked minutes on one punch: breaks under 30 minutes are paid time (Wisconsin); an open punch counts up to now.
-  const minutesOf = p => Math.max(0, Math.round(((p.out ? new Date(p.out) : new Date()) - new Date(p.in))/60000) - unpaidMin(p));
+  // Dec 27 (a05, a06, a08): an open punch from an earlier day, or open over 12 h, is a missed clock-out. It counts 0 h in
+  // every total (pay, Money, tax) until it is fixed, so nothing creeps up while it sits open. A stop time sent to the
+  // owner closes it at its start (0 h, outFix) until they fix it.
+  const staleOpen = p => !!p && !p.out && !!p.in && (dayOf(p.in) < today() || Date.now() - new Date(p.in) > 12*36e5);
+  const missedOut = p => staleOpen(p) || (!!p && !!p.out && p.out === p.in && !(p.edits || []).length);
+  const minutesOf = p => staleOpen(p) ? 0 : Math.max(0, Math.round(((p.out ? new Date(p.out) : new Date()) - new Date(p.in))/60000) - unpaidMin(p));
+  const sinceText = p => (dayOf(p.in) === today() ? '' : DOW[new Date(dayOf(p.in)+'T12:00:00').getDay()]+' '+A.fmtDate(dayOf(p.in)).replace(/, \d{4}$/,'')+', ')+clockT(p.in);
+  const possess = n => n + (/s$/i.test(n) ? '\'' : '\'s');
+  // "Not counted: Sam's missing clock-out." for the missed clock-outs of those days (each total that leaves one out)
+  const missedIn = (from, to) => punches().filter(p => missedOut(p) && (!from || dayOf(p.in) >= from) && (!to || dayOf(p.in) <= to));
+  A.missedText = (from, to) => { const L = missedIn(from, to); if (!L.length) return '';
+    const n = [...new Set(L.map(p => possess(whoOf(S().site, p).replace(' (sample)',''))))]; return 'Not counted: '+n.join(', ').replace(/, ([^,]*)$/, ' and $1')+' missing clock-out'+(L.length > 1 ? 's' : '')+'.'; };
+  A.missedNote = (from, to) => { const t = A.missedText(from, to); if (!t) return null; const p = missedIn(from, to)[0];
+    return h('p',{class:'small missednote'}, t+' ', isMgr() ? h('button',{class:'linkbtn',type:'button',onclick:() => A.fixPunch(p.id)},'Fix it') : null); };
   // Every punch belongs to one person by their team id (pid), so a renamed person or two people with the same
   // first name never mix up hours. Punches from before ids were kept fall back to the name.
   function whoOf(site, p){ if (p.pid){ const t = ((X().team || {})[site] || []).find(x => x.id === p.pid); if (t) return t.n; } return p.who; }
@@ -1364,6 +1428,18 @@
   const PINSTEP = /\s*\(or tap your PIN on the store tablet\)/i;
   const stepText = t => !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
     : myClockOn() ? t.replace(PINSTEP, '') : t;
+  // Dec 27 (a10): at closing nobody saw that a coworker who had gone home was still on the clock. The closer can't clock
+  // anyone else out; one tap tells the owner, who sets the real time on Timesheets.
+  const goneSent = {};
+  function stillOn(who){
+    const L = punches().filter(p => !p.out && !staleOpen(p) && dayOf(p.in) === today() && !A.samePerson(whoOf(S().site, p), who));
+    if (!L.length) return null;
+    return h('div',{class:'msg warn stillon',role:'status'}, L.map(p => { const n = whoOf(S().site, p).replace(' (sample)','');
+      return h('p',null, h('b',null, n+' is still clocked in'), ' (since '+clockT(p.in)+'). Still here? Remind them to clock out. ',
+        goneSent[p.id] ? h('span',{class:'chip calm'},'Sent to the owner ✓') : h('button',{class:'linkbtn',type:'button',onclick:() => {
+          const q = 'TIME FIX: '+n+' is still clocked in at closing (since '+clockT(p.in)+'), but has gone home. Told by '+String(who || 'the closer').replace(' (sample)','')+'. Please add their end time.';
+          if (A.ownerAsk && A.ownerAsk(q)){ goneSent[p.id] = true; A.route(); } }},'Gone? Tell the owner')); }));
+  }
   function checklistCard(who){
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
@@ -1376,6 +1452,7 @@
       part === 'close' && A.VIEWS.handoff && A.viewOn('handoff') ? h('a',{class:'btn ghost sm',href:'#/handoff'},'🔁 Note for the next shift') : null,
       h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
     if (part === 'open') card.append(openingAlone());
+    if (part === 'close'){ const so = stillOn(who); if (so) card.append(so); }
     if (needPhoto) card.append(h('p',{class:'small muted'},'A photo is needed when you tick a step off.'));
     const list = h('div',{class:'cl-steps'});
     const metaText = x => ' · '+String(x.by || '').replace(' (sample)','')+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '');
@@ -1415,7 +1492,7 @@
           // An owner who isn't on the clock (owners are paid by draw, not by the hour) can still finish the list.
           if (!per){ const on = onClockAs(who), free = S().tier === 'owner' && !on;
             if (!free && (ck === 'in' ? !on : on)){ e.target.checked = false; paint(); return toast(ck === 'in' ? 'Not ticked: you are not clocked in yet. Clock in with your PIN on the Time clock, and this step ticks itself.' : 'Not ticked: you are still clocked in. Clock out with your PIN on the Time clock, and this step ticks itself.'); } }
-          else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } toast('Clocked in at '+clockT(new Date().toISOString())); }
+          else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } confirmIn(per); }
           else if (ck === 'out' && isIn){ const err = clockOut(per, 'phone');
             if (err === DRAWER){ e.target.checked = false; return drawerAsk(row, per, 'phone', () => { saved(); toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); A.route(); }); }
             if (err){ e.target.checked = false; return toast(err); } toast('Clocked out. Thanks, '+per.n.split(' ')[0]+'!'); } }
@@ -1464,10 +1541,11 @@
     const say = (t, bad) => { clockNote = {id:p.id, at:Date.now(), t, bad}; if (bad) toast(t);
       if (/^#\/(kiosk|clock)/.test(location.hash) && S().kioskWho && S().kioskWho.id === p.id) A.route(); };
     const when = A.fmtTime(pu.in);
-    if (A.demo || !A.sync || !A.sync.flush) return say('Clocked in ✓');
-    try { await A.sync.flush(); } catch(e){}
-    if (!punches().some(x => x.id === pu.id)) return say('Your clock-in at '+when+' did not save. Please tap Clock in again.', true);
-    if (A.sync.onServer('shifts', pu.id)) return say('Clocked in ✓ Saved.');
+    if (!liveSave()) return say('Clocked in ✓');
+    pendIn[pu.id] = true; const r = await inSaved(p, pu); delete pendIn[pu.id]; // Dec 27: the same check as a phone, tick off too
+    if (r === 'held') return say('Your clock-in at '+when+' was NOT saved yet: this tablet\'s clock looked off, so it waits for the owner or a manager to OK it.', true);
+    if (r === 'lost') return say('Your clock-in at '+when+' was NOT saved: this tablet\'s clock looks wrong. Ask a manager to set its date and time to automatic, then tap Clock in again.', true);
+    if (r === 'ok') return say('Clocked in ✓ Saved.');
     say('Clocked in at '+when+' on this tablet, but it has not reached the shared copy yet (no internet?). It sends by itself. No need to tap again.', true);
   }
   // The store tablet should have its own Front desk login: one signed in as the owner holds pay, HR and customer records,
@@ -1606,7 +1684,7 @@
       const sch = sched().filter(s => s.date === today() && s.who === who);
       const note = clockNote && clockNote.id === p.id && Date.now() - clockNote.at < 120000 ? clockNote : null;
       const card = h('div',{class:'card kioskcard'}, h('h2',null,'Hi, '+who.replace(' (sample)','')),
-        h('p',null, open ? (onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s)+'.' : 'Clocked in since '+A.fmtTime(open.in)+'.') : 'You are clocked out.'),
+        h('p',null, open ? (pendIn[open.id] ? 'Clocking in… saving your time.' : onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s)+'.' : 'Clocked in since '+sinceText(open)+'.') : 'You are clocked out.'),
         h('p',{class:'small muted'},'This week so far: '+hrs(hoursOf(weekHours(S().site, weekStart(today())), tp))+' h · ', h('a',{class:'myhourslink',href:'#/myhours'},'My hours and pay ›')),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
@@ -1620,7 +1698,7 @@
                : h('button',{class:'btn kioskin kioskmain',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
                    b.disabled = true; b.textContent = 'Clocking in…'; const err = clockIn(p, 'tablet');
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
-                   const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:'Clocked in. Saving…'}; toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
+                   const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:liveSave() ? 'Clocking in… saving your time.' : 'Clocked in'}; if (!liveSave()) toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
           // Wave 12 (a11): on the store tablet Done locks, the same as Lock / switch person, and says so
           h('button',{class:'btn quiet kioskdone',type:'button',onclick:()=>{ if (!once && kioskOn()){ A.lockNow(); window.scrollTo(0, 0); return toast('Locked. The next person taps their name.'); }
             S().kioskWho = null; A.save(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},'Done')),
@@ -1630,6 +1708,7 @@
         MGR.includes(p.tier) && !once && sharedDevice() ? h('p',{class:'small lockhow'}, '🔓 Money, pay and team screens are open for you now. They lock again when you tap Done or Lock / switch person, after '+(+opts().lockMin || 5)+' minutes with no tap, or when the app is closed.') : null,
         open || !justTapped(tapped) ? null : notYou(p, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { S().kioskWho = null; clockNote = null; A.save(); A.route(); }},'Enter my own PIN')),
         // the "Clocked in" message goes under the buttons, so it doesn't push them down under a finger (wave 4)
+        open && staleOpen(open) ? stopAsk(p, open, 'tablet') : null,
         note ? h('p',{class:'msg big clocknote'+(note.bad ? ' err' : ''),role:note.bad ? 'alert' : 'status'}, note.t) : null,
         askedFor(p),
         open ? trainLine(p, A.levelOf(tapped)) : null,
@@ -1841,7 +1920,8 @@
   function clockChecks(){
     const from = addDays(today(), -21);
     return punches().filter(p => p.in && dayOf(p.in) >= from).map(p => {
-      if (!p.out) return dayOf(p.in) < today() || Date.now() - new Date(p.in) > 14*36e5 ? {p, f:'No clock-out'} : null;
+      if (!p.out) return staleOpen(p) ? {p, f:'No clock-out'} : null;
+      if (missedOut(p) && !okFor(p)) return {p, f:'No clock-out (stop time sent to you)'};
       if ((p.edits || []).length || okFor(p)) return null; // already fixed, or a fix is waiting
       const m = minutesOf(p), c = closeMin(dayOf(p.in)), o = new Date(p.out), om = (dayOf(p.out) > dayOf(p.in) ? 1440 : 0) + o.getHours()*60 + o.getMinutes();
       if (m > 12*60) return {p, f:'Long: '+hrs(m)+' h'};
@@ -1849,6 +1929,8 @@
       return null; }).filter(Boolean).sort((a, b) => b.p.in.localeCompare(a.p.in));
   }
   A.clockChecks = () => S().shifts && S().shifts.v === 1 ? clockChecks() : [];
+  A.fixPunch = id => { const p = punches().find(x => x.id === id); if (!p) return; tsWk = weekStart(dayOf(p.in)); tsFocus = '[data-pu="'+id+'"]'; tsOpen = true;
+    if (/^#\/timesheets/.test(location.hash)) A.route(); else location.hash = '#/timesheets'; };
   const checkTop = L => L.length ? h('div',{class:'msg warn clockcheck',role:'status'}, h('b',null,'Check these: '),
     h('ul',null, L.map(x => h('li',null, whoOf(S().site, x.p).replace(' (sample)','')+': '+x.f+' ('+A.fmtTime(x.p.in)+'). ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { tsWk = weekStart(dayOf(x.p.in)); tsFocus = '[data-pu="'+x.p.id+'"]'; tsOpen = true; A.route(); }},'Fix times'))))) : null;
@@ -1881,7 +1963,7 @@
       top.append(h('div',{class:'card'},
         h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Timesheet'},
           h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Person'),h('th',null,'Regular'),h('th',null,'Overtime'),h('th',null,'Rate'),h('th',null,'Pay before taxes'))), tb)),
-        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' Employer taxes add about '+Math.round(A.PAYROLL_TAX*100)+'% on top (Social Security, Medicare, unemployment). With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')),
+        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' Employer taxes add about '+Math.round(A.PAYROLL_TAX*100)+'% on top (Social Security, Medicare, unemployment). With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)),
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('payroll-'+wk+'.csv','text/csv',
           toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), hrs(r.off*60), rateOf(r.p).toFixed(2), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
       top.append(awayCard(wk));
@@ -1889,7 +1971,7 @@
       // Punches that look wrong (zv259): no clock-out, much longer than the scheduled shift, or a past shift never clocked in.
       const flagOf = p => { const n = whoOf(S().site, p), d = dayOf(p.in), m = minutesOf(p);
         if (brkOdd(p)) return 'Break never ended';
-        if (!p.out && (d < today() || Date.now() - new Date(p.in) > 14*3600000)) return 'No clock-out';
+        if (staleOpen(p)) return 'No clock-out';
         const plan = sched().filter(s => s.date === d && s.who === n).reduce((t,s) => t + shiftMin(s), 0);
         if (plan && m > plan + 120) return 'Long: '+hrs(m)+' h, scheduled '+hrs(plan)+' h';
         if (!plan && m > 12*60) return 'Long: '+hrs(m)+' h';
@@ -1982,10 +2064,12 @@
            checklists:{t:'Checklists', ic:'✅', render:checklists}, myhours:{t:'My hours and pay', ic:'💵', render:myHours, hidden:true}, team:{t:'Team', ic:'👥', render:teamView, min:'manager'}, timesheets:{t:'Timesheets', ic:'⏱️', render:timesheets, min:'manager'}}});
   // Owner card on Home: who is clocked in right now and this week's labor estimate
   A.ownerHooks.push(v => { ensure().then(() => {
-    const on = punches().filter(p => !p.out), wk = weekStart(today()), byWho = weekHours(S().site, wk);
+    const on = punches().filter(p => !p.out && !staleOpen(p)), old = punches().filter(staleOpen), wk = weekStart(today()), byWho = weekHours(S().site, wk);
     const cost = team().reduce((t,p) => t + payFor(rateOf(p), hoursOf(byWho, p)).pay, 0);
+    // Dec 27 (a05): a clock-in left open since an earlier day is not "clocked in"
     v.append(h('div',{class:'card'}, h('h2',null,'Staff right now'),
       h('p',null, on.length ? 'Clocked in: '+on.map(p => whoOf(S().site, p)).join(', ') : 'Nobody is clocked in.'),
+      old.map(p => h('p',{class:'small staleon'}, whoOf(S().site, p).replace(' (sample)','')+': probably forgot to clock out (since '+sinceText(p)+'). Not counted in pay. ', h('button',{class:'linkbtn',type:'button',onclick:() => A.fixPunch(p.id)},'Fix it'))),
       h('p',{class:'small muted'},'Labor so far this week: '+money(cost)+' before taxes.')));
   }); });
   // A device left in store mode opens straight to the PIN pad, even after a restart.
@@ -2001,8 +2085,8 @@
   // Dec 26 anchor 3 (a10): someone already clocked out today (and not back in): the time they left, else ''.
   const outAtToday = name => { const L = punches().filter(p => dayOf(p.in) === today() && A.samePerson(whoOf(S().site, p), name));
     if (!L.length || L.some(p => !p.out)) return ''; return clockT(L.map(p => p.out).sort().slice(-1)[0]); };
-  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
-    onClock:() => punches().filter(p => !p.out).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
+  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && A.samePerson(inRefused.n, name) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+    onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
   window.SSShifts.fixText = fixText; // each fix on a punch, before and after (payperiod.js)
   window.SSShifts.brkOdd = brkOdd;
@@ -2021,15 +2105,15 @@
     const nx = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
     return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };
   A.badges.clock = () => { if (!ready2()) return null;
-    if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:'You: in since '+clockT(o.in)} : {t:'Tap to clock in', hot:true}; }
-    const n = punches().filter(p => !p.out).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
+    if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:staleOpen(o) ? 'Clock-out missing' : 'You: in since '+sinceText(o)} : {t:'Tap to clock in', hot:true}; }
+    const n = punches().filter(p => !p.out && !staleOpen(p)).length; return {t:n ? n+' on the clock' : 'Nobody on yet'}; };
   // Wave 7 (zv307 #5, zv312 #6): clocked in with no shift, Home said "No shift for you today". Now it says where you
   // stand: "Clocked in since 12:02", and after clocking out "You worked 5:45 to 5:49 today ✓". On the store tablet,
   // the person tapped in.
   A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
     const per = activeP() || mePerson() || person(me), o = per && openPunch(per);
     const done = per && !o ? punches().filter(pu => mine(pu, per) && pu.out && dayOf(pu.in) === today()).sort((a, b) => a.in.localeCompare(b.in)) : [];
-    const clk = exampleShift() ? '' : o ? 'Clocked in since '+clockT(o.in) : done.length ? 'You worked '+done.map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ')+' today ✓' : '';
+    const clk = exampleShift() ? '' : o ? (staleOpen(o) ? 'Your clock-out is missing (since '+sinceText(o)+')' : 'Clocked in since '+sinceText(o)) : done.length ? 'You worked '+done.map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ')+' today ✓' : '';
     if (sh.length) return (shiftLabel() || 'Your shift today: ')+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')+(clk ? ' · '+clk : '');
     if (exampleShift()) return '';
     return clk || 'Not on the schedule today. Working anyway? Clock in below.'; }; // wave 9 (zv329 #5)

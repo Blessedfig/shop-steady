@@ -199,7 +199,8 @@
     const waits = rows(row.data, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
     if (!waits && !sent.some(p => !p.out && !there.has(p.id))) return; // everything went straight in
     S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
-    toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
+    // Dec 27: a clock-in the card is waiting on says it there (shifts.js confirmIn), once
+    if (!(A.clockQuiet && sent.some(p => A.clockQuiet(p.id)))) toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
   }
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
@@ -230,7 +231,8 @@
               const mineNow = clone(S[k]); mineNow.punches = clone(row.data.punches || {});
               S[k] = adopt(S[k], merge(base[k], mineNow, row.data)); S[k].punches = clone(row.data.punches || {});
               base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
-              toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
+              const quiet = A.clockQuiet && Object.values(snap.punches || {}).some(l => Array.isArray(l) && l.some(p => p && A.clockQuiet(p.id)));
+              if (!quiet) toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
             }
             S[k] = adopt(S[k], clone(row.data)); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;

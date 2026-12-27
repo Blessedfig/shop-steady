@@ -1230,7 +1230,8 @@
                 refunds: null,
                 ...(closingIn ? { closingIn: true } : {}),
                 // council r109: the owner can see a drawer counted while clocked out
-                ...(outNow() ? { clockedOut: true } : {}),
+                // Dec 27 (a08): not when this device's clock-in was just turned down (the person did clock in)
+                ...(outNow() && !(SH.clockRefused && SH.clockRefused(me.n)) ? { clockedOut: true } : {}),
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               inOffState = null;
@@ -1319,7 +1320,7 @@
                   ' at the start)'
                 : '') +
               (o.inNote ? ' · Note: ' + o.inNote : '') +
-              (o.clockedOut ? ' · counted in while clocked out' : ''),
+              (o.clockedOut ? ' · counted in with no clock-in on record' : ''),
           ),
           mine &&
             !o.events.length &&

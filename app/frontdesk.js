@@ -710,6 +710,8 @@
   A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';
   // Round 33 (zv164, council r70): no PIN on the shared tablet meant no way to clock out. The stop time goes to the owner
   // the same way, picked, never blank.
+  // Dec 27 (a12): a start or a stop alone didn't cover a whole day the app got wrong. Both times, in neutral words.
+  A.dayFixText = () => 'TIME FIX: The app did not record my time right on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __ and I stopped at __. Please fix my time.';
   A.stopFixText = () => 'TIME FIX: I have no PIN for the shared tablet, so I could not clock out on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I stopped at __. Please add my end time.';
   // Wave 7 (zv311 #1): a send looked like it didn't go: suggestions could still pop up after the tap. Now a send stops
   // them, and a "Sent ✓" line stays under the button for a minute.
@@ -731,10 +733,14 @@
     // Council r57: the start time is picked, not typed; "__" stays until it is.
     const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
     const startLab = h('span',null,'Your real start time'), startRow = h('label',{class:'f startfix',hidden:true}, startLab, startAt);
-    const fixShown = () => { const stop = /I stopped at/.test(q.value); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
-      startRow.hidden = !/^\s*TIME FIX:/.test(q.value); }; // wave 5 (zv289 #4): only for a clock fix, never for other words
-    startAt.addEventListener('input', () => { if (!startAt.value) return; const [hh, mm] = startAt.value.split(':').map(Number), t = ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM');
-      q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+t); keep(); });
+    const endAt = h('input',{type:'time','aria-label':'The time you stopped working',class:'bigtime'}), endRow = h('label',{class:'f endfix',hidden:true}, 'The time you stopped working', endAt);
+    const both = () => /I started at/.test(q.value) && /I stopped at/.test(q.value);
+    const fixShown = () => { const stop = /I stopped at/.test(q.value) && !both(); startLab.textContent = stop ? 'The time you stopped working' : 'Your real start time'; startAt.setAttribute('aria-label', startLab.textContent);
+      startRow.hidden = !/^\s*TIME FIX:/.test(q.value); endRow.hidden = startRow.hidden || !both(); }; // wave 5 (zv289 #4): only for a clock fix, never for other words
+    const hm = v => { const [hh, mm] = v.split(':').map(Number); return ((hh + 11) % 12 + 1)+':'+String(mm).padStart(2,'0')+(hh < 12 ? ' AM' : ' PM'); };
+    startAt.addEventListener('input', () => { if (!startAt.value) return;
+      q.value = q.value.replace(/I (started|stopped) at (__|\d{1,2}:\d{2} [AP]M)/, 'I $1 at '+hm(startAt.value)); keep(); });
+    endAt.addEventListener('input', () => { if (!endAt.value) return; q.value = q.value.replace(/I stopped at (__|\d{1,2}:\d{2} [AP]M)/, 'I stopped at '+hm(endAt.value)); keep(); });
     // Anchor 2 (a10): the no-PIN stop time went with no name on it. Who are you? (names only), and it can't go without one.
     // Anchor 3 (a10): anyone could pick a person who already clocked out today. They are left off the list.
     const outAt = n => window.SSShifts && SSShifts.outToday ? SSShifts.outToday(n) : '';
@@ -774,22 +780,24 @@
     // Round 28 (zv144, zv140 three rounds running): the "back" line and its Clear it sat between the box and the tick,
     // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
     v.append(h('div',{class:'card'}, h('label',{class:'f'},'What do you need the owner for?', q),
-      whoRow, startRow,
+      whoRow, startRow, endRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(names.length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
-        if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; startAt.focus(); return notSent(/stopped/.test(q.value) ? 'Pick the time you stopped first.' : 'Pick your real start time first.'); }
+        if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; const endOnly = both() && !/I started at __/.test(q.value); (endOnly ? endAt : startAt).focus();
+          return notSent(/I started at __/.test(q.value) ? 'Pick your real start time first.' : 'Pick the time you stopped first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim()), wm = nopin() && q.value.match(WHO), wo = wm && outAt(wm[1]);
         if (wo) q.value = q.value.trim()+' (The app shows '+wm[1]+' already clocked out at '+wo+' today.)'; // the owner sees it
         let ok = false; try { ok = A.ownerAsk(q.value, urg.checked); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
         const cs = A.clockState ? A.clockState() : null;
-        if (fix && cs && !cs.in && /I started at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
+        if (fix && cs && !cs.in && /I started at/.test(q.value) && !/I stopped at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { const err = A.clockInNow ? A.clockInNow() : 'x'; location.hash = '#/clock'; setTimeout(() => A.toast(err ? 'You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.') : 'Clocked in at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. The owner moves your start back to the time you picked.'), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       sendMsg,
       Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under My questions below.') : null,
       restored,
-      h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time')),
+      h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
+        ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); startAt.focus(); }},'My time is wrong today')),
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),
       ready)); // wave 5 (zv289 #4): suggestions go last, so nothing you tap moves while you type
     if (A.brokeCard) v.append(A.brokeCard(A.param() === 'broke')); // wave 3 (zv274): a repair is not a question

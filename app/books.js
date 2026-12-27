@@ -1738,6 +1738,10 @@
                   { class: 'small muted' },
                   h('a', { href: '#/timesheets' }, 'Time clock: about ' + money(m.pay)),
                   mineC != null ? ', so the box is not counted' : '',
+                  // Dec 27 (a05): an open clock-in from an earlier day counts 0 h until it is fixed
+                  A.missedText && A.missedText(m.k + '-01', m.k + '-31')
+                    ? '. ' + A.missedText(m.k + '-01', m.k + '-31')
+                    : '',
                 )
               : null,
             x.logged

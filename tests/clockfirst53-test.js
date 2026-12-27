@@ -39,7 +39,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('main .clockpause button:has-text("Count without clocking in")'); await page.waitForTimeout(400);
   let o = await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0]; });
   ok(o && o.inTotal === 150 && o.clockedOut === true, 'counting anyway starts the drawer and marks it counted while clocked out');
-  ok(/counted in while clocked out/.test(await page.locator('main').innerText()), 'the drawer record says so');
+  ok(/counted in with no clock-in on record/.test(await page.locator('main').innerText()), 'the drawer record says so');
   // Clock in now from the drawer: clocks in and stays on the drawer
   await open('staff', '#/home'); await setup(); await open('staff', '#/till');
   await page.click('main .clockfirst button.clockhere'); await page.waitForTimeout(500);

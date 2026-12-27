@@ -251,6 +251,7 @@
       // wave 12 (a07): pay runs marked paid are in Expenses; pay is the estimate for the other days
       payRuns: ld.runs,
       payGaps: ld.gaps,
+      missed: A.missedText ? A.missedText(from, end) : '',
       left: r2(sales - spent - pay),
     };
   }
@@ -313,7 +314,9 @@
       ? names(m.noPay) +
         (m.noPay.length > 1 ? ' have' : ' has') +
         ' hourly pay but no clock-ins or shifts, so that pay is not in yet.'
-      : '');
+      : '') +
+    // Dec 27 (a05, a06): an open clock-in from an earlier day counts 0 h until it is fixed
+    (m.missed ? ' ' + m.missed + ' Fix it on Timesheets.' : '');
   // One "spent" figure everywhere: expenses plus pay from the time clock, with the split said in words.
   const spentSplit = m =>
     money(r2(m.spent - (m.grid || 0) - (m.costs || 0))) +
