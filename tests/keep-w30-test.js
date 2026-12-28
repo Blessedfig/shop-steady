@@ -107,7 +107,7 @@ const DELAYS = [0, 300, 1000, 2000];
     },
     {
       name: 'Expenses (amount, paid to)', key: 'expenses', hash: '#/expenses', first: 'main form input[name=amt]',
-      type: async () => { await typeIn('main form input[name=amt]', '61.40'); await typeIn('main form input[name=payee]', 'Paper Co'); },
+      type: async () => { await typeIn('main form input[name=amt]', '61.40'); await typeIn('main form input[name=payee]', 'Paper Co'); await page.selectOption('main form select[name=cat]', 'Supplies'); }, // fixw36: no category picked for you
       save: () => page.locator('main form button[type=submit]').first().click(),
       check: () => st(() => SSApp.state().exp.some(x => x.payee === 'Paper Co' && +x.amt === 61.4)),
     },

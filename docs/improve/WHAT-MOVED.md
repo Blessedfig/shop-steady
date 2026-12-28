@@ -155,3 +155,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 23)
 - Money: the big number is now the one figure after bills due and income tax ("left so far this month (Dec 1–28), after bills due and income tax"); "Cash after what you paid", "after bills due" and "This week alone" moved under "How we got this ›" right below it, and the button next to it reads "Weekly summary ›". Weekly summary: the parts of Free to spend ("After bills you've logged", "Paid out this week", "after bills due in 7 days" under Left over) moved under "How we got this ›". Today's sales: the "Sales so far today" line sits under the form.
+
+## Dec 28 (anchor 24)
+- Money: the four tiles used most (Today's sales, Expenses, Weekly summary, Tax year) come first; every other Money tile is folded under "More (N)" right below them, in its old groups (it opens by itself when Cash has drawer days not counted). Expenses: Category starts on "Pick one" (the last one you picked comes back), same place.

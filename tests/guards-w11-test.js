@@ -74,6 +74,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await d.locator('summary').click(); await d.locator('[name=why]').fill(''); await d.locator('button', { hasText: 'Save the fix' }).click(); await page.waitForTimeout(300);
   ok(/Type why first\. It's kept with the record\./.test(await d.locator('.needmsg').innerText().catch(() => '')) && await d.locator('.needmsg').count() === 1 && await d.locator('.notsaved').count() === 0, '4. Save the fix with no reason says "Type why first" once, by the box (anchor 20, a06)');
   await go('#/expenses', 1200);
+  await page.selectOption('main form select[name=cat]', 'Supplies'); // fixw36: no category is picked for you
   await page.locator('main form button[type=submit]').first().click(); await page.waitForTimeout(300);
   ok(/Fill in "Amount" first\./.test(await page.locator('main .needmsg').first().innerText().catch(() => '')), '4. Add expense with no amount says which box');
 

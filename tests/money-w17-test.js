@@ -184,7 +184,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow[S.site].days = Object.fromEntries(Object.entries(S.cashflow[S.site].days).filter(([k]) => k < '2026-12-27')); SSApp.save(true); });
   await go('#/home', 6000);
   const mon = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/left over last week \(estimate\)/.test(mon) && /Item costs are an estimate: no stock bought\./.test(mon) && Math.abs(num(mon) - Math.round(left1)) <= 1, '1. Monday on Today: "' + mon.slice(0, 200) + '"');
+  ok(/left over last week \(estimate\)/.test(mon) && /Item costs use a typical bookstore's 46\.6% margin until you count your stock\./.test(mon) && Math.abs(num(mon) - Math.round(left1)) <= 1, '1. Monday on Today: "' + mon.slice(0, 200) + '"');
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');

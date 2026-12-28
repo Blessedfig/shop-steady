@@ -3146,6 +3146,9 @@
       { const m = /^fix\.(.+)$/.exec((A.param && A.param()) || ''), p = m && punches().find(x => x.id === m[1]);
         if (m){ try { history.replaceState(null, '', '#/timesheets'); } catch(e){} }
         if (p){ tsWk = weekStart(dayOf(p.in)); tsFocus = '[data-pu="'+p.id+'"]'; tsOpen = true; } }
+      // fixw36 (a05): the Weekly summary's Labor row and Today's labor % open that week (#/timesheets/wk.<day>)
+      { const m = /^wk\.(\d{4}-\d\d-\d\d)$/.exec((A.param && A.param()) || '');
+        if (m){ tsWk = weekStart(m[1]); try { history.replaceState(null, '', '#/timesheets'); } catch(e){} } }
       // Dec 27 (a07): "See the days ›" on a pay run (#/timesheets/who.<id>.<start>.<end>): that person's days in that period
       const whoM = /^who\.([^.]+)\.(\d{4}-\d\d-\d\d)\.(\d{4}-\d\d-\d\d)$/.exec((A.param && A.param()) || ''), whoP = whoM && team().find(t => t.id === whoM[1]);
       if (whoP && !tsWk) tsWk = weekStart(whoM[2]);
@@ -3338,7 +3341,7 @@
     v.append(h('div',{class:'card'}, h('h2',null,'Staff right now'),
       h('p',null, on.length ? 'Clocked in: '+on.map(p => whoOf(S().site, p)).join(', ') : 'Nobody is clocked in.'),
       old.map(p => h('p',{class:'small staleon'}, whoOf(S().site, p).replace(' (sample)','')+': probably forgot to clock out (since '+sinceText(p)+'). Not counted in pay. ', h('button',{class:'linkbtn',type:'button',onclick:() => A.fixPunch(p.id)},'Fix it'))),
-      h('p',{class:'small muted'},'Labor so far this week: '+money(cost)+' before taxes, as on Timesheets'+(A.openSay ? A.openSay(oldWk) : '')+'.')));
+      h('p',{class:'small muted'},'Labor so far this week: '+money(cost)+' before taxes, as on ', h('a',{href:'#/timesheets/wk.'+wk},'Timesheets'), (A.openSay ? A.openSay(oldWk) : '')+'.')));
   }); });
   // A device left in store mode opens straight to the PIN pad, even after a restart.
   if (kioskOn()){ try { const ks = localStorage.getItem('shop-steady-kiosk'); if (A.D.SITES.some(x => x.id === ks)){ S().site = ks; A.save(); } } catch(e){}

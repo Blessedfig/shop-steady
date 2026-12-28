@@ -138,11 +138,13 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   await page.evaluate(() => { const S = SSApp.state(); S.setup.main.type = 'cafe'; S.exp = []; SSApp.save(true); });
   await go('#/expenses', 2500);
   const cat = await page.evaluate(() => { const s = document.querySelector('main select[name="cat"]'); return { v: s.value, opts: [...s.options].map(o => o.value) }; });
-  ok(cat.v === 'Food and ingredients' && cat.opts.includes('Inventory purchases'), '6. café: "Food and ingredients" first; Inventory purchases still there (' + cat.v + ')');
-  ok(await page.locator('main form span.small.muted', { hasText: 'Food cost (cost of goods)' }).isVisible(), '6. its "where it counts" line shows at once');
+  // fixw36 (a07): nothing is picked for you; the kind's own category is first in the list
+  ok(cat.v === '' && cat.opts[1] === 'Food and ingredients' && cat.opts.includes('Inventory purchases'), '6. café: "Food and ingredients" first; Inventory purchases still there (' + cat.v + ')');
+  await page.selectOption('main select[name="cat"]', 'Food and ingredients');
+  ok(await page.locator('main form span.small.muted', { hasText: 'Food cost (cost of goods)' }).isVisible(), '6. its "where it counts" line shows once picked');
   await page.evaluate(() => { const S = SSApp.state(); S.setup.main.type = 'hardware'; SSApp.save(true); });
   await go('#/expenses', 2500);
-  ok(await page.evaluate(() => document.querySelector('main select[name="cat"]').value) === 'Inventory purchases', '6. a hardware store still starts on Inventory purchases');
+  ok(await page.evaluate(() => { const s = document.querySelector('main select[name="cat"]'); return s.value === '' && s.options[1].value === 'Inventory purchases'; }), '6. a hardware store still lists Inventory purchases first');
 
   // ---------- 7. household starters ----------
   await page.evaluate(() => { const S = SSApp.state(); S.household = { costs: [], tab: 'basics' }; SSApp.save(true); });

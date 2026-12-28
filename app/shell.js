@@ -267,7 +267,8 @@
   // anchor 19 (a05): say whether they count. note: the screen's own words ('' = none); Money and Expenses leave them out
   // w32 (a07 PAYING-BLOCKER): one tap moved all of them (rental towels and cleaning) and changed past weeks silently.
   // Now a list: each one "This store" / "Not the store's", a Save, Undo, and what it changed in the week's left over.
-  function strayLine(note){ const st = strayExp(); if (!st.length || S.tier !== 'owner') return null;
+  // fixw36 (a07): ym ('2026-12') lists only that month's, so December's never show under November's spending
+  function strayLine(note, ym){ const st = strayExp().filter(x => !ym || String(x.date).startsWith(ym)); if (!st.length || S.tier !== 'owner') return null;
     const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), md = d => fmtDate(d).replace(/, \d{4}$/, '');
     const list = h('div',{class:'straylist',hidden:true}, h('p',{class:'small muted'}, 'Pick one for each, then Save. "Not the store\'s" keeps it on record, out of every store\'s totals.'),
       h('ul',{class:'setuplist'}, st.map(x => h('li',null, h('span',null, md(x.date)+' · '+(x.payee || x.note || x.cat || 'Expense')+(x.payee && x.note ? ' ('+x.note+')' : '')+' · '+money(+x.amt || 0)),

@@ -309,7 +309,11 @@
       futa += inBase(RATES.futaBase) * RATES.futa;
       suta += inBase(RATES.suiBase) * sui;
     });
-    return { fica: r2(fica), futa: r2(futa), suta: r2(suta), total: r2(fica + futa + suta), heldFica: r2(held) };
+    // fixw36 (a07): each line rounded first, then added, so the lines shown add up to the total ($141.30 vs $141.29)
+    const f = r2(fica),
+      fu = r2(futa),
+      su = r2(suta);
+    return { fica: f, futa: fu, suta: su, total: r2(f + fu + su), heldFica: r2(held) };
   }
 
   // ---------- files for the payroll service ----------

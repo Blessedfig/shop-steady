@@ -138,7 +138,10 @@
   window.addEventListener('hashchange', () => { if (draft && !/^#\/expenses/.test(location.hash)) draft.away = true; });
   // Dec 27 (security read of v397): the lock drops the photo too; say so once on the next visit
   let photoGone = false;
-  document.addEventListener('ss-lock', () => { if (held) photoGone = true; held = null; keepDraft(null); });
+  // fixw36 (a07): no category is picked for you (rent saved as "Inventory purchases"). The last one this person picked
+  // comes back next time: in memory only, per person and store; the store tablet's lock clears it.
+  let lastCat = {};
+  document.addEventListener('ss-lock', () => { if (held) photoGone = true; held = null; keepDraft(null); lastCat = {}; });
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
@@ -151,7 +154,10 @@
   function expenses(v){
     v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Today.'));
     const D = A.D, ex = S().exp;
-    const cat = h('select',{name:'cat'}, A.expCats().map(c => h('option',null,c)));
+    const lk = A.personKey ? A.personKey(S().site) : S().site;
+    const cat = h('select',{name:'cat',required:true}, h('option',{value:''},'Pick one'), A.expCats().map(c => h('option',null,c)));
+    if (lastCat[lk] && A.expCats().includes(lastCat[lk])) cat.value = lastCat[lk];
+    const cat0 = cat.value;
     const where = h('span',{class:'small muted',hidden:true}, 'Food cost (cost of goods). Money counts it the week you pay. Tax year counts it in cost of goods sold, less food still on hand at year end.');
     const amt = h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true});
     const meal = h('select',{name:'meal'}, h('option',{value:''},'Pick one'), MEALS.map(m => h('option',{value:m.k}, m.t)));
@@ -243,6 +249,8 @@
       // Slips during a rush (playtest Dec 9: $0 and $99,999,999 saved silently; a 2019 date vanished from the list).
       // An odd amount or date asks for a second tap instead of a pop-up.
       if (!(x.amt > 0)) return toast('Type the amount (more than $0).');
+      if (!x.cat){ cat.focus(); return toast('Pick a category.'); }
+      lastCat[lk] = x.cat;
       if (payBox && f.get('when') === 'due'){ const due = String(f.get('due') || '');
         if (!due) return toast('Pick the day it is due.');
         const b = A.billAdd({name:x.payee || x.cat, amt:x.amt, due, cat:x.cat, note:x.note});
@@ -275,7 +283,7 @@
     const dk = S().site+'|'+((A.me && A.me()) || ''), today = form.date.value, mineD = draft && draft.k === dk && !pre ? draft : null;
     if (mineD){ DF.forEach(n => { if (n !== 'covers' && mineD.v[n] != null) form[n].value = mineD.v[n]; }); covUpd(); if (mineD.v.covers) covSel.value = mineD.v.covers; }
     const dSave = () => { const v = {}; DF.forEach(n => { v[n] = form[n].value; });
-      const any = v.amt || v.payee.trim() || v.note.trim() || v.date !== today || v.cat !== A.expCats()[0];
+      const any = v.amt || v.payee.trim() || v.note.trim() || v.date !== today || v.cat !== cat0;
       keepDraft(any ? {k:dk, v} : null); }; // typing again: the "is back" line has done its job (away stays off)
     form.addEventListener('input', dSave); form.addEventListener('change', dSave);
     upd(); cwUpd(form.date); covUpd(); if (pre) v.append(pre);
@@ -362,7 +370,7 @@
     c.replaceChildren(h('h2',null,(back ? mo+' spending, ' : 'This month’s spending, ')+A.site().name),
       Object.keys(byCat).length ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([k,a]) => h('li',null,k+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store '+(back ? 'in '+mo : 'this month')+' yet.'),
       Object.keys(byCat).length ? h('p',null, h('b',null,'Total: '+money(tot))) : '',
-      A.liveSites().length > 1 && Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : '', A.strayLine() || '');
+      A.liveSites().length > 1 && Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : '', A.strayLine(undefined, ym) || '');
   }
   A.monthSpend = back => document.querySelectorAll('main .monthspend').forEach(c => spendFill(c, back));
   A.ownerHooks.push(v => {

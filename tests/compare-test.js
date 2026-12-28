@@ -68,6 +68,8 @@ const ok = (c, m) => {
     ok(/owner/i.test(t) && !/Where you stand/.test(t), tag + ': manager is turned away');
     await view('owner', '#/money');
     t = await txt();
+    // fixw36: under Money's "More (N)" fold
+    t = await page.locator('main').textContent();
     ok(/How you compare/.test(t), tag + ': tile in Money');
     await page.evaluate(() => SSApp.setHelpLevel && SSApp.setHelpLevel('new'));
     await view('owner', '#/compare');

@@ -213,6 +213,7 @@ const ok = (c, m) => {
     const fill = async amt => {
       await page.fill('main form input[name=date]', '2026-12-28');
       await page.fill('main form input[name=amt]', String(amt));
+      await page.selectOption('main form select[name=cat]', 'Supplies'); // fixw36: no category is picked for you
       await page.locator('main form button[type=submit]').click();
       await page.waitForTimeout(400);
     };

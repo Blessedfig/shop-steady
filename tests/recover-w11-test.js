@@ -173,6 +173,7 @@ const RPC = {
   await ctx.setOffline(true);
   await p.evaluate(() => window.dispatchEvent(new Event('offline')));
   await p.fill('main form input[name=amt]', '7.25');
+  await p.selectOption('main form select[name=cat]', 'Supplies'); // fixw36: no category is picked for you
   await p.click('main form button[type=submit]'); await p.waitForTimeout(900);
   tt = await toasts();
   ok(/^Saved on this device\. It goes up when you're online\./.test(tt), 'offline, the save says where it is: ' + tt.slice(0, 90));
