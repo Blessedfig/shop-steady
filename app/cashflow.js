@@ -237,7 +237,8 @@
       end = addDays(t0, 91),
       daily = (((o.sales * (1 + o.salesAdj / 100)) / 7) * o.taxPct) / 100;
     if (DS && DS.stPeriods && DS.stPeriod) {
-      const f = (DS.stFreq && DS.stFreq()) || 'quarter',
+      // fixw36: the same schedule as Money's periods (the guess too), so a month is never also counted in a quarter
+      const f = (DS.stFreqUse && DS.stFreqUse()) || (DS.stFreq && DS.stFreq()) || 'quarter',
         list = DS.stPeriods().filter(p => p.due >= t0 && !p.paid);
       for (let p = DS.stPeriod(t0, f), n = 0; p.from < end && n < 20; p = DS.stPeriod(p.to, f), n++)
         if (!list.some(x => x.from === p.from)) list.push(p);

@@ -178,7 +178,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.waitForTimeout(7000);
   const q2 = await page.evaluate(() => SSApp.state().payroll.est.filter(r => r.y === 2026).map(r => r.q + ':' + (r.noAmt ? 'na' : r.amt)).join());
   ok(q2 === 'Q2:na', '4. Paid marks it paid, amount not entered (' + q2 + ')');
-  // Tax year 2025, nothing answered: "filed and settled" first, rows not called late
+  // Tax year 2025, nothing answered: "filed and settled" first, rows not called late (fixw36: each row asks Paid · Not paid)
   await store({});
   await page.evaluate(() => { const S = SSApp.state(); S.booksYear = 2025; delete S.booksYearAt; SSApp.save(true); });
   await go('#/books', 9000);
@@ -186,7 +186,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     const t = document.querySelector('main .esttable'), n = document.querySelector('main .taxnotrec .settleyr');
     return { before: !!(t && n && n.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING), rows: t ? [...t.querySelectorAll('tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')) : [] };
   });
-  ok(ty.before && ty.rows.length && ty.rows.every(t => /Not recorded yet/.test(t) && !/Past due|penalt|did you pay this/.test(t)), '4. Tax year 2025: ' + JSON.stringify(ty).slice(0, 220));
+  ok(ty.before && ty.rows.length && ty.rows.every(t => /Not recorded yet: did you pay this\? Paid · Not paid/.test(t) && !/Past due|penalt/.test(t)), '4. Tax year 2025: ' + JSON.stringify(ty).slice(0, 220));
 
   // ---------- 5. Still to send words ----------
   await store({ freq: null });

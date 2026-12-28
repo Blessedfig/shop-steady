@@ -138,7 +138,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.waitForTimeout(7000);
   const o2 = await owed();
   const lab2b = flat(await page.locator('main .head .headhow').textContent().catch(() => ''));
-  ok(o2.d.date === '2027-01-15' && lab2b.includes('− ' + usd(o2.d.amount) + ' income tax (the Jan 15 payment;'), '2. the Jan 15 payment is larger: "' + lab2b + '" (' + o2.d.amount + ')');
+  ok(o2.d.date === '2027-01-15' && lab2b.includes('− ' + usd(o2.d.amount) + ' income tax (the Jan 15 payment (' + usd(o2.d.amount) + ');'), '2. the Jan 15 payment is larger: "' + lab2b + '" (' + o2.d.amount + ')');
   await go('#/home', 8000);
   const needs2 = await page.evaluate(() => SSAreas.needsList().map(x => x.t));
   ok(needs2.some(t => /Income tax estimate/.test(t) && t.includes(usd(o2.d.amount)) && /Jan 15/.test(t)), '2. Today names the same payment');

@@ -123,7 +123,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/books', 1800);
   t = await txt();
   // w19 (a05): the amounts are in the estimated tax table (Due | Estimate | Paid | Still owed)
-  ok(/Jun 15, \d{4} \(\$[\d,]+\) and Sep 15, \d{4} \(\$[\d,]+\) are past due; Q1 \d{4} is short \$[\d,]+\. Pay at/.test(t) && /Apr 15(\s+Past due since [^$]*?monthly)?\s+\$[\d,]+\s+\$500\s+—\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
+  ok(/Jun 15, \d{4} \(\$[\d,]+\) and Sep 15, \d{4} \(\$[\d,]+\) are past due; Q1 \d{4} is short \$[\d,]+\. Pay at/.test(t) && /Apr 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+—\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
   await go('#/ownerpay', 2000);
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();
