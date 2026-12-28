@@ -99,7 +99,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     S.pay = { people: { w10a: { rate: 15 }, w10b: { rate: 20 } } }; SSApp.save(true); });
   await go('#/week/2026-12-20', 1500);
   let t5 = await txt();
-  ok(/Stock bought this week \(Expenses\)\s+\$600\.00/.test(t5) && /Stock bought counts here the week you pay for it\. Tax year counts it when it sells/.test(t5), '5. stock bought: said the week paid, and Tax year when it sells');
+  ok(/Stock bought this week \(Expenses\)\s+\$600\.00/.test(t5) && /count stock the day you paid for it/.test(t5), '5. stock bought: said the week paid, and how Tax year counts it (fixw35: one sentence)');
   ok(/Other costs \(Expenses\)\s+\$700\.00\s+with rent: this week's share, \$700\.00/.test(t5), '5. rent: 7 of 31 days of $3,100 = $700, "this week\'s share" (' + (t5.match(/Other costs[^\n]*\n?[^\n]*/) || [''])[0] + ')');
   ok(/Rent is this week's share: \$700\.00 of the \$3,100\.00 rent (logged|for the month)/.test(t5), '5. the note says it');
   const rcpt = fs.readFileSync(path.join(ROOT, 'app/receiptread.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'app/books.js'), 'utf8');

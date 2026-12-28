@@ -255,7 +255,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     });
     await go('#/week/2026-12-27', 'owner', 2500);
     const fr = await text('main .weekfree p b'),
-      ab = await text('main .weekallbills');
+      ab = flat(await page.locator('main .weekallbills').textContent().catch(() => '')); // fixw35: under How we got this
     const v = s2 => (/−/.test(s2) ? -1 : 1) * num(s2);
     ok(/^Free to spend: −?\$[\d,]+$/.test(fr) && /^After bills you've logged: −?\$[\d,]+$/.test(ab) && Math.abs(v(fr) - 640 - v(ab)) <= 1, '5. "' + fr + '" then "' + ab + '"');
     await shot('5-free', 'main .weekfree');
@@ -278,7 +278,8 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     });
     await go('#/week/2026-12-27', 'owner', 2500);
     const ml = await text('main .monthlink');
-    ok(/^December so far \(December's rent in full\): /.test(ml), '6. month link: "' + ml + '"');
+    // fixw35: Money's own top figure, with its span
+    ok(/^Money, Dec 1–30: −?\$[\d,]+ (left|short)( after [a-z ]+)? ›$/.test(ml), '6. month link: "' + ml + '"');
     const rows = await page.evaluate(() => [...document.querySelectorAll('main table.tbl tbody tr td:first-child')].map(td => td.innerText.trim()));
     ok(rows.includes('Sales minus stock bought this week') && !rows.includes('Gross profit'), '6. row: ' + rows.join(' | '));
   });

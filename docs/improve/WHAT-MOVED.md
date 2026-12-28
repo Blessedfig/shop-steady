@@ -152,3 +152,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 23)
 - Manager: Add a shift's "Save shift" names who it is for ("Save shift for Sam"), same place. Timesheets Fix times: "Use scheduled end" now says the time ("Use 5 PM"), same place; with no shift that day it offers when they usually leave. New, nothing moved: "Next week: 3 people, 48 h planned ›" under the working line on Today and People.
+
+## Dec 28 (anchor 23)
+- Money: the big number is now the one figure after bills due and income tax ("left so far this month (Dec 1–28), after bills due and income tax"); "Cash after what you paid", "after bills due" and "This week alone" moved under "How we got this ›" right below it, and the button next to it reads "Weekly summary ›". Weekly summary: the parts of Free to spend ("After bills you've logged", "Paid out this week", "after bills due in 7 days" under Left over) moved under "How we got this ›". Today's sales: the "Sales so far today" line sits under the form.

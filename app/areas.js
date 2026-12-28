@@ -173,6 +173,7 @@
     const act = actOk(x.act), act2 = actOk(x.act2), link = actOk(x.link);
     return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
       x.line2 ? h('span',{class:'biglabel line2',style:'display:block'}, x.line2) : null, // w32: a second line, label size
+      x.note ? x.note() : null, x.how ? x.how() : null, // fixw35: a note next to the figure, and its "How we got this ›" fold
       link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
       act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null, act2 ? [' ', h('a',{class:'btn ghost sm act2',href:act2.href}, act2.t)] : null);
   }

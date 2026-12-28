@@ -274,7 +274,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
       SSApp.save(true);
     });
     await go('#/week/2026-12-27', 7000);
-    const t = await text();
+    // fixw35: the parts are under "How we got this ›" (closed), so read the text in it too
+    const t = (await text()) + ' ' + (await page.locator('main .weekfree').textContent()).replace(/\s+/g, ' ');
     const m = t.match(/Paid out this week: [^.]*\.\d\d \([^)]*\)\./);
     ok(/Paid out this week: \$2,245\.16 \(January rent, paid early\)\./.test(t), '7. "' + (m ? m[0] : 'no line') + '"');
     ok(/Free to spend: [−$]/.test(t) && /after what you paid out this week/.test(t), '7. Free to spend takes it off');

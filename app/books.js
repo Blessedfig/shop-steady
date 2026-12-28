@@ -1628,7 +1628,8 @@
             h(
               'span',
               { class: 'small', style: 'display:block' },
-              'Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
+              stockSay(c.cogsSrc) +
+                ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
             ),
           )
         : null;
@@ -1943,6 +1944,15 @@
     toMonths(null, null, y || (op && +op.slice(0, 4) < now ? now - 1 : now));
   }
   const toStock = e => toMonths(e, 'Stock bought for');
+  // fixw35 (a05): one sentence for how stock bought counts, the same words on Money, the Weekly summary and Tax year.
+  // src: compute()'s cogsSrc ('books': both shelf values; 'shopify': item costs; else every purchase counts)
+  const stockSay = src =>
+    src === 'books' || src === 'shopify'
+      ? 'Money and the Weekly summary count stock the day you paid for it. Tax year counts it when it sells' +
+        (src === 'books'
+          ? ': what you bought, less what the stock left on Dec 31 cost you.'
+          : ", from Shopify's item costs.")
+      : 'Money, the Weekly summary and Tax year all count stock the day you paid for it, until you count your stock on Dec 31 (what it cost you) on Tax year.';
   // wave 10: to the Jan 1 / Dec 31 shelf value boxes on Tax year
   function toShelf(e) {
     const near = document.querySelector('main .shelfnow input'),
@@ -5749,6 +5759,7 @@
     cogsLow,
     toStock,
     toShelf,
+    stockSay,
     SUPPLIERS,
     supSay,
     roughSay,

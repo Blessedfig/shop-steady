@@ -141,7 +141,7 @@ const ok = (c, m) => {
         o = await SSApp.daySales.taxOwed(),
         m = await SSApp.daySales.thisMonth(false),
         owe = SSApp.billsOwed(31).reduce((a, x) => a + x.amt, 0);
-      return { label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date, amount: o.d.amount, cap: Math.max(0, o.inc - o.paid) };
+      return { n: hd.querySelector('.bignum').textContent, how: (hd.querySelector('.headhow') || {}).textContent || '', label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date, amount: o.d.amount, cap: Math.max(0, o.inc - o.paid) };
     });
     // anchor 16 (a03, a05): never more than the year still needs (the tax box's figure)
     // fixw34 (a05, a06): the larger of that and the next payment due within a month ("income tax due Jan 15")
@@ -153,8 +153,9 @@ const ok = (c, m) => {
     // by hand: 26 days x $1,000 = $26,000 sales, $9,000 stock: Left $17,000 (no pay in this test store)
     ok(r.left > 0 && r.asks === 0, '1. a month with money left, nothing to answer (' + r.left + ', asks ' + r.asks + ')');
     // fixw32: capped at what the year still needs, it says "(the rest of 2026's income tax)"
-    const words = nx ? 'income tax due Jan 15' : inc < Math.round(r.left * r.rate * 100) / 100 - 0.005 ? "(the rest of 2026's income tax)" : "income tax on December's profit";
-    ok(r.label.includes(" · after " + w(inc) + ' ' + words + ': ' + (v < 0 ? '−' : '') + w(Math.abs(v))), '1. headline takes off Left x ' + r.rate + ' only: "' + r.label + '"');
+    // fixw35: one top figure, the income tax step under How we got this
+    const words = nx ? 'the Jan 15 payment' : inc < Math.round(r.left * r.rate * 100) / 100 - 0.005 ? 'all 2026 still needs' : '% of Left, your Tax year rate';
+    ok(r.n === (v < 0 ? '−' : '') + w(Math.abs(v)) && flat(r.how).includes('− ' + w(inc) + ' income tax (') && flat(r.how).includes(words), '1. headline takes off Left x ' + r.rate + ' only: "' + r.n + ' ' + r.label + '" / ' + flat(r.how).slice(0, 220));
     ok(!/set-aside/.test(r.label), '1. not the whole set-aside');
     // anchor 16 (a06): each tax with its own due day
     ok(r.tax > inc && /^Still to send: \$[\d,]+ sales tax by Feb 1 · \$[\d,]+ 2026 income tax by Jan 15\./.test(flat(r.send)) && /Keep it apart from Left\./.test(r.send), '1. still to send on its own line: "' + flat(r.send) + '"');
@@ -167,7 +168,7 @@ const ok = (c, m) => {
     await money();
     const s2 = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
     ok(/Most of it should already be set aside from earlier months\./.test(s2), '1. open since June: "' + s2 + '"');
-    ok(/^December so far \((December's rent in full|no December rent logged)\): \$[\d,]+ left after \$[\d,]+ (income tax on December's profit|\(the rest of 2026's income tax\)) ›$/.test(ml), '1. Weekly: "' + ml + '"');
+    ok(ml === 'Money, Dec 1–27: ' + r.n + ' left after ' + (r.owe > 0 ? 'bills due and ' : '') + 'income tax ›', '1. Weekly: "' + ml + '"');
   });
 
   // ---------- 7. the rate says what is in it ----------

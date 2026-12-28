@@ -265,8 +265,9 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
   await step('6', async () => {
     await reset(dec(1, 27), "S.exp = [{id:'w32r', site:'main', date:'2026-12-28', cat:'Rent or mortgage', amt:2200, covers:'2027-01', payee:'Landlord'}];");
     await go('#/money', 'owner', 2000);
-    await page.waitForFunction(() => !!document.querySelector('main .head .line2'), null, { timeout: 20000 }).catch(() => {});
-    const l2 = await text('main .head .line2');
+    // fixw35: under the top figure's "How we got this ›"
+    await page.waitForFunction(() => !!document.querySelector('main .head .headhow'), null, { timeout: 20000 }).catch(() => {});
+    const l2 = ((await page.locator('main .head .headhow').textContent()).match(/Cash after what you paid this month: −?\$[\d,]+/) || [''])[0];
     const m = await page.evaluate(() => SSApp.daySales.thisMonth(false));
     const want = m.left - 2200;
     ok(

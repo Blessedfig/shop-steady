@@ -94,10 +94,12 @@ const ok = (c, m) => {
   // ---------- 1. Money headline ----------
   await go('#/money', 1500);
   const hd = await page.locator('main .head .headline').innerText();
-  ok(/short so far this month: all of December's rent \(\$2,200\) is counted, and \$1,346\.80 for Sysco/.test(hd), '1. the reason is in the headline: ' + hd.replace(/\s+/g, ' ').slice(0, 200));
-  const wl = await page.evaluate(() => SSApp.weekLeft());
-  const wTxt = (wl < 0 ? '−' : '+') + '$' + Math.round(Math.abs(wl)).toLocaleString('en-US');
-  ok((await page.locator('main .head .headline a.act').count()) === 1 && (await page.locator('main .head .headline a.act').innerText()) === 'This week alone (rent as this week\'s share): ' + wTxt + ' ›' && (await page.locator('main .head .headline a.act').getAttribute('href')) === '#/week', '1. "This week alone: ' + wTxt + ' ›" opens the Weekly summary');
+  ok(/short so far this month \(Dec 1–24\)[^:]*: all of December's rent \(\$2,200\) is counted, and \$1,346\.80 for Sysco/.test(hd), '1. the reason is in the headline: ' + hd.replace(/\s+/g, ' ').slice(0, 200));
+  // fixw35: the week's figure is the Weekly summary's own top figure, under How we got this; the button opens that week
+  const wf = await page.evaluate(() => SSApp.weekFree());
+  const wTxt = (wf.v < 0 ? '−' : '') + '$' + Math.round(Math.abs(wf.v)).toLocaleString('en-US');
+  const hw = (await page.locator('main .head .headline .headwk').textContent()).replace(/\s+/g, ' ');
+  ok(hw.includes(' ' + wf.span + ': ' + wTxt + ', the Weekly summary') && (await page.locator('main .head .headline a.act').innerText()) === 'Weekly summary ›' && (await page.locator('main .head .headline a.act').getAttribute('href')) === '#/week/' + wf.wk, '1. "' + hw + '" and Weekly summary › opens that week');
   await shot('w23-money');
 
   // ---------- 2. Add expense: Due on ----------
@@ -134,11 +136,10 @@ const ok = (c, m) => {
   // fixw31 (a01): only bills due in the next 7 days count here, so the bill is due Dec 30 for this check
   const due0 = await page.evaluate(() => { const a = SSApp.state().cashflow[SSApp.state().site].accounts.find(x => x.name === 'Book supplier'), d = a.due; a.due = '2026-12-30'; SSApp.save(true); return d; });
   await go('#/week/2026-12-20', 1500);
-  const ab = await page.locator('main .afterbills').first().innerText();
+  // fixw35: "after bills due" is part of the one top figure (Free to spend), the step under How we got this
+  const ab = (await page.locator('main .weekfree').first().textContent()).replace(/\s+/g, ' ');
   await page.evaluate(d => { SSApp.state().cashflow[SSApp.state().site].accounts.find(x => x.name === 'Book supplier').due = d; SSApp.save(true); }, due0);
-  const left = await page.evaluate(() => SSApp.weekLeft());
-  const after = Math.round(Math.abs(left - 842.6)).toLocaleString('en-US');
-  ok(ab === 'after bills due in 7 days: ' + (left - 842.6 < 0 ? '−' : '') + '$' + after, '4. next to Left over: "' + ab + '"');
+  ok(/^Free to spend: −?\$[\d,]+ this week so far \(Dec 20–24\), after bills due by Dec 31/.test(ab) && /− bills due by Dec 31 \$842\.60/.test(ab) && !(await page.locator('main .afterbills').count()), '4. after bills due in the top figure: "' + ab.slice(0, 220) + '"');
 
   // ---------- 5. Weekly: hourly people with no hours ----------
   await page.evaluate(() => {

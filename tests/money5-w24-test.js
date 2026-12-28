@@ -102,7 +102,7 @@ const ok = (c, m) => {
       o = await SSApp.daySales.taxOwed(),
       m = await SSApp.daySales.thisMonth(false),
       owe = SSApp.billsOwed(31).reduce((a, x) => a + x.amt, 0);
-    return { label: lab ? lab.textContent : '', send: ((hd && hd.querySelector('.headsend')) || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks };
+    return { n: (hd.querySelector('.bignum') || {}).textContent || '', how: ((hd.querySelector('.headhow') || {}).textContent || '').replace(/\s+/g, ' '), label: lab ? lab.textContent : '', send: ((hd && hd.querySelector('.headsend')) || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks };
   });
   ok(m1.owe >= 300, 'bills owed include the supplier bill (' + m1.owe + ')');
   // anchor 15 (a03, a04, a05): only this month's income tax comes off (Left x rate); what is still to send is its own line
@@ -111,13 +111,14 @@ const ok = (c, m) => {
     want = (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US');
   // anchor 16 (a03, a05): the share is named with its amount ("after bills and $X income tax (this month's share)")
   const incW = '$' + Math.round(inc).toLocaleString('en-US');
-  ok(m1.label.includes(" · after bills and " + incW + " income tax on December's profit: " + want) && !/tax set-aside/.test(m1.label), 'owner: "' + m1.label + '" (want ' + want + ')');
-  ok(/after bills due: /.test(m1.label), 'the "after bills due" figure stays');
+  // fixw35: one figure on top (after bills due and income tax); the steps under How we got this
+  ok(m1.n === want && /, after bills due and income tax/.test(m1.label) && !/tax set-aside/.test(m1.label), 'owner: "' + m1.n + ' ' + m1.label + '" (want ' + want + ')');
+  ok(/bills due in the next month \(Owed soon\) = /.test(m1.how) && m1.how.includes('− ' + incW + ' income tax'), 'the "after bills due" step stays, under How we got this: ' + m1.how.slice(0, 200));
   // fixw29 (anchor 17): with questions open, what is surely owed, then "Tell us which past taxes you paid (…) ›" (never folded; fixw31 wording)
   ok(m1.asks > 0 ? /^Still to send: \$.*Tell us which past taxes you paid /.test(m1.send) : m1.tax > 0 ? /^Still to send: \$/.test(m1.send) : !m1.send, 'still to send on its own line: "' + m1.send + '"');
   await go('#/money', 'owner', 2500);
   const l2 = await page.evaluate(() => (document.querySelector('main .head .headline .biglabel') || {}).textContent || '');
-  ok((l2.match(/'s profit: /g) || []).length === 1, 'after a redraw: once (' + l2 + ')');
+  ok((l2.match(/income tax/g) || []).length === 1, 'after a redraw: once (' + l2 + ')');
   await shot('w24-money-head', 'main .head');
   // a manager sees no set-aside, so no figure built on it
   await go('#/money', 'manager', 2500);

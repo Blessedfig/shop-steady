@@ -56,7 +56,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let w = await wk();
   const row = (w0, t) => (w0.rows.find(r => r[0].startsWith(t)) || []);
   ok(row(w, 'Sales')[1] === '$6,000.00', '1. sales for the week: ' + row(w, 'Sales')[1]);
-  ok(/^\$3,204\.00 estimate$/.test(row(w, 'Cost of items sold')[1] || ''), '1. item costs: $6,000 x 53.4%, marked estimate (' + row(w, 'Cost of items sold')[1] + ')');
+  ok(/^\$3,204\.00 estimate( Make this real: type your shelf value ›)?$/.test(row(w, 'Cost of items sold')[1] || ''), '1. item costs: $6,000 x 53.4%, marked estimate (' + row(w, 'Cost of items sold')[1] + ')');
   ok(/^\$2,796\.00 estimate$/.test(row(w, 'Gross profit')[1] || '') && /^46\.6%: typical bookstore, not yours yet \(add item costs\)$/.test(row(w, 'Gross margin')[1] || ''), '1. gross profit $2,796, margin 46.6%, both estimates (' + row(w, 'Gross profit')[1] + ' / ' + row(w, 'Gross margin')[1] + ')');
   const left1 = num(row(w, 'Left over')[1]);
   ok(left1 < 2796 && /estimate/.test(row(w, 'Left over')[1]), '1. Left over is under gross profit and says estimate (' + row(w, 'Left over')[1] + ')');
@@ -70,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.exp.push({ id: 'stk17', site: S.site, date: '2026-12-22', cat: 'Inventory purchases', amt: 2500, payee: 'Supplier' }); SSApp.save(true); });
   w = await wk();
   // w18 (a05, a06): the week before has no stock bought (estimate), so both weeks use the estimate and stock bought is its own row
-  ok(row(w, 'Stock bought (Expenses), not taken off above')[1] === '$2,500.00' && /^\$3,204\.00 estimate$/.test(row(w, 'Cost of items sold (estimate, both weeks)')[1] || ''), '1. with stock bought and a week before on the estimate, both use the estimate: ' + JSON.stringify(row(w, 'Stock bought')));
+  ok(row(w, 'Stock bought (Expenses), not taken off above')[1] === '$2,500.00' && /^\$3,204\.00 estimate( Make this real: type your shelf value ›)?$/.test(row(w, 'Cost of items sold (estimate, both weeks)')[1] || ''), '1. with stock bought and a week before on the estimate, both use the estimate: ' + JSON.stringify(row(w, 'Stock bought')));
   await page.evaluate(() => { const S = SSApp.state(); S.exp = S.exp.filter(x => x.id !== 'stk17'); SSApp.save(true); });
 
   // ---------- 2. Money: the same rule for the month; bills due said next to the headline ----------
@@ -80,7 +80,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 6000);
   const hd = flat(await page.locator('main .head .headline').innerText());
   const card = flat(await page.locator('main .thismonth').innerText());
-  ok(new RegExp('left so far this month \\(estimate\\) · after bills due: -\\$' + Math.round(12400 - m.left).toLocaleString('en-US') + '\\b').test(hd), '2. headline: "' + hd.slice(0, 140) + '"');
+  // fixw35: one figure on top (after bills due and income tax), the bills step under "How we got this ›"
+  const how17 = flat(await page.locator('main .head .headhow').textContent());
+  ok(/short so far this month \(Dec 1–27\), after bills due( and income tax)? \(estimate\)/.test(hd) && new RegExp('− \\$12,400 bills due in the next month \\(Owed soon\\) = −\\$' + Math.round(12400 - m.left).toLocaleString('en-US') + '\\b').test(how17), '2. headline: "' + hd.slice(0, 140) + '" / ' + how17.slice(0, 200));
   ok(/Left, estimate:/.test(card) && /No stock bought, so Left takes off about \$9,078\.00 item costs, an estimate: the 46\.6% a typical independent bookstore keeps/.test(card), '2. card: Left says estimate, one line says why');
   ok(/Owed soon: \$12,400\.00 \(Book supplier, due Jan 26\)/.test(card), '2. the Owed soon line is still there');
   if (OUT) await page.locator('main .head').screenshot({ path: path.join(OUT, 'money-w17-head.png') });

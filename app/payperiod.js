@@ -399,6 +399,21 @@
     if (per.start > per.end || addDays(per.start, 31) <= per.end || !worked(per)) return null;
     return (S().pay || {}).bridgeOff === per.start + '|' + per.end ? null : per;
   }
+  // fixw35 (a07): the Payroll expenses the bridge looked at (the last 62 days before its end), each with the days it
+  // covers, and whether one covers any of the bridge's days: [{x, cov, hit}]
+  function bridgeChecked(per) {
+    const from = addDays(per.end, -62),
+      cov = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : '');
+    return outPay()
+      .filter(x => x.date >= from && x.date <= addDays(per.end, 31))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(x => {
+        const c = cov(x),
+          a = c ? c + '-01' : x.date,
+          z = c ? lastDay(+c.slice(0, 4), +c.slice(5)) : x.date;
+        return { x, cov: c, hit: a <= per.end && z >= per.start };
+      });
+  }
   // the line under the schedule form, as the owner types
   function splitBox(f) {
     const box = h('div', { class: 'small ppsplit', role: 'status' });
@@ -1099,6 +1114,7 @@
     splitOf,
     splitBox,
     bridge,
+    bridgeChecked,
     span,
   };
 })();
