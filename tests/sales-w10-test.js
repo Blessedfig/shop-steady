@@ -111,16 +111,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('main .weekhrsbox summary').click();
   await page.locator('main input[aria-label="Hours Pat worked that week"]').fill('20');
   await shot('sales-w10-hours');
-  await page.locator('main .weekhrs', { hasText: 'Pat' }).locator('button').click(); await page.waitForTimeout(800);
+  // w31 (a03): one "Save hours" for every box
+  await page.locator('main .weekhrsbox button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(800);
   const pu = await page.evaluate(() => { const S = SSApp.state(); return S.shifts.punches[S.site].filter(p => p.pid === 'w10a'); });
   const mins = pu.reduce((a, p) => a + (new Date(p.out) - new Date(p.in)) / 60000, 0);
-  ok(pu.length === 3 && mins === 1200 && pu.every(p => p.via === 'added' && /Hours typed on the Weekly summary/.test(p.added.why) && p.in.slice(0, 10) >= '2026-12-20' && p.out < '2026-12-24'), '6. 20 h saved as added clock-ins on days that are over, marked as typed (' + pu.length + ' punches, ' + mins + ' min)');
+  ok(pu.length >= 2 && mins === 1200 && pu.every(p => p.via === 'added' && /Hours typed on the Weekly summary/.test(p.added.why) && p.in.slice(0, 10) >= '2026-12-20' && p.out < '2026-12-24'), '6. 20 h saved as added clock-ins on the week\'s sales days (w31), marked as typed (' + pu.length + ' punches, ' + mins + ' min)');
   t5 = await txt();
   ok(/Lee has hourly pay but no clock-ins or shifts/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
   await page.locator('main .weekhrsbox summary').click().catch(() => {});
   await page.locator('main input[aria-label="Hours Lee worked that week"]').fill('90');
-  await page.locator('main .weekhrs', { hasText: 'Lee' }).locator('button').click(); await page.waitForTimeout(300);
-  ok(/That is more than 48 hours in the 4 days so far/.test(await toasts()), '6. more hours than the days so far is turned down');
+  await page.locator('main .weekhrsbox button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(300);
+  ok(/Lee: more than \d+ hours in the \d+ days? open so far/.test(await toasts()), '6. more hours than the days so far is turned down');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await b.close();

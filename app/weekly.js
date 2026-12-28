@@ -308,31 +308,42 @@
   }
 
   // Wave 10 (zv337 #4): from "pay missing", type the hours each person worked that week. Saved as added clock-ins (the
-  // same kind as "Add a missed clock-in" on Timesheets), marked as typed here, up to 8 hours a day from the week's
-  // Sunday at 9:00. Only days that are over. Your own hours go through Timesheets (they wait for the owner's OK).
+  // same kind as "Add a missed clock-in" on Timesheets), marked as typed here (typedWk), up to 8 hours a day from 9:00.
+  // Your own hours go through Timesheets (they wait for the owner's OK).
+  // w31 (a03): one Save for every box (a Save per person threw away the next person's typed hours), and the hours go on
+  // the week's days with sales, never before the store opened (they landed the Sunday before opening day).
   function hoursBox(a){
-    const ppl = a.l.noPayP || [], sh = window.SSShifts, last = addDays(isoDay(new Date()), -1);
-    const days = [0,1,2,3,4,5,6].map(i => addDays(a.wk, i)).filter(d => d <= last);
+    const ppl = a.l.noPayP || [], sh = window.SSShifts, t = isoDay(new Date()), D = A.daySales, site = S().site;
+    const op = openDay(+a.wk.slice(0, 4)), open = d => (!op || d >= op) && (!D || !D.openDay || D.openDay(d));
+    const week = [0,1,2,3,4,5,6].map(i => addDays(a.wk, i)).filter(d => d <= t && open(d));
+    const sold = new Set(D ? D.typed(a.wk, addDays(a.wk, 7), site).filter(x => +x.total > 0).map(x => x.d) : []);
+    const days = week.some(d => sold.has(d)) ? week.filter(d => sold.has(d)) : week.filter(d => d < t);
     if (!ppl.length || !days.length) return null;
-    const me = S().tier !== 'owner' && sh && sh.meName ? sh.meName() : null;
+    const me = S().tier !== 'owner' && sh && sh.meName ? sh.meName() : null, boxes = [];
     const row = p => { const own = me && A.samePerson && A.samePerson(me, p.n), nm = p.n.replace(' (sample)', '');
       if (own) return h('p',{class:'small'}, nm+': your own hours go on ', h('a',{href:'#/timesheets'},'Timesheets'), ' (they wait for the owner\'s OK).');
       const inp = h('input',{type:'number',min:'0',max:'80',step:'0.25',inputmode:'decimal','aria-label':'Hours '+nm+' worked that week'});
-      const save = () => {
-        const hrs = Math.round((+inp.value || 0) * 4) / 4, n = days.length;
-        if (!(hrs > 0)) return A.toast('Type the hours '+nm+' worked that week.');
-        const cap = Math.min(80, n * 12); if (hrs > cap) return A.toast('That is more than '+cap+' hours in the '+n+' day'+(n > 1 ? 's' : '')+' so far. Check the number.');
-        const X = S().shifts; X.punches = X.punches || {}; const list = X.punches[S().site] = X.punches[S().site] || [];
-        const per = Math.max(8, Math.ceil(hrs / n * 4) / 4), by = (A.me && A.me()) || S().tier, at = new Date().toISOString(),
-          why = 'Hours typed on the Weekly summary: '+hrs+' h for the week of '+A.fmtDate(a.wk)+', not real clock times';
+      boxes.push({p, nm, inp});
+      return h('div',{class:'row weekhrs'}, h('label',{class:'small'}, nm+': hours worked ', inp)); };
+    const n = days.length, cap = Math.min(80, n * 12);
+    const save = () => {
+      const got = boxes.filter(b => b.inp.value !== '').map(b => Object.assign({hrs:Math.round((+b.inp.value || 0) * 4) / 4}, b));
+      if (!got.length) return A.toast('Type the hours each person worked that week.');
+      const bad = got.find(b => !(b.hrs > 0) || b.hrs > cap);
+      if (bad) return A.toast(bad.nm+': '+(bad.hrs > 0 ? 'more than '+cap+' hours in the '+n+' day'+(n > 1 ? 's' : '')+' open so far. Check the number.' : 'type the hours worked.'));
+      const X = S().shifts; X.punches = X.punches || {}; const list = X.punches[site] = X.punches[site] || [];
+      const by = (A.me && A.me()) || S().tier, at = new Date().toISOString();
+      got.forEach(({p, hrs}) => {
+        const per = Math.max(8, Math.ceil(hrs / n * 4) / 4), why = 'Hours typed on the Weekly summary: '+hrs+' h for the week of '+A.fmtDate(a.wk)+', not real clock times';
         let left = hrs * 60;
         for (const d of days){ if (left <= 0) break; const m = Math.min(left, per * 60), tin = new Date(d+'T09:00:00');
-          list.push({id:A.uid(), pid:p.id, who:p.n, in:tin.toISOString(), out:new Date(tin.getTime() + m * 60000).toISOString(), brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by, at, why}});
-          left -= m; }
-        A.save(); A.toast('Saved: '+hrs+' h for '+nm+'. It shows on Timesheets as added, typed here, and counts in pay.'); A.route(); };
-      return h('div',{class:'row weekhrs'}, h('label',{class:'small'}, nm+': hours worked ', inp), h('button',{class:'btn sm',type:'button',onclick:save},'Save hours')); };
+          list.push({id:A.uid(), pid:p.id, who:p.n, in:tin.toISOString(), out:new Date(tin.getTime() + m * 60000).toISOString(), brk:0, via:'added', typedWk:true, by:(!A.demo && A.myEmail) || null, added:{by, at, why}});
+          left -= m; } });
+      A.save(); A.toast('Saved: '+got.map(b => b.hrs+' h for '+b.nm).join(', ')+'. It shows on Timesheets as added, typed here, and counts in pay.'); A.route(); };
+    const rows = ppl.map(row);
     return h('details',{class:'weekhrsbox'}, h('summary',null,'Type their hours for this week'),
-      h('p',{class:'small muted'},'For when nobody clocked in. Each total is saved as added clock-ins (up to 8 hours a day), marked as typed here.'), ppl.map(row));
+      h('p',{class:'small muted'},'For when nobody clocked in. Each total is saved as added clock-ins on '+(n === 1 ? dayShort(days[0]) : 'the '+n+' days '+(days.some(d => sold.has(d)) ? 'with sales' : 'open so far'))+' (up to 8 hours a day), marked as typed here.'),
+      rows, boxes.length ? h('button',{class:'btn sm',type:'button',onclick:save},'Save hours') : null);
   }
   // Wave 8 (zv315 #3, zv316 #6, zv318 #6, zv319 #4, zv321 #9): open on this week if it has anything in, else the newest
   // week that does (up to 8 back), else last week. Scheduled pay alone doesn't count as something in.

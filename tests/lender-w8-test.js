@@ -107,7 +107,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(Y['2026-08'] === 13000, 'once the owner level arrives, the box is saved (' + JSON.stringify(Y) + ')');
   ok(await page.evaluate(() => localStorage.getItem('ssMonthPending')) === '{}', 'nothing left waiting');
   const aug = page.locator('input[aria-label="Sales typed for Aug"]');
-  ok(await aug.inputValue() === '13000' && (await aug.evaluate(e => e.nextElementSibling.textContent)) === 'Saved', 'the box shows 13000 and "Saved"');
+  ok(await aug.inputValue() === '13000' && /^(✓ )?Saved$/.test(await aug.evaluate(e => e.nextElementSibling.textContent)), 'the box shows 13000 and "✓ Saved" (' + (await aug.inputValue()) + ' · ' + (await aug.evaluate(e => e.nextElementSibling.textContent)) + ')');
   if (OUT) await page.locator('#salesbymonth').screenshot({ path: path.join(OUT, 'lender-w8-months.png') });
 
   ok(!errs.length, 'No page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

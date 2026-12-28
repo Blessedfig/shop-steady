@@ -141,6 +141,10 @@
       max = Math.max(...gaps);
     return { avg: Math.round(avg), max: Math.round(max), n, fast: avg <= gap && max <= gap * 2 };
   }
+  // w31 (a02): a scan goes into one box. Keys typed fast into one box, then the next, were read as one barcode, and the
+  // first box (already saved) was wiped back to empty. Moving to another box or a tap starts over.
+  document.addEventListener('focusin', reset, true);
+  document.addEventListener('pointerdown', reset, true);
   document.addEventListener(
     'keydown',
     e => {
@@ -158,7 +162,11 @@
         if (!b) return;
         last = Object.assign({ code, at: Date.now() }, b);
         // w28 (a11): a burst with a space is fast typing (a title), not a barcode
-        if (!b.fast || /\s/.test(code)) return;
+        // w31 (a02): so is money ("$31,200.50"): a barcode has no $ or comma, so a typed amount is never wiped
+        if (!b.fast || /[\s$,]/.test(code) || /\.\d{1,2}$/.test(code)) return;
+        // and in a money box, an amount up to 7 digits ($1,550,000) is typing: barcodes there are 8 digits or more
+        const money = editable(el) && (el.type === 'number' || /^(decimal|numeric)$/.test(el.inputMode || ''));
+        if (money && code.length < 8) return;
         const box =
           document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-scan]');
         if (box) return; // a scan box: its own Enter handler takes it

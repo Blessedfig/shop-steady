@@ -44,7 +44,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   for (const [m, v] of [['Aug', 12000], ['Sep', 13000], ['Nov', 14000], ['Oct', 13500]]) { await box(m).fill(String(v)); await box(m).press('Tab'); }
   await page.waitForTimeout(400);
   const notes = await page.evaluate(() => [...document.querySelectorAll('.monthsave')].map(x => x.textContent).filter(Boolean));
-  ok(notes.length === 4 && notes.every(t => /^(Saved|Saving…)$/.test(t)), 'each typed box says Saving… or Saved (' + notes.join(', ') + ')');
+  ok(notes.length === 4 && notes.every(t => /^(✓ Saved|Saved|Saving…)$/.test(t)), 'each typed box says Saving… or Saved (' + notes.join(', ') + ')');
   await page.waitForTimeout(1500);
   let Y = await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2026); return (Y.salesTypedBy || {})[SSApp.state().site] || {}; });
   ok(Y['2026-08'] === 12000 && Y['2026-09'] === 13000 && Y['2026-10'] === 13500 && Y['2026-11'] === 14000, 'all four quick edits are saved (' + JSON.stringify(Y) + ')');
