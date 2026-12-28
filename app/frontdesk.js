@@ -851,8 +851,9 @@
     const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
       A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back', {strict:true}); }},'Clear it'));
-    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; restored.hidden = false; }
-    const keep = () => { askMem[DK] = q.value.trim() ? {q:q.value, urg:urg.checked, at:Date.now()} : null;
+    // fixw39 (anchor 27, a08): the "Just so you know" tick is kept with the draft too
+    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; fyi.checked = !!(mgr && dr.fyi); restored.hidden = false; }
+    const keep = () => { askMem[DK] = q.value.trim() ? {q:q.value, urg:urg.checked, fyi:mgr && fyi.checked, at:Date.now()} : null;
       try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify(askMem[DK])); else localStorage.removeItem(DK); } catch(e){} };
     // Council r57: the start time is picked, not typed; "__" stays until it is.
     const startAt = h('input',{type:'time','aria-label':'Your real start time',class:'bigtime'});
@@ -883,7 +884,7 @@
     whoSel.addEventListener('change', () => { q.value = q.value.replace(/^(\s*TIME FIX: )(This is .+?\. )?/, '$1'+(whoSel.value ? 'This is '+whoSel.value+'. ' : '')); sendMsg.hidden = true; keep(); });
     q.addEventListener('input', whoShown);
     q.addEventListener('input', fixShown);
-    urg.addEventListener('change', keep);
+    urg.addEventListener('change', keep); fyi.addEventListener('change', keep);
     // Round 15 (council r10): a ready answer, if Need a decision? has one, shows while they type. Round 23: it sits
     // under the Send button (nothing moves above it), waits for a pause in typing, and only shows real topic matches.
     const ready = h('div',{'aria-live':'polite'});
@@ -943,10 +944,14 @@
         if (wo) q.value = q.value.trim()+' (The app shows '+wm[1]+' already clocked out at '+wo+' today.)'; // the owner sees it
         const fy = mgr && fyi.checked && !fix; if (fy && !q.value.trim()) return notSent('Write the note first.');
         // w33 (a09): a "just so you know" note that asks something ("Can you cover Sat?") went out as FYI. Ask once, here.
-        if (fy && /\?/.test(q.value) && fyAsk.dataset.ok !== q.value){ const go = e.currentTarget, send = ans => { fyAsk.dataset.ok = q.value; if (ans) fyi.checked = false; fyAsk.hidden = true; go.click(); };
-          fyAsk.replaceChildren(h('p',{class:'small'},'This has a question: want an answer?'), h('div',{class:'row'},
-            h('button',{class:'btn sm',type:'button',onclick:() => send(true)},'Ask for an answer'), h('button',{class:'btn ghost sm',type:'button',onclick:() => send(false)},'Send as FYI')));
-          fyAsk.hidden = false; return; }
+        // fixw39 (anchor 27, a08): the choice was easy to miss. The note stays saved as a draft, Send says "Choose one first",
+        // and the two choices come into view with the first one focused.
+        if (fy && /\?/.test(q.value) && fyAsk.dataset.ok !== q.value){ const go = e.currentTarget, send = ans => { fyAsk.dataset.ok = q.value; if (ans) fyi.checked = false; keep(); fyAsk.hidden = true; go.textContent = 'Send to the owner'; go.click(); };
+          keep(); go.textContent = 'Choose one first';
+          fyAsk.replaceChildren(h('p',{class:'small'}, h('b',null,'This has a question: want an answer?'), ' Your note is kept until you choose.'), h('div',{class:'row'},
+            h('button',{class:'btn sm fyaskyes',type:'button',onclick:() => send(true)},'Ask for an answer'), h('button',{class:'btn ghost sm fyaskno',type:'button',onclick:() => send(false)},'Send as FYI')));
+          fyAsk.hidden = false; fyAsk.scrollIntoView({block:'nearest'}); fyAsk.querySelector('button').focus({preventScroll:true});
+          const back = () => { if (!fyAsk.hidden){ fyAsk.hidden = true; go.textContent = 'Send to the owner'; } }; q.addEventListener('input', back, {once:true}); fyi.addEventListener('change', back, {once:true}); return; }
         let ok = false; try { ok = A.ownerAsk(fy ? 'FYI: '+q.value.trim().replace(/^FYI:\s*/i, '') : q.value, urg.checked && !fy, false, nopin() ? {tablet:true, noPin:true} : fy ? {fyi:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.

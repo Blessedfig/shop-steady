@@ -234,6 +234,38 @@
     });
     v.append(b);
 
+    // fixw39 (anchor 27, a08): attendance, read only, from Timesheets (reasons only, no health details)
+    const offs = window.SSShifts && SSShifts.awayOf ? SSShifts.awayOf(p) : [];
+    if (offs.length) {
+      const yr = String(new Date().getFullYear()),
+        n = k => offs.filter(r => r.why === k && r.date.slice(0, 4) === yr).length;
+      v.append(
+        h(
+          'div',
+          { class: 'card hraway' },
+          h('h2', null, 'Out sick and time off'),
+          h('p', { class: 'small' }, yr + ': ' + n('sick') + ' sick, ' + n('off') + ' time off.'),
+          h(
+            'ul',
+            { class: 'small' },
+            offs
+              .slice(0, 12)
+              .map(r =>
+                h('li', null, r.say + ' · ' + A.fmtDate(r.date) + (r.hours ? ' · ' + r.hours + ' h paid' : '')),
+              ),
+          ),
+          offs.length > 12 ? h('p', { class: 'small muted' }, '+ ' + (offs.length - 12) + ' earlier') : null,
+          h(
+            'p',
+            { class: 'small muted' },
+            'Read only. Add or remove these on ',
+            h('a', { href: '#/timesheets' }, 'Timesheets'),
+            '.',
+          ),
+        ),
+      );
+    }
+
     // paperwork
     const pc = h(
       'div',

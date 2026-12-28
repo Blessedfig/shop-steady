@@ -159,7 +159,7 @@
   // fixw36 (anchor 24, a09): Sam was put on the schedule with no PIN and no login, and nothing said he couldn't clock in.
   // One line with the PIN box right there: after a shift is saved, and on People and Team for anyone on this week's schedule.
   const noClockOne = p => { if (!p || p.tier === 'owner' || p.left || pinNow(p) !== false || (payOf(p).email && phoneAllowed())) return null;
-    const row = h('div',{class:'msg warn small noclockline'}, bareN(p.n).split(' ')[0]+' can\'t clock in yet (no PIN'+(payOf(p).email ? '' : ', no login')+'). ');
+    const row = h('div',{class:'msg warn small noclockline','data-pid':p.id}, bareN(p.n).split(' ')[0]+' can\'t clock in yet (no PIN'+(payOf(p).email ? '' : ', no login')+'). ');
     row.append(canPin(p) ? pinOffer(p, row, 'Set a PIN now') : h('span',{class:'muted'},'Ask the owner to set a PIN.')); return row; };
   // fixw38 (anchor 26, a09): next week too (a shift planned for next week said nothing), and on Schedule for the week shown
   const noClockSay = names => { const L = [...new Set(names)].map(n => person(n)).filter(p => p && p.tier !== 'owner' && !p.left && pinNow(p) === false && !(payOf(p).email && phoneAllowed()));
@@ -572,6 +572,19 @@
   // Dec 27 anchor 12 (a10, a12): not only for closers. Anyone untrained sees a small badge from clock-in on.
   // w28 (a10): on tonight's schedule as the last shift: "You close tonight" (closing 'tonight'), not "may"
   const closesTonight = per => { const d = sched().filter(s => s.date === today()), last = d.reduce((m, s) => s.end > m ? s.end : m, ''); return !!last && d.some(s => s.who === per.n && s.end === last); };
+  // fixw39 (anchor 27, a08): "Clock in now" 39 minutes before a 9 AM shift said nothing. More than 15 minutes before
+  // today's next shift (and not inside one), ask once, right under the button. Never blocks: Clock in still clocks in.
+  const earlyShift = per => { if (!per || !ready2()) return null; const d = new Date(), m = d.getHours()*60 + d.getMinutes();
+    const L = sched().filter(s => s.date === today() && s.who && A.samePerson(s.who, per.n)).sort((a, b) => tmin(a.start) - tmin(b.start));
+    return L.some(s => tmin(s.start) <= m + 15 && (tmin(s.end) > m || tmin(s.end) <= tmin(s.start))) ? null : L.find(s => tmin(s.start) > m + 15) || null; };
+  function earlyAsk(per, btn, go){ const s = earlyShift(per); if (!s || !btn) return false;
+    const was = document.querySelector('main .earlyask'); if (was) was.remove();
+    const t = tmin(s.start), at = (Math.floor(t/60)%12 || 12)+':'+pad(t%60)+(t < 720 ? ' AM' : ' PM');
+    const box = h('div',{class:'card soft small earlyask',role:'group','aria-label':'Clock in early?'}, h('p',null, h('b',null,'Your shift starts at '+at+'. '), 'Clock in now anyway?'),
+      h('div',{class:'row'}, h('button',{class:'btn sm earlyin',type:'button',onclick:() => { box.remove(); go(); }},'Clock in'),
+        h('button',{class:'btn ghost sm earlyno',type:'button',onclick:() => { box.remove(); toast('Not clocked in. Clock in when your shift starts.'); }},'Not yet')));
+    (btn.closest('.row') || btn).after(box); box.querySelector('.earlyin').focus({preventScroll:true}); box.scrollIntoView({block:'nearest'}); return true; }
+  A.earlyAsk = (btn, go) => myClockOn() && earlyAsk(mePerson(), btn, go);
   const trainLine = (per, tier) => A.tillTrainFirst ? A.tillTrainFirst(per.n, tier, closesTonight(per) ? 'tonight' : closesNow(per)) : null;
   // The card: where you stand and one big button. big = the Clock screen; otherwise the compact card on Today.
   function myClockCard(big){
@@ -586,7 +599,7 @@
     const old = open && staleOpen(open);
     const btns = old ? stopAsk(per, open, 'phone') : h('div',{class:'row myclock-btns'},
       open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (tapOnce()) outTap(per, 'phone', btns); }},'Clock out')
-           : inHide(per) ? null : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }},'Clock in'),
+           : inHide(per) ? null : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:e => { if (!tapOnce()) return; const go = () => { const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }; if (!earlyAsk(per, e.currentTarget, go)) go(); }},'Clock in'),
       open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, saving || sent ? '⏳' : open ? (br ? '☕' : '🟢') : '⏱️'),
@@ -1250,11 +1263,13 @@
     // w31 (a06, a09): the tablet line only when the PIN check says they have one; with neither, say so plainly.
     const pin = pinNow(p); pinsFresh();
     // fixw38 (anchor 26, a09): one wording here and under Notes for this week: "Not sent: text it to Sam"
-    const tt = A.undoToast(notSent(p)+'. '+(pin === false ? nm+' can\'t clock in yet (no PIN, no login).' : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' The words: "'+t+'"', () => A.copy(t), 30000, 'Copy the message');
-    // Anchor 20 (a09): set the PIN from here. The box opens at the top of the page (a message closes by itself).
+    // fixw39 (anchor 27, a09): the message's own "Set a PIN now" didn't react on the first tap, and the page had a second
+    // one. The PIN button is only on the page now: the line on the shift (or one put at the top of the page).
+    const pinHere = !!(p && pin === false && canPin(p));
+    const tt = A.undoToast(notSent(p)+'. '+(pin === false ? nm+' can\'t clock in yet (no PIN, no login).'+(pinHere ? ' Set a PIN now on this page.' : '') : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' The words: "'+t+'"', () => A.copy(t), 30000, 'Copy the message');
     { const sm = tt && smsTo(p, t); if (sm) tt.append(' ', sm); }
-    if (tt && p && pin === false && canPin(p)) tt.append(' · ', h('button',{class:'linkbtn tellpin',type:'button',onclick:() => { tt.remove(); const m = document.getElementById('main'); if (!m) return;
-      const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); m.prepend(b); b.scrollIntoView({block:'center'}); b.querySelector('input').focus(); }}, 'Set a PIN now'));
+    if (pinHere) setTimeout(() => { const m = document.querySelector('main .view') || document.getElementById('main'); if (!m || m.querySelector('.noclockline[data-pid="'+p.id+'"]')) return;
+      const row = noClockOne(p); if (row){ row.classList.add('noclocktop'); m.prepend(row); } }, 400);
     return tt; };
   function tellSend(q){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
     A.route(); tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); }
@@ -1343,7 +1358,17 @@
   // fixw36 (anchor 24, a09): after Time off the open shift had "Tell Kayla ›" and the bar's "Tell Kayla" with Give to
   // between. While the only Tells wait on open shifts with no cover yet, the shift's own Tell is the one button.
   const waitCover = q => sched().some(x => !x.who && x.out && x.out.who === q.who && q.lines.some(l => l.includes(tellDay(x.date))));
+  // fixw39 (anchor 27, a09): "Tell Sam ›" on the shift and the bar's "Tell Sam" showed side by side. While every person
+  // in the bar has their shift's Tell on screen, the bar steps out of sight (it keeps its place, so nothing moves).
+  const barWatch = bar => { if (!window.IntersectionObserver) return; const seen = new Set();
+    const io = new IntersectionObserver(es => { if (!bar.isConnected) return io.disconnect();
+      es.forEach(x => x.isIntersecting ? seen.add(x.target) : seen.delete(x.target));
+      const on = new Set([...seen].filter(b => b.isConnected).map(b => b.dataset.who)), all = tellQ.length > 0 && tellQ.every(q => on.has(q.who));
+      bar.classList.toggle('tellbar-off', all); bar.setAttribute('aria-hidden', all ? 'true' : 'false'); });
+    setTimeout(() => document.querySelectorAll('main .shifttell[data-who]').forEach(b => io.observe(b)), 0); };
   const tellBar = wk => { const wkOn = !!tellWks()[wk], who = tellQ.map(q => bareN(q.who).split(' ')[0]); if (!wkOn && (!who.length || tellQ.every(waitCover))) return null;
+    const bar = tellBar0(wk, wkOn, who); if (!wkOn) barWatch(bar); return bar; };
+  const tellBar0 = (wk, wkOn, who) => {
     return h('div',{class:'tellbar',role:'region','aria-label':'Not told yet'}, h('span',{class:'small'}, wkOn ? 'New shifts: nobody was told yet.' : 'Not told yet: '+who.join(', ')+'.'),
       // w33 (a09): the words before the tap. Three or more would cover the page: the button opens the card with each one.
       wkOn ? wkPrev(wk) : who.length < 3 ? tellQ.map(q => tellPrev(q.who, tellSay(q))) : null,
@@ -1351,7 +1376,7 @@
         : h('button',{class:'btn sm tellbarbtn',type:'button',onclick:() => wkOn ? tellWeek(wk) : tellAll()}, wkOn ? 'Tell everyone their new shifts' : who.length > 1 ? 'Tell them' : 'Tell '+who[0])); };
   // w30 (a09): a Tell button stays on each changed shift until that person is told (a Give to no longer hides it)
   const tellBtns = s => [...new Set([s.who, s.out && s.out.who, s.coverFor].filter(Boolean))].map(n => tellQ.find(q => q.who === n && q.lines.some(l => l.includes(tellDay(s.date))))).filter(Boolean)
-    .map(q => h('span',{class:'small'}, h('q',{class:'muted tellq'}, tellSay(q)), ' ', h('button',{class:'linkbtn small shifttell',type:'button',onclick:() => tellSend(q)}, 'Tell '+bareN(q.who).split(' ')[0]+' ›')));
+    .map(q => h('span',{class:'small'}, h('q',{class:'muted tellq'}, tellSay(q)), ' ', h('button',{class:'linkbtn small shifttell',type:'button','data-who':q.who,onclick:() => tellSend(q)}, 'Tell '+bareN(q.who).split(' ')[0]+' ›')));
   const tellWkCard = wk => !tellWks()[wk] ? null : h('div',{class:'card soft tellwk'}, h('p',null, h('b',null,'New shifts this week. '), 'Staff see them now, but nobody was told.'), wkPrev(wk),
     h('button',{class:'btn sm tellall',type:'button',onclick:() => tellWeek(wk)},'Tell everyone their new shifts'));
   // the person's own notes: the one tapped in on a shared device, else this login's person
@@ -3013,6 +3038,11 @@
       .forEach(s => out.push({who:s.out.who, date:s.date, why:s.out.why || 'sick', src:'shift', start:s.start, end:s.end}));
     return out.sort((a,b) => a.date.localeCompare(b.date));
   }
+  // fixw39 (anchor 27, a08): the HR file had no attendance. One person's out sick / time off days (Timesheets' records and
+  // shifts marked out), newest first. Reasons only (sick, time off, other), never health details.
+  const awayOf = p => { if (!p || !ready2()) return []; const L = away().filter(r => awayFor(r, p)).map(r => ({date:r.date, why:r.why, hours:r.hours}));
+    sched().filter(s => s.out && s.out.who && !shared(S().site, s.out.who) && A.samePerson(s.out.who, p.n) && !L.some(r => r.date === s.date)).forEach(s => L.push({date:s.date, why:s.out.why || 'sick'}));
+    return L.sort((a, b) => b.date.localeCompare(a.date)).map(r => Object.assign(r, {say:AWAY[r.why] || 'Out'})); };
   const paidAway = (wk, p) => awayIn(wk).filter(r => awayFor(r, p)).reduce((t,r) => t + (+r.hours || 0), 0);
   // w16 (a05): each person's pay for a week, one calculation for Timesheets and the Weekly summary (paid time off in it)
   // Dec 28 (a09): each day at the rate in force that day (payDays); paid time off at its own day's rate
@@ -3587,7 +3617,7 @@
     asks.filter(a => !a.done && a.at && dayOf(a.at) === d0 && /A customer wants a refund or return:/.test(a.q || '')).forEach(a => { const m = /refund or return: (\$[\d,.]+) asked/.exec(a.q);
       out.push('Refund waiting for the owner\'s OK'+(m ? ': '+m[1] : '')); });
     return [...new Set(out)]; };
-  window.SSShifts = {todayPlan:() => ready2() ? sched().filter(s => s.date === today() && s.who).sort((a, b) => a.start.localeCompare(b.start)).map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)) : [], meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, dayMins, rangeMins, rangePay, missedOut, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {todayPlan:() => ready2() ? sched().filter(s => s.date === today() && s.who).sort((a, b) => a.start.localeCompare(b.start)).map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)) : [], meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, awayOf, dayMins, rangeMins, rangePay, missedOut, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean), // who is on the clock now
     workingNow:() => active().filter(p => /^(in|sent)$/.test(workState(p))), workState}; // w31: on the clock, or start sent (upkeep.js closing list)
   window.SSShifts.stepOff = stepOff;
