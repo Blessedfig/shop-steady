@@ -74,7 +74,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/checklists', 'staff');
     await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
     const so = page.locator('main .stillon').first(), st = (await so.innerText().catch(() => '')).trim();
-    ok(st === "Someone's clock-in from an earlier day is still open. The owner has been told.", '1. front desk: one line with no name or time ("' + st + '")');
+    ok(st === "Someone's clock-in from an earlier day is still open. The owner has been told. Not yours: nothing to do.", '1. front desk: one line with no name or time ("' + st + '")');
     ok(!new RegExp(first(P.n2)).test(st) && !/Sat|12:02/.test(st) && await so.locator('button').count() === 0, '1. no name, no day, no button');
     const asks = () => page.evaluate(() => SSApp.knowAsksAbout(a => a.stillPid === 'w30old').map(a => ({ q: a.q, auto: a.auto })));
     let A1 = await asks();

@@ -117,7 +117,7 @@
     return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
   function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
-    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t); notSaved(text, o && o.ask);
+    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); itemOf(t, o); tray(t); notSaved(text, o && o.ask);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   // fixw30 (anchor 18: a01, a07, a08): a Save that saved nothing was easy to miss in a passing message. A Save-type tap
   // that saved nothing and got a message says it by the button too: "Not saved: …" (gone on the next tap or typing).
@@ -162,8 +162,13 @@
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
     // w28 (a08): "Message cleared. Put it back", then Today at once: it followed them for 20 seconds. o.strict: any page change closes it.
     t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); if (o && o.strict) t.dataset.strict = '1';
-    t.dataset.undo = '1'; tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
+    t.dataset.undo = '1'; itemOf(t, o); tray(t); setTimeout(() => t.remove(), ms || 10000); return t;
   }
+  // Anchor 20 (a09, a10): old messages stayed after their item changed again ("Unticked: … Undo" after the re-tick,
+  // "isn't told until you tap Tell" after Tell). o.item names what a message is about: a newer message about the same
+  // item closes it, and toastDone(item) closes it when the thing is redone.
+  function itemOf(t, o){ if (!(o && o.item)) return; toastDone(o.item); t.dataset.item = String(o.item); }
+  function toastDone(item){ document.querySelectorAll('#toasttray .toast[data-item]').forEach(x => { if (x.dataset.item === String(item)) x.remove(); }); }
   // Round 34 (zv167, zv168; council r73): every message was drawn at the same spot, so two or three sat on top of each
   // other. They stack in one column above the bottom bar, newest last. Wave 2 (zv266): old messages stuck to new ones,
   // so a new plain message closes the older plain ones (a message with an Undo is never closed by a plain one).
@@ -1189,7 +1194,7 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

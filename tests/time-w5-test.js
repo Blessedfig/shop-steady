@@ -159,8 +159,15 @@ const ok = (c, m) => {
   await pad('1111');
   await page.waitForTimeout(600);
   const as = page.locator('main .clockas');
-  ok((await as.count()) === 1 && /Using the app as Alex\. Not you\?/.test(await as.innerText()), 'Store mode, before Clock in: "Using the app as Alex. Not you?"');
-  ok(/Not on today.s schedule\. Clocking in is fine/.test(await as.innerText()) && /warn/.test((await as.getAttribute('class')) || ''), 'no shift today: a stronger warning');
+  // w32 (a11): right after your own PIN, no "Not you?"; that line is for a device left signed in
+  ok((await as.count()) === 1 && !/Using the app as/.test(await as.innerText()), 'Store mode, right after the PIN: no "Using the app as Alex. Not you?"');
+  ok(/You're not on the schedule today; clocking in is still fine/.test(await as.innerText()) && /warn/.test((await as.getAttribute('class')) || ''), 'no shift today: a stronger warning');
+  // left signed in as Alex (this page saw no PIN for it): the line and its way out
+  await page.evaluate(() => { const S = SSApp.state(), k = S.kioskWho; S.kioskWho = null; SSApp.save(true); window.__k = k; });
+  await go('owner', '#/kiosk', 900); await pad('3333'); await page.waitForTimeout(400);
+  await page.evaluate(() => { SSApp.state().kioskWho = Object.assign(window.__k, { at: Date.now() }); SSApp.save(true); location.hash = '#/x'; location.hash = '#/kiosk'; SSApp.route(); });
+  await page.waitForTimeout(900);
+  ok((await as.count()) === 1 && /Using the app as Alex\. Not you\?/.test(await as.innerText()), 'left signed in: "Using the app as Alex. Not you?"');
   await shot('time-w5-notyou');
   await as.locator('button', { hasText: 'Enter my own PIN' }).tap();
   await page.waitForTimeout(500);
@@ -169,7 +176,7 @@ const ok = (c, m) => {
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.sched[S.site].push({ id: 'w5s', date: SSApp.isoDay(new Date()), who: 'Alex (sample)', start: '00:00', end: '23:59' }); SSApp.save(true); });
   await pad('1111');
   await page.waitForTimeout(600);
-  ok(!/Not on today.s schedule/.test(await as.innerText().catch(() => '')) && /Not you\?/.test(await as.innerText().catch(() => '')), 'with a shift today: only "Using the app as Alex. Not you?"');
+  ok((await as.count()) === 0, 'with a shift today, right after the PIN: no line at all');
   await page.locator('main button.kioskin').tap();
   await page.waitForTimeout(600);
   ok((await page.locator('main .clockas').count()) === 0, 'after Clock in the line is gone');

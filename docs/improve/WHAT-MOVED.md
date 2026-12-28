@@ -122,3 +122,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 20)
 - Schedule (managers): each day's "Mark the store closed this day" now names its day ("Close Wed Dec 30"); after closing, "Open Wed Dec 30 after all". Same place. Money: "N expenses have no store" now opens a list ("See them and choose ›") instead of moving all of them with one tap.
+
+## Dec 28 (anchor 20)
+- Front desk, Cash drawer before cash training: one big "Take the 5-min quiz now, then count". "No time: lock the drawer in the safe", "Can't now? Ask the owner" and the wrong-change answer moved under "Can't now? ›" (was "Can't do it now? ›").

@@ -8,7 +8,7 @@
 //      "Shift sent to the owner. See you next time." (the refusal rule itself is not changed)
 //   5. A count within the limit asks for a recount by the button in calm words ("Count it once more to be sure."), no "Not saved"
 //   6. What you asked or decided today leads with "Waiting for the owner: $25.32 cash refund (over your limit)"
-//   7. Refund amount: "With 5.5% tax that's $25.32. Is $24.00 the receipt total?"; Check waits for every question ("Answer: …")
+//   7. Refund amount: "Receipt total, tax included. That's $22.75 before tax." (w32 changed the line); Check waits for every question ("Answer: …")
 //   8. Pass on today's numbers: a blank last week is left out (tests/sharenums19-test.js checks it)
 //   9. wantbook drafts: kept keys found with A.storeKeys; drafts past 12 hours are deleted on load and on ss-lock
 //  10. "the register (the POS app you ring sales on)" on Do we have it? and the refund steps when the register is Shopify POS
@@ -150,7 +150,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await chk.isDisabled() && /^Answer: Did they buy it here\?/.test(await page.locator('main .chkneed').innerText()), '7. Check waits, and says which question (' + await page.locator('main .chkneed').innerText() + ')');
     await page.locator('main input[aria-label="Amount in dollars"]').fill('24'); await page.waitForTimeout(150);
     const tin = await page.locator('main .taxin').innerText();
-    ok(tin === "With 5.5% tax that's $25.32. Is $24.00 the receipt total?", '7. the tax line (' + tin + ')');
+    ok(tin === "Receipt total, tax included. That's $22.75 before tax.", '7. the tax line (' + tin + ')');
     const answer = async pairs => { for (const [g, v] of pairs) await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click(); await page.waitForTimeout(150); };
     await answer([['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last'], ['Proof they bought it here?', 'Receipt, or I found it under their name']]);
     ok(await chk.isDisabled() && (await page.locator('main .chkneed').innerText()) === 'Answer: How did they pay?', '7. a full refund still waits for "Answer: How did they pay?"');

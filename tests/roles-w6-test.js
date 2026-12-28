@@ -55,10 +55,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(s.tier === 'manager', 'manager tapped in on the owner\'s tablet: the app uses Manager, not Owner (' + s.tier + ')');
   // ---------- 4. "Using the app as", just after tap-in ----------
   const as = page.locator('main .clockas');
-  ok(await as.count() === 1 && /Using the app as Jordan\. Not you\?/.test(await as.innerText()) && !/Clocking in as/.test(await main()), 'just after tap-in: "Using the app as Jordan. Not you?"');
+  // w32 (a11): right after their own PIN there is no "Not you?"; it is for a device left signed in (here: after a reload)
+  ok(!/Using the app as/.test(await main()) && !/Clocking in as/.test(await main()), 'just after tap-in: no "Not you?" line');
   await page.evaluate(() => { SSApp.state().kioskWho.since = Date.now() - 180000; SSApp.save(true); });
   await go('#/kiosk');
-  ok(await page.locator('main .clockas').count() === 0, 'a few minutes later the "Not you?" line is gone');
+  ok(await page.locator('main .clockas').count() === 0, 'a few minutes later there is still no "Not you?" line');
+  // a tap-in this page saw no PIN for (a device left signed in): the line shows
+  const kw0 = await page.evaluate(() => { const S = SSApp.state(), k = S.kioskWho, o = S.shifts.team[S.site].find(p => !p.left && p.id !== k.id && p.tier === 'staff');
+    S.kioskWho = { n: o.n, id: o.id, at: Date.now(), since: Date.now() - 180000 }; SSApp.save(true); return { k, f: o.n.split(' ')[0] }; });
+  await go('#/kiosk');
+  ok(await as.count() === 1 && new RegExp('Using the app as ' + kw0.f + '\\. Not you\\?').test(await as.innerText()), 'left signed in: "Using the app as ' + kw0.f + '. Not you?"');
+  await page.evaluate(k => { SSApp.state().kioskWho = Object.assign(k, { at: Date.now() }); SSApp.save(true); }, kw0.k); await go('#/kiosk');
   ok(await page.locator('main .myhourslink').count() === 1, 'the Hi card has "My hours and pay"');
   await shot('roles-w6-hicard');
   const opts = await page.$$eval('#tierSel option', os => os.filter(o => !o.hidden && !o.disabled).map(o => o.value));

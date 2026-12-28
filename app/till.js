@@ -173,8 +173,12 @@
   window.addEventListener('hashchange', e => {
     if (/#\/till/.test(e.oldURL || '') && !/#\/till/.test(location.hash)) markDrafts();
     if (location.hash !== '#/till/out') outJumped = false;
+    if (!/#\/till/.test(location.hash)) inJust = null;
   });
   let outJumped = false; // #/till/out jumps to the count-out once per visit
+  // Anchor 20 (a12): right after "Drawer started. It matches." the screen jumped to the empty count-out form. The
+  // drawer just counted in keeps the count-out folded (30 minutes, or until this page is left) unless it is closing time.
+  let inJust = null;
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
@@ -866,38 +870,36 @@
           { class: 'card' },
           h('h2', null, 'Cash training first'),
           // Dec 27 anchor 11 (a10): one big button and one line why. The other ways (paper count, the safe) wait folded.
-          h(
-            'a',
-            { class: 'btn big cashtrainnow', href: '#/cashtrain' },
-            late ? 'Take the 5-min quiz' : 'Take the 5-minute cash training now',
-          ),
-          // w28 (a10): at closing the other way is a second big button; its steps stay folded below until tapped
-          late
-            ? h(
-                'button',
-                {
-                  class: 'btn big ghost nosafe',
-                  type: 'button',
-                  onclick: e => {
-                    const c = e.currentTarget.closest('.card');
-                    c.querySelectorAll('details.tillcant, details.tillclose').forEach(d => (d.open = true));
-                    const b = c.querySelector('.safeuncounted');
-                    if (b) {
-                      b.scrollIntoView({ block: 'center' });
-                      b.focus();
-                    }
-                  },
-                },
-                'No time: lock the drawer in the safe',
-              )
-            : null,
+          // Anchor 20 (a10, a12): still a wall in a hurry. One big button and one line; every other way and rule sits
+          // under "Can't now? ›" (the rule itself is the owner's and stays).
+          h('a', { class: 'btn big cashtrainnow', href: '#/cashtrain' }, 'Take the 5-min quiz now, then count'),
           h('p', null, 'It shows you how to count the drawer, so the money count is right and safe for you.'),
-          // Dec 27 anchor 14 (a10, a12): opening with no time for it, the way out was folded. One tap sends the ask.
-          A.ownerAsk && A.viewOn && A.viewOn('needowner') ? cantAsk() : null,
           h(
             'details',
             { class: 'tillcant' },
-            h('summary', null, "Can't do it now? ›"),
+            h('summary', null, "Can't now? ›"),
+            // w28 (a10): at closing the other way is a big button; its steps stay folded below until tapped
+            late
+              ? h(
+                  'button',
+                  {
+                    class: 'btn big ghost nosafe',
+                    type: 'button',
+                    onclick: e => {
+                      const c = e.currentTarget.closest('.card');
+                      c.querySelectorAll('details.tillcant, details.tillclose').forEach(d => (d.open = true));
+                      const b = c.querySelector('.safeuncounted');
+                      if (b) {
+                        b.scrollIntoView({ block: 'center' });
+                        b.focus();
+                      }
+                    },
+                  },
+                  'No time: lock the drawer in the safe',
+                )
+              : null,
+            // Dec 27 anchor 14 (a10, a12): one tap sends the ask
+            A.ownerAsk && A.viewOn && A.viewOn('needowner') ? cantAsk() : null,
             h(
               'p',
               { class: 'small muted' },
@@ -1045,18 +1047,20 @@
                 'The drawer is in the safe, not counted',
               ),
             ),
-          ),
-          // the change was wrong: not about the training, so it stays in view
-          h(
-            'p',
-            { class: 'small' },
-            h('b', null, 'A customer says the change was wrong? '),
-            "Stay calm and don't argue. Never pay from your own pocket. " +
-              (compLim() > 0
-                ? 'Up to ' + money(compLim()) + ' (the make-it-right limit) you may give it back now. More than that: '
-                : '') +
-              'Write down their name, phone, the time and the amount, and tell the owner. ',
-            h('a', { href: '#/away/wrongchange' }, 'The full answer ›'),
+            // the change was wrong: not about the training (anchor 20: folded with the rest)
+            h(
+              'p',
+              { class: 'small' },
+              h('b', null, 'A customer says the change was wrong? '),
+              "Stay calm and don't argue. Never pay from your own pocket. " +
+                (compLim() > 0
+                  ? 'Up to ' +
+                    money(compLim()) +
+                    ' (the make-it-right limit) you may give it back now. More than that: '
+                  : '') +
+                'Write down their name, phone, the time and the amount, and tell the owner. ',
+              h('a', { href: '#/away/wrongchange' }, 'The full answer ›'),
+            ),
           ),
         ),
       );
@@ -1161,7 +1165,11 @@
       // Dec 27 (a08, a12): after this device's clock-in was turned down, "Clock in now" only failed again. The clock card
       // has the one way out (send the start time).
       const refused = () => !!(SH && SH.clockRefused && SH.clockRefused(me.n));
-      if (outNow() && refused())
+      // Anchor 20 (a12): "Clock in first" under a balanced count, with the start time already sent. One calm line instead.
+      const sentSay = () => (SH && SH.startSentSay ? SH.startSentSay(me.n) : '');
+      if (outNow() && sentSay())
+        v.append(h('div', { class: 'card soft small clockfirst clocksent', role: 'note' }, sentSay()));
+      else if (outNow() && refused())
         v.append(
           h(
             'div',
@@ -1324,7 +1332,7 @@
             (tot, c) => {
               // council r109: once per count-in, a clocked-out start pauses with Clock in now (main) or count anyway
               // (managers and owners set their own hours: only staff and leads get the pause)
-              if (outNow() && !isMgr() && !clockAsked && !refused()) {
+              if (outNow() && !isMgr() && !clockAsked && !refused() && !sentSay()) {
                 clockAsked = true;
                 const f = card.querySelector('form');
                 const pause = h(
@@ -1403,6 +1411,8 @@
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               inOffState = null;
+              inJust = { id: st.sessions[st.sessions.length - 1].id, at: Date.now() };
+              outJumped = true;
               // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
               if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               dropDraft(inDraft);
@@ -2019,14 +2029,16 @@
         end = SHo && SHo.endToday ? SHo.endToday(o.who) : '',
         mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5),
         nowM = new Date().getHours() * 60 + new Date().getMinutes();
-      const outOpen =
-        o.closingIn ||
-        nowM >= 14 * 60 ||
-        (end && mins(end) - nowM <= 60) ||
-        (A.param && A.param() === 'out') ||
-        !!loadDraft('ss-till-out-' + o.id) ||
-        o.inAt < dayStart() ||
-        !!o.leftOpen;
+      const fresh = inJust && inJust.id === o.id && Date.now() - inJust.at < 30 * 6e4;
+      const outOpen = fresh
+        ? o.closingIn || nowM >= 16 * 60 || (end && mins(end) - nowM <= 60) || !!(A.closingPicked && A.closingPicked())
+        : o.closingIn ||
+          nowM >= 14 * 60 ||
+          (end && mins(end) - nowM <= 60) ||
+          (A.param && A.param() === 'out') ||
+          !!loadDraft('ss-till-out-' + o.id) ||
+          o.inAt < dayStart() ||
+          !!o.leftOpen;
       // Dec 27 anchor 13 (a12): it opened below the fold; a tap that opens it brings the count-out into view (a redraw
       // that opens it again doesn't scroll)
       const outFold = outOpen
