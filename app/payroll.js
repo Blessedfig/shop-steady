@@ -664,7 +664,9 @@
             ),
           ),
         );
-      const low = f.rows.filter(x => !x.salaried && x.rate < RATES.minWage);
+      // fixw32 (a04): a person marked "Gets tips" on Team may be paid a tipped wage (Team asked when it was saved)
+      const tipOk = x => (((S().pay || {}).people || {})[x.id] || {}).tipped && x.rate >= 2.13,
+        low = f.rows.filter(x => !x.salaried && x.rate < RATES.minWage && !tipOk(x));
       if (low.length)
         v.append(
           h(
@@ -1638,6 +1640,10 @@
         (wi
           ? ' · Wisconsin unemployment (UCT-101 report and payment) for Q' + t.q + ' by ' + A.fmtDate(t.f941)
           : ". Check your state's unemployment quarterly due date") +
+        ' · Form 940 (federal unemployment) for ' +
+        t.on.slice(0, 4) +
+        ' by ' +
+        A.fmtDate(nextBizDay(+t.on.slice(0, 4) + 1 + '-01-31')) +
         '.' +
         (me
           ? ' '
@@ -1704,6 +1710,17 @@
             ' by ' +
             A.fmtDate(t.f941) +
             (wi ? '' : "; also your state's unemployment report"),
+        );
+        // fixw32 (a07): federal unemployment is counted in the cost, so it gets its due line: Form 940 once a year,
+        // by Jan 31 (next business day). Once $500 or more builds up, it is deposited after that quarter instead (IRS due dates page).
+        const y = +t.on.slice(0, 4),
+          f940 = nextBizDay(y + 1 + '-01-31');
+        add(
+          '940',
+          f940,
+          null,
+          employerCost(r.rows || [], String(y), r).futa,
+          a => 'Form 940 (federal unemployment) ' + (a ? money(a) + ' ' : '') + 'for ' + y + ' by ' + A.fmtDate(f940),
         );
       });
     return Object.values(by).sort((a, b) => a.due.localeCompare(b.due));
@@ -1839,7 +1856,7 @@
     // Dec 27 (a07): a saved payday gap never changes on a service switch; say it stays, and what the service needs
     const kept = ps.anchor && ps.lag != null,
       stays = h('p', { class: 'small muted lagstays', role: 'status' });
-    if (kept) f.lag.closest('label').after(stays);
+    f.lag.closest('label').after(stays);
     f.addEventListener('change', e => {
       if (kept) {
         const pv = String(f.provider.value || ''),
@@ -1860,10 +1877,23 @@
         return;
       }
       if (lagTyped || e.target === f.lag) return;
-      const d = new FormData(f);
+      const d = new FormData(f),
+        pv = String(d.get('provider')) || 'gusto',
+        was = f.lag.value,
+        // fixw32 (a07): a payday guessed from past pay stays (Dec 15 stayed Dec 15 on "ourselves"); it moves only
+        // when the service needs more days, and then says so
+        need = needLag(pv, endsFor(String(d.get('freq')), String(d.get('anchor'))));
       f.lag.value = String(
-        lagFor(String(d.get('provider')) || 'gusto', String(d.get('freq')), String(d.get('anchor'))),
+        g && g.lag != null ? Math.max(g.lag, need) : lagFor(pv, String(d.get('freq')), String(d.get('anchor'))),
       );
+      stays.textContent =
+        f.lag.value === was
+          ? ''
+          : 'Payday moved to ' +
+            f.lag.value +
+            ' days after the period ends' +
+            (leadOf(pv) ? ' because ' + PROVIDERS[pv] + ' needs ' + leadOf(pv) + ' business days' : '') +
+            '.';
       f.lag.dispatchEvent(new Event('input', { bubbles: true })); // the lead warning looks again
       lagTyped = false;
     });
@@ -3314,7 +3344,38 @@
     const br = A.payPeriods.bridge();
     return br ? [{ t: bridgeSay(br), href: '#/payroll/bridge', area: 'people', first: true }] : [];
   }
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(bridgeNeed, overdue, payNext, payDue, taxNeeds);
+  // fixw32 (a06): Wisconsin workers' comp, once the rule applies: 3 or more employees, or one paid $500 or more in a
+  // calendar quarter (DWD; the "wc" line on Payroll setup). Ticking that line there takes this away.
+  function wcNeed() {
+    if (!isOwner() || !A.taxState().wi || !S().shifts || P().check.wc) return [];
+    const staff = ((S().shifts.team || {})[site()] || []).filter(p => !p.left && p.tier !== 'owner'),
+      q = {};
+    P()
+      .runs.filter(r => r.site === site() && r.payday)
+      .forEach(r =>
+        (r.rows || []).forEach(x => {
+          const k = x.id + '|' + r.payday.slice(0, 4) + 'Q' + Math.ceil(+r.payday.slice(5, 7) / 3);
+          q[k] = (q[k] || 0) + (+x.gross || 0);
+        }),
+      );
+    const why =
+      staff.length >= 3
+        ? staff.length + ' employees'
+        : Object.values(q).some(g => g >= 500)
+          ? '$500 in pay in a quarter'
+          : '';
+    return why
+      ? [
+          {
+            t: "Workers' comp: Wisconsin requires it now (" + why + '). Do you have a policy?',
+            href: '#/payrollsetup',
+            area: 'people',
+            hiddenOk: true,
+          },
+        ]
+      : [];
+  }
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(bridgeNeed, overdue, payNext, payDue, taxNeeds, wcNeed);
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,

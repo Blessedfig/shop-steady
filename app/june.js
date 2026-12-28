@@ -46,6 +46,7 @@
   const STOP = new Set('a an the to of and or for in on at is are do does did i me my we our you your it this that how what when where who why can could should would will with be am was get got have has there here about from up out please just any some need want know tell'.split(' '));
   const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9' ]/g,' ').split(/\s+/).map(w => w.replace(/'s$/,'').replace(/s$/,'')).filter(w => w.length > 2 && !STOP.has(w));
   const wordsOf = words; // answer() has its own "words" (a count)
+  const kindOk = g => { const w = A.words ? A.words() : {isBook:true}; return !g.types || w.isBook || g.types.includes((A.site && A.site().type) || '') || g.types.includes(w.kind); };
   function corpus(){
     const out = [], VI = A.VIEWS;
     const add = (t, body, href, label, lesson) => out.push({t, body:body || '', href, label, lesson, w:new Set(words(t+' '+(body||''))), tw:new Set(words(t))});
@@ -58,8 +59,11 @@
     const hb = A.handbook && A.handbook.HB();
     if (hb){ hb.know.filter(k => k.a).forEach(k => add(k.q, k.a, null)); hb.contacts.filter(c => c.name).forEach(c => add('Call the '+c.role, c.role+': '+c.name, null)); }
     // guides and lessons
-    const G = window.SSGuideData && SSGuideData.guides; if (G && VI.guide) for (const id in G) add(G[id].name, G[id].what, '#/guide/'+id, 'Open the guide');
-    const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) add(L[id].t, L[id].now, '#/lesson/'+id, 'The '+(L[id].min || 5)+'-minute lesson', id);
+    // fixw32 (a03): a guide made for some kinds (PRH, publishers: bookstores) shows only for those; a bookstore sees all (as on Guides)
+    const G = window.SSGuideData && SSGuideData.guides; if (G && VI.guide) for (const id in G) if (kindOk(G[id])) add(G[id].name, G[id].what, '#/guide/'+id, 'Open the guide');
+    // fixw32 (a03): a lesson that is also a tool (listorder) shows only while that tool is on for this kind of store
+    const lessonOk = id => !(A.D && A.D.MODULES && A.D.MODULES[id] && A.modOn) || A.modOn(id);
+    const L = window.SSBasicsData && SSBasicsData.lessons; if (L && VI.lesson) for (const id in L) if (lessonOk(id)) add(L[id].t, L[id].now, '#/lesson/'+id, 'The '+(L[id].min || 5)+'-minute lesson', id);
     // training steps, with why they help the person doing it and the owner's own reason
     const TC = A.trainingCourse, TRN = S().training || {};
     if (TC && VI.course) ['frontdesk','specialorders','service','openclose','safety','pos','ordering','policies'].map(TC).filter(Boolean).forEach(c => (c.lessons || []).forEach(([t, b, why]) => {
@@ -324,7 +328,8 @@
     const p = [];
     if (where === 'home'){ p.push('What\'s next?'); if (A.awayNow && A.awayNow()) p.push('Need a decision');
       if (A.simple()) p.push('A customer is asking…', 'Something\'s broken', 'When do we close?');
-      else p.push('A customer is asking…', 'Something\'s broken', 'How do I place an order?');
+      // fixw32 (a03): ordering stock is a shop's question; a salon, café or service gets the hours instead
+      else p.push('A customer is asking…', 'Something\'s broken', A.words && !['bookstore', 'retail'].includes(A.words().kind) ? 'When do we close?' : 'How do I place an order?');
       if (Object.keys(MENT()).length && A.RANK[S().tier] >= A.RANK.manager) p.push('Ask a mentor');
     } else p.push('What is this screen for?', 'What\'s next?', 'Something\'s broken');
     return p;
@@ -447,5 +452,5 @@
   // a lock (or a tap-in) while it is open closes it, also when the page behind it stays the same
   setInterval(() => { if (sheet && !sheet.hidden && whoKey() !== logFor){ sheet.replaceChildren(); sheet.hidden = true; placeFab(); } }, 1000);
 
-  window.SSJune = {home, askLine, openSheet:q => openSheet(q), answer, search};
+  window.SSJune = {home, askLine, openSheet:q => openSheet(q), answer, search, prompts};
 })();

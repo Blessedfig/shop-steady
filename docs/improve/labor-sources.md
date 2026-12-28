@@ -29,3 +29,12 @@ Each saved pay run on the Payroll screen (`app/payroll.js`, `taxDueLine`) shows 
 Not in the line: the $100,000 next-day rule. The payroll service handles it.
 Doing payroll yourself (Dec 27): the run's line shows the federal deposit as "employer share + withholding you typed = deposit", and Today's Needs you lists the coming federal deposit, Wisconsin WT-6 and the quarter's 941 and UCT-101 dates from the saved runs (`taxDates`, `taxNeeds`).
 The date used is the day the pay left the bank ("Day it left the bank" on Mark as paid), or the payday before it is paid.
+
+# Tipped wage, Form 940, workers' comp (fixw32, checked 2026-12-28)
+
+| Rule | What the app does | Source |
+|---|---|---|
+| Tipped wage, federal | "Gets tips" on Change pay: pay from $2.13/h asks a tipped-wage question (wage + tips must reach $7.25), other states "check your state's tipped wage". | Federal FLSA cash wage $2.13 (from the lead's brief; the DOL page was not read this round) |
+| Tipped wage, Wisconsin | At least $2.33/h; $2.13 only for a tipped opportunity employee; wage + tips must average $7.25 over the pay period. | https://dwd.wisconsin.gov/er/labor-standards/wages-deductions/minimum-wage |
+| Form 940 | Doing payroll yourself: Needs you and each run's tax line show "Form 940 (federal unemployment) $X for <year> by Jan 31" (next business day). $500 or more FUTA in a quarter is deposited by the end of the next month instead. | https://www.irs.gov/businesses/small-businesses-self-employed/employment-tax-due-dates |
+| Workers' comp, Wisconsin | Owner Needs you line once there are 3 employees or one person's pay runs reach $500 in a quarter, until "Workers' compensation insurance" is ticked on Payroll setup. | Same rule as the app's govpath "wcomp" step, https://dwd.wisconsin.gov/wc/employers/ |

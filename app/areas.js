@@ -333,6 +333,10 @@
       if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
+      // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked
+      if (id === 'stock' && isMgr() && A.viewOn('expenses')){ const g = v.querySelector('.areagroups .tiles');
+        if (g) g.append(h('a',{class:'tile buystock',href:'#/expenses',onclick:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({cat:'Inventory purchases', from:'stock'})); } catch(e){} }},
+          h('span',{class:'ic','aria-hidden':'true'},'🧾'), h('b',null,'Log stock you bought'))); }
       // w28 (a05): Money > Cash says when worked days have no drawer count (till.js)
       if (id === 'money' && A.drawerTop){ const c = v.querySelector('section.areagroup[aria-label="Cash"]'), l = A.drawerTop(true); if (c && l) c.append(l); }
       cards(v, id);
