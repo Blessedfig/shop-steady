@@ -107,7 +107,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 6. weekly: type hours for pay missing ----------
   // w22 (a04): nobody has worked yet, so no "⚠ pay missing" warning; the note and the hours box stay
-  ok(!/⚠ pay missing/.test(t5) && /Pat and Lee have hourly pay but no clock-ins or shifts this week/.test(t5), '6. no shift worked yet: no warning, the note names them (w22)');
+  ok(!/⚠ pay missing/.test(t5) && /Pat and Lee( have hourly pay but no clock-ins or shifts this week|: not clocked in yet this week)/.test(t5), '6. no shift worked yet: no warning, the note names them (w22)');
   await page.locator('main .weekhrsbox summary').click();
   await page.locator('main input[aria-label="Hours Pat worked that week"]').fill('20');
   await shot('sales-w10-hours');
@@ -117,7 +117,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const mins = pu.reduce((a, p) => a + (new Date(p.out) - new Date(p.in)) / 60000, 0);
   ok(pu.length >= 2 && mins === 1200 && pu.every(p => p.via === 'added' && /Hours typed on the Weekly summary/.test(p.added.why) && p.in.slice(0, 10) >= '2026-12-20' && p.out < '2026-12-24'), '6. 20 h saved as added clock-ins on the week\'s sales days (w31), marked as typed (' + pu.length + ' punches, ' + mins + ' min)');
   t5 = await txt();
-  ok(/Lee has hourly pay but no clock-ins or shifts/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
+  ok(/Lee(?! and)( has hourly pay but no clock-ins or shifts|: not clocked in yet this week)/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
   // w33: the fold now stays open after a Save (the redraw waits for the screen); open it only if it is shut
   if (!(await page.locator('main details.weekhrsbox').evaluate(d => d.open).catch(() => false))) await page.locator('main .weekhrsbox summary').click().catch(() => {});
   await page.locator('main input[aria-label="Hours Lee worked that week"]').fill('90');

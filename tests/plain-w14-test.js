@@ -95,8 +95,8 @@ const ok = (c, m) => {
   await go('#/home');
   await page.waitForTimeout(300);
   const line = page.locator('main .backupline');
-  ok((await line.count()) === 1 && (await line.locator('button', { hasText: 'Download a copy now' }).count()) === 1, '2. first Today of the day: the backup card with Download');
-  ok(/The app can't back up by itself yet/.test(await line.innerText()) && /Download a copy now/.test(await line.innerText()), '2. it says it plainly: ' + (await line.innerText()).replace(/\s+/g, ' '));
+  ok((await line.count()) === 1 && (await page.locator('main .backuprow button', { hasText: 'Download a copy now' }).count()) === 1, '2. first Today of the day: the backup card with Download');
+  ok(/The app can't back up by itself yet/.test(await line.innerText()) && /Download a copy weekly/.test(await line.innerText()), '2. it says it plainly: ' + (await line.innerText()).replace(/\s+/g, ' '));
   await shot('w14-today-backup');
   await go('#/home');
   await page.waitForTimeout(300);
@@ -110,7 +110,7 @@ const ok = (c, m) => {
   await go('#/week');
   await go('#/home');
   await page.waitForTimeout(300);
-  ok((await line.locator('button', { hasText: 'Download a copy now' }).count()) === 1, '2. the next day: the card once more');
+  ok((await page.locator('main .backuprow button', { hasText: 'Download a copy now' }).count()) === 1, '2. the next day: the card once more');
   await page.evaluate(() => {
     SSApp.state().lastExport = new Date().toISOString();
     SSApp.save(true);

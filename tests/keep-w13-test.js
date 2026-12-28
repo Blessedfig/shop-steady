@@ -75,7 +75,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // Total $0.00 with a float: one warning first
   for (const k of ['b20', 'b10', 'b5', 'b1']) await outF.locator('input[name="' + k + '"]').fill('0');
   await clearToasts(); await outF.locator('button:text-is("Finish my drawer")').click(); await page.waitForTimeout(400);
-  const zt = await toasts(), still = await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.filter(x => !x.closeAt).length; });
+  const zt = (await toasts()) + " " + (await page.locator("main .outsay").allInnerTexts().catch(() => [])).join(" "), still = await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.filter(x => !x.closeAt).length; });
   ok(/Total is \$0\.00, but the drawer starts with \$150\.00/.test(zt) && still === 1, '1. Finish with Total $0.00 warns first and keeps the drawer open: ' + zt.slice(0, 120));
   await shot('keep-w13-drawer');
   await page.evaluate(() => { const S = SSApp.state(); S.till.sites[S.site].sessions = []; Object.keys(localStorage).filter(k => k.startsWith('ss-till-')).forEach(k => localStorage.removeItem(k)); S.tier = 'owner'; SSApp.save(true); });

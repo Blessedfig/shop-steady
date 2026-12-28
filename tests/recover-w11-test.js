@@ -99,7 +99,7 @@ const RPC = {
   // 2. A part that fails on Today: Try that part again is next to the button
   S.noTakeout = false;
   await go('#/');
-  const today = p.locator('main .backupline');
+  const today = p.locator('main .backuprow');
   ok(await today.count() === 1, 'Today shows the backup line with Download a copy now');
   if (await today.count()) {
     await Promise.all([p.waitForEvent('download'), today.locator('button', { hasText: 'Download a copy now' }).click()]);
