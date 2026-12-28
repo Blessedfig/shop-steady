@@ -7855,7 +7855,8 @@ create policy "social photos: owner lists" on storage.objects for select to auth
 --                       its next lock is still a longer one.
 --   check_pin_level() : what level the server says a person on the team list has, for the shared tablet.
 --   check_pin()       : with a name tapped first (the tablet's normal way in), wrong PINs lock that name only, not everyone.
---                       The tablet as a whole still stops after 15 of them. A PIN typed with no name counts as before.
+--                       The tablet as a whole still stops after 15 of them. PINs typed with no name are counted apart: 5 misses
+--                       stop only those, never a tapped name.
 --   pins_who()        : who has a PIN, for any team member (ids only), so the tablet can show the names.
 --   Dec 26: set_pin() turns down an easy PIN (1111, 1234, 1212...): 'weak'. A right PIN that is easy marks that person,
 --   and pins_weak() lists them for a manager or the owner, so they can change it. A name locks for 15 minutes first.
@@ -8001,7 +8002,8 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.pin_wait(text[]) from public, anon, authenticated;
 
 -- A PIN with no name tapped: which person has it? {id} on a match, {id:null} on a miss, {locked:seconds} when locked.
--- Nobody can say whose misses these are, so 5 of them make the whole login wait, as before.
+-- Nobody can say whose misses these are, so 5 of them make every PIN with no name on this login wait. Names tapped first
+-- don't wait on them (Dec 28 2026: a passer-by's 5 wrong PINs under "Someone else" locked the closer's own name out).
 create or replace function public.check_pin(p_site text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); hit public.desk_pins; w int; n int;
@@ -8042,7 +8044,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('desk-pin:' || me));
   select * into d from public.desk_pins x where x.site = p_site and x.person_id = p_person;
   if d.person_id is null then return public.check_pin(p_site, p_pin); end if; -- a name with no PIN: nothing to count on
-  w := public.pin_wait(array[me, whole, mine]);
+  w := public.pin_wait(array[whole, mine]); -- not me: that row counts PINs typed with no name
   if w > 0 then return jsonb_build_object('locked', w); end if;
   if coalesce(p_pin, '') ~ '^\d{4,6}$' and public.pin_matches(d.pin_hash, d.legacy, d.site, p_pin) then
     if d.legacy then update public.desk_pins set pin_hash = crypt(p_pin, gen_salt('bf', 8)), legacy = false, updated_at = now() where site = d.site and person_id = d.person_id; end if;

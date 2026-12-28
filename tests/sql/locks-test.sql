@@ -267,6 +267,11 @@ do $$ begin
   perform public.t_be('desk'); perform public.t_is(public.check_pin('main', '1111', 'p1') ->> 'id', 'p1', 'another device is not held up');
   perform public.t_be('mgr'); perform public.t_is(public.clear_pin_locks() >= 1, true, 'a manager unlocks it');
   perform public.t_be('kay'); perform public.t_is(public.check_pin('main', '1111', 'p1') ->> 'id', 'p1', 'and it works again');
+  -- PINs typed with no name are counted apart: a passer-by's misses under "Someone else" never lock a tapped name (Dec 28 2026)
+  perform public.t_be('desk'); for i in 1..5 loop perform public.check_pin('main', '000' || i); end loop;
+  perform public.t_is(public.check_pin('main', '2468') ? 'locked', true, 'no name: waits after 5');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'the tapped name still gets in');
+  perform public.t_be('owner'); perform public.clear_pin_locks();
   perform public.t_be('mgr'); for i in 1..5 loop perform public.check_pin('main', '000' || i, 'o1'); end loop;
   perform public.t_is(public.t_try('select public.clear_pin_locks()') like 'You can''t unlock your own login%', true, 'a manager can''t guess the owner''s PIN, unlock and guess again');
   perform public.t_be('desk'); for i in 1..3 loop perform public.check_pin('main', '000' || i, 'nobody'); end loop;
