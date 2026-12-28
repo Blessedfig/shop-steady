@@ -74,29 +74,58 @@
       }
     } catch (e) {}
   }
-  function scheduledPayroll() {
-    // next 7 days on the schedule x pay rates, plus about 11% employer taxes
-    const x = S().shifts;
-    if (!x || !x.sched) return 0;
+  // Scheduled shifts from `from` up to (not including) `to` x pay rates: {pay (before employer taxes), by: [{n, mins,
+  // rate, pay}], last: the last day with a shift on the schedule}
+  function schedPay(from, to) {
+    const x = S().shifts,
+      out = { pay: 0, by: [], last: '' };
+    if (!x || !x.sched) return out;
     const team = (x.team && x.team[S().site]) || [],
-      t0 = today(),
-      t7 = addDays(t0, 7);
-    let sum = 0;
-    (x.sched[S().site] || [])
-      .filter(s => s.date >= t0 && s.date < t7)
-      .forEach(s => {
-        const p = team.find(q => q.n === s.who);
-        if (!p || p.tier === 'owner') return;
-        const [a, b] = [s.start, s.end].map(t => {
-          const [hh, mm] = String(t || '0:0')
-            .split(':')
-            .map(Number);
-          return hh * 60 + (mm || 0);
-        });
-        const rate = A.rateOn(p, s.date); // Dec 28 (a09): the rate in force on the shift's day
-        sum += (Math.max(0, b - a) / 60) * rate;
+      by = {};
+    (x.sched[S().site] || []).forEach(s => {
+      if (s.who && s.date > out.last) out.last = s.date;
+      if (!(s.date >= from && s.date < to)) return;
+      const p = team.find(q => q.n === s.who);
+      if (!p || p.tier === 'owner') return;
+      const [a, b] = [s.start, s.end].map(t => {
+        const [hh, mm] = String(t || '0:0')
+          .split(':')
+          .map(Number);
+        return hh * 60 + (mm || 0);
       });
-    return Math.round(sum * (1 + A.PAYROLL_TAX));
+      const rate = A.rateOn(p, s.date), // Dec 28 (a09): the rate in force on the shift's day
+        mins = Math.max(0, b - a),
+        k = p.n + '|' + rate,
+        r = (by[k] = by[k] || { n: String(p.n).replace(' (sample)', ''), mins: 0, rate, pay: 0 });
+      r.mins += mins;
+      r.pay += (mins / 60) * rate;
+      out.pay += (mins / 60) * rate;
+    });
+    out.by = Object.values(by);
+    return out;
+  }
+  // Hours already worked from `from` to `to` (time clock, the pay run's rule: SSShifts.rangeMins/rangePay): {pay, by}
+  function worked(from, to) {
+    const sh = window.SSShifts,
+      x = S().shifts,
+      out = { pay: 0, by: [] };
+    if (!sh || !sh.rangeMins || !sh.rangePay || !x || to < from) return out;
+    const team = (x.team && x.team[S().site]) || [];
+    Object.entries(sh.rangeMins(S().site, from, to)).forEach(([k, days]) => {
+      const p = team.find(q => sh.keyOf(q) === k);
+      if (!p || p.tier === 'owner') return;
+      const r = sh.rangePay(p, days),
+        mins = r.reg + r.ot;
+      if (!mins || !r.pay) return;
+      out.pay += r.pay;
+      out.by.push({ n: String(p.n).replace(' (sample)', ''), mins, pay: r.pay });
+    });
+    return out;
+  }
+  // next 7 days on the schedule x pay rates, plus about 11% employer taxes
+  function scheduledPayroll() {
+    const t0 = today();
+    return Math.round(schedPay(t0, addDays(t0, 7)).pay * (1 + A.PAYROLL_TAX));
   }
   // No schedule for next week: a week of pay from the time clock (last full week's hours x pay rates, overtime at 1.5,
   // plus about 11% employer taxes). noRate: people clocked in but have no pay rate, so pay can't be figured.
@@ -293,9 +322,58 @@
           x = addDays(x, -1);
         return x < t0 ? d : x;
       };
-    const pays = {};
-    for (let d = payDay, n = 0; d < end && n < 20; d = addDays(d, o.payEvery === 'week' ? 7 : 14), n++)
-      pays[paidOn(d)] = 1;
+    // fixw36 (a04): from the schedule, each payday pays only its own pay period: hours already worked (time clock) and
+    // the shifts on the schedule from today, and says them ("Maria 32 h × $12.00 + … + employer taxes"). Days past the
+    // schedule use a usual week. The pay schedule from Pay period when it is set, else every week or two from Friday.
+    const len = o.payEvery === 'week' ? 7 : 14,
+      pays = {},
+      PS = o.payFrom === 'schedule' && PP && PP.isSet && PP.isSet() ? PP : null,
+      md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      runs = ((S().payroll || {}).runs || []).filter(r => r.site === S().site && r.status === 'paid');
+    const pers = [];
+    if (PS)
+      for (let per = PS.periodOf(addDays(t0, -45)), n = 0; n < 30; per = PS.periodOf(addDays(per.end, 1)), n++) {
+        const pd = PS.payday(per);
+        if (pd >= end) break;
+        if (pd >= t0 && !runs.some(r => r.start === per.start)) pers.push({ pd, from: per.start, to: per.end });
+      }
+    else
+      for (let d = payDay, n = 0; d < end && n < 20; d = addDays(d, len), n++)
+        pers.push({ pd: paidOn(d), from: addDays(d, -len), to: addDays(d, -1) });
+    pers.forEach(x => {
+      if (o.payFrom !== 'schedule') {
+        pays[x.pd] = { amt: o.payroll * (len / 7) };
+        return;
+      }
+      const s0 = x.from > t0 ? x.from : t0,
+        sp = s0 <= x.to ? schedPay(s0, addDays(x.to, 1)) : { pay: 0, by: [], last: '' },
+        wk = x.from < t0 ? worked(x.from, x.to < t0 ? x.to : addDays(t0, -1)) : { pay: 0, by: [] },
+        // the schedule is planned to the end of the week of its last shift; a day in it with no shift is not worked
+        upTo = sp.last ? addDays(sp.last, 6 - new Date(sp.last + 'T12:00:00').getDay()) : '',
+        after = upTo && upTo >= s0 ? addDays(upTo, 1) : s0,
+        gone =
+          s0 > x.to || (upTo && upTo >= x.to)
+            ? 0
+            : Math.round((new Date(addDays(x.to, 1) + 'T12:00:00') - new Date(after + 'T12:00:00')) / 864e5),
+        rest = (o.payroll / 7) * gone,
+        tax = (sp.pay + wk.pay) * A.PAYROLL_TAX,
+        amt = Math.round(sp.pay + wk.pay + tax + rest);
+      const parts = wk.by
+        .map(r => r.n + ' ' + A.fmtHrs(r.mins) + ' worked ' + A.money(r.pay))
+        .concat(sp.by.map(r => r.n + ' ' + A.fmtHrs(r.mins) + ' × ' + A.money(r.rate)))
+        .concat(rest >= 1 ? ['about ' + whole(rest) + ' for days not on the schedule yet (with employer taxes)'] : []);
+      pays[x.pd] = {
+        amt,
+        how:
+          'Pay for ' +
+          md(x.from) +
+          ' to ' +
+          md(x.to) +
+          ': ' +
+          parts.join(' + ') +
+          (tax >= 0.5 ? ' + ' + whole(tax) + ' employer taxes.' : '.'),
+      };
+    });
     for (let i = 0; i < 91; i++) {
       const d = addDays(t0, i);
       // fixw34 (a04): today's sales aren't made yet, so the lowest point is never above the balance typed today
@@ -303,10 +381,10 @@
         tax = (sales * o.taxPct) / 100;
       bal += sales + tax - (sales * o.restockPct) / 100;
       if (pays[d]) {
-        const amt = o.payroll * (o.payEvery === 'week' ? 1 : 2);
+        const amt = pays[d].amt;
         if (amt) {
           bal -= amt;
-          events.push({ d, t: 'Payroll', amt });
+          events.push({ d, t: 'Payroll', amt, how: pays[d].how });
         }
       }
       (dueByDay[d] || []).forEach(b => {
@@ -579,9 +657,31 @@
     v.append(start);
     if (c.bank == null) return;
 
+    // fixw36 (a04): rent paid in Expenses fills the rent question by itself (it can be changed under the bills)
+    if (!rentSet(c) && !c.rentAuto) {
+      const r = suggestBills().find(b => RENT_RE.test(b.t));
+      if (r) {
+        c.bills.push(Object.assign({ id: A.uid(), auto: true }, r));
+        c.rentAuto = true; // once: removed, it is not put back
+        A.save();
+      }
+    }
     // fixw34 (a04): rent and the stock cost share, asked above the result (they move it most)
-    const asks = cfAsks(c, o);
+    const asks = cfAsks(c, o),
+      rentAuto = c.bills.find(b => b.auto && RENT_RE.test(b.t || ''));
     if (asks) v.append(asks);
+    if (rentAuto)
+      v.append(
+        h(
+          'p',
+          { class: 'small muted cfrentauto' },
+          'Rent: ' +
+            whole(+rentAuto.amt || 0) +
+            ' a month, from Expenses, next due ' +
+            A.fmtDate(rentAuto.next) +
+            '. Wrong? Remove it under the bills below and add your own.',
+        ),
+      );
     // what-if state (not saved)
     const st = (view.st = view.st || { salesAdj: 0, buy: 0, buyOn: addDays(today(), 7) });
     const box = h('div');
@@ -687,10 +787,17 @@
       box.replaceChildren(
         head2,
         tiles,
+        // fixw36 (a04): until rent and the stock share are answered the chart is grey and says it is not a forecast yet
         h(
           'div',
-          { class: 'card' },
-          h('h2', null, 'Cash at the end of each week'),
+          { class: 'card' + (unset.length ? ' cfnot' : '') },
+          h(
+            'h2',
+            null,
+            unset.length
+              ? 'Not a forecast yet: ' + unset.length + (unset.length > 1 ? ' answers' : ' answer') + ' missing'
+              : 'Cash at the end of each week',
+          ),
           svg,
           h(
             'p',
@@ -707,7 +814,25 @@
               h(
                 'ul',
                 { class: 'cfevents' },
-                big.map(e => h('li', null, h('span', null, A.fmtDate(e.d) + ' · ' + e.t), h('b', null, whole(e.amt)))),
+                big.map(e =>
+                  e.how
+                    ? h(
+                        'li',
+                        { class: 'cfhow' },
+                        h(
+                          'details',
+                          null,
+                          h(
+                            'summary',
+                            null,
+                            h('span', null, A.fmtDate(e.d) + ' · ' + e.t + ' ›'),
+                            h('b', null, whole(e.amt)),
+                          ),
+                          h('p', { class: 'small' }, e.how),
+                        ),
+                      )
+                    : h('li', null, h('span', null, A.fmtDate(e.d) + ' · ' + e.t), h('b', null, whole(e.amt))),
+                ),
               ),
             )
           : '',

@@ -853,6 +853,35 @@
     const c = monthCosts(Y, k, site, spent, payKnown);
     return Math.round(COSTS.reduce((a, [key]) => a + c[key].counts, 0) * 100) / 100;
   }
+  // fixw36 (a02): what rent, payroll and stock bought usually come to a month, for Money's "Not counting … yet" line.
+  // The last 3 months before k (Expenses by the month each covers, else the month typed on Tax year), averaged over
+  // the months that have that kind; none of them: the same month last year. {rent, pay, stock} (0 = not known).
+  async function usualCosts(site, k) {
+    const kinds = [
+      ['rent', x => rule(x.cat).line === '20b', 'rentTypedBy'],
+      ['pay', x => PAYCATS.includes(x.cat), 'payTypedBy'],
+      ['stock', x => rule(x.cat).how === 'cogs', 'stockTypedBy'],
+    ];
+    const mk = (y, m) => isoDay(new Date(y, m, 1, 12)).slice(0, 7),
+      y0 = +k.slice(0, 4),
+      m0 = +k.slice(5, 7) - 1,
+      ex = (S().exp || []).filter(x => x.date && counted(x) && inSiteOf(x, site)),
+      Ys = {},
+      yr = async y => (Ys[y] = Ys[y] || (await DB.year(y).catch(() => ({})))),
+      one = async (is, tkey) => {
+        const got = l => l.filter(v => v > 0),
+          at = async m => {
+            const logged = ex.filter(x => covK(x) === m && is(x)).reduce((a, x) => a + (+x.amt || 0), 0);
+            return logged > 0 ? logged : +typedFor(await yr(+m.slice(0, 4)), m, site, null, tkey) || 0;
+          };
+        let l = got(await Promise.all([1, 2, 3].map(i => at(mk(y0, m0 - i)))));
+        if (!l.length) l = got([await at(mk(y0 - 1, m0))]);
+        return l.length ? Math.round(l.reduce((a, v) => a + v, 0) / l.length) : 0;
+      };
+    const out = {};
+    for (const [key, is, tkey] of kinds) out[key] = await one(is, tkey);
+    return out;
+  }
   // Days typed and a bigger month total typed too: the days count, and a single one could hide a whole month's sales without
   // a word (stress test, Dec 24). Tax year says so, and the owner can choose the month total instead.
   const monthWins = (Y, site, k) => !!(Y.monthWins || {})[site + '|' + k] && typedFor(Y, k, site) != null;
@@ -5796,6 +5825,7 @@
     saveOpened,
     gridStock,
     gridCosts,
+    usualCosts,
     covK,
     covSay,
     incSplit,

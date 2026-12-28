@@ -67,7 +67,7 @@ const ok = T.ok;
   ok((await page.locator('.thismonth a[href="#/week"]').count()) === 1, '2. with a link to the Weekly summary');
   await go('#/week/2026-12-20', 3500);
   const wk = await page.locator('main').innerText();
-  ok(/Rent is this week's share: .*Money counts it in full, so the two differ/.test(wk), '2. Weekly summary says Money counts rent in full');
+  ok(/Rent is this week's share: .*Money takes the whole month's rent off that month instead/.test(wk), '2. Weekly summary says Money counts rent in full');
   ok((await page.locator('main a[href="#/money"]').count()) >= 1, '2. with a link to Money');
 
   // ---------- 3. sales tax by period ----------

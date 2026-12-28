@@ -256,8 +256,8 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     await go('#/week/2026-12-27', 'owner', 2500);
     const fr = await text('main .weekfree p b'),
       ab = flat(await page.locator('main .weekallbills').textContent().catch(() => '')); // fixw35: under How we got this
-    const v = s2 => (/−/.test(s2) ? -1 : 1) * num(s2);
-    ok(/^Free to spend: −?\$[\d,]+$/.test(fr) && /^After bills you've logged: −?\$[\d,]+$/.test(ab) && Math.abs(v(fr) - 640 - v(ab)) <= 1, '5. "' + fr + '" then "' + ab + '"');
+    const v = s2 => (/−/.test(s2) ? -1 : 1) * num(String(s2).split(': ').pop());
+    ok(/^Free to spend: −?\$[\d,]+$/.test(fr) && /^If you also paid the bills due after \w+ \d+ \(\$[\d,]+\): −?\$[\d,]+$/.test(ab) && Math.abs(v(fr) - 640 - v(ab)) <= 1, '5. "' + fr + '" then "' + ab + '"');
     await shot('5-free', 'main .weekfree');
   });
 

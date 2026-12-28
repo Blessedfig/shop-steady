@@ -246,8 +246,10 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     });
     await go('#/cashflow', 3000);
     let t = await text();
-    ok(!/✓ You can pay every bill/.test(t) && /Not sure yet: answer the two questions above \(rent and restocking\)/.test(t), '6. no green check before rent and stock cost');
-    ok(/Two things first/.test(t) && /Food and supplies cost as a share of sales/.test(t), '6. the questions above the result');
+    // fixw36 (a04): rent paid in Expenses fills the rent question by itself; the stock share is still asked
+    const auto = (await page.locator('main .cfrentauto').count()) === 1;
+    ok(!/✓ You can pay every bill/.test(t) && (auto ? /Not sure yet: answer the question above \(restocking\)/ : /Not sure yet: answer the two questions above \(rent and restocking\)/).test(t), '6. no green check before rent and stock cost');
+    ok((auto ? /One thing first/ : /Two things first/).test(t) && /Food and supplies cost as a share of sales/.test(t), '6. the questions above the result');
     const v = await page.locator('main .cfstock input').inputValue();
     ok(v === '30', '6. food starts at 30% (' + v + ')');
     await shot('6-ask', 'main .cfasks');
@@ -255,8 +257,10 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     ok(low && low.bal <= 5000, '6. lowest point not above today\'s balance (' + (low && Math.round(low.bal)) + ')');
     await page.locator('main .cfstock button').click();
     await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: 'No rent' }).click();
-    await page.waitForTimeout(1500);
+    if (!auto) {
+      await page.getByRole('button', { name: 'No rent' }).click();
+      await page.waitForTimeout(1500);
+    }
     t = await text();
     ok(!/Two things first|One thing first|Not sure yet/.test(t) && /(✓|⚠|✕)/.test(t), '6. answered: the real verdict shows');
     ok((await page.evaluate(() => SSApp.state().cashflow.main.restockPct)) === 30, '6. 30% saved');

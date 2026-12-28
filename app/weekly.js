@@ -245,7 +245,8 @@
         // w33 (a03): with stock bought standing in for item costs, say what the row really is
         r(a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst && !a.same ? 'Sales minus stock bought this week' : 'Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r(split2 ? 'Gross margin on products' : 'Gross margin', sh(gm(a), gm(b))),
-        row('Labor ('+A.fmtHrs(a.l.hours*60)+')', lab(a), lab(b)),
+        // fixw36 (a05): the Labor row opens Timesheets on that week
+        row(h('a',{class:'weeklabor',href:'#/timesheets/wk.'+a.wk},'Labor ('+A.fmtHrs(a.l.hours*60)+')'), lab(a), lab(b)),
         // Dec 27 (a04): the employer taxes are inside it, so say them apart as Labor and Timesheets do
         a.l.plan > 0 ? row('Planned pay (not yet worked)', [m(a.l.plan), h('br'), h('span',{class:'small muted plansplit'}, A.payTax(a.l.plan)+' (estimate)'), h('br'), h('span',{class:'small muted planpay'},'shifts still to come; not in Labor or Left over')], '—') : null,
         r('Labor as % of sales', sh(lp(a), lp(b)), true),
@@ -330,9 +331,10 @@
     // fixw35 (a05): the same words as Money and Tax year (A.books.stockSay), by how Tax year counts it this year
     if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push(a.stockSrc != null && A.books && A.books.stockSay ? A.books.stockSay(a.stockSrc) : 'Stock bought counts here the week you pay for it.');
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
-    if (a.rent.amt) out.push(['Rent is this week\'s share: '+(a.rent.part ? a.rent.part+'.' : money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month.')+' Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
+    // fixw36 (a03): one plain sentence each (it read as if Money counted rent two ways)
+    if (a.rent.amt) out.push(['Rent is this week\'s share: '+(a.rent.part ? a.rent.part+'.' : money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month.')+' Money takes the whole month\'s rent off that month instead. ', h('a',{href:'#/money'},'Money ›')]);
     // Anchor 9 (a03, a04): "January rent, paid Dec 27: counts in January's weeks" (Money counts it on Dec 27)
-    a.rent.moved.slice(0, 2).forEach(x => out.push(moName(covers(x))+' '+(x.cat === RENT ? 'rent' : x.cat.toLowerCase())+', paid '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+': counts in '+moName(covers(x))+'\'s weeks. Money counts it in '+moName(covers(x))+' too; your tax return counts it when paid.'));
+    a.rent.moved.slice(0, 2).forEach(x => out.push(moName(covers(x))+' '+(x.cat === RENT ? 'rent' : x.cat.toLowerCase())+', paid '+A.fmtDate(x.date).replace(/, \d{4}$/, '')+': counts in '+moName(covers(x))+'\'s weeks here and in '+moName(covers(x))+' on Money. Your tax return counts it the day you paid.'));
     out.push((a.rent.amt ? '' : 'Rent counts as a share of the month it covers. ')+'Utilities and other monthly bills count in the week you log them in Expenses.');
     return h('ul',{class:'small muted'}, out.map(x => h('li',null,x)));
   }
@@ -462,8 +464,9 @@
     const how = h('details',{class:'weekhow small'}, h('summary',null,'How we got this ›'),
       h('p',{class:'small'}, 'Left over '+money(a.left)+(out > 0 ? ' − paid out this week '+money(out) : '')+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+' = '+(v < 0 ? '−' : '')+money(Math.abs(v))+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
       out > 0 ? h('p',{class:'small weekpaidout'}, 'Paid out this week: '+money(out)+' ('+pe.l.map(x => x.t).join('; ')+').') : '',
-      rest > 0 ? h('p',{class:'small weekallbills'}, 'After bills you\'ve logged: '+(all < 0 ? '−' : '')+whole(Math.abs(all))) : '',
-      later.length ? h('p',{class:'small muted weeklater'}, (later.length > 1 ? 'Also later: '+later.slice(1, 4).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 4 ? '; and '+(later.length - 4)+' more' : '')+'. ' : '')+'Bills count here once they are due in the next '+SOON+' days.') : '');
+      // fixw36 (a01): one rule. Free to spend takes off bills due in 7 days; the later ones are a line of their own, named so
+      rest > 0 ? h('p',{class:'small weekallbills'}, 'If you also paid the bills due after '+md(lim)+' ('+whole(rest)+'): '+(all < 0 ? '−' : '')+whole(Math.abs(all))) : '',
+      later.length ? h('p',{class:'small muted weeklater'}, (later.length > 1 ? 'Also later: '+later.slice(1, 4).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 4 ? '; and '+(later.length - 4)+' more' : '')+'. ' : '')+'Free to spend takes off only bills due in the next '+SOON+' days.') : '');
     return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), ' '+spanOf(a.wk)+(what.length ? ', after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1') : ''), before ? h('span',{class:'weekbefore'}, before) : ''),
       missSales(a), how);
   }
@@ -587,9 +590,11 @@
     const before = b.s && b.s.lines ? ' The week before: sales '+r(b.s.net)+', left over '+r(b.left)+e(b)+'.' : '';
     const lab = laborSay(a);
     const act = {t:'See last week', href:'#/week/'+wk};
-    const est = a.s.cogsEst ? ' Item costs are an estimate: no stock bought.' : '';
-    if (a.left >= 0) return {n:r(a.left), label:'left over last week'+e(a), sub:g+'. Sales '+r(a.s.net)+'.'+est+lab+before, act};
-    return {n:r(a.s.net), label:'in sales last week', sub:g+'. After item costs'+e(a)+', labor and other costs the week came out '+r(-a.left)+' short.'+lab+before, act};
+    // fixw36 (a05): say what the estimate is, by the store's kind; the labor % opens Timesheets on that week
+    const est = a.s.cogsEst ? ' Item costs use a typical '+a.s.cogsEst.kind+'\'s '+a.s.cogsEst.pct+'% margin until you count your stock.' : '';
+    const link = lab ? {t:'Labor on Timesheets', href:'#/timesheets/wk.'+wk, hiddenOk:true} : undefined;
+    if (a.left >= 0) return {n:r(a.left), label:'left over last week'+e(a), sub:g+'. Sales '+r(a.s.net)+'.'+est+lab+before, act, link};
+    return {n:r(a.s.net), label:'in sales last week', sub:g+'. After item costs'+e(a)+', labor and other costs the week came out '+r(-a.left)+' short.'+lab+before, act, link};
   }
   const monday = () => new Date().getDay() === 1;
   if (window.SSAreas) window.SSAreas.headline('home', () => { if ((!A.demo && !A.sb) || !isMgr()) return null; return monday() ? lastWeek() : yesterday(); });
@@ -597,6 +602,6 @@
   A.ownerHooks.push(v => { if ((!A.demo && !A.sb) || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
     pair(wk).then(([a]) => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No sales in for last week yet. ', h('a',{href:'#/sales'},'Type them on Today\'s sales'), shopReg() ? [' or ', h('a',{href:'#/shopify'},'connect Shopify')] : null, '.')); return; }
-      c.append(h('p',null, 'Sales '+money(a.s.net)+' · '+(a.s.salesMiss ? 'labor % '+laborWait(a) : 'labor '+pct(a.l.cost, a.s.net)+' of sales')+' · left over '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
+      c.append(h('p',null, 'Sales '+money(a.s.net)+' · ', h('a',{class:'wklabor',href:'#/timesheets/wk.'+wk}, a.s.salesMiss ? 'labor % '+laborWait(a) : 'labor '+pct(a.l.cost, a.s.net)+' of sales'), ' · left over '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
       .catch(() => { c.lastChild.remove(); c.append(h('p',{class:'small muted'},'Could not load last week.')); }); });
 })();

@@ -193,7 +193,18 @@
     for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
     return wrap;
   }
-  const tiles = area => groupTiles(screens(area), area);
+  // fixw36 (a04): Money was a wall of tiles. The four used most come first; the rest fold under "More (N)", open when a
+  // group has a line that needs you (Money > Cash: drawer days not counted).
+  const TOP = {money:['sales','expenses','week','books']};
+  function tiles(area){
+    const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
+    if (top.length < 2) return groupTiles(sc, area);
+    const rest = {}; let n = 0;
+    for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += l.length; } }
+    const say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
+    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Most used'}, tileGrid(top, say)),
+      n ? h('details',{class:'areamore'}, h('summary',null,'More ('+n+')'), groupTiles(rest, area)) : null);
+  }
   function cards(v, area){
     const box = h('div',{class:'grid g2 glance'});
     const run = f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== area) return; try { f(box); } catch(e){ console.error(e); } };
@@ -376,7 +387,7 @@
         if (g) g.append(h('a',{class:'tile buystock',href:'#/expenses',onclick:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({cat:'Inventory purchases', from:'stock'})); } catch(e){} }},
           h('span',{class:'ic','aria-hidden':'true'},'🧾'), h('b',null,'Log stock you bought'))); }
       // w28 (a05): Money > Cash says when worked days have no drawer count (till.js)
-      if (id === 'money' && A.drawerTop){ const c = v.querySelector('section.areagroup[aria-label="Cash"]'), l = A.drawerTop(true); if (c && l) c.append(l); }
+      if (id === 'money' && A.drawerTop){ const c = v.querySelector('section.areagroup[aria-label="Cash"]'), l = A.drawerTop(true); if (c && l){ c.append(l); const d = c.closest('details.areamore'); if (d) d.open = true; } }
       cards(v, id);
     };
   }

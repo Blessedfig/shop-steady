@@ -315,6 +315,21 @@
             .catch(() => null)
         : null;
     const left = r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0));
+    // fixw36 (a02 PAYING-BLOCKER): "$20,290 left" was sales less $0 spending. Rent, payroll or stock not logged yet this
+    // month, while earlier months (or last year's) had them: said next to the figure, with what they usually come to.
+    const rentHere = ex.some(x => x.cat === 'Rent or mortgage');
+    const miss = [
+      !back && !rentHere && !(costs > 0) && ['rent', 'rent'],
+      !back && !(pay > 0) && !payExp && !(costs > 0) && !(ld.noPay || []).length && ['pay', 'payroll'],
+      !back && !(stockExp + grid > 0) && !cogsEst && ['stock', 'stock'],
+    ].filter(Boolean);
+    let usual = null;
+    if (miss.length && sales > 0 && A.books && A.books.usualCosts)
+      try {
+        const u = await A.books.usualCosts(site, mk),
+          l = miss.filter(([k]) => u[k] > 0).map(([k, t]) => [t, u[k]]);
+        if (l.length) usual = { l, tot: l.reduce((a, x) => a + x[1], 0) };
+      } catch (e) {}
     // w23 (a03, a04): a short month says why in the headline: the biggest one payee this month (not rent or pay),
     // and this week's Left over from the Weekly summary
     const byPayee = {};
@@ -381,6 +396,7 @@
       ),
       missed: A.missedText ? A.missedText(from, end) : '',
       cogsEst,
+      usual,
       left,
     };
   }
@@ -804,8 +820,14 @@
       h('p', { class: 'small muted' }, 'Adding it up…'),
     );
     // Label first, in the page and on screen, so a screen reader says "Sales in: $0", not a number then a word.
-    const stat = (val, label, cls) =>
-      h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label + ':'), h('b', null, val));
+    const stat = (val, label, cls, more) =>
+      h(
+        'div',
+        { class: 'stat' + (cls ? ' ' + cls : '') },
+        h('span', null, label + ':'),
+        h('b', null, val),
+        more || null,
+      );
     const back = monthBack;
     // the Close card stays until its new copy is ready (a redraw of the same month), so the page keeps its length
     let oldClose = c.nextElementSibling;
@@ -829,7 +851,7 @@
             'div',
             { class: 'grid g3' },
             stat(money(m.sales), 'Sales in'),
-            stat(money(m.spent + m.pay), 'Spent'),
+            stat(money(m.spent + m.pay), 'Spent', null, paidNow(m)),
             m.src && m.gap
               ? h('p', { class: 'nosales salesgap' }, gapTxt(m))
               : m.src
@@ -898,6 +920,9 @@
               ? [
                   h('span', { class: 'bignum' }, x.n),
                   h('span', { class: 'biglabel' }, x.label),
+                  // fixw36: the note and "How we got this ›" stay when the month card redraws the top
+                  x.note ? h('span', null, x.note()) : '',
+                  x.how ? x.how() : '',
                   h('p', { class: 'small muted' }, x.sub),
                   x.act ? h('a', { class: 'btn sm act', href: x.act.href }, x.act.t) : '',
                 ]
@@ -1572,6 +1597,31 @@
       '). '
     );
   };
+  // fixw36 (a04): "Spent $0.00" right after paying January's rent: what was paid now for another month, under Spent
+  // ("+ $2,400 paid now for January"). It counts in the month it covers.
+  const paidNow = m => {
+    const by = {};
+    (m.early || []).forEach(x => {
+      const k = /^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : '';
+      if (k) by[k] = r2((by[k] || 0) + (+x.amt || 0));
+    });
+    const l = Object.entries(by).sort();
+    return l.length
+      ? h(
+          'small',
+          { class: 'paidnow', style: 'display:block' },
+          l
+            .map(
+              ([k, v]) =>
+                '+ ' +
+                whole(v) +
+                ' paid now for ' +
+                new Date(k + '-15T12:00:00').toLocaleString('en-US', { month: 'long' }),
+            )
+            .join(' · '),
+        )
+      : null;
+  };
   // Dec 27 anchor 18 (a03): typed days of the week so far (Money's "This week" line when the month has few sales days)
   const weekTyped = () => {
     const t = today(),
@@ -1630,7 +1680,7 @@
     return {
       n: top.n,
       label: top.label,
-      note: back ? null : () => payWait(m),
+      note: back ? null : () => [payWait(m), usualLine(m)],
       how: () => howBox(m, back, name),
       act: m.wk ? { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk } : undefined,
       // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax)
@@ -1685,6 +1735,23 @@
   }
   // fixw36 (a06): the tax on profit since the payments marked paid with no amount (books.js taxDueFor), in the next one
   const fresh = t => (((t && t.o && t.o.d && t.o.d.quarters) || []).find(q => q.fresh) || {}).fresh || 0;
+  // fixw36 (a02): "Not counting rent or payroll yet (usually about $6,700 a month: rent $2,500, payroll $4,200). Add ›"
+  function usualLine(m) {
+    const u = m.usual;
+    if (!u) return null;
+    const nm = l => l.join(', ').replace(/, ([^,]*)$/, ' or $1');
+    return h(
+      'span',
+      { class: 'small usualcost', style: 'display:block' },
+      h('b', null, 'Not counting ' + nm(u.l.map(x => x[0])) + ' yet'),
+      ' (usually about ' +
+        whole(u.tot) +
+        ' a month' +
+        (u.l.length > 1 ? ': ' + u.l.map(([t, v]) => t + ' ' + whole(v)).join(', ') : '') +
+        '). ',
+      h('a', { href: '#/expenses' }, 'Add them in Expenses ›'),
+    );
+  }
   // fixw35: the steps from sales to the top figure, and the other figures, behind one "How we got this ›"
   function howBox(m, back, name) {
     const x = back ? { left: m.left, owe: 0, m } : lastHead || { left: m.left, owe: 0, m },

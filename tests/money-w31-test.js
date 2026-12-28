@@ -275,7 +275,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     ok(!!head && !!parts && (head[1] ? -1 : 1) * num(head[2]) === v, '1. Free to spend: "' + fr.slice(0, 260) + '"');
     ok(!!parts && plan.startsWith('$' + parts[2]), '2. pay still to come is the Planned pay row (' + plan.slice(0, 12) + ')');
     // w32 (a01): the next later bill is in the headline line now ("· before $850 you owe Yarn Co on Jan 27")
-    ok(/income tax set-aside · before \$850 you owe Yarn Co on Jan 27/.test(fr) && /Bills count here once they are due in the next 7 days\./.test(fr), '1. later bill in the headline line');
+    ok(/income tax set-aside · before \$850 you owe Yarn Co on Jan 27/.test(fr) && /Free to spend takes off only bills due in the next 7 days\./.test(fr), '1. later bill in the headline line');
     await shot('w31-free', 'main .weekfree');
   });
 

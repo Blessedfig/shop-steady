@@ -839,6 +839,8 @@ body.fabsaway .fab,body.fabsaway .notefab{transform:translateY(140%);opacity:0;p
 .cfsug{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}.cfsug p{width:100%;margin:0}
 .cfadd{margin-top:.8rem;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end}.cfadd input,.cfadd select{width:100%;min-width:0}
 .cfchart .cfmark{font-weight:700;fill:var(--ink)}
+.cfevents li.cfhow{display:block}.cfevents li.cfhow summary{display:flex;justify-content:space-between;gap:1rem;cursor:pointer}.cfevents li.cfhow p{margin:.3rem 0 0}
+.cfnot .cfchart{filter:grayscale(1);opacity:.5} /* fixw36: not a forecast until rent and stock share are answered */
 .cftiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:.6rem 0}.cftiles .stat{padding:.6rem;min-height:0}.cftiles .stat b{font-size:1.1rem}
 .indepbig{font:800 1.6rem/1.2 var(--display);margin:0}.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:.6rem 0 .3rem}.meter i{display:block;height:100%;background:var(--calm);border-radius:6px}
 .indeparea summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;min-height:44px}
