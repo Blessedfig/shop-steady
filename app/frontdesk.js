@@ -245,11 +245,13 @@
       last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
       // w29 (a12): an unknown barcode showed only its number. Right after its first scan: the title from the cover, or Skip.
       // The scan box keeps the focus, so the next scan doesn't land in this box.
-      if (!l.t && l.got === 1){ const ln0 = l, inp = h('input',{type:'text',placeholder:'Type the title','aria-label':'Title from the cover',autocomplete:'off'});
+      // fixw34 (anchor 22, a12): every new book asked again. From the second one, "Skip titles for this box" stops it.
+      if (!l.t && l.got === 1 && !x.skipT){ const ln0 = l, more = x.lines.some(y => y !== l && !y.t), inp = h('input',{type:'text',placeholder:'Type the title','aria-label':'Title from the cover',autocomplete:'off'});
         const keep = () => { const t = inp.value.trim(); if (!t){ inp.focus(); return toast('Type the title, or tap Skip.'); } fresh(); const ln = lineOf(ln0); ln.t = t; A.save(); ask.remove(); last.firstChild.textContent = '✓ '+t+' · '+(ln.got || 1); draw(); scan.focus(); };
         inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); keep(); } });
         ask = h('div',{class:'titleask',style:'margin-top:.5rem'}, h('label',{class:'f small'}, 'Title from the cover?', inp),
-          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:keep},'Save title'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { ask.remove(); scan.focus(); }},'Skip')));
+          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:keep},'Save title'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { ask.remove(); scan.focus(); }},'Skip'),
+            more ? h('button',{class:'btn quiet sm skipall',type:'button',onclick:() => { fresh(); x.skipT = true; A.save(); ask.remove(); scan.focus(); toast('No more title questions for this box. The barcodes are kept.'); }},'Skip titles for this box') : null));
         last.append(ask); }
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',

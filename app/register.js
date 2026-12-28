@@ -185,6 +185,8 @@
   A.usesShopify = () => kind() === 'shopify';
   // Anchor 19 (a11): "the register" meant nothing to a new clerk. Named when it is Shopify POS; otherwise "your register".
   A.regSay = () => (kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
+  // fixw34 (anchor 22, a11): where a refund is done, with the app named first: Shopify only for Shopify stores
+  A.regApp = () => (kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
   const store = () => A.site().name;
   const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };

@@ -137,3 +137,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 22)
 - Top bar: "Sign out" sits at the far right end (on a shared or store tablet it asks "Sign out of this tablet?" first). Add a shift: after a save, Start and End are empty; "Same times again (3pm to 8pm)" under End fills them. Timesheets: the "Ask Sam for the time" button is "Copy" (with the words) for someone with no login.
+
+## Dec 28 (anchor 22)
+- Front desk: a safety check's "Done" button now names it ("Done: Walk the exit routes"), same place. Tapped in on the store tablet, the checklist's "Clock out now (PIN) ›" reads "Clock out now ›" (it never asked for a PIN then). After a return's Check my limit says yes, the answer line and "Why? The full rule…" fold away: the one box under Check has the register steps and Undo.

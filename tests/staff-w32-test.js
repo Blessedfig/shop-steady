@@ -5,7 +5,7 @@
 //      says "Unticked by … at …" to everyone (and to the owner)
 //   3. Cash training gate: one big "Take the 5-min quiz now, then count"; the rest under "Can't now? ›"
 //   4. Old clock-in from an earlier day: "… The owner has been told. Not yours: nothing to do." (staff-w30 checks it)
-//   5. Right after your own PIN: no "Using the app as … Not you?"; no shift: "You're not on the schedule today; clocking in is still fine."
+//   5. Right after your own PIN: no "Using the app as … Not you?"; no shift: "Not on today's schedule. That's OK, your hours still count."
 //   6. Hi card "This week so far: 2 min" (the same figure as My hours)
 //   7. Start time sent: the drawer says "Your start time (9:56 AM) is with the owner. Your hours are safe." (no "Clock in first")
 //   8. Right after "Drawer started", the count-out stays folded (even after 2 PM, before 4 PM)
@@ -69,7 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // with no clock-out today yet (the line is left out after clocking out, anchor 6)
     await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); });
     await go('#/kiosk');
-    ok(/You're not on the schedule today; clocking in is still fine\./.test(await main()), '5. no shift: "You\'re not on the schedule today; clocking in is still fine."');
+    ok(/Not on today's schedule\. That's OK, your hours still count\./.test(await main()), '5. no shift: "Not on today\'s schedule. That\'s OK, your hours still count."');
     await shot('staff-w32-hi');
   });
 
