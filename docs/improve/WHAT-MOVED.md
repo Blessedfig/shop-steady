@@ -106,3 +106,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 18)
 - Money > "Were your past taxes filed and paid?" > Some: the ticks' button "Save" is now "Save these answers" (it also saves amounts typed under "Type the amounts"); the rate button "Save" is now "Save rate". Two buttons both said "Save" (a05).
+
+## Dec 27 (anchor 18)
+- Schedule (managers): the Add a shift form's button is now "Save shift" (was "Add shift"), and each day's button names its day ("+ Sun shift", was "+ Add shift"). Tapping a day's button adds that day to the days already ticked.

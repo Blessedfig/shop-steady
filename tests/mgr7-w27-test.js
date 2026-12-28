@@ -48,14 +48,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/schedule');
     const f = page.locator('form', { has: page.locator('h2', { hasText: 'Add a shift' }) });
     const tue = dayCard('2026-12-29');
-    ok(/^No shifts · \+ Add shift$/.test((await tue.locator('.emptyline').innerText()).trim()), '1. an empty day is one line: ' + (await tue.locator('.emptyline').innerText()).trim());
+    ok(/^No shifts · \+ Tue shift$/.test((await tue.locator('.emptyline').innerText()).trim()), '1. an empty day is one line: ' + (await tue.locator('.emptyline').innerText()).trim());
     ok(await page.locator('main button.addonday').count() === 7, '1. each day from today has "+ Add shift"');
     await f.locator('input[name=rep][value="2026-12-27"]').check(); // a stray tick from before
     await tue.locator('button.addonday').click(); await page.waitForTimeout(400);
     ok(await tue.locator('form.inday').count() === 1, '1. the form opens inside Tuesday');
     ok(/Add a shift on Tue Dec 29/.test(await f.locator('h2').innerText()), '1. it says which day');
     const on = await f.locator('input[name=rep]:checked').evaluateAll(xs => xs.map(x => x.value));
-    ok(on.join() === '2026-12-29', '1. only Tuesday is ticked: ' + on.join());
+    ok(on.join() === '2026-12-27,2026-12-29', '1. Tuesday is added to the day already ticked (w30): ' + on.join());
+    await f.locator('input[name=rep][value="2026-12-27"]').evaluate(x => { x.checked = false; x.dispatchEvent(new Event('change', { bubbles: true })); });
     ok(await page.evaluate(() => document.activeElement && document.activeElement.name === 'start'), '1. Start has the focus');
     const box = await f.boundingBox();
     ok(box && box.y > -5 && box.y < 844, '1. the form is in view (top at ' + Math.round(box ? box.y : -1) + ')');

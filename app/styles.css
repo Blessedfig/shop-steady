@@ -1615,3 +1615,7 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 .lockwarn{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;gap:.75rem;align-items:center;justify-content:center;flex-wrap:wrap;background:var(--amber-soft);border-bottom:2px solid var(--amber);color:var(--ink);font-weight:600;padding:.65rem max(16px,env(safe-area-inset-left))}
 /* anchor 17: the Money cards that wait to be filled (sales tax to pay, the year question) take no room while hidden */
 .card.sttop[hidden],.card.catchtop[hidden]{display:none}
+/* w30: "Not told yet" bar on Schedule, just above the area tabs (the round buttons sit in the top bar) */
+.tellbar{position:sticky;bottom:8px;z-index:5;display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:2px solid var(--amber);border-radius:14px;padding:.5rem .75rem;margin-top:.75rem}
+.tellbar span{font-weight:600}
+@media (max-width:640px){body:not(.simple):not(.kiosk) .tellbar{bottom:calc(76px + env(safe-area-inset-bottom))}}
