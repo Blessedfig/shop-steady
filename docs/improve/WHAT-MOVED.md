@@ -109,3 +109,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 18)
 - Schedule (managers): the Add a shift form's button is now "Save shift" (was "Add shift"), and each day's button names its day ("+ Sun shift", was "+ Add shift"). Tapping a day's button adds that day to the days already ticked.
+
+## Dec 27 (anchor 18)
+- Quick start, step 3: "Add and go on" is now "Add"; after it, "Added Kylie ✓" offers "Next ›" or "Add another". Expenses: Rent and Utilities ask "Which month is this rent for?" (no month picked for you), and Add expense no longer moves when you pick them.

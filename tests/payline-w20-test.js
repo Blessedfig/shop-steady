@@ -328,7 +328,7 @@ const ok = (c, m) => {
   await page.dispatchEvent('main form select[name=cat]', 'input');
   ok(await page.locator('main label.covers').isVisible(), 'rent: "This covers" shows');
   const opts = await page.locator('main select[name=covers] option').allInnerTexts();
-  ok(JSON.stringify(opts) === '["December 2026","January 2027"]', 'this month (default) or next: ' + JSON.stringify(opts));
+  ok(JSON.stringify(opts) === '["Pick a month","December 2026","January 2027"]', 'asked (w30), this month or next: ' + JSON.stringify(opts));
   await page.selectOption('main select[name=covers]', '2027-01');
   await page.fill('main form input[name=amt]', '1500');
   await page.click('main form button:has-text("Add expense")');

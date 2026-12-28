@@ -1406,12 +1406,42 @@
       ),
     );
   }
+  // w30 (a02): months of year y with sales saved (typed month, typed days or synced), and whether any came from a sync
+  let yearSaved = {};
+  async function savedMonths(y) {
+    const Y = await DB.year(y),
+      shop = (await DB.sales(y).catch(() => [])) || [];
+    let n = 0,
+      synced = false;
+    for (let m = 1; m <= 12; m++) {
+      const k = y + '-' + String(m).padStart(2, '0');
+      const days = A.daySales ? A.daySales.typed(k + '-01', k + '-32', 'all') : [];
+      const sh = shop.some(x => x.month === k && +x.net);
+      if (typedFor(Y, k, 'all') != null || days.length || sh) n++;
+      if (sh && typedFor(Y, k, 'all') == null && !days.length) synced = true;
+    }
+    return { n, synced };
+  }
   async function lastFirst() {
     const s = S(),
       now = new Date().getFullYear(),
       o = openedFor(now) || '';
     dfltYear = null;
+    yearSaved = {};
+    try {
+      for (const y of [now, now - 1, now - 2]) yearSaved[y] = await savedMonths(y);
+    } catch (e) {
+      yearSaved = {};
+    }
     if (s.booksYear && s.booksYearAt && s.booksYearAt.at === SESSION) return;
+    // w30 (a02): nothing saved for this year yet: open on the latest year that has sales saved
+    if (yearSaved[now] && !yearSaved[now].n) {
+      const y = [now - 1, now - 2].find(x => yearSaved[x] && yearSaved[x].n);
+      if (y) {
+        dfltYear = y;
+        return;
+      }
+    }
     if (!o.startsWith(String(now - 1))) return;
     try {
       const Y = await DB.year(now - 1),
@@ -1427,6 +1457,40 @@
     } catch (e) {
       /* this year, as before */
     }
+  }
+  // w30 (a02): the year shown has under 3 months of sales and another year has more: say that one is saved, with a link
+  function otherYear(y) {
+    const here = (yearSaved[y] || {}).n || 0,
+      o = Object.keys(yearSaved)
+        .map(Number)
+        .filter(x => x !== +y && yearSaved[x].n > here && here < 3)
+        .sort((a, b) => b - a)[0];
+    if (!o) return null;
+    const n = yearSaved[o].n;
+    return h(
+      'p',
+      { class: 'small msg bkother' },
+      'Your ' +
+        o +
+        ' is saved: ' +
+        n +
+        (n === 1 ? ' month' : ' months') +
+        (yearSaved[o].synced ? ' of sales. ' : ' typed. '),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'linkbtn',
+          onclick: () => {
+            S().booksYear = o;
+            S().booksYearAt = { y: o, at: SESSION };
+            A.save(true);
+            A.route();
+          },
+        },
+        'Show ' + o + ' ›',
+      ),
+    );
   }
   async function guarded(v, title, lede, body) {
     v.append(head('Owner only', title, lede));
@@ -2114,6 +2178,7 @@
       'div',
       { class: 'card' },
       h('h2', null, 'Sales by month for ' + c.y),
+      otherYear(c.y),
       h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '. ', yearPick),
       h(
         'p',

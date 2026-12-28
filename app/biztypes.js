@@ -24,7 +24,8 @@
           h('span',{class:'small muted'}, t.depth === 'full' ? ((t.plan || {}).line || '') : 'Starter version')); })));
     });
     // Wave 8 (zv318): one line on what "Starter version" means
-    v.append(h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'the words, checklists and tools fit this kind. Its money numbers and deeper guides are still being written.'));
+    // w30 (a01, a02, a03): say what is unfinished, not "money numbers" (money works the same for every store)
+    v.append(h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for that kind of business are coming. Money and tax numbers work the same for every store.'));
   }
 
   function page(v, id){
@@ -32,7 +33,7 @@
     v.append(h('p',{class:'small'}, h('a',{href:'#/whatittakes'},'‹ All kinds of business')),
       A.head('What it takes', (t.ic ? t.ic + ' ' : '') + t.name, p.line || ''));
     if (t.depth !== 'full') v.append(h('div',{class:'card soft'}, h('b',null,'Starter version. '),
-      'The words, checklists and tools are set for this kind of business. The numbers, the full list of licenses and the deeper guides are still being written and checked, so this page only says what we\'re sure of.'));
+      'Checklists, guides and startup numbers made for this kind of business are coming, so this page only says what we\'re sure of. Money and tax numbers in the app work the same for every store.'));
     if (p.day && p.day.length) v.append(sect('A normal day', list(p.day), fold));
     if (p.open && p.open.length || t.gov) v.append(sect('To open one', h('div',null,
       p.open && p.open.length ? list(p.open) : null,

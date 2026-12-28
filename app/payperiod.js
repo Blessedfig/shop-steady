@@ -282,7 +282,14 @@
     }
     const span =
       start.slice(0, 7) === end.slice(0, 7) ? short(start) + '–' + +end.slice(8) : short(start) + '–' + short(end);
-    return { start, span, pay: short(payOn(end, lag)) };
+    // w30 (a07): lag: days from the period's end to the payday shown (a Saturday end paid Monday: 2)
+    const pd = payOn(end, lag);
+    return {
+      start,
+      span,
+      pay: short(pd),
+      lag: Math.round((new Date(pd + 'T12:00:00') - new Date(end + 'T12:00:00')) / 864e5),
+    };
   }
   function datesPick(f, g, lag) {
     const d = g && g.day,
@@ -308,9 +315,11 @@
         .map(([k, a]) => {
           const x = lastPer(k, a, lag),
             r = h('input', { type: 'radio', name: 'ppd', checked: g && g.freq === k && a === ank[k] ? '' : null });
+          if (r.checked && x.lag >= 0 && f.elements.lag) f.elements.lag.value = String(x.lag); // w30 (a07)
           r.onchange = () => {
             f.elements.freq.value = k;
             f.elements.anchor.value = x.start;
+            if (x.lag >= 0) f.elements.lag.value = String(x.lag); // w30 (a07): the days box says the payday this line shows
             f.elements.anchor.dispatchEvent(new Event('input', { bubbles: true }));
           };
           return h(
@@ -469,7 +478,7 @@
       need =
         A.payroll && A.payroll.lagFor
           ? A.payroll.lagFor(
-              A.payroll.pvNow(),
+              A.payroll.pvPicked(), // w30 (a07): only a service the owner picked has a lead
               g && g.freq ? g.freq : st.freq,
               st.anchor || (g ? g.anchor : sunday(today())),
             )
@@ -532,7 +541,7 @@
     // Anchor 7 (a07): the payroll service's lead time against the payday (Payroll, once it has loaded)
     if (A.payroll && A.payroll.leadBox)
       f.insertBefore(
-        A.payroll.leadBox(f, () => A.payroll.pvNow()),
+        A.payroll.leadBox(f, () => A.payroll.pvPicked()), // w30 (a07): no warning until a service is picked
         f.querySelector('button[type=submit]'),
       );
     f.addEventListener('submit', e => {

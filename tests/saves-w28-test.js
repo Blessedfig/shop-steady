@@ -101,12 +101,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     ok((await page.inputValue(nm)) === 'Jenna Hall' && (await page.inputValue(pay)) === '$15' && (await page.inputValue(pin)).length === 4, '4. a redraw keeps name, pay and PIN');
     // an error (a blocked server call) keeps every box and says why
     await page.evaluate(() => { window.__ta = SSApp.teamAdd; SSApp.teamAdd = async () => { throw new Error('Network blocked'); }; });
-    await page.locator('main button', { hasText: 'Add and go on' }).click(); await page.waitForTimeout(500);
+    await page.locator('main button', { hasText: /^Add$/ }).click(); await page.waitForTimeout(500);
     const bad = await page.evaluate(() => (document.querySelector('main .qsbad') || {}).textContent || '');
     ok(/Not added: Network blocked/.test(bad) && (await page.inputValue(nm)) === 'Jenna Hall' && (await page.inputValue(pay)) === '$15' && (await page.inputValue(pin)).length === 4,
       '4. an error keeps the boxes and says why (' + bad + ')');
     await page.evaluate(() => { SSApp.teamAdd = window.__ta; });
-    await page.locator('main button', { hasText: 'Add and go on' }).click(); await page.waitForTimeout(700);
+    await page.locator('main button', { hasText: /^Add$/ }).click(); await page.waitForTimeout(700);
     ok(/Added Jenna Hall, \$15\.00\/h\./.test(await toasts()), '4. "Added Jenna Hall, $15.00/h": ' + (await toasts()));
     const rate = await page.evaluate(() => { const s = SSApp.state(), p = s.shifts.team[s.site].find(x => x.n === 'Jenna Hall'); return p && s.pay.people[p.id].rate; });
     ok(rate === 15, '4. the pay is saved with the person (' + rate + ')');
