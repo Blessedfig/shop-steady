@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.clock.install({ time: new Date('2026-12-28T11:00:00') }); // a Monday morning
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
   const step = async (n, fn) => { try { await fn(); } catch (e) { ok(false, n + ' threw: ' + String(e.message || e).split('\n')[0]); } };
-  const go = async (hash, tier) => { await page.evaluate(([hs, t]) => { if (t) SSApp.state().tier = t; SSApp.save(true); location.hash = '#/x'; location.hash = hs; SSApp.route(); }, [hash, tier]); await page.waitForTimeout(700); };
+  const go = async (hash, tier) => { await page.evaluate(([hs, t]) => { if (!window.__regPicked) { window.__regPicked = 1; const G = SSApp.state(); G.register = G.register || {}; G.register.sites = G.register.sites || {}; const r = (G.register.sites[G.site] = G.register.sites[G.site] || {}); r.set = r.set || {}; if (!r.set.kind) r.set.kind = 'shopify'; } if (t) SSApp.state().tier = t; SSApp.save(true); location.hash = '#/x'; location.hash = hs; SSApp.route(); }, [hash, tier]); await page.waitForTimeout(700); };
   const main = () => page.locator('main').innerText();
   const pad = async pin => { for (const k of pin) await page.locator('main .pinkeys button[aria-label="' + k + '"]').first().tap(); await page.locator('main .pinkeys button[aria-label="Enter"]').first().tap(); await page.waitForTimeout(700); };
   const ready = async () => {

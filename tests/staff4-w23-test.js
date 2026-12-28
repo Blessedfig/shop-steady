@@ -38,7 +38,7 @@ const MORNING = new Date('2026-12-28T10:00:00');
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor();
   await page.waitForFunction(() => window.SSShifts && SSApp.state().shifts && SSApp.state().shifts.v === 1 && SSApp.tillTrainBadge && SSApp.refundCashSay, null, { timeout: 20000 });
-  const go = async (tier, hash, wait) => { await page.evaluate(([t, hs]) => { SSApp.state().tier = t; SSApp.save(true); location.hash = '#/x'; location.hash = hs; SSApp.route(); }, [tier, hash]); await page.waitForTimeout(wait || 900); };
+  const go = async (tier, hash, wait) => { await page.evaluate(([t, hs]) => { if (!window.__regPicked) { window.__regPicked = 1; const G = SSApp.state(); G.register = G.register || {}; G.register.sites = G.register.sites || {}; const r = (G.register.sites[G.site] = G.register.sites[G.site] || {}); r.set = r.set || {}; if (!r.set.kind) r.set.kind = 'shopify'; } SSApp.state().tier = t; SSApp.save(true); location.hash = '#/x'; location.hash = hs; SSApp.route(); }, [tier, hash]); await page.waitForTimeout(wait || 900); };
   const main = () => page.locator('main').innerText();
   const resetTill = (trained, sessions) => page.evaluate(([tr, ss]) => { const S = SSApp.state(); S.till = S.till || {}; S.till.sites = S.till.sites || {}; S.till.trained = {};
     if (tr) S.till.trained[SSApp.me()] = new Date().toISOString();

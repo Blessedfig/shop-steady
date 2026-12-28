@@ -161,7 +161,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await bar.count() === 1 && await bar.evaluate(e => getComputedStyle(e).position) === 'sticky' && /Done checking in/.test(await bar.innerText()), '9. Done checking in is in a bar that rides along');
     const vis = await bar.locator('button', { hasText: 'Done checking in' }).evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
     ok(vis, '9. and is on screen without scrolling');
-    await page.screenshot({ path: OUT ? path.join(OUT, 'staff-w37-checkin.png') : '/dev/null' });
+    if (OUT) await page.screenshot({ path: path.join(OUT, 'staff-w37-checkin.png') });
     await bar.locator('button', { hasText: 'Next box' }).click(); await page.waitForTimeout(400);
     ok(await page.evaluate(() => SSApp.state().receiving.find(x => x.id === 'w37r').boxOn) === 2, '9. Next box in the bar moves to box 2');
     await page.evaluate(() => { const S = SSApp.state(); S.receiving = S.receiving.filter(x => x.id !== 'w37r'); SSApp.save(true); });

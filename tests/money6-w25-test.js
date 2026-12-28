@@ -213,7 +213,7 @@ const ok = (c, m) => {
     await page.click('main form button[type=submit]');
     await page.waitForTimeout(1200);
     const rec = flat(await page.locator('main .card', { hasText: 'Recent' }).last().innerText());
-    ok(/\$310\.00 · Bill, due Jan 6 \(not paid yet\) Yarn Co · Inventory purchases/.test(rec), '4. the bill is in Recent: ' + rec.slice(0, 140));
+    ok(/\$310\.00 · Bill, (got Dec 27 · )?due Jan 6 \(not paid yet\) Yarn Co · Inventory purchases/.test(rec), '4. the bill is in Recent: ' + rec.slice(0, 140));
     ok(/\$640\.00 · Bill, due Jan 26 \(not paid yet\)/.test(rec), '4. the bill from Bills and accounts too');
     await go('#/bills', 'owner', 1500);
     const card = page.locator('main details.billacct', { hasText: 'Prairie Wool' });
