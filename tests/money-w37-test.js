@@ -1,7 +1,7 @@
 // Run: node tests/money-w37-test.js [screenshot folder]
 // fixw37 money (anchor 25): Free to spend that matches the bank. Demo store, Wisconsin, no register sync.
 //   1. (a04) December rent ($2,400) paid this week: Free to spend takes it off in full ("Paid out this week: $2,400.00
-//      (December rent)"); the week's rent share is a smaller line "True cost of this week (rent share)" that says where
+//      (December rent)"); the week's rent share is a smaller line "Left over (rent as the week's share)" (fixw38) that says where
 //      the rest went; the steps add up; one method sentence with the dollar difference. (a01) "You also owe $860
 //      (Sysco, due Jan 7)" right under it. (a06) Monday: this week's page leads with last week's result.
 //   2. (a06) This week's Free to spend takes off pay only for days so far, not shifts later in the week.
@@ -168,7 +168,8 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     ok(!!hv && !!st && (hv[1] ? -1 : 1) * num(hv[2]) === v && (st[5] ? -1 : 1) * Math.round(num(st[6])) === v, '1. Free to spend is cash (' + v + '): "' + head + '"');
     ok(/Paid out this week: \$2,400\.00 \(December rent\)\./.test(fr), '1. paid out line names the rent');
     ok(also === 'You also owe $860 (Sysco, due Jan 7).', '1. bill after 7 days, same size, under it: "' + also + '"');
-    ok(/^True cost of this week \(rent share\): −?\$[\d,]+ \(\$2,013 of December's rent fell before this week\)\.$/.test(tc), '1. true cost line says where the rest went: "' + tc + '"');
+    // fixw38 (a04): named Left over; the parts add up to the bill (days before opening are a part of their own)
+    ok(/^Left over \(rent as the week's share\): −?\$[\d,]+ \(December rent \$2,400\.00 = \$1,548\.38 for days before you opened \+ \$464\.52 before this week \+ \$387\.10 this week\)\.$/.test(tc), '1. Left over line says where the rest went: "' + tc + '"');
     const t = await all('main');
     ok(/Money takes the whole month's rent off that month instead\. Counted as cash \(rent in full on the day paid\), this week comes out \$2,013 lower: that is Free to spend\./.test(t), '1. one method sentence with the difference');
     const lr = await all('main .weeklastres');
@@ -182,7 +183,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     // last week (rent not paid in it): the share is put back, rent was paid after
     await go('#/week/2026-12-20', 'owner', 3000);
     const tc2 = await all('main .weekfree .weektrue');
-    ok(/^True cost of this week \(rent share\): −?\$[\d,]+ \(December rent was paid after this week, on Dec 28\)\.$/.test(tc2), '1. last week: "' + tc2 + '"');
+    ok(/^Left over \(rent as the week's share\): −?\$[\d,]+ \(December rent was paid after this week, on Dec 28\)\.$/.test(tc2), '1. last week: "' + tc2 + '"');
   });
 
   // ---------- 2. Monday: pay still to come only for days so far ----------
@@ -222,7 +223,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
           T = SSApp.PAYROLL_TAX;
         return Math.round((l - l / (1 + T) + 20 * T) * 100) / 100;
       });
-    const m = pt.match(/^Payroll taxes: \$([\d,.]+) \(employer share on pay so far; tips count as wages\)\.$/);
+    const m = pt.match(/^Payroll tax still to send: \$([\d,.]+) \(employer share \$[\d,.]+ on pay since the last pay run, tips staff got count as wages\)\.$/);
     ok(!!m && Math.abs(num(m[1]) - want) < 0.01, '3. own line (' + want + '): "' + pt + '"');
     // no supplier costs yet: one "Put aside" line per tax
     const lead = await all('main .setaside .salead');
@@ -238,7 +239,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     const bold = await all('main .setaside p b');
     const bm = bold.match(/Set aside for tax: (?:about|at least) \$([\d,.]+)/);
     ok(!!bm && !!pm && bm[1] === pm[2], '3. the bold figure is that sum: "' + bold + '"');
-    ok(/^Payroll taxes: \$[\d,.]+ \(employer share/.test(await all('main .setaside .paytaxplus')), '3. its own line under the sum');
+    ok(/^Payroll tax still to send: \$[\d,.]+ \(employer share/.test(await all('main .setaside .paytaxplus')), '3. its own line under the sum');
     await shot('3-setaside', 'main .setaside');
     await page.evaluate(() => {
       SSApp.state().payroll.settings.provider = 'self';

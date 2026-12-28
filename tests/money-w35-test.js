@@ -287,7 +287,8 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
       SSApp.save(true);
       return SSApp.payroll.taxDue().map(e => e.say(e.amt, e));
     });
-    ok(r2.some(t => /^Form 941 for Q4 about \$[\d.,]+ \(this counts only pay runs made in this app; add the \$2,000\.00 of pay in Expenses\)/.test(t)), '6. says when it counts app runs only: ' + r2.find(t => /^Form 941/.test(t)));
+    // fixw38 (a07): the 941 counts the pay in Expenses itself: $253.01 + 15.3% of $2,000 ($306.00) = $559.01
+    ok(r2.some(t => /^Form 941 for Q4 about \$559\.01 \+ income tax withheld \(with the \$2,000\.00 of pay in Expenses\)/.test(t)), '6. counts the pay in Expenses: ' + r2.find(t => /^Form 941/.test(t)));
   });
 
   // ---------- 7. "Spending changed" once ----------

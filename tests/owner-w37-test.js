@@ -212,7 +212,7 @@ const src = f => fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
     });
     await go('#/sales', 2500);
     const sp = flat(await page.locator('main .daysplit').first().innerText().catch(() => ''));
-    ok(sp === 'Services $500.00 · Products $270.00', '7. daily list split: "' + sp + '"');
+    ok(sp === 'Services $500.00 · Products $270.00 (with tax)', '7. daily list split: "' + sp + '"');
     const w = await page.evaluate(() => {
       const S = SSApp.state(),
         was = S.setup[S.site].type;

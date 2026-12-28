@@ -99,7 +99,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const d3 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { unsure: o.d.unsure, rough: o.d.rough, sales: o.sales }; });
   // w25 (a01): one number and day per tax, then what brings it down
   const wh = v => '\\$' + Math.round(v).toLocaleString('en-US');
-  ok(d3.unsure && d3.rough > 0 && new RegExp('^(Put aside ' + wh(d3.sales) + ' for sales tax )?Put aside ' + wh(d3.rough) + ' for income tax by Jan 15 (Put aside \\$[\\d,]+ for payroll taxes Payroll taxes: \\$[\\d,.]+ \\([^)]*\\)\\.(?: Keep [^.]*\\.)? )?Goes down when you ').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
+  ok(d3.unsure && d3.rough > 0 && new RegExp('^(Put aside ' + wh(d3.sales) + ' for sales tax )?Put aside ' + wh(d3.rough) + ' for income tax by Jan 15 (Put aside \\$[\\d,]+ for payroll taxes Payroll tax still to send: \\$[\\d,.]+ \\([^)]*\\)\\.(?: Keep [^.]*\\.)? )?Goes down when you ').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
   ok(!/can't tell/i.test(sa), '3. no "can\'t tell" above a figure');
 
   // ---------- 4. Sales tax by period: no sales typed ----------
@@ -185,7 +185,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow[S.site].days = Object.fromEntries(Object.entries(S.cashflow[S.site].days).filter(([k]) => k < '2026-12-27')); SSApp.save(true); });
   await go('#/home', 6000);
   const mon = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/left over last week \(estimate\)/.test(mon) && /Item costs use a typical bookstore's 46\.6% margin until you count your stock\./.test(mon) && Math.abs(num(mon) - Math.round(left1)) <= 1, '1. Monday on Today: "' + mon.slice(0, 200) + '"');
+  // fixw38 (a04, a06): Free to spend leads; Left over second, by the Weekly summary's name
+  const lo = (mon.match(/Left over(?: \(rent as the week's share\))?: (−?\$[\d,]+)/) || [])[1];
+  ok(/(free to spend|left over) last week \(estimate\)/.test(mon) && /Item costs use a typical bookstore's 46\.6% margin until you count your stock\./.test(mon) && (lo ? Math.abs(num(lo) - Math.round(left1)) <= 1 : Math.abs(num(mon) - Math.round(left1)) <= 1), '1. Monday on Today: "' + mon.slice(0, 200) + '"');
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');

@@ -2175,25 +2175,28 @@
           );
         // fixw34 (a07): the quarter's forms with an amount. Form 941: Social Security and Medicare (both shares)
         // plus the income tax withheld, from this app's pay runs; pay in Expenses for the quarter is named, not guessed.
+        // fixw38 (a07): the pay in Expenses for the quarter is counted in (it said "add the $6,954.50 of pay in
+        // Expenses" and left the sum to the owner): both shares of Social Security and Medicare, and unemployment
         const y = +t.on.slice(0, 4),
           outQ = outsidePay(y, t.q),
-          notHere =
-            outQ > 0
-              ? ' (this counts only pay runs made in this app; add the ' + money(outQ) + ' of pay in Expenses)'
-              : '';
+          first = !seen['q' + y + t.q],
+          notHere = outQ > 0 ? ' (with the ' + money(outQ) + ' of pay in Expenses)' : '';
+        seen['q' + y + t.q] = 1;
+        const outFica = first ? r2(outQ * 2 * (RATES.ss + RATES.med)) : 0,
+          outSui = first ? r2((outQ * (+P().settings.sui || RATES.suiNew)) / 100) : 0;
         // fixw35 (a07): with every row's withholding typed, the same sum as the deposit (it was a cent off: $304.27
         // deposit, 941 "about $304.26"), so both round once from the same numbers
         add(
           'q',
           t.f941,
           dp,
-          dp.all ? dp.total : r2(dp.emp + dp.hf + dp.fit),
+          r2((dp.all ? dp.total : r2(dp.emp + dp.hf + dp.fit)) + outFica),
           (a, e) =>
             'Form 941 for Q' +
             t.q +
             ' about ' +
             money(a) +
-            (e && !e.all ? ' + income tax withheld' : '') +
+            ((e && !e.all) || outQ > 0 ? ' + income tax withheld' : '') +
             notHere +
             ' by ' +
             A.fmtDate(t.f941) +
@@ -2204,7 +2207,7 @@
             'uct',
             t.f941,
             null,
-            employerCost(r.rows || [], r.payday.slice(0, 4), r).suta,
+            r2(employerCost(r.rows || [], r.payday.slice(0, 4), r).suta + outSui),
             a =>
               'Wisconsin unemployment (UCT-101) for Q' +
               t.q +

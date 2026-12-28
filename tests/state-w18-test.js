@@ -155,7 +155,7 @@ const ok = (c, m) => {
   ok(wk.bBought === 5371 && Math.abs(wk.aLeft - wk.bLeft) < 0.01, 'weekly: same sales, same costs, same Left over; stock bought kept apart');
   ok(/Cost of items sold \(estimate, both weeks\)/.test(wk.ta) && /Stock bought \(Expenses\), not taken off above[^\n]*\$5,371/.test(wk.ta), 'weekly: labelled, and stock bought is its own row');
   ok(/Week before \(week of /.test(wk.ta) && /week of Dec 13/i.test(wk.ta), 'weekly: every column says its week');
-  ok(/Products\s*\$180/.test(wk.tc) && /Services \(part not taxed\)\s*\$640/.test(wk.tc), 'weekly: a salon sees products and services on their own lines');
+  ok(/Products \(before tax\)\s*\$180/.test(wk.tc) && /Services \(part not taxed\)\s*\$640/.test(wk.tc), 'weekly: a salon sees products and services on their own lines');
   ok(/Gross margin on products/.test(wk.tc), 'weekly: margin is on products');
 
   // ---------- 1b. Wisconsin-only comic numbers stay hidden outside Wisconsin ----------

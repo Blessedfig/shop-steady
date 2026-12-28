@@ -4807,16 +4807,25 @@
       noData: noDataDue,
       noDataSay: noDataDue.length && unTyped.length ? monthRun(unTyped) + ' ' + c.y : '',
       // anchor 17 (a01): "Can't tell yet: 1 supplier bill not paid yet: counts when paid. Next…" read garbled. One action.
+      // fixw38 (a01): a supplier bill due after the payment can't firm it up: say what to pay by then
       text: unsure
-        ? unpaidSup().length
-          ? 'Income tax estimate firms up when you mark the ' +
-            (unpaidSup().length === 1
-              ? (unpaidSup()[0].name || 'supplier') + ' bill'
-              : unpaidSup().length + ' supplier bills') +
-            ' paid. Next estimated tax is due ' +
+        ? unpaidSup().length && !unpaidSup().some(a => !a.due || a.due <= n.date)
+          ? 'Next estimated tax is due ' +
             when +
-            '.'
-          : supSay() + '. Next estimated tax is due ' + when + '.'
+            ': about ' +
+            usd(Math.max(0, Math.round((set * n.q) / 4 - paidFull))) +
+            ' (rough). Pay that by then. Your ' +
+            (unpaidSup().length === 1 ? (unpaidSup()[0].name || 'supplier') + ' bill is' : 'supplier bills are') +
+            ' due after it, so it counts once paid.'
+          : unpaidSup().length
+            ? 'Income tax estimate firms up when you mark the ' +
+              (unpaidSup().length === 1
+                ? (unpaidSup()[0].name || 'supplier') + ' bill'
+                : unpaidSup().length + ' supplier bills') +
+              ' paid. Next estimated tax is due ' +
+              when +
+              '.'
+            : supSay() + '. Next estimated tax is due ' + when + '.'
         : amount == null
           ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
           : amount > 0 && !opened && askOpen.length
