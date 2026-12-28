@@ -169,7 +169,9 @@
   // "off kind" for other stores. Rules an owner already kept are never touched.
   const BOOK_RULES = ['agecontent', 'buyused', 'paidorder', 'group', 'online', 'spill'];
   const isBook = () => !A.words || A.words().isBook;
-  const offKind = r => (!isBook() && BOOK_RULES.includes(r[0])) || (A.taxState && !A.taxState().wi && /Wisconsin/.test(r.slice(2).join(' ')));
+  const offKind = r => !isBook() && BOOK_RULES.includes(r[0]);
+  // w35 (a01): Wisconsin rules are not offered at all to a store in another state
+  const offState = r => !!(A.taxState && !A.taxState().wi && /Wisconsin/.test(r.slice(2).join(' ')));
   const fitRule = r => isBook() || BOOK_RULES.includes(r[0]) ? r : r.map((t, i) => i < 2 || typeof t !== 'string' ? t : A.ownWords(t.replace(/^A book is/, 'Stock is').replace(/looks read/g, 'looks used')));
   let editing = null;
   function ruleForm(r, linked){
@@ -220,8 +222,8 @@
     for (const a in byArea){ const g = h('div',{class:'rulegrp'}, h('h2',{class:'sect'}, a)); byArea[a].forEach(r => g.append(ruleCard(r, mgr))); v.append(g); }
     v.append(stepsCard());
     if (!mgr) return;
-    const left = R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]]).map(fitRule);
-    // Wave 8 (zv316, zv318): book-only and Wisconsin-only rules wait in a closed box for other stores (still one tap away)
+    const left = R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]] && !offState(r)).map(fitRule);
+    // Wave 8 (zv316, zv318): book-only rules wait in a closed box for other stores (still one tap away)
     const fits = left.filter(r => !offKind(r)), far = left.filter(offKind);
     const suggest = (box, list) => list.forEach(([sid, area, rule, you, store, broken]) => box.append(h('div',{class:'item'}, h('b',null, rule), h('p',{class:'small'}, 'Why it helps them: '+you),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button','aria-label':'Keep rule: '+rule,onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
@@ -232,7 +234,7 @@
       // w33 (a01): one closed fold per topic
       const topics = {}; fits.forEach(r => (topics[r[1] || 'Other'] = topics[r[1] || 'Other'] || []).push(r));
       Object.keys(topics).forEach(a => { const d = h('details',{class:'rulesugtopic'}, h('summary',null, a+' ('+topics[a].length+')')); suggest(d, topics[a]); box.append(d); });
-      if (far.length){ const more = h('details',null, h('summary',null, 'Rules written for bookstores or for another state ('+far.length+')'),
+      if (far.length){ const more = h('details',null, h('summary',null, 'Rules written for bookstores ('+far.length+')'),
         h('p',{class:'small muted'},'Left out above because they may not fit your store. Keep any that do.')); suggest(more, far); box.append(more); }
       v.append(box);
     }

@@ -167,6 +167,8 @@
         // and in a money box, an amount up to 7 digits ($1,550,000) is typing: barcodes there are 8 digits or more
         const money = editable(el) && (el.type === 'number' || /^(decimal|numeric)$/.test(el.inputMode || ''));
         if (money && code.length < 8) return;
+        // w35 (a03): a question typed fast into Ask the app ("commission", Enter) is never a barcode
+        if (el && el.closest && el.closest('[data-noscan]')) return;
         const box =
           document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-scan]');
         if (box) return; // a scan box: its own Enter handler takes it

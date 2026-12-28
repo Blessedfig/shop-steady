@@ -143,3 +143,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 23)
 - Get loan-ready › 4. Your numbers: "Stock on hand at cost" is now two lines: "Inventory Dec 31, <year> (from Tax year)" (read only, "Change it on Tax year ›") and "Stock on hand today, at cost" (balance sheet only). Money › Sales tax by period: paid periods stay, under "Paid (N)" at the bottom when there are more than 4.
+
+## Dec 28 (anchor 23)
+- New stores only (first 14 days after Quick start, until the setup list is done): Today shows "Your next steps" (3) and folds every other tool under "More tools (N)". Settings "Change the sales tax rate" opens the rate box alone; Business details' browser helper is folded under "For whoever set up your app". A food counter, or a store that chose "No Shopify? Set up without it", sees Quick start first with "Use Shopify? Connect it" as a small link.
