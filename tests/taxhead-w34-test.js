@@ -7,7 +7,8 @@
 //      ("after $X income tax due Jan 15"); a share over the payment says "Put aside $X ... tonight ($Y of it goes out
 //      Jan 15)". No "surely owed".
 //   3. (a02) The set-aside line says "+ up to $X not answered yet (Paid? ›)" while past periods are not answered.
-//   4. (a02) Estimated tax rows gone by and not paid: "Past due since Apr 15, 2026: pay now; penalties grow monthly".
+//   4. (a02) Estimated tax rows gone by and not answered: fixw35 asks "Not recorded yet: did you pay this?" (past due
+//      only after Not paid: tests/taxpaid-w35-test.js).
 //   5. (a02) Tax year 2025 after a $3,000 payment: "Paid $3,000.00 · Still to pay", the big figure less $3,000.
 //   6. (a02) Tax year 2025 "Record a payment" opens Owner pay on 2025.
 //   7. (a02) Lender package: not answered stays off the balance sheet, on a "To check before the bank" page; Print
@@ -121,9 +122,9 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const o1 = await owed();
   const send1 = await g('main .head .headsend');
   ok(o1.st.prevAmt > 0 && o1.st.curAmt > 0, '1. November held and December so far (' + o1.st.prevAmt + ', ' + o1.st.curAmt + ')');
-  ok(send1.includes(usd(o1.st.prevAmt) + ' sales tax by Dec 31 (guess) for November · ' + usd(o1.st.curAmt) + ' building for Feb 1 (December so far, guess)') && !send1.includes(usd(o1.st.total) + ' sales tax by'), '1. Still to send: "' + send1.slice(0, 260) + '"');
+  ok(send1.includes(usd(o1.st.prevAmt) + ' sales tax by Dec 31 (guess) for November · December\'s sales tax so far: ' + usd(o1.st.curAmt) + ' (due Feb 1, guess)') && !send1.includes(usd(o1.st.total) + ' sales tax by'), '1. Still to send: "' + send1.slice(0, 260) + '"');
   const sts = o1.parts.filter(x => x.k === 'st').map(x => x.t);
-  ok(sts.some(t => /for November$/.test(t)) && sts.some(t => /\(December so far, guess\)$/.test(t)), '1. sendParts (Ask the app) has both: ' + JSON.stringify(sts));
+  ok(sts.some(t => /for November$/.test(t)) && sts.some(t => /^December's sales tax so far: \$[\d,]+ \(due Feb 1, guess\)$/.test(t)), '1. sendParts (Ask the app) has both: ' + JSON.stringify(sts));
   const li1 = await g('main .setaside li:has-text("Sales tax you collected")');
   ok(/: \$[\d,.]+ for November 2026, due Dec 31, 2026 \(guess\) \+ \$[\d,.]+ for December 2026 so far, due Feb 1, 2027 \(guess\)\./.test(li1), '1. set-aside: "' + li1 + '"');
   await shot('taxhead-w34-head', 'main .head');
@@ -151,7 +152,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
 
   // ---------- 4. past due rows ----------
   const r4 = await g('main .taxblock .esttable tbody tr[data-q="2026-Q1"]');
-  ok(/^Apr 15 Past due since Apr 15, 2026: pay now; penalties grow monthly/.test(r4), '4. "' + r4 + '"');
+  ok(/^Apr 15 Not recorded yet: did you pay this\? Paid · Not paid/.test(r4) && !/Past due|penalt/.test(r4), '4. "' + r4 + '"');
   const r4b = await g('main .taxblock .esttable tbody tr[data-q="2026-Q4"]');
   ok(!/Past due/.test(r4b), '4. Jan 15, 2027 is not past due ("' + r4b + '")');
 

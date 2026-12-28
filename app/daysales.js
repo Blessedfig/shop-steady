@@ -2189,7 +2189,15 @@
           } catch (e) {
             return toast('Not saved: something went wrong. Tap it again.');
           }
-          row.querySelectorAll('button').forEach(b => (b.disabled = true));
+          // w35 (a06): the whole card waits, and says so, until it is added up again: a tap on another year while the
+          // card was being redrawn landed on a moved button and saved nothing, with no word
+          card.querySelectorAll('button, select, input').forEach(b => (b.disabled = true));
+          card.append(h('p', { class: 'small muted yrbusy', role: 'status' }, 'Saved. Adding up… one moment.'));
+          setTimeout(() => {
+            if (!card.isConnected) return;
+            card.querySelectorAll('.yrbusy').forEach(x => x.remove());
+            card.querySelectorAll('.yrrow:not([data-y="' + y + '"]) :disabled').forEach(b => (b.disabled = false));
+          }, 8000);
           estRedo(redo);
           const now = await nextPay();
           A.undoToast(
@@ -3194,7 +3202,8 @@
       unsureAmt = r2(unsure.reduce((a, p) => a + p.tax.amt, 0)),
       st = salesTaxHeld(),
       inc = r2(Math.max(0, d.set || 0)),
-      paid = r2(Math.min(inc, Math.max(0, d.paid || 0))),
+      // w35 (a06): a payment marked paid with no amount counts in full (d.paidFull), so new sales never make it short
+      paid = r2(Math.min(inc, Math.max(0, d.paidFull != null ? d.paidFull : d.paid || 0))),
       sales = r2(st.total + lateAmt);
     // Dec 27 anchor 17 (a02, a05, a06): while some periods are not answered, the set-aside is what is surely owed
     // (lo: this year's income tax as if the payments not answered were made) and the rest is its own line, by year
@@ -3409,6 +3418,16 @@
         ? 'We guessed twice a year: ' + g.lim.name + ' allows it under ' + whole(g.lim.q / 3) + ' sales tax a month.'
         : 'We guessed quarterly.';
   }
+  function monthlyHint() {
+    const g = freqGuessOf();
+    return g.f === 'month' && g.lim
+      ? h(
+          'p',
+          { class: 'small stfreqwarn' },
+          'At your sales, ' + g.lim.name + ' usually wants monthly. Check your permit letter.',
+        )
+      : '';
+  }
   function freqGuess() {
     if (stFreq() || stNone()) return '';
     const g = freqGuessOf().f;
@@ -3428,11 +3447,10 @@
     return h(
       'span',
       { class: 'stfreqguess' },
-      g === 'month'
-        ? ' Monthly (our guess)? '
-        : g === 'half'
-          ? ' Twice a year (our guess)? '
-          : ' Quarterly (our guess)? ',
+      // w35 (a05, a06): a question the lone Yes answers ("Monthly (our guess)? Yes · Change." read as a riddle)
+      ' Do you file sales tax ' +
+        (g === 'month' ? 'every month' : g === 'half' ? 'twice a year' : 'every quarter') +
+        '? ',
       h('button', { class: 'linkbtn small', type: 'button', onclick: set(g) }, 'Yes'),
       ' · ',
       h(
@@ -3446,11 +3464,15 @@
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           },
         },
-        'Change',
+        'No, change',
       ),
-      '.',
     );
   }
+  // "December so far" -> "December's"; "Q4 2026 so far" -> "Q4 2026"
+  const soName = n => {
+    const b = String(n || '').replace(/ so far$/, '');
+    return /^[A-Z][a-z]+$/.test(b) ? b + "'s" : b;
+  };
   // w33 (a04, a05): the "Still to send" parts, each with its kind (st: sales tax, inc: income tax), so Ask the app
   // says the same figures and dates as Money
   function sendParts(o) {
@@ -3461,7 +3483,7 @@
       incLeft = ok ? (o.incLeft != null ? o.incLeft : r2(o.inc - o.paid)) : 0,
       when = (x, i, two) =>
         x.so && two
-          ? ' building for ' + (st.dayKnown ? sd(x.due) : 'later') + ' (' + x.name + (st.chosen ? ')' : ', guess)')
+          ? ' (due ' + (st.dayKnown ? sd(x.due) : 'later') + (st.chosen ? ')' : ', guess)')
           : !st.chosen
             ? st.dayKnown
               ? ' by ' + sd(x.due) + ' (guess)' + (!i && movedBit(st) ? ', since ' + movedBit(st) : '')
@@ -3484,13 +3506,17 @@
                     ? ' sales tax late'
                     : ' sales tax past the usual due date?'),
               },
+            // w35 (a05, a06): "$1,503 building for Feb 1" read as a building bill: "December's sales tax so far: $1,503
+            // (due Feb 1)"
             ...stPs.map((x, i, all) => ({
               k: 'st',
               t:
-                whole(x.amt) +
-                (i ? '' : ' sales tax') +
-                when(x, i, all.length > 1) +
-                (all.length < 2 || x.so ? '' : ' for ' + x.name),
+                x.so && all.length > 1
+                  ? soName(x.name) + ' sales tax so far: ' + whole(x.amt) + when(x, i, true)
+                  : whole(x.amt) +
+                    (i ? '' : ' sales tax') +
+                    when(x, i, all.length > 1) +
+                    (all.length < 2 || x.so ? '' : ' for ' + x.name),
             })),
             // w32 (a05, a06): the figure by a date is always the next payment (taxDue, as on Today and Tax year)
             incLeft >= 1 && {
@@ -4122,6 +4148,8 @@
                     ' ',
                   ]),
               ),
+          // w35 (a07): picked less often than the state wants at this pace: one gentle line stays
+          st.chosen && stFreq() !== 'month' ? monthlyHint() : '',
           // Anchor 10 (a07): the catch-up question (or the past-due line) under the sum, not above the month
           lateLine(o, () => setAsideInto(tx, back, name)),
           h(

@@ -241,8 +241,21 @@
             0,
             Math.round((new Date(p.to + 'T12:00:00') - new Date((p.from > t0 ? p.from : t0) + 'T12:00:00')) / 864e5),
           );
-          const amt = ((p.tax && p.tax.amt) || 0) + daily * left;
-          if (amt > 0) (stDue[p.due] = stDue[p.due] || []).push({ t: 'Sales tax, ' + p.name, amt });
+          const so = (p.tax && p.tax.amt) || 0,
+            more = daily * left,
+            amt = so + more;
+          // w35 (a04): Money says what is collected so far; this adds the rest of the period, so it says both parts
+          const parts =
+            so >= 1 && more >= 1
+              ? ' (' +
+                whole(so) +
+                ' so far + about ' +
+                whole(more) +
+                ' expected by ' +
+                A.fmtDate(addDays(p.to, -1)).replace(/, \d{4}$/, '') +
+                ')'
+              : '';
+          if (amt > 0) (stDue[p.due] = stDue[p.due] || []).push({ t: 'Sales tax, ' + p.name + parts, amt });
         });
     }
     // w18 (a01): the next estimated income tax payment, and the one after it when it falls inside the 90 days
