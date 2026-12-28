@@ -118,11 +118,11 @@ const MORNING = new Date('2026-12-28T10:00:00');
   ok(await page.locator('main .cl-clockbox button', { hasText: 'Clock out now (PIN)' }).count() === 1, 'ticking Clock out: "Clock out now (PIN) ›"');
   // anchor 18 (a10, a12): front desk (Alex) sees no name or time, and the owner is told once by itself
   const so = page.locator('main .stillon');
-  ok(/^Someone's clock-in from an earlier day is still open\. The owner has been told\.$/.test((await so.innerText()).trim()) && await so.locator('button.stillgone').count() === 0, 'Sam\'s old clock-in: one line with no name, no button');
+  ok(/^Someone's clock-in from an earlier day is still open\. The owner has been told\. Not yours: nothing to do\.$/.test((await so.innerText()).trim()) && await so.locator('button.stillgone').count() === 0, 'Sam\'s old clock-in: one line with no name, no button');
   ok(await page.locator('main .cl-clockbox button', { hasText: 'Clock out now (PIN)' }).count() === 1, 'the PIN box is still there');
   await go('owner', '#/checklists');
   await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
-  ok(/^Someone's clock-in from an earlier day is still open\. The owner has been told\.$/.test((await page.locator('main .stillon').innerText()).trim()), 'and after a redraw it stays that one line');
+  ok(/^Someone's clock-in from an earlier day is still open\. The owner has been told\. Not yours: nothing to do\.$/.test((await page.locator('main .stillon').innerText()).trim()), 'and after a redraw it stays that one line');
   await shot('w23-sent');
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
 

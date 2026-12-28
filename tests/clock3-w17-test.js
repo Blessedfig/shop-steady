@@ -56,7 +56,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 6a. before clocking in: "Not on today's schedule" may show ----------
   await go('staff', '#/clock', 900);
-  const noShiftBefore = /Not on today's schedule/.test(await main());
+  const noShiftBefore = /not on the schedule today/.test(await main());
 
   // ---------- 1. "Clock in now" after a time fix, turned down ----------
   await page.evaluate(() => { SSApp.clockLive = true; const S = SSApp.state(); window.__drop = true;
@@ -140,7 +140,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Waiting on the owner: nothing for you to do/.test(await toasts()) && !/refund for the customer waiting/.test(await toasts()), 'the thank-you message says it too');
   ok(await page.evaluate(() => !SSShifts.clockedIn('Alex (sample)')), 'the clock-out went through (it never blocks)');
   await shot('clock3-stillopen');
-  ok(!/Not on today's schedule/.test(await main()), 'after clocking out: no "Not on today\'s schedule" (before: ' + noShiftBefore + ')');
+  ok(!/not on the schedule today/.test(await main()), 'after clocking out: no "Not on today\'s schedule" (before: ' + noShiftBefore + ')');
   const safeOut = await safe();
   ok(!/manager or owner is on the clock/.test(safeOut) && (!safeIn || /manager or owner is on the clock/.test(safeIn)), 'safety box: "No … manager or owner is on the clock" goes once you clocked out (in: ' + /manager or owner is on the clock/.test(safeIn) + ')'); // w28 wording
   await page.evaluate(() => { const S = SSApp.state(); S.handbook[S.site].awayLog.find(x => x.id === 'w17ref').undone = new Date().toISOString(); SSApp.save(true); });

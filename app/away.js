@@ -311,10 +311,11 @@
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
         if (e.amt && !noRef(e.how)){ amt.value = String(e.amt); note.value = e.note || ''; } } } // anchor 4 (a08): the amount stays with its answer
       { const dr = amtDrafts[id]; if (dr && Date.now() - dr.at < 2 * 36e5 && !amt.value && !note.value){ amt.value = dr.v; note.value = dr.n; } }
-      // Anchor 19 (a11): with sales tax, one line under the amount says what the total with tax would be (it never blocks)
+      // Anchor 19 (a11): with sales tax, one line under the amount (it never blocks).
+      // Anchor 20 (a11): the box is tax included, so the line takes tax out instead of adding it again
       const tin = key === 'refund' ? h('span',{class:'small muted taxin',id:'taxin'},'Type the total on the receipt, tax included.') : '';
       const taxSay = () => { if (!tin) return; const r = A.salesTax ? +A.salesTax() || 0 : 0, v = +amt.value || 0;
-        tin.textContent = r > 0 && v > 0 ? 'With '+r+'% tax that\'s '+money(Math.round(v * (100 + r)) / 100)+'. Is '+money(v)+' the receipt total?' : 'Type the total on the receipt, tax included.'; };
+        tin.textContent = r > 0 && v > 0 ? 'Receipt total, tax included. That\'s '+money(Math.round(v * 10000 / (100 + r)) / 100)+' before tax.' : 'Type the total on the receipt, tax included.'; };
       const keepDraft = () => { amtDrafts[id] = {v:amt.value, n:note.value, at:Date.now()}; taxSay(); chkSet(); }; amt.addEventListener('input', keepDraft); note.addEventListener('input', keepDraft);
       // w29 (a11): after "✓ Sent", Check lit up again and read like a step still to do. It stays off until something changes.
       // Anchor 19 (a11): a refund's Check waits for every question, and says which: "Answer: How did they pay?"

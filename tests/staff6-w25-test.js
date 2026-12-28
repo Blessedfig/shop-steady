@@ -117,9 +117,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 8. cash training gate: Can't now? Ask … ----------
   await go('staff', '#/till', 900);
+  await page.locator('main details.tillcant > summary').click(); await page.waitForTimeout(150); // w32: under "Can't now? ›"
   const cant = page.locator('main .tillcantask');
   const ctext = await cant.innerText().catch(() => '');
-  ok(await cant.count() === 1 && /^Can't now\? Ask (the owner|\w+ \((owner|manager)\))/.test(ctext), '8. the gate shows "' + ctext + '" without opening anything');
+  ok(await cant.count() === 1 && /^Can't now\? Ask (the owner|\w+ \((owner|manager)\))/.test(ctext), '8. under "Can\'t now? ›": "' + ctext + '"');
   ok(await page.locator('main details.tillcant').count() === 1, '8. the paper ways stay, folded');
   await clearToasts(); await cant.click(); await page.waitForTimeout(400);
   const asked = await page.evaluate(() => SSApp.knowMine().some(a => /^TODAY: I haven't done the cash training yet/.test(a.q)));

@@ -212,15 +212,26 @@
           // the far end, quieter, and there (hidden) even at 0 so the buttons never move under a finger
           h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
             'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { if ((ln.got||0) > 0) boxAdd(-1); ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
-        !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:()=>damagePhoto(l)},'📸 Photo of damage')) : null,
-        (l.badPhotos||[]).length ? h('p',{class:'small muted'}, '📸 '+l.badPhotos.length+' damage photo'+(l.badPhotos.length > 1 ? 's' : '')+' for the vendor claim') : null); }));
+        !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:e=>damagePhoto(l, e.currentTarget)},'📸 Photo of damage')) : null,
+        (l.badPhotos||[]).length || (!locked && l.bad) ? h('p',{class:'small muted ciphotos'}, photoSay(l)) : null); }));
       drawDone(); if (boxRedraw) boxRedraw(); };
     // Dec 27 (a12): "Box 2: 1 · total 3", so what is in this box and the whole delivery read apart (a count only)
     const boxAdd = k => { if (!x.surprise || (+x.boxes || 0) < 2) return; const on = String(Math.min(+x.boxOn || 1, +x.boxes)), g = x.boxGot = x.boxGot || {}; g[on] = Math.max(0, (g[on] || 0) + k); };
     // Damage photos go to this device's photo store (with the receipts), and the line keeps their ids for the vendor claim.
-    async function damagePhoto(l){ const d = await A.scanner.photo({max:1400}); if (!d) return;
-      const pid = uid(); try { if (!A.photos) throw 0; await A.photos.put(pid, d); } catch(e){ return toast('The photo could not be saved on this device'); }
-      tap(l, ln => { (ln.badPhotos = ln.badPhotos || []).push(pid); }); toast('Photo saved for the claim'); }
+    // Anchor 20 (a12): the save redrew the whole list, so the next tap (Done checking in) went nowhere and the page jumped.
+    // Now only the photo line changes (its place is kept from the start), and Done waits for a save still going ("Saving…").
+    const photoSay = l => { const n = (l.badPhotos || []).length; return n ? '📸 '+n+' damage photo'+(n > 1 ? 's' : '')+' for the vendor claim' : 'No photo yet.'; };
+    let photoWait = null;
+    async function damagePhoto(l, btn){ const d = await A.scanner.photo({max:1400}); if (!d) return;
+      const pid = uid(), run = (async () => { if (!A.photos) throw 0; await A.photos.put(pid, d); })(), mine = photoWait = run.catch(() => {});
+      try { await run; } catch(e){ return toast('The photo could not be saved on this device'); } finally { if (photoWait === mine) photoWait = null; }
+      fresh(); const ln = lineOf(l); (ln.badPhotos = ln.badPhotos || []).push(pid); A.save();
+      const row = btn && btn.closest('.row'), say = row && row.nextElementSibling;
+      if (say && say.classList.contains('ciphotos')) say.textContent = photoSay(ln); else if (btn && btn.isConnected) draw();
+      toast('Photo saved for the claim'); }
+    // Done while a photo is still saving: the button says "Saving…" and finishes once it is kept
+    const doneTap = go => async e => { const b = e && e.currentTarget; if (!photoWait) return go();
+      if (b){ b.disabled = true; b.textContent = 'Saving…'; } await photoWait; go(); };
     function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true;
       let l = x.lines.find(y => norm(y.code) === code), ask = null;
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l);
@@ -256,12 +267,12 @@
     // Dec 27 (a12): a long list has Done checking in at the top too
     const topDone = h('div',{class:'cidonetop'});
     function drawDone(ask){ const t = totals();
-      topDone.replaceChildren(!ask && !(x.desk && !editing) && x.lines.length >= 6 ? h('div',{class:'row'}, big('Done checking in', () => { keepAllTitles(); fresh(); if (!totals().c){ drawDone(true); return doneBox.scrollIntoView({block:'nearest'}); } finish(); }, 'ghost')) : '');
+      topDone.replaceChildren(!ask && !(x.desk && !editing) && x.lines.length >= 6 ? h('div',{class:'row'}, big('Done checking in', doneTap(() => { keepAllTitles(); fresh(); if (!totals().c){ drawDone(true); return doneBox.scrollIntoView({block:'nearest'}); } finish(); }), 'ghost')) : '');
       if (ask) return doneBox.replaceChildren(h('div',{class:'card soft',role:'alert'}, h('p',null, h('b',null,'No copies counted yet. Finish anyway?')),
         h('div',{class:'row'}, big('Finish', finish), big('Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
       if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
         h('div',{class:'row'}, big('Edit count', () => { editing = true; draw(); }, 'quiet'))));
-      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', () => { keepAllTitles(); fresh(); if (!totals().c) return drawDone(true); finish(); }))); }
+      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', doneTap(() => { keepAllTitles(); fresh(); if (!totals().c) return drawDone(true); finish(); })))); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
     // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip). Round 12

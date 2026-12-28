@@ -80,10 +80,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 5. no shift today, calm words, gone once clocked in ----------
   const as = page.locator('main .clockas');
   const ast = await as.count() ? await as.innerText() : '';
-  ok(/^Not on today's schedule\. Clocking in is fine\. Using the app as Alex\. Not you\?/.test(ast) && !/has no shift/.test(ast), 'no shift today: "Not on today\'s schedule. Clocking in is fine." (' + ast + ')');
+  ok(/^You're not on the schedule today; clocking in is still fine\.$/.test(ast.trim()) && !/has no shift/.test(ast), 'no shift today: "Not on today\'s schedule. Clocking in is fine." (' + ast + ')');
   await shot('staff-w14-tapin');
   await page.locator('main button.kioskin').tap(); await page.waitForTimeout(800);
-  ok(await page.locator('main .clockas').count() === 0 && !/Not on today's schedule/.test(await main()), 'once clocked in it is gone');
+  ok(await page.locator('main .clockas').count() === 0 && !/not on the schedule today/.test(await main()), 'once clocked in it is gone');
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site].forEach(p => { if (!p.out) p.out = new Date().toISOString(); }); S.kioskWho = null; delete S.tapId; delete S.ownTier; localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.save(true); });
 
   // ---------- 2. Return or refund tile ----------

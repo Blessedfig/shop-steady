@@ -97,7 +97,8 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   ok(/Start time sent at 9:48 AM: the owner OKs it\. You're working/.test(await page.locator('main .myclock').innerText()) && await page.locator('main .myclock .inrefused').count() === 0, 'then: one calm "Start time sent at 9:48 AM…" line (w31)');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained['Alex (sample)'] = true; SSApp.save(true); });
   await go('staff', '#/till', 1000);
-  ok(await page.locator('main .clockhere').count() === 0 && /Your clock-in was not saved/.test(await main()) && await page.locator('main .clockfirst a', { hasText: 'Clock card ›' }).count() === 1, 'drawer screen: no "Clock in now" after the refusal, a link to the clock card');
+  // w32 (a12): the start time is sent, so the drawer says it is with the owner (not "Clock in first" or "not saved")
+  ok(await page.locator('main .clockhere').count() === 0 && /Your start time \(9:48 AM\) is with the owner\. Your hours are safe\./.test(await main()) && !/Clock in first/.test(await main()), 'drawer screen: no "Clock in now" after the refusal; "Your start time (9:48 AM) is with the owner"');
   await page.evaluate(() => { try { localStorage.removeItem('ss-needowner-draft:' + SSApp.me()); } catch (e) {} });
   await go('staff', '#/needowner', 900);
   await page.locator('main textarea').fill('');

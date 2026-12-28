@@ -56,7 +56,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.evaluate(() => { const f = new Date(window.__from); return f.getHours() === 0 && f.getMinutes() === 0; }), 'the closing count takes the register cash from midnight: ' + (await page.evaluate(() => window.__from)));
   ok(/13\.35 cash on 2 orders today/.test(await page.locator('main').innerText()), 'and says "today"');
   await page.evaluate(() => { SSApp.demo = window.__real.demo; SSApp.sb = window.__real.sb; });
-  ok(/Never pay from your own pocket/.test(await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; S.tier = 'staff'; S.till.sites[S.site].sessions = []; SSApp.save(true); SSApp.route(); return document.querySelector('main').innerText; })), 'the wrong-change steps are right on the lock screen');
+  ok(/Never pay from your own pocket/.test(await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; S.tier = 'staff'; S.till.sites[S.site].sessions = []; SSApp.save(true); SSApp.route(); const d = document.querySelector('main details.tillcant'); if (d) d.open = true; return document.querySelector('main').innerText; })), 'the wrong-change steps are on the lock screen (w32: under "Can\'t now? ›")');
   // the paper route ticks the closing step and the owner sees a paper count to check
   if (!(await page.locator('main details.tillcant').evaluate(x => x.open))) await page.locator('main details.tillcant > summary').click();
   const d3 = page.locator('main details.tillclose').first(); if (!(await d3.evaluate(x => x.open))) await d3.locator('summary').click(); // open by itself after 2 PM (wave 7)

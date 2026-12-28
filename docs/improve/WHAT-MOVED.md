@@ -119,3 +119,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 28 (anchor 19)
 - Schedule (managers): each shift's buttons name the person: "Kayla: out sick", "Kayla: time off", "Kayla: change time" (were "Mark out sick", "Time off", "Change time"). Same place.
 - "Add a second location" left the top bar. It is on Settings > Setup, in a new "Locations" card, with a question first and a "Remove …" button for a second location.
+
+## Dec 28 (anchor 20)
+- Front desk, Cash drawer before cash training: one big "Take the 5-min quiz now, then count". "No time: lock the drawer in the safe", "Can't now? Ask the owner" and the wrong-change answer moved under "Can't now? ›" (was "Can't do it now? ›").
