@@ -5577,19 +5577,19 @@
         typed: true,
       };
     if (ringsHere()) return null;
+    const shop = !A.usesShopify || A.usesShopify();
     return {
       // w30 (a08): midday there was no answer at all. Point to the register's own report (no new boxes to fill in).
       // w33 (a01): Shopify's menu only for a store that rings up in Shopify POS (A.usesShopify), else the chosen register
+      // fixw35 (a08): "The app gets the total at closing" read as automatic while Shopify was not linked: nobody typed it.
       t:
         'Sales so far today: ' +
-        (A.usesShopify && A.usesShopify()
-          ? 'in Shopify POS, open Orders › Today.'
-          : "check your register's daily report (X report).") +
-        ' The app gets the total at closing.',
-      link:
-        A.usesShopify && !A.usesShopify()
-          ? ['Bring in from your register', '#/sales/import']
-          : ['Connect your register', '#/shopify'],
+        (shop
+          ? "Shopify isn't linked: see Orders › Today in Shopify POS, and type today's total at close."
+          : "check your register's daily report (X report), and type today's total at close."),
+      link: ["Type today's sales ›", '#/sales'],
+      // on Today's sales itself (the boxes are right there): how to stop typing it
+      link2: shop ? ['Connect Shopify', '#/shopify'] : ['Bring in from your register', '#/sales/import'],
     };
   }
   // w32 (a01, a04): on Today, managers and the owner with no register sending sales in get one button to type them
@@ -5630,7 +5630,7 @@
     v.append(note, form(d), list(), importCard(p === 'import'));
     soFar().then(x => {
       if (x && !x.typed && d === today())
-        note.prepend(h('p', { class: 'small sofar' }, x.t + ' ', h('a', { href: x.link[1] }, x.link[0])));
+        note.prepend(h('p', { class: 'small sofar' }, x.t + ' ', h('a', { href: x.link2[1] }, x.link2[0])));
     });
     shopOn().then(on => {
       if (on)

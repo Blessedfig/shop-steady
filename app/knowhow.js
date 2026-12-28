@@ -508,7 +508,10 @@
   // owner lists every open question (not their own), with Reply (the words go back under My questions) and Done.
   // An ask: {id, site, q, by, at, done?, reply?, repliedBy?, repliedAt?}; done = 'reply' | 'closed' | 'dismissed' | a how-to id.
   // A test sent from "View as" (a.test) shows too, even though it is under your own name, marked as a test.
-  const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && (a.by !== me() || a.test));
+  // fixw35 (a09): a time-off ask about your own days never waits for your own OK, a test from View as included.
+  const meId = () => { const w = A.whoNow && A.whoNow(); return w ? w.id : A.myPay && A.myPay.id; };
+  const ownOff = a => !!a.off && (a.by === me() || (!!a.pid && a.pid === meId()));
+  const openAsks = () => KH().asks.filter(a => a.site === site() && !a.done && (a.by !== me() || a.test) && !ownOff(a));
   const testChip = a => a.test ? h('span',{class:'chip amber'},'Test from View as '+A.tierName(a.test)) : null;
   A.askedOpen = () => (isMgr() ? openAsks() : []);
   // Wave 5 (zv291 #1): once a person's time is fixed or added on Timesheets, their waiting time fix is answered, so
@@ -565,7 +568,7 @@
       h('h2',null, '✋ Asked of you ('+(l.length + oks.length)+')'),
       // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
       oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
-      l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
+      l.length ? h('p',{class:'small muted'}, 'Staff questions, time fixes and time-off asks. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions and time-off asks show here and at the top of Today.'),
       h('ul',{class:'asklist'}, shown.map(askRow)), backRows(), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
@@ -573,12 +576,12 @@
   // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the
   // same as "looking in the wrong place". It now always sits near the top of Today, with 0 too.
   const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: 0 waiting'), ownFixLine(),
-    h('p',{class:'small muted'},'Staff questions and time fixes show here, for the owner and managers, with a Reply box. ', h('a',{href:'#/asked'},'Open Asked of you ›')));
+    h('p',{class:'small muted'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. ', h('a',{href:'#/asked'},'Open Asked of you ›')));
   const setupFirst = () => S().tier === 'owner' && A.quickStartLeft && A.quickStartLeft(); // a brand-new store: setup leads
   const okWaiting = () => [A.okRows, A.drawerOKRows, A.teamOKRows].some(f => f && f().length); // wave 6 roles: owner OKs
   A.askedCard = () => (!isMgr() ? null : openAsks().length || okWaiting() ? askedCard(false) : setupFirst() ? null : emptyCard());
   function askedView(v){
-    v.append(head('Today', 'Asked of you', 'Questions the team sent with I need the owner. Reply, or mark them done.'));
+    v.append(head('Today', 'Asked of you', 'Questions and time-off asks from the team. Reply, Approve, or mark them done.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }
     v.append(askedCard(true));
     const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);

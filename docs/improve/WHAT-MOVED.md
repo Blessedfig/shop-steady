@@ -149,3 +149,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 23)
 - Cash drawer: after 2 PM with nothing counted in today, "Count it all now (closing)" is the main button and "Count the drawer in" waits in a fold under it ("Starting a shift instead?").
+
+## Dec 28 (anchor 23)
+- Manager: Add a shift's "Save shift" names who it is for ("Save shift for Sam"), same place. Timesheets Fix times: "Use scheduled end" now says the time ("Use 5 PM"), same place; with no shift that day it offers when they usually leave. New, nothing moved: "Next week: 3 people, 48 h planned ›" under the working line on Today and People.
