@@ -158,3 +158,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Money: the four tiles used most (Today's sales, Expenses, Weekly summary, Tax year) come first; every other Money tile is folded under "More (N)" right below them, in its old groups (it opens by itself when Cash has drawer days not counted). Expenses: Category starts on "Pick one" (the last one you picked comes back), same place.
+
+## Dec 28 (anchor 24)
+- Owner: Store rules' "Write your own rule" is now "Write a rule", at the very top with topic buttons under it (above search and money limits); a new rule's area and why boxes fold under "Add an area and the why (optional)". Links that open Tax year on Sales by month ("Type them in", "Add sales by month") open a short page with the month table first and "Show the rest of <year>" under it. Household "Start with the usual list" puts home costs first and store lines last.

@@ -117,8 +117,8 @@
         h('h2',null,'When did the store open?'), opened,
         h('label',{class:'checkrow'}, notYet, 'Not open yet'),
         h('p',{class:'small muted'},'Optional. Tax dates count from this day.'),
-        // Wave 8 (zv317, zv318): say what "Starter version" means
-        folded && (D.BUSINESS_TYPES[type] || {}).depth !== 'starter' ? '' : h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for this kind of business are coming. Money and tax numbers work the same for every store.'), // w30 (a01-a03)
+        // Wave 8 (zv317, zv318): say what "Starter version" means (w36: the open picker says it above its tiles)
+        !folded || (D.BUSINESS_TYPES[type] || {}).depth !== 'starter' ? '' : h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for this kind of business are coming. Money and tax numbers work the same for every store.'), // w30 (a01-a03)
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
           const st = S().setup[here.id] = S().setup[here.id] || {};
           const code = stPick.value, r = rate.value.trim(), day = notYet.checked ? '' : opened.value;
@@ -149,7 +149,7 @@
     else if (i === 1){
       if (ownerOnTeam()){ card.append(h('h2',null,'You\'re already on the team'), h('p',null,'Your PIN works on the store tablet. Change it any time under People › Team.'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => go(2)},'Next'))); return; }
-      const n = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your name',value:ownName || ''});
+      const n = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your name',value:ownName != null ? ownName : (A.firstName && A.firstName()) || ''}); // w36 (a01): the name the app greets you with
       const pin = h('input',{type:'password',inputmode:'numeric',pattern:'\\d{4,6}',maxlength:'6',autocomplete:'off','aria-label':'Your PIN, 4 to 6 digits',value:ownPin});
       const bad = h('p',{class:'msg err small qsbad',role:'alert',hidden:!ownBad}, ownBad);
       const say = m => { ownBad = m; bad.textContent = m; bad.hidden = !m; }, aboutName = m => /name|already a /i.test(m);

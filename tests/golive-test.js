@@ -39,6 +39,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/For whoever set up your app/.test(fold) && /SUPABASE_ACCESS_TOKEN/.test(fold) && /SUPABASE_PROJECT_REF/.test(fold) && /rtgpxuiwcdfdpnepfnoy/.test(fold), tag + ': the tech helper fold names both GitHub secrets and the project id');
     ok(/once the first step for whoever set up your app is done/.test(await page.locator('details.gostep').nth(0).evaluate(e => { e.open = true; return e.innerText; })), tag + ': Connect Shopify waits on the tech helper');
     await page.screenshot({ path: path.join(OUT, 'golive-new-' + tag + '.png'), fullPage: true });
+    // fixw36 (a02): one count on Today: while the quick start is open, no "Finish setup: N steps" card under it
+    await view('owner', '#/home'); await page.waitForTimeout(400); t = await txt();
+    ok(!/Finish setup: \d steps? left/.test(t), tag + ': no second count while the quick start is open');
+    await page.evaluate(() => { const S = SSApp.state(); S.setup[S.site].quick = { done: true }; SSApp.save(true); });
     await view('owner', '#/home'); await page.waitForTimeout(400); t = await txt();
     ok(/Finish setup: 2 steps left/.test(t) && !/GitHub|Supabase/.test(t), tag + ': Today card counts only owner steps');
 

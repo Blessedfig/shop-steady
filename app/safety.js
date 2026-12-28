@@ -361,13 +361,21 @@
     if (run) return {t:'Pay run marked paid', at:run.paid.at};
     // Dec 27 (a05): one tap can save more than one area (a clock-out fix also started the Payroll area: "Payroll added";
     // "2025 settled" showed as "Tax records added"). The record's own area, or an area just made, takes the act's name.
-    const a = acts(s).filter(x => fits(x, r) && !(rows || []).some(o => closer(x, o, r, rows))).sort((x, y) => gap(x.at, r.at) - gap(y.at, r.at))[0];
-    return a ? Object.assign({act:true}, a) : null; };
+    // w36 (a05): the app's own note (auto) names a row only when no record or amount changed in it
+    const same = r.n_after === r.n_before && +r.amt_after === +r.amt_before;
+    const a = acts(s).filter(x => fits(x, r) && !(x.auto && !same) && !(rows || []).some(o => closer(x, o, r, rows))).sort((x, y) => gap(x.at, r.at) - gap(y.at, r.at))[0];
+    return a ? (a.own || a.auto ? a : Object.assign({act:true}, a)) : null; };
   const plainN = n => String(n || 'someone').replace(/ \(sample\)$/, '');
   const dayN = iso => A.fmtDate(String(iso).slice(0, 10)).replace(/, \d{4}$/, '');
   // what was done, with its time: years marked filed, time clock fixes ("Fixed Sam's clock-out Dec 26")
   function acts(s){ const out = [];
     Object.values(s.duties || {}).forEach(d => Object.entries((d && d.filed) || {}).forEach(([y, f]) => f && f.at && out.push({ref:'duties', at:f.at, t:f.settled ? 'Marked '+y+' filed and settled' : 'Answered whether '+y+' is filed'})));
+    // w36 (a05): answering "Were your past taxes paid?" writes the owner's answers and the payroll area: named for the answer
+    Object.values(s.duties || {}).forEach(d => Object.entries((d && d.yrPaid) || {}).forEach(([y, r]) => { if (!r || !r.at) return;
+      const t = 'Answered: '+y+' taxes '+(r.a === 'yes' ? 'paid' : r.a === 'no' ? 'not paid yet' : 'paid in part');
+      out.push({ref:'duties', at:r.at, t, own:true}, {ref:'payroll', at:r.at, t, own:true}); }));
+    const rs = (s.payroll || {}).rateSeen;
+    if (rs && rs.at) out.push(rs.auto ? {ref:'payroll', at:rs.at, t:'Tax rate noted by the app (not an edit)', auto:true} : {ref:'payroll', at:rs.at, t:'Saw the new tax rate', own:true});
     Object.values(((s.shifts || {}).punches) || {}).forEach(l => (l || []).forEach(p => { if (!p || !p.in) return; const who = plainN(p.who), day = dayN(p.in);
       if (p.added && p.added.at) out.push({ref:'shifts', at:p.added.at, t:'Added '+who+'\'s clock-in '+day});
       (p.edits || []).forEach((e, i, E) => { if (!e.at) return; const was = e.was || {}, now = i + 1 < E.length ? (E[i+1].was || {}) : {in:p.in, out:p.out};

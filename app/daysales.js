@@ -1031,6 +1031,34 @@
     const c = A.monthClosed(d);
     return c ? monthName(c.month) + ' is closed. Changing it changes what your accountant has.' : '';
   };
+  // w36 (a07): a save into a closed month asks first, in the page (go: save; the box goes on Cancel), and the change is
+  // kept on the close (closed[month].changed [{at, amt, what}]) so the Close card says the download is out of date
+  A.closedAsk = (d, go) => {
+    const c = A.monthClosed(d);
+    if (!c) return null;
+    const box = h(
+      'div',
+      { class: 'msg small warn closedask', role: 'alert' },
+      h('p', null, A.closedWarn(d).replace('Changing it', 'Saving') + ' Save anyway?'),
+    );
+    box.append(
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn sm', type: 'button', onclick: () => (box.remove(), go()) }, 'Save anyway'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => box.remove() }, 'Cancel'),
+      ),
+    );
+    return box;
+  };
+  A.closedChange = (d, amt, what) => {
+    const c = A.monthClosed(d);
+    if (!c || !(Math.abs(+amt) >= 0.01)) return;
+    (c.changed = c.changed || []).push({ at: new Date().toISOString(), amt: r2(+amt), what: String(what || '') });
+    c.changed.splice(0, c.changed.length - 20);
+  };
+  // the changes made since the file was last downloaded (or since the close)
+  const staleOf = c => (c.changed || []).filter(x => x.at > (c.dl || c.at));
   // the Schedule's closed days, or (no schedule yet) the owner's own list, so the schedule is never made here
   const shut = () => {
     const s = S();
@@ -1289,14 +1317,46 @@
         pinAt(c.isConnected && c.querySelector('.closebtn, .closedok'), 'main .monthclose :is(.closebtn, .closedok)');
         fillMonth(top);
       };
+    // w36 (a07): a download is noted on the close (dl), so a change after it says the accountant's copy is old
+    const getCsv = () => {
+      A.books.monthCsv(k);
+      if (done) {
+        done.dl = new Date().toISOString();
+        A.save();
+        redo();
+      }
+    };
+    const stale = done ? staleOf(done) : [];
     const csv = () =>
       A.books && A.books.monthCsv
         ? h(
             'button',
-            { class: 'btn sm ghost', type: 'button', onclick: () => A.books.monthCsv(k) },
-            'Download ' + name + ' (.csv)',
+            { class: 'btn sm ghost', type: 'button', onclick: getCsv },
+            'Download ' + name + (stale.length ? ' again' : '') + ' (.csv)',
           )
         : '';
+    const sgn = n => (n < 0 ? '−' : '+') + money(Math.abs(n));
+    const staleLine = () =>
+      h(
+        'p',
+        { class: 'msg small warn closedstale', role: 'status' },
+        'Changed after closing: ' +
+          stale
+            .slice(-3)
+            .map(
+              x =>
+                sgn(x.amt) +
+                (x.what ? ' ' + x.what : '') +
+                ' on ' +
+                dayLbl(isoDay(new Date(x.at))).replace(/^\w+ /, ''),
+            )
+            .join('; ') +
+          (stale.length > 3 ? ' and ' + (stale.length - 3) + ' more' : '') +
+          '. ',
+        A.books && A.books.monthCsv
+          ? h('button', { class: 'linkbtn', type: 'button', onclick: getCsv }, 'Send the accountant a new copy ›')
+          : null,
+      );
     function open() {
       const d = dutyD();
       const was = (d.closed || {})[k];
@@ -1317,6 +1377,7 @@
           { class: 'closedok', role: 'status' },
           '✓ Closed ' + A.fmtDate(done.at).replace(/, \d{4}$/, '') + (done.by ? ' by ' + done.by : '') + '.',
         ),
+        stale.length ? staleLine() : null,
         cashProfit(m),
         h(
           'div',
@@ -4701,10 +4762,37 @@
   ];
   // Wave 9 (zv323 #2, council r126 C): numbers typed but not saved yet, kept per store and day (this device, until the
   // page reloads). Changing Day never wipes them; going back brings them back. An empty day takes a copy (see Day).
-  const drafts = {};
+  // w36 (a01): a reload dropped a half-typed day. Kept in this tab too (sessionStorage), per person (A.personKey on the
+  // store tablet); a lock drops what is on screen (security: a held draft belongs to the tapped-in person).
+  const raw = {},
+    DKEY = () => 'ss-salesdraft:' + S().site + ':' + (A.personKey ? A.personKey(A.me ? A.me() : '') : ''),
+    keepDrafts = () => {
+      try {
+        if (Object.keys(raw).length) sessionStorage.setItem(DKEY(), JSON.stringify(raw));
+        else sessionStorage.removeItem(DKEY());
+      } catch (e) {}
+    },
+    drafts = new Proxy(raw, {
+      set: (t, k, v) => ((t[k] = v), keepDrafts(), true),
+      deleteProperty: (t, k) => (delete t[k], keepDrafts(), true),
+    });
+  let draftFor = null;
+  const draftsMine = () => {
+    const k = DKEY();
+    if (k === draftFor) return;
+    Object.keys(raw).forEach(x => delete raw[x]);
+    draftFor = k;
+    try {
+      Object.assign(raw, JSON.parse(sessionStorage.getItem(k) || '{}'));
+    } catch (e) {}
+  };
+  document.addEventListener('ss-lock', () => {
+    Object.keys(raw).forEach(x => delete raw[x]);
+    draftFor = null;
+  });
   // Dec 27 (a03): Sign out asks first while a day is typed here and not saved (shell.js signOutHere)
   (A.unsaved = A.unsaved || []).push(() =>
-    Object.values(drafts).some(o => o && FIELDS.some(([k]) => String(o[k] || '').trim()))
+    draftsMine() || Object.values(drafts).some(o => o && FIELDS.some(([k]) => String(o[k] || '').trim()))
       ? 'Unsaved sales will be lost.'
       : '',
   );
@@ -4851,6 +4939,7 @@
     return [box, b, row];
   }
   function form(d) {
+    draftsMine();
     const e = daysOf(S().site)[d],
       rung = rungOf(S().site)[d],
       dk = S().site + '|' + d,
@@ -5001,6 +5090,16 @@
             }
           }
           delete f.dataset.sure;
+          // w36 (a07): a day in a closed month asks in the page first (Save anyway / Cancel)
+          const cAsk =
+            f.dataset.closedOk !== sig && A.closedAsk(day, () => ((f.dataset.closedOk = sig), f.requestSubmit()));
+          if (cAsk) {
+            f.querySelectorAll('.closedask').forEach(x => x.remove());
+            ask.after(cAsk);
+            cAsk.scrollIntoView({ block: 'center' });
+            return;
+          }
+          delete f.dataset.closedOk;
           x.at = new Date().toISOString();
           const was = daysOf(S().site)[day];
           // zv313 #2: a day from Square's Net Sales already has its returns out. Typing them in Refunds takes them off twice.
@@ -5017,6 +5116,7 @@
           )
             return toast('Not saved. Clear Refunds, then Save.');
           if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
+          A.closedChange(day, net(x) - (was ? net(was) : 0), 'sales');
           box(S().site).days[day] = x;
           // w31 (a06): the closing step "Type today's register total" ticks itself
           if (day === today() && A.autoTick) A.autoTick('close', /register total/i, (A.me && A.me()) || S().tier);
@@ -5206,6 +5306,7 @@
                 onclick: () => {
                   const site = S().site,
                     old = daysOf(site)[d];
+                  A.closedChange(d, -net(old), 'sales taken out');
                   delete box(site).days[d];
                   delete drafts[dk];
                   A.save();

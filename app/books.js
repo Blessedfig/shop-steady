@@ -1941,6 +1941,7 @@
       S().booksYearAt = { y: +y, at: SESSION };
       A.save(true);
       A.booksJump = box;
+      shortY = +y; // w36 (a02): a short page, the month table first
       if (location.hash === '#/books') A.route();
       else location.hash = '#/books';
       return;
@@ -1956,8 +1957,15 @@
     };
     if (go()) return;
     A.booksJump = box;
+    shortY = curYear();
     location.hash = '#/books';
   }
+  // w36 (a02): "Type them in" links land on a short Tax year page: the month table first, the rest one tap away.
+  // It stays short on redraws until "Show the rest" or leaving the page.
+  let shortY = null;
+  window.addEventListener('hashchange', () => {
+    if (!/^#\/books\/?$/.test(location.hash)) shortY = null;
+  });
   // w33 (a02): Money's "Add sales by month" opened this year's page with the boxes far down. It lands on the month
   // boxes of the last full year with sales in the app; with none, last year for a store open before this year.
   async function toGrid(e) {
@@ -3430,6 +3438,28 @@
       'Tax year and write-offs',
       'Sales from your POS, what the stock you sold cost you (cost of goods sold), every write-off on its tax line, and what to set aside. Pick the year above.',
       (box, c) => {
+        if (shortY === c.y) {
+          monthly(box, c);
+          box.append(
+            h(
+              'p',
+              { class: 'booksrest' },
+              h(
+                'button',
+                {
+                  class: 'btn ghost',
+                  type: 'button',
+                  onclick: () => {
+                    shortY = null;
+                    A.route();
+                  },
+                },
+                'Show the rest of ' + c.y + ': tax, stock and write-offs ›',
+              ),
+            ),
+          );
+          return;
+        }
         // the year before's estimated tax card goes under Sales by month (Dec 27, a02)
         const pastC = overview(box, c);
         monthly(box, c);
@@ -5458,7 +5488,8 @@
       seen = p.rateSeen;
     if (Math.abs(d.rate - def) > 1e-4) return null;
     if (!seen || !(seen.r > 0)) {
-      p.rateSeen = now;
+      // w36 (a05): the app's own note, named so in Recent changes (not an owner edit)
+      p.rateSeen = Object.assign({ at: new Date().toISOString(), auto: true }, now);
       A.save(true);
       return null;
     }
@@ -5486,7 +5517,7 @@
             class: 'linkbtn',
             type: 'button',
             onclick: () => {
-              S().payroll.rateSeen = now;
+              S().payroll.rateSeen = Object.assign({ at: new Date().toISOString() }, now);
               A.save();
               document.querySelectorAll('.ratenote').forEach(x => x.remove());
             },

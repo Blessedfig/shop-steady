@@ -176,14 +176,16 @@
   let editing = null;
   function ruleForm(r, linked){
     const back = () => { editing = null; if (linked) location.hash = '#/rules'; else A.route(); }; // linked: opened from #/rules/<id>
-    const f = h('form',{class:'card grid'}, h('h2',null, r && !r.draft ? 'Edit rule' : 'Write a rule'),
+    const ruleBox = h('label',{class:'f'},'The rule, in one or two sentences', h('textarea',{name:'rule',rows:'2',maxlength:'400',required:true}, (r && r.rule) || ''));
+    const f = h('form',{class:'card grid'}, r ? h('h2',null, r.draft ? 'Write a rule' : 'Edit rule') : null, // a new rule: its fold says it
       r && r.draft ? h('p',{class:'small muted'},'This is the app\'s starter rule. Change the words to fit your store, then save.') : null,
+      // w36 (a01): only the rule is needed; on a new rule the area and why boxes fold under one optional line
+      ...(why => r ? [why[0], ruleBox, why.slice(1)] : [ruleBox, h('details',{class:'rulewhy'}, h('summary',null,'Add an area and the why (optional) ›'), why)])([
       h('label',{class:'f'},'Area', h('input',{name:'area',value:(r && r.area) || '',maxlength:'30',placeholder:'Time, Money, Floor, Customers…'})),
-      h('label',{class:'f'},'The rule, in one or two sentences', h('textarea',{name:'rule',rows:'2',maxlength:'400',required:true}, (r && r.rule) || '')),
       h('label',{class:'f'},'Why it helps the person following it', h('textarea',{name:'you',rows:'2',maxlength:'400'}, (r && r.you) || '')),
       h('label',{class:'f'},'Why the store needs it', h('textarea',{name:'store',rows:'2',maxlength:'400'}, (r && r.store) || '')),
       h('label',{class:'f'},'Your own reason (optional, in your words)', h('textarea',{name:'reason',rows:'2',maxlength:'600'}, (r && r.reason) || '')),
-      h('label',{class:'f'},'What happens if it\'s broken', h('textarea',{name:'broken',rows:'2',maxlength:'400'}, (r && r.broken) || '')),
+      h('label',{class:'f'},'What happens if it\'s broken', h('textarea',{name:'broken',rows:'2',maxlength:'400'}, (r && r.broken) || ''))]),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'}, 'Save rule'),
         r && !r.draft ? h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove this rule?')) return; HB().rules = rules().filter(x => x !== r); A.save(); back(); }},'Remove') : null,
         r ? h('button',{class:'linkbtn small',type:'button',onclick:back},'Cancel') : null));
@@ -205,6 +207,15 @@
     const sr = mgr && A.param() && R.RULES.filter(x => x[0] === A.param()).map(fitRule)[0];
     if (sr){ const [sid, area, rule, you, store, broken] = sr, r = mine.find(x => x.sid === sid);
       v.append(ruleForm(r || {draft:true, id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}, true)); return; }
+    // w36 (a01): "Write a rule" and the topic buttons come first, above the search and the money limits
+    const left = mgr ? R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]] && !offState(r)).map(fitRule) : [];
+    const fits = left.filter(r => !offKind(r)), far = left.filter(offKind);
+    const topics = {}; fits.forEach(r => (topics[r[1] || 'Other'] = topics[r[1] || 'Other'] || []).push(r));
+    if (mgr){ v.append(h('details',{class:'card ownrule'}, h('summary',null,'Write a rule'), ruleForm(null)));
+      const tk = Object.keys(topics);
+      if (tk.length) v.append(h('div',{class:'row ruletopics',role:'group','aria-label':'Suggested rules by topic'}, h('span',{class:'small'},'Suggested rules: '),
+        tk.map(a => h('button',{class:'btn ghost sm',type:'button',onclick:() => { const d = [...v.querySelectorAll('details.rulesugtopic')].find(x => x.dataset.topic === a);
+          if (d){ d.open = true; d.scrollIntoView({block:'start'}); } }}, a+' ('+topics[a].length+')')))); }
     // w33 (a01): the page ran very long. A search box and a Returns shortcut at the top; suggestions fold by topic.
     if (mine.length || mgr){ const find = h('input',{type:'search',class:'rulefind','aria-label':'Search the rules',placeholder:'Search, like "refund" or "late"'}),
         also = {return:['refund','exchange'], refund:['return']},
@@ -216,15 +227,11 @@
       v.append(h('div',{class:'row rulefindrow'}, find, h('button',{class:'btn ghost sm rulesreturns',type:'button',onclick:() => { find.value = 'return'; filter(); find.focus(); }},'Returns'))); }
     if (A.limitsLine) v.append(A.limitsLine());
     if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
-    // Anchor 3 (a01): writing your own rule comes first, not under 40 suggestions
-    if (mgr) v.append(h('details',{class:'card ownrule'}, h('summary',null,'Write your own rule'), ruleForm(null)));
     const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
     for (const a in byArea){ const g = h('div',{class:'rulegrp'}, h('h2',{class:'sect'}, a)); byArea[a].forEach(r => g.append(ruleCard(r, mgr))); v.append(g); }
     v.append(stepsCard());
     if (!mgr) return;
-    const left = R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]] && !offState(r)).map(fitRule);
     // Wave 8 (zv316, zv318): book-only rules wait in a closed box for other stores (still one tap away)
-    const fits = left.filter(r => !offKind(r)), far = left.filter(offKind);
     const suggest = (box, list) => list.forEach(([sid, area, rule, you, store, broken]) => box.append(h('div',{class:'item'}, h('b',null, rule), h('p',{class:'small'}, 'Why it helps them: '+you),
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button','aria-label':'Keep rule: '+rule,onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
           h('button',{class:'btn ghost sm',type:'button','aria-label':'Change the words of rule: '+rule,onclick:() => { const o = {id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; rules().push(o); editing = o.id; A.save(); A.route(); }},'Change the words'),
@@ -232,8 +239,7 @@
     if (left.length){
       const box = h('div',{class:'card rulesug'}, h('h2',null,'Suggested rules'), h('p',{class:'small muted'},'Common small-store rules with the reasons written for the person following them. Keep one as it is, change the words, or skip it. Tap a topic to see them.'));
       // w33 (a01): one closed fold per topic
-      const topics = {}; fits.forEach(r => (topics[r[1] || 'Other'] = topics[r[1] || 'Other'] || []).push(r));
-      Object.keys(topics).forEach(a => { const d = h('details',{class:'rulesugtopic'}, h('summary',null, a+' ('+topics[a].length+')')); suggest(d, topics[a]); box.append(d); });
+      Object.keys(topics).forEach(a => { const d = h('details',{class:'rulesugtopic','data-topic':a}, h('summary',null, a+' ('+topics[a].length+')')); suggest(d, topics[a]); box.append(d); });
       if (far.length){ const more = h('details',null, h('summary',null, 'Rules written for bookstores ('+far.length+')'),
         h('p',{class:'small muted'},'Left out above because they may not fit your store. Keep any that do.')); suggest(more, far); box.append(more); }
       v.append(box);
