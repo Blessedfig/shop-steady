@@ -120,6 +120,12 @@ const cutUp = x => {
   });
   await new Promise(z => server.listen(0, '127.0.0.1', z));
   const HOME = 'http://127.0.0.1:' + server.address().port;
+  // Asked from here, again and again: page.waitForFunction asks again inside the page, and the app's own security rule
+  // (no eval) can refuse that with the Playwright version the site check uses (1.49.1).
+  const until = async (page, fn, ms = 30000) => {
+    for (const end = Date.now() + ms; !(await page.evaluate(fn)); await new Promise(z => setTimeout(z, 100)))
+      if (Date.now() > end) throw new Error('waited ' + ms + ' ms for ' + fn);
+  };
   const open = async () => {
     const ctx = await b.newContext({ viewport: { width: 1080, height: 810 }, serviceWorkers: 'block' });
     const page = await ctx.newPage();
@@ -139,7 +145,7 @@ const cutUp = x => {
       };
     });
     await page.goto(HOME + '/app/?demo#/home');
-    await page.waitForFunction(() => window.SSApp && window.SSHearing && document.querySelector('main .view'));
+    await until(page, () => window.SSApp && window.SSHearing && document.querySelector('main .view'));
     return page;
   };
   // a signed-in store with better hearing on; say(n) answers the nth piece
@@ -175,7 +181,7 @@ const cutUp = x => {
   await live(page, "i => new Promise(z => setTimeout(() => z({ data: { text: ['Can you order Hatchet?', 'It is for Pat.'][i] || '' } }), i ? 50 : 4500))");
   await page.getByText('goes to OpenAI').waitFor();
   await page.getByRole('button', { name: 'Listen for an order' }).click();
-  await page.waitForFunction(() => window.__sent.length >= 2, null, { timeout: 20000 });
+  await until(page, () => window.__sent.length >= 2, 20000);
   await page.getByRole('button', { name: 'Stop listening' }).click();
   await page.getByRole('button', { name: 'Listen for an order' }).waitFor({ timeout: 20000 });
   ok((await box(page)).startsWith('Can you order Hatchet?\nIt is for Pat.'), 'screen: the lines are in the order they were said, and Stop waits for the last one');
@@ -187,7 +193,7 @@ const cutUp = x => {
   await live(page, "() => ({ data: null, error: new Error('down') })");
   await page.getByText('goes to OpenAI').waitFor();
   await page.getByRole('button', { name: 'Listen for an order' }).click();
-  await page.waitForFunction(() => window.__began === 1, null, { timeout: 25000 });
+  await until(page, () => window.__began === 1, 25000);
   ok(/missed a bit here/.test(await box(page)) && (await page.getByRole('button', { name: 'Stop listening' }).isVisible()), 'screen: when it can’t answer, the built-in listening takes over and the gap is marked');
   await page.context().close();
 
@@ -195,7 +201,7 @@ const cutUp = x => {
   await page.evaluate(() => (location.hash = '#/fast'));
   ok(!(await page.getByText('goes to OpenAI').isVisible()), 'screen: switched off, it says nothing about OpenAI');
   await page.getByRole('button', { name: 'Listen for an order' }).click();
-  await page.waitForFunction(() => window.__began === 2, null, { timeout: 20000 });
+  await until(page, () => window.__began === 2, 20000);
   ok(true, 'screen: a tablet that hears nothing is started over once');
   await page.getByText('I can’t hear anything yet').waitFor({ timeout: 20000 });
   ok(true, 'screen: and then it says so');
