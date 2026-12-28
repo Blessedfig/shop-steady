@@ -64,7 +64,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/^→ (You can do this\. )?Full refund in cash: \$20\.00\. Inside your \$25\.00 limit\. Next: tap Check my limit\.( Get .+ to hand over the cash, until you finish the cash training\.| Count the drawer in first.*)?$/.test(await pin()), '$20: ' + (await pin()));
   await amt().fill('25.32'); await page.waitForTimeout(150);
   p = await pin();
-  ok(/^→ Over your limit: send it to the owner\. \$25\.32 with tax is 32¢ over your \$25\.00 limit\. Next: tap Check my limit, then send it\.$/.test(p), '$25.32 with 5.5% tax: ' + p);
+  ok(/^→ Over your limit: send it to the owner\. \$25\.32 with tax is 32¢ over your \$25\.00 limit\. Tap Check my limit once: Send to the owner shows under it\.$/.test(p), '$25.32 with 5.5% tax: ' + p);
   await shot('staff-w15-refund-line');
 
   // ---------- 1. the amount stays; the send is kept and shown ----------

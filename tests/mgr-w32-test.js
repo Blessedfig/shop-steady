@@ -1,6 +1,6 @@
 // Run: node tests/mgr-w32-test.js [screenshot folder]
 // Round 32 manager, from anchor 20 bots a03, a05, a06, a07, a08 and a09 (Mon Dec 28), in the demo app:
-//   1. "(no PIN set now)" waits for the PIN list and is filled in place; a tap ("Ask Sam") never changes it
+//   1. "(PIN since removed)" waits for the PIN list and is filled in place; a tap ("Ask Sam") never changes it
 //   2. "Set a PIN for Sam" on the Ask Sam row (box outside the fix form) and in the Tell message
 //   3. Team buttons say whose they are (aria-label with the name)
 //   4. Ask the app: "who is working now and hours this week" answers from the People numbers
@@ -56,17 +56,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.waitForTimeout(150);
     const rec = page.locator('main [data-pu="w32p"]');
     const early = await rec.innerText().catch(() => '');
-    ok(!/no PIN set now/.test(early), '1. before the PIN list is back: no "(no PIN set now)"');
+    ok(!/PIN since removed/.test(early), '1. before the PIN list is back: no "(PIN since removed)"');
     await page.waitForTimeout(1200);
     const later = await rec.innerText().catch(() => '');
-    ok(/🔢 tablet PIN \(no PIN set now\)/.test(later), '1. once the list says no PIN, it is filled in place with no tap');
+    ok(/🔢 tablet PIN \(PIN since removed\)/.test(later), '1. once the list says no PIN, it is filled in place with no tap');
     await set(() => { const A = SSApp; A.demo = A._w32.demo; A.sb = A._w32.sb; delete A._w32; });
     await go('#/timesheets/fix.w32p', 'manager');
     const before = (await rec.locator('.pinslot.pingone').innerText()).trim();
     await rec.locator('details').first().evaluate(d => { d.open = true; });
     await rec.locator('button.askleft').click(); await page.waitForTimeout(700);
     const after = (await page.locator('main [data-pu="w32p"] .pinslot.pingone').innerText()).trim();
-    ok(before === after && /no PIN set now/.test(after), '1. "Ask Sam" leaves the label as it was: ' + before + ' / ' + after);
+    ok(before === after && /PIN since removed/.test(after), '1. "Ask Sam" leaves the label as it was: ' + before + ' / ' + after);
   });
 
   // ---------- 2. Set a PIN for Sam where it matters ----------
@@ -86,7 +86,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await box.locator('input[name=pin]').fill('4826'); await box.locator('button[type=submit]').click(); await page.waitForTimeout(800);
     const has = await set(() => { const s = SSApp.state(); return !!s.shifts.team[s.site].find(p => p.n === 'Sam (sample)').pinHash; });
     ok(has && /PIN set for Sam/.test(await toasts()), '2. Save PIN sets Sam\'s PIN');
-    ok(await page.locator('main [data-pu="w32p"] button.pinoffer').count() === 0 && !/no PIN set now/.test(await page.locator('main [data-pu="w32p"]').innerText()), '2. after that: no offer, no "(no PIN set now)"');
+    ok(await page.locator('main [data-pu="w32p"] button.pinoffer').count() === 0 && !/PIN since removed/.test(await page.locator('main [data-pu="w32p"]').innerText()), '2. after that: no offer, no "(PIN since removed)"');
     await shot('mgr-w32-pinsaved', 'main [data-pu="w32p"]');
     await set(() => { const s = SSApp.state(), sam = s.shifts.team[s.site].find(p => p.n === 'Sam (sample)'); delete sam.pinHash; SSApp.save(true); });
   });

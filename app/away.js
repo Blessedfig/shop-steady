@@ -224,7 +224,7 @@
       pin.replaceChildren(h('b',{class:'retline'}, '→ '+(noRef(how) ? line+'.' : how === 'ask' ? 'Ask the owner. The store rule doesn\'t decide this one.'
         : over ? 'Over your limit: send it to the owner.' : !st.lim ? line+'. The owner set no limit, so ask them first.' : (cashNow ? '' : 'You can do this. ')+line+(st.lim && !amt ? (/,/.test(line) ? ',' : '')+' if it\'s '+fmtLim('refund', st.lim)+' or less' : '')+'.')), ' ',
         how === 'full' && fit.except && !ban && !over ? 'First check the store rule above: some things get no refund. ' : '',
-        noRef(how) ? 'Say it kindly, as below.' : over ? overSay(amt, st.lim)+(logged ? '.' : '. Next: tap Check my limit, then send it.') // anchor 11 (a08): once logged, the one status line is just above
+        noRef(how) ? 'Say it kindly, as below.' : over ? overSay(amt, st.lim)+(logged ? '.' : '. Tap Check my limit once: Send to the owner shows under it.') // anchor 11 (a08): once logged, the one status line is just above
         : how === 'full' && !q.paid ? 'Next: tap How did they pay?' : amt ? (st.lim && how !== 'ask' ? 'Inside your '+fmtLim('refund', st.lim)+' limit. ' : '')+'Next: tap Check my limit.'
         : h('span',null,'Next: ', typeIt('type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
     if (st.amt) st.amt.addEventListener('input', pinSay);

@@ -161,3 +161,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Owner: Store rules' "Write your own rule" is now "Write a rule", at the very top with topic buttons under it (above search and money limits); a new rule's area and why boxes fold under "Add an area and the why (optional)". Links that open Tax year on Sales by month ("Type them in", "Add sales by month") open a short page with the month table first and "Show the rest of <year>" under it. Household "Start with the usual list" puts home costs first and store lines last.
+
+## Dec 28 (anchor 24)
+- Schedule, Add a shift (managers): after Save, Who is empty again; "Same times again" reads "Same again (Alex, 10am to 2pm)" and puts the person back too. Today/Timesheets: a manager's "Tell the owner" on a coworker's open clock-in is now "Fix Sam's clock-out ›".

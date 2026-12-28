@@ -73,8 +73,8 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   dialogs.length = 0;
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(700);
   ok((await sched()).length === 1 && dialogs.length === 0, 'Alex Tue 10 to 2 is saved, with no question');
-  // w25 (a09): Who stays as picked (the day boxes still clear, so a second tap adds nothing)
-  ok(JSON.stringify(await ticked()) === '[]' && await f.locator('select[name=who]').inputValue() === 'Alex (sample)', 'after the save the day boxes clear (w23) and Who stays (w25)');
+  // fixw37 (anchor 25, a09): Who is empty again (the day boxes still clear, so a second tap adds nothing)
+  ok(JSON.stringify(await ticked()) === '[]' && await f.locator('select[name=who]').inputValue() === '', 'after the save the day boxes clear (w23) and Who is empty (fixw37)');
   ok(/Saved: Alex, Tue Dec 29, 10am to 2pm\. Tick the days and type the times for the next one\./.test(await f.innerText()), 'the form says "Saved: Alex, Tue Dec 29, 10am to 2pm. Tick the days and type the times for the next one."');
   await shot('sched2-saved');
   dismiss = true; dialogs.length = 0;
