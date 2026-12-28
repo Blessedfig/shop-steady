@@ -112,3 +112,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 18)
 - Quick start, step 3: "Add and go on" is now "Add"; after it, "Added Kylie ✓" offers "Next ›" or "Add another". Expenses: Rent and Utilities ask "Which month is this rent for?" (no month picked for you), and Add expense no longer moves when you pick them.
+
+## Dec 28 (anchor 19)
+- Front desk: after a turned-down clock-in's start time is sent to the owner, Clock in is gone for the rest of that day (the card says "Start time sent at 9:56 AM: the owner OKs it. You're working."). Closing list: "What sold out?" now stands open under its step instead of opening when you tick it; a refund's "Check and tell the owner" stays off until the return questions are answered.

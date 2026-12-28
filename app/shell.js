@@ -117,7 +117,7 @@
     return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
   function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
-    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t); notSaved(text);
+    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t); notSaved(text, o && o.ask);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   // fixw30 (anchor 18: a01, a07, a08): a Save that saved nothing was easy to miss in a passing message. A Save-type tap
   // that saved nothing and got a message says it by the button too: "Not saved: …" (gone on the next tap or typing).
@@ -126,9 +126,10 @@
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('main button, main input[type=submit]');
     if (!b || !(b.type === 'submit' || SAVEWORD.test((b.textContent || b.value || '').trim()))) return;
     document.querySelectorAll('main .notsaved').forEach(x => x.remove()); saveTap = {b, at:Date.now(), n:saves}; }, true);
-  function notSaved(text){ const t = saveTap; if (!t || Date.now() - t.at > 1500 || saves !== t.n || !t.b.isConnected || WENT.test(text)) return; saveTap = null;
+  // ask: a calm "one more step" (anchor 19, a12: a count within the limit asks for a recount), not a failure
+  function notSaved(text, ask){ const t = saveTap; if (!t || Date.now() - t.at > 1500 || saves !== t.n || !t.b.isConnected || WENT.test(text)) return; saveTap = null;
     const host = t.b.parentNode && t.b.parentNode.classList.contains('row') ? t.b.parentNode : t.b;
-    const m = h('p',{class:'msg err small notsaved',role:'alert'}, 'Not saved: '+text); host.after(m);
+    const m = ask ? h('p',{class:'msg small notsaved',role:'status'}, ask) : h('p',{class:'msg err small notsaved',role:'alert'}, 'Not saved: '+text); host.after(m);
     const box = t.b.closest('form') || t.b.closest('.card'); if (box) box.addEventListener('input', () => m.remove(), {once:true}); }
   // Owner message boxes (round 11: text was cut at about 120 characters with no warning). Any box marked data-count
   // shows "N characters left" under it, only in the last 100 characters.

@@ -48,10 +48,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const e = await page.evaluate(() => { const s = SSApp.state(); return s.handbook[s.site].awayLog[0]; });
   ok(e && e.ok === false && e.sent && e.phone === '715-555-0101', 'the entry keeps sent + phone');
   const sec = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
-  ok(/Sent to the owner \d.* · needed today/.test(sec), 'What you asked or decided today: "Sent to the owner (time) · needed today"');
+  ok(/Waiting for the owner: .* · sent \d/.test(sec), 'What you asked or decided today: "Waiting for the owner: … · sent (time)" (w31: the status leads)');
   // refund over the limit: "check with the owner", not "I can do $X today"
   await page.evaluate(() => { location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(400);
   await page.locator('.away-ans input[aria-label="Amount in dollars"]').fill('999');
+  await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
   await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(300);
   t = await page.locator('.away-ans').innerText();
   ok(/Let me check with the owner\. Can I take your number/.test(t) && !/I can do \$/.test(t), 'refund over the limit: check with the owner, take their number');

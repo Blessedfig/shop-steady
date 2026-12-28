@@ -60,6 +60,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/→ You can do this\. Full refund, the way they paid/.test(pin), 'all four answered: the answer line shows by the questions: ' + pin);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('retout')), 'focus moves to the full answer');
   await clearToasts(); await shot('counter-w4-refund');
+  await card.locator('.seg button', { hasText: /^Card$/ }).click(); await page.waitForTimeout(150); // w31: Check waits for How did they pay?
   await card.locator('input[type=number]').fill('12'); await card.locator('button:text-is("Check and tell the owner")').click(); await page.waitForTimeout(300);
   ok(/Yes, refund it the way they paid/.test(await card.innerText()), 'Check and tell the owner uses the answers (no "answer the questions first")');
 

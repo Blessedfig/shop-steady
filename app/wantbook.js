@@ -1364,8 +1364,26 @@
   // w29 (security): on the store tablet it is the tapped-in person's (A.personKey), and a lock clears it from the screen.
   const DKEY = 'ss-wantdraft',
     dkey = () => (A.personKey ? A.personKey(DKEY) : DKEY);
+  // Every saved draft key on this device (A.storeKeys works in every store; Object.keys(localStorage) only in the home one)
+  const draftKeys = () =>
+    (A.storeKeys ? A.storeKeys() : Object.keys(localStorage)).filter(
+      k => k === DKEY || (k && k.startsWith(DKEY + ':')),
+    );
+  // w31 (security): a draft past 12 hours is never used, so it is deleted (on load and on every lock), not left behind
+  const dropOld = () => {
+    try {
+      draftKeys().forEach(k => {
+        let o = null;
+        try {
+          o = JSON.parse(localStorage.getItem(k) || 'null');
+        } catch (e) {}
+        if (!fresh(o)) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  };
   document.addEventListener('ss-lock', () => {
     draft = null;
+    dropOld();
   });
   const keepDraft = () => {
     try {
@@ -1378,6 +1396,7 @@
     } catch (e) {}
   };
   const fresh = o => o && Date.now() - o.at < 12 * 36e5;
+  dropOld();
   const oldDraft = () => {
     try {
       const o = JSON.parse(localStorage.getItem(dkey()) || 'null');
@@ -1391,8 +1410,8 @@
   A.wantLeft = () => {
     const out = [];
     try {
-      Object.keys(localStorage)
-        .filter(k => (k === DKEY || k.startsWith(DKEY + ':')) && k !== dkey())
+      draftKeys()
+        .filter(k => k !== dkey())
         .forEach(k => {
           const o = JSON.parse(localStorage.getItem(k) || 'null');
           if (fresh(o) && +o.paid > 0) out.push({ title: o.title || '', paid: +o.paid, byN: o.byN || '' });

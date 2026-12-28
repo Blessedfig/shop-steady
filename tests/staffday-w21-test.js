@@ -62,8 +62,8 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await page.locator('main .myclock button', { hasText: /^Clock in$/ }).click(); await page.waitForTimeout(1800);
   await page.locator('main .myclock .inrefsend').click(); await page.waitForTimeout(600);
   const top = await page.locator('main .myclock .myclock-top').innerText();
-  ok(/Start sent: 9:48 AM, waiting for the owner's OK/.test(top) && !/You are clocked out/.test(top), 'card: "Start sent: 9:48 AM, waiting for the owner\'s OK" (' + top.replace(/\n/g, ' ') + ')');
-  ok(await page.locator('main .myclock .inrefsent').count() === 1 && await page.locator('main .myclock .inrefused.msg.warn').count() === 1, 'the NOT saved note turns calm once the start is sent');
+  ok(/Start time sent at 9:48 AM: the owner OKs it\. You're working/.test(top) && !/You are clocked out/.test(top), 'card: "Start time sent at 9:48 AM: the owner OKs it. You\'re working" (' + top.replace(/\n/g, ' ') + ')');
+  ok(await page.locator('main .myclock .inrefused').count() === 0 && await page.locator('main .myclock button', { hasText: /^Clock in$/ }).count() === 0, 'w31: no NOT saved note and no Clock in once the start is sent');
   ok(await page.locator('main .myclock .stopsend button', { hasText: 'Done for today? Send my stop time' }).count() === 1, 'card: "Done for today? Send my stop time" is ready');
   ok(await page.evaluate(() => { const S = SSApp.state(); return !S.shifts.punches[S.site].length; }), 'no punch is made (the owner adds it)');
   await shot('w21-startsent');
@@ -102,7 +102,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   ok(await page.evaluate(() => SSApp.knowMine().some(a => /I stopped at 4:00 PM/.test(a.q))), 'the stop time went to the owner');
   await go('staff', '#/clock', 900);
   const top2 = await page.locator('main .myclock .myclock-top').innerText();
-  ok(/Sent: start 9:48 AM, stop 4:00 PM\. Waiting for the owner's OK/.test(top2) && await page.locator('main .myclock .stopsend').count() === 0, 'card: "Sent: start 9:48 AM, stop 4:00 PM" (' + top2.replace(/\n/g, ' ') + ')');
+  ok(/Shift sent to the owner\. See you next time/.test(top2) && await page.locator('main .myclock .stopsend').count() === 0, 'card: "Shift sent to the owner. See you next time" (' + top2.replace(/\n/g, ' ') + ')');
   skew = 0;
   await page.evaluate(() => { SSApp.clockLive = false; const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); });
 
@@ -138,6 +138,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   ok(!/Your day off/.test(await main()), 'refund screen: no "Your day off" lesson');
   ok(await page.locator('main .card.away[role]').count() === 0 && await page.locator('main .retout[role]').count() === 0 && await page.locator('main .retpin[role=status]').count() === 1, 'only the verdict line is a live region');
   await page.locator('main .away input[type=number]').first().fill('48');
+  await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
   await page.locator('main .away button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
   await page.locator('main .away input[type=tel]').fill('608-555-0101');
   await clearToasts(); await page.locator('main .away button', { hasText: 'Send to the owner (needed today)' }).click(); await page.waitForTimeout(500);

@@ -358,7 +358,8 @@
             // into the ✓ line at once, and a second tap (or a note already passed on) adds nothing.
             const live = (T().sessions || []).find(y => y.id === x.id) || x;
             if (!live.shared) {
-              const nums = line + ' Last week: ' + (extra.value.trim() || "couldn't compare (no manager to ask).");
+              // Anchor 19 (a10): a blank last week wrote words under the clerk's name they never said. Blank: left out.
+              const nums = line + (extra.value.trim() ? ' Last week: ' + extra.value.trim() : '');
               let n = (A.state().handoff || []).find(
                 y =>
                   y.site === S().site &&
@@ -1833,6 +1834,7 @@
                   money(Math.abs(tot - want)) +
                   (tot > want ? ' over' : ' short') +
                   '. Count once more, bill by bill. Same number? Write a few words in the note if you know why, then tap Finish my drawer again. Small differences happen.',
+                { ask: 'Count it once more to be sure.' }, // anchor 19 (a12): by the button, calm, no "Not saved"
               );
             }
             // Round 52 (zv241, council r108): a thumb double-tap kept an all-empty count as "$150.00 short" for good.

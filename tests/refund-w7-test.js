@@ -53,7 +53,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('staff', '#/away/refund');
   let t = await main();
   ok(/In the last 14 days/.test(t) && !/In the last 30 days/.test(t), 'owner\'s rule "within 14 days": the button says "In the last 14 days"');
-  ok(/Then do the return on the register/.test(t) && /don't also log it as a Paid out/.test(t), 'the helper says: register first, then log it, not as a Paid out');
+  ok(/Then do the return on (the|your) register/.test(t) && /don't also log it as a Paid out/.test(t), 'the helper says: register first, then log it, not as a Paid out');
   for (const [g, v] of [['Is it something your rule says can\'t be returned?', 'No'], ['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 14 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name']])
     await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click();
   await page.waitForTimeout(200);
