@@ -11,7 +11,7 @@
 //   7. Refund amount: "With 5.5% tax that's $25.32. Is $24.00 the receipt total?"; Check waits for every question ("Answer: …")
 //   8. Pass on today's numbers: a blank last week is left out (tests/sharenums19-test.js checks it)
 //   9. wantbook drafts: kept keys found with A.storeKeys; drafts past 12 hours are deleted on load and on ss-lock
-//  10. "the register (the Shopify POS app)" on Do we have it? and the refund steps when the register is Shopify POS
+//  10. "the register (the POS app you ring sales on)" on Do we have it? and the refund steps when the register is Shopify POS
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -157,16 +157,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await answer([['How did they pay?', 'Cash']]);
     ok(!(await chk.isDisabled()) && await page.locator('main .chkneed').isHidden(), '7. all answered: Check is on');
     // 10. the register is named
-    ok(/do the return on the register \(the Shopify POS app\)/.test(await main()), '10. refund steps: "the register (the Shopify POS app)"');
+    ok(/do the return on the register \(the POS app you ring sales on\)/.test(await main()), '10. refund steps: "the register (the POS app you ring sales on)"');
     await shot('staff-w31-refund');
   });
   await step('10', async () => {
     const k = await page.evaluate(() => [SSApp.registerKind && SSApp.registerKind(), SSApp.regSay && SSApp.regSay()]);
-    ok(k[0] === 'shopify' && k[1] === 'the register (the Shopify POS app)', '10. regSay with Shopify POS (' + k + ')');
+    ok(k[0] === 'shopify' && k[1] === 'the register (the POS app you ring sales on)', '10. regSay with Shopify POS (' + k + ')');
     await page.evaluate(() => { const S = SSApp.state(); S.inv = S.inv || {}; window.__inv = S.inv[S.site]; S.inv[S.site] = []; SSApp.save(true); });
     await go('#/cwant', 'staff');
     await page.locator('main input[type=search]').first().fill('Dune'); await page.waitForTimeout(700);
-    ok(/Check on the register \(the Shopify POS app\) instead:/.test(await main()), '10. Do we have it?: "Check on the register (the Shopify POS app) instead"');
+    ok(/Check on the register \(the POS app you ring sales on\) instead:/.test(await main()), '10. Do we have it?: "Check on the register (the POS app you ring sales on) instead"');
     await page.evaluate(() => { const S = SSApp.state(), r = S.register.sites[S.site].set; window.__kind = r.kind; r.kind = 'square'; });
     const sq = await page.evaluate(() => [SSApp.registerKind(), SSApp.regSay()]);
     ok(sq[0] === 'square' && sq[1] === 'your register', '10. another register: "your register" (' + sq + ')');
