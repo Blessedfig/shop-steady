@@ -380,6 +380,7 @@
       v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, a.t), headline(id) || h('h1',null,a.t)));
       if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
       if (id === 'people' && A.workingLine){ const w = A.workingLine(); if (w) v.append(w); } // w33 (a06): who is scheduled today, same line as Today
+      if (id === 'people' && A.noClockWeek){ const w = A.noClockWeek(); if (w) v.append(w); } // fixw36 (a09): on this week's schedule, can't clock in
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
       // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked

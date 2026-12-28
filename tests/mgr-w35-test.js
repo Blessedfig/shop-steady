@@ -139,7 +139,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await step('6', async () => {
     // a Shopify store whose Shopify is not linked (as in the a08 report)
     const x = await page.evaluate(async () => { const s = SSApp.state(); s.setup = s.setup || {}; const was = s.setup[s.site]; s.setup[s.site] = Object.assign({}, was, { pos: 'none' });
-      const r = await SSApp.daySales.soFar(); s.setup[s.site] = was; return r; });
+      const g = s.register.sites[s.site].set, had = g.kind; g.kind = 'shopify'; // fixw36: Shopify words only once Shopify is picked
+      const r = await SSApp.daySales.soFar(); s.setup[s.site] = was; if (had) g.kind = had; else delete g.kind; return r; });
     ok(x && /^Sales so far today: Shopify isn't linked: .*type today's total at close\.$/.test(x.t) && x.link[0] === "Type today's sales ›" && x.link[1] === '#/sales', '6. "Shopify isn\'t linked … type today\'s total at close" + Type today\'s sales: ' + (x && x.t));
   });
 

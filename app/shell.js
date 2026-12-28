@@ -117,7 +117,8 @@
     return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
   function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
-    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); itemOf(t, o); tray(t); notSaved(text, o && o.ask);
+    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); itemOf(t, o);
+    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); tray(t); notSaved(text, o && o.ask); // fixw36 (a08): closes on a page change like an Undo
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   // fixw30 (anchor 18: a01, a07, a08): a Save that saved nothing was easy to miss in a passing message. A Save-type tap
   // that saved nothing and got a message says it by the button too: "Not saved: …" (gone on the next tap or typing).
@@ -179,6 +180,11 @@
   function tray(t){
     let c = document.getElementById('toasttray');
     if (!c){ c = h('div',{id:'toasttray'}); document.body.append(c); }
+    // fixw36 (anchor 24, a08): a refund showed the same words in four stacked messages. The same words never show twice.
+    const said = x => { const s = x.querySelector(':scope > span'); return (s ? s.textContent : x.firstChild ? x.firstChild.textContent : '').trim(); };
+    // a plain message never takes an Undo away: with the same words already there with an Undo, it is left out
+    if (!t.dataset.undo && [...c.children].some(x => x.dataset.undo && said(x) === said(t))) return;
+    [...c.children].forEach(x => { if (x !== t && said(x) === said(t)) x.remove(); });
     c.append(t);
     if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
     t.dataset.shown = String(Date.now());
@@ -1080,7 +1086,8 @@
       box.append(h('p',null, (o.inline ? what+' is for '+who(min)+'. ' : '')+'You are viewing the app as '+tier().name+' ("View as" at the top). '), h('div',{class:'row'}, sw));
     } else if (signed){
       box.append(h('p',null, (o.inline ? what+' is for '+who(min)+'. ' : '')+'Your login'+(A.myEmail ? ' ('+A.myEmail+')' : '')+' is set as '+tierName(A.myRole)+' in the database.'));
-      if (min === 'owner') box.append(h('details',{open:o.open || null}, h('summary',{class:'small'},'I\'m the owner of this store'), ownerFix()));
+      // anchor 24 (a08): no database line or "I'm the owner" button for a login below owner; they ask the owner
+      if (min === 'owner') box.append(h('p',{class:'small muted'},'Ask the owner to do this. If you are the owner, your login was set up at the wrong level: ask whoever set up your app to fix it.'));
       else box.append(h('p',{class:'small muted'},'The owner can raise your level under Team logins.'));
     } else box.append(h('p',null,'Pick '+tierName(min)+' in "View as" at the top.'));
     return box;
