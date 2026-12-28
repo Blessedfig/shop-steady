@@ -214,7 +214,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
       SSApp.save(true);
       return SSApp.payroll.taxDue().map(e => e.say(e.amt));
     });
-    ok(r.some(t => /^Form 940 \(federal unemployment\) \$2\.70 for 2026 by Feb 1/.test(t)), '5. Form 940 line with the amount (' + r.join(' | ') + ')');
+    ok(r.some(t => /^Form 940 \(federal unemployment\) about \$2\.70 for 2026\b.*by Feb 1/.test(t)), '5. Form 940 line with the amount (' + r.join(' | ') + ')');
     const nd = await page.evaluate(() => SSAreas.needsList().map(x => x.t));
     ok(nd.some(t => /Form 940/.test(t)), '5. in Needs you too');
   });

@@ -37,6 +37,18 @@
   const whole = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();
   const today = () => isoDay(new Date());
   const bookish = () => !A.words || A.words().isBook;
+  const restockGuess = () => {
+    if (bookish()) return 55;
+    const w = A.words(),
+      CD = window.SSCompareData,
+      r = w.kind === 'retail' && CD && CD.rangeFor ? CD.rangeFor((A.site() || {}).type, w.kind) : null;
+    if (w.kind === 'food') return 30;
+    return r && r.gm ? Math.round(100 - (r.gm[0] + r.gm[1]) / 2) : 0; // the kind's usual margin, middle of the range
+  };
+  // fixw34 (a04): the green check waits until rent (or "No rent") and the restocking share are the owner's own
+  const RENT_RE = /rent|mortgage|lease/i;
+  const rentSet = c => !!c.noRent || c.bills.some(b => RENT_RE.test(b.t || ''));
+  const restockSet = c => (c.restockPct != null && c.restockPct !== '') || A.words().kind === 'services';
   function next(d, every) {
     const x = new Date(d + 'T12:00:00');
     if (every === 'week') x.setDate(x.getDate() + 7);
@@ -167,7 +179,8 @@
                 ? 'sample'
                 : 'none',
       // w18 (a01): 55% is a bookstore's figure; any other kind starts at 0 (not typed) and the hint asks for its own
-      restockPct: c.restockPct != null && c.restockPct !== '' ? +c.restockPct : bookish() ? 55 : 0,
+      // fixw34 (a04): food kinds start near 30%, other shops from the kind's usual margin (A.cogsGuess); a guess until typed
+      restockPct: c.restockPct != null && c.restockPct !== '' ? +c.restockPct : restockGuess(),
       payroll: typedPay ? +c.payroll : sched || (clock ? clock.amt : 0),
       payEvery: c.payEvery || '2weeks',
       taxPct: (A.salesTax && A.salesTax(S().site)) || 0, // wave 9: the store's one rate (facts.js)
@@ -243,7 +256,8 @@
     }
     for (let i = 0; i < 91; i++) {
       const d = addDays(t0, i);
-      const sales = (o.sales * (1 + o.salesAdj / 100)) / 7,
+      // fixw34 (a04): today's sales aren't made yet, so the lowest point is never above the balance typed today
+      const sales = i ? (o.sales * (1 + o.salesAdj / 100)) / 7 : 0,
         tax = (sales * o.taxPct) / 100;
       bal += sales + tax - (sales * o.restockPct) / 100;
       if (d === payDay) {
@@ -367,6 +381,98 @@
     return { svg, weeks };
   }
 
+  function cfAsks(c, o) {
+    const rent = rentSet(c) ? null : suggestBills().find(b => /rent|mortgage/i.test(b.t)),
+      w = A.words(),
+      pIn = h('input', {
+        type: 'number',
+        min: '0',
+        max: '100',
+        step: '1',
+        value: String(o.restockPct || ''),
+        'aria-label': 'Stock cost as a share of sales, percent',
+      }),
+      done = () => {
+        A.save();
+        A.route();
+      };
+    const parts = [
+      rentSet(c)
+        ? null
+        : h(
+            'div',
+            { class: 'cfask cfrent' },
+            h('p', null, h('b', null, 'Rent: '), 'not in yet. '),
+            h(
+              'div',
+              { class: 'row' },
+              rent
+                ? h(
+                    'button',
+                    {
+                      class: 'btn sm',
+                      type: 'button',
+                      onclick: () => {
+                        c.bills.push(Object.assign({ id: A.uid() }, rent));
+                        done();
+                      },
+                    },
+                    '+ ' + rent.t + ' ' + whole(rent.amt) + ' a month (from Expenses)',
+                  )
+                : h(
+                    'a',
+                    {
+                      class: 'btn sm ghost',
+                      href: '#cfaddrent',
+                      onclick: e => {
+                        e.preventDefault();
+                        const i = document.querySelector('.cfadd input[name=t]');
+                        if (i) ((i.value = 'Rent'), i.focus());
+                      },
+                    },
+                    'Add rent below',
+                  ),
+              h(
+                'button',
+                { class: 'btn sm ghost', type: 'button', onclick: () => ((c.noRent = true), done()) },
+                'No rent',
+              ),
+            ),
+          ),
+      restockSet(c)
+        ? null
+        : h(
+            'div',
+            { class: 'cfask cfstock' },
+            h(
+              'label',
+              { class: 'f' },
+              (w.kind === 'food' ? 'Food and supplies cost' : 'Stock cost') + ' as a share of sales (%)',
+              pIn,
+              h(
+                'span',
+                { class: 'small muted' },
+                o.restockPct
+                  ? 'A guess for your kind of store. Use it or type your own.'
+                  : 'Type what your stock usually costs for each $100 of sales.',
+              ),
+            ),
+            h(
+              'button',
+              { class: 'btn sm', type: 'button', onclick: () => ((c.restockPct = +pIn.value || 0), done()) },
+              'Use this',
+            ),
+          ),
+    ].filter(Boolean);
+    return parts.length
+      ? h(
+          'div',
+          { class: 'card grid cfasks' },
+          h('h2', null, parts.length > 1 ? 'Two things first' : 'One thing first'),
+          ...parts,
+        )
+      : null;
+  }
   function view(v) {
     v.append(
       head(
@@ -432,6 +538,9 @@
     v.append(start);
     if (c.bank == null) return;
 
+    // fixw34 (a04): rent and the stock cost share, asked above the result (they move it most)
+    const asks = cfAsks(c, o);
+    if (asks) v.append(asks);
     // what-if state (not saved)
     const st = (view.st = view.st || { salesAdj: 0, buy: 0, buyOn: addDays(today(), 7) });
     const box = h('div');
@@ -440,20 +549,31 @@
         { svg, weeks } = chart(f, o.cushion);
       const worst = f.low90,
         ok = worst.bal >= 0,
-        comfy = worst.bal >= o.cushion;
+        comfy = worst.bal >= o.cushion,
+        unset = [!rentSet(c) && 'rent', !restockSet(c) && 'restocking'].filter(Boolean);
       const head2 = h(
         'div',
-        { class: 'card cfhead ' + (!(c.bills || []).length ? 'thin' : ok ? (comfy ? 'ok' : 'thin') : 'short') },
+        {
+          class:
+            'card cfhead ' +
+            (!(c.bills || []).length || (ok && unset.length) ? 'thin' : ok ? (comfy ? 'ok' : 'thin') : 'short'),
+        },
         h(
           'p',
           { class: 'cfbig' },
-          !(c.bills || []).length
+          !(c.bills || []).length && !c.noRent
             ? "No bills are written down yet, so this can't tell if you can pay them. Add rent, utilities and loans below."
-            : ok
-              ? comfy
-                ? '✓ You can pay every bill for the next 90 days.'
-                : '⚠ You can pay every bill, but it gets tight.'
-              : "✕ You'd come up short.",
+            : ok && unset.length
+              ? 'Not sure yet: answer ' +
+                (unset.length > 1 ? 'the two questions' : 'the question') +
+                ' above (' +
+                unset.join(' and ') +
+                ').'
+              : ok
+                ? comfy
+                  ? '✓ You can pay every bill for the next 90 days.'
+                  : '⚠ You can pay every bill, but it gets tight.'
+                : "✕ You'd come up short.",
         ),
         h(
           'p',
@@ -638,7 +758,9 @@
               ? 'New books usually cost a store 54 to 60% of the cover price.'
               : c.restockPct != null && c.restockPct !== ''
                 ? 'Your number.'
-                : 'Type what your stock usually costs, as a share of sales. Until you do, the forecast counts no restocking.'),
+                : o.restockPct
+                  ? 'Counting ' + o.restockPct + '%, a guess for your kind of store, until you type your own.'
+                  : 'Type what your stock usually costs, as a share of sales. Until you do, the forecast counts no restocking.'),
         ),
         num(
           'payroll',

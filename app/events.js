@@ -296,7 +296,7 @@
       );
     if (n.asked) L.push('Customers made ' + n.asked + ' requests we logged and used to decide what to carry.');
     L.push('');
-    L.push('All figures come from our own records in Downtown Stube.');
+    L.push('All figures come from our own store records.');
     return L.join('\n');
   }
   function impactView(v) {

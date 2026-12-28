@@ -3116,8 +3116,21 @@
   }
   // Dec 27 (a07): one month for the accountant, from the same figures as Tax year (compute): sales, sales tax, spending
   // by category, pay, then each expense the way the purchases file lists it. Money > Last month has the button.
+  // fixw34 (a07): an accountant file names only this store: the legal name from Business details, else the store's
+  // name (all stores: each store's name). Never the app's name, which read like another business.
+  const CSV_NOTE = 'Estimates from this app (not a filed return). Not tax advice.';
+  async function csvName(site) {
+    const z = A.bizDetails ? await A.bizDetails().catch(() => null) : null;
+    if (z && String(z.legal_name || '').trim()) return String(z.legal_name).trim();
+    if (site !== 'all') return A.setupOf(site).name || '';
+    return live()
+      .map(x => A.setupOf(x.id).name)
+      .filter(Boolean)
+      .join(' + ');
+  }
   async function monthCsv(k, site) {
     site = site || S().site;
+    const who = await csvName(site);
     const c = await compute(+k.slice(0, 4), site),
       m = c.months.find(x => x.k === k);
     if (!m) return toast('Nothing for that month.');
@@ -3133,11 +3146,7 @@
       'month-' + k + '-' + site + '.csv',
       'text/csv',
       toCsv([
-        [
-          m.n + ' ' + k.slice(0, 4),
-          A.setupOf(site).name,
-          'Estimates from Downtown Stube for the accountant. Not tax advice.',
-        ],
+        [m.n + ' ' + k.slice(0, 4), who, CSV_NOTE],
         [],
         ['Section', 'What', 'Amount', 'Note'],
         [
@@ -3173,12 +3182,12 @@
   function exportsCard(box, c) {
     const y = c.y,
       name = siteSel() === 'all' ? 'all' : siteSel();
-    const summary = () =>
+    const summary = async () =>
       download(
         'tax-year-' + y + '-' + name + '.csv',
         'text/csv',
         toCsv([
-          ['Tax year ' + y, '', 'Estimates from Downtown Stube for the accountant. Not tax advice.'],
+          ['Tax year ' + y, await csvName(siteSel()), CSV_NOTE],
           [],
           ['Section', 'Line', 'Amount', 'Note'],
           [
@@ -3332,7 +3341,7 @@
             'Depreciation Expense',
             amt.toFixed(2),
             '',
-            'Depreciation and Section 179 for ' + y + ' (Downtown Stube estimate; accountant to confirm)',
+            'Depreciation and Section 179 for ' + y + ' (estimate from this app; accountant to confirm)',
           ],
           [
             'DEP-' + y,

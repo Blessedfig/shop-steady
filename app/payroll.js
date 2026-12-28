@@ -252,10 +252,12 @@
   // a07: wages paid this year before the app, per person, typed on the Paid tab
   const before = (id, y) => +((P().people[id] || {}).before || {})[y] || 0;
   // Payroll expenses this year that no pay run here made (the old payroll, typed or imported)
-  const outsidePay = y =>
+  // fixw34 (a07): with q (1-4), only that quarter's
+  const outsidePay = (y, q) =>
     r2(
       (S().exp || [])
         .filter(x => x.site === site() && x.cat === 'Payroll' && String(x.date || '').startsWith(String(y)))
+        .filter(x => !q || Math.ceil(+String(x.date).slice(5, 7) / 3) === q)
         .filter(x => !String(x.src || '').startsWith('payroll:'))
         .reduce((a, x) => a + (+x.amt || 0), 0),
     );
@@ -1879,7 +1881,32 @@
       typed = run.rows.some(x => x.wh),
       held = r2(run.rows.reduce((a, x) => a + (+(x.wh || {}).fit || 0) + (+(x.wh || {}).fica || 0), 0)),
       state = r2(run.rows.reduce((a, x) => a + (+(x.wh || {}).sit || 0), 0));
-    return { emp, typed, held, state, total: r2(emp + held) };
+    return {
+      emp,
+      typed,
+      held,
+      state,
+      total: r2(emp + held),
+      hf: employerCost(run.rows, run.payday.slice(0, 4), run).heldFica,
+      // fixw34 (a07): for Form 941: the federal income tax typed, and whether every row has its withholding typed
+      fit: r2(run.rows.reduce((a, x) => a + (+(x.wh || {}).fit || 0), 0)),
+      all: run.rows.every(x => x.wh),
+    };
+  }
+  // fixw34 (a07): Form 940 counts every wage of the year, up to $7,000 a person: pay before the app (typed per
+  // person on Payroll) and every pay run here. It said $1.58 from one run while $39k was paid before the app.
+  // out: Payroll in Expenses not typed per person yet, so it can't be counted: said next to the amount.
+  function futaYear(y) {
+    const by = {};
+    let pre = 0;
+    Object.keys(P().people).forEach(id => {
+      if (before(id, y)) ((by[id] = before(id, y)), (pre += before(id, y)));
+    });
+    P()
+      .runs.filter(r => r.site === site() && r.payday.slice(0, 4) === String(y))
+      .forEach(r => r.rows.forEach(x => (by[x.id] = (by[x.id] || 0) + x.gross)));
+    const amt = Object.values(by).reduce((a, g) => a + Math.min(g, RATES.futaBase) * RATES.futa, 0);
+    return { amt: r2(amt), pre: r2(pre), out: ytdKnown(y) ? 0 : outsidePay(y) };
   }
   // a07: one due line for a saved run's taxes. Federal deposit by the store's IRS schedule (monthly: the 15th of
   // next month; semiweekly: Wed to Fri paydays by the next Wednesday, Sat to Tue by the next Friday), and
@@ -1942,6 +1969,7 @@
     const by = {},
       t0 = today(),
       wi = A.taxState().wi,
+      seen = {},
       add = (k, due, dp, amt, say) => {
         if (due < t0) return;
         const e = (by[k + due] = by[k + due] || { k, due, amt: 0, emp: 0, held: 0, typed: true, say });
@@ -1950,6 +1978,7 @@
           e.emp = r2(e.emp + dp.emp);
           e.held = r2(e.held + dp.held);
           e.typed = e.typed && dp.typed;
+          e.all = e.all !== false && dp.all;
         }
       };
     P()
@@ -1977,30 +2006,68 @@
               ' by ' +
               A.fmtDate(t.wt6),
           );
+        // fixw34 (a07): the quarter's forms with an amount. Form 941: Social Security and Medicare (both shares)
+        // plus the income tax withheld, from this app's pay runs; pay in Expenses for the quarter is named, not guessed.
+        const y = +t.on.slice(0, 4),
+          outQ = outsidePay(y, t.q),
+          notHere = outQ > 0 ? ' (pay runs here only: add the ' + money(outQ) + ' of pay in Expenses)' : '';
         add(
           'q',
           t.f941,
-          null,
-          0,
-          () =>
-            'Form 941' +
-            (wi ? ' and Wisconsin unemployment (UCT-101)' : '') +
-            ' for Q' +
+          dp,
+          r2(dp.emp + dp.hf + dp.fit),
+          (a, e) =>
+            'Form 941 for Q' +
             t.q +
+            ' about ' +
+            money(a) +
+            (e && !e.all ? ' + income tax withheld' : '') +
+            notHere +
             ' by ' +
             A.fmtDate(t.f941) +
             (wi ? '' : "; also your state's unemployment report"),
         );
+        if (wi)
+          add(
+            'uct',
+            t.f941,
+            null,
+            employerCost(r.rows || [], r.payday.slice(0, 4), r).suta,
+            a =>
+              'Wisconsin unemployment (UCT-101) for Q' +
+              t.q +
+              ' about ' +
+              money(a) +
+              notHere +
+              ' by ' +
+              A.fmtDate(t.f941),
+          );
         // fixw32 (a07): federal unemployment is counted in the cost, so it gets its due line: Form 940 once a year,
         // by Jan 31 (next business day). Once $500 or more builds up, it is deposited after that quarter instead (IRS due dates page).
-        const y = +t.on.slice(0, 4),
-          f940 = nextBizDay(y + 1 + '-01-31');
+        // fixw34 (a07): once a year, from the whole year's wages (futaYear)
+        const f940 = nextBizDay(y + 1 + '-01-31');
+        if (seen[y]) return;
+        seen[y] = 1;
+        const fy = futaYear(y);
         add(
           '940',
           f940,
           null,
-          employerCost(r.rows || [], String(y), r).futa,
-          a => 'Form 940 (federal unemployment) ' + (a ? money(a) + ' ' : '') + 'for ' + y + ' by ' + A.fmtDate(f940),
+          fy.amt,
+          a =>
+            'Form 940 (federal unemployment) about ' +
+            money(a) +
+            ' for ' +
+            y +
+            (fy.out > 0
+              ? ", from this app's pay runs only: add the " +
+                money(fy.out) +
+                ' paid before the app (type it on Payroll)'
+              : fy.pre > 0
+                ? ' (all ' + y + ' wages, with ' + money(fy.pre) + ' paid before the app)'
+                : '') +
+            ' by ' +
+            A.fmtDate(f940),
         );
       });
     return Object.values(by).sort((a, b) => a.due.localeCompare(b.due));
@@ -2009,7 +2076,7 @@
   // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
   function taxNeeds() {
     return taxDue().map(e => ({
-      t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt),
+      t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt, e),
       href: '#/payroll',
       area: 'people',
     }));
@@ -2025,7 +2092,7 @@
         l
           .map(
             e =>
-              e.say(e.amt) +
+              e.say(e.amt, e) +
               (e.k === 'fed'
                 ? e.typed
                   ? ' (employer share ' + money(e.emp) + ' + withheld ' + money(e.held) + ')'
@@ -2363,37 +2430,7 @@
             {
               class: 'btn ghost sm',
               type: 'button',
-              onclick: () =>
-                download(
-                  'payroll-' + y + '.csv',
-                  'text/csv',
-                  toCsv([
-                    [
-                      'Pay date',
-                      'Period start',
-                      'Period end',
-                      'Employee',
-                      'Regular hours',
-                      'Overtime hours',
-                      'Rate',
-                      'Gross pay',
-                      'Status',
-                    ],
-                    ...runs.flatMap(r =>
-                      r.rows.map(x => [
-                        r.payday,
-                        r.start,
-                        r.end,
-                        x.name,
-                        hrs(x.reg),
-                        hrs(x.ot),
-                        x.rate.toFixed(2),
-                        x.gross.toFixed(2),
-                        r.status,
-                      ]),
-                    ),
-                  ]),
-                ),
+              onclick: () => download('payroll-' + y + '.csv', 'text/csv', yearCsv(y, runs, who)),
             },
             'Download the year (.csv)',
           ),
@@ -2401,6 +2438,81 @@
         beforeForm(y, who, known, out),
       ),
     );
+  }
+  // fixw34 (a07): the year's file for the accountant and W-2s: per person per run, withholding (blank until
+  // typed, never a made-up $0), net, the store's taxes and the day the money left; wages before the app as a line each.
+  function yearCsv(y, runs, who) {
+    const f = n => (n == null || n === '' ? '' : (+n).toFixed(2)),
+      wh = (x, k) => (x.wh ? f(+x.wh[k] || 0) : '');
+    return toCsv([
+      [
+        'Pay date',
+        'Paid on',
+        'Period start',
+        'Period end',
+        'Employee',
+        'Regular hours',
+        'Overtime hours',
+        'Rate',
+        'Gross pay',
+        'Federal income tax withheld',
+        'State income tax withheld',
+        'Social Security and Medicare withheld',
+        'Other withheld',
+        'Net pay',
+        'Employer Social Security and Medicare',
+        'Federal unemployment',
+        'State unemployment',
+        'Status',
+      ],
+      ...who
+        .filter(m => before(m.id, y))
+        .map(m => [
+          '',
+          '',
+          y + '-01-01',
+          '',
+          payName(m),
+          '',
+          '',
+          '',
+          f(before(m.id, y)),
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          'Paid before the app (typed' + (beforeEst(m.id, y) ? ', a guess' : '') + ')',
+        ]),
+      ...runs.flatMap(r =>
+        r.rows.map(x => {
+          const c = employerCost([x], r.payday.slice(0, 4), r);
+          return [
+            r.payday,
+            r.status === 'paid' ? paidOn(r) : '',
+            r.start,
+            r.end,
+            x.name,
+            hrs(x.reg),
+            hrs(x.ot),
+            x.rate != null ? (+x.rate).toFixed(2) : '',
+            x.gross.toFixed(2),
+            wh(x, 'fit'),
+            wh(x, 'sit'),
+            wh(x, 'fica'),
+            wh(x, 'other'),
+            whReady(x) ? f(netOf(x)) : '',
+            f(c.fica),
+            f(c.futa),
+            f(c.suta),
+            r.status === 'paid' ? 'Paid' : 'Not paid yet',
+          ];
+        }),
+      ),
+    ]);
   }
   // a07: "Wages paid this year before the app", per person. Saving (even all 0) marks the year as known.
   // the boxes, one per person; saving (even all 0) marks the year as known

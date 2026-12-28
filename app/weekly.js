@@ -125,7 +125,7 @@
     const md = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'}),
       span = q => md(q.from)+(q.to > q.from ? '–'+q.to.slice(8).replace(/^0/, '') : ''),
       part = parts.length && !(parts.length === 1 && parts[0].n === 7) ? parts.map(q => money(Math.round(q.amt*100)/100)+' = the '+span(q)+' share of '+moName(q.k)+' rent ('+money(byMo[q.k])+')').join(' + ') : '';
-    return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0), moved, part, spans:parts.map(span).join(' + ')};
+    return {amt:Math.round(amt*100)/100, of:[...of].reduce((a, k) => a + byMo[k], 0), moved, part, parts, byMo, spans:parts.map(span).join(' + ')};
   }
   // Anchor 9 (a01): supplier bills on terms not paid yet (Bills and accounts), next to Left over
   function owedStock(){
@@ -289,6 +289,17 @@
         D.canShut && D.canShut() ? [' · ', h('button',{class:'linkbtn',type:'button',onclick:() => D.markShut(d, true)},'Closed that day')] : null))) : '',
       D.noHours && D.noHours() ? h('a',{class:'hourslink',href:'#/facts/closed'},'Closed the same day every week? Set regular closed days ›') : null];
   }
+  // fixw34 (a03): "Labor is over 25%" fired at 35.5% for a salon. The usual range by kind of store, from the sources in
+  // docs/improve/labor-sources.md; a kind with no checked figure keeps the 25% line and says so.
+  A.laborBench = () => laborBench(); // fixw34 test hook
+  function laborBench(){
+    const w = A.words(), t = (A.site() || {}).type;
+    if (w.isBook) return {hi:25, say:'Typical for an independent bookstore: about 24% (ABA ABACUS study, 2018 data).'};
+    if (t === 'salon') return {hi:50, say:'Typical for a salon: 40-50% (pay and commissions).'};
+    if (w.kind === 'food') return {hi:35, say:'Typical for a restaurant or café: 25-35%.'};
+    if (w.kind === 'retail' && t !== 'carlot') return {hi:17, say:'Typical for a shop: 13-17%.'};
+    return {hi:25, say:'Over 25%: check it next to your own weeks before (the app has no checked figure for your kind of store yet).'};
+  }
   function notes(a){
     const out = [];
     if (a.s && a.s.typedNet) out.push(a.s.shopLines ? a.s.typedDays+' typed day'+(a.s.typedDays > 1 ? 's' : '')+' ('+money(a.s.typedNet)+') are added to Shopify\'s sales. They have no item costs, so margin is for the Shopify days.'
@@ -313,7 +324,8 @@
     if (np.none) out.push([np.none+' ', h('a',{href:'#/schedule'},'Add shifts'), ' or ', h('a',{href:'#/timesheets'},'fix hours'), '.', hoursBox(a)]);
     const miss = A.missedNote && A.missedNote(a.wk, addDays(a.wk, 6)); if (miss) out.push([...miss.childNodes]); // Dec 27 (a05): an open clock-in counts 0 h until fixed
     if (a.l.unknown.length) out.push('No pay rate for '+a.l.unknown.join(', ')+' (Team screen), so their hours count as $0.');
-    if (a.s && a.s.net && a.l.cost / a.s.net > 0.25) out.push('Labor is over 25% of sales. '+(A.words().isBook ? 'In the ABA\'s ABACUS study (2018 data) the typical independent bookstore\'s payroll was about 24% of sales.' : 'Check it next to your own weeks before (the app has no checked payroll figure for your kind of store yet).'));
+    const lb = laborBench(), lpct = a.s && a.s.net ? a.l.cost / a.s.net * 100 : 0;
+    if (lpct > lb.hi) out.push('Labor was '+Math.round(lpct)+'% of sales. '+lb.say);
     // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
     if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
@@ -393,17 +405,20 @@
       st = (a.s && a.s.typedTax) || 0, inc = D && D.monthInc ? D.monthInc(a.left, r, cap) : 0;
     return {st, inc, r};
   }
+  // fixw34 (a03): the employer taxes on this week's pay are taken off Left over with labor, but the money only leaves
+  // on payday (or the tax deposit): said on the set-aside line so it isn't read as left out
+  const empTax = a => { const c = a.l.cost - (a.l.exp ? a.l.exp.amt : 0); return c > 0 ? Math.round((c - c / (1 + A.PAYROLL_TAX)) * 100) / 100 : 0; };
   function taxLine(a, t){
     if (!t || !(t.st + t.inc > 0)) return '';
-    const {st, inc, r} = t;
+    const {st, inc, r} = t, et = empTax(a), plus = et >= 1 ? ' Plus payroll taxes: about '+money(et)+' on this week\'s pay (already taken off Left over with labor; keep it until payday).' : '';
     // Anchor 12 (a06, a07): "this week's share", and the link goes to the one set-aside sum on Money, not Owner pay
     // anchor 17 (a04): capped at what the year still needs, "23% of this week's left over" did not match the figure
     // anchor 18 (a04): "this week's part", so it is not read as the year's figure Money shows
     const capped = inc > 0 && inc < Math.round(a.left * r * 100) / 100 - 0.005,
       rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money)' : ' (this week\'s part: '+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
-    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'), rateSay+'.');
+    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'), rateSay+'.'+plus);
     return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(Math.round((st + inc) * 100) / 100)+' for this week'),
-      ': '+money(st)+' sales tax collected (not yours)'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+rateSay : '')+'.');
+      ': '+money(st)+' sales tax collected (not yours)'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+rateSay : '')+'.'+plus);
   }
   // Dec 27 anchor 18 (a01): one "Free to spend" figure first (Left over less bills due and the income tax set-aside, the
   // same parts as Money's headline), the parts under it. Sales tax is not in Left over, so it is not taken off again.
@@ -411,13 +426,22 @@
   // are named on one line. w31 (a04): this week's planned pay still to come (with employer taxes) comes off too.
   const SOON = 7, soonDay = () => addDays(isoDay(new Date()), SOON), sum2 = l => Math.round(l.reduce((x, y) => x + y.amt, 0)*100)/100;
   const billsSoon = () => A.billsOwed ? A.billsOwed(SOON) : [];
+  // fixw34 (a04): a bill paid this week for another month (January rent paid Dec 28) left the bank this week, but
+  // Left over counts it in the month it covers: Free to spend takes off what this week's Left over doesn't hold
+  function paidEarly(a){
+    const r = a.rent, end = addDays(a.wk, 7), l = [];
+    (r.moved || []).filter(x => x.date >= a.wk && x.date < end).forEach(x => { const k = covers(x), q = (r.parts || []).find(p => p.k === k),
+      inWk = q && r.byMo[k] ? q.amt * (+x.amt || 0) / r.byMo[k] : 0, amt = Math.round(((+x.amt || 0) - inWk)*100)/100;
+      if (amt >= 1) l.push({amt, t:moName(k)+' '+(x.cat === RENT ? 'rent' : String(x.cat || 'bill').toLowerCase())+(k > String(x.date).slice(0, 7) ? ', paid early' : ', paid late')}); });
+    return {amt:sum2(l), l};
+  }
   function freeLine(a, t){
     if (!t || a.left == null || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
     const lim = soonDay(), later = A.billsOwed ? A.billsOwed(45).filter(x => x.due > lim) : [], owe = sum2(billsSoon()), inc = t.inc || 0,
-      pay = a.wk === weekStart(isoDay(new Date())) ? Math.round((a.l.plan || 0)*100)/100 : 0;
-    if (!(owe > 0 || inc > 0 || pay > 0 || later.length)) return '';
-    const v = Math.round((a.left - owe - pay - inc)*100)/100, md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
-      what = [owe > 0 && 'bills due by '+md(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
+      pay = a.wk === weekStart(isoDay(new Date())) ? Math.round((a.l.plan || 0)*100)/100 : 0, pe = paidEarly(a), out = pe.amt;
+    if (!(owe > 0 || inc > 0 || pay > 0 || out > 0 || later.length)) return '';
+    const v = Math.round((a.left - owe - pay - inc - out)*100)/100, md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      what = [out > 0 && 'what you paid out this week', owe > 0 && 'bills due by '+md(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
     // w32 (a01): the next bill after the 7 days goes in the headline line, so $468 isn't read as free of a $865 bill
     const nx = later[0], before = nx ? ' · before '+whole(nx.amt)+' you owe '+nx.t+' on '+md(nx.due) : '';
     // w33 (a01): every bill logged and not paid, at the same size right under it
@@ -425,7 +449,8 @@
     return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), what.length ? ' (after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1')+')' : '', before ? h('span',{class:'weekbefore'}, before) : ''),
       rest > 0 ? h('p',{class:'weekallbills'}, h('b',null,'After bills you\'ve logged: '+(all < 0 ? '−' : '')+whole(Math.abs(all)))) : '',
       missSales(a),
-      h('p',{class:'small muted'}, 'Left over '+money(a.left)+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
+      out > 0 ? h('p',{class:'small weekpaidout'}, 'Paid out this week: '+money(out)+' ('+pe.l.map(x => x.t).join('; ')+').') : '',
+      h('p',{class:'small muted'}, 'Left over '+money(a.left)+(out > 0 ? ' − paid out this week '+money(out) : '')+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
       later.length ? h('p',{class:'small muted weeklater'}, (later.length > 1 ? 'Also later: '+later.slice(1, 4).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 4 ? '; and '+(later.length - 4)+' more' : '')+'. ' : '')+'Bills count here once they are due in the next '+SOON+' days.') : '');
   }
   // w33 (a06): a worked or open day this week with no sales typed is said right by Free to spend ("−$510" had no reason)
@@ -522,7 +547,9 @@
       if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
       // zv299 #4: no yesterday yet, but today typed in on Today's sales: show that, the same number Money shows
       const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
-      return t.length && n > 0 ? {n:whole(n), label:'in sales today', sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
+      // fixw34 (a01): "$817 in sales today" when the register took $860: the money taken in first, then the part that is yours
+      const got = t.reduce((a, x) => a + (+x.total || 0) - (+x.refunds || 0), 0), tx = got - n >= 0.5;
+      return t.length && n > 0 ? {n:whole(tx ? got : n), label:tx ? 'taken in today ('+whole(n)+' yours after sales tax)' : 'in sales today', sub:'Typed in on Today\'s sales. '+g+'.'} : null; }
     // Next to the same day last week (Christian, Dec 9: one line, how yesterday went), so a slow Tuesday isn't compared to a Saturday.
     const wk = await sales(addDays(y, -7), addDays(today, -7)), day = new Date(y+'T12:00:00').toLocaleDateString(undefined, {weekday:'long'});
     let vs = '';

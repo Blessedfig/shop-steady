@@ -84,7 +84,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Income tax for 2026: [^\n]*about \$[\d,.]+ (for the year|so far\. [^\n]* 2026 aren't typed yet)/.test(sa) /* w23: partial when months are missing */ && /by Jan 15, 2027|due Jan 15, 2027/.test(await page.locator('main .taxblock').innerText()), 'income tax for the year, and the due date in the tax block below');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w6-money.png') });
   const needs = () => page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' | '));
-  ok(/Sales tax: send about \$55\.00 to the state by Dec 31, 2026/.test(await needs()), 'Needs you: sales tax due in 7 days');
+  ok(/Sales tax( for [^:]+)?: send about \$55\.00 to the state by Dec 31, 2026/.test(await needs()), 'Needs you: sales tax due in 7 days');
   // the owner changes it to quarterly, here on Money: Oct-Dec is due Jan 31 (a Sunday, so Feb 1), not in 10 days
   await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(800);
   ok(await page.evaluate(() => SSApp.state().duties[SSApp.state().site].a.salesTax) === 'quarter', 'the choice is saved as the Owner duties answer');
