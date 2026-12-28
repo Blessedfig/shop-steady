@@ -460,7 +460,8 @@
   }
   // For June: every ready item, as one searchable entry (title, steps, where, why).
   A.knowCorpus = () => ready().filter(visibleTo).map(x => ({t:x.t, body:(x.steps || []).join(' ')+(placeName(x.where) ? '\nWhere: '+placeName(x.where) : '')+(x.why ? '\nWhy: '+x.why : ''), href:'#/know/'+x.id, label:'How we do it here'}));
-  A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me()); // I need the owner: my questions
+  // Anchor 18 (a10): a note the app sent by itself (a.auto: a coworker's old open clock-in) is not one of my questions
+  A.knowMine = () => KH().asks.filter(a => a.site === site() && a.by === me() && !a.auto); // I need the owner: my questions
   A.knowAsksAbout = f => KH().asks.filter(a => a.site === site() && f(a)); // anchor 3 (a10): asks that name a person
   // Dec 27 (a12): a second time fix for the same person and day (a start time, then "My time is wrong today") joins the
   // one still waiting, so the owner sees one and can't fix the time twice. The new words lead; the earlier ones stay

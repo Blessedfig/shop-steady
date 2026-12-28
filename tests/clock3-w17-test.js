@@ -133,8 +133,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .myclock button', { hasText: /^Clock out$/ }).click(); await page.waitForTimeout(700); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(700); } // w28: closing steps not done are asked first
   const so = page.locator('main .myclock .stillopen');
   const sot = await so.count() ? await so.innerText() : '';
-  ok(/Still open: refund for the customer waiting on the owner, closing checklist \d+\/\d+/.test(sot) && await so.locator('a[href="#/away/refund"]').count() === 1 && await so.locator('a[href="#/checklists"]').count() === 1, 'after Clock out: one "Still open" line with both links (' + sot + ')');
-  ok(/Still open: refund for the customer waiting on the owner/.test(await toasts()), 'the thank-you message says it too');
+  // anchor 18 (a11): the refund waits on the owner (nothing for the clerk to do); it is its own line, not "Still open"
+  ok(/Still open: closing checklist \d+\/\d+\. Waiting on the owner: nothing for you to do\. Their answer shows under My questions\./.test(sot) && await so.locator('a[href="#/needowner"]').count() === 1 && await so.locator('a[href="#/checklists"]').count() === 1, 'after Clock out: "Still open" for the checklist and the refund waiting on the owner (' + sot + ')');
+  ok(/Waiting on the owner: nothing for you to do/.test(await toasts()) && !/refund for the customer waiting/.test(await toasts()), 'the thank-you message says it too');
   ok(await page.evaluate(() => !SSShifts.clockedIn('Alex (sample)')), 'the clock-out went through (it never blocks)');
   await shot('clock3-stillopen');
   ok(!/Not on today's schedule/.test(await main()), 'after clocking out: no "Not on today\'s schedule" (before: ' + noShiftBefore + ')');

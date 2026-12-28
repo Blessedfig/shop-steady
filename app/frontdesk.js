@@ -146,7 +146,7 @@
         x.lines = x.lines.filter(l => !(/^t:/i.test(l.code) && !(l.got||0)));
         full.forEach(l => { if (!have.has(norm(l.code))) x.lines.push({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''}); });
         delete x.partial; A.save(); } }
-    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap + damaged on its line. A manager matches it to an order.' : 'Scan each item. If it is damaged, tap + damaged on its line.'));
+    v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap Mark 1 damaged on its line. A manager matches it to an order.' : 'Scan each item. If it is damaged, tap Mark 1 damaged on its line.'));
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
     const sf = A.scanner.field(code => checkIn(code), {style:'font-size:1.3rem'}), scan = sf.input;
     const box = h('div',{class:'list'});
@@ -207,8 +207,8 @@
         x.surprise ? null : short > 0 && x.desk ? h('span',{class:'chip amber'}, short+' short') : short < 0 ? h('span',{class:'chip amber'}, (-short)+' extra') : l.qty && !short ? h('span',{class:'chip calm'},'All here') : null,
         locked ? null : h('div',{class:'cibtns',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:.4rem'},
           h('button',{class:'btn quiet ciplus',type:'button',style:tb,'aria-label':'One more copy of '+nm,onclick:()=>{ tap(l, ln => { ln.got = (ln.got||0) + 1; boxAdd(1); }); }},'+1'),
-          h('button',{class:'btn quiet cibad',type:'button',style:tb,'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)) ln.got = (ln.got||0) + 1; ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
-            toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'+ damaged'),
+          h('button',{class:'btn quiet cibad',type:'button',style:tb.replace('.8rem .9rem;font-size:1.05rem', '.8rem .6rem;font-size:1rem'),'aria-label':'One copy of '+nm+' is damaged',onclick:()=>{ const ln = tap(l, ln => { if ((ln.bad||0) >= (ln.got||0)){ ln.got = (ln.got||0) + 1; boxAdd(1); } ln.bad = Math.min((ln.bad||0) + 1, ln.got); });
+            toast(plain(ln)+'. Set the damaged one aside for the manager.'); }},'Mark 1 damaged'), // anchor 18 (a12): "+ damaged" read as adding a copy
           // the far end, quieter, and there (hidden) even at 0 so the buttons never move under a finger
           h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
             'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { if ((ln.got||0) > 0) boxAdd(-1); ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),

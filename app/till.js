@@ -255,29 +255,33 @@
     (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
   // Dec 27 anchor 12 (a12): "Cash sales on the register" with no word on where that number is. A short fold under the box.
-  const whereCash = regKind =>
+  // Anchor 18 (a12): count-out had two folds of help. One "Where do I find this? ›" holds it all (more: extra lines).
+  const whereCash = (regKind, more) =>
     h(
       'details',
-      { class: 'small wherecash' },
+      { class: 'small wherecash' + (more ? ' readreg' : '') },
       h('summary', null, 'Where do I find this? ›'),
-      h(
-        'ol',
-        null,
-        (regKind === 'shopify'
-          ? [
-              'On the register (Shopify POS), open Cash tracking from the menu (some stores have it on the home screen).',
-              "Open today's open session. It shows Cash sales and Cash refunds.",
-              'Type those numbers here.',
-            ]
-          : [
-              "On the register, open its end-of-day or cash report for today's shift.",
-              'Find the cash sales and the cash refunds.',
-              'Type those numbers here.',
-            ]
-        )
-          .concat("Can't find it? Ask a manager or the owner.")
-          .map(t => h('li', null, t)),
-      ),
+      regKind === 'own'
+        ? null
+        : h(
+            'ol',
+            null,
+            (regKind === 'shopify'
+              ? [
+                  'On the register (Shopify POS), open Cash tracking from the menu (some stores have it on the home screen).',
+                  "Open today's open session. It shows Cash sales and Cash refunds.",
+                  'Type those numbers here.',
+                ]
+              : [
+                  "On the register, open its end-of-day or cash report for today's shift.",
+                  'Find the cash sales and the cash refunds.',
+                  'Type those numbers here.',
+                ]
+            )
+              .concat("Can't find it? Ask a manager or the owner.")
+              .map(t => h('li', null, t)),
+          ),
+      ...(more || []),
     );
   // Wave 3 (#22): the owner marks the team name as trained; on your own login, your team name counts too.
   const trainedNow = n =>
@@ -527,7 +531,7 @@
     return h(
       'details',
       { class: 'small recountout' },
-      h('summary', null, 'Typed it wrong? Recount (until ' + A.fmtTime(end.toISOString()) + ')'),
+      h('summary', null, 'Typed it wrong? Recount (until you clock out or ' + A.fmtTime(end.toISOString()) + ')'), // anchor 18 (a10): clocking out closes it too
       h(
         'label',
         { class: 'f' },
@@ -1663,20 +1667,15 @@
         { class: 'card grid' },
         h('h2', null, 'Count the drawer out'),
         h('label', { class: 'f' }, salesWord, sales),
-        own ? null : whereCash(regKind),
-        h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
-        h(
-          'details',
-          { class: 'small readreg' },
-          h('summary', null, 'How to read the register ›'),
+        whereCash(own ? 'own' : regKind, [
           h(
             'p',
             null,
             own
               ? 'Cash sales and refunds rung up in this app are filled in. Count everything in the drawer.'
-              : 'From the register (' +
+              : 'Type the cash taken in and cash refunds given, exactly as the register (' +
                   regName +
-                  '): the cash taken in and cash refunds given, exactly as the register shows them. Then count everything in the drawer.',
+                  ') shows them. Then count everything in the drawer.',
           ),
           h(
             'p',
@@ -1684,7 +1683,8 @@
             "The count only matches the register's cash sales. Took any cash without ringing it on the register (a special-order deposit, a sale written on paper)? Ring it on the register now, before you count out.",
           ),
           h('p', null, 'Paid-outs and drops you logged above are taken off the cash the drawer should hold.'),
-        ),
+        ]),
+        h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
@@ -1975,7 +1975,7 @@
             h(
               'p',
               { class: 'small blindline' },
-              'This is a blind count: the app checks it when you tap Finish my drawer.',
+              'This is a blind count: you count without seeing the expected amount. The app checks it when you tap Finish my drawer.',
             ),
             live,
           );

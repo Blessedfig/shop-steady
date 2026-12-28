@@ -149,15 +149,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 6. an old open clock-in: big once, then quiet, then told ----------
   await step('6', async () => {
-    await page.evaluate(P => { const S = SSApp.state(), site = S.site; localStorage.removeItem('ss-stillseen');
+    // anchor 18: the details (name, time, Tell the owner) are for managers and the owner; front desk gets one line (staff-w30-test)
+    const M = await page.evaluate(P => { const S = SSApp.state(), site = S.site; localStorage.removeItem('ss-stillseen'); const mg = S.shifts.team[site].find(p => p.n === P.mgr);
       S.shifts.punches[site] = [{ id: 'w27old', pid: P.id2, who: P.n2, in: new Date('2026-12-27T12:02:00').toISOString(), out: null, brk: 0, via: 'tablet' },
-        { id: 'w27now', pid: P.id, who: P.n, in: new Date('2026-12-28T12:00:00').toISOString(), out: null, brk: 0, via: 'tablet' }]; SSApp.save(true); }, P);
-    await kiosk(true, { id: P.id, n: P.n });
+        { id: 'w27now', pid: mg.id, who: mg.n, in: new Date('2026-12-28T12:00:00').toISOString(), out: null, brk: 0, via: 'tablet' }]; SSApp.save(true); return { id: mg.id, n: mg.n }; }, P);
+    await kiosk(true, M);
     await go('#/kiosk', 'staff');
     let so = page.locator('main .kioskcard .stillon').first();
     const big = await so.evaluate(x => x.classList.contains('warn')).catch(() => false);
     ok(big && /Still on the clock: .*That clock-in was never closed\./.test(await so.innerText()), '6. first time: the big warning');
-    await page.clock.runFor(16 * 60000); await kiosk(true, { id: P.id, n: P.n });
+    await page.clock.runFor(16 * 60000); await kiosk(true, M);
     await go('#/kiosk', 'staff');
     so = page.locator('main .kioskcard .stillon').first();
     const q = await so.evaluate(x => [x.classList.contains('warn'), x.classList.contains('stillquiet'), x.innerText]).catch(() => [true, false, '']);
