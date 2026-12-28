@@ -144,7 +144,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.waitForTimeout(5000);
   const rec = await page.evaluate(() => SSApp.state().duties.main.stPaid);
   ok(rec.length === 1 && rec[0].from === '2026-07-01' && rec[0].d === '2026-10-20' && rec[0].amt === 3196.95 && !rec[0].before, '1. saved with its amount and day (' + JSON.stringify(rec) + ')');
-  const q3 = (await page.locator('main .stlist tbody tr').allInnerTexts()).map(flat).find(r => /^Q3 2026/.test(r)) || '';
+  // fixw35: paid rows may sit in the folded "Paid (N)" list, so read text, not what is on screen
+  const q3 = (await page.locator('main .stlist tbody tr').allTextContents()).map(flat).find(r => /^Q3 2026/.test(r)) || '';
   ok(/Paid \$3,196\.95 on Oct 20/.test(q3) && !/before the app/.test(q3), '1. the row reads "' + q3 + '"');
   const top2 = flat(await top.innerText().catch(() => ''));
   ok(/Q2 2026/.test(top2) && !/Q3 2026/.test(top2), '1. the top card moves on to Q2 2026 ("' + top2.slice(0, 80) + '")');

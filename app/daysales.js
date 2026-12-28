@@ -1814,20 +1814,23 @@
   // openedFor(0): any year but the one asked, so a store that started this year still gets its Jan 1.
   const openedDay = () => (A.books && A.books.openedFor ? A.books.openedFor(0) : (S().tax || {}).opened) || '';
   // Every period from the day the store opened up to today (not known: this year's, and last year's last one while
-  // its due date is this year). Earlier ones show only with sales tax collected or a payment saved; monthly, only
-  // the last 6 and earlier ones still not paid. Each {from, to, due, name, tax, paid}.
+  // its due date is this year; earlier ones only with sales tax collected or a payment saved).
+  // fixw35 (a02): with the opening day known, every period since then (back to Jan 1 last year) shows, paid ones and
+  // ones with no sales too (monthly showed only the last 6: Jan-Jun went missing and a paid month dropped out).
+  // Each {from, to, due, name, tax, paid}.
   function stPeriods() {
     const t = today(),
       f = stFreqUse(),
       opened = openedDay(),
       y0 = t.slice(0, 4) + '-01-01',
+      all = +t.slice(0, 4) - 1 + '-01-01',
       out = [];
     let p = stPeriod(t, f);
     for (let i = 0; i < 40; i++) {
       if (opened ? p.to <= opened : p.to <= y0 && p.due < y0) break;
       Object.assign(p, { tax: taxIn(p), paid: paidFor(p), y: p.from.slice(0, 4) });
       // w15 (a01, a03): with no opening day, an earlier period with nothing collected may be before the store opened
-      const near = !opened ? p.due >= t || !!p.paid : f === 'month' ? i < 6 : p.to > y0 || p.due >= y0;
+      const near = opened ? p.to > all : p.due >= t || !!p.paid;
       if (near || (p.tax.amt > 0 && !p.paid) || (f !== 'month' && (p.tax.amt > 0 || p.paid))) out.unshift(p);
       p = stPeriod(addDays(p.from, -1), f);
     }
@@ -2880,16 +2883,18 @@
       else if (p.paid)
         cell.append(
           // anchor 17 (a05): a bulk answer saved no amount and no day, and says so
-          (p.paid.amt == null
-            ? 'Marked paid (amount not entered)'
-            : 'Paid ' +
-              money(p.paid.amt) +
-              // anchor 16 (a07): "before the app" only for a period over before the store's first day in the app
-              (p.paid.d
-                ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '')
-                : p.to <= appFirst()
-                  ? ' (before the app)'
-                  : ' (day not given)')) + ' ',
+          '✓ ' +
+            (p.paid.amt == null
+              ? 'Marked paid (amount not entered)'
+              : 'Paid ' +
+                money(p.paid.amt) +
+                // anchor 16 (a07): "before the app" only for a period over before the store's first day in the app
+                (p.paid.d
+                  ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '')
+                  : p.to <= appFirst()
+                    ? ' (before the app)'
+                    : ' (day not given)')) +
+            ' ',
           h(
             'button',
             {
@@ -2926,6 +2931,12 @@
               },
             },
             'Add them',
+          ),
+          ' · ',
+          h(
+            'button',
+            { class: 'linkbtn small', type: 'button', onclick: () => closedPeriod(p, redo) },
+            'We were closed',
           ),
         );
       // w15 (a02): nothing collected, nothing to mark paid
@@ -2988,7 +2999,7 @@
       }
       return h(
         'tr',
-        null,
+        { class: p.paid ? 'muted stpaidrow' : null },
         h('td', null, p.name),
         h('td', null, p.tax.unknown ? '?' : money(p.tax.amt) + (over ? '' : ' so far')),
         // w15 (a02): the due date with its year, and "overdue" once it has gone by unpaid
@@ -3067,6 +3078,9 @@
         b.click();
       }, 300);
     }
+    const rest = ps.filter(p => p !== next),
+      paidN = rest.filter(p => p.paid).length,
+      fold = paidN > 4;
     return h(
       'div',
       null,
@@ -3085,9 +3099,44 @@
         openedDay() ? '' : openAsk(),
         allOnTime(lateOf(), redo),
         stYrYes(redo),
-        h('table', { class: 'tbl small' }, head, h('tbody', null, ps.filter(p => p !== next).map(row))),
+        h('table', { class: 'tbl small' }, head, h('tbody', null, rest.filter(p => !fold || !p.paid).map(row))),
+        // fixw35 (a02): paid periods stay in the list; past 4 of them they fold under "Paid (N)"
+        fold
+          ? h(
+              'details',
+              { class: 'stpaidfold' },
+              h('summary', { class: 'small' }, 'Paid (' + paidN + ')'),
+              h(
+                'table',
+                { class: 'tbl small' },
+                head.cloneNode(true),
+                h('tbody', null, rest.filter(p => p.paid).map(row)),
+              ),
+            )
+          : '',
       ),
     );
+  }
+  // fixw35 (a02): "We were closed" on a period with no sales typed: $0 typed for its months on Tax year (Undo)
+  async function closedPeriod(p, redo) {
+    const site = S().site,
+      ks = [];
+    for (let d = p.from; d < p.to; d = isoOf(new Date(+d.slice(0, 4), +d.slice(5, 7), 1))) ks.push(d.slice(0, 7));
+    const put = async v => {
+      for (const y of [...new Set(ks.map(k => +k.slice(0, 4)))]) {
+        const Y = await A.books.DB.year(y),
+          by = (Y.salesTypedBy = Y.salesTypedBy || {}),
+          m = (by[site] = by[site] || {});
+        ks.filter(k => +k.slice(0, 4) === y).forEach(k =>
+          v == null ? m[k] === 0 && delete m[k] : m[k] == null && (m[k] = 0),
+        );
+        await A.books.DB.saveYear(y, Y);
+        await A.books.compute(y, 'all').catch(() => null);
+      }
+      redo();
+    };
+    await put(0);
+    A.undoToast('Saved: closed, no sales in ' + p.name + '.', () => put(null));
   }
   // Wave 9 (zv323 #3; council r126 A): no due day yet. Name who sets it (a link to the state's own site when known,
   // no guessed rule) and open Owner duties' Your answers, where the day is picked.

@@ -106,24 +106,18 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
     await page.evaluate(() => { const d = [...document.querySelectorAll('main details')].find(x => /4\. Your numbers/.test(x.querySelector('summary').innerText)); if (d) d.open = true; }); };
   await lr();
   dialogs = []; answer = true;
-  const amt = page.locator('input[aria-label="Amount in dollars"]').first(), inv = page.locator('input[aria-label="Stock on hand at cost"]').first();
+  const amt = page.locator('input[aria-label="Amount in dollars"]').first(), inv = page.locator('input[aria-label="Stock on hand today, at cost"]').first();
   await amt.click(); await page.keyboard.press('Control+A'); await page.keyboard.type('$30,000', { delay: 0 }); await page.keyboard.press('Tab');
   await inv.click(); await page.keyboard.type('155000', { delay: 0 }); await page.keyboard.press('Tab');
   await page.waitForTimeout(2500);
-  ok(dialogs.some(d => /This also sets your Dec 31, 2025 stock count on Tax year: profit for 2025 goes from \$112,500 to \$267,500/.test(d) && /keep it for the loan papers only/.test(d)),
-    '2. before last year\'s profit changes it asks, with both figures (' + (dialogs[0] || 'no question').split('\n')[0] + ')');
+  // fixw35 (a02): today's count is balance sheet only: no question, Tax year's Dec 31 not changed
+  ok(!dialogs.length, '2. no question: today\'s stock count never changes last year\'s profit (' + (dialogs[0] || 'none').split('\n')[0] + ')');
   await shot('books-w31-loan');
   await page.reload(); await ready(); await page.waitForTimeout(2000);
-  let got = await page.evaluate(async () => ({ amount: SSApp.state().loanready.main.amount, endInv: (await SSApp.books.DB.year(2025)).endInv }));
-  ok(got.amount === 30000 && got.endInv === 155000, '2. "$30,000" and 155000 typed at full speed are both kept after a reload (' + JSON.stringify(got) + ')');
+  let got = await page.evaluate(async () => ({ amount: SSApp.state().loanready.main.amount, now: SSApp.state().loanready.main.over.invNow, endInv: (await SSApp.books.DB.year(2025)).endInv }));
+  ok(got.amount === 30000 && got.now === 155000 && got.endInv == null, '2. "$30,000" and 155000 typed at full speed are both kept after a reload; Tax year unchanged (' + JSON.stringify(got) + ')');
   await page.evaluate(() => { const d = [...document.querySelectorAll('main details')].find(x => /4\. Your numbers/.test(x.querySelector('summary').innerText)); if (d) d.open = true; });
-  ok((await inv.inputValue()) === '155000', '2. the saved stock count stays in its box (it looked empty before)');
-  // Cancel: for the loan papers only, Tax year unchanged
-  await lr(); dialogs = []; answer = false;
-  await inv.click(); await page.keyboard.type('60000', { delay: 20 }); await page.keyboard.press('Enter');
-  await page.waitForTimeout(2000);
-  got = await page.evaluate(async () => ({ over: SSApp.state().loanready.main.over.inv, endInv: (await SSApp.books.DB.year(2025)).endInv }));
-  ok(dialogs.length === 1 && got.over === 60000 && got.endInv == null && /Kept for the loan papers only/.test(await toasts()), '2. Cancel keeps it for the loan papers only; Tax year is not changed (' + JSON.stringify(got) + ')');
+  ok((await inv.inputValue()) === '155000', '2. the saved stock count stays in its box');
   answer = true;
 
   // ---------- 3, 4. Weekly summary: type their hours ----------

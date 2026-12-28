@@ -74,7 +74,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 8. one coverage figure ----------
   await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 }, amount: 25000, rate: 9.25, years: 5, purpose: 3, set: { amount: true, rate: true, years: true, purpose: true } }; SSApp.save(true); });
   await go('#/loanready'); await page.waitForTimeout(1500);
-  const lr = ((await txt()).match(/you'd have \$([\d.]+) for every \$1 of payments/) || [])[1];
+  // fixw35 (a02): with household costs the line says both ("Store: $X per $1 … household …: $Y per $1"); the lead is the lower
+  const both = [...(await txt()).matchAll(/\$([\d.]+) per \$1/g)].map(x => x[1]), lr = both.length ? both.sort((a, b) => a - b)[0] : ((await txt()).match(/you'd have \$([\d.]+) for every \$1 of payments/) || [])[1];
   await go('#/loanpack'); await page.waitForTimeout(1500);
   const lp = ((await txt()).match(/Coverage[^\n]*\t([\d.]+)x \(\$([\d.]+) for each \$1/) || [])[1];
   ok(lr && lr === lp, 'Get loan-ready and the lender package lead with the same coverage (' + lr + ' / ' + lp + ')');

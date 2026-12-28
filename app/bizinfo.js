@@ -15,7 +15,7 @@
       [
         ['legal_name', 'Legal business name', 'As on your IRS and state papers'],
         ['dba', 'Store name (doing business as)'],
-        ['entity_type', 'Business type', 'For example: LLC (single member)'],
+        ['entity_type', 'Business type', 'As on your IRS papers. Not sure? Ask your accountant.'],
         ['store_type', 'Kind of store', 'For example: Independent bookstore'],
         ['year_started', 'Year started', 'For example: 2025, or March 2025', { maxlength: '20' }],
         ['square_feet', 'Selling space (square feet)', null, { inputmode: 'numeric' }],
@@ -69,6 +69,22 @@
       [['notes', 'Notes', 'Kept with your details. Shown to you, not filled into forms.', { maxlength: '600' }]],
     ],
   ];
+  // fixw35 (a02): Business type is a choice (the lender package reads "Sole" or "Single" as one owner, 100%)
+  const ENTITY = [
+    'Sole proprietor',
+    'Single-member LLC',
+    'LLC (more than one owner)',
+    'S corp',
+    'Partnership',
+    'Other',
+  ];
+  const entityBox = (v, attrs) =>
+    h(
+      'select',
+      Object.assign({ name: 'entity_type' }, attrs || {}),
+      h('option', { value: '' }, 'Pick one'),
+      ...(v && !ENTITY.includes(v) ? [v] : []).concat(ENTITY).map(x => h('option', { value: x, selected: x === v }, x)),
+    );
   const DEMO = {
     legal_name: 'Sample Books LLC',
     dba: 'Sample Books',
@@ -221,7 +237,9 @@
               many && PER.includes(k) ? h('span', { class: 'chip grey small' }, 'this store') : null,
               k === 'notes'
                 ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
-                : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
+                : k === 'entity_type'
+                  ? entityBox(p[k] || '', attrs)
+                  : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
               helpOf(k, help) ? h('span', { class: 'small muted' }, helpOf(k, help)) : null,
             ),
           ),

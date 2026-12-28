@@ -109,7 +109,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. lender package from Business details ----------
   await go('#/bizinfo', 1500);
-  const put = async (k, v) => page.locator('#bizinfo [name=' + k + ']').fill(v);
+  // fixw35: Business type is a choice (select)
+  const put = async (k, v) => (k === 'entity_type' ? page.locator('#bizinfo [name=' + k + ']').selectOption(v) : page.locator('#bizinfo [name=' + k + ']').fill(v));
   await put('legal_name', 'Sample Antiques LLC'); await put('entity_type', 'Sole proprietor'); await put('year_started', '1987');
   await put('ein', '12-3456789'); await put('contact_name', 'Pat Sample'); await put('street', '1 Main St'); await put('city', 'Anytown');
   await put('state', 'WI'); await put('zip', '54409'); await put('phone', '(715) 555-0100');
