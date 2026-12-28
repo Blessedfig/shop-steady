@@ -700,21 +700,30 @@
     // w31 (a06): a worked day with no sales, said right under the headline (Money is short by that day)
     workedSay().forEach(x =>
       v.append(
-        x.shut
+        x.noShift
           ? h(
               'p',
-              { class: 'msg warn workednosales workedshut' },
-              x.t.replace(/ · It was open: type sales$/, '. '),
-              h('a', { href: '#/sales/' + x.d }, 'It was open: type sales ›'),
+              { class: 'msg warn workednosales workednoshift' },
+              x.t + ' ',
+              h('a', { href: '#/timesheets/fix.' + x.id }, 'Not a real shift ›'),
               ' / ',
-              h('button', { class: 'linkbtn', type: 'button', onclick: () => noSalesDay(x.d) }, 'Closed: no sales'),
+              h('a', { href: '#/sales/' + x.d }, 'It was open: type sales ›'),
             )
-          : h(
-              'p',
-              { class: 'msg warn workednosales' },
-              x.t.replace(/ · Type them$/, '. Money is short until they are in. '),
-              h('a', { href: '#/sales/' + x.d }, 'Type them ›'),
-            ),
+          : x.shut
+            ? h(
+                'p',
+                { class: 'msg warn workednosales workedshut' },
+                x.t.replace(/ · It was open: type sales$/, '. '),
+                h('a', { href: '#/sales/' + x.d }, 'It was open: type sales ›'),
+                ' / ',
+                h('button', { class: 'linkbtn', type: 'button', onclick: () => noSalesDay(x.d) }, 'Closed: no sales'),
+              )
+            : h(
+                'p',
+                { class: 'msg warn workednosales' },
+                x.t.replace(/ · Type them$/, '. Money is short until they are in. '),
+                h('a', { href: '#/sales/' + x.d }, 'Type them ›'),
+              ),
       ),
     );
     // Anchor 16 (a07): the sales tax period to pay now (stList fills it), first
@@ -1104,17 +1113,29 @@
       op = A.books && A.books.openedFor ? A.books.openedFor(+t.slice(0, 4)) : (S().tax || {}).opened,
       done = new Date().getHours() >= 17 && !pu.some(p => p.in && !p.out && p.via !== 'sample'),
       by = {};
+    // fixw39 (security): a clock-in marked "Not a real shift" is not a worked day
+    const T = window.SSShifts || {},
+      ids = {};
     pu.forEach(p => {
-      if (!p.in || p.via === 'sample') return;
+      if (!p.in || p.via === 'sample' || (T.notOff && T.notOff(p))) return;
       const d = isoDay(new Date(p.in));
       if (d < from || d > t || (d === t && (!done || !p.out)) || have.has(d) || (op && d < op)) return;
       (by[d] = by[d] || new Set()).add(String(p.who || 'Someone').replace(' (sample)', ''));
+      (ids[d] = ids[d] || []).push(p.id);
     });
+    // fixw39 (anchor 27, a05): in a store that uses the Schedule, a day with no shift on it (noShift) may be a test or a
+    // tap by mistake, so it asks "real?" before it asks for sales
+    const sc = (((S().shifts || {}).sched || {})[S().site] || []).filter(x => x && x.date),
+      noShift = d =>
+        !sc.some(x => x.date === d) && sc.some(x => x.who && x.date >= addDays(d, -14) && x.date <= addDays(d, 7));
     // w32 (a05): a worked day marked "Closed that day" is still said, as marked closed (shut: true)
     // fixw37 (a07): so is a worked day on a regular closed day: "Sun Dec 27 is marked closed, but Sam worked"
     return Object.keys(by)
       .sort()
-      .map(d => ({ d, who: [...by[d]], shut: isShut(d) || !!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) }));
+      .map(d => {
+        const shut = isShut(d) || !!(A.facts && A.facts.closedDay && A.facts.closedDay(d));
+        return { d, who: [...by[d]], shut, noShift: !shut && noShift(d), ids: ids[d] };
+      });
   }
   // w32 (a05): "Closed: no sales" on a worked day marked closed saves a $0 day, so Money stops asking (drawer asks stay)
   function noSalesDay(d) {
@@ -1150,13 +1171,22 @@
           d: x.d,
           shut: true,
         })),
-      op = l.filter(x => !x.shut);
+      ns = l
+        .filter(x => x.noShift)
+        .map(x => ({
+          t: dayLbl(x.d) + ': clock-in on a day with no shift (' + whoSay(x.who) + '): real?',
+          d: x.d,
+          noShift: true,
+          id: x.ids[0],
+        })),
+      op = l.filter(x => !x.shut && !x.noShift);
     if (op.length > 2)
-      return sh.concat({
+      return sh.concat(ns, {
         t: op.length + ' worked days have no sales typed (' + op.map(x => dayLbl(x.d)).join(', ') + ') · Type them',
         d: op[0].d,
       });
     return sh.concat(
+      ns,
       op.map(x => ({ t: dayLbl(x.d) + ': ' + whoSay(x.who) + ' worked, no sales typed · Type them', d: x.d })),
     );
   }
@@ -1164,7 +1194,7 @@
     SSAreas.needs.push(() =>
       workedSay().map(x => ({
         t: x.shut ? x.t.replace(/ · It was open: type sales$/, ' · Sales or no sales?') : x.t,
-        href: '#/sales/' + x.d,
+        href: x.noShift ? '#/money' : '#/sales/' + x.d,
         area: 'money',
         first: true,
       })),
@@ -4625,7 +4655,7 @@
         return !p || p.tier !== 'owner';
       },
       pun = (sh.punches || {})[site] || [],
-      sched = ((sh.sched || {})[site] || []),
+      sched = (sh.sched || {})[site] || [],
       dayOf = x => (window.SSShifts && SSShifts.dayOf ? SSShifts.dayOf(x) : isoDay(new Date(x))),
       worked = new Set(pun.filter(q => q.in && isStaff(q.pid, q.who)).map(q => dayOf(q.in))),
       onSched = new Set(sched.filter(x => isStaff(null, x.who)).map(x => x.date)),
@@ -6539,6 +6569,23 @@
     shopOn().then(() => (p.hidden = !noSync()));
     return p;
   };
+  // fixw39 (anchor 27, a02): Money's "Type them in" lands here, one day at a time. A store open before this month with
+  // no days typed before it gets one line to the month boxes (owner: Tax year is the owner's).
+  function paperLine() {
+    if (!isOwner()) return null;
+    const t = today(),
+      m0 = t.slice(0, 8) + '01',
+      y = +t.slice(0, 4),
+      op = A.books && A.books.openedFor ? A.books.openedFor(y) : (S().tax || {}).opened;
+    if (op && op >= m0) return null;
+    if (typed(y - 3 + '-01-01', m0, 'all').length) return null;
+    return h(
+      'p',
+      { class: 'small paperline' },
+      op && +op.slice(0, 4) < y ? 'Have last year on paper by month? ' : 'Have earlier months on paper? ',
+      h('a', { href: '#/books/months' }, 'Type month totals ›'),
+    );
+  }
   function view(v) {
     v.append(
       head(
@@ -6566,7 +6613,7 @@
     // fixw35 (a04, a06): the "so far today" line goes under the form, so the boxes never move when it comes in late
     // or goes away on another day (a total landed in Tips)
     const so = h('div');
-    v.append(note, form(d), so, list(), importCard(p === 'import'));
+    v.append(note, form(d), so, paperLine(), list(), importCard(p === 'import'));
     soFar().then(x => {
       if (x && !x.typed && d === today())
         so.append(h('p', { class: 'small sofar' }, x.t + ' ', h('a', { href: x.link2[1] }, x.link2[0])));

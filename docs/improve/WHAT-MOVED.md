@@ -180,3 +180,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Money (owner): a "Bank meeting coming? Get loan-ready ›" link now sits under the four top tiles. The Get loan-ready tile also stays under More.
+
+## Dec 28 (anchor 24)
+- Today (new owner, Start here): "No Shopify? Set up without it" is now a button, "I use another register or paper", beside Connect Shopify (Connect Shopify stays where it was).

@@ -421,7 +421,7 @@
         h('h2',{class:'nexttitle'}, clear ? 'Nothing waiting right now' : x.t),
         why ? h('p',{class:'nextwhy'}, why) : '',
         pr ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*pr.done/pr.all)+'%'})), h('a',{href:'#/ramp',class:'small'}, pr.done+' of '+pr.all+' done')) : '',
-        acts.length ? h('div',{class:'row'}, acts, x.alt ? h('a',{class:'nextalt small',href:x.alt[1]}, x.alt[0]) : '') : ''));
+        acts.length ? h('div',{class:'row'}, acts, x.alt ? h('a',{class:x.altBtn ? 'btn ghost nextalt' : 'nextalt small',href:x.alt[1]}, x.alt[0]) : '') : ''));
     }
     // Questions go through the small "?" in the corner, on Today too: one main thing on the opening screen (Dec 9).
     return wrap.childNodes.length ? wrap : null;

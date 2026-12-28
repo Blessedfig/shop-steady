@@ -203,6 +203,7 @@
     // A brand-new store (Christian, Dec 9): one step, connect the register; sales, stock and the store's name come in with it.
     // w35 (a01, a04): not for a food counter, a store whose register isn't Shopify, or one that already began Quick start
     // ("No Shopify? Set up without it"): there Quick start leads and Shopify waits as the small link
+    // fixw39 (anchor 27, a02): the other way in is an equal button beside Connect Shopify: "I use another register or paper"
     if (qs){ const shopOn = A.VIEWS.shopify && A.viewOn('shopify'),
         // w37 (a02): "Another register" or "nothing yet" said anywhere (the register, or Quick start's answer) counts too
         pos = ((S().setup || {})[S().site] || {}).pos,
@@ -215,7 +216,7 @@
         href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:unlikely ? null : ['Use Shopify? Connect it', '#/shopify']};
       return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',
         why:shop ? 'Your sales and stock come in by themselves, so the app knows your store from day one. About 5 minutes.' : 'Five short steps, about 5 minutes: your store, you, a helper and your register.',
-        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['No Shopify? Set up without it', '#/start'] : null}; }
+        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['I use another register or paper', '#/start'] : null, altBtn:shop}; }
     // 1b. A store nobody has written down yet: the hand-over is the first thing to do (owner and managers).
     if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover') && !(A.storeRunning && A.storeRunning()))
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
