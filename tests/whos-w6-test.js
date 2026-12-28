@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.accept());
-  await page.clock.install();
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') });
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor();

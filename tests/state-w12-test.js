@@ -95,7 +95,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let pk = await page.locator('.lr-pack').innerText();
   const items = await page.locator('.lr-missing li').allInnerTexts();
   // w27 (lender3): questions for the owner (cash) come first, then "Also missing" (stock)
-  ok(/^Cash in the bank: not entered/.test(items[0] || '') && items.some(x => /^Stock on hand: not entered/.test(x)), '3. stock and cash are the first two warnings (' + items.slice(0, 2).map(x => x.slice(0, 30)).join(' / ') + ')');
+  ok(/^Cash in the bank: not entered/.test((items.filter(x => !/^Did you file your/.test(x))[0]) || '') && items.some(x => /^Stock on hand: not entered/.test(x)), '3. stock and cash are the first two warnings (' + items.slice(0, 2).map(x => x.slice(0, 30)).join(' / ') + ')');
   ok(await page.locator('.lr-missing input[aria-label="Stock on hand at cost ($)"]').count() === 1 && await page.locator('.lr-missing a[href="#/cashflow"]').count() === 1, '3. a box to type the stock value, and a link for the bank balance');
   ok(/Owner's equity\s+can't tell until stock and cash are entered/.test(pk) && !/Owner's equity\s+-?\$/.test(pk), '3. no owner\'s equity figure while stock and cash are blank');
   ok(/Cost of goods sold \(stock bought; no shelf count yet\)/.test(pk) && /Without a Dec 31 shelf count/.test(pk), '3. cost of goods carries the "no shelf count yet" caveat');

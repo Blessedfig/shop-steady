@@ -4625,7 +4625,7 @@
         return !p || p.tier !== 'owner';
       },
       pun = (sh.punches || {})[site] || [],
-      sched = window.SSShifts && SSShifts.plan ? SSShifts.plan.sched() : [],
+      sched = ((sh.sched || {})[site] || []),
       dayOf = x => (window.SSShifts && SSShifts.dayOf ? SSShifts.dayOf(x) : isoDay(new Date(x))),
       worked = new Set(pun.filter(q => q.in && isStaff(q.pid, q.who)).map(q => dayOf(q.in))),
       onSched = new Set(sched.filter(x => isStaff(null, x.who)).map(x => x.date)),

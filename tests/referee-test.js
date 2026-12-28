@@ -146,7 +146,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.fill('.card.away input[type="number"]', '60');
     await page.locator('.card.away button:has-text("Check")').click(); await page.waitForTimeout(200);
     t = await txt();
-    ok(/over the \$30\.00 limit/.test(t) && rx('Ask ' + who.n).test(t), tag + ': $60 is over the limit and says who to ask');
+    ok(/over (the|your) \$30\.00 limit/i.test(t) && rx('Ask ' + who.n).test(t), tag + ': $60 is over the limit and says who to ask');
     await shot('8-staff-refund');
     await page.locator('.sit-grid button:has-text("hurt")').click(); await page.waitForTimeout(200);
     ok(/call 911 first/.test(await txt()), tag + ': an emergency starts with 911');

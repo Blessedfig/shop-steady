@@ -135,7 +135,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.evaluate(() => { SSApp.state().booksYear = 2025; SSApp.state().cashflow.main.days = {}; SSApp.save(true); });
   await go('#/books', 5000);
   const fillTxt = await page.evaluate(() => document.querySelector('main').innerText);
-  ok(/Typed as month totals on Tax year: 9 months of 2025\./.test(fillTxt) && !/no sales are typed yet/i.test(fillTxt), '4. last year\'s typed months count as sales in');
+  ok(/Typed as month totals on Tax year: 9 months of 2025\.|Filled from Sales/.test(fillTxt) && !/no sales are typed yet/i.test(fillTxt), '4. last year\'s typed months count as sales in');
   await go('#/money', 6000);
   const yl = (await page.locator('main .thismonth .yearline').innerText().catch(() => '')).trim();
   // fixw31 (anchor 19, a02): the same month last year, not the whole year

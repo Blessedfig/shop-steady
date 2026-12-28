@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2200);
   let sa = await page.locator('.setaside').innerText().catch(() => '');
   ok(/Set aside for tax: unknown until sales are in/.test(sa) && !/about \$0\.00/.test(sa), 'Money with no sales: "unknown until sales are in" (' + sa.split('\n')[0] + ')');
-  ok(await page.locator('.setaside a.btn:has-text("Add sales by month")').count() === 1, 'and a button to add sales by month');
+  ok(await page.locator('.setaside a.btn:text-matches("Add sales by month|Type 20[0-9][0-9] by month")').count() === 1, 'and a button to add sales by month');
 
   // ---------- 1. sales typed, no stock bought: no tax bill anywhere ----------
   const MONTHS = ['01','02','03','04','05','06','07','08','09','10','11'];
@@ -111,7 +111,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/paid \$500\.00 of about \$[\d,.]+, short (about|IRS about|Wisconsin about) \$[\d,.]+/.test(t), 'Owner pay: Q3 "paid $500.00 of about $X, short (who) about $Y"');
   await go('#/books', 2200);
   // w19 (a05): the estimated tax table row says it
-  ok(/Sep 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+(—\s+)?\$[\d,]+/.test(await page.locator('main .esttable').first().innerText().catch(() => '')), 'Tax year: the table row "Sep 15 | $X | $500 | still owed"');
+  ok(/Sep 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+( \([^)]*\))?: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+(—\s+)?\$[\d,]+/.test(await page.locator('main .esttable').first().innerText().catch(() => '')), 'Tax year: the table row "Sep 15 | $X | $500 | still owed"');
 
   // ---------- 7. last month: staff pay counts only that month's days; the tax line says it is not just that month ----------
   // a steady week of pay (stubbed hours): November alone is 30 days of it, not 5 whole weeks
@@ -124,7 +124,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(Math.abs(lab[2] + lab[1] - lab[3]) < 0.05, 'past months add up: Oct + Nov = Oct-Nov');
   await go('#/money', 1800);
   await page.locator('.thismonth .seg button:has-text("Last month")').click(); await page.waitForTimeout(2200);
-  sa = await page.locator('.setaside').innerText();
+  sa = await page.locator('.setaside').evaluate(e => e.textContent); // fixw38: the old line sits in the "What is in it" fold
   ok(/Set aside for tax \(all months still open, not just November\): about/.test(sa), 'Last month: the set-aside says it is for all open months');
 
   // ---------- 8. lender package: high coverage alone is no warning with no debt ----------

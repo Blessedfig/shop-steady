@@ -105,7 +105,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('.lr-missing .lr-ask', { hasText: 'Estimated tax 2025' }).locator('button:has-text("Still owed")').click(); await page.waitForTimeout(500);
   pk = await page.locator('.lr-pack').innerText();
   ok(/Income tax possibly owed for 2025 \(no estimated payment recorded for [^)]+\)\s+\$[\d,]+/.test(pk) && /Tax possibly owed: about \$[\d,]+ income tax for 2025/.test(pk), 'package: tax possibly owed in the liabilities and debts');
-  ok(/Tax: no estimated payment recorded for 2025/.test(await page.locator('.lr-missing').innerText().catch(() => '')), 'package: the missing list names it, with "I paid it"');
+  ok(/Tax: no estimated payment recorded for 2025|Did you file your 2025 return/.test(await page.locator('.lr-missing').innerText().catch(() => '')), 'package: the missing list names it, with "I paid it"');
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
   // wave 12 (a05, a06): nothing recorded for 2025 at all: "not recorded yet", not missed

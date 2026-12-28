@@ -21,6 +21,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const page = await ctx.newPage(); const errs = [];
   await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true })); // Dec 27 anchor 8: count-out folds until the shift's end
   page.on('pageerror', e => errs.push(e.message));
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') }); // the drawer's count-in leads before 2 PM: don't depend on the hour the suite runs
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && window.SSApp.depositFor && window.SSApp.ringSteps && document.querySelector('main .view'));
   await page.waitForTimeout(1500);

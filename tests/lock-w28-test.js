@@ -25,7 +25,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const page = await c.newPage(); const errs = [];
   page.on('pageerror', x => errs.push(x.message));
   page.on('dialog', d => d.accept());
-  await page.clock.install();
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') });
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: false }) : null;
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && window.SSShifts && document.querySelector('main .view'), null, { timeout: 60000 });
