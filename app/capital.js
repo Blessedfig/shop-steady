@@ -377,11 +377,11 @@
   function teamPay(){
     const s = S(), X = s.shifts || {}, ppl = ((X.team || {})[s.site] || []).filter(p => p.tier !== 'owner' && !p.left && !p.leaving);
     if (!ppl.length) return null;
-    const pp = (s.pay || {}).people || {}, rate = p => +((pp[p.id] || {}).rate != null ? pp[p.id].rate : p.rate) || 0;
+    const rate = (p, d) => +A.rateOn(p, d) || 0; // Dec 28 (a09): the rate in force on the shift's day
     const t = A.isoDay(new Date()), from = A.addDays(t, -28), to = A.addDays(t, 28);
     const mins = x => { const [a, b] = String(x || '0:0').split(':').map(Number); return a * 60 + (b || 0); };
     const sh = ((X.sched || {})[s.site] || []).filter(x => x.date >= from && x.date < to && ppl.some(p => p.n === x.who));
-    let wages = 0; sh.forEach(x => { let d = mins(x.end) - mins(x.start); if (d <= 0) d += 1440; wages += d / 60 * rate(ppl.find(p => p.n === x.who)); });
+    let wages = 0; sh.forEach(x => { let d = mins(x.end) - mins(x.start); if (d <= 0) d += 1440; wages += d / 60 * rate(ppl.find(p => p.n === x.who), x.date); });
     const weeks = new Set(sh.map(x => A.addDays(x.date, -new Date(x.date + 'T12:00:00').getDay()))).size; // Sunday to Saturday
     return {n:ppl.length, rated:ppl.filter(p => rate(p) > 0).length, year:weeks && wages ? Math.round(wages / weeks * 52) : null};
   }

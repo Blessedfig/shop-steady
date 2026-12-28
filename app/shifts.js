@@ -190,7 +190,7 @@
       const e = PAY().people[p.id] = PAY().people[p.id] || {}; if (e.rate == null) e.rate = p.rate; delete p.rate; });
   }
   const payOf = p => (p && PAY().people[p.id]) || {};
-  const rateOf = p => { const e = payOf(p); return e.rate != null ? e.rate : (p && p.rate) || 0; };
+  const rateOf = p => A.rateOn(p, today()); // the rate in force today (a raise can start later: A.rateOn, shell.js)
   // Wave 7 (zv306 #1): a pay rate change keeps who, when and the old rate (pay stays manager and owner only).
   const setPay = (p, k, val) => { const e = PAY().people[p.id] = PAY().people[p.id] || {};
     if (k === 'rate' && e.rate != null && +e.rate !== +val) (e.log = e.log || []).unshift({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:e.rate, now:val}), e.log.splice(20);
@@ -205,7 +205,14 @@
     if (wi && rate >= OPPW) return confirm(money(rate)+'/h is below the $7.25 minimum wage. Wisconsin allows it only as the opportunity wage: under 20, in the first 90 days. Is '+nm+' under 20 and new? Then pay at least $7.25 from '+A.fmtDate(until)+', or sooner if they turn 20.') ? {opp:until} : null;
     return confirm(money(rate)+'/h is below the federal minimum wage of $7.25'+(wi ? '' : ', and many states set a higher one')+'. Save it anyway?') ? {} : null;
   }
-  const setRate = (p, rate, ok) => { setPay(p, 'rate', rate); if (ok && ok.opp) setPay(p, 'oppUntil', ok.opp); else delete payOf(p).oppUntil; };
+  // Dec 28 (a09): from: the first day the new rate counts. '' (a first rate, a new person): every day. The old rate moves
+  // into hist as from '' the first time, so weeks already worked keep it. A later planned change is replaced.
+  const histOf = e => Array.isArray(e.hist) && e.hist.length ? e.hist : e.rate != null && +e.rate > 0 ? [{rate:+e.rate, from:''}] : [];
+  const setRate = (p, rate, ok, from) => { const e = PAY().people[p.id] = PAY().people[p.id] || {}, L = histOf(e);
+    e.hist = !from || !L.length ? [{rate:+rate, from:''}] : L.filter(x => (x.from || '') < from).concat({rate:+rate, from});
+    if (e.hist[0].from) e.hist.unshift({rate:L.length ? L[0].rate : +rate, from:''});
+    setPay(p, 'rate', +rate); if (from && e.log && e.log[0] && e.log[0].now === +rate && !e.log[0].from) e.log[0].from = from;
+    if (ok && ok.opp) setPay(p, 'oppUntil', ok.opp); else delete payOf(p).oppUntil; };
   const oppLeft = p => { const u = payOf(p).oppUntil; return u && rateOf(p) < MINW && !p.left ? u : ''; };
   const team = () => (X().team[S().site] = X().team[S().site] || []);
   const sched = () => (X().sched[S().site] = X().sched[S().site] || []);
@@ -782,6 +789,23 @@
     const reg = Math.min(minutes, OT_WEEK*60), ot = Math.max(0, minutes - OT_WEEK*60);
     return {reg, ot, pay:+(rate*reg/60 + rate*1.5*ot/60).toFixed(2)};
   }
+  // Dec 28 (a09): a raise repriced every past week. Hours are priced at the rate in force on the day worked (A.rateOn).
+  // dayMins(site, wk): worked minutes by person key, then by day. payDays(p, days, wk): one workweek's pay; with one rate
+  // all week it is payFor. With two, each day at its own rate, and overtime's extra half at the week's average rate.
+  function dayMins(site, wk){
+    const end = addDays(wk, 7), out = {};
+    (X().punches[site]||[]).forEach(p => { const d = dayOf(p.in); if (d < wk || d >= end) return;
+      const n = whoKey(site, p); if (n){ const o = out[n] = out[n] || {}; o[d] = (o[d] || 0) + minutesOf(p); } });
+    return out;
+  }
+  function payDays(p, days, wk){
+    const ds = Object.keys(days || {}).filter(d => days[d] > 0).sort(), m = ds.reduce((a, d) => a + days[d], 0);
+    const at = d => +A.rateOn(p, d) || 0, rates = [...new Set(ds.map(at))], last = wk ? (addDays(wk, 6) < today() ? addDays(wk, 6) : today()) : today();
+    if (rates.length < 2){ const r = rates.length ? rates[0] : at(last); return Object.assign(payFor(r, m), {rate:r, rates:[r]}); }
+    const x = payFor(0, m), straight = ds.reduce((a, d) => a + days[d]*at(d)/60, 0);
+    return Object.assign(x, {pay:+(straight + straight/m*0.5*x.ot).toFixed(2), rate:at(ds[ds.length - 1]), rates});
+  }
+  const rateSay = x => (x.rates || [x.rate]).map(r => money(r)).join(' and ')+'/h';
 
   // A person's own week: hours from the time clock and, when their sign-in is linked, their pay estimate.
   // Wave 7 (zv309 #2): under an hour shows minutes, so a short clock-in never reads as "0 h".
@@ -797,10 +821,10 @@
     const cur = wk === weekStart(today()), wkName = 'Your hours and pay: '+(cur ? 'this week' : 'week of '+A.fmtDate(wk).replace(/, \d{4}$/,''));
     const act = activeP(), signedIn = !!A.myRole && !act, me = act || (signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI()));
     if (!me) return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'), h('p',{class:'small muted'},'Ask a manager to link your sign-in to your name on the team list. Then your hours and pay show here.'));
-    const m = hoursOf(weekHours(S().site, wk), me), rate = signedIn ? +(A.myPay.rate || 0) : rateOf(me), x = payFor(rate, m), fx = fixesWaiting(me), shared = sharedDevice();
+    const m = hoursOf(weekHours(S().site, wk), me), x = payDays(me, dayMins(S().site, wk)[keyOf(me)], wk), rate = x.rate, fx = fixesWaiting(me), shared = sharedDevice();
     const body = [
       // council r63: with a time fix waiting, the number is "so far, not final", never a bare $0.00
-      h('p',null, hm(m)+' worked '+(cur ? 'this week' : 'that week')+(x.ot ? ' ('+A.fmtHrs(x.ot)+' overtime)' : '')+(rate && !shared ? ' · about '+money(x.pay)+' before taxes at '+money(rate)+'/h' : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
+      h('p',null, hm(m)+' worked '+(cur ? 'this week' : 'that week')+(x.ot ? ' ('+A.fmtHrs(x.ot)+' overtime)' : '')+(rate && !shared ? ' · about '+money(x.pay)+' before taxes at '+rateSay(x) : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
       // Round 30 (zv152): "0 h · about $0.00" with a time fix waiting and nothing said about it. Show the fix and today's punches.
       fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
           fx[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : '',
@@ -811,7 +835,7 @@
     // Anchor 18 (a11): hours were hidden too, so checking that a clock-in counted took a tap. Hours show; only dollars wait.
     if (shared) return h('div',{class:'card soft'}, h('h2',null, wkName), ...body,
       rate ? h('details',{class:'mypay',open:payOpen === me.id+'|'+wk,ontoggle:e => { const k = me.id+'|'+wk; if (e.target.open) payOpen = k; else if (payOpen === k) payOpen = ''; }}, h('summary',null,'Show my pay'),
-        h('p',null, 'About '+money(x.pay)+' before taxes at '+money(rate)+'/h'+(fx.length ? ' (so far, not final)' : '')+'.')) : null,
+        h('p',null, 'About '+money(x.pay)+' before taxes at '+rateSay(x)+(fx.length ? ' (so far, not final)' : '')+'.')) : null,
       h('p',{class:'small muted'},'This is a shared device. Others near it can see this screen, so close it when you are done.'));
     return h('div',{class:'card soft'}, h('h2',null, wkName), ...body,
       h('p',{class:'small muted'},'Only you, managers and the owner can see this.'));
@@ -1760,18 +1784,54 @@
       A.save(); toast(said+p.n.replace(' (sample)','')+'.'); done(); });
     return f;
   }
+  // Dec 28 (a09): a new rate has a start day (next pay period, today or a picked day), so hours already worked keep
+  // their pay. A big jump (over 2x, under half, over $75/h) asks first, the save has Undo, and a manager's change goes
+  // to the owner's Needs you with its own Undo (payTold). Whether managers may change pay stays the owner's call.
+  const nextPer = () => { const PP = A.payPeriods; return PP && PP.isSet && PP.isSet() ? addDays(PP.periodOf(today()).end, 1) : ''; };
+  const fromSay = d => !d ? '' : d === today() ? 'from today' : 'from '+fmtDay(d);
   function payBox(p){
-    const inp = h('input',{type:'text',name:'rate',inputmode:'decimal',value:rateOf(p) || '',required:true});
+    const nm = p.n.replace(' (sample)',''), old = +rateOf(p) || 0, nx = nextPer();
+    const inp = h('input',{type:'text',name:'rate',inputmode:'decimal',value:old || '',required:true});
     const err = h('p',{class:'msg err small',role:'alert',hidden:true});
-    const f = h('form',{class:'card soft paybox'}, h('label',{class:'f'},'Hourly pay for '+p.n.replace(' (sample)','')+' ($)', inp), err,
+    const pick = h('input',{type:'date',name:'payfrom','aria-label':'First day of the new pay',hidden:true,value:today()});
+    const opt = (v, t, on) => h('label',{class:'chk'}, h('input',{type:'radio',name:'paystart',value:v,checked:on,onchange:() => { pick.hidden = v !== 'pick'; }}), ' '+t);
+    const starts = old ? h('fieldset',{class:'paystart'}, h('legend',null,'Starts'),
+      nx ? opt('next', 'Next pay period ('+fmtDay(nx)+')', true) : null, opt('today', 'Today', !nx), opt('pick', 'Pick a day', false), pick,
+      h('p',{class:'small muted'},'Hours worked before then keep '+money(old)+'/h.')) : null;
+    const f = h('form',{class:'card soft paybox'}, h('label',{class:'f'},'Hourly pay for '+nm+' ($)', inp), starts, err,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save pay'), h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
     f.addEventListener('submit', e => { e.preventDefault(); const n = A.amt(inp.value); // "$15" and "15.50" both work
-      if (!(n >= 0)){ err.textContent = 'Type the pay as a number, like 15.50.'; err.hidden = false; return inp.focus(); }
-      const ok = payOk(n, p.n.replace(' (sample)',''), p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '');
-      if (!ok){ err.textContent = 'Not saved. Change the pay, then tap Save pay.'; err.hidden = false; return inp.focus(); }
-      setRate(p, n, ok); A.save(); toast('Pay saved for '+p.n.replace(' (sample)','')+': '+money(n)+'/h.'); A.route(); });
+      const no = t => { err.textContent = t; err.hidden = false; inp.focus(); };
+      if (!(n >= 0)) return no('Type the pay as a number, like 15.50.');
+      const how = (f.querySelector('[name=paystart]:checked') || {}).value, from = !old ? '' : how === 'next' ? nx : how === 'pick' ? pick.value : today();
+      if (old && !/^\d{4}-\d\d-\d\d$/.test(from)) return no('Pick the first day of the new pay.');
+      const big = old && n > 2*old ? money(n)+'/h is '+(Math.round(n/old*10)/10)+'x '+possess(nm)+' '+money(old)+'.'
+        : old && n > 0 && n >= MINW && n < old/2 ? money(n)+'/h is less than half of '+possess(nm)+' '+money(old)+'.' : n > 75 ? money(n)+'/h is over $75 an hour.' : '';
+      if (big && !confirm(big+' Save anyway?')) return no('Not saved. Change the pay, then tap Save pay.');
+      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '');
+      if (!ok) return no('Not saved. Change the pay, then tap Save pay.');
+      const was = JSON.parse(JSON.stringify(payOf(p)));
+      setRate(p, n, ok, from);
+      const L = payOf(p).log; if (S().tier !== 'owner' && L && L[0] && L[0].now === n) Object.assign(L[0], {mgr:true, prev:{rate:was.rate, hist:was.hist || null, oppUntil:was.oppUntil || null}});
+      A.save(); A.route();
+      A.undoToast('Pay saved for '+nm+': '+money(n)+'/h'+(from ? ' '+fromSay(from) : '')+'.', () => { PAY().people[p.id] = was; A.save(); A.route(); toast('Pay put back for '+nm+'.'); }, 12000, 'Undo', {strict:true}); });
     return f;
   }
+  // the next rate when it starts later: "$12.00/h from Jan 10"
+  const payNext = p => { const L = payOf(p).hist || [], n = L.filter(x => x.from > today()).pop(); return n ? money(n.rate)+'/h '+fromSay(n.from) : ''; };
+  // a manager's pay change the owner hasn't seen: "Max changed Kayla's pay: $11.00 → $12.00 from Jan 10"
+  const payTold = () => S().tier !== 'owner' ? [] : team().flatMap(p => (payOf(p).log || []).map((x, i) => ({p, x, i}))).filter(o => o.x.mgr && !o.x.seen && !o.x.undone);
+  const toldSay = o => (o.x.by ? String(o.x.by).replace(' (sample)','') : 'A manager')+' changed '+possess(o.p.n.replace(' (sample)',''))+' pay: '+money(o.x.was)+' → '+money(o.x.now)+(o.x.from ? ' '+fromSay(o.x.from) : '');
+  function payToldCard(){
+    const L = payTold(); if (!L.length) return null;
+    return h('div',{class:'card paytold'}, h('h2',null,'Pay changed by a manager'), h('ul',null, L.map(o => h('li',null, toldSay(o)+'. ',
+      h('button',{class:'btn quiet sm',type:'button',onclick:() => { o.x.seen = new Date().toISOString(); A.save(); A.route(); }},'OK'), ' ',
+      // Undo only while it is the newest change for that person, so a later change is never wiped
+      o.i === 0 && o.x.prev ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { const e = payOf(o.p), pv = o.x.prev;
+        if (pv.rate == null) delete e.rate; else e.rate = pv.rate; if (pv.hist) e.hist = pv.hist; else delete e.hist; if (pv.oppUntil) e.oppUntil = pv.oppUntil; else delete e.oppUntil;
+        o.x.undone = {by:(A.me && A.me()) || 'owner', at:new Date().toISOString()}; A.save(); A.route(); toast('Pay put back for '+o.p.n.replace(' (sample)','')+': '+money(rateOf(o.p))+'/h.'); }},'Undo') : null))));
+  }
+  if (window.SSAreas) SSAreas.needs.push(() => payTold().map(o => ({t:toldSay(o), href:'#/team', area:'people'})));
   const addDraft = {}; // Add someone, typed and not yet added (wave 8)
   // Dec 27 (a03): a redraw (a sync landing) emptied the PIN, so Add to team said "The PIN needs 4 to 6 digits". The PIN
   // waits in memory only (never saved) like the rest. All of it belongs to the person who typed it: it clears on the
@@ -1792,11 +1852,13 @@
       if (onServer()) try { const r = await A.sb.rpc('pins_weak', {p_site:S().site}); weak = r.error ? [] : r.data || []; } catch(e){}
       if (onServer()) try { const r = await A.sb.rpc('list_members'); logins = r.error ? null : r.data || []; } catch(e){}
       v.append(clockSetup(logins));
+      const told = payToldCard(); if (told) v.append(told);
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
       v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
         h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
         // Wave 8 (zv322 #6): on the shared tablet each rate waits for a tap, like "Show my pay".
-        rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h') : null,
+        rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h'+(payNext(p) ? ' · '+payNext(p) : '')) : null,
+        payNext(p) && !sharedDevice() ? h('span',{class:'small muted paynext'}, ' · then '+payNext(p)) : null,
         p.leaving ? h('p',{class:'small'}, 'Works through '+fmtDay(p.leaving)+'. Their login, phone clock-in and PIN end after that day. ', h('button',{class:'linkbtn',type:'button',onclick:() => undoLeft(p)},'Not leaving after all'),
           ' · ', h('a',{href:'#/access/leave-'+leaveSlug(p.n)},'Keys and access')) : null,
         p.leaving ? goneShifts(p) : null,
@@ -2594,9 +2656,11 @@
   }
   const paidAway = (wk, p) => awayIn(wk).filter(r => awayFor(r, p)).reduce((t,r) => t + (+r.hours || 0), 0);
   // w16 (a05): each person's pay for a week, one calculation for Timesheets and the Weekly summary (paid time off in it)
-  const weekPay = (wk, byWho) => { byWho = byWho || weekHours(S().site, wk);
-    return team().filter(p => p.tier !== 'owner').map(p => { const m = hoursOf(byWho, p), x = payFor(rateOf(p), m), off = paidAway(wk, p);
-      return {p, m, off, rate:rateOf(p), x:Object.assign({}, x, {pay:x.pay + Math.round(off*rateOf(p)*100)/100})}; }); };
+  // Dec 28 (a09): each day at the rate in force that day (payDays); paid time off at its own day's rate
+  const offPay = (wk, p) => awayIn(wk).filter(r => awayFor(r, p)).reduce((t,r) => t + (+r.hours || 0)*A.rateOn(p, r.date), 0);
+  const weekPay = (wk, byWho) => { byWho = byWho || weekHours(S().site, wk); const dm = dayMins(S().site, wk);
+    return team().filter(p => p.tier !== 'owner').map(p => { const m = hoursOf(byWho, p), x = payDays(p, dm[keyOf(p)], wk), off = paidAway(wk, p);
+      return {p, m, off, rate:x.rate, rates:x.rates, x:Object.assign({}, x, {pay:x.pay + Math.round(offPay(wk, p)*100)/100})}; }); };
   function awayCard(wk){
     const recs = awayIn(wk), byWho = {};
     recs.forEach(r => (byWho[r.who] = byWho[r.who] || []).push(r));
@@ -2858,14 +2922,14 @@
       const outs = awayIn(wk);
       const tb = h('tbody');
       rows.forEach(r => tb.append(h('tr',null, h('td',null,r.p.n, outs.some(o => awayFor(o, r.p)) ? h('div',{class:'small muted'}, outs.filter(o => awayFor(o, r.p)).map(o => (AWAY[o.why] || 'Out')+' '+DOW[new Date(o.date+'T12:00:00').getDay()]).join(', ')+(r.off ? ' · '+A.fmtHrs(r.off*60)+' paid' : '')) : null), h('td',null,A.fmtHrs(r.x.reg)),
-        h('td',null, r.x.ot ? h('span',{class:'chip amber'}, A.fmtHrs(r.x.ot)) : '0'), h('td',null,money(rateOf(r.p))), h('td',null,money(r.x.pay)))));
+        h('td',null, r.x.ot ? h('span',{class:'chip amber'}, A.fmtHrs(r.x.ot)) : '0'), h('td',null,r.rates.map(money).join(' / ')), h('td',null,money(r.x.pay)))));
       const total = rows.reduce((t,r) => t + r.x.pay, 0);
       top.append(h('div',{class:'card'},
         h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Timesheet'},
           h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Person'),h('th',null,'Regular'),h('th',null,'Overtime'),h('th',null,'Rate'),h('th',null,'Pay before taxes'))), tb)),
         h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' '+A.payTaxSay()+' With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)),
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('payroll-'+wk+'.csv','text/csv',
-          toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), hrs(r.off*60), rateOf(r.p).toFixed(2), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
+          toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), hrs(r.off*60), r.rates.map(x => x.toFixed(2)).join(' / '), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
       top.append(awayCard(wk));
       const recent = punches().filter(p => dayOf(p.in) >= wk && dayOf(p.in) < addDays(wk,7)).sort((a,b) => b.in.localeCompare(a.in));
       // Punches that look wrong (zv259): no clock-out, much longer than the scheduled shift, or a past shift never clocked in.
@@ -2999,7 +3063,7 @@
   // Owner card on Home: who is clocked in right now and this week's labor estimate
   A.ownerHooks.push(v => { ensure().then(() => {
     const on = punches().filter(p => !p.out && !staleOpen(p)), old = punches().filter(staleOpen), wk = weekStart(today()), byWho = weekHours(S().site, wk);
-    const cost = team().reduce((t,p) => t + payFor(rateOf(p), hoursOf(byWho, p)).pay, 0);
+    const dm = dayMins(S().site, wk), cost = team().reduce((t,p) => t + (hoursOf(byWho, p) ? payDays(p, dm[keyOf(p)], wk).pay : 0), 0);
     // Dec 27 (a05): a clock-in left open since an earlier day is not "clocked in"
     v.append(h('div',{class:'card'}, h('h2',null,'Staff right now'),
       h('p',null, on.length ? 'Clocked in: '+on.map(p => whoOf(S().site, p)).join(', ') : 'Nobody is clocked in.'),
@@ -3054,7 +3118,7 @@
     st.forEach(x => { if (mineT(x.who) && x.inAt && dayOf(x.inAt) === d0 && x.inTotal != null && !x.closeAt) out.push('Drawer counted in: '+money(x.inTotal));
       if (mineT(x.closedBy) && x.closeAt && dayOf(x.closeAt) === d0 && x.diff != null) out.push('Drawer counted out: '+(Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff))+(x.diff > 0 ? ' over' : ' short'))); });
     return [...new Set(out)]; };
-  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, dayMins, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
   // Dec 27 anchor 16 (a10): is this team member (by id) on the clock now (shell.js: leaving My hours and pay locks if not)

@@ -1188,6 +1188,17 @@
     return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : null;
   } catch(e){ return null; } };
   Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => runTax() || 0.11});
+  // Dec 28 (a09): a pay rate has a start day, so a raise never reprices weeks already worked. pay.people[id].hist =
+  // [{rate, from}] oldest first (from '' = always); rate stays the newest one. No hist: the one rate, every day.
+  // A signed-in staff phone can't read the pay area: it uses its own my_pay answer (with hist when the server sends it).
+  window.SSApp.rateOn = (p, day) => {
+    const A = window.SSApp, S = A.state(), id = p && typeof p === 'object' ? p.id : p, pp = (S.pay || {}).people || {}, my = A.myPay;
+    const e = pp[id] || (my && id && my.id === id ? my : {}), L = Array.isArray(e.hist) && e.hist.length ? e.hist : null;
+    if (!L) return +(e.rate != null ? e.rate : (p && p.rate) || 0) || 0;
+    day = day || isoDay(new Date()); let r = L[0];
+    L.forEach(x => { if (!x.from || x.from <= day) r = x; });
+    return +r.rate || 0;
+  };
   // Timesheets: "Employer taxes add about 8.9% on top (from your last pay run: ...)", or the usual 11% with why it varies
   window.SSApp.payTaxSay = () => { const k = runTax();
     return 'Employer taxes add about ' + (k ? Math.round(k * 1000) / 10 + '% on top (from your last pay run: Social Security, Medicare, unemployment).'

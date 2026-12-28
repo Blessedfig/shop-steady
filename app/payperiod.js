@@ -151,16 +151,14 @@
   // ---------- the numbers for one period ----------
   const X = () => S().shifts || {};
   const team = () => (X().team || {})[site()] || [];
-  const rateOf = p => {
-    const e = ((S().pay || {}).people || {})[p.id] || {};
-    return e.rate != null ? +e.rate : +(p.rate || 0);
-  };
+  const rateOf = p => +A.rateOn(p, today()) || 0; // today's rate (a raise can start later: shell.js)
   function figure(per) {
     const T = window.SSShifts,
       weeks = workweeks(per),
       from = weeks.length ? weeks[0] : per.start,
       to = weeks.length ? addDays(weeks[weeks.length - 1], 6) : per.end;
-    const byWeek = weeks.map(wk => T.weekHours(site(), wk));
+    const byWeek = weeks.map(wk => T.weekHours(site(), wk)),
+      byDay = weeks.map(wk => (T.dayMins ? T.dayMins(site(), wk) : null));
     const inRange = d => d >= from && d <= to;
     const punches = ((X().punches || {})[site()] || []).filter(p => inRange(T.dayOf(p.in)));
     // Wave 4 (zv281): out sick and time off from both places (Timesheets' list and shifts marked out), once each,
@@ -170,23 +168,29 @@
     const rows = team()
       .filter(p => p.tier !== 'owner')
       .map(p => {
-        const rate = rateOf(p);
-        let reg = 0,
+        let rate = rateOf(p),
+          reg = 0,
           ot = 0,
           pay = 0;
-        byWeek.forEach(by => {
-          const x = T.payFor(rate, T.hoursOf(by, p));
+        const rates = new Set();
+        // Dec 28 (a09): each day at the rate in force that day, so a raise never reprices weeks already worked
+        byWeek.forEach((by, i) => {
+          const x =
+            byDay[i] && T.payDays ? T.payDays(p, byDay[i][T.keyOf(p)], weeks[i]) : T.payFor(rate, T.hoursOf(by, p));
+          if (x.reg || x.ot) (x.rates || [rate]).forEach(r => rates.add(r));
           reg += x.reg;
           ot += x.ot;
           pay += x.pay;
         });
+        if (rates.size === 1) rate = [...rates][0];
         const mine = punches.filter(pu => T.whoKey(site(), pu) === T.keyOf(p));
         const out = outs.filter(o => T.awayFor(o, p)),
           off = out.reduce((t, o) => t + (+o.hours || 0), 0);
-        pay += off * rate;
+        pay += out.reduce((t, o) => t + (+o.hours || 0) * (+A.rateOn(p, o.date) || 0), 0);
         return {
           p,
           rate,
+          ...(rates.size > 1 ? { rates: [...rates] } : {}),
           reg,
           ot,
           off,
@@ -898,7 +902,7 @@
             ),
             h('td', null, A.fmtHrs(r.reg)),
             h('td', null, r.ot ? h('span', { class: 'chip amber' }, A.fmtHrs(r.ot)) : '0'),
-            h('td', null, money(r.rate)),
+            h('td', null, (r.rates || [r.rate]).map(money).join(' / ')),
             h('td', null, money(r.pay)),
           ),
         ),
@@ -929,7 +933,7 @@
               hrs(r.reg),
               hrs(r.ot),
               hrs(r.off * 60),
-              r.rate.toFixed(2),
+              (r.rates || [r.rate]).map(x => x.toFixed(2)).join(' / '),
               r.pay.toFixed(2),
               r.out.map(outText).join('; '),
               [].concat(...r.fixed.map(fixLines)).join('; '),

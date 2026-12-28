@@ -72,10 +72,8 @@
   const staff = () => team().filter(p => p.tier !== 'owner');
   const owners = () => team().filter(p => p.tier === 'owner');
   const salaryMode = () => P().settings.ownerMode === 'salary';
-  const rateOf = p => {
-    const e = ((S().pay || {}).people || {})[p.id] || {};
-    return e.rate != null ? +e.rate : +(p.rate || 0);
-  };
+  const rateOn = (p, day) => +A.rateOn(p, day) || 0; // the rate in force on that day (shell.js)
+  const rateOf = p => rateOn(p, today());
   const payName = p => (P().people[p.id] || {}).name || p.n.replace(/ \(sample\)$/, '');
   const r2 = n => Math.round(n * 100) / 100;
   const hrs = m => Math.round(m / 6) / 10;
@@ -104,6 +102,7 @@
     const end = addDays(wk, 7),
       by = {},
       all = {},
+      days = {},
       open = [],
       T = window.SSShifts || {};
     const dayOf = T.dayOf || (iso => iso.slice(0, 10)),
@@ -124,8 +123,9 @@
       if (!n) return; // a shared name: whose it is isn't known yet, and the run waits (unclear, below)
       all[n] = (all[n] || 0) + mins(p);
       if (mine) by[n] = (by[n] || 0) + mins(p);
+      if (mine) (days[n] = days[n] || {})[d] = (days[n][d] || 0) + mins(p);
     });
-    return { by, all, open };
+    return { by, all, open, days };
   }
 
   // the pay run for a period, worked out fresh from the time clock
@@ -150,18 +150,36 @@
       open.push(...x.open);
       return x;
     });
+    // Dec 28 (a09): each day at the rate in force that day (A.rateOn), so a raise never reprices weeks already worked.
+    // Two rates in one week: overtime's extra half at that week's average rate.
+    const endDay = per.end < today() ? per.end : today();
     staff().forEach(p => {
-      const rate = rateOf(p),
+      const rate = rateOn(p, endDay),
         k = T.keyOf ? T.keyOf(p) : p.n,
         wks = weeks
           .map((wk, i) => {
             const m = mins[i].by[k] || 0,
               ot = Math.min(m, Math.max(0, (mins[i].all[k] || 0) - 2400)),
               reg = m - ot,
-              off = offIn[i]
-                .filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n))
-                .reduce((t, o) => t + (+o.hours || 0) * 60, 0);
-            return { wk, reg, ot, off, gross: r2((rate * (reg + off)) / 60 + (rate * 1.5 * ot) / 60) };
+              mine = offIn[i].filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n)),
+              off = mine.reduce((t, o) => t + (+o.hours || 0) * 60, 0),
+              dd = mins[i].days[k] || {},
+              ds = Object.keys(dd),
+              rates = [...new Set(ds.map(d => rateOn(p, d)).concat(mine.map(o => rateOn(p, o.date))))],
+              wr = rates.length ? rates[0] : rate;
+            if (rates.length < 2)
+              return { wk, reg, ot, off, rate: wr, gross: r2((wr * (reg + off)) / 60 + (wr * 1.5 * ot) / 60) };
+            const straight = ds.reduce((t, d) => t + (dd[d] * rateOn(p, d)) / 60, 0),
+              offPay = mine.reduce((t, o) => t + (+o.hours || 0) * rateOn(p, o.date), 0);
+            return {
+              wk,
+              reg,
+              ot,
+              off,
+              rate: wr,
+              rates,
+              gross: r2(straight + offPay + (m ? (straight / m) * 0.5 * ot : 0)),
+            };
           })
           .filter(w => w.reg || w.ot || w.off);
       if (!wks.length) return;
@@ -169,8 +187,13 @@
         ot = wks.reduce((a, w) => a + w.ot, 0),
         off = wks.reduce((a, w) => a + w.off, 0),
         gross = r2(wks.reduce((a, w) => a + w.gross, 0));
+      const rates = [...new Set([].concat(...wks.map(w => w.rates || [w.rate])))];
       rows.push(
-        Object.assign({ id: p.id, n: p.n, name: payName(p), rate, reg, ot, gross, weeks: wks }, off ? { off } : {}),
+        Object.assign(
+          { id: p.id, n: p.n, name: payName(p), rate: rates.length > 1 ? rate : rates[0], reg, ot, gross, weeks: wks },
+          off ? { off } : {},
+          rates.length > 1 ? { rates } : {},
+        ),
       );
     });
     // Quest bonuses the owner OK'd (quests.js) are paid in the period they were OK'd, on top of the hours.
@@ -301,7 +324,7 @@
                 hrs(w.reg),
                 hrs(w.ot),
                 ...offCol(run, w.off),
-                x.rate.toFixed(2),
+                (w.rates || [w.rate != null ? w.rate : x.rate]).map(r => r.toFixed(2)).join(' / '),
                 w.gross.toFixed(2),
               ])
               .concat(
@@ -802,7 +825,7 @@
             x.off ? h('span', { class: 'small muted' }, ' + ' + A.fmtHrs(x.off) + ' paid time off') : null,
           ),
           h('td', null, x.ot ? h('span', { class: 'chip amber' }, A.fmtHrs(x.ot)) : '0'),
-          h('td', null, x.salaried ? 'Salary' : money(x.rate)),
+          h('td', null, x.salaried ? 'Salary' : (x.rates || [x.rate]).map(money).join(' / ')),
           h(
             'td',
             null,
@@ -2105,7 +2128,9 @@
       mins = T.minutesOf || (p => Math.max(0, Math.round((new Date(p.out) - new Date(p.in)) / 60000))),
       dayOf = T.dayOf || (iso => iso.slice(0, 10)),
       by = {},
-      all = {};
+      all = {},
+      byPay = {},
+      allPay = {}; // Dec 28 (a09): dollars at the rate in force on each day
     let since = '';
     (((S().shifts || {}).punches || {})[site()] || []).forEach(p => {
       const d = dayOf(p.in);
@@ -2113,21 +2138,23 @@
       const m = who.find(x => (T.keyOf ? T.keyOf(x) : x.n) === (T.whoKey ? T.whoKey(site(), p) : p.who));
       if (!m) return;
       all[m.id] = (all[m.id] || 0) + mins(p);
+      allPay[m.id] = (allPay[m.id] || 0) + (mins(p) / 60) * rateOn(m, d);
       if (d >= upTo) return;
       by[m.id] = (by[m.id] || 0) + mins(p);
+      byPay[m.id] = (byPay[m.id] || 0) + (mins(p) / 60) * rateOn(m, d);
       if (!since || d < since) since = d;
     });
     const out = outsidePay(y);
     if (out > 0) {
-      const hrs = Object.keys(by).length ? by : all,
-        w = who.map(m => ((hrs[m.id] || 0) / 60) * rateOf(m)),
+      const pay = Object.keys(by).length ? byPay : allPay,
+        w = who.map(m => pay[m.id] || 0),
         tot = w.reduce((a, x) => a + x, 0),
         g = who.map((m, i) => [m.id, r2(tot > 0 ? (out * w[i]) / tot : out / who.length)]),
         big = g.reduce((a, x) => (x[1] > a[1] ? x : a), g[0]);
       big[1] = r2(big[1] + out - g.reduce((a, x) => a + x[1], 0)); // the cents left over, so it adds up to the total
       return { g, upTo, out, even: !(tot > 0) };
     }
-    const g = who.map(m => [m.id, r2(((by[m.id] || 0) / 60) * rateOf(m))]);
+    const g = who.map(m => [m.id, r2(byPay[m.id] || 0)]);
     return g.some(([, a]) => a > 0) ? { g, upTo, since } : null;
   }
   // Anchor 7 (a07): Expenses show payroll no pay run here made and the earlier wages are not typed: a step at the top

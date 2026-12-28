@@ -417,10 +417,11 @@
     return (s.cashflow[S().site] = s.cashflow[S().site] || {});
   };
   const compRate = () => (cashBox().compRate != null ? +cashBox().compRate : PC.RATES.wc);
-  const people = () =>
+  // Dec 28 (a09): the rate in force on day (a raise can start later), today when not given
+  const people = day =>
     P()
       .team()
-      .map(p => ({ n: p.n, rate: P().rateOf(p), owner: p.tier === 'owner' }));
+      .map(p => ({ n: p.n, rate: +A.rateOn(p, day || today()) || 0, owner: p.tier === 'owner', p }));
   // Wages each person earned this calendar year before week wk: paid runs or the time clock, whichever is more, plus
   // shifts already on the schedule between now and then. The unemployment taxes stop at a yearly amount per person.
   function earnedBefore(wk) {
@@ -428,15 +429,15 @@
       jan = year + '-01-01',
       t0 = today(),
       out = {},
-      rate = {};
-    people().forEach(p => (rate[p.n] = p.rate));
-    const pay = (n, min) => ((rate[n] || 0) * min) / 60;
+      who = {};
+    people().forEach(p => (who[p.n] = p.p));
+    const pay = (n, min, d) => ((who[n] ? +A.rateOn(who[n], d) || 0 : 0) * min) / 60;
     P()
       .punches()
       .forEach(p => {
         const d = window.SSShifts.dayOf(p.in),
           n = window.SSShifts.whoOf(S().site, p);
-        if (d >= jan && d < wk) out[n] = (out[n] || 0) + pay(n, window.SSShifts.minutesOf(p));
+        if (d >= jan && d < wk) out[n] = (out[n] || 0) + pay(n, window.SSShifts.minutesOf(p), d);
       });
     const run = {};
     ((isOwner() && (S().payroll || {}).runs) || [])
@@ -448,7 +449,7 @@
     P()
       .sched()
       .filter(s => s.who && s.date >= jan && s.date >= t0 && s.date < wk)
-      .forEach(s => (out[s.who] = (out[s.who] || 0) + pay(s.who, PC.shiftMin(s))));
+      .forEach(s => (out[s.who] = (out[s.who] || 0) + pay(s.who, PC.shiftMin(s), s.date)));
     return out;
   }
   let ytdFor = '',
@@ -461,7 +462,7 @@
     }
     return PC.weekCost({
       shifts: shifts.filter(s => s.date >= wk && s.date < addDays(wk, 7)),
-      people: people(),
+      people: people(wk),
       ytd,
       rates: A.payroll && A.payroll.RATES,
       sui: ((S().payroll || {}).settings || {}).sui,

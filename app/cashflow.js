@@ -67,7 +67,6 @@
     const x = S().shifts;
     if (!x || !x.sched) return 0;
     const team = (x.team && x.team[S().site]) || [],
-      pay = (S().pay && S().pay.people) || {},
       t0 = today(),
       t7 = addDays(t0, 7);
     let sum = 0;
@@ -82,7 +81,7 @@
             .map(Number);
           return hh * 60 + (mm || 0);
         });
-        const rate = (pay[p.id] && +pay[p.id].rate) || +p.rate || 0;
+        const rate = A.rateOn(p, s.date); // Dec 28 (a09): the rate in force on the shift's day
         sum += (Math.max(0, b - a) / 60) * rate;
       });
     return Math.round(sum * (1 + A.PAYROLL_TAX));
@@ -94,19 +93,21 @@
       sh = window.SSShifts;
     if (!x || !sh || !sh.weekHours) return { amt: 0, hrs: 0, noRate: [] };
     const team = (x.team && x.team[S().site]) || [],
-      pay = (S().pay && S().pay.people) || {},
       t0 = today(),
       wk = addDays(t0, -new Date(t0 + 'T12:00:00').getDay() - 7);
     let sum = 0,
       mins = 0;
     const noRate = [];
+    const dm = sh.dayMins ? sh.dayMins(S().site, wk) : {};
     Object.entries(sh.weekHours(S().site, wk)).forEach(([n, m]) => {
       const p = team.find(q => sh.keyOf(q) === n);
       if (!m || (p && p.tier === 'owner')) return;
-      const rate = (p && pay[p.id] && +pay[p.id].rate) || (p && +p.rate) || 0;
+      // Dec 28 (a09): each day at the rate in force that day (shifts.js payDays)
+      const x = p && sh.payDays ? sh.payDays(p, dm[n], wk) : null,
+        rate = x ? x.rate : 0;
       mins += m;
       if (!rate) return noRate.push(p ? p.n : n);
-      sum += sh.payFor ? sh.payFor(rate, m).pay : (rate * m) / 60;
+      sum += x.pay;
     });
     return { amt: Math.round(sum * (1 + A.PAYROLL_TAX)), hrs: Math.round(mins / 6) / 10, noRate };
   }

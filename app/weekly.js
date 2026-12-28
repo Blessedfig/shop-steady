@@ -58,8 +58,9 @@
     (sh.weekPay ? sh.weekPay(wk, byWho) : []).forEach(r => { if (!r.m && !r.off) return; hrs += r.m/60; who.push(r.p.n); ids.add(r.p.id);
       if (out(r.p)) return; if (!r.rate && r.m) unknown.push(r.p.n); cost += r.x.pay * (1 + A.PAYROLL_TAX); });
     // an owner with an hourly rate who clocks in (Timesheets leaves owners out)
+    const dm = sh.dayMins ? sh.dayMins(S().site, wk) : {}, wkPay = (p, days, m) => sh.payDays ? sh.payDays(p, days, wk).pay : sh.payFor(+A.rateOn(p), m).pay;
     team.filter(p => p.tier === 'owner' && byWho[sh.keyOf(p)] && pay[p.id] && +pay[p.id].rate > 0).forEach(p => { const m = byWho[sh.keyOf(p)];
-      hrs += m/60; who.push(p.n); cost += sh.payFor(+pay[p.id].rate, m).pay * (1 + A.PAYROLL_TAX); });
+      hrs += m/60; who.push(p.n); cost += wkPay(p, dm[sh.keyOf(p)], m) * (1 + A.PAYROLL_TAX); });
     const min = hrs * 60;
     if (A.payroll && !A.laborNoOwner) cost += A.payroll.ownerWeekly() * (1 + A.PAYROLL_TAX); // an owner on salary (Payroll > Owner pay), owner's device only
     let est = 0, estMin = 0, plan = 0; const estWho = [], noPay = [], noPayP = [], noPayHot = [], planWho = [], P = sh.plan;
@@ -75,9 +76,11 @@
     const worked = (p, end) => pun.some(q => q.in && isoDay(new Date(q.in)) <= end && (q.pid ? q.pid === p.id : same(q.who, p.n))) || P.sched().some(s => s.date <= end && s.who === p.n);
     if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
       const L = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi), m = L.filter(ended).reduce((a, s) => a + shiftMin(s), 0), all = L.reduce((a, s) => a + shiftMin(s), 0);
-      if (all > m){ plan += (sh.payFor(+P.rateOf(p), all).pay - sh.payFor(+P.rateOf(p), m).pay) * (1 + A.PAYROLL_TAX); planWho.push(p.n); }
+      // Dec 28 (a09): each shift at the rate in force on its day
+      const byDay = list => list.reduce((o, s) => (o[s.date] = (o[s.date] || 0) + shiftMin(s), o), {}), dAll = byDay(L), dEnd = byDay(L.filter(ended));
+      if (all > m){ plan += (wkPay(p, dAll, all) - wkPay(p, dEnd, m)) * (1 + A.PAYROLL_TAX); planWho.push(p.n); }
       if (!m){ if (!L.length){ noPay.push(p.n); noPayP.push(p); if (due || worked(p, hi)) noPayHot.push(p.n); } return; }
-      est += sh.payFor(+P.rateOf(p), m).pay * (1 + A.PAYROLL_TAX); estMin += m; estWho.push(p.n); });
+      est += wkPay(p, dEnd, m) * (1 + A.PAYROLL_TAX); estMin += m; estWho.push(p.n); });
     return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho};
   }
   function other(wk){

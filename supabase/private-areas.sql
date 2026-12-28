@@ -35,9 +35,10 @@ end $$;
 revoke all on function public.save_doc(text,jsonb,bigint) from public, anon;
 grant execute on function public.save_doc(text,jsonb,bigint) to authenticated;
 
+-- my_pay(): the signed-in person's own rate; hist (Dec 28) is their own rate history, since a raise can start later.
 create or replace function public.my_pay() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', p.key, 'rate', p.value -> 'rate')
+  select jsonb_build_object('id', p.key, 'rate', p.value -> 'rate', 'hist', p.value -> 'hist')
   from public.app_docs d, jsonb_each(coalesce(d.data -> 'people', '{}'::jsonb)) p
   where d.key = 'pay' and public.is_desk_member()
     and lower(p.value ->> 'email') = lower(coalesce(auth.jwt() ->> 'email', ''))

@@ -311,7 +311,15 @@
         add(
           e.at,
           e.by,
-          'Changed pay for ' + bare(p.n) + ': ' + A.money(e.was) + ' to ' + A.money(e.now) + ' an hour',
+          'Changed pay for ' +
+            bare(p.n) +
+            ': ' +
+            A.money(e.was) +
+            ' to ' +
+            A.money(e.now) +
+            ' an hour' +
+            (e.from ? ' from ' + A.fmtDate(e.from) : '') + // Dec 28 (a09): the day the new rate starts
+            (e.undone ? ' (put back by ' + bare(e.undone.by) + ')' : ''),
           '#/team',
           'pay',
         ),
