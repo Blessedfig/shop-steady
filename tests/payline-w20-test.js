@@ -171,7 +171,8 @@ const ok = (c, m) => {
   await shot('w20-payline-pastpay');
   await page.click('main button:has-text("Yes: mark it paid")');
   await page.waitForTimeout(300);
-  ok((await page.inputValue('main form.paidform input[name=on]')) === '2026-12-20', '"Yes" fills the payday as the day it left the bank');
+  // w33 (a07): the day starts on today; payday is one tap ("It left on payday")
+  ok((await page.inputValue('main form.paidform input[name=on]')) === '2026-12-27', '"Yes": the day it left the bank starts on today');
   await page.click('main button:has-text("Not yet")');
   await page.waitForTimeout(500);
   t = await text();

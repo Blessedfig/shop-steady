@@ -831,10 +831,36 @@
   // dayMins(site, wk): worked minutes by person key, then by day. payDays(p, days, wk): one workweek's pay; with one rate
   // all week it is payFor. With two, each day at its own rate, and overtime's extra half at the week's average rate.
   function dayMins(site, wk){
-    const end = addDays(wk, 7), out = {};
-    (X().punches[site]||[]).forEach(p => { const d = dayOf(p.in); if (d < wk || d >= end) return;
-      const n = whoKey(site, p); if (n){ const o = out[n] = out[n] || {}; o[d] = (o[d] || 0) + minutesOf(p); } });
+    const r = rangeMins(site, wk, addDays(wk, 6)), out = {};
+    Object.keys(r).forEach(n => { out[n] = {}; Object.keys(r[n]).forEach(d => { out[n][d] = r[n][d].m; }); });
     return out;
+  }
+  // w33 (a07): hours in a date range, the one rule for Payroll, Pay period, Timesheets and See the days: a punch counts
+  // in the range that holds its day. Workweeks (Sunday to Saturday) only decide overtime: the minutes after the 40th
+  // hour of the week are overtime on the day they fall, so a week split by two pay runs counts each hour once.
+  // Returns {person key: {day: {m, ot, wk}}}.
+  function rangeMins(site, from, to){
+    const out = {}, L = ((X().punches || {})[site] || []), cap = OT_WEEK*60;
+    for (let wk = weekStart(from); wk <= to; wk = addDays(wk, 7)){
+      const end = addDays(wk, 7), all = {};
+      L.forEach(p => { const d = dayOf(p.in); if (d < wk || d >= end) return;
+        const n = whoKey(site, p); if (n){ const o = all[n] = all[n] || {}; o[d] = (o[d] || 0) + minutesOf(p); } });
+      Object.keys(all).forEach(n => { let cum = 0;
+        Object.keys(all[n]).sort().forEach(d => { const m = all[n][d], ot = Math.max(0, cum + m - cap) - Math.max(0, cum - cap); cum += m;
+          if (d >= from && d <= to) (out[n] = out[n] || {})[d] = {m, ot, wk}; }); });
+    }
+    return out;
+  }
+  // One person's pay for days from rangeMins, by workweek: each day at the rate in force that day (A.rateOn), and
+  // overtime's extra half at that week's average rate. {reg, ot, pay, rates, weeks:[{wk, from, to, reg, ot, pay, rate, rates}]}
+  function rangePay(p, days){
+    const at = d => +A.rateOn(p, d) || 0, by = {};
+    Object.keys(days || {}).sort().forEach(d => { if (days[d].m > 0) (by[days[d].wk] = by[days[d].wk] || []).push(d); });
+    const weeks = Object.keys(by).sort().map(wk => { const ds = by[wk], m = ds.reduce((a, d) => a + days[d].m, 0), ot = ds.reduce((a, d) => a + days[d].ot, 0),
+      straight = ds.reduce((a, d) => a + days[d].m*at(d)/60, 0), rates = [...new Set(ds.map(at))];
+      return {wk, from:ds[0], to:ds[ds.length - 1], reg:m - ot, ot, rate:at(ds[ds.length - 1]), rates, pay:+(straight + (m ? straight/m*0.5*ot : 0)).toFixed(2)}; });
+    const sum = k => weeks.reduce((a, w) => a + w[k], 0);
+    return {reg:sum('reg'), ot:sum('ot'), pay:+sum('pay').toFixed(2), rates:[...new Set([].concat(...weeks.map(w => w.rates)))], weeks};
   }
   function payDays(p, days, wk){
     const ds = Object.keys(days || {}).filter(d => days[d] > 0).sort(), m = ds.reduce((a, d) => a + days[d], 0);
@@ -3024,7 +3050,9 @@
       if (whoP){ const L = punches().filter(p => mine(p, whoP) && dayOf(p.in) >= whoM[2] && dayOf(p.in) <= whoM[3]).sort((a, b) => a.in.localeCompare(b.in));
         top.append(h('div',{class:'card whodays'}, h('h2',null, bareN(whoP.n)+': days worked, '+A.fmtDate(whoM[2]).replace(/, \d{4}$/,'')+' to '+A.fmtDate(whoM[3]).replace(/, \d{4}$/,'')),
           L.length ? h('ul',{class:'list'}, L.map(p => h('li',null, dayName(dayOf(p.in))+' · '+clockT(p.in)+' to '+(p.out ? clockT(p.out) : 'no clock-out')+' · '+A.fmtHrs(minutesOf(p))))) : h('p',{class:'muted'},'No clock-ins in these days.'),
-          h('p',null, h('b',null,'Total: '+A.fmtHrs(L.reduce((t, p) => t + minutesOf(p), 0)))),
+          // w33: the total from rangeMins, the one rule the pay run uses for these dates
+          (() => { const dd = rangeMins(S().site, whoM[2], whoM[3])[keyOf(whoP)] || {}, ds = Object.keys(dd), ot = ds.reduce((t, d) => t + dd[d].ot, 0);
+            return h('p',null, h('b',null,'Total: '+A.fmtHrs(ds.reduce((t, d) => t + dd[d].m, 0))), ot ? ' ('+A.fmtHrs(ot)+' overtime)' : ''); })(),
           h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'#/payroll'},'‹ Back to the pay run'), h('a',{class:'linkbtn',href:'#/timesheets'},'Close')))); }
       top.append(h('div',{class:'row'},
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,-7); A.route(); }},'‹ Last week'),
@@ -3240,7 +3268,7 @@
     st.forEach(x => { if (mineT(x.who) && x.inAt && dayOf(x.inAt) === d0 && x.inTotal != null && !x.closeAt) out.push('Drawer counted in: '+money(x.inTotal));
       if (mineT(x.closedBy) && x.closeAt && dayOf(x.closeAt) === d0 && x.diff != null) out.push('Drawer counted out: '+(Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff))+(x.diff > 0 ? ' over' : ' short'))); });
     return [...new Set(out)]; };
-  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, dayMins, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, dayMins, rangeMins, rangePay, missedOut, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean), // who is on the clock now
     workingNow:() => active().filter(p => /^(in|sent)$/.test(workState(p))), workState}; // w31: on the clock, or start sent (upkeep.js closing list)
   window.SSShifts.stepOff = stepOff;

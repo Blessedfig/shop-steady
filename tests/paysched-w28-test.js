@@ -158,6 +158,7 @@ const ok = (c, m) => {
       made: new Date().toISOString(),
       provider: 'gusto',
     });
+    S.payPer = per; // w33: Payroll opens on the oldest unpaid period (Nov 29-Dec 12 here); this checks the saved one
     SSApp.save();
   });
   await go('#/payroll');

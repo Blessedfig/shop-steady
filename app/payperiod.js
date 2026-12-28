@@ -6,9 +6,9 @@
 //   The screen       : each person's hours, overtime, pay before taxes, time fixes (before and after) and days out
 //                      sick or off, a period total, and one file for payroll. Managers see it: they often do payday.
 //   Today            : on payday, "Payday today" leads the list for managers and the owner.
-// Overtime is by Sunday to Saturday workweek (federal and Wisconsin). For twice a month and once a month, a workweek
-// is paid in the period where it ends (its Saturday), the same rule Payroll uses. No tax math here: Payroll and the
-// payroll service do that.
+// Each period pays the days inside its own dates (w33: SSShifts.rangeMins, the rule Payroll uses). Overtime is by
+// Sunday to Saturday workweek (federal and Wisconsin): the hours after the 40th of the week, on the days they fall.
+// No tax math here: Payroll and the payroll service do that.
 (function () {
   const A = window.SSApp;
   if (!A) return;
@@ -62,7 +62,7 @@
   }
   const isSet = () => !!sched().anchor;
 
-  // Weekly and every-two-weeks periods start on a Sunday so each workweek sits wholly inside one period.
+  // Weekly and every-two-weeks periods start on a Sunday, so each workweek sits wholly inside one period.
   const periodOf = iso => perFor(sched(), iso);
   // Dec 27 (a07): the same for a schedule typed on the form, not saved yet
   function perFor(st, iso) {
@@ -131,19 +131,6 @@
       ')'
     );
   }
-  function workweeks(per) {
-    // Sundays of the workweeks paid in this period
-    const out = [];
-    if (['weekly', 'biweekly'].includes(sched().freq)) {
-      for (let wk = sunday(per.start); addDays(wk, 6) <= per.end; wk = addDays(wk, 7))
-        if (wk >= per.start) out.push(wk);
-    } else
-      for (let w = sunday(addDays(per.start, -6)); w <= per.end; w = addDays(w, 7)) {
-        const sat = addDays(w, 6);
-        if (sat >= per.start && sat <= per.end) out.push(w);
-      }
-    return out;
-  }
   const lastPeriod = () => periodOf(addDays(periodOf(today()).start, -1));
   // Until payday has passed, the period to pay is the one that just ended; after that, the one running now.
   const duePeriod = () => (today() <= payday(lastPeriod()) ? lastPeriod() : periodOf(today()));
@@ -153,35 +140,30 @@
   const team = () => (X().team || {})[site()] || [];
   const rateOf = p => +A.rateOn(p, today()) || 0; // today's rate (a raise can start later: shell.js)
   function figure(per) {
+    // w33 (a07): the punches whose day is inside the period (SSShifts.rangeMins), the same rule as Payroll, Timesheets
+    // and See the days; workweeks only decide overtime (the hours after the 40th of the week)
     const T = window.SSShifts,
-      weeks = workweeks(per),
-      from = weeks.length ? weeks[0] : per.start,
-      to = weeks.length ? addDays(weeks[weeks.length - 1], 6) : per.end;
-    const byWeek = weeks.map(wk => T.weekHours(site(), wk)),
-      byDay = weeks.map(wk => (T.dayMins ? T.dayMins(site(), wk) : null));
+      from = per.start,
+      to = per.end,
+      weeks = [];
+    for (let wk = sunday(from); wk <= to; wk = addDays(wk, 7)) weeks.push(wk);
+    const dm = T.rangeMins ? T.rangeMins(site(), from, to) : {};
     const inRange = d => d >= from && d <= to;
     const punches = ((X().punches || {})[site()] || []).filter(p => inRange(T.dayOf(p.in)));
     // Wave 4 (zv281): out sick and time off from both places (Timesheets' list and shifts marked out), once each,
     // and paid sick or time off hours added to pay the way Timesheets does.
-    const outs = T.awayIn ? [].concat(...weeks.map(wk => T.awayIn(wk))) : [];
+    const outs = T.awayIn ? [].concat(...weeks.map(wk => T.awayIn(wk))).filter(o => inRange(o.date)) : [];
     const lastOf = p => (typeof p.left === 'string' && p.left) || p.leaving || '';
     const rows = team()
       .filter(p => p.tier !== 'owner')
       .map(p => {
-        let rate = rateOf(p),
-          reg = 0,
-          ot = 0,
-          pay = 0;
-        const rates = new Set();
+        let rate = rateOf(p);
         // Dec 28 (a09): each day at the rate in force that day, so a raise never reprices weeks already worked
-        byWeek.forEach((by, i) => {
-          const x =
-            byDay[i] && T.payDays ? T.payDays(p, byDay[i][T.keyOf(p)], weeks[i]) : T.payFor(rate, T.hoursOf(by, p));
-          if (x.reg || x.ot) (x.rates || [rate]).forEach(r => rates.add(r));
-          reg += x.reg;
-          ot += x.ot;
-          pay += x.pay;
-        });
+        const x = T.rangePay(p, dm[T.keyOf(p)]),
+          rates = new Set(x.reg || x.ot ? x.rates : []);
+        const reg = x.reg,
+          ot = x.ot;
+        let pay = x.pay;
         if (rates.size === 1) rate = [...rates][0];
         const mine = punches.filter(pu => T.whoKey(site(), pu) === T.keyOf(p));
         const out = outs.filter(o => T.awayFor(o, p)),
@@ -197,7 +179,7 @@
           last: lastOf(p),
           pay: Math.round(pay * 100) / 100,
           fixed: mine.filter(pu => pu.added || (pu.edits && pu.edits.length)).sort((a, b) => a.in.localeCompare(b.in)),
-          open: mine.filter(pu => !pu.out),
+          open: mine.filter(pu => !pu.out || (T.missedOut && T.missedOut(pu))),
           out,
         };
       })
@@ -857,7 +839,26 @@
               : null,
           ),
         );
-      const open = f.rows.filter(r => r.open.length);
+      // w33 (a07): a missed clock-out counts 0 h until fixed: "1 open clock-in not counted: Fix it ›" on its period
+      const T = window.SSShifts || {},
+        missed = [].concat(...f.rows.map(r => r.open.filter(pu => T.missedOut && T.missedOut(pu)))),
+        open = f.rows.filter(r => r.open.some(pu => !(T.missedOut && T.missedOut(pu))));
+      if (missed.length)
+        box.append(
+          h(
+            'p',
+            { class: 'msg warn small openline' },
+            h(
+              'b',
+              null,
+              (missed.length === 1 ? '1 open clock-in' : missed.length + ' open clock-ins') + ' not counted',
+            ),
+            ' (' +
+              [...new Set(missed.map(pu => String(T.whoOf(site(), pu)).replace(/ \(sample\)$/, '')))].join(', ') +
+              '): ',
+            h('a', { href: '#/timesheets/fix.' + missed[0].id }, 'Fix it ›'),
+          ),
+        );
       if (open.length)
         box.append(
           h(
@@ -1025,7 +1026,7 @@
             'Hours come from the time clock. Overtime is 1.5× pay after 40 hours in a Sunday to Saturday week. ' +
               (['weekly', 'biweekly'].includes(sc.freq)
                 ? ''
-                : 'Paying twice a month or once a month, each week is paid in the period where its Saturday falls. ') +
+                : 'A week split between two pay periods: each day is paid in the period it falls in, and overtime starts after the 40th hour of the week. ') +
               'Pay is before taxes; the payroll service takes out taxes.',
           ),
           h('p', { class: 'small' }, h('b', null, 'Pay schedule: '), schedLine()),
@@ -1090,7 +1091,6 @@
     movedNote,
     bankHoliday,
     fixedHoliday,
-    workweeks,
     duePeriod,
     figure,
     guess,

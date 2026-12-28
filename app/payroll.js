@@ -87,101 +87,93 @@
 
   // ---------- pay periods ----------
   // The pay schedule (how often, first day, payday) has one copy in the 'pay' area, so managers' Timesheets and
-  // Pay period screens use the same periods (payperiod.js, wave 3 zv273). Its rules: weekly and every-two-weeks
-  // periods start on a Sunday; twice a month and monthly pay a workweek in the period where it ends (its Saturday).
+  // Pay period screens use the same periods (payperiod.js, wave 3 zv273). Weekly and every-two-weeks periods start on
+  // a Sunday. w33: every period pays the days inside its own dates (figure, below).
   const PS = () => A.payPeriods.sched();
   const periodOf = iso => A.payPeriods.periodOf(iso);
   const payday = per => A.payPeriods.payday(per);
-  const workweeks = per => A.payPeriods.workweeks(per);
-
-  // minutes worked by person in the workweek starting wk; open punches are left out and reported.
-  // The time clock's own rules (shifts.js): the store's local day, each timed meal break of 30+ minutes unpaid,
-  // and the person by their team id, so phone and tablet punches add up for the same person.
-  // Dec 27 (a07): from/to keep only those days (a one-time pay run for part of a week); all: the whole week
-  function weekMinutes(wk, from, to) {
-    const end = addDays(wk, 7),
-      by = {},
-      all = {},
-      days = {},
-      open = [],
-      T = window.SSShifts || {};
-    const dayOf = T.dayOf || (iso => iso.slice(0, 10)),
-      whoOf = T.whoKey || ((s, p) => p.who);
-    const mins =
-      T.minutesOf ||
-      (p => Math.max(0, Math.round((new Date(p.out) - new Date(p.in)) / 60000) - ((p.brk || 0) >= 30 ? p.brk : 0)));
-    (((S().shifts || {}).punches || {})[site()] || []).forEach(p => {
-      const d = dayOf(p.in),
-        mine = (!from || d >= from) && (!to || d <= to);
-      if (d < wk || d >= end) return;
-      if (!p.out) {
-        if (mine) open.push(p);
-        return;
-      }
-      if (mine && T.brkOdd && T.brkOdd(p)) open.push(p);
-      const n = whoOf(site(), p);
-      if (!n) return; // a shared name: whose it is isn't known yet, and the run waits (unclear, below)
-      all[n] = (all[n] || 0) + mins(p);
-      if (mine) by[n] = (by[n] || 0) + mins(p);
-      if (mine) (days[n] = days[n] || {})[d] = (days[n][d] || 0) + mins(p);
-    });
-    return { by, all, open, days };
-  }
 
   // the pay run for a period, worked out fresh from the time clock
-  // Dec 27 (a07): a one-time pay run (per.bridge) pays only its own days of each week it touches; overtime is the
-  // week's hours over 40, counted on those days (the days before were paid already)
-  const bridgeWeeks = per => {
+  // w33 (a07): a run pays the punches whose day is inside its own dates (SSShifts.rangeMins: the rule See the days,
+  // Timesheets and Pay period use). It paid whole Sunday to Saturday weeks, so Dec 14-15 slid into the next run and
+  // Dec 27 out of Dec 16-31. Workweeks only decide overtime: the hours after the 40th of the week, on the days they
+  // fall. The store's local day, timed meal breaks of 30+ minutes unpaid, and the person by their team id (shifts.js).
+  const weeksOf = per => {
     const out = [];
     for (let wk = sunday(per.start); wk <= per.end; wk = addDays(wk, 7)) out.push(wk);
     return out;
   };
   function figure(per) {
-    const weeks = per.bridge ? bridgeWeeks(per) : workweeks(per),
-      from = per.bridge ? per.start : '',
-      to = per.bridge ? per.end : '',
-      open = [],
-      rows = [];
-    // Paid sick time and time off, the way Pay period adds it (payperiod.js): it was missing here and in the files.
-    const T = window.SSShifts || {},
-      offIn = weeks.map(wk => (T.awayIn ? T.awayIn(wk) : []).filter(o => !from || (o.date >= from && o.date <= to)));
-    const mins = weeks.map(wk => {
-      const x = weekMinutes(wk, from, to);
-      open.push(...x.open);
-      return x;
+    const from = per.start,
+      to = per.end,
+      weeks = weeksOf(per),
+      rows = [],
+      T = window.SSShifts || {},
+      dayOf = T.dayOf || (iso => iso.slice(0, 10));
+    // still clocked in, or a break left running: reported, and the run waits
+    const open = (((S().shifts || {}).punches || {})[site()] || []).filter(p => {
+      const d = dayOf(p.in);
+      return d >= from && d <= to && (!p.out || (T.brkOdd && T.brkOdd(p)));
     });
+    // Paid sick time and time off, the way Pay period adds it (payperiod.js)
+    const offIn = weeks.map(wk => (T.awayIn ? T.awayIn(wk) : []).filter(o => o.date >= from && o.date <= to));
+    const dm = T.rangeMins ? T.rangeMins(site(), from, to) : {};
     // Dec 28 (a09): each day at the rate in force that day (A.rateOn), so a raise never reprices weeks already worked.
     // Two rates in one week: overtime's extra half at that week's average rate.
     const endDay = per.end < today() ? per.end : today();
     staff().forEach(p => {
       const rate = rateOn(p, endDay),
         k = T.keyOf ? T.keyOf(p) : p.n,
-        wks = weeks
-          .map((wk, i) => {
-            const m = mins[i].by[k] || 0,
-              ot = Math.min(m, Math.max(0, (mins[i].all[k] || 0) - 2400)),
-              reg = m - ot,
-              mine = offIn[i].filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n)),
-              off = mine.reduce((t, o) => t + (+o.hours || 0) * 60, 0),
-              dd = mins[i].days[k] || {},
-              ds = Object.keys(dd),
-              rates = [...new Set(ds.map(d => rateOn(p, d)).concat(mine.map(o => rateOn(p, o.date))))],
-              wr = rates.length ? rates[0] : rate;
-            if (rates.length < 2)
-              return { wk, reg, ot, off, rate: wr, gross: r2((wr * (reg + off)) / 60 + (wr * 1.5 * ot) / 60) };
-            const straight = ds.reduce((t, d) => t + (dd[d] * rateOn(p, d)) / 60, 0),
-              offPay = mine.reduce((t, o) => t + (+o.hours || 0) * rateOn(p, o.date), 0);
-            return {
-              wk,
-              reg,
-              ot,
-              off,
-              rate: wr,
-              rates,
-              gross: r2(straight + offPay + (m ? (straight / m) * 0.5 * ot : 0)),
-            };
-          })
-          .filter(w => w.reg || w.ot || w.off);
+        days = dm[k] || {},
+        x = T.rangePay ? T.rangePay(p, days) : { weeks: [] },
+        by = {};
+      x.weeks.forEach(w => {
+        const ds = Object.keys(days)
+            .sort()
+            .filter(d => days[d].wk === w.wk && days[d].m > 0),
+          otDay = w.ot ? ds.find(d => days[d].ot > 0) : '',
+          // the 40th hour was passed in the run before: every hour here is overtime
+          otBefore = !!otDay && w.wk < from && otDay === ds[0] && days[otDay].ot === days[otDay].m;
+        by[w.wk] = Object.assign(
+          {
+            wk: w.wk,
+            from: w.wk < from ? from : w.wk,
+            to: addDays(w.wk, 6) > to ? to : addDays(w.wk, 6),
+            reg: w.reg,
+            ot: w.ot,
+            off: 0,
+            rate: w.rate,
+            gross: w.pay,
+          },
+          w.rates.length > 1 ? { rates: w.rates } : {},
+          otDay ? { otDay } : {},
+          otBefore ? { otBefore } : {},
+        );
+      });
+      weeks.forEach((wk, i) =>
+        offIn[i]
+          .filter(o => (T.awayFor ? T.awayFor(o, p) : o.who === p.n))
+          .forEach(o => {
+            const r = rateOn(p, o.date),
+              w = (by[wk] = by[wk] || {
+                wk,
+                from: wk < from ? from : wk,
+                to: addDays(wk, 6) > to ? to : addDays(wk, 6),
+                reg: 0,
+                ot: 0,
+                off: 0,
+                rate: r,
+                gross: 0,
+              });
+            w.off += (+o.hours || 0) * 60;
+            w.gross = r2(w.gross + (+o.hours || 0) * r);
+            if (r !== w.rate && (w.reg || w.ot)) w.rates = [...new Set((w.rates || [w.rate]).concat(r))];
+          }),
+      );
+      const wks = Object.keys(by)
+        .sort()
+        .map(wk => by[wk])
+        .filter(w => w.reg || w.ot || w.off);
       if (!wks.length) return;
       const reg = wks.reduce((a, w) => a + w.reg, 0),
         ot = wks.reduce((a, w) => a + w.ot, 0),
@@ -211,6 +203,29 @@
         row.gross = r2(row.gross + b.amt);
         (row.bonusWhy = row.bonusWhy || []).push(b.why);
       });
+    // w33 (a07): "Correction for Dec 1–15": hours an older saved run missed, added by the owner to this open run
+    (P().corr || [])
+      .filter(c => c.site === site() && c.into === per.start)
+      .forEach(c =>
+        c.rows.forEach(cr => {
+          let row = rows.find(x => x.id === cr.id);
+          if (!row) {
+            const p = staff().find(x => x.id === cr.id);
+            if (!p) return;
+            row = { id: p.id, n: p.n, name: payName(p), rate: rateOf(p), reg: 0, ot: 0, gross: 0, weeks: [] };
+            rows.push(row);
+          }
+          row.reg += cr.reg;
+          row.ot += cr.ot;
+          row.gross = r2(row.gross + cr.gross);
+          (row.corr = row.corr || []).push({
+            label: 'Correction for ' + A.payPeriods.span(c),
+            reg: cr.reg,
+            ot: cr.ot,
+            gross: cr.gross,
+          });
+        }),
+      );
     // An owner on salary is paid like any other worker: a set amount each pay period, not from the time clock.
     if (salaryMode())
       owners().forEach(p => {
@@ -228,10 +243,7 @@
             salaried: true,
           });
       });
-    const unclear =
-      T.unclear && weeks.length
-        ? T.unclear(from || weeks[0], to || addDays(weeks[weeks.length - 1], 6)).filter(x => x.kind !== 'shift')
-        : [];
+    const unclear = T.unclear ? T.unclear(from, to).filter(x => x.kind !== 'shift') : [];
     return { weeks, rows, open, unclear };
   }
 
@@ -299,7 +311,8 @@
   }
 
   // ---------- files for the payroll service ----------
-  const wkLabel = wk => wk + ' to ' + addDays(wk, 6);
+  // w33: a week split by two pay runs shows only this run's days of it
+  const wkLabel = w => (w.from || w.wk) + ' to ' + (w.to || addDays(w.wk, 6));
   const hasOff = run => run.rows.some(x => x.off);
   const offCol = (run, m) => (hasOff(run) ? [m ? hrs(m) : ''] : []); // only when someone has paid time off
   function byWeekCsv(run) {
@@ -320,7 +333,7 @@
           : x.weeks
               .map(w => [
                 x.name,
-                wkLabel(w.wk),
+                wkLabel(w),
                 hrs(w.reg),
                 hrs(w.ot),
                 ...offCol(run, w.off),
@@ -328,6 +341,15 @@
                 w.gross.toFixed(2),
               ])
               .concat(
+                (x.corr || []).map(c => [
+                  x.name,
+                  c.label,
+                  hrs(c.reg),
+                  hrs(c.ot),
+                  ...offCol(run),
+                  '',
+                  c.gross.toFixed(2),
+                ]),
                 x.bonus
                   ? [[x.name, 'Bonus ' + run.start + ' to ' + run.end, '', '', ...offCol(run), '', x.bonus.toFixed(2)]]
                   : [],
@@ -566,6 +588,30 @@
     );
   };
   const ready = () => (window.SSShifts ? window.SSShifts.ensure() : Promise.resolve());
+  // w33 (a07): a period picked on this page load; one kept from an earlier visit (or device) is not used
+  const SESS = Math.random().toString(36).slice(2, 8),
+    perPick = per => Object.assign({}, per, { sess: SESS });
+  if (S() && S().payPer && !S().payPer.sess) delete S().payPer; // kept from before this page load
+  function oldestDue() {
+    const since = PS().at || '',
+      paidOut = A.payPeriods.paidOut;
+    let found = null;
+    for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 6; i++) {
+      if (per.start < PS().anchor) break;
+      const pd = payday(per),
+        run = P().runs.find(r => r.site === site() && r.start <= per.end && per.start <= r.end);
+      if (run && run.status === 'paid') break;
+      if (
+        pd < today() &&
+        (run
+          ? run.start === per.start && run.end === per.end
+          : (pd >= since || (paidOut && !paidOut(per, pd))) && figure(per).rows.length)
+      )
+        found = per;
+      per = periodOf(addDays(per.start, -1));
+    }
+    return found;
+  }
 
   function runView(v) {
     v.append(
@@ -579,14 +625,18 @@
       if (!PS().anchor) return setupFirst(v);
       // Dec 27 (a07): days between the old pay and the new schedule: one pay run for exactly those days
       const br = A.payPeriods.bridge ? A.payPeriods.bridge() : null;
-      if (br && A.param && A.param() === 'bridge') S().payPer = br;
-      const per = S().payPer && S().payPer.start ? S().payPer : periodOf(addDays(periodOf(today()).start, -1)); // default: the last finished period
+      if (br && A.param && A.param() === 'bridge') S().payPer = perPick(br);
+      // w33 (a07): it reopened on the last period looked at, even after a reload or on another device. A period picked
+      // in this visit stays; otherwise the oldest unpaid period whose payday passed, else the period to pay now.
+      const pp = S().payPer,
+        per = pp && pp.start && (!pp.sess || pp.sess === SESS) ? pp : oldestDue() || A.payPeriods.duePeriod();
+      if (per !== pp) S().payPer = perPick(per); // stays put on this visit (Save, Mark as paid)
       if (br) v.append(bridgeCard(br, per));
       const pd = payday(per),
         done = P().runs.find(r => r.site === site() && r.start === per.start && r.end === per.end);
       const move = dir => {
         const p = dir < 0 ? periodOf(addDays(per.start, -1)) : periodOf(addDays(per.end, 1));
-        S().payPer = p;
+        S().payPer = perPick(p);
         A.save();
         A.route();
       };
@@ -645,7 +695,10 @@
           h('div', { class: 'card' }, h('p', null, 'This pay period is not over yet. These are the hours so far.')),
         );
       if (f.unclear.length) A.add(v, A.sameNameCard && A.sameNameCard(A.route));
-      if (f.open.length)
+      A.add(v, openLine(per));
+      const T = window.SSShifts || {},
+        still = f.open.filter(p => !(T.missedOut && T.missedOut(p))); // missed clock-outs: the line above
+      if (still.length)
         v.append(
           h(
             'div',
@@ -655,7 +708,7 @@
               'p',
               null,
               'Still clocked in, or a break left running, so their hours are not right yet: ' +
-                f.open
+                still
                   .map(p => p.who + (p.out ? ', a break that never ended on ' : ' since ') + A.fmtTime(p.in))
                   .join('; ') +
                 '. Fix it on the ',
@@ -701,6 +754,7 @@
                 start: per.start,
                 end: per.end,
                 ...(per.bridge ? { bridge: true } : {}),
+                rule: 'days', // w33: paid the days inside its dates (older runs paid whole workweeks)
                 payday: pd,
                 rows: f.rows,
                 status: 'ready',
@@ -767,7 +821,7 @@
                 class: 'btn sm',
                 type: 'button',
                 onclick: () => {
-                  S().payPer = br;
+                  S().payPer = perPick(br);
                   A.save();
                   A.route();
                 },
@@ -839,11 +893,39 @@
                   ' incl. ' + money(x.bonus) + ' bonus',
                 )
               : null,
+            ...(x.corr || []).map(c =>
+              h('div', { class: 'small muted' }, 'incl. ' + money(c.gross) + ' ' + c.label.replace(/^C/, 'c')),
+            ),
           ),
         ),
       ),
     );
     const total = r2(run.rows.reduce((a, x) => a + x.gross, 0));
+    // w33 (a07): overtime in a workweek split between two pay runs is said on the run that pays it
+    const md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      split = [].concat(
+        ...run.rows.map(x =>
+          (x.weeks || [])
+            .filter(w => w.ot && w.otDay && (w.wk < run.start || addDays(w.wk, 6) > run.end))
+            .map(w =>
+              h(
+                'li',
+                null,
+                x.name +
+                  ': the week of ' +
+                  A.payPeriods.span({ start: w.wk, end: addDays(w.wk, 6) }) +
+                  ' is split between two pay runs. ' +
+                  (w.otBefore
+                    ? 'It was over 40 h before ' + md(run.start) + ', so its ' + A.fmtHrs(w.ot) + ' here is overtime.'
+                    : 'It went over 40 h on ' +
+                      md(w.otDay) +
+                      ', so its ' +
+                      A.fmtHrs(w.ot) +
+                      ' overtime is in this run.'),
+              ),
+            ),
+        ),
+      );
     return card(
       'Hours and gross pay',
       run.rows.length
@@ -871,6 +953,7 @@
           )
         : h('p', { class: 'muted' }, 'No hours on the time clock for this period.'),
       h('p', null, h('b', null, 'Gross pay: ' + money(total))),
+      split.length ? h('ul', { class: 'small otsplit' }, split) : null,
       h(
         'p',
         { class: 'small muted' },
@@ -1020,6 +1103,163 @@
       ),
     );
   const pastNo = {}; // runs whose payday has gone by where the owner said "Not yet" (this device, until a reload)
+  // w33 (a07): runs saved before a run paid its own dates paid whole Sunday to Saturday weeks, so they may hold
+  // another period's days or miss some of their own. A saved run never changes. This compares it with its dates:
+  // only days no other saved run paid count, and the days outside its dates that it paid come off.
+  const dayPay = (p, x, d) => ((x.m + 0.5 * x.ot) * rateOn(p, d)) / 60;
+  function paidDays(r, id, d) {
+    if (r.rule === 'days' || r.bridge) return d >= r.start && d <= r.end;
+    const x = r.rows.find(y => y.id === id);
+    return !!x && (x.weeks || []).some(w => w.wk === sunday(d));
+  }
+  function runGap(run) {
+    const T = window.SSShifts || {};
+    if (!T.rangeMins || !T.rangePay) return [];
+    const fresh = figure(run).rows,
+      others = P().runs.filter(r => r.site === site() && r !== run && r.id !== run.id),
+      wks = [].concat(...run.rows.map(x => (x.weeks || []).map(w => w.wk))).sort(),
+      lo = wks[0] && wks[0] < run.start ? wks[0] : run.start,
+      hi = wks.length && addDays(wks[wks.length - 1], 6) > run.end ? addDays(wks[wks.length - 1], 6) : run.end,
+      dm = T.rangeMins(site(), lo, hi);
+    const out = [];
+    staff().forEach(p => {
+      const saved = run.rows.find(x => x.id === p.id && !x.salaried) || { reg: 0, ot: 0, gross: 0 },
+        now = fresh.find(x => x.id === p.id) || { reg: 0, ot: 0, gross: 0 },
+        dd = dm[T.keyOf ? T.keyOf(p) : p.n] || {};
+      let reg = now.reg - saved.reg,
+        ot = now.ot - saved.ot,
+        gross = now.gross - saved.gross;
+      Object.keys(dd).forEach(d => {
+        const x = dd[d],
+          inside = d >= run.start && d <= run.end;
+        // inside its dates but paid by another run: not owed here. Outside its dates but paid by this run: paid already.
+        if (inside ? others.some(r => paidDays(r, p.id, d)) : paidDays(run, p.id, d)) {
+          const k = inside ? -1 : 1;
+          reg += k * (x.m - x.ot);
+          ot += k * x.ot;
+          gross += k * dayPay(p, x, d);
+        }
+      });
+      gross = r2(gross);
+      if (Math.abs(reg) + Math.abs(ot) >= 1 && Math.abs(gross) >= 0.01)
+        out.push({ id: p.id, name: payName(p), reg: Math.round(reg), ot: Math.round(ot), gross });
+    });
+    return out;
+  }
+  // the first period after a run with no saved run: where a correction is paid
+  function nextOpen(run) {
+    let per = periodOf(addDays(run.end, 1));
+    for (let i = 0; i < 24 && P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end); i++)
+      per = periodOf(addDays(per.end, 1));
+    return per;
+  }
+  function gapCard(run) {
+    const gap = runGap(run);
+    if (!gap.length) return null;
+    const span = A.payPeriods.span(run),
+      done = (P().corr || []).find(c => c.site === site() && c.run === (run.id || run.start)),
+      sum = (L, k) => L.reduce((a, x) => a + x[k], 0),
+      savedH = sum(run.rows, 'reg') + sum(run.rows, 'ot'),
+      fresh = figure(run).rows,
+      nowH = sum(fresh, 'reg') + sum(fresh, 'ot'),
+      owed = gap.filter(x => x.gross > 0),
+      over = gap.filter(x => x.gross < 0),
+      to = nextOpen(run),
+      say = x =>
+        x.name + ' ' + (x.gross > 0 ? '+' : '−') + A.fmtHrs(Math.abs(x.reg + x.ot)) + ', ' + money(Math.abs(x.gross));
+    return h(
+      'div',
+      { class: 'card msg warn rungap' },
+      h(
+        'p',
+        null,
+        h(
+          'b',
+          null,
+          'Saved with ' + A.fmtHrs(savedH) + '; the days in ' + span + ' add up to ' + A.fmtHrs(nowH) + '. ',
+        ),
+        'This run was saved before each pay run counted only its own days (or a time was fixed after it was saved).',
+      ),
+      owed.length ? h('p', { class: 'small' }, 'Not paid yet: ' + owed.map(say).join('; ') + '.') : null,
+      over.length
+        ? h(
+            'p',
+            { class: 'small' },
+            'Paid for days that belong to another pay run: ' +
+              over.map(say).join('; ') +
+              '. Nothing is taken back here. Ask your payroll service if you want to.',
+          )
+        : null,
+      done
+        ? h(
+            'p',
+            { class: 'small' },
+            '✓ Added to the ' + A.payPeriods.span({ start: done.into, end: periodOf(done.into).end }) + ' pay run.',
+          )
+        : owed.length
+          ? h(
+              'div',
+              { class: 'row' },
+              h(
+                'button',
+                {
+                  class: 'btn sm',
+                  type: 'button',
+                  onclick: () => {
+                    const c = {
+                      id: 'corr-' + (run.id || run.start),
+                      site: site(),
+                      run: run.id || run.start,
+                      start: run.start,
+                      end: run.end,
+                      into: to.start,
+                      rows: owed.map(x => ({ id: x.id, reg: x.reg, ot: x.ot, gross: x.gross })),
+                      at: new Date().toISOString(),
+                      by: A.me ? A.me() : '',
+                    };
+                    (P().corr = P().corr || []).push(c);
+                    A.save();
+                    A.route();
+                    A.undoToast(
+                      'Added "Correction for ' + span + '" to the ' + A.payPeriods.span(to) + ' pay run.',
+                      () => {
+                        P().corr = P().corr.filter(y => y !== c);
+                        A.save();
+                        A.route();
+                      },
+                    );
+                  },
+                },
+                'Pay the difference in the ' + A.payPeriods.span(to) + ' run',
+              ),
+            )
+          : null,
+    );
+  }
+
+  // w33 (a07): a missed clock-out in a run's dates counts 0 h until it is fixed: said on that run, the fix one tap away
+  function openLine(per) {
+    const T = window.SSShifts || {};
+    if (!T.missedOut || !T.dayOf) return null;
+    const L = (((S().shifts || {}).punches || {})[site()] || [])
+      .filter(p => T.dayOf(p.in) >= per.start && T.dayOf(p.in) <= per.end && T.missedOut(p))
+      .sort((a, b) => a.in.localeCompare(b.in));
+    if (!L.length) return null;
+    const who = [...new Set(L.map(p => String(T.whoOf ? T.whoOf(site(), p) : p.who).replace(/ \(sample\)$/, '')))];
+    return h(
+      'p',
+      { class: 'msg warn small openline' },
+      h('b', null, (L.length === 1 ? '1 open clock-in' : L.length + ' open clock-ins') + ' not counted'),
+      ' (' +
+        who.join(', ') +
+        ', ' +
+        A.fmtDate(T.dayOf(L[0].in)).replace(/, \d{4}$/, '') +
+        (L.length > 1 ? ' and more' : '') +
+        '): ',
+      h('a', { href: '#/timesheets/fix.' + L[0].id }, 'Fix it ›'),
+    );
+  }
+
   function runCard(v, run) {
     const paid = run.status === 'paid';
     // Anchor 9 (a07): payday has gone by and the run is still waiting: ask first, before the steps
@@ -1041,9 +1281,8 @@
                 onclick: () => {
                   const f = document.querySelector('main form.paidform');
                   if (!f) return;
-                  f.on.value = run.payday;
                   f.scrollIntoView({ block: 'center' });
-                  f.gross.focus();
+                  f.gross.focus(); // w33: the day stays today until changed ("It left on payday" is one tap)
                 },
               },
               'Yes: mark it paid',
@@ -1088,6 +1327,7 @@
         paid ? taxDueLine(run) : null, // not paid yet: under What it costs the store
       ),
     );
+    A.add(v, gapCard(run), openLine(run));
     if (!paid) A.add(v, beforeStep(run.payday.slice(0, 4), run.start));
     v.append(table(run));
     if (paid) {
@@ -1291,20 +1531,42 @@
         'Service fee this run, if any ($)',
         h('input', { type: 'number', name: 'fee', step: '0.01', min: '0', value: '' }),
       ),
+      // w33 (a07): "Paid on" sits by the button, so the day is seen before the run locks. Payday passed: today, with
+      // payday one tap away (it filled Dec 15 for pay marked on Dec 28). Before payday: empty (Dec 27, a07).
       h(
-        'label',
-        { class: 'f' },
-        'Day it left the bank',
-        // Dec 27 (a07): payday, not today: one tap put January's wages in December's tax year
-        h('input', {
-          type: 'date',
-          name: 'on',
-          value: run.payday <= today() ? run.payday : '',
-          max: today(),
-          required: true,
-        }),
+        'div',
+        { class: 'row paidrow' },
+        h(
+          'label',
+          { class: 'f' },
+          'Paid on (the day it left the bank)',
+          h('input', {
+            type: 'date',
+            name: 'on',
+            value: run.payday <= today() ? today() : '',
+            max: today(),
+            required: true,
+          }),
+        ),
+        h('button', { class: 'btn', type: 'submit' }, 'Mark as paid'),
       ),
-      h('button', { class: 'btn', type: 'submit' }, 'Mark as paid'),
+      run.payday < today()
+        ? h(
+            'p',
+            { class: 'small' },
+            h(
+              'button',
+              {
+                class: 'linkbtn',
+                type: 'button',
+                onclick: e => {
+                  e.target.closest('form').elements.on.value = run.payday;
+                },
+              },
+              'It left on payday (' + A.fmtDate(run.payday).replace(/, \d{4}$/, '') + ')',
+            ),
+          )
+        : null,
     );
     f.addEventListener('submit', e => {
       e.preventDefault();
@@ -1323,6 +1585,24 @@
             '. This counts in ' +
             day.slice(0, 4) +
             (day.slice(0, 4) !== run.payday.slice(0, 4) ? ', not ' + run.payday.slice(0, 4) : '') +
+            '.',
+        )
+      )
+        return f.on.focus();
+      // w33 (a07): paid in a later year than payday: the day sets the tax year, so ask
+      if (
+        day &&
+        day.slice(0, 4) !== run.payday.slice(0, 4) &&
+        day > run.payday &&
+        !confirm(
+          'Paid on ' +
+            A.fmtDate(day) +
+            '? Payday was ' +
+            A.fmtDate(run.payday) +
+            '. This counts in ' +
+            day.slice(0, 4) +
+            ', not ' +
+            run.payday.slice(0, 4) +
             '.',
         )
       )
@@ -1991,7 +2271,7 @@
                       class: 'btn quiet sm',
                       type: 'button',
                       onclick: () => {
-                        S().payPer = { start: r.start, end: r.end };
+                        S().payPer = perPick({ start: r.start, end: r.end });
                         A.save();
                         A.go('payroll');
                       },
@@ -3397,7 +3677,6 @@
     endsFor,
     mode: () => (S().payroll && S().payroll.settings && S().payroll.settings.ownerMode) || 'draws',
     periodOf,
-    workweeks,
     figure,
     employerCost,
     overdue,

@@ -208,7 +208,10 @@ const ok = (c, m) => {
     SSApp.route();
   });
   await page.waitForTimeout(600);
-  ok((await page.inputValue('main form.paidform input[name=on]')) === '2026-12-24', 'payday passed: starts on payday');
+  // w33 (a07): payday passed: today (the day it is marked), with "It left on payday" one tap away
+  ok((await page.inputValue('main form.paidform input[name=on]')) === (await page.evaluate(() => SSApp.isoDay(new Date()))), 'payday passed: starts on today');
+  await page.click('main form.paidform button:has-text("It left on payday")');
+  ok((await page.inputValue('main form.paidform input[name=on]')) === '2026-12-24', '"It left on payday" fills payday');
 
   // ---------- 3. pay logged monthly in Expenses before the schedule ----------
   await setup(5, { settings: { provider: 'gusto', picked: true } });
