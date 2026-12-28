@@ -338,7 +338,7 @@
       const note = k === 'entity' && c.entityGuess ? 'Not answered yet. Until you say, LLC and corporation dates are left out.'
         : gl ? (k === 'salesDay' ? 'From your state\'s tax site: ' : 'Guessed: ') + (k === 'staff' && cur === 'yes' && paidStaff() ? 'yes, ' + paidStaff() + (paidStaff() === 1 ? ' person' : ' people') + ' with pay rates' : gl) + '. Confirm it: tap your answer.' : '';
       v.append(h('div',{class:'card dtq'}, h('b',null, ql), note ? h('p',{class:'small dtguess'}, note) : null,
-        h('div',{class:'seg',role:'group','aria-label':ql}, (k === 'salesDay' ? dayOpts(opts, cur) : opts).map(([val, l]) =>
+        h('div',{class:'seg',role:'group','aria-label':ql}, (k === 'salesDay' ? dayOpts(opts, cur) : k === 'salesTax' && A.salesFreqOk ? opts.filter(o => A.salesFreqOk(o[0]) || o[0] === a[k]) : opts).map(([val, l]) =>
         h('button',{type:'button','aria-pressed':String(!(guess && note) && String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l))),
         k === 'salesDay' ? otherDay(a) : null));
     });

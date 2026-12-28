@@ -2202,7 +2202,9 @@
                           class: 'row',
                           onsubmit: e => {
                             e.preventDefault();
-                            x.note = 'Reviewed by ' + actor().n + ': ' + String(new FormData(e.target).get('n')).trim();
+                            const t = String(new FormData(e.target).get('n') || '').trim(),
+                              at = new Date().toISOString();
+                            x.note = 'Reviewed by ' + actor().n + (t ? ': ' + t : ', ' + A.fmtTime(at));
                             A.save();
                             A.route();
                           },
@@ -2211,10 +2213,9 @@
                           type: 'text',
                           name: 'n',
                           maxlength: '140',
-                          required: true,
+                          // anchor 19 (a05): empty and optional; the counter's note stays on its own line
                           'aria-label': 'What happened',
-                          placeholder: 'What happened (talked it through, recount...)',
-                          value: x.outNote || x.staffNote || '', // w25 (a05): the counter's note to start from
+                          placeholder: 'What happened, if anything to add (optional)',
                         }),
                         h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
                       )
@@ -3627,10 +3628,10 @@
                 )
               : null,
             reviewForm(t => {
-              f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: t };
+              f.src.reviewed = Object.assign({ by: actor().n, at: new Date().toISOString() }, t ? { why: t } : {});
               A.save();
               A.route();
-            }, f.note),
+            }),
           )
         : null,
       lateFixForm(f),
@@ -3695,26 +3696,24 @@
     );
   }
   // A count past the limit, looked at: a few words, kept with the name (clears it from Today's Needs you).
-  // w25 (a05): with a note already written, "Mark reviewed" said "Fill in What happened first". The box starts with the note.
-  const reviewForm = (save, start) =>
+  // w25 (a05): with a note already written, "Mark reviewed" said "Fill in What happened first".
+  // anchor 19 (a05): the box started with the counter's note, so the review repeated it. It starts empty and is optional.
+  const reviewForm = save =>
     h(
       'form',
       {
         class: 'row',
         onsubmit: e => {
           e.preventDefault();
-          const t = String(new FormData(e.target).get('n') || '').trim();
-          if (t) save(t);
+          save(String(new FormData(e.target).get('n') || '').trim());
         },
       },
       h('input', {
         type: 'text',
         name: 'n',
         maxlength: '140',
-        required: true,
         'aria-label': 'What happened',
-        placeholder: 'What happened (talked it through, recount...)',
-        value: String(start || '').slice(0, 140),
+        placeholder: 'What happened, if anything to add (optional)',
       }),
       h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
     );

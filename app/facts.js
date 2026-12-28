@@ -246,7 +246,7 @@
   // (most filers; 'last' = the month's last day). Any other state: "confirm with your state". Checked 2026-12-25;
   // sources in docs/improve/state-tax-sources.md
   const DUE = {WI:{day:'last', url:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx'},
-    TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/'},
+    TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/', freqs:['month','quarter','year']},
     TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
     ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
     OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true}};
@@ -261,6 +261,8 @@
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
   // Anchor 15 (a01): the same day for twice-a-year filers, only where the state's source says so (half)
   A.salesDueHalf = () => { const ts = taxState(); return !!(DUE[ts.code] || {}).half; };
+  // Anchor 19 (a04): only the filing schedules the state uses, where its site was read (freqs); else every choice
+  A.salesFreqOk = k => { const f = (DUE[taxState().code] || {}).freqs; return !f || f.includes(k) || k === 'unsure'; };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));

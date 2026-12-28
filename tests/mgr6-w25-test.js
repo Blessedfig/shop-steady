@@ -147,7 +147,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/till', 'manager');
   const box = page.locator('main input[aria-label="What happened"]');
   const vals = await box.evaluateAll(xs => xs.map(x => x.value));
-  ok(vals.includes('Counted twice, same') && vals.includes('Gave wrong change'), '8. "What happened" starts with the counter\'s note: ' + vals.join(' | '));
+  // fixw31 (anchor 19, a05): the review box starts empty (it used to copy the counter's note in)
+  ok(vals.length >= 2 && vals.every(v => v === ''), '8. "What happened" starts empty: ' + vals.join(' | '));
   await page.locator('main button.outreviewed').first().click(); await page.waitForTimeout(700);
   const notes = await page.evaluate(() => { const s = SSApp.state(); return s.till.sites[s.site].sessions.filter(x => /^w25/.test(x.id)).map(x => x.note || ''); });
   const rn = notes.find(Boolean) || '';

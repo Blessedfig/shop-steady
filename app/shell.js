@@ -248,10 +248,11 @@
   const siteGone = id => D.SITES.some(s => s.id === id) && !siteLive(id);
   // Expenses saved for no store, or for a place nobody made: one line says so, with a button to move them here.
   const strayExp = () => (S.exp || []).filter(x => !siteLive(x.site));
-  function strayLine(){ const st = strayExp(); if (!st.length || S.tier !== 'owner') return null;
+  // anchor 19 (a05): say whether they count. note: the screen's own words ('' = none); Money and Expenses leave them out
+  function strayLine(note){ const st = strayExp(); if (!st.length || S.tier !== 'owner') return null;
     const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), b = h('button',{class:'linkbtn',type:'button',onclick:() => {
       st.forEach(x => { x.site = S.site; }); save(); toast('Moved '+st.length+(st.length === 1 ? ' expense' : ' expenses')+' to '+site().name+'.'); route(); }},'Move to '+site().name+' ›');
-    return h('p',{class:'small stray-exp'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store: ', b); }
+    return h('p',{class:'small stray-exp'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store'+(note == null ? ' (not in Spent until moved)' : note ? ' '+note : '')+': ', b); }
   const btype = () => D.BUSINESS_TYPES[site().type] || D.BUSINESS_TYPES.retail || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
   const tier = () => { const t = D.TIERS.find(t => t.id === S.tier) || D.TIERS[0]; return {id:t.id, name:tierName(t.id)}; };

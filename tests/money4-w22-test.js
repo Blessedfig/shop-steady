@@ -7,7 +7,7 @@
 //   3. Tax year's building table: per month = per month open (opened Apr 12: 9 months), not the year / 12. The lender
 //      package and Get loan-ready say "8.6 months" everywhere (no "9 months" next to "8.6 months")
 //   4. Months typed on Tax year count as sales in "What fills this screen" (last year too); Money with an empty month
-//      shows "Last year: $X sales · Tax year ›"
+//      shows "Last December: $X sales · Tax year ›" (fixw31: the same month last year)
 //   5. Get loan-ready: "Open my lender package" and what is missing first, each item opening its section; the
 //      tutorial folded at the bottom
 //   6. "Mark them paid" with every payment ticked asks "Mark all 3 as paid in full?" first; Tax year's due days are
@@ -136,7 +136,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(/Typed as month totals on Tax year: 9 months of 2025\./.test(fillTxt) && !/no sales are typed yet/i.test(fillTxt), '4. last year\'s typed months count as sales in');
   await go('#/money', 6000);
   const yl = (await page.locator('main .thismonth .yearline').innerText().catch(() => '')).trim();
-  ok(yl === 'Last year: $270,000 sales · Tax year ›', '4. one line on an empty month: "' + yl + '"');
+  // fixw31 (anchor 19, a02): the same month last year, not the whole year
+  ok(yl === 'Last December: $30,000 sales · Tax year ›', '4. one line on an empty month: "' + yl + '"');
   ok(await page.locator('main .thismonth .yearline a[href="#/books"]').count() === 1, '4. Tax year is a link');
 
   // ---------- 7. federal + state, not IRS ----------

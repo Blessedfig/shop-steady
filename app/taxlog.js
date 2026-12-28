@@ -1060,7 +1060,7 @@
                 ),
             )
           : h('p', { class: 'muted' }, 'No expenses for ' + y + '.'),
-        A.strayLine ? A.strayLine() : null,
+        A.strayLine ? A.strayLine('') : null,
         noReceipt
           ? h('p', { class: 'small' }, '⚠ ' + noReceipt + ' expenses of $75 or more have no receipt photo.')
           : null,

@@ -33,6 +33,8 @@
   }
   // w29 (a02): "You (done)" only once the owner is on the team with a PIN; a skipped step says so
   const ownerPinSet = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner' && (p.pinSet || p.pinHash));
+  // anchor 19 (a01): after Add the page stayed scrolled to the bottom (only the nav bar): show the step's top
+  const toTop = () => { const c = document.querySelector('main .card.qs'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({block:'start'}); };
   function go(i){ helperPin = ''; helperBad = null; justAdded = ''; ownPin = ''; ownName = null; ownBad = ''; Q().step = i; A.save(); A.route(); window.scrollTo(0, 0); }
   const reopen = () => h('p',{class:'small qsreopen'}, 'Change a step: ', STEPS.slice(0, -1).map((t, k) => [k ? ' · ' : '', h('button',{class:'linkbtn',type:'button',onclick:() => go(k)}, t)]));
   const skip = (i, label) => h('button',{class:'linkbtn',type:'button',onclick:() => go(i + 1)}, label || 'Skip for now');
@@ -171,7 +173,7 @@
         others.length > 1 ? h('p',{class:'small'},'On the team: '+others.map(p => p.n).join(', ')+'.') : '',
         h('p',null,'Anyone else who helps you?'),
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => go(3)},'Next ›'),
-          h('button',{class:'btn ghost',type:'button',onclick:() => { justAdded = ''; A.route(); }},'Add another')));
+          h('button',{class:'btn ghost',type:'button',onclick:() => { justAdded = ''; A.route(); toTop(); }},'Add another')));
     }
     else if (i === 2){
       // Wave 5 (zv294): a redraw emptied the typed name. What is typed here stays until it is added (the PIN is never kept).
@@ -210,7 +212,7 @@
           const noPay = rate > 0 && Math.abs((+got.rate || 0) - rate) > 0.004 ? ' The pay did not save: set it on People › Team.' : '';
           Object.keys(helper).forEach(k => delete helper[k]); helperPin = ''; helperBad = null;
           toast('Added '+got.n+(got.rate ? ', '+A.money(got.rate)+'/h' : '')+'.'+noPay+(L ? L.msg : ''));
-          const more = () => { justAdded = got.n; A.route(); }; // w30 (a03): stay here and offer "Add another"
+          const more = () => { justAdded = got.n; A.route(); toTop(); }; // w30 (a03): stay here and offer "Add another"
           if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, more)); more(); }},'Add'), skip(2, others.length ? 'Next' : 'Just me for now')));
       mark(); // a redraw keeps the mark on the box to fix
     }
@@ -222,8 +224,8 @@
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify'; reg('shopify'); A.save(); location.hash = '#/shopify'; Q().step = 4; A.save(); }}, h('span',{class:'ic','aria-hidden':'true'},'🟢'), 'Shopify POS', h('span',{class:'small'},'Connect it now (2 minutes)')),
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify-later'; reg('shopify'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'⏳'), 'Shopify, but later'),
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('none'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧾'), 'No register yet', h('span',{class:'small'},'Ring up sales in this app, with any card reader')),
-          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('other'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧮'), 'Another register', h('span',{class:'small'},'Stube still runs the schedule, time clock, checklists and training'))),
-        h('p',{class:'small muted'},'Stube never handles card numbers: your register or card reader does that. With Shopify connected, sales and stock show up here by themselves.'));
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('other'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧮'), 'Another register', h('span',{class:'small'},'The app still runs the schedule, time clock, checklists and training'))),
+        h('p',{class:'small muted'},'The app never handles card numbers: your register or card reader does that. With Shopify connected, sales and stock show up here by themselves.'));
     }
     else {
       if (A.trial) A.trial.setupDone();
