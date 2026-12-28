@@ -261,6 +261,23 @@
         .filter(x => !String(x.src || '').startsWith('payroll:'))
         .reduce((a, x) => a + (+x.amt || 0), 0),
     );
+  // fixw37 (a06): a period marked "Paid outside the app" (payperiod.js), and the line said instead of an alarm for a
+  // payday from before the schedule was saved: "Pay before Dec 28 is in Expenses ($38,983 in 2026)."
+  const outside = per => (A.payPeriods.outsideOf ? A.payPeriods.outsideOf(per) : null);
+  const beforeSched = per => !!PS().at && payday(per) < PS().at;
+  function payBeforeSay() {
+    const at = PS().at,
+      y = at.slice(0, 4),
+      amt = r2(
+        (S().exp || [])
+          .filter(x => x.site === site() && x.cat === 'Payroll' && !String(x.src || '').startsWith('payroll:'))
+          .filter(x => String(x.date || '').startsWith(y) && x.date < at)
+          .reduce((a, x) => a + (+x.amt || 0), 0),
+      );
+    return amt > 0
+      ? 'Pay before ' + A.fmtDate(at) + ' is in Expenses (' + money(amt) + ' in ' + y + ').'
+      : 'Pay before ' + A.fmtDate(at) + ' is not in Expenses yet.';
+  }
   // Year-to-date is known once the owner saved the before-the-app wages, or the app ran pay from the year's start.
   const ytdKnown = y => {
     if ((P().ytdSet || {})[site() + ':' + y]) return true;
@@ -606,7 +623,9 @@
       if (per.start < PS().anchor) break;
       const pd = payday(per),
         run = P().runs.find(r => r.site === site() && r.start <= per.end && per.start <= r.end);
-      if (run && run.status === 'paid') break;
+      if ((run && run.status === 'paid') || (!run && outside(per))) break;
+      // fixw37 (a07): a payday from before the schedule was saved never opens Payroll (‹ Earlier still reaches it)
+      if (!run && pd < since) break;
       if (
         pd < today() &&
         (run
@@ -619,6 +638,7 @@
     return found;
   }
 
+  let perParam = ''; // the #/payroll/per.<day> already opened (‹ Earlier and Later › move on from it)
   function runView(v) {
     v.append(
       head('Owner · ' + A.site().name, 'Payroll', headLede(picked() ? P().settings.provider : '')),
@@ -632,6 +652,10 @@
       // Dec 27 (a07): days between the old pay and the new schedule: one pay run for exactly those days
       const br = A.payPeriods.bridge ? A.payPeriods.bridge() : null;
       if (br && A.param && A.param() === 'bridge') S().payPer = perPick(br);
+      // fixw37 (a06): Today's "Payday has passed" line opens that period (#/payroll/per.2026-12-01)
+      const pp0 = (A.param && A.param()) || '';
+      if (!/^per\.\d{4}-\d\d-\d\d$/.test(pp0)) perParam = '';
+      else if (pp0 !== perParam) S().payPer = perPick(periodOf((perParam = pp0).slice(4)));
       // w33 (a07): it reopened on the last period looked at, even after a reload or on another device. A period picked
       // in this visit stays; otherwise the oldest unpaid period whose payday passed, else the period to pay now.
       const pp = S().payPer,
@@ -662,6 +686,9 @@
         ),
       );
       if (done) return runCard(v, done);
+      const out = outside(per);
+      if (out) return v.append(outsideCard(per, out));
+      if (beforeSched(per)) v.append(h('p', { class: 'msg small paybefore' }, payBeforeSay()));
       // A changed pay schedule offered days that were already paid (stress test, Dec 24).
       // Dec 27 (a07): an old-schedule period next to the one-time run holds days paid before: it is switched off
       const clash =
@@ -794,9 +821,83 @@
               (diy() ? '' : ' Then download the file for ' + providerName() + '.'),
           ),
           go,
+          per.end < today() && !clash ? outsideForm(per) : null,
         ),
       );
     });
+  }
+
+  // fixw37 (a06): pay already made through a payroll service or the bank. "Save this pay run" was the only way out of
+  // "Payday has passed", and saving would count pay already typed in Expenses twice. This marks the period paid and adds
+  // nothing to Expenses.
+  function outsideForm(per) {
+    const pd = payday(per),
+      f = h(
+        'form',
+        { class: 'row outsideform' },
+        h(
+          'label',
+          { class: 'f' },
+          'Paid outside the app (payroll service or bank) on',
+          h('input', { type: 'date', name: 'on', value: pd <= today() ? pd : '', max: today(), required: true }),
+        ),
+        h('button', { class: 'btn ghost', type: 'submit' }, 'Mark it paid'),
+      );
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const on = String(f.elements.on.value || '');
+      if (!on) return toast('Pick the day it was paid.');
+      const x = {
+        site: site(),
+        start: per.start,
+        end: per.end,
+        on,
+        by: (A.me && A.me()) || 'owner',
+        at: new Date().toISOString(),
+      };
+      (P().outside = P().outside || []).push(x);
+      A.save();
+      A.route();
+      A.undoToast('Marked paid outside the app: ' + A.payPeriods.span(per) + '. Nothing added to Expenses.', () => {
+        P().outside = (P().outside || []).filter(o => o !== x);
+        A.save();
+        A.route();
+      });
+    });
+    return h(
+      'div',
+      { class: 'outsidebox' },
+      h('p', { class: 'small' }, h('b', null, 'Already paid through a payroll service or the bank?')),
+      f,
+      h('p', { class: 'small muted' }, 'Nothing is added to Expenses, so pay you typed there never counts twice.'),
+    );
+  }
+  function outsideCard(per, o) {
+    return h(
+      'div',
+      { class: 'card outsidecard' },
+      h(
+        'p',
+        null,
+        h('span', { class: 'chip calm' }, 'Paid outside the app'),
+        ' Paid ' + A.fmtDate(o.on) + '. Nothing was added to Expenses for it.',
+      ),
+      beforeSched(per) ? h('p', { class: 'small muted' }, payBeforeSay()) : null,
+      h(
+        'button',
+        {
+          class: 'linkbtn small',
+          type: 'button',
+          onclick: () => {
+            P().outside = (P().outside || []).filter(x => x !== o);
+            A.save();
+            A.route();
+            toast('Not marked paid. Save a pay run for these days when you pay them.');
+          },
+        },
+        'Not paid after all',
+      ),
+    );
   }
 
   // Dec 27 (a07): "1 pay period not paid: Dec 1–12", with its pay run one tap away, or "We paid these another way"
@@ -1389,6 +1490,7 @@
               money(run.paid.gross) +
               ' · employer taxes ' +
               money(run.paid.tax) +
+              (run.paid.taxOn ? ' (deposited ' + A.fmtDate(run.paid.taxOn) + ')' : '') +
               (run.paid.fee ? ' · fee ' + money(run.paid.fee) : '') +
               '. In Expenses as Payroll and Payroll taxes.',
           ),
@@ -1587,7 +1689,7 @@
         h(
           'label',
           { class: 'f' },
-          'Paid on (the day it left the bank)',
+          'Paid to staff on',
           h('input', {
             type: 'date',
             name: 'on',
@@ -1596,7 +1698,23 @@
             required: true,
           }),
         ),
+        // fixw37 (a07): the store's taxes often leave later (the federal deposit is due by the 15th of next month)
+        h(
+          'label',
+          { class: 'f' },
+          'Taxes deposited on (can be later)',
+          h('input', { type: 'date', name: 'taxOn', value: '' }),
+        ),
         h('button', { class: 'btn', type: 'submit' }, 'Mark as paid'),
+      ),
+      h(
+        'p',
+        { class: 'small muted taxonsay' },
+        diy(pv)
+          ? 'Empty: the same day as the pay. Not deposited yet? Type the day you will (the federal deposit is due by ' +
+              A.fmtDate(taxDates(run).fed) +
+              ').'
+          : 'Empty: the same day as the pay. ' + providerName(pv) + ' usually takes the taxes on payday.',
       ),
       run.payday < today()
         ? h(
@@ -1661,8 +1779,11 @@
         was = A.laborDetail ? r2(A.laborDetail(run.start, run.end).cost) : null;
       } catch (e) {}
       run.status = 'paid';
-      const on = String(d.get('on') || '') || today();
+      const on = String(d.get('on') || '') || today(),
+        // fixw37 (a07): the day the store's taxes left the bank, when later than the pay (empty: the same day)
+        taxOn = String(d.get('taxOn') || '') || on;
       run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), on, at: new Date().toISOString(), was };
+      if (taxOn !== on) run.paid.taxOn = taxOn;
       const ex = (S().exp = S().exp || []),
         note = 'Payroll ' + run.start + ' to ' + run.end + (diy(pv) ? '' : ' (' + providerName(pv) + ')'),
         payee = diy(pv) ? 'Payroll' : providerName(pv);
@@ -1681,7 +1802,7 @@
         ex.push({
           id: 'pay-' + run.id + '-tax',
           site: site(),
-          date: on,
+          date: taxOn,
           cat: 'Payroll taxes',
           amt: run.paid.tax,
           payee,
@@ -2237,6 +2358,32 @@
     );
     // Dec 27 (a07): days already paid that the new schedule would pay again, and paydays gone by with no pay
     if (A.payPeriods.splitBox) f.insertBefore(A.payPeriods.splitBox(f), f.querySelector('button[type=submit]'));
+    // fixw37 (a07): a schedule guessed from past pay is asked in plain words first ("We think you pay on the 15th and
+    // the last day. Right?"), before any pay run shows. Change opens the boxes.
+    if (g && !ps.anchor) {
+      const say = paySay(g),
+        ask = h('div', { class: 'msg guessask' }),
+        yes = () => {
+          if (f.provider.value) return f.requestSubmit();
+          ask.replaceChildren(h('p', null, '✓ You pay ' + say + '. Now pick who pays your team, then Save.'));
+          f.provider.focus();
+        },
+        change = () => {
+          ask.replaceChildren(h('p', { class: 'small' }, 'Change the boxes below to match your last paycheck.'));
+          f.freq.focus();
+        };
+      ask.append(
+        h('p', null, h('b', null, 'We think you pay ' + say + '. Right?')),
+        h('p', { class: 'small muted' }, 'From ' + g.from + '.'),
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { class: 'btn sm', type: 'button', onclick: yes }, 'Yes'),
+          h('button', { class: 'btn ghost sm', type: 'button', onclick: change }, 'Change'),
+        ),
+      );
+      f.querySelector('h2').after(ask);
+    }
     // Dec 27 (a07): picking "ourselves" says what the app does and doesn't, and the header follows, before Save
     const diyBox = h('div', { class: 'diybox' });
     f.provider.closest('label').after(diyBox);
@@ -2305,6 +2452,21 @@
       A.route();
     });
     v.append(f);
+  }
+
+  // fixw37 (a07): a guessed pay schedule in plain words: "on the 15th and the last day of each month"
+  function paySay(g) {
+    const lag = +g.lag || 0,
+      ord = n =>
+        n +
+        (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+    if (g.freq === 'semimonthly')
+      return lag
+        ? lag + ' days after the 15th and after the last day of each month'
+        : 'on the 15th and the last day of each month';
+    if (g.freq === 'monthly') return lag ? 'on the ' + ord(lag) + ' of each month' : 'on the last day of each month';
+    const wd = new Date(g.day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+    return (g.freq === 'weekly' ? 'every week' : 'every two weeks') + ', on ' + wd + 's';
   }
 
   function historyView(v) {
@@ -2677,11 +2839,17 @@
     const who = staff().concat(salaryMode() ? owners() : []);
     if (!who.length || !beforeAsk(y)) return null;
     const f = beforeBoxes(y, who),
-      guess = clockGuess(y, who, start);
-    return h(
-      'div',
-      { class: 'card beforestep' },
-      h('h2', null, 'Before this pay run'),
+      guess = clockGuess(y, who, start),
+      lk = site() + ':' + y,
+      later = !!(P().beforeLater || {})[lk];
+    // fixw37 (a07): it came before the pay run, full of jargon. What it changes leads, and "Later" folds it away.
+    const el = h(
+      later ? 'details' : 'div',
+      { class: 'card beforestep' + (later ? ' beforelater' : '') },
+      later
+        ? h('summary', null, h('b', null, 'Wages paid before the app'), ' (later) ›')
+        : h('h2', null, 'Before this pay run'),
+      h('p', { class: 'guesslead' }, GUESS_WHAT),
       h(
         'p',
         null,
@@ -2737,8 +2905,6 @@
                   ' × pay rate. This covers only the clock-ins in the app since ' +
                   A.fmtDate(guess.since) +
                   '.',
-            // w30 (a07): what a wrong guess changes
-            h('span', { class: 'muted guesswhat' }, ' ' + GUESS_WHAT),
           )
         : null,
       f,
@@ -2755,7 +2921,27 @@
         },
         'None of them were paid before',
       ),
+      later
+        ? null
+        : [
+            ' · ',
+            h(
+              'button',
+              {
+                class: 'linkbtn small beforeskip',
+                type: 'button',
+                onclick: () => {
+                  (P().beforeLater = P().beforeLater || {})[lk] = today();
+                  A.save();
+                  A.route();
+                  toast('OK, later. It waits folded on this page.');
+                },
+              },
+              'Later',
+            ),
+          ],
     );
+    return el;
   }
   function beforeForm(y, who, known, out) {
     if (!who.length) return null;
@@ -3685,51 +3871,47 @@
         run = P().runs.find(r => r.site === site() && r.start === last.start);
       const due = payday(last),
         msg =
-          run && run.status === 'paid'
+          (run && run.status === 'paid') || (!run && outside(last))
             ? 'Last payroll is paid. Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
-            : run
-              ? diy(run.provider)
-                ? 'Pay run saved: pay your team by payday ' + A.fmtDate(due) + '.'
-                : 'Pay run saved: send it to ' + providerName(run.provider) + ' for payday ' + A.fmtDate(due) + '.'
-              : 'The pay period ended ' +
-                A.fmtDate(last.end) +
-                (due < today() ? '. Payday was ' : '. Payday is ') +
-                A.fmtDate(due) +
-                ': save the pay run.';
+            : !run && beforeSched(last)
+              ? payBeforeSay() + ' Next payday ' + A.fmtDate(payday(periodOf(today()))) + '.'
+              : run
+                ? diy(run.provider)
+                  ? 'Pay run saved: pay your team by payday ' + A.fmtDate(due) + '.'
+                  : 'Pay run saved: send it to ' + providerName(run.provider) + ' for payday ' + A.fmtDate(due) + '.'
+                : 'The pay period ended ' +
+                  A.fmtDate(last.end) +
+                  (due < today() ? '. Payday was ' : '. Payday is ') +
+                  A.fmtDate(due) +
+                  ': save the pay run.';
       v.append(card('Payroll', h('p', null, msg + ' ', h('a', { href: '#/payroll' }, 'Open'))));
     });
   });
   // a07: a payday that passed with no pay run saved (or, before the schedule was set, no pay) tops Today's Needs you.
   function overdue() {
     if (!isOwner() || !A.payPeriods || !PS().anchor || !S().shifts) return [];
-    const out = [],
-      since = PS().at || '';
+    const out = [];
     for (let i = 0, per = periodOf(addDays(periodOf(today()).start, -1)); i < 3; i++) {
       const pd = payday(per);
-      if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end)) break;
+      if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end) || outside(per)) break;
       // Dec 27 (a07): a period that starts before the schedule's first day never existed (paid on the old schedule)
       if (per.start < PS().anchor) break;
-      // Dec 27 (a07): a payday from before the schedule was set counts too when no pay is in Expenses for it
-      const pp = A.payPeriods.paidOut;
-      const soft = pd < since && A.payPeriods.loggedMonthly && A.payPeriods.loggedMonthly(per.start);
-      if (pd < today() && (pd >= since || (pp && !pp(per, pd))) && figure(per).rows.length)
+      // fixw37 (a06): a payday from before the schedule was saved is never an alarm (it said "Pay your team" for pay
+      // already made through a payroll service). Payroll says "Pay before Dec 28 is in Expenses ($X)" instead.
+      if (beforeSched(per)) break;
+      if (pd < today() && figure(per).rows.length)
         out.push({
-          t: soft
-            ? 'Earlier pay was logged monthly; check it covers ' +
-              A.fmtDate(per.start) +
-              ' to ' +
-              A.fmtDate(per.end) +
-              '.'
-            : 'Payday ' +
-              A.fmtDate(pd) +
-              ' has passed: no pay run saved for ' +
-              A.fmtDate(per.start) +
-              ' to ' +
-              A.fmtDate(per.end) +
-              '. Pay your team.',
-          href: '#/payroll',
+          t:
+            'Payday ' +
+            A.fmtDate(pd) +
+            ' has passed: no pay run saved for ' +
+            A.fmtDate(per.start) +
+            ' to ' +
+            A.fmtDate(per.end) +
+            '. Pay your team, or mark it paid outside the app.',
+          href: '#/payroll/per.' + per.start,
           area: 'people',
-          first: !soft,
+          first: true,
         });
       per = periodOf(addDays(per.start, -1));
     }
@@ -3742,7 +3924,7 @@
       pd = payday(per),
       pv = P().settings.provider;
     if (pd <= today() || pd > addDays(today(), 7)) return []; // payday today: Pay period's own line
-    if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end)) return [];
+    if (P().runs.some(r => r.site === site() && r.start <= per.end && per.start <= r.end) || outside(per)) return [];
     if (!figure(per).rows.length) return [];
     const by = bizBefore(pd, leadOf(pv)),
       day = d => A.fmtDate(d).replace(/, \d{4}$/, '');

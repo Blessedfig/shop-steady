@@ -161,3 +161,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Owner: Store rules' "Write your own rule" is now "Write a rule", at the very top with topic buttons under it (above search and money limits); a new rule's area and why boxes fold under "Add an area and the why (optional)". Links that open Tax year on Sales by month ("Type them in", "Add sales by month") open a short page with the month table first and "Show the rest of <year>" under it. Household "Start with the usual list" puts home costs first and store lines last.
+
+## Dec 28 (anchor 24)
+- Payroll: "After payday" now has two days, "Paid to staff on" (was "Paid on (the day it left the bank)") and "Taxes deposited on (can be later)"; a period with no run gets "Paid outside the app (payroll service or bank) on …" under Save this pay run. Close <Month>: "Yes, closed every Sunday" is now "Yes, closed these 4 Sundays" (that month only), with an "Every Sunday from now on" tick under it.

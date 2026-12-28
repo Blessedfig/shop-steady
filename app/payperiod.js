@@ -322,15 +322,24 @@
   // it ends to two weeks after payday (pay typed in Expenses, made outside the app).
   function paidOut(per, pd) {
     const runs = ((S().payroll || {}).runs || []).filter(r => r.site === site());
-    if (runs.some(r => r.start <= per.end && per.start <= r.end)) return true;
+    if (runs.some(r => r.start <= per.end && per.start <= r.end) || outsideOf(per)) return true;
     const to = addDays(pd, 14),
       mos = [per.start.slice(0, 7), per.end.slice(0, 7)],
       monthly = loggedMonthly(addDays(pd, 15));
-    if ((S().exp || []).some(x => x.site === site() && x.cat === 'Payroll' && x.date > per.end && x.date <= to))
+    // fixw37 (a06): pay dated payday counts when payday is the period's last day (paid the 15th for the 1st to 15th)
+    if (
+      (S().exp || []).some(
+        x => x.site === site() && x.cat === 'Payroll' && (x.date > per.end || x.date >= pd) && x.date <= to,
+      )
+    )
       return true;
     // Dec 27 (a07): pay typed in Expenses once a month counts for its month ("This covers", else the day's month)
     return outPay().some(x => (monthly || x.covers) && mos.includes(monthOf(x)));
   }
+  // fixw37 (a06): a period marked "Paid outside the app" on Payroll (a payroll service or the bank paid it; no expense
+  // is added, so pay typed in Expenses never counts twice). S().payroll.outside: [{site, start, end, on, by, at}]
+  const outsideOf = per =>
+    ((S().payroll || {}).outside || []).find(o => o.site === site() && o.start <= per.end && per.start <= o.end);
   // Payroll expenses no pay run here made (pay typed in Expenses or imported)
   const outPay = () =>
     (S().exp || []).filter(
@@ -446,7 +455,9 @@
                 short(m.per.end) +
                 ', payday ' +
                 short(m.pd) +
-                ' passed.',
+                ' passed.' +
+                // fixw37 (a06): paid by a payroll service or the bank: one tap on Payroll, no expense added
+                (isOwner() ? ' Paid outside the app? Mark it on Payroll.' : ''),
         ),
       );
       box.className = 'small ppsplit' + (lines.length ? ' msg warn' : '');
@@ -1040,6 +1051,8 @@
             h('b', null, 'Period total: ' + money(f.total)),
             h('span', { class: 'small muted' }, ' before taxes.'),
           ),
+          // fixw37 (a06): OK the period's hours, stamped with name and time (staff see it on their hours)
+          A.hoursOk && any && per.start <= today() ? A.hoursOk.box(per.start, per.end) : null,
           h(
             'div',
             { class: 'row' },
@@ -1162,6 +1175,8 @@
     figure,
     guess,
     paidOut,
+    outsideOf,
+    outPay,
     loggedMonthly,
     splitOf,
     splitBox,

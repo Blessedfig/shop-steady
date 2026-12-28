@@ -928,7 +928,10 @@
       fx.length ? h('p',{class:'timefixpay'}, h('span',{class:'chip amber'}, fx.length === 1 ? '1 time fix waiting' : fx.length+' time fixes waiting'), ' ',
           fx[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' These hours change once the owner fixes it.') : '',
       (() => { if (!cur) return ''; const td = punches().filter(pu => mine(pu, me) && dayOf(pu.in) === today());
-        return td.length ? h('p',{class:'small'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })()];
+        return td.length ? h('p',{class:'small'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })(),
+      // fixw37 (a06): a manager or the owner said these hours look right
+      (() => { const o = hrsOkOf(wk, addDays(wk, 6)); const sd = d => A.fmtDate(d).replace(/, \d{4}$/,'');
+        return o ? h('p',{class:'small hrsokline'}, '✓ '+hrsOkSay(o, me)+(o.from === wk && o.to === addDays(wk, 6) ? '' : ' (hours for '+sd(o.from)+' to '+sd(o.to)+')')) : ''; })()];
     // Wave 5 (zv293 #2, council r123 #5): on a shared device the next person may be looking. Pay waits for a
     // tap, and the card doesn't promise "only you can see this".
     // Anchor 18 (a11): hours were hidden too, so checking that a clock-in counted took a tap. Hours show; only dollars wait.
@@ -3088,11 +3091,14 @@
       if (!why.value.trim()) return toast('Say why. It is kept with the record.');
       const clash = punches().find(pu => mine(pu, per) && new Date(pu.in) < no && (pu.out ? new Date(pu.out) : new Date()) > ni);
       if (clash) return toast(per.n.replace(' (sample)','')+' already has a clock-in then ('+A.fmtTime(clash.in)+'). Use Fix times on it instead.');
+      if (longAsk(f, ni, no, tin)) return; // fixw37 (a09)
+      const said = !!f._long; f._long = false;
       const by = (A.me && A.me()) || S().tier, at = ni.toISOString(), to = no.toISOString();
       if (me && per.id === me.id){ okList().push({id:uid(), kind:'add', pid:per.id, who:per.n, in:at, out:to, why:why.value.trim(), by, at:new Date().toISOString()});
         tsFocus = '.okcard'; A.save(); toast('Sent to the owner. It shows as "Waiting for the owner\'s OK" and counts in pay once the owner OKs it.'); A.route(); return; }
       const nid = uid(); tsFocus = '[data-pu="'+nid+'"]';
       punches().push({id:nid, pid:per.id, who:per.n, in:at, out:to, brk:0, via:'added', by:(!A.demo && A.myEmail) || null, added:{by, at:new Date().toISOString(), why:why.value.trim()}});
+      if (said) longOk(punches()[punches().length - 1]);
       if (A.timeFixDone) A.timeFixDone(per.n, 'Added on Timesheets: '+dayName(day.value)+', '+clockT(at)+' to '+clockT(to)+'.');
       const wk = tsWk || weekStart(today()); if (day.value < wk || day.value >= addDays(wk, 7)) tsWk = weekStart(day.value);
       A.save(); toast('Added: '+per.n.replace(' (sample)','')+', '+dayName(day.value)+', '+clockT(at)+' to '+clockT(to)+'. It counts in pay and shows as added.'); A.route(); });
@@ -3131,14 +3137,50 @@
     const x = w && w[DKEY[new Date(d+'T12:00:00').getDay()]]; return Array.isArray(x) && x[1] ? tmin(x[1]) : null; };
   // Dec 27 (security): "These are fine" OKs live in opts (staff can't change those), never on the punch itself.
   const lateOkOf = p => ((opts().lateOk || {})[p.id]) || null;
+  // fixw37 (a09): "Save anyway" or "These hours are right" on a shift over 12 h, for those minutes. The owner still sees
+  // one only a manager OK'd.
+  const longOkOf = p => { const o = (opts().longOk || {})[p.id]; return o && o.m === minutesOf(p) && (S().tier !== 'owner' || o.tier === 'owner') ? o : null; };
+  // a fix (with a reason) that left an already long day long was a look at it: not asked again (w15)
+  const keptLong = p => { const e = (p.edits || []).slice(-1)[0], w = e && e.was; return !!(w && w.in && w.out && Date.parse(w.out) - Date.parse(w.in) > 12*36e5); };
+  const longOk = p => { (opts().longOk = opts().longOk || {})[p.id] = {m:minutesOf(p), by:(A.me && A.me()) || S().tier, tier:S().tier, at:new Date().toISOString()}; };
+  // fixw37 (a06): "These hours look right" for a pay period (Pay period) or a week (Timesheets): who checked and when, in
+  // opts (staff can't change it): opts().hrsOk [{from, to, by, at}]. Staff see "Checked by Marta, Dec 28" on their hours.
+  const hrsOkOf = (from, to) => (opts().hrsOk || []).filter(o => o.from <= to && from <= o.to).sort((a, b) => b.at.localeCompare(a.at))[0] || null;
+  const hrsChanged = (o, who) => { const t = Date.parse(o.at), after = x => !!x && Date.parse(x) > t;
+    return punches().some(pu => (!who || mine(pu, who)) && pu.in && dayOf(pu.in) >= o.from && dayOf(pu.in) <= o.to
+      && ((pu.edits || []).some(e => after(e.at)) || (pu.added && after(pu.added.at)) || after(pu.in) || after(pu.out))); };
+  const okDay = o => A.fmtDate(isoDay(new Date(o.at))).replace(/, \d{4}$/,'');
+  const hrsOkSay = (o, who) => 'Checked by '+o.by+', '+okDay(o)+(hrsChanged(o, who) ? ' · changed since' : '');
+  function hrsOkBox(from, to){
+    if (!isMgr()) return null; const o = (opts().hrsOk || []).filter(x => x.from === from && x.to === to).pop();
+    const mark = () => { const l = opts().hrsOk = (opts().hrsOk || []).filter(x => !(x.from === from && x.to === to));
+      l.push({from, to, by:bareN(A.me && A.me()) || 'a manager', at:new Date().toISOString()}); if (l.length > 80) l.splice(0, l.length - 80); A.save(); A.route();
+      toast('Marked: these hours look right. Staff see who checked them.'); };
+    const again = o && hrsChanged(o);
+    return h('p',{class:'small hrsok'}, o ? [h('span',{class:'chip '+(again ? 'amber' : 'calm')}, '✓ '+hrsOkSay(o)), ' '] : null,
+      !o || again ? h('button',{class:'btn ghost sm',type:'button',onclick:mark}, o ? 'Check again: these hours look right' : 'These hours look right') : null); }
+  A.hoursOk = {of:hrsOkOf, say:hrsOkSay, box:hrsOkBox};
+  // fixw37 (a09): a shift or fix over 12 h asks in the page first: "That's 20 h (Sun 9:56 AM to Mon 8:00 AM). Right?"
+  const longAt = d => d.toLocaleDateString('en-US',{weekday:'short'})+' '+clockT(d.toISOString());
+  const longAsk = (f, ni, no, fix) => { if (f._long) return false; const m = Math.round((no - ni) / 6e4); if (m <= 12*60) return false;
+    const old = f.querySelector('.longask'); if (old) old.remove();
+    const box = h('div',{class:'msg warn longask',role:'alert'}, h('p',null, h('b',null,'That\'s '+A.fmtHrs(m)+' ('+longAt(ni)+' to '+longAt(no)+'). Right?')),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => { f._long = true; box.remove(); f.requestSubmit(); }},'Save anyway'),
+        h('button',{class:'btn ghost sm',type:'button',onclick:() => { box.remove(); if (fix) { fix.focus(); if (fix.select) try { fix.select(); } catch(e){} } }},'Fix the date')));
+    f.querySelector('button[type=submit]').before(box);
+    if (!f._longWatch){ f._longWatch = true; f.addEventListener('input', () => { f._long = false; const b = f.querySelector('.longask'); if (b) b.remove(); }); }
+    return true; };
   function clockChecks(){
     const from = addDays(today(), -21);
     return punches().filter(p => p.in && dayOf(p.in) >= from).map(p => {
       if (!p.out) return staleOpen(p) ? {p, f:'No clock-out'+(p.asked ? (p.asked.copied ? ' (question copied)' : ' (asked them)') : '')} : null;
       if (missedOut(p) && !okFor(p)) return {p, f:'No clock-out (stop time sent to you)'};
+      // fixw37 (a09 PAYING-BLOCKER): a fix that made a 20 h shift was never flagged (fixed already). Over 12 h stays here
+      // until the owner (or, for a manager, a manager) says the hours are right.
+      if (minutesOf(p) > 12*60 && !okFor(p) && !longOkOf(p) && !keptLong(p)) return {p, f:'Long: '+hrs(minutesOf(p))+' h', long:true};
       if ((p.edits || []).length || okFor(p)) return null; // already fixed, or a fix is waiting
       const m = minutesOf(p), c = closeMin(dayOf(p.in)), o = new Date(p.out), om = (dayOf(p.out) > dayOf(p.in) ? 1440 : 0) + o.getHours()*60 + o.getMinutes();
-      if (m > 12*60) return {p, f:'Long: '+hrs(m)+' h'};
+      if (m > 12*60) return null; // OK'd above
       if (c != null && om - c >= 60 && !lateOkOf(p)) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
       return null; }).filter(Boolean).sort((a, b) => b.p.in.localeCompare(a.p.in));
   }
@@ -3160,7 +3202,8 @@
     const more = o.length ? h('button',{class:'linkbtn checkmore',type:'button',onclick:go(o[0])}, o.length+' more in other weeks ›') : null;
     return L.length ? h('div',{class:'msg warn clockcheck',role:'status'}, h('b',null,'Check these: '),
       h('ul',null, L.map(x => h('li',null, whoOf(S().site, x.p).replace(' (sample)','')+': '+x.f+' ('+A.fmtTime(x.p.in)+'). ',
-        h('button',{class:'linkbtn',type:'button',onclick:go(x)},'Fix times')))), more)
+        h('button',{class:'linkbtn',type:'button',onclick:go(x)},'Fix times'),
+        x.long ? [' · ', h('button',{class:'linkbtn longok',type:'button',onclick:() => { longOk(x.p); A.save(); toast('OK. Those '+A.fmtHrs(minutesOf(x.p))+' stay as they are.'); A.route(); }},'These hours are right')] : null))), more)
       : more ? h('p',{class:'small clockcheck'}, h('b',null,'Clock times to check: '), more) : null; };
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr()) return []; const L = A.clockChecks(); if (!L.length) return [];
     const x = L[0], nm = whoOf(S().site, x.p).replace(' (sample)','');
@@ -3214,7 +3257,7 @@
       top.append(h('div',{class:'card'},
         h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Timesheet'},
           h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Person'),h('th',null,'Regular'),h('th',null,'Overtime'),h('th',null,'Rate'),h('th',null,'Pay before taxes'))), tb)),
-        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' '+A.payTaxSay()+' With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)),
+        h('p',null, h('b',null,'Total: '+money(total)), h('span',{class:'small muted'},' '+A.payTaxSay()+' With them, this week costs about '+money(total*(1+A.PAYROLL_TAX))+': '+A.payTax(total*(1+A.PAYROLL_TAX))+'. Money and the weekly summary count labor that way.')), A.missedNote(wk, addDays(wk, 6)), hrsOkBox(wk, addDays(wk, 6)),
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('payroll-'+wk+'.csv','text/csv',
           toCsv([['Week starting','Name','Regular hours','Overtime hours','Paid sick or time off hours','Rate','Gross pay'], ...rows.map(r => [wk, r.p.n, hrs(r.x.reg), hrs(r.x.ot), hrs(r.off*60), r.rates.map(x => x.toFixed(2)).join(' / '), r.x.pay.toFixed(2)])]))},'Download this week (.csv)'))));
       top.append(awayCard(wk));
@@ -3282,11 +3325,14 @@
           if (((no || new Date()) - ni) > 24*36e5) return toast('That is more than 24 hours. Check the dates.');
           const own = team().find(t => mine(p, t)), hit = own && punches().find(pu => pu !== p && mine(pu, own) && new Date(pu.in) < (no || new Date()) && (pu.out ? new Date(pu.out) : new Date()) > ni);
           if (hit) return toast('That overlaps another clock-in of theirs ('+A.fmtTime(hit.in)+'). Those hours would count twice.');
+          if (no && longAsk(f, ni, no, f.elements.out)) return;
+          const said = !!f._long; f._long = false;
           tsFocus = '[data-pu="'+p.id+'"]';
           if (selfPunch(p)){ okList().push({id:uid(), kind:'fix', pu:p.id, pid:(meNow() || {}).id, who:whoOf(S().site, p), in:ni.toISOString(), out:no ? no.toISOString() : null, why:String(d.get('why')).trim(), by:(A.me && A.me()) || S().tier, at:new Date().toISOString()});
             A.save(); toast('Sent to the owner. Your hours stay as they are until the owner OKs it.'); A.route(); return; }
           (p.edits = p.edits || []).push({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:{in:p.in, out:p.out}, why:String(d.get('why')).trim()});
           p.in = ni.toISOString(); const oldOut = p.out; p.out = no ? no.toISOString() : null; const b = onBreak(p) || (oldOut && (p.breaks||[]).find(x => x.e === oldOut && !p.brkOk)); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.');
+          if (said) longOk(p);
           const closed = askClose(p); A.save(); toast('Saved. The original times are kept with the fix.'+(closed ? ' '+closed : '')+runSay(dayOf(p.in))); A.route(); });
         // Wave 6 (council r124 A2): a manager's fix to their own time waits for the owner's OK (it was refused in wave 5).
         if (brkOdd(p) && !selfPunch(p)){ const mins = h('input',{type:'number',min:'0',max:'600',step:'1',required:true,'aria-label':'Break minutes'});
