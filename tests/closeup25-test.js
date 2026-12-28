@@ -47,7 +47,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(400);
   // Dec 27 anchor 11 (a10): one button goes straight to a full count from the float
   const cb = page.locator('main button.closeallbtn');
-  ok(await cb.count() === 1 && /Closing, and nobody counted in\? Count it all now/.test(await cb.innerText()), 'trained, no drawer open: "Closing, and nobody counted in? Count it all now"');
+  ok(await cb.count() === 1 && /Closing, and nobody counted in\? Count it all now|Count it all now \(closing\)/.test(await cb.innerText()), 'trained, no drawer open: "Closing, and nobody counted in? Count it all now"');
   await cb.click(); await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0].closingIn === true; }), 'the closing count is marked as one on the record');
   // round 26 (council r48): a closing count asks the register for the whole day, from midnight

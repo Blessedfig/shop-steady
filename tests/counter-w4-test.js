@@ -69,6 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('main .myclock button:text-is("Clock in")').click(); await page.waitForTimeout(300);
   ok(!!(await myPunch()), 'clocked in');
   await go('#/till');
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   const lab = await page.locator('main form label:has(input[name="c25"])').innerText();
   ok(/Quarters \(how many\)/.test(lab), 'coin box says "Quarters (how many)"');
   await page.fill('main input[name="c25"]', '8'); await page.waitForTimeout(100);

@@ -63,6 +63,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const scanBox = await page.evaluate(() => { const c = [...document.querySelectorAll('main .card input')].find(i => i.type !== 'number' && !i.closest('.fromline')); if (c) c.id = 'w25scan'; return !!c; });
   ok(scanBox, '2. a scan box is there');
   await page.locator('#w25scan').fill('9780000000017'); await page.locator('#w25scan').press('Enter'); await page.waitForTimeout(900);
+  // fixw35 (anchor 23, a12): while "Title from the cover?" is open the row has no second title box; Skip brings it back
+  await page.locator('main .titleask button', { hasText: /^Skip$/ }).click().catch(() => {}); await page.waitForTimeout(300);
   const lab = await page.locator('main .cilab').first().innerText().catch(() => '');
   ok(/New book: type the title from the cover \(optional\)/.test(lab), '2. unknown ISBN: "New book: type the title from the cover (optional)" (' + lab + ')');
   const bx = page.locator('main .boxcount input');

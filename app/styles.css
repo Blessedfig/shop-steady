@@ -386,6 +386,8 @@ body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;
 .cl-steps .checkrow.done{opacity:.75}
 .cl-steps .checkrow.done > span > span:first-child{text-decoration:line-through}
 .wrongbox{display:grid;gap:.6rem;border-top:1px solid var(--line);padding-top:.8rem}
+/* fixw35 (anchor 23, a10): display:grid beat [hidden], so "Something's wrong" sat open under every checklist */
+.wrongbox[hidden]{display:none}
 /* schedule for staff: next shift first, only days with shifts */
 .nextshift{border-left:6px solid var(--mustard)}
 .weeknav{display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap}

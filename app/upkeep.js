@@ -214,7 +214,7 @@
     return h('div', {class:'msg up-safety'}, h('b', null, '🔥 Safety check' + (rows.length > 1 ? 's' : '') + ' due tonight'),
       // w28 (a10): a screen reader read a check's buttons with the next check's name: each row is one named group
       h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done', 'data-task':t.id, role:'group', 'aria-label':t.t}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
-        : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id, role:'group', 'aria-label':t.t}, '↷ ' + t.t + ' · ' + leftText(x, t))
+        : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id, role:'group', 'aria-label':t.t}, '↷ ' + t.t + ' · ' + leftText(x, t), undoBtn(x, t, 'left'))
         : !mineTo(t) ? h('p', {class:'up-notmine up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), h('span', {class:'muted'}, ' · Who: ' + (WHOUP[t.who] || 'the owner')),
           act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner')) : null)
         : h('p', {class:'up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), '. Who: ' + whoSay(t.who) + '. ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
@@ -223,13 +223,21 @@
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner'))))),
       due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? noneOn() + ' is on the clock: do yours, and tap Leave for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   // Undo on a Done for 2 minutes, for the person who did it (or a manager), at a level that may do it
-  function undoBtn(x, t){ const d = (x.done || {})[t.id], left = d && d.at ? 120000 - (Date.now() - Date.parse(d.at)) : 0;
-    if (!d || left <= 0 || !mineTo(t) || !(isMgr() || (A.samePerson ? A.samePerson(d.by, A.me()) : d.by === A.me()))) return null;
-    const b = h('button', {type:'button', class:'linkbtn small up-undo', 'aria-label':'Undo Done: ' + t.t, onclick:e => { const y = X(), hs = y.hist[t.id] || [], cur = y.done[t.id];
+  // fixw35 (anchor 23, a10): "Leave for the owner" gets the same Undo. Never on the store tablet's lock screen, and once
+  // the person who tapped it has clocked out, only a manager's or the owner's PIN takes it back (as on the checklist).
+  const lockScreen = () => !!(A.sharedTablet && A.sharedTablet()) && !(A.whoNow && A.whoNow());
+  function undoBtn(x, t, k){ k = k || 'done'; const d = (x[k] || {})[t.id], left = d && d.at ? 120000 - (Date.now() - Date.parse(d.at)) : 0;
+    if (!d || left <= 0 || lockScreen() || (k === 'done' && !mineTo(t)) || !(isMgr() || (A.samePerson ? A.samePerson(d.by, A.me()) : d.by === A.me()))) return null;
+    const undo = e => { const y = X(), cur = y[k][t.id];
       if (!cur || Date.now() - Date.parse(cur.at) > 120000) return toast('Too late to undo. Tell the owner if it was not done.');
-      if (hs[0] && hs[0].at === cur.at) hs.shift();
-      if (hs[0]) y.done[t.id] = hs[0]; else delete y.done[t.id];
-      A.save(true); toast('Undone: ' + t.t); redo(e); }}, 'Undo');
+      if (k === 'left') delete y.left[t.id];
+      else { const hs = y.hist[t.id] || []; if (hs[0] && hs[0].at === cur.at) hs.shift();
+        if (hs[0]) y.done[t.id] = hs[0]; else delete y.done[t.id]; }
+      A.save(true); toast('Undone: ' + t.t); redo(e); };
+    const b = h('button', {type:'button', class:'linkbtn small up-undo', 'aria-label':(k === 'left' ? 'Undo Left for the owner: ' : 'Undo Done: ') + t.t, onclick:e => {
+      if (!isMgr() && A.tickerOut && A.tickerOut(d) && A.pinAsk){ const row = e.target.closest('[data-task]'), n = who(d.by);
+        return A.pinAsk(row, null, [h('b', null, n + ' did this and has clocked out.'), ' To undo it, a manager or the owner types their PIN.'], 'Manager PIN to undo', () => undo({target:row})); }
+      undo(e); }}, 'Undo');
     setTimeout(() => b.remove(), left); return h('span', null, ' ', b); }
   // Dec 27 (a10): a row that folds to one line keeps its height, so the rows under it don't move up under the next tap
   const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (!old) return;

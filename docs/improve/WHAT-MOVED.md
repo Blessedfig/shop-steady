@@ -146,3 +146,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 23)
 - New stores only (first 14 days after Quick start, until the setup list is done): Today shows "Your next steps" (3) and folds every other tool under "More tools (N)". Settings "Change the sales tax rate" opens the rate box alone; Business details' browser helper is folded under "For whoever set up your app". A food counter, or a store that chose "No Shopify? Set up without it", sees Quick start first with "Use Shopify? Connect it" as a small link.
+
+## Dec 28 (anchor 23)
+- Cash drawer: after 2 PM with nothing counted in today, "Count it all now (closing)" is the main button and "Count the drawer in" waits in a fold under it ("Starting a shift instead?").

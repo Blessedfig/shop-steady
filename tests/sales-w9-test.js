@@ -95,6 +95,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 5. "agrees" only when it agrees ----------
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'manager'; const st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   await page.evaluate(() => { const rpc = () => Promise.resolve({ data: { cash: 0, orders: 0, synced_to: new Date().toISOString() }, error: null });
     const q = { select() { return q; }, eq() { return q; }, neq() { return q; }, or() { return q; }, order() { return q; }, gte() { return q; }, lt() { return q; }, limit: () => Promise.resolve({ data: [], error: null }), then: f => Promise.resolve({ data: [], error: null }).then(f) };

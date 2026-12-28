@@ -552,6 +552,11 @@
         A.viewOn('teach') && !a.off ? h('button',{class:'linkbtn small',type:'button',onclick:() => { const it = newItem({t:cut(a.q.replace(/^TODAY: /,'').replace(/\?$/,''), 70), area:'counter'}); a.done = it.id; A.save(); location.hash = '#/capture/'+it.id+'/0'; }},'Write it as a how-to') : null),
       form);
   }
+  // fixw35 (anchor 23, a11): an ask taken back today (Undo on Need a decision?) stays in the list struck through, with no
+  // Reply or Done, so nobody acts on it
+  const backRows = () => { const L = KH().asks.filter(a => a.site === site() && a.back && a.by !== me() && Date.now() - Date.parse(a.back) < 12 * 36e5);
+    return L.length ? h('ul',{class:'asklist askbacks'}, L.map(a => h('li',{class:'askrow askback'}, h('span',{class:'small muted'}, (a.by || 'Someone').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '),
+      h('s',null, '“'+a.q.replace(/^TODAY: /,'')+'”'), ' ', h('span',{class:'chip grey'},'Taken back: nothing to do')))) : null; };
   function askedCard(all){
     const l = openAsks(), oks = [A.okRows, A.drawerOKRows, A.teamOKRows].flatMap(f => (f ? f() : [])); if (!l.length && !oks.length && !all) return null;
     l.sort((x, y) => urgentQ(y) - urgentQ(x));
@@ -561,7 +566,7 @@
       // Wave 6 (council r124 A2): a manager's fix to their own time, for the owner's OK (shifts.js).
       oks.length ? [h('p',{class:'small'}, h('b',null,'A clock time, a drawer or a team change, for you:'),' time counts in pay only after you OK it; a drawer entry or team change stays here until you tap Seen.'), h('ul',{class:'asklist okasks'}, oks)] : null,
       l.length ? h('p',{class:'small muted'}, 'Staff questions and time fixes, sent with I need the owner. The owner and managers all see them. Reply and it goes back to them; Done when it\'s handled.') : oks.length ? null : h('p',{class:'small'}, 'Nothing waiting. New questions show here and at the top of Today.'),
-      h('ul',{class:'asklist'}, shown.map(askRow)), ownFixLine(),
+      h('ul',{class:'asklist'}, shown.map(askRow)), backRows(), ownFixLine(),
       !all && l.length > shown.length ? h('a',{class:'small',href:'#/asked'}, 'See all '+l.length+' ›') : null);
   }
   // Wave 2 (zv265): with nothing waiting the card was gone, and a manager could not find where staff questions land.
@@ -578,8 +583,8 @@
     v.append(askedCard(true));
     const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);
     if (past.length) v.append(h('section',{class:'card','aria-label':'Answered'}, h('h2',null,'Answered lately'),
-      h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h('span',null, a.q.replace(/^TODAY: /,'')),
-        h('span',{class:'small'}, a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
+      h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h(a.back ? 's' : 'span',null, a.q.replace(/^TODAY: /,'')),
+        h('span',{class:'small'}, a.back ? ' · Taken back: nothing to do' : a.done === 'reply' ? ' · '+(a.repliedBy || 'Reply')+': '+a.reply : a.done === 'closed' ? ' · Done' : a.done === 'seen' ? ' · Seen' : a.done === 'dismissed' ? ' · Closed' : ' · Written as a how-to'))))));
   }
 
   // Owner's Today: one training question (staff questions are on Asked of you, above).
