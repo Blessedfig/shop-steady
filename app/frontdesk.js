@@ -159,6 +159,15 @@
     // kept even at 0 so nothing moves), and a running total. Damaged copies are some of the copies counted (got - bad
     // = good, as receive.js and allin.js read it); + damaged on a line with no good copy left counts a new copy.
     const cp = n => n+' cop'+(n === 1 ? 'y' : 'ies');
+    // fixw36 (anchor 24, a12): a book that came in matched a saved customer request, and nothing said so. A title word of
+    // 4+ letters in a saved request shows who asked (read only; Customer pickup opens on that word).
+    const COMMON = /^(book|books|with|from|that|this|your|their|edition|novel|volume|paperback|hardcover|guide|story|stories|series|collection|complete|world|life|about|what|when|where)$/i;
+    const reqHint = t => { const ws = [...new Set(String(t || '').match(/[A-Za-z']{4,}/g) || [])].filter(w => !COMMON.test(w)); if (!ws.length) return null;
+      const has = (x, w) => new RegExp('\\b'+w.replace(/'/g, '.?')+'\\b', 'i').test(String(x.text || ''));
+      const w = ws.find(w => savedReqs().some(x => has(x, w))); if (!w) return null;
+      const L = savedReqs().filter(x => has(x, w)), who = [...new Set(L.map(x => (x.name || 'a customer').split(' ')[0]))].join(', ');
+      return h('p',{class:'small cireq',role:'note'}, (L.length === 1 ? '1 saved request mentions' : L.length+' saved requests mention')+' "'+w+'": '+who+'. ',
+        h('a',{href:'#/pickup',onclick:() => { A.pickupFind = w; }}, 'Let '+(L.length === 1 && L[0].name ? L[0].name.split(' ')[0] : 'them')+' know it\'s here ›')); };
     const plain = l => { const got = l.got||0, bad = Math.min(l.bad||0, got), good = got - bad;
       const s = !got ? 'No copies counted yet' : cp(got)+': '+(!bad ? (got === 1 ? 'good' : good+' good') : !good ? (got === 1 ? 'damaged' : bad+' damaged') : good+' good, '+bad+' damaged');
       return s+(l.qty ? ' · the slip says '+l.qty : ''); };
@@ -218,7 +227,7 @@
           h('button',{class:'linkbtn ciminus',type:'button',style:'margin-left:auto;min-width:3rem;font-size:1.05rem;white-space:nowrap;touch-action:manipulation'+((l.got||0) > 0 ? '' : ';visibility:hidden'),'aria-hidden':(l.got||0) > 0 ? null : 'true',tabindex:(l.got||0) > 0 ? null : '-1',
             'aria-label':'Take one copy of '+nm+' off the count',onclick:()=>{ tap(l, ln => { if ((ln.got||0) > 0) boxAdd(-1); ln.got = Math.max(0, (ln.got||0) - 1); if ((ln.bad||0) > ln.got) ln.bad = ln.got; }); }},'− 1')),
         !locked && l.bad ? h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:e=>damagePhoto(l, e.currentTarget)},'📸 Photo of damage')) : null,
-        (l.badPhotos||[]).length || (!locked && l.bad) ? h('p',{class:'small muted ciphotos'}, photoSay(l)) : null); }));
+        (l.badPhotos||[]).length || (!locked && l.bad) ? h('p',{class:'small muted ciphotos'}, photoSay(l)) : null, reqHint(l.t)); }));
       drawDone(); if (boxRedraw) boxRedraw(); };
     // Dec 27 (a12): "Box 2: 1 · total 3", so what is in this box and the whole delivery read apart (a count only)
     const boxAdd = k => { if (!x.surprise || (+x.boxes || 0) < 2) return; const on = String(Math.min(+x.boxOn || 1, +x.boxes)), g = x.boxGot = x.boxGot || {}; g[on] = Math.max(0, (g[on] || 0) + k); };

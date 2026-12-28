@@ -110,6 +110,14 @@
   // Wave 11 (zv345 #1): the demo never locked. 5 wrong PINs for one name in 15 minutes lock it for 15 minutes here too
   // (the database does this when signed in), and the owner hears of it.
   const LOCKED = 'Too many tries. Ask a manager or wait 15 minutes.';
+  const tries = n => n+(n === 1 ? ' try' : ' tries'); // fixw36 (a10): "1 tries left"
+  // fixw36 (anchor 24, a10, security): 5 wrong PINs under "Someone else" locked Kayla's right PIN. The database counts a
+  // PIN typed with no name against the whole tablet login (check_pin without a name; a name's check waits on that count
+  // too), so a passer-by could lock the closer out. Until the database counts those apart, this device stops sending PINs
+  // with no name one miss before that lock: tap your name instead (a name's misses lock only that name).
+  const ELSE_K = () => 'ss-pinelse:'+S().site, ELSE_SAY = 'PINs with no name are paused on this tablet after wrong tries. Tap your name first, then your PIN.';
+  const elsePaused = () => { try { const t = +localStorage.getItem(ELSE_K()) || 0; return Date.now() - t < 864e5; } catch(e){ return false; } };
+  const elsePause = on => { try { if (on) localStorage.setItem(ELSE_K(), String(Date.now())); else localStorage.removeItem(ELSE_K()); } catch(e){} };
   function lockNote(pick){ const t = 'Too many wrong PINs for '+pick.n.replace(' (sample)','')+' on the store tablet. That name waits 15 minutes.';
     if (onServer()) { if (A.pushOut) A.pushOut('team', 'Someone needs you to read this today', t, '#/team', 'owner'); } else teamNote(t); }
   function demoPin(p, pick, now){ const m = X().pinMiss = X().pinMiss || {}, k = pick ? pick.id : '-';
@@ -118,12 +126,13 @@
     if (p && (!pick || p.id === pick.id)) return null;
     m[k].push(now); A.save();
     if (m[k].length >= 5){ if (pick) lockNote(pick); return {msg:LOCKED}; }
-    return {msg:'That PIN did not match.'+(m[k].length >= 3 ? ' '+(5 - m[k].length)+' tries left before a 15 minute wait.' : ' Try again.')}; }
+    return {msg:'That PIN did not match.'+(m[k].length >= 3 ? ' '+tries(5 - m[k].length)+' left before a 15 minute wait.' : ' Try again.')}; }
   async function findByPin(pin, pick){ // {p, lvl} or {msg}
     if (!onServer()){ const hsh = await hashPin(S().site, pin), p = team().find(x => x.pinHash === hsh && !over(x));
       const no = demoPin(p, pick, Date.now()); if (no) return no;
       if (weakPin(pin)) p.pinWeak = true;
       return {p}; }
+    if (!pick && elsePaused()) return {msg:ELSE_SAY};
     let r; try { r = await askPin(pin, pick); } catch(e){ r = {error:e}; }
     if (r.error && netFail(r)) return {msg:'Could not check the PIN. The store tablet needs internet.'};
     if (r.error) return {msg:'Could not check the PIN: '+String(r.error.message || r.error.code || 'the store\'s database said no').slice(0, 80)+'. '+(pick ? 'Use Someone else, or ask a manager.' : 'Ask a manager.')};
@@ -131,7 +140,8 @@
     if (d.locked && pick && 'id' in d) lockNote(pick); // this miss locked it ('id' is there only on the miss itself)
     if (d.locked) return {msg:'Too many tries'+(pick ? ' for '+pick.n.replace(' (sample)','').split(' ')[0] : '')+'. Ask a manager or wait '+Math.ceil(d.locked/60)+' minutes.'};
     const p = d.id && team().find(x => x.id === d.id && !over(x));
-    return p ? {p, lvl:await serverLevel(p.id)} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+d.left+' tries left before a wait.' : ' Try again.')};
+    if (!p && !pick && !d.locked && d.left && d.left <= 1){ elsePause(true); return {msg:'That PIN did not match. '+ELSE_SAY}; }
+    return p ? {p, lvl:await serverLevel(p.id)} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+tries(d.left)+' left before a wait.' : ' Try again.')};
   }
   // Who has a PIN: ids, or null when it can't be checked (offline).
   // w31 (a06, a09): every screen reads PIN status from here (pinNow), so Today, Team, Timesheets and Tell agree.
@@ -294,6 +304,7 @@
   A.autoTick = autoTick;
   function clockIn(per, via){
     if (openPunch(per)) return 'You are already clocked in.';
+    clearTimeout(stopToastT); if (A.toastDone) A.toastDone('stopsent');
     punches().push(Object.assign({id:uid(), pid:per.id, who:per.n, in:new Date().toISOString(), out:null, brk:0}, stamp(via)));
     // Wave 2 (zv267): clocking in at 8:46 PM ticked the Opening list. Clock-in credits it only in the opening part of the
     // day (before 2 PM, as the checklist shows it) or when the store has no closing list. (A closing count: till.js.)
@@ -349,6 +360,7 @@
   // Timesheets); the old clock-in closes at its own start (0 h, no pay) so today's clock-in can start.
   // Dec 27 (a11): a time box is not kept by a redraw (a sync), so the picked stop time is kept here until it is sent.
   const stopPicked = {};
+  let stopToastT = 0; // fixw36 (a11): "Now tap Clock in" stayed after the clock-in; clockIn closes it
   document.addEventListener('ss-lock', () => Object.keys(stopPicked).forEach(k => delete stopPicked[k])); // the tapped-in person's only
   // w29 (a11): the time box was hard to fill on the tablet, and Send with no time did nothing anyone saw. Two plain lists
   // (hour, minutes) or "I don't remember", and an empty Send says so in the card. The server turns down a new clock-in while
@@ -366,7 +378,7 @@
     const close = q => { if (!A.ownerAsk || !A.ownerAsk(q)) return;
       delete stopPicked[open.id];
       open.out = open.in; open.outVia = via; if (!A.demo && A.myEmail) open.outBy = A.myEmail; A.save(); A.route();
-      setTimeout(() => toast('Sent to the owner. Now tap Clock in to start today.'), 1200); };
+      clearTimeout(stopToastT); stopToastT = setTimeout(() => toast('Sent to the owner. Now tap Clock in to start today.', {item:'stopsent'}), 1200); };
     const send = () => { if (!hr.value){ err.hidden = false; hr.focus(); return; }
       const hh = Number(hr.value), mm = Number(mi.value || 0), at = new Date(d+'T12:00:00'); at.setHours(hh, mm, 0, 0);
       if (at <= new Date(open.in)) at.setDate(at.getDate() + 1); // a stop after midnight falls on the next day
@@ -778,7 +790,12 @@
   // once it is over 12 hours old, or it is from an earlier day and it is now past 4 AM.
   const staleOpen = p => !!p && !p.out && !!p.in && (Date.now() - new Date(p.in) > 12*36e5 || (dayOf(p.in) < today() && new Date().getHours() >= 4));
   const missedOut = p => staleOpen(p) || (!!p && !!p.out && p.out === p.in && !(p.edits || []).length);
-  const minutesOf = p => staleOpen(p) ? 0 : Math.max(0, Math.round(((p.out ? new Date(p.out) : new Date()) - new Date(p.in))/60000) - unpaidMin(p));
+  // fixw36 (anchor 24, a10): in 4:01, out 4:04 said "2 min" (the seconds counted). Punches from Dec 28, 2026 count the
+  // minutes between the times shown; older ones keep their count, so a pay run saved before this never changes.
+  const MIN_FROM = '2026-12-28';
+  const spanMin = p => { const a = +new Date(p.in), b = p.out ? +new Date(p.out) : Date.now();
+    return dayOf(p.in) >= MIN_FROM ? Math.floor(b/6e4) - Math.floor(a/6e4) : Math.round((b - a)/6e4); };
+  const minutesOf = p => staleOpen(p) ? 0 : Math.max(0, spanMin(p) - unpaidMin(p));
   const sinceText = p => (dayOf(p.in) === today() ? '' : DOW[new Date(dayOf(p.in)+'T12:00:00').getDay()]+' '+A.fmtDate(dayOf(p.in)).replace(/, \d{4}$/,'')+', ')+clockT(p.in);
   const possess = n => n + (/s$/i.test(n) ? '\'' : '\'s');
   // "Not counted: Sam's missing clock-out." for the missed clock-outs of those days (each total that leaves one out)
@@ -2127,7 +2144,7 @@
       v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
         h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits 15 minutes, longer each time after. Everyone else can still tap in. After 15 in all, or 5 typed with no name picked, the whole tablet waits. '+(onServer() ? 'PINs are checked by the server and nobody can read them, not even you.' : 'In this test version, the count is kept in this browser.')),
         h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (!onServer()){ delete X().pinMiss; A.save(); return toast('Unlocked'); }
-          const r = await A.sb.rpc('clear_pin_locks'); toast(r.error ? r.error.message : 'Unlocked'); }},'Unlock PIN entry')));
+          const r = await A.sb.rpc('clear_pin_locks'); if (!r.error) elsePause(false); toast(r.error ? r.error.message : 'Unlocked'); }},'Unlock PIN entry')));
     });
   }
 
@@ -2557,7 +2574,7 @@
       const lastCust = /^last customer/i.test(task) ? (() => { const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
         const at = hr && hr.close != null ? ' Closes at '+tShort(String(Math.floor(hr.close/60)).padStart(2,'0')+':'+String(hr.close%60).padStart(2,'0'))+'.' : '';
         return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until tomorrow."'); })() : null;
-      const trainB = !x && DRAWER_STEP.test(task) && !isMgr() && A.tillTrainBadge ? A.tillTrainBadge(who, (person(who) || {}).tier) : null; // anchor 12 (a10)
+      const trainB = !x && DRAWER_STEP.test(task) && !isMgr() && A.tillTrainBadge ? A.tillTrainBadge(who, (person(who) || {}).tier, part === 'close') : null; // anchor 12 (a10); fixw36: "Before close" on the closing list
       if (trainB) trainB.addEventListener('click', e => e.stopPropagation());
       row.append(tick, h('span',null, h('span',null,stepText(task)), lastCust, ...stepLinks(task), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
       list.append(row);
@@ -2612,8 +2629,9 @@
         if (A.pushOut) A.pushOut('reports', 'Step not done', String(t).slice(0, 120), '#/checklists'); A.save(); mark('↷ Left for the owner'); };
       // the drawer step ticks itself from a real count, a photo step needs its photo, the sold-out step asks what: those open their screen
       const own = DRAWER_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/till/out'},'Cash drawer ›') : (person(per.n) || {}).photoProof || SOLD_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/checklists'},'Checklist ›')
-        : h('button',{class:'btn quiet sm',type:'button',onclick:done},'Done');
-      r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button',onclick:left},'Leave for the owner'))); return r; };
+        : h('button',{class:'btn quiet sm',type:'button','aria-label':'Done: '+t,onclick:done},'Done');
+      if (own.tagName === 'A') own.setAttribute('aria-label', own.textContent.replace(' ›', '')+': '+t); // fixw36 (a12): each button names its step
+      r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button','aria-label':'Leave for the owner: '+t,onclick:left},'Leave for the owner'))); return r; };
     const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'Tap Done or Leave for the owner, then clock out.'),
       ...L.map(row), h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { box.remove(); after(); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => box.remove()},'Not yet')));
     where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
@@ -2761,8 +2779,9 @@
           if (pad.scrollIntoView) pad.scrollIntoView({block:'nearest'}); };
         if (tiles) pinIds().then(ids => {
           const on = p => !!openPunch(p), shift = p => sched().some(s => s.date === today() && s.who === p.n);
-          // fixw35 (anchor 23, a10): an open clock-in from an earlier day (or over 12 h) is not "on the clock". The tile says
-          // it was left open (the owner sees it first in Needs you as a missed clock-out).
+          // fixw35 (anchor 23, a10): an open clock-in from an earlier day (or over 12 h) is not "on the clock".
+          // fixw36 (anchor 24, a10, a11): the tile said "clock-in left open" to anyone at the counter. A plain tile now; the
+          // person sees it after their PIN (When did you stop…?), and the owner in Needs you.
           const left = p => { const o = openPunch(p); return !!o && staleOpen(o); };
           // Wave 10 (zv338 #7): clocking in doesn't move a name (people tap by where their name was): today's schedule, then the rest
           const rank = p => shift(p) ? 0 : 1;
@@ -2775,7 +2794,7 @@
             tiles.replaceWith(box); return; }
           const h0 = tiles.offsetHeight; if (h0) tiles.style.minHeight = h0+'px';
           tiles.replaceChildren(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
-            h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(left(p) ? ' · clock-in left open (owner told)' : on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
+            h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(left(p) ? '' : on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
             (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
           if (h0 && tiles.offsetHeight > h0 + 2) pad.pause(700); // more names than blanks: the keys moved, so a tap in flight is dropped
         });

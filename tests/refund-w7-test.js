@@ -153,6 +153,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(600);
   await page.locator('main details.tillcant > summary').click(); await page.waitForTimeout(150); // Dec 27 anchor 11: folded under "Can't do it now? ›"
   ok(await page.locator('main details.tillclose[open]').count() === 1, '5:45 PM: "Closing up right now" is open by itself');
+  await page.evaluate(() => { const m = document.querySelector('main details.tillmore'); if (m) m.open = true; }); // fixw36: under "More"
   await page.locator('main button.safeuncounted').click(); await page.waitForTimeout(300);
   const pc = await page.evaluate(() => (SSApp.state().till.paperCloses || []).slice(-1)[0]);
   ok(pc && pc.uncounted, 'the drawer in the safe, not counted, is kept for the owner');

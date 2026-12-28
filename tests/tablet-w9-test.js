@@ -105,12 +105,13 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   ok(!(await page.locator('main .traincloser').count()), 'no training line before clock-in');
   await page.locator('main .kioskin').tap(); await page.waitForTimeout(800);
   const tl = page.locator('main .traincloser');
-  ok(await tl.count() === 1 && /cash training now|You close tonight: do the 5-min cash training/.test(await tl.innerText()) /* w28: on tonight's schedule */ && await tl.locator('a[href="#/cashtrain"]').count() === 1, 'clocked in for the closing shift: "Take the cash training now" with one link');
+  ok(await tl.count() === 1 && /cash training now|You close tonight: do the 5-min cash training|Before close: 5-min cash quiz/.test(await tl.innerText()) /* w28: on tonight's schedule; fixw36 wording */ && await tl.locator('a[href="#/cashtrain"]').count() === 1, 'clocked in for the closing shift: "Take the cash training now" with one link');
   await shot('tablet-w9-trainline');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained['Alex (sample)'] = true; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500);
   ok(!(await page.locator('main .traincloser').count()), 'a trained person does not see it');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained = {}; S.till.sites[S.site].sessions.find(x => x.id === 'w9s').closeAt = new Date().toISOString(); SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500);
-  ok(!(await page.locator('main .traincloser').count()), 'with no drawer open the "Running the register?" card says it, not a second line');
+  // fixw36 (anchor 24, a10): a closer is told at clock-in even with no drawer open (it came as a surprise at the drawer)
+  ok(/Before close: 5-min cash quiz/.test(await page.locator('main .traincloser').innerText().catch(() => '')), 'with no drawer open a closer still sees "Before close: 5-min cash quiz"');
   await page.evaluate(() => { const S = SSApp.state(); S.till.sites[S.site].sessions = S.till.sites[S.site].sessions.filter(x => x.id !== 'w9s'); SSApp.save(true); });
 
   // ---------- 4. no bookkeeping form for Front desk ----------

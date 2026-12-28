@@ -178,7 +178,7 @@
   function returnHelp(r, st){
     st = st || {};
     const start = ((R.RULES.find(x => x[0] === 'returns') || [])[2] || '').replace(/ Not sure\? Use Need a decision\? or ask the owner\./, ' Not sure? Ask the owner.');
-    if (!retKeep || Date.now() - retKeep.at > 2 * 36e5) retKeep = {q:{ban:null, here:null, cond:null, when:null, rec:null, paid:null}, at:Date.now()};
+    if (!retKeep || Date.now() - retKeep.at > 2 * 36e5) retKeep = retLoad() || {q:{ban:null, here:null, cond:null, when:null, rec:null, paid:null}, at:Date.now()};
     const q = retKeep.q, out = h('div',{tabindex:'-1',class:'retout'}), pin = h('p',{class:'msg retpin',role:'status',hidden:true}), rule = h('p',{class:'retrule',style:'font-size:1.05em;margin:.3em 0'});
     // Dec 27 anchor 10 (a11): the whole refund card was a live region, so each tapped answer read it all out. Now only the verdict line.
     // Wave 7 (zv313 #1): the days come from the owner's rule ("within 14 days"), 30 until it has a number
@@ -272,7 +272,7 @@
       h('li',null,'Check says yes? Then do the return on '+(A.regSay ? A.regSay() : 'the register')+'. That takes the sale off and puts the item back in stock. A cash refund is counted at the drawer count-out by itself: don\'t also log it as a Paid out.'));
     const card = h('div',{class:'card soft'}, h('p',{class:'small'}, h('b',null, r ? 'Your store\'s rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start), order,
       ...Q.map(([k, t, opts]) => h('div',{class:'seg',role:'group','aria-label':t}, h('span',{class:'small'}, t+' '),
-        opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now(); if (st.changed) st.changed();
+        opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now(); retSave(); if (st.changed) st.changed();
           e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say();
           if (!was && !pin.hidden) setTimeout(() => { pin.scrollIntoView({block:'nearest', behavior:'smooth'}); out.focus({preventScroll:true}); }, 30); }}, lab)))));
     // Dec 27 anchor 9 (a08, 2 rounds): the answer grew above the amount box, so a typed amount or note landed on the
@@ -379,7 +379,7 @@
           const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)))
             // Wave 12 (a11): the same amount and answer sent under a minute ago (by anyone, any note) is asked about too
             || HB().awayLog.find(x => x.sit === id && !x.undone && x.amt === v && (x.how || null) === (rh.v || null) && Date.now() - Date.parse(x.at) < 6e4);
-          const rec = again => { delete amtDrafts[id]; const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay();
+          const rec = again => { delete amtDrafts[id]; if (key === 'refund') retDrop(); const entry = log(Object.assign({amt:v, note:nt, ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay();
             // anchor 17 (a08): over the limit, Send sat below the screen. The Send button comes into view with the verdict.
             setTimeout(() => { const sb = out.querySelector('.sendown'); out.scrollIntoView({block:'nearest'}); if (sb) sb.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
           if (prev){ lastRes[id] = prev.id; showRes(prev);
@@ -490,7 +490,13 @@
   let heldFor = null;
   const dropHeld = () => { lastAsk = null; retKeep = null; retPre = null; [phoneDrafts, lastRes, amtDrafts, noted].forEach(m => Object.keys(m).forEach(k => delete m[k])); };
   const heldMine = () => { const k = whoKey(); if (k !== heldFor){ if (heldFor !== null) dropHeld(); heldFor = k; } };
-  document.addEventListener('ss-lock', () => { dropHeld(); heldFor = null; });
+  document.addEventListener('ss-lock', () => { dropHeld(); heldFor = null; retDrop(); });
+  // fixw36 (anchor 24, a11): after a reload the refund amount came back but not the answers, and Check stayed grey. The
+  // answers are kept on this device for the same person (whoKey) and go on a lock, a logged refund or another situation.
+  const RETK = 'ss-retkeep:';
+  const retSave = () => { try { if (retKeep) localStorage.setItem(RETK+whoKey(), JSON.stringify(retKeep)); } catch(e){} };
+  const retLoad = () => { try { const d = JSON.parse(localStorage.getItem(RETK+whoKey()) || 'null'); return d && d.q && Date.now() - d.at < 2 * 36e5 ? d : null; } catch(e){ return null; } };
+  const retDrop = () => { try { Object.keys(localStorage).filter(k => k.startsWith(RETK)).forEach(k => localStorage.removeItem(k)); } catch(e){} };
   // Round 28 (zv144 lost a typed question; council r55): anything typed in a box here is kept on this device, per
   // signed-in person, until it is saved or asked, the same day only (8 hours at most), so helping a customer in between loses nothing.
   function keepDraft(inp, k){
@@ -597,7 +603,7 @@
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
-    const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
+    const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; retDrop(); A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
     const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…',autocomplete:'off'});
     // Everyday words for each button, and never an empty result (round 9: "dizzy" and "gift card" found nothing).
 
