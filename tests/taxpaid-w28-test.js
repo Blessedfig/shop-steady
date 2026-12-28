@@ -232,7 +232,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // fixw31 (anchor 19, a01): a moved due day says why, with a guessed schedule too
   // fixw33 (a04): at this store's pace Wisconsin has it file monthly, so the guess is monthly (December, due Dec 31 for November)
   // fixw34 (a05, a06): November (due Dec 31) and December so far (due Feb 1) are two parts, never one sum by Dec 31
-  ok(/\$[\d,]+ sales tax by Dec 31 \(guess\) for November · \$[\d,]+ building for Feb 1 \(December so far, guess\) · \$[\d,]+ 2026 income tax by Jan 15\. Monthly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
+  ok(/\$[\d,]+ sales tax by Dec 31 \(guess\) for November · December's sales tax so far: \$[\d,]+ \(due Feb 1, guess\) · \$[\d,]+ 2026 income tax by Jan 15\. Do you file sales tax every month\? Yes · No, change/.test(send2), '5. no schedule picked: "' + send2 + '"');
 
   // ---------- 6. missed and short estimated tax ----------
   const miss = flat(await page.locator('main .taxblock .taxmissed').first().innerText().catch(() => ''));

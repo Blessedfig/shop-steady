@@ -169,7 +169,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await go('#/money', 9000);
   const send = await g('main .head .headsend');
   // fixw33 (a04): at this store's pace Wisconsin has it file monthly (over $1,200 a quarter), so the guess is monthly
-  ok(/^Still to send: .*\$[\d,]+ sales tax by Dec 31 \(guess\)/.test(send) && /Monthly \(our guess\)\? Yes · Change\./.test(send), '3. "' + send.slice(0, 200) + '"');
+  ok(/^Still to send: .*\$[\d,]+ sales tax by Dec 31 \(guess\)/.test(send) && /Do you file sales tax every month\? Yes · No, change/.test(send), '3. "' + send.slice(0, 200) + '"');
   ok(/We guessed monthly: at your pace, about \$[\d,]+ sales tax a quarter; Wisconsin has you file monthly from \$1,201 a quarter\./.test(await g('main .stfreqask')), '3. the filing question says the guess and why');
   await page.locator('main .head .stfreqguess button', { hasText: 'Yes' }).click();
   await page.waitForTimeout(6000);

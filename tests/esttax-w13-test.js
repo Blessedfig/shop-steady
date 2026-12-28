@@ -40,7 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/^2026 estimated tax Next payment: about (\$[\d,]+) by Jan 15, 2027 \(estimate, if the earlier ones were paid\)/.test(m), '1. 2026 heading first, then the next payment "if the earlier ones were paid"');
   const amt = (m.match(/Next payment: about (\$[\d,]+)/) || [])[1];
   // w19 (a05): the amounts are in the table (Due | Estimate | Paid | Still owed), the line names the days
-  ok(m.includes('Not recorded: Apr 15, Jun 15, Sep 15. Already paid? Mark them paid Record it Not paid') && new RegExp('Apr 15(\\s+Past due since [^$]*?monthly)?\\s+\\' + amt + '\\s+—\\s+—\\s+\\' + amt).test(m), '1. the earlier ones: "Not recorded", about the same amount each (in the table)');
+  ok(m.includes('Not recorded: Apr 15, Jun 15, Sep 15. Already paid? Mark them paid Record it Not paid') && new RegExp('Apr 15(\\s+Past due since [^$]*?monthly|\\s+Not recorded yet: did you pay this\\? Paid · Not paid)?\\s+\\' + amt + '\\s+—\\s+—\\s+\\' + amt).test(m), '1. the earlier ones: "Not recorded", about the same amount each (in the table)');
   const i26 = m.indexOf('2026 estimated tax'), i25 = m.indexOf('2025 estimated tax'), n25 = m.indexOf('Not answered: did you pay 2025? Due Apr 15, Jun 16'); // anchor 14: was "Not recorded"
   ok(i26 === 0 && i25 > i26 && n25 > i25, '1. the 2025 heading comes before the 2025 line');
   ok(!/for 2026, all stores|for 2025/.test(m.split('2025 estimated tax')[0]), '1. the year is in the heading, not repeated in the small print');

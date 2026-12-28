@@ -130,7 +130,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const li1 = await g('main .setaside li:has-text("Income tax for 2026")');
   ok(/paid so far, \$[\d,.]+ of it assumed: you didn't type the amount\)/.test(li1) && /Type the real amounts ›/.test(li1), '1. Money: "' + li1.slice(0, 220) + '"');
   const cell = await g('main .taxblock td.noamt');
-  ok(/^assumed \$[\d,]+ \(you didn't type the amount\) · Type the real amount$/.test(cell), '1. table: "' + cell + '"');
+  ok(/^assumed \$[\d,]+(: IRS \$[\d,]+ \+ [A-Z]{2} \$[\d,]+)? \(you didn't type the amount\) · Type the real amount$/.test(cell), '1. table: "' + cell + '"');
   await shot('taxnum-w32-assumed', 'main .taxblock');
   await page.locator('main .taxblock td.noamt a.realamt').first().click();
   await page.waitForTimeout(800);

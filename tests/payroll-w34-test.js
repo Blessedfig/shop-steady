@@ -315,8 +315,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     ok(r.code === 'OH' && !r.q && r.h && r.m, '10. Ohio offers Monthly and Twice a year only (' + JSON.stringify(r) + ')');
     await go('#/money', 7000);
     const t = await text();
-    ok(/Twice a year \(our guess\)\?/.test(t) || /We guessed twice a year: Ohio allows it under \$200 sales tax a month\./.test(t), '10. the guess is twice a year');
-    ok(!/Quarterly \(our guess\)/.test(t), '10. never quarterly for Ohio');
+    ok(/Do you file sales tax twice a year\?/.test(t) || /We guessed twice a year: Ohio allows it under \$200 sales tax a month\./.test(t), '10. the guess is twice a year');
+    ok(!/Do you file sales tax every quarter\?/.test(t), '10. never quarterly for Ohio');
   });
 
   // ---------- 8. sales tax due in Needs you (Jan 2, 2027: December is over) ----------

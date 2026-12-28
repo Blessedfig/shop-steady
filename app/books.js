@@ -1588,7 +1588,7 @@
     const y = c.y,
       set = Math.max(0, c.site === 'all' ? planProfit(c).profit : c.profit) * c.rate,
       // payments are for all stores: only taken off the all-stores (or only store) figure
-      paidY = c.Y && (c.site === 'all' || live().length < 2) ? taxPaid(c) : 0;
+      paidY = c.Y && (c.site === 'all' || live().length < 2) ? taxPaid(c, 0, true) : 0;
     const noSales = !c.months.some(m => m.sales != null);
     // Dec 17 owner round (council r4): with no shelf value, every dollar of stock bought counts as a cost, so the
     // headline profit is too low. Say so next to the numbers and lead to the box that fixes it. The math is unchanged.
@@ -4435,13 +4435,18 @@
     if (c.site === 'all') r.assumed = v; // all stores, as Money and Today add it up (one store's share is smaller)
     return v;
   }
-  function taxPaid(c, more) {
+  // w35 (a06): full: a payment marked paid with no amount counts as its whole share, even when the share grew after
+  // the answer (more sales typed). The assumed amount shown stays frozen; it is never "short" (only a typed amount is).
+  function taxPaid(c, more, full) {
     const P = c.Y.plan || {},
       na = noAmtRecs(c.y),
       sh = na.length ? shareOf(c) : null,
+      recs = ((S().payroll || {}).est || []).filter(x => x.y === c.y),
+      typedQ = q => recs.filter(x => x.q === q).reduce((a, x) => a + (+x.amt || 0), 0),
+      fill = r => (full ? Math.max(0, sh(+String(r.q).replace('Q', '')) - assumedOf(r, c, sh) - typedQ(r.q)) : 0),
       rec =
-        ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0) +
-        na.reduce((a, r) => a + assumedOf(r, c, sh), 0) +
+        recs.reduce((a, x) => a + (+x.amt || 0), 0) +
+        na.reduce((a, r) => a + assumedOf(r, c, sh) + fill(r), 0) +
         (more || 0);
     return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
   }
@@ -4525,6 +4530,8 @@
     n = n || nextTaxDate(isoDay(new Date()));
     const set = Math.max(0, planProfit(c).profit) * c.rate,
       paid = taxPaid(c),
+      // w35 (a06): what counts against the year (payments marked paid count in full); paid stays what is shown
+      paidFull = taxPaid(c, 0, true),
       noSales = !(c.salesTotal > 0),
       unsure = !noSales && cogsLow(c),
       opened = openedFor(n.y),
@@ -4533,7 +4540,7 @@
       nOpen = Math.max(1, open.filter(Boolean).length),
       share = q => (open[q - 1] ? set / nOpen : 0),
       byNow = open.slice(0, n.q).filter(Boolean).length;
-    const amount = noSales || unsure ? null : Math.max(0, Math.round((set * byNow) / nOpen - paid)),
+    const amount = noSales || unsure ? null : Math.max(0, Math.round((set * byNow) / nOpen - paidFull)),
       when = A.fmtDate(n.date),
       // Wave 11 (zv348): months with sales but no stock bought make profit, and so the tax, look too high
       resale = !(A.btype && A.btype().base === 'services'),
@@ -4609,16 +4616,18 @@
       askOpen = opened ? [] : gone,
       // zv308 F8: a payment well under its quarter's share says so
       // anchor 17 (a06): "Q1 2026 is short $2" was rounding: under $5 is not short
-      short = amount > 0 ? due.filter(x => x.paid && x.paid < x.suggest - 5) : [],
+      // w35 (a06): a payment marked paid with no amount is never short (only an amount the owner typed can be)
+      short = amount > 0 ? due.filter(x => x.paid && !x.noAmt && x.paid < x.suggest - 5) : [],
       // Wave 11 (zv348): one big Jan 15 figure read as disagreeing with the quarter row. The total stays (the same
       // figure as Year-end's "Still to pay"), split into this payment's own share and what earlier ones still lack
       thisQ = quarters[n.q - 1],
-      qAmt = amount > 0 ? Math.min(amount, Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
+      qAmt =
+        amount > 0 ? Math.min(amount, thisQ.noAmt ? 0 : Math.max(0, Math.round(thisQ.suggest - thisQ.paid))) : amount,
       // w15 (a06): with some not recorded, the figure is this payment plus the ones the owner said were not paid.
       // w15 (a02, a03, a04): with no opening day, no "$X for earlier ones": this payment only, and the line asks the day
       // Dec 27 anchor 14 (a02): payments with no sales typed for their months are not sized either
       // anchor 17 (a06): earlier payments each within $5 of their share: no "$6 for earlier ones", this payment only
-      evenBefore = due.filter(x => x !== thisQ).every(x => x.paid > 0 && x.suggest - x.paid < 5),
+      evenBefore = due.filter(x => x !== thisQ).every(x => x.paid > 0 && (x.noAmt || x.suggest - x.paid < 5)),
       // w32 (a02): earlier payments gone by with nothing paid and no sales typed for their months: the profit typed
       // so far is all due now ("$173 by Jan 15" left the owner short of the $690 owed for the year so far)
       catchUp =
@@ -4660,12 +4669,14 @@
       // w32 (a05): the part of paid that is assumed (marked paid with no amount), and how many payments
       assumed: Math.round(quarters.reduce((a, x) => a + (x.assumed || 0), 0) * 100) / 100,
       assumedN: quarters.filter(x => x.noAmt).length,
+      paidFull,
       paidIf: notRec.length
         ? taxPaid(
             c,
             notRec.reduce((a, x) => a + (+x.suggest || 0), 0),
+            true,
           )
-        : paid,
+        : paidFull,
       amount: shown,
       // the year so far less what is recorded paid, even when nothing is recorded (the lender package)
       total: amount,
@@ -4677,7 +4688,7 @@
       noShelf: !unsure && c.cogsSrc === 'purchases' && c.purchases > 0,
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
       why: unsure ? supWhat(c) : null,
-      rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paid)) : null,
+      rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paidFull)) : null,
       missed,
       askOpen,
       opened,
@@ -5344,20 +5355,11 @@
       ),
       rateNote(d),
       splitNext(d),
+      // w35 (a02): a year gone by asks "filed?" first, above its table
+      d.pastYear ? notRecLine(d) : null,
       estTable(d),
       d.askOpen && d.askOpen.length ? openAsk(d) : null,
-      d.notRec && d.notRec.length
-        ? h(
-            'span',
-            { class: 'small taxnotrec', style: 'display:block' },
-            // Dec 27 anchor 14 (a06): a year gone by with nothing answered is asked, not called owed
-            d.pastYear
-              ? 'Not answered: did you pay ' + d.y + '? Due ' + d.notRec.map(dayOf).join(', ') + '. '
-              : 'Not recorded: ' + d.notRec.map(dayOf).join(', ') + '. Already paid? ',
-            estTick(d.notRec),
-            d.pastYear ? [' ', settleBtn(d.y)] : '',
-          )
-        : null,
+      d.pastYear ? null : notRecLine(d),
       (d.missed && d.missed.length) || (d.short && d.short.length && !d.pastYear)
         ? h(
             'span',
@@ -5447,6 +5449,20 @@
       );
     return line;
   }
+  function notRecLine(d) {
+    if (!(d.notRec && d.notRec.length)) return null;
+    return h(
+      'span',
+      { class: 'small taxnotrec', style: 'display:block' },
+      // Dec 27 anchor 14 (a06): a year gone by with nothing answered is asked, not called owed
+      d.pastYear
+        ? 'Not answered: did you pay ' + d.y + '? Due ' + d.notRec.map(dayOf).join(', ') + '. '
+        : 'Not recorded: ' + d.notRec.map(dayOf).join(', ') + '. Already paid? ',
+      // w35 (a02): filed and settled first: one tap answers the whole year
+      d.pastYear ? [settleBtn(d.y), ' Or each one: '] : '',
+      estTick(d.notRec),
+    );
+  }
   // w19 (a02, a05): one small table instead of sentences: due date | estimate | paid | still owed, one row for each
   // payment that applies (not the ones before the store opened). The same shares as before (the year / payments open).
   function estTable(d) {
@@ -5465,7 +5481,45 @@
       both = two && rows.some(x => paidBoth(x) > 0),
       // short headers, so Still owed fits on a phone: "WI paid"
       stName = ts.code && ts.code.length === 2 ? ts.code : 'State',
-      paidTd = v => td(v ? usd(v) : '—');
+      paidTd = v => td(v ? usd(v) : '—'),
+      saidNo = x => ((S().payroll || {}).estNo || []).includes(x.y + '-Q' + x.q),
+      // a year gone by asks "filed and settled?" first (above the table); this year's rows ask here
+      rowAsk = x =>
+        h(
+          'span',
+          { class: 'rowask small', style: 'display:block' },
+          d.pastYear ? 'Not recorded yet' : 'Not recorded yet: did you pay this? ',
+          d.pastYear
+            ? ''
+            : [
+                h('button', { class: 'linkbtn small', type: 'button', onclick: () => rowSave(x, true) }, 'Paid'),
+                ' · ',
+                h('button', { class: 'linkbtn small', type: 'button', onclick: () => rowSave(x, false) }, 'Not paid'),
+              ],
+        ),
+      rowSave = (x, yes) => {
+        const p = (S().payroll = S().payroll || {}),
+          k = x.y + '-Q' + x.q,
+          r = yes ? estMark([x])[0] : null;
+        if (!yes) (p.estNo = p.estNo || []).includes(k) || p.estNo.push(k);
+        A.save();
+        A.undoToast(
+          'Q' + x.q + ' ' + x.y + (yes ? ': marked paid (amount not entered).' : ': saved as not paid.'),
+          () => {
+            if (r) p.est = (p.est || []).filter(e => e !== r);
+            else p.estNo = (p.estNo || []).filter(e => e !== k);
+            A.save();
+            A.route();
+          },
+        );
+        A.route();
+      },
+      // w35 (a06): the assumed amount spans both Paid columns; it names both parts, the same shares as the estimate,
+      // so the state never looks unpaid
+      asSplit = x => {
+        const sp = two && incSplit(x.assumed);
+        return sp ? ': IRS ' + usd(sp.fed) + ' + ' + stName + ' ' + usd(sp.st) : '';
+      };
     // five columns: tighter cells, so Still owed stays on a 390-wide phone
     const pad = two ? (both ? 'padding:.4rem .15rem' : 'padding:.5rem .3rem') : null,
       td = (t, c) => h('td', { class: c || 'num', style: pad }, t),
@@ -5504,13 +5558,16 @@
               td(
                 [
                   dayOf(x),
-                  !x.noAmt && x.date < isoDay(new Date()) && x.paid < x.suggest - 5
-                    ? h(
-                        'span',
-                        { class: 'pastdue', style: 'display:block' },
-                        'Past due since ' + A.fmtDate(x.date) + ': pay now; penalties grow monthly',
-                      )
-                    : '',
+                  // w35 (a02, a05, a06, a07): nothing saved for it and not said Not paid: asked, never called late
+                  x.noAmt || d.settled || !(x.date < isoDay(new Date())) || x.paid >= x.suggest - 5
+                    ? ''
+                    : !(x.paid > 0) && !saidNo(x)
+                      ? rowAsk(x)
+                      : h(
+                          'span',
+                          { class: 'pastdue', style: 'display:block' },
+                          'Past due since ' + A.fmtDate(x.date) + ': pay now; penalties grow monthly',
+                        ),
                 ],
                 '',
               ),
@@ -5520,14 +5577,15 @@
                 ? h(
                     'td',
                     { class: 'noamt', colspan: two ? (both ? 3 : 2) : 1, style: pad },
-                    'assumed ' + usd(x.assumed) + " (you didn't type the amount) · ",
+                    'assumed ' + usd(x.assumed) + asSplit(x) + " (you didn't type the amount) · ",
                     realAmt(),
                   )
                 : two
                   ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true)), both ? paidTd(paidBoth(x)) : '']
                   : td(x.paid ? usd(x.paid) : '—'),
               // anchor 17 (a06): under $5 apart is even, not short
-              td(x.paid >= x.suggest - 5 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
+              // w35 (a06): marked paid with no amount: nothing owed on that row
+              td(x.noAmt || x.paid >= x.suggest - 5 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
             ),
           ),
         ),
