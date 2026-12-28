@@ -70,14 +70,17 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const pk = await page.locator('.lr-pack').innerText();
   ok(/Taxes owed, not confirmed/.test(pk), '6. not answered: the package shows "Taxes owed, not confirmed"');
   ok(!/Downtown Stube/.test(pk) && !/Made with/.test(pk), '6. no app name on the lender papers');
-  await page.evaluate(() => { window.__said = []; window.__printed = 0; window.__ans = true; window.confirm = m => { window.__said.push(m); return window.__ans; }; window.print = () => { window.__printed++; }; });
+  // fixw30 (a02): over $1,000 not answered, two buttons (not a yes/no box)
+  await page.evaluate(() => { window.__printed = 0; window.confirm = () => true; window.print = () => { window.__printed++; }; });
   await page.locator('button:has-text("Print or save as PDF")').click(); await page.waitForTimeout(400);
-  let pr = await page.evaluate(() => ({ said: window.__said.slice(), printed: window.__printed }));
-  ok(pr.said.length === 1 && /^These taxes aren't answered yet; the bank will read \$[\d,]+ as owed\. Answer them first\?$/.test(pr.said[0]) && pr.printed === 0, '6. Print asks first, and "Answer them first" does not print (' + pr.said[0] + ')');
-  await page.evaluate(() => { window.__ans = false; });
-  await page.locator('button:has-text("Print or save as PDF")').click(); await page.waitForTimeout(400);
+  const nca = (await page.locator('main .lr-ncask').innerText()).replace(/\s+/g, ' ').trim();
+  await page.locator('main .lr-ncask button', { hasText: 'first' }).click(); await page.waitForTimeout(300);
+  let pr = await page.evaluate(() => ({ printed: window.__printed }));
+  ok(/^The bank will see \$[\d,]+ of tax marked "not confirmed"\./.test(nca) && pr.printed === 0, '6. Print asks first, and "Answer first" does not print (' + nca + ')');
+  await page.locator('button:has-text("Print or save as PDF")').click(); await page.waitForTimeout(300);
+  await page.locator('main .lr-ncask button', { hasText: 'Print anyway' }).click(); await page.waitForTimeout(400);
   pr = await page.evaluate(() => ({ printed: window.__printed }));
-  ok(pr.printed === 1, '6. "Cancel" there prints anyway');
+  ok(pr.printed === 1, '6. "Print anyway" prints');
 
   // ---------- 4, 5. Get loan-ready ----------
   const N = await page.evaluate(async () => { const n = await SSApp.capital.storeNumbers(2025); return { eff: n.monthsEff, months: n.months, part: n.part, slow: n.slowMonth }; });
@@ -131,7 +134,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(tot === 1500 && e1.est.every(x => x.date === yA + '-06-12' && x.before && x.y === e1.est[0].y && x.q === e1.est[0].q), '1. saved exactly the $1,500 typed, on its day (' + JSON.stringify(e1.est) + ')');
   ok(e1.no.length === no0.length + n - 1, '1. the empty ones are kept as not paid (' + e1.no.join(' ') + ')');
   const nm2 = await page.evaluate(() => SSApp.changeWords.moneyName({ tbl: 'app_docs', ref: 'payroll', op: 'update', at: SSApp.state().payroll.est[0].at }));
-  ok(nm2 === 'Recorded 1 estimated tax payment (before the app)', '1. Recent changes: "' + nm2 + '"');
+  ok(nm2 === 'Estimated income tax payment recorded: $1,500 (before the app)', '1. Recent changes: "' + nm2 + '"');
   // Undo takes them off and asks again
   await page.locator('#toasttray .toast button:has-text("Undo")').click(); await page.waitForTimeout(2500);
   const e2 = await page.evaluate(() => { const p = SSApp.state().payroll; return { est: p.est.length, no: p.estNo.length }; });
@@ -141,7 +144,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   if (!(await row.locator('.yrsome label').count())) await row.locator('button:text-is("Some")').click();
   const lb = row.locator('.yrsome label');
   let ticked = 0;
-  for (let k = 0; k < (await lb.count()); k++) if (/^\s*Sales tax/.test(await lb.nth(k).innerText())) { await lb.nth(k).locator('input').check(); ticked++; }
+  for (let k = 0; k < (await lb.count()); k++) if (/Sales tax/.test(await lb.nth(k).innerText())) { await lb.nth(k).locator('select').selectOption('paid'); ticked++; }
   await row.locator('.yrsome > button').click(); await page.waitForTimeout(2500);
   const y1 = await page.evaluate(() => { const S = SSApp.state(), d = S.duties.main; return { st: d.stPaid.length, b: d.stPaid.every(x => x.before && x.d === '' && x.amt == null), est: (S.payroll.est || []).length, at: (d.stPaid[0] || {}).at }; });
   ok(y1.st === stN && ticked === stN && y1.b && y1.est === 0, '1. the ticked sales tax periods are saved paid, no amount; no income tax recorded (' + JSON.stringify(y1) + ')');

@@ -126,7 +126,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     S.payroll = S.payroll || {}; S.payroll.est = [{ id: 'e1', y: 2026, q: 'Q4', date: '2026-12-26', amt: 500, at }];
     S.duties = S.duties || {}; S.duties[S.site] = Object.assign(S.duties[S.site] || {}, { stPaid: [{ id: 's1', from: '2026-01-01', to: '2026-04-01', amt: 10, at }] });
     const W = SSApp.changeWords; return W && W.moneyName ? [W.moneyName({ tbl: 'app_docs', ref: 'payroll', at }), W.moneyName({ tbl: 'app_docs', ref: 'duties', at })] : []; });
-  ok(names[0] === 'Estimated tax payment recorded' && names[1] === 'Sales tax periods marked paid', 'Recent changes: "' + names.join('", "') + '"');
+  ok(names[0] === 'Estimated income tax payment recorded: $500' && names[1] === 'Sales tax periods marked paid', 'Recent changes: "' + names.join('", "') + '"');
   const bk = fs.readFileSync(path.join(ROOT, 'app/books.js'), 'utf8');
   ok(/const r = \{\s*id: uid\(\),\s*y: x\(\)\.y,\s*q: 'Q' \+ x\(\)\.q,\s*to: to\.value,\s*date: day\.value,\s*amt: v,\s*at: new Date\(\)\.toISOString\(\),?\s*\};/.test(bk), '"I paid it" on the estimated tax block keeps when it was saved');
 

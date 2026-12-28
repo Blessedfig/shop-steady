@@ -87,3 +87,7 @@ AK, FL, NH, NV, SD, TN, TX, WA, WY. Estimated tax lines say "federal only (<Stat
 - IRS Tax Tip 2023-20, https://www.irs.gov/newsroom/many-taxpayers-may-be-able-to-file-their-state-tax-return-using-irs-free-file : "Alaska, Florida, New Hampshire, Nevada, South Dakota, Tennessee, Texas, Washington and Wyoming don't have a state income tax" (checked 2026-12-25).
 - New Hampshire: https://www.revenue.nh.gov/news-and-media/repeal-nh-interest-and-dividends-tax-now-effect : House Bill 2 "repealed the Interest and Dividends Tax, effective January 1, 2025" (posted Jan 23, 2025). So NH taxes neither wages nor interest and dividends now.
 - Washington taxes some capital gains, not wages. Re-check this list each December.
+
+## Sales tax filing frequency guess (fixw30, Dec 27)
+
+No state's size limits for monthly / quarterly / yearly filing are checked here yet. Until the owner picks, the app guesses quarterly and says so ("Quarterly (our guess)? Yes · Change"); due dates show "(guess)" until confirmed. When a state's published thresholds are read on its own site, add them in a table here before the app uses them.

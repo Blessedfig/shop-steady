@@ -155,7 +155,7 @@ const ok = (c, m) => {
   const rc = page.locator('main .card', { has: page.locator('h2:text-is("Recent changes")') }).first();
   t = await rc.innerText();
   ok(await rc.locator('input[type=checkbox]').isChecked(), '3. "Only the important ones" is on');
-  ok(/Sales tax periods marked paid/.test(t) && /Estimated tax payment/.test(t) && /Pay run marked paid/.test(t), '3. money actions have their own names: ' + t.replace(/\s+/g, ' ').slice(0, 260));
+  ok(/Sales tax periods marked paid/.test(t) && /Estimated income tax payment/.test(t) && /Pay run marked paid/.test(t), '3. money actions have their own names: ' + t.replace(/\s+/g, ' ').slice(0, 260));
   ok(!/Owner duties changed|Payroll changed/.test(t), '3. no "Owner duties changed" / "Payroll changed" for them');
   ok(!/Notes changed/.test(t), '3. a plain notes save still stays out of the important list');
 

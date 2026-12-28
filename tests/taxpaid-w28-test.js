@@ -156,17 +156,18 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   ok(/2026: 3 sales tax quarters\./.test(ask) && !/2025:/.test(ask), '1. 2025 is settled; 2026 quarters are asked: "' + ask.slice(0, 160) + '"');
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: /^Some$/ }).click();
   await page.waitForTimeout(300);
-  const boxes = page.locator('main .catchtop .yrsome input[type=checkbox]');
-  ok((await boxes.count()) === 3 && (await page.locator('main .catchtop .yrsome input:checked').count()) === 0, '2. Some starts unticked');
-  await boxes.nth(2).check();
+  // fixw30 (a07): Paid / Not paid / Don't know yet, starting at Don't know yet
+  const boxes = page.locator('main .catchtop .yrsome > label > select');
+  ok((await boxes.count()) === 3 && (await boxes.evaluateAll(l => l.every(x => x.value === ''))), '2. Some starts unanswered');
+  await boxes.nth(2).selectOption('paid');
   await page.evaluate(() => SSApp.route());
   await page.waitForTimeout(5000);
-  const kept = await page.locator('main .catchtop .yrsome input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
+  const kept = await page.locator('main .catchtop .yrsome > label > select').evaluateAll(l => l.map(x => x.value === 'paid'));
   ok(kept.join() === 'false,false,true', '2. a redraw keeps the tick (' + kept + ')');
   await page.reload();
   await page.waitForFunction(() => window.SSApp && SSApp.allLoaded && SSApp.allLoaded() && SSApp.daySales, null, { timeout: 20000 });
   await go('#/money');
-  const kept2 = await page.locator('main .catchtop .yrsome input[type=checkbox]').evaluateAll(l => l.map(x => x.checked));
+  const kept2 = await page.locator('main .catchtop .yrsome > label > select').evaluateAll(l => l.map(x => x.value === 'paid'));
   ok(kept2.join() === 'false,false,true', '2, 4. after a reload: still open, the tick kept (' + kept2 + ')');
   await page.locator('main .catchtop .yrsome > button', { hasText: 'Save' }).click();
   await page.waitForTimeout(4000);
@@ -226,7 +227,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   });
   await go('#/money');
   const send2 = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
-  ok(/\$3,522 sales tax \(due date once you pick how often you file\) · \$[\d,]+ 2026 income tax by Jan 15/.test(send2), '5. no schedule picked: "' + send2 + '"');
+  // fixw30 (a05, a06): the quarterly guess, labelled, with Yes / Change
+  ok(/\$3,522 sales tax by Feb 1 \(guess\) · \$[\d,]+ 2026 income tax by Jan 15\. Quarterly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
 
   // ---------- 6. missed and short estimated tax ----------
   const miss = flat(await page.locator('main .taxblock .taxmissed').first().innerText().catch(() => ''));

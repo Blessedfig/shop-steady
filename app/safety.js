@@ -338,7 +338,8 @@
   const batch = (list, r) => { const by = {}, n = r.n_after - r.n_before; list.forEach(x => x && x.at && (by[x.at] = (by[x.at] || []).concat(x)));
     const g = Object.values(by); return g.find(l => near(l[0].at, r.at)) || (n > 1 && g.filter(l => l.length === n).length === 1 ? g.find(l => l.length === n) : null)
       // Anchor 12 (a05): one payment saved on a device whose clock is off: found by its amount ("Payroll changed $1,800")
-      || (n >= 1 && r.amt_after != null && r.amt_before != null ? one(g.filter(l => l.length === n && Math.abs(l.reduce((a, x) => a + (+x.amt || 0), 0) - (r.amt_after - r.amt_before)) < 0.01)) : null); };
+      // w30 (a05): answers changed in place (2 "amount not entered" rows swapped for 2 with $3,400) add no rows: by amount too
+      || ((n >= 1 || (n === 0 && +r.amt_after !== +r.amt_before)) && r.amt_after != null && r.amt_before != null ? one(g.filter(l => (n === 0 || l.length === n) && Math.abs(l.reduce((a, x) => a + (+x.amt || 0), 0) - (r.amt_after - r.amt_before)) < 0.01)) : null); };
   const one = l => (l.length === 1 ? l[0] : null);
   // {t: the name, at: the record's own time (this device's clock, as the record shows it)} or null
   // w29 (security): rows passed in, a time clock fix (or filed answer) names ONE row only, the closest to it in time
@@ -351,7 +352,9 @@
     if (st) return {t:st[0].before ? 'Marked '+st.length+' sales tax period'+(st.length === 1 ? '' : 's')+' paid (before the app)' : 'Sales tax periods marked paid', at:st[0].at};
     const p = r.ref === 'payroll' ? s.payroll || {} : {}, est = batch(p.est || [], r), n = est ? new Set(est.map(x => x.y+x.q)).size : 0;
     // Dec 27 (a05): named for what was done; the "I paid it" record on Money now has its time too (books.js)
-    if (est) return {t:est[0].before ? 'Recorded '+n+' estimated tax payment'+(n === 1 ? '' : 's')+' (before the app)' : 'Estimated tax payment recorded', at:est[0].at};
+    // w30 (a05): "Payroll changed · amounts changed by $3,400.00" read as pay changed: named, with the amount
+    const estAmt = est ? est.reduce((a, x) => a + (+x.amt || 0), 0) : 0;
+    if (est) return {t:'Estimated income tax payment'+(n === 1 ? '' : 's')+' recorded'+(estAmt > 0 ? ': '+A.money(estAmt).replace(/\.00$/, '') : '')+(est[0].before ? ' (before the app)' : ''), at:est[0].at};
     const run = (p.runs || []).find(x => x.paid && near(x.paid.at, r.at));
     if (run) return {t:'Pay run marked paid', at:run.paid.at};
     // Dec 27 (a05): one tap can save more than one area (a clock-out fix also started the Payroll area: "Payroll added";
@@ -394,7 +397,7 @@
           // w29 (security): always the database's time; a device's clock can be off
           h('span',{class:'small muted'}, ' · '+stamp(r.at)+' · '+plainWho(r.actor)
             +(r.tbl !== 'app_docs' && r.ref ? ' · '+plainRef(r.ref) : '')
-            +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r)+(counted(r) ? ': '+counted(r) : '') : (r.note ? ' · '+r.note : '')+(r.tbl === 'app_docs' && counted(r) ? ' · '+counted(r) : ''))
+            +(r.note === 'big removal' ? ' · a lot was taken out of '+what(r)+(counted(r) ? ': '+counted(r) : '') : (r.note ? ' · '+r.note : '')+(r.tbl === 'app_docs' && counted(r) && !(/^amounts changed/.test(counted(r)) && moneyName(r)) ? ' · '+counted(r) : ''))
             +(r.fields && r.fields.length ? ' · '+r.fields.map(f => String(f).replace(/_/g, ' ')).join(', ') : '')),
           r.note === 'big removal' ? h('button',{class:'linkbtn small',type:'button',onclick:() => toUndo(r)},'See it and put it back ›') : null))) : h('p',{class:'small muted'},'Nothing yet.'));
     };

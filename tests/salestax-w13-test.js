@@ -84,7 +84,8 @@ const ok = T.ok;
   for (const y of ys) {
     await page.locator('.catchtop .yrrow[data-y="' + y + '"] button:has-text("Some")').click();
     const lb = page.locator('.catchtop .yrrow[data-y="' + y + '"] .yrsome label');
-    for (let k = 0; k < (await lb.count()); k++) if (/^\s*Sales tax/.test(await lb.nth(k).innerText())) await lb.nth(k).locator('input').check();
+    // fixw30 (a07): each line is Paid / Not paid / Don't know yet; here sales tax paid, the estimates not paid
+    for (let k = 0; k < (await lb.count()); k++) { const sl = lb.nth(k).locator(':scope > select'); if (await sl.count()) await sl.selectOption(/Sales tax/.test(await lb.nth(k).innerText()) ? 'paid' : 'no'); }
     await page.locator('.catchtop .yrrow[data-y="' + y + '"] .yrsome > button').click();
     await page.waitForTimeout(2500);
   }
