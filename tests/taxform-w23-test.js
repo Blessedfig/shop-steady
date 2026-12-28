@@ -121,13 +121,15 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.locator('main .catchtop button:has-text("Yes, all of 2026")').click(); await page.waitForTimeout(3000);
   const copies = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].map(x => x.textContent.replace(/Answer \d questions? ›/, '').trim()));
   const o3 = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { hi: x.hi, lo: x.lo, left: x.left }; });
-  ok(copies.length === 2 && copies[0] === copies[1] && await page.locator('main .setaside .saparts').count() === 1 && copies[0].includes(' = ' + m$(o3.left) + ' still to set aside.'), '3. both copies say the same, "' + m$(o3.left) + '" (' + copies.join(' | ') + ')');
+  // fixw37 (a03): plus the employer payroll taxes on pay so far
+  const pt3 = await page.evaluate(() => SSApp.daySales.payTaxNow().amt), t3 = Math.round((o3.left + pt3) * 100) / 100;
+  ok(copies.length === 2 && copies[0] === copies[1] && await page.locator('main .setaside .saparts').count() === 1 && copies[0].includes(' = ' + m$(t3) + ' still to set aside.'), '3. both copies say the same, "' + m$(o3.left) + '" (' + copies.join(' | ') + ')');
 
   // ---------- 4. each set-aside says its span ----------
   const sh = (await page.locator('main .setaside h3.sahead').innerText().catch(() => '')).trim();
   ok(sh === 'Taxes still to pay (not only December)', '4. Money: the sum has its own heading: "' + sh + '"');
   const span = (await page.locator('main .setaside .saspan').innerText().catch(() => '')).trim();
-  ok(span === 'For Q4 2026 (Oct–Dec) sales tax + 2026 income tax.', '4. Money: what it is for: "' + span + '"');
+  ok(span === 'For Q4 2026 (Oct–Dec) sales tax + 2026 income tax' + (pt3 >= 1 ? ' + payroll taxes' : '') + '.', '4. Money: what it is for: "' + span + '"');
   await go('#/books', 5000);
   const stl = await page.evaluate(() => { const s = [...document.querySelectorAll('main .stat span')].find(x => /^Set aside for tax/.test(x.textContent)); return s ? s.textContent : ''; });
   ok(/, income tax only, all of 2026/.test(stl), '4. Tax year: "' + stl + '"');

@@ -60,13 +60,13 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const fold = page.locator('.catchtop .yrask');
   await fold.waitFor({ timeout: 8000 }).catch(() => {});
   const sum = (await fold.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-  const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, st: x.unsure.length }; });
+  const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, st: x.unsure.length, pt: SSApp.daySales.payTaxNow().amt }; });
   ok(/^Were your past taxes filed and paid\?/.test(sum) && /Did you file and pay 2025's taxes\? \d+ sales tax quarters and \d+ estimated income tax payments\./.test(sum), '1. one question: "' + sum.slice(0, 200) + '"');
   const order = await page.evaluate(() => { const g = document.querySelector('.thismonth .grid'), hd = document.querySelector('.setaside > p'), f = document.querySelector('.catchtop .yrask');
     const after = (a, z) => !!(a && z && a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); return { grid: after(f, g), head: after(f, hd) }; });
   ok(order.grid && order.head, '1. placed above the month\'s numbers and the set-aside figure (' + JSON.stringify(order) + ')');
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
-  ok(/^Set aside for tax: about \$[\d,.]+$/.test(head) && Math.abs(num(head) - o.left) < 0.01, '1. one figure, not a range: "' + head + '"');
+  ok(/^Set aside for tax: about \$[\d,.]+$/.test(head) && Math.abs(num(head) - o.left - o.pt) < 0.01, '1. one figure, not a range: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   ok(/still to set aside, if the periods not answered were paid\. Tell us which past taxes you paid \(\d+ sales tax quarters, \d+ estimates\) ›$/.test(parts) && !/if not/.test(parts), '1. one figure and what is not answered, no best and worst case (' + parts + ')');
   // the page reader in the playtests keeps only plain text: the sum must still read whole

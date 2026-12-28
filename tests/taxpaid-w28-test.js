@@ -194,9 +194,10 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await go('#/money');
   const o4 = await owed();
   const parts = flat(await page.locator('main .setaside .saparts').innerText().catch(() => ''));
+  const pt4 = await page.evaluate(() => SSApp.daySales.payTaxNow().amt); // fixw37 (a03): the employer payroll taxes on pay so far are in the sum
   ok(
     // fixw29 (anchor 17): what is surely owed, then "Tell us which past taxes you paid (…) ›" on its own line
-    o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' still to set aside, if the periods not answered were paid.') && /Tell us which past taxes you paid \(.+\) ›$/.test(parts) && !/if not|If the/.test(parts),
+    o4.asks > 0 && parts.includes(' = $' + (Math.round((o4.left + pt4) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' still to set aside, if the periods not answered were paid.') && /Tell us which past taxes you paid \(.+\) ›$/.test(parts) && !/if not|If the/.test(parts),
     '4. one figure, no best and worst case: "' + parts + '"',
   );
   // fixw35: one top figure; this month's income tax is a step under "How we got this ›" (a fold right there)

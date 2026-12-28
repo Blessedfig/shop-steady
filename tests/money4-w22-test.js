@@ -62,12 +62,14 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   // ---------- 1. Money: nothing unrecorded taken off ----------
   await go('#/money', 6000);
   // fixw29 (anchor 17): the headline is what is surely owed; what is not answered is its own line, never subtracted
-  const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, sales: x.sales, inc: x.inc, incLeft: x.incLeft, paid: x.paid, asks: x.asks, nr: x.d.notRec.map(q => q.suggest) }; });
+  const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, sales: x.sales, inc: x.inc, incLeft: x.incLeft, paid: x.paid, asks: x.asks, nr: x.d.notRec.map(q => q.suggest), pt: SSApp.daySales.payTaxNow().amt }; });
   ok(o.nr.length >= 2 && o.hi > o.left && o.asks === 2 && Math.abs(o.left - (o.sales + o.incLeft)) < 0.01, '1. payments not recorded exist, and the sum is sales tax + income tax surely owed (' + JSON.stringify(o) + ')');
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
-  ok(head === 'Set aside for tax: about ' + m$(o.left), '1. headline: "' + head + '"');
+  // fixw37 (a03): the employer payroll taxes on pay so far are in the sum too
+  const tot = Math.round((o.left + o.pt) * 100) / 100;
+  ok(head === 'Set aside for tax: about ' + m$(tot), '1. headline: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.incLeft)) + ' 2026 income tax not in those = ' + esc(m$(o.left)) + ' still to set aside, if the periods not answered were paid\\. Tell us which past taxes you paid \\(\\d sales tax quarters, \\d estimates\\) ›$').test(parts), '1. parts line: "' + parts + '"');
+  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.incLeft)) + ' 2026 income tax not in those' + (o.pt >= 1 ? ' \\+ ' + esc(m$(o.pt)) + ' payroll taxes' : '') + ' = ' + esc(m$(tot)) + ' still to set aside, if the periods not answered were paid\\. Tell us which past taxes you paid \\(\\d sales tax quarters, \\d estimates\\) ›$').test(parts), '1. parts line: "' + parts + '"');
   ok(!/earlier payments, if made|−/.test(parts), '1. no unrecorded payment is subtracted');
   const order = await page.evaluate(() => { const t = document.querySelector('main .catchtop'), m = document.querySelector('main .thismonth');
     return !!(t && m && !t.hidden && t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING && t.querySelector('.yrask') && !document.querySelector('.setaside .yrask')); });

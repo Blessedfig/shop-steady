@@ -160,7 +160,8 @@ const ok = (c, m) => {
     SSApp.save(true);
   });
   await go('#/week/2026-12-20', 1500);
-  ok(/⚠ pay missing for 1 person \(Robin\): not in Left over/.test(await page.locator('main .nohrsleft').innerText()), '5. once they have worked here: the ⚠ line in bold');
+  // fixw37 (a05): in the week still going it says "not clocked in yet"
+  ok(/⚠ (pay missing for 1 person \(Robin\): not in Left over|Not clocked in yet this week: Robin\. Their pay is not in Left over)/.test(await page.locator('main .nohrsleft').innerText()), '5. once they have worked here: the ⚠ line in bold');
   await shot('w23-weekly');
 
   // ---------- 6. developer text only under Finish setup ----------

@@ -223,7 +223,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     await page.clock.setSystemTime(new Date(2026, 11, 31, 10));
     await go('#/week/2026-12-27', 'owner', 4000);
     const nh = await text('main .nohrsleft');
-    ok(/⚠ pay missing for 1 person \(Lee\)/.test(nh), '4. Thursday: "' + nh + '"');
+    ok(/⚠ Not clocked in yet this week: Lee\. Their pay is not in Left over/.test(nh), '4. Thursday: "' + nh + '"');
     await page.clock.setSystemTime(new Date(2026, 11, 28, 10));
   });
 
@@ -269,13 +269,14 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
       const r = [...document.querySelectorAll('main table.tbl tr')].find(tr => /^Planned pay/.test(tr.cells[0].textContent));
       return r ? r.cells[1].textContent : '';
     });
-    const parts = fr.match(/Left over \$([\d,.]+) − bills due by Jan 6 \$210\.00 − pay still to come this week \$([\d,.]+) − income tax \$([\d,.]+) = /);
-    const head = fr.match(/^Free to spend: (−?)\$([\d,]+) this week so far \(Dec 27–30\), after bills due by Jan 6, pay still to come and income tax set-aside/);
-    const v = parts ? Math.round(num(parts[1]) - 210 - num(parts[2]) - num(parts[3])) : NaN;
+    // fixw37 (a06): pay still to come counts only shifts up to today; Kayla's are later this week
+    const parts = fr.match(/Left over \$([\d,.]+) − bills due by Jan 6 \$210\.00 − income tax \$([\d,.]+) = /);
+    const head = fr.match(/^Free to spend: (−?)\$([\d,]+) this week so far \(Dec 27–30\), after bills due by Jan 6 and income tax set-aside/);
+    const v = parts ? Math.round(num(parts[1]) - 210 - num(parts[2])) : NaN;
     ok(!!head && !!parts && (head[1] ? -1 : 1) * num(head[2]) === v, '1. Free to spend: "' + fr.slice(0, 260) + '"');
-    ok(!!parts && plan.startsWith('$' + parts[2]), '2. pay still to come is the Planned pay row (' + plan.slice(0, 12) + ')');
-    // w32 (a01): the next later bill is in the headline line now ("· before $850 you owe Yarn Co on Jan 27")
-    ok(/income tax set-aside · before \$850 you owe Yarn Co on Jan 27/.test(fr) && /Free to spend takes off only bills due in the next 7 days\./.test(fr), '1. later bill in the headline line');
+    ok(!!plan && !/pay still to come/.test(fr), '2. planned pay for later days is not taken off yet (' + plan.slice(0, 12) + ')');
+    // fixw37 (a01): the later bill is its own line under the figure, at the same size
+    ok(flat(await page.locator('main .weekfree .weekalso').textContent().catch(() => '')) === 'You also owe $850 (Yarn Co, due Jan 27).' && /Free to spend takes off only bills due in the next 7 days\./.test(fr), '1. later bill under the figure');
     await shot('w31-free', 'main .weekfree');
   });
 

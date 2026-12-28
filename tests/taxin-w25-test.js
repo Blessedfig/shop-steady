@@ -134,7 +134,9 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(p25 && !p25.none && p25.owed > 0 && o4.backAmt === p25.owed, '4. last year still owed is in the sum: ' + o4.backAmt + ' (missedPast ' + (p25 && p25.owed) + ')');
   ok(Math.abs(o4.left - r2(o4.sales + o4.inc - o4.paid + p25.owed)) < 0.005, '4. by hand: ' + o4.sales + ' + ' + o4.inc + ' − ' + o4.paid + ' + ' + p25.owed + ' = ' + o4.left);
   const parts4 = (await page.locator('main .setaside .saparts').innerText().catch(() => '')).trim();
-  ok(parts4.includes(' + ' + m$(p25.owed) + ' 2025 income tax still owed = ' + m$(o4.left) + ' still to set aside.'), '4. the parts line names it: "' + parts4 + '"');
+  // fixw37 (a03): plus the employer payroll taxes on pay so far
+  const pt4 = await page.evaluate(() => SSApp.daySales.payTaxNow().amt);
+  ok(parts4.includes(' + ' + m$(p25.owed) + ' 2025 income tax still owed' + (pt4 >= 1 ? ' + ' + m$(pt4) + ' payroll taxes' : '') + ' = ' + m$(Math.round((o4.left + pt4) * 100) / 100) + ' still to set aside.'), '4. the parts line names it: "' + parts4 + '"');
   const li4 = (await page.locator('main .stpastdue .lateparts li', { hasText: '2025 income tax still owed' }).innerText().catch(() => '')).trim();
   ok(li4.endsWith(': ' + w$(p25.owed)), '4. the past-due list says the same: "' + li4 + '"');
   await go('#/home', 3000); await go('#/home', 3000);

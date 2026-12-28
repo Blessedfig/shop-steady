@@ -58,7 +58,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ownmoney-w21 (a05, a07): one figure, if the earlier taxes were paid; "If none were paid" says the rest
   // money4-w22 (a05, a06): nothing unrecorded comes off; the questions are at the top of Money
   // fixw29 (anchor 17): one figure (what is surely owed); one question per year at the top of Money
-  ok(hs.length === 1 && Math.abs(hs[0] - o1.left) < 0.01, '1. the headline is one figure until answered (' + h1 + ')');
+  const pt1 = await page.evaluate(() => SSApp.daySales.payTaxNow().amt); // fixw37 (a03): plus the employer payroll taxes on pay so far
+  ok(hs.length === 1 && Math.abs(hs[0] - o1.left - pt1) < 0.01, '1. the headline is one figure until answered (' + h1 + ')');
   const first = await page.evaluate(() => { const s = document.querySelector('.setaside'); return s && s.firstElementChild ? s.firstElementChild.className : ''; });
   ok(!/stlate-box/.test(first) && (await page.locator('main .catchtop > .yrask').count()) === 1, '1. the question is at the top of Money (' + first + ')');
   const q = (await page.locator('.catchtop .yrask').innerText()).replace(/\s+/g, ' ');

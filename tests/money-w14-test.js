@@ -50,7 +50,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const parts = async () => (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
   const head = async () => (await page.locator('.setaside p b').first().innerText().catch(() => '')).trim();
   let p1 = await parts(), h1 = await head();
-  const o1 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { sales: o.sales, inc: o.inc, incLeft: o.incLeft, paid: o.paid, left: o.left, lo: o.lo, hi: o.hi, late: o.lateAmt, held: o.st.total }; });
+  const o1 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { sales: o.sales, inc: o.inc, incLeft: o.incLeft, paid: o.paid, left: o.left, lo: o.lo, hi: o.hi, late: o.lateAmt, held: o.st.total, pt: SSApp.daySales.payTaxNow().amt }; });
   ok(o1.late === 18000 && o1.held === 2000, '1. sales tax not paid: 6 past-due quarters ($18,000) + Q4 so far ($2,000) (' + JSON.stringify(o1) + ')');
   // taxfix-w20 (a06): while payments are not recorded the headline is a range; its top is the sum
   // ownmoney-w21 (a07): until answered, one figure "if your earlier taxes were paid": the earlier payments come off
@@ -58,8 +58,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // money4-w22 (a05, a06, a07): nothing unrecorded comes off: the headline is the recorded sum, then both answers
   // fixw29 (anchor 17): while estimated payments are not answered, the headline is what is surely owed, and the rest
   // is its own "Tell us which past taxes you paid (…) ›" line
-  ok(Math.abs(num(h1) - o1.left) < 0.01 && o1.hi > o1.left && Math.abs(o1.left - (o1.sales + o1.incLeft)) < 0.01, '1. headline is sales tax + income tax surely owed (' + h1 + ')');
-  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ 2026 income tax not in those = \$[\d,.]+ still to set aside, if the periods not answered were paid\. Tell us which past taxes you paid \(\d estimates\) ›$/.test(p1.replace(/\s+/g, ' ')), '1. the parts line: "' + p1 + '"');
+  // fixw37 (a03): the employer payroll taxes on pay so far are in the sum too
+  ok(Math.abs(num(h1) - o1.left - o1.pt) < 0.01 && o1.hi > o1.left && Math.abs(o1.left - (o1.sales + o1.incLeft)) < 0.01, '1. headline is sales tax + income tax surely owed (' + h1 + ')');
+  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ 2026 income tax not in those(?: \+ \$[\d,.]+ payroll taxes)? = \$[\d,.]+ still to set aside, if the periods not answered were paid\. Tell us which past taxes you paid \(\d estimates\) ›$/.test(p1.replace(/\s+/g, ' ')), '1. the parts line: "' + p1 + '"');
   ok((await page.locator('.setaside .saparts a').count()) === 3, '1. each part is a link to its box');
   // the sales tax part opens the period list
   await page.evaluate(() => { const d = document.querySelector('.setaside .stlist'); if (d) d.open = false; });
@@ -74,8 +75,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'w14', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-15', amt: 1500 }]; S.payroll.estNo = ['2026-Q2', '2026-Q3']; SSApp.save(true); });
   await go('#/money', 5000);
   const p2 = await parts(), h2 = await head();
-  ok(Math.abs(o1.sales + o1.inc - num(h2) - 1500) < 0.01, '1. recording $1,500 paid (the rest answered not paid): the whole year less $1,500 (' + (o1.sales + o1.inc) + ' -> ' + h2 + ')');
-  ok(/ − \$1,500\.00 estimated tax paid = /.test(p2), '1. the paid part shows: "' + p2 + '"');
+  ok(Math.abs(o1.sales + o1.inc + o1.pt - num(h2) - 1500) < 0.01, '1. recording $1,500 paid (the rest answered not paid): the whole year less $1,500 (' + (o1.sales + o1.inc) + ' -> ' + h2 + ')');
+  ok(/ − \$1,500\.00 estimated tax paid(?: \+ \$[\d,.]+ payroll taxes)? = /.test(p2), '1. the paid part shows: "' + p2 + '"');
   const taxbox = await page.locator('main .taxblock').innerText().catch(() => '');
   const boxAmt = num((taxbox.match(/Pay about \$[\d,]+/) || [''])[0]);
   ok(boxAmt > 0 && Math.abs(boxAmt - (o1.inc - 1500)) <= 1, '1. on Dec 26 the income part left equals the estimated tax box (' + boxAmt + ' / ' + (o1.inc - 1500) + ')');

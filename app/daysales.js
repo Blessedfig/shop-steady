@@ -1703,8 +1703,10 @@
           ', only ' +
           wn +
           (wn === 1 ? ' day' : ' days') +
-          ' of sales typed',
-        sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
+          ' of sales typed' +
+          (beforePay(m) ? ', before staff pay' : ''),
+        // fixw37 (a01): bills due later, under the Free to spend figure
+        sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.' + alsoTxt(),
         act: { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk },
         act2: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
       };
@@ -1761,6 +1763,13 @@
   // "Dec 1–28" (the month so far) or "November"
   const spanSay = (m, back, name) =>
     back ? 'in ' + name : 'so far this month (' + short(m.from) + '–' + +m.end.slice(8) + ')';
+  // fixw37 (a03): staff have pay rates and no pay counts this month yet: the headline says "before staff pay"
+  const beforePay = m => !(m.pay > 0) && !m.payExp && !(m.planPay > 0) && !!A.payWaits && A.payWaits(m.from, m.end);
+  // fixw37 (a01): "You also owe $640 (Yarn Co, due Jan 27)", as text
+  const alsoTxt = () => {
+    const e = A.alsoOwe ? A.alsoOwe() : null;
+    return e ? ' ' + e.textContent : '';
+  };
   // {n, label} for the top line from lastHead (redrawn when the tax figure comes in: afterSet)
   function headTop(x, back, name) {
     const m = x.m,
@@ -1776,6 +1785,7 @@
         // Dec 27 (a03, a04): the Weekly summary spreads rent by week; here it is the month's rent in full
         (m.rent > 0 ? (m.cogsEst ? ' (full rent, estimate)' : ' (full rent)') : m.cogsEst ? ' (estimate)' : '') +
         (m.taxUnknown ? ', before sales tax' : '') +
+        (!back && beforePay(m) ? ', before staff pay' : '') +
         (x.why && x.why.length && m.left < 0 ? ': ' + x.why.join(', and ') : ''),
     };
   }
@@ -1887,6 +1897,7 @@
             h('a', { href: '#/week/' + wk.wk }, 'Weekly summary ›'),
           )
         : null,
+      wk && wk.free && A.alsoOwe ? A.alsoOwe(null, 'small alsoowe') : null,
       isOwner() && t && t.o && t.o.known && !t.o.st.unknown ? h('p', { class: 'small' }, owedParts(t.o, true)) : null,
     );
     return box;
@@ -3950,7 +3961,8 @@
     // Dec 27 anchor 17 (a02, a05, a06): while some years are not answered, the sum is what is surely owed (sales tax
     // still to come, and this year's income tax less the shares of the payments not answered), and the rest is its own
     // line: "Tell us which past taxes you paid (4 sales tax quarters, 4 estimates) ›"
-    const un = o.unList && o.unList.length && o.unAmt >= 1;
+    const un = o.unList && o.unList.length && o.unAmt >= 1,
+      pt = payTaxNow();
     return h(
       'p',
       { class: 'small saparts' },
@@ -3963,7 +3975,12 @@
             o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid', '.taxblock')] : '',
           ],
       o.backAmt > 0 ? [' + ', part(o.backAmt, o.back.y + ' income tax still owed', '.stpastdue')] : '',
-      ' = ' + money(o.left) + ' still to set aside' + (un ? ', if the periods not answered were paid.' : '.'),
+      // fixw37 (a03): the employer payroll taxes on pay so far are in the sum too
+      pt.amt >= 1 ? ' + ' + money(pt.amt) + ' payroll taxes' : '',
+      ' = ' +
+        money(r2(o.left + pt.amt)) +
+        ' still to set aside' +
+        (un ? ', if the periods not answered were paid.' : '.'),
       un ? unLine(o, here) : '',
     );
   }
@@ -4265,12 +4282,60 @@
       : '';
   // fixw34 (a03): doing payroll yourself, the payroll taxes still to send (deposit with the withholding, state
   // withholding, unemployment) are money to keep apart too: said on the set-aside line, with the list below
-  function payTaxPlus() {
+  // fixw37 (anchor 25, a03): Money said "Set aside for tax: about $9.63" (sales tax only) while the Weekly summary
+  // said $29.48 of employer payroll taxes were coming. The set-aside holds them too: the employer share on pay worked
+  // and not paid yet (since the last pay run marked paid, this month), tips counted as wages; doing payroll yourself,
+  // the deposits still to send from saved pay runs (they hold the withholding you took from paychecks too).
+  function payTaxNow() {
+    if (!isOwner() || !A.PAYROLL_TAX) return { emp: 0, dep: 0, amt: 0, self: false };
+    const t = today(),
+      st = (S().payroll && S().payroll.settings) || {},
+      self = st.provider === 'self',
+      runs = ((S().payroll && S().payroll.runs) || []).filter(
+        r => r.site === S().site && r.end && (r.status === 'paid' || (r.provider || st.provider) === 'self'),
+      ),
+      last =
+        runs
+          .map(r => r.end)
+          .sort()
+          .pop() || '',
+      from = [t.slice(0, 8) + '01', last ? addDays(last, 1) : ''].sort().pop();
+    let emp = 0;
+    if (from <= t) {
+      let lab = 0;
+      try {
+        lab = A.laborDetail ? A.laborDetail(from, t).cost : 0;
+      } catch (e) {} // a store with no time clock list yet
+      const tips = typed(from, addDays(t, 1), S().site).reduce((a, x) => a + (+x.tips || 0), 0),
+        PT = A.PAYROLL_TAX;
+      emp = r2(lab - lab / (1 + PT) + tips * PT);
+    }
     const l = A.payroll && A.payroll.taxDue ? A.payroll.taxDue().filter(e => e.k !== 'q') : [],
-      v = r2(l.reduce((a, e) => a + e.amt, 0));
-    return v >= 1
-      ? h('span', { class: 'small paytaxplus' }, ' Plus payroll taxes: ' + money(v) + ' (list below).')
-      : '';
+      dep = r2(l.reduce((a, e) => a + e.amt, 0));
+    return {
+      emp: emp >= 1 ? emp : 0,
+      dep: dep >= 1 ? dep : 0,
+      amt: r2((emp >= 1 ? emp : 0) + (dep >= 1 ? dep : 0)),
+      self: self || dep >= 1,
+    };
+  }
+  // its own line under the set-aside sum
+  function payTaxPlus(pt) {
+    pt = pt || payTaxNow();
+    if (!(pt.amt >= 1)) return '';
+    return h(
+      'span',
+      { class: 'small paytaxplus', style: 'display:block' },
+      'Payroll taxes: ' +
+        money(pt.amt) +
+        ' (' +
+        [pt.emp >= 1 && 'employer share on pay so far', pt.dep >= 1 && 'the withholding you took from paychecks']
+          .filter(Boolean)
+          .join(', and ') +
+        (pt.dep >= 1 ? '; list below' : '; tips count as wages') +
+        ').' +
+        (pt.self && !(pt.dep >= 1) ? ' Keep the withholding you took from paychecks too.' : ''),
+    );
   }
   function setAsideInto(tx, back, name) {
     saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
@@ -4295,7 +4360,8 @@
     taxOwed()
       .then(o => {
         if (gen !== tx.gen) return;
-        const { d, st, lateAmt, inc, known } = o;
+        const { d, st, lateAmt, inc, known } = o,
+          pt = payTaxNow();
         afterSet(o);
         // Anchor 12 (a06): the Tax year card's copy of this sum ("Yes, all paid" left it on the old figure)
         document
@@ -4335,6 +4401,7 @@
               [
                 o.sales > 0 && ((o.late || []).length ? 'sales tax not paid yet' : stN + ' sales tax'),
                 inc > 0 && d.y + ' income tax',
+                pt.amt >= 1 && 'payroll taxes',
               ]
                 .filter(Boolean)
                 .join(' + ') +
@@ -4376,6 +4443,9 @@
                   'Put aside ' + whole(d.rough) + ' for income tax ' + (d.pastYear ? 'for ' + d.y : 'by ' + sd(d.date)),
                 ),
               ),
+              pt.amt >= 1
+                ? h('p', null, h('b', null, 'Put aside ' + whole(pt.amt) + ' for payroll taxes'), payTaxPlus(pt))
+                : '',
               h(
                 'p',
                 { class: 'small sadown' },
@@ -4411,9 +4481,13 @@
                   ? (o.sales > 0 || o.backAmt >= 1) && !st.unknown
                     ? // w32 (a02): last year's income tax the owner said is not paid is in it too
                       'Set aside for tax: at least ' +
-                      money(r2(o.sales + (o.backAmt || 0))) +
+                      money(r2(o.sales + (o.backAmt || 0) + pt.amt)) +
                       ' (' +
-                      [o.sales > 0 && 'sales tax not paid', o.backAmt >= 1 && o.back.y + ' income tax still owed']
+                      [
+                        o.sales > 0 && 'sales tax not paid',
+                        o.backAmt >= 1 && o.back.y + ' income tax still owed',
+                        pt.amt >= 1 && 'payroll taxes',
+                      ]
                         .filter(Boolean)
                         .join(' + ') +
                       '; ' +
@@ -4426,17 +4500,17 @@
                       ? 'Set aside for tax' +
                         whose +
                         ': about ' +
-                        money(r2(o.sales + d.rough)) +
+                        money(r2(o.sales + d.rough + pt.amt)) +
                         ', rough until supplier costs are in'
                       : 'Set aside for tax: ' + A.books.supSay().replace(/^C/, 'c')
                     : st.unknown
                       ? o.left > 0
                         ? 'Set aside for tax: at least ' +
-                          money(o.left) +
+                          money(r2(o.left + pt.amt)) +
                           ' (some sales tax not counted: type your rate)'
                         : "Set aside for tax: can't tell yet: type your sales tax rate"
                       : // anchor 17 (a02, a05): what is surely owed; what is not answered is the line under it
-                        'Set aside for tax' + whose + ': about ' + money(o.left),
+                        'Set aside for tax' + whose + ': about ' + money(r2(o.left + pt.amt)),
               ),
               // w34 (a02): never smaller than what may be owed: the periods not answered, on the same line
               o.unList.length && o.unAmt >= 1 && !d.noSales
@@ -4449,7 +4523,7 @@
                   )
                 : '',
               forSay && forSay !== ' For .' ? h('span', { class: 'small saspan' }, forSay) : '',
-              payTaxPlus(),
+              payTaxPlus(pt),
             ),
           known && !st.unknown ? owedParts(o, true) : '',
           // anchor 17 (a02): with the sum in parts not shown (supplier costs missing), the not answered line still is
@@ -6106,6 +6180,7 @@
     monthInc,
     incWords,
     headFig,
+    payTaxNow,
     incCapNow,
     mix,
     weekly,

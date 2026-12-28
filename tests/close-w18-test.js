@@ -155,7 +155,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const row = page.locator('main .missedcounts .missday[data-day="2026-12-23"]');
   await row.locator('details.missfix summary', { hasText: 'Add a late count' }).click();
   const lf = row.locator('details.missfix form').first();
-  ok(/Empty: uses \$90\.00 from that day's sales\./.test(await lf.innerText()), '"Empty: uses $90.00 from that day\'s sales."');
+  // fixw37 (a05): the hint names the day it is for
+  ok(/Leave empty to use \$90\.00, the cash sales saved for Wed Dec 23\./.test(await lf.innerText()), '"Leave empty to use $90.00, the cash sales saved for Wed Dec 23."');
   await lf.locator('input[aria-label="Cash counted ($)"]').fill('290');
   await lf.locator('input[aria-label="Where it was counted"]').fill('envelope in the safe');
   await lf.locator('button[type=submit]').click(); await page.waitForTimeout(400);
