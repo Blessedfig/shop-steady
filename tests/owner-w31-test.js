@@ -173,7 +173,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
       y: (document.querySelector('#salesbymonth h2') || {}).textContent,
       f: document.activeElement && document.activeElement.getAttribute('aria-label'),
     }));
-    ok(at.h === '#/books' && /for 2026$/.test(at.y) && at.f === 'Sales typed for Dec', '3. opens Tax year 2026 on Dec: ' + JSON.stringify(at));
+    // w32 (a01, a04): this month's "Type them in" opens Today's sales (one day); past months keep Tax year
+    ok(at.h === '#/sales', '3. opens Today\'s sales: ' + JSON.stringify(at));
   });
 
   // ---------- 4. Quick start: after Add, the step's top shows ----------
@@ -267,7 +268,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     });
     await go('#/money', 8000); // Money's month spending card (inventory.js spendFill)
     const l = flat(await page.locator('main .stray-exp').first().innerText({ timeout: 3000 }).catch(() => ''));
-    ok(/have no store \(not in Spent until moved\): Move/.test(l) || /has no store \(not in Spent until moved\): Move/.test(l), '8. "' + l + '"');
+    ok(/(have|has) no store \(not in Spent until moved\): See them and choose/.test(l), '8. "' + l + '"');
     await page.evaluate(() => {
       const S = SSApp.state();
       S.exp = S.exp.filter(x => x.id !== 'w31x');

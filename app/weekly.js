@@ -370,6 +370,8 @@
     try { if (new Date().getDay() > 1 && salesDays(await week(cur)) >= 2) return cur; } catch(e){}
     for (let i = 1; i < 9; i++){ const wk = addDays(cur, -7*i);
       try { const a = await week(wk); if ((a.s && a.s.lines) || a.l.clockHours || a.o - a.rent.amt > 0.005) return wk; } catch(e){ break; } }
+    // w32 (a01, a03): nothing in the weeks before (a new store): this week, when it has any sales or hours
+    try { const a = await week(cur); if ((a.s && a.s.lines) || a.l.clockHours) return cur; } catch(e){}
     return addDays(cur, -7);
   }
   // Anchor 10 (a06): the owner's income tax on the week's left over, at the Tax year rate (books.js). Nothing at or under 0.
@@ -406,12 +408,14 @@
     if (!t || a.left == null || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
     const lim = soonDay(), later = A.billsOwed ? A.billsOwed(45).filter(x => x.due > lim) : [], owe = sum2(billsSoon()), inc = t.inc || 0,
       pay = a.wk === weekStart(isoDay(new Date())) ? Math.round((a.l.plan || 0)*100)/100 : 0;
-    if (!(owe > 0 || inc > 0 || pay > 0)) return '';
+    if (!(owe > 0 || inc > 0 || pay > 0 || later.length)) return '';
     const v = Math.round((a.left - owe - pay - inc)*100)/100, md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
       what = [owe > 0 && 'bills due by '+md(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
-    return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), ' (after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1')+')'),
+    // w32 (a01): the next bill after the 7 days goes in the headline line, so $468 isn't read as free of a $865 bill
+    const nx = later[0], before = nx ? ' · before '+whole(nx.amt)+' you owe '+nx.t+' on '+md(nx.due) : '';
+    return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), what.length ? ' (after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1')+')' : '', before ? h('span',{class:'weekbefore'}, before) : ''),
       h('p',{class:'small muted'}, 'Left over '+money(a.left)+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
-      later.length ? h('p',{class:'small muted weeklater'}, 'Later: '+later.slice(0, 3).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 3 ? '; and '+(later.length - 3)+' more' : '')+'. Bills count here once they are due in the next '+SOON+' days.') : '');
+      later.length ? h('p',{class:'small muted weeklater'}, (later.length > 1 ? 'Also later: '+later.slice(1, 4).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 4 ? '; and '+(later.length - 4)+' more' : '')+'. ' : '')+'Bills count here once they are due in the next '+SOON+' days.') : '');
   }
   // Dec 27 (a03, a04): Money's month-so-far figure (rent in full), one tap away, so the two screens point at each other
   async function monthLine(a){
@@ -430,7 +434,8 @@
     if (!isMgr()){ v.append(A.needLevel('manager','The weekly summary')); return; }
     const pick = h('input',{type:'date',value:A.param() || await startWeek(),'aria-label':'Week starting',onchange:e=>{ location.hash = '#/week/'+weekStart(e.target.value); }});
     const cur = weekStart(isoDay(new Date()));
-    v.append(h('div',{class:'row'}, h('span',null,'Week starting '), pick, weekStart(pick.value) < cur ? h('a',{class:'small weeknow',href:'#/week/'+cur},'This week so far ›') : null));
+    v.append(h('div',{class:'row'}, h('span',null,'Week starting '), pick, weekStart(pick.value) < cur ? h('a',{class:'small weeknow',href:'#/week/'+cur},'This week so far ›')
+      : h('a',{class:'small weeklast',href:'#/week/'+addDays(cur, -7)},'‹ Last week')));
     const box = h('div',{class:'card'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
     if (A.demo) v.insertBefore(h('p',{class:'small muted'},'Demo: made-up sales. Signed in, this uses your real Shopify sales.'), box);
     try {
@@ -451,8 +456,10 @@
 
   A.weekAlign = align; A.weekTable = table; A.weekRent = rentShare; // for tests (w18, w20)
   // w23 (a03, a04): this week's Left over, as the table shows it, for Money's headline (null: no sales in yet)
-  A.weekLeft = () => { const wk = weekStart(isoDay(new Date()));
-    return pair(wk).then(([a]) => a.s && a.s.lines ? a.left : null); };
+  A.weekLeft = () => A.weekLeftAt(weekStart(isoDay(new Date())));
+  // w32 (a07): any week's Left over (null: no sales in), and the week a day is in, for "Last week's left over: $1,652 → $1,607"
+  A.weekLeftAt = wk => pair(wk).then(([a]) => a.s && a.s.lines ? a.left : null);
+  A.weekOf = weekStart;
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
     views:{week:{t:'Weekly summary', ic:'📈', render:v => { view(v); }, min:'manager'}}});
   // Pay from the time clock between two days (whole weeks; the first week counts only its days from `start`).

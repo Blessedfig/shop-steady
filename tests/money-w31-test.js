@@ -153,10 +153,11 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
       SSApp.daySales.markShut('2026-12-27', true);
     });
     await go('#/home', 'owner', 1500);
-    ok((await needs()).includes(want), '5. still there after "Closed that day"');
+    // w32 (a05): still there, said as marked closed (money-w32-test checks "Closed: no sales")
+    ok((await needs()).includes('Sun Dec 27 is marked closed, but Sam worked · Sales or no sales?'), '5. still there after "Closed that day"');
     await go('#/money', 'owner', 3000);
     const ml = await text('main .workednosales');
-    ok(/^Sun Dec 27: Sam worked, no sales typed\. Money is short until they are in\. Type them ›$/.test(ml), '5. Money line: "' + ml + '"');
+    ok(/^Sun Dec 27 is marked closed, but Sam worked\. It was open: type sales › \/ Closed: no sales$/.test(ml), '5. Money line: "' + ml + '"');
     await shot('w31-worked', 'main .workednosales');
     // typed: gone
     await page.evaluate(() => {
@@ -273,7 +274,8 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     const v = parts ? Math.round(num(parts[1]) - 210 - num(parts[2]) - num(parts[3])) : NaN;
     ok(!!head && !!parts && (head[1] ? -1 : 1) * num(head[2]) === v, '1. Free to spend: "' + fr.slice(0, 260) + '"');
     ok(!!parts && plan.startsWith('$' + parts[2]), '2. pay still to come is the Planned pay row (' + plan.slice(0, 12) + ')');
-    ok(/Later: \$850 Yarn Co due Jan 27\. Bills count here once they are due in the next 7 days\./.test(fr), '1. later bills on one line');
+    // w32 (a01): the next later bill is in the headline line now ("· before $850 you owe Yarn Co on Jan 27")
+    ok(/income tax set-aside\) · before \$850 you owe Yarn Co on Jan 27/.test(fr) && /Bills count here once they are due in the next 7 days\./.test(fr), '1. later bill in the headline line');
     await shot('w31-free', 'main .weekfree');
   });
 

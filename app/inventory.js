@@ -246,7 +246,7 @@
       if (payBox && f.get('when') === 'due'){ const due = String(f.get('due') || '');
         if (!due) return toast('Pick the day it is due.');
         const b = A.billAdd({name:x.payee || x.cat, amt:x.amt, due, cat:x.cat, note:x.note});
-        held = null; keepDraft(null); billSaved = {name:b.name, due, amt:x.amt};
+        held = null; keepDraft(null); billSaved = {name:b.name, due, amt:x.amt, stock:['Inventory purchases', 'Food and ingredients'].includes(x.cat)};
         toast('Saved as a bill to pay by '+A.fmtDate(due)+'. Not in spent until you pay it.');
         return A.route(); }
       if (COVER.includes(x.cat) && !f.get('covers')){ covSel.focus(); return toast(covAsk.textContent+' Pick it above Add expense.'); }
@@ -282,7 +282,7 @@
     if (mineD && mineD.away){
       v.append(h('p',{class:'msg small expdraft',role:'status'}, 'Your unsaved expense is back. ',
         h('button',{class:'linkbtn',type:'button',onclick:() => { keepDraft(null); held = null; A.route(); }},'Clear'))); }
-    if (billSaved){ v.append(h('p',{class:'msg small billsaved',role:'status'}, billSaved.name+' '+money(billSaved.amt)+': a bill due '+A.fmtDate(billSaved.due)+', not spent yet. ', h('a',{href:'#/bills'},'Bills and accounts ›'))); billSaved = null; }
+    if (billSaved){ v.append(h('p',{class:'msg small billsaved',role:'status'}, billSaved.name+' '+money(billSaved.amt)+': a bill due '+A.fmtDate(billSaved.due)+(billSaved.stock ? '. Counts as stock bought when you pay it. ' : ', not spent yet. '), h('a',{href:'#/bills'},'Bills and accounts ›'))); billSaved = null; }
     v.append(form);
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
@@ -356,7 +356,7 @@
     const t = isoDay(new Date()), first = t.slice(0,8)+'01', ym = (back ? A.addDays(first, -1) : first).slice(0,7),
       mo = new Date(ym+'-15T12:00:00').toLocaleString('en-US', {month:'long'});
     // Dec 27 (a05): "All stores together" only with two named stores; expenses with no store say so, with Move
-    const all = S().exp.filter(x => String(x.date).startsWith(ym) && A.siteLive(x.site)), ex = all.filter(x => x.site === S().site);
+    const all = S().exp.filter(x => String(x.date).startsWith(ym) && A.siteLive(x.site) && !x.notStore), ex = all.filter(x => x.site === S().site);
     const byCat = {}; ex.forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + (+x.amt || 0));
     const tot = ex.reduce((t, x) => t + (+x.amt || 0), 0), totAll = all.reduce((t, x) => t + (+x.amt || 0), 0);
     c.replaceChildren(h('h2',null,(back ? mo+' spending, ' : 'This month’s spending, ')+A.site().name),

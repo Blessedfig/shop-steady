@@ -684,9 +684,10 @@
     const b = S().booksSite || 'all';
     return b === 'all' || live().some(x => x.id === b) ? b : 'all';
   };
-  const counted = x => x.status !== 'pending' && x.status !== 'no';
+  // w32 (a07): an expense marked not the store's (personal or another business) counts nowhere
+  const counted = x => x.status !== 'pending' && x.status !== 'no' && !x.notStore;
   // Dec 27 (a05): "All locations" leaves out a place nobody made (the year-end summary and Money agree with the store)
-  const inSiteOf = (x, site) => (site === 'all' ? !(A.siteGone && A.siteGone(x.site)) : x.site === site);
+  const inSiteOf = (x, site) => !x.notStore && (site === 'all' ? !(A.siteGone && A.siteGone(x.site)) : x.site === site);
   // Dec 27 anchor 15 (a03, a04): the month an expense is for: "This covers" (x.covers, "2027-01"), else the month paid.
   // Month views (Money, Tax year's months, the Weekly summary) use it; year totals stay cash basis (the day paid).
   const covK = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7));

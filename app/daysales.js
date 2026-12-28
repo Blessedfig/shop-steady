@@ -318,6 +318,8 @@
       wkLeft,
       moved,
       paidOut: early.length ? r2(paidEx.reduce((a, x) => a + (+x.amt || 0), 0)) : null,
+      // w32 (a03, a04): everything paid this month by the day paid (the typed Tax year bills too), for "Cash after"
+      paidAll: r2(paidEx.reduce((a, x) => a + (+x.amt || 0), 0) + grid + costs),
       early,
       from,
       end,
@@ -648,12 +650,21 @@
     // w31 (a06): a worked day with no sales, said right under the headline (Money is short by that day)
     workedSay().forEach(x =>
       v.append(
-        h(
-          'p',
-          { class: 'msg warn workednosales' },
-          x.t.replace(/ · Type them$/, '. Money is short until they are in. '),
-          h('a', { href: '#/sales/' + x.d }, 'Type them ›'),
-        ),
+        x.shut
+          ? h(
+              'p',
+              { class: 'msg warn workednosales workedshut' },
+              x.t.replace(/ · It was open: type sales$/, '. '),
+              h('a', { href: '#/sales/' + x.d }, 'It was open: type sales ›'),
+              ' / ',
+              h('button', { class: 'linkbtn', type: 'button', onclick: () => noSalesDay(x.d) }, 'Closed: no sales'),
+            )
+          : h(
+              'p',
+              { class: 'msg warn workednosales' },
+              x.t.replace(/ · Type them$/, '. Money is short until they are in. '),
+              h('a', { href: '#/sales/' + x.d }, 'Type them ›'),
+            ),
       ),
     );
     // Anchor 16 (a07): the sales tax period to pay now (stList fills it), first
@@ -949,9 +960,24 @@
       if (A.facts && A.facts.closedDay && A.facts.closedDay(d)) return;
       (by[d] = by[d] || new Set()).add(String(p.who || 'Someone').replace(' (sample)', ''));
     });
+    // w32 (a05): a worked day marked "Closed that day" is still said, as marked closed (shut: true)
     return Object.keys(by)
       .sort()
-      .map(d => ({ d, who: [...by[d]] }));
+      .map(d => ({ d, who: [...by[d]], shut: isShut(d) }));
+  }
+  // w32 (a05): "Closed: no sales" on a worked day marked closed saves a $0 day, so Money stops asking (drawer asks stay)
+  function noSalesDay(d) {
+    const site = S().site;
+    if (daysOf(site)[d]) return;
+    box(site).days[d] = { total: 0, at: new Date().toISOString(), closedNoSales: true };
+    A.save();
+    A.route();
+    A.undoToast('Saved: no sales on ' + dayLbl(d) + '.', () => {
+      const b = box(site).days;
+      if (b[d] && b[d].closedNoSales) delete b[d];
+      A.save();
+      A.route();
+    });
   }
   const dayLbl = d =>
     new Date(d + 'T12:00:00')
@@ -966,17 +992,32 @@
     } catch (e) {
       console.error(e); // a line that can't be worked out never takes Money's month card with it
     }
-    if (l.length > 2)
-      return [
-        {
-          t: l.length + ' worked days have no sales typed (' + l.map(x => dayLbl(x.d)).join(', ') + ') · Type them',
-          d: l[0].d,
-        },
-      ];
-    return l.map(x => ({ t: dayLbl(x.d) + ': ' + whoSay(x.who) + ' worked, no sales typed · Type them', d: x.d }));
+    const sh = l
+        .filter(x => x.shut)
+        .map(x => ({
+          t: dayLbl(x.d) + ' is marked closed, but ' + whoSay(x.who) + ' worked · It was open: type sales',
+          d: x.d,
+          shut: true,
+        })),
+      op = l.filter(x => !x.shut);
+    if (op.length > 2)
+      return sh.concat({
+        t: op.length + ' worked days have no sales typed (' + op.map(x => dayLbl(x.d)).join(', ') + ') · Type them',
+        d: op[0].d,
+      });
+    return sh.concat(
+      op.map(x => ({ t: dayLbl(x.d) + ': ' + whoSay(x.who) + ' worked, no sales typed · Type them', d: x.d })),
+    );
   }
   if (window.SSAreas && SSAreas.needs)
-    SSAreas.needs.push(() => workedSay().map(x => ({ t: x.t, href: '#/sales/' + x.d, area: 'money', first: true })));
+    SSAreas.needs.push(() =>
+      workedSay().map(x => ({
+        t: x.shut ? x.t.replace(/ · It was open: type sales$/, ' · Sales or no sales?') : x.t,
+        href: '#/sales/' + x.d,
+        area: 'money',
+        first: true,
+      })),
+    );
   // big days many stores close, named next to the day so "Closed that day" is an easy pick
   const holiday = d => (A.holidayName ? A.holidayName(d) : '');
   const noHours = () => {
@@ -1397,7 +1438,10 @@
   // Money's headline says the same "left" as the card (it used to subtract item costs instead, and the two disagreed),
   // for the month picked on the card.
   // anchor 19 (a02): "Type them in" opens Tax year on this month's row (owner); others keep the words
+  // w32 (a01, a04): this month opens Today's sales (one day at a time); past months keep Tax year
   const typeIn = back => {
+    if (!back)
+      return [' ', h('a', { class: 'typein', href: '#/sales' }, 'Type them in'), ', and this shows what is left.'];
     if (!isOwner() || !A.books || !A.books.toMonths) return ' Type them in, and this shows what is left.';
     const d = new Date(today().slice(0, 8) + '01T12:00:00');
     if (back) d.setMonth(d.getMonth() - 1);
@@ -1509,6 +1553,16 @@
             (why.length ? ': ' + why.join(', and ') : '') +
             after +
             (back ? '' : setTxt((lastHead = { left: m.left, owe }))),
+          // w32 (a03, a04): "$3,067 left" read as cash after paying January's rent today. The month-it-covers figure
+          // stays big; what the bank has after this month's payments goes right under it when they differ by over $100.
+          line2:
+            Math.abs(m.paidAll - m.spent) > 100
+              ? 'Cash after what you paid ' +
+                (back ? 'in ' + name : 'this month') +
+                ': ' +
+                (m.left + m.spent - m.paidAll < 0 ? '−' : '') +
+                whole(Math.abs(m.left + m.spent - m.paidAll))
+              : '',
           act: wk || undefined,
           // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax), from setTxt's sum
           door: (() => {
@@ -3995,6 +4049,37 @@
       '. Check?'
     );
   }
+  // w32 (a06): refunds over half the day's total, or over 3x this store's usual refunds (the last 60 days typed):
+  // the words for the ask, or ''. A slip ($750 for $75) is caught before it lowers the books.
+  function bigRefund(x, day) {
+    const r = +x.refunds || 0,
+      t = +x.total || 0;
+    if (!(r > 0)) return '';
+    if (t > 0 && r > t / 2) {
+      const q = r / t;
+      return (
+        'Refunds are ' +
+        (q > 1
+          ? 'more than the whole day'
+          : q >= 0.74
+            ? 'three-quarters of the day'
+            : q >= 0.66
+              ? 'two-thirds of the day'
+              : 'over half the day') +
+        ' (' +
+        money(r) +
+        ' of ' +
+        money(t) +
+        ').'
+      );
+    }
+    const past = typed(addDays(day, -60), day, S().site);
+    if (past.length < 5) return '';
+    const usual = past.reduce((a, e) => a + (+e.refunds || 0), 0) / past.length;
+    return usual > 0 && r > 3 * usual && r >= 20
+      ? 'Refunds are ' + Math.round(r / usual) + ' times your usual (about ' + money(usual) + ' a day).'
+      : '';
+  }
   // Dec 27 (a04): "Closed that day" on Today's sales, kept with the Close card's closed days (shut())
   function markShut(d, on) {
     const set = v => {
@@ -4145,6 +4230,7 @@
               '). Saved that way unless you type your own.'
             : "Sales tax: can't tell yet. Type it from your register report, or tick No sales tax. Money asks for your rate.";
     };
+    const ask = h('div', { class: 'msg small warn salesask', role: 'alert', hidden: true });
     const f = h(
       'form',
       {
@@ -4175,6 +4261,61 @@
               x.taxEst = true;
             }
           }
+          // w32 (a04): a day before the opening day; (a06) refunds much bigger than usual. Asked once, never blocked.
+          const sig = day + '|' + x.total + '|' + (x.refunds || 0);
+          if (f.dataset.sure !== sig) {
+            const op = (S().tax || {}).opened,
+              big = bigRefund(x, day);
+            if ((op && day < op) || big) {
+              const md = v => A.fmtDate(v).replace(/, \d{4}$/, ''),
+                go = () => {
+                  f.dataset.sure = sig;
+                  ask.hidden = true;
+                  f.requestSubmit();
+                };
+              ask.replaceChildren(
+                h(
+                  'p',
+                  null,
+                  op && day < op ? md(day) + ' is before your opening day (' + md(op) + ').' : big + ' Is that right?',
+                ),
+                h(
+                  'div',
+                  { class: 'row' },
+                  h(
+                    'button',
+                    { class: 'btn sm', type: 'button', onclick: go },
+                    op && day < op ? 'Save anyway' : 'Yes, save',
+                  ),
+                  op && day < op && isOwner()
+                    ? h(
+                        'button',
+                        {
+                          class: 'btn ghost sm',
+                          type: 'button',
+                          onclick: () => {
+                            S().tax.opened = day;
+                            A.save();
+                            go();
+                          },
+                        },
+                        'Change opening day to ' + md(day),
+                      )
+                    : op && day < op
+                      ? null
+                      : h(
+                          'button',
+                          { class: 'btn ghost sm', type: 'button', onclick: () => (ask.hidden = true) },
+                          'Let me check',
+                        ),
+                ),
+              );
+              ask.hidden = false;
+              ask.scrollIntoView({ block: 'center' });
+              return;
+            }
+          }
+          delete f.dataset.sure;
           x.at = new Date().toISOString();
           const was = daysOf(S().site)[day];
           // zv313 #2: a day from Square's Net Sales already has its returns out. Typing them in Refunds takes them off twice.
@@ -4278,12 +4419,31 @@
       A.closedWarn(d) ? h('p', { class: 'small warnc closedwarn' }, A.closedWarn(d)) : null,
       // Dec 27 (a04): a day marked closed (the Close card's list, the Schedule's closed days) says so here
       !e && !rung && isShut(d)
-        ? h(
-            'p',
-            { class: 'msg dayshut' },
-            '✓ Marked closed on ' + A.fmtDate(d) + '. Money does not count it as missing. ',
-            h('button', { class: 'btn sm ghost', type: 'button', onclick: () => markShut(d, false) }, 'It was open'),
-          )
+        ? (() => {
+            // w32 (a05): someone worked that day, so Money still asks: type the sales, or save it as no sales
+            const w = workedNoSales().find(x => x.d === d);
+            return w
+              ? h(
+                  'p',
+                  { class: 'msg warn dayshut' },
+                  'Marked closed on ' + A.fmtDate(d) + ', but ' + whoSay(w.who) + ' worked. Type the sales, or ',
+                  h(
+                    'button',
+                    { class: 'btn sm ghost', type: 'button', onclick: () => noSalesDay(d) },
+                    'Closed: no sales',
+                  ),
+                )
+              : h(
+                  'p',
+                  { class: 'msg dayshut' },
+                  '✓ Marked closed on ' + A.fmtDate(d) + '. Money does not count it as missing. ',
+                  h(
+                    'button',
+                    { class: 'btn sm ghost', type: 'button', onclick: () => markShut(d, false) },
+                    'It was open',
+                  ),
+                );
+          })()
         : null,
       dr
         ? h(
@@ -4309,6 +4469,7 @@
         k === 'tax' ? [inp(k, l, hp), taxBox] : k === 'untaxed' ? untaxedBox(inp, l, hp) : inp(k, l, hp),
       ]),
       ccSay,
+      ask,
       // Dec 27 (a04): what is saved for this day, in sight while you type over it
       e
         ? h(
@@ -4973,6 +5134,17 @@
           : ['Connect your register', '#/shopify'],
     };
   }
+  // w32 (a01, a04): on Today, managers and the owner with no register sending sales in get one button to type them
+  A.salesBtn = () => {
+    if (!isMgr() || ringsHere()) return null;
+    const p = h(
+      'p',
+      { class: 'row typesales', hidden: true },
+      h('a', { class: 'btn ghost sm', href: '#/sales' }, "Type today's sales ›"),
+    );
+    shopOn().then(() => (p.hidden = !noSync()));
+    return p;
+  };
   function view(v) {
     v.append(
       head(
