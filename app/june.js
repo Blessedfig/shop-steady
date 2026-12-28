@@ -144,9 +144,13 @@
     // Dec 27 (a09): "who is working right now" got lessons. Who is on the clock is on People; hours are on Timesheets.
     { const mgr = A.RANK[S().tier] >= A.RANK.manager, ts = mgr && A.viewOn('timesheets') ? [['⏱️ Timesheets','#/timesheets']] : [];
       if (/\bwho(?:'?s| is| are)? (?:working|on the clock|clocked in|in today|here|on today|on now|on shift|in the store|at work)\b|\b(?:anyone|anybody|someone) (?:on the clock|clocked in)\b/.test(s)){
-        if (/\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s) || !mgr) return {t:'Who works when is on Schedule.', acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []};
-        const on = window.SSShifts && SSShifts.onClock ? [...new Set(SSShifts.onClock().map(p => p.n.replace(' (sample)','')))] : [];
-        return {t:on.length ? 'On the clock now: '+on.join(', ')+'.' : 'Nobody is on the clock right now.', acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [])}; }
+        // Anchor 20 (a09): "who is working now and hours this week" got only Schedule. "Now", "clocked in" or "hours" is
+        // answered from the People numbers; a day ahead without any of those is Schedule's.
+        const nowQ = /\b(now|right now|currently|on the clock|clocked in|hours)\b/.test(s);
+        if ((!nowQ && /\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s)) || !mgr) return {t:'Who works when is on Schedule.', acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []};
+        const on = window.SSShifts && SSShifts.onClock ? [...new Set(SSShifts.onClock().map(p => p.n.replace(' (sample)','')))] : [], N = A.peopleNums ? A.peopleNums() : null;
+        return {t:(on.length ? 'On the clock now: '+on.join(', ')+'.' : 'Nobody is on the clock right now.')+(N ? '\n'+on.length+' on the clock · '+N.hrs+' h worked this week'+(A.openSay ? A.openSay(N.open) : '')+'.' : ''),
+          acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [])}; }
       if (ts.length && /\bhow (many|much) hours\b|\bhours (worked|this week|last week)\b|\b(team|staff|their|his|her)(?:'s)? hours\b/.test(s))
         return {t:'Everyone\'s hours, week by week, are on Timesheets.', acts:ts}; }
     // w24 (a06, a08): "we were closed on Christmas, how do I tell it" got nothing useful; "sales today" got the deposit rule

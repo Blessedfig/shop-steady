@@ -135,9 +135,22 @@
   }
   // Who has a PIN: ids, or null when it can't be checked (offline).
   // w31 (a06, a09): every screen reads PIN status from here (pinNow), so Today, Team, Timesheets and Tell agree.
-  let pinsSeen = null, pinsAt = 0; // the last answer from pinIds(), asked again after a minute
+  let pinsSeen = null, pinsAt = 0, pinsP = null; // the last answer from pinIds(), asked again after a minute
   const pinNow = p => !p ? null : !onServer() ? !!p.pinHash : pinsSeen ? pinsSeen.includes(p.id) : null;
-  const pinsFresh = () => { if (onServer() && Date.now() - pinsAt > 6e4){ pinsAt = Date.now(); return pinIds(); } return Promise.resolve(pinsSeen); };
+  // Anchor 20 (a05, a09): a second call while the first is on its way waits for that answer (it said "can't tell" at once).
+  const pinsFresh = () => { if (onServer() && Date.now() - pinsAt > 6e4){ pinsAt = Date.now(); pinsP = pinIds(); } return pinsP || Promise.resolve(pinsSeen); };
+  // Anchor 20 (a05, a09): "(PIN since removed)" appeared on the redraw after a tap ("Ask Sam"), which read as if the tap
+  // removed it. PIN words sit in a slot filled from pinNow now and again once the PIN list has come back, never by a tap.
+  const pinPaint = s => { const p = s._p, k = s.dataset.k, no = pinNow(p) === false;
+    if (k === 'gone') s.textContent = no ? ' (PIN since removed)' : '';
+    else s.replaceChildren(...(no && !reaches(p) && canPin(p) ? [pinOffer(p)] : [])); };
+  const pinSlot = (p, k) => { if (!p) return null; const s = h('span',{class:'pinslot pin'+k,'data-k':k}); s._p = p; pinPaint(s); return s; };
+  const pinsPaint = root => pinsFresh().then(() => (root || document).querySelectorAll('.pinslot').forEach(pinPaint));
+  // Anchor 20 (a09): Sam had no PIN and no login, and the only way to set one was on Team. "Set a PIN for Sam" opens
+  // the same PIN box (Team's) right there. A PIN only: never a password.
+  const pinOffer = (p, host) => h('button',{class:'btn ghost sm pinoffer',type:'button',onclick:e => { const b0 = e.currentTarget, at = host || (b0.closest('form') ? b0.closest('form').parentNode.closest('.item') : null) || b0.closest('.pinslot'); // never inside another form
+    const was = at.querySelector('.pinbox'); if (was) return was.querySelector('input').focus();
+    const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); at.append(b); b.querySelector('input').focus(); }}, 'Set a PIN for '+bareN(p.n).split(' ')[0]);
   async function pinIds(){ const ids = await pinWho(); if (ids) pinsSeen = ids; return ids; }
   async function pinWho(){
     if (!onServer()) return team().filter(p => p.pinHash && !p.left).map(p => p.id);
@@ -1132,7 +1145,11 @@
     const nm = bareN(p ? p.n : who).split(' ')[0], t = tellShow(text);
     // w31 (a06, a09): the tablet line only when the PIN check says they have one; with neither, say so plainly.
     const pin = pinNow(p); pinsFresh();
-    return A.undoToast((pin === false ? nm+' has no PIN or login yet: text '+nm+'.' : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' Text or tell them: "'+t+'"', () => A.copy(t), 30000, 'Copy the message'); };
+    const tt = A.undoToast((pin === false ? nm+' has no PIN or login yet: text '+nm+'.' : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' Text or tell them: "'+t+'"', () => A.copy(t), 30000, 'Copy the message');
+    // Anchor 20 (a09): set the PIN from here. The box opens at the top of the page (a message closes by itself).
+    if (tt && p && pin === false && canPin(p)) tt.append(' · ', h('button',{class:'linkbtn tellpin',type:'button',onclick:() => { tt.remove(); const m = document.getElementById('main'); if (!m) return;
+      const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); m.prepend(b); b.scrollIntoView({block:'center'}); b.querySelector('input').focus(); }}, 'Set a PIN for '+nm));
+    return tt; };
   function tellSend(q){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
     A.route(); tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); }
   // a save's message with its Tell button right there (the card at the top of Schedule may be out of view)
@@ -1807,7 +1824,7 @@
     f.addEventListener('submit', async e => { e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       const r = await setPin(p, inp.value.trim()); btn.disabled = false;
       if (r !== 'ok'){ const t = r === 'taken' ? 'That PIN is in use. Pick another one.' : r; err.textContent = t; err.hidden = false; inp.value = ''; inp.focus(); return toast(t); }
-      err.hidden = true;
+      err.hidden = true; if (pinsSeen && !pinsSeen.includes(p.id)) pinsSeen.push(p.id);
       A.save(); toast(said+p.n.replace(' (sample)','')+'.'); done(); });
     return f;
   }
@@ -1841,7 +1858,11 @@
       setRate(p, n, ok, from);
       const L = payOf(p).log; if (S().tier !== 'owner' && L && L[0] && L[0].now === n) Object.assign(L[0], {mgr:true, prev:{rate:was.rate, hist:was.hist || null, oppUntil:was.oppUntil || null}});
       A.save(); A.route();
-      A.undoToast('Pay saved for '+nm+': '+money(n)+'/h'+(from ? ' '+fromSay(from) : '')+'.', () => { PAY().people[p.id] = was; A.save(); A.route(); toast('Pay put back for '+nm+'.'); }, 12000, 'Undo', {strict:true}); });
+      // Anchor 20 (a08): Undo erased the change from Changes ("Fixes never erase"). The rate goes back; the change stays logged, marked put back.
+      const line = L && L[0] && L[0].now === n && !((was.log || [])[0] && was.log[0].at === L[0].at) ? L[0] : null;
+      A.undoToast('Pay saved for '+nm+': '+money(n)+'/h'+(from ? ' '+fromSay(from) : '')+'.', () => { const e = PAY().people[p.id] = JSON.parse(JSON.stringify(was));
+        if (line) e.log = [Object.assign({}, line, {undone:{by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}})].concat(e.log || []);
+        A.save(); A.route(); toast('Pay put back for '+nm+'.'); }, 12000, 'Undo', {strict:true}); });
     return f;
   }
   // the next rate when it starts later: "$12.00/h from Jan 10"
@@ -1896,28 +1917,28 @@
         h('div',{class:'row'},
           hasPin(p, pins) === false ? h('span',{class:'chip amber nopin'},'No PIN yet') : hasPin(p, pins) ? h('span',{class:'chip calm pinset'},'PIN set ✓') : null,
           weak.includes(p.id) ? h('span',{class:'chip amber weakpin'},'Easy PIN: change it') : null,
-          !canPin(p) ? null : h('button',{class:'btn quiet sm',type:'button','aria-label':(hasPin(p, pins) === false ? 'Set a PIN for ' : 'Change PIN for ')+p.n,onclick:e => {
+          !canPin(p) ? null : h('button',{class:'btn quiet sm',type:'button','aria-label':(hasPin(p, pins) === false ? 'Set a PIN for ' : 'Change PIN for ')+bareN(p.n),onclick:e => {
             const row = e.currentTarget.closest('.item'); if (row.querySelector('.pinbox')) return row.querySelector('.pinbox input').focus();
             // Wave 4 (zv279): "PIN set" showed only after a reload. Mark it on the row at once, then redraw.
             const b = pinBox(p, hasPin(p, pins) === false ? 'PIN set for ' : 'PIN changed for ', () => { const c = row.querySelector('.chip.nopin');
               if (c) c.replaceWith(h('span',{class:'chip calm pinset'},'PIN set ✓')); b.remove(); if (pins && !pins.includes(p.id)) pins.push(p.id); A.route(); });
             row.append(b); b.querySelector('input').focus(); }}, hasPin(p, pins) === false ? 'Set a PIN' : 'Change PIN'),
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),onclick:()=>{ // wave 7 (zv305 #5): a mis-tap could turn it on unseen; turning it on asks first
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.under16),'aria-label':'Under 16: '+bareN(p.n),onclick:()=>{ // wave 7 (zv305 #5): a mis-tap could turn it on unseen; turning it on asks first
             if (!p.under16 && !confirm('Mark '+p.n.replace(' (sample)','')+' as under 16? The schedule then keeps to the hour limits for young workers.')) return;
             p.under16 = !p.under16; if (p.under16) delete p.band; A.save(); toast(p.under16 ? p.n+' is marked under 16: the schedule keeps to the federal hour limits. We assume school runs September to May. If the local school is in session in June, July or August, keep to 3 hours on a school day and 18 that week. Some states also limit days a week, or hours at 16 and 17: check yours.' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm teenbtn',type:'button','aria-pressed':String(p.band === '16-17'),onclick:()=>{
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm teenbtn',type:'button','aria-pressed':String(p.band === '16-17'),'aria-label':'16 or 17: '+bareN(p.n),onclick:()=>{
             if (p.band === '16-17') delete p.band; else { p.band = '16-17'; delete p.under16; } A.save();
             toast(p.band ? p.n+' is marked 16 or 17. '+TEENNOTE : 'Age 16 or 17 off for '+p.n); A.route(); }}, p.band === '16-17' ? '16 or 17: yes' : '16 or 17: no') : null,
-          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
+          p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),'aria-label':'Photo proof: '+bareN(p.n),onclick:()=>{ p.photoProof = !p.photoProof; A.save(); toast(p.photoProof ? 'Photo proof is on for '+p.n : 'Photo proof is off'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
           p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
           oppLeft(p) ? h('span',{class:'chip oppwage '+(oppLeft(p) <= today() ? 'amber' : 'calm')}, oppLeft(p) <= today() ? 'Opportunity wage ended: pay $7.25 now' : 'Opportunity wage until '+fmtDay(addDays(oppLeft(p), -1))) : null,
           // Wave 6 (zv296): a manager does not set their own pay; the owner does.
-          p.tier !== 'owner' && !(me && me.id === p.id && S().tier !== 'owner') ? h('button',{class:'btn quiet sm',type:'button','aria-label':(rateOf(p) ? 'Change pay for ' : 'Set pay for ')+p.n,onclick:e => {
+          p.tier !== 'owner' && !(me && me.id === p.id && S().tier !== 'owner') ? h('button',{class:'btn quiet sm',type:'button','aria-label':(rateOf(p) ? 'Change pay for ' : 'Set pay for ')+bareN(p.n),onclick:e => {
             const row = e.currentTarget.closest('.item'), was = row.querySelector('.paybox'); if (was) return was.querySelector('input').focus();
             const b = payBox(p); row.append(b); b.querySelector('input').focus(); }}, rateOf(p) ? 'Change pay' : 'Set pay') : null,
           // not on your own row, the last owner's, or someone already leaving (wave 2, zv264)
-          p.leaving || (me && me.id === p.id) || cantLeave(p, logins) ? null : h('button',{class:'btn quiet sm leftbtn',type:'button',onclick:e => leaveForm(p, logins, e.target.closest('.item'))},'This person left'))))),
+          p.leaving || (me && me.id === p.id) || cantLeave(p, logins) ? null : h('button',{class:'btn quiet sm leftbtn',type:'button','aria-label':'This person left: '+bareN(p.n),onclick:e => leaveForm(p, logins, e.target.closest('.item'))},'This person left'))))),
         gone.length ? h('details',{class:'goneppl'}, h('summary',null,'People who left ('+gone.length+')'), h('div',{class:'list'}, gone.map(p => h('div',{class:'item gone'},
           h('b',null,p.n), h('span',{class:'chip grey'},'Left '+A.fmtDate(p.left)),
           h('span',{class:'small muted'}, p.loginOff ? 'Login, phone clock-in and PIN are off. Past hours and pay are kept.' : 'Phone clock-in and PIN are off. Past hours and pay are kept.'),
@@ -3039,11 +3060,11 @@
           f.elements.out.value = end; if (!w.value) w.value = 'Forgot to clock out; used the scheduled end ('+tLong(s.end)+')'; }},'Use scheduled end'), ' Not sure when they left? Check with '+nm+'.'); };
       // w23 (a08): no clock-out and no good guess: ask them. A Tell note "When did you leave on Sat Dec 26?"; the record shows Asked.
       const askLeft = p => { const own = team().find(t => mine(p, t)); if (!own || own.tier === 'owner' || selfPunch(p) || !missedOut(p)) return null; const nm = bareN(own.n).split(' ')[0];
-        if (p.asked) return h('p',{class:'small askedleft'}, h('span',{class:'chip amber'},'Asked'), ' '+nm+' was asked when they left ('+A.fmtTime(p.asked.at)+'). Fix the time here once they answer.');
+        if (p.asked) return h('p',{class:'small askedleft'}, h('span',{class:'chip amber'},'Asked'), ' '+nm+' was asked when they left ('+A.fmtTime(p.asked.at)+'). Fix the time here once they answer. ', pinSlot(own, 'offer'));
         return h('p',{class:'small'}, h('button',{class:'btn ghost sm askleft',type:'button',onclick:() => { const day = tellDay(dayOf(p.in));
           const txt = 'When did you leave on '+day+'? You have no clock-out that day. Tell me the time so I can fix it. From '+bareN(meName() || A.me())+'.';
           if (!tellPost(own.n, txt)) return toast('Could not find '+nm+' on the team list.');
-          p.asked = {at:new Date().toISOString(), by:(A.me && A.me()) || S().tier}; tsFocus = '[data-pu="'+p.id+'"]'; A.save(); A.route(); const t = tellSaid(own.n, txt, 'Asked '+nm+'. It shows at the top of their Today until they tap Got it.'); if (t && t.dataset) t.dataset.ask = p.id; }},'Ask '+nm+' for the time')); };
+          p.asked = {at:new Date().toISOString(), by:(A.me && A.me()) || S().tier}; tsFocus = '[data-pu="'+p.id+'"]'; A.save(); A.route(); const t = tellSaid(own.n, txt, 'Asked '+nm+'. It shows at the top of their Today until they tap Got it.'); if (t && t.dataset) t.dataset.ask = p.id; }},'Ask '+nm+' for the time'), ' ', pinSlot(own, 'offer')); };
       // w24 (a09): once the time is fixed, the "When did you leave?" note is answered: it now says the fixed time
       const askClose = p => { if (!p.asked || !p.out) return ''; const own = team().find(t => mine(p, t)), day = tellDay(dayOf(p.in));
         const txt = 'Fixed: your clock-out on '+day+' is '+clockT(p.out)+'. Tell '+bareN(meName() || A.me()).split(' ')[0]+' if that\'s wrong.';
@@ -3054,6 +3075,9 @@
         document.querySelectorAll('#toasttray .toast[data-ask="'+p.id+'"]').forEach(x => x.remove());
         // w28 (a09): it said "Sam's question is answered" when Sam asked nothing. The manager asked.
         return own ? 'Your question to '+bareN(own.n).split(' ')[0]+' is closed: you added '+clockT(p.out)+'.' : ''; };
+      // Anchor 20 (a07): a fixed day can fall in a later pay run than the one being paid. Say which (owner: the pay schedule is theirs).
+      const runSay = d => { const PP = A.payPeriods; if (S().tier !== 'owner' || !PP || !PP.isSet || !PP.isSet()) return '';
+        try { const per = PP.periodOf(d), pd = PP.payday(per); return ' This lands in the '+PP.span(per)+' pay run ('+(pd < today() ? 'payday was ' : 'payday ')+fmtDay(pd)+').'; } catch(e){ return ''; } };
       const fixForm = p => { const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Clocked in', h('input',{type:'datetime-local',name:'in',required:true,value:local(p.in)})),
           h('label',{class:'f'},'Clocked out', h('input',{type:'datetime-local',name:'out',value:local(p.out)})),
@@ -3071,7 +3095,7 @@
             A.save(); toast('Sent to the owner. Your hours stay as they are until the owner OKs it.'); A.route(); return; }
           (p.edits = p.edits || []).push({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was:{in:p.in, out:p.out}, why:String(d.get('why')).trim()});
           p.in = ni.toISOString(); const oldOut = p.out; p.out = no ? no.toISOString() : null; const b = onBreak(p) || (oldOut && (p.breaks||[]).find(x => x.e === oldOut && !p.brkOk)); if (b && p.out) b.e = p.out; if (A.timeFixDone) A.timeFixDone(whoOf(S().site, p), 'Fixed on Timesheets.');
-          const closed = askClose(p); A.save(); toast('Saved. The original times are kept with the fix.'+(closed ? ' '+closed : '')); A.route(); });
+          const closed = askClose(p); A.save(); toast('Saved. The original times are kept with the fix.'+(closed ? ' '+closed : '')+runSay(dayOf(p.in))); A.route(); });
         // Wave 6 (council r124 A2): a manager's fix to their own time waits for the owner's OK (it was refused in wave 5).
         if (brkOdd(p) && !selfPunch(p)){ const mins = h('input',{type:'number',min:'0',max:'600',step:'1',required:true,'aria-label':'Break minutes'});
           const bf = h('form',{class:'row brkfix'}, h('label',{class:'f'},'End break was never tapped. How many minutes was the break?', mins), h('button',{class:'btn sm',type:'submit'},'Save the break'),
@@ -3087,15 +3111,15 @@
       const brkText = p => { const u = unpaidMin(p), n = (p.breaks||[]).length + (p.brk ? 1 : 0); return n ? ' · '+(u ? u+' min unpaid break' : 'paid break only') : ''; };
       const VIA = {phone:'📱 own phone', tablet:'🔢 tablet PIN', added:'✍️ added on Timesheets'};
       // w31 (a06, a09): the badge says how this punch was recorded; if that person has no PIN now, it says so.
-      const gone = p => (p.via === 'tablet' || p.outVia === 'tablet') && pinNow(team().find(t => mine(p, t))) === false ? ' (PIN since removed)' : '';
-      const viaText = p => { const a = VIA[p.via], b = p.out && VIA[p.outVia]; return a || b ? ' · '+(a || '?')+(b && b !== a ? ', out by '+b : '')+gone(p) : ''; };
-      pinsFresh();
+      const gone = p => (p.via === 'tablet' || p.outVia === 'tablet') && (VIA[p.via] || (p.out && VIA[p.outVia])) ? pinSlot(team().find(t => mine(p, t)), 'gone') : null;
+      const viaText = p => { const a = VIA[p.via], b = p.out && VIA[p.outVia]; return a || b ? ' · '+(a || '?')+(b && b !== a ? ', out by '+b : '') : ''; };
+      pinsPaint(v);
       top.append(addMissed(tsPick, tsPickDay)); tsPick = tsPickDay = null;
       // Asks to fix a manager's own time: waiting, and those answered in the last week.
       const wk7 = new Date(Date.now() - 7*864e5).toISOString(), oks = okList().filter(o => !o.done || o.doneAt > wk7);
       if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,(oks.some(o => o.late) ? 'Waiting for an OK (' : 'Waiting for the owner\'s OK (')+okWaiting().length+')'),
         h('p',{class:'small muted'},'These count in pay only after an OK. A manager\'s own time needs the owner. A late or doubled time from someone\'s device can be OK\'d by the owner or a manager: ask them first if it looks off.'), h('ul',{class:'asklist'}, oks.map(okRow))));
-      const recRow = p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p)),
+      const recRow = p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p), gone(p)),
         ...fixText(p).map(t => h('span',{class:'small fixline'}, t)), fixForm(p));
       // Anchor 11 (a09): a long week was a long scroll on a phone. The newest 5, and any that need a look, stay open.
       const keep = (p, i) => i < 5 || !p.out || !!flagOf(p) || p.added || (p.edits || []).length || !!okFor(p), more = recent.filter((p, i) => !keep(p, i));
@@ -3259,27 +3283,34 @@
   // w25 (a08): "Nobody on the schedule today" while the manager is clocked in. Say who clocked in today.
   // w31 (a08): "Nobody on the schedule" while Max was in the store and had sent his start. Everyone working today by
   // workState, not on today's schedule (list: those on it), with since / start sent / their times.
+  // Anchor 20 (a08): hours typed in on Timesheets or Weekly (via 'added') say so, not "Working today".
   const clockedToday = list => { const on = (list || []).map(s => s.who);
-    const first = p => (punches().filter(pu => mine(pu, p) && pu.in && dayOf(pu.in) === today()).map(pu => pu.in).sort()[0] || '~');
-    const L = active().filter(p => workState(p) && !on.some(n => A.samePerson(n, p.n))).sort((a, b) => first(a).localeCompare(first(b))).map(p => { const w = workState(p);
-      const done = w === 'out' ? punches().filter(pu => mine(pu, p) && pu.in && pu.out && dayOf(pu.in) === today()).map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ') : '';
-      return bareN(p.n)+' ('+(done || workSay(p))+')'; });
-    return L.length ? h('span',{class:'clockedtoday'}, h('b',null, list && list.length ? 'Also working (not on the schedule): ' : 'Working today: '), L.join(', ')+'. ') : null; };
+    const todays = p => punches().filter(pu => mine(pu, p) && pu.in && dayOf(pu.in) === today());
+    const first = p => (todays(p).map(pu => pu.in).sort()[0] || '~');
+    const typed = p => workState(p) === 'out' && todays(p).every(pu => pu.via === 'added');
+    const ps = active().filter(p => workState(p) && !on.some(n => A.samePerson(n, p.n))).sort((a, b) => first(a).localeCompare(first(b)));
+    const say = p => { const done = workState(p) === 'out' ? todays(p).filter(pu => pu.out).map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ') : '';
+      return bareN(p.n)+' ('+(done || workSay(p))+')'; };
+    const L = ps.filter(p => !typed(p)).map(say), T = ps.filter(typed).map(say);
+    return L.length || T.length ? h('span',{class:'clockedtoday'}, L.length ? [h('b',null, list && list.length ? 'Also working (not on the schedule): ' : 'Working today: '), L.join(', ')+'. '] : null,
+      T.length ? [h('b',null,'Hours typed in for today: '), T.join(', ')+'. '] : null) : null; };
   // w27 (a08): an empty week left a manager alone unable to tell who was meant to come in. Last week's shifts on this
-  // weekday (else last week's clock-ins that day), with times: "Probably working today (from last week): Max 9am to 5pm".
+  // weekday (else last week's clock-ins that day), with times: "Last week on Mondays: Max 9am to 5pm".
   // w31 (a08): someone already working today (workState) is left out of the guess
   const probLine = () => { const d7 = addDays(today(), -7), ok = p => p && !p.left && !pastLast(p, today()) && !workState(p);
     let L = sched().filter(s => s.date === d7 && s.who && ok(person(s.who))).sort((a, b) => a.start.localeCompare(b.start)).map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end));
     if (!L.length) L = punches().filter(p => p.in && p.out && dayOf(p.in) === d7 && dayOf(p.out) === d7).sort((a, b) => a.in.localeCompare(b.in)).map(p => {
       const per = (p.pid && team().find(x => x.id === p.pid)) || person(p.who), a = q15(new Date(p.in)), b = q15(new Date(p.out));
       return ok(per) && per.tier !== 'owner' && a && b && b > a ? bareN(per.n)+' '+tShort(a)+' to '+tShort(b) : null; }).filter(Boolean);
-    return L.length ? h('span',{class:'small probline'}, h('b',null,'Probably working today (from last week): '), [...new Set(L)].join(', ')+'.') : null; };
+    const wd = new Date(today()+'T12:00:00').toLocaleDateString('en-US', {weekday:'long'});
+    return L.length ? h('span',{class:'small probline'}, h('b',null,'Last week on '+wd+'s: '), [...new Set(L)].join(', ')+'. ') : null; };
   // Wave 9 (zv329 #5): Today says who works today, for a manager or the owner, one tap from Schedule.
   A.workingLine = () => { if (!ready2() || !isMgr() || !A.viewOn('schedule')) return null;
     const list = sched().filter(s => s.date === today() && s.who).sort((a,b) => a.start.localeCompare(b.start));
     const also = clockedToday(list);
     return h('p',{class:'small workingline'}, list.length ? [h('b',null,'Working today: '), list.map(s => s.who.replace(' (sample)','')+' '+tShort(s.start)+' to '+tShort(s.end)).join(', ')+'. ', also]
-      : ['Nobody on the schedule today. ', also], h('a',{href:'#/schedule'},'Schedule ›'), list.length ? null : [' ', fromClock(weekStart(today()), true), ' ', probLine() || (also ? null : usualLine(today(), 'span'))],
+      // Anchor 20 (a08, a09, a03): one line in reading order: nobody scheduled, who is in, last week's guess, the button.
+      : ['Nobody scheduled yet. ', also, probLine() || (also ? null : usualLine(today(), 'span')), ' ', fromClock(weekStart(today()), true), ' '], h('a',{href:'#/schedule'},'Schedule ›'),
       // anchor 17 (a06): "Nobody on the schedule today. Schedule › Staff see these now." read as one thought. Own line.
       tellWks()[weekStart(today())] ? h('span',{class:'tellwkline'}, h('br'), 'New shifts this week: staff see them, but nobody was told. ', h('button',{class:'linkbtn tellalllink',type:'button',onclick:() => tellWeek(weekStart(today()))},'Tell everyone ›')) : null); };
   // Wave 7 (zv309 #1): "when do I work, my hours" in Ask got the store's hours. The person's own shifts and hours.

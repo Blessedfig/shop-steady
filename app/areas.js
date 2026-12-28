@@ -105,11 +105,19 @@
   HEAD.money = () => { const list = (S().exp || []).filter(x => x.site === site() && String(x.date).startsWith(thisMonth())), ex = list.reduce((t,x) => t + (+x.amt || 0), 0);
     return {n:'$'+Math.round(ex).toLocaleString(), label:'spent this month', sub:list.length ? 'From the expenses logged for '+A.site().name+' (this store).' : 'Nothing logged this month yet.',
       act:list.length ? null : {t:'Log an expense', href:'#/expenses'}}; };
-  HEAD.people = () => { const x = S().shifts || {}, on = ((x.punches && x.punches[site()]) || []).filter(p => !p.out && !(window.SSShifts && SSShifts.staleOpen && SSShifts.staleOpen(p))).length; // Dec 27: a missed clock-out is not on the clock
-    let hrs = 0, last = 0, wk = ''; const sum = w => { const by = window.SSShifts ? window.SSShifts.weekHours(site(), w) : {}; return Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; }; // weekHours gives minutes
+  // The People numbers (on the clock, hours this week, last week's, open clock-ins from earlier days this week), for
+  // the People card and Ask the app (anchor 20, a09).
+  A.peopleNums = () => { const x = S().shifts || {}, pu = (x.punches && x.punches[site()]) || [], SH = window.SSShifts, stale = p => !!(SH && SH.staleOpen && SH.staleOpen(p));
+    const on = pu.filter(p => !p.out && !stale(p)).length; // Dec 27: a missed clock-out is not on the clock
+    let hrs = 0, last = 0, wk = ''; const sum = w => { const by = SH ? SH.weekHours(site(), w) : {}; return Object.values(by).reduce((t,v) => t + (+v || 0), 0) / 60; }; // weekHours gives minutes
     try { const d = new Date(); wk = addDays(isoDay(d), -d.getDay()); hrs = sum(wk); if (!hrs) last = sum(addDays(wk, -7)); } catch(e){}
+    const open = pu.filter(p => !p.out && stale(p) && (SH.dayOf ? SH.dayOf(p.in) : String(p.in).slice(0, 10)) >= wk).length;
+    return {on, hrs:Math.round(hrs*10)/10, last:Math.round(last*10)/10, wk, open}; };
+  // Anchor 20 (a08): "This week so far: 0 h" while Sam's clock-in from Sunday was still open. It counts 0 until fixed, and says so.
+  A.openSay = n => n ? ' + '+n+' open clock-in'+(n === 1 ? '' : 's')+' (not counted until fixed)' : '';
+  HEAD.people = () => { const x = S().shifts || {}, N = A.peopleNums(), on = N.on, hrs = N.hrs, last = N.last, wk = N.wk, os = A.openSay(N.open);
     // Anchor 9 (a05, a09): on Sunday "0 hours this week" hid last week's real hours
-    const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+Math.round(last*10)/10+' hours. This week so far: 0 h.' : Math.round(hrs*10)/10+' hours worked this week so far.';
+    const hsub = !hrs && last ? (isoDay(new Date()) === wk ? 'Week started today. ' : 'No hours this week yet. ')+'Last week: '+last+' hours. This week so far: 0 h'+os+'.' : hrs+' hours worked this week so far'+os+'.';
     const people = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left).length;
     if (!people) return {n:'0', label:'people on the team yet', sub:'Add each person with a PIN for the store tablet, and their schedule and pay follow.', act:{t:'Add your team', href:'#/team'}};
     const offs = A.askedOpen ? A.askedOpen().filter(a => a.off).length : 0; // anchor 11 (a09): time off asks, one tap away
