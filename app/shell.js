@@ -414,6 +414,8 @@
     const A = window.SSApp, ok = n => (n = String(n || '').replace(/ \(sample\)$/,'').trim()) && !/@/.test(n) ? n.split(/\s+/)[0] : '';
     // Wave 6 (zv296): on the shared tablet, the person tapped in (not the login: "Good afternoon, Olive" greeted the manager).
     const kw = sharedTablet() && whoNow(); if (kw) return ok(kw.n);
+    // fixw32 (a06): "View as" Front desk is a preview: no "Good morning, <owner>" on the clerk's screen
+    if (previewFrom()) return '';
     let n = ok(A.myName); if (n) return n;
     const em = String(A.myEmail || (/@/.test(A.myName || '') ? A.myName : '')).toLowerCase();
     const team = ((S.shifts || {}).team || {})[S.site] || [];
@@ -424,7 +426,7 @@
   const hello = () => { if (!site().named) return 'Welcome'; const hr = new Date().getHours(), n = firstName(); return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
   // No name yet (signed in as the owner): one small link to add it, right under the hello.
   function nameAsk(){
-    const A = window.SSApp; if (!site().named || firstName() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail || kioskDev() || sharedTablet() || S.kioskWho) return null;
+    const A = window.SSApp; if (!site().named || firstName() || previewFrom() || A.demo || !A.sb || A.myRole !== 'owner' || !A.myEmail || kioskDev() || sharedTablet() || S.kioskWho) return null;
     const box = h('span',{class:'nameask'});
     const open = () => { const inp = h('input',{type:'text',maxlength:'40',autocomplete:'given-name',placeholder:'Your first name','aria-label':'Your first name'});
       const save = async e => { e.preventDefault(); const n = inp.value.trim(); if (!n) return;

@@ -221,9 +221,15 @@
   // allows $5.90 as the opportunity wage, under 20 and the first 90 days (DWD; docs/improve/labor-sources.md).
   // Returns null if the owner says no, else {opp:first day of full pay} or {}.
   const MINW = 7.25, OPPW = 5.9;
-  function payOk(rate, nm, start){
+  // fixw32 (a04): someone who gets tips ("Gets tips" on Change pay) may be paid a tipped wage: federal $2.13, Wisconsin
+  // $2.33 (DWD), if wage + tips reach $7.25 an hour. Other states: we don't have their figure, so "check".
+  function payOk(rate, nm, start, tipped){
     if (!(rate > 0) || rate >= MINW) return {};
     const wi = A.taxState && A.taxState().wi, until = addDays(start || today(), 90);
+    // Wisconsin: $2.13 only as the tipped opportunity wage (under 20, first 90 days), else $2.33
+    if (tipped && rate >= 2.13) return confirm('Tipped wage: '+money(rate)+'/h is allowed '+(!wi ? 'federally (at least $2.13/h)' : rate >= 2.33 ? 'in Wisconsin (at least $2.33/h)'
+      : 'in Wisconsin only for someone under 20 in their first 90 days; otherwise at least $2.33/h')
+      +' if '+nm+'\'s wage + tips reach $7.25 an hour'+(wi ? ' over the pay period' : ' each week')+'; if not, you pay the difference.'+(wi ? '' : ' Some states require more: check your state\'s tipped wage.')+' Save it?') ? {} : null;
     if (wi && rate >= OPPW) return confirm(money(rate)+'/h is below the $7.25 minimum wage. Wisconsin allows it only as the opportunity wage: under 20, in the first 90 days. Is '+nm+' under 20 and new? Then pay at least $7.25 from '+A.fmtDate(until)+', or sooner if they turn 20.') ? {opp:until} : null;
     return confirm(money(rate)+'/h is below the federal minimum wage of $7.25'+(wi ? '' : ', and many states set a higher one')+'. Save it anyway?') ? {} : null;
   }
@@ -1842,7 +1848,8 @@
     const starts = old ? h('fieldset',{class:'paystart'}, h('legend',null,'Starts'),
       nx ? opt('next', 'Next pay period ('+fmtDay(nx)+')', true) : null, opt('today', 'Today', !nx), opt('pick', 'Pick a day', false), pick,
       h('p',{class:'small muted'},'Hours worked before then keep '+money(old)+'/h.')) : null;
-    const f = h('form',{class:'card soft paybox'}, h('label',{class:'f'},'Hourly pay for '+nm+' ($)', inp), starts, err,
+    const tip = h('input',{type:'checkbox',name:'tipped',checked:!!payOf(p).tipped});
+    const f = h('form',{class:'card soft paybox'}, h('label',{class:'f'},'Hourly pay for '+nm+' ($)', inp), h('label',{class:'chk'}, tip, ' Gets tips'), starts, err,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save pay'), h('button',{class:'btn quiet sm',type:'button',onclick:() => f.remove()},'Cancel')));
     f.addEventListener('submit', e => { e.preventDefault(); const n = A.amt(inp.value); // "$15" and "15.50" both work
       const no = t => { err.textContent = t; err.hidden = false; inp.focus(); };
@@ -1852,10 +1859,11 @@
       const big = old && n > 2*old ? money(n)+'/h is '+(Math.round(n/old*10)/10)+'x '+possess(nm)+' '+money(old)+'.'
         : old && n > 0 && n >= MINW && n < old/2 ? money(n)+'/h is less than half of '+possess(nm)+' '+money(old)+'.' : n > 75 ? money(n)+'/h is over $75 an hour.' : '';
       if (big && !confirm(big+' Save anyway?')) return no('Not saved. Change the pay, then tap Save pay.');
-      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '');
+      const ok = payOk(n, nm, p.start && p.start > today() ? p.start : (p.added || {}).at ? String(p.added.at).slice(0, 10) : '', tip.checked);
       if (!ok) return no('Not saved. Change the pay, then tap Save pay.');
       const was = JSON.parse(JSON.stringify(payOf(p)));
       setRate(p, n, ok, from);
+      if (tip.checked) setPay(p, 'tipped', true); else delete payOf(p).tipped;
       const L = payOf(p).log; if (S().tier !== 'owner' && L && L[0] && L[0].now === n) Object.assign(L[0], {mgr:true, prev:{rate:was.rate, hist:was.hist || null, oppUntil:was.oppUntil || null}});
       A.save(); A.route();
       // Anchor 20 (a08): Undo erased the change from Changes ("Fixes never erase"). The rate goes back; the change stays logged, marked put back.
