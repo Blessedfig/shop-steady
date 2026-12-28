@@ -50,7 +50,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await dayCard().locator('select.givepick').selectOption('Sam (sample)'); await page.waitForTimeout(700);
   const btns = await page.locator('main .tellcard button.tellbtn').allInnerTexts();
   ok(btns.includes('Tell Alex') && btns.includes('Tell Sam'), 'after Give to: Tell Alex and Tell Sam (' + btns.join(', ') + ')');
-  ok(/^Saved: Sam has the shift \(Tue Dec 29/.test(await lastToast()) && await page.locator('.toast button', { hasText: 'Tell Sam' }).count() === 1, 'the Give to message has its own Tell Sam button: ' + await lastToast());
+  ok(/^Saved: Sam has the shift \(Tue Dec 29/.test(await lastToast()) && await page.locator('.toast button', { hasText: 'Tell Sam' }).count() === 0, 'the Give to message has no second Tell Sam (anchor 22: the shift has it): ' + await lastToast());
   if (OUT) await page.screenshot({ path: path.join(OUT, 'tell-w19-offer.png') });
   await page.locator('main .tellcard button.tellbtn', { hasText: 'Tell Sam' }).click(); await page.waitForTimeout(600);
   let T = await tells();

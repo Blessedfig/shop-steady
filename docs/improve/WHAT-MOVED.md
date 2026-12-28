@@ -134,3 +134,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 21)
 - Owner: Tax year's long notes under Sales by month (what Synced, Typed, Stock bought and the other columns mean) fold under "Why? ›" below the boxes; the year sits in big type above the boxes with "Change year ›". Store rules: suggestions fold by topic ("Customers (7)"), with a search box and a "Returns" button at the top. New, nothing moved: "Store tablet (Store mode)" in the top Menu and in Settings, "Change role" on Team rows.
+
+## Dec 28 (anchor 22)
+- Top bar: "Sign out" sits at the far right end (on a shared or store tablet it asks "Sign out of this tablet?" first). Add a shift: after a save, Start and End are empty; "Same times again (3pm to 8pm)" under End fills them. Timesheets: the "Ask Sam for the time" button is "Copy" (with the words) for someone with no login.

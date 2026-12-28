@@ -6,7 +6,7 @@
 //   4. Who could cover: From/To for a new cover shift, filled from the sick person's usual times
 //   5. Give to: "Saved: Sam has the shift (…)" with Undo and "Tell Sam ›"
 //   6. refund questions: "Still to answer: …" names the blank ones
-//   7. a missing clock-out: "Ask Sam for the time" sends a Tell note and marks the record Asked
+//   7. a missing clock-out: Sam has no login, so the fix form gives the words to copy and the record says it was copied
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -55,7 +55,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await sched()).map(s => s.date).sort().join(',') === '2026-12-29,2026-12-31', '1. Tue and Thu are added');
   ok((await ticked()).length === 0 && await f.locator('.daysline').innerText() === 'Days: none ticked yet', '1. after the save every day box is clear');
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(500);
-  ok((await sched()).length === 2 && /Tick a day for the shift first/.test(await toasts()), '1. a second tap adds nothing');
+  ok((await sched()).length === 2, '1. a second tap adds nothing (anchor 22: the times are empty after a save too)');
   await page.evaluate(() => location.reload()); await boot();
   await go('#/schedule');
   ok((await ticked()).length === 0, '1. after a reload, nothing is ticked (today is not ticked on its own)');
@@ -76,16 +76,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/^#\/timesheets$/.test(await page.evaluate(() => location.hash)) && await rec.count() === 1 && await rec.locator('details').first().evaluate(d => d.open), '2. Fix it opens Timesheets on that clock-in, unfolded');
   await set(() => { const s = SSApp.state(); s.shifts.tell = {}; SSApp.save(true); });
   const askB = rec.locator('button.askleft');
-  ok(await askB.innerText() === 'Ask Sam for the time', '7. the fix form has "Ask Sam for the time"');
+  // anchor 22 (a06): Sam has no login here, so it says so and gives the words to copy (never "Sam was asked")
+  ok(await askB.innerText() === 'Copy' && /^Sam has no login: copy this to text them\./.test(await rec.locator('.asknologin').innerText()), '7. no login: "Sam has no login: copy this to text them" + Copy');
   await askB.click(); await page.waitForTimeout(700);
   const T = await tells(), pu = await page.evaluate(() => { const s = SSApp.state(); return s.shifts.punches[s.site][0]; });
   ok(T.length === 1 && T[0].to === 'Sam (sample)' && /^When did you leave on Sat Dec 26\?/.test(T[0].text), '7. Sam gets a Tell note: ' + (T[0] || {}).text);
   ok(!!pu.asked && !pu.out, '7. the record is marked asked, the time is not guessed');
   await page.locator('main [data-pu="w23f"] summary', { hasText: 'Fix times' }).evaluate(s => { s.parentNode.open = true; });
-  ok(/Asked/.test(await page.locator('main [data-pu="w23f"] .askedleft').innerText()), '7. the record shows Asked');
+  ok(/You copied the question for Sam/.test(await page.locator('main [data-pu="w23f"] .askedleft').innerText()), '7. the record shows the question was copied');
   await shot('mgr4-w23-asked');
   await go('#/home', 'manager');
-  ok(/asked them/.test(await page.evaluate(() => SSAreas.needsList()[0].t)), '7. Needs you says they were asked');
+  ok(/question copied/.test(await page.evaluate(() => SSAreas.needsList()[0].t)), '7. Needs you says the question was copied');
 
   // ---------- 3. Note to the owner ----------
   await set(() => { const s = SSApp.state(), p = s.shifts.punches[s.site][0];
@@ -129,7 +130,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('label.givepicklabel select').selectOption('Sam (sample)'); await page.waitForTimeout(600);
   const tt = await toasts();
   ok(/^Saved: Sam has the shift \(Tue Dec 29, 10am to 2pm\)\./.test(tt), '5. the toast says Sam has the shift: ' + tt);
-  ok(await page.locator('.toast button', { hasText: 'Tell Sam ›' }).count() === 1 && await page.locator('.toast button', { hasText: 'Undo' }).count() === 1, '5. with "Tell Sam ›" and Undo');
+  ok(await page.locator('.toast button', { hasText: 'Tell Sam ›' }).count() === 0 && await page.locator('.toast button', { hasText: 'Undo' }).count() === 1, '5. with Undo (anchor 22: "Tell Sam ›" is on the shift, not twice)');
   ok(/Give to \(then tap Tell\)/.test(await page.locator('main').innerText()) || (await sched())[0].who === 'Sam (sample)', '5. the label stays; the pick is saved');
   await page.locator('.toast button', { hasText: 'Undo' }).click(); await page.waitForTimeout(600);
   ok((await sched())[0].who === null, '5. Undo makes it open again');

@@ -61,6 +61,7 @@
   const demoShop = () =>
     ((S().setup || {})[S().site] || {}).pos !== 'none' && (!A.registerKind || A.registerKind() === 'shopify');
   let shopSeen = null; // shopOn's last answer (w31: noSync reads it without waiting)
+  let shopAsk = null; // the first shopOn() for noSync, once
   async function shopOn() {
     if (A.demo) return demoShop();
     if (!A.fillIn || !A.fillIn.shopify) return (shopSeen = false);
@@ -75,7 +76,15 @@
     if (ringsHere()) return false;
     if (A.demo) return !demoShop();
     if (A.usesShopify && !A.usesShopify()) return true;
-    if (shopSeen == null) shopOn();
+    // Anchor 22 (a08): the first answer comes later, so Today (drawn first) left out "Sam worked, no sales typed" while
+    // Money (drawn after) said it. When the answer is "no register", Today and Money draw again with it.
+    if (shopSeen == null && !shopAsk)
+      shopAsk = shopOn().then(v => {
+        if (v === false && /^#\/(home|money)?(\/|$)/.test(location.hash || '#/home') && workedNoSales().length) {
+          A.keepTyped = true;
+          A.route();
+        }
+      });
     return shopSeen === false;
   };
   const shopCache = {};
