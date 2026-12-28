@@ -93,10 +93,22 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/#\/jot\/mine/.test(page.url()), '3. "Saved by you today" opens the list');
     ok(await page.locator('#toasttray .toast button', { hasText: /^Undo/ }).count() === 1, '3. the Undo is still there after the tap');
     const li = page.locator('main .tabsaved li');
-    ok(await li.count() === 1 && /W37 garden atlas/.test(await li.innerText()), '3. this tablet\'s save is listed (' + await li.count() + ')');
+    ok(await li.count() === 1 && /Note saved at/.test(await li.innerText()) && !/garden atlas/.test(await li.innerText()), '3. this tablet\'s save is listed, words hidden with no name split out (' + await li.count() + ')');
     await shot('staff-w37-tabsaved');
     await li.locator('button', { hasText: 'Remove' }).click(); await page.waitForTimeout(400);
     ok(await page.evaluate(() => !(SSApp.state().wants.list || []).some(x => x.text === 'W37 garden atlas')), '3. Remove takes it off');
+    await page.evaluate(() => { const S = SSApp.state(); S.wants.list = (S.wants.list || []).filter(x => !/W37/.test(x.text)); SSApp.save(true); });
+    // security (v420 read): locked list shows only the last 5 minutes, and a hold or deposit has no Remove
+    await page.evaluate(() => { const S = SSApp.state(), me = SSApp.me(), now = Date.now(), ids = ['w37old', 'w37dep', 'w37nm'];
+      S.wants.list = (S.wants.list || []).concat([
+        { id: 'w37old', text: 'W37 old book', name: 'Old Person', site: S.site, status: 'new', by: me, at: new Date(now - 10 * 60e3).toISOString() },
+        { id: 'w37dep', text: 'W37 deposit book', name: 'Dep Person', site: S.site, status: 'new', by: me, at: new Date(now - 60e3).toISOString(), hold: true, paid: 20 },
+        { id: 'w37nm', text: 'W37 named book', name: 'Nm Person', site: S.site, status: 'new', by: me, at: new Date(now - 60e3).toISOString() }]);
+      localStorage.setItem('ss-jot-tabsaves', JSON.stringify({ day: new Date().toDateString(), ids })); SSApp.save(true); SSApp.route(); });
+    await page.waitForTimeout(700);
+    const lt = await page.locator('main .tabsaved').innerText();
+    ok(!/W37 old book/.test(lt) && /W37 deposit book/.test(lt) && /W37 named book/.test(lt) && !/Person/.test(lt), '3. locked: last 5 minutes only, title shown when the name was split out, no customer name (' + lt.replace(/\s+/g, ' ').slice(0, 160) + ')');
+    ok(await page.locator('main .tabsaved li', { hasText: 'W37 deposit book' }).locator('button', { hasText: 'Remove' }).count() === 0 && await page.locator('main .tabsaved li', { hasText: 'W37 named book' }).locator('button', { hasText: 'Remove' }).count() === 1, '3. no Remove on a hold or deposit');
     await page.evaluate(() => { const S = SSApp.state(); S.wants.list = (S.wants.list || []).filter(x => !/W37/.test(x.text)); SSApp.save(true); });
   });
 

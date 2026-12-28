@@ -3187,7 +3187,8 @@
   // one only a manager OK'd.
   const longOkOf = p => { const o = (opts().longOk || {})[p.id]; return o && o.m === minutesOf(p) && (S().tier !== 'owner' || o.tier === 'owner') ? o : null; };
   // a fix (with a reason) that left an already long day long was a look at it: not asked again (w15)
-  const keptLong = p => { const e = (p.edits || []).slice(-1)[0], w = e && e.was; return !!(w && w.in && w.out && Date.parse(w.out) - Date.parse(w.in) > 12*36e5); };
+  // security (v420 read): an earlier long day kept long counts as looked at for managers only; the owner always sees it until an OK
+  const keptLong = p => { if (S().tier === 'owner') return false; const e = (p.edits || []).slice(-1)[0], w = e && e.was; return !!(w && w.in && w.out && Date.parse(w.out) - Date.parse(w.in) > 12*36e5); };
   const longOk = p => { (opts().longOk = opts().longOk || {})[p.id] = {m:minutesOf(p), by:(A.me && A.me()) || S().tier, tier:S().tier, at:new Date().toISOString()}; };
   // fixw37 (a06): "These hours look right" for a pay period (Pay period) or a week (Timesheets): who checked and when, in
   // opts (staff can't change it): opts().hrsOk [{from, to, by, at}]. Staff see "Checked by Marta, Dec 28" on their hours.

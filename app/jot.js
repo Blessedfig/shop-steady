@@ -1851,8 +1851,13 @@
     // fixw37 (anchor 25, a11): on the store tablet, "Saved by you today" lists this tablet's saves by the same
     // person (or by whoever used the locked screen), each with Remove. Only what they saved: no customer name or phone.
     if (kiosk() && A.param() === 'mine') {
+      // security (v420 read): with nobody tapped in, only the last 5 minutes, words only when the name was split out,
+      // and never Remove on a hold or anything paid
       const ids = tabIds(),
-        tab = mineNow().filter(x => ids.includes(x.id));
+        open = !(A.whoNow && A.whoNow()),
+        tab = mineNow().filter(x => ids.includes(x.id) && (!open || Date.now() - new Date(x.at) < 5 * 60e3)),
+        sayOf = x => (x.name ? x.text : 'Note saved at ' + A.fmtTime(x.at)),
+        keep = x => !!(x.hold || x.paid || x.amt > 0 || x.holdUntil);
       v.append(
         h(
           'div',
@@ -1866,36 +1871,47 @@
                   h(
                     'li',
                     null,
-                    h('span', null, x.text, h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at))),
-                    ' ',
                     h(
-                      'button',
-                      {
-                        class: 'btn ghost sm',
-                        type: 'button',
-                        'aria-label': 'Remove ' + x.text,
-                        onclick: () => {
-                          const L = W(),
-                            i = L.findIndex(y => y.id === x.id && y.status === 'new');
-                          if (i < 0) return toast('Someone already picked it up.');
-                          const [gone] = L.splice(i, 1);
-                          A.save();
-                          A.route();
-                          if (A.undoToast)
-                            A.undoToast(
-                              'Removed: ' + gone.text.slice(0, 40) + '.',
-                              () => {
-                                W().unshift(gone);
-                                A.save();
-                                A.route();
-                              },
-                              10000,
-                              'Put it back',
-                            );
-                        },
-                      },
-                      'Remove',
+                      'span',
+                      null,
+                      sayOf(x),
+                      x.name ? h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at)) : '',
                     ),
+                    ' ',
+                    keep(x)
+                      ? h(
+                          'span',
+                          { class: 'small muted' },
+                          open ? ' Tap in to change it.' : ' A hold or deposit: change it on Customer pickup.',
+                        )
+                      : h(
+                          'button',
+                          {
+                            class: 'btn ghost sm',
+                            type: 'button',
+                            'aria-label': 'Remove ' + sayOf(x),
+                            onclick: () => {
+                              const L = W(),
+                                i = L.findIndex(y => y.id === x.id && y.status === 'new');
+                              if (i < 0) return toast('Someone already picked it up.');
+                              const [gone] = L.splice(i, 1);
+                              A.save();
+                              A.route();
+                              if (A.undoToast)
+                                A.undoToast(
+                                  'Removed: ' + sayOf(gone).slice(0, 40) + '.',
+                                  () => {
+                                    W().unshift(gone);
+                                    A.save();
+                                    A.route();
+                                  },
+                                  10000,
+                                  'Put it back',
+                                );
+                            },
+                          },
+                          'Remove',
+                        ),
                   ),
                 ),
               )
