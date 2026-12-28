@@ -198,18 +198,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await f.locator('select[name=who]').selectOption('Alex (sample)'); await clearToasts();
     await f.locator('button[type=submit]').click(); await page.waitForTimeout(800);
     t = (await toasts()).replace(/\s+/g, ' ');
-    ok(/Only 6 days' notice\. Check it works for Alex/.test(t), '9. a single add (Alex Sat) says it too');
+    // w31 (a09): said once a week for each manager, not after every save
+    ok(!/notice/.test(t), '9. a second add the same week (Alex Sat) does not say it again (w31)');
     // Sam again on Wednesday: a new day, so it is said again
     await day('Wed Dec 30').locator('button.addonday').click(); await page.waitForTimeout(300);
     await f.locator('select[name=who]').selectOption('Sam (sample)'); await clearToasts();
     await f.locator('button[type=submit]').click(); await page.waitForTimeout(800);
-    ok(/Only 3 days' notice\. Check it works for Sam/.test(await toasts()), '9. a second add for Sam (another day) still says it');
+    ok(!/notice/.test(await toasts()), '9. a second add for Sam the same week does not say it again (w31)');
     // a changed time
     const tue = day('Tue Dec 29');
-    await tue.locator('button', { hasText: /Change time/ }).first().click(); await page.waitForTimeout(300);
+    await tue.locator('button', { hasText: /[Cc]hange time/ }).first().click(); await page.waitForTimeout(300);
     await tue.locator('input[name=tend]').fill('19:00'); await clearToasts();
     await tue.locator('.timebox button', { hasText: 'Save' }).click(); await page.waitForTimeout(800);
-    ok(/Only 2 days' notice\. Check it works for Sam/.test(await toasts()), '9. a changed time says it too');
+    ok(!/notice/.test(await toasts()), '9. a changed time the same week does not say it again (w31)');
   });
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

@@ -115,3 +115,7 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 19)
 - Front desk: after a turned-down clock-in's start time is sent to the owner, Clock in is gone for the rest of that day (the card says "Start time sent at 9:56 AM: the owner OKs it. You're working."). Closing list: "What sold out?" now stands open under its step instead of opening when you tick it; a refund's "Check and tell the owner" stays off until the return questions are answered.
+
+## Dec 28 (anchor 19)
+- Schedule (managers): each shift's buttons name the person: "Kayla: out sick", "Kayla: time off", "Kayla: change time" (were "Mark out sick", "Time off", "Change time"). Same place.
+- "Add a second location" left the top bar. It is on Settings > Setup, in a new "Locations" card, with a question first and a "Remove …" button for a second location.
