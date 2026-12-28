@@ -169,7 +169,7 @@ const ok = (c, m) => {
     // a whole week in one month keeps the old words
     await go('#/week/2026-12-20', 'owner', 4000);
     const wt = flat(await page.locator('main .weektax').innerText().catch(() => ''));
-    ok(/income tax \((this week's part: \d+% of this week's left over|all that 2026 income tax still needs)/.test(wt), '2. weekly says this week\'s part: "' + wt + '"');
+    ok(/income tax(?:, due \w+ \d+)? \((this week's part: \d+% of this week's left over|all that 2026 income tax still needs)/.test(wt), '2. weekly says this week\'s part: "' + wt + '"');
     await page.evaluate(() => SSApp.billAdd({ name: 'Sysco', amt: 612.16, due: '2027-01-02', cat: 'Inventory purchases' }));
     await go('#/week/2026-12-20', 'owner', 4000);
     const fr = await page.evaluate(() => {

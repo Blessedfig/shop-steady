@@ -143,7 +143,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const lv = num(leftTxt);
   // w25 (a03): the week's sales tax collected is in it too, then the income tax share
   const incW = num((wt.split(' + ')[1] || ''));
-  ok(lv > 0 && new RegExp('^Set aside about \\$[\\d,.]+ for this week: \\$[\\d,.]+ sales tax collected \\(not yours\\) \\+ \\$[\\d,.]+ income tax \\(this week\'s part: 28% of this week\'s left over, your Tax year rate\\)\\.( Plus payroll taxes: .*)?$').test(wt) && Math.abs(incW - Math.round(lv * 28) / 100) <= 0.01, '4. "' + wt + '" (left over ' + lv + ')');
+  ok(lv > 0 && new RegExp('^Set aside about \\$[\\d,.]+ for this week: \\$[\\d,.]+ sales tax collected \\(not yours(?:, due \\w+ \\d+)?\\) \\+ \\$[\\d,.]+ income tax(?:, due \\w+ \\d+)? \\(this week\'s part: 28% of this week\'s left over, your Tax year rate\\)\\.( Plus payroll taxes: .*)?$').test(wt) && Math.abs(incW - Math.round(lv * 28) / 100) <= 0.01, '4. "' + wt + '" (left over ' + lv + ')');
   ok(await page.locator('main .weektax a[href="#/money/setaside"]').count() === 1, '4. it links to the set-aside on Money (w23)');
   const gm = await page.evaluate(() => { const r = [...document.querySelectorAll('main table.tbl tr')].find(x => /Gross margin/.test(x.cells[0].innerText)); return r ? r.cells[1].innerText.replace(/\s+/g, ' ').trim() : ''; });
   ok(/^46\.6%: typical bookstore, not yours yet \(add item costs\)$/.test(gm), '5. the margin estimate says whose it is: "' + gm + '"');

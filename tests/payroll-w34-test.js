@@ -180,7 +180,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     });
     const r2 = await page.evaluate(() => SSApp.payroll.taxDue().map(e => e.say(e.amt, e)));
     ok(r2.some(t => /^Form 940 .*from this app's pay runs only: add the \$5,000\.00 paid before the app/.test(t)), '2. earlier pay not typed per person: said next to the 940 amount');
-    ok(r2.some(t => /^Form 941 for Q4 .*add the \$5,000\.00 of pay in Expenses/.test(t)), '2. and next to the 941');
+    // fixw38 (a07): the 941 counts that pay itself (it asked the owner to add it)
+    ok(r2.some(t => /^Form 941 for Q4 .*\(with the \$5,000\.00 of pay in Expenses\)/.test(t)), '2. and the 941 counts it in');
     await page.evaluate(() => {
       const S = SSApp.state();
       S.exp = S.exp.filter(x => x.id !== 'pe1');
@@ -215,7 +216,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     await go('#/money', 7000);
     const t = await page.locator('main .paytaxplus').first().innerText().catch(() => '');
     // fixw37 (a03): its own line, in the sum, naming the withholding
-    ok(/Payroll taxes: \$\d[\d,.]* \([^)]*the withholding you took from paychecks; list below\)\./.test(t), '4. set-aside line: "' + t + '"');
+    // fixw38 (a07): one "still to send" figure with its parts and dates
+    ok(/^Payroll tax still to send: \$\d[\d,.]* by Jan 15 \(federal deposit \$[\d,.]+ by Jan 15 \+ [^)]*Form 940 \$[\d,.]+ by Feb 1[^)]*\)\./.test(t), '4. set-aside line: "' + t + '"');
     await shot('4-money', 'main .setaside');
   });
 

@@ -189,7 +189,7 @@ const ok = (c, m) => {
     const row = flat(await page.evaluate(() => ([...document.querySelectorAll('main table.tbl tbody tr')].find(r => /^Left over/.test(r.cells[0].innerText)) || { cells: [{ innerText: '' }] }).cells[0].innerText));
     ok(row === "Left over this week (rent counted as this week's share)", '1. Weekly label: "' + row + '"');
     const tax = flat(await page.locator('main .weektax').innerText().catch(() => ''));
-    ok(/^Set aside about \$[\d,.]+ for this week: \$78\.75 sales tax collected \(not yours\)/.test(tax), '1. the week\'s sales tax is in the set-aside: "' + tax + '"');
+    ok(/^Set aside about \$[\d,.]+ for this week: \$78\.75 sales tax collected \(not yours(?:, due \w+ \d+)?\)/.test(tax), '1. the week\'s sales tax is in the set-aside: "' + tax + '"');
     const ml = page.locator('main .monthlink a');
     const mt = flat(await ml.innerText().catch(() => ''));
     ok(/^Money, Dec 1–\d+: (−)?\$[\d,]+ (left|short)( after [a-z ]+)? ›$/.test(mt) && (await ml.getAttribute('href')) === '#/money', '1. Weekly links Money: "' + mt + '"');

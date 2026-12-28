@@ -1802,7 +1802,7 @@
       wait,
       n: wait ? 'Adding up…' : top.n,
       label: top.label,
-      note: back ? null : () => [payWait(m), usualLine(m)],
+      note: () => (back ? [basisLine(m, true)] : [payWait(m), usualLine(m), basisLine(m, false)]),
       how: () => howBox(m, back, name),
       act: m.wk ? { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk } : undefined,
       // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax)
@@ -1847,8 +1847,40 @@
         // fixw37 (a05): the income tax in it rests on a payment marked paid with no amount
         (a && lastTax && lastTax.o && lastTax.o.d && lastTax.o.d.assumedN > 0 ? ' (assumed)' : '') +
         (!back && beforePay(m) ? ', before staff pay' : '') +
+        // fixw38 (a05): this month's figure is after income tax, a past month's is before it: each says so
+        (back && isOwner() && A.books && A.books.taxDue ? ', before income tax' : '') +
         (x.why && x.why.length && m.left < 0 ? ': ' + x.why.join(', and ') : ''),
     };
+  }
+  // fixw38 (a05): December (after income tax, pay from the clock) next to November (before tax, pay from Payroll
+  // expenses) did not compare. Each month says the other basis too, and where its staff pay comes from.
+  function basisLine(m, back) {
+    if (!isOwner() || !m.src || m.gap) return null;
+    const t = lastTax && lastTax.site === S().site && lastTax.rate > 0 ? lastTax : null,
+      sg = v => (v < 0 ? '−' : '') + whole(Math.abs(v)),
+      tax = back
+        ? t
+          ? 'After income tax at your ' +
+            Math.round(t.rate * 1000) / 10 +
+            '% Tax year rate: about ' +
+            sg(m.left - Math.max(0, m.left * t.rate)) +
+            '.'
+          : ''
+        : 'Before bills due and income tax: ' + sg(m.left) + '.',
+      pay =
+        m.pay > 0 && m.payExp
+          ? 'Payroll expenses and the time clock'
+          : m.pay > 0
+            ? 'the time clock'
+            : m.payExp
+              ? 'Payroll expenses'
+              : '';
+    if (!tax && !pay) return null;
+    return h(
+      'span',
+      { class: 'small monthbasis', style: 'display:block' },
+      [tax, pay && 'Staff pay here: from ' + pay + '.'].filter(Boolean).join(' '),
+    );
   }
   // fixw35 (a03): staff with pay rates and no hours anywhere this month: their pay is not in the figure. Said next to it.
   function payWait(m) {
@@ -4484,14 +4516,18 @@
           .sort()
           .pop() || '',
       from = [t.slice(0, 8) + '01', last ? addDays(last, 1) : ''].sort().pop();
-    let emp = 0;
+    let emp = 0,
+      tips = 0,
+      tipsQ = 0;
     if (from <= t) {
       let lab = 0;
       try {
         lab = A.laborDetail ? A.laborDetail(from, t).cost : 0;
       } catch (e) {} // a store with no time clock list yet
-      const tips = typed(from, addDays(t, 1), S().site).reduce((a, x) => a + (+x.tips || 0), 0),
+      const tp = tipsWho(from, t),
         PT = A.PAYROLL_TAX;
+      tips = tp.w;
+      tipsQ = tp.q;
       emp = r2(lab - lab / (1 + PT) + tips * PT);
     }
     const l = A.payroll && A.payroll.taxDue ? A.payroll.taxDue().filter(e => e.k !== 'q') : [],
@@ -4501,24 +4537,95 @@
       dep: dep >= 1 ? dep : 0,
       amt: r2((emp >= 1 ? emp : 0) + (dep >= 1 ? dep : 0)),
       self: self || dep >= 1,
+      l: dep >= 1 ? l : [],
+      tips,
+      tipsQ: r2(tipsQ),
     };
   }
+  // fixw38 (a04): "tips count as wages" with nobody but the owner working. Tips are wages only on days a staff member
+  // clocked in (the owner's own tips are not). w: those tips; q: tips on days staff were scheduled but no one
+  // clocked in, or in a store with staff and no time clock or schedule in use (said as "if these went to staff").
+  function tipsWho(from, t) {
+    const sh = S().shifts || {},
+      site = S().site,
+      team = (sh.team || {})[site] || [],
+      staff = team.filter(p => p.tier !== 'owner'),
+      who = (pid, n) => team.find(p => (pid ? p.id === pid : A.samePerson ? A.samePerson(p.n, n) : p.n === n)) || null,
+      isStaff = (pid, n) => {
+        const p = who(pid, n);
+        return !p || p.tier !== 'owner';
+      },
+      pun = (sh.punches || {})[site] || [],
+      sched = window.SSShifts && SSShifts.plan ? SSShifts.plan.sched() : [],
+      dayOf = x => (window.SSShifts && SSShifts.dayOf ? SSShifts.dayOf(x) : isoDay(new Date(x))),
+      worked = new Set(pun.filter(q => q.in && isStaff(q.pid, q.who)).map(q => dayOf(q.in))),
+      onSched = new Set(sched.filter(x => isStaff(null, x.who)).map(x => x.date)),
+      inUse = worked.size || onSched.size;
+    let w = 0,
+      q = 0;
+    typed(from, addDays(t, 1), site).forEach(x => {
+      const v = +x.tips || 0;
+      if (!v) return;
+      if (worked.has(x.d)) w += v;
+      else if (onSched.has(x.d) || (staff.length && !inUse)) q += v;
+    });
+    return { w: r2(w), q: r2(q) };
+  }
   // its own line under the set-aside sum
+  // fixw38 (a07): one "Payroll tax still to send: $X by <date>" with its parts and their dates (Money, Today's 941 and
+  // December's spending each said another figure), and what was already sent this month from Expenses
+  const PT_NAME = {
+    fed: 'federal deposit',
+    wt6: 'Wisconsin withholding',
+    uct: 'Wisconsin unemployment',
+    940: 'Form 940',
+  }; // wt6, uct: Wisconsin only (payroll.js)
   function payTaxPlus(pt) {
     pt = pt || payTaxNow();
-    if (!(pt.amt >= 1)) return '';
+    if (!(pt.amt >= 1) && !(pt.tipsQ * A.PAYROLL_TAX >= 1)) return '';
+    const sd = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      l = pt.l || [],
+      first = l.map(e => e.due).sort()[0],
+      parts = l
+        .map(e => (PT_NAME[e.k] || 'payroll tax') + ' ' + money(e.amt) + ' by ' + sd(e.due))
+        .concat(
+          pt.emp >= 1
+            ? [
+                'employer share ' +
+                  money(pt.emp) +
+                  ' on pay since the last pay run' +
+                  (pt.tips >= 1 ? ', tips staff got count as wages' : '') +
+                  (pt.dep >= 1 ? ', sent with its pay run' : ''),
+              ]
+            : [],
+        ),
+      m0 = today().slice(0, 8) + '01',
+      sent = r2(
+        (S().exp || [])
+          .filter(x => x.site === S().site && x.cat === 'Payroll taxes' && x.date >= m0 && x.date <= today())
+          .reduce((a, x) => a + (+x.amt || 0), 0),
+      ),
+      tq = r2(pt.tipsQ * A.PAYROLL_TAX);
     return h(
       'span',
       { class: 'small paytaxplus', style: 'display:block' },
-      'Payroll taxes: ' +
-        money(pt.amt) +
-        ' (' +
-        [pt.emp >= 1 && 'employer share on pay so far', pt.dep >= 1 && 'the withholding you took from paychecks']
-          .filter(Boolean)
-          .join(', and ') +
-        (pt.dep >= 1 ? '; list below' : '; tips count as wages') +
-        ').' +
-        (pt.self && !(pt.dep >= 1) ? ' Keep the withholding you took from paychecks too.' : ''),
+      (pt.amt >= 1
+        ? 'Payroll tax still to send: ' +
+          money(pt.amt) +
+          (first ? ' by ' + sd(first) : '') +
+          ' (' +
+          parts.join(' + ') +
+          ').' +
+          (pt.self && !(pt.dep >= 1) ? ' Keep the withholding you took from paychecks too.' : '')
+        : '') +
+        (tq >= 1
+          ? (pt.amt >= 1 ? ' Plus about ' : 'About ') +
+            money(tq) +
+            ' payroll tax if the ' +
+            money(pt.tipsQ) +
+            ' of tips on days no staff clocked in went to staff.'
+          : '') +
+        (sent >= 1 ? ' Already sent this month: ' + money(sent) + ' (Payroll taxes in Expenses).' : ''),
     );
   }
   function setAsideInto(tx, back, name) {
@@ -4698,7 +4805,11 @@
                           ' (some sales tax not counted: type your rate)'
                         : "Set aside for tax: can't tell yet: type your sales tax rate"
                       : // anchor 17 (a02, a05): what is surely owed; what is not answered is the line under it
-                        'Set aside for tax' + whose + ': about ' + money(r2(o.left + pt.amt)) + (d.assumedN > 0 ? ' (assumed)' : ''),
+                        'Set aside for tax' +
+                        whose +
+                        ': about ' +
+                        money(r2(o.left + pt.amt)) +
+                        (d.assumedN > 0 ? ' (assumed)' : ''),
               ),
               unNoSales && !((o.sales > 0 || o.backAmt >= 1) && !st.unknown)
                 ? paidLink(true, 'Tell us what you paid ›')
@@ -5707,7 +5818,8 @@
                               ' · ' +
                               (untaxedName() ? 'Products' : 'Taxed') +
                               ' ' +
-                              money(r2(Math.max(0, (+x.total || 0) - x.untaxed))),
+                              money(r2(Math.max(0, (+x.total || 0) - x.untaxed))) +
+                              ' (with tax)', // fixw38 (a01): the Weekly summary's Products are before tax
                           )
                         : null,
                     ),
@@ -6423,6 +6535,7 @@
     stPeriod,
     stPeriods,
     stFreq,
+    stDueOn: d => stPeriod(d, stFreqUse()).due, // fixw38 (a01): the due day of the sales tax collected on day d
     stFreqUse, // fixw36: the schedule in use (the owner's pick, else the kept guess): one for every screen
     storeTaxPct,
     taxOwed,
