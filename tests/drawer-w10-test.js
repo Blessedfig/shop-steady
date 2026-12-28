@@ -46,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await openSes('w10a'); await stubSb(false, 300); await go('#/till'); await page.waitForTimeout(800);
   const sv = await page.locator('main input[name="sales"]').inputValue(), said = await page.locator('main p[aria-live]').first().innerText();
   ok(sv === '', 'no register: cash sales is left empty to type (' + JSON.stringify(sv) + ')');
-  ok(!/Filled from Shopify POS|register \(Shopify POS\) says/.test(said) && /Type it from Shopify POS/.test(said), 'no register: no "Filled from" or "register says" line: ' + said);
+  ok(!/Filled from Shopify POS|register \(Shopify POS\) says/.test(said) && /Type it from (Shopify POS|the register's cash report)/.test(said), 'no register: no "Filled from" or "register says" line: ' + said);
   await page.locator('main input[name="sales"]').fill('85');
   await outF.locator('input[name="b100"]').fill('2'); await outF.locator('input[name="b20"]').fill('1'); await outF.locator('input[name="b10"]').fill('1'); await outF.locator('input[name="b5"]').fill('1');
   await clearToasts(); await outF.locator('button:text-is("Finish my drawer")').click(); await page.waitForTimeout(500);

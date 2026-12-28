@@ -1377,7 +1377,7 @@
           { class: 'closedok', role: 'status' },
           '✓ Closed ' + A.fmtDate(done.at).replace(/, \d{4}$/, '') + (done.by ? ' by ' + done.by : '') + '.',
         ),
-        stale.length ? staleLine() : null,
+        stale.length ? staleLine() : '',
         cashProfit(m),
         h(
           'div',
