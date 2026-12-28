@@ -119,7 +119,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await kiosk(true, { id: P.id, n: P.n });
     await go('#/kiosk', 'staff');
     const tl = await page.locator('main .traincloser').first().innerText().catch(() => '');
-    ok(/You close tonight: do the 5-min cash training before then ›/.test(tl), '4. clock-in: "You close tonight: do the 5-min cash training before then ›" (' + tl + ')');
+    ok(/Before close: 5-min cash quiz \(needed to count the drawer\) ›/.test(tl), '4. clock-in: "Before close: 5-min cash quiz (needed to count the drawer) ›" (fixw36) (' + tl + ')');
     await kiosk(false);
     await page.evaluate(P => { const S = SSApp.state(); S.till.trained[P.n] = true; S.till.sites[S.site].sessions = []; S.shifts.sched[S.site] = []; S.shifts.punches[S.site] = []; SSApp.save(true); }, P);
   });

@@ -166,7 +166,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/kiosk', 'owner');
     await page.waitForTimeout(800);
     const t = await page.locator('main .whotile', { hasText: 'Alex' }).first().innerText();
-    ok(/clock-in left open \(owner told\)/.test(t) && !/on the clock/.test(t), '6. Alex\'s tile: "clock-in left open (owner told)" (' + t.replace(/\s+/g, ' ') + ')');
+    // fixw36 (anchor 24, a10, a11): the public tile says nothing about it now (the person sees it after their PIN)
+    ok(!/left open|owner told/.test(t) && !/on the clock/.test(t), '6. Alex\'s tile: plain, not "on the clock" (' + t.replace(/\s+/g, ' ') + ')');
     await shot('staff-w35-tile');
     await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); });
     await kiosk(false);

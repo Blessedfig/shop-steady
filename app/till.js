@@ -894,7 +894,9 @@
                     type: 'button',
                     onclick: e => {
                       const c = e.currentTarget.closest('.card');
-                      c.querySelectorAll('details.tillcant, details.tillclose').forEach(d => (d.open = true));
+                      c.querySelectorAll('details.tillcant, details.tillclose, details.tillmore').forEach(
+                        d => (d.open = true),
+                      );
                       const b = c.querySelector('.safeuncounted');
                       if (b) {
                         b.scrollIntoView({ block: 'center' });
@@ -976,38 +978,24 @@
               // Wave 7 (zv312 #2): a closer at 5:45 PM only saw the opening steps open. After 2 PM this one is open.
               { class: 'tillclose', open: new Date().getHours() >= 14 || null },
               h('summary', null, 'Closing up right now, with no time for the training?'),
+              // fixw36 (anchor 24, a10): a wall for a 19-year-old at closing. Three lines; the rest waits under More.
               h(
                 'ol',
                 { class: 'small' },
                 h(
                   'li',
                   null,
-                  'Do not guess and do not take cash home. Only you and the owner touch the drawer tonight.',
+                  'Count the cash once. Write each number on paper with the date and your name. Put the paper in the drawer.',
                 ),
+                h('li', null, 'Lock the drawer away the way the closing checklist says. Never take cash home.'),
                 h(
                   'li',
                   null,
-                  'Count the cash once and write each number on paper (twenties, tens, fives, ones, coins), with the date and your name. Put the paper in the drawer.',
-                ),
-                h('li', null, 'Lock the drawer away the way the closing checklist says.'),
-                h(
-                  'li',
-                  null,
-                  'Tell the owner, and type the same numbers there too, so the paper is not the only record: ',
+                  'Tell the owner and type the same numbers: ',
                   A.viewOn && A.viewOn('needowner')
                     ? h('a', { href: '#/needowner' }, 'I need the owner ›')
                     : 'call or text them',
-                  '. They count it out in the app tomorrow.',
                 ),
-              ),
-              // Round 26 (zv135, council r48): the paper route left the closing checklist step unticked, and the faster
-              // way (train now, then count here) wasn't mentioned.
-              h(
-                'p',
-                { class: 'small' },
-                'Have 5 minutes? ',
-                h('a', { href: '#/cashtrain' }, 'Take the cash training now ›'),
-                ', then count it here instead of on paper.',
               ),
               h(
                 'button',
@@ -1028,30 +1016,48 @@
                 },
                 'I did the paper count and told the owner',
               ),
-              // Wave 7 (zv312 #2): no time even to count (a line, a ride waiting): the drawer goes in the safe uncounted
               h(
-                'p',
-                { class: 'small tillsafe' },
-                h('b', null, 'No time to count at all? '),
-                "Don't count it. Put the whole drawer in the safe and lock it. Then tap this, so the owner counts it tomorrow:",
-              ),
-              h(
-                'button',
-                {
-                  class: 'btn ghost sm safeuncounted',
-                  type: 'button',
-                  onclick: e => {
-                    T();
-                    const t = S().till;
-                    t.paperCloses = t.paperCloses || [];
-                    t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
-                    if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
-                    A.save();
-                    e.target.disabled = true;
-                    e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
+                'details',
+                { class: 'tillmore' },
+                h('summary', null, 'More'),
+                h(
+                  'p',
+                  { class: 'small' },
+                  'Do not guess. Count twenties, tens, fives, ones and coins. Only you and the owner touch the drawer tonight. Typing the numbers to the owner means the paper is not the only record; they count it out in the app tomorrow.',
+                ),
+                // Round 26 (zv135, council r48): the faster way (train now, then count here)
+                h(
+                  'p',
+                  { class: 'small' },
+                  'Have 5 minutes? ',
+                  h('a', { href: '#/cashtrain' }, 'Take the cash training now ›'),
+                  ', then count it here instead of on paper.',
+                ),
+                // Wave 7 (zv312 #2): no time even to count (a line, a ride waiting): the drawer goes in the safe uncounted
+                h(
+                  'p',
+                  { class: 'small tillsafe' },
+                  h('b', null, 'No time to count at all? '),
+                  "Don't count it. Put the whole drawer in the safe and lock it. Then tap this, so the owner counts it tomorrow:",
+                ),
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm safeuncounted',
+                    type: 'button',
+                    onclick: e => {
+                      T();
+                      const t = S().till;
+                      t.paperCloses = t.paperCloses || [];
+                      t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
+                      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                      A.save();
+                      e.target.disabled = true;
+                      e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
+                    },
                   },
-                },
-                'The drawer is in the safe, not counted',
+                  'The drawer is in the safe, not counted',
+                ),
               ),
             ),
             // the change was wrong: not about the training (anchor 20: folded with the rest)
@@ -1214,10 +1220,11 @@
       // Dec 27 anchor 11 (a10): closing, and nobody counted in? Straight to one full count. The drawer is taken to have
       // started with the float (as when the float was counted in by hand), the record says closing count, and the count-out
       // asks for the whole day's cash sales.
-      const closeAll = () =>
+      const closeAll = hd =>
         h(
           'div',
           { class: 'closeall' + (closingNow ? ' card soft' : '') },
+          hd ? h('h2', { class: 'closeallhead' }, 'Count the drawer out') : null,
           h(
             'button',
             {
@@ -1488,9 +1495,10 @@
         (Date.now() - new Date(prev.closeAt) < 30 * 60000 ||
           (prev.closeAt >= dayStart() && A.samePerson(prev.closedBy || '', me.n)));
       // fixw33 (anchor 21, a10): at closing the full count is the form on the page; Count in waits in a fold below it
+      // fixw36 (anchor 24, a10): the heading names the form that leads (the closing count), not the folded count-in
       if (closeLead && !fresh && !isQuick())
         v.append(
-          closeAll(),
+          closeAll(true),
           h(
             'details',
             { class: 'tillnext tillinfold', open: !!loadDraft(inDraft) || null },
@@ -3253,26 +3261,24 @@
   // for a closing shift (or after 3 PM) the clock card says it now, in one line with one link. Only while someone else
   // has the drawer: with no drawer open, the "Running the register?" card (tillCard) and tillNext already say it.
   // Dec 27 anchor 12 (a10, a12): found out only at the drawer at close. Not a closer (closing false): a small badge.
-  A.tillTrainBadge = (who, tier) =>
+  // fixw36 (anchor 24, a10): closing alone, the quiz still came as a surprise at the drawer. A closer (and the closing
+  // checklist's drawer step) says it in one line: what it is, how long, and why it is needed before close.
+  const BEFORE_CLOSE = 'Before close: 5-min cash quiz (needed to count the drawer) ›';
+  A.tillTrainBadge = (who, tier, close) =>
     !A.drawerOn() || MGR.includes(tier) || trained(who)
       ? null
-      : h('a', { class: 'chip amber trainbadge', href: '#/cashtrain' }, 'Cash training not done yet: 5 min ›');
+      : h(
+          'a',
+          { class: 'chip amber trainbadge', href: '#/cashtrain' },
+          close ? BEFORE_CLOSE : 'Cash training not done yet: 5 min ›',
+        );
   A.tillTrainFirst = (who, tier, closing) => {
-    const o = A.drawerOn() && openSession();
-    if (!o || isWho(o.who, who, true) || MGR.includes(tier) || trained(who)) return null;
-    if (closing === false) return h('p', { class: 'tillnext' }, A.tillTrainBadge(who, tier));
-    if (closing === 'tonight')
-      return h(
-        'p',
-        { class: 'tillnext traincloser', role: 'status' },
-        h('a', { href: '#/cashtrain' }, 'You close tonight: do the 5-min cash training before then ›'),
-      );
-    return h(
-      'p',
-      { class: 'tillnext traincloser', role: 'status' },
-      h('b', null, 'You may count the drawer at close. '),
-      h('a', { href: '#/cashtrain' }, 'Take the cash training now (about 5 minutes) ›'),
-    );
+    if (!A.drawerOn() || MGR.includes(tier) || trained(who)) return null;
+    const o = openSession();
+    if (o && isWho(o.who, who, true)) return null;
+    // no drawer open: the "Running the register?" card says it for a shift that doesn't close
+    if (closing === false) return o ? h('p', { class: 'tillnext' }, A.tillTrainBadge(who, tier)) : null;
+    return h('p', { class: 'tillnext traincloser', role: 'status' }, h('a', { href: '#/cashtrain' }, BEFORE_CLOSE));
   };
   // Wave 3 (zv274): clocked out with the drawer still counted in: the clock card says so until it is counted out.
   A.tillStillOpen = who => {
