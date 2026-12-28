@@ -150,7 +150,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     const p = await page.evaluate(() => { const s = SSApp.state(); s.setup.main.name = 'Pine Hardware'; s.setup.stays = Object.assign(s.setup.stays || {}, { name: '' }); SSApp.fillSwitchers();
       const lab = document.getElementById('siteSel').closest('label'), add = document.getElementById('addSite');
       return { title: document.title, hidden: lab.hidden, opts: document.getElementById('siteSel').options.length, add: add && !add.hidden }; });
-    ok(p.title === 'Pine Hardware' && p.hidden && p.opts === 1 && p.add, '6. one place: no store picker, no "Second location", owner sees "Add a second location" (' + JSON.stringify(p) + ')');
+    ok(p.title === 'Pine Hardware' && p.hidden && p.opts === 1 && !p.add, '6. one place: no store picker, no "Second location", no "Add a second location" in the top bar (it is on Setup since w31) (' + JSON.stringify(p) + ')');
     const q = await page.evaluate(() => { const s = SSApp.state(); s.setup.stays.name = 'Upstairs'; SSApp.fillSwitchers(); const shown = !document.getElementById('siteSel').closest('label').hidden;
       s.tier = 'staff'; SSApp.fillSwitchers(); const fd = !document.getElementById('siteSel').closest('label').hidden; s.tier = 'owner'; SSApp.fillSwitchers(); return { shown, fd }; });
     ok(q.shown && !q.fd, '6. two places: the picker shows, but never to the front desk (' + JSON.stringify(q) + ')');

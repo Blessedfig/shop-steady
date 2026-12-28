@@ -272,6 +272,73 @@
     );
   };
 
+  // w31 (a03): "Add a second location" was in the top bar and one tap made one. It lives here, asks first, and says
+  // how to remove one. Removing takes the name off: its records are kept, and naming it again brings it back.
+  function placesCard() {
+    const live = A.liveSites(),
+      more = D.SITES.find(x => !live.includes(x)),
+      first = D.SITES[0].id,
+      to = id => {
+        S().site = id;
+        A.save();
+        A.fillSwitchers();
+        A.route();
+      };
+    const rm = x => {
+      const nm = A.setupOf(x.id).name,
+        was = (S().setup[x.id] || {}).name;
+      if (!confirm('Remove ' + nm + '? Its records are kept, but it leaves the store picker and all-store totals.'))
+        return;
+      S().setup[x.id] = Object.assign(S().setup[x.id] || {}, { name: '' });
+      to(S().site === x.id ? first : S().site);
+      A.undoToast('Removed ' + nm + '.', () => {
+        S().setup[x.id].name = was;
+        A.save();
+        A.fillSwitchers();
+        A.route();
+      });
+    };
+    return h(
+      'div',
+      { class: 'card placescard' },
+      h('h2', null, 'Locations'),
+      h('p', { class: 'small' }, live.map(x => A.setupOf(x.id).name).join(', ')),
+      live
+        .filter(x => x.id !== first)
+        .map(x =>
+          h(
+            'p',
+            null,
+            h(
+              'button',
+              { class: 'btn ghost sm placerm', type: 'button', onclick: () => rm(x) },
+              'Remove ' + A.setupOf(x.id).name,
+            ),
+          ),
+        ),
+      more && live.length < 2
+        ? h(
+            'p',
+            null,
+            h(
+              'button',
+              {
+                class: 'btn ghost sm placeadd',
+                type: 'button',
+                onclick: () => {
+                  if (!confirm('Add a second location? You name it next. You can remove it here later.')) return;
+                  to(more.id);
+                  toast('Second location added. Type its name below. Remove it here any time.');
+                },
+              },
+              'Add a second location',
+            ),
+          )
+        : null,
+      h('p', { class: 'small muted' }, 'Remove a location here any time (Settings > Setup). Its records are kept.'),
+    );
+  }
+
   function setup(v) {
     const here = A.site(),
       dr = draftOf(here.id);
@@ -373,6 +440,7 @@
       A.route();
     });
     v.append(form);
+    v.append(placesCard());
 
     // Not every store counts a drawer (Christian, Dec 24 2026). One switch, saved at once; see drawerOn in shell.js.
     const dw = h('input', {

@@ -4293,6 +4293,48 @@
       x => !who || x.who.map(oneName).includes(who),
     );
     if (!list.length && !done.length && !earlier.length) return null;
+    // w31 (a08, a06): days from before the store's first count in the app ("70 earlier worked days"). The owner closes
+    // them in one tap with one reason; days after the first count stay. Undo takes them back.
+    const first = st.sessions
+        .map(x => x.inAt || x.closeAt)
+        .filter(Boolean)
+        .map(t => A.isoDay(new Date(t)))
+        .sort()[0],
+      pre = first && S().tier === 'owner' && !who ? list.concat(earlier).filter(x => x.d < first) : [];
+    const preBtn = pre.length
+      ? h(
+          'p',
+          { class: 'small precount' },
+          h(
+            'button',
+            {
+              class: 'btn ghost sm precountbtn',
+              type: 'button',
+              onclick: () => {
+                const at = new Date().toISOString(),
+                  why = 'We did not count the drawer per shift before ' + dayName(first) + ' (before the app)';
+                pre.forEach(x => addMissFix(x.d, { kind: 'reason', why, at, pre: first }));
+                A.route();
+                A.undoToast(
+                  'Closed ' + pre.length + ' day' + (pre.length > 1 ? 's' : '') + ' before ' + dayName(first) + '.',
+                  () => {
+                    pre.forEach(x => {
+                      const mf = T().missFix || {};
+                      mf[x.d] = fixesFor(x.d).filter(f => !(f.pre === first && f.at === at));
+                      if (!mf[x.d].length) delete mf[x.d];
+                    });
+                    A.save();
+                    A.route();
+                    toast('Put back.');
+                  },
+                  120000,
+                );
+              },
+            },
+            "We didn't count per shift before " + dayName(first) + ': close these (' + pre.length + ')',
+          ),
+        )
+      : null;
     const missRow = x =>
       h(
         'div',
@@ -4325,6 +4367,7 @@
       // w28 (a06, a08): folded, the row showed two small buttons with no words. Now the two are in view, by name.
       list.map(missRow),
       list.length > 1 ? sameReason(list.map(x => x.d)) : null,
+      preBtn,
       earlier.length
         ? h(
             'details',

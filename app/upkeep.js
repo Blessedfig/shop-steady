@@ -183,7 +183,8 @@
   // Wave 2 (zv267, council r120 B14): the "more for the shift lead or owner" part opens to list those jobs. Closing with
   // nobody of a higher level on the clock, the closer marks each "Done" or "Left for the owner" (name and time kept).
   let othersOpen = false; // the list stays open while the closer works down it (this device only)
-  const higherOn = () => { try { return (window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
+  // w31 (a08): a manager whose start time went to the owner (clock-in refused) is working too (SSShifts.workingNow)
+  const higherOn = () => { try { const SH = window.SSShifts; return (SH && SH.workingNow ? SH.workingNow() : SH && SH.onClock ? SH.onClock() : []).some(p => (RANK[p.tier] || 1) > rank()); } catch(e){ return false; } };
   // Anchor 6 (a10): once this person has clocked out for the day, "Nobody above you is on the clock" is not for them
   // w28 (a10): "Nobody above you" next to "Still on the clock: Sam" read as wrong. It names who is meant.
   const noneOn = () => rank() >= RANK.lead ? 'No manager or owner' : 'No shift lead, manager or owner';

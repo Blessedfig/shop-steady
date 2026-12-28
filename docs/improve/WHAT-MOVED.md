@@ -112,3 +112,7 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 27 (anchor 18)
 - Quick start, step 3: "Add and go on" is now "Add"; after it, "Added Kylie ✓" offers "Next ›" or "Add another". Expenses: Rent and Utilities ask "Which month is this rent for?" (no month picked for you), and Add expense no longer moves when you pick them.
+
+## Dec 28 (anchor 19)
+- Schedule (managers): each shift's buttons name the person: "Kayla: out sick", "Kayla: time off", "Kayla: change time" (were "Mark out sick", "Time off", "Change time"). Same place.
+- "Add a second location" left the top bar. It is on Settings > Setup, in a new "Locations" card, with a question first and a "Remove …" button for a second location.

@@ -518,14 +518,12 @@
     // Anchor 10 (a09, a08): a level above yours is left out of the list, not only hidden (still refused below if picked)
     D.TIERS.forEach(t => { if (RANK[t.id] <= myRank()) ts.append(h('option',{value:t.id,selected:t.id===S.tier},tierName(t.id))); });
     // Dec 27 (a01): the store picker listed a "Second location" nobody made. It lists the places that have a name (and
-    // the one you are in), shows only when there are two, and never to the front desk. The owner of one store gets
-    // "Add a second location" in its place.
+    // the one you are in), shows only when there are two, and never to the front desk.
+    // w31 (a03): "Add a second location" sat in the top bar and one tap made a location. It is on Setup now, with a question
+    // first and a way to remove one (setup.js).
     const live = liveSites(), sw = ss.closest('label');
     live.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
     if (sw) sw.hidden = live.length < 2 || S.tier === 'staff';
-    let add = $('addSite'); const more = D.SITES.find(s => !live.includes(s));
-    if (!add && sw){ add = h('button',{class:'topbtn',id:'addSite',type:'button',onclick:() => { const nx = D.SITES.find(s => s.id !== S.site && !setupOf(s.id).named); if (!nx) return; S.site = nx.id; save(); fillSwitchers(); route(); }},'Add a second location'); sw.after(add); }
-    if (add) add.hidden = !(sw && sw.hidden) || S.tier !== 'owner' || !more;
   }
   // Wave 4 (zv286; council r122 #20): picking a lower level in "View as" is a preview. Signed in, your login says so;
   // in the demo this device remembers the level you came from (this tab only), so "Back to Owner" knows the way.
