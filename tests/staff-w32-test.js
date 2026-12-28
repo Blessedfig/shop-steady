@@ -134,8 +134,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const a = card.locator('a.cashtrainnow');
     ok(await a.count() === 1 && (await a.innerText()).trim() === 'Take the 5-min quiz now, then count', '3. one big button: "Take the 5-min quiz now, then count"');
     const vis = await card.evaluate(el => [...el.querySelectorAll('button, a, p')].filter(x => x.offsetParent && !x.closest('details:not([open]) > :not(summary)')).map(x => x.textContent.trim()).filter(Boolean));
-    ok(!vis.some(t => /No time|Ask |change was wrong|paper/i.test(t)), '3. nothing else shows before "Can\'t now? ›" (' + vis.join(' | ').slice(0, 160) + ')');
-    ok((await card.locator('details.tillcant > summary').innerText()).trim() === "Can't now? ›", '3. the fold says "Can\'t now? ›"');
+    // fixw38 (anchor 26): the "Can't now?" choices are buttons in view; the steps and rules stay folded under More
+    ok(!vis.some(t => /change was wrong|Write each number/i.test(t)), '3. the long steps stay folded (' + vis.join(' | ').slice(0, 160) + ')');
+    ok(/^More/.test((await card.locator('details.tillcant > summary').innerText()).trim()), '3. the fold says "More: …"');
     await card.locator('details.tillcant > summary').click(); await page.waitForTimeout(150);
     ok(await card.locator('button.nosafe').isVisible() && await card.locator('a[href="#/away/wrongchange"]').isVisible(), '3. opened: the safe way and the wrong-change answer are there');
     await shot('staff-w32-gate');

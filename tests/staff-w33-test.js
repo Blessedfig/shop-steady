@@ -92,7 +92,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       return { lead: lead && lead.textContent, leadBtn: lead && [...lead.querySelectorAll('button')].map(x => x.textContent), box: lead && lead.classList.contains('up-saferow'),
         mine: mine && mine.textContent, mineYours: !!(mine && mine.querySelector('.up-safebtns .up-yours')) }; });
     ok(r && /· Who: shift lead or above/.test(r.lead) && !/Left for a/.test(r.lead) && r.box, '9. lead row: "Who: shift lead or above", in its own box (' + (r && r.lead) + ')');
-    ok(r && r.leadBtn.join('|') === 'Leave for the owner', '9. its button: "Leave for the owner" (' + (r && r.leadBtn) + ')');
+    ok(r && /^Leave for the owner(: .+)?$/.test(r.leadBtn.join('|')), '9. its button: "Leave for the owner" (' + (r && r.leadBtn) + ')');
     ok(!r || !r.mine || (r.mineYours && /You can do this one:/.test(r.mine)), '9. your own row: "You can do this one:" beside its Done (' + (r && r.mine) + ')');
   });
 

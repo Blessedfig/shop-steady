@@ -147,7 +147,7 @@ const T0 = new Date('2026-12-28T17:30:00');
   ok(await page.evaluate(() => SSUpdate.check()), 'a newer release is noticed');
   await page.waitForTimeout(300);
   let bar = page.locator('.ss-update');
-  ok(/Nothing you typed is lost/.test(await bar.innerText()) && !(await bar.locator('button').isVisible()), 'typed text not saved: the bar waits, "Nothing you typed is lost", no Update button');
+  ok(/Nothing you typed is lost/.test(await bar.innerText()) && !(await bar.locator('button', { hasText: 'Update now' }).isVisible()), 'typed text not saved: the bar waits, "Nothing you typed is lost", no Update button');
   ok(await bar.evaluate(x => !x.closest('main') && getComputedStyle(x).position === 'sticky' && x.getBoundingClientRect().top < 200), 'it sits at the top, not over the bottom buttons and messages');
   await page.locator('main textarea').first().fill(''); await page.clock.runFor(3500);
   ok(await bar.locator('button', { hasText: 'Update now' }).isVisible(), 'nothing typed: Update now shows again');

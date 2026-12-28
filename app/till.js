@@ -881,16 +881,35 @@
           // under "Can't now? ›" (the rule itself is the owner's and stays).
           h('a', { class: 'btn big cashtrainnow', href: '#/cashtrain' }, 'Take the 5-min quiz now, then count'),
           h('p', null, 'It shows you how to count the drawer, so the money count is right and safe for you.'),
+          // fixw38 (anchor 26, a10, a12): the ways out were folded shut, so a closer in a hurry didn't see them. The
+          // choices are buttons in view; their steps and the rules stay folded under More.
           h(
-            'details',
-            { class: 'tillcant' },
-            h('summary', null, "Can't now? ›"),
+            'div',
+            { class: 'row tillcantrow', role: 'group', 'aria-label': "Can't now?" },
+            h('b', null, "Can't now?"),
+            h(
+              'button',
+              {
+                class: 'btn ghost sm paperway',
+                type: 'button',
+                onclick: e => {
+                  const c = e.currentTarget.closest('.card'),
+                    d = c.querySelector(late ? 'details.tillclose' : 'details.tillopen');
+                  c.querySelector('details.tillcant').open = true;
+                  if (d) {
+                    d.open = true;
+                    d.scrollIntoView({ block: 'start' });
+                  }
+                },
+              },
+              late ? 'Count on paper' : 'Open without it',
+            ),
             // w28 (a10): at closing the other way is a big button; its steps stay folded below until tapped
             late
               ? h(
                   'button',
                   {
-                    class: 'btn big ghost nosafe',
+                    class: 'btn ghost sm nosafe',
                     type: 'button',
                     onclick: e => {
                       const c = e.currentTarget.closest('.card');
@@ -909,6 +928,11 @@
               : null,
             // Dec 27 anchor 14 (a10, a12): one tap sends the ask
             A.ownerAsk && A.viewOn && A.viewOn('needowner') ? cantAsk() : null,
+          ),
+          h(
+            'details',
+            { class: 'tillcant' },
+            h('summary', null, 'More: the steps and rules ›'),
             h(
               'p',
               { class: 'small muted' },
@@ -2910,7 +2934,7 @@
           );
         },
       },
-      "Can't now? Ask " + who,
+      'Ask ' + who,
     );
     return b;
   };

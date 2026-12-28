@@ -384,8 +384,11 @@
     const d = dayOf(open.in), dl = new Date(d+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}), day = d === today() ? 'today' : 'on '+dl;
     const yday = d === addDays(today(), -1), q0 = yday ? 'When did you leave yesterday?' : 'When did you stop '+day+'?';
     const [ph, pm] = (stopPicked[open.id] || ':').split(':'), keep = () => { stopPicked[open.id] = hr.value ? hr.value+':'+(mi.value || '00') : ''; if (hr.value) err.hidden = true; };
+    // fixw38 (anchor 26, a11): the hours start at the clock-in hour (12 PM, not 12 AM); hours after midnight say so
+    const h0 = new Date(open.in).getHours();
     const hr = h('select',{class:'stophr','aria-label':q0+' Hour',onchange:keep}, h('option',{value:''},'Hour'),
-      Array.from({length:24}, (x, i) => h('option',{value:String(i).padStart(2, '0'),selected:ph === String(i).padStart(2, '0')}, hrOpt(i))));
+      Array.from({length:24}, (x, j) => { const i = (h0 + j) % 24, v = String(i).padStart(2, '0');
+        return h('option',{value:v,selected:ph === v}, hrOpt(i)+(i < h0 ? ' (next day)' : '')); }));
     const mi = h('select',{class:'stopmin','aria-label':q0+' Minutes',onchange:keep},
       Array.from({length:12}, (x, i) => { const v = String(i*5).padStart(2, '0'); return h('option',{value:v,selected:pm === v}, ':'+v); }));
     const err = h('p',{class:'msg err stoperr',role:'alert',hidden:true},'Pick the time you left first: the hour, then the minutes. Or tap I don\'t remember.');
@@ -2333,7 +2336,9 @@
   }
   // Wave 5 (zv293 #5): "No PIN needed" above "or tap your PIN on the store tablet". The step says what this device does.
   const PINSTEP = /\s*\(or tap your PIN on the store tablet\)/i;
-  const stepText = t => !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
+  // fixw38 (anchor 26, a10): "doors locked" came before Clock out, so a tick there came before the lock. It says when.
+  const LOCKUP = /^lights off\b.*\bdoors? locked\b/i;
+  const stepText = t => LOCKUP.test(t) && !/\btick\b/i.test(t) ? t+'. Tick it as you lock up.' : !PINSTEP.test(t) ? t : sharedDevice() ? t.replace(/^Clock in on Today\s*\(or tap your PIN on the store tablet\)/i, 'Clock in with your PIN').replace(PINSTEP, ' (with your PIN)')
     : myClockOn() ? t.replace(PINSTEP, '') : t;
   // Dec 27 (a10): at closing nobody saw that a coworker who had gone home was still on the clock. The closer can't clock
   // anyone else out; one tap tells the owner, who sets the real time on Timesheets.
@@ -2523,6 +2528,10 @@
     if (part === 'open') card.append(openingAlone());
     if (needPhoto) card.append(h('p',{class:'small muted'},'A photo is needed when you tick a step off.'));
     const list = h('div',{class:'cl-steps'});
+    // fixw38 (anchor 26, a10, a12): the quiz was a surprise at the drawer. Untrained, it is the list's first line.
+    { const di = steps.findIndex(t => !stepOff(t) && DRAWER_STEP.test(t)), per = person(who);
+      if (di >= 0 && !done[tickId(done, part, di)] && !isMgr() && A.tillTrainBadge && A.tillTrainBadge(who, (per || {}).tier))
+        list.append(h('p',{class:'cl-train',style:'margin:.4rem 0'}, h('a',{class:'btn sm',href:'#/cashtrain'},'Take the 5-min cash quiz now (needed before you count the drawer) ›'))); }
     const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? ' · time fix sent ✓' : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
@@ -2550,6 +2559,9 @@
         const ck0 = /\bclock in\b/i.test(task) ? 'in' : /\bclock out\b/i.test(task) ? 'out' : null;
         if (!want && ck0){ const per = myClockOn() ? mePerson() : null, on = per ? !!openPunch(per) : onClockAs(who);
           if (ck0 === 'out' ? !on : on){ e.target.checked = true; paint(); return toast(ck0 === 'out' ? 'This step follows the time clock: you are clocked out, so it stays ticked.' : 'This step follows the time clock: you are clocked in, so it stays ticked.'); } }
+        // fixw38 (anchor 26, a10): the drawer steps follow the drawer count (they tick themselves from it), not the time clock
+        if (!want && now[id] && /count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = true; paint();
+          return toast('This step follows the drawer count: it ticked itself when the drawer was counted, so it stays ticked.'); }
         // Wave 10 (zv336 #3): a mis-tap took a done step off with no word. Say so, with Undo.
         if (!want){ const was = now[id];
           // Dec 27 (a10): someone else's tick comes off only with their PIN or a manager's, and the owner sees who took it off.
@@ -2835,7 +2847,11 @@
         const choose = (bt, p) => { pick = p; tiles.querySelectorAll('.whotile').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
           pad.setLabel(p ? p.n.replace(' (sample)','').split(' ')[0]+': your PIN' : 'Enter your PIN');
           if (pad.scrollIntoView) pad.scrollIntoView({block:'nearest'}); };
-        if (tiles) pinIds().then(ids => {
+        // fixw38 (anchor 26, a11): on a second device the keys showed first and taps landed wrong. The keys wait for the
+        // names (4 s at most), holding their space.
+        let padT = 0; const padShow = () => { clearTimeout(padT); pad.style.visibility = ''; pad.removeAttribute('aria-hidden'); };
+        if (tiles){ pad.style.visibility = 'hidden'; pad.setAttribute('aria-hidden', 'true'); padT = setTimeout(padShow, 4000); }
+        if (tiles) pinIds().finally(() => setTimeout(padShow, 0)).then(ids => {
           const on = p => !!openPunch(p), shift = p => sched().some(s => s.date === today() && s.who === p.n);
           // fixw35 (anchor 23, a10): an open clock-in from an earlier day (or over 12 h) is not "on the clock".
           // fixw36 (anchor 24, a10, a11): the tile said "clock-in left open" to anyone at the counter. A plain tile now; the

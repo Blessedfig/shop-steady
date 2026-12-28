@@ -56,8 +56,31 @@ console.info(
       [...m.querySelectorAll('[data-keepopen]')].some(x => !x.hidden)
     );
   };
+  // Dec 28 anchor 26 (a09-a12): the bar stayed on every screen all shift. It now updates by itself at a safe moment
+  // (a lock or clock-out on the store tablet, going Home with nothing typed elsewhere), and "Later" hides it.
+  const A = () => window.SSApp || {};
+  const tablet = () => !!(A().sharedTablet && A().sharedTablet());
+  const someoneIn = () => !!(A().whoNow && A().whoNow());
+  let pending = false;
+  // Home is between tasks; on the store tablet only with nobody tapped in (a reload asks for the PIN again)
+  const between = () => /^#\/(home|kiosk)?$/.test(location.hash || '#/');
+  const safe = () => !typing() && (tablet() ? !someoneIn() : between());
+  const soon = () => {
+    if (!pending) return;
+    setTimeout(() => {
+      if (pending && safe()) {
+        pending = false;
+        const bar = document.querySelector('.ss-update');
+        if (bar) bar.remove();
+        update();
+      }
+    }, 900);
+  };
+  window.addEventListener('hashchange', soon);
+  document.addEventListener('ss-lock', soon);
   function banner() {
     shown = true;
+    pending = true;
     const bar = document.createElement('div');
     bar.className = 'ss-update';
     bar.setAttribute('role', 'status');
@@ -69,21 +92,35 @@ console.info(
     b.textContent = 'Update now';
     b.style.cssText =
       'background:#e8b84a;color:#1c3d2e;border:0;border-radius:99px;padding:.5rem 1rem;font:inherit;cursor:pointer;white-space:nowrap';
+    const later = document.createElement('button');
+    later.type = 'button';
+    later.textContent = 'Later';
+    later.setAttribute('aria-label', 'Later: hide this. The app updates by itself at the next safe moment.');
+    later.style.cssText =
+      'background:transparent;color:#fff;border:1px solid #fff;border-radius:99px;padding:.45rem .9rem;font:inherit;cursor:pointer';
+    later.addEventListener('click', () => {
+      bar.remove();
+      soon();
+    });
     const paint = () => {
       const wait = typing();
       words.textContent = wait
         ? 'A new version of the app is ready. It waits until you save what you typed. Nothing you typed is lost.'
-        : 'A new version of the app is ready. You stay on this screen.';
+        : tablet()
+          ? 'A new version of the app is ready. Safe to tap: nothing you typed is lost.'
+          : 'A new version of the app is ready. You stay on this screen.';
       b.hidden = wait;
     };
     b.addEventListener('click', () => {
       if (typing()) return paint();
       bar.remove(); // the page moved down to make room for the bar: take it away first, so the place kept is the real one
+      pending = false;
       update();
     });
-    bar.append(words, b);
+    bar.append(words, b, later);
     paint();
     setInterval(paint, 3000);
+    if (tablet()) soon(); // a locked store tablet updates now
     const net = document.getElementById('netbar');
     if (net) net.after(bar);
     else document.body.prepend(bar);
