@@ -127,11 +127,21 @@ const ok = (c, m) => {
 
   // ---------- 2. a payday passed with no pay: on Today, and on the schedule form as you type ----------
   const od = await page.evaluate(() => SSApp.payroll.overdue().map(x => x.t));
+  // fixw37 (a06): a payday from before the schedule was saved (Dec 27) is never on Needs you
+  ok(!od.length, 'paydays from before the schedule was saved are not on Needs you: ' + od.join(' | '));
+  const odA = await page.evaluate(() => {
+    const st = SSApp.state().pay.period,
+      was = st.at;
+    st.at = '2026-12-01';
+    const o = SSApp.payroll.overdue().map(x => x.t);
+    st.at = was;
+    return o;
+  });
   // Dec 27 (a07, anchor 16): a period that starts before the schedule's first day (Nov 29) is never flagged
   ok(
-    od.some(t => /Nov 29, 2026 to Dec 12, 2026/.test(t)) && !od.some(t => /Nov 15, 2026 to Nov 28, 2026/.test(t)),
-    'paydays from the schedule\'s first day, with hours and no pay in Expenses, are on Needs you (none from before it): ' +
-      od.join(' | '),
+    odA.some(t => /Nov 29, 2026 to Dec 12, 2026/.test(t)) && !odA.some(t => /Nov 15, 2026 to Nov 28, 2026/.test(t)),
+    'saved Dec 1: paydays from the schedule\'s first day, with hours and no pay in Expenses, are on Needs you (none from before it): ' +
+      odA.join(' | '),
   );
   await page.evaluate(() => {
     SSApp.state().exp.push({ id: 'px', site: SSApp.state().site, date: '2026-12-04', cat: 'Payroll', amt: 300 });

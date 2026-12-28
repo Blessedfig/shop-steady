@@ -164,3 +164,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Tax year / Money: "2025 is filed and settled" moved from above the estimated tax rows to its own quiet line under them ("Done with 2025 already?"), and it now asks "Mark all of 2025 filed and settled? … Yes · Cancel" before saving. "Yes, all of 2026" now shows the amounts it will record, in boxes, with "Save: all of 2026 paid".
+
+## Dec 28 (anchor 24)
+- Payroll: "After payday" now has two days, "Paid to staff on" (was "Paid on (the day it left the bank)") and "Taxes deposited on (can be later)"; a period with no run gets "Paid outside the app (payroll service or bank) on …" under Save this pay run. Close <Month>: "Yes, closed every Sunday" is now "Yes, closed these 4 Sundays" (that month only), with an "Every Sunday from now on" tick under it.

@@ -9,7 +9,7 @@
 //   2. "Mark as paid": the estimate rate becomes the run's real share; Money says once what changed ("Got it").
 //   9. Today: "in sales yesterday" says "For the books (no sales tax)".
 //  10. Close <Month>: closed weekdays and Thanksgiving: "Closed that day" in sight on each day, Thanksgiving named,
-//      "Closed every Sunday?" when no store hours are written.
+//      "Closed these 5 Sundays in November?" when no store hours are written.
 //   8. Money's set-aside repeats Tax year's shelf value warning near year end.
 //   7. Today's Needs you: one "Drawer: ..." line near the top, to Drawer counts.
 //   6. Weekly summary: "Owed for stock, not yet paid" from a supplier on terms.
@@ -260,7 +260,8 @@ const ok = (c, m) => {
   ok(/6 days with no sales typed/.test(t), 'Close November: 5 Sundays and Thanksgiving listed (6 days)');
   ok(await cl.locator('.closedays button:has-text("Closed that day")').first().isVisible(), '"Closed that day" in sight on each day, not folded');
   ok(/Thu, Nov 26 \(Thanksgiving\)/.test(t), 'Thanksgiving is named');
-  ok(/Closed every Sunday\? Yes, closed every Sunday/.test(t), 'no store hours: "Closed every Sunday?" with a one-tap answer');
+  // fixw37 (a07): the answer is for November's Sundays; "Every Sunday from now on" is its own tick
+  ok(/Closed these 5 Sundays in November\? Yes, closed these 5 Sundays/.test(t), 'no store hours: "Closed these 5 Sundays in November?" with a one-tap answer: ' + t.slice(0, 600));
   await shot('w20-payline-close', 'main #monthclose');
   await cl.locator('li[data-day="2026-11-26"] button:has-text("Closed that day")').click();
   await page.waitForTimeout(800);

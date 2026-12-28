@@ -1073,15 +1073,28 @@
     !!((((S().shifts || {}).closed || {})[S().site] || {})[d] || (((S().duties || {})[S().site] || {}).shut || {})[d]);
   // Anchor 9 (a07): one rule for "the store was closed that day": Money's count, the Close card and Weekly's labor %
   // Dec 27 (a06): the store's regular closed days (Store facts, facts.js) count too, even with no open hours typed
-  const shutDay = d => isShut(d) || !!(A.facts && A.facts.closedDay && A.facts.closedDay(d));
+  // fixw37 (a07 PAYING-BLOCKER): a regular closed day someone clocked in on is not closed until that day is answered
+  // ("Closed that day", or "Closed: no sales"). "Closed every Sunday" hid Sun Dec 27, when Sam worked 5 hours.
+  const shutDay = d => isShut(d) || (!!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) && !workedOn(d));
+  let wkCache = null;
+  function workedOn(d) {
+    const pu = ((S().shifts || {}).punches || {})[S().site] || [];
+    if (!wkCache || wkCache.pu !== pu || wkCache.n !== pu.length)
+      wkCache = {
+        pu,
+        n: pu.length,
+        days: new Set(pu.filter(p => p.in && p.via !== 'sample').map(p => isoDay(new Date(p.in)))),
+      };
+    return wkCache.days.has(d);
+  }
   // w22 (a04): open: not shut, and not before the day the store opened
   const openDay = d => {
     const o = A.books && A.books.openedFor ? A.books.openedFor(+d.slice(0, 4)) : (S().tax || {}).opened;
     return !shutDay(d) && !(o && d < o);
   };
   // w31 (a06 PAYING-BLOCKER): a day someone worked (clock-ins or typed hours) with no sales saved, in a store no register
-  // sends sales to. The last 7 days, and today once everyone is clocked out after 5 PM. Same rule as the drawer: only a
-  // regular closed day is skipped, never a day marked "Closed that day". [{d, who: [names]}]
+  // sends sales to. The last 7 days, and today once everyone is clocked out after 5 PM. A day marked closed, or a
+  // regular closed day, is still said (shut: true), until it has sales or "Closed: no sales". [{d, who: [names], shut}]
   function workedNoSales() {
     if (!isMgr() || !noSync()) return [];
     const pu = ((S().shifts || {}).punches || {})[S().site] || [],
@@ -1095,13 +1108,13 @@
       if (!p.in || p.via === 'sample') return;
       const d = isoDay(new Date(p.in));
       if (d < from || d > t || (d === t && (!done || !p.out)) || have.has(d) || (op && d < op)) return;
-      if (A.facts && A.facts.closedDay && A.facts.closedDay(d)) return;
       (by[d] = by[d] || new Set()).add(String(p.who || 'Someone').replace(' (sample)', ''));
     });
     // w32 (a05): a worked day marked "Closed that day" is still said, as marked closed (shut: true)
+    // fixw37 (a07): so is a worked day on a regular closed day: "Sun Dec 27 is marked closed, but Sam worked"
     return Object.keys(by)
       .sort()
-      .map(d => ({ d, who: [...by[d]], shut: isShut(d) }));
+      .map(d => ({ d, who: [...by[d]], shut: isShut(d) || !!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) }));
   }
   // w32 (a05): "Closed: no sales" on a worked day marked closed saves a $0 day, so Money stops asking (drawer asks stay)
   function noSalesDay(d) {
@@ -1179,6 +1192,59 @@
       })
       .catch(e => toast('Not saved: ' + e.message));
   };
+  // fixw37 (a07): "Closed these 4 Sundays in November?" marks those days closed; the tick adds the weekday for good
+  function wkAsk(miss, k, redo) {
+    const name = wkShut(miss),
+      wd = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(name),
+      same = miss.filter(d => new Date(d + 'T12:00:00').getDay() === wd),
+      days = same.filter(d => !workedOn(d)),
+      worked = same.filter(d => workedOn(d)),
+      can = A.facts && A.facts.canWrite && A.facts.canWrite('hours.week'),
+      tick = h('input', { type: 'checkbox', class: 'wkalways' }),
+      n = days.length,
+      what = n === 1 ? '1 ' + name : n + ' ' + name + 's',
+      mo = monthName(k);
+    const yes = () => {
+      days.forEach(d => (shut()[d] = true));
+      A.save();
+      const undo = () => {
+        days.forEach(d => delete shut()[d]);
+        A.save();
+        redo();
+      };
+      if (tick.checked) return everyWeek(name, redo)();
+      redo();
+      A.undoToast('Marked closed: ' + what + ' in ' + mo + '.', undo);
+    };
+    return h(
+      'div',
+      { class: 'small hoursask' },
+      n
+        ? [
+            h(
+              'p',
+              null,
+              'Closed these ' + what + ' in ' + mo + '? ',
+              h('button', { class: 'linkbtn', type: 'button', onclick: yes }, 'Yes, closed these ' + what),
+            ),
+            can ? h('label', { class: 'small' }, tick, ' Every ' + name + ' from now on') : null,
+          ]
+        : null,
+      worked.length
+        ? h(
+            'p',
+            null,
+            worked.map(dayLabel).join(', ') +
+              ': someone clocked in, so answer ' +
+              (worked.length === 1 ? 'that day' : 'those days') +
+              ' one at a time.',
+          )
+        : null,
+      !can
+        ? h('p', null, h('a', { href: '#/facts/closed' }, 'Set regular closed days'), ' and those days stop counting.')
+        : null,
+    );
+  }
   const wkShut = l => {
     const n = {};
     l.forEach(d => (n[new Date(d + 'T12:00:00').getDay()] = (n[new Date(d + 'T12:00:00').getDay()] || 0) + 1));
@@ -1443,25 +1509,9 @@
                   ),
                 ),
                 miss.length > 5 ? [' ', h('a', { href: '#/sales/import' }, 'Bring in many days at once')] : '',
-                // the same weekday missing twice: closed every week that day? w22 (a06): one tap saves it as a
-                // regular closed day (Store facts), and every screen stops counting that day
-                wkShut(miss)
-                  ? h(
-                      'p',
-                      { class: 'small hoursask' },
-                      'Closed every ' + wkShut(miss) + '? ',
-                      A.facts && A.facts.canWrite && A.facts.canWrite('hours.week')
-                        ? h(
-                            'button',
-                            { class: 'linkbtn', type: 'button', onclick: everyWeek(wkShut(miss), redo) },
-                            'Yes, closed every ' + wkShut(miss),
-                          )
-                        : [
-                            h('a', { href: '#/facts/closed' }, 'Set regular closed days'),
-                            ' and those days stop counting.',
-                          ],
-                    )
-                  : '',
+                // the same weekday missing twice: closed those days? fixw37 (a07): the answer is for this month's days
+                // only; "Every Sunday from now on" is its own tick, off. Days someone worked are left to answer alone.
+                wkShut(miss) ? wkAsk(miss, k, redo) : '',
               ),
       );
     });
