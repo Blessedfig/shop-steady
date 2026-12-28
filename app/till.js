@@ -1151,6 +1151,14 @@
             prev.toSafe > 0
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
+            // fixw38 (anchor 26, a08): more than the safe-drop amount stays in the drawer: say so here
+            st.cap > 0 && (prev.left || 0) > st.cap + 0.004
+              ? h(
+                  'p',
+                  { class: 'msg small safebig' },
+                  'Drop large bills to the safe: more than ' + money(st.cap) + ' stays in the drawer.',
+                )
+              : null,
             underF(prev) ? h('p', { class: 'underfloat' }, underF(prev)) : '',
             known(prev) && Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
             clockOutNow(),
@@ -3864,11 +3872,48 @@
       tot = shown.reduce((a, x) => a + x.diff, 0) + knownLate.reduce((a, f) => a + f.diff, 0),
       offN = shown.concat(knownLate).filter(x => pastLimit(x, st.allow)).length,
       n = list.length + lateList.length;
+    // fixw38 (anchor 26, a05): the week first, in one line: days counted, days not counted, net over or short
+    const wk7 = A.addDays(A.isoDay(new Date()), -7),
+      wkShown = shown.filter(x => x.closeAt.slice(0, 10) >= wk7),
+      wkLate = knownLate.filter(f => f.d >= wk7),
+      wkNet = wkShown.reduce((a, x) => a + x.diff, 0) + wkLate.reduce((a, f) => a + f.diff, 0),
+      wkDays = new Set(
+        list
+          .filter(x => x.closeAt.slice(0, 10) >= wk7)
+          .map(x => x.closeAt.slice(0, 10))
+          .concat(lateList.filter(f => f.d >= wk7).map(f => f.d)),
+      ).size,
+      wkMiss = who ? 0 : missedCounts().length,
+      // (only when it says more than the line under it: days not counted, or older counts in that line)
+      wkLine =
+        (wkDays || wkMiss) &&
+        (wkMiss ||
+          wkShown.length + wkLate.length < shown.length + knownLate.length ||
+          lateList.length > knownLate.length)
+          ? h(
+              'p',
+              { class: 'drawerwk7' },
+              h('b', null, 'Last 7 days: '),
+              wkDays + ' day' + (wkDays === 1 ? '' : 's') + ' counted',
+              wkMiss ? ' · ' + wkMiss + ' not counted' : '',
+              ' · net ',
+              h(
+                'b',
+                null,
+                !wkShown.length && !wkLate.length
+                  ? 'unknown'
+                  : Math.abs(wkNet) < 0.005
+                    ? 'even'
+                    : money(Math.abs(wkNet)) + (wkNet > 0 ? ' over' : ' short'),
+              ),
+            )
+          : null;
     v.append(
       h(
         'div',
         { class: 'card' },
         h('label', { class: 'f' }, 'Show', pick),
+        wkLine,
         n
           ? h(
               'p',
@@ -4231,7 +4276,15 @@
       'details',
       // fixw30 (a06): named by its day, so a redraw after one day is saved never opens the next day's form (shell.js partKey)
       { class: 'missfix', 'data-part': kind + d },
-      h('summary', { class: 'small' }, kind === 'late' ? 'Add a late count' : 'Give a reason'),
+      // fixw38 (anchor 26, a06): each one names its day for a screen reader (dozens read alike)
+      h(
+        'summary',
+        {
+          class: 'small',
+          'aria-label': (kind === 'late' ? 'Add a late count for ' : 'Give a reason for ') + dayName(d),
+        },
+        kind === 'late' ? 'Add a late count' : 'Give a reason',
+      ),
       h(
         'form',
         {
@@ -4283,7 +4336,7 @@
                   dayName(d) +
                   ', with your name and the time. ' +
                   (off != null && Math.abs(off) > T().allow + 0.004
-                    ? 'It is past the limit: tap Reviewed on it in Drawer counts once you have looked at it.'
+                    ? 'It is past the limit, so it waits in Drawer counts until a manager or the owner marks it reviewed.'
                     : 'It is off the Today list now.'),
               );
               A.route();
@@ -4332,7 +4385,15 @@
         kind === 'late'
           ? h('label', { class: 'f' }, 'Note (needed if off by more than ' + money(T().allow) + ')', note)
           : null,
-        h('button', { class: 'btn sm', type: 'submit' }, kind === 'late' ? 'Add the late count' : 'Add the reason'),
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'submit',
+            'aria-label': (kind === 'late' ? 'Add the late count for ' : 'Add the reason for ') + dayName(d),
+          },
+          kind === 'late' ? 'Add the late count' : 'Add the reason',
+        ),
       ),
     );
   }
@@ -4548,8 +4609,10 @@
     // Security read (Dec 27): a day people clocked in is skipped only when it is a regular closed day with no sales
     // typed, never because someone tapped "Closed that day" (that would let a skipped count hide from the owner).
     const regClosed = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) && !soldOn.has(d);
+    // fixw38: a clock-in marked "Not a real shift" (shifts.js notOff) is no worked day
+    const notReal = p => !!(p.notReal && !(p.notReal.byId && p.notReal.byId === p.pid));
     (((S().shifts || {}).punches || {})[S().site] || []).forEach(p => {
-      if (typedWk(p)) return;
+      if (typedWk(p) || notReal(p)) return;
       const d = p.in && day(p.in),
         per = team.find(x => x.id === p.pid) || team.find(x => x.n === p.who);
       if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length || regClosed(d))
@@ -4561,7 +4624,7 @@
     // in both lists on Drawer counts. It stays off Today's Needs you (an owner who works alone doesn't clock in).
     const anyIn = new Set(
       (((S().shifts || {}).punches || {})[S().site] || [])
-        .filter(p => p.in && p.via !== 'sample' && !typedWk(p))
+        .filter(p => p.in && p.via !== 'sample' && !typedWk(p) && !notReal(p))
         .map(p => day(p.in)),
     );
     // Sales typed mean the store was open: no closed-day skip here.

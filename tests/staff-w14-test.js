@@ -104,7 +104,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let pin = await page.locator('main .retpin').innerText();
   ok(/\$25\.32 with tax is (32¢ )?over your \$25\.00 limit/.test(pin), '$25.32 with 5.5% tax: "$25.32 with tax is over your $25.00 limit" (' + pin + ')');
   await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(400);
-  ok(/\$25\.32 with tax is (32¢ )?over your \$25\.00 limit: not given/.test(await page.locator('main .awayres').innerText()), 'the Check result says it too, and it is still not given');
+  ok(/^Over your \$25\.00 limit: send it to the owner\. \$25\.32 with tax is (32¢ )?over your \$25\.00 limit\./.test(await page.locator('main .awayres').innerText()), 'the Check result says it too, and it is still not given');
   await shot('staff-w14-tax');
   await page.fill('main input[aria-label="Amount in dollars"]', '40'); await page.waitForTimeout(150);
   pin = await page.locator('main .retpin').innerText();

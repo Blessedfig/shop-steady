@@ -266,8 +266,10 @@
         try {
           localStorage.removeItem(dk);
         } catch (e) {}
+        // fixw38 (anchor 26, a08): the confirmation comes first, before anything the next page shows
         toast(
-          "Sent to the owner only. The next shift does not see it. It shows on the owner's Today until they tap Got it.",
+          "Sent to the owner ✓ Only the owner sees it, not the next shift. It shows on the owner's Today until they tap Got it.",
+          { first: true },
         );
         A.go('home');
         return;
@@ -280,7 +282,8 @@
         localStorage.removeItem(dk);
       } catch (e) {}
       toast(
-        'Passed on. It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
+        'Passed on ✓ It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
+        { first: true },
       );
       A.go('home');
     });

@@ -118,7 +118,7 @@
   function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
     const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); itemOf(t, o);
-    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); tray(t); notSaved(text, o && o.ask); // fixw36 (a08): closes on a page change like an Undo
+    t.dataset.page = pageOf(); t.dataset.at = String(Date.now()); if (o && o.first) t.dataset.keep = '1'; tray(t); notSaved(text, o && o.ask); // fixw36 (a08): closes on a page change like an Undo
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
   // fixw30 (anchor 18: a01, a07, a08): a Save that saved nothing was easy to miss in a passing message. A Save-type tap
   // that saved nothing and got a message says it by the button too: "Not saved: …" (gone on the next tap or typing).
@@ -161,7 +161,7 @@
   // the top Undo took back the older save. One message with an Undo at a time: a new one closes the older messages
   // (o.keep: a second note about the same item, such as "check that phone", stays beside it).
   function undoToast(text, fn, ms, label, o){
-    if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast').forEach(x => x.remove());
+    if (!(o && o.keep)) document.querySelectorAll('#toasttray .toast:not([data-keep])').forEach(x => x.remove());
     const t = h('div',{class:'toast long',role:'status'}, text+' ', h('button',{class:'linkbtn',type:'button',onclick:() => { t.remove(); try { fn(); } catch(e){ console.error(e); } }}, label || 'Undo'));
     // Round 33 (zv163, zv164; council r70): an Undo followed people to other pages, where a stray tap could undo a real
     // hold or a safety switch. It closes when the page changes (not in the first moment, so a save that opens its page keeps it).
@@ -186,7 +186,8 @@
     if (!t.dataset.undo && [...c.children].some(x => x.dataset.undo && said(x) === said(t))) return;
     [...c.children].forEach(x => { if (x !== t && said(x) === said(t)) x.remove(); });
     c.append(t);
-    if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
+    // fixw38 (anchor 26, a08): o.first ("Sent to the owner ✓") stays first, over messages the next page shows
+    if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && !x.dataset.keep && x !== t) x.remove(); });
     t.dataset.shown = String(Date.now());
   }
   // fixw33 (anchor 21, a12): a message never sits over the button someone scrolls to. A finger or wheel scroll closes
@@ -198,7 +199,7 @@
   const storeKeys = st => { st = st || localStorage; const out = []; for (let i = 0; i < st.length; i++) out.push(st.key(i)); return out; };
   const pageOf = () => (location.hash.split('/')[1] || 'home').split('?')[0];
   window.addEventListener('hashchange', () => { const pg = pageOf();
-    document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && (t.dataset.strict || Date.now() - +t.dataset.at > 1500)) t.remove(); }); });
+    document.querySelectorAll('.toast[data-page]').forEach(t => { if (t.dataset.page !== pg && (t.dataset.strict || Date.now() - +t.dataset.at > (t.dataset.keep ? 4000 : 1500))) t.remove(); }); });
   function copy(text, btn){
     const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent=o,1500);} else toast('Copied'); };
     try { navigator.clipboard.writeText(text).then(done, ()=>toast('Select the text and copy it')); } catch(e){ toast('Select the text and copy it'); }

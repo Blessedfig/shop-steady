@@ -64,7 +64,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/^→ (You can do this\. )?Full refund in cash: \$20\.00\. Inside your \$25\.00 limit\. Next: tap Check my limit\.( Get .+ to hand over the cash, until you finish the cash training\.| Count the drawer in first.*)?$/.test(await pin()), '$20: ' + (await pin()));
   await amt().fill('25.32'); await page.waitForTimeout(150);
   p = await pin();
-  ok(/^→ Over your limit: send it to the owner\. \$25\.32 with tax is 32¢ over your \$25\.00 limit\. Tap Check my limit once: Send to the owner shows under it\.$/.test(p), '$25.32 with 5.5% tax: ' + p);
+  ok(/^→ Over your limit: send it to the owner\. \$25\.32 with tax is 32¢ over your \$25\.00 limit\.( Send to the owner ›)?$/.test(p), '$25.32 with 5.5% tax: ' + p);
   await shot('staff-w15-refund-line');
 
   // ---------- 1. the amount stays; the send is kept and shown ----------
@@ -73,7 +73,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await amt().inputValue() === '25.32', 'after Check the amount stays in the box (' + (await amt().inputValue()) + ')');
   p = await pin();
   ok(/32¢ over your \$25\.00 limit\.$/.test(p), 'and the line still says over the limit (the send step is just above, once): ' + p);
-  ok(/^\$25\.32 with tax is 32¢ over your \$25\.00 limit: not given\./.test(await page.locator('main .awayres').innerText()), 'the Check result says 32¢ over too');
+  ok(/^Over your \$25\.00 limit: send it to the owner\. \$25\.32 with tax is 32¢ over your \$25\.00 limit\./.test(await page.locator('main .awayres').innerText()), 'the Check result says 32¢ over too');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(500);
   ok(await amt().inputValue() === '25.32' && /32¢ over/.test(await pin()), 'after a redraw: still $25.32 and still over the limit');
   const nLog = () => page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog.filter(x => x.sit === 'refund' && x.amt === 25.32).length; });
