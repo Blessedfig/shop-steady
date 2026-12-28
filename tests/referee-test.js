@@ -138,8 +138,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!/Your limits/.test(await txt()), tag + ': staff do not see the owner\'s settings');
     await page.locator('.sit-grid button:has-text("refund")').click(); await page.waitForTimeout(200);
     await page.fill('.card.away input[type="number"]', '18');
+    // w31: a refund's Check waits for the return questions
+    await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); }));
     await page.locator('.card.away button:has-text("Check")').click(); await page.waitForTimeout(200);
-    ok(/Yes, up to the limit/.test(await txt()), tag + ': a $18 refund inside the $30 limit is a yes');
+    ok(/Yes, (up to the limit|refund it)/.test(await txt()), tag + ': a $18 refund inside the $30 limit is a yes');
     await page.fill('.card.away input[type="number"]', '60');
     await page.locator('.card.away button:has-text("Check")').click(); await page.waitForTimeout(200);
     t = await txt();

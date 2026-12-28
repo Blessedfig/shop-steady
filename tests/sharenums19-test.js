@@ -40,7 +40,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main button', { hasText: "Pass on today's numbers" }).click(); await page.waitForTimeout(400);
   ok(/numbers passed on/.test(await page.locator('main').innerText()) && /Not seen yet/.test(await page.locator('main').innerText()), 'it says they were passed on, not seen yet');
   const n = await page.evaluate(() => (SSApp.state().handoff || [])[0]);
-  ok(n && /Cash sales \$40\.00/.test(n.numbers) && /couldn't compare/.test(n.numbers), 'a note for the next shift holds them');
+  ok(n && /Cash sales \$40\.00/.test(n.numbers) && !/Last week|couldn't compare/.test(n.numbers), 'a note for the next shift holds them (no last-week words when it was left blank)');
   ok(await page.evaluate(() => { const p = SSApp.runWeek.myWeek(); return !!(p && p.done && p.done.wnum); }), "Day 5's \"Read today's numbers\" job ticked itself");
   await page.evaluate(() => { const n = SSApp.state().handoff[0]; n.seen.Sam = new Date().toISOString(); SSApp.route(); }); await page.waitForTimeout(300);
   ok(/Seen by Sam/.test(await page.locator('main').innerText()), 'once the next person opens it: "Seen by Sam"');

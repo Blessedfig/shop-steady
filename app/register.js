@@ -183,6 +183,8 @@
   A.registerKind = kind;
   // Wave 5 (zv287): screens offer "Connect Shopify" only to a store that rings up in Shopify POS.
   A.usesShopify = () => kind() === 'shopify';
+  // Anchor 19 (a11): "the register" meant nothing to a new clerk. Named when it is Shopify POS; otherwise "your register".
+  A.regSay = () => (kind() === 'shopify' ? 'the register (the Shopify POS app)' : 'your register');
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
   const store = () => A.site().name;
   const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };

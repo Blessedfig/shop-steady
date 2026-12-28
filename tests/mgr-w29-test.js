@@ -118,6 +118,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await step('5', async () => {
     await go('#/away/refund', 'staff');
     await page.fill('main input[aria-label="Amount in dollars"]', '42.50'); await page.waitForTimeout(150);
+    await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
     await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(600);
     const sb = page.locator('main button.sendown');
     const box = await sb.boundingBox();

@@ -368,7 +368,8 @@
   // Dec 27 (a08, a12): "Clock in again" after this only failed again (a loop). One clear way: send the start time in one tap,
   // fixed by how far off the device looked, and say who adds it.
   // Anchor 9 (a08): for a manager or lead every way out said "a manager or the owner", which is them. Theirs goes to the owner.
-  const refusedBox = per => { const r = refusedFor(per); if (!r) return null; const mgr = MGR.includes(per.tier) || per.tier === 'lead';
+  // Anchor 19 (a12, a08): once the start time is sent, the calm line on the card says it (no red NOT saved after that)
+  const refusedBox = per => { const r = refusedFor(per); if (!r || startSent(per)) return null; const mgr = MGR.includes(per.tier) || per.tier === 'lead';
     if (r.held) return h('div',{class:'msg err inrefused',role:'alert'}, h('b',null,'Your clock-in at '+r.when+' was NOT saved. '),
       'This device\'s clock looked off, so the time waits for '+(mgr ? 'the owner' : 'the owner or a manager')+' to OK it. You are not clocked in right now.');
     const dev = sharedDevice() ? 'tablet' : 'phone', off = r.off && Math.abs(r.off) >= 2 ? r.off : 0, mn = Math.abs(off);
@@ -500,7 +501,7 @@
     const old = open && staleOpen(open);
     const btns = old ? stopAsk(per, open, 'phone') : h('div',{class:'row myclock-btns'},
       open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (tapOnce()) outTap(per, 'phone', btns); }},'Clock out')
-           : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }},'Clock in'),
+           : inHide(per) ? null : h('button',{class:'btn'+(big ? ' big' : ''),type:'button',onclick:() => { if (!tapOnce()) return; const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }},'Clock in'),
       open ? h('button',{class:'btn ghost',type:'button',onclick:()=>{ toast(breakToggle(per)); A.route(); }}, br ? 'End break' : 'Start meal break') : null);
     const card = h('section',{class:'card myclock'+(open ? ' on' : ''),'aria-label':'Your time clock'},
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, saving || sent ? '⏳' : open ? (br ? '☕' : '🟢') : '⏱️'),
@@ -639,7 +640,7 @@
   // Where this person is in their day, for Today's "what do I do right now" (shell.js): on their own phone's clock,
   // clocked in or not, and whether they have a shift today.
   A.clockState = () => { if (!myClockOn()) return null; const per = mePerson();
-    return {in:!!openPunch(per), shiftToday:sched().some(s => s.date === today() && s.who === per.n), refused:!!refusedFor(per), card:big => myClockCard(big)}; };
+    return {in:!!openPunch(per), shiftToday:sched().some(s => s.date === today() && s.who === per.n), refused:!!refusedFor(per) || inHide(per), card:big => myClockCard(big)}; };
   A.clockShared = () => sharedDevice();
   // Round 36 (zv175, council r77): a "Clock in now" button that only opened the clock page left a fast tapper clocked out.
   // One tap clocks in on the person's own phone; '' = done, else the reason it didn't.
@@ -2133,8 +2134,11 @@
   const fixAt = (p, re) => fixesToday(p).map(a => (a.q.match(re) || [])[1]).filter(Boolean)[0] || '';
   const startSent = per => { if (!per || openPunch(per) || punches().some(pu => mine(pu, per) && dayOf(pu.in) === today())) return '';
     const r = refusedFor(per); return r && r.sent ? r.start || r.when : fixAt(per, /I started at (\d{1,2}:\d\d [AP]M)/); };
+  // Anchor 19 (a12, a08): one calm line once the start is with the owner (no "NOT saved" after that), then one after the stop
   const sentSay = per => { const st = startSent(per), sp = st && fixAt(per, /I stopped at (\d{1,2}:\d\d [AP]M)/);
-    return !st ? '' : sp ? 'Sent: start '+st+', stop '+sp+'. Waiting for the owner\'s OK' : 'Start sent: '+st+', waiting for the owner\'s OK'; };
+    return !st ? '' : sp ? 'Shift sent to the owner. See you next time' : 'Start time sent at '+st+': the owner OKs it. You\'re working'; };
+  // Clock in hides for today once a turned-down clock-in's start is with the owner (another tap only failed and offered to send again)
+  const inHide = per => !!startSent(per) && (!!refusedFor(per) || fixesToday(per).some(a => /did not save my clock-in/.test(a.q)));
   // Dec 27 anchor 10 (a12): a typed stop time vanished on the next redraw. It stays (this device) until sent or cancelled.
   let stopDraft = null; // {who, where:'card'|'list', v, at}
   const draftFor = (p, where) => stopDraft && stopDraft.where === where && A.samePerson(stopDraft.who, p.n) && Date.now() - stopDraft.at < 4*36e5 ? stopDraft : null;
@@ -2157,13 +2161,19 @@
     return box; }
   // w28 (a10, a12): the sold-out step asks what ran out ("Nothing sold out" is a fine answer)
   const SOLD_STEP = /sold out|for reordering|low stock/i, soldNote = {};
-  const soldBox = (row, go) => { const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-soldbox')) return nx.querySelector('input').focus();
-    const t = h('input',{type:'text',maxlength:'200',placeholder:'e.g. Dog Man 12, gift bags','aria-label':'What sold out?'});
-    const done = v => { b.remove(); go(v); }, save = () => { if (!t.value.trim()){ t.focus(); return toast('Write what sold out, or tap Nothing sold out.'); } done(t.value.trim()); };
+  // Anchor 19 (a10): the box opened on the tick and pushed the safety buttons down under the next tap. It now stands open
+  // under the step until it is ticked (nothing moves on the tick), and "Nothing sold out" ticks it ("✓ Nothing sold out today").
+  const soldBox = go => { const t = h('input',{type:'text',maxlength:'200',placeholder:'e.g. Dog Man 12, gift bags','aria-label':'What sold out?'});
+    const save = () => { if (!t.value.trim()){ t.focus(); return toast('Write what sold out, or tap Nothing sold out.'); } go(t.value.trim()); };
     t.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); save(); } });
     const b = h('div',{class:'cl-soldbox',role:'group','aria-label':'What sold out?'}, h('label',{class:'f small'},'What sold out?', t),
-      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save'), h('button',{class:'btn quiet sm',type:'button',onclick:() => done('')},'Nothing sold out')));
-    row.after(b); setTimeout(() => t.focus(), 30); };
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:save},'Save'), h('button',{class:'btn quiet sm',type:'button',onclick:() => go('')},'Nothing sold out')));
+    b.save = save; return b; };
+  // Once ticked, the step's line says what was saved and the empty box keeps the space, so the rows under it don't move up
+  // under the next tap. was: the height of the step and its box before the tick (the step's line can grow by a line).
+  const soldBx = row => { const b = row.nextElementSibling; return b && b.classList.contains('cl-soldbox') ? b : null; };
+  const soldDone = (row, was) => { const b = soldBx(row); if (!b) return;
+    b.replaceChildren(); b.setAttribute('aria-hidden', 'true'); const room = was - row.getBoundingClientRect().height; if (room > 0) b.style.minHeight = room+'px'; };
   // Anchor 18 (a10): "Clock out now (PIN) ›" went to the page it was already on (the tablet's checklist is on #/kiosk), so
   // nothing happened. The person tapped in is clocked out at once (their PIN is in); else it finds the Clock out button.
   const outBtn = () => [...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Clock out' && b.offsetParent);
@@ -2194,7 +2204,7 @@
     if (part === 'open') card.append(openingAlone());
     if (needPhoto) card.append(h('p',{class:'small muted'},'A photo is needed when you tick a step off.'));
     const list = h('div',{class:'cl-steps'});
-    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? ' · time fix sent ✓' : '');
+    const metaText = x => ' · '+shownName(x.by)+' '+A.fmtTime(x.at)+(x.photo ? ' · photo' : '')+(x.fix ? ' · time fix sent ✓' : '')+(x.note === 'Nothing sold out' ? ' · ✓ Nothing sold out today' : x.note ? ' · noted: '+x.note : '');
     const counts = () => { const k = checkCount(part); const b = card.querySelector('.cl-progress b'), bar = card.querySelector('.cl-progress .bar i');
       if (b) b.textContent = doneText(k); if (bar) bar.style.width = (k.total ? Math.round(100*k.done/k.total) : 0)+'%';
       card.querySelectorAll('.seg button[data-part]').forEach(bt => { const n = checkCount(bt.dataset.part); bt.textContent = PARTS[bt.dataset.part]+' '+n.done+'/'+n.total; });
@@ -2211,6 +2221,7 @@
       const paint = () => { const now = (X().checks[key] || {})[id = idNow()]; row.classList.toggle('done', !!now); meta.textContent = now ? metaText(now) : ''; tick.checked = !!now; counts(); };
       // a stop time sent to the owner ticks Clock out (anchor 7), marked as a time fix (anchor 10)
       const stopDone = () => { const n2 = X().checks[key] = X().checks[key] || {}; id = idNow(); if (!n2[id]) n2[id] = {t:task, by:who, at:new Date().toISOString(), photo:null, fix:true}; saved(); };
+      const soldGo = nt => { soldNote[key+'|'+task] = nt; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); };
       const tick = h('input',{type:'checkbox',checked:!!x,onchange:e => { const want = e.target.checked;
         tickQ = tickQ.then(() => doTick(e, want)).catch(err => { console.error(err); tick.checked = false; toast('That tick did not save. Tap it again.'); }); }});
       const doTick = async (e, want) => {
@@ -2251,16 +2262,21 @@
         if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = /\bout\b/i.test(task) ? '#/till/out' : '#/till'; return; }
         // w28 (a10, a12): "Note anything sold out" ticked with nothing noted. The tick asks for one line first.
         const sk = key+'|'+task, sold = SOLD_STEP.test(task) ? soldNote[sk] : null;
-        if (SOLD_STEP.test(task) && sold == null){ e.target.checked = false; paint(); return soldBox(row, nt => { soldNote[sk] = nt; tick.checked = true; tickQ = tickQ.then(() => doTick({target:tick}, true)); }); }
+        if (SOLD_STEP.test(task) && sold == null){ e.target.checked = false; paint(); const bx = row.nextElementSibling, inp = bx && bx.classList.contains('cl-soldbox') && bx.querySelector('input');
+          if (inp && inp.value.trim()) return bx.save(); if (inp){ inp.focus(); return toast('Write what sold out, or tap Nothing sold out.'); }
+          const nb = soldBox(soldGo); row.after(nb); return nb.querySelector('input').focus(); } // unticked since the list was drawn
         delete soldNote[sk];
         let photo = null;
         if (needPhoto){ photo = await takePhoto(); if (!photo){ e.target.checked = false; return toast('Add a photo to tick this off'); } }
+        const hOf = el => el ? el.getBoundingClientRect().height : 0, soldH = sold != null ? hOf(row) + hOf(soldBx(row)) : 0;
         now[id] = Object.assign({t:task, by:who, at:new Date().toISOString(), photo}, fixIn ? {fix:true} : null, sold != null ? {note:sold || 'Nothing sold out'} : null); if (!saved()) return; if (ck) A.route();
+        if (sold != null) soldDone(row, soldH);
         if (sold){ const R = Array.isArray(S().requests) ? S().requests : (S().requests = []); R.unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:'', t:sold, kind:'out', asked:false, status:'open'}); A.save(); toast('Ticked. "'+sold+'" is on the reorder list.'); }
+        else if (sold === '') toast('Ticked. Nothing sold out today.');
         // Round 27 (zv141, council r52): a whole closing done while clocked out was an unpaid, unrecorded shift. Ask once.
         if (!ck){ const per = myClockOn() ? mePerson() : null; if (per && !openPunch(per) && A.undoToast && askOnce(key)){
           // Anchor 7 (a12): clock-in turned down and a time fix sent: one calm line, not "this shift is not being paid"
-          if (fixesToday(per).length || refusedFor(per)) return toast(fixesToday(per).length ? 'Your time fix is with the owner. Your steps still save.' : 'Your clock-in did not save. The clock card on Today says what to do. Your steps still save.');
+          if (fixesToday(per).length || refusedFor(per)) return toast(fixesToday(per).length || startSent(per) ? 'Your time fix is with the owner. Your steps still save.' : 'Your clock-in did not save. The clock card on Today says what to do. Your steps still save.');
           // Round 37 (zv182, council r78): right after clocking out (closing steps may come after), say it calmly; clocking in is the second choice.
           const lastOut = punches().filter(p => p.pid === per.id && p.out).map(p => p.out).sort().slice(-1)[0];
           if (lastOut && Date.now() - Date.parse(lastOut) < 60 * 6e4){ A.undoToast('You clocked out at '+clockT(lastOut)+'. That\'s fine: closing steps still save, and nothing is running.', () => { const err = clockIn(per, 'phone'); if (err) return toast(err); confirmIn(per); }, 12000, 'Still working? Clock in'); }
@@ -2271,7 +2287,7 @@
       };
       // okBy: whose PIN allowed taking off someone else's tick. That kind of untick is kept in _off for the owner.
       const untick = (was, okBy) => { const now = X().checks[key] = X().checks[key] || {}, wid = id = idNow(); if (!now[wid]){ paint(); return true; }
-        delete now[wid]; let note = null;
+        delete now[wid]; let note = null; const sb = SOLD_STEP.test(task) && row.nextElementSibling; if (sb && sb.classList.contains('cl-soldbox')) sb.replaceWith(soldBox(soldGo));
         if (was && was.by && !A.samePerson(was.by, who)){ note = {t:task, by:was.by, at:was.at, off:who || '', offAt:new Date().toISOString()};
           if (okBy && !A.samePerson(okBy, who)) note.ok = okBy; now._off = (now._off || []).concat(note).slice(-20); }
         const okU = saved();
@@ -2287,6 +2303,7 @@
       if (trainB) trainB.addEventListener('click', e => e.stopPropagation());
       row.append(tick, h('span',null, h('span',null,stepText(task)), lastCust, ...stepLinks(task), trainB ? ' ' : null, trainB, A.knowFor && A.knowFor(task) ? h('a',{class:'small knowhow-link',href:A.knowFor(task),onclick:e => e.stopPropagation()},' how?') : null, why ? h('span',{class:'small muted cl-why'},' · '+why) : null, meta, untickNote(done, task)));
       list.append(row);
+      if (SOLD_STEP.test(task) && !x) list.append(soldBox(soldGo));
       // Dec 27 anchor 10 (a12): a stop time being typed comes back after a redraw, until it is sent or cancelled
       if (part === 'close' && /\bclock out\b/i.test(task) && !(X().checks[key] || {})[idNow()]){ const p = myClockOn() ? mePerson() : person(who); if (p && draftFor(p, 'list')) stopBox(row, p, stopDone); } });
     card.append(list);
@@ -2464,6 +2481,9 @@
           if (lvl === null && MGR.includes(p.tier)) toast('The store\'s database could not confirm your level, so manager screens stay locked here. Ask the owner to check your login under Team logins.');
         }, 'Enter your PIN');
         const tiles = once ? null : h('div',{class:'whotiles',role:'group','aria-label':'Who\'s working?'});
+        // Anchor 19 (a10): on a fresh device the names came a second after the pad and pushed it down under PIN taps.
+        // Blank tiles hold the space until the names come; the space never shrinks under a finger.
+        if (tiles) tiles.append(...active().concat([null]).map(() => h('div',{class:'whotile whoph','aria-hidden':'true'})));
         const choose = (bt, p) => { pick = p; tiles.querySelectorAll('.whotile').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
           pad.setLabel(p ? p.n.replace(' (sample)','').split(' ')[0]+': your PIN' : 'Enter your PIN');
           if (pad.scrollIntoView) pad.scrollIntoView({block:'nearest'}); };
@@ -2478,7 +2498,8 @@
           if (!ppl.length){ const box = h('div',{class:'msg warn nopins',role:'alert'}, h('b',null,'PINs are not set up yet.'),
             ' Nobody can tap in here until each person has a PIN. ', loginMgr() ? ownPinBtn() : 'Ask the owner to set them on the Team screen, on their own phone.');
             tiles.replaceWith(box); return; }
-          tiles.append(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
+          if (tiles.offsetHeight) tiles.style.minHeight = tiles.offsetHeight+'px';
+          tiles.replaceChildren(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
             h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
             (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
         });
@@ -2535,7 +2556,7 @@
         h('div',{class:'row'},
           // Dec 27 (a11): no plain Clock out while an old clock-in asks for its stop time (it would make a 22-hour shift)
           open && staleOpen(open) ? null : open ? h('button',{class:'btn kioskmain',type:'button',onclick:tabletOut(p, once)},'Clock out')
-               : h('button',{class:'btn kioskin kioskmain',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
+               : inHide(p) ? null : h('button',{class:'btn kioskin kioskmain',type:'button',onclick:e => { const b = e.currentTarget; if (b.disabled || !tapOnce()) return;
                    b.disabled = true; b.textContent = 'Clocking in…'; const err = clockIn(p, 'tablet');
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:liveSave() ? 'Clocking in… saving your time.' : 'Clocked in'}; if (!liveSave()) toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
@@ -3086,7 +3107,7 @@
     const nx = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start))[0];
     return nx ? {t:dayName(nx.date)+' '+tShort(nx.start)} : null; };
   A.badges.clock = () => { if (!ready2()) return null;
-    if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:staleOpen(o) ? 'Clock-out missing' : 'You: in since '+sinceText(o)} : {t:'Tap to clock in', hot:true}; }
+    if (myClockOn()){ const o = openPunch(mePerson()); return o ? {t:staleOpen(o) ? 'Clock-out missing' : 'You: in since '+sinceText(o)} : startSent(mePerson()) ? {t:'Time sent to the owner ✓'} : {t:'Tap to clock in', hot:true}; }
     // Dec 27 anchor 13 (a10): one count per person, and a clock-in left open from before is said apart (it counts 0 h)
     const who = L => new Set(L.map(p => p.pid || whoOf(S().site, p))).size, open = punches().filter(p => !p.out);
     const n = who(open.filter(p => !staleOpen(p))), m = who(open.filter(staleOpen));
@@ -3097,7 +3118,7 @@
   A.badges._today = () => { if (!ready2()) return ''; const me = meName(), sh = sched().filter(s => s.who === me && s.date === today());
     const per = activeP() || mePerson() || person(me), o = per && openPunch(per);
     const done = per && !o ? punches().filter(pu => mine(pu, per) && pu.out && dayOf(pu.in) === today()).sort((a, b) => a.in.localeCompare(b.in)) : [];
-    const clk = exampleShift() ? '' : o ? (staleOpen(o) ? 'Your clock-out is missing (since '+sinceText(o)+')' : 'Clocked in since '+sinceText(o)) : done.length ? 'You worked '+done.map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ')+' today ✓' : '';
+    const clk = exampleShift() ? '' : o ? (staleOpen(o) ? 'Your clock-out is missing (since '+sinceText(o)+')' : 'Clocked in since '+sinceText(o)) : done.length ? 'You worked '+done.map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ')+' today ✓' : per && sentSay(per) ? sentSay(per)+'.' : '';
     if (sh.length) return (shiftLabel() || 'Your shift today: ')+sh.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')+(clk ? ' · '+clk : '');
     if (exampleShift()) return '';
     return clk || 'Not on the schedule today. Working anyway? Clock in below.'; }; // wave 9 (zv329 #5)

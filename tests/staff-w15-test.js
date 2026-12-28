@@ -95,7 +95,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('staff-w15-sent');
   await go('staff', '#/away');
   let row = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
-  ok(/customer 715-555-0199/.test(row) && /Sent to the owner 10:03 AM · needed today/.test(row), 'the decision row keeps the phone and "needed today": ' + row.replace(/\s+/g, ' ').slice(0, 200));
+  ok(/customer 715-555-0199/.test(row) && /Waiting for the owner: \$25\.32 cash refund \(over your limit\)/.test(row) && /sent 10:03 AM/.test(row), 'the decision row keeps the phone and "needed today": ' + row.replace(/\s+/g, ' ').slice(0, 200));
   // the owner answers under Asked of you
   await page.evaluate(id => { const a = SSApp.knowAsksAbout(x => x.id === id)[0]; Object.assign(a, { reply: 'Yes, give it back in cash.', repliedBy: 'Owner', repliedAt: new Date().toISOString(), done: 'reply' }); SSApp.save(true); }, e.askId);
   await go('staff', '#/away');

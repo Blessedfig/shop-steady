@@ -94,7 +94,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await red.locator('.inrefsend').click(); await page.waitForTimeout(500);
   const q3 = await page.evaluate(() => SSApp.knowMine().map(a => a.q).find(q => /did not save my clock-in/.test(q)) || '');
   ok(/^TIME FIX: The app did not save my clock-in on Mon, Dec 28 \(the phone showed 10:0\d AM, about 12 minutes ahead\)\. I started at 9:48 AM\. Please add my start time\.$/.test(q3), 'it sends the fixed start time (' + q3 + ')');
-  ok(await page.locator('main .myclock .inrefsent').count() === 1, 'then: "Start time sent ✓"');
+  ok(/Start time sent at 9:48 AM: the owner OKs it\. You're working/.test(await page.locator('main .myclock').innerText()) && await page.locator('main .myclock .inrefused').count() === 0, 'then: one calm "Start time sent at 9:48 AM…" line (w31)');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained['Alex (sample)'] = true; SSApp.save(true); });
   await go('staff', '#/till', 1000);
   ok(await page.locator('main .clockhere').count() === 0 && /Your clock-in was not saved/.test(await main()) && await page.locator('main .clockfirst a', { hasText: 'Clock card ›' }).count() === 1, 'drawer screen: no "Clock in now" after the refusal, a link to the clock card');

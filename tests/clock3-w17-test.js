@@ -76,13 +76,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const t1 = await toasts();
   ok(/NOT saved/.test(t1) && !/Saved\./.test(t1) && !/Clocked in at/.test(t1), 'turned down: NOT saved, never "Clocked in at" (' + t1.slice(0, 160) + ')');
   // staffday-w21: the start fix sent above, so the card says it waits for the owner (no punch), not "clocked out"
-  ok(/Start sent: 9:00 AM, waiting for the owner's OK/.test(await page.locator('main .myclock').innerText()) && await page.locator('main .myclock .inrefused').count() === 1, 'the card says the start is sent and waiting, with the red NOT saved note');
+  // w31 (anchor 19, a12): once the start is sent, one calm line and no red NOT saved note
+  ok(/Start time sent at 9:00 AM: the owner OKs it\. You're working/.test(await page.locator('main .myclock').innerText()) && await page.locator('main .myclock .inrefused').count() === 0, 'the card says the start is sent, calmly, with no red NOT saved note');
   const ticks = await page.evaluate(() => { const S = SSApp.state(), d = S.shifts.checks[S.site + ':2026-12-28'] || {}; return Object.values(d).filter(t => /clock in/i.test(t.t)).length; });
   ok(ticks === 0, 'no checklist "Clock in" tick is kept');
   await shot('clock3-refused');
 
   // ---------- 2. the time fixes for Mon, Dec 28 stay one ----------
-  await page.locator('main .myclock .inrefused button', { hasText: 'Started at another time?' }).click(); await page.waitForTimeout(900);
+  await go('staff', '#/needowner', 900); await page.locator('main textarea').fill('');
+  await page.locator('main .startfixlink').click(); await page.waitForTimeout(200);
   await page.locator('main .startfix input').fill('09:05');
   await clearToasts();
   await page.locator('main button', { hasText: 'Send to the owner' }).click(); await page.waitForTimeout(500);
