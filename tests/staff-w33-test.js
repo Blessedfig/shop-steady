@@ -162,20 +162,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const da = page.locator('main .drawerask button', { hasText: 'Clock out anyway' });
     if (await da.count()) { await da.tap(); await page.waitForTimeout(800); }
     ok(await page.evaluate(() => !SSApp.whoNow()) && /Locked/.test(await toasts()), '8. Clock out locks (' + (await toasts()).slice(0, 80) + ')');
-    const u = page.locator('#toasttray button', { hasText: 'Undo clock out' });
-    ok(await u.count() === 1, '8. the lock screen message has "Undo clock out"');
-    await shot('staff-w33-undo');
-    await u.tap(); await page.waitForTimeout(800);
-    const id = await alexId();
-    const r = await page.evaluate(id => { const S = SSApp.state(), L = S.shifts.punches[S.site].filter(p => p.pid === id), o = L.find(p => !p.out), c = L.find(p => p.out);
-      return { n: L.length, cont: !!(o && c && o.in === c.out && o.undoOf === c.id), who: (SSApp.whoNow() || {}).id }; }, id);
-    ok(r.cont && r.who === id, '8. Undo: on the clock again from the same second (undoOf), and Alex is tapped in again (' + JSON.stringify(r) + ')');
-    // too late: another clock-out, 11 s later
-    await page.locator('main button', { hasText: /^Clock out$/ }).first().tap(); await page.waitForTimeout(800);
-    if (await st.count()) { await st.tap(); await page.waitForTimeout(800); }
-    if (await da.count()) { await da.tap(); await page.waitForTimeout(800); }
-    await page.clock.runFor(11000);
-    ok(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 0, '8. after 10 s the Undo is gone');
+    // anchor 22 (a10, security): no Undo on the lock screen (it opened the session with no PIN); the message says what to do
+    ok(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 0 && /Tap your name and PIN, then Clock in/.test(await toasts()), '8. the lock screen has no PIN-free Undo, and says how to start again');
   });
 
   // ---------- 1. idle lock and reload on the store tablet ----------

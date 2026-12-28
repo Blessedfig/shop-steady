@@ -2614,20 +2614,10 @@
     if (undo && !o.once){ if (o.home) A.go('home'); else A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
     S().kioskWho = null; A.save(); untap(); o.once || o.home ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); }
   const untap = () => { try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} }; // v396: same as a lock
-  // fixw33 (anchor 21, a11): Undo on the store tablet's lock screen, for 10 s after the clock-out. Only while nobody else
-  // tapped in, and only right after this clock-out. No PIN again in that window: the same tap-in comes back. The database
-  // never lets staff open a finished clock-in again, so the shift goes on in a new clock-in from the same second
-  // (undoOf: the one it continues, so the owner can see it). Same hours, nothing lost.
+  // Anchor 22 (a10, security): an Undo on the lock screen let anyone at the counter back into the person's session with no
+  // PIN for 10 s. The lock screen keeps no Undo: tapping your name and PIN, then Clock in, starts again at once.
   function tabletUndo(per, kw0, msg){
-    const pu = punches().filter(x => mine(x, per) && x.out).sort((a, b) => a.out.localeCompare(b.out)).slice(-1)[0], t0 = Date.now();
-    if (!pu || !A.undoToast || kw0.id !== per.id || Date.now() - Date.parse(pu.out) > 5000) return toast(msg);
-    const out = pu.out;
-    A.undoToast(msg+' Tapped by mistake?', () => {
-      const kw = A.whoNow();
-      if (Date.now() - t0 > 10500 || (kw && kw.id !== per.id) || openPunch(per) || pu.out !== out) return toast('Too late to undo. Tap your name and PIN, then Clock in.');
-      punches().push(Object.assign({id:uid(), pid:per.id, who:per.n, in:out, out:null, brk:0, undoOf:pu.id}, stamp('tablet')));
-      S().kioskWho = Object.assign(kw0, {at:Date.now()}); A.save();
-      confirmIn(per, r => { toast('Undone. You are still on the clock since '+clockT(pu.in)+(r === 'local' ? '. It sends by itself when you are back online.' : '.')); return true; }); }, 10000, 'Undo clock out', {strict:true});
+    return toast(msg + ' Tapped by mistake? Tap your name and PIN, then Clock in.');
   }
   // Dec 27 anchor 11 (a11): on the tablet's Home, Clock out sat in a tile ("Clock in or out · 1 on the clock").
   // Whoever is tapped in and on the clock gets it at the top.
