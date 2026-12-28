@@ -4392,6 +4392,9 @@
   }
   // w22 (a06): a day the store was closed (regular closed day or "Closed that day") never needs a drawer count
   // back/upto (anchor 17, a05): the days before the last 7 too ("15 earlier worked days never counted"), same rules
+  // w31 (a03): hours typed as a week's total on Weekly summary are not clock-ins: they never make a drawer to-do
+  // (a sales day still shows "sales typed, nobody clocked in")
+  const typedWk = p => p.typedWk || /^Hours typed on the Weekly summary/.test((p.added && p.added.why) || '');
   function missedCounts(back, upto) {
     if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
     const st = T(),
@@ -4408,6 +4411,7 @@
     // typed, never because someone tapped "Closed that day" (that would let a skipped count hide from the owner).
     const regClosed = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) && !soldOn.has(d);
     (((S().shifts || {}).punches || {})[S().site] || []).forEach(p => {
+      if (typedWk(p)) return;
       const d = p.in && day(p.in),
         per = team.find(x => x.id === p.pid) || team.find(x => x.n === p.who);
       if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length || regClosed(d))
@@ -4418,7 +4422,9 @@
     // Dec 27 (a05): a day with sales typed and nobody clocked in is listed too ("sales typed, nobody clocked in"),
     // in both lists on Drawer counts. It stays off Today's Needs you (an owner who works alone doesn't clock in).
     const anyIn = new Set(
-      (((S().shifts || {}).punches || {})[S().site] || []).filter(p => p.in && p.via !== 'sample').map(p => day(p.in)),
+      (((S().shifts || {}).punches || {})[S().site] || [])
+        .filter(p => p.in && p.via !== 'sample' && !typedWk(p))
+        .map(p => day(p.in)),
     );
     // Sales typed mean the store was open: no closed-day skip here.
     sold.forEach(x => {
@@ -4438,7 +4444,7 @@
       today = A.isoDay(new Date()),
       day = t => A.isoDay(new Date(t)),
       miss = new Set(missedCounts().map(x => x.d)),
-      pun = ((S().shifts || {}).punches || {})[S().site] || [],
+      pun = (((S().shifts || {}).punches || {})[S().site] || []).filter(p => !typedWk(p)),
       rows = [];
     // Wave 7 (zv314 #4): today first, then the 7 days before it.
     const o = openSession(),

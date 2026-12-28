@@ -558,10 +558,11 @@
         r.addEventListener('input', () => { m[key] = +r.value; m.set = m.set || {}; m.set[key] = true; o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', () => { m.set = m.set || {}; m.set[key] = true; save(); later(() => { drawTop(); drawSane(); }); });
         // the amount also takes typing: a slider is too coarse on a phone ($1,000 to $350,000)
         let box2 = null;
-        if (key === 'amount'){ box2 = h('input', {type:'number', inputmode:'numeric', min:String(min), max:String(max), step:'500', value:String(m[key]), 'aria-label':'Amount in dollars', class:'lr-amt'});
+        // w31 (a02): a text box, so "$30,000" is read as 30000 (a number box dropped it and went back to $25,000)
+        if (key === 'amount'){ box2 = h('input', {type:'text', inputmode:'numeric', value:String(m[key]), 'aria-label':'Amount in dollars', class:'lr-amt'});
           // w23 (a02): applied while typing ($30,000 kept the $25,000 payment until Enter); the box is only tidied
           // (kept in range) once the person leaves it, so typing 3 on the way to 30000 isn't turned into 1000
-          const use = tidy => { if (box2.value === '' || isNaN(+box2.value)) return; const x = clamp(Math.round(+box2.value), min, max); if (tidy) box2.value = x; if (x === m[key] && !tidy) return;
+          const use = tidy => { const v = A.amt(box2.value); if (v == null || isNaN(v)) return; const x = clamp(Math.round(v), min, max); if (tidy) box2.value = x; if (x === m[key] && !tidy) return;
             m[key] = x; r.value = x; o.textContent = fmt(x); r.setAttribute('aria-valuetext', fmt(x)); m.set = m.set || {}; m.set.amount = true; save(); drawOut(); later(() => { drawTop(); drawSane(); drawOdds(); drawOpts(); }); };
           box2.addEventListener('input', () => { clearTimeout(box2.t); box2.t = setTimeout(() => use(false), 450); });
           box2.addEventListener('change', () => { clearTimeout(box2.t); use(true); }); }
@@ -778,6 +779,12 @@
   // "Inventory Dec 31" for that year (the same box), so the two screens never differ.
   async function setInv(N, m, v){
     if (!(N.c && A.books && A.books.DB)){ m.over.inv = v; A.save(); return; }
+    // w31 (a02): that box is last year's profit too (+$55,000 with no word): ask first, or keep it for the loan only
+    const y = N.c.y, was = N.c.Y && N.c.Y.endInv != null ? +N.c.Y.endInv : null;
+    if (v !== was && A.books.compute){ let a = null, b = null;
+      try { a = (await A.books.compute(y, 'all')).profit; b = (await A.books.compute(y, 'all', {endInv:v})).profit; } catch (e){}
+      if (a != null && b != null && Math.round(a) !== Math.round(b) && !W.confirm('This also sets your Dec 31, ' + y + ' stock count on Tax year: profit for ' + y + ' goes from ' + usd(a) + ' to ' + usd(b) + ', and so does the tax on it. Save it?\n\nOK: save it there too.\nCancel: keep it for the loan papers only.')){
+        m.over.inv = v; A.save(); A.toast('Kept for the loan papers only. Tax year is not changed.'); A.route(); return; } }
     try { const Y = await A.books.DB.year(N.c.y); Y.endInv = v; delete Y.linked; await A.books.DB.saveYear(N.c.y, Y); m.over.inv = null; A.save(); A.toast('Saved. Tax year shows it too (Inventory Dec 31, ' + N.c.y + ').'); }
     catch (e){ A.toast('Could not save: ' + ((e && e.message) || e)); }
     A.route();
@@ -785,7 +792,9 @@
   // ---------- 4. Your numbers ----------
   function numbersCard(v, N, m, val, redraw){
     const d = h('details', {class:'card', id:'lr-num', open:!N.c && !expert()}), per = perOf(N);
-    const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:m.over[key] != null ? m.over[key] : '', placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
+    // w31 (a02): stock on hand saved on Tax year stays in its box (it looked empty, so it was typed 3 times)
+    const shown = key => m.over[key] != null ? m.over[key] : key === 'inv' && N.c && N.c.Y && N.c.Y.endInv != null ? N.c.Y.endInv : '';
+    const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:shown(key), placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
       if (key === 'inv') i.onchange = () => setInv(N, m, i.value === '' ? null : +i.value);
       else onType(i, () => { const x = i.value === '' ? null : +i.value; if (x === (m.over[key] != null && m.over[key] !== '' ? +m.over[key] : null)) return; m.over[key] = x; A.save(); later(redraw); });
       return h('tr', null, h('td', null, label, hint ? h('div', {class:'small muted'}, hint) : null), h('td', {class:'num'}, auto == null ? '—' : usd(auto)), h('td', null, i)); };
@@ -1029,7 +1038,7 @@
       const cov = coverage({profit:times(profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:(pay || 0) * 12, otherIncome:['salary','rental','invest','otheri'].reduce((a, k) => a + (+f[k] || 0), 0), living, persDebt:+f.persdebt || 0, tax:taxYr, draws:drawsOf(N, m, yk0)});
       const ye = bsAt() !== today, E = bsEnd(), cf = (S().cashflow || {})[S().site] || {}, cash = ye ? E.cash : cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
       const equipBook = (N.assets || []).filter(a => !a.sold_on).reduce((s, a) => { let acc = 0; const y0 = +String(a.in_service).slice(0, 4), y1 = new Date().getFullYear(); for (let y = y0; y <= y1; y++){ try { acc += A.books.depFor(a, y).fed || 0; } catch (e){} } return s + Math.max(0, (+a.cost * (+a.business_pct || 100) / 100) - acc); }, 0);
-      const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, invOne = !!(N.c && N.c.Y && N.c.Y.endInv != null), inv = invOne ? N.inv : val('inv', N.inv);
+      const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, invOne = !!(N.c && N.c.Y && N.c.Y.endInv != null) && (m.over.inv == null || m.over.inv === ''), inv = invOne ? N.inv : val('inv', N.inv);
       const owed = debts.reduce((a, d) => a + d.x.owed, 0), otherL = +m.over.otherLiab || 0, overdraft = cash != null && cash < 0 ? -cash : 0;
       const taxOwed = owedTax.reduce((a, x) => a + x.owed, 0), taxRow = x => x.none || said[x.key] ? 'Income tax possibly owed for ' + x.y + ' (no estimated payment recorded for ' + A.books.orJoin(x.days) + ')' : 'Income tax owed for ' + x.y + ' (estimated payments not paid: ' + A.books.orJoin(x.days).replace(' or ', ' and ') + ')';
       const stRow = stOwed ? ['Sales tax collected, not paid yet' + (stOwed.late.length ? ' (' + stOwed.late.map(p => p.name).join(', ') + ' past due)' : ''), usd(stOwed.sales)] : null;

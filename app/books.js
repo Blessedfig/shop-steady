@@ -1032,10 +1032,11 @@
     A.booksRate = true;
     location.hash = '#/books';
   }
-  async function compute(y, site) {
+  // over: boxes as if saved (w31: Get loan-ready asks before a stock count changes last year's profit)
+  async function compute(y, site, over) {
     site = site || siteSel();
     const inSite = x => inSiteOf(x, site);
-    const Y = await DB.year(y),
+    const Y = Object.assign(await DB.year(y), over || {}),
       assets = await DB.assets(),
       inv = await DB.inv();
     let LN = { loans: [], pays: [] },
@@ -1737,7 +1738,22 @@
   // once all saves are done, and not while you are typing in a box.
   let monthQ = Promise.resolve(),
     monthBusy = 0;
-  const monthSaid = {};
+  const monthSaid = {},
+    monthLast = {},
+    monthWait = {};
+  // w31 (a02): each box saves about 0.4 s after the typing stops, not only on leaving it (a number typed last, then a
+  // reload, was lost). A half-typed "$" waits for more.
+  function typeMonth(c, site, k, el, key) {
+    const id = c.y + site + k + (key && key !== 'salesTypedBy' ? key : '');
+    pending[id] = { y: c.y, site, k, v: el.value, note: el.nextElementSibling };
+    if (key) pending[id].key = key;
+    stash();
+    clearTimeout(monthWait[id]);
+    monthWait[id] = setTimeout(() => {
+      if (!el.isConnected || Number.isNaN(A.amt(el.value))) return;
+      saveMonth(c, site, k, el.value, el.nextElementSibling, key);
+    }, 400);
+  }
   window.addEventListener('beforeunload', e => {
     if (monthBusy) {
       e.preventDefault();
@@ -1753,10 +1769,21 @@
           note.style.color = cls;
         }
       };
+    clearTimeout(monthWait[id]);
     // Dec 27 (a02): "31,200" and "$31,200" are fine; letters are not saved
     const raw = v;
     v = A.amt(v);
     if (Number.isNaN(v)) return say('Numbers only, like 31200', 'var(--red)');
+    // w31 (a02): a box saves as it is typed; leaving it then does not save the same number again
+    const was = monthLast[id];
+    if (was && was.v === v && Date.now() - was.at < 10e3) {
+      if (pending[id] && pending[id].v === raw) {
+        delete pending[id];
+        stash();
+      }
+      return;
+    }
+    monthLast[id] = { v, at: Date.now() };
     monthBusy++;
     say('Saving…', 'var(--muted)');
     const run = monthQ.then(async () => {
@@ -1774,9 +1801,12 @@
             delete pending[id];
             stash();
           }
-          say('Saved', 'var(--pine)');
+          say('✓ Saved', 'var(--pine)');
         },
-        () => say('Not saved, try again', 'var(--red)'),
+        () => {
+          delete monthLast[id];
+          say('Not saved, try again', 'var(--red)');
+        },
       )
       .then(() => {
         if (--monthBusy) return;
@@ -1924,32 +1954,56 @@
         m.loanPaid;
   // Dec 27 (a02): while you type down the table the redraw waits, so Cash left showed old figures (— or $0.00) until a
   // reload. It is refigured after each save, in place.
+  // w31 (a02): the Total row too, so no save has to draw the table again while you type down it
   async function liveNet(y) {
     const t = document.getElementById('salesbymonth');
     if (!t) return;
     const c = await compute(y);
-    let tot = 0;
     c.months.forEach(m => {
       const n = netOf(m),
         td = t.querySelector('td.bknet[data-k="' + m.k + '"]');
-      tot += n || 0;
       if (td) td.replaceChildren(n == null ? '—' : h('b', null, money(n)));
     });
-    const tt = t.querySelector('td.bknettot');
-    if (tt) tt.replaceChildren(h('b', null, money(tot)));
+    const tot = yearTot(c);
+    t.querySelectorAll('tr.bktotal td[data-tot]').forEach(td =>
+      td.replaceChildren(h('b', null, money(tot[td.dataset.tot] || 0))),
+    );
   }
-  function monthly(box, c) {
-    // Typed sales are for one store. With more than one and "All locations" picked, the boxes are for this store
-    // (zv297 #6: they were hidden until a store was picked); the store can be changed above the table, and the
-    // Typed column says what all stores add up to, so one month is never counted in every store.
+  // Typed sales are for one store. With more than one and "All locations" picked, the boxes are for this store
+  // (zv297 #6: they were hidden until a store was picked); the store can be changed above the table, and the
+  // Typed column says what all stores add up to, so one month is never counted in every store.
+  function typeFor(c) {
     const all = siteSel() === 'all',
       ask = all && live().length > 1,
-      typeSite = all ? (A.D.SITES.some(x => x.id === S().site) ? S().site : firstSite()) : siteSel(),
-      mine = typedBy(c.Y)[typeSite] || {};
+      typeSite = all ? (A.D.SITES.some(x => x.id === S().site) ? S().site : firstSite()) : siteSel();
+    return { ask, typeSite, mine: typedBy(c.Y)[typeSite] || {} };
+  }
+  // Each column of Sales by month added up for the year (Dec 27, a02)
+  function yearTot(c) {
+    const { ask, typeSite, mine } = typeFor(c),
+      tot = {},
+      add = (k, v) => (tot[k] = (tot[k] || 0) + v);
+    c.months.forEach(m => {
+      const own = ask ? mine[m.k] : m.typed,
+        ownTax = (typedBy(c.Y, 'taxTypedBy')[typeSite] || {})[m.k];
+      add('synced', m.synced || 0);
+      add('typed', m.days ? m.days.net : own != null ? +own : 0);
+      add('stock', m.invBuy + m.stockExtra);
+      add('tax', m.tax ? (ownTax != null ? +ownTax : m.tax.amt) : m.days && m.days.tax ? m.days.tax : 0);
+      add('loan', m.loanPaid);
+      add('net', netOf(m) || 0);
+      COSTS.forEach(([key]) => {
+        const x = m.costs[key];
+        add(key, x.logged + x.counts + (key === 'payTypedBy' ? m.pay : 0));
+      });
+    });
+    return tot;
+  }
+  function monthly(box, c) {
+    const { ask, typeSite, mine } = typeFor(c);
     const ys = String(c.y),
       opened = openedFor(c.y),
-      tot = {},
-      add = (o, x) => Object.keys(x).forEach(k => (o[k] = (o[k] || 0) + x[k])),
+      tot = yearTot(c),
       rows = c.months.map(m => {
         const own = ask ? mine[m.k] : m.typed,
           id = c.y + typeSite + m.k;
@@ -1960,10 +2014,7 @@
           value: pending[id] ? pending[id].v : own != null ? String(own) : '',
           placeholder: m.synced != null ? m.synced.toFixed(2) : '',
           style: 'width:6.5rem;min-width:6.5rem',
-          oninput: e => {
-            pending[id] = { y: c.y, site: typeSite, k: m.k, v: e.target.value, note: e.target.nextElementSibling };
-            stash();
-          },
+          oninput: e => typeMonth(c, typeSite, m.k, e.target),
           onchange: e => saveMonth(c, typeSite, m.k, e.target.value, e.target.nextElementSibling),
         });
         const said = monthSaid[c.y + typeSite + m.k],
@@ -1972,7 +2023,7 @@
             { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block;min-height:1.6em' },
             said && Date.now() - said.at < 120000 ? said.t : '',
           );
-        if (said) note.style.color = said.t === 'Saved' ? 'var(--pine)' : 'var(--red)';
+        if (said) note.style.color = said.t === '✓ Saved' ? 'var(--pine)' : 'var(--red)';
         // Wave 7 (zv308 F1, F2): stock bought and sales tax typed for the month, the same way as its sales
         const box2 = (key, label, val, ph) => {
           const id2 = id + key,
@@ -1982,7 +2033,7 @@
               { class: 'small monthsave', 'aria-live': 'polite', style: 'display:block;min-height:1.6em' },
               said2 && Date.now() - said2.at < 120000 ? said2.t : '',
             );
-          if (said2) n2.style.color = said2.t === 'Saved' ? 'var(--pine)' : 'var(--red)';
+          if (said2) n2.style.color = said2.t === '✓ Saved' ? 'var(--pine)' : 'var(--red)';
           return [
             h('input', {
               type: 'text',
@@ -1991,17 +2042,7 @@
               value: pending[id2] ? pending[id2].v : val != null ? String(val) : '',
               placeholder: ph || '',
               style: 'width:6.5rem;min-width:6.5rem',
-              oninput: e => {
-                pending[id2] = {
-                  y: c.y,
-                  site: typeSite,
-                  k: m.k,
-                  v: e.target.value,
-                  key,
-                  note: e.target.nextElementSibling,
-                };
-                stash();
-              },
+              oninput: e => typeMonth(c, typeSite, m.k, e.target, key),
               onchange: e => saveMonth(c, typeSite, m.k, e.target.value, e.target.nextElementSibling, key),
             }),
             n2,
@@ -2027,19 +2068,6 @@
             h('td', null, m.n),
             h('td', { colspan: '9', class: 'small muted' }, 'Before you opened'),
           );
-        const taxShown = m.tax ? (ownTax != null ? +ownTax : m.tax.amt) : m.days && m.days.tax ? m.days.tax : 0;
-        add(tot, {
-          synced: m.synced || 0,
-          typed: m.days ? m.days.net : own != null ? +own : 0,
-          stock: m.invBuy + m.stockExtra,
-          tax: taxShown,
-          loan: m.loanPaid,
-          net: net || 0,
-        });
-        COSTS.forEach(([key]) => {
-          const x = m.costs[key];
-          tot[key] = (tot[key] || 0) + x.logged + x.counts + (key === 'payTypedBy' ? m.pay : 0);
-        });
         // wave 9 (zv328 #2): rent, payroll and other bills typed by the month; a blank one says "not entered"
         const costBox = ([key, label]) => {
           const x = m.costs[key],
@@ -2229,7 +2257,7 @@
               { class: 'bktotal' },
               h('th', { scope: 'row' }, 'Total ' + c.y),
               ...['synced', 'typed', 'stock', 'tax', ...COSTS.map(([key]) => key), 'loan', 'net'].map(k =>
-                h('td', k === 'net' ? { class: 'bknettot' } : null, h('b', null, money(tot[k] || 0))),
+                h('td', { 'data-tot': k }, h('b', null, money(tot[k] || 0))),
               ),
             ),
           ),
