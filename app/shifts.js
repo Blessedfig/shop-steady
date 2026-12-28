@@ -2003,7 +2003,8 @@
         h('label',{class:'f'},'PIN (4 to 6 digits)', h('input',{type:'password',name:'pin',inputmode:'numeric',pattern:'\\d{4,6}',autocomplete:'off',required:true,value:addPin,oninput:e => { addPin = e.target.value; }})),
         ferr, h('button',{class:'btn',type:'submit'},'Add to team'));
       // Wave 7 (zv305 #6): a bad email stopped Add to team with no word. Say which box is wrong.
-      const bad = t => { ferr.textContent = t; ferr.hidden = false; toast(t); };
+      // w33 (a01): said once, above Add to team (a toast and "Not saved" too made it three times)
+      const bad = t => { ferr.textContent = t; ferr.hidden = false; };
       let said = false;
       f.addEventListener('invalid', e => { if (said) return; said = true; setTimeout(() => { said = false; });
         const n = e.target.name; bad(n === 'em' ? 'That email does not look right. Fix it, or leave it empty.' : n === 'pin' ? 'The PIN needs 4 to 6 digits.' : n === 'n' ? 'Type their name.' : 'Check the '+(n === 'rate' ? 'pay' : 'first day')+' box.'); }, true);

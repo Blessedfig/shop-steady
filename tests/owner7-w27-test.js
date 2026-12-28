@@ -164,7 +164,7 @@ const ok = (c, m) => {
     await money();
     const s2 = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
     ok(/Most of it should already be set aside from earlier months\./.test(s2), '1. open since June: "' + s2 + '"');
-    ok(/^Month so far \(full rent\): \$[\d,]+ left after \$[\d,]+ (income tax on December's profit|\(the rest of 2026's income tax\)) ›$/.test(ml), '1. Weekly: "' + ml + '"');
+    ok(/^December so far \((December's rent in full|no December rent logged)\): \$[\d,]+ left after \$[\d,]+ (income tax on December's profit|\(the rest of 2026's income tax\)) ›$/.test(ml), '1. Weekly: "' + ml + '"');
   });
 
   // ---------- 7. the rate says what is in it ----------

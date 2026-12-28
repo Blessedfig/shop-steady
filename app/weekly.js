@@ -242,7 +242,8 @@
         r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
         r(a.same ? 'Cost of items sold (estimate, both weeks)' : a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold' + (split2 ? ' (products only)' : ''), sh(est(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
         a.same ? r('Stock bought (Expenses), not taken off above', sh(m(a.s && a.s.bought), m(b.s && b.s.bought))) : null,
-        r('Gross profit', sh(est(gp(a), a), est(gp(b), b))),
+        // w33 (a03): with stock bought standing in for item costs, say what the row really is
+        r(a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst && !a.same ? 'Sales minus stock bought this week' : 'Gross profit', sh(est(gp(a), a), est(gp(b), b))),
         r(split2 ? 'Gross margin on products' : 'Gross margin', sh(gm(a), gm(b))),
         row('Labor ('+A.fmtHrs(a.l.hours*60)+')', lab(a), lab(b)),
         // Dec 27 (a04): the employer taxes are inside it, so say them apart as Labor and Timesheets do
@@ -333,18 +334,21 @@
     const op = openDay(+a.wk.slice(0, 4)), open = d => (!op || d >= op) && (!D || !D.openDay || D.openDay(d));
     const week = [0,1,2,3,4,5,6].map(i => addDays(a.wk, i)).filter(d => d <= t && open(d));
     const sold = new Set(D ? D.typed(a.wk, addDays(a.wk, 7), site).filter(x => +x.total > 0).map(x => x.d) : []);
-    const days = week.some(d => sold.has(d)) ? week.filter(d => sold.has(d)) : week.filter(d => d < t);
-    if (!ppl.length || !days.length) return null;
+    // w33 (a06): only days already past (today once its sales are in), and only days with sales; with none, ask which days
+    const past = week.filter(d => d < t || sold.has(d)), sDays = past.filter(d => sold.has(d)), ask = !sDays.length;
+    if (!ppl.length || !past.length) return null;
+    const ticks = ask ? past.map(d => ({d, inp:h('input',{type:'checkbox',value:d})})) : [];
     const me = S().tier !== 'owner' && sh && sh.meName ? sh.meName() : null, boxes = [];
     const row = p => { const own = me && A.samePerson && A.samePerson(me, p.n), nm = p.n.replace(' (sample)', '');
       if (own) return h('p',{class:'small'}, nm+': your own hours go on ', h('a',{href:'#/timesheets'},'Timesheets'), ' (they wait for the owner\'s OK).');
       const inp = h('input',{type:'number',min:'0',max:'80',step:'0.25',inputmode:'decimal','aria-label':'Hours '+nm+' worked that week'});
       boxes.push({p, nm, inp});
       return h('div',{class:'row weekhrs'}, h('label',{class:'small'}, nm+': hours worked ', inp)); };
-    const n = days.length, cap = Math.min(80, n * 12);
     const save = () => {
+      const days = ask ? ticks.filter(x => x.inp.checked).map(x => x.d) : sDays, n = days.length, cap = Math.min(80, n * 12);
       const got = boxes.filter(b => b.inp.value !== '').map(b => Object.assign({hrs:Math.round((+b.inp.value || 0) * 4) / 4}, b));
       if (!got.length) return A.toast('Type the hours each person worked that week.');
+      if (!n) return A.toast('Tick the days they worked.');
       const bad = got.find(b => !(b.hrs > 0) || b.hrs > cap);
       if (bad) return A.toast(bad.nm+': '+(bad.hrs > 0 ? 'more than '+cap+' hours in the '+n+' day'+(n > 1 ? 's' : '')+' open so far. Check the number.' : 'type the hours worked.'));
       const X = S().shifts; X.punches = X.punches || {}; const list = X.punches[site] = X.punches[site] || [];
@@ -355,10 +359,13 @@
         for (const d of days){ if (left <= 0) break; const m = Math.min(left, per * 60), tin = new Date(d+'T09:00:00');
           list.push({id:A.uid(), pid:p.id, who:p.n, in:tin.toISOString(), out:new Date(tin.getTime() + m * 60000).toISOString(), brk:0, via:'added', typedWk:true, by:(!A.demo && A.myEmail) || null, added:{by, at, why}});
           left -= m; } });
-      A.save(); A.toast('Saved: '+got.map(b => b.hrs+' h for '+b.nm).join(', ')+'. It shows on Timesheets as added, typed here, and counts in pay.'); A.route(); };
+      // w33 (a03): the toast names every row saved, and any row left empty
+      const skip = boxes.filter(b => b.inp.value === '').map(b => b.nm);
+      A.save(); A.toast('Saved: '+got.map(b => b.nm+' '+b.hrs+' h').join(', ')+'. It shows on Timesheets as added, typed here, and counts in pay.'+(skip.length ? ' Not saved (no hours typed): '+skip.join(', ')+'.' : '')); A.route(); };
     const rows = ppl.map(row);
     return h('details',{class:'weekhrsbox'}, h('summary',null,'Type their hours for this week'),
-      h('p',{class:'small muted'},'For when nobody clocked in. Each total is saved as added clock-ins on '+(n === 1 ? dayShort(days[0]) : 'the '+n+' days '+(days.some(d => sold.has(d)) ? 'with sales' : 'open so far'))+' (up to 8 hours a day), marked as typed here.'),
+      h('p',{class:'small muted'},'For when nobody clocked in. Each total is saved as added clock-ins on '+(ask ? 'the days you tick' : sDays.length === 1 ? dayShort(sDays[0]) : 'the '+sDays.length+' days with sales')+' (up to 8 hours a day), marked as typed here.'),
+      ask ? h('div',{class:'row weekhrsdays'}, h('span',{class:'small'},'Which days did they work? '), ticks.map(x => h('label',{class:'small'}, x.inp, ' '+dayShort(x.d)))) : null,
       rows, boxes.length ? h('button',{class:'btn sm',type:'button',onclick:save},'Save hours') : null);
   }
   // Wave 8 (zv315 #3, zv316 #6, zv318 #6, zv319 #4, zv321 #9): open on this week if it has anything in, else the newest
@@ -413,9 +420,23 @@
       what = [owe > 0 && 'bills due by '+md(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
     // w32 (a01): the next bill after the 7 days goes in the headline line, so $468 isn't read as free of a $865 bill
     const nx = later[0], before = nx ? ' · before '+whole(nx.amt)+' you owe '+nx.t+' on '+md(nx.due) : '';
+    // w33 (a01): every bill logged and not paid, at the same size right under it
+    const rest = A.billsOwed ? sum2(A.billsOwed(3650).filter(x => x.due > lim)) : 0, all = Math.round((v - rest)*100)/100;
     return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), what.length ? ' (after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1')+')' : '', before ? h('span',{class:'weekbefore'}, before) : ''),
+      rest > 0 ? h('p',{class:'weekallbills'}, h('b',null,'After bills you\'ve logged: '+(all < 0 ? '−' : '')+whole(Math.abs(all)))) : '',
+      missSales(a),
       h('p',{class:'small muted'}, 'Left over '+money(a.left)+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
       later.length ? h('p',{class:'small muted weeklater'}, (later.length > 1 ? 'Also later: '+later.slice(1, 4).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 4 ? '; and '+(later.length - 4)+' more' : '')+'. ' : '')+'Bills count here once they are due in the next '+SOON+' days.') : '');
+  }
+  // w33 (a06): a worked or open day this week with no sales typed is said right by Free to spend ("−$510" had no reason)
+  function missSales(a){
+    const D = A.daySales, t = isoDay(new Date()), end = addDays(a.wk, 7);
+    let l = ((a.s && a.s.missDays) || []).slice();
+    try { if (D && D.workedNoSales) D.workedNoSales().forEach(x => { if (x.d >= a.wk && x.d < end && !x.shut) l.push(x.d); }); } catch(e){}
+    l = [...new Set(l)].filter(d => d <= t).sort();
+    if (!l.length) return '';
+    const wd = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'long'});
+    return h('p',{class:'weekmisssales'}, (l.length === 1 ? wd(l[0])+'\'s sales aren\'t in yet: ' : 'Sales for '+l.map(dayShort).join(', ').replace(/, ([^,]*)$/, ' and $1')+' aren\'t in yet: '), h('a',{href:'#/sales/'+l[0]},'Type them ›'));
   }
   // Dec 27 (a03, a04): Money's month-so-far figure (rent in full), one tap away, so the two screens point at each other
   async function monthLine(a){
@@ -427,7 +448,7 @@
     const B = A.books, Y = B && B.isOwner && B.isOwner() ? await B.DB.year(+m.from.slice(0, 4)).catch(() => null) : null,
       r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, cap = Y && D.incCapNow ? await D.incCapNow() : null,
       tax = D.monthInc ? D.monthInc(m.left, r, cap) : 0, v = m.left - tax;
-    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' '+(D.incWords ? D.incWords(tax, m.left, r, moName(m.from.slice(0, 7)), m.from.slice(0, 4)) : 'income tax') : '')+' ›'));
+    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, moName(m.from.slice(0, 7))+' so far ('+(m.rent > 0 ? moName(m.from.slice(0, 7))+'\'s rent in full' : 'no '+moName(m.from.slice(0, 7))+' rent logged')+'): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' '+(D.incWords ? D.incWords(tax, m.left, r, moName(m.from.slice(0, 7)), m.from.slice(0, 4)) : 'income tax') : '')+' ›'));
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));
@@ -449,7 +470,7 @@
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       const tb = noShop ? null : await taxBits(a);
-      box.replaceChildren(freeLine(a, tb), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), owedStock(), notes(a));
+      box.replaceChildren(freeLine(a, tb) || missSales(a), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), owedStock(), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }
@@ -461,7 +482,7 @@
   A.weekLeftAt = wk => pair(wk).then(([a]) => a.s && a.s.lines ? a.left : null);
   A.weekOf = weekStart;
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
-    views:{week:{t:'Weekly summary', ic:'📈', render:v => { view(v); }, min:'manager'}}});
+    views:{week:{t:'Weekly summary', ic:'📈', render:v => view(v), min:'manager'}}});
   // Pay from the time clock between two days (whole weeks; the first week counts only its days from `start`).
   // daysales.js uses it for Money's "This month" card and headline.
   // Wave 8 (zv322 #2): A.laborDetail also says how much is a schedule estimate and whose hourly pay is missing.

@@ -148,7 +148,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const kept = async () => [await page.locator('main input[type=password]').inputValue(), await page.locator('main label:has-text("16 or 17") input').isChecked(),
     await page.locator('main input[aria-label="Their name"]').getAttribute('aria-invalid'), await page.locator('main .qsbad').innerText().catch(() => '')];
   let k = await kept();
-  ok(/Type a name/.test(await toasts()) && k[0] === '4821' && k[1] === true, '7. "Type a name" keeps the PIN and the 16 or 17 box (' + k.slice(0, 2).join(', ') + ')');
+  // w33 (a01): said once, by the box (no toast copy)
+  ok(/Type a name/.test(k[3]) && !/Type a name/.test(await toasts()) && k[0] === '4821' && k[1] === true, '7. "Type a name" keeps the PIN and the 16 or 17 box (' + k.slice(0, 2).join(', ') + ')');
   ok(k[2] === 'true' && /Type a name/.test(k[3]), '7. and marks the name box');
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(500);
   k = await kept();
