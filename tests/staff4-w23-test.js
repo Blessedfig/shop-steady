@@ -4,7 +4,7 @@
 //      "Clock out now (PIN)" box stays
 //   3. Not cash-trained: a "Cash training not done yet: 5 min ›" badge on the clock-in card and the drawer step
 //   4. Count-out: "Where do I find this? ›" right under the cash sales box
-//   5. "Check messages and online orders" links to Customer pickup, not the vendor Orders screen
+//   5. "Read the notes from the last shift" (fixw39; was "Check messages and online orders") links to the notes, not vendor Orders
 //   6. Ring up a sale: "What's happening?" chooser with Card reader trouble (opens Stuck?); the rest stays folded
 //   7. Return, not trained: "until you finish the cash training" says why someone else hands over the cash
 //   8. Morning count-in: no "marked as a closing count" line (it shows at closing); one name per person on the list
@@ -84,9 +84,9 @@ const MORNING = new Date('2026-12-28T10:00:00');
     const L = SSShifts.lists ? SSShifts.lists() : null; S.shifts.checks = {}; S.shifts.checks[k] = { open3: { t: (L && L.open[3]) || 'Lights, music and open sign on', by: 'Alex Rivera', at: new Date().toISOString() } }; SSApp.save(true); });
   await go('staff', '#/checklists');
   await page.locator('main .seg button[data-part="open"]').click(); await page.waitForTimeout(300);
-  const msgRow = page.locator('main .cl-steps .checkrow', { hasText: 'online orders' }).first();
+  const msgRow = page.locator('main .cl-steps .checkrow', { hasText: 'notes from the last shift' }).first();
   const hrefs = await msgRow.locator('a.cl-go').evaluateAll(as => as.map(a => a.getAttribute('href')));
-  ok(!hrefs.includes('#/orders') && hrefs.includes('#/pickup'), '"Check messages and online orders": Customer pickup, not vendor Orders (' + hrefs.join(', ') + ')');
+  ok(!hrefs.includes('#/orders') && hrefs.includes('#/handoff/read'), '"Read the notes from the last shift" (was "Check messages and online orders"): Notes from the last shift, not vendor Orders (' + hrefs.join(', ') + ')');
   const by = await page.locator('main .cl-steps .checkrow.done .cl-by').first().innerText().catch(() => '');
   ok(/· Alex /.test(by) && !/Rivera/.test(by), 'a tick saved as "Alex Rivera" shows as Alex, like the team list (' + by.trim() + ')');
 

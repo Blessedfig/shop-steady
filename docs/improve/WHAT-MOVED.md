@@ -180,3 +180,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Money (owner): a "Bank meeting coming? Get loan-ready ›" link now sits under the four top tiles. The Get loan-ready tile also stays under More.
+
+## Dec 28 (anchor 24)
+- Front desk (round 39): the bookstore opening step "Check messages and online orders" is now "Read the notes from the last shift" (it opens Notes from the last shift; the holds shelf keeps its own step). Stores that saved their own checklist keep their wording. The store tablet's locked PIN screen no longer shows "← Home".
