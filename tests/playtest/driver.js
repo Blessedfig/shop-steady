@@ -51,6 +51,13 @@ async function look(full){
       return el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title') || el.name || '';
     };
     const ctrls = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), textarea, select, [role=button], summary, [onclick], [tabindex="0"]')].filter(vis);
+    // Fixw30 (anchor 18): the app can redraw the screen between a look and the next command (a sync landing). A person
+    // just taps the same box in its new copy; the driver used to say "No item N" and bots reported typing "lost".
+    // Each number keeps what it was (kind, label, which one of that label), so the same control is found again.
+    const words = x => (/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName) ? label(x) : (x.innerText || x.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim()).slice(0, 80);
+    const sigOf = (el, list) => { const w = words(el); return el.tagName + '|' + (el.type || '') + '|' + w + '#' + list.filter(x => x.tagName === el.tagName && x.type === el.type && words(x) === w).indexOf(el); };
+    const CTRL = 'a[href], button, input:not([type=hidden]), textarea, select, [role=button], summary, [onclick], [tabindex="0"]';
+    window.__ptSig = {}; window.__ptFind = sig => { const all = [...document.querySelectorAll(CTRL)].filter(vis); return all.find(x => sigOf(x, all) === sig) || null; };
     const seen = new Set();
     for (const el of ctrls){
       if (seen.has(el)) continue; seen.add(el);
@@ -58,7 +65,7 @@ async function look(full){
       // inside a closed <details> it isn't shown (round 8 bots read those as wordless buttons)
       { const dt = el.closest('details:not([open])'); if (dt && !el.closest('summary')) continue; }
       if (!el.getClientRects().length) continue;
-      const tag = el.tagName.toLowerCase(); k++; el.setAttribute('data-pt', k);
+      const tag = el.tagName.toLowerCase(); k++; el.setAttribute('data-pt', k); window.__ptSig[k] = sigOf(el, ctrls);
       let d;
       if (tag === 'input' || tag === 'textarea'){
         const t = el.type || 'text';
@@ -95,7 +102,11 @@ async function look(full){
 }
 
 const el = async ref => {
-  if (/^\d+$/.test(ref)) { const h = await page.$(`[data-pt="${ref}"]`); if (!h) throw new Error('No item ' + ref + ' on screen now. Use look again.'); return h; }
+  if (/^\d+$/.test(ref)) { const h = await page.$(`[data-pt="${ref}"]`); if (h) return h;
+    // the screen redrew since the last look: the same control in its new copy, if it is still there
+    const again = await page.evaluateHandle(n => { const sig = window.__ptSig && window.__ptSig[n]; const x = sig && window.__ptFind ? window.__ptFind(sig) : null; if (x) x.setAttribute('data-pt', n); return x; }, ref).catch(() => null);
+    const el2 = again && again.asElement(); if (el2) return el2;
+    throw new Error('No item ' + ref + ' on screen now. Use look again.'); }
   const l = page.getByText(ref, {exact:false}).filter({visible:true}).first();
   if (!(await l.count())) throw new Error('Nothing on screen says "' + ref + '"');
   return l.elementHandle();

@@ -117,8 +117,19 @@
     return m ? 'Saved on this device. ' + up + ' ' + t.slice(m[0].length) : t.replace(/^Saved\b/, 'Saved on this device').replace(/[.!]?$/, '. ' + up); };
   function toast(msg, o){ const text = offSaved(plain(msg)).trim();
     const face = o && o.who && o.mood ? emote(o.who, o.mood, 32) : null;
-    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t);
+    const t = h('div',{class:'toast'+(text.length > 70 ? ' long' : '')+(face ? ' has-emote' : ''),role:'status'}, face, h('span',null,text)); tray(t); notSaved(text);
     setTimeout(()=>t.remove(), Math.min(9000, Math.max(2600, text.length * 55))); } // long messages stay long enough to read
+  // fixw30 (anchor 18: a01, a07, a08): a Save that saved nothing was easy to miss in a passing message. A Save-type tap
+  // that saved nothing and got a message says it by the button too: "Not saved: …" (gone on the next tap or typing).
+  let saves = 0, saveTap = null, lastSave = 0;
+  const SAVEWORD = /^(Save|Add|Send|Next|I paid|Finish|Fix|Done|Use)/i, WENT = /^(Saved|Added|Sent|Logged|Done|Changed|Updated|Fixed|Marked|Recorded|Moved|Removed|Copied|Thanks|You're|Undone)|✓/i;
+  document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('main button, main input[type=submit]');
+    if (!b || !(b.type === 'submit' || SAVEWORD.test((b.textContent || b.value || '').trim()))) return;
+    document.querySelectorAll('main .notsaved').forEach(x => x.remove()); saveTap = {b, at:Date.now(), n:saves}; }, true);
+  function notSaved(text){ const t = saveTap; if (!t || Date.now() - t.at > 1500 || saves !== t.n || !t.b.isConnected || WENT.test(text)) return; saveTap = null;
+    const host = t.b.parentNode && t.b.parentNode.classList.contains('row') ? t.b.parentNode : t.b;
+    const m = h('p',{class:'msg err small notsaved',role:'alert'}, 'Not saved: '+text); host.after(m);
+    const box = t.b.closest('form') || t.b.closest('.card'); if (box) box.addEventListener('input', () => m.remove(), {once:true}); }
   // Owner message boxes (round 11: text was cut at about 120 characters with no warning). Any box marked data-count
   // shows "N characters left" under it, only in the last 100 characters.
   document.addEventListener('input', e => { const t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-count') || !(t.maxLength > 0)) return;
@@ -216,7 +227,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); full = false; }
     catch(e){ full = true; if (Date.now() - fullSaid > 60000){ fullSaid = Date.now(); try { window.SSApp.toast('This device\'s storage is full, so changes can\'t be kept on it. Stay online so they reach the shared copy, and free up space (Settings > Storage).'); } catch(_){} } }
     if (window.SSApp && window.SSApp.onSaveName) window.SSApp.onSaveName();
-    if (!localOnly && window.SSApp && window.SSApp.onSave) window.SSApp.onSave();
+    if (!localOnly){ saves++; if (acted && Date.now() - acted.at < 3000) lastSave = Date.now(); if (window.SSApp && window.SSApp.onSave) window.SSApp.onSave(); }
     return !full;
   }
   // Setup per location: the owner's name for it, its business type and any renamed tiers.
@@ -666,8 +677,12 @@
   document.addEventListener('pointerdown', () => { pressed = true; press++; }, true);
   document.addEventListener('click', () => { const n = press; if (pressed) setTimeout(() => tapDone(n), 0); }, true);
   ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { const n = press; setTimeout(() => tapDone(n), 400); }, true));
-  let lastWho = ''; // the tapped-in person's id at the last draw
+  let lastWho = '', lastTier = ''; // the tapped-in person's id and the level at the last draw
   let lastHash = null; // re-drawing the same screen (a tick, an add) keeps your place; a new screen starts at the top
+  // fixw30 (a06, a07): Today's "Fix it" opens #/timesheets/fix.<id>, which tidies its address to #/timesheets. That is
+  // still the same screen: the next redraw keeps the open form and what was typed in it.
+  { const rs = history.replaceState.bind(history);
+    history.replaceState = (st, t, url) => { const was = location.hash; rs(st, t, url); if (rendered && lastHash === was) lastHash = location.hash; }; }
   // Coming back to the app after the phone closed it (switching apps can do that): the first draw puts back the
   // screen's place and open sections, if it is the same screen and under an hour old (Christian, Dec 9).
   const PLACE = 'ss-place';
@@ -684,7 +699,7 @@
     if (pendingPlace === undefined) pendingPlace = takePlace();
     const back = pendingPlace && pendingPlace.hash === location.hash ? pendingPlace : null;
     // Dec 27 (read of v398): another person tapped in is not a redraw: nothing typed is carried over to them
-    const wk = (whoNow() || {}).id || '', same = (rendered && location.hash === lastHash && wk === lastWho) || !!back, y = back ? back.y : window.scrollY;
+    const wk = (whoNow() || {}).id || '', same = (rendered && location.hash === lastHash && wk === lastWho && S.tier === lastTier) || !!back, y = back ? back.y : window.scrollY;
     if (rendered && lastWho && wk && wk !== lastWho) lockEvent(); // w29 (security): one person to the next, no lock between: drafts go too
     clampTier();
     basicTier();
@@ -707,10 +722,20 @@
     const main = $('main');
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
     // so the page doesn't jump back up while they read (Christian, Dec 9: a lesson jumped to the top).
+    // fixw30 (a05, a01): a redraw waits for a short pause in typing (up to 2 s), so a number half typed ("612.")
+    // is not cut short by the box being drawn again
+    { const a = document.activeElement, now = Date.now();
+      if (same && !back && !inCarry && a && main.contains(a) && a.matches(CARRY) && now - keyAt < 300 && (!heldAt || now - heldAt < 2000)){
+        heldAt = heldAt || now; const bgWas = window.SSApp.keepTyped; clearTimeout(routeLater);
+        routeLater = setTimeout(() => { window.SSApp.keepTyped = window.SSApp.keepTyped || bgWas; route(); }, 300); return; }
+      heldAt = 0; }
     const keep = back ? new Set(back.open || []) : same ? openParts(main) : null;
     // A sync redraw (sync.js) keeps what someone typed but hadn't saved yet (round 3: a box's sender, typed then
     // the button tapped, came out as "Box with no order yet").
-    const typed = same && window.SSApp.keepTyped ? typedNow(main) : null; window.SSApp.keepTyped = false;
+    // fixw30 (anchor 18: a01, a05-a08): every redraw of the same screen for the same person keeps what they changed since
+    // it drew (text, picks, and on a background redraw ticks too), except the boxes a Save or other tap just used.
+    const bg = !!window.SSApp.keepTyped; window.SSApp.keepTyped = false;
+    const typed = same ? keptNow(main, bg) : null;
     // Round 28 (zv145, council r56): a background sync redraw closed the open "A hold?" box under a big-font phone user,
     // so Save as a hold seemed to do nothing. Boxes marked data-keepopen stay open across a redraw of the same screen.
     const openBoxes = same ? [...main.querySelectorAll('[data-keepopen]')].filter(b => !b.hidden).map(b => b.dataset.keepopen) : [];
@@ -728,7 +753,10 @@
     if (same && !back && ev && ev.type === 'change' && ev.target && ev.target.matches && ev.target.matches(TYPED) && !inCarry){
       const carryNow = () => { inCarry = true; try { route(); } finally { inCarry = false; changedEl = null; } };
       changedEl = ev.target; clearTimeout(routeLater); routeLater = setTimeout(() => { if (pressed) afterTap = carryNow; else carryNow(); }, 0); return; }
-    const carry = same ? typingNow(main) : null;
+    // fixw30 (a06): any redraw of this screen waits while a finger is down, so the tap lands on the button it pressed
+    const tapEv = window.event && /^(click|submit|pointerup|mouseup|touchend|keydown|keyup|change|input)$/.test(window.event.type); // the tap's own redraw goes at once
+    if (same && !back && pressed && !inCarry && !tapEv){ clearTimeout(routeLater); afterTap = () => { inCarry = true; try { route(); } finally { inCarry = false; } }; return; }
+    const carry = same ? typingNow(main) : null; waitKeys = carry;
     if (back) main.style.minHeight = (back.y + innerHeight) + 'px';
     else if (same) main.style.minHeight = main.offsetHeight + 'px';
     clearing = true; try { main.textContent = ''; } finally { clearing = false; }
@@ -777,11 +805,11 @@
     // quiet per-task timing for Time back (timing.js): no names, owner sees totals only
     if (A.timing) A.timing.decorate(view, blocked ? '' : current);
     main.append(view);
-    lastHash = location.hash; lastWho = wk;
+    lastHash = location.hash; lastWho = wk; lastTier = S.tier; // fixw30: another level (View as) is not the same screen
     const restore = () => {
       if (!view.isConnected) return;
       if (keep) reopen(main, keep);
-      if (typed) putTyped(main, typed);
+      if (typed) putLate(main, typed, view, 0);
       openBoxes.forEach(k => { const b = main.querySelector('[data-keepopen="'+k+'"]'); if (b && b.hidden){ if (b.reopen) b.reopen(); else b.hidden = false; } });
       if (focusWas) putFocus(main, focusWas);
       if (carry) putTyping(main, carry, view);
@@ -797,13 +825,14 @@
     if (same) setTimeout(() => { main.style.minHeight = ''; }, back ? 4000 : 2000); else main.style.minHeight = '';
   }
   // The box someone is typing in, across a redraw of the same screen (council r110): its place, text and cursor.
-  function typingNow(main){ const el = document.activeElement; if (!el || !main.contains(el) || !el.matches(TYPED)) return null;
-    const seen = {}; let k = null; main.querySelectorAll(TYPED+',select').forEach(x => { const kk = fieldKey(x, seen); if (x === el) k = kk; });
+  function typingNow(main){ const el = document.activeElement; if (!el || !main.contains(el) || !el.matches(CARRY)) return null;
+    const seen = {}; let k = null; main.querySelectorAll(CARRY+',select').forEach(x => { const kk = fieldKey(x, seen); if (x === el) k = kk; });
     let a = null, b = null; try { a = el.selectionStart; b = el.selectionEnd; } catch(e){}
     return {k, v:el.value, a, b, mine:el !== changedEl}; }
-  function putTyping(main, c, view, n){ const seen = {}; let el = null; main.querySelectorAll(TYPED+',select').forEach(x => { if (fieldKey(x, seen) === c.k) el = x; });
+  function putTyping(main, c, view, n){ const seen = {}; let el = null; main.querySelectorAll(CARRY+',select').forEach(x => { if (fieldKey(x, seen) === c.k) el = x; });
     // Some screens draw after a short wait (Household money reads its numbers first): try again for up to a second.
-    if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); return; }
+    if (!el){ if ((n || 0) < 20 && view && view.isConnected) setTimeout(() => putTyping(main, c, view, (n || 0) + 1), 50); else if (waitKeys === c) waitKeys = null; return; }
+    if (waitKeys === c) waitKeys = null;
     if (el.tagName === 'SELECT') return;
     if (document.activeElement && document.activeElement !== document.body && document.activeElement !== el && main.contains(document.activeElement)) return; // they moved on
     // The box showed up late and they are already typing in it: the older text must not go over the new.
@@ -812,12 +841,19 @@
     if (c.mine && el.value !== c.v){ el.value = c.v; el.dataset.typing = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); }
     try { el.focus({preventScroll:true}); if (c.a != null) el.setSelectionRange(c.a, c.b);
       else if (el.type === 'number'){ const L = el.value.length; el.type = 'text'; el.setSelectionRange(L, L); el.type = 'number'; } } catch(e){} } // number boxes have no cursor API: put it at the end
+  // fixw30 (a05): keys typed while the box is being drawn again go into it once it is back ("1700" came out "170")
+  let waitKeys = null, keyAt = 0, heldAt = 0;
+  document.addEventListener('keydown', e => { if (e.isTrusted && e.target && e.target.matches && e.target.matches(CARRY) && (e.key.length === 1 || /^(Backspace|Delete)$/.test(e.key))) keyAt = Date.now(); }, true);
+  document.addEventListener('keydown', e => { const c = waitKeys, a = document.activeElement; if (!c || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (a && a !== document.body) return; // only while no box or button has the keys
+    if (e.key.length === 1) c.v += e.key; else if (e.key === 'Backspace') c.v = c.v.slice(0, -1); else return;
+    c.mine = true; if (typeof c.a === 'number') c.a = c.b = c.v.length; e.preventDefault(); }, true);
   // Typed but not yet saved: it saves after a short pause, when leaving a refilled box, and when the app is hidden or closed
   // (an owner reloaded mid-answer and lost it, every time). Only boxes someone really edited.
   const flushTyping = el => { if (el && el.dataset && el.dataset.typing && el.isConnected){ delete el.dataset.typing; el.dispatchEvent(new Event('change', {bubbles:true})); } };
   let idleSave = 0;
   document.addEventListener('input', e => { const el = e.target; if (!el.matches || !el.matches(TYPED) || !e.isTrusted && !el.dataset.typing) return;
-    el.dataset.typing = '1'; clearTimeout(idleSave); if (el.type !== 'date') idleSave = setTimeout(() => { if (document.activeElement === el) flushTyping(el); }, 2000); }, true);
+    el.dataset.typing = '1'; clearTimeout(idleSave); if (!/^(date|time|datetime-local|month)$/.test(el.type)) idleSave = setTimeout(() => { if (document.activeElement === el) flushTyping(el); }, 2000); }, true);
   document.addEventListener('change', e => { if (e.target && e.target.dataset) delete e.target.dataset.typing; }, true);
   document.addEventListener('focusout', e => flushTyping(e.target), true);
   const flushActive = () => { clearTimeout(idleSave); flushTyping(document.activeElement); };
@@ -837,17 +873,50 @@
     const same = all.filter(x => focusKey(x) === f.k), el = same[Math.min(f.nth, same.length - 1)] || all[Math.min(f.idx, all.length - 1)];
     const hd = !el && main.querySelector('h1, h2'); if (hd && !hd.hasAttribute('tabindex')) hd.setAttribute('tabindex', '-1');
     try { (el || hd) && (el || hd).focus({preventScroll:true}); } catch(e){} }
-  const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],textarea';
+  // fixw30 (a06, a07): time and date-and-time boxes count too (a missed clock-out's time was not kept across a redraw)
+  const TYPED = 'input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=number],input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=url],textarea';
+  // fixw30 (a01): the box being typed in can be a PIN box too (kept in memory only, never in a draft): a PIN typed as a
+  // redraw landed came out short ("Use 4 to 6 digits")
+  const CARRY = TYPED+',input[type=password]';
   const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
   // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
   const dflt = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value : el.defaultValue;
   function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== dflt(el)) out[k] = el.value; }); return out; }
   // Dec 27 anchor 14 (a10): a box the person already typed in since this screen drew is never written over.
-  const touched = new WeakSet(); ['input', 'keydown'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && e.target && e.target.matches && e.target.matches(TYPED)) touched.add(e.target); }, true));
-  function putTyped(main, vals){ const seen = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
-    if (vals[k] != null && !touched.has(el) && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ }); }
+  const TICKS = 'input[type=checkbox],input[type=radio]';
+  const touched = new WeakSet(), typedAt = new WeakMap();
+  ['input', 'keydown', 'change'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && e.target && e.target.matches && e.target.matches(TYPED+',select,'+TICKS)){ touched.add(e.target); typedAt.set(e.target, Date.now()); } }, true));
+  // fixw30: the part of the screen a tap or Enter just acted on (its form or card). A redraw right after it is that
+  // action's own (a Save clears its form), so those boxes are not put back. A background redraw (a sync) keeps them.
+  let acted = null; const actOn = el => { const m = $('main'); if (!el || !el.closest || !m || !m.contains(el)) return;
+    acted = {el:el.closest('form') || el.closest('.card') || m, at:Date.now()}; };
+  document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('button,[role=button],input[type=submit],a'); if (b) actOn(b); }, true);
+  document.addEventListener('submit', e => actOn(e.target), true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.isTrusted) actOn(e.target); }, true);
+  const tickKey = (el, seen) => { const l = el.closest('label'), t = el.getAttribute('aria-label') || el.name || (l ? l.textContent.trim().slice(0, 60) : '') || el.value; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  // What to put back after a redraw: on a background redraw every changed box (as before) and every changed tick;
+  // otherwise only boxes the person changed since the last save, outside the part they just acted on.
+  function keptNow(main, bg){ const used = !bg && acted && Date.now() - acted.at < 10e3 && acted.el.isConnected ? acted.el : null;
+    const seen = {}, vals = {}, ticks = {}, tseen = {}, at = {};
+    main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
+      if (el.value === '' || el.value === dflt(el)) return;
+      // a save made by a tap since it was typed used it (a later redraw must not bring an order or a form back)
+      const t = typedAt.get(el) || 0;
+      if (bg || (touched.has(el) && t > lastSave && !(used && used.contains(el) && t < acted.at))){ vals[k] = el.value; at[k] = t; } });
+    if (bg) main.querySelectorAll(TICKS).forEach(el => { const k = tickKey(el, tseen); if (touched.has(el) && el.checked !== el.defaultChecked) ticks[k] = el.checked; });
+    return {vals, ticks, at}; }
+  // fixw30 (a07): a part drawn a moment later (Payroll's take-home boxes) gets its typing back too: try for a second
+  function putLate(main, t, view, n){ const left = putTyped(main, t.vals, t.ticks, t.at);
+    if (left && n < 20 && view.isConnected) setTimeout(() => putLate(main, {vals:left, at:t.at}, view, n + 1), 50); }
+  function putTyped(main, vals, ticks, at){ const seen = {}, left = Object.assign({}, vals); main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen);
+    if (vals[k] != null) delete left[k];
+    if (vals[k] != null && !touched.has(el) && (el.value === '' || el.value === dflt(el))){ el.value = vals[k]; touched.add(el); if (at && at[k]) typedAt.set(el, at[k]); if (el.tagName !== 'SELECT') el.dispatchEvent(new Event('input', {bubbles:true})); } /* no change event: some selects act on change */ });
+    // a tick changed and not yet saved goes back as it was (no change event: a tick's own handler already ran)
+    if (ticks){ const ts = {}; main.querySelectorAll(TICKS).forEach(el => { const k = tickKey(el, ts);
+      if (ticks[k] != null && !touched.has(el) && !el.disabled && el.checked === el.defaultChecked && el.checked !== ticks[k]){ el.checked = ticks[k]; touched.add(el); } }); }
+    return Object.keys(left).length ? left : null; }
   // Open <details> sections, named by their summary text (and which one of that name), so a redraw can open them again.
-  const partKey = (d, seen) => { const t = ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
+  const partKey = (d, seen) => { const t = d.dataset.part || ((d.querySelector('summary') || {}).textContent || '').trim().slice(0, 80);
     seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
   function openParts(main){ const seen = {}, out = new Set();
     main.querySelectorAll('details').forEach(d => { const k = partKey(d, seen); if (d.open) out.add(k); }); return out; }
