@@ -90,21 +90,38 @@
   const today = () => new Intl.DateTimeFormat('en-CA', {timeZone:'America/Chicago'}).format(new Date());
 
   // live look at the site, kept for this visit
-  let look = null, lookFor = '', looking = false, setup = null;
-  async function check(){
-    const c = web(); if (looking || !c.url) return; looking = true;
+  let look = null, lookFor = '', looking = null, setup = null;
+  // One look at a time, and everyone who asks meanwhile waits for that same look. (It used to answer "done" at once to a
+  // second asker; Social media hub, redrawn while a look was on its way, then asked again without end and froze the app.)
+  function check(){
+    if (!web().url) return Promise.resolve();
+    return looking || (looking = lookNow().finally(() => { looking = null; }));
+  }
+  async function lookNow(){
+    const c = web();
     const out = {at:Date.now()};
-    if (A.demo){ Object.assign(out, {up:true, ms:380, json:SAMPLE, last:{at:new Date(Date.now() - 2 * 864e5).toISOString(), msg:'Book jar: $525 given'}}); }
+    if (A.demo){ Object.assign(out, {status:'up', up:true, ms:380, json:SAMPLE, last:{at:new Date(Date.now() - 2 * 864e5).toISOString(), msg:'Book jar: $525 given'}}); }
     else {
-      const base = c.url.replace(/\/+$/, ''), t0 = performance.now();
-      try { await fetch(base + '/', {mode:'no-cors', cache:'no-store'}); out.up = true; out.ms = Math.round(performance.now() - t0); } catch(e){ out.up = false; }
-      try { const r = await fetch(base + '/site.json', {cache:'no-store'}); if (r.ok) out.json = await r.json(); } catch(e){}
-      if (c.kind === 'github' && okRepo(c.repo)) try { const r = await fetch('https://api.github.com/repos/' + c.repo + '/commits?per_page=1&sha=' + encodeURIComponent(c.branch || 'main'));
-        if (r.ok){ const j = (await r.json())[0]; if (j) out.last = {at:j.commit.committer.date, msg:String(j.commit.message || '').split('\n')[0].slice(0, 90), url:j.html_url}; } } catch(e){}
+      // Round 55 (zv252, council r113): the app's content policy blocks the browser from reaching other sites, so the
+      // tile always said "Not answering". The look runs on the server (site-publish, look:true) on the saved address.
+      try { const r = await A.sb.functions.invoke('site-publish', {body:{site:site(), look:true}});
+        if (r.error || !r.data) Object.assign(out, {status:'unknown', why:'function'}); else Object.assign(out, r.data); }
+      catch(e){ Object.assign(out, {status:'unknown', why:'function'}); }
+      out.up = out.status === 'up';
       if (live() && A.myRole && A.myRole !== 'staff') try { const r = await A.sb.rpc('site_settings_get', {p_site:site()}); setup = r.error ? null : r.data; } catch(e){}
     }
-    look = out; lookFor = c.url; looking = false;
+    look = out; lookFor = c.url;
   }
+
+  // Up / not answering / answered with an error / turned the check away / couldn't check: never "down" unless it is.
+  function upTile(L){
+    const at = L.at ? ' · checked ' + new Date(L.at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '';
+    const [cls, big, small] = L.status === 'up' ? ['', '✅ Up', 'Answered in ' + ((L.ms || 0) / 1000).toFixed(1) + ' s' + at]
+      : L.status === 'down' ? [' urgent', '⚠️ Not answering', 'No answer, checked twice' + at + '. Open it on your phone; if it won\'t open, call your host.']
+      : L.status === 'error' ? [' urgent', '⚠️ Answers with an error', 'The site\'s server gave an error' + (L.http ? ' (' + L.http + ')' : '') + at + '. Try again in a few minutes, then your host.']
+      : L.status === 'blocked' ? ['', '🟡 Answers', 'It answered but turned the check away' + at + '. Open the website to look yourself.']
+      : ['', '❔ Couldn\'t check from here', L.why === 'address' ? 'The saved address needs to start with https:// (Setup below).' : L.why === 'too-soon' ? 'Checked a moment ago: try again in 15 seconds.' : 'Open the website to look yourself.'];
+    return h('div',{class:'tile' + cls}, h('b',null, big), h('span',{class:'small'}, small)); }
 
   function statusCard(){
     const c = web(), box = h('div',{class:'card'}, h('h2',null,'Is it up?'));
@@ -112,7 +129,7 @@
     if (!look){ box.append(hint('Checking…')); return box; }
     const d = look.last ? daysSince(look.last.at, Date.now()) : null;
     box.append(h('div',{class:'grid g3'},
-      h('div',{class:'tile' + (look.up ? '' : ' urgent')}, h('b',null, look.up ? '✅ Up' : '⚠️ Not answering'), h('span',{class:'small'}, look.up ? 'Answered in ' + (look.ms / 1000).toFixed(1) + ' s' : 'Check it from your phone, then the host')),
+      upTile(look),
       h('div',{class:'tile' + (d != null && d > 90 ? ' urgent' : '')}, h('b',null, d == null ? '–' : d === 0 ? 'Today' : d + ' day' + (d === 1 ? '' : 's') + ' ago'), h('span',{class:'small'}, look.last ? 'Last change: ' + look.last.msg : 'Last change (connect its repository to see)')),
       h('div',{class:'tile'}, h('b',null, look.json && look.json.notice && look.json.notice.text ? '📣 Notice on' : 'No notice'), h('span',{class:'small'}, look.json && look.json.notice && look.json.notice.text ? look.json.notice.text : 'Nothing at the top of the page right now'))),
       h('div',{class:'row'}, h('a',{class:'btn sm',href:c.url,target:'_blank',rel:'noopener'},'Open the website'),
@@ -126,6 +143,7 @@
     const c = web(), j = look && look.json, a = may();
     const box = h('div',{class:'card',id:'home-page'}, h('h2',null,'Home page'));
     if (!j || !Array.isArray(j.sections)){
+      if (look && look.status !== 'up' && c.kind === 'github'){ box.append(hint('The home page settings couldn\'t load because the check couldn\'t reach the site (see Is it up?). Try ↻ Check again.')); return box; }
       box.append(hint(c.kind === 'github' ? 'Your site doesn\'t have a settings file (site.json) yet. Once it does, you can order its sections and add a top notice right here.' :
         'Change the page in your website\'s own editor (button above). Want a line at the top for holiday hours? Write it here and copy it over.'));
       if (c.kind && c.kind !== 'github') box.append(noticeCopy());
@@ -190,7 +208,7 @@
     frame.srcdoc = p.html;
     return h('div',{class:'card',id:'nosite'}, h('h2',null,'No website yet? Start with one simple page'),
       hint('Most people look you up to check three things: are you open, where are you, and how do they reach you. This page answers those from your store facts, and nothing private goes on it.'),
-      p.missing.length ? h('p',{class:'small'}, h('b',null,'Still missing: '), p.missing.join(', ') + '. ', h('a',{href:'#/facts'},'Add them in Your store, once ›')) : null,
+      p.missing.length ? h('p',{class:'small'}, h('b',null,'Still missing: '), p.missing.join(', ') + '. ', h('a',{href:'#/facts'},'Add them in Store facts ›')) : null,
       h('p',{class:'small'}, h('b',null,'What customers will see:')), frame,
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => A.download('index.html', 'text/html', p.html)},'Download the page'),
         may.controls ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { const s = document.getElementById('websetup'); if (s){ s.open = true; s.scrollIntoView({behavior:'smooth'}); } }},'I already have one') : null),
@@ -235,7 +253,7 @@
       const tok = h('input',{type:'password',autocomplete:'off',maxlength:'400','aria-label':'GitHub token'});
       box.append(h('h3',null,'One-tap publishing'),
         hint('On GitHub: Settings › Developer settings › Fine-grained tokens › Generate. Pick only this repository, and give it Contents: Read and write. Paste it here once; it is kept in your database and no phone ever gets it.'),
-        setup && setup.repo ? h('p',{class:'small'}, '✅ On for ' + setup.repo + ' since ' + A.fmtDate(setup.saved_at) + '.') : null,
+        setup && setup.repo ? h('p',{class:'small'}, '✅ On for ' + setup.repo + ' since ' + A.fmtDate(setup.saved_at) + '.') : '',
         h('div',{class:'row'}, tok, h('button',{class:'btn sm',type:'button',onclick:async () => { if (!okRepo(c.repo)) return toast('Save the repository first');
           const r = await A.sb.rpc('site_settings_save', {p_site:site(), p_repo:c.repo, p_branch:c.branch || 'main', p_token:tok.value.trim() || null});
           toast(r.error ? (/does not exist/.test(r.error.message) ? 'Run supabase/social-hub.sql first' : r.error.message) : 'Saved'); if (!r.error){ look = null; A.route(); } }}, setup && setup.repo ? 'Save' : 'Turn it on')),

@@ -55,6 +55,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const w = await txt();
     await page.getByRole('tab', { name: 'Taxes' }).click(); await page.waitForTimeout(250);
     const tx = await txt(); ok(/What if I don't set the tax aside/.test(tx) && /Owe the IRS and Wisconsin/.test(tx) && /File on time, always/.test(tx) && /has to earn more than/.test(tx), tag + ': tax-as-working-capital card with the loan and card side by side');
+    // Round 55 (Dec 22): one tax number to save, the same on Real income and Taxes, and left over counts it.
+    const T2 = await page.evaluate(() => { const t = SSApp.household.totals(null); return { set: t.setAside, steady: t.steady, cu: t.tw.catchUp, left: t.left, take: t.takeHome, basics: t.basics }; });
+    const line1 = (tx.match(/Save \$[\d,]+ a month until April 15/) || [''])[0];
+    await page.getByRole('tab', { name: 'Real income' }).click(); await page.waitForTimeout(250);
+    const ri = await txt(), line2 = (ri.match(/Save \$[\d,]+ a month until April 15/) || [''])[0];
+    if (T2.cu > T2.steady * 1.1) {
+      ok(line1 && line1 === line2, tag + ': Taxes and Real income say the same "Save $X a month until April 15" (' + line1 + ' / ' + line2 + ')');
+      ok(Math.abs(T2.set - T2.cu) < 1 && /After that, a typical month is about/.test(ri) && /Set aside for tax until Apr 15/.test(ri), tag + ': the catch-up is the set-aside until April, the steady month second');
+    } else ok(/Save about \$[\d,]+ a month: this year's tax over 12 months/.test(ri), tag + ': early in the year the steady number is the one to save');
+    ok(Math.abs(T2.left - (T2.take - T2.basics)) < 1, tag + ': left over subtracts the set-aside the screen shows');
+    if (OUT && tag === 'phone') { await page.locator('.taxline').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'household-taxline.png') }); }
     await page.getByRole('tab', { name: 'What if' }).click(); await page.waitForTimeout(250);
     ok(/Rentals half booked/.test(w) && /Rentals 3\/4 booked/.test(w) && /Another child/.test(w) && /Store sales up 10%/.test(w), tag + ': what-ifs for rentals, growth and another child');
     ok(/Not tax, legal or benefits advice/.test(w), tag + ': marked general info');

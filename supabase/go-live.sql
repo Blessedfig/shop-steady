@@ -1,4 +1,6 @@
--- GO-LIVE RUN (updated Dec 1 2026): everything the merged app needs that is not in the live database yet, in one paste.
+-- GO-LIVE RUN (built by tools/build-go-live.sh; do not edit by hand, edit the part files and rebuild).
+-- Everything the merged app needs that was not in the live database on Dec 1 2026, in one paste. It is also the
+-- first part of go-live-everything.sql, which is the one to run today.
 -- Supabase > SQL Editor > New query > paste this whole file > Run. All or nothing: if any part fails, nothing changes.
 -- Running it again is safe. Already live before this (do not need to run again): setup, sync, private-areas,
 -- staff-safety, ask, morning-run (hr), books.
@@ -22,6 +24,10 @@
 --  16. checkout.sql      Checkout screen: every Shopify sale as a receipt
 --  17. receipts.sql      receipt photos for Expenses (store manager and owner)
 --  18. server-access.sql the server functions (Shopify connect/sync, invites, Ask) can read and write the app's tables
+--  19. arrivals.sql      each vendor's claim window for short or damaged boxes ("Are my orders all in?")
+--  20. vendor-feeds.sql  feed inbox: vendor files that arrive on their own (PRH ONIX and stock files)
+--  21. order-watch.sql   order and bill emails read automatically; received stock reaches Shopify after a person confirms
+--  22. shelf.sql         shelf count from photos, set in Shopify only after a manager or the owner confirms
 -- Timers it sets (pg_cron): shopify-sync every 5 min, catalog-from-shopify hourly, auto-receive every 15 min,
 -- mailbox every 30 min, product-fix hourly, phone-line every 5 min (only when texts are waiting). They do nothing until Shopify is connected.
 begin;
@@ -47,6 +53,27 @@ begin;
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
+
+-- ======================================================================
+-- Where this database lives. The timers below call this project's own server functions, so they need its web address.
+-- It used to be typed into each timer, which would have made every new store's timers call the first store.
+-- An older database already has its address inside its Shopify timer: it is carried over here, nothing to type.
+-- A new store's address is set by tools/new-store.mjs. Until there is an address, the timers do nothing.
+create table if not exists public.project_home (
+  id  int primary key default 1 check (id = 1),
+  url text not null check (url ~ '^https://[a-z0-9]{20}\.supabase\.co$')
+);
+alter table public.project_home enable row level security;
+revoke all on public.project_home from public, anon, authenticated;
+do $$ declare u text; begin
+  if to_regprocedure('public.shopify_tick()') is not null and not exists (select 1 from public.project_home) then
+    u := substring(pg_get_functiondef('public.shopify_tick()'::regprocedure) from 'https://[a-z0-9]{20}\.supabase\.co');
+    if u is not null then insert into public.project_home (id, url) values (1, u); end if;
+  end if;
+end $$;
+create or replace function public.fn_url(p_name text) returns text language sql stable security definer set search_path = public as $$
+  select url || '/functions/v1/' || p_name from public.project_home where id = 1 $$;
+revoke all on function public.fn_url(text) from public, anon, authenticated;
 
 create table if not exists public.shopify_conn (
   id           int primary key default 1 check (id = 1),
@@ -174,6 +201,7 @@ create or replace view public.shopify_sales_day with (security_invoker = true) a
   select day, count(distinct order_id) as orders, sum(qty) as units, round(sum(net), 2) as net,
          round(sum(case when cash then net else 0 end), 2) as cash_net
   from public.shopify_order_lines where not cancelled group by day;
+revoke all on public.shopify_sales_day from anon, authenticated;
 grant select on public.shopify_sales_day to authenticated;
 
 -- Connection status for the app (managers and owner): never returns the token or keys.
@@ -194,9 +222,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/shopify-sync',
+    url := public.fn_url('shopify-sync'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -211,6 +239,7 @@ create or replace view public.shopify_sellers_30 with (security_invoker = true) 
   from public.shopify_order_lines l left join public.shopify_variants v on v.variant_id = l.variant_id
   where l.day >= current_date - 30 and not l.cancelled and l.variant_id is not null
   group by l.variant_id;
+revoke all on public.shopify_sellers_30 from anon, authenticated;
 grant select on public.shopify_sellers_30 to authenticated;
 
 create or replace function public.shopify_stock_summary() returns jsonb
@@ -253,6 +282,13 @@ language sql stable security definer set search_path = public as $$
   select coalesce(public.role_rank(public.my_role()) >= 3, false) $$;
 revoke all on function public.is_manager() from public, anon;
 grant execute on function public.is_manager() to authenticated;
+
+-- Is this the server itself: a timer (no sign-in at all) or an Edge Function (the server key)? A signed-in person whose
+-- login has no email is not: the role in the sign-in decides, not a missing email.
+create or replace function public.from_server() returns boolean language sql stable set search_path = public as $$
+  select coalesce(auth.jwt() ->> 'role', '') = 'service_role'
+      or (coalesce(auth.jwt() ->> 'role', '') = '' and coalesce(auth.jwt() ->> 'email', '') = '') $$;
+revoke all on function public.from_server() from public, anon;
 
 -- 1. Owner Desk, trial codes, trials: managers and the owner only
 do $$
@@ -539,6 +575,19 @@ create policy "leads read offers" on public.vendor_offers for select to authenti
 drop policy if exists "managers read imports" on public.catalog_imports;
 create policy "managers read imports" on public.catalog_imports for select to authenticated using (public.role_rank(public.my_role()) >= 3);
 
+-- A second lock on the table itself: anyone coming in through the web has to be a manager, whichever way the write came.
+-- (Not "security definer" on purpose: it has to see which web role is asking. The app's own functions are not affected.)
+create or replace function public.vendors_web_guard() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user = 'anon' then raise exception 'manager-only'; end if;
+  if current_user = 'authenticated' and not coalesce(public.is_manager(), false) then raise exception 'manager-only'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+drop trigger if exists vendors_web_guard on public.vendors;
+create trigger vendors_web_guard before insert or update or delete on public.vendors
+  for each row execute function public.vendors_web_guard();
+
 -- Discounts and terms are cost information, so staff and leads read vendors only through this view, which leaves them out.
 drop view if exists public.vendor_directory;
 create view public.vendor_directory as
@@ -548,6 +597,8 @@ create view public.vendor_directory as
          case when public.role_rank(public.my_role()) >= 3 then default_discount end as default_discount,
          returnable, free_freight_over, updated_at
   from public.vendors where public.is_desk_member();
+-- Read only. Supabase gives new views every right, and a write to this view would land in vendors as its owner.
+revoke all on public.vendor_directory from anon, authenticated;
 grant select on public.vendor_directory to authenticated;
 
 -- 4. Cost and price rules
@@ -935,6 +986,8 @@ create view public.vendor_directory as
          case when public.role_rank(public.my_role()) >= 3 then default_discount end as default_discount,
          returnable, free_freight_over, updated_at, order_method, order_url
   from public.vendors where public.is_desk_member();
+-- Read only. Supabase gives new views every right, and a write to this view would land in vendors as its owner.
+revoke all on public.vendor_directory from anon, authenticated;
 grant select on public.vendor_directory to authenticated;
 
 -- 9. Products tracked by the vendor you order them through (needs shopify.sql first).
@@ -970,7 +1023,7 @@ create or replace function public.catalog_from_shopify() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare n_t int; n_o int;
 begin
-  if coalesce(auth.jwt() ->> 'email','') <> '' and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if; -- the hourly timer runs without a sign-in
+  if not public.from_server() and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if; -- the hourly timer runs without a sign-in
   with v as (
     select distinct on (k) public.shopify_item_key(sv.barcode, sv.sku) as k, sv.*
     from public.shopify_variants sv where coalesce(sv.status,'ACTIVE') <> 'ARCHIVED'
@@ -1203,7 +1256,7 @@ create or replace function public.auto_receive_from_shopify() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare r record; l record; left_qty int; take int; n_items int := 0; n_units int := 0; first_run boolean;
 begin
-  if coalesce(auth.jwt() ->> 'email','') <> '' and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  if not public.from_server() and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   first_run := not exists (select 1 from public.shopify_stock_seen);
   for r in
     select k, now_on_hand, coalesce(s.on_hand, now_on_hand) as before from (
@@ -1525,9 +1578,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text;
 begin
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/mailbox',
+    url := public.fn_url('mailbox'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -1852,9 +1905,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/product-fix',
+    url := public.fn_url('product-fix'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;
@@ -1995,7 +2048,7 @@ grant execute on function public.online_review() to authenticated;
 create or replace function public.online_save_rules(p jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if public.my_role() <> 'owner' then raise exception 'owner-only'; end if;
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
   update public.online_rules set
     enabled = coalesce((p->>'enabled')::boolean, enabled),
     auto = coalesce((p->>'auto')::boolean, auto),
@@ -2011,6 +2064,19 @@ begin
 end $$;
 revoke all on function public.online_save_rules(jsonb) from public, anon;
 grant execute on function public.online_save_rules(jsonb) to authenticated;
+
+-- The same rule on the table itself. Timers and the server are not affected.
+create or replace function public.online_rules_owner_only() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(auth.jwt() ->> 'role', '') in ('anon', 'authenticated') and public.my_role() is distinct from 'owner' then
+    raise exception 'owner-only'; end if;
+  return new;
+end $$;
+revoke all on function public.online_rules_owner_only() from public, anon, authenticated;
+drop trigger if exists online_rules_owner_only on public.online_rules;
+create trigger online_rules_owner_only before insert or update on public.online_rules
+  for each row execute function public.online_rules_owner_only();
 
 -- ======================================================================
 -- records.sql
@@ -2113,7 +2179,7 @@ select public.is_owner() as you_are_owner, (select files_left from public.record
 -- ever saved where staff could read it.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2157,11 +2223,11 @@ select public.private_doc('hr') as hr_private, public.private_doc('decisions') a
 -- owner's device.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 create or replace function public.owner_doc(k text) returns boolean language sql immutable as $$
-  select k in ('payroll','household') $$;
+  select k in ('payroll','duties','household','bizplan','building','loanready') $$;
 grant execute on function public.owner_doc(text) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
@@ -2205,7 +2271,7 @@ select public.owner_doc('payroll') as payroll_owner_only;
 -- The app keeps 'opps' on the device until this has run (it asks private_doc('opps') first).
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('opps') as opps_private, public.private_doc('decisions') as decisions_private;
@@ -2319,7 +2385,8 @@ grant execute on function public.jot_add(text, text, text, text) to anon, authen
 --   a member card, points from every purchase, a points bar to the next reward, tiers for regulars, store deals,
 --   one-time discount codes for rewards, and "hold a book for me" requests.
 -- How it stays automatic:
---   - Earning: staff add the customer to the sale in Shopify POS (by email or phone), as they do today. The
+--   - Earning: staff add the customer to the sale in Shopify POS (by email or phone), as they do today. A phone counts
+--     once it was checked at the counter (rewards_confirm_phone) or Shopify has it for that email. The
 --     shopify-sync function (every 15 minutes) matches the order to the member and writes one ledger row per order.
 --     If the order is refunded or cancelled later, the same row is updated, so points follow the real sale.
 --   - Redeeming: the customer taps a reward; the rewards function takes the points and creates a single-use Shopify
@@ -2386,6 +2453,20 @@ create table if not exists public.rewards_ledger (
 create unique index if not exists rewards_ledger_order on public.rewards_ledger (user_id, order_id) where kind = 'order';
 create unique index if not exists rewards_ledger_once on public.rewards_ledger (user_id) where kind = 'welcome';
 create index if not exists rewards_ledger_user on public.rewards_ledger (user_id, at desc);
+
+-- phone_ok: is this really their number? A number a customer types themselves earns nothing until staff check it at the
+-- counter (rewards_confirm_phone) or Shopify's own customer list has it next to their email. Otherwise anyone could type a
+-- neighbor's number and collect that person's points (Dec 24 2026).
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'rewards_members' and column_name = 'phone_ok') then
+    alter table public.rewards_members add column phone_ok boolean not null default false;
+    alter table public.rewards_members add column phone_ok_by text;
+    alter table public.rewards_members add column phone_ok_at timestamptz;
+    -- once, for people already in: a number that already earned points or is tied to a Shopify customer keeps working
+    update public.rewards_members m set phone_ok = true, phone_ok_by = 'before Dec 24', phone_ok_at = now()
+     where coalesce(m.phone, '') <> '' and (m.shopify_customer_id is not null or exists (select 1 from public.rewards_ledger l where l.user_id = m.user_id and l.kind = 'order'));
+  end if;
+end $$;
 
 create table if not exists public.rewards_codes (
   id          bigint generated always as identity primary key,
@@ -2459,13 +2540,14 @@ begin
   today := to_char(now() at time zone 'America/Chicago', 'MM-DD'); y := extract(year from now() at time zone 'America/Chicago');
   if p.on_air and m.birthday is not null and p.birthday_points > 0 and m.birthday <= today and coalesce(m.birthday_year, 0) < y
      and m.joined_at < now() - interval '30 days' then
-    insert into public.rewards_ledger (user_id, kind, points, note) values (uid, 'birthday', p.birthday_points, 'Happy birthday!');
-    update public.rewards_members set birthday_year = y where user_id = uid;
+    -- mark the year first: of several requests at the same moment only one gets to, so the points come once
+    update public.rewards_members set birthday_year = y where user_id = uid and coalesce(birthday_year, 0) < y;
+    if found then insert into public.rewards_ledger (user_id, kind, points, note) values (uid, 'birthday', p.birthday_points, 'Happy birthday!'); end if;
   end if;
   -- codes past their date: expire them and give the points back
   perform public.rewards_expire_codes(uid);
   return jsonb_build_object(
-    'member', jsonb_build_object('name', m.name, 'email', m.email, 'phone', m.phone, 'birthday', m.birthday, 'member_no', m.member_no,
+    'member', jsonb_build_object('name', m.name, 'email', m.email, 'phone', m.phone, 'phone_ok', m.phone_ok, 'birthday', m.birthday, 'member_no', m.member_no,
                                  'email_ok', m.email_ok, 'joined_at', m.joined_at),
     'balance', public.rewards_balance(uid),
     'year_points', public.rewards_year_points(uid),
@@ -2495,14 +2577,26 @@ declare digits text := right(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'
 begin
   if auth.uid() is null then raise exception 'Sign in first'; end if;
   if digits <> '' and length(digits) < 10 then raise exception 'Use a 10-digit phone number'; end if;
-  if digits <> '' and exists (select 1 from public.rewards_members where right(phone, 10) = digits and user_id <> auth.uid()) then
-    raise exception 'That phone number is already on another card. Ask at the counter.'; end if;
+  -- a number that is on another card too is simply not confirmed; saying so here would tell a stranger who is a member
   update public.rewards_members set name = nullif(trim(coalesce(p_name, '')), ''), phone = nullif(digits, ''),
+    phone_ok = phone_ok and coalesce(right(phone, 10), '') = digits and digits <> '', -- a new number has to be checked again
     birthday = case when birthday is null then nullif(p_birthday, '') else birthday end, -- birthday can be set once
     email_ok = coalesce(p_email_ok, false)
   where user_id = auth.uid();
   perform public.rewards_claim_pending(auth.uid());
 end $$;
+
+-- Shopify's own customer list says this number belongs to this email, and to nobody else there: then it is theirs.
+create or replace function public.rewards_phone_match(p_user uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if to_regclass('public.shopify_customers') is null then return; end if; -- customers.sql has not run yet
+  update public.rewards_members m set phone_ok = true, phone_ok_by = 'shopify', phone_ok_at = now()
+   where m.user_id = p_user and not m.phone_ok and length(right(m.phone, 10)) = 10
+     and exists (select 1 from public.shopify_customers c where lower(c.email) = m.email and right(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g'), 10) = right(m.phone, 10))
+     and not exists (select 1 from public.shopify_customers c where lower(coalesce(c.email, '')) <> m.email and right(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g'), 10) = right(m.phone, 10))
+     and not exists (select 1 from public.rewards_members x where x.user_id <> m.user_id and x.phone_ok and right(x.phone, 10) = right(m.phone, 10));
+end $$;
+revoke all on function public.rewards_phone_match(uuid) from public, anon, authenticated;
 
 create or replace function public.rewards_request_hold(p_title text, p_note text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -2525,15 +2619,46 @@ revoke all on function public.rewards_public() from public;
 grant execute on function public.rewards_public() to anon, authenticated;
 
 -- ---------- staff side ----------
+-- Anyone on the team, at the counter: the customer shows their card and says their number (or their phone rings when you call
+-- it). Type the card number and the phone number: from then on sales with that phone land on that card, and any from the
+-- last days that were waiting are added. Not for your own card, unless you are the owner. Returns the name on the card.
+create or replace function public.rewards_confirm_phone(p_member_no text, p_phone text) returns text
+language plpgsql security definer set search_path = public as $$
+declare m public.rewards_members; digits text := right(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 10); me text := lower(coalesce(auth.jwt() ->> 'email', ''));
+begin
+  if not public.is_desk_member() then raise exception 'not-member'; end if;
+  if length(digits) < 10 then raise exception 'Type the 10-digit phone number'; end if;
+  select * into m from public.rewards_members where member_no = regexp_replace(coalesce(p_member_no, ''), '\D', '', 'g') for update;
+  if m.user_id is null then raise exception 'No card has that number'; end if;
+  if (m.user_id = auth.uid() or m.email = me) and public.my_role() is distinct from 'owner' then raise exception 'Someone else on the team has to check your own card'; end if;
+  if m.phone is not null and right(m.phone, 10) <> digits then raise exception 'That is not the number on this card. The customer can change it in their app.'; end if;
+  if exists (select 1 from public.rewards_members where user_id <> m.user_id and phone_ok and right(phone, 10) = digits) then
+    raise exception 'That number is already checked on another card. Ask a manager.'; end if;
+  update public.rewards_members set phone = digits, phone_ok = true, phone_ok_by = me, phone_ok_at = now() where user_id = m.user_id;
+  perform public.rewards_claim_pending(m.user_id);
+  return coalesce(m.name, 'Card ' || m.member_no);
+end $$;
+revoke all on function public.rewards_confirm_phone(text, text) from public, anon;
+grant execute on function public.rewards_confirm_phone(text, text) to authenticated;
+
 -- lead and up: fix a customer's points (always with a reason), update a hold
 create or replace function public.rewards_adjust(p_user uuid, p_points int, p_note text) returns void
 language plpgsql security definer set search_path = public as $$
+declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); day_max int := case when public.role_rank(public.my_role()) < 3 then 500 else 10000 end;
 begin
   if public.role_rank(public.my_role()) < 2 then raise exception 'Shift lead and up only'; end if;
   if coalesce(trim(p_note), '') = '' then raise exception 'Add a reason'; end if;
   if abs(p_points) > 5000 then raise exception 'That is a lot of points. Ask the owner.'; end if;
   if public.role_rank(public.my_role()) < 3 and abs(p_points) > 200 then raise exception 'Leads can fix up to 200 points. Ask a manager.'; end if;
-  insert into public.rewards_ledger (user_id, kind, points, note, by_email) values (p_user, 'adjust', p_points, trim(p_note), lower(auth.jwt() ->> 'email'));
+  if public.my_role() is distinct from 'owner' then
+    if p_user = auth.uid() or exists (select 1 from public.rewards_members where user_id = p_user and email = me) then raise exception 'You can''t change the points on your own card. Ask the owner.'; end if;
+    -- and a daily total, so many small ones don't add up to a big one
+    perform pg_advisory_xact_lock(hashtext('rewards_adjust:' || me));
+    if (select coalesce(sum(abs(points)), 0) from public.rewards_ledger where kind = 'adjust' and by_email = me
+        and at >= date_trunc('day', now() at time zone 'America/Chicago') at time zone 'America/Chicago') + abs(p_points) > day_max then
+      raise exception 'That is over your % points for one day. Ask %.', day_max, case when day_max = 500 then 'a manager' else 'the owner' end; end if;
+  end if;
+  insert into public.rewards_ledger (user_id, kind, points, note, by_email) values (p_user, 'adjust', p_points, trim(p_note), me);
 end $$;
 create or replace function public.rewards_set_hold(p_id bigint, p_status text, p_staff_note text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -2547,9 +2672,14 @@ language plpgsql security definer set search_path = public as $$
 begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'Store manager and owner only'; end if;
   if jsonb_typeof(p->'tiers') <> 'array' or jsonb_typeof(p->'rewards') <> 'array' or jsonb_typeof(p->'deals') <> 'array' then raise exception 'Bad settings'; end if;
-  if exists (select 1 from jsonb_array_elements(p->'rewards') r where (r->>'points')::int < 1 or (r->>'value')::numeric <= 0
-             or r->>'kind' not in ('amount','percent') or (r->>'kind' = 'percent' and (r->>'value')::numeric > 50)) then
+  if exists (select 1 from jsonb_array_elements(p->'rewards') r where coalesce((r->>'points')::int, 0) < 1 or coalesce((r->>'value')::numeric, 0) <= 0
+             or coalesce(r->>'kind', '') not in ('amount','percent') or (r->>'kind' = 'percent' and (r->>'value')::numeric > 50)) then
     raise exception 'Each reward needs points, a value, and percent rewards stay at 50%% or less'; end if;
+  -- dollars off: at most $50 for a manager, $500 for the owner. One already in the program can stay.
+  if exists (select 1 from jsonb_array_elements(p->'rewards') r where r->>'kind' = 'amount' and (r->>'value')::numeric > case when public.my_role() = 'owner' then 500 else 50 end
+             and not exists (select 1 from public.rewards_program g, jsonb_array_elements(g.rewards) x where g.id = 1 and x->>'kind' = 'amount'
+                               and (x->>'value')::numeric >= (r->>'value')::numeric and (x->>'points')::int <= (r->>'points')::int)) then
+    raise exception 'A dollar reward can be at most $%. %', case when public.my_role() = 'owner' then 500 else 50 end, case when public.my_role() = 'owner' then 'Use a smaller amount.' else 'Ask the owner for a bigger one.' end; end if;
   update public.rewards_program set name = coalesce(nullif(trim(p->>'name'), ''), name), store_name = coalesce(nullif(trim(p->>'store_name'), ''), store_name), on_air = coalesce((p->>'on_air')::boolean, on_air),
     points_per_dollar = coalesce((p->>'points_per_dollar')::numeric, points_per_dollar), welcome_points = coalesce((p->>'welcome_points')::int, welcome_points),
     birthday_points = coalesce((p->>'birthday_points')::int, birthday_points), code_days = coalesce((p->>'code_days')::int, code_days),
@@ -2557,12 +2687,13 @@ begin
   where id = 1;
 end $$;
 -- one list for the staff screen: members with balance and tier
+drop function if exists public.rewards_members_list(); -- phone_ok was added Dec 24, and Postgres can't change a list's columns in place
 create or replace function public.rewards_members_list() returns table(user_id uuid, email text, name text, phone text, member_no text,
-  joined_at timestamptz, balance int, year_points int, tier text, last_order timestamptz, linked boolean)
+  joined_at timestamptz, balance int, year_points int, tier text, last_order timestamptz, linked boolean, phone_ok boolean)
 language sql stable security definer set search_path = public as $$
   select m.user_id, m.email, m.name, m.phone, m.member_no, m.joined_at, public.rewards_balance(m.user_id), public.rewards_year_points(m.user_id),
          public.rewards_tier(m.user_id)->>'name', (select max(at) from public.rewards_ledger l where l.user_id = m.user_id and l.kind = 'order'),
-         m.shopify_customer_id is not null
+         m.shopify_customer_id is not null, m.phone_ok
   from public.rewards_members m where public.role_rank(public.my_role()) >= 2 order by m.joined_at desc limit 2000 $$;
 
 revoke all on function public.rewards_adjust(uuid,int,text), public.rewards_set_hold(bigint,text,text), public.rewards_save_program(jsonb), public.rewards_members_list() from public, anon;
@@ -2570,7 +2701,7 @@ grant execute on function public.rewards_adjust(uuid,int,text), public.rewards_s
 
 -- ---------- called by the shopify-sync function (service key only) ----------
 -- Sales from the last 2 days that matched no member yet, so someone who signs up right after paying still gets
--- the points (claimed in rewards_claim_pending). Rows older than 2 days are deleted on every sync.
+-- the points (claimed in rewards_claim_pending). Older rows are deleted on every sync (see the end of rewards_earn).
 create table if not exists public.rewards_pending (
   order_id    bigint primary key,
   order_name  text,
@@ -2591,9 +2722,10 @@ begin
   select * into p from public.rewards_program where id = 1;
   for o in select * from jsonb_array_elements(orders) loop
     m := null; digits := right(regexp_replace(coalesce(o->>'phone', ''), '\D', '', 'g'), 10);
-    if o->>'customer_id' is not null then select * into m from public.rewards_members where shopify_customer_id = (o->>'customer_id')::bigint limit 1; end if;
-    if m.user_id is null and coalesce(o->>'email', '') <> '' then select * into m from public.rewards_members where email = lower(o->>'email'); end if;
-    if m.user_id is null and length(digits) = 10 then select * into m from public.rewards_members where right(phone, 10) = digits limit 1; end if;
+    -- the email on the sale first (the member signed in with it), then the Shopify customer, then a phone that was checked
+    if coalesce(o->>'email', '') <> '' then select * into m from public.rewards_members where email = lower(o->>'email'); end if;
+    if m.user_id is null and o->>'customer_id' is not null then select * into m from public.rewards_members where shopify_customer_id = (o->>'customer_id')::bigint limit 1; end if;
+    if m.user_id is null and length(digits) = 10 then select * into m from public.rewards_members where phone_ok and right(phone, 10) = digits limit 1; end if;
     -- a reward code used on this order is marked used, whoever's sale it was
     update public.rewards_codes set status = 'used', used_order = o->>'order_name'
       where status = 'active' and upper(code) in (select upper(x) from jsonb_array_elements_text(coalesce(o->'used_codes', '[]'::jsonb)) x);
@@ -2605,6 +2737,9 @@ begin
       end if;
       continue;
     end if;
+    -- a Shopify customer tied to the wrong card (by a typed phone, before Dec 24) moves to the card with their email
+    if m.email = lower(o->>'email') and o->>'customer_id' is not null then
+      update public.rewards_members set shopify_customer_id = null where shopify_customer_id = (o->>'customer_id')::bigint and user_id <> m.user_id; end if;
     if m.shopify_customer_id is null and o->>'customer_id' is not null then
       update public.rewards_members set shopify_customer_id = (o->>'customer_id')::bigint where user_id = m.user_id; end if;
     -- purchases from the day before joining count (people often sign up right after paying)
@@ -2619,7 +2754,9 @@ begin
         points = least(public.rewards_ledger.points, excluded.points);
     n := n + 1;
   end loop;
-  delete from public.rewards_pending where at < now() - interval '2 days';
+  -- a sale whose phone is on a card but not checked yet waits up to 30 days, so checking it at the counter still adds it
+  delete from public.rewards_pending r where at < now() - interval '30 days' or (at < now() - interval '2 days'
+    and not exists (select 1 from public.rewards_members x where not x.phone_ok and right(x.phone, 10) = r.phone));
   return n;
 end $$;
 revoke all on function public.rewards_earn(jsonb) from public, anon, authenticated;
@@ -2688,13 +2825,14 @@ revoke all on function public.rewards_start_redeem(uuid,text,text), public.rewar
 create or replace function public.rewards_claim_pending(p_user uuid) returns void language plpgsql security definer set search_path = public as $$
 declare m public.rewards_members; x jsonb;
 begin
+  perform public.rewards_phone_match(p_user);
   select * into m from public.rewards_members where user_id = p_user;
   if m.user_id is null then return; end if;
   select jsonb_agg(jsonb_build_object('order_id', order_id, 'order_name', order_name, 'at', at, 'email', email, 'phone', phone,
                    'customer_id', customer_id, 'net', net, 'cancelled', cancelled)) into x
-  from public.rewards_pending where email = m.email or (m.phone is not null and phone = right(m.phone, 10));
+  from public.rewards_pending where email = m.email or (m.phone_ok and phone = right(m.phone, 10));
   if x is not null then
-    delete from public.rewards_pending where email = m.email or (m.phone is not null and phone = right(m.phone, 10));
+    delete from public.rewards_pending where email = m.email or (m.phone_ok and phone = right(m.phone, 10));
     perform public.rewards_earn(x);
   end if;
 end $$;
@@ -2717,6 +2855,10 @@ revoke all on function public.rewards_claim_pending(uuid) from public, anon, aut
 --                    new (owner looks) > quoted > waiting on deposit > paid > ordered > arrived > picked up.
 --   phone_outbox   : texts and robo-calls waiting to go out ("your deposit link", "it's here!"). Sent by the
 --                    phone-line function every 5 minutes.
+-- Day-off mode (Dec 7 2026): phone_settings says when the owner is off (a switch with an end date, or regular days
+-- off), what the robot tells callers (back when, who's at the counter, store hours), whether sales calls are turned
+-- away, and who may ring the owner's cell (emergencies, and callers marked "always ring"). Messages, sales calls and
+-- orders taken on a day off are phone_requests marked while_away, for the owner's "While you were away" list.
 -- Nobody can read these tables from the web directly. The phone-line function (server key) and the functions below
 -- (owner or store manager only) are the only ways in.
 --
@@ -2840,6 +2982,30 @@ alter table public.phone_calls    enable row level security;
 alter table public.phone_requests enable row level security;
 alter table public.phone_outbox   enable row level security;
 revoke all on public.phone_settings, public.phone_callers, public.phone_calls, public.phone_requests, public.phone_outbox from anon, authenticated;
+
+-- ---------- day-off mode (added Dec 7 2026; safe to run again) ----------
+alter table public.phone_settings
+  add column if not exists dayoff_on      boolean not null default false,           -- "I'm off" switch
+  add column if not exists dayoff_until   date,                                      -- last day off (null: until switched back)
+  add column if not exists dayoff_days    int[] not null default '{}' check (dayoff_days <@ array[0,1,2,3,4,5,6]), -- regular days off, 0 = Sunday
+  add column if not exists back_note      text check (length(back_note) <= 80),      -- "Tuesday at 10" (else worked out from the dates)
+  add column if not exists on_shift_note  text check (length(on_shift_note) <= 160), -- "Sam is at the counter until 5"
+  add column if not exists hours_note     text check (length(hours_note) <= 200),    -- store hours, as the robot says them
+  add column if not exists ring_number    text check (ring_number ~ '^\+1[0-9]{10}$'), -- the owner's cell (owner only)
+  add column if not exists ring_for       text not null default 'emergency_vip' check (ring_for in ('emergency_vip','emergency','nothing')),
+  add column if not exists filter_pitches boolean not null default true,             -- turn sales calls away politely
+  add column if not exists tz             text not null default 'America/Chicago' check (length(tz) <= 40);
+alter table public.phone_callers add column if not exists vip boolean not null default false; -- always ring the owner, even on a day off
+alter table public.phone_requests
+  add column if not exists while_away boolean not null default false,
+  add column if not exists urgent     boolean not null default false,
+  add column if not exists seen_at    timestamptz;
+alter table public.phone_requests drop constraint if exists phone_requests_kind_check;
+alter table public.phone_requests add constraint phone_requests_kind_check check (kind in ('order','voicemail','message','pitch'));
+alter table public.phone_calls drop constraint if exists phone_calls_outcome_check;
+alter table public.phone_calls add constraint phone_calls_outcome_check
+  check (outcome in ('request','voicemail','hangup','no-speech','test','error','message','pitch','rang-owner'));
+create index if not exists phone_requests_away on public.phone_requests (site, created_at desc) where while_away and seen_at is null;
 
 -- ---------- money ----------
 -- Price each: the same margin tiers as special orders (special_order_price), without the sign-in check so the
@@ -3018,6 +3184,7 @@ begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   select * into s from public.phone_settings where site = p_site;
   if s.site is null then return jsonb_build_object('site', p_site, 'new', true); end if;
+  if public.my_role() is distinct from 'owner' then return to_jsonb(s) - 'ring_number'; end if; -- the owner's cell stays theirs
   return to_jsonb(s);
 end $$;
 
@@ -3027,6 +3194,7 @@ begin
   if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   if coalesce(p_site,'') !~ '^[a-z0-9_-]{1,30}$' then raise exception 'bad-site'; end if;
   if (p ? 'auto_order' or p ? 'auto_limit') and public.my_role() is distinct from 'owner' then raise exception 'owner-only: auto-order'; end if;
+  if (p ? 'ring_number' or p ? 'ring_for') and public.my_role() is distinct from 'owner' then raise exception 'owner-only: who rings your cell'; end if;
   insert into public.phone_settings (site) values (p_site) on conflict (site) do nothing;
   update public.phone_settings set
     line_on       = coalesce((p->>'line_on')::boolean, line_on),
@@ -3045,6 +3213,15 @@ begin
     texts_on      = coalesce((p->>'texts_on')::boolean, texts_on),
     callback_when = coalesce(nullif(trim(p->>'callback_when'), ''), callback_when),
     pickup_note   = coalesce(nullif(trim(p->>'pickup_note'), ''), pickup_note),
+    dayoff_on     = coalesce((p->>'dayoff_on')::boolean, dayoff_on),
+    dayoff_until  = case when p ? 'dayoff_until' then nullif(p->>'dayoff_until', '')::date else dayoff_until end,
+    dayoff_days   = case when p ? 'dayoff_days' then coalesce((select array_agg(distinct x::int order by x::int) from jsonb_array_elements_text(p->'dayoff_days') x), '{}') else dayoff_days end,
+    back_note     = case when p ? 'back_note' then nullif(trim(p->>'back_note'), '') else back_note end,
+    on_shift_note = case when p ? 'on_shift_note' then nullif(trim(p->>'on_shift_note'), '') else on_shift_note end,
+    hours_note    = case when p ? 'hours_note' then nullif(trim(p->>'hours_note'), '') else hours_note end,
+    ring_number   = case when p ? 'ring_number' then public.phone_e164(p->>'ring_number') else ring_number end,
+    ring_for      = coalesce(p->>'ring_for', ring_for),
+    filter_pitches = coalesce((p->>'filter_pitches')::boolean, filter_pitches),
     updated_at = now(), updated_by = lower(coalesce(auth.jwt() ->> 'email', ''))
   where site = p_site;
 end $$;
@@ -3133,12 +3310,35 @@ begin
   elsif p_action = 'reopen' then
     update public.phone_requests set status = case when po_line_id is not null then 'ordered' when paid_at is not null then 'paid' when price is not null then 'quoted' else 'new' end,
       done_at = null, updated_at = now() where id = p_id;
+  elsif p_action = 'seen' then
+    update public.phone_requests set seen_at = coalesce(seen_at, now()) where id = p_id;
   elsif p_action = 'note' then
     update public.phone_requests set owner_note = left(nullif(trim(p->>'note'),''), 400), updated_at = now() where id = p_id;
   else raise exception 'unknown action';
   end if;
   return (select to_jsonb(x) from public.phone_requests x where id = p_id);
 end $$;
+
+-- Day off: the owner marks a caller "always ring me" (family, the alarm company, a key vendor). Owner only.
+create or replace function public.phone_caller_vip(p_id uuid, p_vip boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only: always-ring list'; end if;
+  update public.phone_callers set vip = coalesce(p_vip, false) where id = p_id;
+end $$;
+
+-- "While you were away": mark everything from the day off as looked over, in one tap.
+create or replace function public.phone_away_seen(p_site text) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  update public.phone_requests set seen_at = now() where site = p_site and while_away and seen_at is null;
+  get diagnostics n = row_count; return n;
+end $$;
+
+revoke all on function public.phone_caller_vip(uuid, boolean), public.phone_away_seen(text) from public, anon;
+grant execute on function public.phone_caller_vip(uuid, boolean), public.phone_away_seen(text) to authenticated;
 
 revoke all on function public.phone_settings_get(text), public.phone_settings_save(text, jsonb), public.phone_requests_list(text),
   public.phone_calls_list(text), public.phone_callers_list(text), public.phone_caller_save(uuid, text, text, text, boolean),
@@ -3154,9 +3354,9 @@ declare k text;
 begin
   if not exists (select 1 from public.phone_outbox where sent_at is null and tries < 3) then return; end if;
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/phone-line?step=tick',
+    url := public.fn_url('phone-line?step=tick'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 end $$;
@@ -3167,7 +3367,6 @@ do $$ begin
     perform cron.schedule('phone-line', '*/5 * * * *', 'select public.phone_tick()');
   end if;
 end $$;
-
 
 -- ======================================================================
 -- extension.sql
@@ -3795,10 +3994,11 @@ on conflict (id) do nothing;
 -- Every file that defines private_doc lists 'handmoney' too, so running an older file again keeps it private.
 
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 grant execute on function public.private_doc(text) to authenticated;
 
 select public.private_doc('handmoney') as handmoney_private;
+
 -- ======================================================================
 -- checkout.sql
 -- ======================================================================
@@ -3852,7 +4052,6 @@ alter table public.shopify_conn add column if not exists checkout_from timestamp
 select cron.unschedule(jobid) from cron.job where jobname = 'shopify-sync';
 select cron.schedule('shopify-sync', '*/5 * * * *', 'select public.shopify_tick()');
 
-
 -- ======================================================================
 -- receipts.sql
 -- ======================================================================
@@ -3897,8 +4096,9 @@ grant all on all sequences in schema public to service_role;
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 
--- ==========================================================================
+-- ======================================================================
 -- arrivals.sql
+-- ======================================================================
 -- "Are my orders all in?": each vendor's claim window, so the app can say "claim by <date>" for anything short or damaged.
 -- Run after catalog.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --   claim_days : days the vendor gives you to report short or damaged books (counted from claim_from).
@@ -3936,10 +4136,13 @@ create view public.vendor_directory as
          returnable, free_freight_over, updated_at, order_method, order_url,
          claim_days, claim_from, claim_how
   from public.vendors where public.is_desk_member();
+-- Read only. Supabase gives new views every right, and a write to this view would land in vendors as its owner.
+revoke all on public.vendor_directory from anon, authenticated;
 grant select on public.vendor_directory to authenticated;
 
--- ==========================================================================
+-- ======================================================================
 -- vendor-feeds.sql
+-- ======================================================================
 -- Feed inbox: vendor files that arrive on their own (Penguin Random House's daily ONIX title file and in-stock file).
 -- Run after catalog.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --
@@ -3978,7 +4181,9 @@ end $$;
 revoke all on function public.mark_feed_import(uuid, text) from public, anon;
 grant execute on function public.mark_feed_import(uuid, text) to authenticated;
 
+-- ======================================================================
 -- order-watch.sql
+-- ======================================================================
 -- Order and bill emails read automatically, and received stock added to Shopify only after someone confirms the box.
 -- Run after catalog.sql, shopify.sql and arrivals.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query >
 -- paste > Run. Running it again is safe.
@@ -4062,7 +4267,9 @@ grant select on public.stock_adds to authenticated;
 drop policy if exists "managers read stock adds" on public.stock_adds;
 create policy "managers read stock adds" on public.stock_adds for select to authenticated using (public.role_rank(public.my_role()) >= 3);
 
+-- ======================================================================
 -- shelf.sql
+-- ======================================================================
 -- Shelf count (app/shelf.js): counts read from shelf photos, set in Shopify only after a manager or the owner confirms.
 -- Run after order-watch.sql (it is also inside go-live.sql). Supabase > SQL Editor > New query > paste > Run.
 -- Running it again is safe. Also run secure.sql again once, so the shelf reader gets its own daily limit (250 photos).

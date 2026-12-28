@@ -15,7 +15,7 @@ window.SSLearnData = (function(){
     {sel:'#rec-add [name=kind]', open:'#rec-addbtn', say:'Pick "Insurance" here.'},
     {sel:'#rec-add [name=title]', open:'#rec-addbtn', say:'Type the kind of policy, for example "Business owner\'s policy".'},
     {sel:'#rec-add [name=party]', open:'#rec-addbtn', say:'Type the insurance company or your agent.'},
-    {sel:'#rec-add [name=renews_on]', open:'#rec-addbtn', say:'Type the renewal date. The app reminds you on Home 60 days before.'},
+    {sel:'#rec-add [name=renews_on]', open:'#rec-addbtn', say:'Type the renewal date. The app reminds you on Today 60 days before.'},
     {sel:'#rec-add button[type=submit]', open:'#rec-addbtn', say:'Tap Add. That is all.'}];
   const LOANS_SHOW = [
     {href:'#/loans', sel:'#loan-add [name=kind]', say:'This is the Loans screen. Pick what kind it is: a bank loan, an advance like Shopify Capital, a line of credit, a credit card, or your own money.'},
@@ -81,5 +81,5 @@ window.SSLearnData = (function(){
         s1:[{fill:'permit'}, {show:PERMIT_SHOW}, {site:'https://www.faire.com/', helper:true, t:'Open Faire'}],
         s2:[{fill:'vendor', name:'Faire', terms:'Net 60'}],
         s3:[{connect:'shopify'}]}}
-  }, window.SSCuesLearn || {}, window.SSCounterLearn || {}, window.SSBackroomLearn || {}, window.SSShiftLearn || {});
+  }, window.SSCuesLearn || {}, window.SSCounterLearn || {}, window.SSBackroomLearn || {}, window.SSShiftLearn || {}, window.SSStockLearn || {}, window.SSUpkeepLearn || {}, window.SSStaySafeLearn || {}, window.SSSecurityLearn || {}, window.SSEmergencyLearn || {});
 })();

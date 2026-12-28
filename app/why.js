@@ -12,13 +12,15 @@
   const fmtDay = d => { try { return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short', day:'numeric', year:'numeric'}); } catch(e){ return d; } };
   const isOwner = () => A.state().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
 
+  // Wave 9 (zv324): outside Wisconsin, "your state" (A.taxState, facts.js)
+  const stw = t => !A.taxState || A.taxState().wi ? t : t.replace(/^Wisconsin has its own rules too/, 'Your state may have its own rules too').replace(/about Wisconsin law/, 'about federal and Wisconsin law; check your state\'s rule');
   function deepBody(th, inLib){
     const [st, cls] = STRENGTH[th.strength] || STRENGTH.some, SS = window.SSStories && SSStories.stories;
     return [
       ...th.deep.map(p => h('p',{class:'small'}, p)),
       h('h3',{class:'whyh'}, '🔬 The evidence ', h('span',{class:'chip '+cls}, st)),
       h('ul',{class:'whyev'}, th.ev.map(([finding, label, url]) => h('li',{class:'small'}, finding, ' ', h('span',{class:'muted'},'Source: '), ext(label, url)))),
-      th.unsure && th.unsure.length ? h('div',{class:'gunsure small'}, h('b',null,'How far it carries: '), th.unsure.join(' ')) : null,
+      th.unsure && th.unsure.length ? h('div',{class:'gunsure small'}, h('b',null,'How far it carries: '), stw(th.unsure.join(' '))) : null,
       th.story && SS && SS[th.story] && A.VIEWS.story ? h('a',{class:'chip', href:'#/story/'+th.story}, '📖 Owners who lived it: '+SS[th.story].t) : null,
       h('p',{class:'small muted'}, 'Checked '+fmtDay(D.checked)+'. ', A.VIEWS.why && !inLib ? h('a',{href:'#/why'},'All the reasons behind the app') : null)];
   }
@@ -51,5 +53,5 @@
 
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('why')) t.modules.push('why'); });
   A.register({id:'why', name:'The reasons behind the app', what:'Why the store does each thing the way it does, with the research and sources behind it.', tiers:['staff','lead','manager','owner'],
-    views:{why:{t:'The reasons behind the app', ic:'🔬', render:libView, area:'grow', group:'Plans'}}});
+    views:{why:{t:'The reasons behind the app', ic:'🔬', render:libView, area:'learn', group:'Why it works'}}});
 })();

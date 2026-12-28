@@ -76,7 +76,8 @@ ok(H.replyStart('thanks', '@kim.reads') === 'Thank you, Kim! That means a lot to
     // owner adds a Front desk person who may post without the OK
     await page.locator('#controls summary').click();
     await page.getByLabel('Person').fill('Sam'); await page.locator('#controls').getByRole('button', { name: 'Add' }).click(); await page.waitForTimeout(300);
-    await page.locator('#controls summary').click();
+    // a redraw keeps an open section open on the batch branch (shell.js reopen): open it only if it closed
+    if (!(await page.locator('#controls').evaluate(d => d.open))) await page.locator('#controls summary').click();
     await page.locator('#controls').getByText('Their posts skip the OK').click();
     const team = await page.evaluate(() => SSApp.state().social.settings[SSApp.state().site].hub.team);
     ok(team.length === 1 && team[0].who === 'Sam' && !team[0].reply && team[0].post, tag + ': owner added Sam (answering starts off; posts skip the OK)');

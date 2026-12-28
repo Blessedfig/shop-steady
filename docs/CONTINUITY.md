@@ -1,6 +1,6 @@
 # Continuity log: the comic world
 
-The sets in `app/art/sets/` are locked (Christian, Dec 4 2026). The only way a set changes is an in-story event written here,
+The sets in `_art/sets/` are locked (Christian, Dec 4 2026). The only way a set changes is an in-story event written here,
 with the lesson or story where it happens. Every later picture must show the change. Newest last.
 
 | When (lesson or story) | Where | What changed for good |

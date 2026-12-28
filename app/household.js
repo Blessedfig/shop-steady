@@ -25,8 +25,9 @@
 
   // ---------- yearly figures (check each January; the Year-end plan's TAX table holds the tax brackets) ----------
   // Federal poverty guidelines 2026 (HHS, used Feb 1 2026 to Jan 31 2027 by Wisconsin): $15,960 for 1, +$5,680 each.
-  const FPL = {2026:{base:15960, add:5680}};
+  const FPL = {2025:{base:15650, add:5500}, 2026:{base:15960, add:5680}};
   const fpl = (n, y) => { const f = FPL[y] || FPL[2026]; return f.base + f.add * Math.max(0, n - 1); };
+  const ctcOf = y => (A.yearend ? A.yearend.T(y).ctc : +y >= 2027 ? 2300 : 2200); // child tax credit, each child
   const BADGER = {adult:1.00, kids:3.06, kidPremium:2.01, market:4.00}; // share of the poverty line
 
   const H = () => { const s = S(); const d = s.household = s.household || {};
@@ -64,15 +65,31 @@
     const rentals = myIn.filter(x => x.kind === 'rent').reduce((a, x) => a + monthly(x), 0), otherMine = myIn.filter(x => x.kind !== 'rent').reduce((a, x) => a + monthly(x), 0);
     const fs = filing(d, y).best, kidsY = kidsFor(d, y).filter(k => k.mine).length;
     const t = taxYear(y, st.m * 12, (rentals + otherMine) * 12, fs, kidsY);
-    const setAside = Math.max(0, t.total) / 12;
+    // Two tax numbers, worked out once (round 55: owners saw $882 here and $2,647 on Taxes and didn't know which to save).
+    // steady = the year's tax over 12 months (the habit, and what a lender sees); catchUp = what's still owed (minus paid or
+    // withheld, from the Year-end plan) over the months left until April 15. Save the catch-up when it's higher.
+    const steady = Math.max(0, t.total) / 12, tw = taxWhen(c, y, t.total), setAside = tw.paid > 0 ? tw.catchUp : Math.max(steady, tw.catchUp);
     const myCosts = mine(d), basics = myCosts.reduce((a, x) => a + monthly(x), 0), support = myCosts.filter(x => x.support).reduce((a, x) => a + monthly(x), 0);
     const takeHome = st.m + rentals + otherMine - setAside;
     const pCosts = d.costs.filter(x => x.who === 'partner'), pBasics = pCosts.reduce((a, x) => a + monthly(x), 0);
     const pIncome = pIn.reduce((a, x) => a + monthly(x), 0), pFromMe = pIn.filter(x => x.fromMe).reduce((a, x) => a + monthly(x), 0);
-    return {d, st, y, fs, t, rentals, otherMine, setAside, basics, support, takeHome, left:takeHome - basics, pBasics, pIncome, pFromMe,
+    return {d, st, y, fs, t, rentals, otherMine, setAside, steady, tw, basics, support, takeHome, left:takeHome - basics, pBasics, pIncome, pFromMe,
       together:{inn:takeHome + pIncome - pFromMe, mine:basics - support, theirs:pBasics, left:takeHome + pIncome - pFromMe - (basics - support) - pBasics}};
   }
 
+  function taxWhen(c, y, total){
+    const plan = (c && c.Y && c.Y.plan) || {}, paid = (+plan.paid || 0) + (+plan.withheld || 0), owe = Math.max(0, total - paid);
+    const apr = new Date(y + 1, 3, 15), months = Math.max(1, Math.ceil((apr - new Date()) / (30.4 * 864e5)));
+    return {paid, owe, months, catchUp:owe / months, apr};
+  }
+  // Plain words for the tax to save now, the same on Real income and Taxes.
+  function taxLine(T){
+    const tw = T.tw, Y = tw.catchUp, Z = T.steady, mo = tw.months + ' month' + (tw.months === 1 ? '' : 's');
+    if (!Z && !tw.owe) return null;
+    if (Y > Z * 1.1) return h('p',{class:'taxline'}, h('b',null,'Save ' + usd(Y) + ' a month until April 15. '), 'You still owe about ' + usd(tw.owe) + ' for ' + T.y + '. Split over the ' + mo + ' left, that\'s ' + usd(Y) + '. After that, a typical month is about ' + usd(Z) + ' (this year\'s tax over 12 months). Saving late still pays the tax on time; the IRS may still charge a small underpayment penalty for quarters that were short (see Taxes).');
+    if (tw.paid > 0 && Y < Z * 0.9) return h('p',{class:'taxline'}, h('b',null,'Save ' + usd(Y) + ' a month until April 15. '), 'You\'ve already paid or had withheld ' + usd(tw.paid) + ', so only about ' + usd(tw.owe) + ' is left. That\'s less than the ' + usd(Z) + ' a typical month would be.');
+    return h('p',{class:'taxline small muted'}, 'Save about ' + usd(Z) + ' a month: this year\'s tax over 12 months.');
+  }
   // One year's tax with the Year-end plan's figures, plus the child tax credit. other = income besides store profit.
   function taxYear(y, profit, other, fs, kids, deps){
     if (!A.yearend) return {total:Math.max(0, profit + other) * 0.25, se:0, fed:0, wi:0, ctc:0, rough:true};
@@ -195,8 +212,10 @@
     v.append(h('div',{class:'tabs',role:'tablist'}, TABS.map(([k, l]) => h('button',{type:'button',role:'tab','aria-selected':String(tab === k),onclick:() => { d.tab = k; A.save(true); A.route(); }}, l))));
     const box = h('div',{class:'grid'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
     const c = await storeYear(), T = totals(c);
+    // Get loan-ready reads this month's tax set-aside for the household coverage (owner-only, synced with the rest of this screen).
+    const tm = Math.round(T.steady); if (d.taxMonth !== tm){ d.taxMonth = tm; save(); }
     box.replaceChildren(...[].concat(({basics, income, together, taxes, life, whatif})[tab](T, c) || []).filter(Boolean));
-    box.append(h('p',{class:'small muted'},'General information from public IRS and Wisconsin figures, to help you plan and to bring to a tax preparer. Not tax, legal or benefits advice. Only you (the owner) can see this screen.'));
+    box.append(h('p',{class:'small muted'},'General information from public IRS' + (A.taxState().wi ? ' and Wisconsin' : '') + ' figures, to help you plan and to bring to a tax preparer. Not tax, legal or benefits advice. Only you (the owner) can see this screen.'));
   }
 
   function basics(T){
@@ -220,12 +239,12 @@
     return [
       h('div',{class:'card'}, h('h2',null,'What you really bring home'),
         h('div',{class:'grid g3'},
-          stat(usd(st.m), 'Store profit a month'), stat(usd(T.rentals + T.otherMine), 'Rentals and other income'), stat('-' + usd(T.setAside), 'Set aside for tax'),
+          stat(usd(st.m), 'Store profit a month'), stat(usd(T.rentals + T.otherMine), 'Rentals and other income'), stat('-' + usd(T.setAside), T.setAside > T.steady * 1.1 ? 'Set aside for tax until Apr 15' : 'Set aside for tax'),
           stat(usd(T.takeHome), 'Take-home a month', 'good'), stat('-' + usd(T.basics), 'Bare minimum'), stat(usd(T.left), T.left >= 0 ? 'Left each month' : 'Short each month', T.left >= 0 ? 'good' : 'warnc')),
         h('p',null, T.takeHome ? 'You bring home about ' + usd(T.takeHome) + ' a month after setting aside ' + usd(T.setAside) + ' for taxes. Against your ' + usd(T.basics) + ' bare minimum, ' +
-          (T.left >= 0 ? 'that leaves about ' + usd(T.left) + ' a month.' : 'you are about ' + usd(-T.left) + ' short each month.') : 'Add your store profit and other income below.'),
+          (T.left >= 0 ? 'that leaves about ' + usd(T.left) + ' a month' : 'you are about ' + usd(-T.left) + ' short each month') + (T.setAside > T.steady * 1.1 ? ' until April 15, while you catch up on the tax.' : '.') : 'Add your store profit and other income below.'), taxLine(T),
         h('p',{class:'small muted'}, 'Store profit comes from ' + (st.from === 'none' ? 'nowhere yet: type it below, or connect Shopify so Tax year has sales' : st.from) +
-          '. The tax set-aside is this year\'s estimate as ' + FSNAME[T.fs] + ' (Taxes tab), spread over 12 months. Rentals are counted for income tax only; ask a preparer if your short stays come with hotel-style services.'),
+          '. The tax set-aside comes from this year\'s estimate as ' + FSNAME[T.fs] + ' (Taxes tab). Rentals are counted for income tax only; ask a preparer if your short stays come with hotel-style services.'),
         h('div',{class:'row'},
           h('label',{class:'f'},'Store profit from', h('select',{onchange:e => { d.store.mode = e.target.value; save(); A.route(); }}, h('option',{value:'books',selected:d.store.mode !== 'typed'},'Tax year (Shopify sales and write-offs)'), h('option',{value:'typed',selected:d.store.mode === 'typed'},'My own number'))),
           h('label',{class:'f'},'My own monthly profit ($)', h('input',{type:'number',step:'50',value:String(d.store.typed ?? ''),style:'width:8rem',onchange:e => { d.store.typed = e.target.value === '' ? '' : +e.target.value; if (e.target.value !== '') d.store.mode = 'typed'; save(); A.route(); }})))),
@@ -282,7 +301,7 @@
   const cardCost = (amt, apr, months) => amt * (Math.pow(1 + apr / 1200, months) - 1); // carried whole, paid at the end
 
   function capitalCard(T, now, paid){
-    const d = T.d, K = d.capital = d.capital || {}, fedShare = now.total > 0 ? Math.max(0, now.total - now.wi) / now.total : 0.85;
+    const wi1 = A.taxState().wi, d = T.d, K = d.capital = d.capital || {}, fedShare = now.total > 0 ? Math.max(0, now.total - now.wi) / now.total : 0.85;
     const cards = debts().filter(x => x.apr > 0), cardApr = cards.length ? Math.max(...cards.map(x => x.apr)) : 24;
     const owed = Math.max(0, Math.round((now.total - paid) / 100) * 100);
     const amt0 = K.amt != null ? +K.amt : owed || 5000, box = h('div');
@@ -298,7 +317,7 @@
       const due = new Date(T.y + 1, 3, 15), payBy = new Date(due); payBy.setMonth(payBy.getMonth() + mo);
       const fmt = x => x.toLocaleDateString(undefined, {month:'long', day:'numeric', year:'numeric'});
       const gain = amt * earn / 100 * mo / 12;
-      const opts = [['Owe the IRS and Wisconsin', o.total, 'IRS ' + usd(o.irs) + ' + Wisconsin ' + usd(o.wi)], ['A loan for the same amount', l, apr + '% a year, interest only, paid back at the end'], ['Put it on a card', cc, capr + '% a year, paid at the end']].sort((a, b) => a[1] - b[1]);
+      const opts = [[wi1 ? 'Owe the IRS and Wisconsin' : 'Owe the IRS and your state', o.total, 'IRS ' + usd(o.irs) + (wi1 ? ' + Wisconsin ' : ' + state ') + usd(o.wi)], ['A loan for the same amount', l, apr + '% a year, interest only, paid back at the end'], ['Put it on a card', cc, capr + '% a year, paid at the end']].sort((a, b) => a[1] - b[1]);
       box.replaceChildren(
         h('div',{class:'grid g3'}, stat(usd(T.setAside), 'Freed up each month if you skip the set-aside'), stat(usd(amt), 'Tax you hold onto'), stat(fmt(payBy), 'Pay it all by')),
         h('div',{class:'tablewrap'}, h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null,'Way to get ' + usd(amt) + ' for ' + mo + ' month' + (mo > 1 ? 's' : '')), h('th',null,'What it costs'), h('th',null,'A year, as a rate'))),
@@ -311,7 +330,7 @@
             h('tr',null, h('td',null,'A card costs'), [1,3,6,12,24].map(m => h('td',null, usd(cardCost(amt, capr, m)))))))); }
     draw();
     return h('div',{class:'card'}, h('h2',null,'"What if I don\'t set the tax aside?"'),
-      h('p',null,'The monthly set-aside is your own savings habit, not a bill. Skip it and you have more cash to work with now, but the tax is still due on April 15. Whatever isn\'t paid then becomes a loan from the IRS and Wisconsin, with interest and penalties. Here is what that costs next to a bank loan or a card.'),
+      h('p',null,'The monthly set-aside is your own savings habit, not a bill. Skip it and you have more cash to work with now, but the tax is still due on April 15. Whatever isn\'t paid then becomes a loan from the IRS and ' + (wi1 ? 'Wisconsin' : 'your state') + ', with interest and penalties. Here is what that costs next to a bank loan or a card.'),
       h('div',{class:'row'}, inp('amt', amt0, {min:'0', step:'100'}, 'Amount ($)'), h('label',{class:'f',style:'flex:1'}, h('span',null,'Months you keep it after Apr 15: ', rv), r), inp('loanApr', 10, {min:'0', step:'0.5'}, 'Loan rate (% a year)'),
         inp('cardApr', cardApr, {min:'0', step:'0.5'}, 'Card rate (% a year)'), inp('earn', '', {min:'0', step:'1', placeholder:'0'}, 'What it would earn (% a year)')),
       h('label',{class:'small'}, plan, ' I\'d set up an IRS payment plan (cuts the late-payment penalty in half)'),
@@ -319,21 +338,21 @@
       h('ul',{class:'small'},
         h('li',null, h('b',null,'File on time, always, '),'even if you can\'t pay. Filing late costs 5% a month, ten times more than paying late. An extension (to Oct 15) gives more time to file, not to pay.'),
         h('li',null,'IRS: interest ' + Math.round(OWE.irsRate * 100) + '% a year (set every quarter) plus 0.5% a month late-payment penalty, up to 25%. A short-term payment plan (up to 180 days) has no setup fee; longer plans have a small one and can run years.'),
-        h('li',null,'Wisconsin: 12% a year on late tax. Once it turns delinquent (unpaid after their notice), 18% a year plus a collection fee of 6.5% (at least $35). Their payment plan costs $20. Pay Wisconsin first: it is the dearer loan.'),
+        wi1 ? h('li',null,'Wisconsin: 12% a year on late tax. Once it turns delinquent (unpaid after their notice), 18% a year plus a collection fee of 6.5% (at least $35). Their payment plan costs $20. Pay Wisconsin first: it is the dearer loan.')
+          : h('li',null,'Your state: the state part above is a rough guess. ' + A.taxState().check),
         h('li',null,'No penalty for not paying during the year if what you paid covers last year\'s total tax (110% if your income was over $150,000), or 90% of this year\'s. With $0 tax last year you\'re covered. Without that, the penalty is roughly interest on each quarter you were short.'),
         h('li',null,'The IRS can take refunds and file liens on old balances, and a card or loan doesn\'t do that. A loan is cleaner if you\'ll need years; owing the tax is cheaper for a few months.')),
-      h('p',{class:'small muted'},'Rates checked ' + OWE.checked + ' (IRS Q1 2027 rate; Wisconsin DOR). The IRS resets its rate every quarter. General information, not tax advice.')); }
+      h('p',{class:'small muted'},'Rates checked ' + OWE.checked + ' (IRS Q1 2027 rate' + (wi1 ? '; Wisconsin DOR' : '') + '). The IRS resets its rate every quarter. General information, not tax advice.')); }
 
   function taxes(T, c){
     const y = T.y, fs = T.fs, kids = kidsFor(T.d, y).filter(k => k.mine).length, other = (T.rentals + T.otherMine) * 12;
     const profit = T.st.m * 12, now = taxYear(y, profit, other, fs, kids);
-    const plan = (c && c.Y && c.Y.plan) || {}, paid = (+plan.paid || 0) + (+plan.withheld || 0), owe = Math.max(0, now.total - paid);
-    const apr = new Date(y + 1, 3, 15), months = Math.max(1, Math.ceil((apr - new Date()) / (30.4 * 864e5)));
+    const {paid, owe, months} = T.tw;
     const save1 = (dp, dx) => Math.max(0, now.total - taxYear(y, profit - (dp || 0), other, fs, kids, null).total + (dx ? 0 : 0));
     const retireTry = Math.round(Math.min(profit * 0.15, 15000) / 500) * 500, hsa = A.yearend ? A.yearend.T(y).hsa.self : 4400;
     const keepSave = amt => { if (!A.yearend) return 0; const b = A.yearend.taxFor(y, profit, fs, {other}), a = A.yearend.taxFor(y, profit, fs, {other, retire:amt}); return Math.max(0, b.total - a.total); };
     const ways = [
-      ['Put money in a SEP-IRA or Solo 401(k)', retireTry, keepSave(retireTry), 'The money stays yours. Solo 401(k) must be opened by Dec 31; a SEP-IRA can be opened and funded up to the April filing date.'],
+      ['Put money in a SEP-IRA or Solo 401(k)', retireTry, keepSave(retireTry), 'The money stays yours. With no employees and a one-owner business taxed on Schedule C, a Solo 401(k) can be opened up to April 15 (an extension doesn\'t stretch that). A SEP-IRA can be opened and funded up to April 15, or October 15 if you file an extension. An S corporation has different dates: ask your preparer. Have staff? A SEP usually has to include anyone 21 or older who worked for you in 3 of the last 5 years and earned at least $800 from you in 2026, and you pay for their share too. Ask before you open one.'],
       ['Health savings account (with a high-deductible plan)', hsa, keepSave(hsa), 'Fund it by the April filing date. Tax-free for medical bills later.'],
       ['Buy equipment the store needs anyway, by Dec 31', 2500, save1(2500), 'Counts this year only if it is bought and in use by Dec 31. Only worth it if you needed it.'],
       ['Log every mile and the home office', 1000, save1(1000), 'Bank runs, supply pickups, deliveries. Easy to forget, real money.'],
@@ -341,12 +360,13 @@
     return [
       h('div',{class:'card'}, h('h2',null,'Your ' + y + ' tax, about'),
         h('div',{class:'grid g3'}, stat(usd(profit), 'Store profit for the year (at this pace)'), stat(usd(other), 'Rentals and other income'), stat(usd(now.total), 'Tax, about', 'warnc'),
-          stat(usd(paid), 'Paid or withheld so far'), stat(usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'), stat(usd(owe / months), 'Set aside a month until Apr 15')),
+          stat(usd(paid), 'Paid or withheld so far'), stat(usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'), stat(usd(owe / months), 'Set aside a month until Apr 15')), taxLine(T),
         A.yearend ? h('table',{class:'t'}, h('tbody',null,
           h('tr',null, h('td',null,'Self-employment tax (Social Security and Medicare)'), h('td',null, usd(now.se))),
           h('tr',null, h('td',null,'Federal income tax, as ' + FSNAME[fs]), h('td',null, usd(now.fed))),
           now.ctc ? h('tr',null, h('td',null,'Child tax credit'), h('td',null, '-' + usd(now.ctc))) : null,
-          h('tr',null, h('td',null,'Wisconsin income tax'), h('td',null, usd(now.wi))))) : null,
+          h('tr',null, h('td',null, A.taxState().wi ? 'Wisconsin income tax' : 'State income tax (a rough guess)'), h('td',null, usd(now.wi))))) : null,
+        A.taxState().wi ? null : h('p',{class:'small'}, A.taxState().check),
         h('p',{class:'small muted'},'Sales come live from Shopify through the Tax year screen, minus cost of goods and every logged write-off. Filing status comes from the Life events tab. Payments made so far come from the Year-end plan.'),
         h('p',{class:'small'}, h('a',{href:'#/yearend'},'Year-end plan: slide each move'),' · ', h('a',{href:'#/books'},'Tax year and write-offs'),' · ', h('a',{href:'#/expenses'},'Add a missing expense'))),
       h('div',{class:'card'}, h('h2',null,'Ways to lower it'),
@@ -366,15 +386,16 @@
     const rows = F.can.map(fs => { let mineT, theirs = 0;
       if (fs === 'mfj') mineT = L.partnerSE ? taxYear(y, profit + pTaxable, other, 'mfj', allN).total : taxYear(y, profit, other + pTaxable, 'mfj', allN).total;
       else { mineT = taxYear(y, profit, other, fs, mineN).total; theirs = fs === 'mfs' ? (L.partnerSE ? taxYear(y, pTaxable, 0, 'mfs', allN - mineN).total : taxYear(y, 0, pTaxable, 'mfs', allN - mineN).total) : 0; }
-      return {fs, t:mineT + theirs, note:fs === 'mfj' ? 'One return for both of you. Both of you are responsible for all of it, and it includes their income.' : fs === 'mfs' ? 'Each files alone. Usually more tax, and it cuts some credits (no earned income credit, smaller child and education credits).' : fs === 'hoh' ? 'Lower rates and a bigger standard deduction than single: you are unmarried (or lived apart the last 6 months), paid over half the cost of the home, and your child lived with you over half the year.' : 'Not married on Dec 31.'}; });
+      return {fs, t:mineT + theirs, note:fs === 'mfj' ? 'One return for both of you. Both of you are responsible for all of it, and it includes their income.' : fs === 'mfs' ? 'Each files alone. Usually more tax, and you lose some breaks: no education credits, no student loan interest write-off, and usually no earned income credit.' : fs === 'hoh' ? 'Lower rates and a bigger standard deduction than single: you are unmarried (or lived apart the last 6 months), paid over half the cost of the home, and your child lived with you over half the year.' : 'Not married on Dec 31.'}; });
     const best = rows.slice().sort((a, b) => a.t - b.t)[0];
     // BadgerCare (Wisconsin's Medicaid): adults up to 100% of the poverty line, kids and pregnant people up to 306%.
     const myMonthly = Math.max(0, T.st.m) + T.rentals + T.otherMine, pMonthly = pTaxable / 12, married = L.married !== 'no';
     const kidsHome = d.life.kids.filter(k => k.livesWith !== 'partner').length;
     const sizeMe = 1 + (married ? 1 : 0) + kidsHome + (L.expecting ? 1 : 0), incMe = myMonthly + (married ? pMonthly : 0);
-    const lim = (n, share) => fpl(n, y) * share / 12;
+    const lim = (n, share, yr) => fpl(n, yr || y) * share / 12;
+    const wi = !A.taxState || A.taxState().wi;
     const bc = [['You (adult)', lim(sizeMe, BADGER.adult), incMe], ['Your children (and a pregnant partner)', lim(Math.max(2, sizeMe + (married ? 0 : 1)), BADGER.kids), married ? incMe : myMonthly + pMonthly],
-      ['Marketplace help (HealthCare.gov) ends above', lim(sizeMe, BADGER.market), incMe]];
+      ['Marketplace help (HealthCare.gov) ends above', lim(sizeMe, BADGER.market, y - 1), incMe]].slice(wi ? 0 : 2); // BadgerCare is Wisconsin's; elsewhere only the Marketplace line
     return [
       h('div',{class:'card'}, h('h2',null,'Where things stand on Dec 31'),
         h('p',{class:'small muted'},'Your filing status for the whole year is set by where things stand on December 31. A divorce that is final by Dec 31 means you are unmarried for the whole year; one that is not final means you are still married for that year.'),
@@ -390,9 +411,9 @@
         L.married !== 'no' && d.partner.on ? h('p',{class:'small'},'Joint only helps if your partner agrees and their income is low. Their income here: ' + usd(pTaxable) + ' a year (child support you pay them is left out: it is not taxable to them).') : null,
         L.married !== 'no' && !d.partner.on ? h('p',{class:'small'},'Add your spouse\'s income on the Together tab to compare joint and separate.') : null,
         L.married === 'no' && d.partner.on ? (() => { const mfj = L.partnerSE ? taxYear(y, profit + pTaxable, other, 'mfj', allN).total : taxYear(y, profit, other + pTaxable, 'mfj', allN).total, apart = best.t + partnerAlone(pTaxable);
-          return h('p',null,'If you two were married: about ' + usd(mfj) + ' together on a joint return, against about ' + usd(apart) + ' now (yours plus theirs filed alone). ' + (mfj < apart ? 'Marriage would lower income tax by about ' + usd(apart - mfj) + '.' : 'Marriage would raise income tax by about ' + usd(mfj - apart) + '.') + ' Check the benefits below too: marriage combines your incomes for BadgerCare.'); })() : null),
+          return h('p',null,'If you two were married: about ' + usd(mfj) + ' together on a joint return, against about ' + usd(apart) + ' now (yours plus theirs filed alone). ' + (mfj < apart ? 'Marriage would lower income tax by about ' + usd(apart - mfj) + '.' : 'Marriage would raise income tax by about ' + usd(mfj - apart) + '.') + ' Check the benefits below too: marriage combines your incomes for Medicaid (BadgerCare in Wisconsin).'); })() : null),
       h('div',{class:'card'}, h('h2',null,'Children'),
-        h('p',{class:'small muted'},'A child born any time in the year counts for the whole year. The parent the child lives with more than half the nights claims them. If the nights are exactly even, the parent with the higher income claims them (unless the other parent signs Form 8332). Each child is worth up to $2,200 off the tax bill (' + y + '), and can make you head of household.'),
+        h('p',{class:'small muted'},'A child born any time in the year counts for the whole year. The parent the child lives with more than half the nights claims them. If the nights are exactly even, the parent with the higher income claims them (unless the other parent signs Form 8332). Each child is worth up to ' + usd(ctcOf(y)) + ' off the tax bill (' + y + '), and can make you head of household.'),
         d.life.kids.map(k => h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
           h('label',{class:'f'},'Name or nickname', h('input',{value:k.name || '',style:'width:9rem',onchange:e => { k.name = e.target.value; save(); }})),
           h('label',{class:'f'},'Born or due', h('input',{type:'date',value:k.born || '',onchange:e => { k.born = e.target.value; save(); A.route(); }})),
@@ -402,9 +423,10 @@
         h('button',{class:'btn ghost',type:'button',onclick:() => { d.life.kids.push({id:uid(), name:'', born:'', livesWith:'me'}); save(); A.route(); }},'+ Add a child (or one on the way)'),
         h('ul',{class:'small'}, [y, ny].map(yr => { const ks = kidsFor(d, yr), mk = ks.filter(k => k.mine), F3 = yr === y ? F : F2;
           return h('li',null, h('b',null, String(yr) + ': '), !ks.length ? 'no child counts yet (a child due later counts from the year they are born).' :
-            mk.length ? 'you claim ' + mk.length + ' child' + (mk.length > 1 ? 'ren' : '') + ' (up to ' + usd(mk.length * 2200) + ' off your tax)' + (F3.can.includes('hoh') ? ', and you can file as head of household.' : L.payHome ? '.' : '. Paying over half the cost of your home would also let you file as head of household.') :
+            mk.length ? 'you claim ' + mk.length + ' child' + (mk.length > 1 ? 'ren' : '') + ' (up to ' + usd(mk.length * ctcOf(yr)) + ' off your tax)' + (F3.can.includes('hoh') ? ', and you can file as head of household.' : L.payHome ? '.' : '. Paying over half the cost of your home would also let you file as head of household.') :
             'the other parent claims ' + (ks.length > 1 ? 'them' : 'the child') + ', not you.'); }))),
-      h('div',{class:'card'}, h('h2',null,'Benefit cliffs (Wisconsin)'),
+      h('div',{class:'card'}, h('h2',null, wi ? 'Benefit cliffs (Wisconsin)' : 'Benefit cliffs'),
+        wi ? null : h('p',{class:'small'},'Medicaid limits differ by state. Check yours at HealthCare.gov.'),
         h('label',{class:'small'}, h('input',{type:'checkbox',checked:!!L.expecting,onchange:e => set('expecting', e.target.checked)}),' Someone in the household is pregnant'),
         h('table',{class:'t'}, h('thead',null, h('tr',null, h('th',null,'Coverage'), h('th',null,'Limit a month'), h('th',null,'Your countable income'), h('th',null,''))),
           h('tbody',null, bc.map(([t, limit, inc]) => h('tr',null, h('td',null,t), h('td',null, usd(limit)), h('td',null, usd(inc)),
@@ -412,13 +434,14 @@
         h('ul',{class:'small'},
           h('li',null,'Married: both incomes count together. Not married: each adult\'s own income counts for their own coverage, but a child who lives with both parents counts both parents\' income.'),
           h('li',null,'Self-employment income counts as tax profit (after write-offs and depreciation). Loan principal does not lower it; retirement contributions do.'),
-          h('li',null,'Pregnancy coverage in Wisconsin continues 12 months after birth, whatever the income does.'),
-          h('li',null,'Marrying someone on BadgerCare can end their coverage if your combined income is over the limit. Check before the wedding, not after.')),
-        h('p',{class:'small muted'},'Limits use the ' + y + ' federal poverty line ($15,960 for one person, plus $5,680 for each added person; Wisconsin uses it Feb 1, 2026 to Jan 31, 2027). Household size here: ' + sizeMe + '. Confirm with Wisconsin ACCESS or your county income maintenance agency.')),
+          !wi ? null : h('li',null,'Pregnancy coverage in Wisconsin continues 12 months after birth, whatever the income does.'),
+          !wi ? null : h('li',null,'Starting in 2027, many adults 19 to 64 on BadgerCare with no child under 19 at home must show 80 hours a month of work, volunteering or a work program, school at least half-time, or at least $580 of household income in a month. Some people are exempt. It starts July 1, 2027 for new applicants, and at your first renewal after September 1, 2027 if you already have it.'),
+          h('li',null,'Marrying someone on Medicaid (BadgerCare in Wisconsin) can end their coverage if your combined income is over the limit. Check before the wedding, not after.')),
+        h('p',{class:'small muted'},(wi ? 'BadgerCare limits use the 2026 federal poverty line ($15,960 for one person, plus $5,680 for each added person; Wisconsin uses it Feb 1, 2026 to Jan 31, 2027). ' : '') + 'Marketplace help uses the line from the year before: for 2026 coverage, one person\'s cutoff is $62,600 for the year (higher for bigger households, and in Alaska and Hawaii). If your year ends over the cutoff, you pay back all the help you got in advance. Household size here: ' + sizeMe + (wi ? '. Confirm with Wisconsin ACCESS or your county income maintenance agency.' : '. Confirm at HealthCare.gov or with your state Medicaid office.'))),
       h('div',{class:'card'}, h('h2',null,'When life changes: what to do'),
-        [['Getting married', ['Decide joint or separate with the numbers above before Dec 31 comes.', 'Check BadgerCare and Marketplace help for both of you first.', 'Update your W-4 or quarterly estimates for the new combined tax.', 'Name changes: Social Security first, then IRS and the bank.', 'Update beneficiaries, insurance and your business papers.']],
+        [['Getting married', ['Decide joint or separate with the numbers above before Dec 31 comes.', 'Check Medicaid (BadgerCare in Wisconsin) and Marketplace help for both of you first.', 'Update your W-4 or quarterly estimates for the new combined tax.', 'Name changes: Social Security first, then IRS and the bank.', 'Update beneficiaries, insurance and your business papers.']],
          ['Divorce or separation', ['Until the divorce is final, you are married for tax (joint or separate, or head of household if you lived apart the last 6 months and a child lives with you).', 'Agree in writing who claims each child; the other parent signs Form 8332 if needed.', 'Take your ex off business accounts, the LLC and insurance.', 'Child support paid is not deductible, and received is not taxable.']],
-         ['A new baby', ['Get the Social Security number at the hospital: the child tax credit needs it by the filing date.', 'Decide where the baby lives most nights: that parent claims the child.', 'Add the baby to health coverage within 60 days (Marketplace) or report to BadgerCare.', 'Childcare: the dependent care credit or a dependent care account can cover part of it.', 'Write a will and name a guardian.']],
+         ['A new baby', ['Get the Social Security number at the hospital: the child tax credit needs it by the filing date.', 'Decide where the baby lives most nights: that parent claims the child.', 'Add the baby to health coverage within 60 days (Marketplace) or report to Medicaid (BadgerCare in Wisconsin).', 'Childcare: the dependent care credit or a dependent care account can cover part of it.', 'Write a will and name a guardian.']],
          ['Child support', ['Paying it: it is not a write-off. Count it once on the Together tab ("Goes to my partner" and "Comes from me").', 'Receiving it: not taxable income, but it can count for some benefits.']]].map(([t, steps]) =>
           h('details',null, h('summary',null, h('b',null,t)), h('ol',{class:'small'}, steps.map(x => h('li',null,x))))))]; }
 
@@ -464,6 +487,6 @@
   const stat = (v, l, cls) => h('div',{class:'stat' + (cls ? ' ' + cls : '')}, h('b',null,v), h('span',null,l));
 
   A.register({id:'household', name:'Household money', what:'Owner only. Your bare minimum each month, what you really bring home after tax, a partner\'s side with shareable charts, this year\'s tax, and how marriage, a new child or benefit limits change it.', tiers:['owner'],
-    views:{household:{t:'Household money', ic:'🏡', render:v => { view(v); }, min:'owner'}}});
+    views:{household:{t:'Household money', ic:'🏡', render:v => view(v), min:'owner'}}});
   A.household = {oweCost, loanCost, cardCost, scenario, totals, taxYear, filing, kidsFor, payoffMonths, slices, monthly, fpl};
 })();

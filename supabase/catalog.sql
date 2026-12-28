@@ -154,6 +154,19 @@ create policy "leads read offers" on public.vendor_offers for select to authenti
 drop policy if exists "managers read imports" on public.catalog_imports;
 create policy "managers read imports" on public.catalog_imports for select to authenticated using (public.role_rank(public.my_role()) >= 3);
 
+-- A second lock on the table itself: anyone coming in through the web has to be a manager, whichever way the write came.
+-- (Not "security definer" on purpose: it has to see which web role is asking. The app's own functions are not affected.)
+create or replace function public.vendors_web_guard() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user = 'anon' then raise exception 'manager-only'; end if;
+  if current_user = 'authenticated' and not coalesce(public.is_manager(), false) then raise exception 'manager-only'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+drop trigger if exists vendors_web_guard on public.vendors;
+create trigger vendors_web_guard before insert or update or delete on public.vendors
+  for each row execute function public.vendors_web_guard();
+
 -- Discounts and terms are cost information, so staff and leads read vendors only through this view, which leaves them out.
 drop view if exists public.vendor_directory;
 create view public.vendor_directory as
@@ -163,6 +176,8 @@ create view public.vendor_directory as
          case when public.role_rank(public.my_role()) >= 3 then default_discount end as default_discount,
          returnable, free_freight_over, updated_at
   from public.vendors where public.is_desk_member();
+-- Read only. Supabase gives new views every right, and a write to this view would land in vendors as its owner.
+revoke all on public.vendor_directory from anon, authenticated;
 grant select on public.vendor_directory to authenticated;
 
 -- 4. Cost and price rules
@@ -550,6 +565,8 @@ create view public.vendor_directory as
          case when public.role_rank(public.my_role()) >= 3 then default_discount end as default_discount,
          returnable, free_freight_over, updated_at, order_method, order_url
   from public.vendors where public.is_desk_member();
+-- Read only. Supabase gives new views every right, and a write to this view would land in vendors as its owner.
+revoke all on public.vendor_directory from anon, authenticated;
 grant select on public.vendor_directory to authenticated;
 
 -- 9. Products tracked by the vendor you order them through (needs shopify.sql first).
@@ -585,7 +602,7 @@ create or replace function public.catalog_from_shopify() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare n_t int; n_o int;
 begin
-  if coalesce(auth.jwt() ->> 'email','') <> '' and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if; -- the hourly timer runs without a sign-in
+  if not public.from_server() and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if; -- the hourly timer runs without a sign-in
   with v as (
     select distinct on (k) public.shopify_item_key(sv.barcode, sv.sku) as k, sv.*
     from public.shopify_variants sv where coalesce(sv.status,'ACTIVE') <> 'ARCHIVED'
@@ -818,7 +835,7 @@ create or replace function public.auto_receive_from_shopify() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare r record; l record; left_qty int; take int; n_items int := 0; n_units int := 0; first_run boolean;
 begin
-  if coalesce(auth.jwt() ->> 'email','') <> '' and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
+  if not public.from_server() and public.role_rank(public.my_role()) < 3 then raise exception 'manager-only'; end if;
   first_run := not exists (select 1 from public.shopify_stock_seen);
   for r in
     select k, now_on_hand, coalesce(s.on_hand, now_on_hand) as before from (
@@ -1140,9 +1157,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text;
 begin
   select cron_key into k from public.shopify_conn where id = 1;
-  if k is null then return; end if;
+  if k is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/mailbox',
+    url := public.fn_url('mailbox'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;

@@ -1,0 +1,24 @@
+{
+  "_note": "Shaped like Open Library's search.json and works/{id}/editions.json answers, for tests and the before/after screenshots. The trade editions are real ISBNs; the print-on-demand, Spanish and ebook rows are made-up stand-ins for the hundreds Open Library lists.",
+  "search": {"docs": [
+    {"key": "/works/OL53908W", "title": "Adventures of Huckleberry Finn", "author_name": ["Mark Twain"], "edition_count": 1480, "first_publish_year": 1876},
+    {"key": "/works/OL53924W", "title": "Tom Sawyer, Detective", "author_name": ["Mark Twain"], "edition_count": 210, "first_publish_year": 1897},
+    {"key": "/works/OL15282904W", "title": "Novels (Adventures of Huckleberry Finn / Adventures of Tom Sawyer)", "author_name": ["Mark Twain"], "edition_count": 6, "first_publish_year": 1985},
+    {"key": "/works/OL17930368W", "title": "Adventures of Huckleberry Finn", "author_name": ["Mark Twain"], "edition_count": 14, "first_publish_year": 1950},
+    {"key": "/works/OL2662013W", "title": "Adventures of Huckleberry Finn (SparkNotes Literature Guide)", "author_name": ["SparkNotes"], "edition_count": 9, "first_publish_year": 2002},
+    {"key": "/works/OL20600445W", "title": "Huck Finn's America", "author_name": ["Andrew Levy"], "edition_count": 4, "first_publish_year": 2015}
+  ]},
+  "editions": {"size": 11, "entries": [
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["Charles L. Webster & Co."], "publish_date": "1885", "physical_format": "Hardcover"},
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["CreateSpace Independent Publishing Platform"], "publish_date": "2015", "physical_format": "Paperback", "isbn_13": ["9781505290004"], "covers": [-1]},
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["Independently published"], "publish_date": "2023", "physical_format": "Paperback", "isbn_13": ["9798853120006"]},
+    {"title": "Las aventuras de Huckleberry Finn", "publishers": ["Editorial Juventud"], "publish_date": "2010", "isbn_13": ["9788497100007"], "languages": [{"key": "/languages/spa"}]},
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["Penguin Classics"], "publish_date": "2014", "physical_format": "Paperback", "isbn_13": ["9780143107323"], "number_of_pages": 400, "covers": [12823201]},
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["Bantam Classics"], "publish_date": "2003", "physical_format": "Mass Market Paperback", "isbn_10": ["0553210793"], "number_of_pages": 320},
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["Signet Classics"], "publish_date": "2008", "physical_format": "Mass Market Paperback", "isbn_13": ["9780451530943"], "number_of_pages": 352},
+    {"title": "Adventures of Huckleberry Finn", "subtitle": "Dover Thrift Editions", "publishers": ["Dover Publications"], "publish_date": "1994", "physical_format": "Paperback", "isbn_13": ["9780486280615"], "number_of_pages": 224},
+    {"title": "Adventures of Huckleberry Finn", "subtitle": "A Norton Critical Edition", "publishers": ["W. W. Norton & Company"], "publish_date": "1999", "physical_format": "Paperback", "isbn_13": ["9780393966404"]},
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["Wordsworth Editions"], "publish_date": "1992", "physical_format": "Paperback", "isbn_13": ["9781853260117"]},
+    {"title": "Adventures of Huckleberry Finn", "publishers": ["Penguin Classics"], "publish_date": "2014", "physical_format": "ebook", "isbn_13": ["9781101663950"]}
+  ]}
+}

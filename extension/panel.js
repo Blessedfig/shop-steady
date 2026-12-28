@@ -462,11 +462,11 @@
       try { await B.scripting.executeScript({ target: { tabId: tabInfo.id, allFrames: true }, func: StubePage.undoFill }); filled = null; toast('Put back what was there.'); draw(); } catch (e) { toast(e.message); }
     });
     body.append(h('div', { class: 'card' }, h('h2', null, 'Fill a vendor form'),
-      h('p', { class: 'small muted' }, 'Fills only empty boxes it recognises, outlines each one in gold, and never presses Submit. Passwords, card, bank and Social Security boxes are never touched. Each fill is logged in the app.'),
+      h('p', { class: 'small muted' }, 'Fills only empty boxes it recognizes, outlines each one in gold, and never presses Submit. Passwords, card, bank and Social Security boxes are never touched. Each fill is logged in the app.'),
       h('div', { class: 'row' }, fillBtn, undoBtn), res));
     if (filled) {
       const got = filled.flatMap(x => x.filled), miss = filled.flatMap(x => x.skipped);
-      res.append(got.length ? h('ul', { class: 'list' }, got.map(g => h('li', null, h('span', { class: 'k' }, (BIZ.find(b => b[0] === g.key) || [, g.key])[1]), h('span', { class: 'v small' }, g.label)))) : h('p', { class: 'small' }, 'Nothing matched on this page.'));
+      res.append(got.length ? h('ul', { class: 'list' }, got.map(g => h('li', null, h('span', { class: 'k' }, (BIZ.find(b => b[0] === g.key) || [null, g.key])[1]), h('span', { class: 'v small' }, g.label)))) : h('p', { class: 'small' }, 'Nothing matched on this page.'));
       if (miss.length) res.append(h('p', { class: 'small muted' }, 'Left alone: ' + miss.map(m => m.label + ' (' + m.why + ')').join('; ')));
     }
     // Copy one detail at a time, for boxes the filler did not recognise.

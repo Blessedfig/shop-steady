@@ -14,7 +14,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-Deno.serve(async (req) => {
+Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -28,8 +28,14 @@ Deno.serve(async (req) => {
 
   // deno-lint-ignore no-explicit-any
   let body: any;
-  try { body = await req.json(); } catch { return json({ error: "bad-json" }, 400); }
-  const email = String(body.email ?? "").trim().toLowerCase();
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad-json" }, 400);
+  }
+  const email = String(body.email ?? "")
+    .trim()
+    .toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "bad-email" }, 400);
 
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -37,7 +43,8 @@ Deno.serve(async (req) => {
   if (!m) return json({ error: "not-on-list" }, 400);
   const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: APP_URL });
   if (error) {
-    if (/already been registered|already registered|exists/i.test(error.message)) return json({ ok: true, existed: true });
+    if (/already been registered|already registered|exists/i.test(error.message))
+      return json({ ok: true, existed: true });
     return json({ error: "invite-failed", detail: error.message }, 502);
   }
   return json({ ok: true });

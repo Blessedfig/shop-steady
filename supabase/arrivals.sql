@@ -36,4 +36,6 @@ create view public.vendor_directory as
          returnable, free_freight_over, updated_at, order_method, order_url,
          claim_days, claim_from, claim_how
   from public.vendors where public.is_desk_member();
+-- Read only. Supabase gives new views every right, and a write to this view would land in vendors as its owner.
+revoke all on public.vendor_directory from anon, authenticated;
 grant select on public.vendor_directory to authenticated;

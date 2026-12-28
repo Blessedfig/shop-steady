@@ -111,7 +111,9 @@ export function check(b) {
 
 // Who may use the hub on the server. Owner and store managers always; anyone else only if the owner put their sign-in
 // on the store's social team (social_team), and replying needs can_reply too.
+// role is empty for someone who no longer works here, and then the social team row doesn't count.
 export function allowed(role, teamRow, action) {
+  if (!role) return false;
   if (role === 'owner' || role === 'manager') return true;
   if (!teamRow || !teamRow.active) return false;
   return action === 'summary' || !!teamRow.can_reply;

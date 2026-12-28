@@ -319,12 +319,12 @@
             [
               "augustus",
               "I bought my first building in 1962. Best and worst thing I ever did.",
-              30
+              70
             ],
             [
               "walt",
               "Should I buy mine, or keep renting?",
-              70
+              30
             ]
           ],
           "learn": "Put the lease end date, or the property tax due dates, in the calendar six months ahead.",
@@ -343,18 +343,18 @@
           "say": [
             [
               "walt",
-              "Three days snowed in. Can we still make rent?",
+              "Three days snowed in. Good thing I've set Saturday cash aside since June.",
               25
             ],
             [
               "june",
-              "Only because of a little habit I started in June.",
-              72
+              "That habit just paid the rent. Let's make it automatic.",
+              50
             ],
             [
               "sam",
               "What habit? Can I have one?",
-              50
+              75
             ]
           ],
           "numbers": {
@@ -413,7 +413,7 @@
           "say": [
             [
               "walt",
-              "Thirty grand by Friday! They just take a little off every sale!",
+              "Thirty grand by Friday. They just take a little off every sale. Neighborly.",
               30
             ],
             [
@@ -460,12 +460,12 @@
             [
               "augustus",
               "My best loan, I almost refused. My worst, I said yes to in a minute.",
-              30
+              70
             ],
             [
               "walt",
               "How do you tell them apart?",
-              70
+              30
             ]
           ],
           "learn": "Before you take an advance, ask the SBDC or WWBIC (both free). A microloan may cost far less.",
@@ -484,7 +484,7 @@
           "say": [
             [
               "walt",
-              "It's a write-off! So it's basically free!",
+              "It's a write-off. So it's basically free.",
               25
             ],
             [
@@ -569,7 +569,7 @@
           "say": [
             [
               "walt",
-              "Who takes the tax out of the OWNER'S pay?",
+              "Who takes the tax out of the owner's pay?",
               30
             ],
             [
@@ -584,7 +584,7 @@
             ]
           ],
           "numbers": {
-            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $450.",
+            "head": "Paying a $15,000 tax bill all in April instead of four times a year can add a penalty of about $650.",
             "rows": [
               [
                 "plain",
@@ -594,7 +594,7 @@
               [
                 "bad",
                 "Underpayment penalty if it is all paid in April",
-                450
+                650
               ]
             ],
             "note": "Example. The IRS charges interest-style penalties on late estimated tax, about 7% a year in recent years.",
@@ -659,7 +659,7 @@
             ],
             [
               "june",
-              "No pay for the owner? That is a hobby. Time for an intervention.",
+              "No pay since spring? That's not a business, Walt. That's an expensive hobby.",
               72
             ]
           ],
@@ -701,12 +701,12 @@
             [
               "augustus",
               "The store will eat everything you feed it, Walt.",
-              35
+              70
             ],
             [
               "walt",
               "So how much do I take? And when?",
-              70
+              30
             ]
           ],
           "learn": "Open an IRA or SEP-IRA and set a small monthly contribution.",
@@ -725,7 +725,7 @@
           "say": [
             [
               "sam",
-              "The whole shelf. Gone. The culprit... was HERE.",
+              "The whole shelf. Gone. Whoever it was, they stood right where I'm standing.",
               30
             ],
             [
@@ -780,7 +780,7 @@
           "say": [
             [
               "sam",
-              "We've been ROBBED! Forty books, gone!",
+              "Forty books, gone. I think we've been robbed.",
               28
             ],
             [
@@ -828,7 +828,7 @@
             "src": [
               [
                 "NRF National Retail Security Survey 2017",
-                "https://cdn.nrf.com/sites/default/files/2018-10/NRSS-Industry-Research-Survey-2017.pdf"
+                "https://nrf.com/research/national-retail-security-survey-2017"
               ]
             ]
           },
@@ -843,12 +843,12 @@
             [
               "sam",
               "Hi! Welcome in!",
-              30
+              74
             ],
             [
               "june",
               "One hello at the door stops a lot of shoplifting. Want to know why?",
-              62
+              50
             ]
           ],
           "learn": "Keep the counter where you can see the door and greet everyone who comes in. Count one section a week.",
@@ -877,7 +877,7 @@
             ],
             [
               "walt",
-              "Okay... where ARE they?",
+              "Behind the furnace. Which helps nobody when I'm in Wausau.",
               50
             ]
           ],
@@ -947,7 +947,7 @@
             ]
           ],
           "numbers": {
-            "head": "Miss the cancel date on a $89-a-month lease and it can cost you four extra years.",
+            "head": "Miss the cancel date on an $89-a-month lease and it can cost you four extra years.",
             "rows": [
               [
                 "good",
@@ -997,7 +997,7 @@
             ],
             [
               "walt",
-              "It's an ORGANIZED shoebox.",
+              "It's a very organized shoebox.",
               68
             ],
             [
@@ -1052,6 +1052,63 @@
         }
       ]
     },
+    "lesson:rulechange": {
+      "ep": "Three Futures",
+      "trope": "The fortune teller",
+      "scenes": [
+        {
+          "at": "now",
+          "title": "Cold open",
+          "art": "sitcom-rulechange-1",
+          "say": [
+            [
+              "walt",
+              "The radio says wages might go up. Or down. Or sideways.",
+              30
+            ],
+            [
+              "augustus",
+              "Then don't guess, Walt. Run all three. Guessing is for the radio.",
+              60
+            ],
+            [
+              "sam",
+              "Can the app do sideways?",
+              45
+            ]
+          ],
+          "numbers": {
+            "head": "A $15 minimum on 40 staff hours a week, from $13 today: about $4,550 more a year. Known early, it is a plan instead of a shock.",
+            "rows": [
+              [
+                "plain",
+                "Wages: $2 more an hour, 40 hours a week, 52 weeks",
+                4160
+              ],
+              [
+                "plain",
+                "Payroll taxes and workers' comp on the extra",
+                389
+              ],
+              [
+                "bad",
+                "Extra sales needed to cover it at a 42% margin",
+                10831
+              ]
+            ],
+            "note": "Example only, not a prediction. 7.65% Social Security and Medicare and workers' comp at about $1 per $100 of pay; unemployment taxes are usually already capped. Try your own numbers in If the rules change.",
+            "src": [
+              [
+                "Wisconsin DWD: minimum wage",
+                "https://dwd.wisconsin.gov/er/laborstandards/minimumwage.htm"
+              ]
+            ]
+          },
+          "learn": "Try a few futures on your own numbers before the vote, then write down the one number that matters: the extra sales it would take.",
+          "step": 1
+        }
+      ]
+    },
     "lesson:hiring": {
       "ep": "Sam's First Day",
       "trope": "The new kid's first day",
@@ -1063,12 +1120,12 @@
           "say": [
             [
               "walt",
-              "You're hired!",
+              "She's good. Her grandma ran the bakery for thirty years.",
               25
             ],
             [
               "june",
-              "Not yet. A hire costs more than the wage. Forms first.",
+              "Good pick. Forms first, though. A hire costs more than the wage.",
               55
             ],
             [
@@ -1134,17 +1191,17 @@
           "say": [
             [
               "walt",
-              "I don't need help.",
+              "Ed says the SBDC lady fixed his loan. Free.",
               30
             ],
             [
               "june",
-              "Wisconsin pays experts to help shops like yours. For free.",
+              "Ed's right. Wisconsin pays experts to help shops like yours.",
               68
             ],
             [
               "walt",
-              "...Free? What's the catch?",
+              "Then I'm calling before Ed takes all the appointments.",
               30
             ]
           ],

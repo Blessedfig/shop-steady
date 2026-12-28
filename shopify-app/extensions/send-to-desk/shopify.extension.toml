@@ -1,0 +1,16 @@
+api_version = "2026-10"
+uid = "59001bc9-1354-ba6c-68db-bc7ab98fec7502b17819"
+
+[[extensions]]
+type = "ui_extension"
+name = "Send to desk"
+handle = "send-to-desk"
+description = "Ask the owner or manager at the desk (a computer or their phone) without leaving the counter. The answer pops up here."
+
+[[extensions.targeting]]
+target = "pos.home.tile.render"
+module = "./src/Tile.jsx"
+
+[[extensions.targeting]]
+target = "pos.home.modal.render"
+module = "./src/Modal.jsx"
