@@ -87,7 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set(s => { const S = SSApp.state(); S.shifts.sched[S.site] = [s]; S.shifts.away = {}; S.shifts.tell = {}; SSApp.save(true); }, S1);
   await go('#/schedule');
   await tue().locator('button.outoff').click(); await page.waitForTimeout(700);
-  ok(await page.locator('.toast button', { hasText: 'Undo' }).count() === 1 && await page.locator('.toast button', { hasText: 'Tell Alex' }).count() === 1, '6. Time off\'s message has Undo and Tell Alex: ' + await toasts());
+  ok(await page.locator('.toast button', { hasText: 'Undo' }).count() === 1 && await page.locator('.toast button', { hasText: 'Tell Alex' }).count() === 0 && await tue().locator('button.shifttell', { hasText: 'Tell Alex' }).count() === 1, '6. Time off\'s message has Undo; Tell Alex is on the shift (anchor 22: one Tell): ' + await toasts());
   await shot('mgrday-timeoff');
   await page.locator('.toast button', { hasText: 'Undo' }).click(); await page.waitForTimeout(700);
   let st = await page.evaluate(() => { const S = SSApp.state(); return { sh: S.shifts.sched[S.site], away: (S.shifts.away[S.site] || []).length }; });
@@ -101,7 +101,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(note === 'Approved: you\'re off Tue Dec 29 (10 AM to 4 PM). Enjoy. From ' + me + '.', '4. the note says it was a yes: ' + note);
   // Give to, then Undo
   await tue().locator('select.givepick').selectOption('Sam (sample)'); await page.waitForTimeout(700);
-  ok(/^Saved: Sam/.test(await toasts()) && await page.locator('.toast button', { hasText: 'Undo' }).count() === 1 && await page.locator('.toast button', { hasText: 'Tell Sam' }).count() === 1, '6. Give to\'s message has Undo and Tell Sam');
+  ok(/^Saved: Sam/.test(await toasts()) && await page.locator('.toast button', { hasText: 'Undo' }).count() === 1 && await page.locator('.toast button', { hasText: 'Tell Sam' }).count() === 0, '6. Give to\'s message has Undo (Tell Sam is on the shift, anchor 22)');
   await page.locator('.toast button', { hasText: 'Undo' }).click(); await page.waitForTimeout(700);
   st = await page.evaluate(() => { const S = SSApp.state(); return S.shifts.sched[S.site][0]; });
   ok(st.who === null && st.out && st.out.who === 'Alex (sample)' && await page.locator('main .tellcard button.tellbtn', { hasText: 'Tell Sam' }).count() === 0, '6. Undo makes it the open shift again (Alex still off), with no Tell Sam');

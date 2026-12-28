@@ -57,9 +57,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await sched()).length === 1, '1. the shift is saved');
   ok(await f.locator('select[name=who]').inputValue() === 'Alex (sample)' && await f.locator('input[name=rep]:checked').count() === 0, '1. Who stays Alex; the days clear');
   await page.locator('.grid.g3 > .card').filter({ has: page.locator('h3', { hasText: /^Wed Dec 30/ }) }).locator('button.addonday').click(); await page.waitForTimeout(300);
+  // anchor 22 (a09): times are empty after a save (old times were saved by mistake); "Same times again" is one tap
+  await f.locator('button.sameagain').click();
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(800);
   const s1 = (await sched()).find(s => s.date === '2026-12-30') || {};
-  ok(s1.who === 'Alex (sample)' && s1.start === '10:00' && s1.end === '14:00', '1. a second day for Alex is two taps');
+  ok(s1.who === 'Alex (sample)' && s1.start === '10:00' && s1.end === '14:00', '1. a second day for Alex is three taps (day, Same times again, Save)');
   await shot('mgr6-w25-addonday');
 
   // ---------- 5. Tell after a cover stays; "Not told yet" ----------

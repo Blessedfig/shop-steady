@@ -119,9 +119,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       s.shifts.punches[site] = [{ id: 'w32t', pid: sam.id, who: sam.n, via: 'added', in: new Date('2026-12-28T08:00:00').toISOString(), out: new Date('2026-12-28T11:00:00').toISOString(), brk: 0, added: { by: 'x', at: new Date().toISOString(), why: 'typed' } }]; SSApp.save(true); });
     await go('#/home', 'manager');
     const wl = (await page.locator('main .workingline').innerText()).replace(/\s+/g, ' ');
-    ok(/^Nobody scheduled yet\. /.test(wl) && /Last week on Mondays: Alex 9am to 5pm\./.test(wl) && !/Probably working/.test(wl), '5. one line: ' + wl.slice(0, 160));
+    ok(/^Nobody scheduled yet\. /.test(wl) && /Alex worked 9am to 5pm last Monday\./.test(wl) && !/Probably working/.test(wl), '5. one line: ' + wl.slice(0, 160));
     ok(/Hours typed in for today: Sam \(8:00\sAM to 11:00\sAM\)\./.test(wl) && !/Working today: Sam/.test(wl), '5. typed hours say "Hours typed in for today"');
-    ok(wl.indexOf('Nobody scheduled yet') < wl.indexOf('Last week on Mondays'), '5. in reading order');
+    ok(wl.indexOf('Nobody scheduled yet') < wl.indexOf('Alex worked 9am'), '5. in reading order');
     await shot('mgr-w32-working', 'main .workingline');
   });
 

@@ -1326,6 +1326,8 @@
     // Dec 27 (a03): a form half filled (Today's sales) asks first. Screens add a check to SSApp.unsaved.
     const un = (window.SSApp.unsaved || []).map(f => { try { return f(); } catch(e){ return ''; } }).filter(Boolean);
     if (un.length && !confirm('Sign out? '+un.join(' '))) return false;
+    // Anchor 22 (a08): on a shared or store tablet one stray tap signed everyone out. Ask first there.
+    else if (!un.length && sharedTablet() && !confirm('Sign out of this tablet? Everyone will need the store\'s sign-in email and password to use it again.')) return false;
     const sy = window.SSApp.sync;
     if (sy && sy.flush){
       const left = await sy.flush();
