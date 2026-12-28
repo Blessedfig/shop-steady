@@ -970,6 +970,17 @@
       v.append(
         h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), A.books.taxHeadFor(null)),
       );
+    // w31 (a07): payroll taxes too (federal deposit, 941, state unemployment), from the saved pay runs
+    const pt = A.payroll && A.payroll.taxSay && A.payroll.taxSay();
+    if (pt)
+      v.append(
+        h(
+          'div',
+          { class: 'card paytaxsum' },
+          h('h2', null, 'Payroll taxes: what you owe and when'),
+          h('p', { class: 'small' }, pt),
+        ),
+      );
     if (A.VIEWS.books)
       v.append(
         h(

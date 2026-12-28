@@ -222,8 +222,15 @@
   const punches = () => (X().punches[S().site] = X().punches[S().site] || []);
   // Opening and closing lists are store routines (facts.js, table store_routines) once supabase/facts.sql has run:
   // the same rows the training database, the handbook and June read. Before that, the list saved here.
-  const lists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
+  const baseLists = () => { const f = A.facts && A.facts.checklist('open'); if (f && (f.length || (A.facts.checklist('close') || []).length)) return {open:f, close:A.facts.checklist('close') || []};
     return X().lists[S().site] || A.btype().checklists || CHECKLISTS[A.site().type] || CHECKLISTS[A.btype().base] || CHECKLISTS.retail; };
+  // w31 (a06): a store with no register sending sales in gets "Type today's register total" last on the closing list
+  // (managers and the owner, who can type sales). It ticks itself when today's sales are saved. Never saved into the
+  // store's own list (the editor reads baseLists), and added last so no other step's tick moves.
+  const REG_STEP = 'Type today\'s register total on Today\'s sales', REG_RE = /register total/i;
+  const regStep = () => isMgr() && !!(A.daySales && A.daySales.noSync && A.daySales.noSync());
+  const lists = () => { const L = baseLists(); if (!regStep() || (L.close || []).some(t => REG_RE.test(t) || /\b(type|enter)\b.*\bsales\b/i.test(t))) return L;
+    return {open:L.open || [], close:(L.close || []).concat([REG_STEP])}; };
   const person = n => team().find(p => p.n === n);
   // Round 56 (zv258, council r119 item 9): someone who left stays on the list (their punches and pay are history),
   // greyed and marked "Left <date>", but out of every list of people working now.
@@ -2244,6 +2251,7 @@
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { stopDraft = null; const b = row.nextElementSibling; if (b && b.classList.contains('cl-clockbox')) b.remove(); }},'Cancel'))); }
   function checklistCard(who, noStill){ // noStill: the clock card above already says who is still on the clock
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
+    if (regStep() && A.daySales.typed(d, addDays(d, 1), S().site).length) autoTick('close', REG_RE, who);
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
     const card = h('div',{class:'card'}, h('h2',null,'Today\'s checklist'));
     const needPhoto = !!(person(who) || {}).photoProof; // on only for someone with a documented performance issue
@@ -2310,6 +2318,7 @@
             if (why === 'none'){ e.target.checked = false; paint(); return clockBox(row, h('b',null,'Not ticked: you were not clocked in today, so there is nothing to clock out. '),
               h('button',{class:'btn sm',type:'button',onclick:() => A.needOwnerDraft(A.dayFixText(), true)},'Send my times to the owner ›')); } } }
         // The drawer steps tick themselves from a real count (round 4 bots ticked "count out" without counting).
+        if (task === REG_STEP && !A.daySales.typed(today(), addDays(today(), 1), S().site).length){ e.target.checked = false; toast('This one ticks itself when today\'s sales are saved. Opening Today\'s sales…'); location.hash = '#/sales'; return; }
         if (/count the (cash )?drawer (in|out)/i.test(task) && A.VIEWS.till && !isMgr()){ e.target.checked = false; toast('This one ticks itself when you count the drawer. Opening Cash drawer…'); location.hash = /\bout\b/i.test(task) ? '#/till/out' : '#/till'; return; }
         // w28 (a10, a12): "Note anything sold out" ticked with nothing noted. The tick asks for one line first.
         const sk = key+'|'+task, sold = SOLD_STEP.test(task) ? soldNote[sk] : null;
@@ -3033,7 +3042,7 @@
       card.scrollIntoView({block:'start'}); const b = card.querySelector('.cl-steps input[type=checkbox]:not(:checked)') || card; b.focus({preventScroll:true}); }, 0); };
     return ensure().then(() => {
       if (!isMgr()){ v.append(checklistCard(meName())); toCard(); return; }
-      const L = lists();
+      const L = baseLists();
       const f = h('form',{class:'grid'},
         h('label',{class:'f'},'Opening steps', h('textarea',{name:'open',rows:'6'}, L.open.join('\n'))),
         h('label',{class:'f'},'Closing steps', h('textarea',{name:'close',rows:'6'}, L.close.join('\n'))),
@@ -3079,7 +3088,7 @@
   A.checklistHas = (part, t) => curList(part).some(x => x.toLowerCase() === String(t).toLowerCase());
   A.checklistAdd = (part, t) => { if (A.checklistHas(part, t)) return; const next = curList(part).concat(String(t).trim());
     if (A.facts && A.facts.setChecklist) return A.facts.setChecklist(part, next);
-    const L = lists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
+    const L = baseLists(); X().lists[S().site] = {open:(L.open || []).slice(), close:(L.close || []).slice()}; X().lists[S().site][part] = next; A.save(); };
   // Dec 26 anchor 3 (a10): someone already clocked out today (and not back in): the time they left, else ''.
   const outAtToday = name => { const L = punches().filter(p => dayOf(p.in) === today() && A.samePerson(whoOf(S().site, p), name));
     if (!L.length || L.some(p => !p.out)) return ''; return clockT(L.map(p => p.out).sort().slice(-1)[0]); };
@@ -3118,7 +3127,7 @@
     st.forEach(x => { if (mineT(x.who) && x.inAt && dayOf(x.inAt) === d0 && x.inTotal != null && !x.closeAt) out.push('Drawer counted in: '+money(x.inTotal));
       if (mineT(x.closedBy) && x.closeAt && dayOf(x.closeAt) === d0 && x.diff != null) out.push('Drawer counted out: '+(Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff))+(x.diff > 0 ? ' over' : ' short'))); });
     return [...new Set(out)]; };
-  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, dayMins, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => lists(), checkCount:p => checkCount(p || partNow()),
+  window.SSShifts = {meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, dayMins, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean)}; // who is on the clock now (upkeep.js)
   window.SSShifts.stepOff = stepOff;
   // Dec 27 anchor 16 (a10): is this team member (by id) on the clock now (shell.js: leaving My hours and pay locks if not)

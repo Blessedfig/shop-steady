@@ -60,15 +60,24 @@
   // The demo is a Shopify store unless Quick start was told "Something else, or nothing yet".
   const demoShop = () =>
     ((S().setup || {})[S().site] || {}).pos !== 'none' && (!A.registerKind || A.registerKind() === 'shopify');
+  let shopSeen = null; // shopOn's last answer (w31: noSync reads it without waiting)
   async function shopOn() {
     if (A.demo) return demoShop();
-    if (!A.fillIn || !A.fillIn.shopify) return false;
+    if (!A.fillIn || !A.fillIn.shopify) return (shopSeen = false);
     try {
-      return (await A.fillIn.shopify()).state === 'ok';
+      return (shopSeen = (await A.fillIn.shopify()).state === 'ok');
     } catch (e) {
-      return false;
+      return (shopSeen = false);
     }
   }
+  // w31 (a06): no register sends sales in (not rung up here, not Shopify connected): someone has to type them
+  const noSync = () => {
+    if (ringsHere()) return false;
+    if (A.demo) return !demoShop();
+    if (A.usesShopify && !A.usesShopify()) return true;
+    if (shopSeen == null) shopOn();
+    return shopSeen === false;
+  };
   const shopCache = {};
   // The days Shopify has sales for, and their total, from `from` up to `to`.
   async function shopDays(from, to) {
@@ -626,6 +635,17 @@
       toTax = true;
     }
     const c = h('div', { class: 'card thismonth' });
+    // w31 (a06): a worked day with no sales, said right under the headline (Money is short by that day)
+    workedSay().forEach(x =>
+      v.append(
+        h(
+          'p',
+          { class: 'msg warn workednosales' },
+          x.t.replace(/ · Type them$/, '. Money is short until they are in. '),
+          h('a', { href: '#/sales/' + x.d }, 'Type them ›'),
+        ),
+      ),
+    );
     // Anchor 16 (a07): the sales tax period to pay now (stList fills it), first
     if (isOwner()) v.append(h('div', { class: 'card sttop', hidden: true }));
     if (isOwner()) closeTop(v, c);
@@ -902,6 +922,48 @@
     const o = A.books && A.books.openedFor ? A.books.openedFor(+d.slice(0, 4)) : (S().tax || {}).opened;
     return !shutDay(d) && !(o && d < o);
   };
+  // w31 (a06 PAYING-BLOCKER): a day someone worked (clock-ins or typed hours) with no sales saved, in a store no register
+  // sends sales to. The last 7 days, and today once everyone is clocked out after 5 PM. Same rule as the drawer: only a
+  // regular closed day is skipped, never a day marked "Closed that day". [{d, who: [names]}]
+  function workedNoSales() {
+    if (!isMgr() || !noSync()) return [];
+    const pu = ((S().shifts || {}).punches || {})[S().site] || [],
+      t = today(),
+      from = addDays(t, -7),
+      have = new Set(typed(from, addDays(t, 1), S().site).map(x => x.d)),
+      op = A.books && A.books.openedFor ? A.books.openedFor(+t.slice(0, 4)) : (S().tax || {}).opened,
+      done = new Date().getHours() >= 17 && !pu.some(p => p.in && !p.out && p.via !== 'sample'),
+      by = {};
+    pu.forEach(p => {
+      if (!p.in || p.via === 'sample') return;
+      const d = isoDay(new Date(p.in));
+      if (d < from || d > t || (d === t && (!done || !p.out)) || have.has(d) || (op && d < op)) return;
+      if (A.facts && A.facts.closedDay && A.facts.closedDay(d)) return;
+      (by[d] = by[d] || new Set()).add(String(p.who || 'Someone').replace(' (sample)', ''));
+    });
+    return Object.keys(by)
+      .sort()
+      .map(d => ({ d, who: [...by[d]] }));
+  }
+  const dayLbl = d =>
+    new Date(d + 'T12:00:00')
+      .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+      .replace(',', '');
+  const whoSay = l => (l.length > 2 ? l.slice(0, 2).join(', ') + ' and ' + (l.length - 2) + ' more' : l.join(' and '));
+  // "Sun Dec 27: Sam worked, no sales typed · Type them" (one line a day; 3 days or more: one line)
+  function workedSay() {
+    const l = workedNoSales();
+    if (l.length > 2)
+      return [
+        {
+          t: l.length + ' worked days have no sales typed (' + l.map(x => dayLbl(x.d)).join(', ') + ') · Type them',
+          d: l[0].d,
+        },
+      ];
+    return l.map(x => ({ t: dayLbl(x.d) + ': ' + whoSay(x.who) + ' worked, no sales typed · Type them', d: x.d }));
+  }
+  if (window.SSAreas && SSAreas.needs)
+    SSAreas.needs.push(() => workedSay().map(x => ({ t: x.t, href: '#/sales/' + x.d, area: 'money', first: true })));
   // big days many stores close, named next to the day so "Closed that day" is an easy pick
   const holiday = d => (A.holidayName ? A.holidayName(d) : '');
   const noHours = () => {
@@ -1905,6 +1967,7 @@
         { class: 'small muted' },
         'The app has your sales for these, but no payment saved. Until you answer, they are not in the set-aside.',
       ),
+      unUpto(),
     );
     ys.forEach((y, yi) => {
       const st = askSt.filter(p => +p.y === y),
@@ -2800,7 +2863,8 @@
   let lastHead = null,
     lastTax = null;
   // Dec 27 anchor 18 (a04): named for what it is (capped at the year, it was the year's figure, not "this month's share")
-  const SET_RE = / · after (bills and )?\S+ income tax to set aside so far: [^·]*$/;
+  // w31 (a05): "on December's profit", so it is not read as the year's figure in the Taxes block ($1,873 next payment)
+  const SET_RE = / · after (bills and )?\S+ income tax on \w+'s profit: [^·]*$/;
   // Dec 27 anchor 16 (a03, a05): one rule for every "income tax to set aside" on a stretch's Left (Money's headline,
   // the Weekly summary): Left x the Tax year rate, never more than the year still needs (incCap: the tax box's own
   // figure, less what is paid), and nothing when the year has no income tax so far (no profit yet, or not known).
@@ -2836,7 +2900,9 @@
       ' · after ' +
       (x.owe > 0 ? 'bills and ' : '') +
       whole(a.tax) +
-      ' income tax to set aside so far: ' +
+      ' income tax on ' +
+      new Date().toLocaleString('en-US', { month: 'long' }) +
+      "'s profit: " +
       (a.v < 0 ? '−' : '') +
       whole(Math.abs(a.v))
     );
@@ -2976,7 +3042,7 @@
     const part = (v, t, sel) => [money(v) + ' ', h('a', { href: '#/money', onclick: here ? go(sel) : null }, t)];
     // Dec 27 anchor 17 (a02, a05, a06): while some years are not answered, the sum is what is surely owed (sales tax
     // still to come, and this year's income tax less the shares of the payments not answered), and the rest is its own
-    // line: "Not answered: up to $28,788 from 2025 (4 sales tax quarters, 4 estimates) · Paid these? ›"
+    // line: "Tell us which past taxes you paid (4 sales tax quarters, 4 estimates) ›"
     const un = o.unList && o.unList.length && o.unAmt >= 1;
     return h(
       'p',
@@ -2994,21 +3060,16 @@
       un ? unLine(o, here) : '',
     );
   }
-  // w30 (a06): one sentence, one number, for Money and Today ("no payment answer for 7 periods (up to $19,834)" on
-  // Today read against "up to $32,000" on Money)
+  // w30 (a06): one sentence for Money and Today. w31 (a05, a06, a07): "Not answered: up to $32,377" read like a bill.
+  // It asks now, with no dollar figure; the "up to" amount is only in the past-taxes card, in small text (unUpto).
   function unText(o) {
     const n = k => o.unList.reduce((a, u) => a + u[k], 0),
       f = stFreq() || 'quarter',
       unit =
         (f === 'month' ? 'month' : f === 'year' ? 'year' : f === 'half' ? 'half-year' : 'quarter') +
-        (n('st') === 1 ? '' : 's'),
-      ys = o.unList.map(u => u.y);
+        (n('st') === 1 ? '' : 's');
     return (
-      'Not answered: up to ' +
-      whole(o.unAmt) +
-      ' from ' +
-      (ys.length > 1 ? ys.slice(0, -1).join(', ') + ' and ' + ys[ys.length - 1] : ys[0]) +
-      ' (' +
+      'Tell us which past taxes you paid (' +
       [n('st') && n('st') + ' sales tax ' + unit, n('est') && n('est') + (n('est') === 1 ? ' estimate' : ' estimates')]
         .filter(Boolean)
         .join(', ') +
@@ -3016,16 +3077,17 @@
     );
   }
   function unLine(o, here) {
-    return h(
-      'span',
-      { class: 'unans', style: 'display:block;margin-top:.3rem' },
-      h('b', null, unText(o)),
-      ' · ',
-      paidLink(here),
-    );
+    return h('span', { class: 'unans', style: 'display:block;margin-top:.3rem' }, paidLink(here, unText(o) + ' ›'));
   }
-  // "Paid these? ›": the year question at the top of Money
-  function paidLink(here) {
+  // the past-taxes card's small "up to" line, from the one sum (owedMemo)
+  function unUpto() {
+    const m = owedMemo && owedMemo.site === S().site ? owedMemo : null;
+    return m && m.unList.length && m.unAmt >= 1
+      ? h('p', { class: 'small muted unupto' }, 'If none of these were paid: up to ' + whole(m.unAmt) + ' owed.')
+      : '';
+  }
+  // "Tell us which past taxes you paid ›": the year question at the top of Money
+  function paidLink(here, t) {
     return h(
       'a',
       {
@@ -3040,7 +3102,7 @@
             }
           : null,
       },
-      'Paid these? ›',
+      t || 'Paid these? ›',
     );
   }
   // w18 (a02): past-due periods with no payment saved: one plain line, with "Mark them paid" and "How to pay".
@@ -3547,6 +3609,10 @@
                     : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
               h('a', { href: '#/books' }, 'Tax year'),
             ),
+            // w31 (a07): payroll taxes from the saved pay runs (the pay run's own figures), with their days
+            A.payroll && A.payroll.taxSay && A.payroll.taxSay()
+              ? h('li', { class: 'paytaxli' }, A.payroll.taxSay())
+              : '',
           ),
           stList(() => setAsideInto(tx, back, name)),
           d.noSales
@@ -3591,9 +3657,9 @@
         owedRun = null;
         const n = owedMemo && owedMemo.site === S().site ? owedMemo : null;
         if (!n || (m && n.unAmt === m.unAmt && n.unList.length === m.unList.length)) return;
-        const want = n.unList.length && n.unAmt >= 1 ? unText(n) + '. Paid these? Answer on Money.' : '';
+        const want = n.unList.length && n.unAmt >= 1 ? unText(n) + ' ›' : '';
         document.querySelectorAll('main .needlist a[href="#/money"] > span:first-child').forEach(sp => {
-          if (!/^(Taxes: some past payments|Not answered: up to)/.test(sp.textContent)) return;
+          if (!/^(Taxes: some past payments|Tell us which past taxes)/.test(sp.textContent)) return;
           if (want) sp.textContent = want;
           else sp.closest('li').remove();
         });
@@ -3615,7 +3681,7 @@
       if (!m || ask.length || m.unList.length) unToday(m);
       if (m ? m.unList.length && m.unAmt >= 1 : ask.length)
         out.push({
-          t: m ? unText(m) + '. Paid these? Answer on Money.' : WAIT,
+          t: m ? unText(m) + ' ›' : WAIT,
           href: '#/money',
           area: 'money',
         });
@@ -3895,6 +3961,8 @@
             return toast('Not saved. Clear Refunds, then Save.');
           if (was) KEEP.forEach(k => was[k] != null && (x[k] = was[k]));
           box(S().site).days[day] = x;
+          // w31 (a06): the closing step "Type today's register total" ticks itself
+          if (day === today() && A.autoTick) A.autoTick('close', /register total/i, (A.me && A.me()) || S().tier);
           // saved on the day they were moved to: the copy left on the first day goes too, if nobody changed it
           const dn = drafts[S().site + '|' + day],
             od = dn && dn.from && drafts[dn.from];
@@ -4828,6 +4896,8 @@
     shopDays,
     thisMonth,
     soFar,
+    noSync,
+    workedNoSales,
     monthPay,
     openDay, // Anchor 8 (a04): a day the store was open (Weekly's labor %)
     // Dec 27 (a05, a06): Weekly names the days with no sales, with "Closed that day" (same rule as Today's sales)

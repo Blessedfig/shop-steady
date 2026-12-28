@@ -67,12 +67,12 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   ok(head === 'Set aside for tax: about ' + m$(o.left), '1. headline: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.incLeft)) + ' 2026 income tax not in those = ' + esc(m$(o.left)) + ' surely owed\\. Not answered: up to \\$[\\d,]+ from 2025 and 2026 \\(\\d sales tax quarters, \\d estimates\\) · Paid these\\? ›$').test(parts), '1. parts line: "' + parts + '"');
+  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.incLeft)) + ' 2026 income tax not in those = ' + esc(m$(o.left)) + ' surely owed\\. Tell us which past taxes you paid \\(\\d sales tax quarters, \\d estimates\\) ›$').test(parts), '1. parts line: "' + parts + '"');
   ok(!/earlier payments, if made|−/.test(parts), '1. no unrecorded payment is subtracted');
   const order = await page.evaluate(() => { const t = document.querySelector('main .catchtop'), m = document.querySelector('main .thismonth');
     return !!(t && m && !t.hidden && t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING && t.querySelector('.yrask') && !document.querySelector('.setaside .yrask')); });
   ok(order, '1. the year question is at the top of Money, above the month, and not repeated under the sum');
-  ok((await page.locator('.setaside .saparts a.askbefore').innerText()) === 'Paid these? ›', '1. "Paid these? ›" leads to it');
+  ok((await page.locator('.setaside .saparts a.askbefore').innerText()).startsWith('Tell us which past taxes you paid ('), '1. "Tell us which past taxes you paid (…) ›" leads to it');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'money4-w22-top.png') });
   // (2. the old "Save answers" card is gone: fixw29's year question replaces it, tests/tax-w29-test.js)
 

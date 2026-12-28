@@ -3,7 +3,7 @@
 //   1. (a07) "Some" for 2026: each line is Paid / Not paid / Don't know yet (the start). Q3 sales tax Paid, the rest
 //      left: they stay not answered (no estNo), and the toast says "Jan 15 stays $X". Then Q1, Q2 estimates Not
 //      paid: "This adds $N to Jan 15 (Q1, Q2 marked not paid)", N = the new figure less the old.
-//   2. (a06) Today's Needs you line is Money's "Not answered: up to $X …" sentence, same number.
+//   2. (a06) Today's Needs you line is Money's "Tell us which past taxes you paid (…) ›" sentence (fixw31).
 //   3. (a05, a06) No filing schedule picked: "Quarterly (our guess)? Yes · Change" by "Still to send", the sales tax
 //      due date says "(guess)"; Yes saves quarterly.
 //   4. (a05) Recent changes: estimated tax answers changed in place read "Estimated income tax payments recorded:
@@ -133,7 +133,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const s1 = await page.evaluate(() => ({ no: SSApp.state().payroll.estNo.slice(), st: SSApp.state().duties.main.stPaid.map(x => x.from), unk: SSApp.state().duties.main.yrPaid[2026].unk }));
   ok(!s1.no.length && s1.st.join() === '2026-07-01' && s1.unk.join() === '2026-01-01,2026-04-01', '1. saved: Q3 paid; Q1, Q2 sales tax and the estimates not answered (' + JSON.stringify(s1) + ')');
   const un1 = await g('main .setaside .unans');
-  ok(/^Not answered: up to \$[\d,]+ from 2025 and 2026 \(6 sales tax quarters, 7 estimates\)/.test(un1), '1. still in the not answered line: "' + un1 + '"');
+  ok(/^Tell us which past taxes you paid \(6 sales tax quarters, 7 estimates\)/.test(un1), '1. still in the not answered line: "' + un1 + '"');
   ok(/2026: 2 sales tax quarters and 3 estimated income tax payments\./.test(await g(row26)), '1. 2026 is still asked for the rest');
   // the estimates Q1, Q2 not paid: Jan 15 grows, and says by how much
   await page.locator(row26 + ' button', { hasText: /^Some$/ }).click();
@@ -152,11 +152,11 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // ---------- 2. Today says Money's sentence ----------
   await store({});
   await go('#/money', 8000);
-  const mon = (await g('main .setaside .unans b')) || '';
+  const mon = (await g('main .setaside .unans')) || '';
   await go('#/home', 6000);
   const needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t));
-  const tl = needs.find(t => /^Not answered: up to/.test(t)) || '';
-  ok(mon && tl === mon + '. Paid these? Answer on Money.', '2. Today: "' + tl + '" | Money: "' + mon + '"');
+  const tl = needs.find(t => /^Tell us which past taxes/.test(t)) || '';
+  ok(mon && tl === mon, '2. Today: "' + tl + '" | Money: "' + mon + '"');
   ok(!needs.some(t => /no payment answer for/.test(t)), '2. no second number on Today');
 
   // ---------- 3. filing schedule: quarterly, our guess ----------

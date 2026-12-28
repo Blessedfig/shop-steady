@@ -68,7 +68,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   ok(/^Set aside for tax: about \$[\d,.]+$/.test(head) && Math.abs(num(head) - o.left) < 0.01, '1. one figure, not a range: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-  ok(/surely owed\. Not answered: up to \$[\d,]+ from 2025 and 2026 \(\d+ sales tax quarters, \d+ estimates\) · Paid these\? ›$/.test(parts) && !/if not/.test(parts), '1. one figure and what is not answered, no best and worst case (' + parts + ')');
+  ok(/surely owed\. Tell us which past taxes you paid \(\d+ sales tax quarters, \d+ estimates\) ›$/.test(parts) && !/if not/.test(parts), '1. one figure and what is not answered, no best and worst case (' + parts + ')');
   // the page reader in the playtests keeps only plain text: the sum must still read whole
   const plain = await page.evaluate(() => [...document.querySelector('.setaside .saparts').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' '));
   ok(!/\+\s*=|\+\s*−|−\s*=|\+\s*\+/.test(plain) && /\$[\d,.]+ \+ \$[\d,.]+/.test(plain), '1. without its links the sum still reads whole: "' + plain + '"');

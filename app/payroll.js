@@ -1649,15 +1649,22 @@
   }
   // Dec 27 (a07): doing payroll yourself, Today's Needs you lists the coming tax dates from the saved pay runs:
   // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
-  function taxNeeds() {
+  // w31 (a07): the same dates and amounts as a list (Money's "Taxes still to pay" and Tax summary use it too):
+  // [{due, amt, emp, held, typed, k, say}], soonest first. Runs done by a payroll service are left out (it files them).
+  function taxDue() {
     if (!isOwner() || !S().payroll) return [];
     const by = {},
       t0 = today(),
       wi = A.taxState().wi,
-      add = (k, due, amt, say) => {
+      add = (k, due, dp, amt, say) => {
         if (due < t0) return;
-        const e = (by[k + due] = by[k + due] || { due, amt: 0, say });
+        const e = (by[k + due] = by[k + due] || { k, due, amt: 0, emp: 0, held: 0, typed: true, say });
         e.amt = r2(e.amt + amt);
+        if (dp) {
+          e.emp = r2(e.emp + dp.emp);
+          e.held = r2(e.held + dp.held);
+          e.typed = e.typed && dp.typed;
+        }
       };
     P()
       .runs.filter(r => r.site === site() && diy(r.provider))
@@ -1667,13 +1674,15 @@
         add(
           'fed',
           t.fed,
+          dp,
           dp.total,
-          a => 'Payroll tax: federal deposit ' + (dp.typed ? 'about ' + money(a) + ' ' : '') + 'by ' + A.fmtDate(t.fed),
+          a => 'federal deposit ' + (dp.typed ? 'about ' + money(a) + ' ' : '') + 'by ' + A.fmtDate(t.fed),
         );
         if (wi)
           add(
             'wt6',
             t.wt6,
+            null,
             dp.state,
             a =>
               'Wisconsin withholding ' +
@@ -1685,6 +1694,7 @@
         add(
           'q',
           t.f941,
+          null,
           0,
           () =>
             'Form 941' +
@@ -1696,9 +1706,39 @@
             (wi ? '' : "; also your state's unemployment report"),
         );
       });
-    return Object.values(by)
-      .sort((a, b) => a.due.localeCompare(b.due))
-      .map(e => ({ t: e.say(e.amt), href: '#/payroll', area: 'people' }));
+    return Object.values(by).sort((a, b) => a.due.localeCompare(b.due));
+  }
+  // Dec 27 (a07): doing payroll yourself, Today's Needs you lists the coming tax dates from the saved pay runs:
+  // the federal deposit, the state withholding deposit, and the quarter's reports (941, state unemployment).
+  function taxNeeds() {
+    return taxDue().map(e => ({
+      t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt),
+      href: '#/payroll',
+      area: 'people',
+    }));
+  }
+  // w31 (a07): "Payroll taxes: federal deposit $381.18 by Jan 15 (employer share $122.13 + withheld $259.05) · Form 941
+  // ... by Feb 1." for Money's tax list and Tax summary. null when no pay run of yours has taxes still to send.
+  function taxSay() {
+    const l = taxDue();
+    if (!l.length) return null;
+    return [
+      h('b', null, 'Payroll taxes'),
+      ' (from your saved pay runs): ' +
+        l
+          .map(
+            e =>
+              e.say(e.amt) +
+              (e.k === 'fed'
+                ? e.typed
+                  ? ' (employer share ' + money(e.emp) + ' + withheld ' + money(e.held) + ')'
+                  : ' (employer share ' + money(e.emp) + ' + the withholding, once typed under Take-home)'
+                : ''),
+          )
+          .join(' · ') +
+        '. ',
+      h('a', { href: '#/payroll' }, 'Payroll ›'),
+    ];
   }
 
   function setupFirst(v) {
@@ -3302,6 +3342,8 @@
     taxDueLine,
     taxDates,
     taxNeeds,
+    taxDue,
+    taxSay,
     fedHoliday,
     stubHtml,
     ytd,

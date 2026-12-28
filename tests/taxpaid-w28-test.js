@@ -193,12 +193,12 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const o4 = await owed();
   const parts = flat(await page.locator('main .setaside .saparts').innerText().catch(() => ''));
   ok(
-    // fixw29 (anchor 17): what is surely owed, then "Not answered: up to $X from …" on its own line
-    o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' surely owed.') && /Not answered: up to \$[\d,]+ from .+ · Paid these\? ›$/.test(parts) && !/if not|If the/.test(parts),
+    // fixw29 (anchor 17): what is surely owed, then "Tell us which past taxes you paid (…) ›" on its own line
+    o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' surely owed.') && /Tell us which past taxes you paid \(.+\) ›$/.test(parts) && !/if not|If the/.test(parts),
     '4. one figure, no best and worst case: "' + parts + '"',
   );
   const lab4 = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/after \$[\d,]+ income tax to set aside so far: \$[\d,]+/.test(lab4) && /How we got this ›/.test(lab4), '3. the headline names this month\'s share and links how: "' + lab4.slice(0, 200) + '"');
+  ok(/after \$[\d,]+ income tax on December's profit: \$[\d,]+/.test(lab4) && /How we got this ›/.test(lab4), '3. the headline names this month\'s share and links how: "' + lab4.slice(0, 200) + '"');
   ok((await page.locator('main .head .headline a', { hasText: 'How we got this' }).getAttribute('href')) === '#/money/setaside', '3. "How we got this" opens the set-aside');
   await shot('taxpaid-w28-head', 'main .head');
 

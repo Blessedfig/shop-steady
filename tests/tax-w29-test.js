@@ -2,7 +2,7 @@
 // fixw29 tax (anchor 17): undo the round-28 scare without hiding anything. Demo store, Sunday Dec 27, 2026, Wisconsin.
 //   1. A lived store (every day since Jan 2025 in the app, nothing answered): ONE question at the top of Money, per
 //      year, "Were your past taxes filed and paid?" with "Yes, all of 2025" / "Some" / "Not yet". No "overdue".
-//   2. The set-aside is what is surely owed; "Not answered: up to $X from 2025 and 2026 (…)" is a visible line under
+//   2. The set-aside is what is surely owed; "Tell us which past taxes you paid (…) ›" is a visible line under
 //      it and in the headline, never folded.
 //   3. "Yes, all of 2025" settles 2025 sales tax too (filed and settled), and Undo takes it back.
 //   4. "Some" starts unanswered and says back exactly what it saved: "Q2, Q3 2025 marked paid; Q1, Q4 not paid."
@@ -138,11 +138,12 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const lead = (sa.match(/Set aside for tax: about \$([\d,]+\.\d\d)/) || [])[1];
   ok(lead && +lead.replace(/,/g, '') === o1.left && o1.left < 8000, '2. the set-aside is what is surely owed ($' + lead + ', left ' + o1.left + ')');
   const un = await g('main .setaside .unans');
-  ok(/^Not answered: up to \$[\d,]+ from 2025 and 2026 \(7 sales tax quarters, 7 estimates\) · Paid these\? ›$/.test(un), '2. the not answered line: "' + un + '"');
-  ok(+(un.match(/up to \$([\d,]+)/) || ['', '0'])[1].replace(/,/g, '') === Math.round(o1.hi - o1.left), '2. its amount is the rest (hi ' + o1.hi + ')');
+  ok(/^Tell us which past taxes you paid \(7 sales tax quarters, 7 estimates\) ›$/.test(un), '2. the not answered line: "' + un + '"');
+  // fixw31: the "up to" amount is only in the past-taxes card, small
+  ok(+((await g('main .catchtop .unupto')).match(/up to \$([\d,]+)/) || ['', '0'])[1].replace(/,/g, '') === Math.round(o1.hi - o1.left), '2. its amount is the rest (hi ' + o1.hi + ')');
   ok(await page.locator('main .setaside .unans').isVisible() && !(await page.evaluate(() => !!document.querySelector('main .setaside .unans').closest('details'))), '2. visible, not in a fold');
   const head = await g('main .head .headline');
-  ok(/Not answered: up to \$[\d,]+ from 2025 and 2026/.test(head) && !/answer \d questions? to see/.test(head), '2. the headline shows it too: "' + head.slice(0, 260) + '"');
+  ok(/Tell us which past taxes you paid \(/.test(head) && !/answer \d questions? to see/.test(head), '2. the headline shows it too: "' + head.slice(0, 260) + '"');
   await shot('tax-w29-ask', 'main .catchtop');
   await shot('tax-w29-setaside', 'main .setaside');
 
@@ -255,7 +256,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await go('#/money', 8000);
   const o7 = await owed();
   const un7 = await g('main .setaside .unans');
-  ok(/^Not answered: up to \$[\d,]+ from 2025 \(\d sales tax quarters?, \d estimates?\)/.test(un7) && o7.hi - o7.left > 1000, '7. typed 2025 is shown, not left out: "' + un7 + '"');
+  ok(/^Tell us which past taxes you paid \(\d sales tax quarters?, \d estimates?\)/.test(un7) && o7.hi - o7.left > 1000, '7. typed 2025 is shown, not left out: "' + un7 + '"');
   ok(/2025:/.test(await g('main .catchtop')), '7. and asked at the top');
   await shot('tax-w29-new2025', 'main .setaside');
 

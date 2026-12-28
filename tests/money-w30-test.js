@@ -1,9 +1,9 @@
 // Run: node tests/money-w30-test.js [screenshot folder]
 // fixw30 money (anchor 18): Money and the Weekly summary match the bank. Demo store, Sunday Dec 27, 2026, Texas.
 //   1. Money: "Paid out this month: $X, incl. January rent (counts in January)" under the by-month headline.
-//   2. The income tax is named for what it is: "to set aside so far" (Money), "this week's part" (Weekly).
+//   2. The income tax is named for what it is: "on December's profit" (Money, fixw31), "this week's part" (Weekly).
 //   3. Weekly: "$141.94 = the Jan 1–2 share of January rent ($2,200.00)".
-//   4. Weekly: "Free to spend: $X (after bills due and income tax set-aside)" first, the parts under it.
+//   4. Weekly: "Free to spend: $X (after bills due by <day> and income tax set-aside)" first (7 days, fixw31), the parts under it.
 //   5. Today's Money tile shows Money's after-tax figure, "(before tax $X)" small.
 //   6. Fewer than 3 days with sales: Money's top line is this week's figure, with Weekly summary ›.
 //   7. An expense dated tomorrow asks: "Dec 28 is tomorrow. Save as a bill due then?" (Bill / Save anyway).
@@ -147,8 +147,8 @@ const ok = (c, m) => {
     });
     ok(/^Paid out this month: \$11,200, incl\. January rent \(counts in January\)\. Sales /.test(hd.sub), '1. cash line under the headline: "' + hd.sub.slice(0, 120) + '"');
     ok(/left so far this month/.test(hd.label), '1. the headline stays by month: "' + hd.n + ' ' + hd.label.slice(0, 60) + '"');
-    const m = hd.label.match(/ · after \$([\d,]+) income tax to set aside so far: (−?)\$([\d,]+)/);
-    ok(!!m && !/this month's share/.test(hd.label), '2. header names it "income tax to set aside so far": "' + hd.label + '"');
+    const m = hd.label.match(/ · after \$([\d,]+) income tax on December's profit: (−?)\$([\d,]+)/);
+    ok(!!m && !/this month's share/.test(hd.label), '2. header names it "income tax on December\'s profit": "' + hd.label + '"');
     await shot('w30-money', 'main .head');
     // 5. Today's Money tile: the same figure, before tax small
     await go('#/home', 'owner', 1500);
@@ -169,16 +169,16 @@ const ok = (c, m) => {
     await go('#/week/2026-12-20', 'owner', 4000);
     const wt = flat(await page.locator('main .weektax').innerText().catch(() => ''));
     ok(/income tax \((this week's part: \d+% of this week's left over|all that 2026 income tax still needs)/.test(wt), '2. weekly says this week\'s part: "' + wt + '"');
-    await page.evaluate(() => SSApp.billAdd({ name: 'Sysco', amt: 612.16, due: '2027-01-05', cat: 'Inventory purchases' }));
+    await page.evaluate(() => SSApp.billAdd({ name: 'Sysco', amt: 612.16, due: '2027-01-02', cat: 'Inventory purchases' }));
     await go('#/week/2026-12-20', 'owner', 4000);
     const fr = await page.evaluate(() => {
       const f = document.querySelector('main .weekfree'),
         box = document.querySelector('main .card');
       return { t: f ? f.innerText.replace(/\s+/g, ' ').trim() : '', first: !!(f && box && box.firstElementChild === f), tax: (document.querySelector('main .weektax') || {}).textContent || '' };
     });
-    const parts = fr.t.match(/Left over \$([\d,.]+) − bills due \$612\.16 − income tax \$([\d,.]+)\./);
+    const parts = fr.t.match(/Left over \$([\d,.]+) − bills due by Jan 3 \$612\.16 − income tax \$([\d,.]+)\./);
     const v = parts ? Math.round(num(parts[1]) - 612.16 - num(parts[2])) : NaN,
-      sh = fr.t.match(/^Free to spend: (−?)\$([\d,]+) \(after bills due and income tax set-aside\)/);
+      sh = fr.t.match(/^Free to spend: (−?)\$([\d,]+) \(after bills due by Jan 3 and income tax set-aside\)/);
     ok(fr.first && !!sh && !!parts && (sh[1] ? -1 : 1) * num(sh[2]) === v, '4. Free to spend leads, parts under it: "' + fr.t + '"');
     ok(/Sales tax collected \(\$[\d,.]+\) is not in Left over/.test(fr.t), '4. sales tax said apart, not taken off twice');
     await shot('w30-week', 'main .card');

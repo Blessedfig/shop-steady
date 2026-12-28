@@ -65,13 +65,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Were your past taxes filed and paid\?/.test(q) && /2025: 3 sales tax quarters/.test(q) && /2026: 2 sales tax quarters/.test(q), '1. one short question: "' + q + '"');
   ok((await page.locator('.stlist .yrask').count()) === 0, '1. asked once, not again inside the period list');
   const parts = (await page.locator('.setaside .saparts').innerText()).trim();
-  ok(/ = \$[\d,.]+ surely owed\.\s+Not answered: up to \$[\d,]+ from 2025 and 2026 \(5 sales tax quarters, \d estimates\) · Paid these\? ›$/.test(parts), '1. the parts line says what is not answered: "' + parts + '"');
+  ok(/ = \$[\d,.]+ surely owed\.\s+Tell us which past taxes you paid \(5 sales tax quarters, \d estimates\) ›$/.test(parts), '1. the parts line says what is not answered: "' + parts + '"');
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === parts, '1. the Tax year card says the same (' + card.join(' | ') + ')');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
   // fixw30 (a06): Today says Money's own sentence and number
-  ok(/Not answered: up to \$[\d,]+ from 2025 and 2026 \(5 sales tax quarters, \d estimates\)\. Paid these\? Answer on Money\./.test(needs) && needs.includes((parts.match(/Not answered: up to [^)]*\)/) || [''])[0] + '. Paid these?') && !/no payment saved for/.test(needs), '1. Today asks, no alarm list (' + needs.slice(0, 300) + ')');
+  ok(/Tell us which past taxes you paid \(5 sales tax quarters, \d estimates\) ›/.test(needs) && needs.includes((parts.match(/Tell us which past taxes you paid [^)]*\)/) || [''])[0] + ' ›') && !/no payment saved for/.test(needs), '1. Today asks, no alarm list (' + needs.slice(0, 300) + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'trust-w15-ask.png') });
   for (const y of ['2025', '2026']) { await page.locator('.catchtop .yrrow[data-y="' + y + '"] button:has-text("Not yet")').click(); await page.waitForTimeout(3000); }
   // the estimated payments stay not recorded for part 2 below
