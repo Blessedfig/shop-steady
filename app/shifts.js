@@ -111,13 +111,8 @@
   // (the database does this when signed in), and the owner hears of it.
   const LOCKED = 'Too many tries. Ask a manager or wait 15 minutes.';
   const tries = n => n+(n === 1 ? ' try' : ' tries'); // fixw36 (a10): "1 tries left"
-  // fixw36 (anchor 24, a10, security): 5 wrong PINs under "Someone else" locked Kayla's right PIN. The database counts a
-  // PIN typed with no name against the whole tablet login (check_pin without a name; a name's check waits on that count
-  // too), so a passer-by could lock the closer out. Until the database counts those apart, this device stops sending PINs
-  // with no name one miss before that lock: tap your name instead (a name's misses lock only that name).
-  const ELSE_K = () => 'ss-pinelse:'+S().site, ELSE_SAY = 'PINs with no name are paused on this tablet after wrong tries. Tap your name first, then your PIN.';
-  const elsePaused = () => { try { const t = +localStorage.getItem(ELSE_K()) || 0; return Date.now() - t < 864e5; } catch(e){ return false; } };
-  const elsePause = on => { try { if (on) localStorage.setItem(ELSE_K(), String(Date.now())); else localStorage.removeItem(ELSE_K()); } catch(e){} };
+  // Dec 28 (security): the database now counts PINs typed with no name apart from tapped names (pins.sql), so a
+  // passer-by's wrong PINs under "Someone else" never lock a name. The earlier device-side pause is gone.
   function lockNote(pick){ const t = 'Too many wrong PINs for '+pick.n.replace(' (sample)','')+' on the store tablet. That name waits 15 minutes.';
     if (onServer()) { if (A.pushOut) A.pushOut('team', 'Someone needs you to read this today', t, '#/team', 'owner'); } else teamNote(t); }
   function demoPin(p, pick, now){ const m = X().pinMiss = X().pinMiss || {}, k = pick ? pick.id : '-';
@@ -132,7 +127,6 @@
       const no = demoPin(p, pick, Date.now()); if (no) return no;
       if (weakPin(pin)) p.pinWeak = true;
       return {p}; }
-    if (!pick && elsePaused()) return {msg:ELSE_SAY};
     let r; try { r = await askPin(pin, pick); } catch(e){ r = {error:e}; }
     if (r.error && netFail(r)) return {msg:'Could not check the PIN. The store tablet needs internet.'};
     if (r.error) return {msg:'Could not check the PIN: '+String(r.error.message || r.error.code || 'the store\'s database said no').slice(0, 80)+'. '+(pick ? 'Use Someone else, or ask a manager.' : 'Ask a manager.')};
@@ -140,7 +134,6 @@
     if (d.locked && pick && 'id' in d) lockNote(pick); // this miss locked it ('id' is there only on the miss itself)
     if (d.locked) return {msg:'Too many tries'+(pick ? ' for '+pick.n.replace(' (sample)','').split(' ')[0] : '')+'. Ask a manager or wait '+Math.ceil(d.locked/60)+' minutes.'};
     const p = d.id && team().find(x => x.id === d.id && !over(x));
-    if (!p && !pick && !d.locked && d.left && d.left <= 1){ elsePause(true); return {msg:'That PIN did not match. '+ELSE_SAY}; }
     return p ? {p, lvl:await serverLevel(p.id)} : {msg:'That PIN did not match.'+(d.left && d.left < 3 ? ' '+tries(d.left)+' left before a wait.' : ' Try again.')};
   }
   // Who has a PIN: ids, or null when it can't be checked (offline).
@@ -2161,9 +2154,9 @@
         if (L.trouble && A.showInviteTrouble) A.showInviteTrouble(L.trouble.email, L.trouble.name); });
       v.append(f);
       v.append(h('div',{class:'card'}, h('h2',null,'Store tablet locked?'),
-        h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits 15 minutes, longer each time after. Everyone else can still tap in. After 15 in all, or 5 typed with no name picked, the whole tablet waits. '+(onServer() ? 'PINs are checked by the server and nobody can read them, not even you.' : 'In this test version, the count is kept in this browser.')),
+        h('p',{class:'small muted'},'After 5 wrong PINs for one name, that name waits 15 minutes, longer each time after. Everyone else can still tap in. After 5 typed with no name picked, PINs with no name wait a few minutes; names still work. After 15 in all, the whole tablet waits. '+(onServer() ? 'PINs are checked by the server and nobody can read them, not even you.' : 'In this test version, the count is kept in this browser.')),
         h('button',{class:'btn quiet sm',type:'button',onclick:async()=>{ if (!onServer()){ delete X().pinMiss; A.save(); return toast('Unlocked'); }
-          const r = await A.sb.rpc('clear_pin_locks'); if (!r.error) elsePause(false); toast(r.error ? r.error.message : 'Unlocked'); }},'Unlock PIN entry')));
+          const r = await A.sb.rpc('clear_pin_locks'); toast(r.error ? r.error.message : 'Unlocked'); }},'Unlock PIN entry')));
     });
   }
 

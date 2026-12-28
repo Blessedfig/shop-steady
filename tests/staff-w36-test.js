@@ -18,13 +18,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 async function signedIn() {
   const { open } = require('./helpers-signedin.js');
   const team = [{ id: 'pO', n: 'Olive', tier: 'owner' }, { id: 'pK', n: 'Kayla', tier: 'staff' }, { id: 'pM', n: 'Max', tier: 'manager' }];
-  // the database's rule (pins.sql): 5 misses with no name lock the whole login, and a name's check waits on that too
+  // the database's rule (pins.sql, Dec 28): 5 misses with no name stop only PINs with no name; a tapped name never waits on them
   let miss = 0, sent = 0;
   const db = { roles: { 'me@t.local': 'owner' }, pins: { 1111: 'pK', 3333: 'pM' }, levels: { pK: 'staff', pM: 'manager', pO: 'owner' },
     docs: { shifts: { version: 1, data: { v: 1, team: { main: team }, sched: { main: [] }, punches: { main: [] }, checks: {}, lists: {}, published: {} } } },
-    rpc: { check_pin: a => { if (miss >= 5) return { locked: 900 };
-      if (a.p_person) return { id: db.pins[a.p_pin] === a.p_person ? a.p_person : null, left: 4 };
-      sent++; const id = db.pins[a.p_pin] || null; if (id) return { id }; miss++; return miss >= 5 ? { id: null, locked: 300 } : { id: null, left: 5 - miss }; } } };
+    rpc: { check_pin: a => { if (a.p_person) return { id: db.pins[a.p_pin] === a.p_person ? a.p_person : null, left: 4 };
+      sent++; if (miss >= 5) return { locked: 300 }; const id = db.pins[a.p_pin] || null; if (id) return { id }; miss++; return miss >= 5 ? { id: null, locked: 300 } : { id: null, left: 5 - miss }; } } };
   const t = await open(db, {});
   try {
     await t.start('me@t.local', { 'shop-steady-kiosk': 'main' });
@@ -39,8 +38,8 @@ async function signedIn() {
     await t.p.evaluate(() => { location.hash = '#/kiosk'; SSApp.route(); }); await t.p.waitForTimeout(900);
     let said = '';
     for (let i = 0; i < 6; i++) { await tap('Someone else', '2468'); said = await toasts(); }
-    ok(miss === 4 && sent === 4, '1. "Someone else": the 5th and 6th wrong PINs are not sent, so the login never locks (' + miss + ' misses, ' + sent + ' sent)');
-    ok(/paused on this tablet/.test(said) && /Tap your name first/.test(said), '1. it says to tap your name first (' + said.trim() + ')');
+    ok(sent === 6 && miss === 5, '1. "Someone else": every PIN is sent to the database, which counts them (' + miss + ' misses, ' + sent + ' sent)');
+    ok(/Too many tries/.test(said) && !/paused on this tablet/.test(said), '1. after 5 misses it says to wait, with no device-side pause (' + said.trim() + ')');
     ok(await tap('Kayla', '1111') === 'Kayla', '1. Kayla\'s right PIN on her tile still opens it');
     ok(await tap('Max', '1111') === null && /did not match/.test(await toasts()), '1. a wrong PIN on a name is still just a miss for that name');
   } finally { await t.b.close(); }
