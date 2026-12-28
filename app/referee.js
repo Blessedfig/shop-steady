@@ -211,22 +211,23 @@
     const left = mgr ? R.RULES.filter(r => !mine.some(x => x.sid === r[0]) && !HB().rulesSkip[r[0]] && !offState(r)).map(fitRule) : [];
     const fits = left.filter(r => !offKind(r)), far = left.filter(offKind);
     const topics = {}; fits.forEach(r => (topics[r[1] || 'Other'] = topics[r[1] || 'Other'] || []).push(r));
-    if (mgr){ v.append(h('details',{class:'card ownrule'}, h('summary',null,'Write a rule'), ruleForm(null)));
-      const tk = Object.keys(topics);
-      if (tk.length) v.append(h('div',{class:'row ruletopics',role:'group','aria-label':'Suggested rules by topic'}, h('span',{class:'small'},'Suggested rules: '),
-        tk.map(a => h('button',{class:'btn ghost sm',type:'button',onclick:() => { const d = [...v.querySelectorAll('details.rulesugtopic')].find(x => x.dataset.topic === a);
-          if (d){ d.open = true; d.scrollIntoView({block:'start'}); } }}, a+' ('+topics[a].length+')')))); }
+    // fixw38 (a01): "Write a rule" is open on top; the suggestions fold into one "Ideas (N)" row right under it
+    let ideas = null;
+    if (mgr){ v.append(h('details',{class:'card ownrule',open:''}, h('summary',null,'Write a rule'), ruleForm(null)));
+      if (left.length){ ideas = h('details',{class:'card rulesug'}, h('summary',null,'Ideas ('+left.length+')'), h('p',{class:'small muted'},'Suggested rules: common small-store rules with the reasons written for the person following them. Keep one as it is, change the words, or skip it.'));
+        v.append(ideas); } }
     // w33 (a01): the page ran very long. A search box and a Returns shortcut at the top; suggestions fold by topic.
     if (mine.length || mgr){ const find = h('input',{type:'search',class:'rulefind','aria-label':'Search the rules',placeholder:'Search, like "refund" or "late"'}),
         also = {return:['refund','exchange'], refund:['return']},
         filter = () => { const q = find.value.trim().toLowerCase(), ws = q ? [q].concat(also[q] || []) : [], hit = el => !q || ws.some(w => el.textContent.toLowerCase().includes(w));
           v.querySelectorAll('.rulecard, .rulesug .item').forEach(el => { el.style.display = hit(el) ? '' : 'none'; });
           v.querySelectorAll('.rulegrp').forEach(g => { g.style.display = [...g.querySelectorAll('.rulecard')].some(c => c.style.display !== 'none') ? '' : 'none'; });
-          v.querySelectorAll('.rulesug details').forEach(d => { const any = [...d.querySelectorAll('.item')].some(x => x.style.display !== 'none'); d.style.display = any ? '' : 'none'; if (q && any) d.open = true; }); };
+          v.querySelectorAll('.rulesug details').forEach(d => { const any = [...d.querySelectorAll('.item')].some(x => x.style.display !== 'none'); d.style.display = any ? '' : 'none'; if (q && any) d.open = true; });
+          if (ideas && q && [...ideas.querySelectorAll('.item')].some(x => x.style.display !== 'none')) ideas.open = true; };
       find.addEventListener('input', filter);
       v.append(h('div',{class:'row rulefindrow'}, find, h('button',{class:'btn ghost sm rulesreturns',type:'button',onclick:() => { find.value = 'return'; filter(); find.focus(); }},'Returns'))); }
     if (A.limitsLine) v.append(A.limitsLine());
-    if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from the suggestions below: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
+    if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from Ideas above: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
     const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
     for (const a in byArea){ const g = h('div',{class:'rulegrp'}, h('h2',{class:'sect'}, a)); byArea[a].forEach(r => g.append(ruleCard(r, mgr))); v.append(g); }
     v.append(stepsCard());
@@ -236,13 +237,12 @@
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button','aria-label':'Keep rule: '+rule,onclick:() => { rules().push({id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}); A.save(); A.route(); }},'Keep'),
           h('button',{class:'btn ghost sm',type:'button','aria-label':'Change the words of rule: '+rule,onclick:() => { const o = {id:'r'+uid(), sid, area, rule, you, store, broken, at:new Date().toISOString(), by:A.me()}; rules().push(o); editing = o.id; A.save(); A.route(); }},'Change the words'),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Skip rule: '+rule,onclick:() => { HB().rulesSkip[sid] = true; A.save(); A.route(); }},'Skip')))));
-    if (left.length){
-      const box = h('div',{class:'card rulesug'}, h('h2',null,'Suggested rules'), h('p',{class:'small muted'},'Common small-store rules with the reasons written for the person following them. Keep one as it is, change the words, or skip it. Tap a topic to see them.'));
+    if (left.length && ideas){
+      const box = ideas;
       // w33 (a01): one closed fold per topic
       Object.keys(topics).forEach(a => { const d = h('details',{class:'rulesugtopic','data-topic':a}, h('summary',null, a+' ('+topics[a].length+')')); suggest(d, topics[a]); box.append(d); });
       if (far.length){ const more = h('details',null, h('summary',null, 'Rules written for bookstores ('+far.length+')'),
         h('p',{class:'small muted'},'Left out above because they may not fit your store. Keep any that do.')); suggest(more, far); box.append(more); }
-      v.append(box);
     }
   }
 

@@ -354,22 +354,22 @@ const src = f => fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
       const m = document.querySelector('main'),
         own = m.querySelector('details.ownrule'),
         find = m.querySelector('input.rulefind'),
-        tp = m.querySelector('.ruletopics');
+        tp = m.querySelector('details.rulesug'); // fixw38: the topics fold under one "Ideas (N)" row
       const before = (a, b) => !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return {
         sum: own && own.querySelector('summary').textContent,
         top: before(own, find) && before(tp, find),
-        n: tp ? tp.querySelectorAll('button').length : 0,
+        n: tp ? tp.querySelectorAll('details.rulesugtopic').length : 0,
         req: own ? [...own.querySelectorAll('[required]')].map(e => e.name) : [],
         why: own ? !!own.querySelector('details.rulewhy textarea[name=you]') : false,
       };
     });
     ok(o.sum === 'Write a rule' && o.top && o.n > 0, '9. "Write a rule" and ' + o.n + ' topic buttons at the top');
     ok(o.req.join() === 'rule' && o.why, '9. only the rule box is needed; the why folds');
-    await page.locator('main .ruletopics button').first().click();
+    await page.locator('main details.rulesug > summary').click();
+    await page.locator('main details.rulesugtopic > summary').first().click();
     await page.waitForTimeout(300);
-    ok((await page.locator('main details.rulesugtopic[open]').count()) === 1, '9. a topic button opens that topic');
-    await page.locator('main details.ownrule > summary').click();
+    ok((await page.locator('main details.rulesugtopic[open]').count()) === 1, '9. a topic opens under Ideas');
     await page.fill('main details.ownrule textarea[name=rule]', 'Cut fabric is not returned.');
     await page.locator('main details.ownrule button[type=submit]').click();
     await page.waitForTimeout(600);

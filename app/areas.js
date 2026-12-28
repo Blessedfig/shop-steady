@@ -203,7 +203,9 @@
     const rest = {}; let n = 0;
     for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += l.length; } }
     const say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
-    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Most used'}, tileGrid(top, say)),
+    // fixw38 (a02): Get loan-ready sat under More (20); a short link under the top tiles finds it
+    const bank = area === 'money' && Object.values(sc).some(l => l.includes('loanready')) ? h('p',{class:'small banklink'}, 'Bank meeting coming? ', h('a',{href:'#/loanready'}, 'Get loan-ready ›')) : null;
+    return h('div',null, h('section',{class:'areagroup areatop','aria-label':'Most used'}, tileGrid(top, say)), bank,
       n ? h('details',{class:'areamore'}, h('summary',null,'More ('+n+')'), groupTiles(rest, area)) : null);
   }
   function cards(v, area){

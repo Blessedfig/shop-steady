@@ -200,6 +200,14 @@
       check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
   }
   A.taxState = taxState;
+  // fixw38 (a01): the 16-or-17 box names the store's state and links its rules for minors' hours. The app checks no
+  // rules for that age; the US Department of Labor's page lists every state's (agency named for the states we know).
+  const TEEN_AGENCY = {OH:'Ohio Department of Commerce', WI:'Wisconsin DWD', TX:'Texas Workforce Commission', MN:'Minnesota Department of Labor and Industry',
+    MI:'Michigan Department of Labor', IL:'Illinois Department of Labor', IA:'Iowa Division of Labor', IN:'Indiana Department of Labor'};
+  A.teenRule = () => { const st = taxState(), nm = st.picked ? st.label : 'your state';
+    return {nm, t:'Check '+nm+'\'s rules for 16 and 17 year olds (hours, late nights, breaks)'+(TEEN_AGENCY[st.code] ? ', set by the '+TEEN_AGENCY[st.code] : '')+'.',
+      u:'https://www.dol.gov/agencies/whd/state/child-labor'}; };
+  A.teenLink = () => { const r = A.teenRule(); return A.h('a',{href:r.u,target:'_blank',rel:'noopener',class:'teenlink'}, r.nm+'\'s rules for minors\' hours ›'); };
 
   // Wave 9 (zv323, zv324; council r126 A): one sales tax rate per store, read by every screen (customer orders, Ring
   // up a sale, Money, Today's sales, Set it up for me). Saved in the three places older screens kept it, so they agree.

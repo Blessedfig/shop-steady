@@ -174,3 +174,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Schedule, Add a shift (managers): after Save, Who is empty again; "Same times again" reads "Same again (Alex, 10am to 2pm)" and puts the person back too. Today/Timesheets: a manager's "Tell the owner" on a coworker's open clock-in is now "Fix Sam's clock-out ›".
+
+## Dec 28 (anchor 24)
+- Money (owner): a "Bank meeting coming? Get loan-ready ›" link now sits under the four top tiles. The Get loan-ready tile also stays under More.

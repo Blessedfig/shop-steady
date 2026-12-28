@@ -560,6 +560,10 @@
       if (String(e.email || e.wasEmail || '').toLowerCase() === em){ p.loginOff = d;
         // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
         if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
+  // fixw38 (a01): a Front desk login already made for the store tablet (named like "Store tablet"), for Store mode's
+  // first step. Owner only (list_members checks); null when it can't tell.
+  A.deskLogin = async () => { if (!sb) return null; try { const {data, error} = await sb.rpc('list_members'); if (error) return null;
+    return (data || []).find(m => m.role === 'staff' && /tablet|front ?desk|counter|kiosk/i.test(String(m.name || '') + ' ' + String(m.email || ''))) || false; } catch(e){ return null; } };
   A.loginFacts = loginFacts; A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
   A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
   // Wave 7 (zv306 #2, zv305 #3): who added each login and when, its last clock-in from a phone, and a flag on a login
