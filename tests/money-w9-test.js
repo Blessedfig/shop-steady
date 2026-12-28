@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2500);
   let t = await txt();
   const head = await page.locator('main .head .headline').innerText().catch(() => '');
-  ok((/23\s+of 24 days have no sales so far/.test(head) || /this week \(only 1 day of sales typed\)/.test(head)) && /Sales missing for 23 of 24 days: connect your register or type them/.test(head), 'headline leads with the missing days (' + head.replace(/\n/g, ' / ') + ')');
+  ok((/23\s+of 24 days have no sales so far/.test(head) || /(free to spend|left over) this week so far \(Dec \d+–\d+\), only 1 day of sales typed/.test(head)) && /Sales missing for 23 of 24 days: connect your register or type them/.test(head), 'headline leads with the missing days (' + head.replace(/\n/g, ' / ') + ')');
   ok(/Sales missing for 23 of 24 days/.test(await page.locator('main .thismonth').innerText()) && !/\bShort\b/.test(await page.locator('main .thismonth').innerText()), 'card: no Short figure, it says what is missing');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'money-w9-gap.png') });
   // most days typed, some with no sales tax and no rate: the left figure says it is before sales tax

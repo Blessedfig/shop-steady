@@ -51,7 +51,9 @@ const ok = T.ok;
   const ow = (await page.locator('.owedsoon').innerText().catch(() => '')).trim();
   ok(ow === 'Owed soon: $642.50 (Supplier, due Jan 25)', '1. Money: "' + ow + '"');
   ok((await page.locator('.owedsoon a[href="#/bills"]').count()) === 1, '1. it opens Bills and accounts');
-  ok((await page.locator('main .head .headline .bignum').innerText()) === left0, '1. the Left figure itself is the same (' + left0 + ')');
+  // fixw35: the top figure is after bills due; the Left figure itself is the first step under How we got this
+  const how12 = (await page.locator('main .head .headline .headhow').textContent()).replace(/\s+/g, ' ');
+  ok(/− \$643 bills due in the next month \(Owed soon\) = /.test(how12) && (await page.locator('main .head .headline .bignum').innerText()) !== left0, '1. the bills come off the top figure, said under How we got this (' + how12.slice(0, 160) + ')');
 
   // ---------- 2. rent ----------
   await page.evaluate(() => {

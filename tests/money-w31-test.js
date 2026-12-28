@@ -264,27 +264,29 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     });
     await go('#/week', 'owner', 5000);
     ok((await page.locator('main input[type=date]').inputValue()) === '2026-12-27', '1. Wednesday with 3 days of sales: opens on this week');
-    const fr = flat(await page.locator('main .weekfree').innerText().catch(() => ''));
+    const fr = flat(await page.locator('main .weekfree').textContent().catch(() => ''));
     const plan = await page.evaluate(() => {
       const r = [...document.querySelectorAll('main table.tbl tr')].find(tr => /^Planned pay/.test(tr.cells[0].textContent));
       return r ? r.cells[1].textContent : '';
     });
-    const parts = fr.match(/Left over \$([\d,.]+) − bills due by Jan 6 \$210\.00 − pay still to come this week \$([\d,.]+) − income tax \$([\d,.]+)\./);
-    const head = fr.match(/^Free to spend: (−?)\$([\d,]+) \(after bills due by Jan 6, pay still to come and income tax set-aside\)/);
+    const parts = fr.match(/Left over \$([\d,.]+) − bills due by Jan 6 \$210\.00 − pay still to come this week \$([\d,.]+) − income tax \$([\d,.]+) = /);
+    const head = fr.match(/^Free to spend: (−?)\$([\d,]+) this week so far \(Dec 27–30\), after bills due by Jan 6, pay still to come and income tax set-aside/);
     const v = parts ? Math.round(num(parts[1]) - 210 - num(parts[2]) - num(parts[3])) : NaN;
     ok(!!head && !!parts && (head[1] ? -1 : 1) * num(head[2]) === v, '1. Free to spend: "' + fr.slice(0, 260) + '"');
     ok(!!parts && plan.startsWith('$' + parts[2]), '2. pay still to come is the Planned pay row (' + plan.slice(0, 12) + ')');
     // w32 (a01): the next later bill is in the headline line now ("· before $850 you owe Yarn Co on Jan 27")
-    ok(/income tax set-aside\) · before \$850 you owe Yarn Co on Jan 27/.test(fr) && /Bills count here once they are due in the next 7 days\./.test(fr), '1. later bill in the headline line');
+    ok(/income tax set-aside · before \$850 you owe Yarn Co on Jan 27/.test(fr) && /Bills count here once they are due in the next 7 days\./.test(fr), '1. later bill in the headline line');
     await shot('w31-free', 'main .weekfree');
   });
 
   // ---------- 8. Money's top line names this month's income tax ----------
   await step('8', async () => {
     await go('#/money', 'owner', 2000);
-    await page.waitForFunction(() => / income tax on December's profit: /.test((document.querySelector('main .head .biglabel') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
-    const lab = await text('main .head .biglabel');
-    ok(/ · after (bills and )?\$[\d,]+ income tax on December's profit: −?\$[\d,]+$/.test(lab) && !/so far:/.test(lab), '8. top line: "' + lab + '"');
+    await page.waitForFunction(() => /income tax/.test((document.querySelector('main .head .biglabel') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
+    const lab = await text('main .head .biglabel'),
+      how = flat(await page.locator('main .head .headhow').textContent().catch(() => ''));
+    // fixw35: one figure, its span and what it is after; the income tax step under How we got this
+    ok(/^left so far this month \(Dec 1–30\), after (bills due and )?income tax/.test(lab) && /− \$[\d,]+ income tax \(.*\) = −?\$[\d,]+: the top figure\./.test(how), '8. top line: "' + lab + '"');
     await shot('w31-head', 'main .head');
   });
 

@@ -198,9 +198,10 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' still to set aside, if the periods not answered were paid.') && /Tell us which past taxes you paid \(.+\) ›$/.test(parts) && !/if not|If the/.test(parts),
     '4. one figure, no best and worst case: "' + parts + '"',
   );
-  const lab4 = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/after \$[\d,]+ income tax on December's profit: \$[\d,]+/.test(lab4) && /How we got this ›/.test(lab4), '3. the headline names this month\'s share and links how: "' + lab4.slice(0, 200) + '"');
-  ok((await page.locator('main .head .headline a', { hasText: 'How we got this' }).getAttribute('href')) === '#/money/setaside', '3. "How we got this" opens the set-aside');
+  // fixw35: one top figure; this month's income tax is a step under "How we got this ›" (a fold right there)
+  const lab4 = flat(await page.locator('main .head .headline').textContent().catch(() => ''));
+  ok(/, after (bills due and )?income tax/.test(lab4) && /How we got this ›/.test(lab4) && /− \$[\d,]+ income tax \([\d.]+% of Left, your Tax year rate\) = \$[\d,]+: the top figure\./.test(lab4), '3. the headline names this month\'s share and shows how: "' + lab4.slice(0, 300) + '"');
+  ok((await page.locator('main .head .headline details.headhow summary', { hasText: 'How we got this' }).count()) === 1, '3. "How we got this" opens right there');
   await shot('taxpaid-w28-head', 'main .head');
 
   // ---------- 5. Still to send: each tax with its own day ----------

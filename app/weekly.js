@@ -200,6 +200,9 @@
     const dash = why => [h('span',null,'—'), ' ', h('span',{class:'small muted'}, why)];
     const gp = x => x.gross == null ? dash('no sales in') : m(x.gross);
     const est = (v, x) => x && x.s && x.s.cogsEst ? [v, h('br'), h('span',{class:'small muted cogsest'},'estimate')] : v;
+    // fixw35 (a05, a07): the estimate says how to make it real, right on its row (owner: the shelf box on Tax year)
+    const shelfA = () => A.books && A.books.toShelf && A.books.isOwner && A.books.isOwner() ? [h('br'), h('a',{class:'small shelflink',href:'#/books',onclick:A.books.toShelf},'Make this real: type your shelf value ›')] : null;
+    const estC = (v, x) => x === a && x.s && x.s.cogsEst ? [est(v, x), shelfA()] : est(v, x);
     // Anchor 10 (a05): the estimate is the usual margin for the kind of store, so it says so (never a bare big percent)
     const gmEst = x => [pct(prodOf(x.s) - x.s.cogs, prodOf(x.s))+': ', h('span',{class:'small cogsest'}, 'typical '+(x.s.cogsEst.kind || 'store')+', not yours yet ('), h('a',{href:'#/receiving',class:'small'},'add item costs'), h('span',{class:'small'},')')];
     const gm = x => !x.s ? dash('no sales in') : x.s.cogsEst ? gmEst(x) : !x.s.covered ? dash(x.s.cogsFrom === 'exp' ? 'no item costs' : x.s.net ? 'no item costs in Shopify' : 'no sales') : pct(x.s.covered - x.s.cogs, x.s.covered);
@@ -217,12 +220,9 @@
     const noHrs = x => { const hot = x.l.noPayHot || [], all = x.l.noPay || [];
       if (hot.length) return h('b',{class:'small warnc nohrsleft'}, '⚠ pay missing for '+hot.length+(hot.length > 1 ? ' people' : ' person')+' ('+nm(hot)+'): not in Left over. ', hrsA());
       return all.length && x.s && x.s.net > 0 && !x.l.clockHours && !x.l.est ? h('span',{class:'small nohrsleft'}, 'Not in this: pay for '+nm(all)+' (no hours yet). ', hrsA()) : null; };
-    // w23 (a01): the bills due soon (Money's "after bills due") said next to this week's Left over
-    // w31 (a01): the same 7 days as Free to spend
-    const recent = x => x.wk >= addDays(weekStart(isoDay(new Date())), -7), owe = sum2(billsSoon());
-    const afterBills = x => owe > 0 && x.left != null && recent(x) ? h('span',{class:'small afterbills'}, 'after bills due in '+SOON+' days: '+(x.left - owe < 0 ? '−' : '')+whole(Math.abs(x.left - owe))) : null;
-    const left = x => { const n = noHrs(x), w = n && (x.l.noPayHot || []).length ? '' : warn(x), v = est(h('b',null,m(x.left)), x), ab = afterBills(x);
-      return [v, ab ? [h('br'), ab] : null, n ? [h('br'), n] : null, w ? [h('br'), h('span',{class:'small warnc'}, w)] : null]; };
+    // fixw35 (a04): "after bills due" left this cell: Free to spend above is the one figure after bills
+    const left = x => { const n = noHrs(x), w = n && (x.l.noPayHot || []).length ? '' : warn(x), v = est(h('b',null,m(x.left)), x);
+      return [v, n ? [h('br'), n] : null, w ? [h('br'), h('span',{class:'small warnc'}, w)] : null]; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
     const r = (t, pair, strong) => row(t, pair[0], pair[1], strong);
     // w24 (a05, a06, a08): "Closed that day" right next to each day it waits for (same rule as Today's sales)
@@ -240,7 +240,7 @@
         split2 ? r('· Products', sh(m(a.s && prodOf(a.s)), m(b.s && prodOf(b.s)))) : null,
         split2 ? r(A.untaxedName && A.untaxedName() ? '· ' + A.untaxedName() + ' (not taxed)' : A.words().kind === 'services' ? '· Services (part not taxed)' : '· Part not taxed', sh(m(unt(a)), m(unt(b)))) : null,
         r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
-        r(a.same ? 'Cost of items sold (estimate, both weeks)' : a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold' + (split2 ? ' (products only)' : ''), sh(est(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
+        r(a.same ? 'Cost of items sold (estimate, both weeks)' : a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold' + (split2 ? ' (products only)' : ''), sh(estC(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
         a.same ? r('Stock bought (Expenses), not taken off above', sh(m(a.s && a.s.bought), m(b.s && b.s.bought))) : null,
         // w33 (a03): with stock bought standing in for item costs, say what the row really is
         r(a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst && !a.same ? 'Sales minus stock bought this week' : 'Gross profit', sh(est(gp(a), a), est(gp(b), b))),
@@ -327,7 +327,8 @@
     const lb = laborBench(), lpct = a.s && a.s.net ? a.l.cost / a.s.net * 100 : 0;
     if (lpct > lb.hi) out.push('Labor was '+Math.round(lpct)+'% of sales. '+lb.say);
     // wave 10 (zv337 #3): say what the numbers do. Stock is money out the week it is paid; rent is spread over its month.
-    if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push('Stock bought counts here the week you pay for it. Tax year counts it when it sells.');
+    // fixw35 (a05): the same words as Money and Tax year (A.books.stockSay), by how Tax year counts it this year
+    if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && !a.same) out.push(a.stockSrc != null && A.books && A.books.stockSay ? A.books.stockSay(a.stockSrc) : 'Stock bought counts here the week you pay for it.');
     // roadmap step 2 (a04): Money counts the month's rent in full, so say why the two differ and link there
     if (a.rent.amt) out.push(['Rent is this week\'s share: '+(a.rent.part ? a.rent.part+'.' : money(a.rent.amt)+' of the '+money(a.rent.of)+' rent for the month.')+' Money counts it in full, so the two differ. ', h('a',{href:'#/money'},'Money ›')]);
     // Anchor 9 (a03, a04): "January rent, paid Dec 27: counts in January's weeks" (Money counts it on Dec 27)
@@ -435,23 +436,36 @@
       if (amt >= 1) l.push({amt, t:moName(k)+' '+(x.cat === RENT ? 'rent' : String(x.cat || 'bill').toLowerCase())+(k > String(x.date).slice(0, 7) ? ', paid early' : ', paid late')}); });
     return {amt:sum2(l), l};
   }
-  function freeLine(a, t){
-    if (!t || a.left == null || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
+  // fixw35 (a04, a05): the one weekly figure and its parts (Money's "This week" line shows this same figure)
+  function freeCalc(a, t){
+    if (!t || a.left == null || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return null;
     const lim = soonDay(), later = A.billsOwed ? A.billsOwed(45).filter(x => x.due > lim) : [], owe = sum2(billsSoon()), inc = t.inc || 0,
       pay = a.wk === weekStart(isoDay(new Date())) ? Math.round((a.l.plan || 0)*100)/100 : 0, pe = paidEarly(a), out = pe.amt;
-    if (!(owe > 0 || inc > 0 || pay > 0 || out > 0 || later.length)) return '';
-    const v = Math.round((a.left - owe - pay - inc - out)*100)/100, md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
-      what = [out > 0 && 'what you paid out this week', owe > 0 && 'bills due by '+md(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
+    if (!(owe > 0 || inc > 0 || pay > 0 || out > 0 || later.length)) return null;
+    const v = Math.round((a.left - owe - pay - inc - out)*100)/100,
+      what = [out > 0 && 'what you paid out this week', owe > 0 && 'bills due by '+mdy(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
+    const rest = A.billsOwed ? sum2(A.billsOwed(3650).filter(x => x.due > lim)) : 0;
+    return {v, what, lim, later, owe, inc, pay, pe, out, rest, all:Math.round((v - rest)*100)/100};
+  }
+  const mdy = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+  // "this week so far (Dec 27–28)" / "the week of Dec 20 (Dec 20–26)": the span every weekly figure is for
+  const spanOf = wk => { const t = isoDay(new Date()), now = wk === weekStart(t), z = now ? t : addDays(wk, 6),
+    sp = mdy(wk)+'–'+(z.slice(5, 7) === wk.slice(5, 7) ? +z.slice(8) : mdy(z));
+    return (now ? 'this week so far' : 'the week of '+mdy(wk))+' ('+(z === wk ? mdy(wk) : sp)+')'; };
+  function freeLine(a, t){
+    const c = freeCalc(a, t);
+    if (!c) return '';
+    const {v, what, lim, later, owe, inc, pay, pe, out, rest, all} = c, md = mdy;
     // w32 (a01): the next bill after the 7 days goes in the headline line, so $468 isn't read as free of a $865 bill
     const nx = later[0], before = nx ? ' · before '+whole(nx.amt)+' you owe '+nx.t+' on '+md(nx.due) : '';
-    // w33 (a01): every bill logged and not paid, at the same size right under it
-    const rest = A.billsOwed ? sum2(A.billsOwed(3650).filter(x => x.due > lim)) : 0, all = Math.round((v - rest)*100)/100;
-    return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), what.length ? ' (after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1')+')' : '', before ? h('span',{class:'weekbefore'}, before) : ''),
-      rest > 0 ? h('p',{class:'weekallbills'}, h('b',null,'After bills you\'ve logged: '+(all < 0 ? '−' : '')+whole(Math.abs(all)))) : '',
-      missSales(a),
+    // fixw35: one figure on top with its span and what it is after; every other figure under "How we got this ›"
+    const how = h('details',{class:'weekhow small'}, h('summary',null,'How we got this ›'),
+      h('p',{class:'small'}, 'Left over '+money(a.left)+(out > 0 ? ' − paid out this week '+money(out) : '')+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+' = '+(v < 0 ? '−' : '')+money(Math.abs(v))+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
       out > 0 ? h('p',{class:'small weekpaidout'}, 'Paid out this week: '+money(out)+' ('+pe.l.map(x => x.t).join('; ')+').') : '',
-      h('p',{class:'small muted'}, 'Left over '+money(a.left)+(out > 0 ? ' − paid out this week '+money(out) : '')+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
+      rest > 0 ? h('p',{class:'small weekallbills'}, 'After bills you\'ve logged: '+(all < 0 ? '−' : '')+whole(Math.abs(all))) : '',
       later.length ? h('p',{class:'small muted weeklater'}, (later.length > 1 ? 'Also later: '+later.slice(1, 4).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 4 ? '; and '+(later.length - 4)+' more' : '')+'. ' : '')+'Bills count here once they are due in the next '+SOON+' days.') : '');
+    return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), ' '+spanOf(a.wk)+(what.length ? ', after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1') : ''), before ? h('span',{class:'weekbefore'}, before) : ''),
+      missSales(a), how);
   }
   // w33 (a06): a worked or open day this week with no sales typed is said right by Free to spend ("−$510" had no reason)
   function missSales(a){
@@ -464,16 +478,13 @@
     return h('p',{class:'weekmisssales'}, (l.length === 1 ? wd(l[0])+'\'s sales aren\'t in yet: ' : 'Sales for '+l.map(dayShort).join(', ').replace(/, ([^,]*)$/, ' and $1')+' aren\'t in yet: '), h('a',{href:'#/sales/'+l[0]},'Type them ›'));
   }
   // Dec 27 (a03, a04): Money's month-so-far figure (rent in full), one tap away, so the two screens point at each other
+  // fixw35 (a04, a05): Money's top figure itself (A.daySales.headFig), with its span and words
   async function monthLine(a){
     const D = A.daySales;
-    if (!D || !D.thisMonth || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
-    const m = await D.thisMonth(false).catch(() => null);
-    if (!m || !m.src || m.gap) return '';
-    // anchor 15 (a03, a04, a05): this month's income tax only, as Money's headline (not every open period's tax)
-    const B = A.books, Y = B && B.isOwner && B.isOwner() ? await B.DB.year(+m.from.slice(0, 4)).catch(() => null) : null,
-      r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, cap = Y && D.incCapNow ? await D.incCapNow() : null,
-      tax = D.monthInc ? D.monthInc(m.left, r, cap) : 0, v = m.left - tax;
-    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, moName(m.from.slice(0, 7))+' so far ('+(m.rent > 0 ? moName(m.from.slice(0, 7))+'\'s rent in full' : 'no '+moName(m.from.slice(0, 7))+' rent logged')+'): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' '+(D.incWords ? D.incWords(tax, m.left, r, moName(m.from.slice(0, 7)), m.from.slice(0, 4)) : 'income tax') : '')+' ›'));
+    if (!D || !D.headFig || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
+    const f = await D.headFig().catch(() => null);
+    if (!f) return '';
+    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Money, '+f.span+': '+(f.v < 0 ? '−' : '')+whole(Math.abs(f.v))+(f.v < 0 ? ' short' : ' left')+f.after+' ›'));
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));
@@ -495,7 +506,10 @@
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
       const tb = noShop ? null : await taxBits(a);
+      if (a.s && a.s.cogsFrom === 'exp' && a.s.cogs && A.books && A.books.isOwner && A.books.isOwner()) a.stockSrc = await A.books.compute(+a.wk.slice(0, 4), S().site).then(c => c.cogsSrc || '').catch(() => null);
       box.replaceChildren(freeLine(a, tb) || missSales(a), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), owedStock(), notes(a));
+      // fixw35 (a03): from Money's "Pay not counted yet: Type hours ›", the hours box opens
+      if (A.weekHrsOpen){ A.weekHrsOpen = false; const d = box.querySelector('details.weekhrsbox'); if (d){ d.open = true; setTimeout(() => d.scrollIntoView({block:'center'}), 0); } }
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
     } catch(e){ box.replaceChildren(h('p',null,'Could not load sales: '+(e.message || e)+'. Is Shopify connected? ', h('a',{href:'#/shopify'},'Check Shopify'))); }
   }
@@ -505,6 +519,11 @@
   A.weekLeft = () => A.weekLeftAt(weekStart(isoDay(new Date())));
   // w32 (a07): any week's Left over (null: no sales in), and the week a day is in, for "Last week's left over: $1,652 → $1,607"
   A.weekLeftAt = wk => pair(wk).then(([a]) => a.s && a.s.lines ? a.left : null);
+  // fixw35 (a04, a05): this week's top figure as the Weekly summary shows it (Free to spend, else Left over), with its span
+  A.weekFree = async () => { const wk = weekStart(isoDay(new Date())), [a] = await pair(wk);
+    if (!a.s || !a.s.lines || a.left == null) return null;
+    const c = freeCalc(a, await taxBits(a).catch(() => null));
+    return {v:c ? c.v : a.left, free:!!c, wk, span:spanOf(wk)}; };
   A.weekOf = weekStart;
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
     views:{week:{t:'Weekly summary', ic:'📈', render:v => view(v), min:'manager'}}});
@@ -532,7 +551,7 @@
       if (d){ later.push(n); if (!first || d < first) first = d; } else none.push(n); });
     const day = first && new Date(first+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'});
     return {later: later.length ? names(later)+': shifts are scheduled from '+day+'; their pay counts once they clock in.' : '',
-      none: none.length ? names(none)+(none.length > 1 ? ' have' : ' has')+' hourly pay but no clock-ins or shifts '+when+', so that pay is not in Left over.' : ''};
+      none: none.length ? names(none)+(none.length > 1 ? ' have' : ' has')+' hourly pay but no clock-ins or shifts '+when+', so that pay is not in Left over.' : '', who:none};
   };
   A.laborBetween = (start, end) => A.laborDetail(start, end).cost;
   // Dec 27 (a01): whole dollars rounded, as Money rounds ($607.55 is $608 on both, not $607 here)

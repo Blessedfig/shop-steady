@@ -306,6 +306,14 @@
       gap = src === 'typed' && of2 > 1 && (of2 - have) * 2 > of2 ? { miss: of2 - have, of: of2 } : null;
     // Dec 27 (a05, a06): no stock bought this month: item costs are an estimate, the Weekly summary's rule (weekly.js)
     const cogsEst = sales > 0 && !(stockExp + grid > 0) && A.cogsGuess ? A.cogsGuess(sales) : null;
+    // fixw35 (a05): how Tax year counts stock this year (owner: Tax year is theirs), for the words under Spent
+    const stockSrc =
+      stockExp > 0 && A.books && A.books.compute && A.books.isOwner && A.books.isOwner()
+        ? await A.books
+            .compute(+from.slice(0, 4), site)
+            .then(c => c.cogsSrc || '')
+            .catch(() => null)
+        : null;
     const left = r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0));
     // w23 (a03, a04): a short month says why in the headline: the biggest one payee this month (not rent or pay),
     // and this week's Left over from the Weekly summary
@@ -322,10 +330,13 @@
     const paidEx = (S().exp || []).filter(x => x.site === site && x.date && x.date.slice(0, 7) === mk && x.date < to),
       early = moved.filter(x => x.date.slice(0, 7) === mk && covK(x) !== mk);
     // Dec 27 (a03, a04): this week's figure always, so Money and the Weekly summary each point at the other
-    const wkLeft = !back && A.weekLeft ? await A.weekLeft().catch(() => null) : null;
+    // fixw35 (a04, a05): the Weekly summary's top figure (Free to spend, else Left over), so both screens say one number
+    const wk = !back && A.weekFree ? await A.weekFree().catch(() => null) : null,
+      wkLeft = wk ? wk.v : null;
     return {
       big,
       wkLeft,
+      wk,
       moved,
       paidOut: early.length ? r2(paidEx.reduce((a, x) => a + (+x.amt || 0), 0)) : null,
       // w32 (a03, a04): everything paid this month by the day paid (the typed Tax year bills too), for "Cash after"
@@ -350,6 +361,7 @@
       costs,
       nExp: ex.length,
       stockExp,
+      stockSrc,
       // roadmap step 2 (a04): rent logged this month counts in full here; the Weekly summary spreads it by week
       rent: r2(ex.filter(x => x.cat === 'Rent or mortgage').reduce((a, x) => a + (+x.amt || 0), 0)),
       pay,
@@ -398,10 +410,8 @@
         ' typed on Tax year and the rest'
       : '') +
     ' in Expenses (bills you logged as expenses count here)' +
-    // wave 10 (zv337 #3): this card is money out, so stock counts the day it is paid; Tax year counts it when it sells
-    (m.stockExp
-      ? ', with ' + money(m.stockExp) + ' stock bought, counted the day you paid (Tax year counts it when it sells)'
-      : '') +
+    // wave 10 (zv337 #3): this card is money out, so stock counts the day it is paid
+    (m.stockExp ? ', with ' + money(m.stockExp) + ' stock bought, counted the day you paid' : '') +
     (m.pay
       ? ', plus about ' +
         money(m.pay) +
@@ -418,6 +428,8 @@
         ? '; staff pay is from Payroll expenses, not the time clock, so it counts once'
         : '') +
     '.' +
+    // fixw35 (a05): how Tax year counts it, in the words Tax year uses (it said "when it sells" with no shelf value)
+    (m.stockExp && m.stockSrc != null && A.books.stockSay ? ' ' + A.books.stockSay(m.stockSrc) : '') +
     (m.cogsEst
       ? ' No stock bought, so Left takes off about ' +
         money(m.cogsEst.amt) +
@@ -460,6 +472,9 @@
     ')';
   // Anchor 9 (a07): "Mark as paid" moved the month's Spent with no word. One line, until "Got it" (or 14 days): the
   // pay run replaced the time-clock estimate for its days. Owner only (pay runs are in the owner's payroll area).
+  // fixw35 (a07): shown once per change: marked seen the first time it shows (kept on this page until it is left)
+  const paySeen = new Set();
+  window.addEventListener('hashchange', () => /^#\/money/.test(location.hash) || paySeen.clear());
   function changedLine(m, c) {
     const r = ((S().payroll || {}).runs || []).find(
       x =>
@@ -467,14 +482,19 @@
         x.status === 'paid' &&
         x.paid &&
         x.paid.was != null &&
-        !x.paid.told &&
+        (!x.paid.told || paySeen.has(x.id + '|' + x.paid.at)) &&
         x.paid.on >= m.from &&
         x.paid.on <= m.end &&
         Date.now() - new Date(x.paid.at || 0) < 14 * 864e5,
     );
     if (!r || !isOwner()) return '';
-    const p = r.paid,
-      now = r2((+p.gross || 0) + (+p.tax || 0) + (+p.fee || 0)),
+    const p = r.paid;
+    if (!p.told) {
+      p.told = true;
+      paySeen.add(r.id + '|' + p.at);
+      A.save();
+    }
+    const now = r2((+p.gross || 0) + (+p.tax || 0) + (+p.fee || 0)),
       days =
         r.start.slice(0, 7) === r.end.slice(0, 7)
           ? short(r.start) + '–' + +r.end.slice(8)
@@ -496,6 +516,7 @@
           type: 'button',
           onclick: () => {
             p.told = true;
+            paySeen.delete(r.id + '|' + p.at);
             A.save();
             fillMonth(c);
           },
@@ -1564,9 +1585,16 @@
     if (wn)
       return {
         n: (m.wkLeft < 0 ? '−' : '') + whole(Math.abs(m.wkLeft)),
-        label: 'this week (only ' + wn + (wn === 1 ? ' day' : ' days') + ' of sales typed)',
+        // fixw35: the Weekly summary's top figure, named with its span
+        label:
+          (m.wk.free ? 'free to spend ' : 'left over ') +
+          m.wk.span +
+          ', only ' +
+          wn +
+          (wn === 1 ? ' day' : ' days') +
+          ' of sales typed',
         sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
-        act: { t: 'Weekly summary ›', href: '#/week' },
+        act: { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk },
         act2: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
       };
     if (m.src && m.gap)
@@ -1576,9 +1604,8 @@
         sub: gapTxt(m) + ' Spent: ' + whole(m.spent + m.pay) + '.',
         act: { t: ringsHere() ? 'Type a day' : "Add a day's sales", href: '#/sales' },
       };
-    // Dec 27 (a01): bills due in the next month (the Owed soon line) said next to it, so "$817 left" isn't read as free
-    const owe = back || !A.billsOwed ? 0 : r2(A.billsOwed(31).reduce((a, x) => a + x.amt, 0)),
-      after = owe > 0 ? ' · after bills due: ' + (m.left - owe < 0 ? '-' : '') + whole(Math.abs(m.left - owe)) : '';
+    // Dec 27 (a01): bills due in the next month (the Owed soon line) come off, so "$817 left" isn't read as free
+    const owe = back || !A.billsOwed ? 0 : r2(A.billsOwed(31).reduce((a, x) => a + x.amt, 0));
     // w23 (a03, a04): "short $147 this month: all of December's rent ($2,200) is counted, and $1,346.80 for Sysco"
     const mo = new Date(m.from + 'T12:00:00').toLocaleString('en-US', { month: 'long' }),
       why =
@@ -1587,77 +1614,157 @@
               m.rent > 0 && 'all of ' + mo + "'s rent (" + whole(m.rent) + ') is counted',
               m.big && m.big.amt >= 100 && money(m.big.amt) + ' for ' + m.big.t,
             ].filter(Boolean)
-          : [],
-      wk =
-        m.wkLeft != null
-          ? {
-              t:
-                "This week alone (rent as this week's share): " +
-                (m.wkLeft < 0 ? '−' : '+') +
-                whole(Math.abs(m.wkLeft)) +
-                ' ›',
-              href: '#/week',
-            }
-          : null;
-    return m.src
-      ? {
-          n: whole(m.left),
-          label:
-            (m.left >= 0 ? 'left ' : 'short ') +
-            when +
-            // Dec 27 (a03, a04): the Weekly summary spreads rent by week; here it is the month's rent in full
-            (m.rent > 0 && !(m.left < 0)
-              ? m.cogsEst
-                ? ' (full rent, estimate)'
-                : ' (full rent)'
-              : m.cogsEst
-                ? ' (estimate)'
-                : '') +
-            (m.taxUnknown ? ', before sales tax' : '') +
-            (why.length ? ': ' + why.join(', and ') : '') +
-            after +
-            (back ? '' : setTxt((lastHead = { left: m.left, owe }))),
-          // w32 (a03, a04): "$3,067 left" read as cash after paying January's rent today. The month-it-covers figure
-          // stays big; what the bank has after this month's payments goes right under it when they differ by over $100.
-          line2:
-            Math.abs(m.paidAll - m.spent) > 100
-              ? 'Cash after what you paid ' +
-                (back ? 'in ' + name : 'this month') +
-                ': ' +
-                (m.left + m.spent - m.paidAll < 0 ? '−' : '') +
-                whole(Math.abs(m.left + m.spent - m.paidAll))
-              : '',
-          act: wk || undefined,
-          // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax), from setTxt's sum
-          door: (() => {
-            const a = back ? null : headTax(lastHead);
-            return a
-              ? {
-                  n: (a.v < 0 ? '−' : '') + whole(Math.abs(a.v)),
-                  label: 'left after ' + (owe > 0 ? 'bills and ' : '') + 'income tax',
-                  small: 'before tax ' + whole(m.left),
-                }
-              : null;
-          })(),
-          sub:
-            (
-              paidOutTxt(m) +
-              'Sales ' +
-              whole(m.sales) +
-              ' minus spending ' +
-              whole(m.spent + m.pay) +
-              (m.cogsEst ? ' and about ' + whole(m.cogsEst.amt) + ' item costs (no stock bought)' : '') +
-              '. ' +
-              payNote(m)
-            ).trim() + beforeTax(m),
-        }
-      : m.spent || m.pay
+          : [];
+    if (!m.src)
+      return m.spent || m.pay
         ? {
             n: whole(m.spent + m.pay),
             label: 'spent ' + (back ? 'in ' + name : 'this month'),
             sub: (m.pay ? spentSplit(m) + '. ' : '') + noSalesTxt(back, name),
           }
         : null;
+    // fixw35 (a03, a04, a05): ONE figure on top, said once with its span: left after spending, bills due and the income
+    // tax set-aside (headTax, the same figure as Today's Money tile). Every other figure is under "How we got this ›".
+    if (!back) lastHead = { left: m.left, owe, m, why, mo };
+    const top = headTop(back ? { left: m.left, owe: 0, m, why, mo } : lastHead, back, name);
+    return {
+      n: top.n,
+      label: top.label,
+      note: back ? null : () => payWait(m),
+      how: () => howBox(m, back, name),
+      act: m.wk ? { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk } : undefined,
+      // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax)
+      door: (() => {
+        const a = back ? null : headTax(lastHead);
+        return a
+          ? {
+              n: (a.v < 0 ? '−' : '') + whole(Math.abs(a.v)),
+              label: 'left after ' + (owe > 0 ? 'bills and ' : '') + 'income tax',
+              small: 'before tax ' + whole(m.left),
+            }
+          : null;
+      })(),
+      sub: (payNote(m) + beforeTax(m)).trim(),
+    };
+  }
+  // "Dec 1–28" (the month so far) or "November"
+  const spanSay = (m, back, name) =>
+    back ? 'in ' + name : 'so far this month (' + short(m.from) + '–' + +m.end.slice(8) + ')';
+  // {n, label} for the top line from lastHead (redrawn when the tax figure comes in: afterSet)
+  function headTop(x, back, name) {
+    const m = x.m,
+      a = back ? null : headTax(x),
+      v = a ? a.v : r2(m.left - (x.owe || 0)),
+      after = [x.owe > 0 && 'bills due', a && 'income tax'].filter(Boolean);
+    return {
+      n: (v < 0 ? '−' : '') + whole(Math.abs(v)),
+      label:
+        (v >= 0 ? 'left ' : 'short ') +
+        spanSay(m, back, name) +
+        (after.length ? ', after ' + after.join(' and ') : '') +
+        // Dec 27 (a03, a04): the Weekly summary spreads rent by week; here it is the month's rent in full
+        (m.rent > 0 ? (m.cogsEst ? ' (full rent, estimate)' : ' (full rent)') : m.cogsEst ? ' (estimate)' : '') +
+        (m.taxUnknown ? ', before sales tax' : '') +
+        (x.why && x.why.length && m.left < 0 ? ': ' + x.why.join(', and ') : ''),
+    };
+  }
+  // fixw35 (a03): staff with pay rates and no hours anywhere this month: their pay is not in the figure. Said next to it.
+  function payWait(m) {
+    const np = m.noPay && m.noPay.length && m.sales > 0 && A.noPaySay ? A.noPaySay(m.noPay, m.end, 'this month') : null;
+    if (!np || !np.who || !np.who.length) return null;
+    const go = () => {
+      A.weekHrsOpen = true;
+    };
+    return h(
+      'span',
+      { class: 'small paywait', style: 'display:block' },
+      h('b', null, 'Pay not counted yet: '),
+      np.who.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' (pay rate, no hours). ',
+      h('a', { href: '#/week/' + (A.weekOf ? A.weekOf(today()) : ''), onclick: go }, 'Type hours ›'),
+    );
+  }
+  // fixw35: the steps from sales to the top figure, and the other figures, behind one "How we got this ›"
+  function howBox(m, back, name) {
+    const x = back ? { left: m.left, owe: 0, m } : lastHead || { left: m.left, owe: 0, m },
+      a = back ? null : headTax(x),
+      sg = v => (v < 0 ? '−' : '') + whole(Math.abs(v)),
+      t = lastTax && lastTax.site === S().site ? lastTax : null,
+      pct = t ? Math.round(t.rate * 1000) / 10 : 0;
+    const lines = [
+      'Sales ' +
+        whole(m.sales) +
+        ' − spending ' +
+        whole(m.spent + m.pay) +
+        (m.cogsEst ? ' − about ' + whole(m.cogsEst.amt) + ' item costs (no stock bought)' : '') +
+        ' = ' +
+        sg(m.left) +
+        ' left' +
+        (m.rent > 0 ? " (the month's rent in full; the Weekly summary spreads it by week)" : '') +
+        '.',
+      x.owe > 0 && '− ' + whole(x.owe) + ' bills due in the next month (Owed soon) = ' + sg(m.left - x.owe) + '.',
+      a &&
+        '− ' +
+          whole(a.tax) +
+          ' income tax (' +
+          (a.next
+            ? 'the ' +
+              A.fmtDate(a.next.date).replace(/, \d{4}$/, '') +
+              ' payment; it is more than ' +
+              pct +
+              '% of Left, ' +
+              whole(a.share)
+            : t && a.tax < r2(m.left * t.rate) - 0.005
+              ? 'all ' + t.y + ' still needs; ' + pct + '% of Left would be more'
+              : pct + '% of Left, your Tax year rate') +
+          ') = ' +
+          sg(a.v) +
+          ': the top figure.',
+      Math.abs(m.paidAll - m.spent) > 100 &&
+        paidOutTxt(m) +
+          'Cash after what you paid ' +
+          (back ? 'in ' + name : 'this month') +
+          ': ' +
+          sg(m.left + m.spent - m.paidAll) +
+          '.',
+    ].filter(Boolean);
+    const wk = m.wk;
+    const box = h(
+      'details',
+      { class: 'howgot headhow small' },
+      h('summary', null, 'How we got this ›'),
+      lines.map(l => h('p', { class: 'small' }, l)),
+      wk
+        ? h(
+            'p',
+            { class: 'small headwk' },
+            (wk.free ? 'Free to spend ' : 'Left over ') +
+              wk.span +
+              ': ' +
+              sg(wk.v) +
+              ', the Weekly summary’s top figure (rent as the week’s share). ',
+            h('a', { href: '#/week/' + wk.wk }, 'Weekly summary ›'),
+          )
+        : null,
+      isOwner() && t && t.o && t.o.known && !t.o.st.unknown ? h('p', { class: 'small' }, owedParts(t.o, true)) : null,
+    );
+    return box;
+  }
+  // fixw35 (a04, a05): Money's top figure for other screens (the Weekly summary's month line): {v, span, after}
+  async function headFig() {
+    const m = await thisMonth(false);
+    if (!m || !m.src || m.gap) return null;
+    if (isOwner())
+      await taxOwed()
+        .then(afterSet)
+        .catch(() => null);
+    const owe = A.billsOwed ? r2(A.billsOwed(31).reduce((a, x) => a + x.amt, 0)) : 0,
+      a = headTax({ left: m.left, owe }),
+      after = [owe > 0 && 'bills due', a && 'income tax'].filter(Boolean);
+    return {
+      v: a ? a.v : r2(m.left - owe),
+      span: spanSay(m, false, '').replace(/^so far this month \((.*)\)$/, '$1'),
+      after: after.length ? ' after ' + after.join(' and ') : '',
+    };
   }
   if (window.SSAreas)
     window.SSAreas.headline('money', () => {
@@ -3253,8 +3360,6 @@
   // Dec 27 anchor 18 (a04): named for what it is (capped at the year, it was the year's figure, not "this month's share")
   // w31 (a05): "on December's profit", so it is not read as the year's figure in the Taxes block ($1,873 next payment)
   // w32 (a05): capped at what the year still needs, it is not "on December's profit": it says so
-  const SET_RE =
-    / · after (bills and )?\S+ (income tax on \w+'s profit|\(the rest of \d{4}'s income tax\)|income tax due \w+ \d+): [^·]*$/;
   // the words after the amount: Left x rate is "income tax on December's profit"; capped, "(the rest of 2026's …)"
   const incWords = (tax, left, rate, mo, y) =>
     tax < r2(left * rate) - 0.005 ? '(the rest of ' + y + "'s income tax)" : 'income tax on ' + mo + "'s profit";
@@ -3290,77 +3395,14 @@
       tax = nx ? nx.amt : share;
     return tax ? { tax, share, next: nx, v: x.left - (x.owe || 0) - tax } : null;
   }
-  const t0 = () => (lastTax && lastTax.site === S().site ? lastTax : { rate: 0, y: '' });
-  function setTxt(x) {
-    const a = headTax(x);
-    if (!a) return '';
-    return (
-      ' · after ' +
-      (x.owe > 0 ? 'bills and ' : '') +
-      whole(a.tax) +
-      ' ' +
-      (a.next
-        ? 'income tax due ' + A.fmtDate(a.next.date).replace(/, \d{4}$/, '')
-        : incWords(a.tax, x.left, t0().rate, new Date().toLocaleString('en-US', { month: 'long' }), t0().y)) +
-      ': ' +
-      (a.v < 0 ? '−' : '') +
-      whole(Math.abs(a.v))
-    );
-  }
   // "Still to send: $3,522 sales tax by Feb 1 · $7,846 2026 income tax (next payment $1,961 by Jan 15)": each tax with
   // its own due day (anchor 16, a06), not taken off this month
   function sendLine(t) {
     if (!t || !isOwner()) return null;
-    // w32 (a05): it opened the past-taxes questions. Now it opens the figures in parts, right here
-    const how = h('a', { href: '#/money/setaside', class: 'howgot' }, 'How we got this ›');
-    how.onclick = e => {
-      const o = t.o,
-        x = lastHead;
-      if (!o || !o.d) return;
-      e.preventDefault();
-      const was = how.parentNode && how.parentNode.querySelector('.howgotbox');
-      if (was) return was.remove();
-      const a = headTax(x),
-        pct = Math.round(t.rate * 1000) / 10;
-      how.after(
-        h(
-          'span',
-          { class: 'howgotbox small', style: 'display:block;margin-top:.3rem' },
-          a
-            ? h(
-                'span',
-                { style: 'display:block' },
-                'Top line: ' +
-                  whole(x.left) +
-                  ' left' +
-                  (x.owe > 0 ? ' − ' + whole(x.owe) + ' bills due' : '') +
-                  ' − ' +
-                  whole(a.tax) +
-                  ' income tax (' +
-                  (a.next
-                    ? 'the ' +
-                      A.fmtDate(a.next.date).replace(/, \d{4}$/, '') +
-                      ' payment; it is more than ' +
-                      pct +
-                      '% of Left, ' +
-                      whole(a.share)
-                    : a.tax < r2(x.left * t.rate) - 0.005
-                      ? 'all ' + o.d.y + ' still needs; ' + pct + '% of Left would be more'
-                      : pct + '% of Left, your Tax year rate') +
-                  ') = ' +
-                  (a.v < 0 ? '−' : '') +
-                  whole(Math.abs(a.v)) +
-                  '.',
-              )
-            : '',
-          o.known && !o.st.unknown ? owedParts(o, true) : '',
-        ),
-      );
-    };
+    // fixw35: the figures in parts are under the top line's one "How we got this ›" (howBox)
     // anchor 17 (a02, a05): not answered yet is its own line, never folded and never in "Still to send"
     const un = t.un ? unLine(t.un, true) : '';
-    if (!(t.v >= 1) || !t.parts.length)
-      return t.share || un ? h('p', { class: 'small headsend' }, un ? [un, ' '] : '', how) : null;
+    if (!(t.v >= 1) || !t.parts.length) return un ? h('p', { class: 'small headsend' }, un) : null;
     return h(
       'p',
       { class: 'small headsend' },
@@ -3370,8 +3412,7 @@
       un,
       ' Sales tax is not in Left. ' +
         // a store open before this month has put most of it aside already; a new one keeps it apart from Left
-        (t.earlier ? 'Most of it should already be set aside from earlier months. ' : 'Keep it apart from Left. '),
-      how,
+        (t.earlier ? 'Most of it should already be set aside from earlier months.' : 'Keep it apart from Left.'),
     );
   }
   // w34 (a05, a06): one sentence, the one income tax number to put aside now (the headline's)
@@ -3536,7 +3577,17 @@
     const hd = document.querySelector('main .head .headline'),
       lab = hd && hd.querySelector('.biglabel');
     if (!lab || !lastHead || monthBack !== false || !/ so far this month/.test(lab.textContent)) return;
-    lab.textContent = lab.textContent.replace(SET_RE, '') + setTxt(lastHead);
+    // fixw35: the top figure and its words again, now with the income tax in them
+    const top = headTop(lastHead, false, ''),
+      big = hd.querySelector('.bignum');
+    if (big) big.textContent = top.n;
+    lab.textContent = top.label;
+    const hw = hd.querySelector('details.headhow');
+    if (hw && lastHead.m) {
+      const nb = howBox(lastHead.m, false, '');
+      nb.open = hw.open;
+      hw.replaceWith(nb);
+    }
     sendAgain();
   }
   function sendAgain() {
@@ -4392,6 +4443,8 @@
   // Wave 10 (zv334 #1): cash and card have tips in them (wave 8 rule), so they should add up to total + tips. Cash and
   // card that add up to the total alone are read as tips on top (said on save). Anything else gets one soft line.
   function ccOff(x) {
+    // fixw35 (a04, a06): the total typed in Tips by mistake
+    if (x.tips > 0 && !(x.total > x.tips)) return 'Tips are more than the total. Did the total go in the Tips box?';
     if (x.cash == null || x.card == null || !(x.total >= 0)) return '';
     const cc = r2(x.cash + x.card),
       want = r2(x.total + (x.tips || 0)),
@@ -4619,10 +4672,14 @@
             }
           }
           // w32 (a04): a day before the opening day; (a06) refunds much bigger than usual. Asked once, never blocked.
-          const sig = day + '|' + x.total + '|' + (x.refunds || 0);
+          const sig = day + '|' + x.total + '|' + (x.refunds || 0) + '|' + (x.tips || 0);
           if (f.dataset.sure !== sig) {
             const op = (S().tax || {}).opened,
-              big = bigRefund(x, day);
+              // fixw35 (a04, a06): tips more than the total: the total probably went in the Tips box
+              big =
+                x.tips > 0 && x.tips > x.total
+                  ? 'Tips (' + money(x.tips) + ') are more than the total (' + money(x.total) + ').'
+                  : bigRefund(x, day);
             if ((op && day < op) || big) {
               const md = v => A.fmtDate(v).replace(/, \d{4}$/, ''),
                 go = () => {
@@ -5550,10 +5607,13 @@
           h('a', { href: '#/receipts' }, 'Sales and returns'),
         ),
       );
-    v.append(note, form(d), list(), importCard(p === 'import'));
+    // fixw35 (a04, a06): the "so far today" line goes under the form, so the boxes never move when it comes in late
+    // or goes away on another day (a total landed in Tips)
+    const so = h('div');
+    v.append(note, form(d), so, list(), importCard(p === 'import'));
     soFar().then(x => {
       if (x && !x.typed && d === today())
-        note.prepend(h('p', { class: 'small sofar' }, x.t + ' ', h('a', { href: x.link[1] }, x.link[0])));
+        so.append(h('p', { class: 'small sofar' }, x.t + ' ', h('a', { href: x.link[1] }, x.link[0])));
     });
     shopOn().then(on => {
       if (on)
@@ -5672,6 +5732,7 @@
     net,
     monthInc,
     incWords,
+    headFig,
     incCapNow,
     mix,
     weekly,

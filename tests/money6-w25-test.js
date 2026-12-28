@@ -192,12 +192,13 @@ const ok = (c, m) => {
     ok(/^Set aside about \$[\d,.]+ for this week: \$78\.75 sales tax collected \(not yours\)/.test(tax), '1. the week\'s sales tax is in the set-aside: "' + tax + '"');
     const ml = page.locator('main .monthlink a');
     const mt = flat(await ml.innerText().catch(() => ''));
-    ok(/^December so far \(December's rent in full\): (−)?\$[\d,]+ (left|short)( after \$[\d,]+ income tax on December's profit)? ›$/.test(mt) && (await ml.getAttribute('href')) === '#/money', '1. Weekly links Money: "' + mt + '"');
+    ok(/^Money, Dec 1–\d+: (−)?\$[\d,]+ (left|short)( after [a-z ]+)? ›$/.test(mt) && (await ml.getAttribute('href')) === '#/money', '1. Weekly links Money: "' + mt + '"');
     await shot('w25-week', 'main .card');
     await go('#/money', 'owner', 4000);
-    const hd = flat(await page.locator('main .head .headline').innerText());
-    ok(/left so far this month \(full rent(, estimate)?\)/.test(hd), '1. Money label: "' + hd.slice(0, 120) + '"');
-    ok(/This week alone \(rent as this week's share\): [+−]\$[\d,]+ ›/.test(hd), '1. Money links the week');
+    const hd = flat(await page.locator('main .head .headline').textContent());
+    // fixw35: Money's top figure is the same as the Weekly link's; the week's own figure is under How we got this
+    ok(/left so far this month \(Dec 1–\d+\)[^(]*\(full rent(, estimate)?\)/.test(hd) && hd.includes(mt.replace(/^Money, Dec 1–\d+: /, '').replace(/ (left|short).*$/, '')), '1. Money label: "' + hd.slice(0, 120) + '"');
+    ok(/(Free to spend|Left over) this week so far \(Dec 27\S*\): −?\$[\d,]+, the Weekly summary’s top figure/.test(hd), '1. Money names the week');
     await shot('w25-money-head', 'main .head');
   });
 

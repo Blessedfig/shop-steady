@@ -3317,12 +3317,13 @@
   // Owner card on Home: who is clocked in right now and this week's labor estimate
   A.ownerHooks.push(v => { ensure().then(() => {
     const on = punches().filter(p => !p.out && !staleOpen(p)), old = punches().filter(staleOpen), wk = weekStart(today()), byWho = weekHours(S().site, wk);
-    const dm = dayMins(S().site, wk), cost = team().reduce((t,p) => t + (hoursOf(byWho, p) ? payDays(p, dm[keyOf(p)], wk).pay : 0), 0);
+    // fixw35 (a06): the same sum as Timesheets' Total (paid time off in it), and the open clock-ins not counted said
+    const cost = weekPay(wk, byWho).reduce((t,r) => t + r.x.pay, 0), oldWk = old.filter(p => dayOf(p.in) >= wk).length;
     // Dec 27 (a05): a clock-in left open since an earlier day is not "clocked in"
     v.append(h('div',{class:'card'}, h('h2',null,'Staff right now'),
       h('p',null, on.length ? 'Clocked in: '+on.map(p => whoOf(S().site, p)).join(', ') : 'Nobody is clocked in.'),
       old.map(p => h('p',{class:'small staleon'}, whoOf(S().site, p).replace(' (sample)','')+': probably forgot to clock out (since '+sinceText(p)+'). Not counted in pay. ', h('button',{class:'linkbtn',type:'button',onclick:() => A.fixPunch(p.id)},'Fix it'))),
-      h('p',{class:'small muted'},'Labor so far this week: '+money(cost)+' before taxes.')));
+      h('p',{class:'small muted'},'Labor so far this week: '+money(cost)+' before taxes, as on Timesheets'+(A.openSay ? A.openSay(oldWk) : '')+'.')));
   }); });
   // A device left in store mode opens straight to the PIN pad, even after a restart.
   if (kioskOn()){ try { const ks = localStorage.getItem('shop-steady-kiosk'); if (A.D.SITES.some(x => x.id === ks)){ S().site = ks; A.save(); } } catch(e){}

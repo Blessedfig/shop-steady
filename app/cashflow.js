@@ -133,7 +133,8 @@
       .taxDue()
       .then(d => {
         taxNext.d = d;
-        if (d.amount > 0 && /cashflow/.test(location.hash)) A.route();
+        // fixw35 (a04): a rough figure too (a new store's Jan 15 payment was left out of Big payments)
+        if ((d.amount > 0 || d.rough > 0) && /cashflow/.test(location.hash)) A.route();
       })
       .catch(() => {});
   }
@@ -201,18 +202,24 @@
   };
   A.loadShopSales = loadShopSales;
 
+  // days with sales typed so far, when under 4 weeks of them (else 0)
+  const typedDays = () => {
+    const D = A.daySales,
+      n = D ? new Set(D.typed('2000-01-01', addDays(today(), 1), S().site).map(x => x.d)).size : 0;
+    return n < 28 ? n : 0;
+  };
   // ---------- the forecast: day by day for 91 days ----------
   function forecast(o) {
     // o: settings + {salesAdj, buy, buyOn}
     const t0 = today(),
       days = [],
       events = [];
-    let bal = o.bank,
-      payDay = (() => {
-        const d = new Date();
-        d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
-        return isoDay(d);
-      })(); // next Friday
+    let bal = o.bank;
+    const payDay = (() => {
+      const d = new Date();
+      d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
+      return isoDay(d);
+    })(); // next Friday
     const dueByDay = {};
     C().bills.forEach(b => {
       let d = b.next;
@@ -251,22 +258,42 @@
       const amt = o.tax.amount > 0 ? o.tax.amount : o.tax.rough > 0 ? o.tax.rough : 0,
         q2 = (o.tax.quarters || []).find(x => x.date > o.tax.date && x.date < end && !x.before);
       if (amt)
-        est.push({ d: o.tax.date, amt, t: 'Estimated income tax' + (o.tax.amount > 0 ? ' (estimate)' : ' (rough)') });
-      if (amt && q2 && q2.suggest > 0) est.push({ d: q2.date, amt: q2.suggest, t: 'Estimated income tax (estimate)' });
+        est.push({
+          d: o.tax.date,
+          amt,
+          tax: 1,
+          t: 'Estimated income tax' + (o.tax.amount > 0 ? ' (estimate)' : ' (rough)'),
+        });
+      if (amt && q2 && q2.suggest > 0)
+        est.push({ d: q2.date, amt: q2.suggest, tax: 1, t: 'Estimated income tax (estimate)' });
     }
+    // fixw35 (a04): a payday on a weekend or bank holiday is paid the business day before (Fri Jan 1 -> Thu Dec 31)
+    const PP = A.payPeriods,
+      paidOn = d => {
+        let x = d;
+        for (
+          let n = 0;
+          n < 7 && ([0, 6].includes(new Date(x + 'T12:00:00').getDay()) || (PP && PP.bankHoliday(x)));
+          n++
+        )
+          x = addDays(x, -1);
+        return x < t0 ? d : x;
+      };
+    const pays = {};
+    for (let d = payDay, n = 0; d < end && n < 20; d = addDays(d, o.payEvery === 'week' ? 7 : 14), n++)
+      pays[paidOn(d)] = 1;
     for (let i = 0; i < 91; i++) {
       const d = addDays(t0, i);
       // fixw34 (a04): today's sales aren't made yet, so the lowest point is never above the balance typed today
       const sales = i ? (o.sales * (1 + o.salesAdj / 100)) / 7 : 0,
         tax = (sales * o.taxPct) / 100;
       bal += sales + tax - (sales * o.restockPct) / 100;
-      if (d === payDay) {
+      if (pays[d]) {
         const amt = o.payroll * (o.payEvery === 'week' ? 1 : 2);
         if (amt) {
           bal -= amt;
           events.push({ d, t: 'Payroll', amt });
         }
-        payDay = addDays(payDay, o.payEvery === 'week' ? 7 : 14);
       }
       (dueByDay[d] || []).forEach(b => {
         bal -= +b.amt || 0;
@@ -274,7 +301,7 @@
       });
       (stDue[d] || []).concat(est.filter(x => x.d === d)).forEach(x => {
         bal -= x.amt;
-        events.push({ d, t: x.t, amt: x.amt });
+        events.push({ d, t: x.t, amt: x.amt, tax: x.tax });
       });
       if (o.buy && d === o.buyOn) {
         bal -= o.buy;
@@ -550,7 +577,9 @@
       const worst = f.low90,
         ok = worst.bal >= 0,
         comfy = worst.bal >= o.cushion,
-        unset = [!rentSet(c) && 'rent', !restockSet(c) && 'restocking'].filter(Boolean);
+        unset = [!rentSet(c) && 'rent', !restockSet(c) && 'restocking'].filter(Boolean),
+        // fixw35 (a04): a usual week from a few typed days is a guess: under 4 weeks of sales, say on how many days
+        rough = o.salesFrom === 'typed' ? typedDays() : 0;
       const head2 = h(
         'div',
         {
@@ -571,10 +600,19 @@
                 ').'
               : ok
                 ? comfy
-                  ? '✓ You can pay every bill for the next 90 days.'
+                  ? rough
+                    ? 'Rough guess: you can pay every bill for the next 90 days.'
+                    : '✓ You can pay every bill for the next 90 days.'
                   : '⚠ You can pay every bill, but it gets tight.'
                 : "✕ You'd come up short.",
         ),
+        rough
+          ? h(
+              'p',
+              { class: 'small cfrough' },
+              'Based on ' + rough + (rough === 1 ? ' day' : ' days') + ' of sales: rough until 4 weeks.',
+            )
+          : null,
         h(
           'p',
           null,
@@ -630,7 +668,8 @@
           ),
         ),
       );
-      const big = f.events.filter(e => e.amt >= 200).slice(0, 12);
+      // fixw35 (a04): the estimated income tax payment is always listed, whatever its size
+      const big = f.events.filter(e => e.amt >= 200 || e.tax).slice(0, 12);
       box.replaceChildren(
         head2,
         tiles,

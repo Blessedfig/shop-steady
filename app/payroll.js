@@ -797,6 +797,47 @@
 
   // Dec 27 (a07): "1 pay period not paid: Dec 1–12", with its pay run one tap away, or "We paid these another way"
   const bridgeSay = br => '1 pay period not paid: ' + A.payPeriods.span(br);
+  // fixw35 (a07): "Is that true, or just because I changed the schedule?" Say so, with the Payroll expenses checked
+  function bridgeExp(br) {
+    const l = A.payPeriods.bridgeChecked ? A.payPeriods.bridgeChecked(br) : [],
+      md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      mo = k => new Date(k + '-15T12:00:00').toLocaleString('en-US', { month: 'long' }),
+      hit = l.filter(e => e.hit);
+    return h(
+      'div',
+      { class: 'small ppbridgeexp' },
+      h('p', null, 'This gap appeared when you changed the pay schedule.'),
+      h(
+        'p',
+        null,
+        !l.length
+          ? 'No Payroll expense is logged from ' + md(addDays(br.end, -62)) + ' on, so none covers these days.'
+          : hit.length
+            ? 'Check these Payroll expenses: they may already cover some of these days.'
+            : 'Payroll expenses checked: none covers ' + A.payPeriods.span(br) + '.',
+      ),
+      l.length
+        ? h(
+            'ul',
+            null,
+            l
+              .slice(-5)
+              .map(e =>
+                h(
+                  'li',
+                  null,
+                  md(e.x.date) +
+                    ' · ' +
+                    money(+e.x.amt || 0) +
+                    (e.x.payee ? ' · ' + e.x.payee : '') +
+                    (e.cov ? ' · for ' + mo(e.cov) : '') +
+                    (e.hit ? ' · covers some of these days' : ''),
+                ),
+              ),
+          )
+        : null,
+    );
+  }
   function bridgeCard(br, per) {
     const here = per.bridge && per.start === br.start && per.end === br.end;
     return h(
@@ -812,6 +853,7 @@
           A.fmtDate(addDays(br.start, -1)) +
           '. These days are in no pay period yet. One pay run pays exactly them.',
       ),
+      bridgeExp(br),
       h(
         'div',
         { class: 'row' },
@@ -2010,12 +2052,17 @@
         // plus the income tax withheld, from this app's pay runs; pay in Expenses for the quarter is named, not guessed.
         const y = +t.on.slice(0, 4),
           outQ = outsidePay(y, t.q),
-          notHere = outQ > 0 ? ' (pay runs here only: add the ' + money(outQ) + ' of pay in Expenses)' : '';
+          notHere =
+            outQ > 0
+              ? ' (this counts only pay runs made in this app; add the ' + money(outQ) + ' of pay in Expenses)'
+              : '';
+        // fixw35 (a07): with every row's withholding typed, the same sum as the deposit (it was a cent off: $304.27
+        // deposit, 941 "about $304.26"), so both round once from the same numbers
         add(
           'q',
           t.f941,
           dp,
-          r2(dp.emp + dp.hf + dp.fit),
+          dp.all ? dp.total : r2(dp.emp + dp.hf + dp.fit),
           (a, e) =>
             'Form 941 for Q' +
             t.q +

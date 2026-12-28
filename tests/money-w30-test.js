@@ -143,19 +143,20 @@ const ok = (c, m) => {
     await money();
     const hd = await page.evaluate(() => {
       const x = document.querySelector('main .head .headline');
-      return { n: x.querySelector('.bignum').textContent, label: x.querySelector('.biglabel').textContent, sub: (x.querySelector('p.muted') || {}).textContent || '' };
+      return { n: x.querySelector('.bignum').textContent, label: x.querySelector('.biglabel').textContent, sub: (x.querySelector('p.muted') || {}).textContent || '', how: ((x.querySelector('.headhow') || {}).textContent || '').replace(/\s+/g, ' ') };
     });
-    ok(/^Paid out this month: \$11,200, incl\. January rent \(counts in January\)\. Sales /.test(hd.sub), '1. cash line under the headline: "' + hd.sub.slice(0, 120) + '"');
+    // fixw35: the cash line and the income tax step are under "How we got this ›"; the big number is after income tax
+    ok(/Paid out this month: \$11,200, incl\. January rent \(counts in January\)\. Cash after what you paid this month: /.test(hd.how), '1. cash line under How we got this: "' + hd.how.slice(0, 300) + '"');
     ok(/left so far this month/.test(hd.label), '1. the headline stays by month: "' + hd.n + ' ' + hd.label.slice(0, 60) + '"');
-    const m = hd.label.match(/ · after \$([\d,]+) (?:income tax on December's profit|\(the rest of 2026's income tax\)): (−?)\$([\d,]+)/);
-    ok(!!m && !/this month's share/.test(hd.label), '2. header names it "income tax on December\'s profit": "' + hd.label + '"');
+    const m = hd.how.match(/− \$([\d,]+) income tax \((?:\d+(?:\.\d)?% of Left, your Tax year rate|all 2026 still needs[^)]*)\) = (−?)\$([\d,]+): the top figure\./);
+    ok(!!m && /, after income tax/.test(hd.label) && (m[2] ? '−' : '') + '$' + m[3] === hd.n, '2. the top figure is after income tax, the step says it: "' + hd.n + ' ' + hd.label + '"');
     await shot('w30-money', 'main .head');
     // 5. Today's Money tile: the same figure, before tax small
     await go('#/home', 'owner', 1500);
     await page.waitForFunction(() => /left after/.test((document.querySelector('main a.tile.door[href="#/money"]') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
     const tile = flat(await page.locator('main a.tile.door[href="#/money"]').innerText().catch(() => ''));
-    const want = m ? (m[2] ? '−' : '') + '$' + m[3] : '?';
-    ok(tile.includes(want + ' left after income tax') && tile.includes('(before tax ' + hd.n + ')'), '5. Today tile "' + tile + '" (want ' + want + ', before tax ' + hd.n + ')');
+    const want = hd.n;
+    ok(tile.includes(want + ' left after income tax') && tile.includes('(before tax '), '5. Today tile "' + tile + '" (want ' + want + ', as Money)');
     await shot('w30-today', 'main a.tile.door[href="#/money"]');
   });
 
@@ -174,11 +175,11 @@ const ok = (c, m) => {
     const fr = await page.evaluate(() => {
       const f = document.querySelector('main .weekfree'),
         box = document.querySelector('main .card');
-      return { t: f ? f.innerText.replace(/\s+/g, ' ').trim() : '', first: !!(f && box && box.firstElementChild === f), tax: (document.querySelector('main .weektax') || {}).textContent || '' };
+      return { t: f ? f.textContent.replace(/\s+/g, ' ').trim() : '', first: !!(f && box && box.firstElementChild === f), tax: (document.querySelector('main .weektax') || {}).textContent || '' };
     });
-    const parts = fr.t.match(/Left over \$([\d,.]+) − bills due by Jan 3 \$612\.16 − income tax \$([\d,.]+)\./);
+    const parts = fr.t.match(/Left over \$([\d,.]+) − bills due by Jan 3 \$612\.16 − income tax \$([\d,.]+) = /);
     const v = parts ? Math.round(num(parts[1]) - 612.16 - num(parts[2])) : NaN,
-      sh = fr.t.match(/^Free to spend: (−?)\$([\d,]+) \(after bills due by Jan 3 and income tax set-aside\)/);
+      sh = fr.t.match(/^Free to spend: (−?)\$([\d,]+) the week of Dec 20 \(Dec 20–26\), after bills due by Jan 3 and income tax set-aside/);
     ok(fr.first && !!sh && !!parts && (sh[1] ? -1 : 1) * num(sh[2]) === v, '4. Free to spend leads, parts under it: "' + fr.t + '"');
     ok(/Sales tax collected \(\$[\d,.]+\) is not in Left over/.test(fr.t), '4. sales tax said apart, not taken off twice');
     await shot('w30-week', 'main .card');
@@ -197,9 +198,10 @@ const ok = (c, m) => {
       const x = document.querySelector('main .head .headline');
       return { n: x.querySelector('.bignum').textContent, label: x.querySelector('.biglabel').textContent, sub: (x.querySelector('p.muted') || {}).textContent || '', act: (x.querySelector('a.act') || {}).textContent || '' };
     });
-    const wk = await page.evaluate(() => SSApp.weekLeft());
+    // fixw35: the Weekly summary's own top figure, with its span
+    const wk = await page.evaluate(() => SSApp.weekFree().then(x => x.v));
     const want = (wk < 0 ? '−' : '') + '$' + Math.round(Math.abs(wk)).toLocaleString('en-US');
-    ok(hd.n === want && hd.label === 'this week (only 1 day of sales typed)' && hd.act === 'Weekly summary ›', '6. top line "' + hd.n + ' ' + hd.label + '" · ' + hd.act + ' (want ' + want + ')');
+    ok(hd.n === want && /^(free to spend|left over) this week so far \(Dec 27\), only 1 day of sales typed$/.test(hd.label) && hd.act === 'Weekly summary ›', '6. top line "' + hd.n + ' ' + hd.label + '" · ' + hd.act + ' (want ' + want + ')');
     ok(/^Sales missing for 5 of 6 days/.test(hd.sub), '6. the missing days under it: "' + hd.sub + '"');
     await shot('w30-few', 'main .head');
   });

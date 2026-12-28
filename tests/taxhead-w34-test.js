@@ -129,14 +129,15 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await shot('taxhead-w34-head', 'main .head');
 
   // ---------- 2. income tax: one rule ----------
-  const lab2 = await g('main .head .biglabel');
-  ok(/ · after \$[\d,]+ income tax on December's profit: /.test(lab2) && / Put aside \$[\d,]+ for income tax tonight \(\$[\d,]+ of it goes out Jan 15\)\./.test(send1), '2. share over the payment: "' + lab2 + '" / tonight line');
+  // fixw35: the top figure's income tax step is under "How we got this ›"
+  const lab2 = flat(await page.locator('main .head .headhow').textContent().catch(() => ''));
+  ok(/− \$[\d,]+ income tax \([\d.]+% of Left, your Tax year rate\) = /.test(lab2) && / Put aside \$[\d,]+ for income tax tonight \(\$[\d,]+ of it goes out Jan 15\)\./.test(send1), '2. share over the payment: "' + lab2 + '" / tonight line');
   ok(!/surely owed|at least/.test(await g('main .setaside .saparts')), '2. no "surely owed"');
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: 'Not yet' }).click();
   await page.waitForTimeout(7000);
   const o2 = await owed();
-  const lab2b = await g('main .head .biglabel');
-  ok(o2.d.date === '2027-01-15' && lab2b.includes(' · after ' + usd(o2.d.amount) + ' income tax due Jan 15: '), '2. the Jan 15 payment is larger: "' + lab2b + '" (' + o2.d.amount + ')');
+  const lab2b = flat(await page.locator('main .head .headhow').textContent().catch(() => ''));
+  ok(o2.d.date === '2027-01-15' && lab2b.includes('− ' + usd(o2.d.amount) + ' income tax (the Jan 15 payment;'), '2. the Jan 15 payment is larger: "' + lab2b + '" (' + o2.d.amount + ')');
   await go('#/home', 8000);
   const needs2 = await page.evaluate(() => SSAreas.needsList().map(x => x.t));
   ok(needs2.some(t => /Income tax estimate/.test(t) && t.includes(usd(o2.d.amount)) && /Jan 15/.test(t)), '2. Today names the same payment');

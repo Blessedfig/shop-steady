@@ -153,9 +153,11 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await go('#/money', 9000);
   const p2 = await nextPay();
   const send2 = await g('main .head .headsend');
-  const lab2 = await g('main .head .biglabel');
+  const lab2 = await g('main .head .biglabel'),
+    how2 = (await page.locator('main .head .headhow').textContent().catch(() => '')).replace(/\s+/g, ' ');
   ok(p2.amount > 0 && (send2.includes(usd(p2.amount) + ' 2026 income tax by Jan 15') || send2.includes('(Jan 15 payment: ' + usd(p2.amount) + ')')), '2. Still to send names the Jan 15 payment, ' + usd(p2.amount) + ': "' + send2.slice(0, 200) + '"');
-  ok(/ · after (bills and )?\$[\d,]+ (income tax on December's profit|\(the rest of 2026's income tax\)): /.test(lab2), '2. headline month figure says what it is: "' + lab2 + '"');
+  // fixw35: the top figure says what it is after; the income tax step is under How we got this
+  ok(/, after (bills due and )?income tax/.test(lab2) && /− \$[\d,]+ income tax \(/.test(how2), '2. headline month figure says what it is: "' + lab2 + '"');
   await go('#/home', 8000);
   const needs2 = await page.evaluate(() => SSAreas.needsList().map(x => x.t));
   const inc2 = needs2.find(t => /Income tax estimate/.test(t)) || '';
@@ -250,13 +252,14 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await store({});
   await page.evaluate(() => { SSApp.state().duties.main.yrPaid = { 2025: { a: 'yes', st: [], est: [], no: [] }, 2026: { a: 'yes', st: [], est: [], no: [] } }; SSApp.save(true); });
   await go('#/money', 9000);
-  await page.locator('main .head a.howgot').click();
+  // fixw35: one "How we got this ›" fold under the top figure, with the steps and the taxes in parts
+  await page.locator('main .head details.headhow summary').click();
   await page.waitForTimeout(500);
-  const hg = await g('main .head .howgotbox');
-  ok(/^Top line: \$[\d,]+ left .* income tax \(.*\) = −?\$[\d,]+\./.test(hg) && /still to set aside(, if the periods not answered were paid)?\./.test(hg), '8. "' + hg.slice(0, 260) + '"');
-  ok(/#\/money$/.test(page.url()) && (await page.locator('main .head .howgotbox').isVisible()), '8. opens under the line (no jump to the questions)');
-  await page.locator('main .head a.howgot').click();
-  ok(!(await page.locator('main .head .howgotbox').count()), '8. a second tap folds it');
+  const hg = await g('main .head details.headhow');
+  ok(/= \$[\d,]+ left .* income tax \(.*\) = −?\$[\d,]+: the top figure\./.test(hg) && /still to set aside(, if the periods not answered were paid)?\./.test(hg), '8. "' + hg.slice(0, 260) + '"');
+  ok(/#\/money$/.test(page.url()) && (await page.locator('main .head details.headhow').evaluate(d => d.open)), '8. opens under the line (no jump to the questions)');
+  await page.locator('main .head details.headhow summary').click();
+  ok(!(await page.locator('main .head details.headhow').evaluate(d => d.open)), '8. a second tap folds it');
 
   ok(!errs.length, 'No page errors ' + errs.join(' | '));
   await b.close();
