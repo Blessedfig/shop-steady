@@ -433,9 +433,15 @@
   // fixw34 (a03): the employer taxes on this week's pay are taken off Left over with labor, but the money only leaves
   // on payday (or the tax deposit): said on the set-aside line so it isn't read as left out
   const empTax = a => { const c = a.l.cost - (a.l.exp ? a.l.exp.amt : 0); return c > 0 ? Math.round((c - c / (1 + A.PAYROLL_TAX)) * 100) / 100 : 0; };
+  // fixw39 (a03): tips on days staff clocked in are wages, so payroll tax is owed on them too (Money's tipsWho rule)
+  const tipTax = a => { const D = A.daySales, t = isoDay(new Date()), z = addDays(a.wk, 6) < t ? addDays(a.wk, 6) : t;
+    try { return D && D.tipsWho && z >= a.wk ? Math.round(D.tipsWho(a.wk, z).w * A.PAYROLL_TAX * 100) / 100 : 0; } catch(e){ return 0; } };
   function taxLine(a, t){
     if (!t || !(t.st + t.inc > 0)) return '';
-    const {st, inc, r} = t, et = empTax(a), plus = et >= 1 ? ' Plus payroll taxes: about '+money(et)+' on this week\'s pay (already taken off Left over with labor; keep it until payday).' : '';
+    // fixw39 (a03): one set-aside, the way Money's "Move $X to taxes" adds it: the payroll tax (tips that count as wages
+    // too) is in the figure, not a line "already taken off" beside it ($12.04 here, $56 on Money)
+    const {st, inc, r} = t, et = empTax(a) + tipTax(a), plus = et >= 1 ? ' Plus payroll taxes: about '+money(et)+' on this week\'s pay'+(tipTax(a) >= 0.005 ? ' and tips' : '')+' (in the figure; Left over already counts it with labor; keep it until payday).' : '',
+      all = Math.round((st + inc + (et >= 1 ? et : 0)) * 100) / 100;
     // Anchor 12 (a06, a07): "this week's share", and the link goes to the one set-aside sum on Money, not Owner pay
     // anchor 17 (a04): capped at what the year still needs, "23% of this week's left over" did not match the figure
     // anchor 18 (a04): "this week's part", so it is not read as the year's figure Money shows
@@ -446,8 +452,9 @@
     const end = [addDays(a.wk, 6), isoDay(new Date())].sort()[0], D = A.daySales, B = A.books;
     const stD = st && D && D.stDueOn ? D.stDueOn(end) : '', incD = inc && B && B.nextTaxDate ? (B.nextTaxDate(end) || {}).date : '';
     const by = d => d ? ', due '+mdy(d) : '';
-    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'+by(incD)), rateSay+'.'+plus);
-    return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(Math.round((st + inc) * 100) / 100)+' for this week'),
+    if (!st && !(et >= 1)) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'+by(incD)), rateSay+'.');
+    if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'), ': '+money(inc)+' income tax'+by(incD)+rateSay+'.'+plus);
+    return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'),
       ': '+money(st)+' sales tax collected (not yours'+by(stD)+')'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+by(incD)+rateSay : '')+'.'+plus);
   }
   // Dec 27 anchor 18 (a01): one "Free to spend" figure first (Left over less bills due and the income tax set-aside, the
@@ -534,9 +541,20 @@
     return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), ' '+spanOf(a.wk)+(what.length ? ', after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1') : '')+bp),
       // fixw37 (a01): bills due later, at the same size, right under it
       A.alsoOwe(lim, 'alsoowe weekalso'),
+      paidSince(a),
       // fixw38 (a04, a06): it is the week's Left over, not a cost
       rentSt ? h('p',{class:'small weektrue'}, LEFT_RS+': '+(a.left < 0 ? '−' : '')+whole(Math.abs(a.left))+(rs ? ' ('+rs+')' : '')+'.') : '',
       missSales(a), how);
+  }
+  // fixw39 (a04): last week's Free to spend ($2,001) said nothing of the $2,200 rent paid Dec 28, after the week ended:
+  // money that already left since then, by name, under the figure
+  function paidSince(a){
+    const t = isoDay(new Date()), end = addDays(a.wk, 6);
+    if (end >= t) return '';
+    const l = (S().exp || []).filter(x => x.site === S().site && x.date > end && x.date <= t && +x.amt >= 1).sort((x, y) => x.date < y.date ? -1 : 1);
+    if (!l.length) return '';
+    const say = x => whole(+x.amt)+' '+(x.cat === RENT ? 'rent' : x.payee || String(x.cat || 'expense').toLowerCase())+' on '+mdy(x.date);
+    return h('p',{class:'alsoowe weeksince'}, 'You also paid '+l.slice(0, 2).map(say).join(' and ')+(l.length > 2 ? ' and '+(l.length - 2)+' more' : '')+' after this week ended.');
   }
   // w33 (a06): a worked or open day this week with no sales typed is said right by Free to spend ("−$510" had no reason)
   function missSales(a){
@@ -613,13 +631,29 @@
   A.laborDetail = (start, end) => {
     let lab = 0, est = 0, plan = 0; const estWho = new Set(), paid = new Set(), noPay = new Set();
     // wave 7 (zv308 F6): a past month's last week counts only its days up to `end` (Nov 30 left out Dec's hours)
-    const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00'))/864e5), past = end < isoDay(new Date());
+    const past = end < isoDay(new Date());
     for (let wk = weekStart(start); wk <= end; wk = addDays(wk, 7)){ const from = wk < start ? start : wk, to = past && addDays(wk, 6) > end ? end : addDays(wk, 6);
       const l = labor(wk, from, to > end ? end : to); // shifts count only from `start` up to `end` (today, this month)
-      lab += l.clock * (days(from, to) + 1)/7 + l.est; est += l.est; plan += l.plan;
+      // fixw39 (a07): a week cut by the range counts its own days' punches (Payroll's rule), not a share of the week's pay
+      lab += (from === wk && to === addDays(wk, 6) ? l.clock : clockDays(wk, from, to > end ? end : to)) + l.est; est += l.est; plan += l.plan;
       l.estWho.forEach(n => estWho.add(n)); l.clockWho.forEach(n => paid.add(n)); l.noPay.forEach(n => noPay.add(n)); }
     return {cost:lab, est, plan, estWho:[...estWho], noPay:[...noPay].filter(n => !paid.has(n) && !estWho.has(n))};
   };
+  // fixw39 (a07): Money said $1,340.58 pay for Dec 16-28 while Payroll's Dec 16-31 said $1,441.08: Money took 4/7 of
+  // the Dec 13-19 week's pay. Clock pay for days `from` to `to` inside week `wk`, by the punches' own days
+  // (SSShifts.rangeMins/rangePay, as Payroll counts), with paid time off on those days; owner salary by days.
+  function clockDays(wk, from, to){
+    const sh = window.SSShifts; if (!sh || !sh.rangeMins || !S().shifts) return 0;
+    const site = S().site, team = (S().shifts.team && S().shifts.team[site]) || [], pay = (S().pay && S().pay.people) || {},
+      dm = sh.rangeMins(site, from, to), off = sh.awayIn ? sh.awayIn(wk).filter(r => r.date >= from && r.date <= to) : [];
+    let c = 0;
+    team.forEach(p => { const d = dm[sh.keyOf(p)];
+      if (p.tier === 'owner'){ if (d && pay[p.id] && +pay[p.id].rate > 0) c += sh.rangePay(p, d).pay; return; }
+      if (d) c += sh.rangePay(p, d).pay;
+      c += Math.round(off.filter(r => sh.awayFor(r, p)).reduce((t, r) => t + (+r.hours || 0)*A.rateOn(p, r.date), 0)*100)/100; });
+    const n = Math.round((new Date(to+'T12:00:00') - new Date(from+'T12:00:00'))/864e5) + 1;
+    return c * (1 + A.PAYROLL_TAX) + (A.payroll && !A.laborNoOwner ? A.payroll.ownerWeekly() * (1 + A.PAYROLL_TAX) * n/7 : 0);
+  }
   // Dec 27 (a04): hourly people with no clock-ins or shifts yet. Shifts scheduled after `after` are said as such (pay
   // comes once they clock in), not as missing. Money and the weekly summary both use these words.
   A.noPaySay = (noPay, after, when) => {

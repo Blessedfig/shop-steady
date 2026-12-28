@@ -1986,7 +1986,10 @@
               wk.span +
               ': ' +
               sg(wk.v) +
-              ', the Weekly summary’s top figure (rent as the week’s share). ',
+              // fixw39 (a03): Free to spend counts rent in full on the day paid (cash); only Left over takes the share
+              (wk.free
+                ? ', the Weekly summary’s top figure (cash: rent in full on the day paid). '
+                : ', the Weekly summary’s top figure (rent as the week’s share). '),
             h('a', { href: '#/week/' + wk.wk }, 'Weekly summary ›'),
           )
         : null,
@@ -4625,7 +4628,7 @@
         return !p || p.tier !== 'owner';
       },
       pun = (sh.punches || {})[site] || [],
-      sched = ((sh.sched || {})[site] || []),
+      sched = (sh.sched || {})[site] || [],
       dayOf = x => (window.SSShifts && SSShifts.dayOf ? SSShifts.dayOf(x) : isoDay(new Date(x))),
       worked = new Set(pun.filter(q => q.in && isStaff(q.pid, q.who)).map(q => dayOf(q.in))),
       onSched = new Set(sched.filter(x => isStaff(null, x.who)).map(x => x.date)),
@@ -4804,29 +4807,37 @@
                   null,
                   'Put aside ' + whole(d.rough) + ' for income tax ' + (d.pastYear ? 'for ' + d.y : 'by ' + sd(d.date)),
                 ),
+                // fixw39 (a04): a $0 figure says why ("Goes down when…" can't apply to $0)
+                d.rough < 1
+                  ? d.roughLoss
+                    ? '. $0: your costs so far, rent included, are more than your sales.'
+                    : '. What you paid covers it so far.'
+                  : '',
               ),
               pt.amt >= 1
                 ? h('p', null, h('b', null, 'Put aside ' + whole(pt.amt) + ' for payroll taxes'), payTaxPlus(pt))
                 : '',
-              h(
-                'p',
-                { class: 'small sadown' },
-                sup.length
-                  ? h(
-                      'a',
-                      { href: '#/bills' },
-                      'Goes down when you mark the ' +
-                        (sup.length === 1
-                          ? whole(supAmt) + ' ' + (sup[0].name || 'supplier') + ' bill'
-                          : sup.length + ' supplier bills (' + whole(supAmt) + ')') +
-                        ' paid ›',
-                    )
-                  : h(
-                      'a',
-                      { href: '#/expenses', onclick: toStockExp },
-                      'Goes down when you add what you paid suppliers ›',
-                    ),
-              ),
+              d.rough < 1
+                ? ''
+                : h(
+                    'p',
+                    { class: 'small sadown' },
+                    sup.length
+                      ? h(
+                          'a',
+                          { href: '#/bills' },
+                          'Goes down when you mark the ' +
+                            (sup.length === 1
+                              ? whole(supAmt) + ' ' + (sup[0].name || 'supplier') + ' bill'
+                              : sup.length + ' supplier bills (' + whole(supAmt) + ')') +
+                            ' paid ›',
+                        )
+                      : h(
+                          'a',
+                          { href: '#/expenses', onclick: toStockExp },
+                          'Goes down when you add what you paid suppliers ›',
+                        ),
+                  ),
             )
           : null;
         tx.replaceChildren(
@@ -6690,6 +6701,7 @@
     incWords,
     headFig,
     payTaxNow,
+    tipsWho, // fixw39 (a03): the Weekly set-aside counts payroll tax on tips the way Money does
     incCapNow,
     mix,
     weekly,
