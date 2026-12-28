@@ -104,7 +104,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('staff', '#/checklists', 900); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);
   await outRow().locator('input[type=checkbox]').click(); await page.waitForTimeout(400);
   cb = page.locator('main .cl-clockbox');
-  ok(!await outTicked() && await cb.locator('a[href="#/clock"]', { hasText: 'Clock out now' }).count() === 1, sam + ' still clocked in on a PIN device: not ticked, with "Clock out now (PIN) ›"');
+  ok(!await outTicked() && await cb.locator('a[href="#/clock"], button.cl-outnow', { hasText: 'Clock out now' }).count() === 1, sam + ' still clocked in on a PIN device: not ticked, with "Clock out now (PIN) ›"');
   await shot('staff-w18-clockout-link');
 
   // ---------- 5. store tablet, nobody tapped in: Who are you? on a start fix ----------

@@ -61,7 +61,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/myhours', 1200);
   ok(await page.locator('main details.mypay').count() === 2 && await page.locator('main details.mypay[open]').count() === 0, 'My hours and pay: both boxes start folded on the shared tablet');
   await page.locator('main details.mypay summary').nth(0).tap(); await page.locator('main details.mypay summary').nth(1).tap(); await page.waitForTimeout(200);
-  const boxes = await page.locator('main details.mypay').allInnerTexts();
+  const boxes = await page.locator('main details.mypay').evaluateAll(ds => ds.map(d => (d.closest('.card') || d).innerText)); // anchor 18: hours sit on the card, dollars in the fold
   ok(/30 min worked this week/.test(boxes[0]), 'this week: 30 min, in minutes (' + boxes[0].replace(/\s+/g, ' ').slice(0, 80) + ')');
   ok(/3(\.0+)? h worked that week/.test(boxes[1]) && !/this week|Today:/.test(boxes[1]), 'last week: its own 3 h, no "this week" or today\'s punches (' + boxes[1].replace(/\s+/g, ' ').slice(0, 80) + ')');
   await shot('tablet-w7-myhours');

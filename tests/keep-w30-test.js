@@ -95,7 +95,7 @@ const DELAYS = [0, 300, 1000, 2000];
       name: 'Quick start step 3 (helper name, 16 or 17 tick, PIN)', key: 'start3', hash: '#/start', first: 'main input[aria-label="Their name"]',
       prep: () => { const S = SSApp.state(), site = S.site; S.setup[site] = Object.assign({}, S.setup[site], { quick: { step: 2 } }); SSApp.save(true); },
       type: async () => { await typeIn('main input[aria-label="Their name"]', 'Kylie'); await tick('main .qs input[type=checkbox] >> nth=1'); await typeIn('main input[aria-label^="Their PIN"]', '1357'); },
-      save: () => page.locator('main button', { hasText: 'Add and go on' }).first().click(),
+      save: () => page.locator('main button', { hasText: /^(Add|Add and go on)$/ }).first().click(),
       check: () => st(() => SSApp.state().shifts.team[SSApp.state().site].some(p => p.n === 'Kylie' && p.band === '16-17')),
     },
     {
