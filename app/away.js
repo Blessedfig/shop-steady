@@ -508,13 +508,17 @@
   }
   // Wave 10 (zv332 #3, #7): a manager sees what they may approve, not the owner's settings form
   function mgrPart(v){
-    const a = AW();
     // w27 (a08): one list didn't say what a clerk may do. The clerk's and the manager's limits side by side (read only).
-    v.append(h('div',{class:'card mylimits'}, h('h2',null,'What you can approve yourself'),
-      h('table',{class:'mtable limtable'}, h('thead',null, h('tr',null, h('th',{scope:'col'},'Decision'), h('th',{scope:'col'},'A clerk'), h('th',{scope:'col'},'You (manager)'))),
-        h('tbody',null, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('tr',null, h('th',{scope:'row'}, s[5].replace(/ \(%\)$/, '').replace(/ up to\b/, '')), h('td',null, fmtLim(s[4], a.lim[s[4]])), h('td',null, fmtLim(s[4], a.lim[s[4]])))))),
+    v.append(h('div',{class:'card mylimits'}, h('h2',null,'What you can approve yourself'), limTable('You (manager)'),
       h('p',{class:'small muted'}, 'The owner sets these (one limit for clerks and managers), and who\'s in charge. More than a limit: tap the situation above and it goes to the owner.')), review());
   }
+  function limTable(mine){ const a = AW();
+    return h('table',{class:'mtable limtable'}, h('thead',null, h('tr',null, h('th',{scope:'col'},'Decision'), h('th',{scope:'col'},'A clerk'), h('th',{scope:'col'}, mine || 'A manager'))),
+      h('tbody',null, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('tr',null, h('th',{scope:'row'}, s[5].replace(/ \(%\)$/, '').replace(/ up to\b/, '')), h('td',null, fmtLim(s[4], a.lim[s[4]])), h('td',null, fmtLim(s[4], a.lim[s[4]]))))));
+  }
+  // w33 (a08): What I can do › Returns named no limit. The same table there (read only).
+  A.limitsTable = () => A.VIEWS.away && A.viewOn('away') ? h('div',{class:'mylimits'}, limTable(S().tier === 'manager' ? 'You (manager)' : null),
+    h('p',{class:'small muted'}, 'More than a limit? ', h('a',{href:'#/away/refund'},'Need a decision? › refund'), ' sends it to the owner.')) : null;
   // Before you go: what the stand-in can answer from, built from what's already in the app.
   function ready(){
     const rules = A.storeRules ? A.storeRules().length : 0, know = A.knowCorpus ? A.knowCorpus().length : 0, calls = HB().contacts.filter(c => c.name).length;

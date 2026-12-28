@@ -107,7 +107,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set(() => { const s = SSApp.state(); s.shifts.sched[s.site] = [{ id: 'g1', date: '2026-12-29', start: '10:00', end: '14:00', who: null }]; s.shifts.away = {}; SSApp.save(true); });
   await go('#/schedule');
   const gl = page.locator('label.givepicklabel');
-  ok(/Give to \(then tap Tell\)/.test(await gl.innerText()) && /Or leave it open: anyone can pick it up\./.test(await gl.innerText()), '4. Give to says Tell comes next, and open is fine');
+  // w33: the open line sits under the label and says who can see open shifts (a login), or to ask them directly
+  ok(/Give to \(then tap Tell\)/.test(await gl.innerText()) && /Or leave it open: anyone with a login can pick it up\.|can't see open shifts \(no login\)/.test(await page.locator('main .giveopen').first().innerText()), '4. Give to says Tell comes next, and open is fine');
   await clearToasts();
   await gl.locator('select').selectOption('Sam (sample)'); await page.waitForTimeout(600);
   ok(/^Saved: Sam has the shift \(Tue Dec 29, .*Sam isn't told until you tap Tell\./.test(await toasts()), '4. the saved message says Sam is not told yet: ' + (await toasts()));

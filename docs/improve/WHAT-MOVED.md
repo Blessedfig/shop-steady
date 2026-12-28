@@ -125,3 +125,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 20)
 - Front desk, Cash drawer before cash training: one big "Take the 5-min quiz now, then count". "No time: lock the drawer in the safe", "Can't now? Ask the owner" and the wrong-change answer moved under "Can't now? ›" (was "Can't do it now? ›").
+
+## Dec 28 (anchor 21)
+- Manager Today: the "Ask the app" box now sits right under the notes and questions at the top (above the clock card), with a "Need a decision? ›" line under it. Schedule: "Notes sent this week" is now "Notes for this week" (each note under the week it is about); the "⏱ This screen also times…" line moved into the "?" box; with 3+ people not told, the bottom bar button is "See their messages".
