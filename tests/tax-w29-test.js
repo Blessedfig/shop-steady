@@ -190,13 +190,14 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
 
   // ---------- 5. Yes, all of 2026: no amount; the set-aside is the quarter still to come ----------
   await page.locator('main .catchtop button', { hasText: 'Yes, all of 2026' }).click();
+  // fixw37 (a05): the amounts it will record show first, in boxes; Save keeps what they say (typed, never assumed)
+  await page.locator('main .catchtop button.yessave').click();
   await page.waitForTimeout(6000);
   const o5 = await owed();
-  const est5 = await page.evaluate(() => SSApp.state().payroll.est.filter(x => x.y === 2026).map(x => x.q + ':' + x.amt + ':' + !!x.noAmt));
-  ok(est5.join() === 'Q1:0:true,Q2:0:true,Q3:0:true', '5. estimates saved paid, no amount (' + est5 + ')');
+  const est5 = await page.evaluate(() => SSApp.state().payroll.est.filter(x => x.y === 2026).map(x => x.q + ':' + (x.amt > 0) + ':' + !!x.noAmt));
+  ok(est5.join() === 'Q1:true:false,Q2:true:false,Q3:true:false', '5. estimates saved paid at the amounts shown (' + est5 + ')');
   const tb = await g('main .taxblock');
-  // fixw32 (a05): the amount assumed, frozen at the answer
-  ok((tb.match(/assumed \$[\d,]+(: IRS \$[\d,]+ \+ [A-Z]{2} \$[\d,]+)? \(you didn't type the amount\) · Type the real amount/g) || []).length === 3, '5. the estimated tax table says so ("' + tb.slice(0, 200) + '")');
+  ok(!/assumed \$/.test(tb), '5. the estimated tax table has no assumed amounts ("' + tb.slice(0, 200) + '")');
   ok(!(await page.locator('main .setaside .unans').count()) && await page.locator('main .catchtop').isHidden(), '5. nothing left to answer: no question, no line');
   ok(o5.left > 0 && o5.hi - o5.left < 1 && o5.left > o1.left, '5. one figure now: 2025 said not paid counts, nothing is "up to" (' + o5.left + ', hi ' + o5.hi + ')');
   const r5 = (await rows()).find(r => /^Q3 2026/.test(r)) || '';

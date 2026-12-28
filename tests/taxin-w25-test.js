@@ -141,7 +141,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const need0 = await page.locator('main').innerText();
   ok(/Estimated tax past due: about \$[\d,]+ \(\d+ payments: 3 for 2025/.test(need0), '3. before: Today says 2025 is past due');
   await go('#/money', 6000);
-  await page.locator('main .stpastdue button.settleyr').click(); await page.waitForTimeout(4000);
+  await page.locator('main .stpastdue button.settleyr').click();
+  await page.locator('main .stpastdue button.settleyes').click(); await page.waitForTimeout(4000); // fixw37: asks in the page first
   if (OUT) await page.locator('main .head').screenshot({ path: path.join(OUT, 'taxin-w25-head.png') }).catch(() => {});
   const f3 = await page.evaluate(async () => ({ f: SSApp.state().duties.main.filed[2025], p: await SSApp.books.missedPast(2025) }));
   ok(f3.f && f3.f.yes && f3.f.settled && f3.p === null, '3. one tap: 2025 filed and settled (duties.filed), missedPast(2025) is empty');

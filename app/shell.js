@@ -274,6 +274,7 @@
   // w32 (a07 PAYING-BLOCKER): one tap moved all of them (rental towels and cleaning) and changed past weeks silently.
   // Now a list: each one "This store" / "Not the store's", a Save, Undo, and what it changed in the week's left over.
   // fixw36 (a07): ym ('2026-12') lists only that month's, so December's never show under November's spending
+  const strayOpen = {};
   function strayLine(note, ym){ const st = strayExp().filter(x => !ym || String(x.date).startsWith(ym)); if (!st.length || S.tier !== 'owner') return null;
     const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), md = d => fmtDate(d).replace(/, \d{4}$/, '');
     const list = h('div',{class:'straylist',hidden:true}, h('p',{class:'small muted'}, 'Pick one for each, then Save. "Not the store\'s" keeps it on record, out of every store\'s totals.'),
@@ -281,7 +282,9 @@
         h('div',{class:'row',role:'radiogroup','aria-label':'Whose is it?'}, h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'here'}), ' This store'), ' ',
           h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'not'}), ' Not the store\'s (personal or another business)'))))),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => sortStray(st, list)},'Save')));
-    const b = h('button',{class:'linkbtn',type:'button','aria-expanded':'false',onclick:() => { list.hidden = !list.hidden; b.setAttribute('aria-expanded', String(!list.hidden)); }},'See them and choose ›');
+    // fixw37 (a05): the list closed by itself when Money drew again (the tax adding up). It stays open (strayOpen, this page)
+    const sk = 'stray' + (ym || ''); list.dataset.keepopen = sk; if (strayOpen[sk]) list.hidden = false;
+    const b = h('button',{class:'linkbtn',type:'button','aria-expanded':String(!list.hidden),onclick:() => { list.hidden = !list.hidden; strayOpen[sk] = !list.hidden; b.setAttribute('aria-expanded', String(!list.hidden)); }},'See them and choose ›');
     return h('div',{class:'small stray-exp'}, h('p',{class:'small'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store'+(note == null ? ' (not in Spent until moved)' : note ? ' '+note : '')+': ', b), list); }
   async function sortStray(st, list){
     const pick = st.map(x => [x, (list.querySelector('input[name="stray-'+x.id+'"]:checked') || {}).value]).filter(p => p[1]);

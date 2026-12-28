@@ -304,6 +304,7 @@ body.stafflogin .switch:has(#tierSel){display:none}
 /* five areas (areas.js): one headline number per area, chunked screens, detail on tap */
 .headline{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .6rem}
 .headline .bignum{font:800 2.6rem/1.05 var(--display);color:var(--pine)}
+.headline .bignum.adding{font-size:1.4rem;color:var(--muted)}
 .headline .biglabel{font:700 1.15rem/1.2 var(--display)}
 .headline p{flex-basis:100%}
 .areagroups{display:grid;gap:1.25rem}

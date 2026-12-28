@@ -4631,6 +4631,12 @@
           );
         return !noSales && ms.length > 0 && ms.every(m => m.sales == null);
       },
+      // fixw37 (a05): the estimate a payment gone by had when it was answered (sug, or the amount assumed)
+      frozeOf = x => {
+        if (!(x.date < t)) return null;
+        const r = recs.find(r => r.q === 'Q' + x.q && (r.sug > 0 || (r.noAmt && r.assumed > 0)));
+        return r ? +(r.sug > 0 ? r.sug : r.assumed) : null;
+      },
       quarters = taxDates(n.y).map(x =>
         Object.assign({}, x, {
           paid:
@@ -4660,9 +4666,10 @@
           past: x.date < t,
           // wave 8 (zv315): the store was not open yet in the months this payment is for
           before: !open[x.q - 1],
-          suggest: Math.round(share(x.q)),
+          suggest: Math.round(frozeOf(x) != null ? frozeOf(x) : share(x.q)),
           // fixw36: to the cent, so a payment marked paid holds its share exactly (no "$2" left on the next one)
-          exact: Math.round(share(x.q) * 100) / 100,
+          exact: Math.round((frozeOf(x) != null ? frozeOf(x) : share(x.q)) * 100) / 100,
+          froze: frozeOf(x),
         }),
       ),
       due = quarters.filter(x => x.past && !x.before),
@@ -4670,7 +4677,9 @@
       // since then (their share grew) is owed now: its tax goes on the next payment, at the full rate.
       fresh =
         amount > 0
-          ? due.filter(x => x.noAmt && x.q !== n.q).reduce((a, x) => a + Math.max(0, share(x.q) - x.paid), 0)
+          ? due
+              .filter(x => (x.noAmt || x.froze != null) && x.q !== n.q)
+              .reduce((a, x) => a + Math.max(0, share(x.q) - (x.froze != null ? x.froze : x.paid)), 0)
           : 0,
       // wave 9 (council r126 B): the owner may have paid outside the app ("I paid it" on the line)
       gone = amount > 0 && (recs.length || !paid) ? due.filter(x => !x.paid && !x.noData) : [],
@@ -5111,32 +5120,51 @@
   // only). Tax is the owner's, so any store's answer counts.
   const filedYes = y => Object.values(S().duties || {}).some(d => d && d.filed && d.filed[y] && d.filed[y].yes);
   // one tap: "2025 is filed and settled", which closes the year everywhere (Money, Today, Tax year, the lender)
-  function settleBtn(y, after) {
-    return h(
+  // fixw37 (a02): it asks first, in the page (no browser box), and says what it hides. open: the year's open estimates
+  // ($, when known). quiet: a link, on its own line under the rows (it sat close enough to the rows to be tapped by mistake)
+  function settleBtn(y, after, open, quiet) {
+    const go = () => {
+      const s = S(),
+        d = ((s.duties = s.duties || {})[s.site] = s.duties[s.site] || {}),
+        f = (d.filed = d.filed || {}),
+        was = f[y];
+      f[y] = { yes: true, settled: true, at: new Date().toISOString() };
+      A.save();
+      if (after) after();
+      else A.route();
+      A.undoToast(y + ' marked filed and settled.', () => {
+        if (was) f[y] = was;
+        else delete f[y];
+        A.save();
+        if (after) after();
+        else A.route();
+      });
+    };
+    const b = h(
       'button',
       {
-        class: 'btn sm ghost settleyr',
+        class: (quiet ? 'linkbtn small' : 'btn sm ghost') + ' settleyr',
         type: 'button',
         onclick: () => {
-          const s = S(),
-            d = ((s.duties = s.duties || {})[s.site] = s.duties[s.site] || {}),
-            f = (d.filed = d.filed || {}),
-            was = f[y];
-          f[y] = { yes: true, settled: true, at: new Date().toISOString() };
-          A.save();
-          if (after) after();
-          else A.route();
-          A.undoToast(y + ' marked filed and settled.', () => {
-            if (was) f[y] = was;
-            else delete f[y];
-            A.save();
-            if (after) after();
-            else A.route();
-          });
+          const ask = h(
+            'span',
+            { class: 'small settleask', role: 'status', style: 'display:block' },
+            'Mark all of ' +
+              y +
+              ' filed and settled? ' +
+              (open >= 1
+                ? 'This hides ' + usd(Math.round(open)) + ' of open estimates. '
+                : 'This hides its open estimates. '),
+            h('button', { class: 'btn sm settleyes', type: 'button', onclick: go }, 'Yes'),
+            ' · ',
+            h('button', { class: 'linkbtn small', type: 'button', onclick: () => ask.replaceWith(b) }, 'Cancel'),
+          );
+          b.replaceWith(ask);
         },
       },
       y + ' is filed and settled (paid with the return or by my preparer)',
     );
+    return b;
   }
   // w15 (a06): payments with no record get a tick-list, like sales tax: ticked ones are saved paid at about their
   // share (day not known), unticked ones and "No" are kept as not paid (payroll.estNo), so they count as owed.
@@ -5174,6 +5202,7 @@
           Object.assign(
             { id: uid(), y: x.y, q: 'Q' + x.q, to, date, amt, before: true, at },
             parts.length > 1 ? { own: true } : {},
+            sugOf(x),
           ),
         ),
       );
@@ -5181,6 +5210,12 @@
     p.est.push(...out);
     return out;
   }
+  // fixw37 (a05): a payment gone by keeps the estimate it had when it was answered (sug), so later profit never
+  // moves its row ("$1,861" next to "assumed $1,868"); the tax on that profit goes on the next payment (taxDueFor fresh)
+  const sugOf = x =>
+    x.date && x.date < isoDay(new Date()) && x.suggest > 0
+      ? { sug: Math.round((x.exact > 0 ? x.exact : x.suggest) * 100) / 100 }
+      : {};
   // Dec 27 anchor 17 (a05): "Yes, all of 2026" / ticked in "Some": paid, no amount and no day entered. Returns them.
   function estMark(list) {
     const p = (S().payroll = S().payroll || {}),
@@ -5197,6 +5232,7 @@
         assumed: x.suggest > 0 ? Math.round((x.exact > 0 ? x.exact : x.suggest) * 100) / 100 : undefined,
         before: true,
         at,
+        ...sugOf(x),
       }));
     (p.est = p.est || []).push(...out);
     return out;
@@ -5335,7 +5371,7 @@
       d.none ? 'Not answered: did you pay ' + d.y + '? Due ' + days + each + '. ' : missedSay(d.missed),
       d.none ? estTick(d.missed) : iPaidIt(d.missed),
       ' ',
-      d.y < new Date().getFullYear() ? [settleBtn(d.y), ' '] : '',
+      d.y < new Date().getFullYear() ? [settleBtn(d.y, null, d.owed), ' '] : '',
       h(
         'a',
         {
@@ -5443,9 +5479,9 @@
             { class: 'small taxmissed', style: 'display:block' },
             missedSay(d.missed || [], d.pastYear ? [] : d.short),
             iPaidIt(d.missed && d.missed.length ? d.missed : d.short),
-            d.pastYear ? [' ', settleBtn(d.y)] : '',
           )
         : null,
+      d.pastYear ? settleLine(d) : null,
       // a payment just saved with nothing else left to record this year: its form still opens (the other part)
       estAgain && estAgain.open && estAgain.y === d.y && !d.pastYear
         ? h('span', { class: 'small', style: 'display:block' }, iPaidIt([], 'Record a payment'))
@@ -5527,6 +5563,18 @@
       );
     return line;
   }
+  // fixw37 (a02): "2025 is filed and settled" apart from the rows, quiet, with what it would hide
+  function settleLine(d) {
+    const open = (d.quarters || [])
+      .filter(x => !x.before && x.date < isoDay(new Date()))
+      .reduce((a, x) => a + Math.max(0, (x.suggest || 0) - (x.paid || 0)), 0);
+    return h(
+      'p',
+      { class: 'small muted settleline', style: 'margin-top:1rem' },
+      'Done with ' + d.y + ' already? ',
+      settleBtn(d.y, null, open, true),
+    );
+  }
   function notRecLine(d) {
     if (!(d.notRec && d.notRec.length)) return null;
     return h(
@@ -5536,8 +5584,8 @@
       d.pastYear
         ? 'Not answered: did you pay ' + d.y + '? Due ' + d.notRec.map(dayOf).join(', ') + '. '
         : 'Not recorded: ' + d.notRec.map(dayOf).join(', ') + '. Already paid? ',
-      // w35 (a02): filed and settled first: one tap answers the whole year
-      d.pastYear ? [settleBtn(d.y), ' Or answer each row below, or all at once: '] : '',
+      // w35 (a02): filed and settled: fixw37 (a02) on its own line under the rows (settleLine)
+      d.pastYear ? 'Answer each row below, or all at once: ' : '',
       estTick(d.notRec),
     );
   }
@@ -5568,7 +5616,7 @@
           'span',
           { class: 'rowask small', style: 'display:block' },
           'Not recorded yet: did you pay this? ',
-          h('button', { class: 'linkbtn small', type: 'button', onclick: () => rowSave(x, true) }, 'Paid'),
+          h('button', { class: 'linkbtn small', type: 'button', onclick: e => rowPaid(x, e.target) }, 'Paid'),
           ' · ',
           h('button', { class: 'linkbtn small', type: 'button', onclick: () => rowSave(x, false) }, 'Not paid'),
         ),
@@ -5583,6 +5631,55 @@
           'Short ' + usd(x.suggest - x.paid) + ': pay the rest? ',
           more,
         );
+      },
+      // fixw37 (a02): Paid opens the day and amount, filled in (as the sales tax rows do), never "amount not entered"
+      rowPaid = (x, btn) => {
+        const t = isoDay(new Date()),
+          day = h('input', {
+            type: 'date',
+            max: t,
+            value: x.date < t ? x.date : t,
+            'aria-label': 'Day you paid Q' + x.q + ' ' + x.y,
+          }),
+          amt = h('input', {
+            type: 'number',
+            step: '0.01',
+            min: '0.01',
+            inputmode: 'decimal',
+            value: x.exact > 0 ? String(x.exact) : x.suggest > 0 ? String(x.suggest) : '',
+            'aria-label': 'Amount you paid for Q' + x.q + ' ' + x.y + ' ($)',
+            style: 'width:6rem',
+          }),
+          save = h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                const v = Math.round((A.amt ? A.amt(amt.value) : +amt.value) * 100) / 100;
+                if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
+                if (!(v > 0)) return toast('Type the amount you paid.');
+                const p = (S().payroll = S().payroll || {}),
+                  k = x.y + '-Q' + x.q,
+                  out = estSave([x], [x], [v], [day.value]);
+                p.estNo = (p.estNo || []).filter(e => e !== k);
+                A.save();
+                A.undoToast(
+                  'Saved: ' + usd(v) + ' for Q' + x.q + ' ' + x.y + ' on ' + dayOf({ date: day.value }) + '.',
+                  () => {
+                    p.est = (p.est || []).filter(e => !out.includes(e));
+                    A.save();
+                    A.route();
+                  },
+                );
+                A.route();
+              },
+            },
+            'Save',
+          ),
+          box = h('span', { class: 'row small rowpaid' }, 'Paid $', amt, ' on ', day, ' ', save);
+        (btn.closest('.rowask') || btn).replaceWith(box);
+        amt.focus();
       },
       rowSave = (x, yes) => {
         const p = (S().payroll = S().payroll || {}),

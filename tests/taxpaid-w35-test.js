@@ -119,8 +119,14 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await store({});
   await page.evaluate(() => { SSApp.state().duties.main.yrPaid = { 2025: { a: 'yes', st: [], est: [], no: [] } }; SSApp.save(true); });
   await go('#/money', 8000);
-  await page.locator(row26 + ' button', { hasText: 'Yes, all of 2026' }).click();
-  await page.waitForTimeout(6000);
+  // fixw37: "Yes, all of 2026" now saves the amounts shown (typed). Marked paid with no amount stays for answers saved
+  // before it: made here as that older answer did (books.estMark)
+  await page.evaluate(async () => {
+    const d = await SSApp.books.taxDue(), S = SSApp.state(), r = SSApp.books.estMark(d.notRec);
+    S.duties.main.yrPaid[2026] = { a: 'yes', st: [], est: r.map(x => x.id), no: [] };
+    SSApp.save(true);
+  });
+  await go('#/money', 6000);
   const d0 = await due();
   await page.evaluate(() => { SSApp.state().cashflow.main.days['2026-12-27'] = { total: 610.4, cash: 210.4, card: 400, refunds: 0, tax: 33.57 }; SSApp.save(true); });
   await go('#/money', 9000);
@@ -158,6 +164,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const busy = await page.evaluate(() => window.__busy[0] || '');
   ok(busy === 'Saved. Adding up… one moment.|true', '2. the card waits and says so: "' + busy + '"');
   await page.locator(row26 + ' button', { hasText: 'Yes, all of 2026' }).click({ timeout: 15000 });
+  await page.locator(row26 + ' button.yessave').click({ timeout: 5000 }); // fixw37: the amounts show first
   await page.waitForTimeout(6000);
   const ys2 = await page.evaluate(() => Object.keys(SSApp.state().duties.main.yrPaid || {}).join());
   ok(ys2 === '2025,2026', '2. both answers saved (' + ys2 + ')');
@@ -175,16 +182,19 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const r4 = flat(await page.locator('main .taxblock .esttable tr[data-q="2026-Q1"]').innerText().catch(() => ''));
   ok(no4 === '2026-Q1' && /Past due since Apr 15, 2026: pay now; penalties grow monthly/.test(r4), '4. Not paid -> past due (' + no4 + ', "' + r4 + '")');
   await page.locator('main .taxblock .esttable tr[data-q="2026-Q2"] .rowask button', { hasText: /^Paid$/ }).click();
+  // fixw37 (a02): Paid opens the day and amount, filled in
+  await page.locator('main .taxblock .esttable tr[data-q="2026-Q2"] .rowpaid button', { hasText: 'Save' }).click();
   await page.waitForTimeout(7000);
-  const q2 = await page.evaluate(() => SSApp.state().payroll.est.filter(r => r.y === 2026).map(r => r.q + ':' + (r.noAmt ? 'na' : r.amt)).join());
-  ok(q2 === 'Q2:na', '4. Paid marks it paid, amount not entered (' + q2 + ')');
+  const q2 = await page.evaluate(() => SSApp.state().payroll.est.filter(r => r.y === 2026).map(r => r.q + ':' + (r.noAmt ? 'na' : r.amt > 0 ? 'amt' : r.amt)).join());
+  ok(q2 === 'Q2:amt', '4. Paid saves the amount and day shown (' + q2 + ')');
   // Tax year 2025, nothing answered: "filed and settled" first, rows not called late (fixw36: each row asks Paid · Not paid)
   await store({});
   await page.evaluate(() => { const S = SSApp.state(); S.booksYear = 2025; delete S.booksYearAt; SSApp.save(true); });
   await go('#/books', 9000);
   const ty = await page.evaluate(() => {
-    const t = document.querySelector('main .esttable'), n = document.querySelector('main .taxnotrec .settleyr');
-    return { before: !!(t && n && n.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING), rows: t ? [...t.querySelectorAll('tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')) : [] };
+    // fixw37 (a02): "filed and settled" moved to its own line under the rows
+    const t = document.querySelector('main .esttable'), n = document.querySelector('main .settleline .settleyr');
+    return { before: !!(t && n && t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING), rows: t ? [...t.querySelectorAll('tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')) : [] };
   });
   ok(ty.before && ty.rows.length && ty.rows.every(t => /Not recorded yet: did you pay this\? Paid · Not paid/.test(t) && !/Past due|penalt/.test(t)), '4. Tax year 2025: ' + JSON.stringify(ty).slice(0, 220));
 

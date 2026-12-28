@@ -223,7 +223,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   });
   await go('#/money');
   const send = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
-  ok(/^Still to send: \$3,522 sales tax by Feb 1 · \$[\d,]+ 2026 income tax by Jan 15\./.test(send), '5. each tax with its own day: "' + send + '"');
+  ok(/^Still to send: \$3,522 sales tax by Feb 1 · \$[\d,]+ 2026 income tax by Jan 15( \(may be low\))?\./.test(send), '5. each tax with its own day: "' + send + '"');
   await page.evaluate(() => {
     delete SSApp.state().duties.main.a.salesTax;
     SSApp.save(true);
@@ -234,7 +234,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // fixw31 (anchor 19, a01): a moved due day says why, with a guessed schedule too
   // fixw33 (a04): at this store's pace Wisconsin has it file monthly, so the guess is monthly (December, due Dec 31 for November)
   // fixw34 (a05, a06): November (due Dec 31) and December so far (due Feb 1) are two parts, never one sum by Dec 31
-  ok(/\$[\d,]+ sales tax by Dec 31 \(guess\) for November · December's sales tax so far: \$[\d,]+ \(due Feb 1, guess\) · \$[\d,]+ 2026 income tax by Jan 15\.( Count your stock on Dec 31 \(what it cost you\): income tax is likely low until then ›)? Do you file sales tax every month\? Yes · No, change/.test(send2), '5. no schedule picked: "' + send2 + '"');
+  ok(/\$[\d,]+ sales tax by Dec 31 \(guess\) for November · December's sales tax so far: \$[\d,]+ \(due Feb 1, guess\) · \$[\d,]+ 2026 income tax by Jan 15( \(may be low\))?\.( Our income tax estimate is probably too LOW until you count your stock on Dec 31 \(what it cost you\) ›)? Do you file sales tax every month\? Yes · No, change/.test(send2), '5. no schedule picked: "' + send2 + '"');
 
   // ---------- 6. missed and short estimated tax ----------
   const miss = flat(await page.locator('main .taxblock .taxmissed').first().innerText().catch(() => ''));

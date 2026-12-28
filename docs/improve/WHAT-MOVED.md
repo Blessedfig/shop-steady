@@ -161,3 +161,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Owner: Store rules' "Write your own rule" is now "Write a rule", at the very top with topic buttons under it (above search and money limits); a new rule's area and why boxes fold under "Add an area and the why (optional)". Links that open Tax year on Sales by month ("Type them in", "Add sales by month") open a short page with the month table first and "Show the rest of <year>" under it. Household "Start with the usual list" puts home costs first and store lines last.
+
+## Dec 28 (anchor 24)
+- Tax year / Money: "2025 is filed and settled" moved from above the estimated tax rows to its own quiet line under them ("Done with 2025 already?"), and it now asks "Mark all of 2025 filed and settled? … Yes · Cancel" before saving. "Yes, all of 2026" now shows the amounts it will record, in boxes, with "Save: all of 2026 paid".

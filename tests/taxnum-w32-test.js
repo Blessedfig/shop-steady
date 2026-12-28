@@ -117,8 +117,14 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await store({});
   await page.evaluate(() => { SSApp.state().duties.main.yrPaid = { 2025: { a: 'yes', st: [], est: [], no: [] } }; SSApp.save(true); });
   await go('#/money', 8000);
-  await page.locator(row26 + ' button', { hasText: 'Yes, all of 2026' }).click();
-  await page.waitForTimeout(6000);
+  // fixw37: "Yes, all of 2026" now saves the amounts shown (typed). Marked paid with no amount stays for answers saved
+  // before it: made here as that older answer did (books.estMark)
+  await page.evaluate(async () => {
+    const d = await SSApp.books.taxDue(), S = SSApp.state(), r = SSApp.books.estMark(d.notRec);
+    S.duties.main.yrPaid[2026] = { a: 'yes', st: [], est: r.map(x => x.id), no: [] };
+    SSApp.save(true);
+  });
+  await go('#/money', 6000);
   const est1 = await page.evaluate(() => SSApp.state().payroll.est.filter(r => r.y === 2026 && r.noAmt).map(r => r.assumed));
   const p1 = await nextPay();
   ok(est1.length === 3 && est1.every(a => a > 0) && Math.abs(p1.paid - est1.reduce((a, b) => a + b, 0)) < 0.01, '1. three frozen amounts ' + JSON.stringify(est1) + ', paid ' + p1.paid);
@@ -184,6 +190,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.locator('main .catchtop .yrrow[data-y="2025"] button', { hasText: 'Not yet' }).click();
   await page.waitForTimeout(5000);
   await page.locator(row26 + ' button', { hasText: 'Yes, all of 2026' }).click();
+  await page.locator(row26 + ' button.yessave').click(); // fixw37: the amounts show first
   await page.waitForTimeout(6000);
   const o4 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { left: o.left, backAmt: o.backAmt, lateAmt: o.lateAmt, sales: o.sales, inc: o.inc, paid: o.paid }; });
   ok(o4.backAmt > 0 && o4.lateAmt > 0 && Math.abs(o4.left - (o4.sales + o4.inc - o4.paid + o4.backAmt)) < 0.02, '4. 2025 income tax and sales tax said not paid are in the set-aside (' + JSON.stringify(o4) + ')');

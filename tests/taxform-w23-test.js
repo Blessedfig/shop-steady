@@ -118,7 +118,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await go('#/money', 6000);
   // fixw29: answer both years (2025 filed and settled, 2026 all paid with no amounts)
   await page.locator('main .catchtop button:has-text("Yes, all of 2025")').click(); await page.waitForTimeout(3000);
-  await page.locator('main .catchtop button:has-text("Yes, all of 2026")').click(); await page.waitForTimeout(3000);
+  await page.locator('main .catchtop button:has-text("Yes, all of 2026")').click();
+  await page.locator('main .catchtop button.yessave').click(); await page.waitForTimeout(3000); // fixw37: amounts first
   const copies = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].map(x => x.textContent.replace(/Answer \d questions? ›/, '').trim()));
   const o3 = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { hi: x.hi, lo: x.lo, left: x.left }; });
   ok(copies.length === 2 && copies[0] === copies[1] && await page.locator('main .setaside .saparts').count() === 1 && copies[0].includes(' = ' + m$(o3.left) + ' still to set aside.'), '3. both copies say the same, "' + m$(o3.left) + '" (' + copies.join(' | ') + ')');

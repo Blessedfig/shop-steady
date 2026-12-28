@@ -132,7 +132,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // ---------- 2. income tax: one rule ----------
   // fixw35: the top figure's income tax step is under "How we got this ›"
   const lab2 = flat(await page.locator('main .head .headhow').textContent().catch(() => ''));
-  ok(/− \$[\d,]+ income tax \([\d.]+% of Left, your Tax year rate\) = /.test(lab2) && / Put aside \$[\d,]+ for income tax tonight \(\$[\d,]+ of it goes out Jan 15\)\./.test(send1), '2. share over the payment: "' + lab2 + '" / tonight line');
+  ok(/− \$[\d,]+ income tax \([\d.]+% of Left, your Tax year rate\) = /.test(lab2) && / Put aside \$[\d,]+ for income tax for December so far( \(may be low\))? \(\$[\d,]+ of it goes out Jan 15\)\./.test(send1), '2. share over the payment: "' + lab2 + '" / tonight line');
   ok(!/surely owed|at least/.test(await g('main .setaside .saparts')), '2. no "surely owed"');
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: 'Not yet' }).click();
   await page.waitForTimeout(7000);

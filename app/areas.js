@@ -163,7 +163,8 @@
   // A headline can come back later (a Promise, e.g. sales from Shopify): the default shows until then.
   function headData(area, draw){
     let x = null; try { x = (SSAreas.heads[area] || HEAD[area])(); } catch(e){ console.error(e); }
-    if (x && typeof x.then === 'function'){ const p = x; x = SSAreas.heads[area] && HEAD[area] ? HEAD[area]() : null;
+    // fixw37 (a06): a headline may say what to show while it adds up (p.wait), so no other number shows first
+    if (x && typeof x.then === 'function'){ const p = x; x = p.wait || (SSAreas.heads[area] && HEAD[area] ? HEAD[area]() : null);
       p.then(y => { if (y) draw(y); }).catch(() => {}); }
     if (!x && SSAreas.heads[area] && HEAD[area]) try { x = HEAD[area](); } catch(e){ console.error(e); }
     return x;
@@ -171,7 +172,7 @@
   const actOk = a => { const ak = a && (a.href.match(/^#\/([a-z]+)/) || [])[1]; return a && (A.listed(ak) || (a.hiddenOk && A.viewOn(ak))) ? a : null; }; // hiddenOk: a screen with no tile
   function headEl(x){
     const act = actOk(x.act), act2 = actOk(x.act2), link = actOk(x.link);
-    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
+    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'+(x.wait ? ' adding' : '')}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
       x.line2 ? h('span',{class:'biglabel line2',style:'display:block'}, x.line2) : null, // w32: a second line, label size
       x.note ? x.note() : null, x.how ? x.how() : null, // fixw35: a note next to the figure, and its "How we got this ›" fold
       link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,

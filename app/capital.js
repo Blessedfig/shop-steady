@@ -941,8 +941,8 @@
     if (asks.st) qs.push(h('li', {class:'lr-backst lr-ask'}, h('b', null, 'Back sales tax: '), usd(asks.st.amt) + ' with no payment saved (' + asks.st.names.join(', ') + '). Paid these? ',
       A.daySales && A.daySales.stYes ? h('button', {class:'btn sm', type:'button', onclick:() => A.daySales.stYes(asks.st.list, () => A.route())}, 'Sales tax: yes, all paid') : null, ' ',
       h('a', {class:'btn sm ghost', href:'#/money/stbefore'}, 'Some: pick them'), ' ', owedBtn(asks.st.key, redraw), na));
-    const settle = y => y < new Date().getFullYear() && A.books.settleBtn ? [' ', A.books.settleBtn(y)] : [];
-    asks.est.forEach(x => qs.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + x.y + ': '), x.none || !A.books.missedSay ? 'no payment recorded for ' + A.books.orJoin(x.days) + ' (about ' + usd(x.owed) + '). Paid these? ' : A.books.missedSay(x.missed), A.books.iPaidIt(x.missed, 'Yes: record it'), ...settle(x.y), ' ', owedBtn(x.key, redraw), na.cloneNode(true))));
+    const settle = (y, o) => y < new Date().getFullYear() && A.books.settleBtn ? [' ', A.books.settleBtn(y, null, o)] : [];
+    asks.est.forEach(x => qs.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + x.y + ': '), x.none || !A.books.missedSay ? 'no payment recorded for ' + A.books.orJoin(x.days) + ' (about ' + usd(x.owed) + '). Paid these? ' : A.books.missedSay(x.missed), A.books.iPaidIt(x.missed, 'Yes: record it'), ...settle(x.y, x.owed), ' ', owedBtn(x.key, redraw), na.cloneNode(true))));
     if (asks.inc) qs.push(h('li', {class:'lr-ask'}, h('b', null, 'Estimated tax ' + asks.inc.y + ': '), 'no payment recorded for ' + A.books.orJoin(asks.inc.days) + ' (about ' + usd(asks.inc.owed) + ' for the year so far). Paid these? ', A.books.iPaidIt(asks.inc.missed, 'Yes: record it'), ' ', owedBtn(asks.inc.key, redraw), na.cloneNode(true)));
     // Fixw13 (a02): no sales typed this year: a lender asks how this year is going
     const yNow = new Date().getFullYear();

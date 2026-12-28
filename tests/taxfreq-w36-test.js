@@ -194,8 +194,14 @@ const num = s => +String(s).replace(/[$,]/g, '');
     SSApp.save(true);
   });
   await go('#/money', 9000);
-  await page.locator(row26 + ' button', { hasText: 'Yes, all of 2026' }).click();
-  await page.waitForTimeout(7000);
+  // fixw37: "Yes, all of 2026" now saves the amounts shown (typed). Marked paid with no amount stays for answers saved
+  // before it: made here as that older answer did (books.estMark)
+  await page.evaluate(async () => {
+    const d = await SSApp.books.taxDue(), S = SSApp.state(), r = SSApp.books.estMark(d.notRec);
+    S.duties.main.yrPaid[2026] = { a: 'yes', st: [], est: r.map(x => x.id), no: [] };
+    SSApp.save(true);
+  });
+  await go('#/money', 7000);
   const d0 = await due();
   await page.evaluate(() => {
     SSApp.state().cashflow.main.days['2026-12-27'] = { total: 1180.4, cash: 300, card: 880.4, refunds: 0, tax: 61.54 };
@@ -233,6 +239,7 @@ const num = s => +String(s).replace(/[$,]/g, '');
     const bb = await bt.boundingBox().catch(() => null);
     // a finger on the screen, not a click that waits for the button
     if (bb) await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.locator(row26 + ' button.yessave').click({ timeout: 5000 }).catch(() => null); // fixw37: amounts first
     await page.waitForTimeout(16000);
     await page.evaluate(() => (SSApp.books.compute = window.__c));
     await page.reload();
@@ -257,12 +264,14 @@ const num = s => +String(s).replace(/[$,]/g, '');
   ok(asked.length === 3 && asked.every(r => r.b === 'Paid|Not paid'), '5. each row asks Paid · Not paid: ' + JSON.stringify(asked.map(r => r.b)));
   ok(/Short \$[\d,]+: pay the rest\? I paid more/.test(q2.t) && !/Past due|penalt/.test(q2.t), '5. part payment: "' + q2.t + '"');
   const top5 = await g('main .taxnotrec');
-  ok(/Or answer each row below, or all at once:/.test(top5) && !/Or each one:/.test(top5), '5. "' + top5.slice(0, 160) + '"');
+  ok(/Answer each row below, or all at once:/.test(top5) && !/Or each one:/.test(top5), '5. "' + top5.slice(0, 160) + '"');
   await shot('taxfreq-w36-rows', 'main .esttable');
   await page.locator('main .esttable tr[data-q="2025-Q3"] .rowask button', { hasText: /^Paid$/ }).click();
+  // fixw37 (a02): Paid opens the day and amount, filled in
+  await page.locator('main .esttable tr[data-q="2025-Q3"] .rowpaid button', { hasText: 'Save' }).click();
   await page.waitForTimeout(5000);
-  const q3 = await page.evaluate(() => SSApp.state().payroll.est.filter(r => r.y === 2025 && r.q === 'Q3').map(r => (r.noAmt ? 'na' : r.amt)).join());
-  ok(q3 === 'na', '5. Paid on a 2025 row marks it paid, amount not entered (' + q3 + ')');
+  const q3 = await page.evaluate(() => SSApp.state().payroll.est.filter(r => r.y === 2025 && r.q === 'Q3').map(r => (r.noAmt ? 'na' : r.amt > 0 ? 'amt' : r.amt)).join());
+  ok(q3 === 'amt', '5. Paid on a 2025 row saves the amount shown (' + q3 + ')');
 
   // ---------- 6. no Dec 31 stock count: likely low, and late December asks for it ----------
   await store({});
@@ -273,7 +282,7 @@ const num = s => +String(s).replace(/[$,]/g, '');
   await go('#/money', 9000);
   const shelf = await page.evaluate(async () => (await SSApp.books.taxDue()).noShelf);
   const low = await g('main .head .shelflow');
-  ok(shelf === true && low === 'Count your stock on Dec 31 (what it cost you): income tax is likely low until then ›', '6. "' + low + '" (noShelf ' + shelf + ')');
+  ok(shelf === true && low === 'Our income tax estimate is probably too LOW until you count your stock on Dec 31 (what it cost you) ›', '6. "' + low + '" (noShelf ' + shelf + ')');
 
   // ---------- 7. sales tax paid less than collected ----------
   await store({});

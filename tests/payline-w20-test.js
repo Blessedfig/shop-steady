@@ -223,8 +223,8 @@ const ok = (c, m) => {
   await page.waitForSelector('main .setaside li', { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(500);
   ok(
-    /Income tax runs low until you count your stock on Dec 31 \(what it cost you\) ›/.test(await text()),
-    'Money\'s set-aside: "runs low until you count your stock on Dec 31" (fixw31 words)',
+    /Our income tax estimate is probably too LOW until you count your stock on Dec 31 \(what it cost you\) ›/.test(await text()),
+    'Money\'s set-aside: "probably too LOW until you count your stock on Dec 31" (fixw37 words)',
   );
   await page.evaluate(() => {
     SSApp.books.taxDue = window.realTaxDue;

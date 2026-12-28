@@ -918,7 +918,7 @@
           hd.replaceChildren(
             ...(x
               ? [
-                  h('span', { class: 'bignum' }, x.n),
+                  h('span', { class: 'bignum' + (x.wait ? ' adding' : '') }, x.n),
                   h('span', { class: 'biglabel' }, x.label),
                   // fixw36: the note and "How we got this ›" stay when the month card redraws the top
                   x.note ? h('span', null, x.note()) : '',
@@ -1737,9 +1737,18 @@
     // fixw35 (a03, a04, a05): ONE figure on top, said once with its span: left after spending, bills due and the income
     // tax set-aside (headTax, the same figure as Today's Money tile). Every other figure is under "How we got this ›".
     if (!back) lastHead = { left: m.left, owe, m, why, mo };
-    const top = headTop(back ? { left: m.left, owe: 0, m, why, mo } : lastHead, back, name);
+    const top = headTop(back ? { left: m.left, owe: 0, m, why, mo } : lastHead, back, name),
+      // fixw37 (a06): it showed $7,092, then $5,106 once the income tax was in. Until then (afterSet): "Adding up…"
+      wait = !back && isOwner() && !!(A.books && A.books.taxDue) && !(lastTax && lastTax.site === S().site);
+    if (wait)
+      setTimeout(() => {
+        // the tax never came in (an error): the figure before tax, as before
+        const big = document.querySelector('main .head .headline .bignum.adding');
+        if (big && lastHead) (big.classList.remove('adding'), (big.textContent = headTop(lastHead, false, '').n));
+      }, 15000);
     return {
-      n: top.n,
+      wait,
+      n: wait ? 'Adding up…' : top.n,
       label: top.label,
       note: back ? null : () => [payWait(m), usualLine(m)],
       how: () => howBox(m, back, name),
@@ -1776,6 +1785,8 @@
         // Dec 27 (a03, a04): the Weekly summary spreads rent by week; here it is the month's rent in full
         (m.rent > 0 ? (m.cogsEst ? ' (full rent, estimate)' : ' (full rent)') : m.cogsEst ? ' (estimate)' : '') +
         (m.taxUnknown ? ', before sales tax' : '') +
+        // fixw37 (a05): the income tax in it rests on a payment marked paid with no amount
+        (a && lastTax && lastTax.o && lastTax.o.d && lastTax.o.d.assumedN > 0 ? ' (assumed)' : '') +
         (x.why && x.why.length && m.left < 0 ? ': ' + x.why.join(', and ') : ''),
     };
   }
@@ -1908,6 +1919,7 @@
       after: after.length ? ' after ' + after.join(' and ') : '',
     };
   }
+  let lastShown = null; // fixw37: the money headline last drawn ({k: store + month, x})
   if (window.SSAreas)
     window.SSAreas.headline('money', () => {
       if ((!A.demo && !A.sb) || !isMgr()) return null;
@@ -1923,11 +1935,19 @@
               .then(taxOwed)
               .then(afterSet)
               .catch(() => null);
-      return Promise.all([thisMonth(back), tx]).then(([m]) => {
-        // anchor 15: the "Still to send" line is drawn again once this headline replaces the old one
-        if (!back) setTimeout(sendAgain, 0);
-        return headFor(m, back, name);
-      });
+      const k = S().site + back,
+        pr = Promise.all([thisMonth(back), tx]).then(([m]) => {
+          // anchor 15: the "Still to send" line is drawn again once this headline replaces the old one
+          if (!back) setTimeout(sendAgain, 0);
+          const x = headFor(m, back, name);
+          if (x && !x.wait) lastShown = { k, x };
+          return x;
+        });
+      // fixw37 (a06): until it is in, the figure shown last (same store and month) or "Adding up…", never the
+      // default ("spent this month") and then another number
+      pr.wait =
+        lastShown && lastShown.k === k ? lastShown.x : { n: 'Adding up…', label: 'so far this month', wait: true };
+      return pr;
     });
 
   // ---------- set aside for tax: sales tax (not yours) + income tax, each with its due date ----------
@@ -2414,9 +2434,12 @@
       say('Estimated tax: ', estOn, estOff, x => 'Q' + x.q + ' ' + x.y);
       if (unk.length) parts.push(unk.length + ' not answered yet (out of the set-aside).');
     }
+    const typedSum = r2(est.reduce((s, x) => s + ((typedA(x) || {}).a || 0), 0));
     rec.said =
       a === 'yes'
-        ? 'all of ' + y + ' filed and paid (no amounts entered).'
+        ? typedSum > 0
+          ? 'all of ' + y + ' paid (' + whole(typedSum) + ' estimated tax recorded).'
+          : 'all of ' + y + ' filed and paid (no amounts entered).'
         : a === 'no'
           ? y + ' not paid yet: it counts as owed.'
           : parts.join(' ');
@@ -2658,6 +2681,77 @@
               tickKeep();
             });
         };
+      // fixw37 (a05): "Yes" for this year's estimated tax saved $5,604 the owner never typed. It shows each amount it
+      // will record first, in a box to change, and saves what the boxes say (typed amounts: they never drift).
+      // A year gone by is "filed and settled" (no amounts), as before.
+      function yesAll() {
+        if (y < +today().slice(0, 4) || !est.length) return done('yes', () => true);
+        const yk = 'yes' + okey;
+        tickDraft[yk] = tickDraft[yk] || {};
+        tickKeep();
+        const boxes = est.map(x => {
+          const k = estKey(x),
+            b = h('input', {
+              type: 'text',
+              inputmode: 'decimal',
+              value: tickDraft[yk][k] != null ? tickDraft[yk][k] : String(r2(x.exact > 0 ? x.exact : x.suggest || 0)),
+              'aria-label': 'Amount for Q' + x.q + ' ' + x.y + ' ($)',
+              style: 'width:6rem;min-width:0',
+            });
+          b.oninput = () => ((tickDraft[yk][k] = b.value), tickKeep());
+          return b;
+        });
+        const sd = x => A.fmtDate(x.date).replace(/, \d{4}$/, '');
+        list.replaceChildren(
+          h('p', { class: 'small', style: 'margin:.2rem 0' }, 'Change any amount if you paid a different one.'),
+          ...est.map((x, i) =>
+            h(
+              'label',
+              { class: 'yesamt', style: 'display:block;margin:.2rem 0' },
+              "We'll record $",
+              boxes[i],
+              ' for ' + sd(x),
+            ),
+          ),
+          st.length ? h('p', { class: 'small muted' }, 'Sales tax: marked paid as collected.') : '',
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn sm yessave',
+                type: 'button',
+                onclick: () => {
+                  const amts = {};
+                  for (const [i, x] of est.entries()) {
+                    const v = r2(A.amt ? A.amt(boxes[i].value) : +boxes[i].value);
+                    if (!(v > 0)) return toast('Type what you paid for ' + sd(x) + ', like 1500.');
+                    amts[estKey(x)] = { a: v, d: '', t: 'both' };
+                  }
+                  delete tickDraft[yk];
+                  tickKeep();
+                  done('yes', () => true, amts);
+                },
+              },
+              'Save: all of ' + y + ' paid',
+            ),
+            h(
+              'button',
+              {
+                class: 'btn sm ghost',
+                type: 'button',
+                onclick: () => {
+                  delete tickDraft[yk];
+                  tickKeep();
+                  list.replaceChildren();
+                },
+              },
+              'Cancel',
+            ),
+          ),
+        );
+      }
       const what = [
         st.length && st.length + ' sales tax ' + unit(st.length),
         est.length && est.length + ' estimated income tax ' + (est.length === 1 ? 'payment' : 'payments'),
@@ -2679,13 +2773,14 @@
         h(
           'div',
           { class: 'row' },
-          h('button', { class: 'btn sm', type: 'button', onclick: () => done('yes', () => true) }, 'Yes, all of ' + y),
+          h('button', { class: 'btn sm', type: 'button', onclick: yesAll }, 'Yes, all of ' + y),
           h('button', { class: 'btn sm ghost', type: 'button', onclick: some }, 'Some'),
           h('button', { class: 'btn sm ghost', type: 'button', onclick: () => done('no', () => false) }, 'Not yet'),
         ),
         list,
       );
-      if (tickDraft[okey] || (stSome && yi === 0)) some();
+      if (tickDraft['yes' + okey]) yesAll();
+      else if (tickDraft[okey] || (stSome && yi === 0)) some();
       card.append(row);
     });
     if (stSome) setTimeout(() => card.isConnected && card.scrollIntoView({ block: 'start' }), 0);
@@ -3713,10 +3808,18 @@
   }
   // fixw36 (a05): with no Dec 31 stock count on Tax year, stock bought counts in full, so the income tax is likely low.
   // Said next to it from October (as on the set-aside list); in late December it asks for the count.
+  // fixw37 (a05): "likely low until then" read as good news. It says the ESTIMATE is too low, and the income tax
+  // figures next to it say "(may be low)" while it stands (shelfWarn).
+  const shelfWarn = o => {
+    const d = o && o.known && o.d,
+      n = today().slice(5);
+    return !!(d && d.noShelf && (n >= '10' || +d.y < +today().slice(0, 4)) && A.books.toShelf);
+  };
+  const incTag = o => (shelfWarn(o) ? ' (may be low)' : '') + (o && o.d && o.d.assumedN > 0 ? ' (assumed)' : '');
   function shelfLow(t) {
     const d = t.o && t.o.known && t.o.d,
       n = today().slice(5);
-    if (!d || !d.noShelf || !(n >= '10' || +d.y < +today().slice(0, 4)) || !A.books.toShelf) return '';
+    if (!shelfWarn(t.o)) return '';
     return h(
       'span',
       { class: 'shelflow' },
@@ -3724,9 +3827,9 @@
       h(
         'a',
         { href: '#/books', onclick: A.books.toShelf },
-        n >= '12-20'
-          ? 'Count your stock on Dec 31 (what it cost you): income tax is likely low until then ›'
-          : 'Income tax: likely low until your Dec 31 stock count ›',
+        n >= '12-20' || +d.y < +today().slice(0, 4)
+          ? 'Our income tax estimate is probably too LOW until you count your stock on Dec 31 (what it cost you) ›'
+          : 'Our income tax estimate is probably too LOW until your Dec 31 stock count ›',
       ),
     );
   }
@@ -3738,9 +3841,13 @@
     return h(
       'span',
       { class: 'inctonight' },
+      // fixw37 (a06): it is the month's share, not one night's: "for December so far"
       ' Put aside ' +
         whole(a.tax) +
-        ' for income tax tonight' +
+        ' for income tax for ' +
+        new Date(today() + 'T12:00:00').toLocaleString('en-US', { month: 'long' }) +
+        ' so far' +
+        incTag(t.o) +
         (t.next && a.tax > t.next.amt
           ? ' (' + whole(t.next.amt) + ' of it goes out ' + A.fmtDate(t.next.date).replace(/, \d{4}$/, '') + ')'
           : '') +
@@ -3864,20 +3971,23 @@
                     (all.length < 2 || x.so ? '' : ' for ' + x.name),
             })),
             // w32 (a05, a06): the figure by a date is always the next payment (taxDue, as on Today and Tax year)
+            // fixw37 (a05): tagged "(may be low)" while the Dec 31 stock count is missing, "(assumed)" when it rests
+            // on a payment marked paid with no amount
             incLeft >= 1 && {
               k: 'inc',
-              t: !(o.d.amount > 0 && o.d.date)
-                ? whole(incLeft) + ' ' + o.d.y + ' income tax'
-                : Math.abs(o.d.amount - incLeft) <= 1 || o.d.amount > incLeft
-                  ? whole(o.d.amount) + ' ' + o.d.y + ' income tax by ' + sd(o.d.date)
-                  : whole(incLeft) +
-                    ' ' +
-                    o.d.y +
-                    ' income tax (' +
-                    sd(o.d.date) +
-                    ' payment: ' +
-                    whole(o.d.amount) +
-                    ')',
+              t:
+                (!(o.d.amount > 0 && o.d.date)
+                  ? whole(incLeft) + ' ' + o.d.y + ' income tax'
+                  : Math.abs(o.d.amount - incLeft) <= 1 || o.d.amount > incLeft
+                    ? whole(o.d.amount) + ' ' + o.d.y + ' income tax by ' + sd(o.d.date)
+                    : whole(incLeft) +
+                      ' ' +
+                      o.d.y +
+                      ' income tax (' +
+                      sd(o.d.date) +
+                      ' payment: ' +
+                      whole(o.d.amount) +
+                      ')') + incTag(o),
             },
             o.backAmt >= 1 && { k: 'inc', t: whole(o.backAmt) + ' ' + o.back.y + ' income tax still owed' },
           ].filter(Boolean);
@@ -3910,7 +4020,7 @@
     // fixw35: the top figure and its words again, now with the income tax in them
     const top = headTop(lastHead, false, ''),
       big = hd.querySelector('.bignum');
-    if (big) big.textContent = top.n;
+    if (big) (big.classList.remove('adding'), (big.textContent = top.n));
     lab.textContent = top.label;
     const hw = hd.querySelector('details.headhow');
     if (hw && lastHead.m) {
@@ -4104,7 +4214,7 @@
             'The rest of ' + y + ' tax was due with the return on ' + A.fmtDate(A.books.taxDates(y + 1)[0].date) + '.';
         parts.push(
           gone
-            ? [y + ' income tax still owed (' + n + ')', Math.round(p.owed), A.books.settleBtn(y, redo)]
+            ? [y + ' income tax still owed (' + n + ')', Math.round(p.owed), A.books.settleBtn(y, redo, p.owed)]
             : [
                 y + ' estimated income tax: ' + n.replace(' estimated', ''),
                 Math.round(l.reduce((a, x) => a + (+x.suggest || 0), 0)),
@@ -4345,6 +4455,7 @@
           sup = A.books.unpaidSup ? A.books.unpaidSup() : [],
           supAmt = r2(sup.reduce((a, x) => a + (+x.balance || +x.min || 0), 0)),
           perTax = d.unsure && d.rough != null && !st.unknown && !d.noSales;
+        const unNoSales = d.noSales && o.unList.length && o.unAmt >= 1;
         const lead = perTax
           ? h(
               'div',
@@ -4419,7 +4530,10 @@
                       '; ' +
                       d.y +
                       ' income tax unknown until sales are in)'
-                    : 'Set aside for tax: unknown until sales are in'
+                    : // fixw37 (a02): "unknown" while past taxes may be owed read as nothing to keep: say the amount
+                      unNoSales
+                      ? 'Possibly still owed: ' + whole(o.unAmt) + ' (not answered yet). '
+                      : 'Set aside for tax: unknown until sales are in'
                   : d.unsure
                     ? // Dec 27 (a01): one number when one is known: the rough figure the income tax line shows
                       d.rough != null && !st.unknown
@@ -4436,10 +4550,13 @@
                           ' (some sales tax not counted: type your rate)'
                         : "Set aside for tax: can't tell yet: type your sales tax rate"
                       : // anchor 17 (a02, a05): what is surely owed; what is not answered is the line under it
-                        'Set aside for tax' + whose + ': about ' + money(o.left),
+                        'Set aside for tax' + whose + ': about ' + money(o.left) + (d.assumedN > 0 ? ' (assumed)' : ''),
               ),
+              unNoSales && !((o.sales > 0 || o.backAmt >= 1) && !st.unknown)
+                ? paidLink(true, 'Tell us what you paid ›')
+                : '',
               // w34 (a02): never smaller than what may be owed: the periods not answered, on the same line
-              o.unList.length && o.unAmt >= 1 && !d.noSales
+              o.unList.length && o.unAmt >= 1 && (!d.noSales || ((o.sales > 0 || o.backAmt >= 1) && !st.unknown))
                 ? h(
                     'span',
                     { class: 'saupto' },
@@ -4453,7 +4570,7 @@
             ),
           known && !st.unknown ? owedParts(o, true) : '',
           // anchor 17 (a02): with the sum in parts not shown (supplier costs missing), the not answered line still is
-          !(known && !st.unknown) && o.unList.length && o.unAmt >= 1
+          !(known && !st.unknown) && o.unList.length && o.unAmt >= 1 && !unNoSales
             ? h('p', { class: 'small saparts' }, unLine(o, true))
             : '',
           inc > 0 || (d.rough || 0) > 0 ? firstYrFold() : '',
@@ -4569,7 +4686,7 @@
                   h(
                     'a',
                     { href: '#/books', onclick: A.books.toShelf },
-                    'Income tax runs low until you count your stock on Dec 31 (what it cost you) ›',
+                    'Our income tax estimate is probably too LOW until you count your stock on Dec 31 (what it cost you) ›',
                   ),
                 )
               : '',

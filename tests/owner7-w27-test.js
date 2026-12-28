@@ -158,7 +158,7 @@ const ok = (c, m) => {
     ok(r.n === (v < 0 ? '−' : '') + w(Math.abs(v)) && flat(r.how).includes('− ' + w(inc) + ' income tax (') && flat(r.how).includes(words), '1. headline takes off Left x ' + r.rate + ' only: "' + r.n + ' ' + r.label + '" / ' + flat(r.how).slice(0, 220));
     ok(!/set-aside/.test(r.label), '1. not the whole set-aside');
     // anchor 16 (a06): each tax with its own due day
-    ok(r.tax > inc && /^Still to send: \$[\d,]+ sales tax by Feb 1 · \$[\d,]+ 2026 income tax by Jan 15\./.test(flat(r.send)) && /Keep it apart from Left\./.test(r.send), '1. still to send on its own line: "' + flat(r.send) + '"');
+    ok(r.tax > inc && /^Still to send: \$[\d,]+ sales tax by Feb 1 · \$[\d,]+ 2026 income tax by Jan 15( \(may be low\))?\./.test(flat(r.send)) && /Keep it apart from Left\./.test(r.send), '1. still to send on its own line: "' + flat(r.send) + '"');
     await shot('o7-head', 'main .head');
     // Weekly: the month link is this month's income tax only
     await go('#/week/2026-12-20', 'owner', 4000);
