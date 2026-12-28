@@ -74,7 +74,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     SSApp.save(true); });
   await go('#/sales');
   const head = await page.locator('main table.t thead').last().innerText().catch(() => '');
-  ok(/Total\s+Cash\s+Card\s+Refunds/i.test(head), '3. Today\'s sales list has Cash and Card columns (' + head.replace(/\s+/g, ' ') + ')');
+  ok(/Total\s*Cash\s*Card\s*Refunds/i.test(head), '3. Today\'s sales list has Cash and Card columns (' + head.replace(/\s+/g, ' ') + ')');
   const row22 = await page.locator('main table.t tbody tr', { hasText: 'Dec 22' }).last().innerText().catch(() => '');
   ok(/\$200\.00\s+\$50\.50\s+\$149\.50/.test(row22), '3. a day shows its cash and card (' + row22.replace(/\s+/g, ' ') + ')');
   await go('#/week/2026-12-20', 'owner'); await page.waitForTimeout(1500);

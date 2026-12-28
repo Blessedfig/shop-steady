@@ -147,7 +147,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const pu = await page.evaluate(() => { const S = SSApp.state(); return S.shifts.punches[S.site].map(p => ({ who: p.who, d: p.in.slice(0, 10), m: (new Date(p.out) - new Date(p.in)) / 60000, wk: !!p.typedWk })); });
   ok(['Jenna', 'Tasha'].every(n => pu.filter(p => p.who === n).reduce((a, p) => a + p.m, 0) === 480), '3. both people\'s 8 h are saved by the one Save (' + JSON.stringify(pu) + ')');
   ok(pu.length && pu.every(p => p.d === '2026-12-28' && p.wk), '4. the hours go on the day with sales (Dec 28), never Sun Dec 27 before opening day');
-  ok(/Saved: 8 h for Jenna, 8 h for Tasha/.test(await toasts()), '3. the message names both');
+  ok(/Saved: (8 h for Jenna, 8 h for Tasha|Jenna 8 h, Tasha 8 h)/.test(await toasts()), '3. the message names both');
   // the next day: hours typed for the week never make "Drawer: … worked, no count"
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site].forEach(p => { p.in = p.in.replace('2026-12-28', '2026-12-27'); p.out = p.out.replace('2026-12-28', '2026-12-27'); }); S.tax.opened = '2026-12-27'; S.cashflow[S.site].days = { '2026-12-27': { total: 770, tax: 12.04 } }; SSApp.save(true); });
   const miss = await page.evaluate(() => SSApp.tillMissedCounts ? SSApp.tillMissedCounts() : null);

@@ -43,7 +43,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!ts.wi && !ts.picked && ts.name === 'your state', 'another store with no state saved is "your state", not Wisconsin');
   await page.evaluate(() => SSApp.facts.set('business.state', 'MN'));
   const src = fs.readFileSync(path.join(ROOT, 'app/shifts.js'), 'utf8');
-  ok(/Federal law doesn\\'t require it \(check your state\\'s rule\)/.test(src) && /the federal rule; check your state\\'s rule/.test(src), 'Schedule and Timesheets have a federal line for other states');
+  // w33 (a09): the two-weeks-notice paragraph on Schedule is gone; Timesheets keeps its federal line
+  ok(!/Wisconsin doesn\\'t require it/.test(src) && /the federal rule; check your state\\'s rule/.test(src), 'Timesheets has a federal line for other states (no Wisconsin-only notice line on Schedule)');
   for (const v of ['#/schedule', '#/timesheets']) { await go(v, 1800); const t = await page.locator('main').textContent(); ok(!/Wisconsin/.test(t), v + ': no Wisconsin for a Minnesota store'); }
   await page.evaluate(() => SSApp.facts.set('business.state', 'WI'));
   await go('#/timesheets', 1800);
