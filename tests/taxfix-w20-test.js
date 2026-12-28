@@ -31,7 +31,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.capital && SSApp.daySales && SSApp.changeWords && SSApp.changeWords.moneyName, null, { timeout: 20000 });
-  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 2500); await page.evaluate(() => document.querySelectorAll('details.taxcatch').forEach(d => (d.open = true))); }; // ownmoney-w21: the catch-up card is folded
+  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 2500); await page.evaluate(() => document.querySelectorAll('details.taxcatch, details.safold').forEach(d => (d.open = true))); await page.waitForTimeout(100); }; // ownmoney-w21: the catch-up card is folded
   const setYear = (y, f) => page.evaluate(async ([yy, src]) => { const Y = await SSApp.books.DB.year(yy); new Function('Y', 'site', src)(Y, 'main'); await SSApp.books.DB.saveYear(yy, Y); }, [y, f]);
   const clean = 'Y.salesTypedBy = {}; delete Y.salesTyped; delete Y.stockTypedBy; delete Y.taxTypedBy; delete Y.rentTypedBy; delete Y.payTypedBy; delete Y.billsTypedBy; delete Y.begInv; delete Y.endInv;';
   const num = x => +((String(x).match(/\$([\d,]+(?:\.\d+)?)/) || [0, '0'])[1].replace(/,/g, ''));
@@ -110,7 +110,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const yA = ys[0], row = card.locator('.yrrow[data-y="' + yA + '"]');
   const stN = await page.evaluate(async y => (await SSApp.daySales.taxOwed()).unsure.filter(p => +p.y === +y).length, yA);
   ok(ys.length >= 1 && stN >= 1 && /Yes, all of \d{4}/.test(await card.innerText()), '1. one row a year with Yes / Some / Not yet (' + ys.join(', ') + ')');
-  const head = async () => (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
+  const head = async () => (await page.locator('.setaside p.samain b').first().innerText().catch(() => '')).trim();
   const h0 = await head();
   ok(/^Set aside for tax: about \$[\d,.]+$/.test(h0) && /Tell us which past taxes you paid /.test(await page.locator('.setaside').innerText()), '7. one figure, nothing unrecorded taken off, the rest on its own line (' + h0 + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'taxfix-w20-ask.png') });

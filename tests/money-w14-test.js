@@ -28,7 +28,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   page.on('dialog', d => d.accept());
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.capital && SSApp.daySales, null, { timeout: 30000 });
-  const go = async (hs, w) => { await page.evaluate(x => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = x; }, hs); await page.waitForTimeout(w || 3500); await page.evaluate(() => document.querySelectorAll('details.taxcatch').forEach(d => (d.open = true))); }; // ownmoney-w21: the catch-up card is folded
+  const go = async (hs, w) => { await page.evaluate(x => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = x; }, hs); await page.waitForTimeout(w || 3500); await page.evaluate(() => document.querySelectorAll('details.taxcatch, details.safold').forEach(d => (d.open = true))); await page.waitForTimeout(100); }; // ownmoney-w21: the catch-up card is folded
   const setYear = (y, f) => page.evaluate(async ([yy, src]) => { const Y = await SSApp.books.DB.year(yy); new Function('Y', 'site', src)(Y, SSApp.state().site); await SSApp.books.DB.saveYear(yy, Y); }, [y, f]);
   const num = x => +((String(x).match(/\$([\d,]+(?:\.\d+)?)/) || [0, '0'])[1].replace(/,/g, ''));
   const clean = 'Y.salesTypedBy = {}; delete Y.salesTyped; delete Y.stockTypedBy; delete Y.taxTypedBy; delete Y.rentTypedBy; delete Y.payTypedBy; delete Y.billsTypedBy; delete Y.begInv; delete Y.endInv; delete Y.plan;';
@@ -48,7 +48,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1. one sum, in parts ----------
   await go('#/money', 5000);
   const parts = async () => (await page.locator('.setaside .saparts').innerText().catch(() => '')).trim();
-  const head = async () => (await page.locator('.setaside p b').first().innerText().catch(() => '')).trim();
+  const head = async () => (await page.locator('.setaside p.samain b').first().innerText().catch(() => '')).trim();
   let p1 = await parts(), h1 = await head();
   const o1 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { sales: o.sales, inc: o.inc, incLeft: o.incLeft, paid: o.paid, left: o.left, lo: o.lo, hi: o.hi, late: o.lateAmt, held: o.st.total, pt: SSApp.daySales.payTaxNow().amt }; });
   ok(o1.late === 18000 && o1.held === 2000, '1. sales tax not paid: 6 past-due quarters ($18,000) + Q4 so far ($2,000) (' + JSON.stringify(o1) + ')');
@@ -61,11 +61,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // fixw37 (a03): the employer payroll taxes on pay so far are in the sum too
   ok(Math.abs(num(h1) - o1.left - o1.pt) < 0.01 && o1.hi > o1.left && Math.abs(o1.left - (o1.sales + o1.incLeft)) < 0.01, '1. headline is sales tax + income tax surely owed (' + h1 + ')');
   ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ 2026 income tax not in those(?: \+ \$[\d,.]+ payroll taxes)? = \$[\d,.]+ still to set aside, if the periods not answered were paid\. Tell us which past taxes you paid \(\d estimates\) ›$/.test(p1.replace(/\s+/g, ' ')), '1. the parts line: "' + p1 + '"');
-  ok((await page.locator('.setaside .saparts a').count()) === 3, '1. each part is a link to its box');
-  // the sales tax part opens the period list
-  await page.evaluate(() => { const d = document.querySelector('.setaside .stlist'); if (d) d.open = false; });
-  await page.locator('.setaside .saparts a', { hasText: 'sales tax not paid' }).click();
-  ok(await page.evaluate(() => document.querySelector('.setaside .stlist').open), '1. the sales tax part opens "Sales tax by period"');
+  // fixw38 (a05): each part is plain words (as links, readers that skip links lost the labels); only "Tell us…" links
+  ok((await page.locator('.setaside .saparts a').count()) === 1, '1. the parts are plain words');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'money-w14-setaside.png') });
   // the Tax year card on Money shows the same sum
   await page.waitForTimeout(1500);

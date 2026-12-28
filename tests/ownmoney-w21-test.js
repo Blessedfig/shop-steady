@@ -33,7 +33,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.capital && SSApp.daySales && SSApp.payPeriods && SSApp.cogsGuess, null, { timeout: 20000 });
-  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 2500); };
+  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 2500); await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); }; // fixw38: the set-aside's parts are folded
   const setYear = (y, f) => page.evaluate(async ([yy, src]) => { const Y = await SSApp.books.DB.year(yy); new Function('Y', 'site', src)(Y, 'main'); await SSApp.books.DB.saveYear(yy, Y); }, [y, f]);
   const clean = 'Y.salesTypedBy = {}; delete Y.salesTyped; delete Y.stockTypedBy; delete Y.taxTypedBy; delete Y.rentTypedBy; delete Y.payTypedBy; delete Y.billsTypedBy; delete Y.begInv; delete Y.endInv; delete Y.rate;';
   const num = x => +((String(x).match(/\$([\d,]+(?:\.\d+)?)/) || [0, '0'])[1].replace(/,/g, ''));
@@ -62,16 +62,16 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const sum = (await fold.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, st: x.unsure.length, pt: SSApp.daySales.payTaxNow().amt }; });
   ok(/^Were your past taxes filed and paid\?/.test(sum) && /Did you file and pay 2025's taxes\? \d+ sales tax quarters and \d+ estimated income tax payments\./.test(sum), '1. one question: "' + sum.slice(0, 200) + '"');
-  const order = await page.evaluate(() => { const g = document.querySelector('.thismonth .grid'), hd = document.querySelector('.setaside > p'), f = document.querySelector('.catchtop .yrask');
+  const order = await page.evaluate(() => { const g = document.querySelector('.thismonth .grid'), hd = document.querySelector('.setaside .samove'), f = document.querySelector('.catchtop .yrask');
     const after = (a, z) => !!(a && z && a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); return { grid: after(f, g), head: after(f, hd) }; });
   ok(order.grid && order.head, '1. placed above the month\'s numbers and the set-aside figure (' + JSON.stringify(order) + ')');
-  const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
+  const head = (await page.locator('.setaside p.samain b').first().innerText().catch(() => '')).trim();
   ok(/^Set aside for tax: about \$[\d,.]+$/.test(head) && Math.abs(num(head) - o.left - o.pt) < 0.01, '1. one figure, not a range: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   ok(/still to set aside, if the periods not answered were paid\. Tell us which past taxes you paid \(\d+ sales tax quarters, \d+ estimates\) ›$/.test(parts) && !/if not/.test(parts), '1. one figure and what is not answered, no best and worst case (' + parts + ')');
   // the page reader in the playtests keeps only plain text: the sum must still read whole
   const plain = await page.evaluate(() => [...document.querySelector('.setaside .saparts').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' '));
-  ok(!/\+\s*=|\+\s*−|−\s*=|\+\s*\+/.test(plain) && /\$[\d,.]+ \+ \$[\d,.]+/.test(plain), '1. without its links the sum still reads whole: "' + plain + '"');
+  ok(!/\+\s*=|\+\s*−|−\s*=|\+\s*\+/.test(plain) && /\$[\d,.]+ [a-z0-9 ]+ \+ \$[\d,.]+/.test(plain), '1. without its links the sum still reads whole: "' + plain + '"');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'ownmoney-w21-fold.png') });
   // answer one year: the other stays asked
   await page.locator('.catchtop .yrrow[data-y="2025"] button:has-text("Not yet")').click(); await page.waitForTimeout(3000);
@@ -101,7 +101,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await go('#/loanpack', 5000);
   const miss = await page.locator('.lr-missing').first().innerText().catch(() => '');
   // round 24 (lender2): answered "not paid" reads as owed, not as a question
-  ok(/Tax: You said not paid, so about \$[\d,]+ shows as owed\. Jun 16, 2025 \(\$[\d,]+\)[^.]* past due/.test(miss) && /irs\.gov\/payments/.test(miss), '7. lender missing list: "' + (miss.match(/Tax: You said not paid[^\n]*/) || [''])[0].slice(0, 160) + '"');
+  ok(/Tax:\s*(The 2025 tax return was due [\s\S]*?Did you file 2025\?[\s\S]*?)?You said not paid, so about \$[\d,]+ shows as owed\. Jun 16, 2025 \(\$[\d,]+\)[^.]* past due/.test(miss) && /irs\.gov\/payments/.test(miss), '7. lender missing list: "' + miss.replace(/\s+/g, ' ').slice(0, 900) + '"');
   await page.evaluate(() => { const p = SSApp.state().payroll; p.est = []; p.estNo = []; SSApp.save(true); });
 
   // ---------- 8. Get loan-ready: coverage as x, and the banker check ----------

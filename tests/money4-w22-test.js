@@ -35,7 +35,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.capital && SSApp.daySales && SSApp.books.monthsOpen, null, { timeout: 20000 });
-  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 2500); };
+  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 2500); await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); }; // fixw38: the set-aside's parts are folded
   const setYear = (y, f) => page.evaluate(async ([yy, src]) => { const Y = await SSApp.books.DB.year(yy); new Function('Y', 'site', src)(Y, 'main'); await SSApp.books.DB.saveYear(yy, Y); }, [y, f]);
   const clean = 'Y.salesTypedBy = {}; delete Y.salesTyped; delete Y.stockTypedBy; delete Y.taxTypedBy; delete Y.rentTypedBy; delete Y.payTypedBy; delete Y.billsTypedBy; delete Y.begInv; delete Y.endInv; delete Y.rate;';
   const ms = (y, list, v) => '{' + list.map(m => "'" + y + '-' + m + "': " + v).join(', ') + '}';
@@ -64,7 +64,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   // fixw29 (anchor 17): the headline is what is surely owed; what is not answered is its own line, never subtracted
   const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, sales: x.sales, inc: x.inc, incLeft: x.incLeft, paid: x.paid, asks: x.asks, nr: x.d.notRec.map(q => q.suggest), pt: SSApp.daySales.payTaxNow().amt }; });
   ok(o.nr.length >= 2 && o.hi > o.left && o.asks === 2 && Math.abs(o.left - (o.sales + o.incLeft)) < 0.01, '1. payments not recorded exist, and the sum is sales tax + income tax surely owed (' + JSON.stringify(o) + ')');
-  const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
+  const head = (await page.locator('.setaside p.samain b').first().innerText().catch(() => '')).trim();
   // fixw37 (a03): the employer payroll taxes on pay so far are in the sum too
   const tot = Math.round((o.left + o.pt) * 100) / 100;
   ok(head === 'Set aside for tax: about ' + m$(tot), '1. headline: "' + head + '"');

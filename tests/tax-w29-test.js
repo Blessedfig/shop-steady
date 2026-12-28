@@ -70,6 +70,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
       location.hash = hs;
     }, hash);
     await page.waitForTimeout(wait || 6000);
+    await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); // fixw38: folded parts
   };
   const shot = async (n, sel) => {
     if (OUT) await page.locator(sel).first().screenshot({ path: path.join(OUT, n + '.png') }).catch(() => {});
@@ -144,7 +145,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // fixw31: the "up to" amount is only in the past-taxes card, small
   // fixw33: before a Not yet / Some answer the card counts the periods instead of the worst case
   ok(/^14 periods not answered yet\.$/.test(await g('main .catchtop .unupto')), '2. a calm count before any answer ("' + (await g('main .catchtop .unupto')) + '")');
-  ok(await page.locator('main .setaside .unans').isVisible() && !(await page.evaluate(() => !!document.querySelector('main .setaside .unans').closest('details'))), '2. visible, not in a fold');
+  ok(await page.locator('main .setaside .unans').first().isVisible() && !(await page.evaluate(() => !!document.querySelector('main .setaside .unans').closest('details'))), '2. visible, not in a fold');
   const head = await g('main .head .headline');
   ok(/Tell us which past taxes you paid \(/.test(head) && !/answer \d questions? to see/.test(head), '2. the headline shows it too: "' + head.slice(0, 260) + '"');
   await shot('tax-w29-ask', 'main .catchtop');

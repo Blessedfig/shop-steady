@@ -28,7 +28,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.daySales && SSApp.facts, null, { timeout: 20000 });
   const txt = () => page.locator('main').innerText();
-  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); };
+  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); }; // fixw38: folded parts
   const setYear = (y, f) => page.evaluate(async ([y, src]) => { const Y = await SSApp.books.DB.year(y); new Function('Y', 'site', src)(Y, SSApp.state().site); await SSApp.books.DB.saveYear(y, Y); }, [y, f]);
   await page.evaluate(() => { if (SSApp.setHelpLevel) SSApp.setHelpLevel('expert');
     const S = SSApp.state();

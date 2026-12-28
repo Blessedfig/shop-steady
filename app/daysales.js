@@ -2354,7 +2354,16 @@
     go.onclick = () => {
       const bad = list.find((p, i) => boxes[i].checked && !(sent(i) > 0));
       if (bad) return toast('Type what you sent for ' + bad.name + ', or untick it.');
-      done(list.filter((p, i) => boxes[i].checked));
+      const on = list.filter((p, i) => boxes[i].checked);
+      if (on.length) return done(on);
+      // fixw38 (a02): "None paid" saves every period as owed: it asks first, in place
+      const was = [...box.childNodes];
+      box.replaceChildren(
+        'Save all ' + list.length + ' as not paid? They will count as owed. ',
+        h('button', { class: 'btn sm noyes', type: 'button', onclick: () => done([]) }, 'Yes, none paid'),
+        ' ',
+        h('button', { class: 'btn sm ghost', type: 'button', onclick: () => box.replaceChildren(...was) }, 'Cancel'),
+      );
     };
     count();
     box.append(
@@ -2526,6 +2535,14 @@
     delete d.yrPaid[y];
     A.save();
   }
+  // fixw38 (a02): the lender package asks the same year question ("Did you file your 2025 return and pay what it
+  // said? Yes · Some · Not yet") and saves it here, the same record as Money's, so every screen agrees
+  async function yrAnswer(y, a) {
+    const st = stOld().filter(p => +p.y === +y),
+      p = A.books.missedPast ? await A.books.missedPast(+y).catch(() => null) : null,
+      est = p && p.none ? p.missed.filter(x => x.date < today()) : [];
+    return yrSave(+y, st, est, () => a === 'yes', a);
+  }
   // w30 (a07): the next estimated tax payment {amount, date}, before and after an answer
   const nextPay = () =>
     A.books && A.books.taxDue
@@ -2550,6 +2567,43 @@
       ' payment' +
       (no.length ? ' (' + no.map(x => 'Q' + x.q).join(', ') + ' marked not paid)' : '') +
       '.'
+    );
+  }
+  // fixw38 (a05, a06): an answer that moves Money's top figure says by how much and why, in the same toast
+  const headNow = () => {
+    const b = document.querySelector('main .head .headline .bignum');
+    return b && !b.classList.contains('adding') && /\d/.test(b.textContent) ? b.textContent.trim() : null;
+  };
+  const basisNow = () => {
+    const t = lastTax && lastTax.site === S().site ? lastTax : null,
+      a = t && lastHead && monthBack === false ? headTax(lastHead) : null;
+    if (!a) return '';
+    return a.next
+      ? 'the ' + A.fmtDate(a.next.date).replace(/, \d{4}$/, '') + ' payment'
+      : a.tax < r2(lastHead.left * t.rate) - 0.005
+        ? 'what ' + t.y + "'s tax still needs"
+        : Math.round(t.rate * 1000) / 10 + '% of Left';
+  };
+  async function headMoved(h0) {
+    if (!h0.n) return '';
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 200));
+      const n = headNow();
+      if (n && n !== h0.n) break;
+    }
+    const n = headNow(),
+      v = x => (/^[−-]/.test(x) ? -1 : 1) * +x.replace(/[^\d.]/g, ''),
+      diff = n ? Math.round(v(n) - v(h0.n)) : 0;
+    if (!diff) return '';
+    const why = basisNow();
+    return (
+      ' Your answer ' +
+      (diff > 0 ? 'raised' : 'lowered') +
+      " this month's figure by " +
+      whole(Math.abs(diff)) +
+      (why && h0.why && why !== h0.why
+        ? ': the income tax taken off is now ' + why + ', not ' + h0.why + '.'
+        : ': the income tax taken off changed.')
     );
   }
   function yrAskCard(askSt, askEst, redo) {
@@ -2579,7 +2633,8 @@
           // w34 (a05): saved at the tap (a tap while Money still added up saved nothing); the figure before it is the
           // one on screen. A save that fails says so.
           const od = lastTax && lastTax.site === S().site && lastTax.o && lastTax.o.d,
-            was = od && od.amount > 0 && od.date ? { amount: od.amount, date: od.date } : null;
+            was = od && od.amount > 0 && od.date ? { amount: od.amount, date: od.date } : null,
+            h0 = { n: headNow(), why: basisNow() };
           let rec;
           try {
             rec = yrSave(y, st, est, pick, a, amts, stA);
@@ -2594,7 +2649,7 @@
           row.append(h('p', { class: 'small muted yrbusy', role: 'status' }, 'Saved. Adding up… one moment.'));
           estRedo(redo);
           const now = await nextPay();
-          A.undoToast(
+          const tt = A.undoToast(
             (a === 'some'
               ? 'Saved. ' + rec.said
               : a === 'yes'
@@ -2610,6 +2665,11 @@
               estRedo(redo);
             },
           );
+          // the top figure is drawn again after the sum; its move is added to the same message when it lands
+          headMoved(h0).then(m => {
+            if (m && tt && tt.isConnected && tt.lastChild)
+              tt.insertBefore(document.createTextNode(m.trim() + ' '), tt.lastChild);
+          });
         },
         okey = 'open' + S().site + y,
         tkey = x => 'yr' + S().site + (x.from || x.y + '-Q' + x.q),
@@ -3980,8 +4040,10 @@
             ? 'Saved: you file twice a year.'
             : 'Saved: you file every quarter.',
       );
-      if (saRedo) saRedo();
-      else A.route();
+      // fixw38 (a05): the question and "(guess)" went only after a reload (the set-aside kept by saRedo could be an
+      // old copy). The question goes at once, and the screen is drawn again.
+      document.querySelectorAll('main .stfreqguess').forEach(x => x.remove());
+      A.route();
     };
     return h(
       'span',
@@ -4132,16 +4194,9 @@
   }
   // The sum in parts, each part a link to its box (on Money; elsewhere all go to Money).
   function owedParts(o, here) {
-    // plain links in the sentence; on Money they open and scroll to the box instead of going anywhere
-    const go = sel => e => {
-      const el = document.querySelector(sel);
-      if (!el) return;
-      e.preventDefault();
-      if (el.tagName === 'DETAILS') el.open = true;
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-    // Anchor 10 (a07): the amount is plain text and the words are the link, so the sum reads whole even without links
-    const part = (v, t, sel) => [money(v) + ' ', h('a', { href: '#/money', onclick: here ? go(sel) : null }, t)];
+    // fixw38 (a05): every part is named in plain words ("$2,565.44 sales tax not paid"): as links, the words were
+    // dropped by readers that skip links, and the sum read "$2,565.44 + $1,873.02 + …". The boxes are just below.
+    const part = (v, t) => money(v) + ' ' + t;
     // Dec 27 anchor 17 (a02, a05, a06): while some years are not answered, the sum is what is surely owed (sales tax
     // still to come, and this year's income tax less the shares of the payments not answered), and the rest is its own
     // line: "Tell us which past taxes you paid (4 sales tax quarters, 4 estimates) ›"
@@ -4150,15 +4205,12 @@
     return h(
       'p',
       { class: 'small saparts' },
-      part(o.sales, 'sales tax not paid', '.setaside .stlist'),
+      part(o.sales, 'sales tax not paid'),
       ' + ',
       un && o.incLeft < o.inc - o.paid
-        ? part(o.incLeft, o.d.y + ' income tax not in those', '.taxblock')
-        : [
-            part(o.inc, 'income tax for ' + o.d.y, '.taxblock'),
-            o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid', '.taxblock')] : '',
-          ],
-      o.backAmt > 0 ? [' + ', part(o.backAmt, o.back.y + ' income tax still owed', '.stpastdue')] : '',
+        ? part(o.incLeft, o.d.y + ' income tax not in those')
+        : [part(o.inc, 'income tax for ' + o.d.y), o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid')] : ''],
+      o.backAmt > 0 ? [' + ', part(o.backAmt, o.back.y + ' income tax still owed')] : '',
       // fixw37 (a03): the employer payroll taxes on pay so far are in the sum too
       pt.amt >= 1 ? ' + ' + money(pt.amt) + ' payroll taxes' : '',
       ' = ' +
@@ -4189,9 +4241,10 @@
   }
   // the past-taxes card's small "up to" line, from the one sum (owedMemo)
   // w33 (a02, a05, a07): the worst case only after an answer of Not yet or Some; before that, one calm count
+  const upSaid = () => Object.values(yrPaid()).some(r => r && (r.a === 'no' || r.a === 'some'));
   function unUpto(n) {
     const m = owedMemo && owedMemo.site === S().site ? owedMemo : null,
-      said = Object.values(yrPaid()).some(r => r && (r.a === 'no' || r.a === 'some'));
+      said = upSaid();
     if (!(m && m.unList.length && m.unAmt >= 1)) return '';
     return said || !n
       ? h('p', { class: 'small muted unupto' }, 'If none of these were paid: up to ' + whole(m.unAmt) + ' owed.')
@@ -4521,6 +4574,7 @@
         (pt.self && !(pt.dep >= 1) ? ' Keep the withholding you took from paychecks too.' : ''),
     );
   }
+  let saFoldOpen = false;
   function setAsideInto(tx, back, name) {
     saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
     // Dec 27 (a07): keep the height and the place on screen while it adds up again
@@ -4658,7 +4712,7 @@
           lead ||
             h(
               'p',
-              null,
+              { class: 'samain' },
               h(
                 'b',
                 null,
@@ -4698,7 +4752,11 @@
                           ' (some sales tax not counted: type your rate)'
                         : "Set aside for tax: can't tell yet: type your sales tax rate"
                       : // anchor 17 (a02, a05): what is surely owed; what is not answered is the line under it
-                        'Set aside for tax' + whose + ': about ' + money(r2(o.left + pt.amt)) + (d.assumedN > 0 ? ' (assumed)' : ''),
+                        'Set aside for tax' +
+                        whose +
+                        ': about ' +
+                        money(r2(o.left + pt.amt)) +
+                        (d.assumedN > 0 ? ' (assumed)' : ''),
               ),
               unNoSales && !((o.sales > 0 || o.backAmt >= 1) && !st.unknown)
                 ? paidLink(true, 'Tell us what you paid ›')
@@ -4708,7 +4766,11 @@
                 ? h(
                     'span',
                     { class: 'saupto' },
-                    ' + up to ' + whole(o.unAmt) + ' not answered yet (',
+                    // fixw38 (a05, a06, a07): the worst case only after the owner picked Some or Not yet; first visit
+                    // asks the question (above) with no big number
+                    upSaid()
+                      ? ' + up to ' + whole(o.unAmt) + ' not answered yet ('
+                      : ' + past taxes not answered yet (',
                     paidLink(true, 'Paid? ›'),
                     ')',
                   )
@@ -4924,6 +4986,38 @@
           // with the "can't tell yet" line the same box is already above
           st.unknown ? '' : h('p', { class: 'small' }, rateAsk(rate)),
         );
+        // fixw38 (a05, a06): one boxed line to act on, "Move $X to taxes this week"; how it adds up is folded under it
+        const mv = r2(o.left + pt.amt),
+          pm =
+            !lead &&
+            known &&
+            !st.unknown &&
+            !d.unsure &&
+            !d.noSales &&
+            mv >= 1 &&
+            tx.querySelector(':scope > p.samain');
+        if (pm) {
+          const fold = h(
+            'details',
+            { class: 'safold', open: saFoldOpen ? '' : null },
+            h('summary', null, 'What is in it ›'),
+            h(
+              'p',
+              { class: 'small muted' },
+              'All the tax still to pay. Some already in your tax savings? Move only the rest.',
+            ),
+          );
+          fold.addEventListener('toggle', () => (saFoldOpen = fold.open));
+          pm.replaceWith(
+            h('div', { class: 'msg samove' }, h('strong', null, 'Move ' + whole(mv) + ' to taxes this week')),
+            fold,
+          );
+          fold.append(pm);
+          const sp = tx.querySelector(':scope > p.saparts');
+          if (sp) fold.append(sp);
+          // anchor 17: "Tell us which past taxes you paid ›" is never folded: its own line above the fold too
+          if (o.unList.length && o.unAmt >= 1) fold.before(h('p', { class: 'small unafter' }, unLine(o, true)));
+        }
         holdDone(tx, 'setaside');
         keep();
         if (toTax) {
@@ -6429,6 +6523,8 @@
     owedParts,
     sendParts,
     stYes,
+    yrAnswer,
+    yrUndo,
     // w30 (a02): Tax year asks under a past year's months while its sales tax has no payment answer
     yrAsk: y =>
       stOld().some(p => +p.y === +y) ||

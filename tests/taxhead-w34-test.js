@@ -71,6 +71,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
       location.hash = hs;
     }, hash);
     await page.waitForTimeout(wait || 6000);
+    await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); // fixw38: folded parts
   };
   const shot = async (n, sel) => {
     if (OUT) await page.locator(sel).first().screenshot({ path: path.join(OUT, n + '.png') }).catch(() => {});
@@ -148,8 +149,9 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await y25();
   await go('#/money', 9000);
   const o3 = await owed();
-  const sa3 = await g('main .setaside .sahead + p');
-  ok(o3.unAmt >= 1 && sa3.includes('Set aside for tax: about ') && sa3.includes(' + up to ' + usd(o3.unAmt) + ' not answered yet (Paid? ›)'), '3. "' + sa3.slice(0, 160) + '"');
+  const sa3 = await g('main .setaside p.samain');
+  // fixw38 (a05, a06, a07): no "up to $X" before the owner picks Some or Not yet; it says past taxes are not in it
+  ok(o3.unAmt >= 1 && sa3.includes('Set aside for tax: about ') && sa3.includes(' + past taxes not answered yet (Paid? ›)') && !/up to \$/.test(sa3), '3. "' + sa3.slice(0, 160) + '"');
 
   // ---------- 4. past due rows ----------
   const r4 = await g('main .taxblock .esttable tbody tr[data-q="2026-Q1"]');

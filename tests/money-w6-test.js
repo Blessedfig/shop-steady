@@ -32,7 +32,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   };
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await boot();
   const txt = () => page.locator('main').innerText();
-  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); };
+  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); }; // fixw38: folded parts
   const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const statFor = label => page.evaluate(l => { const s = [...document.querySelectorAll('main .stat')].find(x => x.textContent.includes(l)); return s ? s.querySelector('b').textContent : null; }, label);
   const setYear = f => page.evaluate(async src => { const Y = await SSApp.books.DB.year(2026); new Function('Y', 'site', src)(Y, SSApp.state().site); await SSApp.books.DB.saveYear(2026, Y); }, f);
@@ -123,7 +123,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/books', 1800);
   t = await txt();
   // w19 (a05): the amounts are in the estimated tax table (Due | Estimate | Paid | Still owed)
-  ok(/Jun 15, \d{4} \(\$[\d,]+\) and Sep 15, \d{4} \(\$[\d,]+\) are past due; Q1 \d{4} is short \$[\d,]+\. Pay at/.test(t) && /Apr 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+—\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
+  ok(/Jun 15, \d{4} \(\$[\d,]+\) and Sep 15, \d{4} \(\$[\d,]+\) are past due; Q1 \d{4} is short \$[\d,]+\. Pay at/.test(t) && /Apr 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+( \([^)]*\))?: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+—\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
   await go('#/ownerpay', 2000);
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();

@@ -1709,18 +1709,21 @@
           ),
           // zv287: no tax to save on a loss (the Year-end plan says 0¢ per $1 then too)
           stat(money(c.profit < 0 ? 0 : c.deductions * c.rate), 'Tax the write-offs save (about)'),
-          stat(
-            low ? "Can't tell yet" : money(paidY >= 1 ? Math.max(0, set - paidY) : set),
-            // w34 (a02): a payment recorded brings it down ("Paid $3,000 · Still to pay $21,110.80")
-            (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
-              (paidY >= 1 && !low ? ': Paid ' + money(paidY) + ' · Still to pay' : '') +
-              // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
-              // Anchor 12 (a05): the time span, like Money's sum and the weekly share
-              ', income tax only, all of ' +
-              c.y +
-              // the payment line above is for all stores; say so when this is one store's share
-              (c.site !== 'all' && live().length > 1 ? ', this store only' : ''),
-          ),
+          // fixw38 (a02): a year the owner said is filed and settled shows as settled here too, as on Money
+          filedYes(c.y) && c.y < new Date().getFullYear()
+            ? stat('Settled', 'Income tax for ' + c.y + ': filed and settled (you said so)', 'good')
+            : stat(
+                low ? "Can't tell yet" : money(paidY >= 1 ? Math.max(0, set - paidY) : set),
+                // w34 (a02): a payment recorded brings it down ("Paid $3,000 · Still to pay $21,110.80")
+                (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
+                  (paidY >= 1 && !low ? ': Paid ' + money(paidY) + ' · Still to pay' : '') +
+                  // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
+                  // Anchor 12 (a05): the time span, like Money's sum and the weekly share
+                  ', income tax only, all of ' +
+                  c.y +
+                  // the payment line above is for all stores; say so when this is one store's share
+                  (c.site !== 'all' && live().length > 1 ? ', this store only' : ''),
+              ),
         ),
         h(
           'p',
@@ -4856,6 +4859,21 @@
     }
     return out;
   }
+  // fixw38 (a02): a year whose return day (Apr 15 the next year) has gone by and that is not marked filed: its rows ask
+  // "Did you file 2025?" first, never penalty words next to "the return settles it"
+  const retGone = y => +y < new Date().getFullYear() && isoDay(new Date()) > +y + 1 + '-04-15' && !filedYes(y);
+  const fileFirst = y =>
+    retGone(y)
+      ? h(
+          'b',
+          { class: 'filefirst' },
+          'Did you file ' +
+            y +
+            '? If you did, its return settled these: tap "' +
+            y +
+            ' is filed and settled" below. If not: ',
+        )
+      : '';
   // A year whose four payments have all gone by: what is still unpaid is settled on that year's tax return.
   function pastYearDue(c) {
     const d = taxDueFor(c, taxDates(c.y)[3]);
@@ -4876,13 +4894,19 @@
             c.y +
             (d.none ? ': no estimated payment recorded yet.' : ': ' + d.notRec.length + ' payments not recorded yet.')
           : d.amount > 0
-            ? 'For ' +
-              c.y +
-              ': about ' +
-              usd(d.amount) +
-              ' more than the estimates paid (estimate). Your ' +
-              c.y +
-              ' tax return settles it.'
+            ? retGone(c.y)
+              ? 'For ' +
+                c.y +
+                ': did you file your return? If not, about ' +
+                usd(d.amount) +
+                ' more than the estimates paid (estimate) was due with it.'
+              : 'For ' +
+                c.y +
+                ': about ' +
+                usd(d.amount) +
+                ' more than the estimates paid (estimate). Your ' +
+                c.y +
+                ' tax return settles it.'
             : 'For ' + c.y + ': what is paid covers it so far (estimate).';
     return d;
   }
@@ -5324,8 +5348,18 @@
       ' ',
       iPaidIt(list, 'Record it'),
       ' ',
-      h('button', { class: 'linkbtn small', type: 'button', onclick: () => done([]) }, 'Not paid'),
+      // fixw38 (a02): one tap saved three payments as not paid (a tap meant for a date above it). It asks first.
+      h('button', { class: 'linkbtn small', type: 'button', onclick: noAsk }, 'Not paid'),
     );
+    function noAsk() {
+      const was = [...box.childNodes];
+      box.replaceChildren(
+        'Save ' + list.map(dayOf).join(', ') + ' as not paid? ',
+        h('button', { class: 'btn sm noyes', type: 'button', onclick: () => done([]) }, 'Yes, not paid'),
+        ' ',
+        h('button', { class: 'btn sm ghost', type: 'button', onclick: () => box.replaceChildren(...was) }, 'Cancel'),
+      );
+    }
     if (open) pick();
     return box;
   }
@@ -5384,7 +5418,9 @@
       { class: 'msg taxmissedpast' + (d.none ? '' : ' warn') },
       noHead ? '' : yrHead(d.y),
       // Dec 27 anchor 14 (a06): nothing answered is not "owed"; a year done with its return closes in one tap
-      d.none ? 'Not answered: did you pay ' + d.y + '? Due ' + days + each + '. ' : missedSay(d.missed),
+      d.none
+        ? 'Not answered: did you pay ' + d.y + '? Due ' + days + each + '. '
+        : [fileFirst(d.y), missedSay(d.missed)],
       d.none ? estTick(d.missed) : iPaidIt(d.missed),
       ' ',
       d.y < new Date().getFullYear() ? [settleBtn(d.y, null, d.owed), ' '] : '',
@@ -5493,11 +5529,12 @@
         ? h(
             'span',
             { class: 'small taxmissed', style: 'display:block' },
+            d.pastYear ? fileFirst(d.y) : '',
             missedSay(d.missed || [], d.pastYear ? [] : d.short),
             iPaidIt(d.missed && d.missed.length ? d.missed : d.short),
           )
         : null,
-      d.pastYear ? settleLine(d) : null,
+      d.pastYear && !d.settled ? settleLine(d) : null,
       // a payment just saved with nothing else left to record this year: its form still opens (the other part)
       estAgain && estAgain.open && estAgain.y === d.y && !d.pastYear
         ? h('span', { class: 'small', style: 'display:block' }, iPaidIt([], 'Record a payment'))
@@ -5636,6 +5673,17 @@
           ' · ',
           h('button', { class: 'linkbtn small', type: 'button', onclick: () => rowSave(x, false) }, 'Not paid'),
         ),
+      // fixw38 (a02): the estimate holds federal and state tax, so what is short is split the same way: "(IRS about
+      // $3,880 · Wisconsin about $831)". A payment the owner did not split is split by the rate's shares.
+      shortParts = x => {
+        const w = x.split || !two ? [] : shortWho([x]).filter(t => !/^federal \+/.test(t)),
+          sp = w.length ? null : incSplit(x.suggest - x.paid);
+        return w.length
+          ? ' (' + w.join(' · ') + ')'
+          : sp
+            ? ' (IRS about ' + usd(sp.fed) + ' · ' + sp.name + ' about ' + usd(sp.st) + ')'
+            : '';
+      },
       // fixw36 (a02): part paid reads as calmly as a row not answered ($4,000 of $4,600 turned the row bold "Past due")
       shortAsk = x => {
         const more = iPaidIt([x], 'I paid more'),
@@ -5644,7 +5692,7 @@
         return h(
           'span',
           { class: 'rowask rowshort small', style: 'display:block' },
-          'Short ' + usd(x.suggest - x.paid) + ': pay the rest? ',
+          'Short ' + usd(x.suggest - x.paid) + shortParts(x) + ': pay the rest? ',
           more,
         );
       },
@@ -5719,7 +5767,11 @@
       asSplit = x => {
         const sp = two && incSplit(x.assumed);
         return sp ? ': IRS ' + usd(sp.fed) + ' + ' + stName + ' ' + usd(sp.st) : '';
-      };
+      },
+      ahead = x =>
+        !d.pastYear && x.q === d.q && x.y === d.y && d.qAmt >= 0 && !x.noAmt && x.suggest - x.paid - d.qAmt >= 1
+          ? Math.round(x.suggest - x.paid - d.qAmt)
+          : 0;
     // five columns: tighter cells, so Still owed stays on a 390-wide phone
     const pad = two ? (both ? 'padding:.4rem .15rem' : 'padding:.5rem .3rem') : null,
       td = (t, c) => h('td', { class: c || 'num', style: pad }, t),
@@ -5757,7 +5809,8 @@
               // w34 (a02): a payment gone by and not paid (or not answered) is called late, on its own row
               td(
                 [
-                  dayOf(x),
+                  // fixw38 (a02): the day on its own, so a tap on it lands on the day, never on a button
+                  h('span', { class: 'rowday' }, dayOf(x)),
                   // w35 (a02, a05, a06, a07): nothing saved for it and not said Not paid: asked, never called late
                   x.noAmt || d.settled || !(x.date < isoDay(new Date())) || x.paid >= x.suggest - 5
                     ? ''
@@ -5765,11 +5818,18 @@
                       ? shortAsk(x)
                       : !saidNo(x)
                         ? rowAsk(x)
-                        : h(
-                            'span',
-                            { class: 'pastdue', style: 'display:block' },
-                            'Past due since ' + A.fmtDate(x.date) + ': pay now; penalties grow monthly',
-                          ),
+                        : d.pastYear && retGone(d.y)
+                          ? // fixw38 (a02): its return day has gone by: "filed?" first, no penalty words
+                            h(
+                              'span',
+                              { class: 'rowask filedq small', style: 'display:block' },
+                              'You said not paid. Did you file ' + d.y + '? See below.',
+                            )
+                          : h(
+                              'span',
+                              { class: 'pastdue', style: 'display:block' },
+                              'Past due since ' + A.fmtDate(x.date) + ': pay now; penalties grow monthly',
+                            ),
                 ],
                 '',
               ),
@@ -5787,7 +5847,20 @@
                   : td(x.paid ? usd(x.paid) : '—'),
               // anchor 17 (a06): under $5 apart is even, not short
               // w35 (a06): marked paid with no amount: nothing owed on that row
-              td(x.noAmt || x.paid >= x.suggest - 5 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
+              // fixw38 (a02): a year marked filed and settled owes nothing on its rows
+              // fixw38 (a05): the next payment's row says the headline's figure ($1,842, not $1,865), and why
+              d.settled
+                ? td('Settled')
+                : ahead(x) > 0
+                  ? td([
+                      usd(d.qAmt),
+                      h(
+                        'span',
+                        { class: 'small muted aheadby', style: 'display:block' },
+                        usd(ahead(x)) + ' less: paid ahead earlier',
+                      ),
+                    ])
+                  : td(x.noAmt || x.paid >= x.suggest - 5 ? '$0' : usd(x.suggest - x.paid) + owedTo(x)),
             ),
           ),
         ),

@@ -942,7 +942,9 @@
     if (books && N.wagesEst) li.push(h('li', null, h('b', null, 'Pay: '), 'none in the books' + yr + ', so the team list and Schedule are used: about ' + usd(N.wagesEst) + ' a year, an estimate. Add real pay in ', h('a', {href:'#/expenses'}, 'Expenses'), ' to replace it.'));
     else if (books && N.noWages && !m.noPay) li.push(h('li', null, h('b', null, 'Payroll: '), 'none in the books' + yr + (N.team ? '. ' + N.team.n + (N.team.n === 1 ? ' person is' : ' people are') + ' on the team list, but ' + (N.team.rated ? 'no shifts on the Schedule' : 'with no pay rate') + ' to count from. ' : ' and nobody on the team list. '), h('a', {href:'#/expenses'}, 'Add wages in Expenses'), '. ', tick('noPay', 'No one is on payroll')));
     // Anchor 10 (a02): payments the owner said were not paid read "Missed", with how to pay (books.js missedSay)
-    (owedTax || []).forEach(x => li.push(h('li', null, h('b', null, 'Tax: '), x.none || !A.books.missedSay ? 'no estimated payment recorded for ' + x.y + ' on ' + A.books.orJoin(x.days) + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ' : [h('span', {class:'lr-saidno'}, 'You said not paid, so about ' + usd(x.owed) + ' shows as owed. '), A.books.missedSay(x.missed)], A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay', onclick:() => (S().payYear = +x.y || undefined)}, 'Record a payment'), x.late && !filedOf(x.y) ? fileAsk(x, redraw) : null)));
+    // fixw38 (a02): its return day gone by, "Did you file?" comes first, before any penalty words
+    (owedTax || []).forEach(x => { const fa = x.late && !filedOf(x.y) ? fileAsk(x, redraw) : null;
+      li.push(h('li', null, h('b', null, 'Tax: '), fa, x.none || !A.books.missedSay ? 'no estimated payment recorded for ' + x.y + ' on ' + A.books.orJoin(x.days) + ', so about ' + usd(x.owed) + ' shows as tax possibly owed. ' : [h('span', {class:'lr-saidno'}, 'You said not paid, so about ' + usd(x.owed) + ' shows as owed. '), A.books.missedSay(x.missed)], A.books.iPaidIt(x.missed), ' ', h('a', {href:'#/ownerpay', onclick:() => (S().payYear = +x.y || undefined)}, 'Record a payment'))); });
     if (stOwed && stOwed.lateAmt > 0) li.push(h('li', {class:'lr-backst'}, h('b', null, 'Back sales tax: '), usd(stOwed.lateAmt) + ' not marked paid (' + stOwed.late.map(p => p.name).join(', ') + '). Explain it, or ', h('a', {href:'#/money'}, 'mark it paid on Money'), '.'));
     // w16 (a02): not answered yet: left off the balance sheet until the owner says paid or still owed
     const na = h('span', {class:'muted'}, ' Not answered, so it stays off the balance sheet (listed on its own page to check).');
@@ -965,6 +967,15 @@
     const said = none.length || filed.length || owes.length ? h('p', {class:'small muted noprint lr-said'}, 'You said: ', ...none.map(([k, t]) => tick(k, t + ' ')),
       ...filed.map(([y, f]) => h('span', null, 'the ' + y + ' tax return is filed' + (f.paid != null ? ', ' + usd(f.paid) + ' paid with it' : '') + '. ', undo(y), ' ')),
       ...owes.map(k => h('span', null, (k.startsWith('st:') ? 'back sales tax' : 'estimated tax for ' + k.split(':')[1]) + ' is still owed. ', unOwe(k), ' '))) : null;
+    // fixw38 (a02): one plain question a year gone by, at the top, the same answer as Money's (A.daySales.yrAnswer)
+    const yQ = new Date().getFullYear(), yAns = (y, a) => A.daySales.yrAnswer(y, a).then(() => {
+      A.undoToast(y + (a === 'yes' ? ': saved as filed and paid.' : ': saved as not paid yet, so it counts as owed.'), () => { A.daySales.yrUndo(y); A.route(); });
+      A.route(); });
+    const askYs = A.daySales && A.daySales.yrAnswer ? [...new Set(asks.est.map(x => +x.y).concat(asks.st ? asks.st.list.map(p => +p.y) : []))].filter(y => y < yQ && !(filedOf(y) || {}).yes).sort() : [];
+    qs.unshift(...askYs.map(y => h('li', {class:'lr-top lr-yrq', 'data-y':y}, h('b', null, 'Did you file your ' + y + ' return and pay what it said? '),
+      h('button', {class:'btn sm', type:'button', onclick:() => yAns(y, 'yes')}, 'Yes'), ' ',
+      h('a', {class:'btn sm ghost', href:'#/money/stbefore'}, 'Some'), ' ',
+      h('button', {class:'btn sm ghost', type:'button', onclick:() => yAns(y, 'no')}, 'Not yet'))));
     if (!li.length && !qs.length) return said;
     return h('div', {class:'msg lr-missing'}, qs.length ? h('p', null, h('b', null, 'Answer these before the bank sees them:')) : null, qs.length ? h('ul', {class:'small lr-answer'}, ...qs) : null,
       li.length ? h('p', null, h('b', null, qs.length ? 'Also missing:' : 'Before you print, these are missing:')) : null, li.length ? h('ul', {class:'small'}, ...li) : null, said,

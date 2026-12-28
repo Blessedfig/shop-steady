@@ -33,6 +33,7 @@ const ok = T.ok;
     await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash);
     await page.waitForTimeout(wait || 2500);
     await page.evaluate(() => document.querySelectorAll('details.taxcatch').forEach(d => (d.open = true))); // ownmoney-w21: folded
+    await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); // fixw38: folded parts
   };
   await page.evaluate(async () => { if (SSApp.setHelpLevel) SSApp.setHelpLevel('expert'); await SSApp.facts.set('business.state', 'Texas'); });
 

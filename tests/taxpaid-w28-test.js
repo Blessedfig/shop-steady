@@ -67,6 +67,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
       location.hash = hs;
     }, hash);
     await page.waitForTimeout(wait || 6000);
+    await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); // fixw38: folded parts
   };
   const shot = async (n, sel) => {
     if (OUT) await page.locator(sel).first().screenshot({ path: path.join(OUT, n + '.png') }).catch(() => {});

@@ -262,7 +262,7 @@ const num = s => +String(s).replace(/[$,]/g, '');
   const asked = rows5.filter(r => r.q !== '2025-Q2');
   const q2 = rows5.find(r => r.q === '2025-Q2') || { t: '' };
   ok(asked.length === 3 && asked.every(r => r.b === 'Paid|Not paid'), '5. each row asks Paid · Not paid: ' + JSON.stringify(asked.map(r => r.b)));
-  ok(/Short \$[\d,]+: pay the rest\? I paid more/.test(q2.t) && !/Past due|penalt/.test(q2.t), '5. part payment: "' + q2.t + '"');
+  ok(/Short \$[\d,]+ \(IRS about \$[\d,]+ · Wisconsin about \$[\d,]+\): pay the rest\? I paid more/ /* fixw38: split */.test(q2.t) && !/Past due|penalt/.test(q2.t), '5. part payment: "' + q2.t + '"');
   const top5 = await g('main .taxnotrec');
   ok(/Answer each row below, or all at once:/.test(top5) && !/Or each one:/.test(top5), '5. "' + top5.slice(0, 160) + '"');
   await shot('taxfreq-w36-rows', 'main .esttable');
