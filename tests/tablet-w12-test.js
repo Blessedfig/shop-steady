@@ -68,7 +68,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // Dec 27 anchor 11 (a10): the alarm test has its own row in the safety box; neither button looks already picked
   const cls = await page.evaluate(() => { const el = SSApp.upkeepDueLine('close'); if (!el) return null;
     const p = [...el.querySelectorAll('.up-safety p')].find(x => /smoke and CO alarms/.test(x.textContent)); if (!p) return null;
-    const bt = t => [...p.querySelectorAll('button')].find(x => x.textContent === t);
+    const bt = t => [...p.querySelectorAll('button')].find(x => x.textContent === t || x.textContent.startsWith(t + ': '));
     return { left: bt('Leave for the owner') && bt('Leave for the owner').className, done: bt('Done') && bt('Done').className }; });
   // Dec 27 anchor 14 (a10, a12): a front desk closer gets no Done on a lead check, only Left for the owner
   ok(cls && /quiet/.test(cls.left || '') && !cls.done, 'closing alone, the alarm test: its own Left for the owner (quiet), no Done: ' + JSON.stringify(cls));

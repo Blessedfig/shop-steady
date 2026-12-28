@@ -231,12 +231,14 @@
     st.pinSay = pinSay;
     // w28 (a11): the answers picked, repeated in the result in short words ("Cash · receipt · like new")
     const SHORT = {paid:{cash:'Cash', card:'Card', gift:'Gift card'}, rec:{yes:'receipt', gift:'gift receipt', no:'no receipt'}, cond:{new:'like new', used:'looks used'}, when:{in:'last '+days+' days', old:'longer ago'}};
-    const chosen = () => { const t = ['paid','rec','cond','when'].filter(k => q[k]).map(k => SHORT[k][q[k]]).join(' · '); return t ? h('p',{class:'small retchosen'}, h('b',null,'Your answers: '), t) : ''; };
+    // fixw38 (anchor 26, a11): the line sits right above Check my limit, and updates on every tap
+    const chosenEl = h('p',{class:'small retchosen',hidden:true});
+    const chosen = () => { const t = ['paid','rec','cond','when'].filter(k => q[k]).map(k => SHORT[k][q[k]]).join(' · '); chosenEl.hidden = !t; chosenEl.replaceChildren(h('b',null,'Your answers: '), t); };
     // and the space under the questions only grows, so what is below doesn't jump while tapping
     const hold = () => requestAnimationFrame(() => { if (out.isConnected && out.offsetHeight > (parseFloat(out.style.minHeight) || 0)) out.style.minHeight = out.offsetHeight+'px'; });
     const say = () => { sayNow(); hold(); };
     const sayNow = () => {
-      st.paid = q.paid;
+      st.paid = q.paid; chosen();
       st.ans = Object.keys(ANS).filter(k => q[k] && (ban || k !== 'ban')).map(k => ANS[k][q[k]]).join(', ');
       if (ban && q.ban === 'yes'){ st.v = 'rule'; pinSay(); return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: your store\'s rule says this can\'t be returned. '),
         'Say kindly: "I\'m sorry, our rule is that this can\'t be returned." Show them the rule above if they ask. Don\'t give money or store credit for it.')); }
@@ -258,7 +260,7 @@
       const upto = st.lim ? ' if it\'s '+fmtLim('refund', st.lim)+' or less' : '', cash = full && q.paid === 'cash' && !st.lim ? cashSay() : ''; // with a limit, the line above says it
       // Wave 10 (zv332 #3): one limit line, not "yours to decide" next to "don't give it yet"
       // Anchor 4 (a11): three rules at once was too much with a customer waiting. The line above leads; these fold.
-      out.replaceChildren(chosen(), h('details',{class:'retwhy'}, h('summary',null,'Why? The full rule and the register steps'), st.lim ? h('p',{class:'small refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Type the amount above: it goes to the owner first. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
+      out.replaceChildren(h('details',{class:'retwhy'}, h('summary',null,'Why? The full rule and the register steps'), st.lim ? h('p',{class:'small refundlim'}, h('b',null,'Over '+fmtLim('refund', st.lim)+'? '), 'Type the amount above: it goes to the owner first. ', st.amt ? h('button',{class:'linkbtn',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }},'Type the amount now ›') : '') : '',
         h('div',{class:'msg'}, h('b',null, full ? 'Full refund, '+({cash:'in cash', card:'back to their card', gift:'back to the gift card or store credit'}[q.paid] || 'the way they paid')+upto+'. ' : gift ? 'Store credit'+upto+', or swap it for another book. ' : 'Store credit'+upto+'. '),
         full ? (fit.except && !ban ? 'First check the store rule above: some things get no refund. ' : '')+'Then check the amount above against your limit.' : gift ? 'The money goes to the person who has the gift, not back to the buyer\'s card.' : q.rec === 'no' ? 'No receipt: first try their name on Customer pickup. Not found? Store credit at today\'s price, said kindly: "I can do store credit for it today."'
           : 'Say it kindly: "I can give you store credit for it today." If they push back, take their name and number and the owner gets back to them.'),
@@ -277,7 +279,7 @@
           if (!was && !pin.hidden) setTimeout(() => { pin.scrollIntoView({block:'nearest', behavior:'smooth'}); out.focus({preventScroll:true}); }, 30); }}, lab)))));
     // Dec 27 anchor 9 (a08, 2 rounds): the answer grew above the amount box, so a typed amount or note landed on the
     // wrong thing. The questions stay above; the answer line and its details go under the Check button (st.res).
-    st.res = [pin, out]; st.rule = rule;
+    st.res = [pin, out]; st.rule = rule; st.chosenEl = chosenEl;
     say();
     return card;
   }
@@ -386,7 +388,7 @@
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; chkSet(); }, 1500); }},'Check my limit'), out, need, h('p',{class:'small muted'},'Tapping it checks your limit and writes your decision on the owner\'s list. Over it? Send it to the owner next, right here.'));
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = key === 'refund' ? ownRet() : rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
-      if (key === 'refund'){ box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]); if (rh.res) need.after(...rh.res); if (rh.rule) chk.before(rh.rule); }
+      if (key === 'refund'){ box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]); if (rh.res) need.after(...rh.res); if (rh.rule) chk.before(rh.rule); if (rh.chosenEl) chk.before(rh.chosenEl); }
       taxSay(); chkSet();
       // Round 35 (zv172, council r76): from Ring up a sale there was no way back but the browser's Back.
       if (key === 'refund'){ let fs = 0; try { fs = +sessionStorage.getItem('ss-from-sale') || 0; } catch(e){}

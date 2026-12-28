@@ -201,6 +201,7 @@
   // Wave 6 (zv304, council B14): a safety check due tonight shows on the closing list itself, with who may do it
   // fixw33 (anchor 21, a12): "· Left for a shift lead, manager or owner" beside a "Left for the owner" button read as done.
   // The row says who does it; the button says what tapping it does (Leave for the owner); each row is its own box.
+  // fixw38 (anchor 26, a10): four alike "Leave for the owner" buttons: each one now names its check, like Done does.
   const WHOUP = {lead:'shift lead or above', manager:'manager or owner', owner:'the owner'};
   // fixw34 (anchor 22, a10): one "Who:" wording for every safety row, in the box and in the list below it
   const whoSay = w => w === 'staff' ? 'Anyone' : WHOUP[w] || 'the owner';
@@ -216,12 +217,12 @@
       h('div', {class:'small'}, rows.map(t => doneText(x, t) ? h('p', {class:'up-done', 'data-task':t.id, role:'group', 'aria-label':t.t}, '✓ ' + t.t + ' · ' + doneText(x, t), undoBtn(x, t))
         : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id, role:'group', 'aria-label':t.t}, '↷ ' + t.t + ' · ' + leftText(x, t), undoBtn(x, t, 'left'))
         : !mineTo(t) ? h('p', {class:'up-notmine up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), h('span', {class:'muted'}, ' · Who: ' + (WHOUP[t.who] || 'the owner')),
-          act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner')) : null)
+          act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner: ' + t.t)) : null)
         // fixw37 (anchor 25, a10): which rows are yours, at a glance: a "You" tag by the check's name
         : h('p', {class:'up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), ' ', h('span', {class:'chip calm up-you'}, 'You'), ' Who: ' + whoSay(t.who) + '. ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
           // fixw34 (anchor 22, a10, a12): a bare "Done" was tapped for the row above. The button names its own check.
           h('span', {class:'row up-safebtns'}, h('span', {class:'small up-yours'}, 'You can do this one:'), h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done: ' + t.t),
-            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner'))))),
+            h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner: ' + t.t))))),
       due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? noneOn() + ' is on the clock: do yours, and tap Leave for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   // Undo on a Done for 2 minutes, for the person who did it (or a manager), at a level that may do it
   // fixw35 (anchor 23, a10): "Leave for the owner" gets the same Undo. Never on the store tablet's lock screen, and once
