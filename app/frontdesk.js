@@ -864,14 +864,20 @@
     const ready = h('div',{'aria-live':'polite'});
     let rt = null;
     // Council r40: a suggestion opens right here (tap to read the steps), so the page never changes under them.
-    const showReady = () => { const hits = A.findSituations && !/^\s*TIME FIX/.test(q.value) && !(dr && dr.app && q.value === dr.q) ? A.findSituations(q.value, 2).filter(x => x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
+    // fixw35 (a08): a long closing note matched rules it wasn't about. Lines "Add today's changes" wrote are left out, an
+    // FYI gets none, a note of more than 12 words needs 2 topic words, and it waits for a 1 s pause in typing.
+    const own = () => q.value.split('\n').filter(l => !/^\s*Today: /.test(l)).join('\n'), many = t => t.split(/\s+/).filter(Boolean).length > 12;
+    const showReady = () => { const t = own(), hits = A.findSituations && !(mgr && fyi.checked) && !/^\s*TIME FIX/.test(q.value) && !(dr && dr.app && q.value === dr.q) ? A.findSituations(t, 2).filter(x => x.strong >= (many(t) ? 2 : 1)).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, 2) : [];
       ready.replaceChildren(...(hits.length ? [h('div',{class:'readyans'}, h('p',{class:'small'}, h('b',null,'Maybe already decided: '), 'tap to read it here. Your message stays.'),
         ...hits.map(x => { const r = A.situationRule && A.situationRule(x.id);
           return h('details',{class:'card soft'}, h('summary',null, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t),
             r ? A.stepsEl(r.t) : null, h('a',{class:'small',href:'#/away/'+x.id},'Open the full answer (limits and buttons) ›')); }))] : [])); };
-    q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 700); });
+    q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 1000); });
+    if (mgr) fyi.addEventListener('change', showReady);
     if (q.value) showReady();
     fixShown(); whoShown(); if (!whoRow.hidden && !whoSel.value) setTimeout(() => whoSel.focus({preventScroll:false}), 50); else if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
+    // fixw35 (a09): the sent line said "My questions" while the list was titled "My notes and questions". One title for both.
+    const myTitle = () => (A.knowMine ? A.knowMine().slice(0, 10) : []).some(a => a.fyi) ? 'My notes and questions' : 'My questions';
     // Wave 5 (zv289 #4, council r123: show failed sends): a send that didn't go says so right under the button.
     const sendMsg = h('p',{class:'msg err sendfail',role:'alert',hidden:true});
     const notSent = why => { sendMsg.textContent = 'Not sent. '+why; sendMsg.hidden = false; };
@@ -925,7 +931,7 @@
         else if (fix && cs && !cs.in && /I started at/.test(q.value) && !/I stopped at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { location.hash = '#/clock'; const err = A.clockInNow ? A.clockInNow(' The owner moves your start back to the time you picked.') : 'x'; if (err) setTimeout(() => A.toast('You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.')), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real; Dec 27 (a12): the clock card says when it is saved, or that it was NOT
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       fyAsk, sendMsg,
-      Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under My questions below.') : null,
+      Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under '+myTitle()+' below.') : null,
       restored,
       mgr ? h('details',{class:'small mgrown'}, h('summary',null,'Your own time (forgot to clock in, time wrong), or a rude customer'), staffBits) : staffBits,
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),
@@ -938,7 +944,7 @@
     const gate = mine.length && A.pinGate ? A.pinGate('My questions ('+mine.length+')') : null;
     if (gate) v.append(gate);
     else if (mine.length){ seeAnswers(mine);
-      const myT = mine.some(a => a.fyi) ? 'My notes and questions' : 'My questions'; // anchor 11 (a08): an FYI is a note, not a question
+      const myT = myTitle(); // anchor 11 (a08): an FYI is a note, not a question
       v.append(h('section',{class:'card','aria-label':myT}, h('h2',null,myT+' ('+mine.length+')'),
       h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done || a.fyi ? '' : ' amber')}, a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
         a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you

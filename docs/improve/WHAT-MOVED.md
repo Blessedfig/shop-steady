@@ -140,3 +140,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 22)
 - Front desk: a safety check's "Done" button now names it ("Done: Walk the exit routes"), same place. Tapped in on the store tablet, the checklist's "Clock out now (PIN) ›" reads "Clock out now ›" (it never asked for a PIN then). After a return's Check my limit says yes, the answer line and "Why? The full rule…" fold away: the one box under Check has the register steps and Undo.
+
+## Dec 28 (anchor 23)
+- Manager: Add a shift's "Save shift" names who it is for ("Save shift for Sam"), same place. Timesheets Fix times: "Use scheduled end" now says the time ("Use 5 PM"), same place; with no shift that day it offers when they usually leave. New, nothing moved: "Next week: 3 people, 48 h planned ›" under the working line on Today and People.
