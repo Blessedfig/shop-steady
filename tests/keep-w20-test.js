@@ -113,7 +113,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const a1 = await yOf(amtSel);
   ok(a0 != null && a0 === a1, '4. answering every question never moved the amount box (' + a0 + ' → ' + a1 + ')');
   ok((await page.inputValue(amtSel)) === '18', '4. the amount typed is still there');
-  ok(await page.evaluate(() => { const pin = document.querySelector('main .retpin'), chk = [...document.querySelectorAll('main button')].find(x => /Check and tell the owner/.test(x.textContent));
+  ok(await page.evaluate(() => { const pin = document.querySelector('main .retpin'), chk = [...document.querySelectorAll('main button')].find(x => /Check my limit/.test(x.textContent));
     return !!(pin && chk && !pin.hidden && (chk.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING)); }), '4. the answer line shows under the Check button');
   await shot('keep-w20-refund');
 

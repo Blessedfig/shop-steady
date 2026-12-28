@@ -66,8 +66,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   t = await main();
   ok(!/Don't give it yet/.test(t), 'no "Don\'t give it yet" next to "yours to decide"');
   await page.locator('main input[aria-label="Amount in dollars"]').fill('12'); await page.waitForTimeout(150);
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
-  ok(/Sent to the owner's list at/.test(await page.locator('main .sentok').first().innerText().catch(() => '')), 'after Check and tell the owner: "Sent to the owner\'s list at ..."');
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
+  ok(/Sent to the owner's list at/.test(await page.locator('main .sentok').first().innerText().catch(() => '')), 'after Check my limit: "Sent to the owner\'s list at ..."');
   await shot('staff-w10-mgr');
 
   // ---------- 3. the owner's settings ----------

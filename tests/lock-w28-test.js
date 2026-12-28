@@ -7,6 +7,7 @@
 //   3. leaving that screen after 30 s locks at once when not clocked in; clocked in it does not
 //   4. the drawer count: the bar says typed counts stay; the same person picks up the count, the next person starts empty
 //   5. the owner's own lock time (5 minutes) still counts
+//   (fixw33: someone not working locks after 30 s, so 1 and 5 are for someone on the clock)
 // Run: node tests/lock-w28-test.js [screenshot folder]
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
@@ -46,6 +47,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/kiosk', 1200);
 
   // ---------- 1. 2 minutes with no tap ----------
+  await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => /^Sam/.test(x.n));
+    S.shifts.punches[S.site].push({ id: 'lk28b', pid: p.id, who: p.n, in: new Date(Date.now() - 600e3).toISOString() }); SSApp.save(true); }); // fixw33: not working locks after 30 s
   await tapIn('Sam', '2222');
   ok(await who() === 'Sam (sample)', 'Sam is tapped in');
   await go('#/checklists', 1000);
@@ -62,6 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await bar().count() === 0, 'the bar is gone after the lock');
 
   // ---------- 2. pay showing: 30 s ----------
+  await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = S.shifts.punches[S.site].filter(p => p.id !== 'lk28b'); SSApp.save(true); });
   await page.evaluate(() => localStorage.removeItem('ss-lockback'));
   await tapIn('Sam', '2222');
   await go('#/myhours', 1200);
@@ -134,6 +138,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   }
 
   // ---------- 5. the owner's own lock time ----------
+  await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => /^Sam/.test(x.n));
+    S.shifts.punches[S.site].push({ id: 'lk28b', pid: p.id, who: p.n, in: new Date(Date.now() - 600e3).toISOString() }); SSApp.save(true); }); // fixw33: not working locks after 30 s
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.opts = S.shifts.opts || {}; (S.shifts.opts[S.site] = S.shifts.opts[S.site] || {}).lockMin = 5; SSApp.save(true); });
   await tapIn('Sam', '2222');
   await go('#/checklists', 900);

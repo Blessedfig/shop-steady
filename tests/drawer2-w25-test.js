@@ -64,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const t = await toasts();
     ok(!!(await punchOut()), '1. tablet: Clock out now clocks out (the punch has an end time)');
     ok(!st.kw && st.hash === '#/kiosk', '1. tablet: it locks back to "Who\'s working?" (' + st.hash + ')');
-    ok(/Clocked out at .*Locked\./.test(t) && !/Undo/.test(t), '1. tablet: "Clocked out at … Locked." with no Undo: ' + t.trim().slice(0, 100));
+    ok(/Clocked out at .*Locked\./.test(t), '1. tablet: "Clocked out at … Locked." (Undo for 10 s since fixw33): ' + t.trim().slice(0, 100));
     // Home's Clock out on the tablet goes through the same function
     await setup(false, 0); await kiosk(true); await go('#/home', 'staff');
     const ho = page.locator('main .homeout button', { hasText: 'Clock out' });
@@ -145,8 +145,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const sb = page.locator('main .up-safety');
     const lead = sb.locator('p', { hasText: 'Test the smoke and CO alarms' }).first();
     const lt = await lead.innerText().catch(() => '');
-    ok(/Left for a shift lead, manager or owner/.test(lt) && await lead.locator('button', { hasText: /^Done$/ }).count() === 0, '3. front desk: the lead check reads "Left for a shift lead, manager or owner", no Done: ' + lt.replace(/\s+/g, ' '));
-    const mine = await page.evaluate(() => [...document.querySelectorAll('main .up-safety p')].map(p => p.textContent).find(t => /you can do it/.test(t)) || '');
+    ok(/Who: shift lead or above/.test(lt) && await lead.locator('button', { hasText: /^Done$/ }).count() === 0, '3. front desk: the lead check reads "Left for a shift lead, manager or owner", no Done: ' + lt.replace(/\s+/g, ' '));
+    const mine = await page.evaluate(() => [...document.querySelectorAll('main .up-safety p')].map(p => p.textContent).find(t => /You can do this one/.test(t)) || '');
     const mineName = (mine.match(/^(.*?)\. Who:/) || [])[1];
     if (mineName) {
       const before = await page.evaluate(() => [...document.querySelectorAll('main .up-safety .small > p')].map(p => p.textContent.slice(0, 18)));

@@ -37,7 +37,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // round 34 (zv167, council r73): a second tap doesn't record the same refund twice, unless asked
   const nref = () => page.evaluate(() => { const st = SSApp.state(); const hb = (st.handbook || {})[st.site] || {}; return (hb.awayLog || []).filter(x => x.sit === 'refund' && x.amt === 32).length; });
   await page.fill('main input[aria-label="Amount in dollars"]', '32');
-  const check = page.locator('main button', { hasText: 'Check and tell the owner' }).first();
+  const check = page.locator('main button', { hasText: 'Check my limit' }).first();
   await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
   await check.click(); await page.waitForTimeout(1700);
   ok((await nref()) === 1, 'the first tap records the refund');
@@ -49,7 +49,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const again = async () => { await page.reload(); await page.waitForTimeout(900); await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(700);
     await page.fill('main input[aria-label="Amount in dollars"]', '32'); await page.locator('main label.f', { hasText: 'Note' }).locator('input, textarea').first().fill('Returned Dune paperback');
     await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); 
-    await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(500); };
+    await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(500); };
   await again(); ok((await nref()) === 3, 'a new note is a new refund');
   ok(await page.locator('main button', { hasText: /Not doing it\? Undo this \$32(\.00)? \(\d/ }).count() === 1, 'the Undo names the amount and time');
   await again(); ok((await nref()) === 3 && /already recorded at \d/.test(await page.locator('body').innerText()), 'the same refund after a reload is not added twice');

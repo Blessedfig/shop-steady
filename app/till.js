@@ -1207,6 +1207,11 @@
       const closingNow =
         (new Date().getHours() >= 14 || !!(A.closingPicked && A.closingPicked())) &&
         !st.sessions.some(x => x.inAt >= dayStart());
+      // fixw33 (anchor 21, a10): closing for sure: the Closing checklist is the one open, or this person is tonight's last
+      // shift. Then the full count is the form on the page and Count in is folded under it. An afternoon start (no
+      // schedule) keeps the count-in open (staff5-w24).
+      const closeLead =
+        closingNow && (!!(A.closingPicked && A.closingPicked()) || !!(A.closesTonight && A.closesTonight(me.n)));
       // Dec 27 anchor 11 (a10): closing, and nobody counted in? Straight to one full count. The drawer is taken to have
       // started with the float (as when the float was counted in by hand), the record says closing count, and the count-out
       // asks for the whole day's cash sales.
@@ -1256,7 +1261,7 @@
       const card = h(
         'div',
         { class: 'card grid' },
-        closingNow ? closeAll() : null,
+        closingNow && (!closeLead || fresh) ? closeAll() : null,
         h('h2', null, 'Count the drawer in'),
         h(
           'p',
@@ -1483,7 +1488,18 @@
         !!prev &&
         (Date.now() - new Date(prev.closeAt) < 30 * 60000 ||
           (prev.closeAt >= dayStart() && A.samePerson(prev.closedBy || '', me.n)));
-      if ((fresh || lateClose || justOut) && !isQuick())
+      // fixw33 (anchor 21, a10): at closing the full count is the form on the page; Count in waits in a fold below it
+      if (closeLead && !fresh && !isQuick())
+        v.append(
+          closeAll(),
+          h(
+            'details',
+            { class: 'tillnext tillinfold', open: !!loadDraft(inDraft) || null },
+            h('summary', null, 'Starting a shift instead? Count the drawer in ›'),
+            card,
+          ),
+        );
+      else if ((fresh || lateClose || justOut) && !isQuick())
         v.append(
           h(
             'details',

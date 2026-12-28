@@ -110,9 +110,9 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: {}, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
   await go('staff', '#/checklists', 900);
   await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
-  const leftBtn = page.locator('main .up-safety button', { hasText: 'Left for the owner' }).first();
+  const leftBtn = page.locator('main .up-safety button', { hasText: 'Leave for the owner' }).first();
   if (await leftBtn.count()) {
-    const lab = (await leftBtn.getAttribute('aria-label')).replace(/^Left for the owner: /, '');
+    const lab = (await leftBtn.getAttribute('aria-label')).replace(/^Leave for the owner: /, '');
     await clearToasts(); await leftBtn.click(); await page.waitForTimeout(400);
     ok(new RegExp('↷ Left for the owner: ' + lab.replace(/[()]/g, '.')).test(await toasts()), '"↷ Left for the owner: ' + lab + '" (' + await toasts() + ')');
     ok(new RegExp('↷ ' + lab.replace(/[()]/g, '.') + ' · left for the owner by').test(await page.locator('main .up-safety').innerText()), 'and the row says ↷ … left for the owner by');
@@ -139,7 +139,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   ok(await page.locator('main .card.away[role]').count() === 0 && await page.locator('main .retout[role]').count() === 0 && await page.locator('main .retpin[role=status]').count() === 1, 'only the verdict line is a live region');
   await page.locator('main .away input[type=number]').first().fill('48');
   await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
-  await page.locator('main .away button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
+  await page.locator('main .away button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
   await page.locator('main .away input[type=tel]').fill('608-555-0101');
   await clearToasts(); await page.locator('main .away button', { hasText: 'Send to the owner (needed today)' }).click(); await page.waitForTimeout(500);
   ok(/Sent to the owner at 4:3\d PM, customer phone 608-555-0101\./.test(await toasts()), '"Sent to the owner at 4:3x PM, customer phone 608-555-0101." (' + await toasts() + ')');
@@ -151,6 +151,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await resetTill();
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained['Alex (sample)'] = true; SSApp.save(true); });
   await go('manager', '#/till', 1000);
+  await page.evaluate(() => document.querySelectorAll('main details.tillinfold').forEach(d => { d.open = true; })); // fixw33: folded at closing
   const fin = page.locator('main form').filter({ has: page.locator('button', { hasText: 'Start my drawer' }) });
   await fin.locator('input[name=b20]').fill('7'); await fin.locator('input[name=b10]').fill('1'); await fin.locator('button[type=submit]').click(); await page.waitForTimeout(500);
   const outF = page.locator('main form').filter({ has: page.locator('button', { hasText: 'Finish my drawer' }) });

@@ -27,7 +27,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away/discount'; SSApp.route(); }); await page.waitForTimeout(500);
   const ans = page.locator('.away-ans');
   await ans.locator('input[aria-label="Discount in percent"]').fill('40');
-  await ans.locator('button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(300);
+  await ans.locator('button', { hasText: /^Check my limit$/ }).click(); await page.waitForTimeout(300);
   // anything that redraws the screen (a sync, a save elsewhere) used to wipe the result
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(400);
   let t = await page.locator('.away-ans').innerText();
@@ -53,7 +53,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(400);
   await page.locator('.away-ans input[aria-label="Amount in dollars"]').fill('999');
   await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
-  await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(300);
+  await page.locator('.away-ans button', { hasText: /^Check my limit$/ }).click(); await page.waitForTimeout(300);
   t = await page.locator('.away-ans').innerText();
   ok(/Let me check with the owner\. Can I take your number/.test(t) && !/I can do \$/.test(t), 'refund over the limit: check with the owner, take their number');
   await page.evaluate(() => { location.hash = '#/away/discount'; SSApp.route(); }); await page.waitForTimeout(400);

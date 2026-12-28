@@ -4,7 +4,7 @@
 //      a Front desk login is told to ask the owner (no link to a Team screen it can't open)
 //   2. Clock out locks the tablet at once (Dec 27 anchor 8), and Done locks it too ("Who's working?")
 //   3. a cash refund under the limit never says both "get someone to hand over the cash" and "nobody needs to call anyone"
-//   4. Check and tell the owner: the answer shows right under the button, and the same amount and answer sent again
+//   4. Check my limit: the answer shows right under the button, and the same amount and answer sent again
 //      within a minute (another note) is not saved twice
 //   5. closing alone: a safety check above your level has "Left for the owner" as the main button
 const fs = require('fs'), path = require('path');
@@ -46,18 +46,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (await page.evaluate(() => SSApp.drawerOn())) ok(!/Get .* to hand over/.test(card) || !/Nobody needs to call anyone/.test(card), 'never both "get someone to hand over the cash" and "nobody needs to call anyone"');
   await page.locator('main .card.away input[type=number]').fill('24');
   await page.locator('main .card.away input[maxlength="200"]').fill('book like new');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
   const res = page.locator('main .awayres');
   const resTxt = await res.innerText();
   ok(/Sent to the owner's list/.test(resTxt) && /Nobody needs to call anyone/.test(resTxt) !== /Get .* to hand over/.test(resTxt), 'the answer: sent to the owner\'s list, and not both "nobody to call" and "get someone": ' + resTxt.slice(0, 120));
-  ok(await page.evaluate(() => { const r = document.querySelector('main .awayres'), btn = [...document.querySelectorAll('main button')].find(x => x.textContent === 'Check and tell the owner');
+  ok(await page.evaluate(() => { const r = document.querySelector('main .awayres'), btn = [...document.querySelectorAll('main button')].find(x => x.textContent === 'Check my limit');
     return btn.nextElementSibling === r && r.getBoundingClientRect().top < innerHeight && r.getBoundingClientRect().bottom > 0; }), 'the answer is right under the button, on screen');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'tablet-w12-refund.png') });
   ok(await page.locator('main .card.away input[type=number]').inputValue() === '24', 'the amount stays with its answer (anchor 4, a08)');
   await page.locator('main .card.away input[type=number]').fill('24');
   await page.locator('main .card.away input[maxlength="200"]').fill('like new, receipt');
   await clearToasts();
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
   const n = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog.filter(x => x.sit === 'refund').length; });
   ok(n === 1 && /already recorded/.test(await toasts()), 'the same $24 cash refund again within a minute (another note): not saved twice, it asks (' + n + ')');
 
@@ -69,7 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const cls = await page.evaluate(() => { const el = SSApp.upkeepDueLine('close'); if (!el) return null;
     const p = [...el.querySelectorAll('.up-safety p')].find(x => /smoke and CO alarms/.test(x.textContent)); if (!p) return null;
     const bt = t => [...p.querySelectorAll('button')].find(x => x.textContent === t);
-    return { left: bt('Left for the owner') && bt('Left for the owner').className, done: bt('Done') && bt('Done').className }; });
+    return { left: bt('Leave for the owner') && bt('Leave for the owner').className, done: bt('Done') && bt('Done').className }; });
   // Dec 27 anchor 14 (a10, a12): a front desk closer gets no Done on a lead check, only Left for the owner
   ok(cls && /quiet/.test(cls.left || '') && !cls.done, 'closing alone, the alarm test: its own Left for the owner (quiet), no Done: ' + JSON.stringify(cls));
 

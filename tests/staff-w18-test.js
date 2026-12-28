@@ -171,9 +171,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await box.locator('summary').click(); await page.waitForTimeout(150);
     const more = async () => +((await box.locator('summary').innerText()).match(/^(\d+) more/) || [])[1];
     const m0 = await more();
-    await box.locator('button:text-is("Left for the owner")').first().click(); await page.waitForTimeout(200);
+    await box.locator('button:text-is("Leave for the owner")').first().click(); await page.waitForTimeout(200);
     ok(m0 > 1 && await more() === m0 - 1, '"N more for the shift lead" counts down (' + m0 + ' → ' + await more() + ')');
-    for (let i = 0; i < 30; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(60); }
+    for (let i = 0; i < 30; i++) { const bt = box.locator('button:text-is("Leave for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(60); }
     const sm = await box.locator('summary').innerText(), rows = await box.locator('li.up-marked').allInnerTexts();
     ok(/left for the owner ↷/.test(sm) && !/marked ✓/.test(sm) && !/done ✓/.test(sm), 'all left: counted as left for the owner, not ✓ (' + sm + ')');
     ok(rows.length > 0 && rows.every(r => /^↷ /.test(r)), 'each left row shows ↷ (' + rows[0] + ')');
@@ -183,7 +183,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
       ok(left.every(t => /^↷ .* · left for the owner by /.test(t)), 'the safety box shows left jobs with ↷ (' + left.length + ')');
       const exitsDone = safe.locator('button[aria-label="Done: Walk the exit routes"]');
       if (await exitsDone.count()) {
-        ok(await safe.locator('button[aria-label="Left for the owner: Walk the exit routes"]').count() === 1, 'Walk the exit routes: Done and Left for the owner in the box');
+        ok(await safe.locator('button[aria-label="Leave for the owner: Walk the exit routes"]').count() === 1, 'Walk the exit routes: Done and Left for the owner in the box');
         await exitsDone.click(); await page.waitForTimeout(300);
         ok(/✓ Walk the exit routes · done by/.test(await page.locator('main .up-safety').innerText()), 'Done marks it ✓ in place');
       } else ok(true, 'exit routes not due tonight: skipped');

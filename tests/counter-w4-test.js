@@ -61,8 +61,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('retout')), 'focus moves to the full answer');
   await clearToasts(); await shot('counter-w4-refund');
   await card.locator('.seg button', { hasText: /^Card$/ }).click(); await page.waitForTimeout(150); // w31: Check waits for How did they pay?
-  await card.locator('input[type=number]').fill('12'); await card.locator('button:text-is("Check and tell the owner")').click(); await page.waitForTimeout(300);
-  ok(/Yes, refund it the way they paid/.test(await card.innerText()), 'Check and tell the owner uses the answers (no "answer the questions first")');
+  await card.locator('input[type=number]').fill('12'); await card.locator('button:text-is("Check my limit")').click(); await page.waitForTimeout(300);
+  ok(/Yes, refund it the way they paid/.test(await card.innerText()), 'Check my limit uses the answers (no "answer the questions first")');
 
   // ---------- 21. coin boxes, count out from Clock out, Clock out now ----------
   await go('#/home');
@@ -109,11 +109,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Yearly 90-minute emergency light test/.test(await page.locator('main .up-safety').innerText()) && !names.includes('Yearly 90-minute emergency light test'), 'a yearly safety job due tonight shows, once, in the safety box');
   ok(!/Replace the toilet flappers|Show everyone the shutoffs/.test(all), 'yearly jobs late or never logged stay off tonight\'s list');
   const labels = await box.locator('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label') || ''));
-  ok(labels.length && labels.every(l => /^(Done|Left for the owner|How to do it): \S/.test(l)), 'each button names its job');
+  ok(labels.length && labels.every(l => /^(Done|Leave for the owner|How to do it): \S/.test(l)), 'each button names its job');
   const first = names[0];
   await box.locator('li').first().locator('button:text-is("Done")').click(); await page.waitForTimeout(200);
   ok((await box.locator('li b').allInnerTexts())[0] === first, 'a row marked Done stays where it was');
-  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
+  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Leave for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   let sm = await box.locator('summary').innerText();
   ok(/^All \d+ lead jobs marked: 1 done ✓, \d+ left for the owner ↷\. 3 closing steps left\.$/.test(sm), 'closing steps still open: ' + sm);
   await go('#/checklists'); await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(300);

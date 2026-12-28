@@ -163,7 +163,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   const answer = async pairs => { for (const [g, v] of pairs) await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click(); await page.waitForTimeout(150); };
   await answer([['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last'], ['Proof they bought it here?', 'Receipt, or I found it under their name'], ['How did they pay?', 'Cash']]);
   await page.locator('main input[aria-label="Amount in dollars"]').fill('40');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
   const noteBox = page.locator('main label.f', { hasText: 'Note' }).locator('input, textarea').first();
   await noteBox.fill('Gift, cover torn');
   await page.fill('main .awayres input[type=tel]', '715-555-0142');

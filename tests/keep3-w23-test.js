@@ -113,7 +113,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       await page.locator('main [role=group][aria-label="' + g + '"] button', { hasText: lab }).first().click();
     await page.locator('main input[aria-label="Amount in dollars"]').fill('25.32');
     await page.locator('main label.f', { hasText: 'Note' }).locator('input').first().fill('Book, like new');
-    await page.getByRole('button', { name: 'Check and tell the owner' }).click(); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Check my limit' }).click(); await page.waitForTimeout(400);
     const ph = () => page.locator('main input[type=tel]').first();
     await ph().fill('608-555-0142');
     await page.clock.runFor(3000); await syncRedraw(); await page.waitForTimeout(300);

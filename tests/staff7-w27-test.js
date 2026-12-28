@@ -99,7 +99,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await clearToasts(); await ho.click(); await page.waitForTimeout(600); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).click(); await page.waitForTimeout(700); } // w28: closing steps not done are asked first
     const t = await toasts(), out = await page.evaluate(() => (SSApp.state().shifts.punches[SSApp.state().site].find(p => p.id === 'w27p') || {}).out);
     ok(!!out && await page.locator('main .drawerask').count() === 0, '3. it clocks out with no question (not this person\'s drawer)');
-    ok(/Clocked out at .*Locked\..*Drawer not counted out: Cash drawer ›/.test(t) && !/Undo/.test(t), '3. one line in the toast: "Drawer not counted out: Cash drawer ›", no Undo (' + t.trim() + ')');
+    ok(/Clocked out at .*Locked\..*Drawer not counted out: Cash drawer ›/.test(t), '3. one line in the toast: "Drawer not counted out: Cash drawer ›" (' + t.trim() + ')');
     await kiosk(false);
     // on a phone the clock card says it with a link
     await page.evaluate(P => { const S = SSApp.state(); S.shifts.punches[S.site].find(p => p.id === 'w27p').out = null; SSApp.save(true); }, P);
@@ -178,7 +178,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: {}, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
     await go('#/checklists', 'staff');
     await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
-    const btn = page.locator('main .up-safety button', { hasText: 'Left for the owner' }).first();
+    const btn = page.locator('main .up-safety button', { hasText: 'Leave for the owner' }).first();
     if (!(await btn.count())) return ok(false, '7. a safety check with Left for the owner');
     const id = await btn.evaluate(x => x.closest('[data-task]').dataset.task);
     const pos = () => page.evaluate(() => { const bx = document.querySelector('main .up-safety').getBoundingClientRect().top; return [...document.querySelectorAll('main .up-safety [data-task]')].map(r => [r.dataset.task, Math.round(r.getBoundingClientRect().top - bx)]); });

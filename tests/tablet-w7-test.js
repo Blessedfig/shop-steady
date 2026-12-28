@@ -79,7 +79,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   if (await drawer.count()) { await drawer.first().tap(); await page.waitForTimeout(800); }
   let tt = await toasts();
   // Dec 27 anchor 8 (a10): in store mode Clock out locks right away; no Undo on the locked tablet
-  ok(/Clocked out at .*\. Locked\./.test(tt) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()) && await page.evaluate(() => !SSApp.whoNow()), 'Clock out locks the tablet at once, no Undo: ' + tt);
+  ok(/Clocked out at .*\. Locked\./.test(tt) && (await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()) === 1 && await page.evaluate(() => !SSApp.whoNow()), 'Clock out locks the tablet at once, Undo for 10 s (fixw33): ' + tt);
   await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'), o = S.shifts.punches[S.site].filter(p => p.pid === a.id && p.out).pop(); o.out = null; SSApp.save(true); });
   await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'), o = S.shifts.punches[S.site].find(p => p.pid === a.id && !p.out); o.out = new Date().toISOString(); S.kioskWho = { id: a.id, n: a.n, at: Date.now(), since: Date.now() }; SSApp.save(true); });
   today = await page.evaluate(() => SSApp.badges._today());

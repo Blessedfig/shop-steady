@@ -120,11 +120,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 6. idle lock for a tapped-in person nobody clocked in ----------
   await go('#/schedule');
   ok(await page.evaluate(() => !!SSApp.whoNow()), 'tapped in on the store tablet');
-  await page.clock.runFor(90000);
-  ok(await page.evaluate(() => !!SSApp.whoNow()), 'still tapped in at 1:30 (the default lock time is 2 minutes, anchor 16)');
-  await page.clock.runFor(30000 + 6000);
+  // fixw33 (anchor 21, a10): someone not working (no clock-in) locks after 30 s with no tap, not 2 minutes
+  await page.clock.runFor(15000);
+  ok(await page.evaluate(() => !!SSApp.whoNow()), 'still tapped in at 0:15');
+  await page.clock.runFor(20000);
   const after = await page.evaluate(() => ({ who: SSApp.whoNow(), hash: location.hash, kw: SSApp.state().kioskWho }));
-  ok(!after.who && !after.kw && after.hash === '#/kiosk', 'after 2 idle minutes it locks back to "Who\'s working?": ' + JSON.stringify({ hash: after.hash, kw: !!after.kw }));
+  ok(!after.who && !after.kw && after.hash === '#/kiosk', 'not working: after 30 idle seconds it locks back to "Who\'s working?": ' + JSON.stringify({ hash: after.hash, kw: !!after.kw }));
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
   void kid;
 

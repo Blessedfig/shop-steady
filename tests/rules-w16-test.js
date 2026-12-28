@@ -3,7 +3,7 @@
 //   1. An owner's own rule under the area "Returns" leads the staff refund card ("Your store's rule: ..."); a rule
 //      that names things that can't be returned asks that first, and Yes is no refund. A limit the owner never saved
 //      says "Starter limit; the owner can change it", not "The owner set this".
-//   2. Store tablet: an owner's PIN unlock ends when the page loads again (a reload); a clerk stays tapped in
+//   2. Store tablet: an owner's PIN unlock ends when the page loads again (a reload); a clerk's too (fixw33)
 //   3. "I need the owner ›" in the Your first week card opens I need the owner
 //   4. The store-mode "Hi, Sam" screen has the main Home buttons (sale, customer wants, return, I need the owner)
 //   5. Schedule: no notice reminder for your own shift, "1 day's notice", and once per person
@@ -59,9 +59,9 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   ok(/→ No refund \(the store's rule\)\./.test(t) && /No refund: your store's rule says this can't be returned/.test(t), 'Yes: no refund, by the store\'s rule');
   await shot('rules-w16-refund');
   await page.locator('main .card.away input[type=number]').fill('18');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
   const res = await page.locator('main .awayres').innerText();
-  ok(/No refund: the store's rule says this can't be returned/.test(res) && !/Yes, /.test(res), 'Check and tell the owner says no refund, never "Yes" (' + res.slice(0, 80) + ')');
+  ok(/No refund: the store's rule says this can't be returned/.test(res) && !/Yes, /.test(res), 'Check my limit says no refund, never "Yes" (' + res.slice(0, 80) + ')');
   await answer([['Is it something your rule says can\'t be returned?', 'No'], ['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 30 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name'], ['How did they pay?', 'Card']]);
   ok(/→ You can do this\. Full refund to their card/.test(await card()), 'No: the questions go on to a full refund as before');
   // the owner saved the limits: then it is theirs
@@ -102,8 +102,8 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await go('#/kiosk', 900);
   ok(await page.evaluate(() => !!SSApp.whoNow()), 'Sam is tapped in');
   await page.reload(); await ready(); await page.waitForTimeout(600);
-  ok(await page.evaluate(() => SSApp.whoNow() && /^Sam/.test(SSApp.whoNow().n)), 'a clerk stays tapped in after a reload');
-  await page.locator('main .whoswitch').first().tap(); await page.waitForTimeout(800);
+  // fixw33 (anchor 21, a10): a clerk is asked for the PIN again after a reload too
+  ok(await page.evaluate(() => !SSApp.whoNow() && !SSApp.state().kioskWho), 'a clerk is not tapped in after a reload (PIN again)');
   await page.locator('main .whotile', { hasText: 'Owner' }).first().tap(); await pad('9999');
   ok(await page.evaluate(() => SSApp.whoNow() && SSApp.whoNow().n === 'Owner'), 'the owner unlocks with their PIN');
   await page.reload(); await ready(); await page.waitForTimeout(600);
