@@ -231,10 +231,10 @@
       return l.length && l.length < 3 && D.canShut && D.canShut() ? l.map(d => [h('br'), h('button',{class:'linkbtn small weekshut',type:'button','data-day':d,onclick:() => D.markShut(d, true)},'Closed '+dayShort(d)+'?')]) : null; };
     const lp = x => !x.s ? '—' : x.s.salesMiss ? [dash(laborWait(x)), shutBtns(x)] : pct(x.l.cost, x.s.net);
     // w18 (a03): every column says its week; services (the part not taxed) and products on lines of their own
-    const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk);
-    const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkOf(x).toLowerCase())];
+    const now = a.wk === weekStart(isoDay(new Date())), wkOf = x => 'Week of '+A.fmtDate(x.wk), wkof = x => 'week of '+A.fmtDate(x.wk); // w33 (a08): not "dec 13"
+    const tag = (v, x) => [v, h('br'), h('span',{class:'small muted wktag'}, x === a && now ? 'this week' : wkof(x))];
     const unt = x => (x.s && x.s.typedUntaxed) || 0, split2 = unt(a) > 0 || unt(b) > 0;
-    return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null, now ? 'This week so far ('+wkOf(a).toLowerCase()+')' : wkOf(a)), h('th',null,'Week before ('+wkOf(b).toLowerCase()+')'))),
+    return h('table',{class:'tbl'}, h('thead',null, h('tr',null, h('th',null,''), h('th',null, now ? 'This week so far ('+wkof(a)+')' : wkOf(a)), h('th',null,'Week before ('+wkof(b)+')'))),
       h('tbody',null,
         r('Sales', sh(m(a.s && a.s.net), m(b.s && b.s.net)), true),
         split2 ? r('· Products', sh(m(a.s && prodOf(a.s)), m(b.s && prodOf(b.s)))) : null,

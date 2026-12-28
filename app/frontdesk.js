@@ -810,6 +810,7 @@
     // w23 (a08, a09): for a manager it is a note to the owner first (what changed today), not a front-desk question
     v.append(head(mgr ? 'Manager' : 'Front desk', mgr ? 'Note to the owner' : 'I need the owner', mgr ? 'Tell the owner what changed today, or ask what only they can decide.' : 'A question only the owner can answer, or a call they have to make.'));
     const fyi = h('input',{type:'checkbox',class:'fyibox'});
+    const fyAsk = h('div',{class:'card soft fyask',role:'status',hidden:true});
     const qLab = mgr ? 'Your note to the owner' : 'What do you need the owner for?';
     const q = h('textarea',{rows:mgr ? '5' : '3',maxlength:'1000','data-count':'','aria-label':qLab,placeholder:mgr ? 'e.g. Sam is out sick Saturday; Lee covers. Fixed Ana\'s clock-out for Friday.' : 'e.g. Where is the key? Can I give 20% off a bent cover?'});
     const urg = h('input',{type:'checkbox'});
@@ -902,12 +903,17 @@
       whoRow, startRow, endRow,
       h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
       mgr ? h('label',{class:'checkrow'}, fyi, h('span',null,'Just so you know (no answer needed)')) : null,
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(pickFrom().length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:e => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(pickFrom().length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
         if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; const endOnly = both() && !/I started at __/.test(q.value); (endOnly ? endAt : startAt).focus();
           return notSent(/I started at __/.test(q.value) ? 'Pick your real start time first.' : 'Pick the time you stopped first.'); }
         const fix = /^TIME FIX:/.test(q.value.trim()), wm = stopFix() && q.value.match(WHO), wo = wm && outAt(wm[1]);
         if (wo) q.value = q.value.trim()+' (The app shows '+wm[1]+' already clocked out at '+wo+' today.)'; // the owner sees it
         const fy = mgr && fyi.checked && !fix; if (fy && !q.value.trim()) return notSent('Write the note first.');
+        // w33 (a09): a "just so you know" note that asks something ("Can you cover Sat?") went out as FYI. Ask once, here.
+        if (fy && /\?/.test(q.value) && fyAsk.dataset.ok !== q.value){ const go = e.currentTarget, send = ans => { fyAsk.dataset.ok = q.value; if (ans) fyi.checked = false; fyAsk.hidden = true; go.click(); };
+          fyAsk.replaceChildren(h('p',{class:'small'},'This has a question: want an answer?'), h('div',{class:'row'},
+            h('button',{class:'btn sm',type:'button',onclick:() => send(true)},'Ask for an answer'), h('button',{class:'btn ghost sm',type:'button',onclick:() => send(false)},'Send as FYI')));
+          fyAsk.hidden = false; return; }
         let ok = false; try { ok = A.ownerAsk(fy ? 'FYI: '+q.value.trim().replace(/^FYI:\s*/i, '') : q.value, urg.checked && !fy, false, nopin() ? {tablet:true, noPin:true} : fy ? {fyi:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
@@ -916,7 +922,7 @@
         if (fix && cs && cs.refused) toast('Sent. '+(mgr || S().tier === 'lead' ? 'The owner adds' : 'A manager or the owner adds')+' your start time. Set the phone\'s time to automatic before you clock in again.');
         else if (fix && cs && !cs.in && /I started at/.test(q.value) && !/I stopped at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { location.hash = '#/clock'; const err = A.clockInNow ? A.clockInNow(' The owner moves your start back to the time you picked.') : 'x'; if (err) setTimeout(() => A.toast('You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.')), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real; Dec 27 (a12): the clock card says when it is saved, or that it was NOT
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
-      sendMsg,
+      fyAsk, sendMsg,
       Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under My questions below.') : null,
       restored,
       mgr ? h('details',{class:'small mgrown'}, h('summary',null,'Your own time (forgot to clock in, time wrong), or a rude customer'), staffBits) : staffBits,

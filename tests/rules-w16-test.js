@@ -124,7 +124,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   let ts = await add('Jordan (sample)');
   ok(/^Saved: Jordan/.test(ts) && !/notice/.test(ts), 'your own shift: no notice reminder (' + ts + ')');
   ts = await add('Alex (sample)');
-  ok(/Only 1 day's notice\. Check it works for Alex \(/.test(ts) && !/days'/.test(ts.split('(two')[0]), 'someone else, tomorrow: "Only 1 day\'s notice" (' + ts + ')');
+  ok(/Only 1 day's notice\. Check it works for Alex\./.test(ts) && !/days'/.test(ts), 'someone else, tomorrow: "Only 1 day\'s notice" (' + ts + ')');
   await page.evaluate(() => { const s = SSApp.state(); s.shifts.sched[s.site] = []; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500);
   ts = await add('Alex (sample)');
   ok(/^Saved: Alex/.test(ts) && !/notice/.test(ts), 'a second shift for Alex: said once already, not again (' + ts + ')');

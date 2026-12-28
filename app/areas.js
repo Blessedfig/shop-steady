@@ -219,12 +219,16 @@
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
     if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ add(card()); add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
+    // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
+    // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
+    // Need a decision? (refund and discount limits) next to it.
+    const askUp = isMgr() && !isOwner(); if (askUp){ add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); if (A.viewOn('away')) add(h('p',{class:'small decideline'}, 'A refund or a discount? ', h('a',{href:'#/away'},'Need a decision? ›'), ' says what you can OK.')); }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting) add(cs.card(true));
     const big = nx && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
     if (big) add(card());
     if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
-    add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
+    if (!askUp) add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
     add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
@@ -341,6 +345,7 @@
       const a = AREAS.find(x => x.id === id);
       v.append(h('div',{class:'head'}, h('span',{class:'eyebrow'}, a.t), headline(id) || h('h1',null,a.t)));
       if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
+      if (id === 'people' && A.workingLine){ const w = A.workingLine(); if (w) v.append(w); } // w33 (a06): who is scheduled today, same line as Today
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
       // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked

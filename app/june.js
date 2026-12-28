@@ -107,6 +107,14 @@
     if (x) return {t:'Your register isn\'t connected, so today\'s sales are not in the app yet. Check the register\'s reports screen for today\'s total. Type it on Today\'s sales at closing.', acts};
     return {t:A.usesShopify && A.usesShopify() ? 'Shopify sends today\'s sales in. The total so far is on Money.' : 'Nothing rung up here yet today.', acts:A.usesShopify && A.usesShopify() ? [['Money','#/money']] : acts};
   }
+  // w33 (a06): one line on today's sales for the who's-working answer: typed so far, else on the register until close
+  async function salesLine(){
+    const D = A.daySales; if (!D || !D.soFar) return '';
+    const x = await D.soFar().catch(() => null); if (x && x.typed) return x.t;
+    if (!x) return 'Sales today: '+(A.usesShopify && A.usesShopify() ? 'Shopify sends them in; the total so far is on Money.' : 'nothing rung up here yet.');
+    const d0 = A.isoDay(new Date()), last = D.typed ? D.typed(A.addDays(d0, -60), d0, S().site).slice(-1)[0] : null;
+    return 'Sales today: on the register until close.'+(last ? ' Last typed day: '+A.fmtDate(last.d)+', '+A.money(last.net)+'.' : '');
+  }
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
@@ -153,8 +161,12 @@
         const nowQ = /\b(now|right now|currently|on the clock|clocked in|hours)\b/.test(s);
         if ((!nowQ && /\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s)) || !mgr) return {t:'Who works when is on Schedule.', acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []};
         const on = window.SSShifts && SSShifts.onClock ? [...new Set(SSShifts.onClock().map(p => p.n.replace(' (sample)','')))] : [], N = A.peopleNums ? A.peopleNums() : null;
-        return {t:(on.length ? 'On the clock now: '+on.join(', ')+'.' : 'Nobody is on the clock right now.')+(N ? '\n'+on.length+' on the clock · '+N.hrs+' h worked this week'+(A.openSay ? A.openSay(N.open) : '')+'.' : ''),
-          acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [])}; }
+        // w33 (a06): "who is working today and how much have we sold" got only the clock. Today's schedule too, and the
+        // sales part when it was asked (managers and the owner only, like the rest of this answer).
+        const plan = window.SSShifts && SSShifts.todayPlan ? SSShifts.todayPlan() : [], sold = /\b(sold|sales|made|took in|brought in|selling)\b/.test(s) ? await salesLine() : '';
+        return {t:(on.length ? 'On the clock now: '+on.join(', ')+'.' : 'Nobody is on the clock right now.')+'\n'+(plan.length ? 'Scheduled today: '+plan.join(', ')+'.' : 'Nobody is scheduled today.')
+          +(N ? '\n'+on.length+' on the clock · '+N.hrs+' h worked this week'+(A.openSay ? A.openSay(N.open) : '')+'.' : '')+(sold ? '\n'+sold : ''),
+          acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [], sold && A.viewOn('sales') ? [['Today\'s sales','#/sales']] : [])}; }
       if (ts.length && /\bhow (many|much) hours\b|\bhours (worked|this week|last week)\b|\b(team|staff|their|his|her)(?:'s)? hours\b/.test(s))
         return {t:'Everyone\'s hours, week by week, are on Timesheets.', acts:ts}; }
     // w24 (a06, a08): "we were closed on Christmas, how do I tell it" got nothing useful; "sales today" got the deposit rule
@@ -376,7 +388,7 @@
       catch(e){ console.error(e); think.t = 'Something went wrong on my side. Try again?'; }
       if (mine !== log) return;
       busy = false; draw(); const last = box.lastChild; if (last) last.scrollIntoView({block:'nearest'});
-      said.textContent = ''; setTimeout(() => { said.textContent = [think.t].concat((think.list || []).map(x => x.t || x), (think.acts || []).length ? ['Links: '+think.acts.map(a => a[0]).join(', ')] : []).filter(x => typeof x === 'string').join('. ').replace(/:\. /g, ': ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim(); }, 60);
+      said.textContent = ''; setTimeout(() => { said.textContent = [think.t].concat((think.list || []).map(x => x.t || x), (think.acts || []).length ? ['Links: '+think.acts.map(a => a[0]).join(', ')] : []).filter(x => typeof x === 'string').map(x => x.trim()).reduce((t, x) => !t ? x : t+(/[.!?:]$/.test(t) ? ' ' : '. ')+x, '') /* w33 (a08): no ".." */.replace(/:\. /g, ': ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim(); }, 60);
     }
     draw();
     input.addEventListener('focus', reveal);
