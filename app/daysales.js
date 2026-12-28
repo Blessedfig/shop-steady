@@ -957,7 +957,12 @@
   const whoSay = l => (l.length > 2 ? l.slice(0, 2).join(', ') + ' and ' + (l.length - 2) + ' more' : l.join(' and '));
   // "Sun Dec 27: Sam worked, no sales typed · Type them" (one line a day; 3 days or more: one line)
   function workedSay() {
-    const l = workedNoSales();
+    let l = [];
+    try {
+      l = workedNoSales();
+    } catch (e) {
+      console.error(e); // a line that can't be worked out never takes Money's month card with it
+    }
     if (l.length > 2)
       return [
         {
