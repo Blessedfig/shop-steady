@@ -174,3 +174,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Schedule, Add a shift (managers): after Save, Who is empty again; "Same times again" reads "Same again (Alex, 10am to 2pm)" and puts the person back too. Today/Timesheets: a manager's "Tell the owner" on a coworker's open clock-in is now "Fix Sam's clock-out ›".
+
+## Dec 28 (anchor 24)
+- Schedule (managers): "Copy last week" is hidden when last week had no planned shifts and "Start this week from last week's clock-ins" is shown. Need a decision? refund over the limit: "Send to the owner ›" shows on the result line as soon as the amount is over (it writes the decision down, like Check my limit). Timesheets: each clock-in has a new "Not a real shift?" fold under Fix times.

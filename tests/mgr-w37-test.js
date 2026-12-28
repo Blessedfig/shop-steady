@@ -125,7 +125,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     for (const q of qs) { const g = page.locator('[aria-label="' + q + '"] button', { hasText: pick[q] }).first(); if (await g.count()) await g.click(); await page.waitForTimeout(120); }
     await page.locator('main input[aria-label="Amount in dollars"]').fill('64.50'); await page.waitForTimeout(300);
     const t = await main();
-    ok(/Tap Check my limit once: Send to the owner shows under it\./.test(t) && !/then send it/.test(t), '5. before Check: one tap shows Send');
+    ok(/Send to the owner ›/.test(t) && !/then send it/.test(t), '5. before Check: Send shows at once (fixw38)');
     await page.locator('main button', { hasText: /^Check my limit$/ }).click(); await page.waitForTimeout(600);
     ok(await page.locator('main button.sendown').count() === 1, '5. one tap on Check: Send to the owner is there');
     await page.evaluate(() => { const S = SSApp.state(); S.handbook = S.handbook || {}; }); // nothing sent

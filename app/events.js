@@ -214,7 +214,7 @@
     const worked = {};
     ((sh.punches || {})[site] || []).forEach(p => {
       const d = (p.in || '').slice(0, 10);
-      if (!inR(d) || !p.out) return;
+      if (!inR(d) || !p.out || (window.SSShifts && SSShifts.minutesOf && !SSShifts.minutesOf(p))) return; // fixw38: 0 h ("Not a real shift")
       worked[p.who] =
         (worked[p.who] || 0) +
         Math.max(0, (new Date(p.out) - new Date(p.in)) / 36e5 - ((p.brk || 0) >= 30 ? p.brk / 60 : 0));

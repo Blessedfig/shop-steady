@@ -224,7 +224,8 @@
       pin.replaceChildren(h('b',{class:'retline'}, '→ '+(noRef(how) ? line+'.' : how === 'ask' ? 'Ask the owner. The store rule doesn\'t decide this one.'
         : over ? 'Over your limit: send it to the owner.' : !st.lim ? line+'. The owner set no limit, so ask them first.' : (cashNow ? '' : 'You can do this. ')+line+(st.lim && !amt ? (/,/.test(line) ? ',' : '')+' if it\'s '+fmtLim('refund', st.lim)+' or less' : '')+'.')), ' ',
         how === 'full' && fit.except && !ban && !over ? 'First check the store rule above: some things get no refund. ' : '',
-        noRef(how) ? 'Say it kindly, as below.' : over ? overSay(amt, st.lim)+(logged ? '.' : '. Tap Check my limit once: Send to the owner shows under it.') // anchor 11 (a08): once logged, the one status line is just above
+        // fixw38 (anchor 26, a08): over the limit, Send is right here at once (it writes the decision down, as Check does)
+        noRef(how) ? 'Say it kindly, as below.' : over ? h('span',null, overSay(amt, st.lim)+'.', logged || !st.check ? '' : [' ', h('button',{class:'btn sm sendnext',type:'button',onclick:() => st.check()},'Send to the owner ›')]) // anchor 11 (a08): once logged, the one status line is just above
         : how === 'full' && !q.paid ? 'Next: tap How did they pay?' : amt ? (st.lim && how !== 'ask' ? 'Inside your '+fmtLim('refund', st.lim)+' limit. ' : '')+'Next: tap Check my limit.'
         : h('span',null,'Next: ', typeIt('type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
@@ -343,7 +344,8 @@
               A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(); touched = false; chkSet();
               toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
         // Dec 27 anchor 12 (a11): replaceChildren writes a null as the word "null", so empty parts are left out
-        out.replaceChildren(...[h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' && (taxOver(v, L) || v - L < 1) ? overSay(v, L)+': not given. ' : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
+        // fixw38 (anchor 26, a08): a refund over the limit opens with what to do, not "not given"
+        out.replaceChildren(...[h('div',{class:'msg err',role:'status'}, h('b',null, entry.how === 'ask' ? 'Ask the owner: the store rule doesn\'t decide this one. Not given yet. ' : key === 'refund' ? 'Over your '+fmtLim(key, L)+' limit: send it to the owner. '+(taxOver(v, L) || v - L < 1 ? overSay(v, L)+'. ' : '') : 'That\'s over the '+fmtLim(key, L)+' limit: not given. '), h('span',null, say, escal)),
           // Anchor 11 (a08): "On the owner's list" and "Next: send it" read as sent and not sent. One status line.
           entry.sent ? null : h('p',{class:'small sentok'}, 'Not sent to the owner yet (written down at '+hm(entry.at)+'). Add the customer\'s phone if they\'ll leave it, then tap Send:'), sendBox, h('p',null, undo)].filter(Boolean)); };
       { const e = lastRes[id] && HB().awayLog.find(x => x.id === lastRes[id]); if (e && !e.undone && (Date.now() - Date.parse(e.at) < 2 * 36e5 || (e.ok === false && !e.sent && String(e.at).slice(0, 10) === new Date().toISOString().slice(0, 10)))){ showRes(e);
@@ -386,6 +388,8 @@
             return A.undoToast('This '+fmtLim(key, v)+' was already recorded at '+hm(prev.at)+', so it wasn\'t added twice. A second one (another item)?', () => rec(true), 12000, 'Record it again'); }
           rec(); const b = e.currentTarget; b.disabled = true; setTimeout(() => { b.disabled = false; chkSet(); }, 1500); }},'Check my limit'), out, need, h('p',{class:'small muted'},'Tapping it checks your limit and writes your decision on the owner\'s list. Over it? Send it to the owner next, right here.'));
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = key === 'refund' ? ownRet() : rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
+      // fixw38: the result line's "Send to the owner ›" checks (writes it down), then the phone box and Send come into view
+      rh.check = () => { if (!chk.disabled) chk.click(); else if (need.textContent) toast(need.textContent); };
       if (key === 'refund'){ box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]); if (rh.res) need.after(...rh.res); if (rh.rule) chk.before(rh.rule); }
       taxSay(); chkSet();
       // Round 35 (zv172, council r76): from Ring up a sale there was no way back but the browser's Back.
