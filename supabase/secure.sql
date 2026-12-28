@@ -465,7 +465,8 @@ begin
         if mine = '{}' or s = any(mine) then mine := mine || s; else nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end if; end loop;
       foreach s in array mine loop
         if jsonb_typeof(nt -> s) is distinct from 'object' then nt := nt || coalesce((select jsonb_build_object(s, ot -> s) where ot ? s), '{}'::jsonb);
-        else nt := nt || jsonb_build_object(s, ((nt -> s) - 'rate') || coalesce((select jsonb_build_object('rate', ot #> array[s, 'rate']) where ot -> s ? 'rate'), '{}'::jsonb)); end if;
+        -- Dec 28 security read: the whole old entry stays (rate AND hist, the rate history A.rateOn reads first); only the login comes from the save
+        else nt := nt || jsonb_build_object(s, coalesce(case when jsonb_typeof(ot -> s) = 'object' then ot -> s end, '{}'::jsonb) || coalesce((select jsonb_build_object('email', nt #> array[s, 'email']) where nt -> s ? 'email'), '{}'::jsonb)); end if;
       end loop;
     end if;
     -- nobody else is linked to the owner's login: the server would take them for the owner
@@ -849,3 +850,19 @@ commit;
 
 select require_mfa as two_step_required, exists (select 1 from pg_trigger where tgname = 'app_docs_guard') as save_guard_on
   from public.security_settings;
+
+-- my_pay() (Dec 28; moved here from private-areas.sql so it goes live with the one paste): the signed-in person's own
+-- rate today and their rate history up to today. A raise that starts later is left out until its day.
+create or replace function public.my_pay() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', p.key,
+      'rate', coalesce((select e -> 'rate' from jsonb_array_elements(case when jsonb_typeof(p.value -> 'hist') = 'array' then p.value -> 'hist' else '[]'::jsonb end) e
+                         where coalesce(e ->> 'from', '') <= to_char(current_date, 'YYYY-MM-DD') order by coalesce(e ->> 'from', '') desc limit 1), p.value -> 'rate'),
+      'hist', (select jsonb_agg(e order by coalesce(e ->> 'from', '')) from jsonb_array_elements(case when jsonb_typeof(p.value -> 'hist') = 'array' then p.value -> 'hist' else '[]'::jsonb end) e
+                where coalesce(e ->> 'from', '') <= to_char(current_date, 'YYYY-MM-DD')))
+  from public.app_docs d, jsonb_each(coalesce(d.data -> 'people', '{}'::jsonb)) p
+  where d.key = 'pay' and public.is_desk_member()
+    and lower(p.value ->> 'email') = lower(coalesce(auth.jwt() ->> 'email', ''))
+  limit 1 $$;
+revoke all on function public.my_pay() from public, anon;
+grant execute on function public.my_pay() to authenticated;

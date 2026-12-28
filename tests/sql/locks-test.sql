@@ -314,6 +314,8 @@ do $$ declare d jsonb; n int; begin
   perform public.t_is(public.t_save('pay', '{"people":{"p1":{"rate":15.5,"email":"kay@test.local"},"p2":{"rate":16,"email":"mgr@test.local"},"m1":{"rate":95,"email":""},"l1":{"rate":17,"email":"lead@test.local"}}}'), 'ok', 'a manager saves pay');
   d := public.t_doc('pay') -> 'people';
   perform public.t_is(d #>> '{m1,rate}', '20', 'a manager changed their own rate'); perform public.t_is(d #>> '{m1,email}', 'mgr@test.local', 'a manager unlinked themselves');
+  perform public.t_save('pay', jsonb_set(public.t_read('pay'), '{people,m1,hist}', '[{"rate":90,"from":""}]')); perform public.t_is(public.t_doc('pay') #> '{people,m1,hist}', null::jsonb, 'a linked manager wrote their own rate history');
+  d := public.t_doc('pay') -> 'people';
   perform public.t_is(d #>> '{p1,rate}', '15.5', 'a manager sets a clerk''s rate'); perform public.t_is(d #>> '{p2,email}', 'lee@test.local', 'a manager took over a clerk''s entry');
   -- someone else's time: fixed. Their own: becomes an ask for the owner
   d := public.t_read('shifts');
@@ -381,6 +383,7 @@ do $$ declare me text; w text; fl jsonb := '[{"id":"o1","n":"Olive","tier":"owne
   perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main,0,n}', '"Maxx"')); perform public.t_is(public.t_doc('shifts') #>> '{team,main,0,n}', 'Max', 'a manager renamed themselves');
   perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', '[{"id":"l1","n":"Louise","tier":"lead"}]')); perform public.t_is(public.t_doc('shifts') #> '{team,main}' @> '[{"id":"m1","n":"Max","tier":"manager"},{"id":"l1","n":"Louise"}]', true, 'a manager took themselves off');
   perform public.t_save('pay', '{"people":{"m1":{"rate":50},"l1":{"rate":18,"email":"mgr@test.local"}}}'); perform public.t_is(public.t_doc('pay') -> 'people', '{"m1":{"rate":20},"l1":{"rate":18,"email":null}}'::jsonb, 'not linked: own rate, and someone else''s entry');
+  perform public.t_save('pay', '{"people":{"m1":{"rate":20,"hist":[{"rate":90,"from":""}]},"l1":{"rate":18}}}'); perform public.t_is(public.t_doc('pay') #> '{people,m1}', '{"rate":20}'::jsonb, 'not linked: own rate history');
   -- the owner's login on a clerk's entry
   perform public.t_save('pay', '{"people":{"m1":{"rate":20,"email":"mgr@test.local"},"l1":{"rate":18,"email":" Owner@test.local"}}}'); perform public.t_is(public.t_doc('pay') #>> '{people,l1,email}', null::text, 'a clerk linked to the owner''s login');
   perform public.t_is(public.t_doc('pay') #>> '{people,m1,email}', 'mgr@test.local', 'they can link themselves');
@@ -566,6 +569,10 @@ create function public.t_clock(who text, id text, n text) returns void language 
   perform public.t_is(clock_timestamp() - t0 < interval '5 seconds', true, 'a clock in on a long record was slow for ' || who); end $$;
 select public.t_clock('kay', 'p1', 'Kay'); select public.t_clock('mgr', 'm1', 'Max');
 do $$ begin perform public.t_is(jsonb_array_length(public.t_doc('shifts') #> '{punches,main}'), 12002, 'punches kept'); end $$;
+-- my_pay(): a raise that starts later is left out until its day (Dec 28 security read)
+reset role; update public.app_docs set data = jsonb_set(data, '{people,p1}', '{"rate":19,"email":"kay@test.local","hist":[{"rate":15,"from":""},{"rate":19,"from":"2999-01-01"}]}') where key = 'pay';
+select public.t_be('kay');
+do $$ begin perform public.t_is(public.my_pay() ->> 'rate', '15', 'my_pay gave a raise before its day'); perform public.t_is(jsonb_array_length(public.my_pay() -> 'hist'), 1, 'my_pay listed a later raise'); end $$;
 rollback;
 \o
 \echo 'Locks check passed: vendors, store rules, paid hours, levels, PINs, own pay and time, private posts and counts, undo copies, rewards, quests.'
