@@ -106,7 +106,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const sa = async () => ({ head: (await page.locator('main .setaside p b').first().innerText().catch(() => '')).trim(), parts: (await page.locator('main .setaside .saparts').innerText().catch(() => '')).trim() });
   let t4 = await sa();
   // fixw29 (anchor 17): one figure (what is surely owed) and the not answered line, by year
-  ok(o4.asks === 2 && o4.nr === 3 && o4.un > 0 && t4.head === 'Set aside for tax: about ' + m$(o4.left), '4. headline is one figure: "' + t4.head + '"');
+  const pt4 = await page.evaluate(() => SSApp.daySales.payTaxNow().amt); // fixw37 (a03): plus the employer payroll taxes on pay so far
+  ok(o4.asks === 2 && o4.nr === 3 && o4.un > 0 && t4.head === 'Set aside for tax: about ' + m$(Math.round((o4.left + pt4) * 100) / 100), '4. headline is one figure: "' + t4.head + '"');
   ok(/Tell us which past taxes you paid \(\d sales tax quarters, \d estimates\) ›$/.test(t4.parts.replace(/\s+/g, ' ')), '4. "those" are named: "' + t4.parts + '"');
   const incLi = (await page.locator('main .setaside li', { hasText: 'Income tax for 2026' }).innerText().catch(() => '')).trim();
   ok(incLi.includes('Still to pay: ' + w$(o4.inc - o4.paid) + ' (Jan 15, 2027 payment: ' + w$(o4.amount) + ')'), '4. income tax: still to pay and the next payment (' + incLi + ')');

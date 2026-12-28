@@ -246,7 +246,9 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     ok((await page.locator('main input[type=date]').inputValue()) === '2026-12-27', '4. nothing in the weeks before: opens on this week');
     ok((await page.locator('main a.weeklast').innerText().catch(() => '')) === '‹ Last week', '4. "‹ Last week" is there');
     const fr = await text('main .weekfree p');
-    ok(/^Free to spend: \$[\d,]+.* · before \$865 you owe Yarn Co on Jan 27$/.test(fr), '5. "' + fr + '"');
+    // fixw37 (a01): the later bill is its own line under the figure, at the same size
+    const al = await text('main .weekfree .weekalso');
+    ok(/^Free to spend: \$[\d,]+/.test(fr) && al === 'You also owe $865 (Yarn Co, due Jan 27).', '5. "' + fr + '" / "' + al + '"');
     await shot('w32-free', 'main .weekfree');
   });
   await step('5', async () => {

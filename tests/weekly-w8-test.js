@@ -56,7 +56,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---- 3a. paid staff, no clock-ins, no shifts: warning next to Left over ----
   // w22 (a04): Pat has never worked a shift, so no warning next to Left over yet; the note below names Pat
   ok(/Left over( this week)?\s+\$2,523\.50/.test(t) && !/⚠ pay missing/.test(t), 'no warning next to Left over before anyone has worked (w22)');
-  ok(/Pat has hourly pay but no clock-ins or shifts this week, so that pay is not in Left over/.test(t), 'the note names who and why');
+  // fixw37 (a05): in the week still going: "not clocked in yet"
+  ok(/Pat( has hourly pay but no clock-ins or shifts this week, so that pay|: not clocked in yet this week, so their pay) is not in Left over/.test(t), 'the note names who and why');
   // ---- 2. no bookstore figures for a cafe; no "running it yourself" with staff ----
   let w = await why();
   ok(w.length > 50 && !/ABACUS|46\.6|bookstore/i.test(w), 'cafe: "why" card has no bookstore figure or study');

@@ -214,7 +214,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     await payroll();
     await go('#/money', 7000);
     const t = await page.locator('main .paytaxplus').first().innerText().catch(() => '');
-    ok(/Plus payroll taxes: \$\d[\d,.]* \(list below\)\./.test(t), '4. set-aside line: "' + t + '"');
+    // fixw37 (a03): its own line, in the sum, naming the withholding
+    ok(/Payroll taxes: \$\d[\d,.]* \([^)]*the withholding you took from paychecks; list below\)\./.test(t), '4. set-aside line: "' + t + '"');
     await shot('4-money', 'main .setaside');
   });
 
@@ -281,7 +282,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     // fixw35: the parts are under "How we got this ›" (closed), so read the text in it too
     const t = (await text()) + ' ' + (await page.locator('main .weekfree').textContent()).replace(/\s+/g, ' ');
     const m = t.match(/Paid out this week: [^.]*\.\d\d \([^)]*\)\./);
-    ok(/Paid out this week: \$2,245\.16 \(January rent, paid early\)\./.test(t), '7. "' + (m ? m[0] : 'no line') + '"');
+    // fixw37 (a04): the whole check, as it left the bank (the week's share is put back on its own step)
+    ok(/Paid out this week: \$2,400\.00 \(January rent, paid early\)\./.test(t), '7. "' + (m ? m[0] : 'no line') + '"');
     ok(/Free to spend: [−$]/.test(t) && /after what you paid out this week/.test(t), '7. Free to spend takes it off');
     await shot('7-week', 'main .weekfree');
     await page.evaluate(() => {

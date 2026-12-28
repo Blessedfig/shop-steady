@@ -99,7 +99,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const d3 = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { unsure: o.d.unsure, rough: o.d.rough, sales: o.sales }; });
   // w25 (a01): one number and day per tax, then what brings it down
   const wh = v => '\\$' + Math.round(v).toLocaleString('en-US');
-  ok(d3.unsure && d3.rough > 0 && new RegExp('^(Put aside ' + wh(d3.sales) + ' for sales tax )?Put aside ' + wh(d3.rough) + ' for income tax by Jan 15 Goes down when you ').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
+  ok(d3.unsure && d3.rough > 0 && new RegExp('^(Put aside ' + wh(d3.sales) + ' for sales tax )?Put aside ' + wh(d3.rough) + ' for income tax by Jan 15 (Put aside \\$[\\d,]+ for payroll taxes Payroll taxes: \\$[\\d,.]+ \\([^)]*\\)\\.(?: Keep [^.]*\\.)? )?Goes down when you ').test(sa), '3. "' + sa + '" (' + JSON.stringify(d3) + ')');
   ok(!/can't tell/i.test(sa), '3. no "can\'t tell" above a figure');
 
   // ---------- 4. Sales tax by period: no sales typed ----------
@@ -167,7 +167,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await page.locator('main .sofar').count()) === 0, '6. today typed: the line is not on Today\'s sales (the form shows it)');
   await go('#/home', 5000);
   const th2 = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/^(\$300 in sales today|\$317 taken in today \(\$300 yours after sales tax\))/.test(th2) && !/isn't connected/.test(th2), '6. Today: "' + th2.slice(0, 160) + '"');
+  ok(/^(\$300 in sales today|\$317 taken in today \(\$300 yours after sales tax(, before staff pay)?\))/.test(th2) && !/isn't connected/.test(th2), '6. Today: "' + th2.slice(0, 160) + '"');
 
   // ---------- 7. tax wording ----------
   await go('#/money', 6000);

@@ -810,6 +810,8 @@
   const missedIn = (from, to) => (((X() || {}).punches || {})[S().site] || []).filter(p => missedOut(p) && (!from || dayOf(p.in) >= from) && (!to || dayOf(p.in) <= to));
   A.missedText = (from, to) => { const L = missedIn(from, to); if (!L.length) return '';
     const n = [...new Set(L.map(p => possess(whoOf(S().site, p).replace(' (sample)',''))))]; return 'Not counted: '+n.join(', ').replace(/, ([^,]*)$/, ' and $1')+' missing clock-out'+(L.length > 1 ? 's' : '')+'.'; };
+  // fixw37 (a05): who has a missed clock-out in those days, so pay lists don't also call them "no clock-ins"
+  A.missedWho = (from, to) => missedIn(from, to).map(p => ({pid:p.pid || null, who:whoOf(S().site, p)}));
   A.missedNote = (from, to) => { const t = A.missedText(from, to); if (!t) return null; const p = missedIn(from, to)[0];
     return h('p',{class:'small missednote'}, t+' ', isMgr() ? h('button',{class:'linkbtn',type:'button',onclick:() => A.fixPunch(p.id)},'Fix it') : null); };
   // Every punch belongs to one person by their team id (pid), so a renamed person or two people with the same

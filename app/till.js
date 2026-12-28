@@ -4253,7 +4253,14 @@
               h('ol', { class: 'small' }, [
                 h('li', null, 'Count the cash from that day (the drawer or its envelope).'),
                 h('li', null, 'Type the total and where you counted it.'),
-                h('li', null, "Type that day's cash sales from the register, so the app can show over or short."),
+                // fixw37 (a05): only the true one: the cash sales the app has for that day, or that it has none
+                h(
+                  'li',
+                  null,
+                  known != null
+                    ? 'Check ' + dayName(d) + "'s cash sales: the app has " + money(known) + '.'
+                    : 'Type ' + dayName(d) + "'s cash sales from the register, so the app can show over or short.",
+                ),
               ]),
               h('label', { class: 'f' }, 'Cash counted ($)', amt),
               h(
@@ -4265,8 +4272,8 @@
                   'span',
                   { class: 'small muted' },
                   known != null
-                    ? 'Empty: uses ' + money(known) + " from that day's sales."
-                    : 'Optional. Without it, over or short is not known.',
+                    ? 'Leave empty to use ' + money(known) + ', the cash sales saved for ' + dayName(d) + '.'
+                    : 'No cash sales saved for ' + dayName(d) + ". Type them, or over or short can't be shown.",
                 ),
               ),
               h(

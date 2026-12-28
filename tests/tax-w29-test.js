@@ -136,7 +136,9 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   ok((await page.locator('main .sttop').getAttribute('hidden')) !== null && !(await g('main .sttop')), '1. no "Sales tax to pay: Q3 2026" card while 2026 is not answered');
   const sa = await g('main .setaside');
   const lead = (sa.match(/Set aside for tax: about \$([\d,]+\.\d\d)/) || [])[1];
-  ok(lead && +lead.replace(/,/g, '') === o1.left && o1.left < 8000, '2. the set-aside is what is surely owed ($' + lead + ', left ' + o1.left + ')');
+  // fixw37 (a03): plus the employer payroll taxes on pay so far
+  const pt1 = await page.evaluate(() => SSApp.daySales.payTaxNow().amt);
+  ok(lead && Math.abs(+lead.replace(/,/g, '') - o1.left - pt1) < 0.005 && o1.left < 8000, '2. the set-aside is what is surely owed ($' + lead + ', left ' + o1.left + ')');
   const un = await g('main .setaside .unans');
   ok(/^Tell us which past taxes you paid \(7 sales tax quarters, 7 estimates\) ›$/.test(un), '2. the not answered line: "' + un + '"');
   // fixw31: the "up to" amount is only in the past-taxes card, small
