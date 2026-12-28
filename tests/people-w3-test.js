@@ -197,6 +197,10 @@ const ok = (c, m) => {
     const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('select[name=who]'));
     f.querySelectorAll('input[name=rep]').forEach(b => (b.checked = b.value === t));
     f.querySelector('select[name=who]').value = 'Alex (sample)';
+    // w34 (a09): after a save the times start empty, so type them
+    const s = f.querySelector('input[name=start]'), e = f.querySelector('input[name=end]');
+    if (s && !s.value) s.value = '09:00';
+    if (e && !e.value) e.value = '17:00';
   }, T);
   await page.click('main form button[type=submit]:has-text("Save shift")');
   await page.waitForTimeout(400);

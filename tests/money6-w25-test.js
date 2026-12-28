@@ -141,15 +141,15 @@ const ok = (c, m) => {
 
     // ---------- 2. sales tax schedule ----------
     // fixw30 (a05, a06): quarterly is a labelled guess until picked
-    ok(/How often does Ohio have you file sales tax\? We guessed (quarterly|monthly: at your pace, about \$[\d,]+ sales tax a quarter; Ohio has you file monthly from \$600 a quarter)\. Your permit letter says: Monthly Quarterly Twice a year Yearly/.test(sa) /* fixw33 */, '2. asks how often, no assumption');
+    ok(/How often does Ohio have you file sales tax\? We guessed (quarterly|monthly: at your pace, about \$[\d,]+ sales tax a quarter; Ohio has you file monthly from \$600 a quarter)\. Your permit letter says: Monthly Twice a year/.test(sa) /* fixw33 */, '2. asks how often, no assumption');
     const li = flat(await page.locator('main .setaside ul.small li').first().innerText());
     ok(/^Sales tax you collected .*: \$166\.29\.$/.test(li) && !/due|every quarter/.test(li), '2. no due day until picked: "' + li + '"');
     const need = await page.evaluate(() => SSAreas.needs.flatMap(f => { try { return f() || []; } catch (e) { return []; } }).map(x => x.t).filter(t => /Sales tax: send/.test(t)));
     ok(!need.length, '2. no "send by" date on Today either');
-    await page.locator('main .setaside .stfreqask button:has-text("Quarterly")').click();
+    await page.locator('main .setaside .stfreqask button:has-text("Monthly")').click(); // w34: Ohio vendors file monthly or twice a year (rule 5703-9-13)
     await page.waitForTimeout(2500);
     const li2 = flat(await page.locator('main .setaside ul.small li').first().innerText());
-    ok(/for Q4 2026 \(Oct–Dec\) due Jan \d+, 2027/.test(li2) && /Due day from Ohio's tax site/.test(li2), '2. picked: Ohio\'s checked day (' + li2.slice(0, 200) + ')');
+    ok(/for December 2026 due Jan \d+, 2027/.test(li2) && /Due day from Ohio's tax site/.test(li2), '2. picked: Ohio\'s checked day (' + li2.slice(0, 200) + ')');
     await page.evaluate(() => SSApp.facts.set('business.state', 'Florida'));
     await go('#/money', 'owner', 3500);
     const li3 = flat(await page.locator('main .setaside ul.small li').first().innerText());

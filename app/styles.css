@@ -1556,7 +1556,7 @@ button.pcchip{cursor:pointer}
 .top .who{gap:.5rem .6rem}
 .top .who .topbtn{display:inline-flex;align-items:center;min-height:44px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 .9rem/1 var(--body);text-decoration:none;cursor:pointer}
 .top .who .topbtn:hover{background:rgba(255,255,255,.12)}
-.top .who .signout{margin-left:auto} /* anchor 22 (a08): at the far end, never where the Today tab sits under it */
+.top .who .signout{margin-left:1.5rem} /* anchor 22 (a08): stands apart; on a shared tablet it asks first */
 @media (max-width:640px){
   .top .who{flex-basis:100%;padding-bottom:.4rem}
   .top .who #whoEmail{flex-basis:100%}

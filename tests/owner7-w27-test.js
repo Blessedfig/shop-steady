@@ -240,7 +240,7 @@ const ok = (c, m) => {
     });
     await money();
     const ask = flat(await page.locator('main .setaside .stfreqask').innerText().catch(() => ''));
-    ok(/Monthly Quarterly Twice a year Yearly$/.test(ask), '5. four choices: "' + ask + '"');
+    ok(/Monthly Twice a year$/.test(ask), '5. Ohio\'s two choices (w34: rule 5703-9-13): "' + ask + '"');
     await page.locator('main .setaside .stfreqask button:has-text("Twice a year")').click();
     await page.waitForTimeout(2500);
     const li = flat(await page.locator('main .setaside ul.small li').first().innerText());

@@ -105,7 +105,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await clearToasts(); await item.locator('.timebox button', { hasText: 'Save' }).click(); await page.waitForTimeout(800);
   const sam2 = (await sched()).find(s => s.who === 'Sam (sample)') || {};
   ok(sam2.start === '13:00' && sam2.end === '18:00' && sam2.coverFor === 'Alex (sample)', '3. Change time saves 1 to 6 and keeps the cover link');
-  ok(/Saved: Sam's shift on Mon Dec 28: 12pm to 5pm is now 1pm to 6pm/.test(await toasts()) && await page.locator('.toast button', { hasText: 'Tell Sam' }).count() > 0, '3. the toast says what changed, with Tell: ' + (await toasts()));
+  ok(/Saved: Sam's shift on Mon Dec 28: 12pm to 5pm is now 1pm to 6pm/.test(await toasts()) /* w34 (a09): the Tell sits on the shift row, not in the toast too */, '3. the toast says what changed: ' + (await toasts()));
   ok(await page.evaluate(() => { const s = SSApp.state(); return (s.shifts.log[s.site] || []).some(l => l.k === 'time' && /Changed Sam's shift/.test(l.t)); }), '3. the schedule log keeps the change');
   const q3 = await page.locator('main .tellcard .tellbtn').allInnerTexts();
   ok(q3.filter(x => /Sam/.test(x)).length === 1, '3. one Tell for Sam (the untold "You work" was changed, not doubled)');

@@ -122,7 +122,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await step('5', async () => {
     await go('#/home');
     const css = fs.readFileSync(path.join(ROOT, 'app/styles.css'), 'utf8');
-    ok(/\.top \.who \.signout\{margin-left:auto\}/.test(css), '5. Sign out sits at the far end of the top bar');
+    ok(/\.top \.who \.signout\{margin-left:1\.5rem\}/.test(css), '5. Sign out stands apart in the top bar (layout-w5 measures the gap)');
     // the demo has no sign-in, so the sign-out ask is read from the code
     const sh = fs.readFileSync(path.join(ROOT, 'app/shell.js'), 'utf8');
     ok(/else if \(!un\.length && sharedTablet\(\) && !confirm\('Sign out of this tablet\? Everyone will need the store\\'s sign-in email and password to use it again\.'\)\) return false;/.test(sh), '5. a shared tablet asks "Sign out of this tablet?" first');
