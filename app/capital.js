@@ -1052,11 +1052,11 @@
       const incRow = incNow ? ['Estimated income tax for ' + incNow.y + ', not recorded paid', usd(incNow.owed)] : null;
       // Dec 27 (a02): back taxes not answered yet still print, as "not confirmed", until marked paid or still owed
       const nc = [asks.st && ['back sales tax', asks.st.amt], ...asks.est.map(x => ['estimated tax ' + x.y, x.owed]), asks.inc && ['estimated tax ' + asks.inc.y, asks.inc.owed]].filter(x => x && x[1] > 0);
-      const ncAmt = nc.reduce((a, x) => a + x[1], 0); ncNow = ye ? 0 : ncAmt;
+      const ncAmt = nc.reduce((a, x) => a + x[1], 0); ncNow = ncAmt;
       // w34 (a02): not answered is not a debt: off the balance sheet, on its own page (chk) for the owner to check
-      const chk = nc.length && !ye ? nc : null;
+      const chk = nc.length ? nc : null; // security v414: the Dec 31 papers get the line, the check page and the ask too
       // security v413: left out of the totals, but both statements print a line naming it, so the bank's copy never hides it
-      const ncLine = chk ? h('p', {class:'small lr-notinc'}, 'Not included: about ' + usd(chk.reduce((a, x) => a + x[1], 0)) + ' of taxes not yet confirmed as paid (' + chk.map(x => x[0]).join(', ') + ').') : null;
+      const ncLine = chk ? h('p', {class:'small lr-notinc'}, ye ? 'Taxes not yet confirmed as paid: about ' + usd(ncAmt) + ' (' + chk.map(x => x[0]).join(', ') + '). Check they are in the debts figure.' : 'Not included: about ' + usd(ncAmt) + ' of taxes not yet confirmed as paid (' + chk.map(x => x[0]).join(', ') + ').') : null;
       // Dec 27 (a02): each line is rounded once and the totals add the rounded lines ($83,500 - $17,734 read $65,767)
       const rd = x => Math.round(+x || 0), assets = rd(Math.max(0, cash || 0)) + rd(inv) + rd(equip),
         liab = ye ? rd(E.debts) + rd(overdraft) : rd(owed) + rd(otherL) + rd(overdraft) + owedTax.reduce((a, x) => a + rd(x.owed), 0) + rd(stOwed ? stOwed.sales : 0) + rd(incNow ? incNow.owed : 0);

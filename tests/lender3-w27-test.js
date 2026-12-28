@@ -68,6 +68,15 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const chkTxt = () => page.locator('.lr-pack section.lr-check').innerText().catch(() => '');
   const chk0 = await chkTxt();
   ok(!/not confirmed|Back sales tax/.test((await bsTxt()).replace(/Not included:.*$/m, '')) && /Not included: about \$[\d,]+ of taxes not yet confirmed as paid \(.*back sales tax/.test(await bsTxt()) && /^To check before the bank/.test(chk0.trim()) && /Back sales tax/.test(chk0) && /Estimated tax 2025/.test(chk0), '1. setup: unanswered taxes are off the balance sheet, on the check page');
+  // security v414: dated Dec 31 with the personal statement on, the line, the check page and the ask still print
+  await page.evaluate(() => { const m0 = SSApp.capital.LR(); m0.bsAt = 'end'; m0.packPfs = true; SSApp.save(true); });
+  await go('#/loanpack', 5000);
+  const pfsE = await page.locator('.lr-pack section.lr-pfs').innerText().catch(() => '');
+  const bsE = await bsTxt();
+  ok(/Taxes not yet confirmed as paid: about \$[\d,]+ \(.*\)\. Check they are in the debts figure\./.test(bsE) && /Taxes not yet confirmed as paid: about \$[\d,]+/.test(pfsE) && /^To check before the bank/.test((await chkTxt()).trim()) && /Answer these before the bank sees them/.test(await page.locator('.lr-missing').innerText()),
+    '1. Dec 31 papers: the line on both statements, the check page and the ask (' + bsE.slice(-160).replace(/\s+/g, ' ') + ')');
+  await page.evaluate(() => { const m0 = SSApp.capital.LR(); delete m0.bsAt; m0.packPfs = false; SSApp.save(true); });
+  await go('#/loanpack', 5000);
   const st = page.locator('.lr-answer li.lr-backst');
   ok(await st.locator('button', { hasText: 'Sales tax: yes, all paid' }).count() === 1 && await st.locator('a[href="#/money/stbefore"]').count() === 1 && await st.locator('button', { hasText: 'No, still owed' }).count() === 1, '1. sales tax row: "Sales tax: yes, all paid", "Some: pick them", "No, still owed"');
   // the estimated tax "Yes: record it" opens the form on those payments
