@@ -83,6 +83,7 @@
   const titleShown = new Set(); // lines drawn asking for a title keep that layout once it is typed (anchor 9)
   const looked = new Set(); // slip lines whose title was looked up once (Dec 27, a12)
   const titleTyping = new Set(), titleSaved = new Set(); // a title box being typed in stays a box; typed titles say saved ✓
+  let titleAsk = null; // fixw35 (anchor 23, a12): {id, el}: the "Title from the cover?" box open under the scan line
   function checkin(v){
     const id = A.param();
     if (!id){
@@ -176,9 +177,11 @@
       if (cl && t && !ok) cl.append(savedMark()); else if (ok && !t) ok.remove(); return ln; };
     // on the label's own line, so nothing moves under a finger when it shows
     const savedMark = () => h('span',{class:'cisaved',style:'color:var(--pine);margin-left:.4rem'},'saved ✓');
+    // fixw35 (anchor 23, a12): a barcode typed or scanned into a title box (+ Enter) is one more copy, not a title
+    const codeLike = t => /^(?:\d{8,14}|\d{9}[\dXx])$/.test(String(t || '').replace(/[\s-]/g, ''));
     const titleBox = (l, lk) => { const inp = h('input',{type:'text',value:l.t || '',placeholder:'Type the title',autocomplete:'off','data-lk':lk,
       oninput:() => { titleTyping.add(lk); keepTitle(l, lk, inp); },
-      onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } },
+      onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); if (codeLike(inp.value)){ const c = inp.value; inp.value = ''; keepTitle(l, lk, inp); titleTyping.delete(lk); return checkIn(c); } inp.blur(); } },
       // leaving the box shows the title as text in the same place; only this box changes, so a tap elsewhere still lands
       // (a redraw removing the box also blurs it: then it stays a box in the new screen, so the typing can go on)
       onblur:() => { keepTitle(l, lk, inp); setTimeout(() => { const ln = lineOf(l); if (ln.t && inp.isConnected && document.activeElement !== inp){ titleTyping.delete(lk); inp.replaceWith(titleText(ln.t)); } }, 0); }});
@@ -199,7 +202,9 @@
       // line above. A line that asked for its title keeps the same shape: the title shows as text where the box was.
       const lk = x.id+'|'+(l.id || norm(l.code));
       if (!l.t) titleShown.add(lk);
-      const named = l.t && !titleShown.has(lk) ? h('b',null, l.t) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
+      // fixw35 (anchor 23, a12): while "Title from the cover?" is open under the scan line, the row has no second title box
+      const asking = !l.t && titleAsk && titleAsk.id === l.id && titleAsk.el.isConnected;
+      const named = l.t && !titleShown.has(lk) ? h('b',null, l.t) : asking ? h('div',null, h('b',null,'Barcode '+(l.code || '?'))) : h('div',null, h('b',null,'Barcode '+(l.code || '?')),
         // Dec 27 anchor 14 (a12): a bare barcode and "Title on the cover" read as an error. It says what this is.
         h('label',{class:'f small'}, h('span',{class:'cilab'}, (/^97[89]/.test(l.code || '') ? 'New book' : 'New item')+': type the title from the cover (optional)', titleSaved.has(lk) && l.t ? savedMark() : null),
           l.t && !titleTyping.has(lk) ? titleText(l.t) : titleBox(l, lk)));
@@ -243,16 +248,19 @@
       const hits = so(code, l.t);
       last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
       last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
+      // fixw35 (anchor 23, a12): a short flash for every count, so two quick scans show as two
+      if (last.animate) last.animate([{outline:'3px solid var(--pine)'}, {outline:'3px solid transparent'}], {duration:400});
       // w29 (a12): an unknown barcode showed only its number. Right after its first scan: the title from the cover, or Skip.
       // The scan box keeps the focus, so the next scan doesn't land in this box.
       // fixw34 (anchor 22, a12): every new book asked again. From the second one, "Skip titles for this box" stops it.
       if (!l.t && l.got === 1 && !x.skipT){ const ln0 = l, more = x.lines.some(y => y !== l && !y.t), inp = h('input',{type:'text',placeholder:'Type the title','aria-label':'Title from the cover',autocomplete:'off'});
-        const keep = () => { const t = inp.value.trim(); if (!t){ inp.focus(); return toast('Type the title, or tap Skip.'); } fresh(); const ln = lineOf(ln0); ln.t = t; A.save(); ask.remove(); last.firstChild.textContent = '✓ '+t+' · '+(ln.got || 1); draw(); scan.focus(); };
+        const keep = () => { const t = inp.value.trim(); if (!t){ inp.focus(); return toast('Type the title, or tap Skip.'); }
+          if (codeLike(t)){ ask.remove(); checkIn(t); return scan.focus(); } fresh(); const ln = lineOf(ln0); ln.t = t; A.save(); ask.remove(); last.firstChild.textContent = '✓ '+t+' · '+(ln.got || 1); draw(); scan.focus(); };
         inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); keep(); } });
         ask = h('div',{class:'titleask',style:'margin-top:.5rem'}, h('label',{class:'f small'}, 'Title from the cover?', inp),
-          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:keep},'Save title'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { ask.remove(); scan.focus(); }},'Skip'),
-            more ? h('button',{class:'btn quiet sm skipall',type:'button',onclick:() => { fresh(); x.skipT = true; A.save(); ask.remove(); scan.focus(); toast('No more title questions for this box. The barcodes are kept.'); }},'Skip titles for this box') : null));
-        last.append(ask); }
+          h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:keep},'Save title'), h('button',{class:'btn quiet sm',type:'button',onclick:() => { ask.remove(); draw(); scan.focus(); }},'Skip'),
+            more ? h('button',{class:'btn quiet sm skipall',type:'button',onclick:() => { fresh(); x.skipT = true; A.save(); ask.remove(); draw(); scan.focus(); toast('No more title questions for this box. The barcodes are kept.'); }},'Skip titles for this box') : null));
+        last.append(ask); titleAsk = {id:l.id, el:ask}; }
       if (hits.length){ const {cu, o} = hits[0];
         last.append(h('div',{style:'margin-top:.5rem'}, h('b',null,'Special order for '+cu.n+'. '), 'Put it on the hold shelf. ',
           h('button',{class:'btn sm',type:'button',onclick:()=>{ o.status = 'Arrived'; (o.when = o.when || {}).Arrived = isoDay(new Date()); o.arrivedAt = new Date().toISOString(); A.save(); if (A.pushOut) A.pushOut('pickup', 'A special order arrived', (l.t || 'A book')+' is on the hold shelf.', '#/pickup'); toast('On hold for '+cu.n+(cu.phone ? '. Call or text '+cu.phone : '')); }},'On the hold shelf'))); }
@@ -940,8 +948,9 @@
     else if (mine.length){ seeAnswers(mine);
       const myT = mine.some(a => a.fyi) ? 'My notes and questions' : 'My questions'; // anchor 11 (a08): an FYI is a note, not a question
       v.append(h('section',{class:'card','aria-label':myT}, h('h2',null,myT+' ('+mine.length+')'),
-      h('ul',{class:'list'}, mine.map(a => h('li',null, h('span',null,a.q), ' ', h('span',{class:'chip'+(a.done || a.fyi ? '' : ' amber')}, a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
-        a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
+      // fixw35 (anchor 23, a11): an ask taken back with Undo is struck through and says so
+      h('ul',{class:'list'}, mine.map(a => h('li',{class:a.back ? 'askback' : null}, a.back ? h('s',null,a.q) : h('span',null,a.q), ' ', h('span',{class:'chip'+(a.back ? ' grey' : a.done || a.fyi ? '' : ' amber')}, a.back ? 'Taken back' : a.fyi ? (a.done ? 'Seen' : 'Sent · no answer needed') : !a.done ? 'Waiting' : a.done === 'dismissed' ? 'Closed by the owner' : a.done === 'closed' ? 'Done' : 'Answered'),
+        a.back ? null : a.done === 'reply' ? h('p',{class:'small askanswer'}, h('b',null,(a.repliedBy || 'The owner')+': '), a.reply) // wave 1: a reply from Asked of you
           : a.done && !['dismissed','closed'].includes(a.done) ? h('a',{class:'small',href:'#/know/'+a.done},' see the answer') : null))))); }
     // Wave 2 (zv267): a "Something's wrong" report from the checklist was sent, then nowhere to be found
     const reps = A.myReports ? A.myReports().slice(0, 10) : [];
@@ -959,7 +968,7 @@
   function seeAnswers(mine){ const ids = mine.filter(a => a.done).map(a => a.id || a.at); try { localStorage.setItem(seenKey(), JSON.stringify(ids.slice(0, 50))); } catch(e){} }
   // Round 39 (zv181, zv184, zv190; council r82): Home never said a question was waiting or answered.
   A.badges.needowner = () => { const mine = A.knowMine ? A.knowMine() : []; if (!mine.length) return null;
-    const seen = seenIds(), fresh = mine.filter(a => a.done && !a.fyi && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done && !a.fyi).length;
+    const seen = seenIds(), fresh = mine.filter(a => a.done && !a.back && !a.fyi && !seen.includes(a.id || a.at)).length, wait = mine.filter(a => !a.done && !a.fyi).length;
     // Anchor 7 (a11): "2 questions waiting" read as waiting for me. They are mine, sent and waiting; time fixes say so.
     // Dec 27 anchor 11 (a10): a note about someone else's open clock-in ("Told by …") is not your own time fix
     const fxs = mine.filter(a => !a.done && /^(?:TODAY: )?TIME FIX:/.test(a.q || '')), abt = fxs.map(a => (/^(?:TODAY: )?TIME FIX: (.+?)(?:'s clock-in from| is still clocked in at closing) .*Told by /.exec(a.q) || [])[1]).filter(Boolean);

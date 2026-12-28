@@ -1208,10 +1208,9 @@
         (new Date().getHours() >= 14 || !!(A.closingPicked && A.closingPicked())) &&
         !st.sessions.some(x => x.inAt >= dayStart());
       // fixw33 (anchor 21, a10): closing for sure: the Closing checklist is the one open, or this person is tonight's last
-      // shift. Then the full count is the form on the page and Count in is folded under it. An afternoon start (no
-      // schedule) keeps the count-in open (staff5-w24).
-      const closeLead =
-        closingNow && (!!(A.closingPicked && A.closingPicked()) || !!(A.closesTonight && A.closesTonight(me.n)));
+      // shift. Then the full count is the form on the page and Count in is folded under it.
+      // fixw35 (anchor 23, a10): after 2 PM with nothing counted in, the full count leads too; a late start opens the fold.
+      const closeLead = closingNow;
       // Dec 27 anchor 11 (a10): closing, and nobody counted in? Straight to one full count. The drawer is taken to have
       // started with the float (as when the float was counted in by hand), the record says closing count, and the count-out
       // asks for the whole day's cash sales.
@@ -1245,7 +1244,7 @@
                 A.route();
               },
             },
-            'Closing, and nobody counted in? Count it all now',
+            closingNow ? 'Count it all now (closing)' : 'Closing, and nobody counted in? Count it all now',
           ),
           // Dec 27 anchor 12 (a12): this line read as part of a morning count-in. It shows only at closing time.
           closingNow

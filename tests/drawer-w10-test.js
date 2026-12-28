@@ -69,6 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // a) typed right after "Start my drawer", with the register answering late
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; SSApp.save(true); });
   await stubSb(true, 1500); await go('#/till');
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   const inF = page.locator('main form:has(button:text-is("Start my drawer"))');
   await inF.locator('input[name="b20"]').fill('7'); await inF.locator('input[name="b10"]').fill('1');
   await inF.locator('button:text-is("Start my drawer")').click();

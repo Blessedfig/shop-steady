@@ -128,6 +128,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'manager'; S.till.trained = S.till.trained || {}; S.till.trained[SSApp.me()] = new Date().toISOString(); S.till.sites[S.site].sessions = []; SSApp.save(true); return SSApp.me(); });
   await go('manager', '#/till');
   ok(await page.locator('main a.tillrefund[href="#/away/refund"]').count() === 1, 'Cash drawer: "Customer wants a refund? Do it on the register first" link');
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(600);
   const po = page.locator('main details', { hasText: 'Paid out of the drawer' }).first();
   await po.locator('summary').click();

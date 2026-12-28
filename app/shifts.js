@@ -2352,6 +2352,7 @@
   // Anchor 20 (a10): the person who ticked this has clocked out since (and isn't back on), so their closing ticks hold
   const tickerOut = was => { const p = was && was.by && team().find(q => A.samePerson(q.n, was.by)); if (!p || openPunch(p)) return false;
     return punches().some(pu => mine(pu, p) && pu.out && pu.out >= was.at); };
+  A.tickerOut = was => S().shifts && S().shifts.v === 1 && tickerOut(was); // fixw35 (a10): safety rows use the same rule (upkeep.js)
   function offLateAsk(row, was, done){ const n = shownName(was.by);
     pinAsk(row, null, [h('b',null, n+' ticked this and has clocked out.'), ' To untick it, a manager or the owner types their PIN.'], 'Manager PIN to untick', done); }
   // Anchor 7 (a12): today's time fixes for this person still waiting, and whether "Clock out" has nothing to close today.
@@ -2632,6 +2633,8 @@
     if (!o.once && kioskOn()){ const kw0 = Object.assign({}, S().kioskWho); A.lockNow(); window.scrollTo(0, 0); return tabletUndo(p, kw0, 'Clocked out at '+at+'. Locked.'+lsT); }
     // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
     // locks (Done locks now). The locked "Who's working?" never shows it.
+    // fixw35 (security): a manager or the owner is locked at once on any shared device (no 10 s with Undo)
+    if (!o.once && MGR.includes(p.tier)){ const kw0 = Object.assign({}, S().kioskWho); A.lockNow(); window.scrollTo(0, 0); return tabletUndo(p, kw0, 'Clocked out at '+at+'. Locked.'+lsT); }
     if (undo && !o.once){ if (o.home) A.go('home'); else A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
     S().kioskWho = null; A.save(); untap(); o.once || o.home ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); }
   const untap = () => { try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} }; // v396: same as a lock
@@ -2754,6 +2757,9 @@
           if (pad.scrollIntoView) pad.scrollIntoView({block:'nearest'}); };
         if (tiles) pinIds().then(ids => {
           const on = p => !!openPunch(p), shift = p => sched().some(s => s.date === today() && s.who === p.n);
+          // fixw35 (anchor 23, a10): an open clock-in from an earlier day (or over 12 h) is not "on the clock". The tile says
+          // it was left open (the owner sees it first in Needs you as a missed clock-out).
+          const left = p => { const o = openPunch(p); return !!o && staleOpen(o); };
           // Wave 10 (zv338 #7): clocking in doesn't move a name (people tap by where their name was): today's schedule, then the rest
           const rank = p => shift(p) ? 0 : 1;
           const ppl = active().filter(p => !ids || ids.includes(p.id)).sort((a, b) => rank(a) - rank(b) || a.n.localeCompare(b.n));
@@ -2765,7 +2771,7 @@
             tiles.replaceWith(box); return; }
           const h0 = tiles.offsetHeight; if (h0) tiles.style.minHeight = h0+'px';
           tiles.replaceChildren(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
-            h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
+            h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(left(p) ? ' · clock-in left open (owner told)' : on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
             (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
           if (h0 && tiles.offsetHeight > h0 + 2) pad.pause(700); // more names than blanks: the keys moved, so a tap in flight is dropped
         });

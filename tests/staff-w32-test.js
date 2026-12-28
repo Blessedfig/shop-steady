@@ -153,6 +153,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const t = await main();
     ok(/Your start time \(9:56 AM\) is with the owner\. Your hours are safe\./.test(t) && !/Clock in first/.test(t) && !/Not clocked in yet/.test(t), '7. "Your start time (9:56 AM) is with the owner. Your hours are safe." and no "Clock in first"');
     // 8. count in: the result stays, the count-out stays folded (3 PM is after 2 PM, before 4 PM)
+    await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
     const form = page.locator('main form').first();
     const fl = await page.evaluate(() => SSApp.state().till.sites[SSApp.state().site].float);
     await form.locator('input[name="b20"]').fill(String(Math.floor(fl / 20))); const rest = Math.round((fl % 20) * 100) / 100;

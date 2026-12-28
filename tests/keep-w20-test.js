@@ -73,6 +73,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.evaluate(() => { const S = SSApp.state(); S.till = S.till || {}; const t = S.till.sites = S.till.sites || {}; t[S.site] = Object.assign({}, t[S.site], { on: true, float: 150, sessions: [] });
     Object.keys(localStorage).filter(k => k.startsWith('ss-till-')).forEach(k => localStorage.removeItem(k)); SSApp.save(true); });
   await go('manager', '#/till', 1200);
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   const box = k => 'main form input[name="' + k + '"]';
   const formOk = await page.locator(box('b20')).count();
   ok(formOk > 0, '2. the count-in form is there');

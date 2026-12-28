@@ -160,8 +160,9 @@ const EVENING = new Date('2026-12-28T16:30:00');
   await resetTill([]);
   await go('staff', '#/till');
   const order = await page.evaluate(() => { const c = document.querySelector('main button.closeallbtn'), h2 = [...document.querySelectorAll('main h2')].find(x => /Count the drawer in/.test(x.textContent));
-    return { c: !!c, before: !!(c && h2 && (c.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING)), fold: !!document.querySelector('main details.tillnext') }; });
-  ok(order.c && order.before && !order.fold, '4:30 PM, nothing counted in: the closing count leads; the count-in stays open for an afternoon start (' + JSON.stringify(order) + ')');
+    return { c: !!c, before: !!(c && h2 && (c.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING)), fold: !!document.querySelector('main details.tillinfold') }; });
+  // fixw35 (anchor 23, a10): after 2 PM the count-in waits in a fold under the closing count
+  ok(order.c && order.before && order.fold, '4:30 PM, nothing counted in: the closing count leads; the count-in is folded under it (' + JSON.stringify(order) + ')');
   await shot('w24-closing');
   await page.locator('main button.closeallbtn').click(); await page.waitForTimeout(600);
   const outF = page.locator('main form').filter({ has: page.locator('button', { hasText: 'Finish my drawer' }) });

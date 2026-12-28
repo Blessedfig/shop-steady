@@ -140,3 +140,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 22)
 - Front desk: a safety check's "Done" button now names it ("Done: Walk the exit routes"), same place. Tapped in on the store tablet, the checklist's "Clock out now (PIN) ›" reads "Clock out now ›" (it never asked for a PIN then). After a return's Check my limit says yes, the answer line and "Why? The full rule…" fold away: the one box under Check has the register steps and Undo.
+
+## Dec 28 (anchor 23)
+- Cash drawer: after 2 PM with nothing counted in today, "Count it all now (closing)" is the main button and "Count the drawer in" waits in a fold under it ("Starting a shift instead?").
