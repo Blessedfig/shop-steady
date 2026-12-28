@@ -91,3 +91,8 @@ AK, FL, NH, NV, SD, TN, TX, WA, WY. Estimated tax lines say "federal only (<Stat
 ## Sales tax filing frequency guess (fixw30, Dec 27)
 
 No state's size limits for monthly / quarterly / yearly filing are checked here yet. Until the owner picks, the app guesses quarterly and says so ("Quarterly (our guess)? Yes · Change"); due dates show "(guess)" until confirmed. When a state's published thresholds are read on its own site, add them in a table here before the app uses them.
+
+## Dec 28 (anchor 19): due days and filing choices re-read from this doc
+
+- a01 read Ohio's Q4 date "Jan 25, 2027 (guess)" as wrong (Ohio returns are due the 23rd). Checked against the table above: every state in `DUE` (WI, TX, TN, ME, OH) has an official source recorded, so none needed the "check your vendor's license letter" fallback. Ohio's 23rd is from rule 5703-9-13 (codes.ohio.gov); Jan 23, 2027 is a Saturday, so the app's Jan 25 is right. "(guess)" was about the filing schedule (not picked yet), not the day. Money now says why with a guessed schedule too: "by Jan 25 (guess), since Jan 23 is a Saturday", and the table row shows "(Jan 23 is a Saturday)". tax.ohio.gov and comptroller.texas.gov were not reachable from here (403), so nothing was re-read online today.
+- a04 (Texas) was offered "Twice a year". The Texas row above records monthly, quarterly and yearly filers only, so Texas now offers just those three (`freqs` in `DUE`, `A.salesFreqOk`). Every other state keeps all four choices until its own site's list of filing schedules is recorded here. A choice already saved is still shown.

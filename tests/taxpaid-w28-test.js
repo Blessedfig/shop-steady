@@ -228,7 +228,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await go('#/money');
   const send2 = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
   // fixw30 (a05, a06): the quarterly guess, labelled, with Yes / Change
-  ok(/\$3,522 sales tax by Feb 1 \(guess\) · \$[\d,]+ 2026 income tax by Jan 15\. Quarterly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
+  // fixw31 (anchor 19, a01): a moved due day says why, with a guessed schedule too
+  ok(/\$3,522 sales tax by Feb 1 \(guess\), since Jan 31 is a Sunday · \$[\d,]+ 2026 income tax by Jan 15\. Quarterly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
 
   // ---------- 6. missed and short estimated tax ----------
   const miss = flat(await page.locator('main .taxblock .taxmissed').first().innerText().catch(() => ''));

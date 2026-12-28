@@ -53,7 +53,7 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   await go('#/money', 4000);
   const sp = await page.locator('main .monthspend').innerText().catch(() => '');
   ok(sp && !/All stores together/.test(sp), '1. one named store: no "All stores together" line');
-  ok(/2 expenses \(\$186\.00\) have no store: Move to Pine Street Books ›/.test(sp), '1. "2 expenses ($186.00) have no store: Move to Pine Street Books ›" (' + ((sp.match(/\d+ expenses?[^\n]*/) || ['none'])[0]) + ')');
+  ok(/2 expenses \(\$186\.00\) have no store \(not in Spent until moved\): Move to Pine Street Books ›/.test(sp), '1. "2 expenses ($186.00) have no store (not in Spent until moved): Move to Pine Street Books ›" (' + ((sp.match(/\d+ expenses?[^\n]*/) || ['none'])[0]) + ')');
   ok(!/All stores\./.test(await page.locator('main').innerText()), '1. the estimated tax line does not say "All stores" for one store');
   await go('#/taxsum', 3000);
   const ts = await page.locator('main').innerText();

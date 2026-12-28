@@ -504,21 +504,28 @@
     );
   }
   // Anchor 11 (a02): no sales in this month, but months typed on Tax year: one line with the year, so the card isn't all $0
-  function yearLine() {
+  // anchor 19 (a02): last year's line is the same month last year ("Last December: $42,000"), not the whole year
+  function yearLine(back) {
     if (!isOwner() || !A.books || !A.books.compute) return '';
     const p = h('p', { class: 'small yearline' }),
-      y = +today().slice(0, 4);
+      y = +today().slice(0, 4),
+      d = new Date(today().slice(0, 8) + '01T12:00:00');
+    if (back) d.setMonth(d.getMonth() - 1);
+    const mi = d.getMonth(),
+      mName = d.toLocaleString('en-US', { month: 'long' });
     (async () => {
-      for (const yy of [y, y - 1]) {
+      for (const yy of [y, d.getFullYear() - 1]) {
         const c = await A.books.compute(yy, 'all').catch(() => null);
-        if (!c || !(c.salesTotal > 0)) continue;
+        const mm = c && yy !== y ? (c.months || [])[mi] : null;
+        if (!c || !(yy === y ? c.salesTotal > 0 : mm && mm.sales > 0)) continue;
         const go = () => {
           S().booksYear = yy;
           delete S().booksYearAt;
           A.save(true);
         };
         return p.append(
-          (yy === y ? 'This year so far: ' : 'Last year: ') + whole(c.salesTotal) + ' sales · ',
+          (yy === y ? 'This year so far: ' + whole(c.salesTotal) : 'Last ' + mName + ': ' + whole(mm.sales)) +
+            ' sales · ',
           h('a', { href: '#/books', onclick: go }, 'Tax year ›'),
         );
       }
@@ -718,13 +725,11 @@
                     'p',
                     { class: 'nosales' },
                     none,
-                    ringsHere()
-                      ? ' Ring them up, and this shows what is left.'
-                      : ' Type them in, and this shows what is left.',
+                    ringsHere() ? ' Ring them up, and this shows what is left.' : typeIn(back),
                   ),
           ),
           back ? '' : owedLine(),
-          m.src ? '' : yearLine(),
+          m.src ? '' : yearLine(back),
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
           // Anchor 9 (a04): pay for a shift later today is not spent yet
           m.planPay > 0
@@ -1321,6 +1326,23 @@
   A.areaTop.money = monthCard;
   // Money's headline says the same "left" as the card (it used to subtract item costs instead, and the two disagreed),
   // for the month picked on the card.
+  // anchor 19 (a02): "Type them in" opens Tax year on this month's row (owner); others keep the words
+  const typeIn = back => {
+    if (!isOwner() || !A.books || !A.books.toMonths) return ' Type them in, and this shows what is left.';
+    const d = new Date(today().slice(0, 8) + '01T12:00:00');
+    if (back) d.setMonth(d.getMonth() - 1);
+    const mon = d.toLocaleString('en-US', { month: 'short' }),
+      y = d.getFullYear();
+    return [
+      ' ',
+      h(
+        'a',
+        { class: 'typein', href: '#/books', onclick: e => A.books.toMonths(e, 'Sales typed for ' + mon, y) },
+        'Type them in',
+      ),
+      ', and this shows what is left.',
+    ];
+  };
   const noSalesTxt = (back, name) =>
     (ringsHere() ? 'No sales rung up ' : 'No sales typed in ') + (back ? 'for ' + name + '.' : 'yet this month.');
   // wave 9 (zv325 #2, council r126 B): what is missing comes first, never a left or short figure built on it
@@ -1488,6 +1510,8 @@
     const d = (s.duties[s.site] = s.duties[s.site] || {});
     return (d.a = d.a || {});
   };
+  // anchor 19 (a04): only schedules the state uses, where its site was read (facts.js DUE freqs)
+  const freqOk = k => !A.salesFreqOk || A.salesFreqOk(k);
   const stFreq = () => {
     const f = (((S().duties || {})[S().site] || {}).a || {}).salesTax;
     return FREQ.some(x => x[0] === f) ? f : null;
@@ -2569,7 +2593,8 @@
           'td',
           null,
           stDay() ? A.fmtDate(p.due) + (stFreq() ? '' : ' (guess)') : '?',
-          stDay() && stFreq() && !p.paid && p.due >= t ? h('span', { class: 'muted' }, movedSay(p)) : '',
+          // anchor 19 (a01): the weekend reason shows with a guessed schedule too (Ohio's 23rd on a Saturday)
+          stDay() && !p.paid && p.due >= t ? h('span', { class: 'muted stmoved' }, movedSay(p)) : '',
           // anchor 17 (a05, a07): no "overdue" before the filing schedule is picked; once picked, plainly "late"
           !p.paid && p.tax.amt > 0 && p.due < t && !ask.includes(p.from)
             ? stFreq() && stDay()
@@ -2656,14 +2681,13 @@
   }
   // Wave 10 (council r127 A): a due day the owner didn't pick comes from the state's own site: say which, and when checked.
   // Dec 27 anchor 16 (a01): "Jan 25" read as wrong for Ohio's 23rd: say when a weekend moved the day
-  const movedSay = p =>
+  const movedBit = p =>
     p.raw && p.raw !== p.due
-      ? ' (' +
-        A.fmtDate(p.raw).replace(/, \d{4}$/, '') +
+      ? A.fmtDate(p.raw).replace(/, \d{4}$/, '') +
         ' is a ' +
-        new Date(p.raw + 'T12:00:00').toLocaleString('en-US', { weekday: 'long' }) +
-        ')'
+        new Date(p.raw + 'T12:00:00').toLocaleString('en-US', { weekday: 'long' })
       : '';
+  const movedSay = p => (movedBit(p) ? ' (' + movedBit(p) + ')' : '');
   function dueSource(ts) {
     const own = (((S().duties || {})[S().site] || {}).a || {}).salesDay,
       x = A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {};
@@ -2912,7 +2936,7 @@
                 ' sales tax' +
                 (!st.chosen
                   ? st.dayKnown
-                    ? ' by ' + sd(st.due) + ' (guess)'
+                    ? ' by ' + sd(st.due) + ' (guess)' + (movedBit(st) ? ', since ' + movedBit(st) : '')
                     : ' (due date once you pick how often you file)'
                   : st.dayKnown
                     ? ' by ' + sd(st.due)
@@ -3285,7 +3309,9 @@
               setAsideInto(tx, back, name);
             },
           },
-          FREQ.map(([k, l]) => h('option', { value: k, selected: st.chosen && st.f === k ? '' : null }, l)),
+          FREQ.filter(([k]) => freqOk(k) || (st.chosen && st.f === k)).map(([k, l]) =>
+            h('option', { value: k, selected: st.chosen && st.f === k ? '' : null }, l),
+          ),
         );
         // Dec 27 anchor 13 (a05): the income tax pot: what is still to pay, and the next payment with its day
         const stillSay =
@@ -3429,22 +3455,24 @@
                   ['quarter', 'Quarterly'],
                   ['half', 'Twice a year'],
                   ['year', 'Yearly'],
-                ].map(([k, l]) => [
-                  h(
-                    'button',
-                    {
-                      class: 'btn sm ghost',
-                      type: 'button',
-                      onclick: () => {
-                        dutyA().salesTax = k;
-                        A.save();
-                        setAsideInto(tx, back, name);
+                ]
+                  .filter(([k]) => freqOk(k))
+                  .map(([k, l]) => [
+                    h(
+                      'button',
+                      {
+                        class: 'btn sm ghost',
+                        type: 'button',
+                        onclick: () => {
+                          dutyA().salesTax = k;
+                          A.save();
+                          setAsideInto(tx, back, name);
+                        },
                       },
-                    },
-                    l,
-                  ),
-                  ' ',
-                ]),
+                      l,
+                    ),
+                    ' ',
+                  ]),
               ),
           // Anchor 10 (a07): the catch-up question (or the past-due line) under the sum, not above the month
           lateLine(o, () => setAsideInto(tx, back, name)),
@@ -3494,8 +3522,12 @@
               ? h(
                   'li',
                   { class: 'noshelfsa' },
-                  'Income tax runs low until a Dec 31 shelf value is typed. ',
-                  h('a', { href: '#/books' }, 'Type it on Tax year'),
+                  // anchor 19 (a01, a03, a05): "shelf value" was jargon
+                  h(
+                    'a',
+                    { href: '#/books', onclick: A.books.toShelf },
+                    'Income tax runs low until you count your stock on Dec 31 (what it cost you) ›',
+                  ),
                 )
               : '',
             h(

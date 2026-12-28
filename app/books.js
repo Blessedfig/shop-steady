@@ -951,14 +951,14 @@
         t:
           'Stock sold works out to ' +
           usd(c.cogs) +
-          ' (Jan 1 shelf ' +
+          ' (Jan 1 stock ' +
           usd(c.beg.v) +
           ' + stock bought ' +
           usd(c.purchases) +
           ' - ' +
-          (c.end.soFar ? 'latest shelf value ' : 'Dec 31 shelf ') +
+          (c.end.soFar ? 'latest stock count ' : 'Dec 31 stock ') +
           usd(c.end.v) +
-          '), under a tenth of your sales. Check the shelf values and stock bought.',
+          '), under a tenth of your sales. Check the stock counts (what the stock cost you) and stock bought.',
         a: 'Check them on Tax year ›',
         href: '#/books',
       };
@@ -1160,7 +1160,11 @@
           : // w18 (a02): opened this year, so there was no stock on Jan 1 (the owner can still type one).
             // openedFor(0) also knows a year typed in Business details with no day.
             (opened || openedFor(0) || '').startsWith(ys)
-            ? { v: 0, src: '0 (opened ' + (opened ? A.fmtDate(opened) : 'in ' + y) + ')', opened: true }
+            ? {
+                v: 0,
+                src: notOpenYet() ? '0 (not open yet)' : '0 (opened ' + (opened ? A.fmtDate(opened) : 'in ' + y) + ')',
+                opened: true,
+              }
             : null;
     const end =
       Y.endInv != null
@@ -1392,7 +1396,7 @@
           live().map(s => h('option', { value: s.id, selected: siteSel() === s.id }, A.setupOf(s.id).name)),
         ),
       ),
-      A.strayLine ? A.strayLine() : null,
+      A.strayLine ? A.strayLine(siteSel() === 'all' ? '' : "(not in this store's totals until moved)") : null,
       h(
         'nav',
         { class: 'row small' },
@@ -1842,9 +1846,10 @@
   function toMonths(e, box, y) {
     if (e && e.preventDefault) e.preventDefault();
     box = box || 'Sales typed for';
-    if (y && +y !== curYear()) {
+    // anchor 19 (a02): the year asked for stays picked this session (Tax year may open on another year with data)
+    if (y && (+y !== curYear() || +S().booksYear !== +y)) {
       S().booksYear = +y;
-      delete S().booksYearAt;
+      S().booksYearAt = { y: +y, at: SESSION };
       A.save(true);
       A.booksJump = box;
       if (location.hash === '#/books') A.route();
@@ -1855,7 +1860,8 @@
       const t = document.getElementById('salesbymonth');
       if (!t) return false;
       t.scrollIntoView({ block: 'start' });
-      const b = [...t.querySelectorAll('input[aria-label^="' + box + '"]')].find(x => !x.value);
+      const all = [...t.querySelectorAll('input[aria-label^="' + box + '"]')],
+        b = all.find(x => !x.value) || (all.length === 1 ? all[0] : null); // anchor 19: one month's box, typed or not
       if (b) b.focus({ preventScroll: true });
       return true;
     };
@@ -1866,8 +1872,9 @@
   const toStock = e => toMonths(e, 'Stock bought for');
   // wave 10: to the Jan 1 / Dec 31 shelf value boxes on Tax year
   function toShelf(e) {
-    const el = document.querySelector('main input[name="beg"]') || document.querySelector('main input[name="end"]');
-    if (!el) return;
+    const b = document.querySelector('main input[name="beg"]'),
+      el = b && !b.value ? b : document.querySelector('main input[name="end"]') || b;
+    if (!el) return void (A.booksShelf = true); // anchor 19: from Money, land on the boxes once Tax year is drawn
     if (e && e.preventDefault) e.preventDefault();
     el.scrollIntoView({ block: 'center' });
     el.focus();
@@ -2179,13 +2186,17 @@
       { class: 'card' },
       h('h2', null, 'Sales by month for ' + c.y),
       otherYear(c.y),
+      // anchor 19 (a01): "Not open yet" in Quick start: no opening day is made up
+      notOpenYet() && c.y >= new Date().getFullYear()
+        ? h('p', { class: 'small msg bknotopen' }, 'Not open yet. The count for the year starts on your first sale.')
+        : null,
       h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '. ', yearPick),
       h(
         'p',
         { class: 'small muted' },
         c.shopOn
-          ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, which wins. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
-          : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It wins.",
+          ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, used instead of Synced. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
+          : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It is used first.",
       ),
       ask
         ? h(
@@ -2213,7 +2224,7 @@
           [
             'Month',
             'Synced',
-            'Typed (wins)',
+            'Typed (used first)', // anchor 19 (a03): "wins" was jargon
             'Stock bought',
             'Sales tax',
             'Rent',
@@ -2275,7 +2286,10 @@
       h(
         'p',
         { class: 'small muted' },
-        'Stock bought: what you paid suppliers that month for things you resell. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store\'s rate ("About $…"), or says "No rate" until you set one on Money.',
+        // anchor 19 (a04): a café or restaurant buys food it cooks, not things to resell
+        'Stock bought: what you paid suppliers that month for ' +
+          (A.words && A.words().kind === 'food' ? 'food you cook and sell' : 'things you resell') +
+          '. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store\'s rate ("About $…"), or says "No rate" until you set one on Money.',
       ),
       h(
         'p',
@@ -2320,6 +2334,10 @@
     if (A.booksRate) {
       A.booksRate = false;
       setTimeout(() => toRate(), 300);
+    }
+    if (A.booksShelf) {
+      A.booksShelf = false;
+      setTimeout(() => toShelf(), 300);
     }
     if (A.booksJump) {
       const b = A.booksJump === 'months' ? null : A.booksJump;
@@ -3259,7 +3277,7 @@
     await guarded(
       v,
       'Tax year and write-offs',
-      'Sales from your POS, cost of goods sold, every write-off on its tax line, and what to set aside. Pick the year above.',
+      'Sales from your POS, what the stock you sold cost you (cost of goods sold), every write-off on its tax line, and what to set aside. Pick the year above.',
       (box, c) => {
         // the year before's estimated tax card goes under Sales by month (Dec 27, a02)
         const pastC = overview(box, c);
@@ -4324,8 +4342,16 @@
   // Wave 8 (zv315, zv320; council r125 A): no estimated payment is due for months before the store opened. The day it
   // opened is the owner's answer (asked on the tax line). A year started before y counts as open all year. Unknown: null,
   // and the tax line asks instead of naming payments as missed. The sample store opened in 2022.
+  // anchor 19 (a01): "Not open yet" in Quick start: the store opens on its first sale on or after that day
+  const firstSale = from =>
+    ((A.daySales ? A.daySales.typed(from, '9999-12-31', 'all') : []).find(x => x.net > 0) || {}).d || '';
+  const notOpenYet = () => {
+    const t = S().tax || {};
+    return !t.opened && !!t.notOpen && !firstSale(t.notOpen);
+  };
   function openedFor(y) {
-    const o = (S().tax || {}).opened || (S().tax || {}).notOpen; // w15: "Not open yet" in Quick start keeps that day
+    const t = S().tax || {},
+      o = t.opened || (t.notOpen && (firstSale(t.notOpen) || t.notOpen)); // w15: "Not open yet" keeps that day
     if (o) return o;
     let ys = null;
     try {
@@ -5483,6 +5509,7 @@
     monthCounts,
     cogsLow,
     toStock,
+    toShelf,
     SUPPLIERS,
     supSay,
     roughSay,
@@ -5494,6 +5521,7 @@
     taxPaid,
     taxDates,
     openedFor,
+    notOpenYet,
     monthsOpen,
     saveOpened,
     gridStock,

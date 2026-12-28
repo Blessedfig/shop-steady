@@ -2512,8 +2512,10 @@
               if (!MGR.includes(A.levelOf({id:p.id, n:p.n, lvl}))) return toast('That PIN is not an owner\'s or a manager\'s.');
               if (!confirm('Sign this device out and leave store mode? The store\'s records come off this device. Getting back in needs the email sign-in.')) return;
               if (await A.signOutHere()) leave(); }, 'Owner or manager PIN'),
-            h('button',{class:'btn quiet sm',type:'button',onclick:() => box.remove()},'Cancel'));
-          exits.after(box); }},'Sign out and leave store mode (owner or manager PIN)');
+            h('button',{class:'btn quiet sm',type:'button',onclick:() => { box.remove(); main.hidden = false; }},'Cancel'));
+          // anchor 19 (a01): two keypads stacked read as one screen; the tap-in pad steps aside until Cancel
+          const main = pad.closest('.kioskcard') || pad; main.hidden = true;
+          exits.after(box); box.scrollIntoView({block:'nearest'}); }},'Sign out and leave store mode (owner or manager PIN)');
         if (A.sb && !A.demo) exits.append(outBtn);
         // some: someone (Front desk) has a PIN, so the "not set up yet" box with its own button isn't shown
         const noMgrPin = some => { exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
