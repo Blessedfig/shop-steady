@@ -13,13 +13,10 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-// One Stripe Price ID per plan (monthly, recurring), set as secrets. Plans without a price are handled by email.
+// One flat monthly price per store (never per person), set as the secret STRIPE_PRICE_STORE once the price is picked.
+// Until then the plan is handled by email and nobody is charged.
 const PRICES: Record<string, string | undefined> = {
-  home: Deno.env.get("STRIPE_PRICE_HOME"),
-  facility: Deno.env.get("STRIPE_PRICE_FACILITY"),
-  family: Deno.env.get("STRIPE_PRICE_FAMILY"),
-  nurse: Deno.env.get("STRIPE_PRICE_NURSE"),
-  agency: Deno.env.get("STRIPE_PRICE_AGENCY"),
+  store: Deno.env.get("STRIPE_PRICE_STORE"),
 };
 const key = Deno.env.get("STRIPE_SECRET_KEY");
 

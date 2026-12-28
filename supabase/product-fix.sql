@@ -225,9 +225,9 @@ language plpgsql security definer set search_path = public as $$
 declare k text; s text;
 begin
   select cron_key, access_token into k, s from public.shopify_conn where id = 1;
-  if s is null then return; end if;
+  if s is null or public.fn_url('') is null then return; end if;
   perform net.http_post(
-    url := 'https://rtgpxuiwcdfdpnepfnoy.supabase.co/functions/v1/product-fix',
+    url := public.fn_url('product-fix'),
     headers := jsonb_build_object('Content-Type','application/json','x-sync-key', k),
     body := '{"action":"tick"}'::jsonb, timeout_milliseconds := 120000);
 end $$;

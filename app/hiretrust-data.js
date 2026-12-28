@@ -37,13 +37,13 @@
     {id:'find', t:'Find people through people', ic:'🧑‍🤝‍🧑', lv:'light', who:'augustus',
       say:'The best hires I ever made, somebody I trusted brought to me. A vouch is a reference that shows up before the résumé.',
       why:'Someone vouched for arrives with a reputation they don\'t want to lose. That is half the trust built before day one.',
-      steps:['Ask five people you trust: good customers, past staff, church or school friends','Post the job where your kind of people already are (local groups, the shop counter)','Note who sent each person, so you can thank them'],
+      steps:['Ask five people you trust: good customers, past staff, church or school friends','Post the job openly too (local groups, a job board, the shop counter). Hiring only by word of mouth can break discrimination law if nearly everyone hired comes from the same group','Note who sent each person, so you can thank them'],
       tool:'find'},
     {id:'interview', t:'Ask everyone the same questions', ic:'🗣️', lv:'standard', who:'margot',
       say:'Same questions, same order, scored right after. It feels stiff for a minute, and it is the single best guard against hiring the most likeable liar.',
       why:'Likeable people get less suspicion, which is unfair both ways. Scoring the same questions for everyone lets you see the person, not the charm.',
       steps:['Print the interview sheet','Ask every question, in order, to every candidate','Score each answer 1 to 5 right after they leave, before you talk it over with anyone'],
-      more:'Both "Tell me about a time..." and "What would you do if..." questions predict well when everyone gets the same ones and you score them. Past-behavior questions give you names and places you can check with references. Listen for specifics: names, places, what they did next. Vague answers to a trust question are an answer. Never ask about arrests, age, religion, health, pregnancy or family plans.',
+      more:'Both "Tell me about a time..." and "What would you do if..." questions predict well when everyone gets the same ones and you score them. Past-behavior questions give you names and places you can check with references. Listen for specifics: names, places, what they did next. Vague answers to a trust question are an answer. Never ask about arrests, age, religion, health, pregnancy or family plans. Skip past pay too, with them and with their references: some states, such as Illinois, ban it. You can ask what they hope to earn.',
       tool:'interview'},
     {id:'refs', t:'References that actually say something', ic:'📞', lv:'standard', who:'margot',
       say:'Most references will only confirm dates. So ask the questions they can answer honestly without getting anyone in trouble.',
@@ -54,12 +54,12 @@
       say:'A background check is legal, smart and full of tripwires. Do it in order, in writing, and let the record count only when it fits the job.',
       why:'Doing it right protects you twice: from a bad hire, and from a complaint or lawsuit by a good one you turned down the wrong way.',
       steps:['Decide: Wisconsin DOJ record check (state only), or a screening company (wider, more steps)','If a screening company: give the stand-alone notice and get written permission first','If something comes up: weigh it with the Wisconsin test below and write down why','Before saying no because of the report: send the "before we decide" notice with a copy of the report and the Summary of Rights, then wait','Then the final notice, with the screening company\'s contact and the right to dispute'],
-      more:'Federal (FCRA, when a screening company runs it): the notice must be its own page, not part of the application. You also certify to the company that you will follow the law. Wisconsin: you may not ask about arrests except pending charges, and may not turn someone down over an arrest that never became a conviction. A conviction counts only when it is "substantially related" to the job, meaning the circumstances of the offense and the job overlap (a theft conviction and a job alone in homes with cash lying around likely do). No blanket "no record" rule: each record and each job is weighed on its own, and a customer\'s preference doesn\'t count. The state check (WORCS) is name-based and only covers Wisconsin records with fingerprints; it can miss other states.',
+      more:'The record rules here are Wisconsin\'s. Other states and some cities have their own. California, for one, generally bars employers with 5 or more employees from asking about or checking convictions until after a job offer. Hiring outside Wisconsin? Look up your state and city rules before you ask or run anything. Federal (FCRA, when a screening company runs it): the notice must be its own page, not part of the application. You also certify to the company that you will follow the law. Wisconsin: you may not ask about arrests except pending charges, and may not turn someone down over an arrest that never became a conviction. A conviction counts only when it is "substantially related" to the job, meaning the circumstances of the offense and the job overlap (a theft conviction and a job alone in homes with cash lying around likely do). No blanket "no record" rule: each record and each job is weighed on its own, and a customer\'s preference doesn\'t count. The state check (WORCS) is name-based and only covers Wisconsin records with fingerprints; it can miss other states.',
       src:['dwd','ftc','worcs','doj'], tool:'check'},
     {id:'insure', t:'Insurance and bonding, with no hidden costs', ic:'🛡️', lv:'light', who:'roscoe',
       say:'Read what a policy won\'t pay for first. Then ask the agent the questions on this page, in writing.',
       why:'You see the real yearly cost of covering a hire before you commit, and you know which surprise each policy is there for.',
-      steps:['Call your agent before the first shift: workers\' comp starts on day one','For in-home work: ask about a janitorial bond','Ask the agent the questions below and keep the answers in writing'],
+      steps:['Call your agent before the first shift and ask when your state requires workers\' comp. Some require it from the first employee (California), some from the third (Georgia), and Texas leaves it up to most private employers','For in-home work: ask about a janitorial bond','Ask the agent the questions below and keep the answers in writing'],
       src:['ins','bond'], tool:'insure'},
     {id:'trial', t:'A paid trial, side by side', ic:'🧽', lv:'light', home:true, who:'augustus',
       say:'Trust is a ladder, not a door. First shift beside you, then a home where nothing can walk off, then the keys.',
@@ -79,19 +79,19 @@
     {id:'policy', t:'Write it down once: your hiring policy', ic:'🗂️', lv:'full', who:'margot',
       say:'When you hire one person a year, you can keep it in your head. When it\'s one a season, write the steps down once, and let a manager follow them without you.',
       why:'Every candidate gets the same fair process even when you\'re not the one hiring, and if a decision is ever questioned, the written policy shows it was the rule, not a whim.',
-      steps:['Print the one-page policy below and fill in the blanks','Decide who can interview and who makes the final call','Set how long you keep candidate notes (many keep them a year or more), then shred'],
+      steps:['Print the one-page policy below and fill in the blanks','Decide who can interview and who makes the final call','Keep applications and candidate notes at least one year after you made them or made the decision, whichever is later, hired or not. That\'s the federal rule once you have 15 employees, and a safe habit before that; your state may ask for longer. If someone files a discrimination complaint, keep them until it\'s over. Then shred.'],
       tool:'policy'},
     {id:'their', t:'Their side: trusted, not watched', ic:'🌱', lv:'light', who:'sam',
       say:'Honestly, the rules made me less nervous. If something went missing, I had my photos. Nobody could just blame the new kid.',
       why:'People do their best work when they know the rules protect them too, and when they can see how trust (and pay) grows.',
-      steps:['Explain why each rule protects them, not just you','Tell them what "great" looks like and when pay goes up','Start their first-days plan (Home › Start here)'],
+      steps:['Explain why each rule protects them, not just you','Tell them what "great" looks like and when pay goes up','Start their first-days plan (Today › Start here)'],
       tool:'their'}
   ];
 
   const CAST = {
-    margot:{name:'Margot Vance', role:'The MBA', ic:'📈'},
-    augustus:{name:'Augustus Harlan', role:'The old entrepreneur', ic:'🧭'},
-    roscoe:{name:'Roscoe Pell', role:'The lawyer', ic:'⚖️'},
+    margot:{name:'Margot Vance', role:'The MBA, in your corner', ic:'📈'},
+    augustus:{name:'Augustus Harlan', role:'Old entrepreneur, investing in downtown', ic:'🧭'},
+    roscoe:{name:'Roscoe Pell', role:'The lawyer who knows the lines', ic:'⚖️'},
     june:{name:'June', role:'Gets people using the tools', ic:'📱'},
     sam:{name:'Sam', role:'The new hire', ic:'🙋'}
   };
@@ -107,6 +107,7 @@
     ['work','Tell me about a customer who was hard to please. What did you do?'],
     ['home','Tell me about a time you were trusted with someone\'s keys, home or money. How did it go?'],
     ['home','A client leaves cash on the counter you need to wipe. What do you do?','Good: clean around it, don\'t touch, mention it. Moving it "to be safe" is the wrong habit.'],
+    ['fit','Why here, of all places? What do you picture doing on a good day?','Listen for the work itself (helping someone find a book, a tidy shelf), not only wanting to be seen as part of the place or to impress the owner. Both are fine to have; only the first lasts once the newness wears off.'],
     ['fit','What would make this the best job you\'ve had?'],
     ['fit','Is there anything about the schedule or the work that would be hard for you?']
   ];
@@ -153,5 +154,29 @@
     'No guests, no one else\'s keys, no borrowing anything, ever.',
     'If something breaks: photo, tell the office the same day. Accidents are forgiven; hiding them is not.'];
 
-  window.SSHireData = {CHECKED, SRC, LEVELS, STEPS, CAST, QUESTIONS, REFS, INSURANCE, AGENT_QS, WEIGH, VALUABLES};
+  // Wave 2 (zv264): a bookstore owner got janitorial bonds, commercial auto and house-cleaning medians. Shops and cafes
+  // (any store type whose base isn't 'services') get these words instead: same number of tick-offs, so ticks keep.
+  const RETAIL = {
+    job:{steps:['Write the job in three lines: what they do, when, and which tasks (register, shelves, opening, closing)','Pick three must-haves (for example: weekends, can lift 30 lb, good with customers)','Set the pay range and see the true cost per hour'],
+      more:'The true cost of a helper is more than the wage: employer payroll taxes and workers\' comp. The sliders below add those up. Check local pay with the BLS wage tables for your state.'},
+    check:{more:STEPS.find(x => x.id === 'check').more.replace('a job alone in homes with cash lying around', 'a job alone with the cash drawer')},
+    insure:{steps:['Call your agent before the first shift and ask when your state requires workers\' comp. Some require it from the first employee (California), some from the third (Georgia), and Texas leaves it up to most private employers','Ask about employee theft cover (often called crime cover) for cash and stock','Ask the agent the questions below and keep the answers in writing']}
+  };
+  const WEIGH_RETAIL = WEIGH.map(w => w[0] === 'overlap' ? ['overlap', 'Do the circumstances of the offense overlap with this job? (Theft and closing alone with the cash drawer: likely yes. An old traffic offense and stocking shelves: likely no.)'] : w);
+  // For a shop: the policies an agent usually talks through, with no house-cleaning prices (yours depend on your building, sales and payroll).
+  const INSURANCE_RETAIL = [
+    ['General liability (often in a business owner\'s policy, BOP)', 'Someone else\'s injury in the store (a slip on a wet floor) or property you damage.', 'Your own employees\' injuries, and theft by your employees.'],
+    ['Workers\' comp', 'Your employee\'s work injury: medical bills and lost wages.', 'Required in Wisconsin once you have employees (some exceptions). Price depends on payroll and job type.'],
+    ['Employee theft (crime cover)', 'Pays you back when an employee takes cash or stock.', 'Most want proof first, often a police report. Ask what it needs before it pays.'],
+    ['Umbrella', 'Extra on top of the others for a big claim.', 'Only kicks in after the others pay their limit.']
+  ];
+  const AGENT_QS_RETAIL = [
+    'What does each policy not cover? Please send the exclusions in writing.',
+    'Does my policy cover employee theft of cash or stock? What proof do you need before it pays?',
+    'How is workers\' comp priced for this job code, and what will the year-end audit look like?',
+    'What changes in price when I add a second or third person?',
+    'Are there fees, minimums or a cancellation charge not on this quote?'
+  ];
+
+  window.SSHireData = {CHECKED, SRC, LEVELS, STEPS, CAST, QUESTIONS, REFS, INSURANCE, AGENT_QS, WEIGH, VALUABLES, RETAIL, INSURANCE_RETAIL, AGENT_QS_RETAIL, WEIGH_RETAIL};
 })();

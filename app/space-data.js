@@ -104,7 +104,7 @@
     lowcount: {w:97, saves:'law', t:'Have part of the counter no higher than 36 inches and at least 36 inches long.',
       why:'The ADA requires it, so a wheelchair user can pay and sign. It also makes a handy spot for kids and for signing special orders.',
       how:'A lower shelf or a small table at the end of the counter, kept clear.',
-      ev:['law', 'ADA sales and service counters: a portion at most 36 in high and at least 36 in long.', 'ADA: Sales and service counters', 'https://archive.ada.gov/reachingout/l3salescounter.html']},
+      ev:['law', 'ADA sales and service counters: a portion at most 36 in high and at least 36 in long.', 'U.S. Access Board: ADA Standards, section 904', 'https://www.access-board.gov/ada/chapter/ch09/']},
     window: {w:60, saves:'sales', t:'Make the window on the busier street a billboard.',
       why:'People passing decide in a few seconds whether a store is "for them". One clear theme answers that before they reach the door.',
       how:'One theme, few big items, few words. Change it monthly. Count the door for 2-4 weeks before and after to see if it works.',
@@ -248,5 +248,5 @@
   ]};
   B.learnAt = Object.assign(B.learnAt || {}, {space:['space']});
   const add = () => { const A = window.SSApp; if (A && A.addScreenTips) A.addScreenTips({space:'Your building and rooms with their sizes (entered once, reused for taxes and licenses), a floor walk that turns into ranked moves with the why, and what each room could become.'}); };
-  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+  if (window.SSApp && window.SSApp.afterAll) window.SSApp.afterAll(add); else add();
 })();

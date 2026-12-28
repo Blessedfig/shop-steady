@@ -15,7 +15,7 @@
 
 create extension if not exists pgcrypto with schema extensions;
 
--- ---------- 1. PINs ----------
+-- ---------- 1. PINs ---------- (pins.sql, run after this one, has the newer set_pin and clear_pin_locks; run it again if you run this again)
 create table if not exists public.desk_pins (
   site       text not null,
   person_id  text not null,
@@ -132,7 +132,7 @@ where key = 'shifts' and data::text like '%"pinHash"%';
 
 -- ---------- 2. employee file notes ----------
 create or replace function public.private_doc(k text) returns boolean language sql immutable as $$
-  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','household') $$;
+  select k in ('pay','trips','writeoffs','costs','safe','staffnotes','hr','decisions','payroll','opps','handmoney','exp','cashflow','custmem','compare','checkup','stays','household','bizplan','building','loanready') $$;
 
 create or replace function public.notes_split(d jsonb, staff boolean) returns jsonb language sql immutable as $$
   select case when jsonb_typeof(d) = 'array' then coalesce((

@@ -1,11 +1,11 @@
 // Rebuilds every app icon from designs.js.
-// Run from the repo root: node app/icons/source/build.js [design]   (default: openSign)
+// Run from the repo root: node app/icons/source/build.js [design]   (default: litWindow)
 // Needs Playwright with Chromium and ImageMagick (convert). Shrikhand is bundled (SIL Open Font License).
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const { C } = require('./designs.js');
-const designs = { ...require('./designs.js').designs, ...require('./designs2.js').designs };
-const name = process.argv[2] || 'openSign';
+const designs = { ...require('./designs.js').designs, ...require('./designs2.js').designs, ...require('./designs3.js').designs };
+const name = process.argv[2] || 'litWindow';
 if (!designs[name]) throw new Error('Unknown design: ' + name + '. Pick one of ' + Object.keys(designs).join(', '));
 const root = path.resolve(__dirname, '../../..');
 const icons = path.join(root, 'app/icons'), res = path.join(root, 'mobile/resources/res');

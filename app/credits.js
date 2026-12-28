@@ -23,14 +23,21 @@
 
   function view(v){
     const T = CD.totals;
-    v.append(head('About this app', 'Credits', 'Downtown Stube was built by an independent bookstore owner directing an AI helper, one ask and one decision at a time. Here is how much of the direction was his.'));
+    v.append(head('About this app', 'Credits', 'Made by a working bookstore owner in Antigo, Wisconsin, and used in his own shop every day.'));
+    // Trust first: who stands behind it and what protects the store's data. How it was built sits one tap below.
     v.append(h('div',{class:'card crhero'},
-      h('p',{class:'crwho'}, 'Directed by ', h('b',null, CD.who), ', owner of a working bookstore, who built the app he wished he\'d had.'),
+      h('p',{class:'crwho'}, 'Made by ', h('b',null, CD.who), ', who runs The Blessed Fig Tree and built the app he wished he\'d had.'),
+      h('ul',{class:'small'},
+        h('li',null,'Your records are yours: the owner can download everything in one file under Setup, any time.'),
+        h('li',null,'If the app ever closes, stores get at least 90 days\' notice to take their records with them. ', h('a',{href:'../security.html'},'How data is kept safe')))));
+    const how = h('details',{class:'card'}, h('summary',null, h('b',null,'How it was built')),
+      h('p',{class:'small'},'He directed an AI helper, one ask and one decision at a time. Here is how much of the direction was his.'),
       h('div',{class:'crstats'},
         [[T.prompts, 'prompts he wrote'], [T.decisions, 'decisions he made'], [T.threads, 'pieces of work he started'], [T.guidance, 'rules and ideas that shape every screen'], [T.days, 'days of building']]
           .map(([x, t]) => h('div',{class:'stat'}, h('b',null, n(x)), h('span',null, t)))),
-      h('p',{class:'small muted'}, 'Counted from ' + dayName(CD.from) + ' through ' + dayName(CD.asOf) + '.')));
-
+      h('p',{class:'small muted'}, 'Counted from ' + dayName(CD.from) + ' through ' + dayName(CD.asOf) + '.'));
+    v.append(how);
+    v = how; // the detail cards below live inside "How it was built"
     const maxM = Math.max(...CD.byMonth.map(m => m.prompts), 1);
     v.append(h('div',{class:'card'}, h('h2',null,'By month'),
       bars(CD.byMonth.map(m => ({t:monthName(m.m), prompts:m.prompts, decisions:m.decisions})), r => r.t + ': ' + r.prompts + ' prompts, ' + r.decisions + ' decisions', maxM)));
@@ -53,7 +60,8 @@
   }
 
   A.register({id:'credits', name:'Credits', what:'Who directed the building of this app: prompts, decisions and the guidance behind every screen.', tiers:['staff','lead','manager','owner'],
-    views:{credits:{t:'Credits', ic:'🙏', render:view, area:'settings', group:'About this app'}}});
-  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('credits')) t.modules.push('credits'); });
+    views:{credits:{t:'Credits', ic:'🙏', render:view, hidden:true}}});
+  // Pulled from the app for now (Christian, Dec 6): off for every store, not in any menu. The website's "How it was built" keeps the numbers.
+  // An owner can still switch it on under Modules.
   A.credits = {data:CD};
 })();

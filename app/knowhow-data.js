@@ -19,6 +19,7 @@
     ['close', '🌙', 'Closing'],
     ['problems', '🛟', 'When something goes wrong'],
     ['back', '🗂️', 'Back office'],
+    ['rental', '🛏️', 'Between guests (rentals)'],
   ];
   // [id, area, title, opening question, example answer, day, for, types, place (a PLACES id it usually happens at)]
   const STARTERS = [
@@ -27,7 +28,7 @@
     ['openchecks', 'open', 'The opening walk-around', 'What do you check on the floor before you open the door?', 'Walk every aisle, pick up anything on the floor, turn on the window lamp, check the bathroom has paper.', 1],
     ['greet', 'counter', 'Greeting people', 'How do you want people greeted when they walk in?', 'Look up and say hi within a few seconds, even if busy. Regulars by name.', 1],
     ['ringup', 'counter', 'Ringing up a sale', 'How do you ring up a sale here? Anything special about our register?', 'Scan the barcode. Used books: type the price on the sticker. Ask if they want a bag.', 1],
-    ['returns', 'counter', 'Returns and exchanges', 'What is our rule for returns? What do you say when someone wants one?', 'Receipt and 30 days: store credit. No receipt: look them up by name. Special orders can\'t come back.', 2],
+    ['returns', 'counter', 'Returns and exchanges', 'What is our rule for returns? What do you say when someone wants one?', 'Like new or unopened within 30 days: full refund. Longer, or it looks read: store credit. No receipt: look them up by name.', 2],
     ['discounts', 'counter', 'Discounts and rewards', 'Which discounts or rewards can staff give, and when?', 'Teachers get 10% with a school ID. Rewards card: scan it before the total.', 2],
     ['phone', 'counter', 'Answering the phone', 'How should the phone be answered, and what do people usually call about?', '"Thanks for calling (store name), this is ___." Most calls are hours, "do you have X", and order pickups.', 2],
     ['find', 'customers', 'Helping someone find a book', 'When someone asks for something, how do you help them find it?', 'Walk them to the section. If we don\'t have it, offer to order it and write it in Customer wants a book.', 1],
@@ -37,6 +38,17 @@
     ['shelving', 'receive', 'Shelving new stock', 'How do new items get from the box to the shelf? Where do they go?', 'Price stickers on the back, top right. New releases on the front table for 6 weeks, then their section.', 2],
     ['outof', 'receive', 'When something runs out', 'What should staff do when something runs out or a customer wants something we don\'t have?', 'Put it in We\'re out of… and tick "A customer asked". Don\'t promise a date.', 1],
     ['specialorder', 'orders', 'Taking a special order', 'How do you take a special order? What do you always get from the customer?', 'Title, author, name, phone. 50% deposit on anything over $30. Tell them about a week.', 2, null, ['bookstore','retail']],
+    // Dec 18 2026, from real counter talk (no names): a paid order rung up under a nickname and never placed; a card reader
+    // that dropped mid-sale; gift cards, book jar gifts, checkout add-ons and regulars. Each opens the owner's own way of doing it.
+    ['paidorder', 'orders', 'Taking money for a book we\'ll order', 'Someone pays now for a book that has to be ordered. What exactly do you do before they leave?', 'Ring it up with the full title and ISBN, not a nickname. Save it in the app with the amount paid. Don\'t promise a day until it\'s ordered; say "I\'ll text you when it ships." Order it the same day.', 2],
+    ['sellgift', 'counter', 'Selling a gift card', 'How do you sell a gift card here, and what do you write on it?', 'Ring it as a gift card for the amount. Write the amount and date on the card. Ask who it\'s for and offer a little envelope.', 3],
+    ['jargift', 'counter', 'Someone gives to the book jar', 'Someone drops money in the book jar or hands you money for it. What do you do?', 'Say thank you and what it buys ("that\'s a free book for a kid"). Log it on the book jar screen with the amount and the day.', 3],
+    ['addons', 'counter', 'Small things at checkout', 'What small things do you offer at the register, and how do you say it without being pushy?', 'Once per sale: "Want a bookmark? They\'re free." Pens and small gifts sit by the register; mention them only if it fits.', 3],
+    ['regulars', 'customers', 'Treating your regulars', 'Who are the regulars, and what do you do for them that you don\'t do for everyone?', 'Greet them by name. Hold their stack behind the counter. Save what they\'re hunting for in Who\'s this? so nobody forgets it.', 5, null],
+    ['gearfix', 'problems', 'Card reader, scanner or printer stops working', 'When the card reader, scanner or receipt printer stops working mid-sale, what do you do, in order?', 'Tell the customer it\'s the reader, not their card. Press the reader\'s button once. Still out: the connection icon at the top of the register app. Last resort: forget it and pair it again. Details in the how-to guide.', 2],
+    // Dec 21 2026 counter lesson: a customer described a gift book (cream cover, blue spine, a horse who gathers lonely animals)
+    // and paid before the title was pinned down; the first guess was wrong.
+    ['describebook', 'orders', 'They describe a book but don\'t know the title', 'A customer only remembers what a book looks like or is about. How do you find it before taking money?', 'Ask for the cover colors, what happens in it, who it\'s for and when they saw it. Search those words plus "book". Show them the cover on your screen and get a yes before you ring it up. Then write the full title and ISBN on the order.', 2],
     ['pickup', 'orders', 'Customer pickups', 'Where do held orders go, and how do you hand one over?', 'Hold shelf behind the counter, by last name. Ring it up, then tap Picked up.', 1],
     ['dusting', 'floor', 'Keeping shelves neat', 'What does "the shelves look right" mean here? How often?', 'Spines lined up with the shelf edge, faces out on the end caps. Every slow hour, pick one section.', 3],
     ['kidsreset', 'floor', 'Reset the kids\' play area', 'What should the kids\' area look like when it\'s reset? When should someone check it?', 'Toys back in the crate, play-kitchen dishes in the cupboard, rocking chair against the wall, books face out. Check at 2 PM and at close.', 2, null, null, 'kids'],
@@ -54,6 +66,9 @@
     ['schedule', 'back', 'Making the schedule', 'How do you build the schedule? What are the busy times?', 'Saturdays 10 to 2 need two people. Schedule posted two weeks ahead.', 10, 'manager'],
     ['money', 'back', 'The weekly money check', 'What numbers do you look at each week, and what are you looking for?', 'Sales vs same week last year, labor under 30% of sales, anything with no cost.', 14, 'owner'],
   ];
+  // Rentals (Dec 6 2026): the turnover questions from upkeep-data.js, for service and rental locations only, so the person
+  // who cleans the units can say how they do it and the app keeps it.
+  if (window.SSUpkeepData) SSUpkeepData.TURN_ASK.forEach(([id, q], i) => STARTERS.push([id, 'rental', ['Turnover between guests', 'Sheets and towels', 'What each unit should have', 'Things guests leave behind', 'Damage', 'Each unit\'s quirks', 'How long a turnover takes', 'Deep cleaning'][i], q, ['Windows open, photos of anything broken, strip the beds and start the wash, then kitchen, rooms, bathroom, mop every floor last.', 'Clean sets on the closet shelf in each unit, dirty in the laundry bag by the door. Two sets per bed. Warm wash.', 'Two spare rolls of toilet paper, coffee for two mornings, full hand soap, a spare set of sheets.', 'Bag it with the date and unit, photo it, tell the owner. Open food goes; sealed food stays if the owner says so.', 'A stain that won\'t come out, anything cracked, missing towels. Photo first, then text the owner.', 'Unit B: the lock sticks, pull the door toward you. Unit C: thermostat resets if unplugged.', 'About two hours. Laundry is the slow part.', 'Oven and under the beds every three months; windows in spring and fall.'][i], i < 3 ? 1 : 3, null, ['services']]));
   // Follow-ups, asked one at a time after the steps. [key, question, hint]
   const ASK = [
     ['steps', null, 'One step per line is easiest. Say it like you\'d tell a new person standing next to you.'],

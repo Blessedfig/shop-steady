@@ -1,0 +1,106 @@
+All orders
+Order details
+
+Ordered November 28
+
+•
+
+Order #TESTORD123
+
+Sample Book Clearance
+
+$500 reorder min
+
+Message brand
+
+Order summary
+
+Pay invoice
+
+3 items
+
+Shipped, estimated delivery December 9–10
+Track packages (2)
+Get help
+
+Order #TESTORD123
+
+Shipment
+
+1 of 1
+
+Product
+
+SKU/GTIN
+
+Quantity
+
+Price
+
+Reorder
+
+Book of Bears: Small and Mighty
+
+SKU 9781800694651
+
+SKU 9781800694651
+
+See all
+
+3
+
+$2.00
+
+MSRP $8.95
+
+Add to cart
+
+Curious Kitten
+
+SKU 9781642691726
+
+SKU 9781642691726
+
+See all
+
+0
+
+$1.50
+
+MSRP $5.99
+
+Add to cart
+
+Great Lakes Tarot Deck
+
+SKU 9781953368881
+
+GTIN 9781953368881
+
+GTIN 9781953368881
+
+2
+
+$20.90
+
+MSRP $38.00
+
+Add to cart
+
+Animal Abc 20 Pc Big Jigsaw Puzzle
+
+SKU 689196511455
+
+SKU 689196511455
+
+See all
+
+4
+
+$2.50
+
+MSRP $10.99
+
+Add to cart
+
+Ideas for you

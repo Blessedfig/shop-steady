@@ -1,0 +1,17 @@
+/* TEAM */
+Owner and product: Christian
+Shop: The Blessed Fig Tree, Antigo, Wisconsin
+Built with: Claude (Anthropic)
+
+/* THANKS */
+Everyone who wrote open-source code, answered a stranger's question, or fixed a bug and went home.
+The full list is in THANKS.md.
+
+/* SITE */
+Standards: HTML, CSS, plain JavaScript (no build step), WCAG 2.2 AA
+Components: PostgreSQL, Supabase, Deno, PDF.js, Mammoth, ZXing
+Colors: pine green, mustard, brandy orange (Supper Club)
+Fonts: Work Sans, Shrikhand
+
+/* HOUSE RULE */
+Brandy Old Fashioned, sweet. Muddle the orange, not the code.

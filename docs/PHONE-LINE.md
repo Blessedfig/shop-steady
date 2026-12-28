@@ -84,6 +84,31 @@ big ego, jokes in most replies). At every level: it says it's a robot first, adm
 only about itself. Never the caller, their faith, how they live or how they talk. It drops the act if someone is
 confused, rushed or upset. **Try the robot** in the app lets you chat with it by typing before you turn the line on.
 
+## Day-off mode (Dec 7 2026)
+
+On the owner's days off the robot protects the day off, kindly. Set it in Phone orders > Settings > Day off, or tap
+"I'm off today" at the top of Requests.
+
+- **When it's on:** a regular day of the week (tick your days off), or the "I'm off now" switch through a date
+  (blank date: until you switch it back). Uses the store's time zone (America/Chicago by default).
+- **What callers hear:** "I'm the order robot... Christian is off today and back tomorrow. Sam is at the counter until 5."
+  It still says it's a robot first.
+- **What it handles itself:** store hours (as you typed them), how a caller's order is coming along, new orders (the
+  usual way, deposit and all).
+- **Messages:** everything else becomes a message (who, number, what, when to call back) for **While you were away**.
+- **Sales calls** (ads, bulletin boards, listings, card processing): thanked, told the store doesn't buy by phone and
+  to send it by mail, filed as "sales call turned away" with nothing to call back. Can be switched off.
+- **Your cell rings only for:** a real emergency (fire, flooding, a break-in, the alarm, police, someone hurt), and,
+  if you choose, callers you mark "Always ring me" under Callers. The robot tells callers to call 911 first if anyone
+  could be in danger. "It's important" is a message marked important, never a ring. Unanswered: an urgent message
+  plus an immediate text to your cell. The cell number is owner-only; managers can't read it and callers never hear it.
+- **Forwarding your main number:** on a day off you can forward the store's regular phone to the order line (often
+  `*72` + number, `*73` to stop; check your carrier).
+
+Database: the new columns are in `supabase/phone.sql` (also in `go-live.sql` and `go-live-everything.sql`); running
+it again adds them. Redeploy the `phone-line` function. Tests: `tests/phone-line-test.mjs`,
+`tests/phone-line-fn-test.mjs`, `tests/sql/phone-dayoff-test.sql`.
+
 ## Setup: what only you can do
 
 1. **Twilio account** (twilio.com). Add a card and buy a local 715 number (Phone Numbers › Buy a number, Voice + SMS).

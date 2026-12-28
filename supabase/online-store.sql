@@ -128,7 +128,7 @@ grant execute on function public.online_review() to authenticated;
 create or replace function public.online_save_rules(p jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if public.my_role() <> 'owner' then raise exception 'owner-only'; end if;
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
   update public.online_rules set
     enabled = coalesce((p->>'enabled')::boolean, enabled),
     auto = coalesce((p->>'auto')::boolean, auto),
@@ -144,3 +144,16 @@ begin
 end $$;
 revoke all on function public.online_save_rules(jsonb) from public, anon;
 grant execute on function public.online_save_rules(jsonb) to authenticated;
+
+-- The same rule on the table itself. Timers and the server are not affected.
+create or replace function public.online_rules_owner_only() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(auth.jwt() ->> 'role', '') in ('anon', 'authenticated') and public.my_role() is distinct from 'owner' then
+    raise exception 'owner-only'; end if;
+  return new;
+end $$;
+revoke all on function public.online_rules_owner_only() from public, anon, authenticated;
+drop trigger if exists online_rules_owner_only on public.online_rules;
+create trigger online_rules_owner_only before insert or update on public.online_rules
+  for each row execute function public.online_rules_owner_only();
