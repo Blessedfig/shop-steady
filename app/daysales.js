@@ -671,10 +671,25 @@
       ),
     );
     // Anchor 16 (a07): the sales tax period to pay now (stList fills it), first
-    if (isOwner()) v.append(h('div', { class: 'card sttop', hidden: true }));
+    // w34 (a05): the cards that fill in late keep their room (holdRoom), so the page does not jump under a tap
+    if (isOwner())
+      v.append(
+        holdRoom(
+          h('div', { class: 'card sttop', hidden: true }),
+          'sttop',
+          guess(() => salesTaxHeld().prevAmt > 0 || stUnpaid().some(answered), 120),
+        ),
+      );
     if (isOwner()) closeTop(v, c);
     // Anchor 11 (a05, a06): "Taxes paid outside the app" sits at the top of Money until it is answered (lateLine fills it)
-    if (isOwner()) v.append(h('div', { class: 'card catchtop', hidden: true }));
+    if (isOwner())
+      v.append(
+        holdRoom(
+          h('div', { class: 'card catchtop', hidden: true }),
+          'catchtop',
+          guess(() => stOld().length, 260),
+        ),
+      );
     v.append(c);
     fillMonth(c);
     // Wave 12 (a05): the same estimated tax block as Owner pay and Tax summary, each year on its own line
@@ -682,6 +697,42 @@
       c.after(
         h('div', { class: 'card taxblock' }, h('h2', null, 'Estimated income tax'), A.books.taxHeadFor(null, 'money')),
       );
+  }
+  // w34 (a05): Money grew from 3,000 to 5,500 px while it added up, and taps landed on the wrong button. A card that
+  // fills in late takes the height it had last time (this tab), or a guess, until it is filled (holdDone).
+  const HOLD_K = 'ss-money-h';
+  const holdMap = () => {
+    try {
+      return JSON.parse(sessionStorage.getItem(HOLD_K)) || {};
+    } catch (e) {
+      return {};
+    }
+  };
+  // a first-visit guess never stops the page (a sum that throws: no room held)
+  const guess = (f, px) => {
+    try {
+      return f() ? px : 0;
+    } catch (e) {
+      return 0;
+    }
+  };
+  function holdRoom(el, k, px0) {
+    const px = holdMap()[S().site + k] || px0 || 0;
+    if (px > 0) {
+      el.hidden = false;
+      el.style.minHeight = px + 'px';
+      el.append(h('p', { class: 'small muted holding' }, 'Adding up…'));
+    }
+    return el;
+  }
+  function holdDone(el, k) {
+    if (!el) return;
+    el.style.minHeight = '';
+    try {
+      const m = holdMap();
+      m[S().site + k] = el.hidden ? 0 : el.offsetHeight;
+      sessionStorage.setItem(HOLD_K, JSON.stringify(m));
+    } catch (e) {}
   }
   function fillMonth(c) {
     const keep = steady();
@@ -2113,8 +2164,17 @@
         list = h('div', { class: 'yrsome small' }),
         done = async (a, pick, amts, stA) => {
           // w30 (a07): one tick made Jan 15 jump from $1,821 to $7,282 with no word. Say what the save did to it.
-          const was = await nextPay();
-          const rec = yrSave(y, st, est, pick, a, amts, stA);
+          // w34 (a05): saved at the tap (a tap while Money still added up saved nothing); the figure before it is the
+          // one on screen. A save that fails says so.
+          const od = lastTax && lastTax.site === S().site && lastTax.o && lastTax.o.d,
+            was = od && od.amount > 0 && od.date ? { amount: od.amount, date: od.date } : null;
+          let rec;
+          try {
+            rec = yrSave(y, st, est, pick, a, amts, stA);
+          } catch (e) {
+            return toast('Not saved: something went wrong. Tap it again.');
+          }
+          row.querySelectorAll('button').forEach(b => (b.disabled = true));
           estRedo(redo);
           const now = await nextPay();
           A.undoToast(
@@ -2618,7 +2678,23 @@
           : '',
       est: !!(pp.est || cp.est),
       unknown: !!(pp.unknown || cp.unknown),
+      // w34 (a05, a06): the two periods apart, each with its own due day ("$2,565 by Dec 31" summed two)
+      prevAmt: pt,
+      curAmt: ct,
+      curDue: cur.due,
+      curName: cur.name,
     };
+  }
+  // w34 (a05, a06): sales tax held, by due day: [{amt, due, name, so (still building)}]. Never one sum under one date.
+  // short: "November" / "December so far" (month names without the year, for the headline)
+  function stSplit(st, short) {
+    const mo = n => (short && st.f === 'month' ? n.replace(/ \d{4}$/, '') : n);
+    if (!st || !(st.prevAmt > 0))
+      return [{ amt: st ? st.total : 0, due: st && st.due, name: st && mo(st.name), so: true }];
+    return [
+      { amt: st.prevAmt, due: st.due, name: mo(st.name) },
+      { amt: st.curAmt, due: st.curDue, name: mo(st.curName) + ' so far', so: true },
+    ].filter(x => x.amt > 0);
   }
   // Dec 27 anchor 15 (a01): no opening day and no sales before this month: it was asked about Q1-Q3 estimates. One
   // question first: "Did you open this month?" Yes saves the first sales day; No asks for the day.
@@ -2708,6 +2784,49 @@
       h('button', { class: 'btn sm', type: 'button', onclick: go }, 'I filed and paid all of these on time'),
       // anchor 17 (a05): it recorded "Paid $3,095.31 on Oct 31", amounts and days nobody typed. Now neither.
       ' ' + late.length + ' periods, marked paid with no amount or day. To keep an amount, use "I paid it" on a row.',
+    );
+  }
+  // w34 (a06): "Mark them paid" for a year's sales tax went away once the estimates were answered. While any sales tax
+  // period of a year is not answered, its one-tap "Yes, all of 2026" stays on the sales tax list (sales tax only).
+  function stYrYes(redo) {
+    const un = stUnsure(),
+      ys = [...new Set(un.map(p => +p.y))].sort();
+    if (!ys.length) return '';
+    return h(
+      'p',
+      { class: 'small styryes' },
+      'Not answered yet: ',
+      ...ys.flatMap(y => {
+        const l = un.filter(p => +p.y === y);
+        return [
+          h(
+            'button',
+            {
+              class: 'btn sm ghost',
+              type: 'button',
+              onclick: () => {
+                const d = dutyD(),
+                  add = l.map(stRec);
+                d.stPaid = (d.stPaid || []).concat(add);
+                A.save();
+                redo();
+                A.undoToast(
+                  'Marked ' + add.length + ' sales tax periods of ' + y + ' paid (no amounts entered).',
+                  () => {
+                    const ids = add.map(x => x.id),
+                      e = dutyD();
+                    e.stPaid = (e.stPaid || []).filter(x => !ids.includes(x.id));
+                    A.save();
+                    redo();
+                  },
+                );
+              },
+            },
+            'Yes, all of ' + y + ' sales tax was paid',
+          ),
+          ' ',
+        ];
+      }),
     );
   }
   // opens "Sales tax by period" on Money and scrolls to it
@@ -2918,6 +3037,7 @@
           : []),
       );
       slot.hidden = !topP;
+      holdDone(slot, 'sttop');
     }
     if (stPayWant) {
       const want = stPayWant;
@@ -2947,6 +3067,7 @@
         ),
         openedDay() ? '' : openAsk(),
         allOnTime(lateOf(), redo),
+        stYrYes(redo),
         h('table', { class: 'tbl small' }, head, h('tbody', null, ps.filter(p => p !== next).map(row))),
       ),
     );
@@ -3115,7 +3236,8 @@
   // Dec 27 anchor 18 (a04): named for what it is (capped at the year, it was the year's figure, not "this month's share")
   // w31 (a05): "on December's profit", so it is not read as the year's figure in the Taxes block ($1,873 next payment)
   // w32 (a05): capped at what the year still needs, it is not "on December's profit": it says so
-  const SET_RE = / · after (bills and )?\S+ (income tax on \w+'s profit|\(the rest of \d{4}'s income tax\)): [^·]*$/;
+  const SET_RE =
+    / · after (bills and )?\S+ (income tax on \w+'s profit|\(the rest of \d{4}'s income tax\)|income tax due \w+ \d+): [^·]*$/;
   // the words after the amount: Left x rate is "income tax on December's profit"; capped, "(the rest of 2026's …)"
   const incWords = (tax, left, rate, mo, y) =>
     tax < r2(left * rate) - 0.005 ? '(the rest of ' + y + "'s income tax)" : 'income tax on ' + mo + "'s profit";
@@ -3144,8 +3266,12 @@
   function headTax(x) {
     const t = lastTax && lastTax.site === S().site ? lastTax : null;
     if (!x || !isOwner() || !t || !(t.rate > 0)) return null;
-    const tax = monthInc(x.left, t.rate, t.cap);
-    return tax ? { tax, v: x.left - (x.owe || 0) - tax } : null;
+    // w34 (a05, a06): one rule. The larger of this month's share and the next payment due within a month, so the
+    // headline never takes off less than the payment the owner must send next ("$2,005" next to "$2,433 by Jan 15").
+    const share = monthInc(x.left, t.rate, t.cap),
+      nx = t.next && t.next.amt > share ? t.next : null,
+      tax = nx ? nx.amt : share;
+    return tax ? { tax, share, next: nx, v: x.left - (x.owe || 0) - tax } : null;
   }
   const t0 = () => (lastTax && lastTax.site === S().site ? lastTax : { rate: 0, y: '' });
   function setTxt(x) {
@@ -3156,7 +3282,9 @@
       (x.owe > 0 ? 'bills and ' : '') +
       whole(a.tax) +
       ' ' +
-      incWords(a.tax, x.left, t0().rate, new Date().toLocaleString('en-US', { month: 'long' }), t0().y) +
+      (a.next
+        ? 'income tax due ' + A.fmtDate(a.next.date).replace(/, \d{4}$/, '')
+        : incWords(a.tax, x.left, t0().rate, new Date().toLocaleString('en-US', { month: 'long' }), t0().y)) +
       ': ' +
       (a.v < 0 ? '−' : '') +
       whole(Math.abs(a.v))
@@ -3192,9 +3320,16 @@
                   ' − ' +
                   whole(a.tax) +
                   ' income tax (' +
-                  (a.tax < r2(x.left * t.rate) - 0.005
-                    ? 'all ' + o.d.y + ' still needs; ' + pct + '% of Left would be more'
-                    : pct + '% of Left, your Tax year rate') +
+                  (a.next
+                    ? 'the ' +
+                      A.fmtDate(a.next.date).replace(/, \d{4}$/, '') +
+                      ' payment; it is more than ' +
+                      pct +
+                      '% of Left, ' +
+                      whole(a.share)
+                    : a.tax < r2(x.left * t.rate) - 0.005
+                      ? 'all ' + o.d.y + ' still needs; ' + pct + '% of Left would be more'
+                      : pct + '% of Left, your Tax year rate') +
                   ') = ' +
                   (a.v < 0 ? '−' : '') +
                   whole(Math.abs(a.v)) +
@@ -3213,12 +3348,30 @@
       'p',
       { class: 'small headsend' },
       h('b', null, 'Still to send: ' + t.parts.join(' · ') + '.'),
+      tonight(t),
       freqGuess(),
       un,
       ' Sales tax is not in Left. ' +
         // a store open before this month has put most of it aside already; a new one keeps it apart from Left
         (t.earlier ? 'Most of it should already be set aside from earlier months. ' : 'Keep it apart from Left. '),
       how,
+    );
+  }
+  // w34 (a05, a06): one sentence, the one income tax number to put aside now (the headline's)
+  function tonight(t) {
+    const a = monthBack === false ? headTax(lastHead) : null;
+    // the same figure as the payment named just before: nothing to add
+    if (!a || a.next || (t.next && Math.abs(a.tax - t.next.amt) <= 5)) return '';
+    return h(
+      'span',
+      { class: 'inctonight' },
+      ' Put aside ' +
+        whole(a.tax) +
+        ' for income tax tonight' +
+        (t.next && a.tax > t.next.amt
+          ? ' (' + whole(t.next.amt) + ' of it goes out ' + A.fmtDate(t.next.date).replace(/, \d{4}$/, '') + ')'
+          : '') +
+        '.',
     );
   }
   // w30 (a05, a06): a store with a year of sales was still asked how often it files. The guess is said as a guess,
@@ -3277,29 +3430,43 @@
       ok = o && o.known && !st.unknown && !o.d.noSales,
       late = o && (o.late || []).length,
       incLeft = ok ? (o.incLeft != null ? o.incLeft : r2(o.inc - o.paid)) : 0,
-      k = ['st', 'st', 'inc', 'inc'],
+      when = (x, i, two) =>
+        x.so && two
+          ? ' building for ' + (st.dayKnown ? sd(x.due) : 'later') + ' (' + x.name + (st.chosen ? ')' : ', guess)')
+          : !st.chosen
+            ? st.dayKnown
+              ? ' by ' + sd(x.due) + ' (guess)' + (!i && movedBit(st) ? ', since ' + movedBit(st) : '')
+              : ' (due date once you pick how often you file)'
+            : st.dayKnown
+              ? ' by ' + sd(x.due)
+              : '',
+      // w34 (a05, a06): sales tax, one part per due day, each named for its period ("$1,062 sales tax by Dec 31
+      // for November · $1,503 building for Feb 1 (December so far)")
+      stPs = ok && st.total >= 1 ? stSplit(st, true).filter(x => x.amt >= 1) : [],
       parts = !ok
         ? []
         : [
             late &&
-              o.lateAmt >= 1 &&
-              whole(o.lateAmt) +
-                ((stFreq() && stDay()) || o.late.every(p => lateMo(p) >= 1)
-                  ? ' sales tax late'
-                  : ' sales tax past the usual due date?'),
-            st.total >= 1 &&
-              whole(st.total) +
-                ' sales tax' +
-                (!st.chosen
-                  ? st.dayKnown
-                    ? ' by ' + sd(st.due) + ' (guess)' + (movedBit(st) ? ', since ' + movedBit(st) : '')
-                    : ' (due date once you pick how often you file)'
-                  : st.dayKnown
-                    ? ' by ' + sd(st.due)
-                    : ''),
+              o.lateAmt >= 1 && {
+                k: 'st',
+                t:
+                  whole(o.lateAmt) +
+                  ((stFreq() && stDay()) || o.late.every(p => lateMo(p) >= 1)
+                    ? ' sales tax late'
+                    : ' sales tax past the usual due date?'),
+              },
+            ...stPs.map((x, i, all) => ({
+              k: 'st',
+              t:
+                whole(x.amt) +
+                (i ? '' : ' sales tax') +
+                when(x, i, all.length > 1) +
+                (all.length < 2 || x.so ? '' : ' for ' + x.name),
+            })),
             // w32 (a05, a06): the figure by a date is always the next payment (taxDue, as on Today and Tax year)
-            incLeft >= 1 &&
-              (!(o.d.amount > 0 && o.d.date)
+            incLeft >= 1 && {
+              k: 'inc',
+              t: !(o.d.amount > 0 && o.d.date)
                 ? whole(incLeft) + ' ' + o.d.y + ' income tax'
                 : Math.abs(o.d.amount - incLeft) <= 1 || o.d.amount > incLeft
                   ? whole(o.d.amount) + ' ' + o.d.y + ' income tax by ' + sd(o.d.date)
@@ -3310,11 +3477,10 @@
                     sd(o.d.date) +
                     ' payment: ' +
                     whole(o.d.amount) +
-                    ')'),
-            o.backAmt >= 1 && whole(o.backAmt) + ' ' + o.back.y + ' income tax still owed',
-          ]
-            .map((t, i) => t && { k: k[i], t })
-            .filter(Boolean);
+                    ')',
+            },
+            o.backAmt >= 1 && { k: 'inc', t: whole(o.backAmt) + ' ' + o.back.y + ' income tax still owed' },
+          ].filter(Boolean);
     return parts;
   }
   function afterSet(o) {
@@ -3329,6 +3495,11 @@
       un: o && o.unList && o.unList.length && o.unAmt >= 1 ? { unList: o.unList, unAmt: o.unAmt } : null,
       y: o && o.d ? o.d.y : '',
       earlier: !(A.books.openedFor(+today().slice(0, 4)) >= today().slice(0, 8) + '01'),
+      // w34 (a05, a06): the next estimated payment when it is due within a month (the headline takes the larger)
+      next:
+        ok && o.d.amount > 0 && o.d.date && o.d.date >= today() && o.d.date <= addDays(today(), 31)
+          ? { amt: r2(o.d.amount), date: o.d.date }
+          : null,
       parts,
       o,
     };
@@ -3382,7 +3553,7 @@
             o.paid > 0 ? [' − ', part(o.paid, 'estimated tax paid', '.taxblock')] : '',
           ],
       o.backAmt > 0 ? [' + ', part(o.backAmt, o.back.y + ' income tax still owed', '.stpastdue')] : '',
-      ' = ' + money(o.left) + (un ? ' surely owed.' : ' still to set aside.'),
+      ' = ' + money(o.left) + ' still to set aside' + (un ? ', if the periods not answered were paid.' : '.'),
       un ? unLine(o, here) : '',
     );
   }
@@ -3490,11 +3661,13 @@
         if (!top) return box.replaceChildren(yrAskCard(askSt, askEst, redo), noData(), estChange(redo), yrSaid(redo));
         top.replaceChildren(yrAskCard(askSt, askEst, redo));
         top.hidden = false;
+        holdDone(top, 'catchtop');
         return box.replaceChildren(noData(), estChange(redo), yrSaid(redo));
       }
       if (top) {
         top.replaceChildren();
         top.hidden = true;
+        holdDone(top, 'catchtop');
       }
       const st = stUnpaid(),
         est = lastL.concat(due((d.notRec || []).concat(d.missed || []))),
@@ -3685,7 +3858,16 @@
     // Dec 27 (a07): keep the height and the place on screen while it adds up again
     const keep = steady();
     if (tx.offsetHeight) tx.style.minHeight = tx.offsetHeight + 'px';
+    else if (holdMap()[S().site + 'setaside']) tx.style.minHeight = holdMap()[S().site + 'setaside'] + 'px';
     tx.replaceChildren(h('p', { class: 'small muted' }, 'Adding up the tax to set aside…'));
+    // a card still holding its room once the sum is in (or never filled) gives it back
+    setTimeout(() => {
+      document.querySelectorAll('main .card > .holding:only-child').forEach(p => {
+        p.parentNode.hidden = true;
+        p.parentNode.style.minHeight = '';
+        p.remove();
+      });
+    }, 20000);
     // Anchor 12 (a06): an older sum that finishes adding up late never replaces a newer one
     const gen = (tx.gen = (tx.gen || 0) + 1);
     const ts = A.taxState ? A.taxState() : { wi: true, label: 'Wisconsin' },
@@ -3722,7 +3904,10 @@
               (d.amount > 0 ? ' (' + A.fmtDate(d.date) + ' payment: ' + whole(d.amount) + ')' : '')
             : '';
         const whose = back ? ' (all months still open, not just ' + name + ')' : '',
-          stN = st.name + (st.span ? ' (' + st.span + ')' : '');
+          nxN = st.name + (st.span ? ' (' + st.span + ')' : ''),
+          // w34 (a05, a06): the sum of two periods is named for both, never for the first alone
+          two = stSplit(st).length > 1 ? stSplit(st) : null,
+          stN = two ? two.map(x => x.name).join(' + ') : nxN;
         // Anchor 12 (a05, a06, a07): the sum sat under "December so far" with no time span. Its own heading, and what
         // it is for: the sales tax period (or every period not paid) and the year's income tax.
         const forSay =
@@ -3755,7 +3940,11 @@
                       'Put aside ' +
                         whole(o.sales) +
                         ' for sales tax' +
-                        (st.chosen && st.dayKnown && !(o.late || []).length ? ' by ' + sd(st.due) : ''),
+                        (st.chosen && st.dayKnown && !(o.late || []).length
+                          ? two
+                            ? ' (' + two.map(x => whole(x.amt) + ' by ' + sd(x.due)).join(', ') + ')'
+                            : ' by ' + sd(st.due)
+                          : ''),
                     ),
                   )
                 : '',
@@ -3830,6 +4019,16 @@
                       : // anchor 17 (a02, a05): what is surely owed; what is not answered is the line under it
                         'Set aside for tax' + whose + ': about ' + money(o.left),
               ),
+              // w34 (a02): never smaller than what may be owed: the periods not answered, on the same line
+              o.unList.length && o.unAmt >= 1 && !d.noSales
+                ? h(
+                    'span',
+                    { class: 'saupto' },
+                    ' + up to ' + whole(o.unAmt) + ' not answered yet (',
+                    paidLink(true, 'Paid? ›'),
+                    ')',
+                  )
+                : '',
               forSay && forSay !== ' For .' ? h('span', { class: 'small saspan' }, forSay) : '',
             ),
           known && !st.unknown ? owedParts(o, true) : '',
@@ -3909,17 +4108,29 @@
                       state +
                       '): ' +
                       money(st.total) +
-                      (!st.chosen
-                        ? ''
-                        : st.amt > 0
-                          ? ', ' +
-                            money(st.amt) +
-                            ' of it for ' +
-                            stN +
-                            (st.dayKnown ? ' due ' + A.fmtDate(st.due) + movedSay(st) : '')
-                          : st.dayKnown
-                            ? '. Next return for ' + stN + ' due ' + A.fmtDate(st.due) + movedSay(st)
-                            : '. Next return is for ' + stN) +
+                      (two
+                        ? ': ' +
+                          two
+                            .map(
+                              x =>
+                                money(x.amt) +
+                                ' for ' +
+                                x.name +
+                                (st.dayKnown ? ', due ' + A.fmtDate(x.due) + (st.chosen ? '' : ' (guess)') : '') +
+                                (x.so ? '' : movedSay(st)),
+                            )
+                            .join(' + ')
+                        : !st.chosen
+                          ? ''
+                          : st.amt > 0
+                            ? ', ' +
+                              money(st.amt) +
+                              ' of it for ' +
+                              nxN +
+                              (st.dayKnown ? ' due ' + A.fmtDate(st.due) + movedSay(st) : '')
+                            : st.dayKnown
+                              ? '. Next return for ' + nxN + ' due ' + A.fmtDate(st.due) + movedSay(st)
+                              : '. Next return is for ' + nxN) +
                       '.' +
                       (st.est ? " Days and months typed with no sales tax use your store's rate (estimate)." : ''),
                     !st.chosen ? null : st.dayKnown ? dueSource(ts) : dueHelp(ts),
@@ -4019,7 +4230,7 @@
           // with the "can't tell yet" line the same box is already above
           st.unknown ? '' : h('p', { class: 'small' }, rateAsk(rate)),
         );
-        tx.style.minHeight = '';
+        holdDone(tx, 'setaside');
         keep();
         if (toTax) {
           toTax = false;

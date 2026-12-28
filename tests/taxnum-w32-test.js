@@ -253,7 +253,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.locator('main .head a.howgot').click();
   await page.waitForTimeout(500);
   const hg = await g('main .head .howgotbox');
-  ok(/^Top line: \$[\d,]+ left .* income tax \(.*\) = −?\$[\d,]+\./.test(hg) && /(still to set aside|surely owed)\./.test(hg), '8. "' + hg.slice(0, 260) + '"');
+  ok(/^Top line: \$[\d,]+ left .* income tax \(.*\) = −?\$[\d,]+\./.test(hg) && /still to set aside(, if the periods not answered were paid)?\./.test(hg), '8. "' + hg.slice(0, 260) + '"');
   ok(/#\/money$/.test(page.url()) && (await page.locator('main .head .howgotbox').isVisible()), '8. opens under the line (no jump to the questions)');
   await page.locator('main .head a.howgot').click();
   ok(!(await page.locator('main .head .howgotbox').count()), '8. a second tap folds it');

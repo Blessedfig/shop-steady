@@ -65,7 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Were your past taxes filed and paid\?/.test(q) && /Did you file and pay 2025's taxes\? 3 sales tax quarters/.test(q) && /Did you pay 2026's taxes so far\? 2 sales tax quarters/.test(q), '1. one short question: "' + q + '"');
   ok((await page.locator('.stlist .yrask').count()) === 0, '1. asked once, not again inside the period list');
   const parts = (await page.locator('.setaside .saparts').innerText()).trim();
-  ok(/ = \$[\d,.]+ surely owed\.\s+Tell us which past taxes you paid \(5 sales tax quarters, \d estimates\) ›$/.test(parts), '1. the parts line says what is not answered: "' + parts + '"');
+  ok(/ = \$[\d,.]+ still to set aside, if the periods not answered were paid\.\s+Tell us which past taxes you paid \(5 sales tax quarters, \d estimates\) ›$/.test(parts), '1. the parts line says what is not answered: "' + parts + '"');
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => [...document.querySelectorAll('main .saparts')].filter(x => !x.closest('.setaside')).map(x => x.innerText.trim()));
   ok(card.length === 1 && card[0] === parts, '1. the Tax year card says the same (' + card.join(' | ') + ')');

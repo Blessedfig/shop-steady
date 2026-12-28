@@ -64,7 +64,10 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const miss = await page.locator('.lr-missing').innerText();
   const bsTxt = () => page.locator('.lr-pack section', { hasText: '4. Balance sheet' }).innerText();
   ok(/^Answer these before the bank sees them:/.test(miss.trim()) && await page.locator('.lr-answer li.lr-ask').count() === 2, '1. one list "Answer these before the bank sees them" with the two tax asks');
-  ok(/Taxes owed, not confirmed \(back sales tax, estimated tax 2025\)/.test(await bsTxt()), '1. setup: unanswered taxes print as "not confirmed"');
+  // fixw34 (a02): not answered is off the balance sheet, on its own "To check before the bank" page
+  const chkTxt = () => page.locator('.lr-pack section.lr-check').innerText().catch(() => '');
+  const chk0 = await chkTxt();
+  ok(!/not confirmed|Back sales tax|back sales tax/.test(await bsTxt()) && /^To check before the bank/.test(chk0.trim()) && /Back sales tax/.test(chk0) && /Estimated tax 2025/.test(chk0), '1. setup: unanswered taxes are off the balance sheet, on the check page');
   const st = page.locator('.lr-answer li.lr-backst');
   ok(await st.locator('button', { hasText: 'Sales tax: yes, all paid' }).count() === 1 && await st.locator('a[href="#/money/stbefore"]').count() === 1 && await st.locator('button', { hasText: 'No, still owed' }).count() === 1, '1. sales tax row: "Sales tax: yes, all paid", "Some: pick them", "No, still owed"');
   // the estimated tax "Yes: record it" opens the form on those payments
@@ -84,7 +87,8 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const paid = await page.evaluate(() => { const d = SSApp.state().duties.main; return { n: (d.stPaid || []).length, asked: !!d.stAsked, tb: d.taxBefore }; });
   const bs1 = await bsTxt();
   ok(paid.n === 5 && paid.asked && paid.tb === 'yes', '1. saved as paid, as on Money (' + JSON.stringify(paid) + ')');
-  ok(!/back sales tax/.test(bs1) && /Taxes owed, not confirmed \(estimated tax 2025\)/.test(bs1) && await page.locator('.lr-answer li.lr-backst').count() === 0, '1. the back sales tax leaves the balance sheet and the list');
+  const chk1 = await chkTxt();
+  ok(!/back sales tax/i.test(bs1) && !/Back sales tax/.test(chk1) && /Estimated tax 2025/.test(chk1) && await page.locator('.lr-answer li.lr-backst').count() === 0, '1. the back sales tax leaves the check page and the list');
 
   // ---------- 4. a $0 says why ----------
   const pl = await page.locator('.lr-pack section', { hasText: '3. Profit and loss' }).innerText();

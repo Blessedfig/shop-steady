@@ -68,19 +68,18 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   // ---------- 6. lender package: ask before printing taxes not answered ----------
   await go('#/loanpack', 4000);
   const pk = await page.locator('.lr-pack').innerText();
-  ok(/Taxes owed, not confirmed/.test(pk), '6. not answered: the package shows "Taxes owed, not confirmed"');
+  // fixw34 (a02): not answered is not a debt: its own "To check before the bank" page, off the balance sheet
+  ok(!/Taxes owed, not confirmed/.test(pk) && /To check before the bank/.test(pk), '6. not answered: off the balance sheet, on the check page');
   ok(!/Downtown Stube/.test(pk) && !/Made with/.test(pk), '6. no app name on the lender papers');
   // fixw30 (a02): over $1,000 not answered, two buttons (not a yes/no box)
   await page.evaluate(() => { window.__printed = 0; window.confirm = () => true; window.print = () => { window.__printed++; }; });
   await page.locator('button:has-text("Print or save as PDF")').click(); await page.waitForTimeout(400);
   const nca = (await page.locator('main .lr-ncask').innerText()).replace(/\s+/g, ' ').trim();
-  await page.locator('main .lr-ncask button', { hasText: 'first' }).click(); await page.waitForTimeout(300);
   let pr = await page.evaluate(() => ({ printed: window.__printed }));
-  ok(/^The bank will see \$[\d,]+ of tax marked "not confirmed"\./.test(nca) && pr.printed === 0, '6. Print asks first, and "Answer first" does not print (' + nca + ')');
-  await page.locator('button:has-text("Print or save as PDF")').click(); await page.waitForTimeout(300);
-  await page.locator('main .lr-ncask button', { hasText: 'Print anyway' }).click(); await page.waitForTimeout(400);
+  ok(/^Paid, still owed, or don't know\? \$[\d,]+ of tax is not answered yet\./.test(nca) && pr.printed === 0, '6. Print asks first (' + nca.slice(0, 160) + ')');
+  await page.locator('main .lr-ncask button', { hasText: 'Print now' }).click(); await page.waitForTimeout(400);
   pr = await page.evaluate(() => ({ printed: window.__printed }));
-  ok(pr.printed === 1, '6. "Print anyway" prints');
+  ok(pr.printed === 1, '6. "Print now" prints');
 
   // ---------- 4, 5. Get loan-ready ----------
   const N = await page.evaluate(async () => { const n = await SSApp.capital.storeNumbers(2025); return { eff: n.monthsEff, months: n.months, part: n.part, slow: n.slowMonth }; });

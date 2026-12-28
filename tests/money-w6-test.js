@@ -73,7 +73,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2200);
   const due = await page.evaluate(async () => SSApp.books.taxDue());
   const sa = await page.locator('.setaside').innerText();
-  ok(/Sales tax you collected \(not yours[^)]*\): \$165\.00, \$55\.00 of it for November 2026 due Dec 31, 2026/.test(sa), 'monthly filer: Nov + Dec sales tax held, Nov due Dec 31 (' + sa.replace(/\n/g, ' ') + ')');
+  // fixw34 (a05, a06): each period with its own due day
+  ok(/Sales tax you collected \(not yours[^)]*\): \$165\.00: \$55\.00 for November 2026, due Dec 31, 2026 \+ \$110\.00 for December 2026 so far, due Feb 1, 2027/.test(sa), 'monthly filer: Nov + Dec sales tax held, Nov due Dec 31 (' + sa.replace(/\n/g, ' ') + ')');
   const incTxt = (sa.match(/Income tax for 2026: about (\$[\d,.]+)/) || [])[1];
   ok(Math.abs(num(incTxt) - due.set) < 0.01, 'income tax part is the tax headline figure (' + incTxt + ' / ' + due.set + ')');
   // fixw29 (anchor 17): September has no payment answer: out of the set-aside, on its own "Not answered" line
@@ -122,7 +123,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/books', 1800);
   t = await txt();
   // w19 (a05): the amounts are in the estimated tax table (Due | Estimate | Paid | Still owed)
-  ok(/Jun 15, \d{4} \(\$[\d,]+\) and Sep 15, \d{4} \(\$[\d,]+\) are past due; Q1 \d{4} is short \$[\d,]+\. Pay at/.test(t) && /Apr 15\s+\$[\d,]+\s+\$500\s+—\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
+  ok(/Jun 15, \d{4} \(\$[\d,]+\) and Sep 15, \d{4} \(\$[\d,]+\) are past due; Q1 \d{4} is short \$[\d,]+\. Pay at/.test(t) && /Apr 15(\s+Past due since [^$]*?monthly)?\s+\$[\d,]+\s+\$500\s+—\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
   await go('#/ownerpay', 2000);
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();

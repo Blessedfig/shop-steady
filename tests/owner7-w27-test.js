@@ -141,16 +141,19 @@ const ok = (c, m) => {
         o = await SSApp.daySales.taxOwed(),
         m = await SSApp.daySales.thisMonth(false),
         owe = SSApp.billsOwed(31).reduce((a, x) => a + x.amt, 0);
-      return { label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date, cap: Math.max(0, o.inc - o.paid) };
+      return { label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date, amount: o.d.amount, cap: Math.max(0, o.inc - o.paid) };
     });
     // anchor 16 (a03, a05): never more than the year still needs (the tax box's figure)
-    const inc = Math.min(Math.round(r.left * r.rate * 100) / 100, Math.round(r.cap * 100) / 100),
+    // fixw34 (a05, a06): the larger of that and the next payment due within a month ("income tax due Jan 15")
+    const share = Math.min(Math.round(r.left * r.rate * 100) / 100, Math.round(r.cap * 100) / 100),
+      nx = r.date && r.date <= '2027-01-27' && r.amount > share ? r.amount : 0,
+      inc = nx || share,
       v = Math.round(r.left - r.owe - inc),
       w = x => '$' + Math.round(x).toLocaleString('en-US');
     // by hand: 26 days x $1,000 = $26,000 sales, $9,000 stock: Left $17,000 (no pay in this test store)
     ok(r.left > 0 && r.asks === 0, '1. a month with money left, nothing to answer (' + r.left + ', asks ' + r.asks + ')');
     // fixw32: capped at what the year still needs, it says "(the rest of 2026's income tax)"
-    const words = inc < Math.round(r.left * r.rate * 100) / 100 - 0.005 ? "(the rest of 2026's income tax)" : "income tax on December's profit";
+    const words = nx ? 'income tax due Jan 15' : inc < Math.round(r.left * r.rate * 100) / 100 - 0.005 ? "(the rest of 2026's income tax)" : "income tax on December's profit";
     ok(r.label.includes(" · after " + w(inc) + ' ' + words + ': ' + (v < 0 ? '−' : '') + w(Math.abs(v))), '1. headline takes off Left x ' + r.rate + ' only: "' + r.label + '"');
     ok(!/set-aside/.test(r.label), '1. not the whole set-aside');
     // anchor 16 (a06): each tax with its own due day

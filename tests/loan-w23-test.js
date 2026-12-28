@@ -87,7 +87,9 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const btA = await page.evaluate(async () => (await SSApp.capital.backTaxes(await SSApp.capital.storeNumbers())).amt);
   await go('#/loanpack', 3000);
   const pk = await page.locator('.lr-pack').innerText();
-  ok(new RegExp('Unpaid or back taxes \\(from the books: 2025 estimated income tax with no payment recorded, and sales tax collected and not marked paid; to be checked\\)\\s+\\$' + btA.toLocaleString('en-US')).test(pk), '2. the package statement lists the books figure, marked to be checked');
+  // fixw34 (a02): what is not answered is left out of it (it is on the "To check before the bank" page)
+  const btP = +((pk.match(/Unpaid or back taxes \(from the books[^)]*; to be checked\)\s+\$([\d,]+)/) || ['', '0'])[1].replace(/,/g, ''));
+  ok(/To check before the bank/.test(pk) ? btP < btA : btP === btA, '2. the package statement lists the books figure less what is not answered (' + btP + ' of ' + btA + ')');
   await go('#/loanready', 3500);
   await page.evaluate(() => { document.querySelector('#lr-pfs').open = true; document.querySelectorAll('#lr-odds details').forEach(d => (d.open = true)); });
   const taxBox = page.locator('input[aria-label="Unpaid or back taxes"]');

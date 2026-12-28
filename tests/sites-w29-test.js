@@ -121,7 +121,7 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   ok((await page.locator('input[aria-label="Unpaid or back taxes"]').getAttribute('placeholder') || '').startsWith(String(bt.amt)), '4. the "Unpaid or back taxes" box shows the same figure');
   await go('#/loanpack', 5000);
   const rows = await page.evaluate(() => [...document.querySelectorAll('.lr-pack tr')].map(x => [...x.children].map(td => td.innerText.trim())));
-  const taxRows = rows.filter(x => /^(Income tax (possibly )?owed|Sales tax collected, not paid|Estimated income tax for|Taxes owed, not confirmed)/.test(x[0]));
+  const taxRows = rows.filter(x => /^(Income tax (possibly )?owed|Sales tax collected, not paid|Estimated income tax for|Taxes owed, not confirmed|Back sales tax$|Estimated tax \d{4}$)/.test(x[0])); // fixw34: not answered is on the check page
   const pkTot = taxRows.reduce((a, x) => a + num(x[1]), 0);
   ok(taxRows.length && Math.abs(pkTot - bt.amt) <= taxRows.length, '4. the lender package lists the same taxes (' + pkTot + ' vs ' + bt.amt + ')');
 

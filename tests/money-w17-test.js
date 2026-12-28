@@ -127,11 +127,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const m0 = SSApp.capital.LR(); Object.assign(m0, { amount: 20000, rate: 9, years: 5, purpose: 1, set: { amount: true } }); m0.over = Object.assign({}, m0.over, { inv: 15000, cash: 8000 }); SSApp.save(true); });
   await go('#/loanpack', 7000);
   let bal = flat(await page.locator('.lr-pack section', { hasText: '4. Balance sheet' }).innerText().catch(() => ''));
-  const nc = (bal.match(/Taxes owed, not confirmed \(([^)]*)\) \$([\d,]+)/) || []);
+  // fixw34 (a02): not answered is off the balance sheet, on its own "To check before the bank" page
+  const chk = flat(await page.locator('.lr-pack section.lr-check').innerText().catch(() => ''));
   const tl = num((bal.match(/Total liabilities \$[\d,]+/) || [''])[0]);
-  ok(nc.length && /back sales tax/.test(nc[1]) && /estimated tax 2025/.test(nc[1]) && tl >= num('$' + nc[2]) && tl > 0, '5. balance sheet: "' + (nc[0] || bal.slice(0, 300)) + '", total liabilities $' + tl);
+  ok(!/not confirmed/.test(bal) && /Back sales tax/.test(chk) && /Estimated tax 2025/.test(chk) && tl > 0, '5. balance sheet without them, check page with them: "' + chk.slice(0, 200) + '", total liabilities $' + tl);
   const asks = flat(await page.locator('.lr-missing').innerText().catch(() => ''));
-  ok(/Not answered, so on the balance sheet as not confirmed\./.test(asks), '5. "Before you print" says where they are');
+  ok(/Not answered, so it stays off the balance sheet \(listed on its own page to check\)\./.test(asks), '5. "Before you print" says where they are');
   const cov = flat(await page.locator('.lr-pack section', { hasText: '6. Debt service coverage' }).innerText().catch(() => ''));
   ok(/Coverage Add your household costs first/.test(cov) && !/\dx \(/.test(cov), '5. coverage waits for household costs: "' + cov.slice(-120) + '"');
   if (OUT) await page.locator('.lr-pack section', { hasText: '4. Balance sheet' }).screenshot({ path: path.join(OUT, 'money-w17-balance.png') });

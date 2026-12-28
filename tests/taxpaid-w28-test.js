@@ -195,7 +195,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const parts = flat(await page.locator('main .setaside .saparts').innerText().catch(() => ''));
   ok(
     // fixw29 (anchor 17): what is surely owed, then "Tell us which past taxes you paid (…) ›" on its own line
-    o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' surely owed.') && /Tell us which past taxes you paid \(.+\) ›$/.test(parts) && !/if not|If the/.test(parts),
+    o4.asks > 0 && parts.includes(' = $' + o4.left.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' still to set aside, if the periods not answered were paid.') && /Tell us which past taxes you paid \(.+\) ›$/.test(parts) && !/if not|If the/.test(parts),
     '4. one figure, no best and worst case: "' + parts + '"',
   );
   const lab4 = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
@@ -231,7 +231,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // fixw30 (a05, a06): the quarterly guess, labelled, with Yes / Change
   // fixw31 (anchor 19, a01): a moved due day says why, with a guessed schedule too
   // fixw33 (a04): at this store's pace Wisconsin has it file monthly, so the guess is monthly (December, due Dec 31 for November)
-  ok(/\$[\d,]+ sales tax by Dec 31 \(guess\) · \$[\d,]+ 2026 income tax by Jan 15\. Monthly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
+  // fixw34 (a05, a06): November (due Dec 31) and December so far (due Feb 1) are two parts, never one sum by Dec 31
+  ok(/\$[\d,]+ sales tax by Dec 31 \(guess\) for November · \$[\d,]+ building for Feb 1 \(December so far, guess\) · \$[\d,]+ 2026 income tax by Jan 15\. Monthly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
 
   // ---------- 6. missed and short estimated tax ----------
   const miss = flat(await page.locator('main .taxblock .taxmissed').first().innerText().catch(() => ''));

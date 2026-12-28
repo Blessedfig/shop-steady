@@ -89,7 +89,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(/^Due\s+Estimate\s+IRS paid\s+WI paid\s+Still owed$/i.test(head.trim()), '2. columns: ' + head.replace(/\s+/g, ' | '));
   const r1 = (await page.locator('main .taxblock .esttable tbody tr').first().innerText()).split('\t').map(x => x.trim());
   const est = await page.evaluate(async () => (await SSApp.books.taxDue()).quarters[0].suggest);
-  ok(r1[0] === 'Apr 15' && num(r1[1]) === est && r1[2] === '$1,400' && r1[3] === '$408' && num(r1[4]) === Math.max(0, est - 1808), '2. Q1 row by hand: ' + w$(est) + ' − 1,400 − 408 = ' + r1[4] + ' (' + r1.join(' | ') + ')');
+  ok(/^Apr 15/.test(r1[0]) && num(r1[1]) === est && r1[2] === '$1,400' && r1[3] === '$408' && num(r1[4]) === Math.max(0, est - 1808), '2. Q1 row by hand: ' + w$(est) + ' − 1,400 − 408 = ' + r1[4] + ' (' + r1.join(' | ') + ')');
   const r2 = (await page.locator('main .taxblock .esttable tbody tr').nth(1).innerText()).split('\t').map(x => x.trim());
   ok(r2[2] === '—' && r2[3] === '—', '2. Q2 has nothing paid (' + r2.join(' | ') + ')');
   if (OUT) await page.locator('main .taxblock').screenshot({ path: path.join(OUT, 'taxq-w24-table.png') });

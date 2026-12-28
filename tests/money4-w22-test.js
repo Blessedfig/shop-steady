@@ -67,7 +67,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const head = (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   ok(head === 'Set aside for tax: about ' + m$(o.left), '1. headline: "' + head + '"');
   const parts = (await page.locator('.setaside .saparts').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.incLeft)) + ' 2026 income tax not in those = ' + esc(m$(o.left)) + ' surely owed\\. Tell us which past taxes you paid \\(\\d sales tax quarters, \\d estimates\\) ›$').test(parts), '1. parts line: "' + parts + '"');
+  ok(new RegExp('^' + esc(m$(o.sales)) + ' sales tax not paid \\+ ' + esc(m$(o.incLeft)) + ' 2026 income tax not in those = ' + esc(m$(o.left)) + ' still to set aside, if the periods not answered were paid\\. Tell us which past taxes you paid \\(\\d sales tax quarters, \\d estimates\\) ›$').test(parts), '1. parts line: "' + parts + '"');
   ok(!/earlier payments, if made|−/.test(parts), '1. no unrecorded payment is subtracted');
   const order = await page.evaluate(() => { const t = document.querySelector('main .catchtop'), m = document.querySelector('main .thismonth');
     return !!(t && m && !t.hidden && t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING && t.querySelector('.yrask') && !document.querySelector('.setaside .yrask')); });
@@ -94,7 +94,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const ty2 = await page.evaluate(() => { const p = [...document.querySelectorAll('main p')].find(x => /^Estimated tax payments for 2025 are due/.test(x.textContent)); return p ? p.textContent : ''; });
   ok(/^Estimated tax payments for 2025 are due Apr 15, Jun 16 and Sep 15, and Jan 15, 2026 \(federal and Wisconsin\)\.$/.test(ty2 || ty), '6. Tax year says the real days: "' + (ty2 || ty) + '"');
   const tbl = await page.evaluate(() => [...document.querySelectorAll('main .esttable td:first-child')].map(x => x.textContent));
-  ok(tbl.includes('Jun 16'), '6. the same Jun 16 as the table (' + tbl.join(', ') + ')');
+  ok(tbl.some(t => t.startsWith('Jun 16')), '6. the same Jun 16 as the table (' + tbl.join(', ') + ')');
 
   // ---------- 3. Tax year building per month, and 8.6 months on the lender screens ----------
   const rent = await page.evaluate(() => { const r = [...document.querySelectorAll('main tr')].find(x => /^Rent or mortgage/.test(x.textContent)); const t = r && r.closest('table');

@@ -1586,7 +1586,9 @@
   function overview(box, c) {
     // zv297 #7 (council r124 A4): one set-aside figure. All stores: the same as Money and the tax headline.
     const y = c.y,
-      set = Math.max(0, c.site === 'all' ? planProfit(c).profit : c.profit) * c.rate;
+      set = Math.max(0, c.site === 'all' ? planProfit(c).profit : c.profit) * c.rate,
+      // payments are for all stores: only taken off the all-stores (or only store) figure
+      paidY = c.Y && (c.site === 'all' || live().length < 2) ? taxPaid(c) : 0;
     const noSales = !c.months.some(m => m.sales != null);
     // Dec 17 owner round (council r4): with no shelf value, every dollar of stock bought counts as a cost, so the
     // headline profit is too low. Say so next to the numbers and lead to the box that fixes it. The math is unchanged.
@@ -1678,8 +1680,10 @@
           // zv287: no tax to save on a loss (the Year-end plan says 0¢ per $1 then too)
           stat(money(c.profit < 0 ? 0 : c.deductions * c.rate), 'Tax the write-offs save (about)'),
           stat(
-            low ? "Can't tell yet" : money(set),
+            low ? "Can't tell yet" : money(paidY >= 1 ? Math.max(0, set - paidY) : set),
+            // w34 (a02): a payment recorded brings it down ("Paid $3,000 · Still to pay $21,110.80")
             (noShelf ? 'Set aside for tax (likely low until you add shelf value)' : 'Set aside for tax (about)') +
+              (paidY >= 1 && !low ? ': Paid ' + money(paidY) + ' · Still to pay' : '') +
               // w14 (a05): Money's set-aside adds sales tax and takes off payments; this is the income tax part
               // Anchor 12 (a05): the time span, like Money's sum and the weekly share
               ', income tax only, all of ' +
@@ -5324,7 +5328,10 @@
         'span',
         { class: 'small muted' },
         (live().length > 1 ? ' · All stores.' : ' ·') + ' From Tax year profit x your tax rate, less what is paid. ',
-        here === 'ownerpay' ? null : h('a', { href: '#/ownerpay' }, 'Record a payment'),
+        // w34 (a02): opens Owner pay on the year shown (2025's link opened 2026)
+        here === 'ownerpay'
+          ? null
+          : h('a', { href: '#/ownerpay', onclick: () => (S().payYear = +d.y || undefined) }, 'Record a payment'),
       ),
       rateNote(d),
       splitNext(d),
@@ -5484,7 +5491,20 @@
             h(
               'tr',
               { 'data-q': x.y + '-Q' + x.q },
-              td(dayOf(x), ''),
+              // w34 (a02): a payment gone by and not paid (or not answered) is called late, on its own row
+              td(
+                [
+                  dayOf(x),
+                  !x.noAmt && x.date < isoDay(new Date()) && x.paid < x.suggest - 5
+                    ? h(
+                        'span',
+                        { class: 'pastdue', style: 'display:block' },
+                        'Past due since ' + A.fmtDate(x.date) + ': pay now; penalties grow monthly',
+                      )
+                    : '',
+                ],
+                '',
+              ),
               td(usd(x.suggest)),
               // anchor 17 (a05): marked paid with no amount says so, in place of the amounts
               x.noAmt

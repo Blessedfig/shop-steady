@@ -349,7 +349,8 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     const un = await text('main .setaside .unans');
     ok(/^Tell us which past taxes you paid \(\d+ sales tax quarters, \d+ estimates\) ›$/.test(un), '7. Money: "' + un + '"');
     const head = await text('main .head');
-    ok(!/up to \$|Not answered: up to/.test(head) && !/up to \$/.test(await text('main .setaside')), '7. no "up to $" in the headline area or the set-aside');
+    // fixw34 (a02): the set-aside line itself says "+ up to $X not answered yet (Paid? ›)"; nowhere else
+    ok(!/up to \$|Not answered: up to/.test(head) && !/up to \$/.test((await text('main .setaside')).replace(/ \+ up to \$[\d,]+ not answered yet \(Paid\? ›\)/, '')), '7. no "up to $" in the headline area; in the set-aside only "+ up to $X not answered yet"');
     const card = await text('main .catchtop .unupto');
     // fixw33 (a02, a05, a07): before any Not yet / Some answer, a calm count, not the worst case
     ok(/^\d+ periods? not answered yet\.$/.test(card), '7. the past-taxes card counts what is not answered, small: "' + card + '"');
