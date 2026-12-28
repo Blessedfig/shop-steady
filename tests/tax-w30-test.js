@@ -130,7 +130,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const day = 'Jan 15';
   const usd = n => '$' + Math.round(n).toLocaleString('en-US');
   ok(p0.amount > 0 && p1.amount === p0.amount, '1. Jan 15 did not move (' + p0.amount + ' -> ' + p1.amount + ')');
-  ok(new RegExp('^Saved\\. Sales tax: Q3 2026 marked paid\\. 5 not answered yet \\(out of the set-aside\\)\\. ' + day + ' payment stays \\' + usd(p1.amount) + '\\.').test(t1), '1. toast: "' + t1 + '"');
+  ok(new RegExp('^Saved: Sales tax Q1 2026 not answered · Q2 2026 not answered · Q3 2026 paid · Estimated tax Q1 2026 not answered · Q2 2026 not answered · Q3 2026 not answered\\. ' + day + ' payment stays \\' + usd(p1.amount) + '\\.').test(t1), '1. toast: "' + t1 + '"');
   const s1 = await page.evaluate(() => ({ no: SSApp.state().payroll.estNo.slice(), st: SSApp.state().duties.main.stPaid.map(x => x.from), unk: SSApp.state().duties.main.yrPaid[2026].unk }));
   ok(!s1.no.length && s1.st.join() === '2026-07-01' && s1.unk.join() === '2026-01-01,2026-04-01', '1. saved: Q3 paid; Q1, Q2 sales tax and the estimates not answered (' + JSON.stringify(s1) + ')');
   const un1 = await g('main .setaside .unans');

@@ -3,8 +3,8 @@
 // 2026, Wisconsin, a lived store (books-seed.js), no filing schedule picked (monthly guess).
 //   1. (a05, a06) Sales tax held is split by due day: "$X sales tax by Dec 31 (guess) for November · $Y building for
 //      Feb 1 (December so far, guess)"; the set-aside names both periods; sendParts (Ask the app) has both parts.
-//   2. (a05, a06) Income tax off the top: the larger of this month's share and the next payment due within a month
-//      ("after $X income tax due Jan 15"); a share over the payment says "Put aside $X ... tonight ($Y of it goes out
+//   2. (a05, a06) Income tax off the top: this month's share (fixw39: never the next payment; Jan 15 is its own
+//      line under it); a share over the payment says "Put aside $X ... tonight ($Y of it goes out
 //      Jan 15)". No "surely owed".
 //   3. (a02) The set-aside line says "+ up to $X not answered yet (Paid? ›)" while past periods are not answered.
 //   4. (a02) Estimated tax rows gone by and not answered: fixw35 asks "Not recorded yet: did you pay this?" (past due
@@ -139,7 +139,9 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.waitForTimeout(7000);
   const o2 = await owed();
   const lab2b = flat(await page.locator('main .head .headhow').textContent().catch(() => ''));
-  ok(o2.d.date === '2027-01-15' && lab2b.includes('− ' + usd(o2.d.amount) + ' income tax (the Jan 15 payment (' + usd(o2.d.amount) + ');'), '2. the Jan 15 payment is larger: "' + lab2b + '" (' + o2.d.amount + ')');
+  // fixw39 (a05): the answer never moves the top figure: still this month's share; Jan 15 is its own line
+  const send2 = await g('main .head .headsend');
+  ok(o2.d.date === '2027-01-15' && /income tax \([\d.]+% of Left, your Tax year rate\) = /.test(lab2b) && send2.includes(usd(o2.d.amount) + ' 2026 income tax by Jan 15'), '2. the Jan 15 payment is its own line, not the top figure: "' + lab2b.slice(0, 200) + '" / "' + send2.slice(0, 200) + '" (' + o2.d.amount + ')');
   await go('#/home', 8000);
   const needs2 = await page.evaluate(() => SSAreas.needsList().map(x => x.t));
   ok(needs2.some(t => /Income tax estimate/.test(t) && t.includes(usd(o2.d.amount)) && /Jan 15/.test(t)), '2. Today names the same payment');

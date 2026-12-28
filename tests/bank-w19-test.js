@@ -176,13 +176,13 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
     const yb = page.locator('.catchtop .yrrow button:has-text("Yes, all of")').first();
     if (!(await yb.count())) break;
     await yb.click();
-    // fixw37 (a05): this year's Yes shows the estimate amounts first; Save records what the boxes say
+    // fixw37 (a05): this year's Yes shows the estimate boxes first (fixw39: empty); Save records what the boxes say
     const ys = page.locator('.catchtop button.yessave');
     if (await ys.count()) await ys.first().click();
     await page.waitForTimeout(2500);
   }
   const yes = await page.evaluate(() => { const S = SSApp.state(), d = S.duties[S.site]; return { ans: Object.keys(d.yrPaid || {}), amts: (d.stPaid || []).map(x => x.amt), est: S.payroll.est.map(x => x.amt + ':' + !!x.noAmt), tax: JSON.stringify(S.tax) }; });
-  ok(yes.ans.length > 0 && yes.amts.every(a => a == null) && yes.est.every(x => /^\d+(\.\d+)?:false$/.test(x) && parseFloat(x) > 0), 'Yes marks them paid at the amounts shown, none made up silently (' + JSON.stringify(Object.assign({}, yes, { tax: undefined })) + ')');
+  ok(yes.ans.length > 0 && yes.amts.every(a => a == null) && yes.est.every(x => /:true$/.test(x)), 'Yes marks them paid, empty boxes "amount not entered" (fixw39), none made up silently (' + JSON.stringify(Object.assign({}, yes, { tax: undefined })) + ')');
   ok(!/yrPaid|taxBefore|stPaid/.test(yes.tax), 'the answer is kept with the owner\'s duties, not S().tax');
   ok(await page.locator('.catchtop .yrask').count() === 0 && await page.locator('.stpastdue').count() === 0, 'after Yes: no question and no past-due line');
 

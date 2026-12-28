@@ -1939,27 +1939,22 @@
         '− ' +
           whole(a.tax) +
           ' income tax (' +
-          // fixw36 (a05): both real numbers ("it is more than 28% of Left, $1,854" named the payment, not 28%)
-          (a.next
-            ? 'the ' +
-              A.fmtDate(a.next.date).replace(/, \d{4}$/, '') +
-              ' payment (' +
-              whole(a.tax) +
-              '); ' +
-              pct +
-              '% of Left would be ' +
-              whole(Math.max(0, m.left * t.rate))
-            : t && a.tax < r2(m.left * t.rate) - 0.005
-              ? 'all ' + t.y + ' still needs; ' + pct + '% of Left would be more'
-              : pct + '% of Left, your Tax year rate') +
+          // fixw39 (a05): one rule, this month's share (never the next payment)
+          (t && a.tax < r2(m.left * t.rate) - 0.005
+            ? 'all of ' + t.y + "'s income tax; " + pct + '% of Left would be more'
+            : pct + '% of Left, your Tax year rate') +
           ') = ' +
           sg(a.v) +
           ': the top figure.',
       // fixw36 (a06): new profit after the payments marked paid is held at the full rate, in the next payment
-      a &&
-        a.next &&
+      t &&
+        t.next &&
         fresh(t) >= 1 &&
-        'That payment includes ' +
+        'The ' +
+          A.fmtDate(t.next.date).replace(/, \d{4}$/, '') +
+          ' payment (' +
+          whole(t.next.amt) +
+          ') includes ' +
           whole(fresh(t)) +
           ' for profit made after the payments you marked paid (' +
           pct +
@@ -2541,7 +2536,13 @@
     rec.said =
       a === 'yes'
         ? typedSum > 0
-          ? 'all of ' + y + ' paid (' + whole(typedSum) + ' estimated tax recorded).'
+          ? 'all of ' +
+            y +
+            ' paid (' +
+            whole(typedSum) +
+            ' estimated tax recorded' +
+            (est.some(x => !typedA(x)) ? '; the rest: amount not entered' : '') +
+            ').'
           : 'all of ' + y + ' filed and paid (no amounts entered).'
         : a === 'no'
           ? y + ' not paid yet: it counts as owed.'
@@ -2682,9 +2683,19 @@
           row.append(h('p', { class: 'small muted yrbusy', role: 'status' }, 'Saved. Adding up… one moment.'));
           estRedo(redo);
           const now = await nextPay();
+          // fixw39 (a07): every period's new state in one line ("Q1 2026 paid · Q2 2026 not answered")
+          const st1 = (x, i) =>
+              (i ? '' : x.from ? 'Sales tax ' : 'Estimated tax ') +
+              (x.from ? x.name : 'Q' + x.q + ' ' + x.y) +
+              (pick(x) === true || (amts && amts[estKey(x)])
+                ? ' paid'
+                : pick(x) === false
+                  ? ' not paid'
+                  : ' not answered'),
+            allSay = st.map(st1).concat(est.map(st1)).join(' · ') + '.';
           const tt = A.undoToast(
             (a === 'some'
-              ? 'Saved. ' + rec.said
+              ? 'Saved: ' + allSay
               : a === 'yes'
                 ? y + ': saved as all filed and paid.'
                 : y + ': saved as not paid.') +
@@ -2706,6 +2717,12 @@
         },
         okey = 'open' + S().site + y,
         tkey = x => 'yr' + S().site + (x.from || x.y + '-Q' + x.q),
+        // fixw39 (a07): a sales tax line's "Sent $ on" keeps its room while hidden, so Paid never pushes the rows
+        // below down (the next picks landed on the wrong line)
+        pbShow = (pb, on) => {
+          pb.style.visibility = on ? '' : 'hidden';
+          pb.am.disabled = pb.dy.disabled = !on;
+        },
         some = () => {
           tickDraft[okey] = true;
           tickKeep();
@@ -2725,7 +2742,7 @@
               b.onchange = () => {
                 tickDraft[tkey(x)] = b.value;
                 tickKeep();
-                if (paidBox[items.indexOf(x)]) paidBox[items.indexOf(x)].hidden = b.value !== 'paid';
+                if (paidBox[items.indexOf(x)]) pbShow(paidBox[items.indexOf(x)], b.value === 'paid');
               };
               return b;
             }),
@@ -2739,23 +2756,23 @@
                   inputmode: 'decimal',
                   value: dr.a,
                   'aria-label': 'Amount you sent for ' + x.name + ' ($)',
-                  style: 'width:6rem;min-width:0',
+                  style: 'width:5rem;min-width:0',
                 }),
                 dy = h('input', {
                   type: 'date',
                   max: today(),
                   value: dr.d,
                   'aria-label': 'Day you paid ' + x.name + ' (if you know it)',
-                  style: 'width:9rem;min-width:0',
+                  style: 'width:8.5rem;min-width:0',
                 }),
                 sp = h(
                   'div',
-                  { class: 'stpaidbox', style: 'margin:.1rem 0 .3rem 1.5rem' },
+                  // fixw39: one short line (its room is kept while hidden); the day stays optional
+                  { class: 'stpaidbox', style: 'margin:0 0 .2rem;white-space:nowrap' },
                   'Sent $',
                   am,
                   ' on ',
                   dy,
-                  ' (optional)',
                 );
               am.oninput = () => ((dr.a = am.value), tickKeep());
               dy.onchange = () => ((dr.d = dy.value), tickKeep());
@@ -2777,7 +2794,7 @@
             "Pick for each one. Don't know yet stays out of the set-aside:",
             ...items.flatMap((x, i) => [
               h('label', { style: 'display:block;margin:.2rem 0' }, boxes[i], ' ' + lab(x)),
-              paidBox[i] ? ((paidBox[i].hidden = boxes[i].value !== 'paid'), paidBox[i]) : '',
+              paidBox[i] ? (pbShow(paidBox[i], boxes[i].value === 'paid'), paidBox[i]) : '',
             ]),
             h(
               'button',
@@ -2838,6 +2855,8 @@
       // fixw37 (a05): "Yes" for this year's estimated tax saved $5,604 the owner never typed. It shows each amount it
       // will record first, in a box to change, and saves what the boxes say (typed amounts: they never drift).
       // A year gone by is "filed and settled" (no amounts), as before.
+      // fixw39 (a05, a06): the boxes were filled with today's Jan 15 figure, and one tap saved it as paid. They start
+      // empty; an empty box saves "paid, amount not entered" (the noAmt path), a typed one what was sent.
       function yesAll() {
         if (y < +today().slice(0, 4) || !est.length) return done('yes', () => true);
         const yk = 'yes' + okey;
@@ -2848,7 +2867,7 @@
             b = h('input', {
               type: 'text',
               inputmode: 'decimal',
-              value: tickDraft[yk][k] != null ? tickDraft[yk][k] : String(r2(x.exact > 0 ? x.exact : x.suggest || 0)),
+              value: tickDraft[yk][k] != null ? tickDraft[yk][k] : '',
               'aria-label': 'Amount for Q' + x.q + ' ' + x.y + ' ($)',
               style: 'width:6rem;min-width:0',
             });
@@ -2857,15 +2876,13 @@
         });
         const sd = x => A.fmtDate(x.date).replace(/, \d{4}$/, '');
         list.replaceChildren(
-          h('p', { class: 'small', style: 'margin:.2rem 0' }, 'Change any amount if you paid a different one.'),
+          h(
+            'p',
+            { class: 'small', style: 'margin:.2rem 0' },
+            'Type what you sent (your IRS account shows it). Empty: saved as paid, amount not entered.',
+          ),
           ...est.map((x, i) =>
-            h(
-              'label',
-              { class: 'yesamt', style: 'display:block;margin:.2rem 0' },
-              "We'll record $",
-              boxes[i],
-              ' for ' + sd(x),
-            ),
+            h('label', { class: 'yesamt', style: 'display:block;margin:.2rem 0' }, sd(x) + ': $', boxes[i]),
           ),
           st.length ? h('p', { class: 'small muted' }, 'Sales tax: marked paid as collected.') : '',
           h(
@@ -2879,8 +2896,10 @@
                 onclick: () => {
                   const amts = {};
                   for (const [i, x] of est.entries()) {
+                    if (!boxes[i].value.trim()) continue; // empty: paid, amount not entered
                     const v = r2(A.amt ? A.amt(boxes[i].value) : +boxes[i].value);
-                    if (!(v > 0)) return toast('Type what you paid for ' + sd(x) + ', like 1500.');
+                    if (!(v > 0))
+                      return toast('Not saved: type what you sent for ' + sd(x) + ' as a number, like 1500.');
                     amts[estKey(x)] = { a: v, d: '', t: 'both' };
                   }
                   delete tickDraft[yk];
@@ -3971,12 +3990,11 @@
   function headTax(x) {
     const t = lastTax && lastTax.site === S().site ? lastTax : null;
     if (!x || !isOwner() || !t || !(t.rate > 0)) return null;
-    // w34 (a05, a06): one rule. The larger of this month's share and the next payment due within a month, so the
-    // headline never takes off less than the payment the owner must send next ("$2,005" next to "$2,433 by Jan 15").
-    const share = monthInc(x.left, t.rate, t.cap),
-      nx = t.next && t.next.amt > share ? t.next : null,
-      tax = nx ? nx.amt : share;
-    return tax ? { tax, share, next: nx, v: x.left - (x.owe || 0) - tax } : null;
+    // fixw39 (a05): one rule, this month's share (Left x rate, never more than the year's whole tax). w34 took the
+    // next payment when larger, so answering April moved December's figure. Past answers change only what is still
+    // to send (the Jan 15 payment is its own line under the figure).
+    const tax = monthInc(x.left, t.rate, t.yrCap);
+    return tax ? { tax, share: tax, next: null, v: x.left - (x.owe || 0) - tax } : null;
   }
   // "Still to send: $3,522 sales tax by Feb 1 · $7,846 2026 income tax (next payment $1,961 by Jan 15)": each tax with
   // its own due day (anchor 16, a06), not taken off this month
@@ -4195,6 +4213,8 @@
       site: S().site,
       rate: o && o.d && o.d.rate > 0 ? +o.d.rate : 0,
       cap: incCap(o),
+      // fixw39 (a05): the year's whole income tax, whatever is marked paid (the headline's cap: answers never move it)
+      yrCap: !o || !o.d ? null : o.d.noSales ? 0 : r2(o.inc),
       v: ok ? o.left : null,
       asks: (o && o.asks) || 0,
       un: o && o.unList && o.unList.length && o.unAmt >= 1 ? { unList: o.unList, unAmt: o.unAmt } : null,
@@ -4208,7 +4228,7 @@
       parts,
       o,
     };
-    lastTax.share = !!(lastHead && monthInc(lastHead.left, lastTax.rate, lastTax.cap));
+    lastTax.share = !!(lastHead && monthInc(lastHead.left, lastTax.rate, lastTax.yrCap));
     const hd = document.querySelector('main .head .headline'),
       lab = hd && hd.querySelector('.biglabel');
     if (!lab || !lastHead || monthBack !== false || !/ so far this month/.test(lab.textContent)) return;
@@ -4625,7 +4645,7 @@
         return !p || p.tier !== 'owner';
       },
       pun = (sh.punches || {})[site] || [],
-      sched = ((sh.sched || {})[site] || []),
+      sched = (sh.sched || {})[site] || [],
       dayOf = x => (window.SSShifts && SSShifts.dayOf ? SSShifts.dayOf(x) : isoDay(new Date(x))),
       worked = new Set(pun.filter(q => q.in && isStaff(q.pid, q.who)).map(q => dayOf(q.in))),
       onSched = new Set(sched.filter(x => isStaff(null, x.who)).map(x => x.date)),
@@ -4671,7 +4691,9 @@
       m0 = today().slice(0, 8) + '01',
       sent = r2(
         (S().exp || [])
-          .filter(x => x.site === S().site && x.cat === 'Payroll taxes' && x.date >= m0 && x.date <= today())
+          .filter(
+            x => x.site === S().site && x.cat === 'Payroll taxes' && !x.notSent && x.date >= m0 && x.date <= today(),
+          )
           .reduce((a, x) => a + (+x.amt || 0), 0),
       ),
       tq = r2(pt.tipsQ * A.PAYROLL_TAX);

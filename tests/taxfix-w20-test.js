@@ -151,7 +151,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const y1 = await page.evaluate(() => { const S = SSApp.state(), d = S.duties.main; return { st: d.stPaid.length, b: d.stPaid.every(x => x.before && x.d === '' && x.amt == null), est: (S.payroll.est || []).length, at: (d.stPaid[0] || {}).at }; });
   ok(y1.st === stN && ticked === stN && y1.b && y1.est === 0, '1. the ticked sales tax periods are saved paid, no amount; no income tax recorded (' + JSON.stringify(y1) + ')');
   const toast1 = await page.locator('#toasttray').innerText().catch(() => '');
-  ok(/Sales tax: .+ marked paid/.test(toast1), '1. the toast says what was marked (' + toast1.trim().split('\n')[0] + ')');
+  // fixw39: one line of every period's state
+  ok(/Sales tax .+ paid/.test(toast1), '1. the toast says what was marked (' + toast1.trim().split('\n')[0] + ')');
   const left1 = await page.evaluate(async () => (await SSApp.daySales.taxOwed()).left);
   ok(left1 >= left0 - 0.01, '1. the set-aside did not fall: no income tax payment was made up (' + left0 + ' -> ' + left1 + ')');
   // Recent changes: the change log row carries the server's time; this device's clock is 18 hours off

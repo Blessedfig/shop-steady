@@ -141,20 +141,20 @@ const ok = (c, m) => {
         o = await SSApp.daySales.taxOwed(),
         m = await SSApp.daySales.thisMonth(false),
         owe = SSApp.billsOwed(31).reduce((a, x) => a + x.amt, 0);
-      return { n: hd.querySelector('.bignum').textContent, how: (hd.querySelector('.headhow') || {}).textContent || '', label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date, amount: o.d.amount, cap: Math.max(0, o.inc - o.paid) };
+      return { n: hd.querySelector('.bignum').textContent, how: (hd.querySelector('.headhow') || {}).textContent || '', label: hd.querySelector('.biglabel').textContent, send: (hd.querySelector('.headsend') || {}).textContent || '', left: m.left, owe, rate: o.d.rate, tax: o.left, asks: o.asks, date: o.d.date, amount: o.d.amount, cap: Math.max(0, o.inc) };
     });
     // anchor 16 (a03, a05): never more than the year still needs (the tax box's figure)
-    // fixw34 (a05, a06): the larger of that and the next payment due within a month ("income tax due Jan 15")
+    // fixw39 (a05): one rule, this month's share, never more than the year's whole income tax (never the next payment)
     const share = Math.min(Math.round(r.left * r.rate * 100) / 100, Math.round(r.cap * 100) / 100),
-      nx = r.date && r.date <= '2027-01-27' && r.amount > share ? r.amount : 0,
-      inc = nx || share,
+      nx = 0,
+      inc = share,
       v = Math.round(r.left - r.owe - inc),
       w = x => '$' + Math.round(x).toLocaleString('en-US');
     // by hand: 26 days x $1,000 = $26,000 sales, $9,000 stock: Left $17,000 (no pay in this test store)
     ok(r.left > 0 && r.asks === 0, '1. a month with money left, nothing to answer (' + r.left + ', asks ' + r.asks + ')');
     // fixw32: capped at what the year still needs, it says "(the rest of 2026's income tax)"
     // fixw35: one top figure, the income tax step under How we got this
-    const words = nx ? 'the Jan 15 payment' : inc < Math.round(r.left * r.rate * 100) / 100 - 0.005 ? 'all 2026 still needs' : '% of Left, your Tax year rate';
+    const words = nx ? 'the Jan 15 payment' : inc < Math.round(r.left * r.rate * 100) / 100 - 0.005 ? "all of 2026's income tax" : '% of Left, your Tax year rate';
     ok(r.n === (v < 0 ? '−' : '') + w(Math.abs(v)) && flat(r.how).includes('− ' + w(inc) + ' income tax (') && flat(r.how).includes(words), '1. headline takes off Left x ' + r.rate + ' only: "' + r.n + ' ' + r.label + '" / ' + flat(r.how).slice(0, 220));
     ok(!/set-aside/.test(r.label), '1. not the whole set-aside');
     // anchor 16 (a06): each tax with its own due day

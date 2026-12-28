@@ -1490,7 +1490,7 @@
               money(run.paid.gross) +
               ' · employer taxes ' +
               money(run.paid.tax) +
-              (run.paid.taxOn ? ' (deposited ' + A.fmtDate(run.paid.taxOn) + ')' : '') +
+              depSay(run) +
               (run.paid.fee ? ' · fee ' + money(run.paid.fee) : '') +
               '. In Expenses as Payroll and Payroll taxes.',
           ),
@@ -1710,10 +1710,9 @@
       h(
         'p',
         { class: 'small muted taxonsay' },
+        // fixw39 (a07): empty meant "the pay day", so taxes not sent yet read as sent
         diy(pv)
-          ? 'Empty: the same day as the pay. Not deposited yet? Type the day you will (the federal deposit is due by ' +
-              A.fmtDate(taxDates(run).fed) +
-              ').'
+          ? 'Empty: not deposited yet. The federal deposit is due by ' + A.fmtDate(taxDates(run).fed) + '.'
           : 'Empty: the same day as the pay. ' + providerName(pv) + ' usually takes the taxes on payday.',
       ),
       run.payday < today()
@@ -1781,9 +1780,12 @@
       run.status = 'paid';
       const on = String(d.get('on') || '') || today(),
         // fixw37 (a07): the day the store's taxes left the bank, when later than the pay (empty: the same day)
+        // fixw39 (a07): doing payroll yourself, empty is "not deposited yet" (the expense keeps the pay day, marked)
+        notSent = diy(pv) && !d.get('taxOn'),
         taxOn = String(d.get('taxOn') || '') || on;
       run.paid = { gross: num('gross'), tax: num('tax'), fee: num('fee'), on, at: new Date().toISOString(), was };
       if (taxOn !== on) run.paid.taxOn = taxOn;
+      if (notSent) run.paid.taxNot = true;
       const ex = (S().exp = S().exp || []),
         note = 'Payroll ' + run.start + ' to ' + run.end + (diy(pv) ? '' : ' (' + providerName(pv) + ')'),
         payee = diy(pv) ? 'Payroll' : providerName(pv);
@@ -1809,6 +1811,7 @@
           note,
           status: 'ok',
           src: 'payroll:' + run.id,
+          notSent: notSent || undefined,
         });
       if (run.paid.fee)
         ex.push({
@@ -2015,6 +2018,14 @@
   // Wisconsin WT-6 (DOR Publication W-166, 4.E "Filing Due Dates"): monthly or quarterly, by the last day of the month
   // after the period; semimonthly, pay on the 1st to 15th by the month's last day, the 16th on by the 15th of next
   // month; yearly filers send no deposit report and pay with the WT-7 by January 31.
+  // fixw39 (a07): " (deposited Jan 15)", " (to deposit by Jan 15, 2027)" for a day still ahead, or
+  // " (not deposited yet; due by …)" when the day was left empty doing payroll yourself
+  function depSay(run) {
+    const p = run.paid || {};
+    if (p.taxNot) return ' (not deposited yet; due by ' + A.fmtDate(taxDates(run).fed) + ')';
+    if (!p.taxOn) return '';
+    return (p.taxOn > today() ? ' (to deposit by ' : ' (deposited ') + A.fmtDate(p.taxOn) + ')';
+  }
   function taxDates(run) {
     const on = paidOn(run),
       y = +on.slice(0, 4),

@@ -148,7 +148,7 @@ const ok = (c, m) => {
     // fixw35: the cash line and the income tax step are under "How we got this ›"; the big number is after income tax
     ok(/Paid out this month: \$11,200, incl\. January rent \(counts in January\)\. Cash after what you paid this month: /.test(hd.how), '1. cash line under How we got this: "' + hd.how.slice(0, 300) + '"');
     ok(/left so far this month/.test(hd.label), '1. the headline stays by month: "' + hd.n + ' ' + hd.label.slice(0, 60) + '"');
-    const m = hd.how.match(/− \$([\d,]+) income tax \((?:\d+(?:\.\d)?% of Left, your Tax year rate|all 2026 still needs[^)]*)\) = (−?)\$([\d,]+): the top figure\./);
+    const m = hd.how.match(/− \$([\d,]+) income tax \((?:\d+(?:\.\d)?% of Left, your Tax year rate|all of 2026's income tax[^)]*)\) = (−?)\$([\d,]+): the top figure\./);
     ok(!!m && /, after income tax/.test(hd.label) && (m[2] ? '−' : '') + '$' + m[3] === hd.n, '2. the top figure is after income tax, the step says it: "' + hd.n + ' ' + hd.label + '"');
     await shot('w30-money', 'main .head');
     // 5. Today's Money tile: the same figure, before tax small

@@ -182,7 +182,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const said = await g('main .setaside .yrsaid');
   ok(/You said for 2025: Sales tax: Q2, Q3 2025 marked paid; Q1, Q4 not paid\. Estimated tax: Q2 2025 marked paid; Q1, Q3, Q4 not paid\./.test(said), '4. said back exactly: "' + said + '"');
   const toast = await g('#toasttray .toast');
-  ok(/Q2, Q3 2025 marked paid; Q1, Q4 not paid/.test(toast), '4. the toast says it too');
+  // fixw39 (a07): the toast names every period's new state in one line
+  ok(/Saved: Sales tax Q1 2025 not paid · Q2 2025 paid · Q3 2025 paid · Q4 2025 not paid · Estimated tax Q1 2025 not paid · Q2 2025 paid · Q3 2025 not paid · Q4 2025 not paid\./.test(toast), '4. the toast says it too: "' + toast + '"');
   r3 = await rows();
   const q2 = r3.find(r => /^Q2 2025/.test(r)) || '',
     q1 = r3.find(r => /^Q1 2025/.test(r)) || '';
@@ -194,6 +195,9 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   // ---------- 5. Yes, all of 2026: no amount; the set-aside is the quarter still to come ----------
   await page.locator('main .catchtop button', { hasText: 'Yes, all of 2026' }).click();
   // fixw37 (a05): the amounts it will record show first, in boxes; Save keeps what they say (typed, never assumed)
+  // fixw39 (a05): the boxes start empty; here the owner types what was sent
+  const yi = page.locator('main .catchtop label.yesamt input');
+  for (let i = 0; i < (await yi.count()); i++) await yi.nth(i).fill('1900');
   await page.locator('main .catchtop button.yessave').click();
   await page.waitForTimeout(6000);
   const o5 = await owed();

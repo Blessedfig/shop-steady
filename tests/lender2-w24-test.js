@@ -129,10 +129,10 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   await taxStore();
   await go('#/money', 6000);
   await page.locator('main .catchtop button:has-text("Yes, all of 2026")').click();
-  // fixw37 (a05): the estimate amounts show first; Save records what the boxes say
+  // fixw37 (a05): the estimate boxes show first (fixw39: empty, saved as amount not entered)
   await page.locator('main .catchtop button.yessave').click(); await page.waitForTimeout(2500);
   const said = (await page.locator('main .setaside .yrsaid').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-  ok(/You said for 2026: all of 2026 paid \(\$[\d,]+ estimated tax recorded\)\. Change/.test(said), '5. it says the Yes is saved: "' + said + '"');
+  ok(/You said for 2026: all of 2026 filed and paid \(no amounts entered\)\. Change/.test(said), '5. it says the Yes is saved: "' + said + '"');
   const s1 = await st();
   ok(s1.tb === 'yes' && s1.n === 3, '5. saved at once (' + JSON.stringify(s1) + ')');
   if (OUT) await page.locator('main .setaside').screenshot({ path: path.join(OUT, 'lender2-w24-yes.png') });

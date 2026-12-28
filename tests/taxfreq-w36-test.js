@@ -4,7 +4,7 @@
 //      quarterly on a reload), and months marked paid count for the quarter holding them (and the other way).
 //   2. (a06) After "Yes, all of 2026", new profit is held at the full rate in the Jan 15 payment, and "How we got
 //      this" says so.
-//   3. (a05) "How we got this": "the Jan 15 payment ($X); 28% of Left would be $Y" with Y = 28% of Left.
+//   3. (a05) "How we got this": "− $Y income tax (28% of Left, your Tax year rate)" with Y = 28% of Left (fixw39).
 //   4. (a05, a06) "Yes, all of 2026" tapped 0.5, 2 and 5 s after "Yes, all of 2025", while Money adds up: saved.
 //   5. (a02) A past year's estimated tax rows each have Paid · Not paid; a part payment reads "Short $X: pay the
 //      rest?", never "Past due".
@@ -214,11 +214,12 @@ const num = s => +String(s).replace(/[$,]/g, '');
   ok(dSet > 50 && Math.abs(dAmt - dSet) <= 2, '2. Jan 15 grows by the full tax on new profit: +' + dAmt.toFixed(0) + ' for +' + dSet.toFixed(0) + ' of year tax');
   await page.evaluate(() => document.querySelectorAll('main details.headhow').forEach(d => (d.open = true)));
   const how = await g('main details.headhow');
-  ok(/That payment includes \$[\d,]+ for profit made after the payments you marked paid \(\d+(\.\d)?% of that profit\)\./.test(how), '2. How we got this says so');
-  const m3 = how.match(/the Jan 15 payment \((\$[\d,]+)\); (\d+(?:\.\d)?)% of Left would be (\$[\d,]+)/),
+  ok(/The Jan 15 payment \(\$[\d,]+\) includes \$[\d,]+ for profit made after the payments you marked paid \(\d+(\.\d)?% of that profit\)\./.test(how), '2. How we got this says so');
+  // fixw39 (a05): one rule on top, this month's share ("− $Y income tax (28% of Left, your Tax year rate)")
+  const m3 = how.match(/− (\$[\d,]+) income tax \((\d+(?:\.\d)?)% of Left, your Tax year rate\)/),
     left = how.match(/= (−?\$[\d,]+) left/);
   ok(
-    m3 && left && Math.abs(num(m3[3]) - Math.round((num(left[1].replace('−', '-')) * +m3[2]) / 100)) <= 1 && !/it is more than/.test(how),
+    m3 && left && Math.abs(num(m3[1]) - Math.round((num(left[1].replace('−', '-')) * +m3[2]) / 100)) <= 1 && !/it is more than/.test(how),
     '3. "' + (m3 ? m3[0] : how.slice(0, 200)) + '" (Left ' + (left && left[1]) + ')',
   );
   await shot('taxfreq-w36-how', 'main .head');

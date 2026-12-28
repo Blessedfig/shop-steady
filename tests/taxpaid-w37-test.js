@@ -1,8 +1,8 @@
 // Run: node tests/taxpaid-w37-test.js [screenshot folder]
 // fixw37 tax answers that never invent amounts (anchor 25: a02, a05, a06). Demo store, Monday Dec 28, 2026, Wisconsin,
 // a lived store (books-seed.js), quarterly, nothing paid.
-//   1. (a05) "Yes, all of 2026" shows each estimate it will record as a box first; Save keeps what the boxes say (typed
-//      amounts, no "assumed"). A payment gone by keeps its estimate after more sales (frozen), and stays $0 owed.
+//   1. (a05) "Yes, all of 2026" shows a box per estimate first (fixw39: empty); Save keeps what the boxes say (typed
+//      amounts; empty = amount not entered). A payment gone by keeps its estimate after more sales (frozen), and stays $0 owed.
 //   2. (a02) No sales this year, past taxes not answered: "Possibly still owed: $X (not answered yet). Tell us what you
 //      paid ›", never "unknown until sales are in".
 //   3. (a02) Paid on one estimated tax row opens the day and amount, filled in; Save keeps them.
@@ -150,7 +150,8 @@ const flat = s =>
   const rows1 = await page.locator(row26 + ' label.yesamt').allInnerTexts();
   const vals1 = await page.locator(row26 + ' label.yesamt input').evaluateAll(l => l.map(i => i.value));
   ok(
-    est0 === 0 && rows1.length === 3 && /^We'll record \$ for Apr 15$/.test(flat(rows1[0])) && vals1.every(v => +v > 0),
+    // fixw39 (a05, a06): the boxes start empty (never today's figure as a payment)
+    est0 === 0 && rows1.length === 3 && /^Apr 15: \$$/.test(flat(rows1[0])) && vals1.every(v => v === ''),
     '1. the amounts show before anything is saved: ' + JSON.stringify(rows1.map(flat)) + ' ' + JSON.stringify(vals1),
   );
   await shot('taxpaid-w37-yes', row26);
@@ -164,13 +165,13 @@ const flat = s =>
   );
   ok(
     est1.length === 3 &&
-      est1[0].amt === 1500 &&
-      est1.every(r => !r.na && r.sug > 0) &&
-      Math.abs(est1[1].amt - est1[1].sug) < 0.01,
-    '1. saved as typed (no assumed): ' + JSON.stringify(est1),
+      est1.find(r => r.q === 'Q1').amt === 1500 &&
+      !est1.find(r => r.q === 'Q1').na &&
+      est1.filter(r => r.q !== 'Q1').every(r => r.na),
+    '1. typed saved as typed; empty saved as amount not entered: ' + JSON.stringify(est1),
   );
   const said1 = await page.evaluate(() => SSApp.state().duties.main.yrPaid[2026].said);
-  ok(/^all of 2026 paid \(\$[\d,]+ estimated tax recorded\)\.$/.test(said1), '1. "You said": ' + said1);
+  ok(/^all of 2026 paid \(\$1,500 estimated tax recorded; the rest: amount not entered\)\.$/.test(said1), '1. "You said": ' + said1);
   const q2a = await page.evaluate(async () => (await SSApp.books.taxDue()).quarters[1].suggest);
   await page.evaluate(() => {
     const d = SSApp.state().cashflow.main.days;

@@ -8,7 +8,7 @@
 //   3. (a05, a06, a07) Lived store, first visit: one boxed "Move $X to taxes this week", how it adds up folded under it,
 //      each part named in plain words; no "up to $X" before the owner answers.
 //   4. (a05) Yes for 2026 with amounts over the shares: the Jan 15 row says the headline's figure and why.
-//   5. (a05, a06) An answer that moves the top figure says by how much and why in its toast.
+//   5. (a05, a06) fixw39: an answer never moves the top figure (no "raised this month's figure" toast).
 //   6. (a05) "Do you file sales tax every month? Yes": the question and "(guess)" go at once.
 const fs = require('fs');
 const path = require('path');
@@ -242,20 +242,18 @@ const num = s => +String(s).replace(/[^\d.]/g, '');
   await shot('taxpaid-w38-move', 'main .setaside');
 
   // ---------- 5. the toast says how the answer moved the top figure ----------
+  // fixw39 (a05): past answers never move this month's top figure (one rule: this month's share), so no such toast
   await page.locator('main .catchtop .yrrow[data-y="2025"] button', { hasText: 'Yes, all of 2025' }).click();
   await page.waitForTimeout(9000);
+  const big5 = await g('main .head .headline .bignum');
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: 'Yes, all of 2026' }).click();
   await page.waitForTimeout(800);
   const ins = page.locator('main .catchtop .yrrow[data-y="2026"] label.yesamt input');
-  for (let i = 0; i < (await ins.count()); i++) await ins.nth(i).fill(String(Math.round(+(await ins.nth(i).inputValue()) + 8)));
+  for (let i = 0; i < (await ins.count()); i++) await ins.nth(i).fill('2100');
   await page.locator('main .catchtop .yrrow[data-y="2026"] button.yessave').click();
-  let t5 = '';
-  for (let i = 0; i < 40 && !/this month's figure/.test(t5); i++) {
-    await page.waitForTimeout(300);
-    t5 = await toasts();
-  }
-  await page.waitForTimeout(4000);
-  ok(/Your answer (raised|lowered) this month's figure by \$[\d,]+: the income tax taken off is now (what 2026's tax still needs|the Jan 15 payment), not [\d.]+% of Left\./.test(t5), '5. "' + t5 + '"');
+  await page.waitForTimeout(9000);
+  const t5 = await toasts();
+  ok(!/this month's figure/.test(t5) && (await g('main .head .headline .bignum')) === big5, '5. the top figure stays ' + big5 + ': "' + t5 + '"');
   ok(!/up to \$[\d,]+/.test(await page.evaluate(() => document.querySelector('main .setaside').textContent)), '3. still no "up to" after Yes');
 
   // ---------- 4. one Jan 15 figure ----------

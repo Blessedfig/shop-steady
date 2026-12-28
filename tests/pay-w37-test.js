@@ -200,7 +200,8 @@ const ok = (c, m) => {
       .map(x => x.cat + '@' + x.date),
   );
   ok(ex.includes('Payroll@2026-12-15') && ex.includes('Payroll taxes@2027-01-15'), 'wages dated Dec 15, taxes Jan 15: ' + ex.join(', '));
-  ok(/deposited Jan 15, 2027/.test(await text()), 'Recorded says when the taxes were deposited');
+  // fixw39 (a07): a day still ahead is "to deposit by"
+  ok(/to deposit by Jan 15, 2027/.test(await text()), 'Recorded says when the taxes are to be deposited');
 
   // ---------- 4. before this pay run: what it changes first, and Later ----------
   await setup('2026-12-28', { settings: { provider: 'self', picked: true } });
