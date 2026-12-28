@@ -61,7 +61,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await fold.waitFor({ timeout: 8000 }).catch(() => {});
   const sum = (await fold.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   const o = await page.evaluate(async () => { const x = await SSApp.daySales.taxOwed(); return { lo: x.lo, hi: x.hi, left: x.left, st: x.unsure.length }; });
-  ok(/^Were your past taxes filed and paid\?/.test(sum) && /2025: \d+ sales tax quarters and \d+ estimated income tax payments\./.test(sum), '1. one question: "' + sum.slice(0, 200) + '"');
+  ok(/^Were your past taxes filed and paid\?/.test(sum) && /Did you file and pay 2025's taxes\? \d+ sales tax quarters and \d+ estimated income tax payments\./.test(sum), '1. one question: "' + sum.slice(0, 200) + '"');
   const order = await page.evaluate(() => { const g = document.querySelector('.thismonth .grid'), hd = document.querySelector('.setaside > p'), f = document.querySelector('.catchtop .yrask');
     const after = (a, z) => !!(a && z && a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); return { grid: after(f, g), head: after(f, hd) }; });
   ok(order.grid && order.head, '1. placed above the month\'s numbers and the set-aside figure (' + JSON.stringify(order) + ')');

@@ -131,3 +131,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 21)
 - Manager Today: the "Ask the app" box now sits right under the notes and questions at the top (above the clock card), with a "Need a decision? ›" line under it. Schedule: "Notes sent this week" is now "Notes for this week" (each note under the week it is about); the "⏱ This screen also times…" line moved into the "?" box; with 3+ people not told, the bottom bar button is "See their messages".
+
+## Dec 28 (anchor 21)
+- Owner: Tax year's long notes under Sales by month (what Synced, Typed, Stock bought and the other columns mean) fold under "Why? ›" below the boxes; the year sits in big type above the boxes with "Change year ›". Store rules: suggestions fold by topic ("Customers (7)"), with a search box and a "Returns" button at the top. New, nothing moved: "Store tablet (Store mode)" in the top Menu and in Settings, "Change role" on Team rows.

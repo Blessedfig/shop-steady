@@ -351,7 +351,8 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     const head = await text('main .head');
     ok(!/up to \$|Not answered: up to/.test(head) && !/up to \$/.test(await text('main .setaside')), '7. no "up to $" in the headline area or the set-aside');
     const card = await text('main .catchtop .unupto');
-    ok(/^If none of these were paid: up to \$[\d,]+ owed\.$/.test(card), '7. the past-taxes card keeps the amount, small: "' + card + '"');
+    // fixw33 (a02, a05, a07): before any Not yet / Some answer, a calm count, not the worst case
+    ok(/^\d+ periods? not answered yet\.$/.test(card), '7. the past-taxes card counts what is not answered, small: "' + card + '"');
     await shot('w31-unans', 'main .catchtop');
     await go('#/home', 'owner', 6000);
     const n = await needs();

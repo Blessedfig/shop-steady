@@ -141,7 +141,7 @@ const ok = (c, m) => {
 
     // ---------- 2. sales tax schedule ----------
     // fixw30 (a05, a06): quarterly is a labelled guess until picked
-    ok(/How often does Ohio have you file sales tax\? We guessed quarterly\. Your permit letter says: Monthly Quarterly Twice a year Yearly/.test(sa), '2. asks how often, no assumption');
+    ok(/How often does Ohio have you file sales tax\? We guessed (quarterly|monthly: at your pace, about \$[\d,]+ sales tax a quarter; Ohio has you file monthly from \$600 a quarter)\. Your permit letter says: Monthly Quarterly Twice a year Yearly/.test(sa) /* fixw33 */, '2. asks how often, no assumption');
     const li = flat(await page.locator('main .setaside ul.small li').first().innerText());
     ok(/^Sales tax you collected .*: \$166\.29\.$/.test(li) && !/due|every quarter/.test(li), '2. no due day until picked: "' + li + '"');
     const need = await page.evaluate(() => SSAreas.needs.flatMap(f => { try { return f() || []; } catch (e) { return []; } }).map(x => x.t).filter(t => /Sales tax: send/.test(t)));

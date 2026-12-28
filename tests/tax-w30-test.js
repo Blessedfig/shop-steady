@@ -4,8 +4,8 @@
 //      left: they stay not answered (no estNo), and the toast says "Jan 15 stays $X". Then Q1, Q2 estimates Not
 //      paid: "This adds $N to Jan 15 (Q1, Q2 marked not paid)", N = the new figure less the old.
 //   2. (a06) Today's Needs you line is Money's "Tell us which past taxes you paid (…) ›" sentence (fixw31).
-//   3. (a05, a06) No filing schedule picked: "Quarterly (our guess)? Yes · Change" by "Still to send", the sales tax
-//      due date says "(guess)"; Yes saves quarterly.
+//   3. (a05, a06) No filing schedule picked: "Monthly (our guess)? Yes · Change" by "Still to send" (fixw33: this
+//      store's pace is over Wisconsin's monthly line), the sales tax due date says "(guess)"; Yes saves monthly.
 //   4. (a05) Recent changes: estimated tax answers changed in place read "Estimated income tax payments recorded:
 //      $3,400", not "amounts changed by".
 //   5. (a02) Lender package Print with over $1,000 not answered: two buttons, "Answer "Paid these?" first ›" (no
@@ -134,7 +134,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   ok(!s1.no.length && s1.st.join() === '2026-07-01' && s1.unk.join() === '2026-01-01,2026-04-01', '1. saved: Q3 paid; Q1, Q2 sales tax and the estimates not answered (' + JSON.stringify(s1) + ')');
   const un1 = await g('main .setaside .unans');
   ok(/^Tell us which past taxes you paid \(6 sales tax quarters, 7 estimates\)/.test(un1), '1. still in the not answered line: "' + un1 + '"');
-  ok(/2026: 2 sales tax quarters and 3 estimated income tax payments\./.test(await g(row26)), '1. 2026 is still asked for the rest');
+  ok(/Did you pay 2026's taxes so far\? 2 sales tax quarters and 3 estimated income tax payments\./.test(await g(row26)), '1. 2026 is still asked for the rest');
   // the estimates Q1, Q2 not paid: Jan 15 grows, and says by how much
   await page.locator(row26 + ' button', { hasText: /^Some$/ }).click();
   await page.waitForTimeout(300);
@@ -168,13 +168,14 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   });
   await go('#/money', 9000);
   const send = await g('main .head .headsend');
-  ok(/^Still to send: .*\$[\d,]+ sales tax by Feb 1 \(guess\)/.test(send) && /Quarterly \(our guess\)\? Yes · Change\./.test(send), '3. "' + send.slice(0, 200) + '"');
-  ok(/We guessed quarterly/.test(await g('main .stfreqask')), '3. the filing question says the guess');
+  // fixw33 (a04): at this store's pace Wisconsin has it file monthly (over $1,200 a quarter), so the guess is monthly
+  ok(/^Still to send: .*\$[\d,]+ sales tax by Dec 31 \(guess\)/.test(send) && /Monthly \(our guess\)\? Yes · Change\./.test(send), '3. "' + send.slice(0, 200) + '"');
+  ok(/We guessed monthly: at your pace, about \$[\d,]+ sales tax a quarter; Wisconsin has you file monthly from \$1,201 a quarter\./.test(await g('main .stfreqask')), '3. the filing question says the guess and why');
   await page.locator('main .head .stfreqguess button', { hasText: 'Yes' }).click();
   await page.waitForTimeout(6000);
   const f3 = await page.evaluate(() => SSApp.state().duties.main.a.salesTax);
   const send3 = await g('main .head .headsend');
-  ok(f3 === 'quarter' && !/guess/.test(send3) && /sales tax by Feb 1/.test(send3), '3. Yes saves quarterly; no more "(guess)" ("' + send3.slice(0, 120) + '")');
+  ok(f3 === 'month' && !/guess/.test(send3) && /sales tax by Dec 31/.test(send3), '3. Yes saves monthly; no more "(guess)" ("' + send3.slice(0, 120) + '")');
 
   // ---------- 4. Recent changes ----------
   await page.waitForFunction(() => SSApp.changeWords && SSApp.changeWords.moneyName, null, { timeout: 10000 }).catch(() => {});

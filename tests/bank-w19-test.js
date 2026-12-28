@@ -144,7 +144,7 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   await card.waitFor({ timeout: 8000 }).catch(() => {});
   const ct = (await card.innerText().catch(() => '')).replace(/\s+/g, ' ');
   ok(/Were your past taxes filed and paid\?/.test(ct) && /Yes, all of 2025/.test(ct) && /Some/.test(ct) && /Not yet/.test(ct), 'Money: one question card with Yes, all of 2025 / Some / Not yet');
-  ok(/2025: \d+ sales tax quarters? and \d+ estimated income tax payments?\./.test(ct), 'it covers sales tax and estimated income tax together (' + ct.slice(0, 220) + ')');
+  ok(/Did you file and pay 2025's taxes\? \d+ sales tax quarters? and \d+ estimated income tax payments?\./.test(ct), 'it covers sales tax and estimated income tax together (' + ct.slice(0, 220) + ')');
   ok(await page.locator('.stpastdue').count() === 0 && !/Late fees grow/.test(await page.locator('main').innerText()), 'no alarm line and no "Late fees grow" before the answer');
   if (OUT) await card.screenshot({ path: path.join(OUT, 'bank-w19-ask.png') });
   // Some: one list for the year, sales tax and estimated tax

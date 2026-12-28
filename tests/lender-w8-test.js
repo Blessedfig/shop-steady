@@ -90,7 +90,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 4. month table: where Other costs and Loan payments come from ----------
   await go('#/books', 2500);
   // wave 9 (zv328 #2): rent, payroll and other bills are typed here now; loan payments still come from Loans and capital
-  ok(/Loan payments are not typed here/.test(await page.locator('#salesbymonth').innerText()), 'month table says loan payments are not typed here');
+  ok(/Loan payments are not typed here/.test(await page.locator('#salesbymonth').textContent()) /* fixw33: under "Why? ›" */, 'month table says loan payments are not typed here');
   ok(await page.locator('#salesbymonth .monthwhere a[href="#/expenses"]').count() === 1 && await page.locator('#salesbymonth tbody tr').first().locator('a[href="#/loans"]').count() === 1, 'it links to Expenses and Loans and capital');
 
   // ---------- 5. a box typed just before closing, with the owner's level late ----------

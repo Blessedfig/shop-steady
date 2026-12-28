@@ -448,13 +448,14 @@
     if (cov != null && cov > 10 && (N.loans || []).length) warn.push('Coverage shows ' + cov.toFixed(1) + 'x. Most stores that borrow show about 1.25x to 3x.');
     if (!warn.length) return null;
     const c = !typed && N.c;
-    if (c && c.cogsSrc === 'purchases') first.push([c.end ? 'The Jan 1 shelf value (0 if you opened that year), on Tax year' : 'The Dec 31 shelf value (what the stock on hand cost you), on Tax year', '#/books']);
+    // w33 (a02): the shelf value item lands on the box itself (Tax year's warning), for that year
+    if (c && c.cogsSrc === 'purchases') first.push([c.end ? 'The Jan 1 shelf value (0 if you opened that year), on Tax year' : 'The Dec 31 shelf value (what the stock on hand cost you), on Tax year', '#/books', 'shelf']);
     if (c && sales > 0 && cogs < sales * 0.15) first.push(['Every stock order you paid for this year, in Expenses', '#/expenses']);
     if (c && c.monthsMissing && c.monthsMissing.length) first.push(['Sales for ' + c.monthsMissing.map(x => x.n).join(', ') + ', on Tax year', '#/books']);
     if (typed) first.push(['Your typed numbers in 4. Your numbers on Get loan-ready', '#/loanready']);
     if (!first.length) first.push(['Cost of goods sold and every month\'s sales, on Tax year', '#/books']);
     return h('div', {class:'msg lr-sane noprint'}, h('p', null, h('b', null, 'These numbers look off. A lender will ask. '), ...warn.map(x => x + ' ')),
-      h('p', {class:'small'}, 'Fill these first:'), h('ol', {class:'small'}, ...first.map(([x, href]) => h('li', null, h('a', {href}, x)))),
+      h('p', {class:'small'}, 'Fill these first:'), h('ol', {class:'small'}, ...first.map(([x, href, k]) => h('li', null, h('a', k === 'shelf' && A.books.toShelf ? {href, class:'lr-toshelf', onclick:() => { S().booksYear = c.y; delete S().booksYearAt; A.save(true); A.booksShelf = true; }} : {href}, x)))),
       h('p', {class:'small muted'}, 'You can still print it. Check the numbers first.'));
   }
   // Yearly payment for one debt: typed, or the last 12 months of payments, or (Shopify Capital) its share of sales.

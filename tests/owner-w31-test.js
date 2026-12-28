@@ -247,6 +247,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     const first = await page.locator('main select[name="cat"]').inputValue();
     ok(first === 'Food and ingredients', '6. expense form starts on "' + first + '"');
     await go('#/books', 7000);
+    await page.evaluate(() => document.querySelectorAll('main details.bkwhy').forEach(d => (d.open = true))); // fixw33: under "Why? ›"
     ok(/food you cook and sell/.test(await text()), '6. Tax year: "food you cook and sell"');
     await store({ type: 'bookstore', freq: 'quarter' });
   });

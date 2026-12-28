@@ -634,11 +634,14 @@
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   let toTax = false,
     toEstAmt = false;
+  let stPayWant = null;
   let toClose = false; // Anchor 10 (a07): #/money/close (Today's "Close November") opens Last month at the Close card
   function monthCard(v) {
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
     stSome = A.param() === 'stbefore' && isOwner();
+    // w33 (a07): #/money/stpay.<period start> (Today's "I paid Q3 2026 ›") opens that period's I paid form
+    stPayWant = isOwner() && /^stpay\.\d{4}-\d\d-\d\d$/.test(A.param()) ? A.param().slice(6) : null;
     // w32 (a05): #/money/estamt ("Type the real amount") opens the amounts form for payments sent outside the app
     toEstAmt = A.param() === 'estamt' && isOwner();
     // Anchor 12 (a06): #/money/setaside (the weekly summary's income tax line) opens at the set-aside sum
@@ -1640,6 +1643,36 @@
     const f = (((S().duties || {})[S().site] || {}).a || {}).salesTax;
     return FREQ.some(x => x[0] === f) ? f : null;
   };
+  // w33 (a04): no schedule picked: monthly when the store's typed sales put a quarter's sales tax at or over the
+  // state's monthly line (facts.js monQ, sources in docs/improve/state-tax-sources.md), else quarterly.
+  // {f, q: sales tax for a quarter at this pace, lim: {q, name}}
+  let guessMemo = null;
+  function freqGuessOf() {
+    const lim = A.salesMonQ && A.salesMonQ(),
+      t = today(),
+      key = S().site + '|' + t + '|' + (lim ? lim.name + lim.q : '') + '|' + Date.now().toString().slice(0, -3);
+    if (!lim) return { f: 'quarter', q: 0, lim: null };
+    if (guessMemo && guessMemo.key === key) return guessMemo.g;
+    const ds = typed(addDays(t, -90), addDays(t, 1), S().site).filter(x => +x.tax > 0);
+    let q = 0;
+    if (ds.length) {
+      // at least a week, so one big day is not a whole quarter's pace
+      const n = Math.max(7, Math.round((new Date(t + 'T12:00:00') - new Date(ds[0].d + 'T12:00:00')) / 864e5) + 1);
+      q = r2((ds.reduce((a, x) => a + +x.tax, 0) / n) * 91);
+    } else if (A.books && A.books.typedTax) {
+      // months typed as a whole on Tax year (the last 12)
+      const ms = [];
+      for (let i = 1; i <= 12; i++) {
+        const m = A.books.typedTax(isoOf(new Date(+t.slice(0, 4), +t.slice(5, 7) - 1 - i, 1)).slice(0, 7), S().site);
+        if (m && m.amt > 0) ms.push(m.amt);
+      }
+      if (ms.length) q = r2((ms.reduce((a, x) => a + x, 0) / ms.length) * 3);
+    }
+    const g = { f: q >= lim.q && freqOk('month') ? 'month' : 'quarter', q, lim };
+    guessMemo = { key, g };
+    return g;
+  }
+  const stFreqUse = () => stFreq() || freqGuessOf().f;
   const isoOf = d =>
     d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const weekday = iso => {
@@ -1719,7 +1752,7 @@
   // the last 6 and earlier ones still not paid. Each {from, to, due, name, tax, paid}.
   function stPeriods() {
     const t = today(),
-      f = stFreq() || 'quarter',
+      f = stFreqUse(),
       opened = openedDay(),
       y0 = t.slice(0, 4) + '-01-01',
       out = [];
@@ -2058,7 +2091,7 @@
   }
   function yrAskCard(askSt, askEst, redo) {
     const ys = [...new Set(askSt.map(p => +p.y).concat(askEst.map(x => +x.y)))].sort(),
-      f = stFreq() || 'quarter',
+      f = stFreqUse(),
       unit = n =>
         (f === 'month' ? 'month' : f === 'year' ? 'year' : f === 'half' ? 'half-year' : 'quarter') +
         (n === 1 ? '' : 's');
@@ -2071,7 +2104,7 @@
         { class: 'small muted' },
         'The app has your sales for these, but no payment saved. Until you answer, they are not in the set-aside.',
       ),
-      unUpto(),
+      unUpto(askSt.length + askEst.length),
     );
     ys.forEach((y, yi) => {
       const st = askSt.filter(p => +p.y === y),
@@ -2237,7 +2270,19 @@
         est.length && est.length + ' estimated income tax ' + (est.length === 1 ? 'payment' : 'payments'),
       ].filter(Boolean);
       row.append(
-        h('p', { class: 'small', style: 'margin:.5rem 0 .2rem' }, h('b', null, y + ': '), what.join(' and ') + '.'),
+        // w33 (a02, a05, a07): each year is asked as a question, with what it covers after it
+        h(
+          'p',
+          { class: 'small', style: 'margin:.5rem 0 .2rem' },
+          h(
+            'b',
+            null,
+            y < +today().slice(0, 4)
+              ? 'Did you file and pay ' + y + "'s taxes? "
+              : 'Did you pay ' + y + "'s taxes so far? ",
+          ),
+          what.join(' and ') + '.',
+        ),
         h(
           'div',
           { class: 'row' },
@@ -2546,7 +2591,7 @@
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
   function salesTaxHeld() {
     const t = today(),
-      f = stFreq() || 'quarter',
+      f = stFreqUse(),
       cur = stPeriod(t, f),
       prev = stPeriod(addDays(cur.from, -1), f);
     // a period paid before its due date is no longer held
@@ -2753,7 +2798,11 @@
         if (ask.includes(p.from)) cell.append(h('span', { class: 'muted' }, 'Not answered '));
         else if (p.tax.amt > 0) cell.append(h('b', { class: p.due < t ? 'warnc' : '' }, 'Not paid '));
         // w19 (a07): which period ("I paid Q3 2026"); Dec 27 (a07): on the button too, not only for screen readers
-        const btn = h('button', { class: 'linkbtn small', type: 'button' }, 'I paid ' + p.name);
+        const btn = h(
+          'button',
+          { class: 'linkbtn small stpaybtn', type: 'button', 'data-from': p.from },
+          'I paid ' + p.name,
+        );
         btn.onclick = () => {
           // w18 (a02): an old period starts on its due day, not today
           const day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: p.due < t ? p.due : t }),
@@ -2833,8 +2882,9 @@
         cell,
       );
     };
-    // anchor 17: periods not answered are asked at the top of Money, so the list stays folded for them
-    const open = un || gaps,
+    // anchor 17: periods not answered are asked at the top of Money. w33 (a07): its "I paid Q3 2026" buttons were then
+    // hidden in a closed row, so the list opens while any period's due date has passed with nothing recorded.
+    const open = un || gaps || ps.some(p => p.due < t && !p.paid && p.tax.amt > 0),
       // Dec 27 anchor 16 (a07): the latest period over and not paid is the first thing on Money (its own card at the
       // top, with "I paid Q3 2026": amount and day). Elsewhere a folded list still shows it above the fold.
       topP = ps.filter(p => p.to <= t && !p.paid && p.tax.amt > 0 && !ask.includes(p.from)).pop(),
@@ -2868,6 +2918,17 @@
           : []),
       );
       slot.hidden = !topP;
+    }
+    if (stPayWant) {
+      const want = stPayWant;
+      stPayWant = null;
+      setTimeout(() => {
+        const b = document.querySelector('main button.stpaybtn[data-from="' + want + '"]'),
+          d = b && b.closest('details');
+        if (!b) return;
+        if (d) d.open = true;
+        b.click();
+      }, 300);
     }
     return h(
       'div',
@@ -3160,22 +3221,37 @@
       how,
     );
   }
-  // w30 (a05, a06): a store with a year of sales was still asked how often it files. No state's size limits are
-  // checked yet (docs/improve/state-tax-sources.md), so the guess is quarterly, said as a guess, one tap to confirm.
+  // w30 (a05, a06): a store with a year of sales was still asked how often it files. The guess is said as a guess,
+  // one tap to confirm. w33 (a04): monthly where the state's line is read and the store's pace is over it (freqGuessOf).
+  // w33 (a04): why the guess, in one sentence ("We guessed monthly: at your pace, about $3,250 sales tax a quarter;
+  // Texas has you file monthly from $1,500 a quarter.")
+  function guessWhy() {
+    const g = freqGuessOf();
+    return g.f === 'month'
+      ? 'We guessed monthly: at your pace, about ' +
+          whole(g.q) +
+          ' sales tax a quarter; ' +
+          g.lim.name +
+          ' has you file monthly from ' +
+          whole(g.lim.q) +
+          ' a quarter.'
+      : 'We guessed quarterly.';
+  }
   function freqGuess() {
     if (stFreq() || stNone()) return '';
+    const g = freqGuessOf().f;
     const set = k => () => {
       dutyA().salesTax = k;
       A.save();
-      toast('Saved: you file every quarter.');
+      toast(k === 'month' ? 'Saved: you file every month.' : 'Saved: you file every quarter.');
       if (saRedo) saRedo();
       else A.route();
     };
     return h(
       'span',
       { class: 'stfreqguess' },
-      ' Quarterly (our guess)? ',
-      h('button', { class: 'linkbtn small', type: 'button', onclick: set('quarter') }, 'Yes'),
+      g === 'month' ? ' Monthly (our guess)? ' : ' Quarterly (our guess)? ',
+      h('button', { class: 'linkbtn small', type: 'button', onclick: set(g) }, 'Yes'),
       ' · ',
       h(
         'a',
@@ -3193,12 +3269,15 @@
       '.',
     );
   }
-  function afterSet(o) {
+  // w33 (a04, a05): the "Still to send" parts, each with its kind (st: sales tax, inc: income tax), so Ask the app
+  // says the same figures and dates as Money
+  function sendParts(o) {
     const sd = x => A.fmtDate(x).replace(/, \d{4}$/, ''),
       st = o && o.st,
       ok = o && o.known && !st.unknown && !o.d.noSales,
       late = o && (o.late || []).length,
       incLeft = ok ? (o.incLeft != null ? o.incLeft : r2(o.inc - o.paid)) : 0,
+      k = ['st', 'st', 'inc', 'inc'],
       parts = !ok
         ? []
         : [
@@ -3233,7 +3312,14 @@
                     whole(o.d.amount) +
                     ')'),
             o.backAmt >= 1 && whole(o.backAmt) + ' ' + o.back.y + ' income tax still owed',
-          ].filter(Boolean);
+          ]
+            .map((t, i) => t && { k: k[i], t })
+            .filter(Boolean);
+    return parts;
+  }
+  function afterSet(o) {
+    const parts = sendParts(o).map(x => x.t),
+      ok = o && o.known && !o.st.unknown && !o.d.noSales;
     lastTax = {
       site: S().site,
       rate: o && o.d && o.d.rate > 0 ? +o.d.rate : 0,
@@ -3304,7 +3390,7 @@
   // It asks now, with no dollar figure; the "up to" amount is only in the past-taxes card, in small text (unUpto).
   function unText(o) {
     const n = k => o.unList.reduce((a, u) => a + u[k], 0),
-      f = stFreq() || 'quarter',
+      f = stFreqUse(),
       unit =
         (f === 'month' ? 'month' : f === 'year' ? 'year' : f === 'half' ? 'half-year' : 'quarter') +
         (n('st') === 1 ? '' : 's');
@@ -3320,11 +3406,14 @@
     return h('span', { class: 'unans', style: 'display:block;margin-top:.3rem' }, paidLink(here, unText(o) + ' ›'));
   }
   // the past-taxes card's small "up to" line, from the one sum (owedMemo)
-  function unUpto() {
-    const m = owedMemo && owedMemo.site === S().site ? owedMemo : null;
-    return m && m.unList.length && m.unAmt >= 1
+  // w33 (a02, a05, a07): the worst case only after an answer of Not yet or Some; before that, one calm count
+  function unUpto(n) {
+    const m = owedMemo && owedMemo.site === S().site ? owedMemo : null,
+      said = Object.values(yrPaid()).some(r => r && (r.a === 'no' || r.a === 'some'));
+    if (!(m && m.unList.length && m.unAmt >= 1)) return '';
+    return said || !n
       ? h('p', { class: 'small muted unupto' }, 'If none of these were paid: up to ' + whole(m.unAmt) + ' owed.')
-      : '';
+      : h('p', { class: 'small muted unupto uncount' }, n + (n === 1 ? ' period' : ' periods') + ' not answered yet.');
   }
   // "Tell us which past taxes you paid ›": the year question at the top of Money
   function paidLink(here, t) {
@@ -3768,7 +3857,9 @@
                 // w30 (a05, a06): quarterly is the guess (dates say "(guess)"); the permit letter says for sure
                 'How often does ' +
                   (ts.wi || ts.picked ? ts.label : 'your state') +
-                  ' have you file sales tax? We guessed quarterly. Your permit letter says: ',
+                  ' have you file sales tax? ' +
+                  guessWhy() +
+                  ' Your permit letter says: ',
                 [
                   ['month', 'Monthly'],
                   ['quarter', 'Quarterly'],
@@ -3903,7 +3994,11 @@
           d.noSales
             ? h(
                 'a',
-                { class: 'btn sm', href: '#/books', onclick: e => A.books.toMonths(e, null, d.y) },
+                {
+                  class: 'btn sm',
+                  href: '#/books',
+                  onclick: e => (A.books.toGrid ? A.books.toGrid(e) : A.books.toMonths(e, null, d.y)),
+                },
                 'Add sales by month',
               )
             : '',
@@ -3977,8 +4072,11 @@
             un.map(p => p.name).join(', ') +
             ' (about ' +
             whole(un.reduce((a, p) => a + p.tax.amt, 0)) +
-            '). Paid? Tap I paid it on Money.',
-          href: '#/money',
+            '). I paid ' +
+            un[un.length - 1].name.replace(/ \d{4}$/, '') +
+            ' ›',
+          // w33 (a07): straight to that period's I paid form on Money
+          href: '#/money/stpay.' + un[un.length - 1].from,
           area: 'money',
         });
       if (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), 10))
@@ -5338,6 +5436,7 @@
     storeTaxPct,
     taxOwed,
     owedParts,
+    sendParts,
     stYes,
     // w30 (a02): Tax year asks under a past year's months while its sales tax has no payment answer
     yrAsk: y =>

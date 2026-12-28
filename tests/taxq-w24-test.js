@@ -160,7 +160,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const ask = page.locator('main .setaside .stfreqask');
   const at = (await ask.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   // fixw30 (a05, a06): quarterly is the labelled guess until picked
-  ok(/^How often does Wisconsin have you file sales tax\? We guessed quarterly\. Your permit letter says: Monthly Quarterly Twice a year Yearly$/.test(at), '7. "' + at + '"');
+  ok(/^How often does Wisconsin have you file sales tax\? We guessed (quarterly|monthly: at your pace, about \$[\d,]+ sales tax a quarter; Wisconsin has you file monthly from \$1,201 a quarter)\. Your permit letter says: Monthly Quarterly Twice a year Yearly$/.test(at) /* fixw33: monthly over the state's line */, '7. "' + at + '"');
   ok(await page.locator('main .setaside select[aria-label="How often you file sales tax"]').count() === 0, '7. no "Pick how often" box at the bottom');
   if (OUT) await page.locator('main .setaside').screenshot({ path: path.join(OUT, 'taxq-w24-freq.png') });
   await ask.locator('button:has-text("Monthly")').click(); await page.waitForTimeout(2500);
