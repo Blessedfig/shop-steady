@@ -55,6 +55,7 @@
     return out.sort((a, b) => a.d.localeCompare(b.d));
   }
   const sum = list => r2(list.reduce((a, x) => a + x.net, 0));
+  const takenIn = list => r2(list.reduce((a, x) => a + (+x.total || 0) - (+x.refunds || 0), 0));
 
   // ---------- Shopify first ----------
   // The demo is a Shopify store unless Quick start was told "Something else, or nothing yet".
@@ -1719,7 +1720,12 @@
       }
       if (ms.length) q = r2((ms.reduce((a, x) => a + x, 0) / ms.length) * 3);
     }
-    const g = { f: q >= lim.q && freqOk('month') ? 'month' : 'quarter', q, lim };
+    // fixw34 (a01): under the line, the state's own longer choice (Ohio vendors: twice a year, never quarterly)
+    const g = {
+      f: q >= lim.q && freqOk('month') ? 'month' : freqOk('quarter') ? 'quarter' : freqOk('half') ? 'half' : 'month',
+      q,
+      lim,
+    };
     guessMemo = { key, g };
     return g;
   }
@@ -2669,6 +2675,8 @@
       due: nx.due,
       raw: nx.raw,
       name: nx.name,
+      from: nx.from,
+      ended: nx.to <= t, // fixw34 (a04): the period is over, so it can be filed now
       // Dec 27 (a05, a06): under "December so far" a bare "Q4 2026" read as December's; the months are said
       span:
         f === 'quarter'
@@ -3388,7 +3396,9 @@
           ' has you file monthly from ' +
           whole(g.lim.q) +
           ' a quarter.'
-      : 'We guessed quarterly.';
+      : g.f === 'half'
+        ? 'We guessed twice a year: ' + g.lim.name + ' allows it under ' + whole(g.lim.q / 3) + ' sales tax a month.'
+        : 'We guessed quarterly.';
   }
   function freqGuess() {
     if (stFreq() || stNone()) return '';
@@ -3396,14 +3406,24 @@
     const set = k => () => {
       dutyA().salesTax = k;
       A.save();
-      toast(k === 'month' ? 'Saved: you file every month.' : 'Saved: you file every quarter.');
+      toast(
+        k === 'month'
+          ? 'Saved: you file every month.'
+          : k === 'half'
+            ? 'Saved: you file twice a year.'
+            : 'Saved: you file every quarter.',
+      );
       if (saRedo) saRedo();
       else A.route();
     };
     return h(
       'span',
       { class: 'stfreqguess' },
-      g === 'month' ? ' Monthly (our guess)? ' : ' Quarterly (our guess)? ',
+      g === 'month'
+        ? ' Monthly (our guess)? '
+        : g === 'half'
+          ? ' Twice a year (our guess)? '
+          : ' Quarterly (our guess)? ',
       h('button', { class: 'linkbtn small', type: 'button', onclick: set(g) }, 'Yes'),
       ' · ',
       h(
@@ -3853,6 +3873,15 @@
         (d.assumed >= 1 ? ', ' + money(d.assumed) + " of it assumed: you didn't type the amount" : '') +
         ')'
       : '';
+  // fixw34 (a03): doing payroll yourself, the payroll taxes still to send (deposit with the withholding, state
+  // withholding, unemployment) are money to keep apart too: said on the set-aside line, with the list below
+  function payTaxPlus() {
+    const l = A.payroll && A.payroll.taxDue ? A.payroll.taxDue().filter(e => e.k !== 'q') : [],
+      v = r2(l.reduce((a, e) => a + e.amt, 0));
+    return v >= 1
+      ? h('span', { class: 'small paytaxplus' }, ' Plus payroll taxes: ' + money(v) + ' (list below).')
+      : '';
+  }
   function setAsideInto(tx, back, name) {
     saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
     // Dec 27 (a07): keep the height and the place on screen while it adds up again
@@ -4030,6 +4059,7 @@
                   )
                 : '',
               forSay && forSay !== ' For .' ? h('span', { class: 'small saspan' }, forSay) : '',
+              payTaxPlus(),
             ),
           known && !st.unknown ? owedParts(o, true) : '',
           // anchor 17 (a02): with the sum in parts not shown (supplier costs missing), the not answered line still is
@@ -4290,10 +4320,19 @@
           href: '#/money/stpay.' + un[un.length - 1].from,
           area: 'money',
         });
-      if (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), 10))
+      // fixw34 (a04): a period that is over shows from 30 days before its due date, with its own I paid form
+      if (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), st.ended ? 30 : 10))
         out.push({
-          t: 'Sales tax: send about ' + money(st.amt) + ' to the state by ' + A.fmtDate(st.due) + ' (not your money)',
-          href: '#/duties',
+          t:
+            'Sales tax' +
+            (st.name ? ' for ' + st.name : '') +
+            ': send about ' +
+            money(st.amt) +
+            ' to the state by ' +
+            A.fmtDate(st.due) +
+            ' (not your money)' +
+            (st.ended ? '. File and mark paid ›' : ''),
+          href: st.ended ? '#/money/stpay.' + st.from : '#/duties',
           area: 'money',
         });
       return out;
@@ -5442,7 +5481,13 @@
     const l = typed(today(), addDays(today(), 1), S().site);
     if (l.length)
       return {
-        t: 'Sales so far today: ' + money(sum(l)) + (ringsHere() ? ', rung up here.' : ', typed.'),
+        // fixw34 (a01): with sales tax in the total, the money taken in first, then the part that is yours
+        t:
+          'Sales so far today: ' +
+          (takenIn(l) - sum(l) >= 0.5
+            ? money(takenIn(l)) + ' taken in (' + money(sum(l)) + ' yours after sales tax)'
+            : money(sum(l))) +
+          (ringsHere() ? ', rung up here.' : ', typed.'),
         typed: true,
       };
     if (ringsHere()) return null;

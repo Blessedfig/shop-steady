@@ -182,7 +182,7 @@ const ok = (c, m) => {
   const needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t));
   ok(needs.some(x => /^Payroll tax: federal deposit about \$[\d.,]+ by Jan 15, 2027$/.test(x)), 'Needs you: the federal deposit and date');
   ok(needs.some(x => /^Wisconsin withholding \$15\.00 \(WT-6\) by Feb 1, 2027$/.test(x)), 'Needs you: the WT-6 deposit');
-  ok(needs.some(x => /^Form 941 and Wisconsin unemployment \(UCT-101\) for Q4 by Feb 1, 2027$/.test(x)), 'Needs you: the 941 and UCT-101');
+  ok(needs.some(x => /^Form 941 for Q4 about \$[\d.,]+.* by Feb 1, 2027$/.test(x)) && needs.some(x => /^Wisconsin unemployment \(UCT-101\) for Q4 about \$[\d.,]+.* by Feb 1, 2027$/.test(x)), 'Needs you: the 941 and UCT-101, with amounts'); // fixw34: amounts
   const semi = await page.evaluate(() => {
     const st = SSApp.state().payroll.settings;
     st.wt6 = 'semimonthly';

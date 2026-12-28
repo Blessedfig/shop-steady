@@ -316,7 +316,7 @@ const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
     const li = await text('main .paytaxli');
     const md = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const fedSay = fed ? 'federal deposit about $' + fed.amt.toFixed(2) + ' by ' + md(fed.due) + ' (employer share $' + fed.emp.toFixed(2) + ' + withheld $' + fed.held.toFixed(2) + ')' : '?';
-    ok(li.startsWith('Payroll taxes (from your saved pay runs): ') && li.includes(fedSay) && /Form 941 and Wisconsin unemployment \(UCT-101\) for Q4 by /.test(li) && /Payroll ›$/.test(li), '6. Money "Taxes still to pay": "' + li + '"');
+    ok(li.startsWith('Payroll taxes (from your saved pay runs): ') && li.includes(fedSay) && /Form 941 for Q4 about \$[\d.,]+ by /.test(li) && /Wisconsin unemployment \(UCT-101\) for Q4 about \$[\d.,]+ by /.test(li) && /Payroll ›$/.test(li), '6. Money "Taxes still to pay": "' + li + '"');
     await shot('w31-paytax', 'main .paytaxli');
     await go('#/taxsum', 'owner', 1500);
     const ts = await text('main .paytaxsum');

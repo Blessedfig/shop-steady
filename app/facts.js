@@ -251,7 +251,8 @@
     TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/', freqs:['month','quarter','year'], monQ:1500},
     TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
     ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
-    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true, monQ:600}};
+    // fixw34 (a01): OAC 5703-9-13(A): vendors file monthly, or twice a year under $200 a month (no quarterly for vendors)
+    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true, monQ:600, freqs:['month','half']}};
   const DUE_CHECKED = 'Dec 25, 2026';
   // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
   const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',

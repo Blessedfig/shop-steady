@@ -38,3 +38,15 @@ The date used is the day the pay left the bank ("Day it left the bank" on Mark a
 | Tipped wage, Wisconsin | At least $2.33/h; $2.13 only for a tipped opportunity employee; wage + tips must average $7.25 over the pay period. | https://dwd.wisconsin.gov/er/labor-standards/wages-deductions/minimum-wage |
 | Form 940 | Doing payroll yourself: Needs you and each run's tax line show "Form 940 (federal unemployment) $X for <year> by Jan 31" (next business day). $500 or more FUTA in a quarter is deposited by the end of the next month instead. | https://www.irs.gov/businesses/small-businesses-self-employed/employment-tax-due-dates |
 | Workers' comp, Wisconsin | Owner Needs you line once there are 3 employees or one person's pay runs reach $500 in a quarter, until "Workers' compensation insurance" is ticked on Payroll setup. | Same rule as the app's govpath "wcomp" step, https://dwd.wisconsin.gov/wc/employers/ |
+
+# Labor as % of sales by kind of store (fixw34, checked 2026-12-28)
+
+The Weekly summary (`app/weekly.js`, `laborBench`) says "Labor was N% of sales. Typical for <kind>: N-M%." only above the top of the range.
+
+| Kind | Range used | Source |
+|---|---|---|
+| Independent bookstore | about 24% (line above 25%) | ABA ABACUS-18 highlights (already in the app) |
+| Salon, barber, spa | 40-50% (pay and commissions) | Vagaro, "Hair Salon Profit Margins": payroll/commissions 40-50% of revenue, https://www.vagaro.com/learn/average-hair-salon-profit-margins. Lower view: Strategies puts service payroll (salaried, not commission) at 30-35% of total revenue, https://strategies.com/the-dirty-truth-about-salon-and-spa-service-payroll-costs. The app uses the wider pay-and-commission range. |
+| Restaurant, café, bakery | 25-35% | Toast, "Restaurant Labor Cost": "ranges from about 25%-35%", https://pos.toasttab.com/blog/on-the-line/restaurant-labor-cost |
+| Other shops (retail) | 13-17% | Chron, "What Is a Good Payroll Percentage for a Retail Store?" (2010 Forbes medians by retail kind, 12.6% to 16.6%), https://smallbusiness.chron.com/good-payroll-percentage-retail-store-78565.html |
+| Other kinds (fitness, repair, child care, car lot...) | no checked figure: the 25% line with "check it next to your own weeks" | none yet |
