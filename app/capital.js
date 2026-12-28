@@ -295,6 +295,8 @@
   const covX = x => x == null ? '—' : x < 0 ? 'less than $0 for each $1 of payments' : x.toFixed(1) + 'x (you\'d have ' + covD(x) + ' for every $1 of payments)';
   // fixw35 (a02): "Store: 5.0x ($4.96 per $1) ✓. After your household costs and income tax: about $12,000 short a year."
   // anchor 10: a ratio reads as a ratio first ("5.0x"), the dollars after it
+  // w37 (a02): "about 9.9x from the business alone" while household costs are not typed yet
+  const aloneTxt = x => x == null ? '' : x < 0 ? 'from the business alone, less than $0 for each $1 of payments' : 'about ' + x.toFixed(1) + 'x from the business alone';
   const perOne = x => (x < 0 ? 'less than $0 per $1' : x.toFixed(1) + 'x ($' + x.toFixed(2) + ' per $1)') + (x >= 1.25 ? ' ✓' : '');
   const bothTxt = cv => 'Store: ' + perOne(cv.store) + '. After your household costs and income tax: ' + (cv.global >= 1 ? perOne(cv.global) : 'about ' + usd(cv.gds - cv.gcf) + ' short a year') + '.';
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
@@ -430,8 +432,15 @@
   const bankKind = () => { const t = (A.site() || {}).type, b = ((A.D.BUSINESS_TYPES || {})[t] || {}).base || t; return window.SSCompareData.rangeKind(t, b); };
   const USUAL = {bookstore:BANK.bookstore.gm.concat('bookstore'), retail:BANK.other.gm.concat('shop'), cafe:BANK.cafe.gm.concat('café')};
   // "Before the banker sees it": each share against the usual range, and a first part year scaled up to 12 months
+  // w37 (a02): the same flags print on the package's "To check before the bank" page (bankFlags)
   function banker(N, sales, cogs, typed){
     if (!(sales > 0)) return null;
+    const u = BANK[bankKind()], out = bankFlags(N, sales, cogs, typed);
+    return h('div', {class:'msg lr-banker noprint'}, h('b', null, 'Before the banker sees it'),
+      out.length ? h('ul', {class:'small'}, ...out.map(x => h('li', null, x))) : h('p', {class:'small'}, 'Margin, payroll and rent are in the usual range for ' + u.t + '.'));
+  }
+  function bankFlags(N, sales, cogs, typed){
+    if (!(sales > 0)) return [];
     const u = BANK[bankKind()], L = (!typed && N.lines) || {}, out = [], pc = (a, b) => Math.round(100 * a / b);
     const check = (name, v, r) => { if (!r || v == null) return;
       if (v > r[1]) out.push(name + ' ' + v + '%: higher than most ' + u.t + ' (' + r[0] + '–' + r[1] + '%). Be ready to explain.');
@@ -443,8 +452,7 @@
       check('Rent', rent > 0 ? pc(rent, sales) : null, u.rent);
     }
     if (!typed && (N.part || N.scaled)) out.push('A part year: ' + moOf(N) + ' months of ' + N.year + ' are scaled up to 12. A busy season (like December) makes the year look bigger. Be ready to explain.');
-    return h('div', {class:'msg lr-banker noprint'}, h('b', null, 'Before the banker sees it'),
-      out.length ? h('ul', {class:'small'}, ...out.map(x => h('li', null, x))) : h('p', {class:'small'}, 'Margin, payroll and rent are in the usual range for ' + u.t + '.'));
+    return out;
   }
   function sanity(N, sales, cogs, cov, typed){
     const t = (A.site() || {}).type, k = ((A.D.BUSINESS_TYPES || {})[t] || {}).base || t, u = USUAL[k];
@@ -590,13 +598,14 @@
         const loss = c2.profit != null && c2.profit <= 0, yrs = m.years === 1 ? '1 year' : m.years + ' years';
         const cant = c2.gone.length ? 'can\'t tell: ' + c2.gone.join(' and ') + ' missing from the books' + (N.year ? ' for ' + N.year : '') + '. Without ' + (c2.gone.length > 1 ? 'them' : 'it') + ' the store looks stronger than it is. ' : null;
         if (cant) fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + cant, gapLink(), '.');
-        else if (best != null && c2.noHome) fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · add your household costs first to see coverage and the most you could borrow');
+        // w37 (a02): the business-only coverage shows now; the household one (and the most you could borrow) waits
+        else if (best != null && c2.noHome) fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + aloneTxt(cv.store) + ' · with your household: add your household costs to see it and the most you could borrow');
         // fixw35 (a02): "less than $0 for each $1, counting your household" hid a 4.96x store: say both, the household in dollars
         else fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : cv.global != null ? bothTxt(cv) : covX(best)) + (mostNow != null ? ' · most you could borrow: ' + (mostNow < 1 ? 'nothing yet' : 'about ' + usd(mostNow)) : ''));
         const pts = [];
         pts.push(h('li', null, h('b', null, 'Payment: '), usd(c2.pay) + ' a month, ' + usd(c2.pay * 12) + ' a year. Total interest over ' + yrs + ': ' + usd(tot) + '.'));
         if (c2.payoff.length) pts.push(h('li', null, h('b', null, 'Before and after: '), 'the debts this pays off take about ' + usd(c2.payoffYr) + ' a year; this loan takes ' + usd(c2.pay * 12) + '. That is ' + (c2.payoffYr > c2.pay * 12 ? usd(c2.payoffYr - c2.pay * 12) + ' a year less going out.' : usd(c2.pay * 12 - c2.payoffYr) + ' a year more: stretch the years so it saves money.')));
-        pts.push(h('li', null, h('b', null, 'Can the store carry it? '), cant ? [cant, gapLink(), ', or tick that you have none on the lender package.'] : cv.store == null ? 'add your profit under Your numbers (or a first-year projection if you aren\'t open yet) to see it.' : c2.noHome ? homeFirst() :
+        pts.push(h('li', null, h('b', null, 'Can the store carry it? '), cant ? [cant, gapLink(), ', or tick that you have none on the lender package.'] : cv.store == null ? 'add your profit under Your numbers (or a first-year projection if you aren\'t open yet) to see it.' : c2.noHome ? [aloneTxt(cv.store) + '. With your household: not counted yet. '].concat(homeFirst()) :
           (cv.cf <= 0 ? 'the store\'s cash flow was ' + usd(cv.cf) + ' last year, so no payment is covered yet. A lender will ask why and what changed.' :
             'Each year, the store has ' + covD(cv.store) + ' of spare cash for every $1 of loan payments, this new loan included' + (cv.global != null ? '; counting your household, ' + covD(cv.global) : '') + '. ' +
             'Lenders call this coverage (DSCR); many want at least $1.25. ' +
@@ -1075,6 +1084,7 @@
       const books = N.c && !typed && !m.projected;
       const gone = costGaps(N, m);
       const cant = gone.length ? 'can\'t tell: ' + gone.join(' and ') + ' missing' : pay == null ? 'can\'t tell: loan amount not set yet' : living == null && !noP ? 'Add your household costs first' : null;
+      const flags = bankFlags(N, sales, cogs, typed);
       asks.ye = ye; // the year-end sheet asks for that day's cash in its own box
       fill(miss, missing(N, m, ask, z, books, gone, draw, owedTax, cash, inv, stOwed, asks));
       const noShelf = N.noShelf && !typed && !m.projected, noJan = noShelf && !!N.c.end, at = bsAt(), blank = [inv == null && 'stock', cash == null && 'cash', ye && E.debts == null && 'debts'].filter(Boolean);
@@ -1116,7 +1126,7 @@
           // w23 (a02): the income tax the books estimate (or the owner draws, when more) comes off before coverage
           cov.out > 0 && !noP ? [cov.byDraws ? 'Less owner draws (more than the ' + usd(cov.tax) + ' estimated income tax)' : 'Less estimated income tax', '-' + usd(cov.out)] : null,
           cov.out > 0 && !noP ? ['Cash flow after income tax', usd(cov.cf), 'sub'] : null, ['Existing payments, a year' + (payoff.length ? ' (after the payoff)' : ''), usd(debtYr)], ['New loan payments, a year', pay == null ? NS : usd(pay * 12)],
-          ['Coverage' + (cov.global != null && !cant ? ', the lower of the two below' : ''), cant || (cov.lead == null ? '—' : covTxt(cov.lead) + (cov.lead >= 0 ? 'x (' + covD(cov.lead) + ' for each $1 of payments)' : '')), 'sub'],
+          ['Coverage' + (cov.global != null && !cant ? ', the lower of the two below' : ''), cant && living == null && !gone.length && pay != null && cov.store != null ? aloneTxt(cov.store) + '; with household costs: to follow' : cant || (cov.lead == null ? '—' : covTxt(cov.lead) + (cov.lead >= 0 ? 'x (' + covD(cov.lead) + ' for each $1 of payments)' : '')), 'sub'],
           cov.global != null && !cant ? ['Coverage, the store', covTxt(cov.store) + (cov.store >= 0 ? 'x' : '')] : null, cov.global != null && !cant ? ['Coverage with household income and costs', covTxt(cov.global) + (cov.global >= 0 ? 'x' : '')] : null])),
         !m.collat.length ? h('section', null, h('h2', null, '7. Collateral offered'), todo('Not listed yet (to follow).')) : h('section', null, h('h2', null, '7. Collateral offered'), h('table', null, h('thead', null, h('tr', null, ...['Item','Kind','Value','Owed on it'].map(x => h('th', null, x)))),
           h('tbody', null, ...m.collat.map(r => h('tr', null, h('td', null, r.what || ''), h('td', null, (D().advance[r.kind] || D().advance.other)[1]), h('td', {class:'num'}, usd(r.value)), h('td', {class:'num'}, usd(r.owed))))))),
@@ -1126,9 +1136,11 @@
             ...P.income.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ...P.contingent.filter(([k]) => +f[k]).map(([k, l]) => ['Contingent: ' + l, usd(f[k])])]),
           ncLine ? ncLine.cloneNode(true) : null, h('p', {class:'small'}, 'Signed: ______________________  Date: __________')) : null,
         h('p', {class:'small muted lr-foot'}, 'Figures are the owner\'s; please ask for anything missing.'), // Dec 27 (a02): no app name on the bank's papers
-        chk ? h('section', {class:'lr-check', style:'break-before:page;page-break-before:always'}, h('h2', null, 'To check before the bank'),
-          h('p', {class:'small'}, 'For the owner. Not answered yet, so not in the balance sheet totals (the statements print a "Not included" line). Find out if each was paid, then answer on Money. Take this page out before you hand the package over.'),
-          T(chk.map(x => [x[0].charAt(0).toUpperCase() + x[0].slice(1), usd(x[1])]))) : null);
+        chk || flags.length ? h('section', {class:'lr-check', style:'break-before:page;page-break-before:always'}, h('h2', null, 'To check before the bank'),
+          chk ? h('p', {class:'small'}, 'For the owner. Not answered yet, so not in the balance sheet totals (the statements print a "Not included" line). Find out if each was paid, then answer on Money. Take this page out before you hand the package over.') : h('p', {class:'small'}, 'For the owner. Take this page out before you hand the package over.'),
+          chk ? T(chk.map(x => [x[0].charAt(0).toUpperCase() + x[0].slice(1), usd(x[1])])) : null,
+          // w37 (a02): the "Be ready to explain" flags from Get loan-ready print here too
+          flags.length ? h('div', {class:'lr-flags'}, h('h3', null, 'A banker may ask about'), h('ul', {class:'small'}, ...flags.map(x => h('li', null, x)))) : null) : null);
     }
     draw();
   }

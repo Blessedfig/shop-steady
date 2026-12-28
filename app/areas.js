@@ -341,7 +341,9 @@
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
       {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
       {t:'Set up the store tablet: open the app there and tap Store mode', href:'#/kiosk', done:!!((x.punches && x.punches[site()]) || []).length || !!(A.tabletDone && A.tabletDone())},
-      {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))}
+      {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))},
+      // w37 (a02): open before this year with nothing typed for last year: straight to its month boxes
+      A.books && A.books.lastYearAsk && A.books.lastYearAsk() ? {t:'Type '+(new Date().getFullYear() - 1)+' by month (for taxes and the bank)', href:'#/books/months', done:false} : null
     ].filter(Boolean);
   }
   function setupCard(v, only){
@@ -353,7 +355,7 @@
       // w35 (a01): a new store sees only its next few steps (only), not the whole list
       const shown = only ? steps.filter(s => !s.done).slice(0, only) : steps;
       card.replaceChildren(h('h2',null, only ? 'Your next steps' : 'Get set up'), h('p',{class:'small muted'}, (steps.length - left)+' of '+steps.length+' done. Each one ticks itself off.'),
-        h('ul',{class:'setuplist'}, shown.map(s => h('li',null, s.done || !s.href || !A.listed(s.href.slice(2))
+        h('ul',{class:'setuplist'}, shown.map(s => h('li',null, s.done || !s.href || !A.listed(s.href.slice(2).split('/')[0])
           ? h('span',{class:'done'+(s.done ? '' : ' todo')}, h('span',{class:'tick','aria-hidden':'true'}, s.done ? '✓' : ''), s.t, s.done ? h('span',{class:'sr'},' (done)') : null)
           : h('a',{href:s.href}, h('span',{class:'tick','aria-hidden':'true'}), s.t)))),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ try { localStorage.setItem(HIDE, S().site); } catch(e){} card.remove(); }},'Hide this list'));

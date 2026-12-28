@@ -248,7 +248,7 @@ const ok = (c, m) => {
   });
   await go('#/expenses');
   t = await page.locator('main form').first().innerText();
-  ok(!/reads it/.test(t) && /Receipt photo \(keep it for the IRS\)/.test(t), '5. reading off: no "reads it"');
+  ok(!/reads it/.test(t) && /Receipt photo \(kept as proof for the IRS\)/.test(t), '5. reading off: no "reads it"');
   await page.evaluate(() => {
     SSApp.ai.ready = SSApp._r;
     SSApp.demo = true;

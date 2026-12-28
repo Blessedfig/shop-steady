@@ -3493,7 +3493,9 @@
     const first = p => (todays(p).map(pu => pu.in).sort()[0] || '~');
     const typed = p => workState(p) === 'out' && todays(p).every(pu => pu.via === 'added');
     const ps = active().filter(p => workState(p) && !on.some(n => A.samePerson(n, p.n))).sort((a, b) => first(a).localeCompare(first(b)));
-    const say = p => { const done = workState(p) === 'out' ? todays(p).filter(pu => pu.out).map(pu => clockT(pu.in)+' to '+clockT(pu.out)).join(', ') : '';
+    // w37 (a03): hours typed as a number on the Weekly summary have no real times: "8 h (typed)", not "9:00 AM to 5:00 PM"
+    const hrsOnly = pu => pu.typedWk || /^Hours typed on the Weekly summary/.test((pu.added && pu.added.why) || '');
+    const say = p => { const done = workState(p) === 'out' ? todays(p).filter(pu => pu.out).map(pu => hrsOnly(pu) ? A.fmtHrs((new Date(pu.out) - new Date(pu.in)) / 60000 - unpaidMin(pu))+' (typed)' : clockT(pu.in)+' to '+clockT(pu.out)).join(', ') : '';
       return bareN(p.n)+' ('+(done || workSay(p))+')'; };
     const L = ps.filter(p => !typed(p)).map(say), T = ps.filter(typed).map(say);
     return L.length || T.length ? h('span',{class:'clockedtoday'}, L.length ? [h('b',null, list && list.length ? 'Also working (not on the schedule): ' : 'Working today: '), L.join(', ')+'. '] : null,

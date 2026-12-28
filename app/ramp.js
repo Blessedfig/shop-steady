@@ -204,7 +204,9 @@
     // w35 (a01, a04): not for a food counter, a store whose register isn't Shopify, or one that already began Quick start
     // ("No Shopify? Set up without it"): there Quick start leads and Shopify waits as the small link
     if (qs){ const shopOn = A.VIEWS.shopify && A.viewOn('shopify'),
-        shop = shopOn && !(A.btype && A.btype().fam === 'food') && !(A.usesShopify && !A.usesShopify()) && !(qs.step > 0);
+        // w37 (a02): "Another register" or "nothing yet" said anywhere (the register, or Quick start's answer) counts too
+        pos = ((S().setup || {})[S().site] || {}).pos,
+        shop = shopOn && !(A.btype && A.btype().fam === 'food') && !(A.usesShopify && !A.usesShopify()) && !(pos && pos !== 'shopify') && !(qs.step > 0);
       if (!shop && shopOn) return {kind:'start', kicker:'Start here', t:'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.',
         href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:['Use Shopify? Connect it', '#/shopify']};
       return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',

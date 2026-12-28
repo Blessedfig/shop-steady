@@ -1473,6 +1473,8 @@
       remind: 5,
       history: [],
       made: today(),
+      // w37 (a04): the day the bill came (the expense form's date), shown as "Got Dec 28 · due Jan 7"
+      got: x.got || today(),
       from: 'you',
     };
     accounts().push(a);
