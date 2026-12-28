@@ -58,7 +58,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // w19: one question for both kinds of tax (bank-w19-test)
   // fixw29 (anchor 17): one question per year, sales tax and estimated tax together
   const yq = (await page.locator('.catchtop .yrask').innerText().catch(() => '')).replace(/\s+/g, ' ');
-  ok(/Were your past taxes filed and paid\?/.test(yq) && /2025: 3 sales tax quarters/.test(yq) && /2026: 1 sales tax quarter/.test(yq), '1. the question is still there (' + yq.slice(0, 200) + ')');
+  ok(/Were your past taxes filed and paid\?/.test(yq) && /Did you file and pay 2025's taxes\? 3 sales tax quarters/.test(yq) && /Did you pay 2026's taxes so far\? 1 sales tax quarter/.test(yq), '1. the question is still there (' + yq.slice(0, 200) + ')');
   const rows = await page.evaluate(() => [...document.querySelectorAll('.setaside .stlist tbody tr')].map(tr => [...tr.cells].map(c => c.textContent.trim()).join(' | ')));
   const r = n => rows.find(x => x.startsWith(n + ' | ')) || '';
   ok(/Not answered/.test(r('Q2 2025')) && !/overdue|Not paid/.test(r('Q2 2025')) && /Paid \$3,000\.00/.test(r('Q3 2026')), '1. rows: Q2 2025 "' + r('Q2 2025') + '", Q3 2026 "' + r('Q3 2026') + '"');

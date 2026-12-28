@@ -125,3 +125,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 20)
 - Front desk, Cash drawer before cash training: one big "Take the 5-min quiz now, then count". "No time: lock the drawer in the safe", "Can't now? Ask the owner" and the wrong-change answer moved under "Can't now? ›" (was "Can't do it now? ›").
+
+## Dec 28 (anchor 21)
+- Owner: Tax year's long notes under Sales by month (what Synced, Typed, Stock bought and the other columns mean) fold under "Why? ›" below the boxes; the year sits in big type above the boxes with "Change year ›". Store rules: suggestions fold by topic ("Customers (7)"), with a search box and a "Returns" button at the top. New, nothing moved: "Store tablet (Store mode)" in the top Menu and in Settings, "Change role" on Team rows.

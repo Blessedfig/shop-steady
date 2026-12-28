@@ -43,7 +43,8 @@
   };
   // Screens that live in another area but get a second tile here. Wave 5 (zv292, zv294): owners look in Settings for Store rules.
   // Dec 27 (a05): Drawer counts (no tile of its own) sits next to the Safe log under Money > Cash.
-  const ALSO = {settings:{'This store':['rules']}, money:{'Cash':['drawerlog']}}, ALSO_HIDDEN = ['drawerlog'];
+  // w33 (a01): Store mode (setting up the counter tablet) was only on Today, the wizard's last screen or Ask the app
+  const ALSO = {settings:{'This store':['rules','kiosk']}, money:{'Cash':['drawerlog']}}, ALSO_HIDDEN = ['drawerlog'];
   // Screens reached by link only, so the right area lights up and the back link goes there.
   const HIDDEN_AREA = {lesson:'learn', story:'learn', shipment:'stock', decision:'grow', hrfile:'people', hirecand:'people', purchases:'money', course:'people', courseedit:'people', cashtrain:'home', opp:'grow', regular:'grow'};
   // Home cards whose module lives elsewhere but belong on Today ("this week's money in one line", who's working, the drawer).
@@ -184,12 +185,14 @@
   const tileGrid = (list, say) => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t))));
   // Dec 27 (a07): two lookalike tiles under People > Pay, named by their job (the screens keep their names)
   const TILE_SAY = {payroll:'Pay the team (Payroll)', payperiod:'Hours for this pay period'};
-  function groupTiles(sc){
-    const wrap = h('div',{class:'areagroups'});
-    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], TILE_SAY)));
+  // w33 (a01): Store mode's second tile in Settings says what it sets up (the Today tile keeps its name)
+  const AREA_SAY = {settings:{kiosk:'Store tablet (Store mode)'}};
+  function groupTiles(sc, area){
+    const wrap = h('div',{class:'areagroups'}), say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
+    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
     return wrap;
   }
-  const tiles = area => groupTiles(screens(area));
+  const tiles = area => groupTiles(screens(area), area);
   function cards(v, area){
     const box = h('div',{class:'grid g2 glance'});
     const run = f => { const a = MOD_AREA[f.mod] || modArea(f.mod) || 'home'; if (a !== area) return; try { f(box); } catch(e){ console.error(e); } };

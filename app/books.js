@@ -1555,6 +1555,34 @@
   }
 
   // ---------- Tax year ----------
+  // w33 (a02): the shelf value box right in the "profit shows low" warning; Save keeps it on the year as below
+  function shelfNow(c, name) {
+    const i = keepDraft(
+        c.y + name,
+        h('input', {
+          type: 'text',
+          inputmode: 'decimal',
+          name,
+          'aria-label': name === 'beg' ? 'Inventory Jan 1, at cost ($)' : 'Inventory Dec 31, at cost ($)',
+          placeholder: '$',
+          style: 'max-width:9rem',
+        }),
+      ),
+      save = async e => {
+        e.preventDefault();
+        const v = A.amt(i.value);
+        if (i.value.trim() === '' || Number.isNaN(v) || v < 0) return toast('Type a dollar amount, like 18000');
+        delete invDraft[c.y + name];
+        if (await saveY(c, Y => (Y[name === 'beg' ? 'begInv' : 'endInv'] = v)))
+          toast('Saved: shelf value ' + money(v) + ' ✓');
+      };
+    return h(
+      'form',
+      { class: 'row shelfnow', onsubmit: save },
+      i,
+      h('button', { class: 'btn sm', type: 'submit' }, 'Save'),
+    );
+  }
   function overview(box, c) {
     // zv297 #7 (council r124 A4): one set-aside figure. All stores: the same as Money and the tax headline.
     const y = c.y,
@@ -1593,25 +1621,12 @@
                 ? 'Now type the Jan 1 shelf value (0 if you opened this year) '
                 : 'Type a rough Dec 31 shelf value (what the stock left cost you) ',
             ),
-            h(
-              'a',
-              {
-                href: '#/books',
-                onclick: e => {
-                  e.preventDefault();
-                  const el = document.querySelector('input[name="' + box1 + '"]');
-                  if (el) {
-                    el.scrollIntoView({ block: 'center' });
-                    el.focus();
-                  }
-                },
-              },
-              'Type it here ›',
-            ),
+            // w33 (a02): the box itself sits by the warning (the same number as Cost of goods sold's box)
+            shelfNow(c, box1),
             h(
               'span',
-              { class: 'small' },
-              ' Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
+              { class: 'small', style: 'display:block' },
+              'Until then every dollar of stock you bought this year counts as a cost, even what is still on the shelf, so profit and the tax to set aside show low.',
             ),
           )
         : null;
@@ -1909,10 +1924,25 @@
     A.booksJump = box;
     location.hash = '#/books';
   }
+  // w33 (a02): Money's "Add sales by month" opened this year's page with the boxes far down. It lands on the month
+  // boxes of the last full year with sales in the app; with none, last year for a store open before this year.
+  async function toGrid(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const now = new Date().getFullYear(),
+      op = openedFor(now),
+      from = Math.max(now - 3, op ? +op.slice(0, 4) : now - 3);
+    let y = 0;
+    for (let k = now - 1; k >= from && !y; k--) {
+      const c = await compute(k, 'all').catch(() => null);
+      if (c && c.salesTotal > 0) y = k;
+    }
+    toMonths(null, null, y || (op && +op.slice(0, 4) < now ? now - 1 : now));
+  }
   const toStock = e => toMonths(e, 'Stock bought for');
   // wave 10: to the Jan 1 / Dec 31 shelf value boxes on Tax year
   function toShelf(e) {
-    const b = document.querySelector('main input[name="beg"]'),
+    const near = document.querySelector('main .shelfnow input'),
+      b = near || document.querySelector('main input[name="beg"]'),
       el = b && !b.value ? b : document.querySelector('main input[name="end"]') || b;
     if (!el) return void (A.booksShelf = true); // anchor 19: from Money, land on the boxes once Tax year is drawn
     if (e && e.preventDefault) e.preventDefault();
@@ -2217,7 +2247,15 @@
           el.focus();
         },
       },
-      'Change the year ›',
+      'Change year ›',
+    );
+    // w33 (a02): the "why" words fold under the table, so the boxes come right after the year
+    const whyShop = h(
+      'p',
+      { class: 'small muted' },
+      c.shopOn
+        ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, used instead of Synced. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
+        : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It is used first.",
     );
     const cd = h(
       'div',
@@ -2228,14 +2266,14 @@
       notOpenYet() && c.y >= new Date().getFullYear()
         ? h('p', { class: 'small msg bknotopen' }, 'Not open yet. The count for the year starts on your first sale.')
         : null,
-      h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '. ', yearPick),
+      // w33 (a02): the year in big type right above the boxes, with Change year next to it
       h(
         'p',
-        { class: 'small muted' },
-        c.shopOn
-          ? 'Synced: Shopify sales after discounts, before sales tax, since the sync started. Typed: your own number for a month, used instead of Synced. Days typed on Today\'s sales add up here by themselves (they count only for days Shopify does not have). For months before the sync, or to match Shopify exactly with returns, use Shopify Analytics > Reports > "Sales over time" by month, export it, and import it here.'
-          : "Days typed on Today's sales add up here by themselves. Typed: a whole month's sales (before sales tax) from your register or pad, for months with no days typed. It is used first.",
+        { class: 'bkbigyear' },
+        h('b', { style: 'font-size:1.8rem;line-height:1.1;margin-right:.5rem' }, String(c.y)),
+        yearPick,
       ),
+      h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '.'),
       ask
         ? h(
             'label',
@@ -2321,22 +2359,41 @@
             ),
           )
         : null,
+      // w33 (a02): what each column means, folded under the boxes
       h(
-        'p',
-        { class: 'small muted' },
-        // anchor 19 (a04): a café or restaurant buys food it cooks, not things to resell
-        'Stock bought: what you paid suppliers that month for ' +
-          (A.words && A.words().kind === 'food' ? 'food you cook and sell' : 'things you resell') +
-          '. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store\'s rate ("About $…"), or says "No rate" until you set one on Money.',
-      ),
-      h(
-        'p',
-        { class: 'small muted monthwhere' },
-        'Rent, Payroll and Other bills: type a month total for months before you used the app. A month with that kind of bill in ',
-        h('a', { href: '#/expenses' }, 'Expenses'),
-        ' (or, for payroll, pay from the time clock) counts those instead, so nothing counts twice. A blank box is "not entered", not $0. Loan payments are not typed here: log them in ',
-        h('a', { href: '#/loans' }, 'Loans and capital'),
-        '. Tap a number to go there.',
+        'details',
+        { class: 'small bkwhy' },
+        h('summary', null, 'Why? ›'),
+        whyShop,
+        h(
+          'p',
+          { class: 'small muted' },
+          // anchor 19 (a04): a café or restaurant buys food it cooks, not things to resell
+          'Stock bought: what you paid suppliers that month for ' +
+            (A.words && A.words().kind === 'food' ? 'food you cook and sell' : 'things you resell') +
+            '. Bills already in Expenses count toward it. Sales tax: what you collected that month. Left empty, the app uses your store\'s rate ("About $…"), or says "No rate" until you set one on Money.',
+        ),
+        h(
+          'p',
+          { class: 'small muted monthwhere' },
+          'Rent, Payroll and Other bills: type a month total for months before you used the app. A month with that kind of bill in ',
+          h('a', { href: '#/expenses' }, 'Expenses'),
+          ' (or, for payroll, pay from the time clock) counts those instead, so nothing counts twice. A blank box is "not entered", not $0. Loan payments are not typed here: log them in ',
+          h('a', { href: '#/loans' }, 'Loans and capital'),
+          '. Tap a number to go there.',
+        ),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Sales tax you collect is not your income: ' +
+            (c.shopOn
+              ? 'Shopify keeps it out of these numbers'
+              : "it is kept out of these numbers (Today's sales takes it off)") +
+            ', and you pay it to ' +
+            (A.taxState().wi ? 'the Wisconsin Department of Revenue' : "your state's tax department") +
+            '. Shipping you charge customers is income; add it if it is not in your ' +
+            (c.shopOn ? 'Net sales.' : 'sales.'),
+        ),
       ),
       ...covMoved(c.y, c.site)
         .slice(0, 3)
@@ -2354,18 +2411,6 @@
               ". It is the state's money: keep it aside and pay it when due.",
           )
         : null,
-      h(
-        'p',
-        { class: 'small muted' },
-        'Sales tax you collect is not your income: ' +
-          (c.shopOn
-            ? 'Shopify keeps it out of these numbers'
-            : "it is kept out of these numbers (Today's sales takes it off)") +
-          ', and you pay it to ' +
-          (A.taxState().wi ? 'the Wisconsin Department of Revenue' : "your state's tax department") +
-          '. Shipping you charge customers is income; add it if it is not in your ' +
-          (c.shopOn ? 'Net sales.' : 'sales.'),
-      ),
     );
     cd.id = 'salesbymonth';
     box.append(cd);
@@ -5623,6 +5668,7 @@
     unpaidSup,
     LINES,
     toMonths,
+    toGrid,
     taxHeadFor,
     planProfit,
     taxPaid,

@@ -540,6 +540,11 @@
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
       .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, icon(k, VIEWS[k].ic), VIEWS[k].t)));
   }
+  // w33 (a01): the owner's or manager's Menu has the counter tablet setup; not shown on the store tablet itself
+  function kioskLink(){ const who = document.querySelector('header .who'); let kl = $('kioskLink');
+    if (who && !kl){ kl = h('a',{class:'topbtn',id:'kioskLink',href:'#/kiosk'},'Store tablet (Store mode)'); who.insertBefore(kl, $('safetyLink')); }
+    let shared = false; try { shared = !!localStorage.getItem('shop-steady-kiosk') || localStorage.getItem('shop-steady-shared') === '1'; } catch(e){}
+    if (kl) kl.style.display = (RANK[S.tier] || 1) >= RANK.manager && VIEWS.kiosk && viewOn('kiosk') && !shared ? '' : 'none'; }
   function fillSwitchers(){ retitle();
     // The header names the store you're in, with the app's name small (bot playtests: "Downtown Stube" up top and
     // "Pine Street Books" on every page read as two different places).
@@ -560,6 +565,7 @@
     // the one you are in), shows only when there are two, and never to the front desk.
     // w31 (a03): "Add a second location" sat in the top bar and one tap made a location. It is on Setup now, with a question
     // first and a way to remove one (setup.js).
+    kioskLink();
     const live = liveSites(), sw = ss.closest('label');
     live.forEach(s => ss.append(h('option',{value:s.id,selected:s.id===S.site},setupOf(s.id).name)));
     if (sw) sw.hidden = live.length < 2 || S.tier === 'staff';
@@ -755,7 +761,7 @@
     // with no name on them. Then only "Who's working?", the time clock, the customer note, I need the owner and the
     // "A manager opens this one" card show; anything else goes to "Who's working?".
     if (kioskDev() && !whoNow() && !LOCKED_OPEN.includes(blocked || current) && !storeLocked(blocked || current)){ location.replace('#/kiosk'); return; }
-    renderNav(current); netbar();
+    renderNav(current); netbar(); kioskLink();
     const main = $('main');
     // Redrawing the screen someone is on (a sync, a save): keep the sections they opened and the page height,
     // so the page doesn't jump back up while they read (Christian, Dec 9: a lesson jumped to the top).

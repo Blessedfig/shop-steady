@@ -31,7 +31,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const A = SSApp; A.demoSales = () => ({ net: 0, cogs: 0 }); const S = A.state(); S.tier = 'owner';
     S.booksYear = new Date().getFullYear(); S.exp = (S.exp || []).concat([{ id: 'ns1', site: S.site, date: S.booksYear + '-02-03', cat: 'Inventory purchases', amt: 5000, note: 'Stock' }]);
     A.save(true); location.hash = '#/books'; A.route(); });
-  await page.locator('main input[name="end"]').waitFor({ timeout: 15000 });
+  await page.locator('main input[name="end"]').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
   let t = await text();
   ok(/Type a rough Dec 31 shelf value/.test(t) && /still on the shelf/.test(t), 'headline says stock bought counts as a cost and what to do');
@@ -39,15 +39,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Estimated profit \(low until you add shelf value\)/.test(t) && /Set aside for tax \(likely low until you add shelf value\)/.test(t), 'profit and tax set-aside are marked low');
   ok(!/The year shows a loss so far/.test(t), 'no plain "loss" line in this case');
   await shot('noshelf18-before');
-  await page.locator('.noshelf a', { hasText: 'Type it here' }).click(); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => document.activeElement && document.activeElement.name === 'end'), 'the link puts the cursor in the Dec 31 box');
-  const saveBox = async (name, v) => { await page.fill('main input[name="' + name + '"]', v);
-    await page.locator('main form', { has: page.locator('input[name="end"]') }).locator('button[type=submit]').click(); await page.waitForTimeout(1200); };
+  // w33 (a02): the box sits right in the warning (Dec 31 first, then Jan 1)
+  ok(await page.locator('.noshelf .shelfnow input[name="end"]').count() === 1, 'the Dec 31 box is right in the warning');
+  const saveBox = async (name, v) => { await page.fill('.noshelf .shelfnow input[name="' + name + '"]', v);
+    await page.locator('.noshelf .shelfnow button[type=submit]').click(); await page.waitForTimeout(1200); };
   await saveBox('end', '3000');
   t = await text();
   ok(/Now type the Jan 1 shelf value \(0 if you opened this year\)/.test(t), 'with Dec 31 typed, it asks for Jan 1 (the formula needs both)');
-  await page.locator('.noshelf a', { hasText: 'Type it here' }).click(); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => document.activeElement && document.activeElement.name === 'beg'), 'and the link goes to the Jan 1 box');
+  ok(await page.locator('.noshelf .shelfnow input[name="beg"]').count() === 1, 'and the warning now holds the Jan 1 box');
   await saveBox('beg', '0');
   t = await text();
   ok(!/shelf value/.test(t.split('Year-end plan')[0]) && /Cost of goods sold/.test(t) && !/no shelf count yet/.test(t) && /Schedule C, Part III, line 42/.test(t), "once both are typed the note goes and cost of goods uses start + bought - end");

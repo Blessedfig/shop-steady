@@ -90,9 +90,21 @@ AK, FL, NH, NV, SD, TN, TX, WA, WY. Estimated tax lines say "federal only (<Stat
 
 ## Sales tax filing frequency guess (fixw30, Dec 27)
 
-No state's size limits for monthly / quarterly / yearly filing are checked here yet. Until the owner picks, the app guesses quarterly and says so ("Quarterly (our guess)? Yes · Change"); due dates show "(guess)" until confirmed. When a state's published thresholds are read on its own site, add them in a table here before the app uses them.
+No state's size limits for monthly / quarterly / yearly filing are checked here yet. Until the owner picks, the app guesses quarterly and says so ("Quarterly (our guess)? Yes · Change"); due dates show "(guess)" until confirmed. When a state's published thresholds are read on its own site, add them in a table here before the app uses them. (Dec 28: TX, WI and OH now have theirs: see "Monthly filing lines" below.)
 
 ## Dec 28 (anchor 19): due days and filing choices re-read from this doc
 
 - a01 read Ohio's Q4 date "Jan 25, 2027 (guess)" as wrong (Ohio returns are due the 23rd). Checked against the table above: every state in `DUE` (WI, TX, TN, ME, OH) has an official source recorded, so none needed the "check your vendor's license letter" fallback. Ohio's 23rd is from rule 5703-9-13 (codes.ohio.gov); Jan 23, 2027 is a Saturday, so the app's Jan 25 is right. "(guess)" was about the filing schedule (not picked yet), not the day. Money now says why with a guessed schedule too: "by Jan 25 (guess), since Jan 23 is a Saturday", and the table row shows "(Jan 23 is a Saturday)". tax.ohio.gov and comptroller.texas.gov were not reachable from here (403), so nothing was re-read online today.
 - a04 (Texas) was offered "Twice a year". The Texas row above records monthly, quarterly and yearly filers only, so Texas now offers just those three (`freqs` in `DUE`, `A.salesFreqOk`). Every other state keeps all four choices until its own site's list of filing schedules is recorded here. A choice already saved is still shown.
+
+## Monthly filing lines (fixw33, Dec 28, `monQ` in `DUE`, `app/facts.js`)
+
+Until the owner picks how often they file, the app guesses. It guesses **monthly** when the store's typed sales put a quarter's sales tax at or over the state's line below (the pace of the last 90 days of typed sales, at least a week; else the last 12 months typed on Tax year), and says why ("We guessed monthly: at your pace, about $3,250 sales tax a quarter; Texas has you file monthly from $1,500 a quarter."). Otherwise it guesses quarterly, as before. The permit letter question ("Your permit letter says: Monthly / Quarterly / Yearly") stays on Money until answered. States not listed here keep the quarterly guess.
+
+| State | monthly from (sales tax a quarter) | official source | what it says |
+|---|---|---|---|
+| TX | $1,500 | 34 Tex. Admin. Code § 3.94 (the Comptroller's rule), read at https://www.law.cornell.edu/regulations/texas/34-Tex-Admin-Code-SS-3-94 | "Returns must be filed on a monthly basis unless a taxpayer qualifies as a quarterly filer"; "A taxpayer who owes less than $1,500 in tax for any calendar quarter" files quarterly; "If the taxpayer owes more than $1,500 in a calendar quarter, the taxpayer will be regarded as a monthly filer." Yearly filing is assigned by the Comptroller (not in this rule), so the app never guesses yearly. comptroller.texas.gov/taxes/sales/faq/report-pay.php was read too: it names monthly and quarterly filers but gives no line |
+| WI | $1,201 | https://www.revenue.wi.gov/Pages/Businesses/Filing-Frequency-Changes.aspx | Based on the 12 months ending Oct 31: Early Monthly "$3,601 or more/quarter", Monthly "$1,201 - $3,600/quarter", Quarterly "$601 - $1,200/quarter", Annual "$600/year or less" |
+| OH | $600 ($200 a month) | Ohio Adm. Code 5703-9-13, https://codes.ohio.gov/ohio-administrative-code/rule-5703-9-13 | Vendors may file semiannually if "average monthly tax liability collections are less than two hundred dollars"; monthly is the default for everyone else. (Below the line the app still guesses quarterly; Ohio vendors there would file twice a year: pick it on Money) |
+
+Not added: Tennessee (https://revenue.support.tn.gov/hc/en-us/articles/360058589911 lists monthly, quarterly and annual due dates but no dollar lines) and Maine (www.maine.gov could not be reached from here). Checked 2026-12-28. Pages were read with an automated fetcher; some show a stored copy from earlier in December 2026.

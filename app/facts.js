@@ -245,11 +245,13 @@
   // Wave 10 (council r127 A): the day of the next month sales tax is due, only where read on the state's own site
   // (most filers; 'last' = the month's last day). Any other state: "confirm with your state". Checked 2026-12-25;
   // sources in docs/improve/state-tax-sources.md
-  const DUE = {WI:{day:'last', url:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx'},
-    TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/', freqs:['month','quarter','year']},
+  // w33 (a04): monQ = sales tax a quarter from which the state has you file monthly (TX 34 TAC 3.94: under $1,500 a
+  // quarter may file quarterly; WI: monthly from $1,201 a quarter; OH rule 5703-9-13: $200 a month or more)
+  const DUE = {WI:{day:'last', url:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx', monQ:1201},
+    TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/', freqs:['month','quarter','year'], monQ:1500},
     TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
     ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
-    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true}};
+    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true, monQ:600}};
   const DUE_CHECKED = 'Dec 25, 2026';
   // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
   const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
@@ -260,6 +262,8 @@
   // The store's sales tax due day from its saved state ('' when not verified for that state).
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
   // Anchor 15 (a01): the same day for twice-a-year filers, only where the state's source says so (half)
+  // w33 (a04): the state's monthly line ({q: tax a quarter, name}) or null where no limit was read on its site
+  A.salesMonQ = () => { const ts = taxState(), d = DUE[ts.code]; return d && d.monQ ? {q:d.monQ, name:US[ts.code] || ts.code} : null; };
   A.salesDueHalf = () => { const ts = taxState(); return !!(DUE[ts.code] || {}).half; };
   // Anchor 19 (a04): only the filing schedules the state uses, where its site was read (freqs); else every choice
   A.salesFreqOk = k => { const f = (DUE[taxState().code] || {}).freqs; return !f || f.includes(k) || k === 'unsure'; };

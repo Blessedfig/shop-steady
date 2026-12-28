@@ -217,8 +217,17 @@
     // Wave 6 (zv303 #5, council r124 B13): "how much sales tax do I owe" never gets "not sure". It names the screen with
     // the app's own total (Tax year), and says the due date comes from the state. No number is said here: a figure from
     // typed days only could be short when sales also come from the register (council r124: never guess on money).
-    if (/\bsales tax\b/.test(s) && /\b(owe|owed|due|pay|file|how much|when)\b/.test(s)){
-      if (!A.viewOn('books')) return {t:'Sales tax is the owner\'s job. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
+    // w33 (a04, a05): "I won't guess it" while Money said "$3,551 by Feb 1 (guess)". The owner now gets Money's own
+    // "Still to send" figure and date (A.daySales.sendParts), marked "(our guess)" the same way; never another number.
+    const incQ = /\b(income|estimated|quarterly) tax(es)?\b|\birs\b/.test(s) && !/\bsales tax\b/.test(s);
+    if ((/\bsales tax\b/.test(s) || incQ) && /\b(owe|owed|due|pay|send|file|how much|when)\b/.test(s)){
+      if (!A.viewOn('books')) return {t:(incQ ? 'Income tax' : 'Sales tax')+' is the owner\'s job. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
+      const o = S().tier === 'owner' && A.daySales && A.daySales.sendParts ? await A.daySales.taxOwed().catch(() => null) : null,
+        ok = o && o.known && !o.st.unknown && !o.d.noSales, how = [['How we got this ›','#/money/setaside']];
+      if (ok){ const ps = A.daySales.sendParts(o).filter(x => x.k === (incQ ? 'inc' : 'st')).map(x => x.t.replace(' (guess)', ' (our guess)'));
+        return {t:ps.length ? 'Money says: '+ps.join(' · ')+'.'+(/our guess/.test(ps.join()) ? '\n"Our guess" means you haven\'t told us how often you file. Pick it on Money.' : '')
+          : (incQ ? 'Money shows no income tax to send right now.' : 'Money shows no sales tax to send right now.'), acts:how.concat(incQ ? [] : [['🧮 Tax year','#/books']])}; }
+      if (incQ) return {t:'Money shows your next income tax payment once your sales and tax rate are in. I won\'t guess a number.', acts:[['💵 Money','#/money']]};
       return {t:'Tax year and Tax summary show the sales tax collected this year. That is the state\'s money, not yours: keep it aside.\n'
         +'What you owe for each period, and when it is due, is on your state sales tax account (the filing schedule the state gave you). I won\'t guess it.', acts:[['🧮 Tax year','#/books']].concat(A.viewOn('taxsum') ? [['📒 Tax summary','#/taxsum']] : [])}; }
     // Wave 6 (zv298 #3): a return with no receipt gets the short rule right here, and a button with "No receipt" picked.

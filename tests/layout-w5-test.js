@@ -179,6 +179,7 @@ const ok = (c, m) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
   await go('#/rules');
+  await page.evaluate(() => { const d = document.querySelector('main details.rulesugtopic'); if (d) d.open = true; }); // fixw33: suggestions fold by topic
   const skip = await page.evaluate(() => {
     const s = [...document.querySelectorAll('main button')].find(x => x.textContent.trim() === 'Skip');
     return s && { cls: s.className, h: s.getBoundingClientRect().height };

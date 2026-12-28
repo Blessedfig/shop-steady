@@ -1813,7 +1813,11 @@
       box.replaceChildren(h('div',{class:'msg warn noclock'}, h('b',null, L.length === 1 ? bareN(L[0].n)+' can\'t clock in on the tablet: no PIN.' : L.length+' people can\'t clock in on the tablet: no PIN.'),
         h('div',{class:'list'}, L.map(p => h('div',{class:'item'}, h('span',null, bareN(p.n)), canPin(p) ? h('button',{class:'btn quiet sm noclockpin',type:'button','aria-label':'Set a PIN for '+bareN(p.n),onclick:e => {
           const row = e.currentTarget.closest('.item'); if (row.querySelector('.pinbox')) return row.querySelector('.pinbox input').focus();
-          const b = pinBox(p, 'PIN set for ', () => { b.remove(); row.remove(); if (pins && !pins.includes(p.id)) pins.push(p.id); }); row.append(b); b.querySelector('input').focus(); }},'Set a PIN') : h('span',{class:'small muted'},'Ask the owner to set it')))))); });
+          // w33 (a06): the line above said "Sam can't clock in" until a reload; it now follows the list
+          const b = pinBox(p, 'PIN set for ', () => { b.remove(); row.remove(); if (pins && !pins.includes(p.id)) pins.push(p.id);
+            const left = noClock(pins), hd = box.querySelector('.noclock > b');
+            if (!left.length) box.replaceChildren(); else if (hd) hd.textContent = left.length === 1 ? bareN(left[0].n)+' can\'t clock in on the tablet: no PIN.' : left.length+' people can\'t clock in on the tablet: no PIN.'; });
+          row.append(b); b.querySelector('input').focus(); }},'Set a PIN') : h('span',{class:'small muted'},'Ask the owner to set it')))))); });
     return box; }
   if (window.SSAreas) SSAreas.needs.push(() => { if (S().tier !== 'owner' || !S().shifts || S().shifts.v !== 1) return [];
     pinsFresh();
@@ -1896,6 +1900,24 @@
   const addDrop = () => { Object.keys(addDraft).forEach(k => delete addDraft[k]); addPin = ''; };
   document.addEventListener('ss-lock', addDrop);
   window.addEventListener('hashchange', () => { if (!/^#\/team\b/.test(location.hash)) addPin = ''; }); // the PIN: only while on Team
+  // w33 (a04): food kinds had only Barista / Shift lead. Cook and Cashier are more names for the first level (words
+  // only: the same tier and the same rules). A person's own name for their role is p.role; the tier is p.tier.
+  function roleChoices(){ const out = A.D.TIERS.map(t => [t.id, A.tierName(t.id)]), bt = A.btype ? A.btype() : {};
+    if (bt.fam === 'food') ['Cook','Cashier'].forEach(w => { if (w !== A.tierName('staff')) out.splice(out.filter(x => x[0] === 'staff').length, 0, ['staff', w]); });
+    return out; }
+  const roleOf = p => p.role || A.tierName(p.tier);
+  // Change role on a row: the same levels as Add someone (none above your own); a manager can't make or unmake a
+  // manager (that waits for the owner, as when adding one). Not your own row, never an owner's.
+  function roleBox(p){ const mine = A.RANK[S().tier] || 1, fixed = MGR.includes(p.tier) && S().tier !== 'owner',
+      ok = roleChoices().filter(([t]) => t !== 'owner' && (A.RANK[t] || 1) <= mine && (S().tier === 'owner' || !MGR.includes(t))),
+      sel = h('select',{'aria-label':'Role for '+bareN(p.n)}, ok.map(([t, w]) => h('option',{value:t+'|'+w, selected:t === p.tier && w === roleOf(p) ? '' : null}, w)));
+    if (fixed) return h('p',{class:'small rolebox'}, 'Only the owner changes a '+A.tierName(p.tier).toLowerCase()+'\'s role.');
+    return h('div',{class:'row rolebox'}, sel, h('button',{class:'btn sm',type:'button',onclick:() => {
+      const [t, ...w] = sel.value.split('|'), word = w.join('|'), was = roleOf(p);
+      if (t === p.tier && word === was) return toast('No change.');
+      p.tier = t; if (word === A.tierName(t)) delete p.role; else p.role = word;
+      if (S().tier !== 'owner') teamNote(bareN(p.n)+': role changed from '+was+' to '+word+'.');
+      A.save(); toast(bareN(p.n)+' is now '+word+'.'); A.route(); }}, 'Save role')); }
   function teamView(v){
     v.append(head('People · '+A.site().name, 'Team, pay and PINs', 'Link each person to their login so they clock in with one tap on their own phone, and give them a 4 to 6 digit PIN for the store tablet. Only managers and owners see pay; each person sees their own. Photo proof stays off unless someone is not doing their checklist: then their ticks need a photo.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Changing the team')); return; }
@@ -1911,7 +1933,7 @@
       const told = payToldCard(); if (told) v.append(told);
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
       v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
-        h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, A.tierName(p.tier)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
+        h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, roleOf(p)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
         // Wave 8 (zv322 #6): on the shared tablet each rate waits for a tap, like "Show my pay".
         rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h'+(payNext(p) ? ' · '+payNext(p) : '')) : null,
         payNext(p) && !sharedDevice() ? h('span',{class:'small muted paynext'}, ' · then '+payNext(p)) : null,
@@ -1945,6 +1967,8 @@
           p.tier !== 'owner' && !(me && me.id === p.id && S().tier !== 'owner') ? h('button',{class:'btn quiet sm',type:'button','aria-label':(rateOf(p) ? 'Change pay for ' : 'Set pay for ')+bareN(p.n),onclick:e => {
             const row = e.currentTarget.closest('.item'), was = row.querySelector('.paybox'); if (was) return was.querySelector('input').focus();
             const b = payBox(p); row.append(b); b.querySelector('input').focus(); }}, rateOf(p) ? 'Change pay' : 'Set pay') : null,
+          p.tier === 'owner' || (me && me.id === p.id) || p.leaving ? null : h('button',{class:'btn quiet sm rolebtn',type:'button','aria-label':'Change role for '+bareN(p.n),onclick:e => {
+            const row = e.currentTarget.closest('.item'), was = row.querySelector('.rolebox'); if (was) return was.remove(); row.append(roleBox(p)); }}, 'Change role'),
           // not on your own row, the last owner's, or someone already leaving (wave 2, zv264)
           p.leaving || (me && me.id === p.id) || cantLeave(p, logins) ? null : h('button',{class:'btn quiet sm leftbtn',type:'button','aria-label':'This person left: '+bareN(p.n),onclick:e => leaveForm(p, logins, e.target.closest('.item'))},'This person left'))))),
         gone.length ? h('details',{class:'goneppl'}, h('summary',null,'People who left ('+gone.length+')'), h('div',{class:'list'}, gone.map(p => h('div',{class:'item gone'},
@@ -1966,7 +1990,7 @@
       const f = h('form',{class:'card grid addperson','data-ownmsg':''}, h('h2',null,'Add someone'),
         h('label',{class:'f'},'Name', kept(h('input',{type:'text',name:'n',maxlength:'40',required:true}))),
         // Wave 6 (zv296): nobody adds someone above their own level.
-        h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, A.D.TIERS.filter(t => (A.RANK[t.id] || 1) <= (A.RANK[S().tier] || 1)).map(t => h('option',{value:t.id},A.tierName(t.id)))))),
+        h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, roleChoices().filter(([t]) => (A.RANK[t] || 1) <= (A.RANK[S().tier] || 1)).map(([t, w]) => h('option',{value:w === A.tierName(t) ? t : t+'|'+w},w))))),
         // Wave 8 (zv322 #5): "Under 16" was only on the row after adding.
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check your state\'s rules for that age)'),
@@ -1985,7 +2009,8 @@
         // what was typed after Add was tapped stays for the next person
         // Wave 11 (zv346 #2): the age boxes belong to the person just added, so they always clear
         const done = () => { Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; }); delete addDraft.u16; delete addDraft.a1617; };
-        const np = {id:uid(), n:String(d.get('n')).trim(), tier:d.get('tier')};
+        const [tier0, ...word0] = String(d.get('tier')).split('|'), np = {id:uid(), n:String(d.get('n')).trim(), tier:tier0};
+        if (word0.length) np.role = word0.join('|');
         // Shifts and hours are kept under the name: a second "Sam" got the first Sam's hours and pay (stress test, Dec 24).
         if (!np.n) return bad('Type their name.');
         if (nameTaken(np.n)) return bad('There is already a '+np.n+' on the team. Add a last initial, like "'+np.n+' B", so their hours and pay stay apart.');
@@ -2004,7 +2029,7 @@
         // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
         const nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start);
         if (!ok) return bad('Change the pay, then tap Add to team.');
-        const what = nm+' as '+A.tierName(np.tier)+(rate ? ' at '+money(rate)+'/h' : '');
+        const what = nm+' as '+roleOf(np)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
           teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em, opp:ok.opp});
           A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }

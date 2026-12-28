@@ -42,7 +42,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!/Suggested rules/.test(await txt()), tag + ': staff do not get the suggestions');
     await view('owner', '#/rules');
     ok(/Suggested rules/.test(await txt()), tag + ': owner sees suggested rules');
-    for (let i = 0; i < 6; i++) await page.locator('button:has-text("Keep")').first().click();
+    // fixw33 (a01): suggestions fold by topic; open them to keep six
+    for (let i = 0; i < 6; i++){ await page.evaluate(() => document.querySelectorAll('main details.rulesugtopic').forEach(d => (d.open = true))); await page.locator('button:has-text("Keep")').first().click(); }
     await page.waitForTimeout(200);
     let t = await txt();
     ok(/Clock in at your shift start/.test(t) && /Why it helps you:/.test(t), tag + ': kept rules show with their why');

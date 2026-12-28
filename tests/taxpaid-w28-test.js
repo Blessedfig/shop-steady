@@ -153,7 +153,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await store({ importBefore: '2026-01-01', settle: true, estNo: ['2026-Q1', '2026-Q2', '2026-Q3'] });
   await go('#/money');
   const ask = flat(await page.locator('main .catchtop').textContent().catch(() => ''));
-  ok(/2026: 3 sales tax quarters\./.test(ask) && !/2025:/.test(ask), '1. 2025 is settled; 2026 quarters are asked: "' + ask.slice(0, 160) + '"');
+  ok(/Did you pay 2026's taxes so far\? 3 sales tax quarters\./.test(ask) && !/2025's taxes/.test(ask), '1. 2025 is settled; 2026 quarters are asked: "' + ask.slice(0, 160) + '"');
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: /^Some$/ }).click();
   await page.waitForTimeout(300);
   // fixw30 (a07): Paid / Not paid / Don't know yet, starting at Don't know yet
@@ -230,7 +230,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const send2 = flat(await page.locator('main .head .headline .headsend').innerText().catch(() => ''));
   // fixw30 (a05, a06): the quarterly guess, labelled, with Yes / Change
   // fixw31 (anchor 19, a01): a moved due day says why, with a guessed schedule too
-  ok(/\$3,522 sales tax by Feb 1 \(guess\), since Jan 31 is a Sunday · \$[\d,]+ 2026 income tax by Jan 15\. Quarterly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
+  // fixw33 (a04): at this store's pace Wisconsin has it file monthly, so the guess is monthly (December, due Dec 31 for November)
+  ok(/\$[\d,]+ sales tax by Dec 31 \(guess\) · \$[\d,]+ 2026 income tax by Jan 15\. Monthly \(our guess\)\? Yes · Change\./.test(send2), '5. no schedule picked: "' + send2 + '"');
 
   // ---------- 6. missed and short estimated tax ----------
   const miss = flat(await page.locator('main .taxblock .taxmissed').first().innerText().catch(() => ''));

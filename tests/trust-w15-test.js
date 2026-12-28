@@ -62,7 +62,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const first = await page.evaluate(() => { const s = document.querySelector('.setaside'); return s && s.firstElementChild ? s.firstElementChild.className : ''; });
   ok(!/stlate-box/.test(first) && (await page.locator('main .catchtop > .yrask').count()) === 1, '1. the question is at the top of Money (' + first + ')');
   const q = (await page.locator('.catchtop .yrask').innerText()).replace(/\s+/g, ' ');
-  ok(/Were your past taxes filed and paid\?/.test(q) && /2025: 3 sales tax quarters/.test(q) && /2026: 2 sales tax quarters/.test(q), '1. one short question: "' + q + '"');
+  ok(/Were your past taxes filed and paid\?/.test(q) && /Did you file and pay 2025's taxes\? 3 sales tax quarters/.test(q) && /Did you pay 2026's taxes so far\? 2 sales tax quarters/.test(q), '1. one short question: "' + q + '"');
   ok((await page.locator('.stlist .yrask').count()) === 0, '1. asked once, not again inside the period list');
   const parts = (await page.locator('.setaside .saparts').innerText()).trim();
   ok(/ = \$[\d,.]+ surely owed\.\s+Tell us which past taxes you paid \(5 sales tax quarters, \d estimates\) ›$/.test(parts), '1. the parts line says what is not answered: "' + parts + '"');

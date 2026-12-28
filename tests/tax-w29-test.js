@@ -129,7 +129,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     return !!t && !t.hidden && !!(t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   ok(
-    order && /^Were your past taxes filed and paid\?/.test(card) && /2025: 4 sales tax quarters and 4 estimated income tax payments\. Yes, all of 2025 Some Not yet/.test(card) && /2026: 3 sales tax quarters and 3 estimated income tax payments\. Yes, all of 2026 Some Not yet/.test(card),
+    order && /^Were your past taxes filed and paid\?/.test(card) && /Did you file and pay 2025's taxes\? 4 sales tax quarters and 4 estimated income tax payments\. Yes, all of 2025 Some Not yet/.test(card) && /Did you pay 2026's taxes so far\? 3 sales tax quarters and 3 estimated income tax payments\. Yes, all of 2026 Some Not yet/.test(card),
     '1. one question per year at the top of Money: "' + card.slice(0, 260) + '"',
   );
   ok(!/overdue/i.test(await g('main')), '1. no "overdue" anywhere on Money');
@@ -140,7 +140,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const un = await g('main .setaside .unans');
   ok(/^Tell us which past taxes you paid \(7 sales tax quarters, 7 estimates\) ›$/.test(un), '2. the not answered line: "' + un + '"');
   // fixw31: the "up to" amount is only in the past-taxes card, small
-  ok(+((await g('main .catchtop .unupto')).match(/up to \$([\d,]+)/) || ['', '0'])[1].replace(/,/g, '') === Math.round(o1.hi - o1.left), '2. its amount is the rest (hi ' + o1.hi + ')');
+  // fixw33: before a Not yet / Some answer the card counts the periods instead of the worst case
+  ok(/^14 periods not answered yet\.$/.test(await g('main .catchtop .unupto')), '2. a calm count before any answer ("' + (await g('main .catchtop .unupto')) + '")');
   ok(await page.locator('main .setaside .unans').isVisible() && !(await page.evaluate(() => !!document.querySelector('main .setaside .unans').closest('details'))), '2. visible, not in a fold');
   const head = await g('main .head .headline');
   ok(/Tell us which past taxes you paid \(/.test(head) && !/answer \d questions? to see/.test(head), '2. the headline shows it too: "' + head.slice(0, 260) + '"');
@@ -156,11 +157,11 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   let r3 = await rows();
   ok(f25 && f25.settled && r3.filter(r => /2025/.test(r.split(' ')[1] || '') && /Settled with 2025 \(you said so\)/.test(r)).length === 4, '3. 2025 filed and settled, its 4 quarters settled (' + r3.slice(0, 4).join(' | ') + ')');
   const card3 = await g('main .catchtop');
-  ok(!/2025:/.test(card3) && /2026:/.test(card3), '3. only 2026 is still asked');
+  ok(!/2025's taxes/.test(card3) && /2026's taxes/.test(card3), '3. only 2026 is still asked');
   ok(/You said for 2025: all of 2025 filed and paid/.test(await g('main .setaside .yrsaid')), '3. the answer is said back, with Change');
   await page.locator('#toasttray button', { hasText: 'Undo' }).click();
   await page.waitForTimeout(5000);
-  ok(!(await page.evaluate(() => (SSApp.state().duties.main.filed || {})[2025])) && /2025:/.test(await g('main .catchtop')), '3. Undo asks 2025 again');
+  ok(!(await page.evaluate(() => (SSApp.state().duties.main.filed || {})[2025])) && /2025's taxes/.test(await g('main .catchtop')), '3. Undo asks 2025 again');
 
   // ---------- 4. Some: unticked, and says back exactly ----------
   await page.locator('main .catchtop .yrrow[data-y="2025"] button', { hasText: /^Some$/ }).click();
@@ -226,9 +227,10 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await go('#/money', 8000);
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: 'Not yet' }).click();
   await page.waitForTimeout(5000);
-  const r7 = (await rows()).find(r => /^Q2 2026/.test(r)) || '';
+  // fixw33 (a04): at this store's pace the guess is monthly (Wisconsin's line), so June 2026 is the row due Jul 31
+  const r7 = (await rows()).find(r => /^June 2026/.test(r)) || '';
   // fixw32 (a02): answered Not yet and months gone by: plainly late, even with the date a guess
-  ok(/^Q2 2026 \$[\d,.]+ Jul 31, 2026 \(guess\) 4 months late: file and pay now; penalties grow Not paid/.test(r7), '6. no schedule: "' + r7 + '"');
+  ok(/^June 2026 \$[\d,.]+ Jul 31, 2026 \(guess\) \d+ months late: file and pay now; penalties grow Not paid/.test(r7), '6. no schedule: "' + r7 + '"');
 
   // ---------- 7. a new store with 2025 typed on Tax year (a02) ----------
   await page.evaluate(async () => {
@@ -260,7 +262,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const o7 = await owed();
   const un7 = await g('main .setaside .unans');
   ok(/^Tell us which past taxes you paid \(\d sales tax quarters?, \d estimates?\)/.test(un7) && o7.hi - o7.left > 1000, '7. typed 2025 is shown, not left out: "' + un7 + '"');
-  ok(/2025:/.test(await g('main .catchtop')), '7. and asked at the top');
+  ok(/2025's taxes/.test(await g('main .catchtop')), '7. and asked at the top');
   await shot('tax-w29-new2025', 'main .setaside');
 
   // ---------- 8. paid $2 under each share: about even ----------
