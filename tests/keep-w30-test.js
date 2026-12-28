@@ -223,8 +223,9 @@ const DELAYS = [0, 300, 1000, 2000];
   ok(await page.locator('main input[name=n]').inputValue() === 'Casey' && await page.locator('main select[name=tier]').inputValue() === 'lead', 'a. a plain redraw (a late card, a tap elsewhere) keeps the typed name and pick');
   // b. a Save with a box missing says "Not saved: …" by the button, and the boxes stay
   await page.locator('main button', { hasText: 'Add to team' }).first().click(); await page.waitForTimeout(400);
-  const ns = await page.locator('main .notsaved').allInnerTexts();
-  ok(ns.length === 1 && /^Not saved: The PIN needs 4 to 6 digits\.?$/.test(ns[0]) && await page.locator('main input[name=n]').inputValue() === 'Casey', 'b. a refused Save says it by the button: "' + ns.join(' | ') + '"');
+  // w33 (a01): Team's Add someone says it once, in its own line right above the button (no toast, no "Not saved" copy)
+  const ns = (await page.locator('main .notsaved').allInnerTexts()).concat(await page.locator('main form.addperson .adderr:visible').allInnerTexts());
+  ok(ns.length === 1 && /^(Not saved: )?The PIN needs 4 to 6 digits\.?$/.test(ns[0]) && await page.locator('main input[name=n]').inputValue() === 'Casey', 'b. a refused Save says it by the button: "' + ns.join(' | ') + '"');
   await page.fill('main input[name=pin]', '8642'); await page.waitForTimeout(100);
   ok(await page.locator('main .notsaved').count() === 0, 'b. typing again takes the line away');
   await page.locator('main button', { hasText: 'Add to team' }).first().click(); await page.waitForTimeout(600);

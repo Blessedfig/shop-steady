@@ -52,7 +52,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/This week so far/.test(t) && /Sales\s+\$2,523\.50/.test(t), 'shows this week so far with its typed sales');
   // ---- 4. dashes say why ----
   ok(/Gross margin\s+—\s+no item costs/.test(t), 'Gross margin dash says "no item costs"');
-  ok(/Gross profit\s+\$2,523\.50/.test(t), 'Gross profit is filled (sales minus stock bought)');
+  ok(/(Gross profit|Sales minus stock bought this week)\s+\$2,523\.50/.test(t), 'Gross profit is filled (sales minus stock bought)');
   // ---- 3a. paid staff, no clock-ins, no shifts: warning next to Left over ----
   // w22 (a04): Pat has never worked a shift, so no warning next to Left over yet; the note below names Pat
   ok(/Left over( this week)?\s+\$2,523\.50/.test(t) && !/⚠ pay missing/.test(t), 'no warning next to Left over before anyone has worked (w22)');

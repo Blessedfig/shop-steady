@@ -118,7 +118,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(pu.length >= 2 && mins === 1200 && pu.every(p => p.via === 'added' && /Hours typed on the Weekly summary/.test(p.added.why) && p.in.slice(0, 10) >= '2026-12-20' && p.out < '2026-12-24'), '6. 20 h saved as added clock-ins on the week\'s sales days (w31), marked as typed (' + pu.length + ' punches, ' + mins + ' min)');
   t5 = await txt();
   ok(/Lee has hourly pay but no clock-ins or shifts/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
-  await page.locator('main .weekhrsbox summary').click().catch(() => {});
+  // w33: the fold now stays open after a Save (the redraw waits for the screen); open it only if it is shut
+  if (!(await page.locator('main details.weekhrsbox').evaluate(d => d.open).catch(() => false))) await page.locator('main .weekhrsbox summary').click().catch(() => {});
   await page.locator('main input[aria-label="Hours Lee worked that week"]').fill('90');
   await page.locator('main .weekhrsbox button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(300);
   ok(/Lee: more than \d+ hours in the \d+ days? open so far/.test(await toasts()), '6. more hours than the days so far is turned down');

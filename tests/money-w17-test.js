@@ -154,10 +154,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 6. Sales so far today ----------
   await go('#/sales', 4000);
   const sf = flat(await page.locator('main .sofar').innerText().catch(() => ''));
-  ok(/^Sales so far today: check the register's X report \(Shopify POS: Orders › Today, or your register's daily report\)\. The app gets the total at closing\. Connect your register$/.test(sf), '6. Today\'s sales: "' + sf + '"');
+  ok(/^Sales so far today: (in Shopify POS, open Orders › Today|check your register's daily report \(X report\))\. The app gets the total at closing\. Connect your register$/.test(sf), '6. Today\'s sales: "' + sf + '"');
   await go('#/home', 5000);
   const th = flat(await page.locator('main .head .headline').innerText().catch(() => ''));
-  ok(/Sales so far today: check the register's X report/.test(th), '6. Today: "' + th.slice(0, 160) + '"');
+  ok(/Sales so far today: (in Shopify POS, open Orders › Today|check your register's daily report)/.test(th), '6. Today: "' + th.slice(0, 160) + '"');
   // typed today: the number shows, no "isn't connected"
   await days('2026-12-27', 1, 300);
   await go('#/sales', 4000);

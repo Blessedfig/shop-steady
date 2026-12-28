@@ -180,7 +180,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // a store whose register sends nothing in (as in the a08 report): setup says no POS link
     const x = await page.evaluate(async () => { const s = SSApp.state(); s.setup = s.setup || {}; const was = s.setup[s.site]; s.setup[s.site] = Object.assign({}, was, { pos: 'none' });
       const r = await SSApp.daySales.soFar(); s.setup[s.site] = was; return r && r.t; });
-    ok(/^Sales so far today: check the register's X report \(Shopify POS: Orders › Today, or your register's daily report\)\./.test(x || ''), '8. the line points to the register\'s X report: ' + x);
+    ok(/^Sales so far today: (in Shopify POS, open Orders › Today|check your register's daily report \(X report\))\./.test(x || ''), '8. the line points to the register\'s X report: ' + x);
   });
 
   // ---------- 9. Who can't clock in ----------

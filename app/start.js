@@ -160,7 +160,8 @@
         h('div',{class:'row'}, nextBtn = h('button',{class:'btn',type:'button',onclick:async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving…'; // Dec 27 (a03): the tap shows at once
           const r = await A.teamAdd({n:n.value, tier:'owner', pin:pin.value, email:A.myEmail || ''}); b.disabled = false; b.textContent = 'Next';
           // w29 (a02): why it was refused, under the boxes; the name and PIN stay as typed
-          if (r !== 'ok'){ say(r); (aboutName(r) ? n : pin).focus(); return toast(r); }
+          // w33 (a01): said once, under the boxes (a toast and "Not saved" by the button made it three times)
+          if (r !== 'ok'){ say(r); (aboutName(r) ? n : pin).focus(); return; }
           // The name typed here is the owner's name everywhere (playtest Dec 9: the login kept showing an old name).
           if (A.sb && !A.demo && A.myEmail && A.myRole === 'owner'){ A.myName = n.value.trim(); A.sb.rpc('set_member', {p_email:A.myEmail, p_role:'owner', p_name:n.value.trim()}).then(() => {}, () => {}); }
           toast('You\'re on the team. PIN saved.'); go(2); }},'Next'), skip(1)));
@@ -191,7 +192,7 @@
       const fields = {n, pin, em, pay}, mark = () => { for (const k in fields) fields[k].removeAttribute('aria-invalid'); card.querySelectorAll('.qsbad').forEach(x => x.remove());
         const el = helperBad && fields[helperBad.k]; if (!el) return; el.setAttribute('aria-invalid', 'true'); el.closest('label').append(h('span',{class:'msg err small qsbad',role:'alert'}, helperBad.msg)); };
       for (const k in fields) fields[k].addEventListener('input', () => { if (helperBad && helperBad.k === k){ helperBad = null; mark(); } });
-      const refuse = msg => { helperBad = {k:/name|already a /i.test(msg) && !/email/i.test(msg) ? 'n' : /email|already on the team/i.test(msg) ? 'em' : /pay/i.test(msg) ? 'pay' : 'pin', msg}; mark(); fields[helperBad.k].focus(); toast(msg); };
+      const refuse = msg => { helperBad = {k:/name|already a /i.test(msg) && !/email/i.test(msg) ? 'n' : /email|already on the team/i.test(msg) ? 'em' : /pay/i.test(msg) ? 'pay' : 'pin', msg}; mark(); fields[helperBad.k].focus(); }; // w33 (a01): one message, by the box
       A.add(card, h('h2',null, others.length ? 'Add another person who helps you' : 'Add the first person who helps you'),
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
         h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl),
@@ -211,7 +212,7 @@
           const L = A.teamAdd.last, got = A.teamAdd.added || {n:n.value.trim(), rate};
           const noPay = rate > 0 && Math.abs((+got.rate || 0) - rate) > 0.004 ? ' The pay did not save: set it on People › Team.' : '';
           Object.keys(helper).forEach(k => delete helper[k]); helperPin = ''; helperBad = null;
-          toast('Added '+got.n+(got.rate ? ', '+A.money(got.rate)+'/h' : '')+'.'+noPay+(L ? L.msg : ''));
+          toast('Added '+got.n+(got.rate ? ', '+A.money(got.rate)+'/h' : ', no pay yet')+'.'+noPay+(L ? L.msg : ''));
           const more = () => { justAdded = got.n; A.route(); toTop(); }; // w30 (a03): stay here and offer "Add another"
           if (L && L.trouble && A.inviteTrouble) return card.append(A.inviteTrouble(L.trouble.email, L.trouble.name, null, more)); more(); }},'Add'), skip(2, others.length ? 'Next' : 'Just me for now')));
       mark(); // a redraw keeps the mark on the box to fix

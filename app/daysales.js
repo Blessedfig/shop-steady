@@ -4572,7 +4572,14 @@
       tipsOn = all.some(x => x.tips),
       ccOn = all.some(x => x.cash != null || x.card != null), // anchor 10 (a08): how people paid, per day
       ret = r2(mo.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
-      tips = r2(mo.reduce((a, x) => a + (+x.tips || 0), 0));
+      tips = r2(mo.reduce((a, x) => a + (+x.tips || 0), 0)),
+      cols = 5 + (ccOn ? 2 : 0) + (tipsOn ? 1 : 0),
+      shown = all.slice(-40),
+      have = new Set(shown.map(x => x.d)),
+      rows = shown.slice();
+    // w33 (a04): closed days (marked closed, or the store's regular closed days) between the first day shown and today
+    for (let d = shown[0].d; d <= t; d = addDays(d, 1)) if (!have.has(d) && shutDay(d)) rows.push({ d, shut: true });
+    rows.sort((a, b) => b.d.localeCompare(a.d));
     return h(
       'div',
       { class: 'card' },
@@ -4592,7 +4599,7 @@
         { class: 'tablewrap' },
         h(
           'table',
-          { class: 't' },
+          { class: 't daystack' },
           h(
             'thead',
             null,
@@ -4609,33 +4616,38 @@
           h(
             'tbody',
             null,
-            all
-              .slice(-40)
-              .reverse()
-              .map(x =>
-                h(
-                  'tr',
-                  null,
+            rows.map(x =>
+              x.shut
+                ? // w33 (a04): a closed day with no sales is listed too, so a gap never looks like a lost day
                   h(
-                    'td',
+                    'tr',
+                    { class: 'dayshut' },
+                    h('td', { 'data-l': 'Day' }, A.fmtDate(x.d)),
+                    h('td', { colspan: String(cols - 1) }, h('span', { class: 'muted' }, 'Closed')),
+                  )
+                : h(
+                    'tr',
                     null,
-                    h('a', { href: (x.rung ? '#/receipts/' : '#/sales/') + x.d }, A.fmtDate(x.d)),
-                    x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
+                    h(
+                      'td',
+                      { 'data-l': 'Day' },
+                      h('a', { href: (x.rung ? '#/receipts/' : '#/sales/') + x.d }, A.fmtDate(x.d)),
+                      x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
+                    ),
+                    h('td', { 'data-l': 'Total' }, money(x.total)),
+                    ccOn ? h('td', { 'data-l': 'Cash' }, x.cash != null ? money(x.cash) : '—') : null,
+                    ccOn ? h('td', { 'data-l': 'Card' }, x.card != null ? money(x.card) : '—') : null,
+                    h(
+                      'td',
+                      { 'data-l': 'Refunds' },
+                      x.refunds || x.returned ? money(r2((+x.refunds || 0) + (+x.returned || 0))) : '—',
+                      x.returned ? h('span', { class: 'small muted' }, ' already out') : null,
+                    ),
+                    h('td', { 'data-l': 'Sales tax' }, x.tax ? money(x.tax) : '—'),
+                    tipsOn ? h('td', { 'data-l': 'Tips' }, x.tips ? money(x.tips) : '—') : null,
+                    h('td', { 'data-l': 'For the books' }, h('b', null, money(x.net))),
                   ),
-                  h('td', null, money(x.total)),
-                  ccOn ? h('td', null, x.cash != null ? money(x.cash) : '—') : null,
-                  ccOn ? h('td', null, x.card != null ? money(x.card) : '—') : null,
-                  h(
-                    'td',
-                    null,
-                    x.refunds || x.returned ? money(r2((+x.refunds || 0) + (+x.returned || 0))) : '—',
-                    x.returned ? h('span', { class: 'small muted' }, ' already out') : null,
-                  ),
-                  h('td', null, x.tax ? money(x.tax) : '—'),
-                  tipsOn ? h('td', null, x.tips ? money(x.tips) : '—') : null,
-                  h('td', null, h('b', null, money(x.net))),
-                ),
-              ),
+            ),
           ),
         ),
       ),
@@ -5127,7 +5139,13 @@
     if (ringsHere()) return null;
     return {
       // w30 (a08): midday there was no answer at all. Point to the register's own report (no new boxes to fill in).
-      t: "Sales so far today: check the register's X report (Shopify POS: Orders › Today, or your register's daily report). The app gets the total at closing.",
+      // w33 (a01): Shopify's menu only for a store that rings up in Shopify POS (A.usesShopify), else the chosen register
+      t:
+        'Sales so far today: ' +
+        (A.usesShopify && A.usesShopify()
+          ? 'in Shopify POS, open Orders › Today.'
+          : "check your register's daily report (X report).") +
+        ' The app gets the total at closing.',
       link:
         A.usesShopify && !A.usesShopify()
           ? ['Bring in from your register', '#/sales/import']
