@@ -1706,14 +1706,16 @@
     const short = ns.map(n => n.replace(' ' + y, '')).filter(n => n && n !== String(y));
     return short.length ? short.join(', ') + ' ' + y : String(y);
   };
-  function yrSave(y, st, est, pick, a) {
+  // fixw30 (a05): amts = amounts typed under "Type the amounts" ({'2026-Q3': {a, d, t, s}}): saved with the ticks
+  function yrSave(y, st, est, pick, a, amts) {
     const d = dutyD(),
       ty = +today().slice(0, 4),
       past = +y < ty,
       p = (S().payroll = S().payroll || {}),
+      typedA = x => (amts || {})[x.y + '-Q' + x.q],
       stOn = st.filter(x => pick(x)),
-      estOn = est.filter(x => pick(x)),
-      estOff = est.filter(x => !pick(x)),
+      estOn = est.filter(x => pick(x) || typedA(x)),
+      estOff = est.filter(x => !pick(x) && !typedA(x)),
       rec = { a, st: [], est: [], no: [], at: new Date().toISOString() };
     if (a === 'yes' && past) {
       // filed and settled: the year's income tax, and its sales tax (paidFor), with no amounts
@@ -1726,7 +1728,22 @@
       const add = stOn.map(stRec);
       d.stPaid = (d.stPaid || []).concat(add);
       rec.st = add.map(x => x.id);
-      rec.est = (A.books.estMark ? A.books.estMark(estOn) : []).map(x => x.id);
+      const wa = estOn.filter(typedA),
+        T = x => typedA(x) || {};
+      rec.est = (A.books.estMark ? A.books.estMark(estOn.filter(x => !typedA(x))) : [])
+        .concat(
+          wa.length
+            ? A.books.estSave(
+                wa,
+                wa,
+                wa.map(x => T(x).a),
+                wa.map(x => T(x).d),
+                wa.map(x => T(x).t),
+                wa.map(x => T(x).s),
+              )
+            : [],
+        )
+        .map(x => x.id);
     }
     p.estNo = p.estNo || [];
     estOff.forEach(x => {
@@ -1799,8 +1816,8 @@
         est = askEst.filter(x => +x.y === y),
         row = h('div', { class: 'yrrow', 'data-y': y }),
         list = h('div', { class: 'yrsome small' }),
-        done = (a, pick) => {
-          const rec = yrSave(y, st, est, pick, a);
+        done = (a, pick, amts) => {
+          const rec = yrSave(y, st, est, pick, a, amts);
           estRedo(redo);
           A.undoToast(
             a === 'some' ? rec.said : a === 'yes' ? y + ': saved as all filed and paid.' : y + ': saved as not paid.',
@@ -1843,14 +1860,20 @@
                 class: 'btn sm',
                 type: 'button',
                 onclick: () => {
+                  // fixw30 (a05): amounts typed below are saved too (they were "marked paid (amount not entered)")
+                  const eb = list.querySelector('.estbefore'),
+                    amts = eb && eb.typed ? eb.typed() : {};
+                  if (amts === null) return toast('Not saved: type each amount as a number, like 1500.');
                   items.forEach(x => delete tickDraft[tkey(x)]);
                   delete tickDraft[okey];
                   delete tickDraft['amt' + okey];
                   tickKeep();
-                  done('some', x => boxes[items.indexOf(x)].checked);
+                  est.forEach(x => delete estDraft[estKey(x)]);
+                  draftKeep();
+                  done('some', x => boxes[items.indexOf(x)].checked, amts);
                 },
               },
-              'Save',
+              'Save these answers',
             ),
             // the amounts sent for the estimates, if known (each one empty to start; never made up)
             est.length
@@ -2066,7 +2089,7 @@
       );
     };
     count();
-    return h(
+    const box = h(
       'div',
       { class: 'estbefore small' },
       h(
@@ -2093,6 +2116,23 @@
       ),
       go,
     );
+    // fixw30 (a05): what is typed here, for the ticks' "Save these answers" (null: an amount is not a number)
+    box.typed = () => {
+      const v = vals(),
+        out = {};
+      if (v.some(x => x != null && !(x >= 0))) return null;
+      est.forEach((x, i) => {
+        if (v[i] > 0)
+          out[x.y + '-Q' + x.q] = {
+            a: v[i],
+            d: days[i].value,
+            t: tos[i] ? tos[i].value : 'fed',
+            s: sts[i] && sts[i].value !== '' ? r2(A.amt ? A.amt(sts[i].value) : +sts[i].value) : 0,
+          };
+      });
+      return out;
+    };
+    return box;
   }
   // the set-aside and the Estimated income tax block both read the payments: both redraw
   function estRedo(redo) {
@@ -2537,7 +2577,7 @@
         { class: 'raterow' },
         h('label', null, 'Your rate, state and local together (%) ', inp),
         ' ',
-        h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => saveRate(S().site, inp.value) }, 'Save rate'),
       ),
       // wave 9: the state base rate to start from, saved only on a tap
       (cur == null && A.taxSuggest && A.taxSuggest(n => saveRate(S().site, String(n)))) || null,

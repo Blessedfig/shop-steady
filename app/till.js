@@ -4141,7 +4141,8 @@
       });
     return h(
       'details',
-      { class: 'missfix' },
+      // fixw30 (a06): named by its day, so a redraw after one day is saved never opens the next day's form (shell.js partKey)
+      { class: 'missfix', 'data-part': kind + d },
       h('summary', { class: 'small' }, kind === 'late' ? 'Add a late count' : 'Give a reason'),
       h(
         'form',
@@ -4168,10 +4169,16 @@
                 if (form.dataset.asked !== String(n)) {
                   form.dataset.asked = String(n);
                   amt.focus();
+                  // fixw30 (a06): say which cash sales figure it used; the typed boxes stay as they are
                   return toast(
                     money(Math.abs(off)) +
                       (off > 0 ? ' over' : ' short') +
-                      '. Count it once more. Same number? Write a note and tap again.',
+                      '. Count it once more. Same number? Write a note and tap again.' +
+                      (cs != null
+                        ? ' Cash sales: ' + money(cs) + ' as typed.'
+                        : known != null
+                          ? ' Using ' + money(known) + " cash sales from that day's sales."
+                          : ''),
                   );
                 }
                 note.focus();

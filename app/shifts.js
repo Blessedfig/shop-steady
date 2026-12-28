@@ -815,7 +815,7 @@
   function myHours(v){
     v.append(head('Pay · '+A.site().name, 'My hours and pay', 'Only your own shifts, hours and pay.'));
     const gate = A.pinGate('My hours and pay'); if (gate){ v.append(gate); return; }
-    ensure().then(() => {
+    return ensure().then(() => {
       const me = activeP() || (A.myRole ? mePerson() : person(meName())), wk = weekStart(today());
       if (!me){ v.append(myWeek(wk)); return; }
       const wait = okWaiting().filter(o => o.pid ? o.pid === me.id : o.who === me.n);
@@ -1272,7 +1272,7 @@
   function schedule(v){
     v.append(head('Shifts · '+A.site().name, 'Schedule', isMgr() ? 'Plan the week. Staff see their own shifts on their phones.' : 'Your upcoming shifts.'));
     const gate = A.pinGate('Your schedule and pay'); if (gate){ v.append(gate); return; }
-    ensure().then(() => {
+    return ensure().then(() => {
       const cover = A.param && A.param() === 'cover', wk = (cover ? null : schedWk) || weekStart(isoDay(new Date()));
       if (cover) schedWk = null;
       const days = [...Array(7)].map((_,i) => addDays(wk, i));
@@ -2355,7 +2355,7 @@
     const on0 = !once && A.whoNow(), hd = once ? head('Time clock · '+A.site().name, 'Clock in or out', myClockOn() ? 'Your login is linked to your name, so one tap is enough. No PIN needed.' : (A.whoNow() ? 'Tap Clock in or Clock out.' : 'Tap your PIN, then Clock in or Clock out.')+' Clock out or Done takes you back to Home.')
       : on0 ? head('Store mode · '+A.site().name, 'Hi, '+String(on0.n || '').replace(' (sample)','')) : whoHead();
     v.append(hd);
-    ensure().then(() => {
+    return ensure().then(() => {
       // Your own phone, linked to your name: no PIN, straight to your clock (the Clock in or out screen only).
       if (once && myClockOn()){
         const me = mePerson();
@@ -2741,7 +2741,7 @@
     v.append(head('Pay · '+A.site().name, 'Timesheets', 'Hours from the time clock, overtime after 40 hours a week (some states, like California, also owe overtime after 8 hours in a day: check yours before you pay), and a pay estimate before taxes.'));
     if (!isMgr()){ v.append(A.needLevel('manager','Timesheets')); return; }
     if (A.backupNote) A.backupNote(v, 'the hours (download the timesheet each pay period)');
-    ensure().then(() => {
+    return ensure().then(() => { // fixw30: returned, so a redraw puts back open parts and typing once it has drawn
       // w23 (a09): Today's "Fix it" opens that clock-in, unfolded (#/timesheets/fix.<id>), once
       { const m = /^fix\.(.+)$/.exec((A.param && A.param()) || ''), p = m && punches().find(x => x.id === m[1]);
         if (m){ try { history.replaceState(null, '', '#/timesheets'); } catch(e){} }
@@ -2873,7 +2873,7 @@
   // ---------- checklists editor (managers) ----------
   function checklists(v){
     v.append(head('Daily · '+A.site().name, 'Checklists', isMgr() ? 'Opening and closing steps your team ticks off each day. One step per line.' : 'Tap each step when it\'s done.'));
-    ensure().then(() => {
+    return ensure().then(() => {
       if (!isMgr()){ v.append(checklistCard(meName())); return; }
       const L = lists();
       const f = h('form',{class:'grid'},

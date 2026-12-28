@@ -123,7 +123,8 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   ok(ask && ask.out === null && !ask.done && /9:48 AM/.test(await toasts()) && /waits for the owner's OK/.test(await toasts()), 'a start with no stop time goes to the owner, waiting for an OK (' + (await toasts()).slice(-140) + ')');
   ok(/Waiting for the owner's OK/.test(await main()), 'Timesheets shows it as waiting for the owner\'s OK');
   // someone else still needs a stop time
-  await card.locator('summary').click().catch(() => {});
+  // fixw30: a redraw of Timesheets keeps an open section open (it used to fold it by accident)
+  if (!(await card.evaluate(d => d.open))) await card.locator('summary').click();
   const other = await page.evaluate(() => { const s = SSApp.state(); return s.shifts.team[s.site].find(p => p.n === 'Sam (sample)').id; });
   await page.locator('main details.addmissedcard select[name=who]').selectOption(other);
   await page.locator('main details.addmissedcard input[name=in]').fill('09:00');
