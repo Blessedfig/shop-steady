@@ -147,7 +147,7 @@ const ok = (c, m) => {
     });
     ok(/^Paid out this month: \$11,200, incl\. January rent \(counts in January\)\. Sales /.test(hd.sub), '1. cash line under the headline: "' + hd.sub.slice(0, 120) + '"');
     ok(/left so far this month/.test(hd.label), '1. the headline stays by month: "' + hd.n + ' ' + hd.label.slice(0, 60) + '"');
-    const m = hd.label.match(/ · after \$([\d,]+) income tax on December's profit: (−?)\$([\d,]+)/);
+    const m = hd.label.match(/ · after \$([\d,]+) (?:income tax on December's profit|\(the rest of 2026's income tax\)): (−?)\$([\d,]+)/);
     ok(!!m && !/this month's share/.test(hd.label), '2. header names it "income tax on December\'s profit": "' + hd.label + '"');
     await shot('w30-money', 'main .head');
     // 5. Today's Money tile: the same figure, before tax small

@@ -158,10 +158,11 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   }
   const late = page.locator('.stpastdue');
   const lt = await late.innerText().catch(() => '');
-  ok(/If these weren't paid, they're past due: about \$[\d,]+\. Late fees grow every month\./.test(lt), 'Not yet: the past-due line, with late fees (' + lt.split('\n')[0] + ')');
+  // fixw32 (a02): all answered Not paid: plainly past due, and what to do
+  ok(/(If these weren't paid, they're past due: about \$[\d,]+\. Late fees grow every month|^Past due: about \$[\d,]+\. File and pay now; penalties grow)\./.test(lt), 'Not yet: the past-due line, with late fees (' + lt.split('\n')[0] + ')');
   ok(/2025 income tax still owed \(\d+ estimated payments? not recorded\)/.test(lt) && /Sales tax: \d+ periods? not marked paid/.test(lt), 'it names what it covers');
   const parts = await late.locator('.lateparts li').allInnerTexts();
-  const sum = parts.reduce((a, x) => a + num(x.split(': ').pop()), 0), tot = num(lt.match(/past due: about (\$[\d,]+)/)[1]);
+  const sum = parts.reduce((a, x) => a + num(x.split(': ').pop()), 0), tot = num(lt.match(/past due: about (\$[\d,]+)/i)[1]);
   ok(parts.length >= 2 && sum === tot, 'the total equals the listed parts (' + parts.join(' + ') + ' = ' + tot + ')');
   const owed = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return o.lateAmt; });
   ok(Math.abs(num(parts.find(x => /Sales tax/.test(x)).split(': ').pop()) - owed) <= 1, 'the sales tax part matches the set-aside\'s "from earlier periods" (' + owed + ')');

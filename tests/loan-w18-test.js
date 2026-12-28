@@ -133,7 +133,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const late = page.locator('.stpastdue');
   await late.waitFor({ timeout: 5000 }).catch(() => {});
   const lt = await late.innerText().catch(() => '');
-  ok(/If these weren't paid, they're past due: about \$[\d,]+\. Late fees grow every month\./.test(lt), 'Money: one plain past-due line (' + lt.split('\n')[0] + ')');
+  ok(/(If these weren't paid, they're past due: about \$[\d,]+\. Late fees grow every month|^Past due: about \$[\d,]+\. File and pay now; penalties grow)\./.test(lt) /* fixw32 */, 'Money: one plain past-due line (' + lt.split('\n')[0] + ')');
   ok(await late.locator('a:has-text("Mark them paid")').count() === 1 && await late.locator('summary:has-text("How to pay")').count() === 1, 'with "Mark them paid" and "How to pay"');
   await late.locator('summary').click();
   ok(await late.locator('a[href="https://www.irs.gov/payments"]').count() === 1, 'How to pay names irs.gov/payments');

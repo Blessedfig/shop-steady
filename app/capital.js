@@ -972,7 +972,9 @@
     // wave 9 (zv328 #3): estimated tax with no payment recorded, last year and the year the numbers come from
     const yNow = new Date().getFullYear(), bits = await taxBits(N), {owedAll, tw, stAll, incAll} = bits, bt = await backTaxes(N, bits).catch(() => null);
     // w16 (a02): past-due sales tax and estimated payments with nothing recorded: asked first (keys change with the list)
-    const stKey = stAll && stAll.late.length ? 'st:' + stAll.late.map(p => p.from).sort().join(',') : '';
+    // w32 (a02): only periods not answered on Money are asked here; one answered Not paid there is owed, not asked again
+    const stAsk = stAll ? stAll.late.filter(p => ((tw && tw.unsure) || []).some(u => u.from === p.from)) : [], stAskAmt = stAsk.reduce((a, p) => a + p.tax.amt, 0);
+    const stKey = stAsk.length ? 'st:' + stAsk.map(p => p.from).sort().join(',') : '';
     owedAll.forEach(x => { x.key = 'est:' + x.y + ':' + x.missed.map(q => q.date).join(','); });
     const incMiss = incAll && tw.d.notRec && tw.d.notRec.length ? tw.d.notRec : null;
     const incKey = incMiss ? 'est:' + incAll.y + ':' + incMiss.map(q => q.date).join(',') : '';
@@ -1017,10 +1019,10 @@
       // Dec 27 (a02): a payment the owner answered "not paid" (x.none false) is answered: owed, not "not confirmed"
       const said = owedSaid(), isOwed = x => said[x.key] || !x.none, owedTax = owedAll.filter(x => !(filedOf(x.y) || {}).yes && isOwed(x));
       const asks = {said:[stKey, incKey, ...owedAll.filter(x => !(filedOf(x.y) || {}).yes).map(x => x.key)].filter(Boolean), est:owedAll.filter(x => !(filedOf(x.y) || {}).yes && !isOwed(x)),
-        st:stKey && !said[stKey] ? {key:stKey, amt:stAll.lateAmt, names:stAll.late.map(p => p.name), list:stAll.late} : null,
+        st:stKey && !said[stKey] ? {key:stKey, amt:stAskAmt, names:stAsk.map(p => p.name), list:stAsk} : null,
         inc:incKey && !said[incKey] ? {key:incKey, y:incAll.y, owed:incAll.owed, missed:incMiss, days:incMiss.map(A.books.dayOf)} : null};
       // not answered: only the part not yet due counts as owed
-      const stHeld = stAll && asks.st ? Object.assign({}, stAll, {sales:stAll.sales - stAll.lateAmt, late:[], lateAmt:0}) : stAll;
+      const stHeld = stAll && asks.st ? Object.assign({}, stAll, {sales:stAll.sales - stAskAmt, late:stAll.late.filter(p => !stAsk.includes(p)), lateAmt:stAll.lateAmt - stAskAmt}) : stAll;
       const stOwed = stHeld && stHeld.sales > 0.005 ? stHeld : null, incNow = asks.inc ? null : incAll;
       // w14 (a02): no profit known means the cash flow lines say "not entered", never $0 or blank
       const sales = val('sales', N.sales), cogs = val('cogs', N.cogs), profit = val('profit', N.profit), noP = !Number.isFinite(profit), NE = 'not entered';

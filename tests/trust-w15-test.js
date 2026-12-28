@@ -85,7 +85,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 4b. sales tax by period: due dates with the year, overdue, $0 periods ----------
   const rows = await page.locator('.setaside .stlist tbody tr').allInnerTexts();
   const r = n => rows.find(x => x.startsWith(n + '\t')) || '';
-  ok(/Jul 31, 2025 late/.test(r('Q2 2025')) && /Not paid/.test(r('Q2 2025')), '4. Q2 2025: due Jul 31, 2025, late (fixw29) (' + r('Q2 2025').replace(/\t/g, ' | ') + ')');
+  ok(/Jul 31, 2025 (late|\d+ months late: file and pay now)/.test(r('Q2 2025')) /* fixw32 */ && /Not paid/.test(r('Q2 2025')), '4. Q2 2025: due Jul 31, 2025, late (fixw29) (' + r('Q2 2025').replace(/\t/g, ' | ') + ')');
   ok(/Nothing to pay/.test(r('Q1 2026')) && !/I paid it|overdue|late/.test(r('Q1 2026')), '4. Q1 2026 ($0.00): no "I paid it" (' + r('Q1 2026').replace(/\t/g, ' | ') + ')');
   ok(/Feb 1, 2027/.test(r('Q4 2026')) && !/overdue|late/.test(r('Q4 2026')), '4. Q4 2026: due Feb 1, 2027, not late');
 

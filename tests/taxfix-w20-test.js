@@ -145,6 +145,9 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const lb = row.locator('.yrsome label');
   let ticked = 0;
   for (let k = 0; k < (await lb.count()); k++) if (/Sales tax/.test(await lb.nth(k).innerText())) { await lb.nth(k).locator('select').selectOption('paid'); ticked++; }
+  // fixw32 (a07): Paid shows what was sent (filled with the tax collected); emptied, it saves no amount
+  const pb1 = row.locator('.stpaidbox:visible input[type=text]');
+  for (let k = 0; k < (await pb1.count()); k++) await pb1.nth(k).fill('');
   await row.locator('.yrsome > button').click(); await page.waitForTimeout(2500);
   const y1 = await page.evaluate(() => { const S = SSApp.state(), d = S.duties.main; return { st: d.stPaid.length, b: d.stPaid.every(x => x.before && x.d === '' && x.amt == null), est: (S.payroll.est || []).length, at: (d.stPaid[0] || {}).at }; });
   ok(y1.st === stN && ticked === stN && y1.b && y1.est === 0, '1. the ticked sales tax periods are saved paid, no amount; no income tax recorded (' + JSON.stringify(y1) + ')');

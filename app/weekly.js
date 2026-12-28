@@ -423,7 +423,7 @@
     const B = A.books, Y = B && B.isOwner && B.isOwner() ? await B.DB.year(+m.from.slice(0, 4)).catch(() => null) : null,
       r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, cap = Y && D.incCapNow ? await D.incCapNow() : null,
       tax = D.monthInc ? D.monthInc(m.left, r, cap) : 0, v = m.left - tax;
-    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' income tax on '+moName(m.from.slice(0, 7))+'\'s profit' : '')+' ›'));
+    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' '+(D.incWords ? D.incWords(tax, m.left, r, moName(m.from.slice(0, 7)), m.from.slice(0, 4)) : 'income tax') : '')+' ›'));
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));

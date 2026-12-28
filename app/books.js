@@ -1153,20 +1153,29 @@
     const begSnap = near(y - 1 + '-12-31'),
       endSnap = near(y + '-12-31'),
       latest = inv.find(r => r.as_of.startsWith(ys)) || null;
+    // w32 (a02): Jan 1 is last year's Dec 31 when that was typed on last year's page
+    const prevEnd = Y.begInv != null ? null : (await DB.year(y - 1).catch(() => ({}))).endInv;
     const beg =
       Y.begInv != null
         ? { v: +Y.begInv, src: 'you typed it' }
-        : begSnap
-          ? { v: +begSnap.value_cost, src: begSnap.kind === 'count' ? 'your Dec 31 count' : 'Shopify value on Dec 31' }
-          : // w18 (a02): opened this year, so there was no stock on Jan 1 (the owner can still type one).
-            // openedFor(0) also knows a year typed in Business details with no day.
-            (opened || openedFor(0) || '').startsWith(ys)
+        : prevEnd != null && prevEnd !== ''
+          ? { v: +prevEnd, src: 'from your Dec 31, ' + (y - 1) + ' count', prev: true }
+          : begSnap
             ? {
-                v: 0,
-                src: notOpenYet() ? '0 (not open yet)' : '0 (opened ' + (opened ? A.fmtDate(opened) : 'in ' + y) + ')',
-                opened: true,
+                v: +begSnap.value_cost,
+                src: begSnap.kind === 'count' ? 'your Dec 31 count' : 'Shopify value on Dec 31',
               }
-            : null;
+            : // w18 (a02): opened this year, so there was no stock on Jan 1 (the owner can still type one).
+              // openedFor(0) also knows a year typed in Business details with no day.
+              (opened || openedFor(0) || '').startsWith(ys)
+              ? {
+                  v: 0,
+                  src: notOpenYet()
+                    ? '0 (not open yet)'
+                    : '0 (opened ' + (opened ? A.fmtDate(opened) : 'in ' + y) + ')',
+                  opened: true,
+                }
+              : null;
     const end =
       Y.endInv != null
         ? { v: +Y.endInv, src: 'you typed it' }
@@ -2498,7 +2507,23 @@
               'Inventory Jan 1',
               c.beg && c.beg.v,
               c.beg
-                ? c.beg.src
+                ? c.beg.prev
+                  ? [
+                      c.beg.src + ' · ',
+                      h(
+                        'button',
+                        {
+                          class: 'linkbtn small begchange',
+                          type: 'button',
+                          onclick: () => {
+                            const i = document.querySelector('main input[name="beg"]');
+                            if (i) (i.scrollIntoView({ block: 'center' }), i.focus());
+                          },
+                        },
+                        'Change',
+                      ),
+                    ]
+                  : c.beg.src
                 : c.shopOn
                   ? "Not recorded yet. Type last Dec 31's value, or it fills itself from now on."
                   : "Not recorded yet. Type last Dec 31's stock count at cost.",
@@ -4339,17 +4364,25 @@
       nOpen = Math.max(1, open.filter(Boolean).length);
     return q => (open[q - 1] ? set / nOpen : 0);
   }
-  const noAmtQs = y => [
-    ...new Set(
-      ((S().payroll || {}).est || []).filter(x => x.y === y && x.noAmt).map(x => +String(x.q).replace('Q', '')),
-    ),
-  ];
+  // w32 (a05, a06): a payment already sent can't change. The amount assumed for "marked paid, no amount" is frozen
+  // when the owner answers (rec.assumed, the quarter's share then). An older record gets it the first time it is read.
+  const noAmtRecs = y => {
+    const seen = {};
+    return ((S().payroll || {}).est || []).filter(x => x.y === y && x.noAmt && !seen[x.q] && (seen[x.q] = true));
+  };
+  function assumedOf(r, c, sh) {
+    if (r.assumed >= 0) return +r.assumed;
+    const v = Math.round((sh || shareOf(c))(+String(r.q).replace('Q', '')) * 100) / 100;
+    if (c.site === 'all') r.assumed = v; // all stores, as Money and Today add it up (one store's share is smaller)
+    return v;
+  }
   function taxPaid(c, more) {
     const P = c.Y.plan || {},
-      sh = noAmtQs(c.y).length ? shareOf(c) : null,
+      na = noAmtRecs(c.y),
+      sh = na.length ? shareOf(c) : null,
       rec =
         ((S().payroll || {}).est || []).filter(x => x.y === c.y).reduce((a, x) => a + (+x.amt || 0), 0) +
-        (sh ? noAmtQs(c.y).reduce((a, q) => a + sh(q), 0) : 0) +
+        na.reduce((a, r) => a + assumedOf(r, c, sh), 0) +
         (more || 0);
     return Math.round((Math.max(rec, +P.paid || 0) + (+P.withheld || 0)) * 100) / 100;
   }
@@ -4472,11 +4505,17 @@
           paid:
             Math.round(
               (recs.filter(r => r.q === 'Q' + x.q).reduce((a, r) => a + (+r.amt || 0), 0) +
-                (recs.some(r => r.q === 'Q' + x.q && r.noAmt) ? share(x.q) : 0)) *
+                noAmtRecs(n.y)
+                  .filter(r => r.q === 'Q' + x.q)
+                  .reduce((a, r) => a + assumedOf(r, c), 0)) *
                 100,
             ) / 100,
           // anchor 17: marked paid, no amount entered
           noAmt: recs.some(r => r.q === 'Q' + x.q && r.noAmt),
+          // w32: what that answer assumed, frozen when it was saved
+          assumed: noAmtRecs(n.y)
+            .filter(r => r.q === 'Q' + x.q)
+            .reduce((a, r) => a + assumedOf(r, c), 0),
           // w16 (a02): the state part on its own, so a short payment names who is still owed
           paidSt:
             Math.round(
@@ -4521,14 +4560,20 @@
       // Dec 27 anchor 14 (a02): payments with no sales typed for their months are not sized either
       // anchor 17 (a06): earlier payments each within $5 of their share: no "$6 for earlier ones", this payment only
       evenBefore = due.filter(x => x !== thisQ).every(x => x.paid > 0 && x.suggest - x.paid < 5),
+      // w32 (a02): earlier payments gone by with nothing paid and no sales typed for their months: the profit typed
+      // so far is all due now ("$173 by Jan 15" left the owner short of the $690 owed for the year so far)
+      catchUp =
+        amount > 0 && opened && !notRec.length && noDataDue.length > 0 && !due.some(x => x !== thisQ && x.paid > 0),
       shown =
         amount > 0 && opened && evenBefore
           ? qAmt
-          : (notRec.length || noDataDue.length) && amount > 0
-            ? Math.min(amount, qAmt + missed.reduce((a, x) => a + x.suggest, 0))
-            : !opened && askOpen.length
-              ? qAmt
-              : amount,
+          : catchUp
+            ? amount
+            : (notRec.length || noDataDue.length) && amount > 0
+              ? Math.min(amount, qAmt + missed.reduce((a, x) => a + x.suggest, 0))
+              : !opened && askOpen.length
+                ? qAmt
+                : amount,
       earlier = amount > 0 && opened ? shown - qAmt : 0,
       gapSay = gapMonths.length
         ? 'Rough: no stock bought is logged for ' + monthRun(noStock) + ', so this is too high. '
@@ -4553,6 +4598,9 @@
       set,
       rate: c.rate,
       paid,
+      // w32 (a05): the part of paid that is assumed (marked paid with no amount), and how many payments
+      assumed: Math.round(quarters.reduce((a, x) => a + (x.assumed || 0), 0) * 100) / 100,
+      assumedN: quarters.filter(x => x.noAmt).length,
       paidIf: notRec.length
         ? taxPaid(
             c,
@@ -4625,6 +4673,15 @@
                   : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
     if (partSay && amount > 0) out.text = out.text.replace(/\(estimate/, '(partial estimate') + '. ' + partSay.trim();
+    if (catchUp && earlier > 1) {
+      const nb = due.filter(x => x !== thisQ).length;
+      out.catchUp = nb;
+      out.text +=
+        (/[.]$/.test(out.text) ? ' ' : '. ') +
+        nb +
+        (nb === 1 ? ' earlier payment has' : ' earlier payments have') +
+        ' no payment saved: paying now limits the penalty.';
+    }
     return out;
   }
   // A year whose four payments have all gone by: what is still unpaid is settled on that year's tax return.
@@ -4989,6 +5046,8 @@
         date: '',
         amt: 0,
         noAmt: true,
+        // w32: the amount assumed, frozen now (the quarter's share at this answer)
+        assumed: x.suggest > 0 ? Math.round(x.suggest * 100) / 100 : undefined,
         before: true,
         at,
       }));
@@ -5168,6 +5227,24 @@
       ' ',
       h('button', { class: 'btn sm', type: 'button', onclick: () => saveOpened(inp.value) }, 'Save'),
       ' Then the app can tell if ' + orJoin(d.askOpen.map(dayOf)) + (d.askOpen.length > 1 ? ' were' : ' was') + ' due.',
+    );
+  }
+  // w32 (a05): "Type the real amount" opens Money's form for amounts sent outside the app (IRS / state split)
+  function realAmt(t) {
+    return h(
+      'a',
+      {
+        class: 'realamt',
+        href: '#/money/estamt',
+        onclick: e => {
+          const d = document.querySelector('main details.estchange');
+          if (!d) return;
+          e.preventDefault();
+          d.open = true;
+          d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+      },
+      t || 'Type the real amount',
     );
   }
   function taxHead(d, here) {
@@ -5368,7 +5445,8 @@
                 ? h(
                     'td',
                     { class: 'noamt', colspan: two ? (both ? 3 : 2) : 1, style: pad },
-                    'marked paid (amount not entered)',
+                    'assumed ' + usd(x.assumed) + " (you didn't type the amount) · ",
+                    realAmt(),
                   )
                 : two
                   ? [paidTd(paidTo(x, false)), paidTd(paidTo(x, true)), both ? paidTd(paidBoth(x)) : '']
@@ -5568,6 +5646,7 @@
     estTick,
     estSave,
     estMark,
+    realAmt,
     estSaid,
     shortWho,
     payTo,

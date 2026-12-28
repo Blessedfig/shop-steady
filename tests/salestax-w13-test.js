@@ -86,6 +86,9 @@ const ok = T.ok;
     const lb = page.locator('.catchtop .yrrow[data-y="' + y + '"] .yrsome label');
     // fixw30 (a07): each line is Paid / Not paid / Don't know yet; here sales tax paid, the estimates not paid
     for (let k = 0; k < (await lb.count()); k++) { const sl = lb.nth(k).locator(':scope > select'); if (await sl.count()) await sl.selectOption(/Sales tax/.test(await lb.nth(k).innerText()) ? 'paid' : 'no'); }
+    // fixw32 (a07): Paid shows what was sent (filled with the tax collected); emptied, it saves no amount
+    const pb = page.locator('.catchtop .yrrow[data-y="' + y + '"] .stpaidbox:visible input[type=text]');
+    for (let k = 0; k < (await pb.count()); k++) await pb.nth(k).fill('');
     await page.locator('.catchtop .yrrow[data-y="' + y + '"] .yrsome > button').click();
     await page.waitForTimeout(2500);
   }

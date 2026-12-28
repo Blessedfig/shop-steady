@@ -127,7 +127,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     return !!t && !!m && !t.hidden && !!(t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   ok(
-    order && /^Sales tax to pay/.test(topT) && /Q3 2026 \$3,196\.95 Nov 2, 2026 late Not paid I paid Q3 2026/.test(topT),
+    order && /^Sales tax to pay/.test(topT) && /Q3 2026 \$3,196\.95 Nov 2, 2026 (late|1 month late: file and pay now; penalties grow) Not paid I paid Q3 2026/.test(topT),
     '1. Q3 2026 is the first card on Money, above the month: "' + topT + '"',
   );
   ok(/\+ 2 earlier periods not marked paid/.test(topT), '1. the earlier ones are one line under it (2025 is settled: fixw29)');
@@ -172,7 +172,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.locator('main .catchtop .yrsome > button', { hasText: 'Save' }).click();
   await page.waitForTimeout(4000);
   const rec2 = await page.evaluate(() => SSApp.state().duties.main.stPaid.map(x => x.from + ':' + x.amt));
-  ok(rec2.join() === '2026-07-01:null', '2. only the ticked quarter is saved, with no amount (' + rec2 + ')');
+  // fixw32 (a07): Paid shows what was sent, filled in with the tax collected (empty would save no amount)
+  ok(rec2.join() === '2026-07-01:3196.95', '2. only the ticked quarter is saved, with the amount shown (' + rec2 + ')');
 
   // ---------- 3, 4. no profit this year: no income tax anywhere; before answering: one figure ----------
   await store({ exp: [{ id: 'big', site: 'main', date: '2026-01-05', cat: 'Rent or mortgage', amt: 400000, note: 'test' }] });

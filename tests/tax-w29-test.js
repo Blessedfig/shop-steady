@@ -182,9 +182,10 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   r3 = await rows();
   const q2 = r3.find(r => /^Q2 2025/.test(r)) || '',
     q1 = r3.find(r => /^Q1 2025/.test(r)) || '';
-  ok(/Marked paid \(amount not entered\)/.test(q2) && /Not paid/.test(q1) && /late/.test(q1), '4. rows: "' + q2 + '" | "' + q1 + '"');
+  // fixw32 (a07): Paid in "Some" saves the amount shown (the tax collected, unless changed)
+  ok(/Paid \$2,691\.78 \(day not given\)/.test(q2) && /Not paid/.test(q1) && /late/.test(q1), '4. rows: "' + q2 + '" | "' + q1 + '"');
   const rec4 = await page.evaluate(() => ({ st: SSApp.state().duties.main.stPaid.map(x => x.from + ':' + x.amt + ':' + x.d), no: SSApp.state().payroll.estNo }));
-  ok(rec4.st.join() === '2025-04-01:null:,2025-07-01:null:' && rec4.no.join() === '2025-Q1,2025-Q3,2025-Q4', '4. saved: no amounts, unticked estimates not paid (' + JSON.stringify(rec4) + ')');
+  ok(rec4.st.join() === '2025-04-01:2691.78:,2025-07-01:3095.31:' && rec4.no.join() === '2025-Q1,2025-Q3,2025-Q4', '4. saved: amounts shown, unticked estimates not paid (' + JSON.stringify(rec4) + ')');
 
   // ---------- 5. Yes, all of 2026: no amount; the set-aside is the quarter still to come ----------
   await page.locator('main .catchtop button', { hasText: 'Yes, all of 2026' }).click();
@@ -193,7 +194,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const est5 = await page.evaluate(() => SSApp.state().payroll.est.filter(x => x.y === 2026).map(x => x.q + ':' + x.amt + ':' + !!x.noAmt));
   ok(est5.join() === 'Q1:0:true,Q2:0:true,Q3:0:true', '5. estimates saved paid, no amount (' + est5 + ')');
   const tb = await g('main .taxblock');
-  ok((tb.match(/marked paid \(amount not entered\)/g) || []).length === 3, '5. the estimated tax table says so ("' + tb.slice(0, 200) + '")');
+  // fixw32 (a05): the amount assumed, frozen at the answer
+  ok((tb.match(/assumed \$[\d,]+ \(you didn't type the amount\) · Type the real amount/g) || []).length === 3, '5. the estimated tax table says so ("' + tb.slice(0, 200) + '")');
   ok(!(await page.locator('main .setaside .unans').count()) && await page.locator('main .catchtop').isHidden(), '5. nothing left to answer: no question, no line');
   ok(o5.left > 0 && o5.hi - o5.left < 1 && o5.left > o1.left, '5. one figure now: 2025 said not paid counts, nothing is "up to" (' + o5.left + ', hi ' + o5.hi + ')');
   const r5 = (await rows()).find(r => /^Q3 2026/.test(r)) || '';
@@ -209,7 +211,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   const o6 = await owed();
   ok(o6.left > 25000 && !(await page.locator('main .setaside .unans').count()), '6. Not yet: they count as owed (' + o6.left + ')');
   r3 = await rows();
-  ok(r3.filter(r => /Not paid I paid/.test(r) && / late /.test(r + ' ')).length === 7, '6. "late" plainly once the schedule is picked (' + r3[0] + ')');
+  ok(r3.filter(r => /Not paid I paid/.test(r) && / late[ :]/.test(r + ' ')).length === 7, '6. "late" plainly once the schedule is picked (' + r3[0] + ')');
   ok(/Sales tax to pay/.test(await g('main .sttop')) && /Q3 2026 .* late/.test(await g('main .sttop')), '6. Q3 2026 is the card to pay');
   await page.evaluate(() => (document.querySelector('main details.stlist').open = true));
   await page.locator('main .stallok button').click();
@@ -225,7 +227,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await page.locator('main .catchtop .yrrow[data-y="2026"] button', { hasText: 'Not yet' }).click();
   await page.waitForTimeout(5000);
   const r7 = (await rows()).find(r => /^Q2 2026/.test(r)) || '';
-  ok(/^Q2 2026 \$[\d,.]+ Jul 31, 2026 \(guess\) past the usual due date\? Not paid/.test(r7) && !/overdue|late/.test(r7), '6. no schedule: "' + r7 + '"');
+  // fixw32 (a02): answered Not yet and months gone by: plainly late, even with the date a guess
+  ok(/^Q2 2026 \$[\d,.]+ Jul 31, 2026 \(guess\) 4 months late: file and pay now; penalties grow Not paid/.test(r7), '6. no schedule: "' + r7 + '"');
 
   // ---------- 7. a new store with 2025 typed on Tax year (a02) ----------
   await page.evaluate(async () => {

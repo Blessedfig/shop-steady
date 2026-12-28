@@ -181,6 +181,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.evaluate(() => SSApp.route()); await page.waitForTimeout(2500);
   const kept6 = await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > label > select').evaluateAll(l => l.map(x => x.value === 'paid'));
   ok(kept6.length === n6 && kept6[0] === false && kept6[1] === true, '6. still open after a redraw, ticks kept (' + kept6.join() + ')');
+  // fixw32 (a07): Paid shows what was sent (filled with the tax collected); emptied, it saves no amount
+  await page.locator('main .catchtop .yrrow[data-y="2025"] .stpaidbox:visible input[type=text]').fill('');
   await page.locator('main .catchtop .yrrow[data-y="2025"] .yrsome > button').click(); await page.waitForTimeout(3000);
   const sp6 = await page.evaluate(() => SSApp.state().duties.main.stPaid.map(x => x.amt));
   ok(sp6.length === 1 && sp6[0] == null, '6. saved: the one ticked, no amount made up (' + sp6.join(', ') + ')');

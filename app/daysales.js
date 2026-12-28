@@ -630,12 +630,15 @@
       .catch(() => {});
   }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
-  let toTax = false;
+  let toTax = false,
+    toEstAmt = false;
   let toClose = false; // Anchor 10 (a07): #/money/close (Today's "Close November") opens Last month at the Close card
   function monthCard(v) {
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
     stSome = A.param() === 'stbefore' && isOwner();
+    // w32 (a05): #/money/estamt ("Type the real amount") opens the amounts form for payments sent outside the app
+    toEstAmt = A.param() === 'estamt' && isOwner();
     // Anchor 12 (a06): #/money/setaside (the weekly summary's income tax line) opens at the set-aside sum
     if (A.param() === 'setaside' && isOwner()) {
       monthBack = false;
@@ -1717,6 +1720,14 @@
   const yrSaidFor = p => !!yrPaid()[p.y] && !(yrPaid()[p.y].unk || []).includes(p.from);
   const answered = p => yrSaidFor(p) || stAsked() || (!!paidAt() && p.due > paidAt());
   const stOld = () => stUnpaid().filter(p => !answered(p));
+  // w32 (a02): whole months a period the owner answered Not paid is past its due day (0: not answered, or under a month)
+  const lateMo = p => {
+    if (!yrSaidFor(p) && taxBefore() !== 'no') return 0;
+    const t = today();
+    let n = (+t.slice(0, 4) - +p.due.slice(0, 4)) * 12 + (+t.slice(5, 7) - +p.due.slice(5, 7));
+    if (t.slice(8) < p.due.slice(8)) n--;
+    return Math.max(0, n);
+  };
   // while it is asked, those periods are not confirmed: left out of the set-aside until answered
   const stUnsure = stOld;
   const stRec = p => ({
@@ -1861,7 +1872,8 @@
   // fixw30 (a05): amts = amounts typed under "Type the amounts" ({'2026-Q3': {a, d, t, s}}): saved with the ticks
   // w30 (a07): pick(x) is true (paid), false (not paid) or null (don't know yet: left not answered, out of the
   // set-aside). A year answered in part before keeps what it saved, so Undo and Change still take all of it off.
-  function yrSave(y, st, est, pick, a, amts) {
+  // w32 (a07): stA = what was sent for sales tax lines picked Paid ({from: {a, d}}); empty stays "amount not entered"
+  function yrSave(y, st, est, pick, a, amts, stA) {
     const d = dutyD(),
       ty = +today().slice(0, 4),
       past = +y < ty,
@@ -1882,7 +1894,13 @@
         rec.filed = true;
       }
     } else {
-      const add = stOn.map(stRec);
+      const add = stOn.map(p => {
+        const r = stRec(p),
+          v = (stA || {})[p.from];
+        if (v && v.a > 0) r.amt = v.a;
+        if (v && v.d) r.d = v.d;
+        return r;
+      });
       d.stPaid = (d.stPaid || []).concat(add);
       rec.st = add.map(x => x.id);
       const wa = estOn.filter(typedA),
@@ -1970,13 +1988,16 @@
     if (!was || !now || was.date !== now.date) return '';
     const day = A.fmtDate(now.date).replace(/, \d{4}$/, ''),
       up = Math.round(now.amount - was.amount);
-    if (Math.abs(up) < 1) return ' ' + day + ' stays ' + whole(now.amount) + '.';
-    if (up < 0) return ' ' + day + ' is now ' + whole(now.amount) + '.';
+    // w32 (a05): "stays" only when the payment did not move at all (it said "stays $1,868" after $1,873)
+    if (Math.round(now.amount) === Math.round(was.amount))
+      return ' ' + day + ' payment stays ' + whole(now.amount) + '.';
+    if (up < 0) return ' ' + day + ' payment is now ' + whole(now.amount) + ' (was ' + whole(was.amount) + ').';
     return (
       ' This adds ' +
       whole(up) +
-      ' to ' +
+      ' to the ' +
       day +
+      ' payment' +
       (no.length ? ' (' + no.map(x => 'Q' + x.q).join(', ') + ' marked not paid)' : '') +
       '.'
     );
@@ -2003,10 +2024,10 @@
         est = askEst.filter(x => +x.y === y),
         row = h('div', { class: 'yrrow', 'data-y': y }),
         list = h('div', { class: 'yrsome small' }),
-        done = async (a, pick, amts) => {
+        done = async (a, pick, amts, stA) => {
           // w30 (a07): one tick made Jan 15 jump from $1,821 to $7,282 with no word. Say what the save did to it.
           const was = await nextPay();
-          const rec = yrSave(y, st, est, pick, a, amts);
+          const rec = yrSave(y, st, est, pick, a, amts, stA);
           estRedo(redo);
           const now = await nextPay();
           A.undoToast(
@@ -2047,8 +2068,43 @@
               b.onchange = () => {
                 tickDraft[tkey(x)] = b.value;
                 tickKeep();
+                if (paidBox[items.indexOf(x)]) paidBox[items.indexOf(x)].hidden = b.value !== 'paid';
               };
               return b;
+            }),
+            // w32 (a07): a sales tax line picked Paid asks what was sent and the day (both optional)
+            paidBox = items.map(x => {
+              if (!x.from) return null;
+              const k = tkey(x) + 'a',
+                dr = (tickDraft[k] = tickDraft[k] || { a: String(r2(x.tax.amt)), d: '' }),
+                am = h('input', {
+                  type: 'text',
+                  inputmode: 'decimal',
+                  value: dr.a,
+                  'aria-label': 'Amount you sent for ' + x.name + ' ($)',
+                  style: 'width:6rem;min-width:0',
+                }),
+                dy = h('input', {
+                  type: 'date',
+                  max: today(),
+                  value: dr.d,
+                  'aria-label': 'Day you paid ' + x.name + ' (if you know it)',
+                  style: 'width:9rem;min-width:0',
+                }),
+                sp = h(
+                  'div',
+                  { class: 'stpaidbox', style: 'margin:.1rem 0 .3rem 1.5rem' },
+                  'Sent $',
+                  am,
+                  ' on ',
+                  dy,
+                  ' (optional)',
+                );
+              am.oninput = () => ((dr.a = am.value), tickKeep());
+              dy.onchange = () => ((dr.d = dy.value), tickKeep());
+              sp.am = am;
+              sp.dy = dy;
+              return sp;
             }),
             lab = x =>
               x.from
@@ -2062,7 +2118,10 @@
                   ')';
           list.replaceChildren(
             "Pick for each one. Don't know yet stays out of the set-aside:",
-            ...items.map((x, i) => h('label', { style: 'display:block;margin:.2rem 0' }, boxes[i], ' ' + lab(x))),
+            ...items.flatMap((x, i) => [
+              h('label', { style: 'display:block;margin:.2rem 0' }, boxes[i], ' ' + lab(x)),
+              paidBox[i] ? ((paidBox[i].hidden = boxes[i].value !== 'paid'), paidBox[i]) : '',
+            ]),
             h(
               'button',
               {
@@ -2073,7 +2132,17 @@
                   const eb = list.querySelector('.estbefore'),
                     amts = eb && eb.typed ? eb.typed() : {};
                   if (amts === null) return toast('Not saved: type each amount as a number, like 1500.');
-                  items.forEach(x => delete tickDraft[tkey(x)]);
+                  const stA = {};
+                  for (const [i, x] of items.entries()) {
+                    const pb = paidBox[i];
+                    if (!pb || boxes[i].value !== 'paid') continue;
+                    const raw = pb.am.value.trim(),
+                      v = raw === '' ? null : r2(A.amt ? A.amt(raw) : +raw);
+                    if (raw !== '' && !(v >= 0))
+                      return toast('Not saved: type what you sent for ' + x.name + ' as a number.');
+                    stA[x.from] = { a: v, d: pb.dy.value };
+                  }
+                  items.forEach(x => (delete tickDraft[tkey(x)], delete tickDraft[tkey(x) + 'a']));
                   delete tickDraft[okey];
                   delete tickDraft['amt' + okey];
                   tickKeep();
@@ -2086,6 +2155,7 @@
                       return v === 'paid' ? true : v === 'no' ? false : null;
                     },
                     amts,
+                    stA,
                   );
                 },
               },
@@ -2204,6 +2274,8 @@
           min: '0',
           inputmode: 'decimal',
           value: first(x, 'a'),
+          // w32: marked paid with no amount: the box shows what was assumed, empty
+          placeholder: was && was[estKey(x)] && was[estKey(x)].noAmt ? 'assumed ' + whole(was[estKey(x)].as) : null,
           'aria-label': 'Amount you sent for Q' + x.q + ' ' + x.y + ' ($)',
           style: 'width:5.5rem;min-width:0',
         }),
@@ -2247,12 +2319,15 @@
       go = h('button', { class: 'btn sm', type: 'button' });
     const vals = () => amts.map(a => (a.value.trim() === '' ? null : r2(A.amt ? A.amt(a.value) : +a.value)));
     // Anchor 11 (a06): with nothing typed, "Save: 0 paid, 7 not paid" read like recording that nothing was paid
+    // w32: marked paid with no amount and still empty: it stays marked paid
+    const kept = v => est.filter((x, i) => v[i] == null && was && was[estKey(x)] && was[estKey(x)].noAmt).length;
     const count = () => {
       const v = vals(),
-        n = v.filter(x => x > 0).length;
+        n = v.filter(x => x > 0).length,
+        k = kept(v);
       go.textContent = v.every(x => x == null)
         ? 'Save answers'
-        : 'Save: ' + n + ' paid, ' + (est.length - n) + ' not paid';
+        : 'Save: ' + n + ' paid, ' + (est.length - n - k) + ' not paid' + (k ? ', ' + k + ' left as marked paid' : '');
     };
     amts.forEach((a, i) => (a.oninput = () => (keep(est[i], 'a', a.value), count())));
     days.forEach((d, i) => (d.onchange = () => keep(est[i], 'd', d.value)));
@@ -2268,24 +2343,35 @@
     go.onclick = () => {
       const v = vals();
       if (v.some(x => x != null && !(x >= 0))) return toast('Type an amount, like 1500.');
-      if (v.every(x => x == null) && !confirm('Nothing typed. Save all ' + est.length + ' as not paid?')) return;
+      if (v.every(x => x == null) && kept(v) === est.length) return toast('Nothing typed: no change.');
+      if (
+        v.every(x => x == null) &&
+        !confirm('Nothing typed. Save ' + (kept(v) ? '' : 'all ') + (est.length - kept(v)) + ' as not paid?')
+      )
+        return;
       const p = (S().payroll = S().payroll || {}),
         est0 = (p.est || []).slice(),
         no0 = (p.estNo || []).slice(),
-        keys = est.map(estKey);
+        // w32 (a05): a payment marked paid with no amount and left empty here stays marked paid as it was
+        stay = est.filter((x, i) => v[i] == null && was && was[estKey(x)] && was[estKey(x)].noAmt),
+        mine = est.filter(x => !stay.includes(x)),
+        keys = mine.map(estKey),
+        at = i => est.indexOf(mine[i]);
       // changing earlier answers: those payments' old answers go first, so nothing counts twice
       if (was) {
         p.est = est0.filter(r => !(r.before && keys.includes(r.y + '-' + r.q)));
         p.estNo = no0.filter(k => !keys.includes(k));
       }
-      const picked = est.filter((x, i) => v[i] > 0);
+      const picked = mine.filter(x => v[est.indexOf(x)] > 0);
       A.books.estSave(
-        est,
+        mine,
         picked,
-        v.map(x => x || 0),
-        days.map(d => d.value),
-        tos.map(s => (s ? s.value : 'fed')),
-        sts.map(s => (s && s.value !== '' ? r2(A.amt ? A.amt(s.value) : +s.value) : 0)),
+        mine.map((x, i) => v[at(i)] || 0),
+        mine.map((x, i) => days[at(i)].value),
+        mine.map((x, i) => (tos[at(i)] ? tos[at(i)].value : 'fed')),
+        mine.map((x, i) =>
+          sts[at(i)] && sts[at(i)].value !== '' ? r2(A.amt ? A.amt(sts[at(i)].value) : +sts[at(i)].value) : 0,
+        ),
       );
       keys.forEach(k => delete estDraft[k]);
       draftKeep();
@@ -2293,7 +2379,7 @@
       estRedo(redo);
       A.undoToast(
         picked.length
-          ? 'Saved ' + picked.length + ' paid, ' + (est.length - picked.length) + ' not paid.'
+          ? 'Saved ' + picked.length + ' paid, ' + (mine.length - picked.length) + ' not paid.'
           : 'Saved: not paid.',
         () => {
           const q = S().payroll || {};
@@ -2369,6 +2455,8 @@
       if (!r.before) return;
       const k = r.y + '-' + r.q,
         w = (was[k] = was[k] || { a: 0, d: '', t: '', s: '' });
+      // w32 (a05): marked paid with no amount: an empty box (never "0", which saved it as not paid)
+      if (r.noAmt) return ((w.noAmt = true), (w.as = +r.assumed || 0));
       w.a = r2(w.a + (+r.amt || 0));
       if (r.date && !w.d) w.d = r.date;
       // who it went to, as answered (Dec 27 anchor 14): one kind, or both typed as parts; an older app split: not split
@@ -2376,7 +2464,10 @@
       w.t = !w.t || w.t === to ? to : 'split';
       if (to === 'wi') w.s = r2((+w.s || 0) + (+r.amt || 0));
     });
-    Object.values(was).forEach(w => w.t !== 'split' && (w.s = ''));
+    Object.values(was).forEach(w => {
+      if (w.t !== 'split') w.s = '';
+      if (w.noAmt && !w.a) w.a = '';
+    });
     (p.estNo || []).forEach(k => (was[k] = was[k] || { a: '', d: '' }));
     const list = [ty - 1, ty]
       .flatMap(y => (A.books && A.books.taxDates ? A.books.taxDates(y) : []))
@@ -2386,12 +2477,17 @@
   function estChange(redo) {
     const a = estAnswered();
     if (!a) return '';
-    return h(
+    const d = h(
       'details',
-      { class: 'estchange small' },
+      { class: 'estchange small', open: toEstAmt ? '' : null },
       h('summary', null, 'Estimated tax paid outside the app: change these answers ›'),
       estBefore(a.list, redo, a.was),
     );
+    if (toEstAmt) {
+      toEstAmt = false;
+      setTimeout(() => d.isConnected && d.scrollIntoView({ block: 'start' }), 300);
+    }
+    return d;
   }
   // Sales tax collected and not yet due: {f, chosen, total, amt (the part due next), due, name}
   function salesTaxHeld() {
@@ -2665,9 +2761,19 @@
           stDay() && !p.paid && p.due >= t ? h('span', { class: 'muted stmoved' }, movedSay(p)) : '',
           // anchor 17 (a05, a07): no "overdue" before the filing schedule is picked; once picked, plainly "late"
           !p.paid && p.tax.amt > 0 && p.due < t && !ask.includes(p.from)
-            ? stFreq() && stDay()
-              ? h('b', { class: 'warnc stlateword' }, ' late')
-              : h('span', { class: 'muted stlateword' }, ' past the usual due date?')
+            ? lateMo(p) >= 1
+              ? // w32 (a02): answered Not paid and a month or more gone: plainly late, and what to do
+                h(
+                  'b',
+                  { class: 'warnc stlateword' },
+                  ' ' +
+                    lateMo(p) +
+                    (lateMo(p) === 1 ? ' month' : ' months') +
+                    ' late: file and pay now; penalties grow',
+                )
+              : stFreq() && stDay()
+                ? h('b', { class: 'warnc stlateword' }, ' late')
+                : h('span', { class: 'muted stlateword' }, ' past the usual due date?')
             : '',
         ),
         cell,
@@ -2893,7 +2999,11 @@
     lastTax = null;
   // Dec 27 anchor 18 (a04): named for what it is (capped at the year, it was the year's figure, not "this month's share")
   // w31 (a05): "on December's profit", so it is not read as the year's figure in the Taxes block ($1,873 next payment)
-  const SET_RE = / · after (bills and )?\S+ income tax on \w+'s profit: [^·]*$/;
+  // w32 (a05): capped at what the year still needs, it is not "on December's profit": it says so
+  const SET_RE = / · after (bills and )?\S+ (income tax on \w+'s profit|\(the rest of \d{4}'s income tax\)): [^·]*$/;
+  // the words after the amount: Left x rate is "income tax on December's profit"; capped, "(the rest of 2026's …)"
+  const incWords = (tax, left, rate, mo, y) =>
+    tax < r2(left * rate) - 0.005 ? '(the rest of ' + y + "'s income tax)" : 'income tax on ' + mo + "'s profit";
   // Dec 27 anchor 16 (a03, a05): one rule for every "income tax to set aside" on a stretch's Left (Money's headline,
   // the Weekly summary): Left x the Tax year rate, never more than the year still needs (incCap: the tax box's own
   // figure, less what is paid), and nothing when the year has no income tax so far (no profit yet, or not known).
@@ -2922,6 +3032,7 @@
     const tax = monthInc(x.left, t.rate, t.cap);
     return tax ? { tax, v: x.left - (x.owe || 0) - tax } : null;
   }
+  const t0 = () => (lastTax && lastTax.site === S().site ? lastTax : { rate: 0, y: '' });
   function setTxt(x) {
     const a = headTax(x);
     if (!a) return '';
@@ -2929,9 +3040,9 @@
       ' · after ' +
       (x.owe > 0 ? 'bills and ' : '') +
       whole(a.tax) +
-      ' income tax on ' +
-      new Date().toLocaleString('en-US', { month: 'long' }) +
-      "'s profit: " +
+      ' ' +
+      incWords(a.tax, x.left, t0().rate, new Date().toLocaleString('en-US', { month: 'long' }), t0().y) +
+      ': ' +
       (a.v < 0 ? '−' : '') +
       whole(Math.abs(a.v))
     );
@@ -2940,7 +3051,45 @@
   // its own due day (anchor 16, a06), not taken off this month
   function sendLine(t) {
     if (!t || !isOwner()) return null;
-    const how = h('a', { href: '#/money/setaside' }, 'How we got this ›');
+    // w32 (a05): it opened the past-taxes questions. Now it opens the figures in parts, right here
+    const how = h('a', { href: '#/money/setaside', class: 'howgot' }, 'How we got this ›');
+    how.onclick = e => {
+      const o = t.o,
+        x = lastHead;
+      if (!o || !o.d) return;
+      e.preventDefault();
+      const was = how.parentNode && how.parentNode.querySelector('.howgotbox');
+      if (was) return was.remove();
+      const a = headTax(x),
+        pct = Math.round(t.rate * 1000) / 10;
+      how.after(
+        h(
+          'span',
+          { class: 'howgotbox small', style: 'display:block;margin-top:.3rem' },
+          a
+            ? h(
+                'span',
+                { style: 'display:block' },
+                'Top line: ' +
+                  whole(x.left) +
+                  ' left' +
+                  (x.owe > 0 ? ' − ' + whole(x.owe) + ' bills due' : '') +
+                  ' − ' +
+                  whole(a.tax) +
+                  ' income tax (' +
+                  (a.tax < r2(x.left * t.rate) - 0.005
+                    ? 'all ' + o.d.y + ' still needs; ' + pct + '% of Left would be more'
+                    : pct + '% of Left, your Tax year rate') +
+                  ') = ' +
+                  (a.v < 0 ? '−' : '') +
+                  whole(Math.abs(a.v)) +
+                  '.',
+              )
+            : '',
+          o.known && !o.st.unknown ? owedParts(o, true) : '',
+        ),
+      );
+    };
     // anchor 17 (a02, a05): not answered yet is its own line, never folded and never in "Still to send"
     const un = t.un ? unLine(t.un, true) : '';
     if (!(t.v >= 1) || !t.parts.length)
@@ -3001,7 +3150,10 @@
         : [
             late &&
               o.lateAmt >= 1 &&
-              whole(o.lateAmt) + (stFreq() && stDay() ? ' sales tax late' : ' sales tax past the usual due date?'),
+              whole(o.lateAmt) +
+                ((stFreq() && stDay()) || o.late.every(p => lateMo(p) >= 1)
+                  ? ' sales tax late'
+                  : ' sales tax past the usual due date?'),
             st.total >= 1 &&
               whole(st.total) +
                 ' sales tax' +
@@ -3012,16 +3164,20 @@
                   : st.dayKnown
                     ? ' by ' + sd(st.due)
                     : ''),
+            // w32 (a05, a06): the figure by a date is always the next payment (taxDue, as on Today and Tax year)
             incLeft >= 1 &&
-              whole(incLeft) +
-                ' ' +
-                o.d.y +
-                ' income tax' +
-                (!(o.d.amount > 0 && o.d.date)
-                  ? ''
-                  : o.d.amount >= incLeft - 1
-                    ? ' by ' + sd(o.d.date)
-                    : ' (next payment ' + whole(o.d.amount) + ' by ' + sd(o.d.date) + ')'),
+              (!(o.d.amount > 0 && o.d.date)
+                ? whole(incLeft) + ' ' + o.d.y + ' income tax'
+                : Math.abs(o.d.amount - incLeft) <= 1 || o.d.amount > incLeft
+                  ? whole(o.d.amount) + ' ' + o.d.y + ' income tax by ' + sd(o.d.date)
+                  : whole(incLeft) +
+                    ' ' +
+                    o.d.y +
+                    ' income tax (' +
+                    sd(o.d.date) +
+                    ' payment: ' +
+                    whole(o.d.amount) +
+                    ')'),
             o.backAmt >= 1 && whole(o.backAmt) + ' ' + o.back.y + ' income tax still owed',
           ].filter(Boolean);
     lastTax = {
@@ -3034,6 +3190,7 @@
       y: o && o.d ? o.d.y : '',
       earlier: !(A.books.openedFor(+today().slice(0, 4)) >= today().slice(0, 8) + '01'),
       parts,
+      o,
     };
     lastTax.share = !!(lastHead && monthInc(lastHead.left, lastTax.rate, lastTax.cap));
     const hd = document.querySelector('main .head .headline'),
@@ -3249,22 +3406,42 @@
         mark.remove();
       };
       const ts = A.taxState ? A.taxState() : {},
-        site = A.stateTaxHelp ? A.stateTaxHelp(ts.code).site : null;
+        site = A.stateTaxHelp ? A.stateTaxHelp(ts.code).site : null,
+        // w32 (a02): every part answered Not paid: no "if", say what to do (How opens How to pay)
+        noK = (S().payroll || {}).estNo || [],
+        saidNo = st.every(p => yrSaidFor(p) || taxBefore() === 'no') && est.every(x => noK.includes(x.y + '-Q' + x.q)),
+        how = h('details', { class: 'howpay' });
       box.replaceChildren(
         h(
           'div',
           { class: 'msg err stpastdue small' },
-          h(
-            'b',
-            null,
-            "If these weren't paid, they're past due: about " +
-              whole(amt) +
-              '.' +
-              (taxBefore() === 'no' || Object.values(yrPaid()).some(r => r.a === 'no')
-                ? ' Late fees grow every month.'
-                : '') +
-              ' ',
-          ),
+          saidNo
+            ? [
+                h('b', null, 'Past due: about ' + whole(amt) + '. File and pay now; penalties grow. '),
+                h(
+                  'button',
+                  {
+                    class: 'linkbtn small howlate',
+                    type: 'button',
+                    onclick: () => {
+                      how.open = true;
+                      how.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    },
+                  },
+                  'How ›',
+                ),
+              ]
+            : h(
+                'b',
+                null,
+                "If these weren't paid, they're past due: about " +
+                  whole(amt) +
+                  '.' +
+                  (taxBefore() === 'no' || Object.values(yrPaid()).some(r => r.a === 'no')
+                    ? ' Late fees grow every month.'
+                    : '') +
+                  ' ',
+              ),
           h(
             'ul',
             { class: 'lateparts' },
@@ -3276,9 +3453,7 @@
           noData(),
           mark,
           ticks,
-          h(
-            'details',
-            { class: 'howpay' },
+          (how.append(
             h('summary', null, 'How to pay'),
             h(
               'ol',
@@ -3305,7 +3480,14 @@
               ),
               h('li', null, 'Then mark them paid here. Not sure what you owe? Ask your tax preparer.'),
             ),
+            // w32 (a02): what late costs, in the same place
+            h(
+              'p',
+              { class: 'small latecost' },
+              'Late fees: the state and the IRS add a penalty and interest for each month it is late. Paying now stops them growing.',
+            ),
           ),
+          how),
         ),
         estChange(redo),
         yrSaid(redo),
@@ -3346,6 +3528,15 @@
     );
   }
   // back, name: the month picked on the card. The set-aside is for every month still open, not just that one (zv313 #6).
+  // w32 (a05): "($5,619 paid so far)" was a guess that moved. What was assumed (frozen at the answer) says so.
+  const paidSo = d =>
+    d.paid
+      ? ' (' +
+        money(d.paid) +
+        ' paid so far' +
+        (d.assumed >= 1 ? ', ' + money(d.assumed) + " of it assumed: you didn't type the amount" : '') +
+        ')'
+      : '';
   function setAsideInto(tx, back, name) {
     saRedo = () => tx.isConnected && setAsideInto(tx, back, name);
     // Dec 27 (a07): keep the height and the place on screen while it adds up again
@@ -3466,10 +3657,17 @@
                 'b',
                 null,
                 d.noSales
-                  ? o.sales > 0 && !st.unknown
-                    ? 'Set aside for tax: at least ' +
-                      money(o.sales) +
-                      ' (sales tax not paid; income tax unknown until sales are in)'
+                  ? (o.sales > 0 || o.backAmt >= 1) && !st.unknown
+                    ? // w32 (a02): last year's income tax the owner said is not paid is in it too
+                      'Set aside for tax: at least ' +
+                      money(r2(o.sales + (o.backAmt || 0))) +
+                      ' (' +
+                      [o.sales > 0 && 'sales tax not paid', o.backAmt >= 1 && o.back.y + ' income tax still owed']
+                        .filter(Boolean)
+                        .join(' + ') +
+                      '; ' +
+                      d.y +
+                      ' income tax unknown until sales are in)'
                     : 'Set aside for tax: unknown until sales are in'
                   : d.unsure
                     ? // Dec 27 (a01): one number when one is known: the rough figure the income tax line shows
@@ -3604,14 +3802,7 @@
               known && d.partSay
                 ? // Anchor 12 (a02): months gone by with no sales typed: not the whole year
                   [
-                    (d.gapSay || '') +
-                      'about ' +
-                      money(inc) +
-                      ' so far' +
-                      (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
-                      stillSay +
-                      '. ' +
-                      d.partSay,
+                    (d.gapSay || '') + 'about ' + money(inc) + ' so far' + paidSo(d) + stillSay + '. ' + d.partSay,
                     h(
                       'a',
                       { href: '#/books', onclick: e => A.books.toMonths(e, null, d.y) },
@@ -3624,7 +3815,7 @@
                     'about ' +
                     money(inc) +
                     ' for the year' +
-                    (d.paid ? ' (' + money(d.paid) + ' paid so far)' : '') +
+                    paidSo(d) +
                     stillSay +
                     '. Next payment: see Estimated income tax below. '
                   : d.unsure
@@ -3644,6 +3835,9 @@
                           ' ',
                       ]
                     : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
+              d.assumedN && known && A.books.realAmt
+                ? [A.books.realAmt(d.assumedN > 1 ? 'Type the real amounts ›' : 'Type the real amount ›'), ' ']
+                : '',
               h('a', { href: '#/books' }, 'Tax year'),
             ),
             // w31 (a07): payroll taxes from the saved pay runs (the pay run's own figures), with their days
@@ -4924,6 +5118,7 @@
     typed,
     net,
     monthInc,
+    incWords,
     incCapNow,
     mix,
     weekly,
