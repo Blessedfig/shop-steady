@@ -87,7 +87,7 @@ const ok = (c, m) => {
   ok(rent[1] === Math.round((5 / 31) * 2100 * 100) / 100, 'week of Dec 27: 5/31 of $2,100 (' + rent[1] + ')');
   await go('#/week/2026-12-27');
   await page.waitForTimeout(800);
-  ok(/Rent is this week's share: \$338\.71 of the \$2,100\.00 rent/.test(await text()), 'Weekly says $338.71 of $2,100.00');
+  ok(/Rent is this week's share: \$338\.71 = the Dec 27–31 share of December rent \(\$2,100\.00\)/.test(await text()), 'Weekly says $338.71 of $2,100.00');
   await page.evaluate(() => {
     const S = SSApp.state();
     S.exp = S.exp.filter(x => x.id !== 'r21');

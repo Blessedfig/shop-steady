@@ -219,6 +219,15 @@
     photo.parentNode.after(thumb); if (goneNote) thumb.before(goneNote); drawThumb();
     photo.addEventListener('change', async () => { const fl = photo.files[0]; if (!fl) return; const d = await shrink(fl, 1500); if (!d) return toast('That photo could not be opened.');
       shot = d; held = {site:S().site, by:(A.me && A.me()) || '', data:d}; drawThumb(); if (rr) rr.read(shot); });
+    const fut = h('div',{class:'msg small futask',role:'alert',hidden:true});
+    const futAsk = (x, sig) => { const d = new Date(x.date+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'}),
+        n = Math.round((new Date(x.date+'T12:00:00') - new Date(addDaysIso(0)+'T12:00:00')) / 864e5);
+      const go = () => { fut.hidden = true; form.requestSubmit(); };
+      fut.replaceChildren(h('p',null, d+' is '+(n === 1 ? 'tomorrow' : 'in '+n+' days')+'. '+(payBox ? 'Save as a bill due then?' : 'Save it anyway?')),
+        h('div',{class:'row'}, payBox ? h('button',{class:'btn sm',type:'button',onclick:() => { const r = form.querySelector('input[name=when][value=due]'); r.checked = true; dueDate.hidden = false; dueDate.value = x.date; go(); }},'Bill') : null,
+          h('button',{class:payBox ? 'btn ghost sm' : 'btn sm',type:'button',onclick:() => { form.dataset.later = sig; go(); }},'Save anyway')));
+      fut.hidden = false; fut.scrollIntoView({block:'center'}); };
+    form.querySelector('button[type=submit]').before(fut); form.date.addEventListener('input', () => { fut.hidden = true; });
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
     form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
@@ -233,8 +242,10 @@
         held = null; keepDraft(null); billSaved = {name:b.name, due, amt:x.amt};
         toast('Saved as a bill to pay by '+A.fmtDate(due)+'. Not in spent until you pay it.');
         return A.route(); }
-      const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : x.date > addDaysIso(31) ? 'That date is in the future ('+A.fmtDate(x.date)+').' : '';
       const sig = x.amt+'|'+x.date;
+      // Dec 27 anchor 18 (a03): a date after today asks first: a bill due then (managers, owners), or save anyway
+      if (x.date > addDaysIso(0) && form.dataset.later !== sig){ futAsk(x, sig); return; }
+      const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : '';
       if (odd && form.dataset.sure !== sig){ form.dataset.sure = sig; return toast(odd+' If it\'s right, tap Add expense again.'); }
       delete form.dataset.sure;
       saving = true; const go = form.querySelector('button[type=submit]'); go.disabled = true; go.textContent = 'Saving…';
