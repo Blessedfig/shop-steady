@@ -1856,7 +1856,7 @@
       const ids = tabIds(),
         open = !(A.whoNow && A.whoNow()),
         tab = mineNow().filter(x => ids.includes(x.id) && (!open || Date.now() - new Date(x.at) < 5 * 60e3)),
-        sayOf = x => (x.name ? x.text : 'Note saved at ' + A.fmtTime(x.at)),
+        sayOf = x => (!open || x.name ? x.text : 'Note saved at ' + A.fmtTime(x.at)),
         keep = x => !!(x.hold || x.paid || x.amt > 0 || x.holdUntil);
       v.append(
         h(
