@@ -198,6 +198,8 @@ Deno.serve(async req => {
       d = { ...d, staff: (d.staff ?? []).map((x: any) => (x.anon ? { ...x, by: "Anonymous" } : x)) };
     } else if (k === "handbook" || k === "handmoney") {
       d = here(d); // "How this store runs" and (managers+) the money picture, for this store only
+      // the owner's phone number (away settings) is never sent to the AI
+      if (k === "handbook" && d?.away) d = { ...d, away: { ...d.away, phone: undefined } };
     } else if (k === "notes" && rank < 3) {
       // deno-lint-ignore no-explicit-any
       d = (Array.isArray(d) ? d : []).filter((x: any) => x.kind !== "staff");

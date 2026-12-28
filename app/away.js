@@ -128,14 +128,14 @@
     'Orders → find the sale → Return → '+(x.how === 'full' ? TENDER[x.paid] || 'the way they paid' : 'store credit or a gift card (no sale to find? Sell them a gift card for the amount)')+'.');
   // fixw34 (anchor 22, a11): a cash refund waits for a manager or the owner (cash training not done) and nobody who can
   // hand it over is on the clock: one tap to reach the owner, and what to say. The cash rule itself stays the owner's.
-  // The owner's number is used only when they said "anything over the limits" may reach them while away.
+  // The owner's number is used only when they said "anything over the limits" may reach them (away or not; security v413).
   const sentLine = at => h('p',{class:'small sentok cashasked',role:'status'}, '✓ Sent to the owner at '+A.clockAt(at)+' (needed today). Their answer shows under My questions.');
   const cashAlone = x => {
     if (x.how !== 'full' || x.paid !== 'cash' || !A.cashRefundBlock || A.cashRefundBlock() !== 'train') return null;
     let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
     if (on.some(p => A.RANK[p.tier] >= A.RANK.manager && !A.samePerson(p.n, A.me()))) return null;
     const a = AW(), amt = money(+x.amt || 0), hid = A.sharedTablet && A.sharedTablet() && !A.whoNow();
-    const ph = !hid && (!awayNow() || a.reach === 'over') ? String(a.phone || '').replace(/[^\d+]/g, '') : '';
+    const ph = !hid && a.reach === 'over' ? String(a.phone || '').replace(/[^\d+]/g, '') : '';
     const ask = 'Cash refund of '+amt+' waiting at the store. I can\'t hand over cash yet (cash training). Can you come in or call me?';
     const box = h('div',{class:'cashalone'}, h('p',{class:'small'}, h('b',null,'No manager or owner here right now.')));
     if (ph) box.append(h('a',{class:'btn sm textowner',href:'sms:'+ph+'?&body='+encodeURIComponent(ask+' - '+String(A.me() || '').replace(' (sample)',''))},'Text the owner now'));
@@ -530,6 +530,7 @@
       h('label',{class:'f'},'Who\'s in charge', h('select',{name:'charge'}, h('option',{value:''},'(the most senior person working)'), ppl.filter(p => p.tier !== 'owner').map(p => h('option',{value:p.n,selected:a.charge === p.n}, p.n)))),
       h('label',{class:'f'},'Reach you for', h('select',{name:'reach'}, [['emergency','Emergencies only'],['over','Emergencies, and anything over the limits'],['none','Nothing: the person in charge decides']].map(([k, t]) => h('option',{value:k,selected:(a.reach || 'emergency') === k}, t)))),
       h('label',{class:'f'},'Number for emergencies (optional)', h('input',{type:'tel',name:'phone',maxlength:'30',value:a.phone || '',autocomplete:'off'})),
+      h('p',{class:'small muted awayphone-note'},'Staff can see this number.'),
       h('button',{class:'btn sm',type:'submit'},'Save'));
     w.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(w);
       Object.assign(a, {on:!!d.get('on'), until:String(d.get('until') || ''), who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), at:new Date().toISOString(), by:A.me()});

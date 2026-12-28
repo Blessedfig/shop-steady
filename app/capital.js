@@ -1055,6 +1055,8 @@
       const ncAmt = nc.reduce((a, x) => a + x[1], 0); ncNow = ye ? 0 : ncAmt;
       // w34 (a02): not answered is not a debt: off the balance sheet, on its own page (chk) for the owner to check
       const chk = nc.length && !ye ? nc : null;
+      // security v413: left out of the totals, but both statements print a line naming it, so the bank's copy never hides it
+      const ncLine = chk ? h('p', {class:'small lr-notinc'}, 'Not included: about ' + usd(chk.reduce((a, x) => a + x[1], 0)) + ' of taxes not yet confirmed as paid (' + chk.map(x => x[0]).join(', ') + ').') : null;
       // Dec 27 (a02): each line is rounded once and the totals add the rounded lines ($83,500 - $17,734 read $65,767)
       const rd = x => Math.round(+x || 0), assets = rd(Math.max(0, cash || 0)) + rd(inv) + rd(equip),
         liab = ye ? rd(E.debts) + rd(overdraft) : rd(owed) + rd(otherL) + rd(overdraft) + owedTax.reduce((a, x) => a + rd(x.owed), 0) + rd(stOwed ? stOwed.sales : 0) + rd(incNow ? incNow.owed : 0);
@@ -1102,7 +1104,7 @@
           T([['Cash in bank', cash == null ? 'not entered' : usd(Math.max(0, cash))], ['Inventory at cost' + (inv != null && invAt ? ', ' + invAt : ''), inv == null ? 'not entered' : usd(inv)], ['Equipment and fixtures' + (m.over.equipNow != null && m.over.equipNow !== '' ? ', owner\'s value' : ' (cost less tax depreciation)'), usd(equip)], ['Total assets' + (blank.length ? ' (so far)' : ''), usd(assets), 'sub'],
             ...(ye ? [['Debts owed (loans, cards, taxes not paid), owner\'s figure', E.debts == null ? 'not entered' : usd(E.debts)]] : [['Loans and advances owed', usd(owed)], overdraft ? ['Overdrawn bank account', usd(overdraft)] : null, otherL ? ['Other debts', usd(otherL)] : null, stRow, incRow, ...owedTax.map(x => [taxRow(x), usd(x.owed)])]), ['Total liabilities', usd(liab), 'sub'], ['Owner\'s equity', blank.length ? 'can\'t tell until ' + blank.join(' and ') + ' ' + (blank.length > 1 ? 'are' : 'is') + ' entered' : usd(assets - liab), 'sub']]),
           inv != null && invAt && !invTyped && !/so far/.test(invAt) && at === today ? h('p', {class:'small'}, 'Inventory is from ' + invAt.replace(/ \(.*$/, '') + ', not ' + A.fmtDate(today) + '. A new count gives a current figure.') : null,
-          ye ? h('p', {class:'small'}, 'Cash and debts are the owner\'s figures for ' + A.fmtDate(at) + '.') : null),
+          ye ? h('p', {class:'small'}, 'Cash and debts are the owner\'s figures for ' + A.fmtDate(at) + '.') : null, ncLine),
         h('section', null, h('h2', null, '5. Debt schedule'), debts.length ? h('div', {class:'lr-scroll'}, h('table', null, h('thead', null, h('tr', null, ...['Lender','Kind','Started','Original','Rate or fee','Owed','Yearly payments'].map(x => h('th', null, x)))),
           h('tbody', null, ...debts.map(d => h('tr', null, h('td', null, d.x.l.lender), h('td', null, d.x.l.kind), h('td', null, A.fmtDate(d.x.l.started)), h('td', {class:'num'}, usd(d.x.l.amount)),
             h('td', null, d.x.l.kind === 'capital' ? usd(d.x.l.fee) + ' fee' + (d.x.l.holdback ? ', ' + d.x.l.holdback + '% of sales' : '') : (+d.x.l.rate || 0) + '%'), h('td', {class:'num'}, usd(d.x.owed)), h('td', {class:'num'}, usd(d.year))))))) : h('p', null, owedTax.length || stRow || incRow ? 'No open loans.' : 'No open business debts.'),
@@ -1121,10 +1123,10 @@
         m.packPfs ? h('section', {class:'lr-pfs'}, h('h2', null, '9. Personal financial statement' + (f.asOf ? ', as of ' + A.fmtDate(f.asOf) : '')),
           T([...P.assets.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ['Total assets', usd(pa), 'sub'], ...P.liabs.filter(([k]) => pv(k)).map(([k, l]) => [k === 'taxes' && !typedTax(f) ? l + ' (from the books: ' + btWhat(btP) + '; to be checked)' : l, usd(pv(k))]), ['Total liabilities', usd(pl), 'sub'], ['Net worth', usd(pa - pl), 'sub'],
             ...P.income.filter(([k]) => +f[k]).map(([k, l]) => [l, usd(f[k])]), ...P.contingent.filter(([k]) => +f[k]).map(([k, l]) => ['Contingent: ' + l, usd(f[k])])]),
-          h('p', {class:'small'}, 'Signed: ______________________  Date: __________')) : null,
+          ncLine ? ncLine.cloneNode(true) : null, h('p', {class:'small'}, 'Signed: ______________________  Date: __________')) : null,
         h('p', {class:'small muted lr-foot'}, 'Figures are the owner\'s; please ask for anything missing.'), // Dec 27 (a02): no app name on the bank's papers
         chk ? h('section', {class:'lr-check', style:'break-before:page;page-break-before:always'}, h('h2', null, 'To check before the bank'),
-          h('p', {class:'small'}, 'For the owner. Not answered yet, so not on the balance sheet. Find out if each was paid, then answer on Money. Take this page out before you hand the package over.'),
+          h('p', {class:'small'}, 'For the owner. Not answered yet, so not in the balance sheet totals (the statements print a "Not included" line). Find out if each was paid, then answer on Money. Take this page out before you hand the package over.'),
           T(chk.map(x => [x[0].charAt(0).toUpperCase() + x[0].slice(1), usd(x[1])]))) : null);
     }
     draw();

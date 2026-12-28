@@ -67,7 +67,7 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   // fixw34 (a02): not answered is off the balance sheet, on its own "To check before the bank" page
   const chkTxt = () => page.locator('.lr-pack section.lr-check').innerText().catch(() => '');
   const chk0 = await chkTxt();
-  ok(!/not confirmed|Back sales tax|back sales tax/.test(await bsTxt()) && /^To check before the bank/.test(chk0.trim()) && /Back sales tax/.test(chk0) && /Estimated tax 2025/.test(chk0), '1. setup: unanswered taxes are off the balance sheet, on the check page');
+  ok(!/not confirmed|Back sales tax/.test((await bsTxt()).replace(/Not included:.*$/m, '')) && /Not included: about \$[\d,]+ of taxes not yet confirmed as paid \(.*back sales tax/.test(await bsTxt()) && /^To check before the bank/.test(chk0.trim()) && /Back sales tax/.test(chk0) && /Estimated tax 2025/.test(chk0), '1. setup: unanswered taxes are off the balance sheet, on the check page');
   const st = page.locator('.lr-answer li.lr-backst');
   ok(await st.locator('button', { hasText: 'Sales tax: yes, all paid' }).count() === 1 && await st.locator('a[href="#/money/stbefore"]').count() === 1 && await st.locator('button', { hasText: 'No, still owed' }).count() === 1, '1. sales tax row: "Sales tax: yes, all paid", "Some: pick them", "No, still owed"');
   // the estimated tax "Yes: record it" opens the form on those payments

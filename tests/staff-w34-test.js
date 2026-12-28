@@ -74,11 +74,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // Undo brings the answer line back
     await page.locator('main .awayres button', { hasText: /^Not doing it\? Undo/ }).click(); await page.waitForTimeout(300);
     ok(await page.locator('main .retpin').isVisible(), '1. after Undo the answer line is back');
-    // with the owner's number saved (not away): one tap to text
-    await page.evaluate(() => { const S = SSApp.state(), hb = S.handbook[S.site]; hb.awayLog = []; hb.away.phone = '(715) 555-0100'; SSApp.save(true); });
-    await refund('21');
-    const href = await page.locator('main .cashalone a.textowner').getAttribute('href').catch(() => '');
-    ok(/^sms:7155550100\?&body=Cash%20refund%20of%20%2421\.00/.test(href || ''), '2. the owner\'s number saved: "Text the owner now" opens a text (' + (href || '').slice(0, 60) + ')');
+    // security v413: the owner's number shows only when "Reach you for" is "anything over the limits", away or not
+    for (const [reach, n] of [['emergency', '21'], [null, '23'], ['none', '24'], ['over', '19']]){
+      await page.evaluate(r => { const S = SSApp.state(), hb = S.handbook[S.site]; hb.awayLog = []; hb.away.phone = '(715) 555-0100'; if (r) hb.away.reach = r; else delete hb.away.reach; SSApp.save(true); }, reach);
+      await refund(n);
+      const href = await page.locator('main .cashalone a.textowner').getAttribute('href').catch(() => '');
+      const send = await page.locator('main .cashalone button.cashsend').count();
+      if (reach === 'over') ok(new RegExp('^sms:7155550100\\?&body=Cash%20refund%20of%20%24' + n + '\\.00').test(href || ''), '2. reach "over the limits": "Text the owner now" opens a text (' + (href || '').slice(0, 60) + ')');
+      else ok(!href && send === 1, '2. reach "' + (reach || 'default (emergencies)') + '": no number, "Send to the owner" instead');
+    }
+    await page.evaluate(() => { const S = SSApp.state(); delete S.handbook[S.site].away.reach; SSApp.save(true); });
     // trained: no box
     await page.evaluate(() => { const S = SSApp.state(), hb = S.handbook[S.site]; hb.awayLog = []; S.till.trained[SSApp.me()] = new Date().toISOString(); SSApp.save(true); });
     await refund('22');
