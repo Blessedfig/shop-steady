@@ -190,7 +190,16 @@
       said,
       act ? h('button', { class: 'btn sm ' + (act.cls || ''), type: 'button', onclick: act.fn }, act.t) : null,
     );
-    return h('div', null, pick, bar);
+    // w36 (a02): what "Starter version" on a tile means, in one line above the tiles
+    const starter = Object.values(T).some(t => t.depth === 'starter')
+      ? h(
+          'p',
+          { class: 'small muted kindstarter' },
+          h('b', null, 'Starter version: '),
+          'checklists and guides made for this kind of business are coming. Money and tax numbers work the same for every store.',
+        )
+      : null;
+    return h('div', null, starter, pick, bar);
   };
   // "a gift shop", "an auto repair shop", "another kind of shop" (wave 8, zv317: "an another kind of shop")
   A.aKind = id => {

@@ -256,11 +256,16 @@
       const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : '';
       if (odd && form.dataset.sure !== sig){ form.dataset.sure = sig; return toast(odd+' If it\'s right, tap Add expense again.'); }
       delete form.dataset.sure;
+      // w36 (a07): a date in a closed month asks in the page first (Save anyway / Cancel), and the change is kept on the close
+      const cAsk = form.dataset.closedOk !== sig && A.closedAsk && A.closedAsk(x.date, () => { form.dataset.closedOk = sig; form.requestSubmit(); });
+      if (cAsk){ form.querySelectorAll('.closedask').forEach(n => n.remove()); form.querySelector('button[type=submit]').before(cAsk); cAsk.scrollIntoView({block:'center'}); return; }
+      delete form.dataset.closedOk;
       saving = true; const go = form.querySelector('button[type=submit]'); go.disabled = true; go.textContent = 'Saving…';
       if (f.get('unit')) x.unit = String(f.get('unit'));
       if (rr){ rr.extras(x); rr.record(x); }
       if (A.expSaved) A.expSaved(x);
       if (fromBill && fromBill.bill && A.billExpSaved) A.billExpSaved(fromBill, x);
+      if (A.closedChange) A.closedChange(x.date, x.amt, 'expense');
       ex.push(x); A.timing && A.timing.unit(1); A.save();
       const bad = shot || photo.files[0] ? await addReceipt(x, shot || photo.files[0], true) : '';
       held = null; keepDraft(null);
@@ -295,7 +300,7 @@
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'),
           h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'),
           h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:()=>{
-            const i = ex.indexOf(x); if (i < 0) return; ex.splice(i, 1); A.save(); A.route();
+            const i = ex.indexOf(x); if (i < 0) return; if (A.closedChange) A.closedChange(x.date, -(+x.amt || 0), 'expense removed'); ex.splice(i, 1); A.save(); A.route();
             A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); }},'Remove')),
         logOf(x)); };
     // Wave 11 (zv344 #3): fix a slip after saving. The receipt stays with the row; each change keeps the old and new values.
@@ -330,7 +335,9 @@
         if (!next.date) return toast('Pick the date.');
         FIELDS.forEach(([k]) => { if (String(next[k]) !== String(x[k] == null ? '' : x[k])){ was[k] = x[k] == null ? '' : x[k]; now[k] = next[k]; } });
         if (!Object.keys(now).length){ f.remove(); return toast('Nothing changed.'); }
+        const oldD = String(x.date || ''), oldA = +x.amt || 0, cc = A.closedChange || (() => {});
         Object.assign(x, now); if (!x.covers) delete x.covers;
+        if (oldD.slice(0, 7) === x.date.slice(0, 7)) cc(x.date, x.amt - oldA, 'expense changed'); else { cc(oldD, -oldA, 'expense moved out'); cc(x.date, x.amt, 'expense moved in'); }
         (x.log = x.log || []).unshift({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was, now}); x.log.splice(20);
         A.save(); toast('Saved. Changed: '+Object.keys(now).map(k => FIELDS.find(q => q[0] === k)[1]).join(', ')+'.'); A.route(); });
       row.append(f); f.amt.focus();

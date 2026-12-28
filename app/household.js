@@ -37,10 +37,18 @@
 
   // Starter lines: the usual bare-minimum costs, amounts left blank for the owner to fill.
   // w27 (a02): lines start on Personal unless they are a store bill (Side can be changed on each line)
+  // w36 (a02): home first (rent, food, health, car); store lines last, filled from the books when they have them
   const STARTER = [
-    ['Utilities (heat, electric, water)','home'], ['Store rent','biz'], ['Property tax set-aside','biz'], ['Building insurance','biz'], ['Card and loan minimums','home'],
-    ['Store software (POS, apps)','biz'], ['Phone and internet','home'],
-    ['Food and gas','home'], ['Vehicle insurance','home'], ['Health insurance','home'], ['Rent or mortgage (home)','home'], ['Child support or family help','home', true]];
+    ['Rent or mortgage (home)','home'], ['Food and gas','home'], ['Health insurance','home'], ['Vehicle insurance','home'],
+    ['Utilities (heat, electric, water)','home'], ['Phone and internet','home'], ['Card and loan minimums','home'], ['Child support or family help','home', true],
+    ['Store rent','biz','Rent or mortgage'], ['Building insurance','biz','Insurance'], ['Store software (POS, apps)','biz','Software and subscriptions'], ['Property tax set-aside','biz']];
+  // a month of the store's expenses in that category: the last 3 full months, averaged ('' when none)
+  const fromBooks = cat => { if (!cat) return '';
+    const t = new Date(), to = A.isoDay(new Date(t.getFullYear(), t.getMonth(), 1)), from = A.isoDay(new Date(t.getFullYear(), t.getMonth() - 3, 1));
+    const sum = (S().exp || []).filter(x => x.site === S().site && !x.notStore && x.cat === cat && x.date >= from && x.date < to).reduce((a, x) => a + (+x.amt || 0), 0);
+    return sum > 0 ? Math.round(sum / 3) : ''; };
+  const starter = d => STARTER.forEach(([t, side, cat]) => { const sup = cat === true, a = sup ? '' : fromBooks(cat);
+    d.costs.push(Object.assign({id:uid(), t, amt:a, per:'month', who:'me', side, support:sup}, a !== '' ? {src:'books'} : {})); });
 
   // ---------- the store's real profit (Tax year math: Shopify sales, cost of goods, write-offs) ----------
   let booksCache = null, booksAt = 0;
@@ -177,7 +185,7 @@
       rows.forEach(x => box.append(h('div',{class:'row',style:'align-items:end;gap:.4rem;margin:.25rem 0'},
         // Dec 27 (a02): store bills sit beside home bills; Get loan-ready counts the Personal side only
         h('label',{class:'f',style:'flex:2;min-width:10rem'}, kind === 'cost' && x.side === 'biz' ? ['What ', h('span',{class:'muted hhskip',style:'font-weight:400'},'(skip if the store pays it)')] : 'What', h('input',{value:x.t,'aria-label':'What',oninput:e => { x.t = e.target.value; save(); }})),
-        h('label',{class:'f'},'Amount ($)', h('input',{type:'number',min:'0',step:'1',value:x.amt === '' || x.amt == null ? '' : String(x.amt),style:'width:7rem',oninput:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); },onchange:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); A.route(); }})),
+        h('label',{class:'f'}, x.src === 'books' ? ['Amount ($) ', h('span',{class:'muted hhbooks',style:'font-weight:400'},'from your books')] : 'Amount ($)', h('input',{type:'number',min:'0',step:'1',readOnly:x.src === 'books',title:x.src === 'books' ? 'A month of this store\'s expenses (last 3 months). Change them on Expenses.' : null,value:x.amt === '' || x.amt == null ? '' : String(x.amt),style:'width:7rem',oninput:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); },onchange:e => { x.amt = e.target.value === '' ? '' : +e.target.value; save(); A.route(); }})),
         h('label',{class:'f'},'How often', h('select',{onchange:e => { x.per = e.target.value; save(); A.route(); }}, Object.keys(PER).map(k => h('option',{value:k,selected:(x.per || 'month') === k}, PER[k])))),
         kind === 'cost' ? h('label',{class:'f'},'Side', h('select',{onchange:e => { x.side = e.target.value; save(); A.route(); }}, h('option',{value:'biz',selected:x.side === 'biz'},'Business'), h('option',{value:'home',selected:x.side !== 'biz'},'Personal'))) :
           who === 'me' ? h('label',{class:'f'},'Kind', h('select',{onchange:e => { x.kind = e.target.value; save(); A.route(); }}, h('option',{value:'rent',selected:x.kind === 'rent'},'Rentals'), h('option',{value:'other',selected:x.kind !== 'rent'},'Other'))) : null,
@@ -231,7 +239,7 @@
     const d = T.d;
     const start = !d.costs.some(x => x.who !== 'partner') ? h('div',{class:'card'}, h('h2',null,'Start here'),
       h('p',null,'The bare minimum is what it costs to keep the doors open and your life running if sales slowed to a trickle: the bills that come no matter what. Not stock, not extras.'),
-      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { STARTER.forEach(([t, side, sup]) => d.costs.push({id:uid(), t, amt:'', per:'month', who:'me', side, support:!!sup})); save(); A.route(); }},'Start with the usual list'),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { starter(d); save(); A.route(); }},'Start with the usual list'),
         h('button',{class:'btn ghost',type:'button',onclick:fromBills},'Fill from Bills and accounts'))) : null;
     const biz = mine(d).filter(x => x.side === 'biz').reduce((a, x) => a + monthly(x), 0), home = T.basics - biz;
     return [start,

@@ -547,11 +547,63 @@
       );
     f.addEventListener('submit', e => {
       e.preventDefault();
-      const d = new FormData(f);
-      setSched({ freq: String(d.get('freq')), anchor: String(d.get('anchor')), lag: d.get('lag') });
-      toast('Saved. Timesheets and Payroll use this pay schedule.');
-      if (done) done();
-      A.route();
+      const d = new FormData(f),
+        x = { freq: String(d.get('freq')), anchor: String(d.get('anchor')), lag: d.get('lag') },
+        fin = msg => {
+          setSched(x);
+          toast(msg || 'Saved. Timesheets and Payroll use this pay schedule.');
+          if (done) done();
+          A.route();
+        };
+      // w36 (a07): the change leaves days no pay covers: asked now, not found later as "Not paid yet"
+      const br =
+        isOwner() && x.anchor
+          ? bridge({
+              freq: x.freq,
+              anchor: ['weekly', 'biweekly'].includes(x.freq) ? sunday(x.anchor) : x.anchor,
+              lag: Math.max(0, Math.min(31, +x.lag || 0)),
+            })
+          : null;
+      if (!br) return fin();
+      f.querySelectorAll('.ppbridgeask').forEach(n => n.remove());
+      const ask = h(
+        'div',
+        { class: 'msg small warn ppbridgeask', role: 'alert' },
+        h('p', null, "Your team hasn't been paid for " + span(br) + '. Pay it in its own run first?'),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                setSched(x);
+                toast('Saved. Here is the pay run for ' + span(br) + '.');
+                location.hash = '#/payroll/bridge';
+                A.route();
+              },
+            },
+            'Pay it in its own run',
+          ),
+          h(
+            'button',
+            {
+              class: 'btn ghost sm',
+              type: 'button',
+              onclick: () => {
+                S().pay = S().pay || {};
+                S().pay.bridgeOff = br.start + '|' + br.end;
+                fin('Saved. ' + span(br) + ' noted as paid another way.');
+              },
+            },
+            'Already paid another way',
+          ),
+        ),
+      );
+      f.querySelector('button[type=submit]').before(ask);
+      ask.scrollIntoView({ block: 'center' });
     });
     return f;
   }

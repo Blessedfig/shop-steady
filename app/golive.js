@@ -163,6 +163,7 @@
   // Today: a small card until the needed steps are done (signed-in owner only; nothing in the demo).
   A.goliveCard = v => {
     if (!live() || !realOwner() || A.myRole !== 'owner') return;
+    if (A.quickStartLeft && A.quickStartLeft()) return; // w36 (a02): one count on Today: the quick start's step first
     const slot = h('div'); v.append(slot);
     load().then(st => { const n = left(st); if (!n) return;
       slot.append(h('div',{class:'card qsstart'}, h('h2',null,'Finish setup: '+n+' step'+(n > 1 ? 's' : '')+' left'),

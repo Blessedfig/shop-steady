@@ -155,3 +155,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 23)
 - Money: the big number is now the one figure after bills due and income tax ("left so far this month (Dec 1–28), after bills due and income tax"); "Cash after what you paid", "after bills due" and "This week alone" moved under "How we got this ›" right below it, and the button next to it reads "Weekly summary ›". Weekly summary: the parts of Free to spend ("After bills you've logged", "Paid out this week", "after bills due in 7 days" under Left over) moved under "How we got this ›". Today's sales: the "Sales so far today" line sits under the form.
+
+## Dec 28 (anchor 24)
+- Owner: Store rules' "Write your own rule" is now "Write a rule", at the very top with topic buttons under it (above search and money limits); a new rule's area and why boxes fold under "Add an area and the why (optional)". Links that open Tax year on Sales by month ("Type them in", "Add sales by month") open a short page with the month table first and "Show the rest of <year>" under it. Household "Start with the usual list" puts home costs first and store lines last.
