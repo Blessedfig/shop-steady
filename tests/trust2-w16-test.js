@@ -65,7 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!/: \d+ not paid/.test(await page.locator('.setaside .stlist summary').innerText()), '1. the period list does not say "not paid" for them');
   let needs = await page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' || '));
   // fixw30 (a06): Today says Money's own sentence and number
-  ok(/Not answered: up to \$[\d,]+ from 2025 and 2026 \(4 sales tax quarters[^)]*\)\. Paid these\? Answer on Money\./.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm (' + needs.slice(0, 160) + ')');
+  ok(/Tell us which past taxes you paid \(4 sales tax quarters[^)]*\) ›/.test(needs) && !/no payment saved for/.test(needs), '1. Today asks, no alarm (' + needs.slice(0, 160) + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'trust2-w16-stask.png') });
   // a payment saved in the app long ago: periods that fell due after it count as usual (only one older one: no question)
   await page.evaluate(() => { const S = SSApp.state(); S.duties[S.site].stPaid = [{ id: 'w16old', from: '2025-07-01', to: '2025-10-01', d: '2025-11-15', amt: 3000, by: 'Owner', at: '2025-11-15T15:00:00.000Z' }]; SSApp.save(true); });
@@ -135,19 +135,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 5. weekly summary: pay typed in Expenses counts as labor ----------
   const wk = '2026-12-20', lab = async () => (await page.locator('main table.tbl tr', { hasText: 'Labor (' }).first().innerText()).replace(/\s+/g, ' ');
-  await go('#/week', 5000);
+  await go('#/week/' + wk, 5000);
   const w0 = await page.locator('main').innerText();
   // anchor 9 (a04): Jordan's shift later on Saturday is not worked yet: planned pay on its own row, not in Labor
   ok(/Planned pay \(not yet worked\)\s+\$150\.96/.test(w0) && !/uses scheduled pay/.test(w0), '5. start: Jordan\'s shift still to come is "Planned pay (not yet worked)"');
   // Jordan's pay typed in Expenses for the week
   await page.evaluate(w => { const S = SSApp.state(); S.exp.push({ id: 'w16p', site: S.site, date: '2026-12-24', cat: 'Payroll', amt: 200, payee: 'Jordan', note: 'Paycheck', status: 'ok' }); SSApp.save(true); }, wk);
-  await go('#/week', 5000);
+  await go('#/week/' + wk, 5000);
   const w1 = await page.locator('main').innerText(), l1 = await lab();
   ok(!/uses scheduled pay|pay missing/.test(w1) && /Pay logged in Expenses \(Payroll\) this week: \$200\.00\. It counts as labor for Jordan \(sample\), in place of their clock-ins\./.test(w1), '5. Jordan\'s Expenses pay counts, no estimate or "pay missing"');
   ok(/\$788\.30/.test(l1) && /pay logged in Expenses: \$200\.00/.test(l1), '5. labor = clocked $588.30 + $200 (' + l1 + ')');
   // pay for nobody in particular stands for the whole week's pay, as on Money
   await page.evaluate(() => { const S = SSApp.state(); S.exp.find(x => x.id === 'w16p').payee = 'Gusto'; S.exp.find(x => x.id === 'w16p').amt = 900; SSApp.save(true); });
-  await go('#/week', 5000);
+  await go('#/week/' + wk, 5000);
   const w2 = await page.locator('main').innerText(), l2 = await lab();
   ok(/\$900\.00/.test(l2) && /in place of the time clock and schedule this week\./.test(w2) && !/pay missing|uses scheduled pay/.test(w2), '5. unnamed pay: $900 in place of the clock (' + l2 + ')');
   await page.evaluate(() => { const S = SSApp.state(); S.exp = S.exp.filter(x => x.id !== 'w16p'); SSApp.save(true); });
@@ -163,7 +163,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // "9 h 58 min", "7 min", "26 h" to hours
   const hOf = t => { const H = /(\d+) h/.exec(t || ''), M = /(\d+) min/.exec(t || ''); return (H ? +H[1] : 0) + (M ? +M[1] / 60 : 0); };
   const tsH = (await page.locator('main table.t tbody tr').allInnerTexts()).reduce((a, x) => a + hOf(x.split('\t')[1]) + hOf(x.split('\t')[2]), 0);
-  await go('#/week', 5000);
+  await go('#/week/' + wk, 5000);
   const l3 = await lab();
   const wkH = hOf((l3.match(/Labor \(([^)]+)\)/) || [])[1]);
   ok(tsTot > 0 && Math.abs(num(l3) - tsTot) < 0.005, '6. labor matches Timesheets with taxes, sick pay in it (' + tsTot + ' vs ' + l3 + ')');

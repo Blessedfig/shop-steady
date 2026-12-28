@@ -107,13 +107,13 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   let t4 = await sa();
   // fixw29 (anchor 17): one figure (what is surely owed) and the not answered line, by year
   ok(o4.asks === 2 && o4.nr === 3 && o4.un > 0 && t4.head === 'Set aside for tax: about ' + m$(o4.left), '4. headline is one figure: "' + t4.head + '"');
-  ok(/Not answered: up to \$[\d,]+ from 2025 and 2026 \(\d sales tax quarters, \d estimates\) · Paid these\? ›$/.test(t4.parts.replace(/\s+/g, ' ')), '4. "those" are named: "' + t4.parts + '"');
+  ok(/Tell us which past taxes you paid \(\d sales tax quarters, \d estimates\) ›$/.test(t4.parts.replace(/\s+/g, ' ')), '4. "those" are named: "' + t4.parts + '"');
   const incLi = (await page.locator('main .setaside li', { hasText: 'Income tax for 2026' }).innerText().catch(() => '')).trim();
   ok(incLi.includes('Still to pay: ' + w$(o4.inc - o4.paid) + ' (Jan 15, 2027 payment: ' + w$(o4.amount) + ')'), '4. income tax: still to pay and the next payment (' + incLi + ')');
   // 2025 answered: one year left
   await page.locator('main .catchtop .yrrow[data-y="2025"] button:has-text("Yes, all of 2025")').click(); await page.waitForTimeout(3500);
   t4 = await sa();
-  ok(/Not answered: up to \$[\d,]+ from 2026 \(/.test(t4.parts), '4. one year left: "' + t4.head + '" / "' + t4.parts + '"');
+  ok(/Tell us which past taxes you paid \(/.test(t4.parts), '4. one year left: "' + t4.head + '" / "' + t4.parts + '"');
   await page.locator('main .catchtop .yrrow[data-y="2026"] button:has-text("Not yet")').click(); await page.waitForTimeout(3500);
   t4 = await sa();
   ok(!/answer/i.test(t4.head) && !/Not answered/.test(t4.parts), '4. all answered: no reminder ("' + t4.head + '" / "' + t4.parts + '")');

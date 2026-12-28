@@ -57,9 +57,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   h1 = (h1.match(/\$[\d,.]+/g) || ['']).shift();
   // money4-w22 (a05, a06, a07): nothing unrecorded comes off: the headline is the recorded sum, then both answers
   // fixw29 (anchor 17): while estimated payments are not answered, the headline is what is surely owed, and the rest
-  // is its own "Not answered: up to …" line
+  // is its own "Tell us which past taxes you paid (…) ›" line
   ok(Math.abs(num(h1) - o1.left) < 0.01 && o1.hi > o1.left && Math.abs(o1.left - (o1.sales + o1.incLeft)) < 0.01, '1. headline is sales tax + income tax surely owed (' + h1 + ')');
-  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ 2026 income tax not in those = \$[\d,.]+ surely owed\. Not answered: up to \$[\d,]+ from (2025 and )?2026 \(\d estimates\) · Paid these\? ›$/.test(p1.replace(/\s+/g, ' ')), '1. the parts line: "' + p1 + '"');
+  ok(/^\$20,000\.00 sales tax not paid \+ \$[\d,.]+ 2026 income tax not in those = \$[\d,.]+ surely owed\. Tell us which past taxes you paid \(\d estimates\) ›$/.test(p1.replace(/\s+/g, ' ')), '1. the parts line: "' + p1 + '"');
   ok((await page.locator('.setaside .saparts a').count()) === 3, '1. each part is a link to its box');
   // the sales tax part opens the period list
   await page.evaluate(() => { const d = document.querySelector('.setaside .stlist'); if (d) d.open = false; });

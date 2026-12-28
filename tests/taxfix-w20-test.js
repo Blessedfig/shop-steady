@@ -113,7 +113,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   ok(ys.length >= 1 && stN >= 1 && /Yes, all of \d{4}/.test(await card.innerText()), '1. one row a year with Yes / Some / Not yet (' + ys.join(', ') + ')');
   const head = async () => (await page.locator('.setaside > p b').first().innerText().catch(() => '')).trim();
   const h0 = await head();
-  ok(/^Set aside for tax: about \$[\d,.]+$/.test(h0) && /Not answered: up to \$[\d,]+ from /.test(await page.locator('.setaside').innerText()), '7. one figure, nothing unrecorded taken off, the rest on its own line (' + h0 + ')');
+  ok(/^Set aside for tax: about \$[\d,.]+$/.test(h0) && /Tell us which past taxes you paid /.test(await page.locator('.setaside').innerText()), '7. one figure, nothing unrecorded taken off, the rest on its own line (' + h0 + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'taxfix-w20-ask.png') });
   // the amounts form for that year's estimates: every row starts empty, with a day box
   await row.locator('button:text-is("Some")').click(); await page.waitForTimeout(300);

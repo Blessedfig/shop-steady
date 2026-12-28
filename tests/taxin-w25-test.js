@@ -78,7 +78,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const o7 = await owed();
   // anchor 15: the headline takes off this month's income tax only; the questions are on the "Still to send" line
   const send = (await page.locator('main .head .headline .headsend').innerText().catch(() => '')).trim();
-  ok(o7.asks === 2 && /^Still to send: \$.*Not answered: up to \$[\d,]+ from 2025 and 2026/.test(send.replace(/\s+/g, ' ')) && !/tax set-aside/.test(lab), '7. headline: "' + lab + '" / "' + send + '"');
+  ok(o7.asks === 2 && /^Still to send: \$.*Tell us which past taxes you paid \(/.test(send.replace(/\s+/g, ' ')) && !/tax set-aside/.test(lab), '7. headline: "' + lab + '" / "' + send + '"');
 
   // ---------- 1. typed amounts are kept ----------
   await openCatch(); await page.waitForTimeout(300);

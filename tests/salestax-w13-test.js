@@ -79,7 +79,7 @@ const ok = T.ok;
   ok(/Were your past taxes filed and paid\?/.test(await page.locator('.catchtop .yrask').innerText()), '1. its words');
   await page.locator('.setaside').screenshot({ path: '/tmp/salestax-w13-ask.png' });
   // w15 (a05, a06, a07): while it is asked, those periods are not in the set-aside yet (named as not answered)
-  ok((await page.locator('.stlate').count()) === 0 && /Not answered: up to \$[\d,]+ from /.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
+  ok((await page.locator('.stlate').count()) === 0 && /Tell us which past taxes you paid /.test(await page.locator('.setaside .saparts').innerText().catch(() => '')), '1. w15: unpaid periods are left out while it is asked');
   const ys = await page.locator('.catchtop .yrrow').evaluateAll(l => l.map(x => x.dataset.y));
   for (const y of ys) {
     await page.locator('.catchtop .yrrow[data-y="' + y + '"] button:has-text("Some")').click();

@@ -73,10 +73,18 @@
     const PP = A.payPeriods, due = !!(PP && PP.isSet && PP.isSet() && PP.payday(PP.periodOf(hi)) <= addDays(t, 7));
     const pun = (S().shifts.punches || {})[S().site] || [], same = (a, b) => A.samePerson ? A.samePerson(a, b) : a === b;
     const worked = (p, end) => pun.some(q => q.in && isoDay(new Date(q.in)) <= end && (q.pid ? q.pid === p.id : same(q.who, p.n))) || P.sched().some(s => s.date <= end && s.who === p.n);
+    // w31 (a06, a08): in a week still going, "pay missing" waits until a weekday they usually work has come (today
+    // counts); never for someone out sick or off that week
+    const wdOf = d => new Date(d+'T12:00:00').getDay(), offWk = p => (((S().shifts.away || {})[S().site]) || []).some(r => r.date >= lo && r.date <= hi && (sh.awayFor ? sh.awayFor(r, p) : r.who === p.n));
+    const usual = p => { const wd = new Set(pun.filter(q => q.in && isoDay(new Date(q.in)) < lo && (q.pid ? q.pid === p.id : same(q.who, p.n))).map(q => new Date(q.in).getDay())
+      .concat(P.sched().filter(s => s.who === p.n && s.date < lo).map(s => wdOf(s.date))));
+      for (let d = lo; d <= hi && d <= t; d = addDays(d, 1)) if (wd.has(wdOf(d))) return true;
+      return false; };
+    const hot = p => (due || worked(p, hi)) && !offWk(p) && (hi < t || usual(p));
     if (P) P.active().filter(p => p.tier !== 'owner' && !byWho[sh.keyOf(p)] && !ids.has(p.id) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
       const L = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi), m = L.filter(ended).reduce((a, s) => a + shiftMin(s), 0), all = L.reduce((a, s) => a + shiftMin(s), 0);
       if (all > m){ plan += (sh.payFor(+P.rateOf(p), all).pay - sh.payFor(+P.rateOf(p), m).pay) * (1 + A.PAYROLL_TAX); planWho.push(p.n); }
-      if (!m){ if (!L.length){ noPay.push(p.n); noPayP.push(p); if (due || worked(p, hi)) noPayHot.push(p.n); } return; }
+      if (!m){ if (!L.length){ noPay.push(p.n); noPayP.push(p); if (hot(p)) noPayHot.push(p.n); } return; }
       est += sh.payFor(+P.rateOf(p), m).pay * (1 + A.PAYROLL_TAX); estMin += m; estWho.push(p.n); });
     return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho};
   }
@@ -176,6 +184,10 @@
       for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d) && (!worked.size || worked.has(d))){ s.salesMiss = (s.salesMiss || 0) + 1; (s.missDays = s.missDays || []).push(d); } }
     return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
   }
+  // w31 (a05): a week and the week before on one yardstick (align). The Weekly summary, Today and Money all use this,
+  // so one week never has two Left overs.
+  const pair = wk => Promise.all([week(wk), week(addDays(wk, -7))]).then(([a, b]) => { align(a, b); return [a, b]; });
+  const salesDays = a => a.s ? (a.s.days || []).length + (a.s.typedDays || 0) : 0;
 
   // noShop: Shopify isn't connected, so the sales rows say so instead of showing $0.00 (Christian, Dec 9 2026).
   function table(a, b, noShop){
@@ -203,8 +215,9 @@
       if (hot.length) return h('b',{class:'small warnc nohrsleft'}, '⚠ pay missing for '+hot.length+(hot.length > 1 ? ' people' : ' person')+' ('+nm(hot)+'): not in Left over. ', hrsA());
       return all.length && x.s && x.s.net > 0 && !x.l.clockHours && !x.l.est ? h('span',{class:'small nohrsleft'}, 'Not in this: pay for '+nm(all)+' (no hours yet). ', hrsA()) : null; };
     // w23 (a01): the bills due soon (Money's "after bills due") said next to this week's Left over
-    const recent = x => x.wk >= addDays(weekStart(isoDay(new Date())), -7), owe = A.billsOwed ? Math.round(A.billsOwed(31).reduce((t, y) => t + y.amt, 0)*100)/100 : 0;
-    const afterBills = x => owe > 0 && x.left != null && recent(x) ? h('span',{class:'small afterbills'}, 'after bills due: '+(x.left - owe < 0 ? '−' : '')+whole(Math.abs(x.left - owe))) : null;
+    // w31 (a01): the same 7 days as Free to spend
+    const recent = x => x.wk >= addDays(weekStart(isoDay(new Date())), -7), owe = sum2(billsSoon());
+    const afterBills = x => owe > 0 && x.left != null && recent(x) ? h('span',{class:'small afterbills'}, 'after bills due in '+SOON+' days: '+(x.left - owe < 0 ? '−' : '')+whole(Math.abs(x.left - owe))) : null;
     const left = x => { const n = noHrs(x), w = n && (x.l.noPayHot || []).length ? '' : warn(x), v = est(h('b',null,m(x.left)), x), ab = afterBills(x);
       return [v, ab ? [h('br'), ab] : null, n ? [h('br'), n] : null, w ? [h('br'), h('span',{class:'small warnc'}, w)] : null]; };
     const ns = noShop ? h('span',{class:'small'}, shopReg() ? [h('a',{href:'#/shopify'},'Connect Shopify'), ' or ', h('a',{href:'#/sales'},'type your sales')] : h('a',{href:'#/sales'},'Type your sales')) : null, sh = (x, y) => noShop ? [ns.cloneNode(true), h('span',{class:'small muted'},'—')] : [x, y];
@@ -336,9 +349,12 @@
   }
   // Wave 8 (zv315 #3, zv316 #6, zv318 #6, zv319 #4, zv321 #9): open on this week if it has anything in, else the newest
   // week that does (up to 8 back), else last week. Scheduled pay alone doesn't count as something in.
+  // w31 (a06, a08): on Sunday and Monday, or while this week has fewer than 2 days of sales, it opens on the last full
+  // week ("Best read on Monday"); "This week so far ›" switches.
   async function startWeek(){
     const cur = weekStart(isoDay(new Date()));
-    for (let i = 0; i < 9; i++){ const wk = addDays(cur, -7*i);
+    try { if (new Date().getDay() > 1 && salesDays(await week(cur)) >= 2) return cur; } catch(e){}
+    for (let i = 1; i < 9; i++){ const wk = addDays(cur, -7*i);
       try { const a = await week(wk); if ((a.s && a.s.lines) || a.l.clockHours || a.o - a.rent.amt > 0.005) return wk; } catch(e){ break; } }
     return addDays(cur, -7);
   }
@@ -368,13 +384,20 @@
   }
   // Dec 27 anchor 18 (a01): one "Free to spend" figure first (Left over less bills due and the income tax set-aside, the
   // same parts as Money's headline), the parts under it. Sales tax is not in Left over, so it is not taken off again.
+  // w31 (a01): only bills due in the next 7 days come off (a bill due in a month came off one day's sales); later ones
+  // are named on one line. w31 (a04): this week's planned pay still to come (with employer taxes) comes off too.
+  const SOON = 7, soonDay = () => addDays(isoDay(new Date()), SOON), sum2 = l => Math.round(l.reduce((x, y) => x + y.amt, 0)*100)/100;
+  const billsSoon = () => A.billsOwed ? A.billsOwed(SOON) : [];
   function freeLine(a, t){
     if (!t || a.left == null || a.wk < addDays(weekStart(isoDay(new Date())), -7)) return '';
-    const owe = A.billsOwed ? Math.round(A.billsOwed(31).reduce((x, y) => x + y.amt, 0)*100)/100 : 0, inc = t.inc || 0;
-    if (!(owe > 0 || inc > 0)) return '';
-    const v = Math.round((a.left - owe - inc)*100)/100, both = owe > 0 && inc > 0;
-    return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), ' (after '+(owe > 0 ? 'bills due' : '')+(both ? ' and ' : '')+(inc > 0 ? 'income tax set-aside' : '')+')'),
-      h('p',{class:'small muted'}, 'Left over '+money(a.left)+(owe > 0 ? ' − bills due '+money(owe) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')));
+    const lim = soonDay(), later = A.billsOwed ? A.billsOwed(45).filter(x => x.due > lim) : [], owe = sum2(billsSoon()), inc = t.inc || 0,
+      pay = a.wk === weekStart(isoDay(new Date())) ? Math.round((a.l.plan || 0)*100)/100 : 0;
+    if (!(owe > 0 || inc > 0 || pay > 0)) return '';
+    const v = Math.round((a.left - owe - pay - inc)*100)/100, md = d => A.fmtDate(d).replace(/, \d{4}$/, ''),
+      what = [owe > 0 && 'bills due by '+md(lim), pay > 0 && 'pay still to come', inc > 0 && 'income tax set-aside'].filter(Boolean);
+    return h('div',{class:'weekfree'}, h('p',null, h('b',null,'Free to spend: '+(v < 0 ? '−' : '')+whole(Math.abs(v))), ' (after '+what.join(', ').replace(/, ([^,]*)$/, ' and $1')+')'),
+      h('p',{class:'small muted'}, 'Left over '+money(a.left)+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')),
+      later.length ? h('p',{class:'small muted weeklater'}, 'Later: '+later.slice(0, 3).map(x => money(x.amt).replace(/\.00$/, '')+' '+x.t+' due '+md(x.due)).join('; ')+(later.length > 3 ? '; and '+(later.length - 3)+' more' : '')+'. Bills count here once they are due in the next '+SOON+' days.') : '');
   }
   // Dec 27 (a03, a04): Money's month-so-far figure (rent in full), one tap away, so the two screens point at each other
   async function monthLine(a){
@@ -386,17 +409,18 @@
     const B = A.books, Y = B && B.isOwner && B.isOwner() ? await B.DB.year(+m.from.slice(0, 4)).catch(() => null) : null,
       r = Y ? (Y.rate != null ? +Y.rate : B.defaultRate()) : 0, cap = Y && D.incCapNow ? await D.incCapNow() : null,
       tax = D.monthInc ? D.monthInc(m.left, r, cap) : 0, v = m.left - tax;
-    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' income tax to set aside so far' : '')+' ›'));
+    return h('p',{class:'small monthlink'}, h('a',{href:'#/money'}, 'Month so far (full rent): '+(v < 0 ? '−' : '')+whole(Math.abs(v))+(v < 0 ? ' short' : ' left')+(tax ? ' after '+whole(tax)+' income tax on '+moName(m.from.slice(0, 7))+'\'s profit' : '')+' ›'));
   }
   async function view(v){
     v.append(head('Store manager and owner', 'Weekly money summary', 'Sales, what the items cost, labor and other costs, for a Sunday to Saturday week. Best read on Monday.'));
     if (!isMgr()){ v.append(A.needLevel('manager','The weekly summary')); return; }
     const pick = h('input',{type:'date',value:A.param() || await startWeek(),'aria-label':'Week starting',onchange:e=>{ location.hash = '#/week/'+weekStart(e.target.value); }});
-    v.append(h('div',{class:'row'}, h('span',null,'Week starting '), pick));
+    const cur = weekStart(isoDay(new Date()));
+    v.append(h('div',{class:'row'}, h('span',null,'Week starting '), pick, weekStart(pick.value) < cur ? h('a',{class:'small weeknow',href:'#/week/'+cur},'This week so far ›') : null));
     const box = h('div',{class:'card'}, h('p',{class:'muted'},'Adding it up…')); v.append(box);
     if (A.demo) v.insertBefore(h('p',{class:'small muted'},'Demo: made-up sales. Signed in, this uses your real Shopify sales.'), box);
     try {
-      const wk = weekStart(pick.value), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
+      const wk = weekStart(pick.value), [a, b] = await pair(wk);
       const src = A.fillIn && !A.demo ? await A.fillIn.status('week') : [], shop = src.find(x => x.id === 'sales'), noShop = !!(shop && shop.state === 'missing');
       const empty = (!a.s || !a.s.lines) && !a.l.cost && !a.o && (!b.s || !b.s.lines) && !b.l.cost && !b.o;
       if (empty && !A.demo){ // nothing in at all: say what fills it instead of a table of $0.00
@@ -405,7 +429,6 @@
             : 'No sales, hours or expenses landed in the week of '+A.fmtDate(wk)+'. Pick another week above, or check that the store was open.'),
           noShop ? h('div',{class:'row'}, shopReg() ? h('a',{class:'btn', href:'#/shopify'},'Connect Shopify') : null, h('a',{class:shopReg() ? 'btn ghost' : 'btn', href:'#/sales'}, shopReg() ? 'Type your sales instead' : 'Type your sales'), h('a',{class:'btn ghost', href:'#/expenses'},'Add an expense')) : '');
         const ex = example(); if (ex) v.append(ex); return; }
-      align(a, b);
       const tb = noShop ? null : await taxBits(a);
       box.replaceChildren(freeLine(a, tb), table(a, b, noShop), taxLine(a, tb), noShop ? '' : await monthLine(a), owedStock(), notes(a));
       if (noShop){ const ex = example(); if (ex) v.append(ex); }
@@ -415,7 +438,7 @@
   A.weekAlign = align; A.weekTable = table; A.weekRent = rentShare; // for tests (w18, w20)
   // w23 (a03, a04): this week's Left over, as the table shows it, for Money's headline (null: no sales in yet)
   A.weekLeft = () => { const wk = weekStart(isoDay(new Date()));
-    return Promise.all([week(wk), week(addDays(wk, -7))]).then(([a, b]) => { align(a, b); return a.s && a.s.lines ? a.left : null; }); };
+    return pair(wk).then(([a]) => a.s && a.s.lines ? a.left : null); };
   A.register({id:'weekly', name:'Weekly money summary', what:'Every Monday: last week\'s sales, item costs, gross margin, labor % and what was left over, next to the week before.', tiers:['manager','owner'],
     views:{week:{t:'Weekly summary', ic:'📈', render:v => { view(v); }, min:'manager'}}});
   // Pay from the time clock between two days (whole weeks; the first week counts only its days from `start`).
@@ -469,7 +492,7 @@
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.
   // A week that came out ahead leads with what was left over; a short week leads with sales and says the shortfall plainly.
   async function lastWeek(){
-    const wk = addDays(weekStart(isoDay(new Date())), -7), [a, b] = await Promise.all([week(wk), week(addDays(wk, -7))]);
+    const wk = addDays(weekStart(isoDay(new Date())), -7), [a, b] = await pair(wk);
     if (!a.s || !a.s.lines) return yesterday();
     const g = window.SSAreas.greeting ? window.SSAreas.greeting() : 'Hello', r = whole;
     const e = x => x.s.cogsEst ? ' (estimate)' : '';
@@ -485,7 +508,7 @@
 
   A.ownerHooks.push(v => { if ((!A.demo && !A.sb) || monday()) return; // on Mondays it is Today's headline instead
     const wk = addDays(weekStart(isoDay(new Date())), -7), c = h('div',{class:'card'}, h('h2',null,'Last week'), h('p',{class:'muted small'},'Adding it up…')); v.append(c);
-    week(wk).then(a => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No sales in for last week yet. ', h('a',{href:'#/sales'},'Type them on Today\'s sales'), shopReg() ? [' or ', h('a',{href:'#/shopify'},'connect Shopify')] : null, '.')); return; }
+    pair(wk).then(([a]) => { c.lastChild.remove(); if (!a.s || !a.s.lines){ c.append(h('p',{class:'small muted'},'No sales in for last week yet. ', h('a',{href:'#/sales'},'Type them on Today\'s sales'), shopReg() ? [' or ', h('a',{href:'#/shopify'},'connect Shopify')] : null, '.')); return; }
       c.append(h('p',null, 'Sales '+money(a.s.net)+' · '+(a.s.salesMiss ? 'labor % '+laborWait(a) : 'labor '+pct(a.l.cost, a.s.net)+' of sales')+' · left over '+money(a.left)+(a.s.cogsEst ? ' (estimate: no item costs)' : '')+'. ', h('a',{href:'#/week/'+wk},'Details'))); })
       .catch(() => { c.lastChild.remove(); c.append(h('p',{class:'small muted'},'Could not load last week.')); }); });
 })();

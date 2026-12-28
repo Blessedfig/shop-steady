@@ -131,11 +131,14 @@ const ok = (c, m) => {
   await shot('w23-bill');
 
   // ---------- 4. Weekly: after bills due ----------
+  // fixw31 (a01): only bills due in the next 7 days count here, so the bill is due Dec 30 for this check
+  const due0 = await page.evaluate(() => { const a = SSApp.state().cashflow[SSApp.state().site].accounts.find(x => x.name === 'Book supplier'), d = a.due; a.due = '2026-12-30'; SSApp.save(true); return d; });
   await go('#/week/2026-12-20', 1500);
   const ab = await page.locator('main .afterbills').first().innerText();
+  await page.evaluate(d => { SSApp.state().cashflow[SSApp.state().site].accounts.find(x => x.name === 'Book supplier').due = d; SSApp.save(true); }, due0);
   const left = await page.evaluate(() => SSApp.weekLeft());
   const after = Math.round(Math.abs(left - 842.6)).toLocaleString('en-US');
-  ok(ab === 'after bills due: ' + (left - 842.6 < 0 ? '−' : '') + '$' + after, '4. next to Left over: "' + ab + '"');
+  ok(ab === 'after bills due in 7 days: ' + (left - 842.6 < 0 ? '−' : '') + '$' + after, '4. next to Left over: "' + ab + '"');
 
   // ---------- 5. Weekly: hourly people with no hours ----------
   await page.evaluate(() => {
