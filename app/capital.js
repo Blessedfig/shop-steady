@@ -247,16 +247,21 @@
   const later = f => { if (down) W.document.addEventListener('pointerup', () => setTimeout(f, 0), {once:true}); else setTimeout(f, 0); };
   // w23 (a02): a number box applies while typing, after a short pause (the loan amount waited for Enter); Enter or
   // leaving the box applies it at once
-  function onType(el, f, ms){ let t = 0; const run = () => { clearTimeout(t); t = 0; f(); };
-    el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, ms || 450); }); el.addEventListener('change', run); return el; }
+  // fixw35 (a02): "$22,000" typed, then "Open my lender package" tapped at once, was lost: a box still waiting saves
+  // before a link is followed, the screen changes, or the page goes away
+  const pend = new Set(), flushAll = () => [...pend].forEach(f => f());
+  if (W.document){ W.document.addEventListener('pointerdown', e => { if (e.target && e.target.closest && e.target.closest('a[href]')) flushAll(); }, true);
+    W.addEventListener('hashchange', flushAll); W.addEventListener('pagehide', flushAll); }
+  function onType(el, f, ms){ let t = 0; const run = () => { pend.delete(run); clearTimeout(t); t = 0; f(); };
+    el.addEventListener('input', () => { clearTimeout(t); pend.add(run); t = setTimeout(run, ms || 450); }); el.addEventListener('change', run); return el; }
   // Dec 27 (a02): a money box that keeps what is typed: it saves after a short pause and says "Saved $24,000 ✓" beside
   // it (the box stays put); Enter, Save or leaving the box saves and then redraws. "$24,000" and "24,000" both work.
   function keepBox(i, put, done){
     const said = h('span', {class:'small muted lr-keepsaid', 'aria-live':'polite'}); let t = 0;
     const read = () => { const v = A.amt(i.value); if (v == null) return null; if (Number.isNaN(v) || v < 0){ said.textContent = 'Numbers only, like 24000'; return undefined; } return v; };
-    const keep = () => { clearTimeout(t); t = 0; const v = read(); if (v === undefined) return false; put(v); A.save(); said.textContent = v == null ? '' : 'Saved ' + usd(v) + ' ✓'; return true; };
+    const keep = () => { pend.delete(keep); clearTimeout(t); t = 0; const v = read(); if (v === undefined) return false; put(v); A.save(); said.textContent = v == null ? '' : 'Saved ' + usd(v) + ' ✓'; return true; };
     const go = () => { if (keep() && done) later(done); };
-    i.addEventListener('input', () => { clearTimeout(t); t = setTimeout(keep, 600); });
+    i.addEventListener('input', () => { clearTimeout(t); pend.add(keep); t = setTimeout(keep, 600); });
     i.addEventListener('change', go);
     i.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); go(); } });
     return h('span', {class:'lr-keep'}, i, ' ', h('button', {class:'btn sm ghost', type:'button', onclick:go}, 'Save'), ' ', said);
@@ -288,6 +293,10 @@
   const covD = x => x == null ? '—' : x < 0 ? 'less than $0' : '$' + x.toFixed(2);
   // Anchor 10 (a02): "$7.87 for each $1" looked like money, not a ratio: "7.9x (you'd have $7.87 for every $1 of payments)"
   const covX = x => x == null ? '—' : x < 0 ? 'less than $0 for each $1 of payments' : x.toFixed(1) + 'x (you\'d have ' + covD(x) + ' for every $1 of payments)';
+  // fixw35 (a02): "Store: 5.0x ($4.96 per $1) ✓. After your household costs and income tax: about $12,000 short a year."
+  // anchor 10: a ratio reads as a ratio first ("5.0x"), the dollars after it
+  const perOne = x => (x < 0 ? 'less than $0 per $1' : x.toFixed(1) + 'x ($' + x.toFixed(2) + ' per $1)') + (x >= 1.25 ? ' ✓' : '');
+  const bothTxt = cv => 'Store: ' + perOne(cv.store) + '. After your household costs and income tax: ' + (cv.global >= 1 ? perOne(cv.global) : 'about ' + usd(cv.gds - cv.gcf) + ' short a year') + '.';
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.sb || A.myRole === 'owner');
   const expert = () => A.helpLevel && A.helpLevel() === 'expert';
   const rec = id => W.SSEvidence && W.SSEvidence.findings[id];
@@ -582,7 +591,8 @@
         const cant = c2.gone.length ? 'can\'t tell: ' + c2.gone.join(' and ') + ' missing from the books' + (N.year ? ' for ' + N.year : '') + '. Without ' + (c2.gone.length > 1 ? 'them' : 'it') + ' the store looks stronger than it is. ' : null;
         if (cant) fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + cant, gapLink(), '.');
         else if (best != null && c2.noHome) fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · add your household costs first to see coverage and the most you could borrow');
-        else fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : covX(best) + (cv.global != null ? ', counting your household' : '')) + (mostNow != null ? ' · most you could borrow: about ' + usd(mostNow) : ''));
+        // fixw35 (a02): "less than $0 for each $1, counting your household" hid a 4.96x store: say both, the household in dollars
+        else fill(top, h('b', null, usd(c2.pay) + ' a month'), ' · ' + (best == null ? 'add your profit to see if the store can carry it' : cv.global != null ? bothTxt(cv) : covX(best)) + (mostNow != null ? ' · most you could borrow: ' + (mostNow < 1 ? 'nothing yet' : 'about ' + usd(mostNow)) : ''));
         const pts = [];
         pts.push(h('li', null, h('b', null, 'Payment: '), usd(c2.pay) + ' a month, ' + usd(c2.pay * 12) + ' a year. Total interest over ' + yrs + ': ' + usd(tot) + '.'));
         if (c2.payoff.length) pts.push(h('li', null, h('b', null, 'Before and after: '), 'the debts this pays off take about ' + usd(c2.payoffYr) + ' a year; this loan takes ' + usd(c2.pay * 12) + '. That is ' + (c2.payoffYr > c2.pay * 12 ? usd(c2.payoffYr - c2.pay * 12) + ' a year less going out.' : usd(c2.pay * 12 - c2.payoffYr) + ' a year more: stretch the years so it saves money.')));
@@ -736,7 +746,7 @@
     const drawSane = () => { const c = C(); fill(box.sane, sanity(N, c.sales, val('cogs', N.cogs), c.cov.lead, typedOver()), banker(N, c.sales, val('cogs', N.cogs), typedOver())); };
     // What the package still needs that this screen (or one tap away) fills; each opens the place to fix it
     const who = A.bizDetails ? A.bizDetails().then(z => { z = z || {}; return [!(z.contact_name || z.contact_first || z.contact_last) && 'owner', !z.entity_type && 'legal form', !(z.street || z.city) && 'address', !z.phone && 'phone'].filter(Boolean); }).catch(() => []) : Promise.resolve([]);
-    const drawTop = () => { const c = C(), inv = val('inv', N.inv), li = [];
+    const drawTop = () => { const c = C(), inv = nowInv(m) != null ? nowInv(m) : val('inv', N.inv), li = [];
       if (c.noHome) li.push(h('li', null, jump('#lr-pfs', 'Household costs'), ': lenders count what your household lives on.'));
       if (c.bank == null) li.push(h('li', null, jump('#lr-num', 'Cash in the bank'), ': not entered.'));
       if (inv == null) li.push(h('li', null, jump('#lr-num', 'Stock on hand'), ': not entered, so the balance sheet leaves out your stock.'));
@@ -776,29 +786,20 @@
     upd(); return d;
   }
 
-  // w15 (a02): stock on hand is one value. With the numbers from Tax year, typing it here saves Tax year's
-  // "Inventory Dec 31" for that year (the same box), so the two screens never differ.
-  async function setInv(N, m, v){
-    if (!(N.c && A.books && A.books.DB)){ m.over.inv = v; A.save(); return; }
-    // w31 (a02): that box is last year's profit too (+$55,000 with no word): ask first, or keep it for the loan only
-    const y = N.c.y, was = N.c.Y && N.c.Y.endInv != null ? +N.c.Y.endInv : null;
-    if (v !== was && A.books.compute){ let a = null, b = null;
-      try { a = (await A.books.compute(y, 'all')).profit; b = (await A.books.compute(y, 'all', {endInv:v})).profit; } catch (e){}
-      if (a != null && b != null && Math.round(a) !== Math.round(b) && !W.confirm('This also sets your Dec 31, ' + y + ' stock count on Tax year: profit for ' + y + ' goes from ' + usd(a) + ' to ' + usd(b) + ', and so does the tax on it. Save it?\n\nOK: save it there too.\nCancel: keep it for the loan papers only.')){
-        m.over.inv = v; A.save(); A.toast('Kept for the loan papers only. Tax year is not changed.'); A.route(); return; } }
-    try { const Y = await A.books.DB.year(N.c.y); Y.endInv = v; delete Y.linked; await A.books.DB.saveYear(N.c.y, Y); m.over.inv = null; A.save(); A.toast('Saved. Tax year shows it too (Inventory Dec 31, ' + N.c.y + ').'); }
-    catch (e){ A.toast('Could not save: ' + ((e && e.message) || e)); }
-    A.route();
-  }
+  // fixw35 (a02, replaces w15/w31): the Dec 31 count is Tax year's (shown here, changed there). Typing today's shelf
+  // count changed last year's profit ($34,720 to -$1,280); today's count is its own box, for the balance sheet only
+  // (m.over.invNow). An older m.over.inv (kept "for the loan papers only") still counts until invNow is typed.
+  const nowInv = m => m.over.invNow != null && m.over.invNow !== '' ? +m.over.invNow : null;
   // ---------- 4. Your numbers ----------
   function numbersCard(v, N, m, val, redraw){
     const d = h('details', {class:'card', id:'lr-num', open:!N.c && !expert()}), per = perOf(N);
-    // w31 (a02): stock on hand saved on Tax year stays in its box (it looked empty, so it was typed 3 times)
-    const shown = key => m.over[key] != null ? m.over[key] : key === 'inv' && N.c && N.c.Y && N.c.Y.endInv != null ? N.c.Y.endInv : '';
+    const shown = key => m.over[key] != null ? m.over[key] : '';
     const row = (label, key, auto, hint) => { const i = h('input', {type:'number', step:'any', value:shown(key), placeholder:auto == null ? 'type it' : String(Math.round(auto)), 'aria-label':label, class:'lr-in'});
-      if (key === 'inv') i.onchange = () => setInv(N, m, i.value === '' ? null : +i.value);
-      else onType(i, () => { const x = i.value === '' ? null : +i.value; if (x === (m.over[key] != null && m.over[key] !== '' ? +m.over[key] : null)) return; m.over[key] = x; A.save(); later(redraw); });
+      onType(i, () => { const x = i.value === '' ? null : +i.value; if (x === (m.over[key] != null && m.over[key] !== '' ? +m.over[key] : null)) return; m.over[key] = x; A.save(); later(redraw); });
       return h('tr', null, h('td', null, label, hint ? h('div', {class:'small muted'}, hint) : null), h('td', {class:'num'}, auto == null ? '—' : usd(auto)), h('td', null, i)); };
+    // fixw35 (a02): Tax year's Dec 31 count, read only here
+    const decRow = () => h('tr', {class:'lr-dec31'}, h('td', null, 'Inventory Dec 31, ' + N.c.y + ' (from Tax year)', h('div', {class:'small muted'}, 'Last year\'s cost of goods and profit use it')),
+      h('td', {class:'num'}, N.inv == null ? '—' : usd(N.inv)), h('td', null, h('a', {href:'#/books', onclick:() => { S().booksYear = N.c.y; delete S().booksYearAt; A.save(true); }}, 'Change it on Tax year ›')));
     d.append(h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : N.short ? 'not enough months yet' : 'type them, or fill Tax year'))),
       yearPick(m, N), ...(!N.c && N.short ? [h('p', {class:'small'}, shortTxt(N))] : []),
       h('table', {class:'lr-num'}, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'From the books'), h('th', null, 'Use instead'))), h('tbody', null,
@@ -807,7 +808,8 @@
         row('Loan payments now, a year', 'debtYear', null, 'Leave empty to add up the debts below'), row('Other debt payments, a year', 'otherDebtYear', null, 'Cards, Faire invoices on a plan, anything not in Loans and capital'),
         row('Other cash advances open', 'otherAdvances', null, 'Not Shopify Capital (that one is counted from Loans and capital)'),
         row('Cash in the bank today', 'cash', null, 'Only if Can I pay my bills? has no bank balance'),
-        row('Stock on hand at cost', 'inv', N.inv, N.c ? 'The same figure as Inventory Dec 31, ' + N.c.y + ' on Tax year' : 'For the balance sheet in the lender package'),
+        N.c ? decRow() : null,
+        row('Stock on hand today, at cost', 'invNow', null, 'Balance sheet only. Tax year is not changed.'),
         row('Equipment and fixtures, worth today', 'equipNow', null, 'For the balance sheet; leave empty to use cost less tax depreciation'),
         row('Other debts owed (cards and the like)', 'otherLiab', null, 'For the balance sheet. Sales tax and income tax the app knows about are added by themselves'))),
       h('p', {class:'small muted'}, 'Not open yet? Type your first-year projection here, and tick "These are projections" so the package says so. ',
@@ -921,9 +923,8 @@
     const yr = N.year ? ' for ' + N.year : '';
     // wave 12 (a02): with no cash or stock figure the balance sheet shows a store worth less than nothing, so these come first
     const type = (k, label) => { const i = h('input', {type:'text', inputmode:'decimal', 'aria-label':label, class:'lr-in', placeholder:'type it'});
-      if (k === 'inv'){ i.onchange = () => { const v = A.amt(i.value); if (v != null && v >= 0) setInv(N, m, v); }; return i; }
       return keepBox(i, v => { if (v != null) m.over[k] = v; }, redraw); };
-    if (inv == null) li.push(h('li', {class:'lr-top'}, h('b', null, 'Stock on hand: '), 'not entered, so the balance sheet leaves out your biggest asset. Type its value at cost: ', type('inv', 'Stock on hand at cost ($)'), ' or count it on ', h('a', {href:'#/books'}, 'Tax year'), '.'));
+    if (inv == null) li.push(h('li', {class:'lr-top'}, h('b', null, 'Stock on hand: '), 'not entered, so the balance sheet leaves out your biggest asset. Type today\'s value at cost: ', type('invNow', 'Stock on hand at cost ($)'), ' (balance sheet only), or count it on ', h('a', {href:'#/books'}, 'Tax year'), '.'));
     // w27 (a02): the answers only the owner has (cash, back taxes) come first, each with its buttons right here
     const qs = [];
     if (cash == null && !asks.ye) qs.push(h('li', {class:'lr-top'}, h('b', null, 'Cash in the bank: '), 'not entered. Type today\'s balance: ', type('cash', 'Cash in the bank today ($)'), ' or add it on ', h('a', {href:'#/cashflow'}, 'Can I pay my bills?'), '.'));
@@ -1045,7 +1046,7 @@
       const cov = coverage({profit:times(profit, yk), interest:times(interest, yk), dep:times(dep, yk), debtYear:debtYr, newYear:(pay || 0) * 12, otherIncome:['salary','rental','invest','otheri'].reduce((a, k) => a + (+f[k] || 0), 0), living, persDebt:+f.persdebt || 0, tax:taxYr, draws:drawsOf(N, m, yk0)});
       const ye = bsAt() !== today, E = bsEnd(), cf = (S().cashflow || {})[S().site] || {}, cash = ye ? E.cash : cf.bank != null ? +cf.bank : (m.over.cash != null ? +m.over.cash : null);
       const equipBook = (N.assets || []).filter(a => !a.sold_on).reduce((s, a) => { let acc = 0; const y0 = +String(a.in_service).slice(0, 4), y1 = new Date().getFullYear(); for (let y = y0; y <= y1; y++){ try { acc += A.books.depFor(a, y).fed || 0; } catch (e){} } return s + Math.max(0, (+a.cost * (+a.business_pct || 100) / 100) - acc); }, 0);
-      const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, invOne = !!(N.c && N.c.Y && N.c.Y.endInv != null) && (m.over.inv == null || m.over.inv === ''), inv = invOne ? N.inv : val('inv', N.inv);
+      const equip = m.over.equipNow != null && m.over.equipNow !== '' ? +m.over.equipNow : equipBook, invOne = !!(N.c && N.c.Y && N.c.Y.endInv != null) && (m.over.inv == null || m.over.inv === ''), invNow = ye ? null : nowInv(m), inv = invNow != null ? invNow : invOne ? N.inv : val('inv', N.inv);
       const owed = debts.reduce((a, d) => a + d.x.owed, 0), otherL = +m.over.otherLiab || 0, overdraft = cash != null && cash < 0 ? -cash : 0;
       const taxOwed = owedTax.reduce((a, x) => a + x.owed, 0), taxRow = x => x.none || said[x.key] ? 'Income tax possibly owed for ' + x.y + ' (no estimated payment recorded for ' + A.books.orJoin(x.days) + ')' : 'Income tax owed for ' + x.y + ' (estimated payments not paid: ' + A.books.orJoin(x.days).replace(' or ', ' and ') + ')';
       const stRow = stOwed ? ['Sales tax collected, not paid yet' + (stOwed.late.length ? ' (' + stOwed.late.map(p => p.name).join(', ') + ' past due)' : ''), usd(stOwed.sales)] : null;
@@ -1060,7 +1061,7 @@
       // Dec 27 (a02): each line is rounded once and the totals add the rounded lines ($83,500 - $17,734 read $65,767)
       const rd = x => Math.round(+x || 0), assets = rd(Math.max(0, cash || 0)) + rd(inv) + rd(equip),
         liab = ye ? rd(E.debts) + rd(overdraft) : rd(owed) + rd(otherL) + rd(overdraft) + owedTax.reduce((a, x) => a + rd(x.owed), 0) + rd(stOwed ? stOwed.sales : 0) + rd(incNow ? incNow.owed : 0);
-      const invTyped = !invOne && m.over.inv != null && m.over.inv !== '', invAt = invTyped ? 'owner\'s figure' : N.invAt;
+      const invTyped = invNow != null || (!invOne && m.over.inv != null && m.over.inv !== ''), invAt = invTyped ? 'owner\'s figure' : N.invAt;
       const lines = N.c && !typed ? Object.entries(N.lines || {}).filter(([, v2]) => v2).sort((a, b) => b[1] - a[1]) : [];
       const opex = sales != null && cogs != null && profit != null ? sales - cogs - profit : null;
       const todo = (t) => h('p', {class:'small'}, t);

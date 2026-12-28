@@ -144,15 +144,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (OUT) await page.locator('main .card', { has: page.locator('h2', { hasText: 'Monthly burn rate' }) }).screenshot({ path: path.join(OUT, 'trust-w15-burn.png') });
   await page.evaluate(() => { delete SSApp.state().booksYear; SSApp.save(true); });
 
-  // ---------- 5. stock on hand: one value ----------
+  // ---------- 5. stock on hand: one value (fixw35: Tax year's Dec 31 count is read only on Get loan-ready) ----------
+  await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2025); Y.endInv = 45000; await SSApp.books.DB.saveYear(2025, Y); });
   await go('#/loanready', 5000);
   await page.evaluate(() => { const d = [...document.querySelectorAll('main details')].find(x => /4\. Your numbers/.test(x.querySelector('summary').innerText)); if (d) d.open = true; });
-  const inv = page.locator('input[aria-label="Stock on hand at cost"]');
-  ok(/The same figure as Inventory Dec 31, 2025 on Tax year/.test(await page.locator('main tr', { has: inv }).innerText()), '5. the box says it is Tax year\'s Dec 31 figure');
-  await inv.fill('45000'); await inv.dispatchEvent('change');
-  await page.waitForTimeout(3000);
-  const yv = await page.evaluate(async () => [(await SSApp.books.DB.year(2025)).endInv, (SSApp.state().loanready.over || {}).inv]);
-  ok(yv[0] === 45000 && yv[1] == null, '5. saved as Tax year 2025 Inventory Dec 31, not a second figure (' + JSON.stringify(yv) + ')');
+  const decT = await page.locator('main tr.lr-dec31').innerText().catch(() => '');
+  ok(/Inventory Dec 31, 2025 \(from Tax year\)/.test(decT) && /\$45,000/.test(decT) && /Change it on Tax year/.test(decT), '5. the Dec 31 row shows Tax year\'s figure, changed there (' + decT.replace(/\s+/g, ' ') + ')');
   await page.evaluate(() => { SSApp.state().booksYear = 2025; SSApp.save(true); });
   await go('#/books', 4000);
   ok((await page.locator('input[name=end]').first().inputValue().catch(() => '')) === '45000', '5. Tax year shows 45000 in Inventory Dec 31');

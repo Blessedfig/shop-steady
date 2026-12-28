@@ -108,7 +108,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await page.evaluate(() => { const S = SSApp.state(); S.loanready = { main: { noPay: true, noRent: false, amount: 25000, rate: 9.25, years: 5, purpose: 3, year: 2025, pfs: { living: 20000 }, over: {}, set: { amount: true } } }; SSApp.save(true); });
   await go('#/loanready', 5000);
   const top = await page.locator('#lr-loan').innerText().catch(() => '');
-  ok(/\d+\.\dx \(you'd have \$\d+\.\d\d for every \$1 of payments\)/.test(top) && !/a year for each \$1 of loan payments/.test(top), '8. coverage as a ratio: "' + (top.match(/\d+\.\dx \([^)]*\)/) || [''])[0] + '"');
+  // fixw35 (a02): with household costs both show, each as a ratio first: "Store: 5.0x ($4.96 per $1)"
+  ok(/\d+\.\dx \((you'd have )?\$\d+\.\d\d (for every|per) \$1( of payments)?\)/.test(top) && !/a year for each \$1 of loan payments/.test(top), '8. coverage as a ratio: "' + (top.match(/\d+\.\dx \([^)]*\)/) || [''])[0] + '"');
   const bk = await page.locator('.lr-banker').innerText().catch(() => '');
   ok(/^Before the banker sees it/.test(bk) && /A part year: 9 months of 2025 are scaled up to 12/.test(bk), '8. the banker check names the part year (' + bk.replace(/\n/g, ' | ') + ')');
   ok(/Gross margin \d+%: higher than most bookstores \(38–46%\)\. Be ready to explain\./.test(bk), '8. a margin above the usual range is flagged');

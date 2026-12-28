@@ -106,7 +106,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const st = await page.evaluate(() => ({ sum: document.querySelector('.setaside .stlist summary').innerText, open: document.querySelector('.setaside .stlist').open,
     rows: [...document.querySelectorAll('.setaside .stlist tbody tr')].map(r => ({ t: [...r.cells].map(x => x.innerText.trim()).join(' | '), warn: !!r.querySelector('.stnosales.warnc'), link: !!r.querySelector('a[href="#/books"]') })) }));
   const sr = n => st.rows.find(r => r.t.startsWith(n + ' |')) || {};
-  ok(['Q1 2026', 'Q2 2026', 'Q3 2026'].every(n => /No sales typed for this period Add them$/.test(sr(n).t) && sr(n).warn && sr(n).link), '4. Q1 to Q3 2026: "No sales typed", in orange, with a link (' + sr('Q1 2026').t + ')');
+  ok(['Q1 2026', 'Q2 2026', 'Q3 2026'].every(n => /No sales typed for this period Add them · We were closed$/.test(sr(n).t) && sr(n).warn && sr(n).link), '4. Q1 to Q3 2026: "No sales typed", in orange, with a link (' + sr('Q1 2026').t + ')');
   ok(!st.rows.some(r => /Nothing to pay/.test(r.t)) && /Paid\?|Not due yet/.test(sr('Q4 2026').t), '4. none says "Nothing to pay"; Q4 2026 is not due yet');
   ok(/3 with no sales typed/.test(st.sum) && st.open, '4. the folded list opens and says so: "' + st.sum + '"');
   if (OUT) await page.locator('.setaside .stlist').screenshot({ path: path.join(OUT, 'money-w17-stlist.png') });
@@ -150,7 +150,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const m0 = SSApp.capital.LR(); m0.pfs = Object.assign({}, m0.pfs, { living: 36000 }); SSApp.save(true); });
   await go('#/loanready', 6000);
   const top2 = flat(await page.locator('.lr-answer').first().innerText().catch(() => ''));
-  ok(/\$1 of payments\)?, counting your household/.test(top2), '5. with household costs: "' + top2 + '"');
+  ok(/Store: [\d.]+x \(\$[\d.]+ per \$1\)( ✓)?\. After your household costs and income tax: /.test(top2), '5. with household costs: "' + top2 + '"');
 
   // ---------- 6. Sales so far today ----------
   await go('#/sales', 4000);
