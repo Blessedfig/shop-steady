@@ -128,7 +128,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       const m = row.nextElementSibling; const out = m ? [m.textContent, m.className] : ['', '']; row.remove(); if (m) m.remove(); return out; });
     ok(r[0] === 'Count it once more to be sure.' && !/\berr\b/.test(r[1]), '5. by the button: "Count it once more to be sure." in calm color (' + r.join(' | ') + ')');
     const src = fs.readFileSync(path.join(ROOT, 'app/till.js'), 'utf8');
-    ok(/\{ ask: 'Count it once more to be sure\.' \}/.test(src), '5. the count-out uses it for a count within the limit');
+    ok(/within the limit; one quick recount to be sure/.test(src) && /outSay\(/.test(src), '5. the count-out asks for a recount in the page, by Finish (fixw37: no message over the button)');
   });
 
   // ---------- 6 + 7 + 10. refund ----------

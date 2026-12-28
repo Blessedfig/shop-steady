@@ -342,7 +342,8 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
   .fab,.notefab{padding:.45rem .85rem;min-height:44px;font-size:.9rem}
   body.simple main{padding-bottom:110px}
   /* w29: the kind bar and a first-time tip sit above the area tabs and the floating buttons */
-  body:not(.simple):not(.kiosk) .kindbar{bottom:calc(68px + env(safe-area-inset-bottom))}
+  body:not(.simple):not(.kiosk) .kindbar,body:not(.simple):not(.kiosk) .cidone.stickybar{bottom:calc(68px + env(safe-area-inset-bottom))}
+  .cidone.stickybar{padding-right:5.5rem} /* fixw37: the floating ? stays clear of it */
 }
 /* scanners and camera (scan.js) */
 .camwrap:empty{display:none}
@@ -359,6 +360,9 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
 /* Front desk: slim header, everything else behind one Menu button */
 .menubtn{display:none}
 .topmore{display:contents}
+.menulinks{display:none}
+.cidone.stickybar{background:var(--bg);border-top:2px solid var(--line);padding-top:.5rem;padding-bottom:.5rem;margin-top:.5rem} /* fixw37: Done checking in rides along */
+.top.open .menulinks{display:flex;flex-wrap:wrap;gap:.4rem;flex-basis:100%} /* fixw37: Home and the screens, first in ☰ Menu */
 body.simple .menubtn{display:inline-flex;align-items:center;gap:.35rem;min-height:48px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;cursor:pointer}
 body.simple .top:not(.open) .topmore{display:none}
 body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem .75rem;flex-basis:100%}

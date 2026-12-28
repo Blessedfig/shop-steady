@@ -2370,7 +2370,8 @@
   // Dec 27 anchor 14 (a10): the drawer's recount on the store tablet asks for it too (A.pinAsk).
   // Anchor 20 (a10): who = null takes a manager's or the owner's PIN only.
   function pinAsk(row, who, say, label, done){
-    const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-offask')) return;
+    // fixw37 (a10): a second tap with the box already open said nothing: point to it
+    const nx = row.nextElementSibling; if (nx && nx.classList.contains('cl-offask')){ nx.scrollIntoView({block:'nearest'}); return toast(nx.querySelector('p') ? nx.querySelector('p').textContent : 'Locked: see the box under the step.'); }
     const f = shownName(who).split(' ')[0], box = h('div',{class:'card soft cl-offask',role:'group','aria-label':label});
     const pad = pinPad(async pin => { await ensure(); const {p, msg, lvl} = await findByPin(pin); if (!p) return toast(msg);
       const mgr = MGR.includes(p.tier) && (lvl === undefined || MGR.includes(lvl)); // same rule as a manager tapping in
@@ -2391,8 +2392,10 @@
   const tickerOut = was => { const p = was && was.by && team().find(q => A.samePerson(q.n, was.by)); if (!p || openPunch(p)) return false;
     return punches().some(pu => mine(pu, p) && pu.out && pu.out >= was.at); };
   A.tickerOut = was => S().shifts && S().shifts.v === 1 && tickerOut(was); // fixw35 (a10): safety rows use the same rule (upkeep.js)
-  function offLateAsk(row, was, done){ const n = shownName(was.by);
-    pinAsk(row, null, [h('b',null, n+' ticked this and has clocked out.'), ' To untick it, a manager or the owner types their PIN.'], 'Manager PIN to untick', done); }
+  // fixw37 (anchor 25, a10): your own tick after you clocked out read as someone else's. It says so in your words.
+  function offLateAsk(row, was, done){ const n = shownName(was.by), self = A.samePerson(was.by, meName());
+    pinAsk(row, null, self ? [h('b',null,'Locked after you clocked out. '), 'Ask the owner to change it, or a manager types their PIN here.']
+      : [h('b',null, n+' ticked this and has clocked out.'), ' To untick it, a manager or the owner types their PIN.'], 'Manager PIN to untick', done); }
   // Anchor 7 (a12): today's time fixes for this person still waiting, and whether "Clock out" has nothing to close today.
   const dayLbl = () => new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
   const fixesToday = p => { if (!p || !A.knowAsksAbout) return []; const mineL = A.samePerson(p.n, meName()) && A.knowMine ? A.knowMine() : [];
@@ -2677,6 +2680,12 @@
     if (undo && !o.once){ if (o.home) A.go('home'); else A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
     S().kioskWho = null; A.save(); untap(); o.once || o.home ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); }
   const untap = () => { try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} }; // v396: same as a lock
+  // fixw37 (anchor 25, a11): Done while on the clock asks, in the page (no browser box), whether they are leaving
+  function leaveAsk(where, p){ if (document.querySelector('.leaveask')) return;
+    const box = h('div',{class:'msg leaveask',role:'group','aria-label':'Leaving for the day?'}, h('p',null, h('b',null,'Leaving for the day?')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { if (!tapOnce()) return; box.remove(); outTap(p, 'tablet', where, {}); }},'Clock out'),
+        h('button',{class:'btn ghost',type:'button',onclick:() => { box.remove(); A.lockNow(); window.scrollTo(0, 0); toast('Locked. You are still clocked in. The next person taps their name.'); }},'Just switching person')));
+    where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30); }
   // Anchor 22 (a10, security): an Undo on the lock screen let anyone at the counter back into the person's session with no
   // PIN for 10 s. The lock screen keeps no Undo: tapping your name and PIN, then Clock in, starts again at once.
   function tabletUndo(per, kw0, msg){
@@ -2876,7 +2885,10 @@
                    if (err){ b.disabled = false; b.textContent = 'Clock in'; return toast(err); }
                    const pu = openPunch(p); clockNote = {id:p.id, at:Date.now(), t:liveSave() ? 'Clocking in… saving your time.' : 'Clocked in'}; if (!liveSave()) toast('Clocked in'); A.route(); savedCheck(p, pu); }},'Clock in'),
           // Wave 12 (a11): on the store tablet Done locks, the same as Lock / switch person, and says so
-          h('button',{class:'btn quiet kioskdone',type:'button',onclick:()=>{ if (!once && kioskOn()){ A.lockNow(); window.scrollTo(0, 0); return toast('Locked. The next person taps their name.'); }
+          h('button',{class:'btn quiet kioskdone',type:'button',onclick:e=>{ if (!once && kioskOn()){
+              // fixw37 (anchor 25, a11): a first-week clerk tapped Done to go home and stayed on the clock. Clocked in: ask first.
+              if (open && !staleOpen(open)) return leaveAsk(e.currentTarget.parentNode, p);
+              A.lockNow(); window.scrollTo(0, 0); return toast('Locked. The next person taps their name.'); }
             S().kioskWho = null; A.save(); untap(); document.querySelectorAll('#toasttray .toast[data-undo]').forEach(x => x.remove()); once ? A.go('home') : A.route(); }},
             // w29 (a11): a bare "Done" next to Clock out said nothing about what it finishes
             !once && kioskOn() ? 'Done: lock for the next person' : once ? 'Done: back to Home' : 'Done: next person')),

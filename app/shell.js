@@ -551,10 +551,20 @@
 
   function renderNav(view){
     const nav = $('nav'); nav.textContent = '';
-    if (window.SSAreas && !simple()) return window.SSAreas.nav(nav, view);
+    if (window.SSAreas && !simple()){ window.SSAreas.nav(nav, view); return menuLinks(nav); }
     Object.keys(VIEWS).filter(listed).filter(k => k !== 'modules' || S.tier === 'owner')
       .forEach(k => nav.append(h('a',{href:'#/'+k,'aria-current':k===view?'page':null}, icon(k, VIEWS[k].ic), VIEWS[k].t)));
+    menuLinks(nav);
   }
+  // fixw37 (anchor 25, a12): ☰ Menu had settings only. It starts with Home and the screens this person can open
+  // (the same list as the tabs). On a locked store tablet: Home only.
+  function menuLinks(nav){ const tm = $('topMore'); if (!tm) return; let box = $('menuLinks');
+    if (!box){ box = h('nav',{class:'menulinks',id:'menuLinks','aria-label':'Screens'}); tm.prepend(box); }
+    const locked = kioskDev() && !whoNow(), gate = k => !tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })();
+    // front desk: the same buttons as Home (not every screen)
+    const L = locked ? [] : simple() ? SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && gate(k)).map(([k,ic,t,href]) => h('a',{class:'topbtn',href:href || '#/'+k}, ic+' '+t))
+      : [...nav.querySelectorAll('a[href^="#/"]')].filter(a => a.getAttribute('href') !== '#/home').map(a => h('a',{class:'topbtn',href:a.getAttribute('href')}, a.textContent.trim()));
+    box.replaceChildren(h('a',{class:'topbtn menuhome',href:locked ? '#/kiosk' : '#/home'},'🏠 Home'), ...L); }
   // w33 (a01): the owner's or manager's Menu has the counter tablet setup; not shown on the store tablet itself
   function kioskLink(){ const who = document.querySelector('header .who'); let kl = $('kioskLink');
     if (who && !kl){ kl = h('a',{class:'topbtn',id:'kioskLink',href:'#/kiosk'},'Store tablet (Store mode)'); who.insertBefore(kl, $('safetyLink')); }

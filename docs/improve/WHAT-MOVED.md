@@ -167,3 +167,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Payroll: "After payday" now has two days, "Paid to staff on" (was "Paid on (the day it left the bank)") and "Taxes deposited on (can be later)"; a period with no run gets "Paid outside the app (payroll service or bank) on …" under Save this pay run. Close <Month>: "Yes, closed every Sunday" is now "Yes, closed these 4 Sundays" (that month only), with an "Every Sunday from now on" tick under it.
+
+## Dec 28 (anchor 24)
+- Front desk: on Check in a delivery, "Done checking in" (and "Next box" while boxes are left) rides along at the bottom of the screen instead of sitting under the list. On the store tablet, "Done: lock for the next person" while clocked in first asks "Leaving for the day? Clock out · Just switching person". ☰ Menu now starts with Home and your screens.

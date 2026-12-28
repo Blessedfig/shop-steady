@@ -1811,6 +1811,19 @@
             sales.addEventListener('input', say);
           })
           .catch(() => {});
+      // fixw37 (anchor 25, a10): "count again, then tap Finish my drawer again" came as a message over that button.
+      // It shows in the page, right above Finish, until something is typed. No over/short while counting (security).
+      const outSay = (t, calm) => {
+        const fin = [...outCard.querySelectorAll('form button[type=submit]')].find(x =>
+          /Finish my drawer/.test(x.textContent),
+        );
+        if (!fin) return toast(t);
+        outCard.querySelectorAll('.outsay').forEach(x => x.remove());
+        const m = h('p', { class: 'msg small outsay' + (calm ? '' : ' warn'), role: 'status' }, t);
+        fin.before(m);
+        if (fin.form) fin.form.addEventListener('input', () => m.remove(), { once: true });
+        setTimeout(() => m.isConnected && m.scrollIntoView && m.scrollIntoView({ block: 'nearest' }), 50);
+      };
       outCard.append(
         countForm(
           'Finish my drawer',
@@ -1833,7 +1846,7 @@
             if (dup && dupWarned !== rf) {
               dupWarned = rf;
               refunds.focus();
-              return toast(
+              return outSay(
                 money(rf) +
                   ' is in Paid out' +
                   (dup.note ? ' ("' + dup.note + '")' : '') +
@@ -1848,7 +1861,7 @@
               const w0 = expected(Object.assign({}, o, { sales: amt(sales), refunds: amt(refunds) || 0 })),
                 d0 = r2(tot - w0);
               offWarned = tot;
-              return toast(
+              return outSay(
                 'The register says ' +
                   money(posCash) +
                   ' in cash sales, not ' +
@@ -1873,12 +1886,12 @@
             ) {
               offWarned = tot;
               outNote.focus();
-              return toast(
+              return outSay(
                 'You are ' +
                   money(Math.abs(tot - want)) +
                   (tot > want ? ' over' : ' short') +
-                  '. Count once more, bill by bill. Same number? Write a few words in the note if you know why, then tap Finish my drawer again. Small differences happen.',
-                { ask: 'Count it once more to be sure.' }, // anchor 19 (a12): by the button, calm, no "Not saved"
+                  ': within the limit; one quick recount to be sure. Same number? Tap Finish my drawer again (a note helps if you know why).',
+                true, // anchor 19 (a12): by the button, calm, no "Not saved"
               );
             }
             // Round 52 (zv241, council r108): a thumb double-tap kept an all-empty count as "$150.00 short" for good.
@@ -1896,7 +1909,7 @@
               offWarned = tot;
               const b0 = outCard.querySelector('form input[name]');
               if (b0) b0.focus();
-              return toast(
+              return outSay(
                 'Total is $0.00, but the drawer starts with ' +
                   money(st.float) +
                   '. Check each box has your count. Really empty? Tap Finish my drawer again.',
@@ -1906,7 +1919,7 @@
             if (over && offWarned !== tot) {
               offWarned = tot;
               outNote.focus();
-              return toast(
+              return outSay(
                 'Counted ' +
                   money(tot) +
                   ', expected ' +
@@ -1922,7 +1935,7 @@
             // council r108: past the limit the store rule asks for a note, so it is needed before Finish ("Don't know" is fine)
             if (over && !outNote.value.trim()) {
               outNote.focus();
-              return toast(
+              return outSay(
                 'Write a few words in the note first: the store rule asks for one when the drawer is off by more than ' +
                   money(st.allow) +
                   '. "Don\'t know why" is fine.',
@@ -3045,8 +3058,14 @@
       QUIZ.map(([q, opts], i) =>
         h(
           'fieldset',
-          { class: 'grid' + (quiz.wrong[i] ? ' quizwrong' : ''), id: 'quiz-q' + (i + 1) },
-          h('legend', null, i + 1 + '. ' + q),
+          // fixw37 (anchor 25, a10): the question is the group's name for screen readers, said with each answer
+          {
+            class: 'grid' + (quiz.wrong[i] ? ' quizwrong' : ''),
+            id: 'quiz-q' + (i + 1),
+            role: 'radiogroup',
+            'aria-labelledby': 'quiz-l' + (i + 1),
+          },
+          h('legend', { id: 'quiz-l' + (i + 1) }, i + 1 + '. ' + q),
           quiz.wrong[i]
             ? h(
                 'p',

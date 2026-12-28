@@ -523,7 +523,8 @@
     const pre = rough ? h('p',{class:'small roughwho'}, h('b',null,'The owner and managers will read this.'),
       A.VIEWS.teamvoice ? h('span',null,' Something private about a coworker or you? Use ', h('a',{href:'#/teamvoice'},'Let it out ›')) : '') : null;
     return h('div',null, pre, h('div',{class:'row'}, t, h('button',{class:'btn quiet sm',type:'button',onclick:e => { if (!t.value.trim()) return toast('Write a few words first'); log.last = t.value.trim(); noted[nk] = {said:log.last, at:Date.now()}; log({note:log.last, ok:null}); t.value = ''; drop(); e.target.textContent = done;
-      if (rough && A.ownerAsk){ A.ownerAsk('Rough moment with a customer: '+log.last, false, true, {rough:true}); toast('Sent to the owner ✓ – the owner and managers see this.'); } // gap: not a call to the owner on the first-week score
+      // fixw37 (anchor 25, a12): "Sent to the owner ✓" was said twice (a message and the line below). The line says it once.
+      if (rough && A.ownerAsk) A.ownerAsk('Rough moment with a customer: '+log.last, false, true, {rough:true, quiet:true}); // gap: not a call to the owner on the first-week score
       const b = e.currentTarget; if (!b.parentNode.nextSibling) b.parentNode.after(where(log.last)); }}, n ? done : rough ? 'Send to the owner and managers' : 'Save note')), n ? where(n.said) : null);
   }
 
@@ -637,7 +638,8 @@
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
     if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
       if (direct) v.append(h('details',{class:'card othertopics'}, h('summary',null,'Other topics ›'), ...rest));
-      if (jump){ jump = false; setTimeout(() => { ans.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
+      // fixw37 (anchor 25, a11): after a reload and the PIN it opened past "Waiting on the owner": that line leads
+      if (jump){ jump = false; const top = v.querySelector('.refundwait') || ans; setTimeout(() => { top.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }
     // What I decided today, so a "written down for the owner" is something you can see (round 5: "I can't find it").
     const mine = HB().awayLog.filter(x => x.by === A.me() && String(x.at).slice(0, 10) === new Date().toISOString().slice(0, 10)).slice(0, 8);
     if (mine.length) v.append(h('section',{class:'card','aria-label':'What you asked or decided today'}, h('h2',null,'What you asked or decided today'),
