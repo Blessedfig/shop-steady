@@ -1014,7 +1014,7 @@
       ),
     );
     // Dec 27 (a05): only stores the owner made; expenses with no store are named below, with Move
-    const ex = S().exp.filter(x => inY(x) && !(A.siteGone && A.siteGone(x.site))),
+    const ex = S().exp.filter(x => inY(x) && !x.notStore && !(A.siteGone && A.siteGone(x.site))),
       byCat = {};
     ex.forEach(x => (byCat[x.cat] = (byCat[x.cat] || 0) + x.amt));
     const trips = S().trips.filter(inY),

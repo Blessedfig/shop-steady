@@ -246,13 +246,39 @@
   const siteLive = id => liveSites().some(s => s.id === id);
   // a place the app knows that nobody made (all-store sums leave its records out; records with no store still count)
   const siteGone = id => D.SITES.some(s => s.id === id) && !siteLive(id);
-  // Expenses saved for no store, or for a place nobody made: one line says so, with a button to move them here.
-  const strayExp = () => (S.exp || []).filter(x => !siteLive(x.site));
+  // Expenses saved for no store, or for a place nobody made: one line says so, with a list to sort them.
+  // w32 (a07): x.notStore marks one the owner said is not the store's (personal or another business): kept, never in
+  // any store's totals (books.js counted(), taxlog), and not asked about again.
+  const strayExp = () => (S.exp || []).filter(x => !siteLive(x.site) && !x.notStore);
   // anchor 19 (a05): say whether they count. note: the screen's own words ('' = none); Money and Expenses leave them out
+  // w32 (a07 PAYING-BLOCKER): one tap moved all of them (rental towels and cleaning) and changed past weeks silently.
+  // Now a list: each one "This store" / "Not the store's", a Save, Undo, and what it changed in the week's left over.
   function strayLine(note){ const st = strayExp(); if (!st.length || S.tier !== 'owner') return null;
-    const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), b = h('button',{class:'linkbtn',type:'button',onclick:() => {
-      st.forEach(x => { x.site = S.site; }); save(); toast('Moved '+st.length+(st.length === 1 ? ' expense' : ' expenses')+' to '+site().name+'.'); route(); }},'Move to '+site().name+' ›');
-    return h('p',{class:'small stray-exp'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store'+(note == null ? ' (not in Spent until moved)' : note ? ' '+note : '')+': ', b); }
+    const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), md = d => fmtDate(d).replace(/, \d{4}$/, '');
+    const list = h('div',{class:'straylist',hidden:true}, h('p',{class:'small muted'}, 'Pick one for each, then Save. "Not the store\'s" keeps it on record, out of every store\'s totals.'),
+      h('ul',{class:'setuplist'}, st.map(x => h('li',null, h('span',null, md(x.date)+' · '+(x.payee || x.note || x.cat || 'Expense')+(x.payee && x.note ? ' ('+x.note+')' : '')+' · '+money(+x.amt || 0)),
+        h('div',{class:'row',role:'radiogroup','aria-label':'Whose is it?'}, h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'here'}), ' This store'), ' ',
+          h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'not'}), ' Not the store\'s (personal or another business)'))))),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => sortStray(st, list)},'Save')));
+    const b = h('button',{class:'linkbtn',type:'button','aria-expanded':'false',onclick:() => { list.hidden = !list.hidden; b.setAttribute('aria-expanded', String(!list.hidden)); }},'See them and choose ›');
+    return h('div',{class:'small stray-exp'}, h('p',{class:'small'}, st.length+(st.length === 1 ? ' expense' : ' expenses')+' ('+money(tot)+') '+(st.length === 1 ? 'has' : 'have')+' no store'+(note == null ? ' (not in Spent until moved)' : note ? ' '+note : '')+': ', b), list); }
+  async function sortStray(st, list){
+    const pick = st.map(x => [x, (list.querySelector('input[name="stray-'+x.id+'"]:checked') || {}).value]).filter(p => p[1]);
+    if (!pick.length) return toast('Pick This store or Not the store\'s for at least one.');
+    // the weeks of the ones that move here: their left over before and after (weekly.js), so nothing changes silently
+    const W = window.SSApp || {}, wkOf = W.weekOf, left = W.weekLeftAt, wks = wkOf && left ? [...new Set(pick.filter(p => p[1] === 'here').map(p => wkOf(p[0].date)))].sort().reverse().slice(0, 2) : [];
+    const was = await Promise.all(wks.map(w => left(w).catch(() => null)));
+    const old = pick.map(([x]) => [x, x.site, x.notStore]), here = site();
+    pick.forEach(([x, v]) => { if (v === 'here') x.site = S.site; else { x.notStore = true; x.site = ''; } }); // '' : no place ever counts it
+    save();
+    const now = await Promise.all(wks.map(w => left(w).catch(() => null)));
+    const cur = wkOf ? wkOf(isoDay(new Date())) : '', wkName = w => w === cur ? 'This week\'s' : wkOf && w === wkOf(addDays(isoDay(new Date()), -7)) ? 'Last week\'s' : 'Week of '+fmtDate(w).replace(/, \d{4}$/, '')+':';
+    const whole = v => (v < 0 ? '−' : '')+money(Math.abs(Math.round(v))).replace(/\.00$/, '');
+    const chg = wks.map((w, i) => was[i] != null && now[i] != null && Math.round(was[i]) !== Math.round(now[i]) ? wkName(w)+' left over: '+whole(was[i])+' → '+whole(now[i]) : '').filter(Boolean);
+    const nH = pick.filter(p => p[1] === 'here').length, nN = pick.length - nH;
+    route();
+    undoToast('Saved: '+[nH && nH+' moved to '+here.name, nN && nN+' marked not the store\'s'].filter(Boolean).join(', ')+'.'+(chg.length ? ' '+chg.join('. ')+'.' : ''),
+      () => { old.forEach(([x, s0, n0]) => { x.site = s0; if (n0) x.notStore = n0; else delete x.notStore; }); save(); route(); toast('Put back as they were.'); }, 15000); }
   const btype = () => D.BUSINESS_TYPES[site().type] || D.BUSINESS_TYPES.retail || Object.values(D.BUSINESS_TYPES)[0];
   const tierName = id => (site().tiers[id] || (btype().tiers||{})[id] || (D.TIERS.find(t => t.id === id)||{}).name || id);
   const tier = () => { const t = D.TIERS.find(t => t.id === S.tier) || D.TIERS[0]; return {id:t.id, name:tierName(t.id)}; };

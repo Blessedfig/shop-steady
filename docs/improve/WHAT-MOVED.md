@@ -119,3 +119,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 28 (anchor 19)
 - Schedule (managers): each shift's buttons name the person: "Kayla: out sick", "Kayla: time off", "Kayla: change time" (were "Mark out sick", "Time off", "Change time"). Same place.
 - "Add a second location" left the top bar. It is on Settings > Setup, in a new "Locations" card, with a question first and a "Remove …" button for a second location.
+
+## Dec 28 (anchor 20)
+- Schedule (managers): each day's "Mark the store closed this day" now names its day ("Close Wed Dec 30"); after closing, "Open Wed Dec 30 after all". Same place. Money: "N expenses have no store" now opens a list ("See them and choose ›") instead of moving all of them with one tap.

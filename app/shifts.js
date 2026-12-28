@@ -1022,7 +1022,7 @@
   function setClosed(d, on){ const nm = DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d), n = sched().filter(s => s.date === d).length;
     if (on && !confirm('Close the store on '+nm+'? '+(n ? 'Its '+n+' shift'+(n > 1 ? 's stay' : ' stays')+' on the schedule and still count'+(n > 1 ? '' : 's')+' until you remove '+(n > 1 ? 'them' : 'it')+'.' : 'The schedule and sales will skip that day.'))) return;
     if (on) closed()[d] = true; else delete closed()[d]; A.save(); A.route();
-    if (on) A.undoToast(nm+' is marked closed. The schedule skips it.', () => { delete closed()[d]; A.save(); A.route(); }); else toast(fmtDay(d)+' is open again.'); }
+    if (on) A.undoToast(nm+' is marked closed. The schedule skips it.', () => { delete closed()[d]; A.save(); A.route(); toast(nm+' is open again.'); }, 0, 'Undo: open '+nm); else toast(nm+' is open again.'); }
   function coveredLine(days){
     const open = openDays(days), left = open.filter(d => d >= today()), none = left.filter(d => !sched().some(s => s.date === d && s.who));
     if (!left.length) return null;
@@ -1402,7 +1402,7 @@
               s.date >= today() ? h('button',{class:'linkbtn shifttime',type:'button',onclick:e => timeBox(s, e.currentTarget)},(s.who ? bareN(s.who)+': c' : 'C')+'hange time') : null) : null)))
             : isClosed(d) || reg ? null : h('p',{class:'small muted emptyline'}, mine ? 'Not scheduled' : 'No shifts', addB ? [' · ', addB] : null),
           offLine(d, list),
-          isMgr() && d >= today() && !reg ? h('button',{class:'linkbtn small closetoggle',type:'button',onclick:() => setClosed(d, !isClosed(d))}, isClosed(d) ? 'Open this day after all' : 'Mark the store closed this day') : null));
+          isMgr() && d >= today() && !reg ? h('button',{class:'linkbtn small closetoggle',type:'button',onclick:() => setClosed(d, !isClosed(d))}, isClosed(d) ? 'Open '+DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d)+' after all' : 'Close '+DOW[new Date(d+'T12:00:00').getDay()]+' '+fmtDay(d)) : null)); // w32 (a06): names the day
       });
       v.append(grid);
       if (isMgr() && !cover) grid.before(h('p',{class:'small'}, h('a',{href:'#/schedule/cover',onclick:e => { e.preventDefault(); schedWk = null; location.hash = '#/schedule/cover'; }},'Someone called in sick? See who could cover today ›')));

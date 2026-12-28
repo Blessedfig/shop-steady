@@ -163,6 +163,7 @@
   function headEl(x){
     const act = actOk(x.act), act2 = actOk(x.act2), link = actOk(x.link);
     return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
+      x.line2 ? h('span',{class:'biglabel line2',style:'display:block'}, x.line2) : null, // w32: a second line, label size
       link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
       act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null, act2 ? [' ', h('a',{class:'btn ghost sm act2',href:act2.href}, act2.t)] : null);
   }
@@ -218,6 +219,7 @@
     add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
+    add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
     let list = needsList();
     if (drawerUp) list = list.filter(x => !(x.top && x.href === '#/drawerlog')); // already in the top block
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above

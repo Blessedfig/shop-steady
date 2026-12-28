@@ -157,7 +157,9 @@
     return hrs < 1 ? 'less than an hour ago' : hrs < 36 ? Math.round(hrs)+' hours ago' : Math.round(hrs / 24)+' days ago'; };
   // Wave 10 (zv335 #3) gave these their own zone ("8:22 PM CST"); Dec 27 (a05): that disagreed by 6 hours with the
   // drawer and every other time on a device set to another zone. One clock now: "Dec 24, 8:22 PM", as A.fmtTime.
-  const stamp = t => A.fmtTime(t);
+  // w32 (a05): the database's time, shown in this device's time like every other screen. A time with no zone on it
+  // ("2026-12-29 00:30:00") is the database's UTC, never read as local time.
+  const stamp = t => A.fmtTime(typeof t === 'string' && /\d\d:\d\d/.test(t) && !/(Z|[+-]\d\d(:?\d\d)?)$/i.test(t) ? t.replace(' ', 'T') + 'Z' : t);
   A.storeTime = stamp;
   // What a shared area holds: records (objects in a list; a list inside a record is part of it), their dollar total and
   // the newest few. Counts the same way as doc_tally() in supabase/safekeep.sql.

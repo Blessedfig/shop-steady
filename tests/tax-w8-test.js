@@ -95,6 +95,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/sales/2026-12-21', 1500);
   await page.locator('input[name=total]').fill('300'); await page.locator('input[name=tax]').fill('12.5');
   await page.locator('form.card button[type=submit]').click(); await page.waitForTimeout(800);
+  // w32 (a04): Dec 21 is before the opening day (Dec 22): it asks first
+  if (await page.locator('.salesask').isVisible()) { await page.locator('.salesask button', { hasText: 'Save anyway' }).click(); await page.waitForTimeout(800); }
   day = await page.evaluate(() => SSApp.state().cashflow[SSApp.state().site].days['2026-12-21']);
   ok(day.tax === 12.5 && !day.taxEst, 'a typed sales tax is kept as typed (' + JSON.stringify(day) + ')');
 
@@ -135,6 +137,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('input[name=total]').fill('500'); await page.waitForTimeout(200);
   ok(/can't tell yet/.test(await page.locator('.taxest').innerText()), 'the day form says "can\'t tell yet" for sales tax');
   await page.locator('form.card button[type=submit]').click(); await page.waitForTimeout(800);
+  if (await page.locator('.salesask').isVisible()) { await page.locator('.salesask button', { hasText: 'Save anyway' }).click(); await page.waitForTimeout(800); } // w32: before opening day
   day = await page.evaluate(() => SSApp.state().cashflow[SSApp.state().site].days['2026-12-19']);
   ok(day.taxAsk === true && day.tax == null, 'saved, marked to ask the rate (' + JSON.stringify(day) + ')');
   await go('#/money', 2800);
