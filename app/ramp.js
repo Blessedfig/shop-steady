@@ -206,9 +206,13 @@
     if (qs){ const shopOn = A.VIEWS.shopify && A.viewOn('shopify'),
         // w37 (a02): "Another register" or "nothing yet" said anywhere (the register, or Quick start's answer) counts too
         pos = ((S().setup || {})[S().site] || {}).pos,
-        shop = shopOn && !(A.btype && A.btype().fam === 'food') && !(A.usesShopify && !A.usesShopify()) && !(pos && pos !== 'shopify') && !(qs.step > 0);
+        // fixw38 (a01, a03): a service, rental or "another kind of shop" with no register picked: Quick start leads, and
+        // its register step offers Shopify (not asked twice)
+        bt = (A.btype && A.btype()) || {}, ty = ((S().setup || {})[S().site] || {}).type,
+        unlikely = !!ty && !pos && ((bt.fam && bt.fam !== 'shop' && bt.fam !== 'food') || ty === 'retail' || !!(A.serviceKind && A.serviceKind())),
+        shop = shopOn && !unlikely && !(bt.fam === 'food') && !(A.usesShopify && !A.usesShopify()) && !(pos && pos !== 'shopify') && !(qs.step > 0);
       if (!shop && shopOn) return {kind:'start', kicker:'Start here', t:'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.',
-        href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:['Use Shopify? Connect it', '#/shopify']};
+        href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:unlikely ? null : ['Use Shopify? Connect it', '#/shopify']};
       return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',
         why:shop ? 'Your sales and stock come in by themselves, so the app knows your store from day one. About 5 minutes.' : 'Five short steps, about 5 minutes: your store, you, a helper and your register.',
         href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['No Shopify? Set up without it', '#/start'] : null}; }

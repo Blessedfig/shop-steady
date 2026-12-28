@@ -2102,9 +2102,10 @@
       q = r2((ds.reduce((a, x) => a + +x.tax, 0) / n) * 91);
       month = n >= 28;
     } else if (A.books && A.books.typedTax) {
-      // months typed as a whole on Tax year (the last 12)
+      // months typed as a whole on Tax year (the last 12 with sales; fixw38 a02: back up to 24 months, so a store
+      // that typed only last year is not judged on December alone)
       const ms = [];
-      for (let i = 1; i <= 12; i++) {
+      for (let i = 1; i <= 24 && ms.length < 12; i++) {
         const m = A.books.typedTax(isoOf(new Date(+t.slice(0, 4), +t.slice(5, 7) - 1 - i, 1)).slice(0, 7), S().site);
         if (m && m.amt > 0) ms.push(m.amt);
       }
@@ -3420,6 +3421,24 @@
     l.open = true;
     l.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  // fixw38 (a02): the folded periods' calendar months, from the opening month, plus the months gone by since with no
+  // sales typed either (an April 2025 opening with nothing typed: Apr 2025 to Nov 2026 = 20, not 18)
+  function leadMonths(lead) {
+    const t = today(),
+      next = k => isoOf(new Date(+k.slice(0, 4), +k.slice(5, 7), 1)).slice(0, 7),
+      op = (openedDay() || '').slice(0, 7);
+    let n = 0,
+      k = lead[0].from.slice(0, 7);
+    if (op > k) k = op;
+    const end = lead[lead.length - 1].to.slice(0, 7);
+    for (; k < end; k = next(k)) n++;
+    for (; k < t.slice(0, 7); k = next(k)) {
+      if (!(A.books && A.books.monthHadSales && A.books.monthHadSales(k) === false)) break;
+      if (typed(k + '-01', next(k) + '-01', S().site).length) break;
+      n++;
+    }
+    return n;
+  }
   // The compact list on Money, folded: period, collected, due, Paid or Not paid, and "I paid it" (day and amount).
   function stList(redo) {
     const ps = stPeriods(),
@@ -3685,10 +3704,7 @@
       lead.push(p);
     }
     const leadFold = lead.length >= 3,
-      leadMo = lead.reduce(
-        (a, p) => a + Math.max(1, Math.round((new Date(p.to) - new Date(p.from)) / (30.44 * 864e5))),
-        0,
-      );
+      leadMo = leadFold ? leadMonths(lead) : 0;
     return h(
       'div',
       null,
@@ -5411,8 +5427,68 @@
     );
     return [box, b, row];
   }
+  // fixw38 (a03): a service store that said its services are not taxed types Services (not taxed) and Products (taxed)
+  // instead of a total and a part not taxed. Same saved numbers: total = both, untaxed = services.
+  const svcSplit = () => !!(A.serviceKind && A.serviceKind()) && ((S().setup || {})[S().site] || {}).svcTax === 'no';
+  function splitBoxes(totL, unL) {
+    const tot = totL.querySelector('input'),
+      un = unL.querySelector('input'),
+      nm = untaxedName() || 'Services',
+      sv0 = A.amt(un.value) || 0,
+      t0 = A.amt(tot.value),
+      box = (n, l, v, hp) =>
+        h(
+          'label',
+          { class: 'f' },
+          l,
+          h('input', { type: 'text', name: n, inputmode: 'decimal', value: v }),
+          hp ? h('span', { class: 'small muted' }, hp) : null,
+        );
+    const sv = box('svc', nm + ' (not taxed) ($)', un.value, 'No sales tax on these.'),
+      pr = box(
+        'prod',
+        'Products (taxed) ($)',
+        t0 != null && !Number.isNaN(t0) && tot.value !== '' ? String(r2(t0 - sv0)) : '',
+        'What customers paid for products, sales tax included.',
+      );
+    const svI = sv.querySelector('input'),
+      prI = pr.querySelector('input');
+    const upd = () => {
+      const a = A.amt(svI.value),
+        b = A.amt(prI.value);
+      if (svI.value.trim() === '' && prI.value.trim() === '') {
+        tot.value = '';
+        un.value = '';
+        return;
+      }
+      tot.value = Number.isNaN(a) || Number.isNaN(b) ? 'x' : String(r2((a || 0) + (b || 0)));
+      un.value = Number.isNaN(a) ? 'x' : a ? String(a) : '';
+    };
+    svI.addEventListener('input', upd);
+    prI.addEventListener('input', upd);
+    totL.hidden = true;
+    unL.hidden = true;
+    const chg = isOwner()
+      ? h(
+          'button',
+          {
+            class: 'linkbtn small svctaxed',
+            type: 'button',
+            onclick: () => {
+              S().setup[S().site].svcTax = 'yes';
+              A.save();
+              A.route();
+              toast('Changed: one total and a part not taxed.');
+            },
+          },
+          'Services taxed here? Change',
+        )
+      : null;
+    return [sv, pr, chg, totL, unL];
+  }
   function form(d) {
     draftsMine();
+    const split = svcSplit();
     const e = daysOf(S().site)[d],
       rung = rungOf(S().site)[d],
       dk = S().site + '|' + d,
@@ -5484,13 +5560,20 @@
             day = String(fd.get('d') || '');
           if (!/^\d{4}-\d\d-\d\d$/.test(day)) return toast('Pick the day first.');
           if (day > today()) return toast('That day has not happened yet.');
+          if (split)
+            for (const k of ['svc', 'prod']) {
+              const v = A.amt(fd.get(k));
+              if (Number.isNaN(v) || v < 0)
+                return toast((k === 'svc' ? 'Services' : 'Products') + ': numbers only, like 1250.50');
+            }
           const x = {};
           for (const [k, l] of FIELDS) {
             const v = A.amt(fd.get(k));
             if (Number.isNaN(v) || v < 0) return toast(l.replace(' ($)', '') + ': numbers only, like 1250.50');
             if (v != null) x[k] = r2(v);
           }
-          if (x.total == null || !(x.total >= 0)) return toast('Type the total taken in.');
+          if (x.total == null || !(x.total >= 0))
+            return toast(split ? 'Type the services and the products taken in.' : 'Type the total taken in.');
           if (x.untaxed > x.total) return toast('The part not taxed is more than the total. Check the numbers.');
           if (!(x.untaxed > 0)) delete x.untaxed;
           if (fd.get('noTax')) {
@@ -5724,7 +5807,15 @@
         : null,
       FIELDS.map(([k, l, hp, g]) => [
         g ? h('h3', { class: 'fgroup' }, g) : null,
-        k === 'tax' ? [inp(k, l, hp), taxBox] : k === 'untaxed' ? untaxedBox(inp, l, hp) : inp(k, l, hp),
+        split && k === 'total'
+          ? splitBoxes(inp(k, l, hp), inp('untaxed', '', ''))
+          : split && k === 'untaxed'
+            ? null
+            : k === 'tax'
+              ? [inp(k, l, hp), taxBox]
+              : k === 'untaxed'
+                ? untaxedBox(inp, l, hp)
+                : inp(k, l, hp),
       ]),
       ccSay,
       ask,

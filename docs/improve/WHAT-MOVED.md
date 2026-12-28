@@ -177,3 +177,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Schedule (managers): "Copy last week" is hidden when last week had no planned shifts and "Start this week from last week's clock-ins" is shown. Need a decision? refund over the limit: "Send to the owner ›" shows on the result line as soon as the amount is over (it writes the decision down, like Check my limit). Timesheets: each clock-in has a new "Not a real shift?" fold under Fix times.
+
+## Dec 28 (anchor 24)
+- Money (owner): a "Bank meeting coming? Get loan-ready ›" link now sits under the four top tiles. The Get loan-ready tile also stays under More.

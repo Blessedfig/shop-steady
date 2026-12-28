@@ -159,6 +159,11 @@
     const cat = h('select',{name:'cat',required:true}, h('option',{value:''},'Pick one'), A.expCats().map(c => h('option',null,c)));
     if (lastCat[lk] && A.expCats().includes(lastCat[lk])) cat.value = lastCat[lk];
     const cat0 = cat.value;
+    // fixw38 (a04): the remembered category says so ("Inventory purchases (last used) · change"), so a food bill is not
+    // logged as the last thing picked. Rent and utilities are not remembered (once a month).
+    const lastHint = cat0 ? h('span',{class:'small lastcat'}, cat0+' (last used) · ', h('button',{class:'linkbtn small',type:'button',onclick:() => {
+      cat.value = ''; cat.dispatchEvent(new Event('change', {bubbles:true})); cat.focus(); }},'change')) : null;
+    if (lastHint) cat.addEventListener('change', () => { lastHint.style.visibility = cat.value !== cat0 ? 'hidden' : ''; }); // its line stays: Add expense never moves
     const where = h('span',{class:'small muted',hidden:true}, 'Food cost (cost of goods). Money counts it the week you pay. Tax year counts it in cost of goods sold, less food still on hand at year end.');
     const amt = h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true});
     const meal = h('select',{name:'meal'}, h('option',{value:''},'Pick one'), MEALS.map(m => h('option',{value:m.k}, m.t)));
@@ -201,7 +206,7 @@
       h('label',{class:'small'}, h('input',{type:'radio',name:'when',value:'due',onchange:() => { dueDate.hidden = false; }}), ' Due on '), dueDate) : null;
     const form = h('form',{class:'card grid'},
       h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => { cwUpd(e.target); covUpd(); }})), cw,
-      h('label',{class:'f'},'Category', cat, where),
+      h('label',{class:'f'},'Category', cat, lastHint, where),
       h('label',{class:'f'},'Amount ($)', amt), payBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
@@ -255,7 +260,7 @@
       // An odd amount or date asks for a second tap instead of a pop-up.
       if (!(x.amt > 0)) return toast('Type the amount (more than $0).');
       if (!x.cat){ cat.focus(); return toast('Pick a category.'); }
-      lastCat[lk] = x.cat;
+      lastCat[lk] = COVER.includes(x.cat) ? '' : x.cat;
       if (payBox && f.get('when') === 'due'){ const due = String(f.get('due') || '');
         if (!due) return toast('Pick the day it is due.');
         const b = A.billAdd({name:x.payee || x.cat, amt:x.amt, due, got:x.date, cat:x.cat, note:x.note});
@@ -359,10 +364,15 @@
     // Dec 27 (a04): a bill saved "Due on" is not an expense yet, but it stays in sight here until it is paid
     const bills = ((((S().cashflow || {})[S().site] || {}).accounts) || []).filter(a => a.kind === 'vendor' && +a.balance > 0 && a.due)
       .sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    // fixw38 (a04): in December, a bill from this year due next year: a quiet line that paying it now counts it this year
+    // (the app counts costs the day they are paid)
+    const yearEndLine = a => { const t = isoDay(new Date()), y = t.slice(0, 4);
+      return t.slice(5, 7) === '12' && String(a.due).slice(0, 4) > y && (!a.got || String(a.got).slice(0, 4) === y) && (!A.books || !A.books.isOwner || A.books.isOwner())
+        ? h('div',{class:'small muted yearendpay'}, 'Pay it by Dec 31 to count it on '+y+'\'s taxes.') : null; };
     // w37 (a04): the day it came too: "Got Dec 28 · due Jan 7"
     const sd = d => A.fmtDate(d).replace(/, \d{4}$/, ''), gotOf = a => a.got;
     const billLine = a => h('div',{class:'item billdue'}, h('b',null,money(+a.balance)+' · Bill, '+(gotOf(a) ? 'got '+sd(gotOf(a))+' · ' : '')+'due '+sd(a.due)+' (not paid yet)'),
-      h('span',{class:'small muted'}, [a.name, a.cat, a.note].filter(Boolean).join(' · ')), h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')));
+      h('span',{class:'small muted'}, [a.name, a.cat, a.note].filter(Boolean).join(' · ')), h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')), yearEndLine(a));
     v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, bills.map(billLine), mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }

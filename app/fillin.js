@@ -62,9 +62,17 @@
     return noRate.length && isOwner() ? {state:'missing', note:'No pay rate yet for '+noRate.map(p => String(p.n).split(' ')[0]).join(', ')+'.'}
       : {state:'ok', note:helpers().length+' on the team.'};
   }
-  function expenses(){
+  async function expenses(sec){
     const since = addDays(isoDay(new Date()), -45), n = (S().exp || []).filter(x => x.site === site() && x.date >= since).length;
-    return n ? {state:'ok', note:n+' logged in the last six weeks.'} : {state:'missing', note:'Nothing logged in the last six weeks.'};
+    if (n) return {state:'ok', note:n+' logged in the last six weeks.'};
+    // fixw38 (a02): rent, payroll and other bills typed as month totals on Tax year count too
+    if (['books', 'taxsum', 'compare'].includes(sec) && A.books && A.books.isOwner && A.books.isOwner()) try {
+      const y0 = new Date().getFullYear();
+      for (const y of [y0, y0 - 1]){ const Y = await A.books.DB.year(y), ks = new Set();
+        ['rentTypedBy', 'payTypedBy', 'billsTypedBy'].forEach(key => Object.keys((Y[key] || {})[site()] || {}).forEach(m => ks.add(m)));
+        if (ks.size) return {state:'ok', note:'Rent, payroll or bills typed as month totals on Tax year: '+ks.size+' month'+(ks.size > 1 ? 's' : '')+' of '+y+'.'}; }
+    } catch(e){}
+    return {state:'missing', note:'Nothing logged in the last six weeks.'};
   }
   function stays(){
     const x = (S().stays || {})[site()] || {};
@@ -93,7 +101,7 @@
     const sec = D.sections[id]; if (!sec) return [];
     return Promise.all(sec.sources.filter(([src]) => shopReg() || !SHOP_ONLY.includes(src)).map(async ([src, fills]) => {
       const s = D.sources[src]; let st;
-      try { st = await CHECK[src](); } catch(e){ st = {state:'missing', note:''}; }
+      try { st = await CHECK[src](id); } catch(e){ st = {state:'missing', note:''}; }
       return Object.assign({id:src, fills, src:s}, st); }));
   }
 
@@ -132,11 +140,13 @@
     const expert = A.helpLevel && A.helpLevel() === 'expert', f = folded()[id], fold = f === 1, keep = f === 'open';
     const mini = !foot && (expert || fold || (!keep && !A.whyFirst('why:'+id)));
     const th = sec.theme && A.whyDeep ? A.whyDeep(sec.theme, 'The research behind it') : null;
-    const other = sec.goodOther && A.words && !A.words().isBook, good = !shopReg() && sec.goodNoShop ? sec.goodNoShop : other ? sec.goodOther : sec.good; // Store-type words (Dec 24); w27 (a04): no Shopify words for another register
+    // fixw38 (a05): a store whose sales are typed (no register sends them in) reads the typed-sales words too
+    const typedReg = !shopReg() || !!(A.daySales && A.daySales.noSync && A.daySales.noSync());
+    const other = sec.goodOther && A.words && !A.words().isBook, good = typedReg && sec.goodNoShop ? sec.goodNoShop : other ? sec.goodOther : sec.good; // Store-type words (Dec 24); w27 (a04): no Shopify words for another register
     const ev = other ? sec.evOther : sec.ev; // wave 8 (zv315 #10): the bookstore study only for a bookstore
     const solo = !helpers().length; // wave 8 (zv315 #10): "running it yourself" lines only when nobody else is on the team
     const body = [
-      ...(solo && sec.shortSolo ? sec.shortSolo : !shopReg() && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, p)), // a07: the "alone" line only with no team
+      ...(solo && sec.shortSolo ? sec.shortSolo : typedReg && sec.shortOther ? sec.shortOther : sec.short).map(p => h('p',{class:'small'}, p)), // a07: the "alone" line only with no team
       good && good.length ? h('div',null, h('h3',{class:'whyh'},'What good looks like'),
         h('table',{class:'tbl small'}, h('tbody',null, good.map(([k, v, alone]) => h('tr',null, h('td',null, h('b',null,k)), h('td',null, alone && solo ? v+' '+alone : v)))))) : null,
       h('details',{class:'whydeep'}, h('summary',{class:'small'}, h('b',null,'Go deeper')),

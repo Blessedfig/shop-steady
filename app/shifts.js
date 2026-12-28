@@ -776,7 +776,7 @@
   // The schedule refuses shifts that break these; the person is marked "Under 16" on the Team screen.
   // Wave 9 (zv330 #2): "16 or 17" is kept as an age band (p.band). The app has no rules for that age yet, in any state,
   // so it only says to check the state's rules (TEENNOTE) and checks nothing.
-  const TEENNOTE = 'Check your state\'s rules for 16 and 17 year olds (hours, late nights, breaks). The schedule does not check them.';
+  const TEENNOTE = () => (A.teenRule ? A.teenRule().t : 'Check your state\'s rules for 16 and 17 year olds (hours, late nights, breaks).')+' The schedule does not check them.';
   const toMin = t => { const [a,b] = String(t||'0:0').split(':').map(Number); return a*60 + (b||0); };
   function laborDay(y){ const d = new Date(y, 8, 1); while (d.getDay() !== 1) d.setDate(d.getDate()+1); return isoDay(d); }
   const schoolDay = d => { const x = new Date(d+'T12:00:00'), m = x.getMonth(), w = x.getDay(); return w >= 1 && w <= 5 && (m >= 8 || m <= 4); };
@@ -2105,7 +2105,7 @@
         p.leaving ? h('p',{class:'small'}, 'Works through '+fmtDay(p.leaving)+'. Their login, phone clock-in and PIN end after that day. ', h('button',{class:'linkbtn',type:'button',onclick:() => undoLeft(p)},'Not leaving after all'),
           ' · ', h('a',{href:'#/access/leave-'+leaveSlug(p.n)},'Keys and access')) : null,
         p.leaving ? goneShifts(p) : null,
-        p.band === '16-17' && p.tier !== 'owner' ? h('p',{class:'small teenband'}, h('span',{class:'chip calm'},'Age 16 or 17'), ' '+TEENNOTE) : null,
+        p.band === '16-17' && p.tier !== 'owner' ? h('p',{class:'small teenband'}, h('span',{class:'chip calm'},'Age 16 or 17'), ' '+TEENNOTE(), A.teenLink ? [' ', A.teenLink()] : null) : null,
         p.start && p.start > today() ? h('span',{class:'chip calm'},'First day '+fmtDay(p.start)) : null,
         p.tier !== 'owner' ? loginLine(p, logins) : null,
         // Wave 3 (zv271): Set a PIN used a browser pop-up, and the list never said who has one. Same PIN box as Add someone.
@@ -2123,7 +2123,7 @@
             const was = ageWas(p); p.under16 = !p.under16; if (p.under16) delete p.band; A.save(); ageToast(p, was, p.under16 ? p.n+' is marked under 16: the schedule keeps to the federal hour limits. We assume school runs September to May. If the local school is in session in June, July or August, keep to 3 hours on a school day and 18 that week. Some states also limit days a week, or hours at 16 and 17: check yours.' : 'Under-16 limits off for '+p.n); A.route(); }}, p.under16 ? 'Under 16: yes' : 'Under 16: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm teenbtn',type:'button','aria-pressed':String(p.band === '16-17'),'aria-label':'16 or 17: '+bareN(p.n),onclick:()=>{
             const was = ageWas(p); if (p.band === '16-17') delete p.band; else { p.band = '16-17'; delete p.under16; } A.save();
-            ageToast(p, was, p.band ? p.n+' is marked 16 or 17. '+TEENNOTE : 'Age 16 or 17 off for '+p.n); A.route(); }}, p.band === '16-17' ? '16 or 17: yes' : '16 or 17: no') : null,
+            ageToast(p, was, p.band ? p.n+' is marked 16 or 17. '+TEENNOTE() : 'Age 16 or 17 off for '+p.n); A.route(); }}, p.band === '16-17' ? '16 or 17: yes' : '16 or 17: no') : null,
           p.tier !== 'owner' ? h('button',{class:'btn quiet sm',type:'button','aria-pressed':String(!!p.photoProof),'aria-label':'Photo proof: '+bareN(p.n),onclick:()=>{ const was = ageWas(p); p.photoProof = !p.photoProof; A.save(); ageToast(p, was, p.photoProof ? 'Photo proof is on for '+bareN(p.n)+'.' : 'Photo proof is off for '+bareN(p.n)+'.'); A.route(); }}, p.photoProof ? 'Photo proof: on' : 'Photo proof: off') : null,
           // Wave 5 (zv294): pay was a browser pop-up and the card never said who has none. An inline box, like the PIN.
           p.tier !== 'owner' && !rateOf(p) ? h('span',{class:'chip amber nopay'},'No pay yet') : null,
@@ -2158,7 +2158,7 @@
         h('label',{class:'f'},'Role', kept(h('select',{name:'tier'}, roleChoices().filter(([t]) => (A.RANK[t] || 1) <= (A.RANK[S().tier] || 1)).map(([t, w]) => h('option',{value:w === A.tierName(t) ? t : t+'|'+w},w))))),
         // Wave 8 (zv322 #5): "Under 16" was only on the row after adding.
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
-        h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check your state\'s rules for that age)'),
+        h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check '+(A.teenRule ? A.teenRule().nm : 'your state')+'\'s rules for that age)', A.teenLink ? h('span',{class:'small',style:'display:block'}, A.teenLink()) : null),
         h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'text',name:'rate',inputmode:'decimal'}))),
         h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
         h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
@@ -2792,6 +2792,13 @@
         h('p',null,'You\'re signed in here as '+lvl+(A.myEmail ? ' ('+A.myEmail+')' : '')+'. So this tablet keeps a copy of everything you can see, like pay, people files and customers. PINs lock the screens, but if the tablet is lost or someone knows their way around it, that\'s a lot to leave on a counter.'),
         h('p',null, h('b',null,'Better: give it its own '+A.tierName('staff')+' login. '), 'Clocking in, checklists, orders and the drawer all work the same, and nothing private is on it.'), OWNLOGIN_HOW(),
         h('div',{class:'row'}, mk, out), h('div',{class:'row'}, useMine, h('a',{class:'linkbtn',href:'#/home'},'Not this device')), noClockBox()));
+    // fixw38 (a01): a tablet login already made: say so, and the next step is signing in with it here
+    if (mk && A.deskLogin) A.deskLogin().then(m => { const card = v.querySelector('.ownlogin'); if (!m || !card || !card.isConnected) return;
+      const how = card.querySelector('ol'), better = how && how.previousElementSibling;
+      if (better) better.replaceWith(h('p',{class:'deskhave'}, h('b',null,'You already made its login: '), (m.name ? m.name+' ('+m.email+')' : m.email)+'. Now sign in with it on this tablet.'));
+      if (how) how.replaceWith(h('ol',{class:'small'}, h('li',null,'On this tablet, sign out, then sign in with '+m.email+' and the code it gets.'),
+        h('li',null,'Open Store mode again. Everyone taps in with their PIN, the same as now.')));
+      mk.remove(); out.className = 'btn'; out.textContent = 'Sign me out here'; });
   }
   // One time, for one tap-in: the owner has seen it, and the device remembers.
   const OWNSAID = 'ss-tablet-login';

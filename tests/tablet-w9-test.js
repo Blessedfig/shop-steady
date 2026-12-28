@@ -150,7 +150,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
   ok(await page.evaluate(() => { const p = SSApp.teamNow().find(x => x.n === 'Jo W9'); return !!p && p.band === '16-17' && !p.under16; }), 'Add to team keeps the band "16-17"');
   const row = page.locator('main .list .item', { hasText: 'Jo W9' });
-  ok(/Age 16 or 17/.test(await row.innerText()) && /check your state.s rules for 16 and 17 year olds/i.test(await row.innerText()), 'the Team row shows "Age 16 or 17" and the plain note');
+  ok(/Age 16 or 17/.test(await row.innerText()) && /check [A-Za-z ]+.s rules for 16 and 17 year olds/i.test(await row.innerText()), 'the Team row shows "Age 16 or 17" and the plain note');
   ok((await row.locator('.teenbtn').innerText()).trim() === '16 or 17: yes', 'the row has a "16 or 17: yes" switch');
   await shot('tablet-w9-teen');
   ok(await page.evaluate(() => { const S = SSApp.state(), p = SSApp.teamNow().find(x => x.n === 'Jo W9'); return SSShifts.plan.minorProblem(p, { id: 'x', date: '2026-12-21', start: '16:00', end: '22:00' }, []) === ''; }), 'the schedule does not apply under-16 limits to 16 or 17');

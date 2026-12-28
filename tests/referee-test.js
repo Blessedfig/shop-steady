@@ -39,11 +39,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // A. rules
     await view('staff', '#/rules');
     ok(/hasn't written the store rules down yet/.test(await txt()), tag + ': staff see an honest "no rules yet"');
-    ok(!/Suggested rules/.test(await txt()), tag + ': staff do not get the suggestions');
+    ok(!/Suggested rules|Ideas \(\d+\)/.test(await txt()), tag + ': staff do not get the suggestions');
     await view('owner', '#/rules');
-    ok(/Suggested rules/.test(await txt()), tag + ': owner sees suggested rules');
+    ok(/Ideas \(\d+\)/.test(await txt()), tag + ': owner sees suggested rules (folded as "Ideas (N)", fixw38)');
     // fixw33 (a01): suggestions fold by topic; open them to keep six
-    for (let i = 0; i < 6; i++){ await page.evaluate(() => document.querySelectorAll('main details.rulesugtopic').forEach(d => (d.open = true))); await page.locator('button:has-text("Keep")').first().click(); }
+    for (let i = 0; i < 6; i++){ await page.evaluate(() => document.querySelectorAll('main details.rulesug, main details.rulesugtopic').forEach(d => (d.open = true))); await page.locator('button:has-text("Keep")').first().click(); }
     await page.waitForTimeout(200);
     let t = await txt();
     ok(/Clock in at your shift start/.test(t) && /Why it helps you:/.test(t), tag + ': kept rules show with their why');

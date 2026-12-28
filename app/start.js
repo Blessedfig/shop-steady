@@ -71,7 +71,7 @@
       name.addEventListener('input', () => { one.name = name.value; });
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
       // Wave 10 (zv337, zv333): the tiles are shared with Today's setup card (setup.js); the pick is checked and said
-      const pick = A.kindPicker(type, id => { type = one.type = id; name.placeholder = phFor(id); },
+      const pick = A.kindPicker(type, id => { type = one.type = id; name.placeholder = phFor(id); svcQ.hidden = !SVC().includes(id); },
         {t:'On to your state ›', fn:() => { stPick.scrollIntoView({block:'center'}); stPick.focus({preventScroll:true}); }}); // w29 (a02)
       // w15 (a03, a04): a kind already picked on Today's card shows folded here, with Change (not asked twice)
       const kindName = (D.BUSINESS_TYPES[type] || {}).name;
@@ -103,6 +103,16 @@
         if (mine && stPick.value !== mine && saved != null && rate.value === String(saved)) one.rate = rate.value = ''; // the old state's rate
         suggest(); });
       suggest();
+      // fixw38 (a03): a service kind says once whether its services are taxed. "No": the day's sales form asks for
+      // Services (not taxed) and Products (taxed) instead of a total and a part not taxed (same saved numbers).
+      const SVC = () => (window.SSRegister && SSRegister.SERVICE_KINDS) || ['salon', 'daycare', 'cleaning', 'contractor', 'services'];
+      const svc0 = one.svcTax != null ? one.svcTax : st0.svcTax || '';
+      const svcR = v => h('label',{class:'checkrow'}, h('input',{type:'radio',name:'svctax',value:v,checked:svc0 === v ? '' : null,onchange:() => { one.svcTax = v; }}), v === 'no' ? 'No' : 'Yes');
+      const svcLeg = h('legend',null,'');
+      const svcSay = () => { svcLeg.textContent = 'Are your services taxed in '+(US[stPick.value] || 'your state')+'? (Usually no)'; };
+      svcSay(); stPick.addEventListener('change', svcSay);
+      const svcQ = h('fieldset',{class:'svctax',hidden:!SVC().includes(type)}, svcLeg, h('div',{class:'row'}, svcR('no'), svcR('yes')),
+        h('p',{class:'small muted'},'Products you sell are taxed. Not sure? Pick No and check with your state.'));
       // w15 (a02, a03, a04): the opening day, the same one Settings › Business details keeps (S().tax.opened).
       // "Not open yet" keeps today (S().tax.notOpen) so no tax period or payment before it is counted.
       const today = A.isoDay(new Date());
@@ -113,7 +123,7 @@
       notYet.addEventListener('change', () => { one.notYet = notYet.checked; opened.disabled = notYet.checked; });
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'), ...kindPart,
         h('h2',null,'Which state is it in?'), stPick,
-        h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint), look,
+        h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint), look, svcQ,
         h('h2',null,'When did the store open?'), opened,
         h('label',{class:'checkrow'}, notYet, 'Not open yet'),
         h('p',{class:'small muted'},'Optional. Tax dates count from this day.'),
@@ -139,6 +149,7 @@
             if (day){ s.tax.opened = day; delete s.tax.notOpen; } else { delete s.tax.opened; s.tax.notOpen = today; } }
           if (name.value.trim()) st.name = name.value.trim();
           if (type !== st.type && S().mods[here.id]) delete S().mods[here.id];
+          if (one.svcTax && SVC().includes(type)) st.svcTax = one.svcTax;
           st.type = type; delete st.kindOnToday; A.fillSwitchers();
           Object.keys(one).forEach(k => delete one[k]);
           // Then the three questions for how the store talks (storeway.js), on the same step.
@@ -199,7 +210,8 @@
         others.length ? h('p',{class:'small'},'Already on the team: '+others.map(p => p.n).join(', ')+'.') : null,
         h('label',{class:'f'},'Name', n), h('label',{class:'f'},'Level', lvl),
         h('label',{class:'checkrow'}, u16, 'Under 16 (the schedule keeps to the hour limits for young workers)'),
-        h('label',{class:'checkrow'}, teen, '16 or 17 (we note it; check your state\'s rules for that age)'),
+        h('label',{class:'checkrow'}, teen, '16 or 17 (we note it; check '+(A.teenRule ? A.teenRule().nm : 'your state')+'\'s rules for that age)'),
+        A.teenLink ? h('p',{class:'small teenline'}, A.teenLink()) : null, // fixw38 (a01): the state's own rules, one tap
         h('label',{class:'f'},'Their PIN (they can change it later)', pin),
         h('label',{class:'f'},'Their email, if they\'ll use their own phone', em),
         h('label',{class:'f'},'Hourly pay in $ (optional)', pay),

@@ -2110,12 +2110,27 @@
     });
     return tot;
   }
+  // fixw38 (a02): one plain line that the sales boxes are before sales tax, with the store's own rate
+  function beforeTaxLine(site) {
+    const pct = A.daySales && A.daySales.storeTaxPct ? A.daySales.storeTaxPct(site) : null;
+    if (!(pct > 0)) return h('p', { class: 'small bkbefore' }, 'Sales here = before sales tax.');
+    const rung = Math.round(10000 * (1 + pct / 100));
+    return h(
+      'p',
+      { class: 'small bkbefore' },
+      'Sales here = before sales tax (e.g. ' +
+        money(rung).replace(/\.00$/, '') +
+        ' rung up incl. ' +
+        pct +
+        '% tax = $10,000 here).',
+    );
+  }
   function monthly(box, c) {
     const { ask, typeSite, mine } = typeFor(c);
     const ys = String(c.y),
       opened = openedFor(c.y),
       tot = yearTot(c),
-      rows = c.months.map(m => {
+      rows = c.months.map((m, i) => {
         const own = ask ? mine[m.k] : m.typed,
           id = c.y + typeSite + m.k;
         const inp = h('input', {
@@ -2184,10 +2199,33 @@
           const x = m.costs[key],
             mineC = (typedBy(c.Y, key)[typeSite] || {})[m.k],
             clock = key === 'payTypedBy' && m.pay > 0;
+          // fixw38 (a02): an empty month copies last month's Rent, Payroll or Other bills in one tap
+          const pm = c.months[i - 1],
+            px = pm && pm.costs[key],
+            prevV = pm ? ((typedBy(c.Y, key)[typeSite] || {})[pm.k] ?? (px && px.logged) ?? null) : null,
+            cell = box2(key, label + ' for', mineC, x.logged || clock ? '' : 'not entered'),
+            same =
+              prevV > 0 && mineC == null && !x.logged && !clock
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'linkbtn small bksame',
+                      'aria-label': 'Same ' + label + ' as last month for ' + m.n,
+                      onclick: e => {
+                        cell[0].value = String(+prevV);
+                        saveMonth(c, typeSite, m.k, String(+prevV), cell[1], key);
+                        e.target.remove();
+                      },
+                    },
+                    'Same as last month',
+                  )
+                : null;
           return h(
             'td',
             null,
-            box2(key, label + ' for', mineC, x.logged || clock ? '' : 'not entered'),
+            cell,
+            same,
             // wave 12 (a05): the same pay from the time clock as Money, so the month's pay is never left out
             clock
               ? h(
@@ -2338,6 +2376,7 @@
         yearPick,
       ),
       h('p', { class: 'small' }, 'Check the year first. These boxes are for ' + c.y + '.'),
+      beforeTaxLine(typeSite),
       ask
         ? h(
             'label',
