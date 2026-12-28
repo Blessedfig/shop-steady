@@ -401,7 +401,7 @@
     }
     draw();
     input.addEventListener('focus', reveal);
-    const form = h('form',{class:'chat-input junein',onsubmit:e => { e.preventDefault(); say(input.value); }}, input, send);
+    const form = h('form',{class:'chat-input junein','data-noscan':'',onsubmit:e => { e.preventDefault(); say(input.value); }}, input, send);
     return {el:h('div',{class:'junepanel'}, o.inputFirst ? [form, chips, box, said] : [box, chips, form, said]), say};
   }
 
@@ -434,7 +434,7 @@
   function askLine(){
     setTimeout(placeFab, 0);
     const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask the app, like "what\'s next?"','aria-label':'Ask the app',enterkeyhint:'send',autocomplete:'off'});
-    return h('form',{class:'askline',role:'search','aria-label':'Ask the app',onsubmit:e => { e.preventDefault(); const q = input.value.trim(); input.value = ''; input.blur(); openSheet(q || null); }},
+    return h('form',{class:'askline',role:'search','aria-label':'Ask the app','data-noscan':'',onsubmit:e => { e.preventDefault(); const q = input.value.trim(); input.value = ''; input.blur(); openSheet(q || null); }},
       h('span',{class:'askline-ic','aria-hidden':'true'},'?'), input, h('button',{class:'askline-go',type:'submit','aria-label':'Ask'},'→'));
   }
   function openSheet(q){

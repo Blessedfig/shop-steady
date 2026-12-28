@@ -143,7 +143,7 @@
     return {n:done+' of '+ids.length, label:'lessons done', sub:'Each one is 30 seconds on top, and as deep as you want below.'}; };
   // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
   HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
-    return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo'} : null}; };
+    return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
 
   // ---------- things that need you (Today) ----------
   const needs = [];
@@ -258,15 +258,19 @@
     const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
+    add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
+    // w35 (a01): a new store's first 14 days (until its setup list is done): the next 3 setup steps, then every other
+    // tool folded under "More tools (N)". Stores set up before this (no quick.doneAt) keep their Today as it was.
+    const fresh = isOwner() && !focusing && newStore(), home0 = v;
+    if (fresh){ setupCard(v, 3); v = h('div',{class:'grid'}); }
     if (isOwner() && A.tabletCard) add(A.tabletCard()); // wave 8: until the store tablet is set up
     if ((big || isOwner()) && A.quickJot) add(A.quickJot());
-    add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
     later(); // the one-time "how much help?" choice and the end-of-day recap come after the main thing
     if (A.glanceLine) A.glanceLine(v); // managers and the owner: everything the app watches, one tap (glance.js)
     if (isOwner() && !focusing && A.goliveCard) A.goliveCard(v); // one-time setup clicks still left (golive.js)
     if (isOwner() && A.backupLine) A.backupLine(v); // until nightly backups run, with "Download a copy now" (safety.js)
     // The "Get set up" list only for a store that isn't running yet; once it is, it lives under Settings (Dec 9).
-    if (isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v)) && !(A.storeRunning && A.storeRunning())) setupCard(v);
+    if (!fresh && isOwner() && !focusing && !(A.ownerStart && A.ownerStart(v)) && !(A.storeRunning && A.storeRunning())) setupCard(v);
     // Someone on their first-days plan sees only the tools the plan has reached (ramp.js); the rest is one tap away.
     if (window.SSRamp && SSRamp.focus(v)) return;
     // About six everyday buttons, the area doors with their one number each, and everything else folded under
@@ -290,10 +294,23 @@
     try { if (sessionStorage.getItem(MORE_OPEN) === '1') more.open = true; } catch(e){}
     more.addEventListener('toggle', () => { try { sessionStorage.setItem(MORE_OPEN, more.open ? '1' : '0'); } catch(e){} });
     v.append(more);
+    if (fresh) foldNew(home0, v, n + daily.length);
+  }
+  // w35 (a01): Quick start finished in the last 14 days (quick.doneAt, start.js) and the setup list not all done
+  function newStore(){
+    const q = ((S().setup || {})[site()] || {}).quick, at = q && q.done && q.doneAt;
+    if (!at || isoDay(new Date()) > A.addDays(at, 13)) return false;
+    return setupSteps().some(x => !x.done) && !hidden();
+  }
+  function foldNew(home, inner, n){
+    const d = h('details',{class:'card todaynew'}, h('summary',null, h('b',null, 'More tools (' + n + ')'), h('span',{class:'small muted'}, ' Everything else, for when you need it.')), inner);
+    try { d.open = sessionStorage.getItem(NEW_OPEN) === '1'; } catch(e){}
+    d.addEventListener('toggle', () => { try { sessionStorage.setItem(NEW_OPEN, d.open ? '1' : '0'); } catch(e){} });
+    home.append(d);
   }
   // The everyday buttons on Today for shift leads, managers and the owner, in order; the first six that this person can open show.
   const DAILY = ['checklists','till','pickup','checkin','handoff','calendar','notes','out'];
-  const MORE_OPEN = 'shop-steady-today-more', NEEDS_OPEN = 'shop-steady-today-needs';
+  const MORE_OPEN = 'shop-steady-today-more', NEEDS_OPEN = 'shop-steady-today-needs', NEW_OPEN = 'shop-steady-today-new';
   // ---------- getting started (owner, Today) ----------
   // A short list for a new store, ticked off by itself as things get done. Hidden for good once done or dismissed.
   const HIDE = 'shop-steady-setup-hidden';
@@ -315,14 +332,16 @@
       {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))}
     ].filter(Boolean);
   }
-  function setupCard(v){
+  function setupCard(v, only){
     if (hidden()) return;
     const card = h('div',{class:'card'});
     const draw = () => {
       const steps = setupSteps(), left = steps.filter(s => !s.done).length;
       if (!left){ card.remove(); return; }
-      card.replaceChildren(h('h2',null,'Get set up'), h('p',{class:'small muted'}, (steps.length - left)+' of '+steps.length+' done. Each one ticks itself off.'),
-        h('ul',{class:'setuplist'}, steps.map(s => h('li',null, s.done || !s.href || !A.listed(s.href.slice(2))
+      // w35 (a01): a new store sees only its next few steps (only), not the whole list
+      const shown = only ? steps.filter(s => !s.done).slice(0, only) : steps;
+      card.replaceChildren(h('h2',null, only ? 'Your next steps' : 'Get set up'), h('p',{class:'small muted'}, (steps.length - left)+' of '+steps.length+' done. Each one ticks itself off.'),
+        h('ul',{class:'setuplist'}, shown.map(s => h('li',null, s.done || !s.href || !A.listed(s.href.slice(2))
           ? h('span',{class:'done'+(s.done ? '' : ' todo')}, h('span',{class:'tick','aria-hidden':'true'}, s.done ? '✓' : ''), s.t, s.done ? h('span',{class:'sr'},' (done)') : null)
           : h('a',{href:s.href}, h('span',{class:'tick','aria-hidden':'true'}), s.t)))),
         h('button',{class:'linkbtn',type:'button',onclick:()=>{ try { localStorage.setItem(HIDE, S().site); } catch(e){} card.remove(); }},'Hide this list'));

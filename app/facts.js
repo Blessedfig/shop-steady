@@ -257,8 +257,12 @@
   // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
   const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
     license:'Ohio needs a vendor\'s license from your county auditor.'}};
+  // w35 (a04): the state's own rate lookup by address, where it has local rates (checked on each page, Dec 28, 2026).
+  // Other states: the tax department's site (DOR) is the link.
+  const LOOKUP = {MN:'https://www.revenue.state.mn.us/sales-tax-rate-calculator', TX:'https://gis.cpa.texas.gov/search/',
+    OH:'https://thefinder.tax.ohio.gov/', WI:'https://revenue.wi.gov/Pages/FAQS/pcs-county.aspx'};
   A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code], n = NOTES[code] || {};
-    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '',
+    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '', lookup:LOOKUP[code] || null,
       due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };
   // The store's sales tax due day from its saved state ('' when not verified for that state).
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
@@ -268,6 +272,9 @@
   A.salesDueHalf = () => { const ts = taxState(); return !!(DUE[ts.code] || {}).half; };
   // Anchor 19 (a04): only the filing schedules the state uses, where its site was read (freqs); else every choice
   A.salesFreqOk = k => { const f = (DUE[taxState().code] || {}).freqs; return !f || f.includes(k) || k === 'unsure'; };
+  // w35 (a04): "Look up your total rate ↗" for the store's state: its lookup page, else its tax department, else null
+  A.rateLookup = code => { const ts = taxState(), x = A.stateTaxHelp(code || ts.code), u = x.lookup || x.site;
+    return u ? h('a',{class:'small ratelookup', href:u, target:'_blank', rel:'noopener'}, (x.lookup ? 'Look up your rate by address' : 'Your state\'s tax department') + (x.label ? ' (' + x.label + ')' : '') + ' ↗') : null; };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));

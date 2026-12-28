@@ -121,7 +121,63 @@
     A.save();
     if (A.fillSwitchers) A.fillSwitchers();
   }
+  // w35 (a03): "Change the sales tax rate" opens the rate box alone (#/bizinfo/rate), not the vendor-form page
+  function rateOnly(v) {
+    const sid = A.state().site,
+      ts = A.taxState ? A.taxState() : { picked: false },
+      r0 = A.storeTax(sid),
+      said = h('span', { class: 'small muted', 'aria-live': 'polite' }),
+      rate = h('input', {
+        type: 'number',
+        min: '0',
+        max: '20',
+        step: '0.001',
+        inputmode: 'decimal',
+        value: r0 == null ? '' : r0,
+        'aria-label': 'Sales tax rate (%)',
+      });
+    const keep = n => {
+      if (n != null && !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.875');
+      A.setStoreTax(n, sid);
+      rate.value = n == null ? '' : A.storeTax(sid);
+      said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
+    };
+    rate.addEventListener('change', () => keep(rate.value === '' ? null : +rate.value));
+    const sug = r0 == null && A.taxSuggest ? A.taxSuggest(n => (keep(n), sug && sug.remove())) : null;
+    v.append(
+      head(
+        'Settings · owner only',
+        'Sales tax rate',
+        "One rate, state and local together. Money and Today's sales use it.",
+      ),
+      h(
+        'div',
+        { class: 'card grid', id: 'taxrate' },
+        h(
+          'p',
+          { class: 'small' },
+          'State: ' + (ts.picked ? ts.label : 'not picked yet') + '. ',
+          h('a', { href: '#/bizinfo' }, 'Change it'),
+        ),
+        h('label', { class: 'f' }, 'Sales tax rate (%)', rate),
+        A.rateLookup ? A.rateLookup() : null,
+        sug,
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => keep(rate.value === '' ? null : +rate.value) },
+            'Save rate',
+          ),
+          said,
+        ),
+      ),
+      h('p', { class: 'small' }, h('a', { href: '#/bizinfo' }, 'All business details ›')),
+    );
+  }
   async function view(v) {
+    if (A.param() === 'rate') return rateOnly(v);
     v.append(
       head(
         'Settings · owner only',
@@ -399,6 +455,7 @@
                   : "State and local together. Your state's tax department has your total rate.",
               ),
             ),
+            A.rateLookup ? A.rateLookup() : null,
             sug,
             said,
           ),
@@ -544,10 +601,11 @@
       body.append(kit);
     }
     body.append(
+      // w35 (a03): the install steps are for whoever set up the app, folded
       h(
-        'div',
-        { class: 'card grid' },
-        h('h2', null, 'The browser helper'),
+        'details',
+        { class: 'card grid helperfold' },
+        h('summary', null, 'For whoever set up your app: the browser helper'),
         h(
           'p',
           null,

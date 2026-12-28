@@ -566,7 +566,8 @@
         e => e.site === S().site && Math.abs(+e.amt - x) <= 1 && e.date && Math.abs(days(e.date, d)) <= 3,
       );
     const alsoExp = noExp ? null : h('input', { type: 'checkbox', name: 'exp', checked: true });
-    const expNote = h('span', { class: 'small muted' });
+    const expNote = h('span', { class: 'small muted' }),
+      taxWhen = h('p', { class: 'small muted billtaxwhen' }, 'It counts for tax when you mark it paid.');
     const paid = h(
       'form',
       // zv278: the first tap with no amount did nothing and said nothing. No browser bubble: the app says what to do.
@@ -581,8 +582,10 @@
         'aria-label': 'Amount you paid',
       }),
       h('input', { name: 'd', type: 'date', value: today(), 'aria-label': 'Date paid' }),
-      alsoExp ? h('label', { class: 'small' }, alsoExp, ' Also log it as an expense (' + expCat + ')') : null,
+      // w35 (a01): a real tick box row (it read as plain words), and when the bill counts for tax
+      alsoExp ? h('label', { class: 'checkrow billexp' }, alsoExp, 'Also log it as an expense (' + expCat + ')') : null,
       alsoExp ? expNote : null,
+      alsoExp ? taxWhen : null,
       h('button', { class: 'btn ghost sm', type: 'submit' }, 'I paid this'),
     );
     const checkSame = () => {
@@ -597,6 +600,7 @@
     };
     paid.addEventListener('input', e => {
       if (e.target !== alsoExp) checkSame();
+      if (alsoExp) taxWhen.hidden = !alsoExp.checked;
     });
     paid.addEventListener('submit', e => {
       e.preventDefault();

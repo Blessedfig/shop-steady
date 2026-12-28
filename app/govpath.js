@@ -22,7 +22,11 @@
   const answers = () => { const g = G(), a = Object.assign({}, g.a);
     D.QUESTIONS.forEach(q => { if (!(q[0] in a) || !q[3](a)) a[q[0]] = q[3](a) ? q[4] : undefined; });
     (D.EXTRAS || []).forEach(x => { a[x[0]] = a[x[0]] === true && x[2](a); }); return a; };
-  const steps = () => { const a = answers(); return a.type ? D.STEPS.filter(s => s.show(a)) : []; };
+  // w35 (a03, a01): the state and city steps are Wisconsin's. Any other state (or none picked yet) gets only the
+  // federal steps written without Wisconsin forms, plus links to its own offices (stateBox).
+  const ts = () => (A.taxState ? A.taxState() : {wi:true, picked:true, code:'WI', label:'Wisconsin'});
+  const US_ONLY = ['ein','boi','tmus','music'];
+  const steps = () => { const a = answers(), wi = ts().wi; return a.type ? D.STEPS.filter(s => s.show(a) && (wi || US_ONLY.includes(s.id))) : []; };
   const status = s => (G().done[s.id] || {}).st || '';
   const finished = s => ['done','have','na'].includes(status(s));
   const LV = Object.fromEntries(D.LEVELS.map(l => [l[0], l]));
@@ -84,7 +88,7 @@
       copyPanel(s),
       s.guide || s.paper ? h('p',{class:'small'}, s.guide ? h('a',{href:'#/guide/' + s.guide}, 'Full how-to guide') : null, s.guide && s.paper ? ' · ' : null,
         s.paper ? h('a',{href:'#/papers/' + s.paper}, 'Keep the paper in your papers kit') : null) : null,
-      s.example ? h('p',{class:'small'}, h('b',null, '🏪 How a real Antigo store did it: '), s.example) : null,
+      s.example && ts().wi ? h('p',{class:'small'}, h('b',null, '🏪 How a real Antigo store did it: '), s.example) : null,
       s.unsure && s.unsure.length ? h('div',{class:'small gp-unsure'}, h('b',null, 'We couldn\'t confirm: '), s.unsure.join(' ')) : null,
       sources(s)];
   }
@@ -136,7 +140,7 @@
 
     // 1. what kind of business
     v.append(h('div',{class:'card'}, h('h2',null, 'What kind of business?'),
-      h('p',{class:'small muted'}, 'Wisconsin rules. Pick the closest; you can change it any time.'),
+      h('p',{class:'small muted'}, (ts().wi ? 'Wisconsin rules. ' : '') + 'Pick the closest; you can change it any time.'),
       h('div',{class:'seg gp-types', role:'group', 'aria-label':'Kind of business'}, D.TYPES.map(t =>
         h('button',{type:'button', 'aria-pressed':String(g.a.type === t.id), onclick:() => { g.a.type = t.id; A.save(); A.route(); }}, t.ic + ' ' + t.t)))));
     if (!g.a.type){ v.append(h('p',{class:'muted'}, 'Pick one above and your list appears.')); return; }
@@ -157,6 +161,7 @@
         h('div',{class:'seg', role:'group', 'aria-label':'Anything else you do or sell'}, extras.map(([k, l]) =>
           h('button',{type:'button', 'aria-pressed':String(a[k] === true), onclick:() => { g.a[k] = !(a[k] === true); A.save(); A.route(); }}, l)))) : null));
 
+    if (!ts().wi) v.append(stateBox());
     const list = steps(), left = list.filter(s => !finished(s)), next = left[0];
     const pct = list.length ? Math.round((list.length - left.length) / list.length * 100) : 0;
     const stageNow = next ? D.STAGES.findIndex(st => st[0] === next.stage) + 1 : D.STAGES.length;
@@ -167,10 +172,10 @@
       next ? h('p',{class:'small'}, 'Next: ', h('a',{href:'#/govpath', onclick:e => { e.preventDefault(); OPEN.set(next.id, true); A.route(); setTimeout(() => { const el = document.getElementById('gp-' + next.id); if (el) el.scrollIntoView({behavior:'smooth'}); }, 50); }}, next.t)) :
         h('p',{class:'small'}, 'Everything on your list is done. Renewals stay below so nothing lapses.')));
 
-    const loc = local();
-    if (loc) v.append(h('div',{class:'card soft'}, h('h2',null, '📍 Your local offices'), h('ul',{class:'small'}, [loc.zoning, loc.clerk, loc.health, loc.help].map(t => h('li',null, t))),
+    const loc = local(), wiNow = ts().wi; // other states: stateBox above says where to ask
+    if (wiNow && loc) v.append(h('div',{class:'card soft'}, h('h2',null, '📍 Your local offices'), h('ul',{class:'small'}, [loc.zoning, loc.clerk, loc.health, loc.help].map(t => h('li',null, t))),
       h('p',{class:'small muted'}, 'From the city\'s new-business checklist. ', h('a',{href:D.SRC[loc.src].u, target:'_blank', rel:'noopener'}, D.SRC[loc.src].t))));
-    else v.append(h('p',{class:'small muted'}, city().c ? 'We haven\'t checked ' + city().c + '\'s offices yet: city and county steps say who to ask, and your city hall can tell you the rest.' : 'Add your city in Business details or Store facts to see your local offices where we have them.'));
+    else if (wiNow) v.append(h('p',{class:'small muted'}, city().c ? 'We haven\'t checked ' + city().c + '\'s offices yet: city and county steps say who to ask, and your city hall can tell you the rest.' : 'Add your city in Business details or Store facts to see your local offices where we have them.'));
 
     v.append(h('div',{class:'seg', role:'group', 'aria-label':'Sort the list'}, [['order','In order'],['gov','By government']].map(([k, l]) =>
       h('button',{type:'button', 'aria-pressed':String(g.view === k), onclick:() => { g.view = k; A.save(); A.route(); }}, l))));
@@ -189,6 +194,22 @@
       h('p',{class:'small muted'}, 'Rules change. Every step says the day we last checked it against the official page. This is a guide, not legal advice: when a step says "ask", ask that office.'));
   }
 
+  // w35: a state we have not written yet: say so, and link its own offices (official pages, checked Dec 28, 2026)
+  const SOS = {MN:'https://www.sos.mn.gov/business-liens', OH:'https://www.ohiosos.gov/businesses/', TX:'https://www.sos.texas.gov/corp/index.shtml'};
+  const SBA = 'https://www.sba.gov/business-guide/launch-your-business/register-your-business';
+  function stateBox(){
+    const x = ts(), dor = A.stateTaxHelp ? A.stateTaxHelp(x.code).site : null, ext = {target:'_blank', rel:'noopener'};
+    if (!x.picked) return h('div',{class:'card soft'}, h('h2',null, 'Which state is your store in?'),
+      h('p',{class:'small'}, 'The state and city steps depend on it. Below are only the federal steps.'),
+      h('a',{class:'btn sm', href:'#/bizinfo'}, 'Add your state in Business details'));
+    return h('div',{class:'card soft'}, h('h2',null, 'We don\'t have ' + x.label + ' steps yet'),
+      h('p',{class:'small'}, 'Below are only the federal steps. For the state steps (forming an LLC, a sales tax permit, hiring), use ' + x.label + '\'s own offices:'),
+      h('ul',{class:'small'},
+        dor ? h('li',null, h('a',Object.assign({href:dor}, ext), x.label + ' tax department ↗'), ': sales tax permit and filing.') : null,
+        h('li',null, h('a',Object.assign({href:SOS[x.code] || SBA}, ext), SOS[x.code] ? x.label + ' Secretary of State ↗' : 'Find your state\'s business office (SBA) ↗'), ': form an LLC and check a name.')),
+      h('p',{class:'small muted'}, 'Never pay a website to file for you. The official pages end in .gov or are linked from one.'));
+  }
+
   function renewals(list){
     const g = G(), due = list.filter(s => s.renew && (g.done[s.id] || {}).exp).map(s => ({s, exp:g.done[s.id].exp})).sort((x, y) => x.exp < y.exp ? -1 : 1);
     const box = h('div',{class:'card'}, h('h2',null, '🔁 Renewals and reports'));
@@ -204,7 +225,7 @@
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print');
     const g = G(), type = D.TYPES.find(t => t.id === g.a.type);
     w.document.write('<!doctype html><meta charset="utf-8"><title>Business paperwork</title><style>body{font:13px/1.5 system-ui;max-width:720px;margin:1.5rem auto;padding:0 1rem}h1{font-size:19px}h2{font-size:15px;margin:1.2rem 0 .3rem}li{margin:.4rem 0}small{color:#555}</style>' +
-      '<h1>Paperwork for: ' + esc(type ? type.t : '') + '</h1><p><small>Wisconsin. Checked ' + esc(A.fmtDate(D.CHECKED)) + '. Official pages only; nothing filed for you.</small></p>' +
+      '<h1>Paperwork for: ' + esc(type ? type.t : '') + '</h1><p><small>' + esc(ts().wi ? 'Wisconsin' : 'Federal steps only') + '. Checked ' + esc(A.fmtDate(D.CHECKED)) + '. Official pages only; nothing filed for you.</small></p>' +
       D.STAGES.map(st => { const items = list.filter(s => s.stage === st[0]); return items.length ? '<h2>' + st[1] + '. ' + esc(st[2]) + '</h2><ol>' + items.map(s =>
         '<li>' + (finished(s) ? '☑ ' : '☐ ') + '<b>' + esc(s.t) + '</b> · ' + esc(LV[s.lv][2]) + ', ' + esc(s.who) + '<br><small>' + esc(s.cost || '') + (s.url ? ' · ' + esc(s.url) : '') + '</small></li>').join('') + '</ol>' : ''; }).join(''));
     w.document.close(); w.focus(); w.print();

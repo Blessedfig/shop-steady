@@ -389,7 +389,7 @@
       example:'The first store on this app registered both of its logos as Wisconsin trademarks, notarized, in July 2022, before it opened.',
       src:['tmwi','tmfaq']},
     {id:'tmus', stage:'official', lv:'federal', who:'U.S. Patent and Trademark Office', ic:'®️', t:'Federal trademark (only if you\'ll grow beyond your area)', kind:'do', show:() => true,
-      why:'A federal registration protects the name nationwide and lets you use ®. It matters when you sell online, open a second town, or license the brand. For one local shop, the Wisconsin mark is often enough to start.',
+      why:'A federal registration protects the name nationwide and lets you use ®. It matters when you sell online, open a second town, or license the brand. For one local shop, a state trademark is often enough to start.',
       cost:'$350 per class of goods or services, plus possible extra fees. Every 10 years: $650 per class to keep it.', time:'Many months from filing to registration.',
       simple:['Search USPTO\'s trademark search first for the same or similar names.','File the application on USPTO.gov (pick the classes that match what you sell).','Answer any letter from the examiner by its deadline.'],
       guided:[['Search before you file: a similar name in the same kind of business is the usual reason for refusal.','The fee isn\'t refunded if you\'re refused.'],

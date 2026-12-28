@@ -95,7 +95,9 @@
         const typed = rate.value !== '';
         hint.textContent = !x || x.base == null ? (typed ? '' : 'Optional. Leave it empty if you don\'t know yet.')
           : x.base ? x.label+': state '+x.base+'% + your county or city.'+(typed ? '' : ' Look up your total rate.') : x.label+' has no state sales tax. A city may still have one.';
-        if (x && x.license) hint.textContent += ' ' + x.license; }; // Dec 27 (a01): a state's license step
+        if (x && x.license) hint.textContent += ' ' + x.license; // Dec 27 (a01): a state's license step
+        look.replaceChildren(stPick.value && A.rateLookup ? A.rateLookup(stPick.value) || '' : ''); }; // w35 (a04)
+      const look = h('span',{class:'ratelook'});
       rate.addEventListener('input', () => { one.rate = rate.value; suggest(); });
       stPick.addEventListener('change', () => { one.state = stPick.value;
         if (mine && stPick.value !== mine && saved != null && rate.value === String(saved)) one.rate = rate.value = ''; // the old state's rate
@@ -111,7 +113,7 @@
       notYet.addEventListener('change', () => { one.notYet = notYet.checked; opened.disabled = notYet.checked; });
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'), ...kindPart,
         h('h2',null,'Which state is it in?'), stPick,
-        h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint),
+        h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint), look,
         h('h2',null,'When did the store open?'), opened,
         h('label',{class:'checkrow'}, notYet, 'Not open yet'),
         h('p',{class:'small muted'},'Optional. Tax dates count from this day.'),
@@ -230,7 +232,7 @@
     }
     else {
       if (A.trial) A.trial.setupDone();
-      Q().done = true; A.save(true);
+      Q().done = true; if (!Q().doneAt) Q().doneAt = A.isoDay(new Date()); A.save(true); // w35: Today folds tools for 14 days (areas.js newStore)
       const url = A.storeLink();
       const kindName = (D.BUSINESS_TYPES[here.type] || {}).name;
       card.append(h('h2',null,'🎉 Your '+A.word('place')+' is running'),
