@@ -136,7 +136,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const asks = flat(await page.locator('.lr-missing').innerText().catch(() => ''));
   ok(/Not answered, so it stays off the balance sheet \(listed on its own page to check\)\./.test(asks), '5. "Before you print" says where they are');
   const cov = flat(await page.locator('.lr-pack section', { hasText: '6. Debt service coverage' }).innerText().catch(() => ''));
-  ok(/Coverage Add your household costs first/.test(cov) && !/\dx \(/.test(cov), '5. coverage waits for household costs: "' + cov.slice(-120) + '"');
+  // w37 (a02): the business-only coverage shows now; the household one is "to follow"
+  ok(/Coverage about [\d.]+x from the business alone; with household costs: to follow/.test(cov) && !/\dx \(/.test(cov), '5. coverage waits for household costs: "' + cov.slice(-120) + '"');
   if (OUT) await page.locator('.lr-pack section', { hasText: '4. Balance sheet' }).screenshot({ path: path.join(OUT, 'money-w17-balance.png') });
   // "Still owed" moves it to a confirmed line
   await page.locator('.lr-missing .lr-backst.lr-ask button:has-text("Still owed")').click();
@@ -145,9 +146,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Sales tax collected, not paid yet \(.*past due\)/.test(bal) && !/not confirmed \(back sales tax/.test(bal), '5. "Still owed": back sales tax leaves the not-confirmed line');
   await go('#/loanready', 6000);
   const top = flat(await page.locator('.lr-answer').first().innerText().catch(() => ''));
-  ok(/add your household costs first/.test(top) && !/most you could borrow: about/.test(top) && !/for each \$1/.test(top), '5. Get loan-ready: "' + top + '"');
+  ok(/from the business alone · with your household: add your household costs/.test(top) && !/most you could borrow: about/.test(top) && !/for each \$1/.test(top), '5. Get loan-ready: "' + top + '"');
   const out1 = flat(await page.locator('.lr-out').first().innerText().catch(() => ''));
-  ok(/Can the store carry it\? Add your household costs first/.test(out1) && !/Most you could borrow/.test(out1), '5. no coverage or most-you-could-borrow line yet');
+  ok(/Can the store carry it\? about [\d.]+x from the business alone\. With your household: not counted yet\. Add your household costs first/.test(out1) && !/Most you could borrow/.test(out1), '5. no coverage or most-you-could-borrow line yet');
   // typed household costs: the coverage comes back
   await page.evaluate(() => { const m0 = SSApp.capital.LR(); m0.pfs = Object.assign({}, m0.pfs, { living: 36000 }); SSApp.save(true); });
   await go('#/loanready', 6000);

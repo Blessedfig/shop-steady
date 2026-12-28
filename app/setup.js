@@ -170,6 +170,8 @@
           onclick: () => {
             pick.querySelectorAll('.qstype').forEach(x => x.setAttribute('aria-checked', String(x === b)));
             said.textContent = 'Picked: ' + t.name;
+            // w37 (a03): "Not saved: pick what you run" goes as soon as a kind is picked
+            document.querySelectorAll('main .notsaved').forEach(x => x.remove());
             onPick(id);
           },
         },
@@ -179,11 +181,27 @@
       );
       return b;
     };
+    // w37 (a03): every section heading first, as jump links ("Salon, barber, spa" sat far below the fold on a phone)
+    const jump = h('div', { class: 'row kindjump', 'aria-label': 'Jump to a group' });
     ((D.BIZ && D.BIZ.FAMILIES) || [['', '']]).forEach(([f, label]) => {
       const ids = Object.keys(T).filter(id => (T[id].fam || '') === f);
-      if (ids.length)
-        pick.append(label ? h('h3', { class: 'bizfam' }, label) : '', h('div', { class: 'qstypes' }, ids.map(btn)));
+      if (!ids.length) return;
+      const hd = label ? h('h3', { class: 'bizfam' }, label) : '';
+      pick.append(hd, h('div', { class: 'qstypes' }, ids.map(btn)));
+      const eg = ids
+        .slice(0, 2)
+        .map(id => T[id].name.split(/[ ,]/)[0].toLowerCase())
+        .join(', ');
+      if (hd)
+        jump.append(
+          h(
+            'button',
+            { class: 'btn quiet sm', type: 'button', onclick: () => hd.scrollIntoView({ block: 'start' }) },
+            label + ' (' + eg + '…)',
+          ),
+        );
     });
+    if (jump.children.length > 1) pick.prepend(jump);
     const bar = h(
       'div',
       { class: 'kindbar' },

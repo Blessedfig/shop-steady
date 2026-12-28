@@ -1981,6 +1981,16 @@
     toMonths(null, null, y || (op && +op.slice(0, 4) < now ? now - 1 : now));
   }
   const toStock = e => toMonths(e, 'Stock bought for');
+  // w37 (a02): a store open before this year with nothing in for last year gets "Type 2025 by month" on Money and in
+  // Today's setup steps (#/books/months: just the month boxes). null: last year not added up yet (ask nothing).
+  const lastYearAsk = () => {
+    const y = new Date().getFullYear() - 1,
+      o = openedFor(y);
+    if (!o || +o.slice(0, 4) > y) return false;
+    if (A.daySales && A.daySales.typed(y + '-01-01', y + 1 + '-01-01', 'all').length) return false;
+    const seen = monthHadSales(y + '-01');
+    return seen == null ? null : !Object.keys(salesMemo[y] || {}).some(k => salesMemo[y][k]);
+  };
   // fixw35 (a05): one sentence for how stock bought counts, the same words on Money, the Weekly summary and Tax year.
   // src: compute()'s cogsSrc ('books': both shelf values; 'shopify': item costs; else every purchase counts)
   const stockSay = src =>
@@ -3438,6 +3448,12 @@
       'Tax year and write-offs',
       'Sales from your POS, what the stock you sold cost you (cost of goods sold), every write-off on its tax line, and what to set aside. Pick the year above.',
       (box, c) => {
+        // w37 (a02): "Type last year by month" (#/books/months) opens just the month boxes, the reading under "Why?"
+        if (A.param() === 'months') {
+          box.append(h('p', { class: 'muted' }, 'Opening the month boxes…'));
+          toGrid();
+          return;
+        }
         if (shortY === c.y) {
           monthly(box, c);
           box.append(
@@ -5943,6 +5959,7 @@
     LINES,
     toMonths,
     toGrid,
+    lastYearAsk,
     taxHeadFor,
     planProfit,
     taxPaid,

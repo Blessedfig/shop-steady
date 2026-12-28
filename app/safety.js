@@ -489,16 +489,15 @@
     if (was && A.isoDay(new Date(was)) === A.isoDay(now) && now - new Date(was) > 60e3) return false;
     if (!was || A.isoDay(new Date(was)) !== A.isoDay(now)) try { localStorage.setItem(NAG, now.toISOString()); } catch(e){}
     return true; };
+  // w37 (a01): no bold card on the first screen; "can't back up by itself" sits by the link, "Download a copy weekly ›"
   const copyLine = () => { const t = lastCopy();
-    return h('p',{class:'small muted early backupline'}, t ? (elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.')+' ' : NOTSET+' ', h('a',{href:'#/backups'},'Backups ›')); };
+    return h('p',{class:'small muted early backupline'}, t ? (elsewhere(t) || 'Your copy from '+stamp(t)+' is on this device.')+' ' : NOTSET+' ', h('a',{href:'#/backups'}, t ? 'Backups ›' : 'Download a copy weekly ›')); };
   A.backupLine = v => {
     if (A.demo || !A.sb || A.myRole !== 'owner') return;
     const slot = h('div'); v.append(slot);
     backupsOk().then(ok => { if (ok !== false) return;
       if (lastCopy() || !nagNow()) return slot.replaceWith(copyLine());
-      const card = h('div',{class:'card soft early backupline',role:'status'},
-        h('p',null, h('b',null,NOTSET+' '), WEEKLY),
-        h('div',{class:'row'}, dlBtn(() => card.isConnected && card.replaceWith(copyLine())), h('a',{class:'btn ghost sm',href:'#/backups'},'Backups')));
+      const card = h('div',{class:'row early backuprow',role:'status'}, copyLine(), dlBtn(() => card.isConnected && card.replaceWith(copyLine())));
       slot.replaceWith(card); });
   };
   A.backupNoteReset = () => { bk = null; };

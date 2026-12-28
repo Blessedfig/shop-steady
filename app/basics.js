@@ -354,11 +354,13 @@
   }
 
   // ---------- tips on the screen where they matter (once each) ----------
+  // w37 (a03): a tip in this store's words ("every shelf" read odd for a salon)
+  const say = t => A.ownWords ? A.ownWords(t) : t;
   const tips = () => { const s = S(); return s.basicsTips = s.basicsTips || {seen:{}}; };
   function seen(id){ tips().seen[id] = 1; A.save(true); }
   A.basicsTip = id => { const l = L[id]; if (!l || !forMe(l)) return null;
     const card = h('div',{class:'bas-tip', role:'note'}, h('span',{class:'bas-tip-ic','aria-hidden':'true'},'💡'),
-      h('div',null, h('p',null, l.tip), h('div',{class:'row'}, h('a',{class:'btn sm', href:'#/lesson/'+id, onclick:() => seen(id)}, 'Show me ('+l.min+' min)'),
+      h('div',null, h('p',null, say(l.tip)), h('div',{class:'row'}, h('a',{class:'btn sm', href:'#/lesson/'+id, onclick:() => seen(id)}, 'Show me ('+l.min+' min)'),
         h('button',{class:'btn quiet sm', type:'button', onclick:() => { seen(id); card.remove(); }}, 'Got it'))));
     return card; };
   function maybeTip(){
@@ -373,7 +375,7 @@
   // the fallback for builds without it. Registered after every script has loaded, since ramp.js may load after this one.
   const coach = () => typeof A.addScreenTips === 'function';
   setTimeout(() => { if (!coach()) return; const map = {};
-    Object.entries(D.tipAt).forEach(([view, id]) => { const l = L[id]; if (l) map[view] = {t:l.tip, href:'#/lesson/'+id, label:'The '+l.min+'-minute lesson'}; });
+    Object.entries(D.tipAt).forEach(([view, id]) => { const l = L[id]; if (l) map[view] = Object.defineProperty({href:'#/lesson/'+id, label:'The '+l.min+'-minute lesson'}, 't', {get:() => say(l.tip), enumerable:true}); });
     A.addScreenTips(map); }, 0);
   // after the screen has drawn (shell.js routes on the same event, and registered first)
   window.addEventListener('hashchange', () => setTimeout(() => { if (!coach()) maybeTip(); }, 0));

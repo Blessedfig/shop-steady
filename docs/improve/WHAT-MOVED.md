@@ -170,3 +170,4 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Front desk: on Check in a delivery, "Done checking in" (and "Next box" while boxes are left) rides along at the bottom of the screen instead of sitting under the list. On the store tablet, "Done: lock for the next person" while clocked in first asks "Leaving for the day? Clock out · Just switching person". ☰ Menu now starts with Home and your screens.
+- Owner (round 37): Today's backup card is now one line, "The app can't back up by itself yet. Download a copy weekly ›" (it opens Backups) with "Download a copy now" beside it. Money's "Add sales by month" reads "Type 2025 by month ›" while last year has nothing typed. Sales tax by period: the first periods with no sales typed fold under "N months with no sales typed ›".

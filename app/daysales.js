@@ -3586,6 +3586,17 @@
     const rest = ps.filter(p => p !== next),
       paidN = rest.filter(p => p.paid).length,
       fold = paidN > 4;
+    // w37 (a02): the first periods, before any sales were typed, fold under one line ("10 months with no sales typed ›")
+    const lead = [];
+    for (const p of rest) {
+      if (p.paid || !noSales(p)) break;
+      lead.push(p);
+    }
+    const leadFold = lead.length >= 3,
+      leadMo = lead.reduce(
+        (a, p) => a + Math.max(1, Math.round((new Date(p.to) - new Date(p.from)) / (30.44 * 864e5))),
+        0,
+      );
     return h(
       'div',
       null,
@@ -3604,7 +3615,20 @@
         openedDay() ? '' : openAsk(),
         allOnTime(lateOf(), redo),
         stYrYes(redo),
-        h('table', { class: 'tbl small' }, head, h('tbody', null, rest.filter(p => !fold || !p.paid).map(row))),
+        leadFold
+          ? h(
+              'details',
+              { class: 'stleadfold' },
+              h('summary', { class: 'small' }, leadMo + ' months with no sales typed ›'),
+              h('table', { class: 'tbl small' }, head.cloneNode(true), h('tbody', null, lead.map(row))),
+            )
+          : '',
+        h(
+          'table',
+          { class: 'tbl small' },
+          head,
+          h('tbody', null, rest.filter(p => (!fold || !p.paid) && !(leadFold && lead.includes(p))).map(row)),
+        ),
         // fixw35 (a02): paid periods stay in the list; past 4 of them they fold under "Paid (N)"
         fold
           ? h(
@@ -4865,17 +4889,24 @@
               : '',
           ),
           stList(() => setAsideInto(tx, back, name)),
-          d.noSales
+          // w37 (a02): a store open before this year with nothing in for last year: one direct way to the month boxes
+          A.books.lastYearAsk && A.books.lastYearAsk()
             ? h(
                 'a',
-                {
-                  class: 'btn sm',
-                  href: '#/books',
-                  onclick: e => (A.books.toGrid ? A.books.toGrid(e) : A.books.toMonths(e, null, d.y)),
-                },
-                'Add sales by month',
+                { class: 'btn sm lastyrask', href: '#/books/months' },
+                'Type ' + (new Date().getFullYear() - 1) + ' by month ›',
               )
-            : '',
+            : d.noSales
+              ? h(
+                  'a',
+                  {
+                    class: 'btn sm',
+                    href: '#/books',
+                    onclick: e => (A.books.toGrid ? A.books.toGrid(e) : A.books.toMonths(e, null, d.y)),
+                  },
+                  'Add sales by month',
+                )
+              : '',
           st.chosen ? h('label', { class: 'small' }, 'You file sales tax ', freq) : '',
           refigLine(() => setAsideInto(tx, back, name)),
           // wave 8 (zv315 #5, zv318 #2): which state these taxes are for, and the rate used
@@ -5661,7 +5692,25 @@
                       h('a', { href: (x.rung ? '#/receipts/' : '#/sales/') + x.d }, A.fmtDate(x.d)),
                       x.rung ? h('span', { class: 'small muted' }, ' rung up here') : null,
                     ),
-                    h('td', { 'data-l': 'Total' }, money(x.total)),
+                    h(
+                      'td',
+                      { 'data-l': 'Total' },
+                      money(x.total),
+                      // w37 (a03): the services / products split, when the day has one
+                      x.untaxed > 0
+                        ? h(
+                            'div',
+                            { class: 'small muted daysplit' },
+                            (untaxedName() || 'Not taxed') +
+                              ' ' +
+                              money(x.untaxed) +
+                              ' · ' +
+                              (untaxedName() ? 'Products' : 'Taxed') +
+                              ' ' +
+                              money(r2(Math.max(0, (+x.total || 0) - x.untaxed))),
+                          )
+                        : null,
+                    ),
                     ccOn ? h('td', { 'data-l': 'Cash' }, x.cash != null ? money(x.cash) : '—') : null,
                     ccOn ? h('td', { 'data-l': 'Card' }, x.card != null ? money(x.card) : '—') : null,
                     h(

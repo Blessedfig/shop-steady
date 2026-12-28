@@ -132,7 +132,8 @@
   // Dec 27 (security read): dropped when the store tablet locks or someone else taps in
   // Dec 27 (a04): leaving Expenses mid-entry lost every typed box (the photo stayed). A draft per person and store keeps
   // date, category, amount, month covered, paid to and note until Add expense or Clear (this tab only).
-  const DRAFT = 'ss-expdraft', DF = ['date', 'cat', 'amt', 'payee', 'note', 'covers'];
+  // w37 (a01): the paid/due choice, the due date and the meal boxes come back too (a bill came back as "Paid already")
+  const DRAFT = 'ss-expdraft', DF = ['date', 'cat', 'amt', 'payee', 'note', 'covers', 'when', 'due', 'meal', 'who', 'why', 'unit'];
   let draft = null; try { draft = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); if (draft) draft.away = true; } catch(e){}
   const keepDraft = d => { draft = d; try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch(e){} };
   window.addEventListener('hashchange', () => { if (draft && !/^#\/expenses/.test(location.hash)) draft.away = true; });
@@ -224,9 +225,13 @@
     if ((fromBill || pre) && payBox) payBox.remove(); // a bill being paid, or a purchase being made: it is paid
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
     // Anchor 6 (a04): say "reads it" only when reading is switched on (the same test as receiptread.js)
-    const reads = A.demo || !A.ai || A.ai.ready();
-    if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = reads ? '📷 Receipt photo (the app reads it and fills in the rest)' : '📷 Receipt photo (keep it for the IRS)';
-      if (reads) form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
+    // w37 (a03): and not when this store's reading isn't switched on yet (receiptread.js off/check): "Photo kept as proof"
+    const RR = A.receiptReader || {}, reads = (A.demo || !A.ai || A.ai.ready()) && !(RR.off && !A.demo && RR.off());
+    const noRead = '📷 Receipt photo (kept as proof for the IRS)';
+    if (rr){ form.insertBefore(photo.parentNode, form.firstChild); const lbl = photo.parentNode.firstChild; lbl.textContent = reads ? '📷 Receipt photo (the app reads it and fills in the rest)' : noRead;
+      const tip = reads ? h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.') : null;
+      if (tip) form.insertBefore(tip, form.firstChild);
+      if (reads && RR.offCheck && !A.demo) RR.offCheck().then(o => { if (o){ lbl.textContent = noRead; if (tip) tip.remove(); } });
       // Dec 27 (a04): the explainers go under Add expense, so the button stays under the fields on a phone
       form.append(rr.box); }
     photo.parentNode.after(thumb); if (goneNote) thumb.before(goneNote); drawThumb();
@@ -253,7 +258,7 @@
       lastCat[lk] = x.cat;
       if (payBox && f.get('when') === 'due'){ const due = String(f.get('due') || '');
         if (!due) return toast('Pick the day it is due.');
-        const b = A.billAdd({name:x.payee || x.cat, amt:x.amt, due, cat:x.cat, note:x.note});
+        const b = A.billAdd({name:x.payee || x.cat, amt:x.amt, due, got:x.date, cat:x.cat, note:x.note});
         held = null; keepDraft(null); billSaved = {name:b.name, due, amt:x.amt, stock:['Inventory purchases', 'Food and ingredients'].includes(x.cat)};
         toast('Saved as a bill to pay by '+A.fmtDate(due)+'. Not in spent until you pay it.');
         return A.route(); }
@@ -286,9 +291,10 @@
         : said + ' It has everything the IRS asks for.');
       A.route(); });
     const dk = S().site+'|'+((A.me && A.me()) || ''), today = form.date.value, mineD = draft && draft.k === dk && !pre ? draft : null;
-    if (mineD){ DF.forEach(n => { if (n !== 'covers' && mineD.v[n] != null) form[n].value = mineD.v[n]; }); covUpd(); if (mineD.v.covers) covSel.value = mineD.v.covers; }
-    const dSave = () => { const v = {}; DF.forEach(n => { v[n] = form[n].value; });
-      const any = v.amt || v.payee.trim() || v.note.trim() || v.date !== today || v.cat !== cat0;
+    if (mineD){ DF.forEach(n => { if (n !== 'covers' && mineD.v[n] != null && form[n]) form[n].value = mineD.v[n]; }); covUpd(); if (mineD.v.covers) covSel.value = mineD.v.covers;
+      dueDate.hidden = !(payBox && mineD.v.when === 'due'); }
+    const dSave = () => { const v = {}; DF.forEach(n => { if (form[n]) v[n] = form[n].value; });
+      const any = v.amt || v.payee.trim() || v.note.trim() || v.date !== today || v.cat !== cat0 || v.when === 'due';
       keepDraft(any ? {k:dk, v} : null); }; // typing again: the "is back" line has done its job (away stays off)
     form.addEventListener('input', dSave); form.addEventListener('change', dSave);
     upd(); cwUpd(form.date); covUpd(); if (pre) v.append(pre);
@@ -353,7 +359,9 @@
     // Dec 27 (a04): a bill saved "Due on" is not an expense yet, but it stays in sight here until it is paid
     const bills = ((((S().cashflow || {})[S().site] || {}).accounts) || []).filter(a => a.kind === 'vendor' && +a.balance > 0 && a.due)
       .sort((a, b) => String(a.due).localeCompare(String(b.due)));
-    const billLine = a => h('div',{class:'item billdue'}, h('b',null,money(+a.balance)+' · Bill, due '+A.fmtDate(a.due).replace(/, \d{4}$/, '')+' (not paid yet)'),
+    // w37 (a04): the day it came too: "Got Dec 28 · due Jan 7"
+    const sd = d => A.fmtDate(d).replace(/, \d{4}$/, ''), gotOf = a => a.got;
+    const billLine = a => h('div',{class:'item billdue'}, h('b',null,money(+a.balance)+' · Bill, '+(gotOf(a) ? 'got '+sd(gotOf(a))+' · ' : '')+'due '+sd(a.due)+' (not paid yet)'),
       h('span',{class:'small muted'}, [a.name, a.cat, a.note].filter(Boolean).join(' · ')), h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')));
     v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, bills.map(billLine), mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
