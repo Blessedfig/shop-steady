@@ -89,6 +89,14 @@
       if (all > m){ plan += (wkPay(p, dAll, all) - wkPay(p, dEnd, m)) * (1 + A.PAYROLL_TAX); planWho.push(p.n); }
       if (!m){ if (!L.length){ noPay.push(p.n); noPayP.push(p); if (hot(p)) noPayHot.push(p.n); } return; }
       est += wkPay(p, dEnd, m) * (1 + A.PAYROLL_TAX); estMin += m; estWho.push(p.n); });
+    // fixw36 (anchor 24, a08): fixing Sam's Sunday clock-out gave him clock-in hours, and his shifts still to come left
+    // Planned pay. Someone with clock-ins this week keeps planned pay for shifts not ended yet on days with no clock-in.
+    if (P) P.active().filter(p => p.tier !== 'owner' && (byWho[sh.keyOf(p)] || ids.has(p.id)) && !out(p) && +P.rateOf(p) > 0).forEach(p => {
+      const wd = dm[sh.keyOf(p)] || {}, L = P.sched().filter(s => s.who === p.n && s.date >= lo && s.date <= hi && s.date >= wk && s.date <= addDays(wk, 6) && !ended(s) && !wd[s.date]);
+      if (!L.length) return;
+      const m0 = byWho[sh.keyOf(p)] || 0, d2 = Object.assign({}, wd); let add = 0;
+      L.forEach(s => { d2[s.date] = (d2[s.date] || 0) + shiftMin(s); add += shiftMin(s); });
+      plan += (wkPay(p, d2, m0 + add) - wkPay(p, wd, m0)) * (1 + A.PAYROLL_TAX); planWho.push(p.n); });
     return {cost:cost + est, hours:(min + estMin)/60, unknown, clock:cost, clockHours:min/60, clockWho:who, est, estHours:estMin/60, estWho, noPay, noPayP, noPayHot, plan, planWho};
   }
   function other(wk){

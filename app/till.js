@@ -270,7 +270,7 @@
         : h(
             'ol',
             null,
-            (regKind === 'shopify'
+            (regKind === 'shopify' && (!A.registerPicked || A.registerPicked()) // fixw36: Shopify steps only once it is picked
               ? [
                   'On the register (Shopify POS), open Cash tracking from the menu (some stores have it on the home screen).',
                   "Open today's open session. It shows Cash sales and Cash refunds.",
@@ -1668,7 +1668,10 @@
       // Which system rings up sales here (register.js): Shopify POS unless the owner picked another.
       const regKind = A.registerKind ? A.registerKind() : 'shopify',
         own = regKind === 'none' && !!A.registerCash,
-        regName = { square: 'Square', other: 'your register' }[regKind] || 'Shopify POS';
+        regName =
+          A.registerPicked && !A.registerPicked()
+            ? ''
+            : { square: 'Square', other: 'your register' }[regKind] || 'Shopify POS';
       const typed = new Set();
       [sales, refunds].forEach(i => ['input', 'keydown'].forEach(ev => i.addEventListener(ev, () => typed.add(i))));
       let posCash = null,
@@ -1706,9 +1709,9 @@
             null,
             own
               ? 'Cash sales and refunds rung up in this app are filled in. Count everything in the drawer.'
-              : 'Type the cash taken in and cash refunds given, exactly as the register (' +
-                  regName +
-                  ') shows them. Then count everything in the drawer.',
+              : 'Type the cash taken in and cash refunds given, exactly as the register' +
+                  (regName ? ' (' + regName + ')' : '') +
+                  ' shows them. Then count everything in the drawer.',
           ),
           h(
             'p',
@@ -1750,8 +1753,9 @@
             // made-up $0. No reading then: the box stays empty to type, with no "register says" line or warning.
             const x = r && !r.error && r.data && r.data.synced_to ? r.data : null;
             if (!x) {
-              fromPos.textContent =
-                'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.';
+              fromPos.textContent = regName
+                ? 'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.'
+                : "Type it from the register's cash report.";
               return;
             }
             posCash = r2(+x.cash || 0);

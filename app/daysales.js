@@ -5634,7 +5634,8 @@
         typed: true,
       };
     if (ringsHere()) return null;
-    const shop = !A.usesShopify || A.usesShopify();
+    // fixw36 (a06, a08): no register picked yet: the register's own report, no Shopify words
+    const shop = (!A.usesShopify || A.usesShopify()) && (!A.registerPicked || A.registerPicked());
     return {
       // w30 (a08): midday there was no answer at all. Point to the register's own report (no new boxes to fill in).
       // w33 (a01): Shopify's menu only for a store that rings up in Shopify POS (A.usesShopify), else the chosen register

@@ -148,9 +148,19 @@
   const pinsPaint = root => pinsFresh().then(() => (root || document).querySelectorAll('.pinslot').forEach(pinPaint));
   // Anchor 20 (a09): Sam had no PIN and no login, and the only way to set one was on Team. "Set a PIN for Sam" opens
   // the same PIN box (Team's) right there. A PIN only: never a password.
-  const pinOffer = (p, host) => h('button',{class:'btn ghost sm pinoffer',type:'button',onclick:e => { const b0 = e.currentTarget, at = host || (b0.closest('form') ? b0.closest('form').parentNode.closest('.item') : null) || b0.closest('.pinslot'); // never inside another form
+  const pinOffer = (p, host, label) => h('button',{class:'btn ghost sm pinoffer',type:'button',onclick:e => { const b0 = e.currentTarget, at = host || (b0.closest('form') ? b0.closest('form').parentNode.closest('.item') : null) || b0.closest('.pinslot'); // never inside another form
     const was = at.querySelector('.pinbox'); if (was) return was.querySelector('input').focus();
-    const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); at.append(b); b.querySelector('input').focus(); }}, 'Set a PIN for '+bareN(p.n).split(' ')[0]);
+    const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); at.append(b); b.querySelector('input').focus(); }}, label || 'Set a PIN for '+bareN(p.n).split(' ')[0]);
+  // fixw36 (anchor 24, a09): Sam was put on the schedule with no PIN and no login, and nothing said he couldn't clock in.
+  // One line with the PIN box right there: after a shift is saved, and on People and Team for anyone on this week's schedule.
+  const noClockOne = p => { if (!p || p.tier === 'owner' || p.left || pinNow(p) !== false || (payOf(p).email && phoneAllowed())) return null;
+    const row = h('div',{class:'msg warn small noclockline'}, bareN(p.n).split(' ')[0]+' can\'t clock in yet (no PIN'+(payOf(p).email ? '' : ', no login')+'). ');
+    row.append(canPin(p) ? pinOffer(p, row, 'Set a PIN now') : h('span',{class:'muted'},'Ask the owner to set a PIN.')); return row; };
+  function noClockWeek(){ const box = h('div',{class:'noclockwk'}), end = addDays(weekStart(today()), 7);
+    const fill = () => { if (box.querySelector('.pinbox')) return; const names = [...new Set(sched().filter(s => s.who && s.date >= today() && s.date < end).map(s => s.who))];
+      box.replaceChildren(...names.map(n => noClockOne(person(n))).filter(Boolean)); };
+    fill(); pinsFresh().then(fill); return box; }
+  A.noClockWeek = () => (ready2() && isMgr() ? noClockWeek() : null);
   async function pinIds(){ const ids = await pinWho(); if (ids) pinsSeen = ids; return ids; }
   async function pinWho(){
     if (!onServer()) return team().filter(p => p.pinHash && !p.left).map(p => p.id);
@@ -283,7 +293,11 @@
   // via: 'tablet' (PIN on a shared device) or 'phone' (their own signed-in login, no PIN). Both are kept on the
   // punch with the login's email, so timesheets show how each time was recorded.
   const clockT = iso => A.clockAt(iso);
-  const stamp = via => ({via, by:(!A.demo && A.myEmail) || null});
+  // fixw36 (anchor 24, a08): a clock-in on a signed-in back-room tablet read "📱 own phone". The kind of device is kept too.
+  const devKind = () => { const ua = navigator.userAgent || '';
+    if (/iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return 'tablet';
+    return /Mobi|iPhone|Android/i.test(ua) ? 'phone' : 'computer'; };
+  const stamp = via => Object.assign({via, by:(!A.demo && A.myEmail) || null}, via === 'phone' ? {dev:devKind()} : {});
   // Doing the real thing ticks its checklist step (bot playtest round 2, Dec 10: clocked in and counted in, but the
   // opening list still showed both undone). Only a step that isn't ticked yet; the person keeps the credit.
   function autoTick(part, re, who, more){ // more: kept on the tick ({fix:true}: a time fix sent, anchor 10)
@@ -1198,16 +1212,17 @@
     const nm = bareN(p ? p.n : who).split(' ')[0], t = tellShow(text);
     // w31 (a06, a09): the tablet line only when the PIN check says they have one; with neither, say so plainly.
     const pin = pinNow(p); pinsFresh();
-    const tt = A.undoToast((pin === false ? nm+' has no PIN or login yet: text '+nm+'.' : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' Text or tell them: "'+t+'"', () => A.copy(t), 30000, 'Copy the message');
+    const tt = A.undoToast((pin === false ? nm+' can\'t clock in yet (no PIN, no login). Text '+nm+'.' : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' Text or tell them: "'+t+'"', () => A.copy(t), 30000, 'Copy the message');
     // Anchor 20 (a09): set the PIN from here. The box opens at the top of the page (a message closes by itself).
     if (tt && p && pin === false && canPin(p)) tt.append(' · ', h('button',{class:'linkbtn tellpin',type:'button',onclick:() => { tt.remove(); const m = document.getElementById('main'); if (!m) return;
-      const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); m.prepend(b); b.scrollIntoView({block:'center'}); b.querySelector('input').focus(); }}, 'Set a PIN for '+nm));
+      const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); m.prepend(b); b.scrollIntoView({block:'center'}); b.querySelector('input').focus(); }}, 'Set a PIN now'));
     return tt; };
   function tellSend(q){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
     A.route(); tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); }
   // a save's message with its Tell button right there (the card at the top of Schedule may be out of view)
   // undo (anchor 10): the toast has Undo too, next to Tell
-  const tellToast = (msg, who, undo) => { const q = tellQ.find(x => x.who === who); if (q) msg += ' '+bareN(who).split(' ')[0]+' gets: "'+tellSay(q)+'"';
+  // fixw36 (a08): "Kayla gets: …" read as sent while the panel said "Not told yet". Say it is a draft until Tell.
+  const tellToast = (msg, who, undo) => { const q = tellQ.find(x => x.who === who), fn = bareN(who).split(' ')[0]; if (q) msg += ' Draft ready, not sent: tap Tell '+fn+'. '+fn+' will get: "'+tellSay(q)+'"';
     if (!undo) return q ? A.undoToast(msg, () => tellSend(q), 12000, 'Tell '+bareN(who), {item:'tell:'+who}) : toast(msg, {item:'tell:'+who});
     // Anchor 22 (a09): a change made on the shift has its Tell on that shift, so the toast doesn't add a second one
     A.undoToast(msg, undo, 12000, null, {item:'tell:'+who}); };
@@ -1279,7 +1294,10 @@
     tellQ.slice().forEach(q => { const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); (reaches(person(q.who)) ? sent : nol).push(bareN(q.who).split(' ')[0]); });
     tellQ = []; tellX = {}; keepQ(); A.save(); A.route();
     toast((sent.length ? 'Sent to '+sent.join(', ')+'.' : '')+(nol.length ? (sent.length ? ' ' : '')+nol.join(', ')+(nol.length > 1 ? ' have' : ' has')+' no login: copy their note under Notes for this week.' : '')); }
-  const tellBar = wk => { const wkOn = !!tellWks()[wk], who = tellQ.map(q => bareN(q.who).split(' ')[0]); if (!wkOn && !who.length) return null;
+  // fixw36 (anchor 24, a09): after Time off the open shift had "Tell Kayla ›" and the bar's "Tell Kayla" with Give to
+  // between. While the only Tells wait on open shifts with no cover yet, the shift's own Tell is the one button.
+  const waitCover = q => sched().some(x => !x.who && x.out && x.out.who === q.who && q.lines.some(l => l.includes(tellDay(x.date))));
+  const tellBar = wk => { const wkOn = !!tellWks()[wk], who = tellQ.map(q => bareN(q.who).split(' ')[0]); if (!wkOn && (!who.length || tellQ.every(waitCover))) return null;
     return h('div',{class:'tellbar',role:'region','aria-label':'Not told yet'}, h('span',{class:'small'}, wkOn ? 'New shifts: nobody was told yet.' : 'Not told yet: '+who.join(', ')+'.'),
       // w33 (a09): the words before the tap. Three or more would cover the page: the button opens the card with each one.
       wkOn ? wkPrev(wk) : who.length < 3 ? tellQ.map(q => tellPrev(q.who, tellSay(q))) : null,
@@ -1391,7 +1409,7 @@
       schedLog('Added a shift '+(sh.who ? 'for '+bareN(sh.who)+' ' : '')+tShort(sh.start)+' to '+tShort(sh.end)+' on '+fmtDay(sh.date), 'add', sh.id); });
     if (added.length){ openOn = null; A.timing && A.timing.unit(added.length); if (added.length > 2) tellWkMark(weekStart(added[0].date)); A.save(); lastShift = Object.assign({}, lastShift, {days:[], start:'', end:'', was:{start:base.start, end:base.end}}); // w23: the day boxes clear after a save; w25 (a09): Who stays; anchor 22 (a09): times too
       if (base.who) tellOffer(base.who, 'You work '+added.map(x => tellDay(x.date)).join(', ')+', '+tLong(base.start)+' to '+tLong(base.end)+'.', added[added.length - 1].date); }
-    savedNote = added.length ? 'Saved: '+(base.who ? bareN(base.who) : 'Open shift')+', '+added.map(x => tellDay(x.date)).join(', ')+', '+tShort(base.start)+' to '+tShort(base.end)+'.' : '';
+    savedNote = added.length ? 'Saved: '+(base.who ? bareN(base.who) : 'Open shift')+', '+added.map(x => tellDay(x.date)).join(', ')+', '+tShort(base.start)+' to '+tShort(base.end)+'.' : ''; savedWho = added.length ? base.who : null;
     const gap = added.length && base.who && (person(base.who) || {}).tier !== 'owner' && added.map(x => restProblem(base.who, sched(), null, x.id)).find(Boolean);
     toast(added.length ? savedNote+(skip.length ? ' Not added: '+skip.join('; ')+'.' : '')+(gap ? ' '+gap : '')+noticeSay(base.who, added.map(x => x.date)) : 'Nothing added: '+skip.join('; ')); A.route();
   }
@@ -1543,7 +1561,8 @@
       const sayDays = () => { const on = ticked(); f.querySelector('.daysline').textContent = 'Days: '+(on.length ? on.map(x => DOW[new Date(x+'T12:00:00').getDay()]).join(', ') : 'none ticked yet'); };
       whoFor(ticked()[0] || pickDay); sayDays();
       { const w = lastShift.was; if (w && w.start && !f.elements.start.value) f.elements.end.closest('label').after(h('button',{class:'linkbtn small sameagain',type:'button',onclick:e => { f.elements.start.value = w.start; f.elements.end.value = w.end; lastShift = picked(); e.target.remove(); }},'Same times again ('+tShort(w.start)+' to '+tShort(w.end)+')')); }
-      if (savedNote){ f.querySelector('.dupwarn').append(h('p',{class:'msg small savednote',role:'status'}, h('b',null, savedNote), ' Tick the days and type the times for the next one.')); savedNote = ''; }
+      if (savedNote){ f.querySelector('.dupwarn').append(h('p',{class:'msg small savednote',role:'status'}, h('b',null, savedNote), ' Tick the days and type the times for the next one.'));
+        const nc = savedWho && noClockOne(person(savedWho)); if (nc) f.querySelector('.dupwarn').append(nc); savedNote = ''; savedWho = null; }
       // Wave 8 (zv322 #1): a redraw (a sync, or after a refused shift) put Day and Who back, and the next add went on the
       // wrong day as an open shift. Remember what is picked as it changes, so a redraw keeps it.
       const picked = () => { const d = new FormData(f), on = d.getAll('rep').sort(); return {date:on[0] || null, days:on, start:d.get('start'), end:d.get('end'), who:d.get('who')||null, was:lastShift.was}; };
@@ -1580,7 +1599,7 @@
         lastShift = {date:sh.date, days:[], start:'', end:'', who:sh.who, was:{start:sh.start, end:sh.end}};
         const own = sh.who && (person(sh.who) || {}).tier === 'owner', gap = sh.who && !own && restProblem(sh.who, sched(), null, sh.id);
         // Wave 8 (zv322 #1): say what was saved, so a wrong day or person shows at once.
-        savedNote = 'Saved: '+(sh.who ? sh.who.replace(' (sample)','') : 'Open shift')+', '+DOW[new Date(sh.date+'T12:00:00').getDay()]+' '+fmtDay(sh.date)+', '+tShort(sh.start)+' to '+tShort(sh.end)+'.';
+        savedNote = 'Saved: '+(sh.who ? sh.who.replace(' (sample)','') : 'Open shift')+', '+DOW[new Date(sh.date+'T12:00:00').getDay()]+' '+fmtDay(sh.date)+', '+tShort(sh.start)+' to '+tShort(sh.end)+'.'; savedWho = sh.who;
         // Anchor 5 (a09, a04): not for your own shift, "1 day's", and once per person (four shifts were four reminders)
         openOn = null; toast(savedNote+(gap ? ' '+gap : '')+noticeSay(sh.who, [sh.date])); A.route(); });
       v.append(f);
@@ -2011,7 +2030,7 @@
       let weak = team().filter(p => p.pinWeak).map(p => p.id);
       if (onServer()) try { const r = await A.sb.rpc('pins_weak', {p_site:S().site}); weak = r.error ? [] : r.data || []; } catch(e){}
       if (onServer()) try { const r = await A.sb.rpc('list_members'); logins = r.error ? null : r.data || []; } catch(e){}
-      v.append(clockSetup(logins));
+      v.append(clockSetup(logins), noClockWeek());
       const told = payToldCard(); if (told) v.append(told);
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
       v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
@@ -2211,7 +2230,7 @@
   let openOn = null; // w27: the day Add a shift is open under, until a save or Close
   let lastShift = {}; // the shift just added (or picked in the form), so adding a week of similar shifts is quick (this screen only)
   const ownTag = n => /owner/i.test(n) ? ' (no wage)' : ' (owner, no wage)';
-  let savedNote = ''; // "Saved: who, day, time" shown once in the form after an add
+  let savedNote = '', savedWho = null; // "Saved: who, day, time" shown once in the form after an add (and who it was for)
   const PARTS = {open:'Opening', close:'Closing'};
   let tickQ = Promise.resolve(); // ticks tapped fast run in order, one at a time
   // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
@@ -3270,7 +3289,11 @@
       const VIA = {phone:'📱 own phone', tablet:'🔢 tablet PIN', added:'✍️ added on Timesheets'};
       // w31 (a06, a09): the badge says how this punch was recorded; if that person has no PIN now, it says so.
       const gone = p => (p.via === 'tablet' || p.outVia === 'tablet') && (VIA[p.via] || (p.out && VIA[p.outVia])) ? pinSlot(team().find(t => mine(p, t)), 'gone') : null;
-      const viaText = p => { const a = VIA[p.via], b = p.out && VIA[p.outVia]; return a || b ? ' · '+(a || '?')+(b && b !== a ? ', out by '+b : '') : ''; };
+      // fixw36 (a08): "own phone" only when it was a phone; an older punch with no device kept says "own login". The device
+      // is kept at clock-in only (the server lets a clock-out change out, outVia, outBy and breaks, nothing else).
+      const DEV = {phone:'📱 own phone', tablet:'📱 own login on a tablet', computer:'💻 own login on a computer'};
+      const viaOf = (via, dev) => via === 'phone' ? DEV[dev] || '📱 own login' : VIA[via];
+      const viaText = p => { const a = viaOf(p.via, p.dev), b = p.out && viaOf(p.outVia, p.via === 'phone' ? p.dev : null); return a || b ? ' · '+(a || '?')+(b && b !== a ? ', out by '+b : '') : ''; };
       pinsPaint(v);
       top.append(addMissed(tsPick, tsPickDay)); tsPick = tsPickDay = null;
       // Asks to fix a manager's own time: waiting, and those answered in the last week.

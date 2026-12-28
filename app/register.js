@@ -184,9 +184,11 @@
   // Wave 5 (zv287): screens offer "Connect Shopify" only to a store that rings up in Shopify POS.
   A.usesShopify = () => kind() === 'shopify';
   // Anchor 19 (a11): "the register" meant nothing to a new clerk. Named when it is Shopify POS; otherwise "your register".
-  A.regSay = () => (kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
+  // fixw36 (anchor 24, a06, a08): picked by the owner (here or in Quick start). Until then no screen names Shopify POS.
+  A.registerPicked = () => !!KINDS[R().set.kind];
+  A.regSay = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
   // fixw34 (anchor 22, a11): where a refund is done, with the app named first: Shopify only for Shopify stores
-  A.regApp = () => (kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');
+  A.regApp = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
   const store = () => A.site().name;
   const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };

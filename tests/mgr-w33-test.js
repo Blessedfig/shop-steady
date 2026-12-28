@@ -79,7 +79,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await clearToasts();
     await page.locator('main .grid.g3 > .card[data-day="2027-01-02"] button.outoff').click(); await page.waitForTimeout(700);
     const t = (await toasts()).replace(/\s+/g, ' ');
-    ok(/Alex gets: "Approved: you're off Sat Jan 2 \(10 AM to 4 PM\)\./.test(t), '2. the time-off toast shows the message before Tell: ' + t.slice(0, 160));
+    ok(/Alex will get: "Approved: you're off Sat Jan 2 \(10 AM to 4 PM\)\./.test(t), '2. the time-off toast shows the message before Tell: ' + t.slice(0, 160));
     const pv = page.locator('main .tellcard .tellprev').first();
     ok(/^Alex gets: .?Approved: you're off Sat Jan 2/.test(await pv.innerText()), '2. the Tell card shows the message above the Tell button');
     await page.locator('main .tellcard input.tellextra').first().fill('Enjoy!'); await page.waitForTimeout(200);

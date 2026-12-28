@@ -61,17 +61,13 @@
       if (isOwner()) c.append(h('details',null, h('summary',{class:'small'},'Reconnect'), connectForm(st.shop)));
     } else {
       c.append(h('p',null,'Not connected yet.'));
-      c.append(isOwner() ? connectForm(st && st.shop) : A.needLevel('owner','Connecting Shopify',{inline:true, open:true}));
-      if (!isOwner() && A.myRole) c.append(whyNoConnect()); // signed in: the View as switch, or this login's level in the database
-      if (!isOwner() && A.guide) c.append(A.guide('shopify')); // anyone can read the steps and gather the answers ahead of time
+      // anchor 24 (a08): a login below owner reads "Ask the owner to connect this": no database line, no setup steps.
+      // An owner on "View as" gets the one-tap switch back (needLevel).
+      if (isOwner()) c.append(connectForm(st && st.shop));
+      else if (A.myRole && A.myRole !== 'owner') c.append(h('p',{class:'why small'},'Connecting Shopify is for the owner. Ask the owner to connect this.'));
+      else c.append(A.needLevel('owner','Connecting Shopify',{inline:true, open:true}));
     }
     return c;
-  }
-  // Say exactly why the Connect button is hidden: the "View as" switch, or this login's level in the database.
-  function whyNoConnect(){
-    if (A.myRole === 'owner') return h('p',{class:'small'},'You are viewing as '+(A.tierName ? A.tierName(S().tier) : S().tier)+'. Set "View as" at the top to Owner to see the Connect button.');
-    return h('p',{class:'small muted'},'Only an owner login can connect Shopify. This login is set as '+(A.myRole || 'staff')+' in the database. '
-      +'If you are the owner, run this once in Supabase > SQL Editor with your sign-in email: update public.desk_members set role = \'owner\' where email = \'you@example.com\'; then reload the app.');
   }
   // Plain words first (Dec 10: ".myshopify.com address" was jargon for a new owner). Takes the shop's Shopify name,
   // a Shopify admin link (admin.shopify.com/store/NAME) or the old name.myshopify.com form; returns name.myshopify.com,
@@ -103,6 +99,8 @@
           'Look at the address bar: it reads admin.shopify.com/store/ and then your shop\'s name (for example admin.shopify.com/store/blessed-fig).',
           'Type that name in the box above, or paste the whole link.',
           'It never changes, even if your shop has its own web address. (Shopify also calls it the .myshopify.com address, under Settings > Domains.)']),
+      // anchor 24 (a08): the one-time keys and server steps sit in the "For whoever set up the app" fold
+      (A.devFold || (x => h('div',null,x)))(h('div',null,
       h('h3',null,'If Connect says "Shopify keys are not saved"'),
       h('p',{class:'small muted'},'One-time setup: Downtown Stube talks to your store through a private Shopify app that only your store uses.'),
       ol(['Go to dev.shopify.com/dashboard (same Shopify login). Under Apps, open Downtown Stube, or click Create app and name it that.',
@@ -113,7 +111,7 @@
           'Come back here, type the address and tap Connect Shopify. Shopify shows Install app (with a "hasn\'t been reviewed" note, normal for your own app). Tap Install.']),
       h('h3',null,'If it comes back "took too long or was started twice"'),
       h('p',{class:'small muted'},'The server could not save the sign-in check, usually because the latest database update hasn\'t run. ', h('a',{href:'#/golive'},'Open Finish setup'),', then tap Connect again.'),
-      h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.'));
+      h('p',{class:'small muted'},'Never paste the Secret into the app, an email or a chat. It only goes in Supabase Secrets.')), 'Shopify keys, one time'));
   }
 
   function salesCard(days){

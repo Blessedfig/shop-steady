@@ -54,7 +54,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await rec.locator('details').first().evaluate(d => { d.open = true; });
     await rec.locator('button.askleft').click(); await page.waitForTimeout(700);
     const t = (await toasts()).replace(/\s+/g, ' ');
-    ok(/Sam has no PIN or login yet: text Sam\./.test(t) && !/tap their PIN/.test(t) && /Copy the message/.test(t), '1. no PIN, no login: "Sam has no PIN or login yet: text Sam" with the words to copy: ' + t.slice(0, 110));
+    ok(/Sam can't clock in yet \(no PIN, no login\)\. Text Sam\./.test(t) && !/tap their PIN/.test(t) && /Copy the message/.test(t), '1. no PIN, no login: "Sam has no PIN or login yet: text Sam" with the words to copy: ' + t.slice(0, 110));
     // with a PIN, the tablet line comes back
     await set(() => { const s = SSApp.state(), sam = s.shifts.team[s.site].find(p => p.n === 'Sam (sample)'); sam.pinHash = 'x'; const pu = s.shifts.punches[s.site][0]; delete pu.asked; SSApp.save(true); });
     await go('#/timesheets/fix.w31p', 'manager');
