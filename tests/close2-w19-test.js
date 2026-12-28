@@ -151,7 +151,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await box.locator('summary').click(); await page.waitForTimeout(300);
   let stayed = true;
   for (let i = 0; i < 2; i++) {
-    await box.locator('button', { hasText: 'Left for the owner' }).first().click(); await page.waitForTimeout(300);
+    await box.locator('button', { hasText: 'Leave for the owner' }).first().click(); await page.waitForTimeout(300);
     await page.evaluate(() => { SSApp.keepTyped = true; SSApp.route(); }); await page.waitForTimeout(500);
     if (!(await page.locator('main details.up-notyours').evaluate(d => d.open))) stayed = false;
   }
@@ -193,7 +193,7 @@ const T0 = new Date('2026-12-28T10:00:00'), REAL0 = Date.now();
   await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
   const anyway = page.locator('main button', { hasText: /out anyway/i });
   if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && /Clocked out at 4:3\d PM\. Locked\./.test(await toasts()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'Clock out on the tablet locks at once: "Clocked out at 4:3x PM. Locked.", no Undo (' + await toasts() + ')');
+  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && /Clocked out at 4:3\d PM\. Locked\./.test(await toasts()) && (await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()) === 1, 'Clock out on the tablet locks at once: "Clocked out at 4:3x PM. Locked.", with Undo for 10 s (fixw33) (' + await toasts() + ')');
   ok(await page.evaluate(() => { const S = SSApp.state(); return !!S.shifts.punches[S.site].find(p => p.id === 'w19alex').out; }), 'the clock-out is saved');
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
   await shot('close2-locked');

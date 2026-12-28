@@ -181,7 +181,12 @@
     if (!c){ c = h('div',{id:'toasttray'}); document.body.append(c); }
     c.append(t);
     if (!t.dataset.undo) [...c.children].forEach(x => { if (!x.dataset.undo && x !== t) x.remove(); });
+    t.dataset.shown = String(Date.now());
   }
+  // fixw33 (anchor 21, a12): a message never sits over the button someone scrolls to. A finger or wheel scroll closes
+  // the plain messages shown for 2 s or more (an Undo stays its 10 s).
+  const scrollAway = () => document.querySelectorAll('#toasttray .toast:not([data-undo])').forEach(x => { if (Date.now() - +x.dataset.shown > 2000) x.remove(); });
+  ['touchmove', 'wheel'].forEach(t => window.addEventListener(t, scrollAway, {passive:true}));
   // Every name kept in this browser for this store. Object.keys(localStorage) only works in the home store: in any other
   // store the storage is a wrapper (stores.js) and its keys are method names, so clean-ups quietly did nothing.
   const storeKeys = st => { st = st || localStorage; const out = []; for (let i = 0; i < st.length; i++) out.push(st.key(i)); return out; };
@@ -611,9 +616,9 @@
   // Wave 8 (zv317 #5, council r125): the owner stayed tapped in on the store tablet after closing and opening the app
   // again (inside the lock time). A fresh open starts at "Who's working?" when a manager or the owner was tapped in, or
   // someone the team list doesn't know. Anchor 5 (a01): a reload too (a closed app on a tablet often comes back as a
-  // reload), so Money never opens again without the PIN. A clerk stays tapped in.
-  try { const kw = S.kioskWho, p = kw && ((S.shifts && S.shifts.team && S.shifts.team[S.site]) || []).find(x => x.id === kw.id);
-    if (kw && sharedTablet() && (!p || p.tier === 'manager' || p.tier === 'owner')){ S.kioskWho = null; save(true); sessionStorage.removeItem('ss-tellq'); } } catch(e){}
+  // reload), so Money never opens again without the PIN. fixw33 (anchor 21, a10): a clerk too ("reload kept me signed
+  // in"): every fresh open of a shared device starts at "Who's working?". What they typed waits for their own PIN.
+  try { if (S.kioskWho && sharedTablet()){ S.kioskWho = null; save(true); sessionStorage.removeItem('ss-tellq'); } } catch(e){}
   // The level of the person at this device. On a shared tablet the login may be the owner's while a clerk is tapped in, so
   // a screen everyone can open, but that shows more to a manager, asks this and not the login. Nobody tapped in = staff.
   function tierHere(){ if (!sharedTablet()) return S.tier;
@@ -647,16 +652,19 @@
   function lockCheck(){
     if (!rendered || !sharedTablet() || !S.kioskWho || whoNow()) return;
     autoLock(); }
-  function autoLock(){ hideWarn(); payAt = 0;
-    const kw = S.kioskWho, main = $('main'), pay = payShown();
+  function autoLock(){ hideWarn(); payAt = 0; keepFor(S.kioskWho);
+    S.kioskWho = null; save(true); dropUndo(); lockEvent(); location.hash = '#/kiosk'; route(); // v396: the auto-lock clears held drafts too
+  }
+  // The typed text and the screen, kept for the same person's next PIN (the auto-lock, and a reload or close: fixw33)
+  function keepFor(kw){ if (!kw) return; const main = $('main'), pay = payShown();
     const typed = main && [...main.querySelectorAll(TYPED)].some(el => el.value.trim() && el.value !== dflt(el));
     // Private words stay off the device's storage: those two screens look after their own drafts.
     try { if (typed && !/^#\/(teamvoice|meetings)/.test(location.hash)) localStorage.setItem(LOCKDRAFT, JSON.stringify({id:kw.id, hash:location.hash, vals:typedNow(main), at:Date.now()})); } catch(e){}
     // Dec 27 anchor 10 (a10): after the PIN, the same person goes back to the screen they were on (not anyone else)
     // Anchor 16 (a10): never back to a screen with pay showing
     try { if (!pay && !/^#\/(kiosk|home)?$/.test(location.hash || '#/')) localStorage.setItem(LOCKBACK, JSON.stringify({id:kw.id, hash:location.hash, at:Date.now()})); } catch(e){}
-    S.kioskWho = null; save(true); dropUndo(); lockEvent(); location.hash = '#/kiosk'; route(); // v396: the auto-lock clears held drafts too
   }
+  window.addEventListener('pagehide', () => { if (rendered && sharedTablet() && whoNow()) keepFor(whoNow()); });
   // Dec 27 anchor 16 (a10): a clerk checked their pay and walked away. With pay showing it locks after 30 s with no tap,
   // and leaving that screen locks at once if they are not clocked in and it showed for 30 s. Before any idle lock a
   // "Still here?" bar gives 10 s and an "I'm here" button (a drawer count keeps its typed numbers for the same person).
@@ -677,7 +685,12 @@
     // a tap inside the 5 s save gap still counts
     if (lastAct > kw.at + 1000 && now - kw.at > whoMs() - WARN_MS - 2000){ kw.at = lastAct; save(true); }
     if (pay && !payAt) payAt = now; else if (!pay && !/^#\/myhours/.test(location.hash)) payAt = 0;
-    const left = Math.max(kw.at, lastAct) + (pay ? Math.min(PAY_MS, whoMs()) : whoMs()) - now;
+    // fixw33 (anchor 21, a10): tapped in again after clocking out to check something and walked off: "Hi, Kayla" and
+    // Clock in stayed for anyone. Someone not working now (not on the clock, no start time sent) locks after 30 s too.
+    // Front desk and shift leads only (a manager or the owner doing paperwork keeps the owner's lock time), and not on the
+    // drawer screen: counting a stack of bills can take longer than 30 s without a tap.
+    const off = (RANK[levelOf(kw)] || 1) < RANK.manager && !!(window.SSShifts && SSShifts.workingId) && !SSShifts.workingId(kw.id) && !/^#\/(till|cashtrain)/.test(location.hash);
+    const left = Math.max(kw.at, lastAct) + (pay || off ? Math.min(PAY_MS, whoMs()) : whoMs()) - now;
     if (left <= 0) autoLock(); else if (left <= WARN_MS) showWarn(left); else hideWarn(); }
   setInterval(idleTick, 1000);
   document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.mypay') && e.target.open && !payAt) payAt = Date.now(); }, true);

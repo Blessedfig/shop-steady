@@ -7,7 +7,7 @@
 //   3. Tell everyone their new shifts: a cover note stays as sent (no "(replaced)"); an older weekly note is replaced;
 //      a person with no login shows "No login: ..." and Copy
 //   4. Sick cover: after the pick, "✓ 1. Alex is out sick today. 2. Who covers?"
-//   5. Return over the limit: the Send button is in view after "Check and tell the owner"
+//   5. Return over the limit: the Send button is in view after "Check my limit"
 //   6. Today: "Nobody on the schedule today" and the new-shifts line are two lines
 //   7. Drawer counts: "Give the same reason for all N days" (one record per day); "and N earlier worked days never counted ›"
 //   8. Stock > Shopify: no "null" under Learn this
@@ -119,7 +119,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/away/refund', 'staff');
     await page.fill('main input[aria-label="Amount in dollars"]', '42.50'); await page.waitForTimeout(150);
     await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
-    await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(600);
+    await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(600);
     const sb = page.locator('main button.sendown');
     const box = await sb.boundingBox();
     ok(box && box.y >= 0 && box.y + box.height <= 844, '5. the Send button is on screen after the check (top ' + (box ? Math.round(box.y) : '?') + ')');

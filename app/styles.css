@@ -1341,6 +1341,8 @@ input.bigtime,input.endtime{font-size:1.3rem;min-height:48px;min-width:10rem}
 /* round 34: messages stack in one column (shell.js tray) */
 #toasttray{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.4rem;z-index:40;width:calc(100% - 32px);max-width:560px;pointer-events:none}
 #toasttray .toast{position:static;transform:none;left:auto;bottom:auto;max-width:100%}
+/* fixw33 (anchor 21, a12): on a phone a message at the bottom sat over "Done checking in": phones show them at the top */
+@media (max-width:640px){#toasttray{bottom:auto;top:calc(76px + env(safe-area-inset-top))}}
 /* round 35 (zv172, zv173): Undo on a dark message was dark green on black */
 .toast .linkbtn{color:#fff;font-weight:700;text-decoration:underline}
 /* Get loan-ready (capital.js): likely-yes gauge, factor list, options table, the printable lender package */
@@ -1624,3 +1626,6 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 .tellbar{position:sticky;bottom:8px;z-index:5;display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:2px solid var(--amber);border-radius:14px;padding:.5rem .75rem;margin-top:.75rem}
 .tellbar span{font-weight:600}
 @media (max-width:640px){body:not(.simple):not(.kiosk) .tellbar{bottom:calc(76px + env(safe-area-inset-bottom))}}
+/* fixw33 (anchor 21, a12): each safety check is its own box, its buttons inside it */
+.up-safety .up-saferow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;margin:.45rem 0}
+.up-safety .up-yours{font-weight:600}

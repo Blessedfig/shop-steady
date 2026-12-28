@@ -103,7 +103,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('main input[aria-label="Amount in dollars"]', '25.32'); await page.waitForTimeout(150);
   let pin = await page.locator('main .retpin').innerText();
   ok(/\$25\.32 with tax is (32¢ )?over your \$25\.00 limit/.test(pin), '$25.32 with 5.5% tax: "$25.32 with tax is over your $25.00 limit" (' + pin + ')');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(400);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(400);
   ok(/\$25\.32 with tax is (32¢ )?over your \$25\.00 limit: not given/.test(await page.locator('main .awayres').innerText()), 'the Check result says it too, and it is still not given');
   await shot('staff-w14-tax');
   await page.fill('main input[aria-label="Amount in dollars"]', '40'); await page.waitForTimeout(150);
@@ -121,8 +121,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const box = page.locator('main .up-notyours');
   await box.locator('summary').click(); await page.waitForTimeout(150);
   const lights = page.locator('main .cl-steps .checkrow', { hasText: 'Lights off' });
-  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")'); const n = await bt.count(); if (n <= 1) break; await bt.first().click(); await page.waitForTimeout(80); }
-  const lastBt = box.locator('button:text-is("Left for the owner")').first();
+  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Leave for the owner")'); const n = await bt.count(); if (n <= 1) break; await bt.first().click(); await page.waitForTimeout(80); }
+  const lastBt = box.locator('button:text-is("Leave for the owner")').first();
   await lastBt.scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
   const y0 = (await lights.boundingBox()).y;
   await lastBt.click(); await page.waitForTimeout(200);

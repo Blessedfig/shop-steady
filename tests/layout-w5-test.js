@@ -223,7 +223,7 @@ const ok = (c, m) => {
     ok((await row.count()) === 1, 'closing alone: the alarm test is on the closing list');
     // Dec 27 anchor 14 (a10, a12): a front desk closer has no Done on a lead check; the row says who it is left for
     const rt = await row.innerText();
-    ok(/Left for a shift lead, manager or owner/.test(rt) && (await row.locator('button', { hasText: /^Done$/ }).count()) === 0, 'the alarm row is left for a shift lead, with no Done: ' + rt.replace(/\s+/g, ' '));
+    ok(/Who: shift lead or above/.test(rt) && (await row.locator('button', { hasText: /^Done$/ }).count()) === 0, 'the alarm row is left for a shift lead, with no Done: ' + rt.replace(/\s+/g, ' '));
     await row.scrollIntoViewIfNeeded();
     await shot('w5-alarm');
   } else ok(false, 'closing alone shows the lead jobs list');

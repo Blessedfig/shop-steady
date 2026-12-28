@@ -136,7 +136,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const still = await page.evaluate(() => !(SSApp.state().shifts.punches[SSApp.state().site].find(p => p.id === 'w28c') || {}).out);
     ok(rows >= 3 && still && /closing steps? not done/.test(await box.innerText()), '5. Clock out lists ' + rows + ' closing steps not done first (still on the clock: ' + still + ')');
     const r1 = box.locator('.stepsrow', { hasText: 'Reshelve' }), r2 = box.locator('.stepsrow', { hasText: 'Tidy' });
-    await r1.locator('button', { hasText: 'Done' }).click(); await r2.locator('button', { hasText: 'Left for the owner' }).click(); await page.waitForTimeout(300);
+    await r1.locator('button', { hasText: 'Done' }).click(); await r2.locator('button', { hasText: 'Leave for the owner' }).click(); await page.waitForTimeout(300);
     ok(/✓ Done/.test(await r1.innerText()) && /↷ Left for the owner/.test(await r2.innerText()), '5. rows say ✓ Done and ↷ Left for the owner');
     const st = await page.evaluate(() => { const S = SSApp.state(), c = S.shifts.checks[S.site + ':2026-12-28'] || {}; return [Object.values(c).some(x => x && /^Reshelve/.test(x.t)), (S.shifts.reports || []).some(r => r.left && /^Tidy/.test(r.task))]; });
     ok(st[0] && st[1], '5. Done ticks the step; Left for the owner goes to the owner as a report (' + st + ')');

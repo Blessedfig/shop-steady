@@ -125,3 +125,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 20)
 - Front desk, Cash drawer before cash training: one big "Take the 5-min quiz now, then count". "No time: lock the drawer in the safe", "Can't now? Ask the owner" and the wrong-change answer moved under "Can't now? ›" (was "Can't do it now? ›").
+
+## Dec 28 (anchor 21)
+- Front desk: the return/discount button "Check and tell the owner" is now "Check my limit" (same place; over the limit, "Send to the owner (needed today)" is right under it). Safety checks and the closer's clock-out steps: "Left for the owner" is now "Leave for the owner" (same place). Cash drawer at closing with nobody counted in: the full count leads and "Count the drawer in" is folded under it. Store tablet: a reload asks everyone for their PIN again (typed text waits for them).

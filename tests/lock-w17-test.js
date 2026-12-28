@@ -9,7 +9,7 @@
 //      a Front desk login is told to ask the owner (no link to a Team screen it can't open)
 //   2. Done after Clock out locks the tablet ("Who's working?")
 //   3. a cash refund under the limit never says both "get someone to hand over the cash" and "nobody needs to call anyone"
-//   4. Check and tell the owner: the answer shows right under the button, and the same amount and answer sent again
+//   4. Check my limit: the answer shows right under the button, and the same amount and answer sent again
 //      within a minute (another note) is not saved twice
 //   5. closing alone: a safety check above your level has "Left for the owner" as the main button
 const fs = require('fs'), path = require('path');

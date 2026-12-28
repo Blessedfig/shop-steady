@@ -962,6 +962,9 @@
   const plural = (n, one, many) => n+' '+(n === 1 ? one : many);
   A.badges.pickup = () => { const n = custs().reduce((t,c) => t + (c.orders||[]).filter(o => HERE.includes(o.status)).length, 0);
     return n ? {t:plural(n, 'on the hold shelf', 'on the hold shelf'), hot:true} : null; };
-  A.badges.checkin = () => { const n = ships().filter(x => x.status !== 'done' && !x.desk).length; return n ? {t:plural(n, 'delivery due', 'deliveries due'), hot:true} : null; };
+  // fixw33 (anchor 21, a12): her own half-done box read as "1 delivery due". One started (a surprise box, or items
+  // counted) says "check-in not finished"; only the rest are deliveries due.
+  A.badges.checkin = () => { const L = ships().filter(x => x.status !== 'done' && !x.desk), go = x => !!x.surprise || (x.lines || []).some(l => l.got), a = L.filter(go).length, n = L.length - a;
+    return L.length ? {t:[n ? plural(n, 'delivery due', 'deliveries due') : '', a ? plural(a, 'check-in not finished', 'check-ins not finished') : ''].filter(Boolean).join(', '), hot:true} : null; };
   A.badges.out = () => { const n = REQ().filter(r => r.site === S().site && r.status === 'open').length; return n ? {t:plural(n, 'on the list', 'on the list')} : null; };
 })();

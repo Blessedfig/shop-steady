@@ -122,8 +122,10 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).tap(); await page.waitForTimeout(800); } // w28: closing steps not done are asked first
   const anyway = page.locator('main button', { hasText: /clock out anyway|out anyway/i });
   if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count())
-    && /Clocked out at .*\. Locked\./.test(await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '))), 'right after Clock out: locked, "Locked." and no Undo');
+  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && (await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()) === 1 // fixw33: Undo for 10 s
+    && /Clocked out at .*\. Locked\./.test(await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '))), 'right after Clock out: locked, "Locked." and Undo for 10 s');
+  await page.waitForTimeout(11000);
+  ok(!(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'after 10 s no Undo is left on "Who\'s working?"');
   await shot('tablet-w9-locked');
   // clocked out by mistake: tap in again and Clock in
   await tapIn('Alex', '1111'); await go('#/kiosk', 2700);

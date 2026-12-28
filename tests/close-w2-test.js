@@ -82,7 +82,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(shown >= 1 && shown <= up.other.length, 'opened, it lists the jobs due tonight (' + shown + ' of ' + up.other.length + ' due)');
   up.other = await box.locator('li b').evaluateAll(bs => bs.map(b => (SSUpkeepData.TASKS.find(t => t.t === b.textContent) || {}).id));
   await clearToasts(); await shot('close-w2-lead-jobs');
-  await box.locator('li').first().locator('button:has-text("Left for the owner")').click(); await page.waitForTimeout(200);
+  await box.locator('li').first().locator('button:has-text("Leave for the owner")').click(); await page.waitForTimeout(200);
   const left = await page.evaluate(id => { const S = SSApp.state(); return S.upkeep[S.site].left[id]; }, up.other[0]);
   ok(left && left.by && left.at && left.d === '2026-12-24', 'Left for the owner keeps the name and time: ' + JSON.stringify(left));
   ok(/left for the owner by .* at /.test(await box.locator('li').first().innerText()) && await box.evaluate(d => d.open), 'the row says who left it and when, and the list stays open');
@@ -92,7 +92,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const d = await page.evaluate(id => { const S = SSApp.state(); return S.upkeep[S.site].done[id]; }, up.other[up.other.length - 1]);
     ok(d && d.by && d.at, 'Done on a lead job logs the name and time: ' + JSON.stringify(d));
   } else ok(true, 'last job is for a pro: no Done button (skipped)');
-  for (let i = 0; i < 20; i++) { const bt = page.locator('main .up-notyours button:has-text("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
+  for (let i = 0; i < 20; i++) { const bt = page.locator('main .up-notyours button:has-text("Leave for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   ok(/All \d+ marked: .*\. Nothing more before you leave|All \d+ lead jobs marked: .*\. \d+ closing steps? left/.test(await page.locator('main .up-notyours summary').innerText()), 'all marked: "All N marked ✓" or "All N lead jobs marked ✓. N closing steps left"');
   // a lead on the clock: read only, "Not yours"
   await page.evaluate(() => { const S = SSApp.state(), lead = S.shifts.team[S.site].find(p => p.tier === 'manager' || p.tier === 'owner' || p.tier === 'lead');

@@ -136,7 +136,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await box.locator('summary').click(); await page.waitForTimeout(150);
   const N = await box.locator('li').count();
   const labels = await box.locator('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label') || ''));
-  ok(N > 1 && labels.length && labels.every(l => /^(Done|Left for the owner|How to do it): \S/.test(l)), 'each button names its job: ' + labels.slice(0, 2).join(' | '));
+  ok(N > 1 && labels.length && labels.every(l => /^(Done|Leave for the owner|How to do it): \S/.test(l)), 'each button names its job: ' + labels.slice(0, 2).join(' | '));
   const firstDone = box.locator('li button:text-is("Done")').first();
   const doneName = (await firstDone.getAttribute('aria-label')).replace(/^Done: /, '');
   await firstDone.click(); await page.waitForTimeout(250);
@@ -146,7 +146,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await mk.count() === 1 && await mk.locator('button').count() === 0 && /done by/.test(await mk.innerText()), 'the marked row folds to one line: ' + await mk.innerText().catch(() => ''));
   ok(await box.locator('li').count() === N, 'the done job stays on the list');
   await clearToasts(); await shot('drawer-w3-lead-jobs');
-  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
+  for (let i = 0; i < 20; i++) { const bt = box.locator('button:text-is("Leave for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
   const sm = await box.locator('summary').innerText();
   // wave 4 (zv284): closing steps still open, so it says how many are left instead of "Nothing more"
   ok(/^All \d+ marked: 1 done ✓, \d+ left for the owner ↷\. Nothing more before you leave\.$/.test(sm) || /^All \d+ lead jobs marked: 1 done ✓, \d+ left for the owner ↷\. \d+ closing steps? left\.$/.test(sm), 'header: ' + sm);

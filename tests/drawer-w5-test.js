@@ -104,7 +104,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await tap('Did they buy it here?', 'Yes'); await tap('How is it?', 'Like new'); await tap('When did they buy it?', 'In the last 30'); await tap('Proof they bought it here?', 'Receipt'); await tap('How did they pay?', 'Cash');
   ok(/Full refund,? in cash/.test(await page.locator('main').innerText()), 'the answer says "Full refund in cash"'); // anchor 4: the answer line leads
   const rec = async v => { await page.fill('main input[aria-label="Amount in dollars"]', v); await page.locator('main label.f', { hasText: 'Note' }).locator('input').first().fill('book ' + v);
-    await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(1700); };
+    await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(1700); };
   await rec('18.99'); await page.clock.fastForward(60000); await rec('6.50');
   const log = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog.filter(x => x.sit === 'refund').map(x => [x.amt, x.paid, x.how, x.ok]); });
   ok(log.length === 2 && log.every(x => x[1] === 'cash' && x[2] === 'full' && x[3]), 'logged with how they paid: ' + JSON.stringify(log));

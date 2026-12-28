@@ -566,7 +566,9 @@
     const waitFix = fixesWaiting(per), self = MGR.includes(per.tier);
     // Council r60: plain about the hours, the answer shows once the owner acts, and no second fix by accident.
     const doneFix = (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && a.done && String(a.at || a.doneAt || '').slice(0, 10) === today());
-    if (waitFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
+    // fixw33 (anchor 21, a12): read out (role status) like a new message on every Home visit and device. Only just after
+    // sending is it news; after that it is a plain line on the clock card.
+    if (waitFix.length) card.append(h('p',{class:'timefixwait',role:Date.now() - Date.parse(waitFix[0].at || 0) < 15000 ? 'status' : 'note'}, h('span',{class:'chip amber'},'Waiting for the owner'), ' Time fix sent: ', waitFix[0].q.replace(/^(?:TODAY: )?TIME FIX: /, '').replace(/ Please fix my start time\.$/, ''), ' Your hours here stay as they are until the owner fixes the time.', self ? ' The owner OKs a manager\'s own time.' : null));
     else if (lastFix(per)){ const c = lastFix(per); card.append(h('p',{class:'timefixwait timefixed',role:'status'}, h('span',{class:'chip'},'Fixed'), ' Your time was fixed: '+fixSay(c)+' ',
       h('button',{class:'linkbtn small',type:'button',onclick:() => { fixSeen()[per.id] = c.at; A.save(); A.route(); }},'OK'))); }
     else if (doneFix.length) card.append(h('p',{class:'timefixwait',role:'status'}, h('span',{class:'chip'},'Answered'), ' Your time fix was answered. ', h('a',{href:'#/knowhow'},'See the answer ›')));
@@ -2095,6 +2097,7 @@
   let clJump = '', clJumpAt = 0; // w30: the #/checklists/open visit already scrolled to its list (cleared when the page changes)
   window.addEventListener('hashchange', () => { if (clJump && location.hash !== clJump) clJump = ''; });
   A.closingPicked = () => partPick === 'close'; // Dec 27 anchor 13 (a10): the drawer leads with the closing count (till.js)
+  A.closesTonight = name => { const p = person(name); return !!p && closesTonight(p); }; // fixw33: the drawer folds the count-in for tonight's closer
   let addOn = () => {}; // w25: tick a day in Add a shift and go there (set when Schedule draws)
   let openOn = null; // w27: the day Add a shift is open under, until a save or Close
   let lastShift = {}; // the shift just added (or picked in the form), so adding a week of similar shifts is quick (this screen only)
@@ -2273,11 +2276,15 @@
   // Dec 27 anchor 10 (a12): a typed stop time vanished on the next redraw. It stays (this device) until sent or cancelled.
   let stopDraft = null; // {who, where:'card'|'list', v, at}
   const draftFor = (p, where) => stopDraft && stopDraft.where === where && A.samePerson(stopDraft.who, p.n) && Date.now() - stopDraft.at < 4*36e5 ? stopDraft : null;
-  const stopInput = (p, where) => { const d = draftFor(p, where) || (stopDraft = {who:p.n, where, v:'', at:Date.now()});
-    return h('input',{type:'time',class:'bigtime','aria-label':'What time did you stop?',value:d.v,oninput:e => { d.v = e.target.value; d.at = Date.now(); },onchange:e => { d.v = e.target.value; d.at = Date.now(); }}); };
+  // fixw33 (anchor 21, a12): the box started empty ("Pick the time you stopped first"). It starts at now, to the minute.
+  const hhmm = t => String(t.getHours()).padStart(2, '0')+':'+String(t.getMinutes()).padStart(2, '0');
+  const stopInput = (p, where) => { const d = draftFor(p, where) || (stopDraft = {who:p.n, where, auto:true, at:Date.now()}); if (d.auto) d.v = hhmm(new Date());
+    const set = e => { d.v = e.target.value; d.at = Date.now(); d.auto = false; };
+    return h('input',{type:'time',class:'bigtime','aria-label':'What time did you stop?',value:d.v,oninput:set,onchange:set}); };
   const sendStop = (p, t) => { const d = draftFor(p, 'card') || draftFor(p, 'list'); if (!t.value && d && d.v) t.value = d.v; if (!t.value){ t.focus(); toast('Pick the time you stopped first.'); return false; }
     const [hh, mm] = t.value.split(':').map(Number), at = new Date(); at.setHours(hh, mm, 0, 0);
-    if (at > new Date()){ toast('That time has not come yet. Pick the time you stopped.'); return false; }
+    // fixw33 (a12): a minute ahead was turned down (a clock a little fast); up to 2 minutes ahead is fine
+    if (at - Date.now() > 120000){ toast('That time has not come yet. Pick the time you stopped.'); return false; }
     if (!A.ownerAsk || !A.ownerAsk('TIME FIX: The app did not record my time right on '+dayLbl()+'. I stopped at '+clockT(at.toISOString())+'. Please add my end time.')) return false;
     stopDraft = null; return true; };
   // The clock card, while the start time waits: "Done for today? Send my stop time" (the closing step ticks with it)
@@ -2495,8 +2502,8 @@
       // the drawer step ticks itself from a real count, a photo step needs its photo, the sold-out step asks what: those open their screen
       const own = DRAWER_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/till/out'},'Cash drawer ›') : (person(per.n) || {}).photoProof || SOLD_STEP.test(t) ? h('a',{class:'btn quiet sm',href:'#/checklists'},'Checklist ›')
         : h('button',{class:'btn quiet sm',type:'button',onclick:done},'Done');
-      r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button',onclick:left},'Left for the owner'))); return r; };
-    const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'Tap Done or Left for the owner, then clock out.'),
+      r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button',onclick:left},'Leave for the owner'))); return r; };
+    const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'Tap Done or Leave for the owner, then clock out.'),
       ...L.map(row), h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { box.remove(); after(); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => box.remove()},'Not yet')));
     where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
   }
@@ -2514,12 +2521,29 @@
     clockNote = null; const t = 'Clocked out at '+at+'. Thanks!'+ls;
     // Dec 27 anchor 8 (a10): on the store tablet it locks right away, so nobody walking up finds "Hi, Kayla" and
     // an Undo. Clocked out by mistake? Tap in again and Clock in (Undo never works once it is locked).
-    if (!o.once && kioskOn()){ A.lockNow(); window.scrollTo(0, 0); return toast('Clocked out at '+at+'. Locked.'+lsT); }
+    // fixw33 (anchor 21, a11): a slip while helping a customer ended the shift with no way back. The lock screen's message
+    // has Undo for 10 s: it opens the same clock-in again (logged on the punch) and taps the same person back in.
+    if (!o.once && kioskOn()){ const kw0 = Object.assign({}, S().kioskWho); A.lockNow(); window.scrollTo(0, 0); return tabletUndo(p, kw0, 'Clocked out at '+at+'. Locked.'+lsT); }
     // Wave 9 (zv327 #8): the Undo is for this person only. They stay tapped in for 10 seconds with it, then it
     // locks (Done locks now). The locked "Who's working?" never shows it.
     if (undo && !o.once){ if (o.home) A.go('home'); else A.route(); byeUndo(p, t); setTimeout(() => { const kw = S().kioskWho; if (kw && kw.id === p.id && !openPunch(p)) A.lockNow(); }, 10000); return; }
     S().kioskWho = null; A.save(); untap(); o.once || o.home ? A.go('home') : A.route(); undo ? byeUndo(p, t) : toast(t); }
   const untap = () => { try { document.dispatchEvent(new Event('ss-lock')); } catch(e){} }; // v396: same as a lock
+  // fixw33 (anchor 21, a11): Undo on the store tablet's lock screen, for 10 s after the clock-out. Only while nobody else
+  // tapped in, and only right after this clock-out. No PIN again in that window: the same tap-in comes back. The database
+  // never lets staff open a finished clock-in again, so the shift goes on in a new clock-in from the same second
+  // (undoOf: the one it continues, so the owner can see it). Same hours, nothing lost.
+  function tabletUndo(per, kw0, msg){
+    const pu = punches().filter(x => mine(x, per) && x.out).sort((a, b) => a.out.localeCompare(b.out)).slice(-1)[0], t0 = Date.now();
+    if (!pu || !A.undoToast || kw0.id !== per.id || Date.now() - Date.parse(pu.out) > 5000) return toast(msg);
+    const out = pu.out;
+    A.undoToast(msg+' Tapped by mistake?', () => {
+      const kw = A.whoNow();
+      if (Date.now() - t0 > 10500 || (kw && kw.id !== per.id) || openPunch(per) || pu.out !== out) return toast('Too late to undo. Tap your name and PIN, then Clock in.');
+      punches().push(Object.assign({id:uid(), pid:per.id, who:per.n, in:out, out:null, brk:0, undoOf:pu.id}, stamp('tablet')));
+      S().kioskWho = Object.assign(kw0, {at:Date.now()}); A.save();
+      confirmIn(per, r => { toast('Undone. You are still on the clock since '+clockT(pu.in)+(r === 'local' ? '. It sends by itself when you are back online.' : '.')); return true; }); }, 10000, 'Undo clock out', {strict:true});
+  }
   // Dec 27 anchor 11 (a11): on the tablet's Home, Clock out sat in a tile ("Clock in or out · 1 on the clock").
   // Whoever is tapped in and on the clock gets it at the top.
   const tabletPer = () => { const kw = A.whoNow(); return kw ? (kw.id ? team().find(x => x.id === kw.id) : person(kw.n)) || null : null; };
@@ -3246,6 +3270,8 @@
   window.SSShifts.stepOff = stepOff;
   // Dec 27 anchor 16 (a10): is this team member (by id) on the clock now (shell.js: leaving My hours and pay locks if not)
   window.SSShifts.inNow = id => { const p = team().find(x => x.id === id), o = p && openPunch(p); return !!(o && !staleOpen(o)); };
+  // fixw33 (anchor 21, a10): working now (on the clock, or a start time sent to the owner). shell.js: not working = 30 s lock
+  window.SSShifts.workingId = id => { const p = team().find(x => x.id === id); return !!p && /^(in|sent)$/.test(workState(p)); };
   // Dec 27 anchor 8 (a12): when this person's last shift today ends ("16:00"), or '' (till.js folds the count-out until near it)
   // Dec 27 (a10): when `name` clocked out after `iso` and is not on the clock now (till.js recount, the no-PIN stop time)
   window.SSShifts.outSince = (name, iso) => { const L = punches().filter(p => A.samePerson(whoOf(S().site, p), name));

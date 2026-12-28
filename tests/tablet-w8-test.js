@@ -110,11 +110,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await p2.goto('https://shop.test/shop-steady/app/?demo#/home'); await p2.locator('main .view').first().waitFor(); await p2.waitForTimeout(800);
   ok(await p2.evaluate(() => !SSApp.whoNow() && !SSApp.state().kioskWho), 'opening the app again locks the owner out (back to Who\'s working)');
   ok(/Who.s working\?/.test(await p2.locator('main').innerText()), 'it opens on Who\'s working?');
-  // a clerk tapped in stays on a fresh open (inside the lock time)
+  // fixw33 (anchor 21, a10): a clerk tapped in is asked for the PIN again on a fresh open too
   await p2.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.tier === 'staff' && !p.left); S.kioskWho = { n: a.n, id: a.id, at: Date.now(), since: Date.now() }; SSApp.save(true); });
   const p3 = await ctx.newPage(); await p2.close();
   await p3.goto('https://shop.test/shop-steady/app/?demo#/home'); await p3.locator('main .view').first().waitFor(); await p3.waitForTimeout(800);
-  ok(await p3.evaluate(() => !!SSApp.state().kioskWho), 'a clerk tapped in is not locked by a fresh open');
+  ok(await p3.evaluate(() => !SSApp.state().kioskWho), 'a clerk tapped in is asked for the PIN again on a fresh open');
   await p3.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); const S = SSApp.state(); S.kioskWho = null; SSApp.save(true); });
 
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
