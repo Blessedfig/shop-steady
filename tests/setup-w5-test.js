@@ -72,8 +72,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await row('Sam').locator('.nopay', { hasText: 'No pay yet' }).count() === 1, 'Sam has a "No pay yet" badge');
   const d0 = dialogs;
   await row('Sam').locator('button', { hasText: 'Set pay' }).click(); await page.waitForTimeout(200);
-  ok(await row('Sam').locator('.paybox input').count() === 1 && dialogs === d0, 'Set pay opens a box on the card, no pop-up');
-  await row('Sam').locator('.paybox input').fill('15.5'); await row('Sam').locator('.paybox button[type=submit]').click(); await page.waitForTimeout(400);
+  ok(await row('Sam').locator('.paybox label.f input').count() === 1 && dialogs === d0, 'Set pay opens a box on the card, no pop-up');
+  await row('Sam').locator('.paybox label.f input').fill('15.5'); await row('Sam').locator('.paybox button[type=submit]').click(); await page.waitForTimeout(400);
   ok(/\$15\.50\/h/.test(await row('Sam').innerText()) && await row('Sam').locator('.nopay').count() === 0, 'saved: Sam shows $15.50/h and the badge is gone');
   ok(/Pay saved for Sam/.test(await toasts()), 'and it says so');
 

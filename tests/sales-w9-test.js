@@ -100,6 +100,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const q = { select() { return q; }, eq() { return q; }, neq() { return q; }, or() { return q; }, order() { return q; }, gte() { return q; }, lt() { return q; }, limit: () => Promise.resolve({ data: [], error: null }), then: f => Promise.resolve({ data: [], error: null }).then(f) };
     SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc, from: () => q }); SSApp.demo = false; SSApp.route(); });
   await page.waitForTimeout(600);
+  // w32 (a12): right after counting in, the count-out stays folded; open it as a person would
+  await page.evaluate(() => document.querySelectorAll('details.tillout-fold').forEach(d => (d.open = true)));
   const salesIn = page.locator('main label:has-text("Cash sales") input').first();
   const line = () => page.evaluate(() => { const p = [...document.querySelectorAll('main p')].find(x => /Shopify POS/.test(x.textContent) && /cash on/.test(x.textContent)); return p ? { t: p.textContent, warn: p.classList.contains('warn') } : null; });
   await salesIn.fill('0'); await page.waitForTimeout(150);

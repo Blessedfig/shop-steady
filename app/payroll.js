@@ -3375,7 +3375,11 @@
         ]
       : [];
   }
-  if (window.SSAreas && SSAreas.needs) SSAreas.needs.unshift(bridgeNeed, overdue, payNext, payDue, taxNeeds, wcNeed);
+  // workers' comp is a standing question, not today's work: it goes after the day's lines (payday, drawer) (w32 suite)
+  if (window.SSAreas && SSAreas.needs) {
+    SSAreas.needs.unshift(bridgeNeed, overdue, payNext, payDue, taxNeeds);
+    SSAreas.needs.push(wcNeed);
+  }
   const ownerWeekly = () => {
     if (!S().payroll || !salaryMode()) return 0;
     const st = P().settings,
