@@ -134,3 +134,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 21)
 - Owner: Tax year's long notes under Sales by month (what Synced, Typed, Stock bought and the other columns mean) fold under "Why? ›" below the boxes; the year sits in big type above the boxes with "Change year ›". Store rules: suggestions fold by topic ("Customers (7)"), with a search box and a "Returns" button at the top. New, nothing moved: "Store tablet (Store mode)" in the top Menu and in Settings, "Change role" on Team rows.
+
+## Dec 28 (anchor 22)
+- Front desk: a safety check's "Done" button now names it ("Done: Walk the exit routes"), same place. Tapped in on the store tablet, the checklist's "Clock out now (PIN) ›" reads "Clock out now ›" (it never asked for a PIN then). After a return's Check my limit says yes, the answer line and "Why? The full rule…" fold away: the one box under Check has the register steps and Undo.

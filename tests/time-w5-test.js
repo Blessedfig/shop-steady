@@ -161,7 +161,7 @@ const ok = (c, m) => {
   const as = page.locator('main .clockas');
   // w32 (a11): right after your own PIN, no "Not you?"; that line is for a device left signed in
   ok((await as.count()) === 1 && !/Using the app as/.test(await as.innerText()), 'Store mode, right after the PIN: no "Using the app as Alex. Not you?"');
-  ok(/You're not on the schedule today; clocking in is still fine/.test(await as.innerText()) && /warn/.test((await as.getAttribute('class')) || ''), 'no shift today: a stronger warning');
+  ok(/Not on today's schedule\. That's OK, your hours still count/.test(await as.innerText()) && !/warn/.test((await as.getAttribute('class')) || ''), 'no shift today: a calm line (anchor 22: the warning box read as "you shouldn\'t be here")');
   // left signed in as Alex (this page saw no PIN for it): the line and its way out
   await page.evaluate(() => { const S = SSApp.state(), k = S.kioskWho; S.kioskWho = null; SSApp.save(true); window.__k = k; });
   await go('owner', '#/kiosk', 900); await pad('3333'); await page.waitForTimeout(400);

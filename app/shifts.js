@@ -507,6 +507,14 @@
       : w.out !== pu.out && pu.out ? ch(dl+'\'s clock-out', w.out && w.out !== w.in ? w.out : '', pu.out) : w.in !== pu.in ? ch(dl+'\'s clock-in', w.in, pu.in) : 'changed '+dl+'\'s time';
     return who.charAt(0).toUpperCase()+who.slice(1)+' '+what+'.'; };
   const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !/\. Told by /.test(a.q) && !a.done && !fixedSince(per, a)); // not a note about someone else (anchor 11)
+  // fixw34 (anchor 22, a11): "This week so far: 0 h" right after sending yesterday's stop time read as lost hours. The
+  // stop time sent and not fixed yet, read from the ask itself (the punch stays as the server keeps it):
+  // "Yesterday: waiting for the owner's OK (6 h)".
+  const tmins = t => { const m = /(\d{1,2}):(\d\d) ([AP]M)/.exec(t || ''); return m ? (+m[1] % 12 + (m[3] === 'PM' ? 12 : 0)) * 60 + +m[2] : null; };
+  const stopWaitSay = per => { if (!per) return ''; const yl = new Date(addDays(today(), -1)+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+    return fixesWaiting(per).map(a => /I did not clock out on (.+?)\. I clocked in at (\d{1,2}:\d\d [AP]M) and (?:stopped at (\d{1,2}:\d\d [AP]M)|I don't remember)/.exec(a.q || '')).filter(Boolean).map(m => {
+      const i = tmins(m[2]), o = tmins(m[3]), mins = o == null ? 0 : (o - i + 1440) % 1440;
+      return (m[1] === yl ? 'Yesterday' : m[1])+': waiting for the owner\'s OK'+(mins ? ' ('+A.fmtHrs(mins)+')' : ''); }).join(' · '); };
   // Wave 5 (zv293 #1, council r123 #5): "Not you?" at every clock-in, with a way out. A stronger warning with no shift today.
   // Wave 6 (zv295, zv298, zv300, zv304, council r124 A8): "Clocking in as" read like a clock-in had happened, and it
   // showed after clocking out too. Now "Using the app as Kayla", only just after tap-in or on the clock screen.
@@ -516,8 +524,9 @@
     const first = per.n.replace(' (sample)','').split(' ')[0], noShift = !sched().some(s => s.date === today() && s.who === per.n) && !outAtToday(per.n); // anchor 6 (a10): not after clocking out
     // Anchor 3 (a10, a11, a12): "has no shift today" read as "you came on the wrong day". Plain and calm now.
     if (!out && !noShift) return null;
-    return h('p',{class:'clockas'+(noShift ? ' msg warn' : ' small'),role:noShift ? 'alert' : null},
-      noShift ? h('b',null, 'You\'re not on the schedule today; clocking in is still fine. ') : null, out ? ['Using the app as '+first+'. Not you? ', out] : null);
+    // fixw34 (anchor 22, a11): "You're not on the schedule today" in a warning box read as "you shouldn't be here". Calm now.
+    return h('p',{class:'clockas'+(noShift ? ' msg' : ' small'),role:noShift ? 'status' : null},
+      noShift ? h('b',null, 'Not on today\'s schedule. That\'s OK, your hours still count. ') : null, out ? ['Using the app as '+first+'. Not you? ', out] : null);
   }
   // Anchor 3 (a10): a no-PIN stop time sent in this person's name (by anyone) shows when they tap in, until the owner acts.
   const askedFor = per => { const L = A.knowAsksAbout ? A.knowAsksAbout(a => { const m = !a.done && (a.noPin || /I have no PIN/.test(a.q || '')) && String(a.q || '').match(/^(?:TODAY: )?TIME FIX: This is (.+?)\. /);
@@ -916,7 +925,8 @@
       const me = activeP() || (A.myRole ? mePerson() : person(meName())), wk = weekStart(today());
       if (!me){ v.append(myWeek(wk)); return; }
       const wait = okWaiting().filter(o => o.pid ? o.pid === me.id : o.who === me.n);
-      if (wait.length) v.append(h('div',{class:'card okcard'}, h('h2',null,'Times waiting for an OK'), h('p',{class:'small muted'},'These are not in your hours yet.'), h('ul',null, wait.map(okRow))));
+      const sw = stopWaitSay(me); // fixw34 (anchor 22, a11)
+      if (wait.length || sw) v.append(h('div',{class:'card okcard'}, h('h2',null,'Times waiting for an OK'), h('p',{class:'small muted'},'These are not in your hours yet.'), h('ul',null, wait.map(okRow), sw ? sw.split(' · ').map(t => h('li',{class:'stopwait'}, t)) : null)));
       const up = sched().filter(s => s.who === me.n && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0, 5);
       v.append(h('div',{class:'card myshifts'}, h('h2',null,'Your next shifts'),
         up.length ? h('ul',null, up.map(s => h('li',null, shiftText(s)))) : h('p',{class:'muted'},'Nothing scheduled yet. Your manager adds shifts.')));
@@ -2117,11 +2127,14 @@
     let val = '';
     const out = h('div',{class:'pinout','aria-live':'polite'}, '');
     const show = () => { out.textContent = val ? '•'.repeat(val.length) : label; };
-    const press = k => { if (k === 'clear') val = ''; else if (k === 'ok'){ const x = val; val = ''; show(); return onDone(x); } else if (val.length < 6) val += k; show(); };
+    // fixw34 (anchor 22, a10): someone typing while the names push the keys down: taps just after that are not taken
+    let still = 0, last = 0;
+    const press = k => { if (Date.now() < still) return; last = Date.now(); if (k === 'clear') val = ''; else if (k === 'ok'){ const x = val; val = ''; show(); return onDone(x); } else if (val.length < 6) val += k; show(); };
     show();
     const keys = ['1','2','3','4','5','6','7','8','9','clear','0','ok'];
     const pad = h('div',{class:'pinpad'}, out, h('div',{class:'pinkeys'}, keys.map(k => h('button',{class:'btn '+(k==='ok'?'':'ghost'),type:'button','aria-label':k==='clear'?'Clear':k==='ok'?'Enter':k,onclick:()=>press(k)}, k==='clear'?'Clear':k==='ok'?'Enter':k))));
     pad.setLabel = t => { label = t; val = ''; show(); }; // Who's working: the name tapped (wave 6)
+    pad.pause = ms => { if (Date.now() - last < 3000) still = Date.now() + ms; }; // only while typing
     return pad;
   }
   function today(){ return isoDay(new Date()); }
@@ -2397,6 +2410,7 @@
   const soldBx = row => { const b = row.nextElementSibling; return b && b.classList.contains('cl-soldbox') ? b : null; };
   const soldDone = (row, was) => { const b = soldBx(row); if (!b) return;
     b.replaceChildren(); b.setAttribute('aria-hidden', 'true'); const room = was - row.getBoundingClientRect().height; if (room > 0) b.style.minHeight = room+'px'; };
+  // fixw34 (anchor 22, a10): already tapped in, it asks no PIN, so the button says "Clock out now ›" then.
   // Anchor 18 (a10): "Clock out now (PIN) ›" went to the page it was already on (the tablet's checklist is on #/kiosk), so
   // nothing happened. The person tapped in is clocked out at once (their PIN is in); else it finds the Clock out button.
   const outBtn = () => [...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Clock out' && b.offsetParent);
@@ -2476,7 +2490,7 @@
           // An owner who isn't on the clock (owners are paid by draw, not by the hour) can still finish the list.
           else if (!per){ const on = onClockAs(who), free = S().tier === 'owner' && !on;
             if (!free && (ck === 'in' ? !on : on)){ e.target.checked = false; paint();
-              if (ck === 'out') return clockBox(row, h('b',null,'Not ticked: you are still clocked in. '), h('button',{class:'btn sm cl-outnow',type:'button',onclick:outNowTap},'Clock out now (PIN) ›'), ' Then this step ticks itself.');
+              if (ck === 'out') return clockBox(row, h('b',null,'Not ticked: you are still clocked in. '), h('button',{class:'btn sm cl-outnow',type:'button',onclick:outNowTap}, A.clockOutWho && A.clockOutWho() ? 'Clock out now ›' : 'Clock out now (PIN) ›'), ' Then this step ticks itself.');
               return toast('Not ticked: you are not clocked in yet. Clock in with your PIN on the Time clock, and this step ticks itself.'); } }
           else if (ck === 'in' && !isIn){ const err = clockIn(per, 'phone'); if (err){ e.target.checked = false; return toast(err); } confirmIn(per); }
           else if (ck === 'out' && isIn){ const err = outTap(per, 'phone', row, {done:(t, now) => { if (!now) saved(); toast(t); if (!now) A.route(); }});
@@ -2726,7 +2740,8 @@
         const tiles = once ? null : h('div',{class:'whotiles',role:'group','aria-label':'Who\'s working?'});
         // Anchor 19 (a10): on a fresh device the names came a second after the pad and pushed it down under PIN taps.
         // Blank tiles hold the space until the names come; the space never shrinks under a finger.
-        if (tiles) tiles.append(...active().concat([null]).map(() => h('div',{class:'whotile whoph','aria-hidden':'true'})));
+        // fixw34 (anchor 22, a10): the blank tiles were shorter than a name tile, so the pad still moved. Same two lines now.
+        if (tiles) tiles.append(...active().concat([null]).map(p => h('div',{class:'whotile whoph'+(p ? '' : ' else'),'aria-hidden':'true'}, h('b',null, p ? '\u00a0' : 'Someone else'), h('span',{class:'small'}, p ? '\u00a0' : 'Type your PIN'))));
         const choose = (bt, p) => { pick = p; tiles.querySelectorAll('.whotile').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
           pad.setLabel(p ? p.n.replace(' (sample)','').split(' ')[0]+': your PIN' : 'Enter your PIN');
           if (pad.scrollIntoView) pad.scrollIntoView({block:'nearest'}); };
@@ -2741,10 +2756,11 @@
           if (!ppl.length){ const box = h('div',{class:'msg warn nopins',role:'alert'}, h('b',null,'PINs are not set up yet.'),
             ' Nobody can tap in here until each person has a PIN. ', loginMgr() ? ownPinBtn() : 'Ask the owner to set them on the Team screen, on their own phone.');
             tiles.replaceWith(box); return; }
-          if (tiles.offsetHeight) tiles.style.minHeight = tiles.offsetHeight+'px';
+          const h0 = tiles.offsetHeight; if (h0) tiles.style.minHeight = h0+'px';
           tiles.replaceChildren(...ppl.map(p => { const bt = h('button',{class:'whotile',type:'button','aria-pressed':'false',onclick:() => choose(bt, p)},
             h('b',null, p.n.replace(' (sample)','')), h('span',{class:'small'}, A.tierName(p.tier)+(on(p) ? ' · on the clock' : shift(p) ? ' · works today' : ''))); return bt; }),
             (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
+          if (h0 && tiles.offsetHeight > h0 + 2) pad.pause(700); // more names than blanks: the keys moved, so a tap in flight is dropped
         });
         v.append(h('div',{class:'card kioskcard'}, tiles, pad));
         // Bot playtest round 2 (Dec 10): "a PIN nobody gave me". Say where it comes from, every time.
@@ -2797,7 +2813,7 @@
       const card = h('div',{class:'card kioskcard'}, once ? h('h2',null,'Hi, '+who.replace(' (sample)','')) : null,
         h('p',null, open ? (pendIn[open.id] ? 'Clocking in… saving your time.' : onBreak(open) ? 'On break since '+A.fmtTime(onBreak(open).s)+'.' : 'Clocked in since '+sinceText(open)+'.') : sentSay(p) ? sentSay(p)+'.' : 'You are clocked out.'),
         // Anchor 20 (a11): "0 h" here and "2 min" on My hours. The same figure, to the minute.
-        h('p',{class:'small muted'},'This week so far: '+A.fmtHrs(hoursOf(weekHours(S().site, weekStart(today())), tp))+' · ', h('a',{class:'myhourslink',href:'#/myhours'},'My hours and pay ›')),
+        h('p',{class:'small muted'},'This week so far: '+A.fmtHrs(hoursOf(weekHours(S().site, weekStart(today())), tp))+' · ', stopWaitSay(tp) ? h('span',{class:'stopwait'}, stopWaitSay(tp)+' · ') : null, h('a',{class:'myhourslink',href:'#/myhours'},'My hours and pay ›')),
         sch.length ? h('p',{class:'small muted'},'Scheduled today: '+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ')) : null,
         h('div',{class:'row'},
           // Dec 27 (a11): no plain Clock out while an old clock-in asks for its stop time (it would make a 22-hour shift)

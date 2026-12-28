@@ -121,6 +121,29 @@
     // Dec 27 anchor 12 (a11): it didn't say why. The reason is the cash training (the store's rule), so it says so.
     return b === 'train' ? 'Get '+fetchWho()+' to hand over the cash, until you finish the cash training.' : b === 'count' ? 'Count the drawer in first (Cash drawer), then hand over the cash.' : ''; };
   A.refundCashSay = cashSay;
+  // fixw34 (anchor 22, a11): after a yes, where to do the return in one line ("Orders" read as part of this app):
+  // "Now in the Shopify POS app (the register): Orders → find the sale → Return → Cash".
+  const TENDER = {cash:'Cash', card:'Card (the way they paid)', gift:'Gift card'};
+  const retNow = x => h('p',{class:'small regsteps retnow'}, h('b',null,'Now in '+(A.regApp ? A.regApp() : 'your register')+': '),
+    'Orders → find the sale → Return → '+(x.how === 'full' ? TENDER[x.paid] || 'the way they paid' : 'store credit or a gift card (no sale to find? Sell them a gift card for the amount)')+'.');
+  // fixw34 (anchor 22, a11): a cash refund waits for a manager or the owner (cash training not done) and nobody who can
+  // hand it over is on the clock: one tap to reach the owner, and what to say. The cash rule itself stays the owner's.
+  // The owner's number is used only when they said "anything over the limits" may reach them while away.
+  const sentLine = at => h('p',{class:'small sentok cashasked',role:'status'}, '✓ Sent to the owner at '+A.clockAt(at)+' (needed today). Their answer shows under My questions.');
+  const cashAlone = x => {
+    if (x.how !== 'full' || x.paid !== 'cash' || !A.cashRefundBlock || A.cashRefundBlock() !== 'train') return null;
+    let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
+    if (on.some(p => A.RANK[p.tier] >= A.RANK.manager && !A.samePerson(p.n, A.me()))) return null;
+    const a = AW(), amt = money(+x.amt || 0), hid = A.sharedTablet && A.sharedTablet() && !A.whoNow();
+    const ph = !hid && (!awayNow() || a.reach === 'over') ? String(a.phone || '').replace(/[^\d+]/g, '') : '';
+    const ask = 'Cash refund of '+amt+' waiting at the store. I can\'t hand over cash yet (cash training). Can you come in or call me?';
+    const box = h('div',{class:'cashalone'}, h('p',{class:'small'}, h('b',null,'No manager or owner here right now.')));
+    if (ph) box.append(h('a',{class:'btn sm textowner',href:'sms:'+ph+'?&body='+encodeURIComponent(ask+' - '+String(A.me() || '').replace(' (sample)',''))},'Text the owner now'));
+    else if (x.cashAsk) box.append(sentLine(x.cashAsk));
+    else if (A.ownerAsk) box.append(h('button',{class:'btn sm cashsend',type:'button',onclick:e => { const e2 = HB().awayLog.find(y => y.id === x.id) || x; if (e2.cashAsk) return;
+      if (!A.ownerAsk(ask, true)) return; e2.cashAsk = new Date().toISOString(); A.save(); e.currentTarget.replaceWith(sentLine(e2.cashAsk)); }},'Send to the owner (needed today)'));
+    box.append(h('p',{class:'small cashsay'}, h('b',null,'Nobody here? Say: '), '"Sorry for the wait. A manager has to hand over cash refunds. Can I take your name and number? We\'ll call you as soon as your '+amt+' is ready."'));
+    return box; };
   // Round 42 (zv200, council r87): Saved by you today showed a 12% discount as "$12.00". One way to show a decision's amount.
   A.fmtSitAmt = (sit, v) => fmtLim((R.SITUATIONS.find(s => s[0] === sit) || [])[4], v);
   // Wave 9 (zv326 #1, council r126 E): one plain result line for a return, from the store's rule and the answers:
@@ -183,11 +206,15 @@
     // The pin: one result line, with the amount once it is typed below. Anchor 4 (a11): it leads with what you can do
     // ("You can do this" or "Over your limit: send it to the owner") and one next step; the rest is under Why? below.
     const pinSay = () => { const how = st.v, amt = st.amt ? +st.amt.value || 0 : 0;
-      pin.hidden = !how; if (!how) return pin.replaceChildren();
+      out.hidden = false; pin.hidden = !how; if (!how) return pin.replaceChildren();
       const over = !noRef(how) && st.lim && amt > st.lim, line = A.retLine({how, paid:q.paid, amt});
       // Anchor 7 (a11): "You can do this" sat next to "Get a manager to hand over the cash". Only the line that fits this person.
       const cashNow = how === 'full' && q.paid === 'cash' && !over && st.lim ? cashSay() : '';
       const logged = amt && HB().awayLog.find(x => x.sit === 'refund' && x.by === A.me() && !x.undone && x.amt === amt && Date.now() - Date.parse(x.at) < 10 * 6e4);
+      // fixw34 (anchor 22, a11): once checked and yes, the box under Check says it all (decision, register steps, Undo).
+      // This line and the answer below hide, so three boxes don't repeat it with an old "Next: tap Check my limit".
+      const doneYes = !!(logged && logged.ok && !over && !noRef(how) && how !== 'ask' && (logged.how || null) === how);
+      if (doneYes){ out.hidden = pin.hidden = true; return pin.replaceChildren(); }
       // w29 (a11): once it went to the owner, an old "send it… Next: tap Check" read as more to do. It says sent, no Next.
       if (logged && logged.sent && over) return pin.replaceChildren(h('b',{class:'retline'}, '→ Over your limit: sent to the owner.'), ' '+overSay(amt, st.lim)+'.');
       const typeIt = t => st.amt ? h('button',{class:'linkbtn amtnow',type:'button',onclick:() => { st.amt.scrollIntoView({block:'center'}); st.amt.focus(); }}, t) : t;
@@ -283,12 +310,15 @@
       // "Send to the owner" vanished. The result is drawn from the saved entry, every time, until it's sent or undone.
       const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '', cin = countedIn(entry);
         // Wave 6 (zv300 #6): once a cash refund is in a finished drawer count, Undo would make that count wrong
-        const undo = cin ? h('span',{class:'small muted refundcounted'}, 'In the drawer count of '+hm(cin.closeAt)+', so it can\'t be undone here. A manager can correct the count on Drawer counts.') : h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); chkSet(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
+        const undo = cin ? h('span',{class:'small muted refundcounted'}, 'In the drawer count of '+hm(cin.closeAt)+', so it can\'t be undone here. A manager can correct the count on Drawer counts.') : h('button',{class:'btn quiet sm',type:'button',onclick:e => { entry.undone = new Date().toISOString(); A.save(); chkSet(); if (rh.pinSay) rh.pinSay(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
         if (key === 'refund' && noRef(entry.how)) return out.replaceChildren(h('div',{class:'msg err'}, h('b',null, entry.how === 'rule' ? 'No refund: the store\'s rule says this can\'t be returned. ' : 'No refund: it wasn\'t bought here. '), 'See the answer below for what to say. ', undo));
         if (ok){ const yes = key !== 'refund' ? 'Yes, go ahead. ' : entry.how === 'full' ? (entry.paid === 'cash' ? (!A.drawerOn() ? 'Yes, refund it in cash, on the register. ' : !cin && cashSay() ? 'Yes, refund it in cash. '+cashSay()+' ' : cin || !(A.afterCountOut && A.afterCountOut()) ? 'Yes, refund it in cash. It fills Cash refunds given when the drawer is counted out. ' : 'Yes, refund it in cash. The drawer is already counted out today, so this refund is not in that count: tell the manager. ') : 'Yes, refund it the way they paid. ') : entry.how === 'credit' ? 'Yes, as store credit (not cash). ' : 'Yes, up to the limit. Answer the questions above first: they say whether it\'s a refund or store credit. ';
           // council r92: a "yes" to a discount says how to put it on the register, with the number she typed
           const reg = key === 'discount' && A.discountSteps ? h('div',{class:'discsteps'}, h('b',null,'On the register:'), h('ol',{class:'gsteps'}, A.discountSteps().map(t => h('li',null, t.replace('the number (for 10% off, type 10)', v)))), h('p',{class:'small muted'}, 'Checked against Shopify Help on '+A.fmtDate(A.discountChecked())+'.')) : '';
-          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, undo)); }
+          // fixw34 (anchor 22, a11): this is the one box after a yes. It says where to do the return ("Orders" read as
+          // part of this app), and a cash refund that waits for a manager while nobody is here gets a way to reach the owner.
+          const rs = key === 'refund' && entry.how !== 'ask' ? retNow(entry) : null, alone = key === 'refund' ? cashAlone(entry) : null;
+          return out.replaceChildren(h('div',{class:'msg',role:'status'}, h('b',null,yes), entry.res ? h('span',{class:'retsaved'}, 'Saved: '+A.retLine(entry)+'. ') : '', h('b',{class:'sentok'}, '✓ Sent to the owner\'s list at '+hm(entry.at)+'.'), key === 'refund' && /^Get /.test(cashSay()) ? ' ' : ' Nobody needs to call anyone. ', reg, rs, alone, undo)); }
         const say = key === 'refund' ? '"Let me check with the owner. Can I take your number? They\'ll get back to you." ' : L ? 'You can offer up to '+fmtLim(key, L)+' now, on your own: "I can do '+fmtLim(key, L)+' today, and I\'ll ask the owner about the rest." ' : '';
         // Anchor 4 (a11): after the send, say when it went and where the owner's answer will show (right here)
         const sendBox = !A.ownerAsk ? null : entry.sent ? h('p',{class:'msg sentowner',role:'status'}, h('b',null,'✓ Sent to the owner at '+hm(entry.sent)+' (needed today).'), entry.phone ? ' Customer: '+entry.phone+'.' : '', ' ', ownerSaid(entry) ? h('b',{class:'owneranswer'}, 'Their answer: '+ownerSaid(entry)) : 'Their answer shows here.')
