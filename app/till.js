@@ -278,7 +278,14 @@
                   'Type those numbers here.',
                 ]
             )
-              .concat("Can't find it? Ask a manager or the owner.")
+              // Anchor 20 (a08): a manager was told to ask a manager. The owner sees no "ask" line.
+              .concat(
+                actor().tier === 'owner'
+                  ? []
+                  : isMgr()
+                    ? ["Can't find it? Ask the owner."]
+                    : ["Can't find it? Ask a manager or the owner."],
+              )
               .map(t => h('li', null, t)),
           ),
       ...(more || []),

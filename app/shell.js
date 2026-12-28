@@ -148,9 +148,13 @@
     const t = el.dataset.need || (v.valueMissing ? (el.type === 'checkbox' ? 'Tick "' + name + '" first.' : 'Fill in "' + name + '" first.')
       : v.rangeUnderflow || v.rangeOverflow ? 'Check "' + name + '": ' + (el.min !== '' && el.max !== '' ? 'from ' + el.min + ' to ' + el.max : el.min !== '' ? 'at least ' + el.min : 'at most ' + el.max) + '.'
       : 'Check "' + name + '".');
-    const host = lab || el; let m = host.nextElementSibling;
-    if (!m || !m.classList.contains('needmsg')){ m = h('p',{class:'msg err small needmsg',role:'alert'}); host.after(m); }
-    m.textContent = t; el.addEventListener('input', () => m.remove(), {once:true}); toast(t); }, true);
+    // Anchor 20 (a06): one message, by the box: inside its label when the form is a grid (it landed in another
+    // column), no "Not saved" copy by the button, and a message only when the box can't be seen (a closed fold).
+    const inside = !!(lab && lab.parentNode && lab.parentNode.classList && lab.parentNode.classList.contains('grid')), host = lab || el;
+    let m = inside ? lab.querySelector('.needmsg') : host.nextElementSibling;
+    if (!m || !m.classList.contains('needmsg')){ m = h('p',{class:'msg err small needmsg',role:'alert'}); if (inside) lab.append(m); else host.after(m); }
+    m.textContent = t; el.addEventListener('input', () => m.remove(), {once:true}); saveTap = null;
+    if (el.offsetParent === null) toast(t); else if (el.focus) el.focus(); }, true);
   // "Done · Undo" for a few seconds after something is removed or changed by one tap (playtest Dec 9: a slip had no way back).
   // Wave 2 (zv270, zv266; council r120): two saves showed two messages in one stack, each with an Undo, and a tap on
   // the top Undo took back the older save. One message with an Undo at a time: a new one closes the older messages

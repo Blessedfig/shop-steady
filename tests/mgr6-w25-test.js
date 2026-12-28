@@ -95,7 +95,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/home', 'manager');
   const wl = page.locator('main .workingline');
   const wlt = (await wl.innerText().catch(() => '')).replace(/\s+/g, ' ');
-  ok(/Nobody on the schedule today\. (Clocked in|Working) today: Alex \(7:02\sAM to 8:58\sAM\), Jordan \(since 8:17\sAM\)\./.test(wlt), '3. Today says who clocked in today: ' + wlt);
+  ok(/Nobody scheduled yet\. (Clocked in|Working) today: Alex \(7:02\sAM to 8:58\sAM\), Jordan \(since 8:17\sAM\)\./.test(wlt), '3. Today says who clocked in today: ' + wlt);
   await wl.locator('.fromclock button', { hasText: "Start this week from last week's clock-ins" }).click(); await page.waitForTimeout(400);
   const ask = wl.locator('.fromclockask');
   const askT = (await ask.innerText().catch(() => '')).replace(/\s+/g, ' ');

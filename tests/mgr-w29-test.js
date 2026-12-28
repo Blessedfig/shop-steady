@@ -134,11 +134,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/home', 'manager');
     const wl = page.locator('main .workingline');
     const t = await wl.innerText();
-    ok(/Nobody on the schedule today\./.test(t) && await wl.locator('.tellwkline br').count() === 1 && /New shifts this week: staff see them, but nobody was told\. Tell everyone ›/.test(t), '6. two lines: ' + t.replace(/\n/g, ' / ').slice(0, 140));
+    ok(/Nobody scheduled yet\./.test(t) && await wl.locator('.tellwkline br').count() === 1 && /New shifts this week: staff see them, but nobody was told\. Tell everyone ›/.test(t), '6. two lines: ' + t.replace(/\n/g, ' / ').slice(0, 140));
     ok(!/Staff see these now/.test(t), '6. not run together any more');
     await set(() => { const s = SSApp.state(); s.shifts.sched[s.site].push({ id: 'w29u', date: '2026-12-27', start: '10:00', end: '14:00', who: 'Sam (sample)' }); SSApp.save(true); });
     await go('#/home', 'manager');
-    ok(!/Nobody on the schedule today/.test(await wl.innerText()), '6. with a shift today: no "Nobody on the schedule today"');
+    ok(!/Nobody scheduled yet/.test(await wl.innerText()), '6. with a shift today: no "Nobody on the schedule today"');
   });
 
   // ---------- 7. Drawer counts ----------
