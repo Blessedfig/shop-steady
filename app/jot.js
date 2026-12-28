@@ -281,6 +281,7 @@
       );
     }
     A.save();
+    if (kiosk()) tabSaved(W()[0].id);
     // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
     // Round 27 (zv140, council r54): a wrong save could not be found or taken back; Undo removes it right away.
     const id = W()[0].id;
@@ -580,7 +581,10 @@
       // Anchor 4 (a11): a request with a name or phone is listed on Customer pickup, not on Quick note: link there.
       if (t && t.dataset) {
         t.dataset.saveid = id;
-        const req = x0 && (x0.name || x0.contact || +x0.paid > 0 || x0.hold);
+        // fixw37 (anchor 25, a11): on the store tablet the save goes back to the PIN pad, and the next tap (the link
+        // below) closed the Undo. It stays its whole time there, and the link opens this tablet's saves.
+        if (kiosk()) delete t.dataset.page;
+        const req = !kiosk() && x0 && (x0.name || x0.contact || +x0.paid > 0 || x0.hold);
         t.insertBefore(
           req
             ? h('a', { class: 'linkbtn mysavedlink', href: '#/pickup' }, 'Customer pickup (Saved requests)')
@@ -983,6 +987,24 @@
   }
   A.orderFrom = orderFrom;
   // The one-line box at the top of Today (areas.js): type and Enter, or open the full screen to talk or scan.
+  // fixw37 (anchor 25, a11): the saves made on this store tablet today (ids only, on this device)
+  const TABKEY = 'ss-jot-tabsaves';
+  const tabIds = () => {
+    try {
+      const d = JSON.parse(localStorage.getItem(TABKEY) || 'null');
+      return d && d.day === new Date().toDateString() ? d.ids : [];
+    } catch (e) {
+      return [];
+    }
+  };
+  const tabSaved = id => {
+    try {
+      localStorage.setItem(
+        TABKEY,
+        JSON.stringify({ day: new Date().toDateString(), ids: tabIds().concat(id).slice(-40) }),
+      );
+    } catch (e) {}
+  };
   // what this person saved today (same rule as the list on the More room page)
   const mineNow = () =>
     here().filter(x => x.status === 'new' && x.by === A.me() && Date.now() - new Date(x.at) < 12 * 36e5);
@@ -1826,8 +1848,63 @@
           ),
         ),
       );
+    // fixw37 (anchor 25, a11): on the store tablet, "Saved by you today" lists this tablet's saves by the same
+    // person (or by whoever used the locked screen), each with Remove. Only what they saved: no customer name or phone.
+    if (kiosk() && A.param() === 'mine') {
+      const ids = tabIds(),
+        tab = mineNow().filter(x => ids.includes(x.id));
+      v.append(
+        h(
+          'div',
+          { class: 'card soft mysaved tabsaved' },
+          h('h2', null, 'Saved on this tablet today (' + tab.length + ')'),
+          tab.length
+            ? h(
+                'ul',
+                { class: 'list' },
+                tab.map(x =>
+                  h(
+                    'li',
+                    null,
+                    h('span', null, x.text, h('span', { class: 'small muted' }, ' · ' + A.fmtTime(x.at))),
+                    ' ',
+                    h(
+                      'button',
+                      {
+                        class: 'btn ghost sm',
+                        type: 'button',
+                        'aria-label': 'Remove ' + x.text,
+                        onclick: () => {
+                          const L = W(),
+                            i = L.findIndex(y => y.id === x.id && y.status === 'new');
+                          if (i < 0) return toast('Someone already picked it up.');
+                          const [gone] = L.splice(i, 1);
+                          A.save();
+                          A.route();
+                          if (A.undoToast)
+                            A.undoToast(
+                              'Removed: ' + gone.text.slice(0, 40) + '.',
+                              () => {
+                                W().unshift(gone);
+                                A.save();
+                                A.route();
+                              },
+                              10000,
+                              'Put it back',
+                            );
+                        },
+                      },
+                      'Remove',
+                    ),
+                  ),
+                ),
+              )
+            : h('p', { class: 'small muted' }, 'Nothing saved on this tablet today, or someone already picked it up.'),
+        ),
+      );
+    }
     // council r80: the link from Today and from the save message lands here
-    if (A.param() === 'mine' && !mineGate) {
+    if (A.param() === 'mine' && !mineGate && !kiosk()) {
       const o = otherToday();
       if (!mineToday.length)
         v.append(

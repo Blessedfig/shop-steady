@@ -161,3 +161,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Owner: Store rules' "Write your own rule" is now "Write a rule", at the very top with topic buttons under it (above search and money limits); a new rule's area and why boxes fold under "Add an area and the why (optional)". Links that open Tax year on Sales by month ("Type them in", "Add sales by month") open a short page with the month table first and "Show the rest of <year>" under it. Household "Start with the usual list" puts home costs first and store lines last.
+
+## Dec 28 (anchor 24)
+- Front desk: on Check in a delivery, "Done checking in" (and "Next box" while boxes are left) rides along at the bottom of the screen instead of sitting under the list. On the store tablet, "Done: lock for the next person" while clocked in first asks "Leaving for the day? Clock out · Just switching person". ☰ Menu now starts with Home and your screens.

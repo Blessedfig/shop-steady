@@ -217,7 +217,8 @@
         : leftText(x, t) ? h('p', {class:'up-left', 'data-task':t.id, role:'group', 'aria-label':t.t}, '↷ ' + t.t + ' · ' + leftText(x, t), undoBtn(x, t, 'left'))
         : !mineTo(t) ? h('p', {class:'up-notmine up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), h('span', {class:'muted'}, ' · Who: ' + (WHOUP[t.who] || 'the owner')),
           act && !leftToday() ? h('span', {class:'row up-safebtns'}, h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner')) : null)
-        : h('p', {class:'up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), '. Who: ' + whoSay(t.who) + '. ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
+        // fixw37 (anchor 25, a10): which rows are yours, at a glance: a "You" tag by the check's name
+        : h('p', {class:'up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), ' ', h('span', {class:'chip calm up-you'}, 'You'), ' Who: ' + whoSay(t.who) + '. ', h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
           // fixw34 (anchor 22, a10, a12): a bare "Done" was tapped for the row above. The button names its own check.
           h('span', {class:'row up-safebtns'}, h('span', {class:'small up-yours'}, 'You can do this one:'), h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done: ' + t.t),
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner'))))),

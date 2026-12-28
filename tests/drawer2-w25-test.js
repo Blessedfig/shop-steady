@@ -147,7 +147,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const lt = await lead.innerText().catch(() => '');
     ok(/Who: shift lead or above/.test(lt) && await lead.locator('button', { hasText: /^Done$/ }).count() === 0, '3. front desk: the lead check reads "Left for a shift lead, manager or owner", no Done: ' + lt.replace(/\s+/g, ' '));
     const mine = await page.evaluate(() => [...document.querySelectorAll('main .up-safety p')].map(p => p.textContent).find(t => /You can do this one/.test(t)) || '');
-    const mineName = (mine.match(/^(.*?)\. Who:/) || [])[1];
+    const mineName = (mine.match(/^(.*?)(?:\.| You) Who:/) || [])[1]; // fixw37: a "You" tag by the name
     if (mineName) {
       const before = await page.evaluate(() => [...document.querySelectorAll('main .up-safety .small > p')].map(p => p.textContent.slice(0, 18)));
       await sb.locator('button[aria-label="Done: ' + mineName + '"]').click(); await page.waitForTimeout(300);

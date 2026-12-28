@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const sales = page.locator('main input[aria-label*="ash sales"], main label:has-text("Cash sales") input').first();
   await sales.fill('0');
   const fin = () => page.locator('main button', { hasText: /^Finish/ }).first().click().then(() => page.waitForTimeout(400));
-  const tray = () => page.evaluate(() => (document.querySelector('#toasttray') || document.body).innerText);
+  const tray = () => page.evaluate(() => ((document.querySelector('#toasttray') || {}).innerText || '') + ' ' + [...document.querySelectorAll('main .outsay')].map(x => x.innerText).join(' ')); // fixw37: the count-out says it by Finish
   const sess = () => page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0]; });
   // (a) double tap with nothing typed: never kept
   await fin(); await fin(); await fin();

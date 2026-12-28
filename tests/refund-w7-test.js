@@ -39,7 +39,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.daySales, null, { timeout: 20000 });
   const go = async (tier, hash, wait) => { await page.evaluate(([t, hs]) => { SSApp.state().tier = t; SSApp.save(true); location.hash = '#/x'; location.hash = hs; SSApp.route(); }, [tier, hash]); await page.waitForTimeout(wait || 700); };
   const main = () => page.locator('main').innerText();
-  const toastTxt = () => page.evaluate(() => [...document.querySelectorAll('.toast, [role="status"].toast, #toast')].map(x => x.textContent).join(' '));
+  const toastTxt = () => page.evaluate(() => [...document.querySelectorAll('.toast, [role="status"].toast, #toast, main .outsay')].map(x => x.textContent).join(' ')); // fixw37: count-out asks by Finish
   await page.evaluate(() => { if (SSApp.setHelpLevel) SSApp.setHelpLevel('expert'); const S = SSApp.state();
     S.setup[S.site] = Object.assign({}, S.setup[S.site], { pos: 'none', quick: { done: true } });
     S.register = S.register || {}; S.register.sites = S.register.sites || {}; const r = (S.register.sites[S.site] = S.register.sites[S.site] || {}); r.set = Object.assign({}, r.set, { kind: 'square' });

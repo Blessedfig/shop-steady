@@ -276,7 +276,9 @@
       draw(); }
     // Done: a box with nothing counted asks first, in the page (round 11: Done took 0 items without a word), and after
     // Done the screen says what was saved and how to change it (it said "Checked in ✓ (tap to redo)").
-    const doneBox = h('div',{class:'cidone'});
+    // fixw37 (anchor 25, a12): on a phone Done checking in was two screens down. It rides along at the bottom (stickybar),
+    // with Next box beside it while boxes are left.
+    const doneBox = h('div',{class:'cidone stickybar'});
     function finish(){ fresh(); if (x.status === 'ordered') x.status = 'arrived'; x.desk = {at:new Date().toISOString(), by:A.me()}; editing = false; A.save();
       const short = x.lines.reduce((a,l) => a + Math.max(0, (l.qty||0) - (l.got||0)), 0), bad = x.lines.reduce((a,l) => a + Math.min(l.bad||0, l.got||0), 0);
       // w28 (a12): a box nobody expected says who it was from and what to do with the slip
@@ -291,7 +293,9 @@
         h('div',{class:'row'}, big('Finish', finish), big('Keep counting', () => { drawDone(); scan.focus(); }, 'quiet'))));
       if (x.desk && !editing) return doneBox.replaceChildren(h('div',{class:'card soft'}, h('p',null, h('b',null,'Checked in: '+cp(t.c)+'.'), ' To change it, tap Edit count.'),
         h('div',{class:'row'}, big('Edit count', () => { editing = true; draw(); }, 'quiet'))));
-      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', doneTap(() => { keepAllTitles(); fresh(); if (!totals().c) return drawDone(true); finish(); })))); }
+      const nb = x.surprise && (+x.boxes || 0) > 1 && Math.min(+x.boxOn || 1, +x.boxes) < +x.boxes;
+      doneBox.replaceChildren(h('div',{class:'row'}, big('Done checking in', doneTap(() => { keepAllTitles(); fresh(); if (!totals().c) return drawDone(true); finish(); })),
+        nb ? h('button',{class:'btn quiet sm nextboxbar',type:'button',onclick:() => { const b = v.querySelector('.boxcount .nextbox'); if (b) b.click(); }},'Next box') : null)); }
     draw();
     const carried = A.scanner.take(); if (carried) checkIn(carried);
     // Who the box is from stays editable (round 7-8: the sender typed before starting was easy to miss or skip). Round 12
@@ -314,7 +318,8 @@
       const inp = h('input',{type:'number',min:'1',max:'99',inputmode:'numeric',value:n || '',style:'width:5rem','aria-label':'How many boxes?',onchange:() => { fresh(); x.boxes = Math.max(0, Math.min(99, Math.round(+inp.value || 0))); if ((+x.boxOn || 1) > x.boxes) x.boxOn = x.boxes || 1; A.save(); drawBoxes(); }});
       const inBox = ((x.boxGot || {})[String(on)] || 0), all = x.lines.reduce((a, l) => a + (l.got||0), 0);
       boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), n > 1 ? h('p',{class:'small boxon'}, h('b',null,'Box '+on+' of '+n+'. '), h('span',{class:'boxtally'}, 'Box '+on+': '+inBox+' · total '+all+'. '), on < n ? 'Empty? Tap Next box. ' : 'Last box: tap Done checking in when it is empty. ',
-        on < n ? h('button',{class:'btn quiet sm nextbox',type:'button',onclick:() => { fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box') : null) : ''); };
+        on < n ? h('button',{class:'btn quiet sm nextbox',type:'button',onclick:() => { fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box') : null) : '');
+      if (!doneBox.querySelector('[role=alert]')) drawDone(); };
     drawBoxes(); boxRedraw = drawBoxes;
     v.append(h('div',{class:'card'}, fromBox, boxLine, topDone, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
       x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
@@ -796,12 +801,15 @@
   // managers, counts on the week challenge, and the answer comes back in How we do it here.
   A.ownerAsk = (q, urgent, gap, more) => { // gap: the app had no answer for it (not counted against the person); more: kept on the ask
     q = String(q || '').trim(); if (!q) return false;
+    // fixw37 (a12): more.quiet: the caller says "Sent" itself, in the page (one live message, not two)
+    const quiet = !!(more && more.quiet); if (quiet){ more = Object.assign({}, more); delete more.quiet; }
     // council r82 (zv181 asked twice): the same question already waiting isn't added again, unless it's now needed today
     const norm = x => String(x || '').replace(/^TODAY: /, '').trim().toLowerCase();
     if (!urgent && A.knowMine && A.knowMine().some(a => !a.done && norm(a.q) === norm(q))){ toast('That one is already waiting under Asked of you. The answer shows up under My questions on I need the owner.'); return true; }
     const joined = A.knowAsk && A.knowAsk((urgent ? 'TODAY: ' : '') + q, more || undefined) === 'joined'; // Dec 27 (a12): one time fix a day
     if (A.runWeek && A.runWeek.logAsk) A.runWeek.logAsk(q, gap);
     if (A.pushOut) A.pushOut('ownerq', urgent ? 'Needed today' : more && more.fyi ? 'A note for the owner' : 'A question for the owner', q.slice(0, 120), '#/teach');
+    if (quiet) return true;
     if (more && more.fyi){ toast('Sent to the owner as FYI. No answer needed: it shows Seen under My questions once they read it.'); return true; }
     if (joined){ toast('Sent. It joins your earlier time fix for that day, so the owner sees one. The answer shows up under My questions on I need the owner.'); return true; }
     toast((A.askTest && A.askTest() ? 'Test sent. It goes out under your own login, marked "Test from View as" under Asked of you. ' : 'Sent. ') + 'The owner and managers see it under Asked of you at the top of Today' + (urgent ? '; the owner gets a ping now' : '') + '. The answer shows up under My questions on I need the owner.');
