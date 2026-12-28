@@ -162,9 +162,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/kiosk', 'staff');
     so = page.locator('main .kioskcard .stillon').first();
     const q = await so.evaluate(x => [x.classList.contains('warn'), x.classList.contains('stillquiet'), x.innerText]).catch(() => [true, false, '']);
-    ok(!q[0] && q[1] && /Still on the clock: /.test(q[2]) && !/never closed|You can't clock someone else out/.test(q[2]) && await so.locator('button', { hasText: 'Tell the owner' }).count() === 1,
-      '6. 15 minutes on: one quiet line, still with Tell the owner (' + q[2].replace(/\n/g, ' ') + ')');
-    await so.locator('button', { hasText: 'Tell the owner' }).click(); await page.waitForTimeout(500);
+    // fixw37 (anchor 25, a08): a manager tapped in gets "Fix Sam's clock-out ›" in place of Tell the owner
+    ok(!q[0] && q[1] && /Still on the clock: /.test(q[2]) && !/never closed|You can't clock someone else out/.test(q[2]) && await so.locator('button.stillfix').count() === 1,
+      '6. 15 minutes on: one quiet line, still with a button (' + q[2].replace(/\n/g, ' ') + ')');
+    // told by someone else (the words a Tell the owner sends)
+    await page.evaluate(t => { const m = t.match(/Still on the clock: (.+?) \(since (.+?)\)/); SSApp.knowAsk('TIME FIX: ' + m[1] + '\'s clock-in from ' + m[2] + ' is still open. Please add their end time.'); SSApp.save(true); }, q[2].replace(/\n/g, ' ')); await page.waitForTimeout(300);
     await go('#/kiosk', 'staff');
     const sent = await page.locator('main .kioskcard .stillon').first().innerText().catch(() => '');
     ok(sent.trim() === 'Someone is still clocked in from yesterday; the owner has been told.', '6. told: "' + sent.trim() + '"');

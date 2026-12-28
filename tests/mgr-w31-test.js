@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       s.shifts.punches[site] = [{ id: 'w31p', pid: sam.id, who: sam.n, via: 'tablet', in: new Date('2026-12-27T09:00:00').toISOString(), brk: 0 }]; SSApp.save(true); });
     await go('#/timesheets/fix.w31p', 'manager');
     const rec = page.locator('main [data-pu="w31p"]');
-    ok(/🔢 tablet PIN \(no PIN set now\)/.test(await rec.innerText()), '1. a tablet punch of someone with no PIN now says "(PIN since removed)"');
+    ok(/🔢 tablet PIN \(PIN since removed\)/.test(await rec.innerText()), '1. a tablet punch of someone with no PIN now says "(PIN since removed)"');
     await clearToasts();
     await rec.locator('details').first().evaluate(d => { d.open = true; });
     await rec.locator('button.askleft').click(); await page.waitForTimeout(700);
@@ -58,7 +58,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // with a PIN, the tablet line comes back
     await set(() => { const s = SSApp.state(), sam = s.shifts.team[s.site].find(p => p.n === 'Sam (sample)'); sam.pinHash = 'x'; const pu = s.shifts.punches[s.site][0]; delete pu.asked; SSApp.save(true); });
     await go('#/timesheets/fix.w31p', 'manager');
-    ok(!/no PIN set now/.test(await rec.innerText()), '1. with a PIN set, no "(PIN since removed)"');
+    ok(!/PIN since removed/.test(await rec.innerText()), '1. with a PIN set, no "(PIN since removed)"');
     await clearToasts(); await rec.locator('details').first().evaluate(d => { d.open = true; }); await rec.locator('button.askleft').click(); await page.waitForTimeout(700);
     ok(/It shows on the store tablet when they tap their PIN/.test(await toasts()), '1. with a PIN: "It shows on the store tablet when they tap their PIN"');
     await set(() => { const s = SSApp.state(), sam = s.shifts.team[s.site].find(p => p.n === 'Sam (sample)'); delete sam.pinHash; SSApp.save(true); });

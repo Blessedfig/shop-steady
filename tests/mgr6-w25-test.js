@@ -55,9 +55,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await f.locator('input[name=start]').fill('10:00'); await f.locator('input[name=end]').fill('14:00');
   await f.locator('select[name=who]').selectOption('Alex (sample)'); await f.locator('button[type=submit]').click(); await page.waitForTimeout(800);
   ok((await sched()).length === 1, '1. the shift is saved');
-  ok(await f.locator('select[name=who]').inputValue() === 'Alex (sample)' && await f.locator('input[name=rep]:checked').count() === 0, '1. Who stays Alex; the days clear');
+  ok(await f.locator('select[name=who]').inputValue() === '' && await f.locator('input[name=rep]:checked').count() === 0, '1. Who is empty again (fixw37); the days clear');
   await page.locator('.grid.g3 > .card').filter({ has: page.locator('h3', { hasText: /^Wed Dec 30/ }) }).locator('button.addonday').click(); await page.waitForTimeout(300);
   // anchor 22 (a09): times are empty after a save (old times were saved by mistake); "Same times again" is one tap
+  ok(/^Same again \(Alex, 10am to 2pm\)$/.test(await f.locator('button.sameagain').innerText()), '1. "Same again (Alex, 10am to 2pm)" names the person too');
   await f.locator('button.sameagain').click();
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(800);
   const s1 = (await sched()).find(s => s.date === '2026-12-30') || {};
