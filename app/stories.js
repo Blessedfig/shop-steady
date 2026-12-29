@@ -1,6 +1,6 @@
 // "Owners who lived it": real small-business stories next to the textbook view and the evidence (data: stories-data.js).
 //   #/stories        all of them, filter by Clash / Agree / Depends
-//   #/story/<id>     one: Margot (textbook) and Augustus (owners) side by side, the evidence, the real story, what it means here
+//   #/story/<id>     one: Veronica (textbook) and Augustus (owners) side by side, the evidence, the real story, what it means here
 //   A.storyCard({course|lesson}, compact)  a small "Owners who lived this" card for a training course or a lesson
 // Nothing here is invented: every story links to where it was published, and each entry says what we couldn't confirm.
 (function(){
