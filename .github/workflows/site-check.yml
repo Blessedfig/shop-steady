@@ -62,6 +62,8 @@ jobs:
           node shop-steady/tools/bundle-pos.js /tmp/posb/node_modules
       - name: Emotes (6 cast x 6 faces)
         run: node shop-steady/tests/emote-test.js
+      - name: Shopify products load page by page when bulk exports are off
+        run: node --experimental-strip-types --no-warnings shop-steady/tests/shopify-pages-fn-test.mjs
       - name: Phone order line tests
         run: |
           node shop-steady/tests/phone-line-test.mjs
