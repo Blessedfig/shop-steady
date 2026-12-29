@@ -389,7 +389,7 @@
   //   roscoe   the lawyer: the limits (entity, sales tax, insurance, contracts, leases, employment rules, what is risky)
   const MENTORS = {
     // bio: one friendly line shown on How business works, so people know why these three are helping
-    margot:{name:'Margot Vance', bio:'Ran the numbers for big companies for twenty years. Now she\'d rather see a Main Street shop make it.', role:'The MBA, in your corner', ic:'📈', face:[242,77]},
+    margot:{name:'Veronica Vance', bio:'Ran the numbers for big companies for twenty years. Now she\'d rather see a Main Street shop make it.', role:'The MBA, in your corner', ic:'📈', face:[242,77]},
     augustus:{name:'Augustus Harlan', bio:'Built and sold businesses for sixty years. Now he\'s putting his money and his phone book into this downtown, and he wants you to last.', role:'Old entrepreneur, investing in downtown', ic:'🧭', face:[448,105]},
     roscoe:{name:'Roscoe Pell', bio:'Has seen every way a small business gets in trouble. Would rather keep you out of it than bill you for it.', role:'The lawyer who knows the lines', ic:'⚖️', face:[315,84]}
   };

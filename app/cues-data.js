@@ -1642,7 +1642,7 @@
             feel: {
               margot: 'upset customer: holding up the wrong paperback, brows down, lips pressed',
               sam: 'mirroring her anger: arms thrown up, outraged face (the wrong move)',
-              walt: 'calm and sorry: hand on chest, lower and slower, open palm toward Margot',
+              walt: 'calm and sorry: hand on chest, lower and slower, open palm toward Veronica',
             },
             say: [
               ['margot', "I ordered the hardcover. It's a gift. For tomorrow.", 22],

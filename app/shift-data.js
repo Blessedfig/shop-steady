@@ -237,7 +237,7 @@
           rows:[['good','Fewer bad handoffs after a standard handoff',52],['bad','Givers unhappy with their own handoff',21]],
           note:'Joint Commission project with 10 hospitals. A shop is lower stakes; the cause is the same.',
           src:[['Healthcare IT News: Joint Commission hand-off project','https://www.healthcareitnews.com/news/joint-commission-confronts-deadly-miscommunications']]},
-        learn:'Margot\'s rule: a promise goes in the note before you leave, because the next shift can\'t keep a promise it never heard.', step:2}
+        learn:'Veronica\'s rule: a promise goes in the note before you leave, because the next shift can\'t keep a promise it never heard.', step:2}
     ]}
   });
 
@@ -373,7 +373,7 @@
           rows:[['good','Extra share of spending by program members (average)',5.3],['good','In a crowded market, a new program',1.7]],
           note:'Leenheer et al. 2002, Dutch supermarkets. Light and occasional buyers gained most (Liu 2007). Bookstores weren\'t measured.',
           src:[['Leenheer et al., Tilburg CentER (PDF)','https://core.ac.uk/download/420778285.pdf']]},
-        learn:'Margot\'s rule: ask every customer at checkout. Rewards help occasional customers come back most, and Store rewards counts the visit.', step:1}
+        learn:'Veronica\'s rule: ask every customer at checkout. Rewards help occasional customers come back most, and Store rewards counts the visit.', step:1}
     ]},
     'lesson:teamvoice': {ep:'The Sticky Door', trope:'Everybody knew but the boss', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-teamvoice-1',
@@ -403,7 +403,7 @@
           rows:[['good','Would stay longer if the company invested in their learning',94]],
           note:'LinkedIn Workplace Learning Report, 2019.',
           src:[['CNBC: 94% of employees would stay','https://www.cnbc.com/amp/2019/02/27/94percent-of-employees-would-stay-at-a-company-for-this-one-reason.html']]},
-        learn:'Margot\'s rule: one skill at a time, signed off by a lead, because a skill you did once with help isn\'t yet one you can do alone.', step:3}
+        learn:'Veronica\'s rule: one skill at a time, signed off by a lead, because a skill you did once with help isn\'t yet one you can do alone.', step:3}
     ]}
   });
   Object.assign(B.learnAt, {social:['reviews'], compare:['compare','pivot'],

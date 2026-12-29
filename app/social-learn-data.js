@@ -176,7 +176,7 @@
           rows:[['good','Albums (average engagement)',0.18],['good','Photos',0.15],['bad','Link posts',0.05]],
           note:'Socialinsider, about 25 million posts from 139,000 business Pages, 2025. Pages under 1,000 followers left out.',
           src:[['Socialinsider 2026 Facebook benchmarks', SI]]},
-        learn:'Margot\'s rule: shoot your own photo and end with one next step, because the feed favors what you made and shows link posts least.', step:1}
+        learn:'Veronica\'s rule: shoot your own photo and end with one next step, because the feed favors what you made and shows link posts least.', step:1}
     ]},
     'lesson:socialmistakes': {ep:'Share to Win', trope:'The get-rich-quick scheme', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-socialmistakes-1',
@@ -206,7 +206,7 @@
           rows:[['good','Number of Google reviews with text (expert score)',170],['bad','Number of Google posts (expert score)',43]],
           note:'Whitespark 2026 Local Search Ranking Factors, a survey of 47 experts. Opinion, not Google\'s own list.',
           src:[['Whitespark Local Search Ranking Factors', WS]]},
-        learn:'Margot\'s rule: Google listing and reviews first, then two platforms every week, because being found beats being everywhere.', step:1}
+        learn:'Veronica\'s rule: Google listing and reviews first, then two platforms every week, because being found beats being everywhere.', step:1}
     ]}
   });
 
