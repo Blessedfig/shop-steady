@@ -20,6 +20,18 @@
     if (error) await A.fnThrow(fn, error, null, MSG);
     return data;
   }
+  // Products can load page by page (Shopify's fast export needs a switch most owners never see): keep asking for the next
+  // pages while this screen is open. Leaving is fine: the 15-minute timer carries on from the same place.
+  async function sync(action, btn){
+    let r = await call('shopify-sync',{action});
+    for (let i = 0; r.more && r.ok && btn.isConnected && i < 80; i++){
+      btn.textContent = 'Loading products… '+Number(r.loaded || 0).toLocaleString()+' so far';
+      r = await call('shopify-sync',{action:'products'});
+    }
+    toast((r.notes||[]).join(' · ') || 'Done'); if (btn.isConnected) A.route();
+  }
+  // The last run in plain words; older runs saved Shopify's raw answer.
+  const plainNote = n => /bulkOperationRunQuery/.test(n || '') ? 'Shopify turned down the fast product export. Tap Refresh all products: the app now loads them another way.' : (n || '');
   const busy = async (btn, label, work) => { const t = btn.textContent; btn.disabled = true; btn.textContent = label;
     try { await work(); } catch(e){ A.errToast(e, 'Did not work: '); } finally { btn.disabled = false; btn.textContent = t; } };
   const ago = at => { if (!at) return 'never'; const m = Math.round((Date.now() - new Date(at))/60000);
@@ -52,11 +64,11 @@
     const c = h('div',{class:'card'}, h('h2',null,'Connection'));
     if (st && st.connected){
       c.append(h('p',null, h('span',{class:'chip calm'},'Connected'), ' '+st.shop),
-        h('p',{class:'small muted'}, (st.variants||0)+' products and variants · products refreshed '+ago(st.full_at)+' · sales checked '+ago(st.orders_at)+(st.bulk_running ? ' · product export running' : '')));
-      if (st.last) c.append(h('p',{class:'small'}, st.last.ok ? '' : h('span',{class:'chip red'},'Problem'), ' Last run '+ago(st.last.at)+': '+(st.last.note || '')));
+        h('p',{class:'small muted'}, (st.variants||0)+' products and variants · products refreshed '+ago(st.full_at)+' · sales checked '+ago(st.orders_at)+(st.bulk_running ? ' · products still loading' : '')));
+      if (st.last) c.append(h('p',{class:'small',style:'overflow-wrap:anywhere'}, st.last.ok ? '' : h('span',{class:'chip red'},'Problem'), ' Last run '+ago(st.last.at)+': '+plainNote(st.last.note)));
       const b1 = h('button',{class:'btn sm',type:'button'},'Sync now'), b2 = h('button',{class:'btn quiet sm',type:'button'},'Refresh all products');
-      b1.onclick = () => busy(b1, 'Syncing…', async () => { const r = await call('shopify-sync',{action:'sync'}); toast((r.notes||[]).join(' · ') || 'Done'); A.route(); });
-      b2.onclick = () => busy(b2, 'Starting…', async () => { const r = await call('shopify-sync',{action:'full'}); toast((r.notes||[]).join(' · ') || 'Started'); A.route(); });
+      b1.onclick = () => busy(b1, 'Syncing…', () => sync('sync', b1));
+      b2.onclick = () => busy(b2, 'Starting…', () => sync('full', b2));
       c.append(h('div',{class:'row'}, b1, b2));
       if (isOwner()) c.append(h('details',null, h('summary',{class:'small'},'Reconnect'), connectForm(st.shop)));
     } else {
@@ -91,7 +103,8 @@
     b.onclick = () => busy(b, 'Opening Shopify…', async () => { const sh = shopAddress(inp.value);
       if (!sh) throw new Error(inp.value.trim() ? 'That looks like your shop\'s own web address. Shopify needs the name from its admin link instead: sign in at admin.shopify.com and copy the word after /store/ in the address bar.' : 'Type your shop\'s name in Shopify first.');
       const r = await call('shopify-auth',{action:'start', shop:sh}); if (!r.url) throw new Error(r.hint || r.error || 'no link'); location.href = r.url; });
-    return h('div',null, h('p',{class:'small muted'},'Type your shop\'s name in Shopify. It\'s the word after /store/ when you\'re signed in at admin.shopify.com (you can also paste that whole link). Shopify asks you to approve; then you come back here.'), h('div',{class:'row'}, inp, b), whereToFind(), A.guide ? A.guide('shopify') : null);
+    return h('div',null, h('p',{class:'small muted'},'Type your shop\'s name in Shopify. It\'s the word after /store/ when you\'re signed in at admin.shopify.com (you can also paste that whole link). Shopify asks you to approve; then you come back here.'),
+      h('p',null, h('a',{href:'https://admin.shopify.com',target:'_blank',rel:'noopener'},'Open Shopify to see the name')), h('div',{class:'row'}, inp, b), whereToFind(), A.guide ? A.guide('shopify') : null);
   }
   // "Where to find this info": the store address, and (one time) the app keys Supabase needs before Connect works.
   function whereToFind(){
@@ -109,7 +122,7 @@
           h('span',null,'Open Versions, then the Active version. application_url and redirect_urls must both be: ', h('code',{style:'word-break:break-all'},fn), ' If not, click Create version, fix them and release it.'),
           'On the app\'s Overview (Credentials box), copy the Client ID and the Client secret.',
           'In Supabase, go to Edge Functions > Secrets. Add SHOPIFY_CLIENT_ID (the Client ID) and SHOPIFY_CLIENT_SECRET (the Client secret), then Save.',
-          'In the Dev Dashboard, open the app\'s Settings and click Enable bulk queries (products and stock use them). Shopify may ask you to verify with your passkey.',
+          'Optional, for a very large store: in the Dev Dashboard, open the app\'s Settings and click Enable bulk queries. Products then load faster; without it the app loads them page by page.',
           'Come back here, type the address and tap Connect Shopify. Shopify shows Install app (with a "hasn\'t been reviewed" note, normal for your own app). Tap Install.']),
       h('h3',null,'If it comes back "took too long or was started twice"'),
       h('p',{class:'small muted'},'The server could not save the sign-in check, usually because the latest database update hasn\'t run. ', h('a',{href:'#/golive'},'Open Finish setup'),', then tap Connect again.'),
