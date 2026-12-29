@@ -814,7 +814,7 @@
             feel: {
               margot: 'customer, patient and amused: purse on her arm, gesturing a book shape with her hands',
               sam: 'guessing too fast: already pulling a thick book off the shelf',
-              june: 'coaching from behind the counter: open palm toward Margot, eyebrow raise',
+              june: 'coaching from behind the counter: open palm toward Veronica, eyebrow raise',
             },
             say: [
               ['margot', 'It was on the radio. The cover was blue.', 25],

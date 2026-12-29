@@ -327,7 +327,7 @@
           rows:[['bad','Deadly violence at late-night convenience stores vs all private industry',14]],
           note:'2019 rate, from OSHA\'s Aug 2024 release citing NIOSH. A daytime bookstore sees far less; the habits are the same and cost minutes.',
           src:[['OSHA news release, Aug 14 2024','https://www.dol.gov/index.php/newsroom/releases/osha/osha20240814']]},
-        learn:'Margot\'s rule: text your person when you open and when you lock up, because alone, the danger is that nobody knows to come.', step:1}]},
+        learn:'Veronica\'s rule: text your person when you open and when you lock up, because alone, the danger is that nobody knows to come.', step:1}]},
     'lesson:downstairs': {ep:'The Basement Tour', trope:'Going into the creepy basement', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-downstairs-1',
         feel:{walt:'cheerful, trusting: halfway down old stone basement stairs, waving a customer on behind him, flashlight in hand', june:'calm, firm: at the top of the stairs, tablet showing a timer, one eyebrow up'},

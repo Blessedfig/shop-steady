@@ -214,7 +214,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Set the store up so anyone can run it|Get your store running/.test(await last(j)), 'E: asking "what\'s next" answers in the chat');
   await j.locator(J+' input').fill('do we need insurance'); await j.locator(J+' input').press('Enter'); await j.waitForTimeout(150);
   ok(await j.locator(J+' .junehit').count() >= 1 && /Insurance/.test(await j.locator(J+' .junehit').first().innerText()), 'E: a typed question finds the lesson');
-  ok(await j.locator(J+' .bub.mentor').count() === 1 && /Margot|Augustus|Roscoe/.test(await last(j)), 'E: a mentor chimes in with their own bubble and face');
+  ok(await j.locator(J+' .bub.mentor').count() === 1 && /Veronica|Augustus|Roscoe/.test(await last(j)), 'E: a mentor chimes in with their own bubble and face');
   await shot(j, 'e1-june-today-mentor');
   await j.locator(J+' .chat-chips button', { hasText: 'Ask a mentor' }).click(); await j.waitForTimeout(150);
   await j.locator(J+' .junelog button', { hasText: /^Roscoe/ }).last().click(); await j.waitForTimeout(150);

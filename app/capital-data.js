@@ -468,7 +468,7 @@
       simple:[{t:'Tick the checklist.'},{t:'Fill the plan.'},{t:'Fill your personal statement.'},{t:'Print the package.'},{t:'Add your tax returns.'},{t:'Bring it to the meeting.'}]}
   });
 
-  // Cold opens: Margot's high-rise office (set 'margot'), Augustus's den (set 'den'), Roscoe's strip-mall office (set 'roscoe').
+  // Cold opens: Veronica's high-rise office (set 'margot'), Augustus's den (set 'den'), Roscoe's strip-mall office (set 'roscoe').
   // Each picture shows the lesson's one step (PURPOSE RULE). Scripted and prompted; drawn in ChatGPT and QA-checked
   // before the id moves from PENDING to ART in sitcom-data.js.
   const SC = window.SSSitcomData;
@@ -484,7 +484,7 @@
         learn:'Lenders weigh five things. Cash flow comes first; see yours before they do.', step:1}]},
     'lesson:dscr':{ep:'One Point Two Five', trope:'The magic number', scenes:[
       {at:'now', title:'Cold open', art:'sitcom-dscr-1',
-        feel:{margot:'teacherly: behind her desk, holding up a single sheet of paper in one hand and tapping it with a pen in the other', june:'quick: holding her tablet up toward Margot, showing a big green 1.31'},
+        feel:{margot:'teacherly: behind her desk, holding up a single sheet of paper in one hand and tapping it with a pen in the other', june:'quick: holding her tablet up toward Veronica, showing a big green 1.31'},
         say:[['margot','Cash flow over payments. Under one, no loan. Aim for one-twenty-five.', 30], ['june','We\'re at one-thirty-one. Even with the new shelves.', 72]],
         numbers:{head:'$42,000 of yearly cash flow against the payments.', unit:'x',
           rows:[['good','Payments $15,260 a year: covered',2.75],['bad','Add the owner\'s household: global coverage',0.98]],

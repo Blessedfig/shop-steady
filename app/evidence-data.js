@@ -629,7 +629,7 @@
     {id:'newexpert', ic:'🎚️', t:'New and Expert modes', app:'New mode walks you through; Expert hides the hand-holding but keeps "explain this" help.'},
     {id:'short', ic:'✂️', t:'One short step at a time', app:'Lessons come in short steps, a 30-second version first and the deep dive only if you want it.'},
     {id:'comics', ic:'📺', t:'Sitcom comic stills and stories', app:'One to three comic stills per lesson, each showing the step being taught, with a story running through the app.'},
-    {id:'cast', ic:'🧑‍🏫', t:'Mentors who talk to you', app:'Margot, Augustus and Roscoe explain things in a friendly, plain voice.'},
+    {id:'cast', ic:'🧑‍🏫', t:'Mentors who talk to you', app:'Veronica, Augustus and Roscoe explain things in a friendly, plain voice.'},
     {id:'quiz', ic:'✅', t:'Quick checks with the answer explained', app:'A short quick check after a lesson, with why each answer is right, and refreshers later.'},
     {id:'explain', ic:'💬', t:'Say it in your own words', app:'Each tutorial ends with a chat to clarify or sum it up.'},
     {id:'why', ic:'❓', t:'A reason for every task', app:'Every screen\'s ? says why the task helps the person doing it, from their side.'},
