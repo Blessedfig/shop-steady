@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420">
+<rect x="0" y="0" width="600" height="420" rx="18" fill="#E9EFE9"/>
+<rect x="24" y="40" width="190" height="300" rx="4" fill="#3F6B57"/>
+<rect x="24" y="40" width="16" height="300" rx="4" fill="#1B4332"/>
+<rect x="66" y="78" width="122" height="8" rx="0" fill="#F2C14E"/>
+<rect x="66" y="96" width="122" height="8" rx="0" fill="#F2C14E"/>
+<path d="M92,214 l22,-14 l34,6 l30,-4 l10,26 l-8,30 l-36,10 l-40,-6 l-16,-22 Z" fill="#F3EBDA" stroke="#D7C9A8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="rotate(-14 150 220)"><rect x="112" y="178" width="92" height="54" rx="6" fill="#FF9F43"/><text x="158" y="215" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="32" font-weight="800" fill="#2A2620" text-anchor="middle">$45</text></g>
+<circle cx="192" cy="60" r="22" fill="#B3261E" stroke="#fff" stroke-width="4"/><path d="M184,52 l16,16 M200,52 l-16,16" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="44" cy="372" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="44" y="382" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+<rect x="242" y="40" width="344" height="300" rx="6" fill="#7C3B32"/>
+<rect x="250" y="48" width="162" height="284" rx="0" fill="#FBF6E9" stroke="#B9AB8C" stroke-width="2"/>
+<rect x="416" y="48" width="162" height="284" rx="0" fill="#EFE5CC" stroke="#B9AB8C" stroke-width="2"/>
+<path d="M414,46 V334" fill="none" stroke="#8C7D5E" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="486" y="48" width="92" height="284" rx="0" fill="#FFFDF6" stroke="#B9AB8C" stroke-width="2"/>
+<rect x="500" y="74" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="94" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="114" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="134" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="154" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="174" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="194" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="214" width="62" height="5" rx="2" fill="#CFC4A8"/><rect x="500" y="234" width="37.199999999999996" height="5" rx="2" fill="#CFC4A8"/>
+<text x="264" y="88" font-family="'Bradley Hand','Segoe Print','Comic Sans MS',cursive" font-size="34" font-weight="400" fill="#6A6A6A" text-anchor="start">$45</text>
+<text x="264" y="122" font-family="'Bradley Hand','Segoe Print','Comic Sans MS',cursive" font-size="26" font-weight="400" fill="#6A6A6A" text-anchor="start">1st print</text>
+<circle cx="386" cy="82" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="386" y="92" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">2</text>
+<rect x="310" y="190" width="76" height="172" rx="0" fill="#fff" stroke="#B9AB8C" stroke-width="2"/>
+<text x="348" y="342" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="middle">$45</text>
+<circle cx="286" cy="366" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="286" y="376" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">3</text>
+<circle cx="560" cy="372" r="22" fill="#276B4E" stroke="#fff" stroke-width="4"/><path d="M550,372 l7,8 l13,-15" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
