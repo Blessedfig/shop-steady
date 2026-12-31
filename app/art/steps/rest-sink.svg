@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420">
+<rect x="0" y="0" width="600" height="420" rx="18" fill="#E9EFE9"/>
+<rect x="0" y="0" width="600" height="370" rx="18" fill="#DDE7DF"/>
+<rect x="0" y="370" width="600" height="50" rx="0" fill="#D9D3C4"/>
+<rect x="60" y="30" width="170" height="150" rx="6" fill="#CFE6EE" stroke="#8A8F92" stroke-width="7"/>
+<g transform="translate(145,262)"><path d="M-70,0 H70 q-6,48 -52,52 L22,110 H-22 L-18,52 Q-64,48 -70,0 Z" fill="#fff" stroke="#8A8F92" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M0,0 V-34 h34 v14" fill="none" stroke="#8A8F92" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="410" y="40" width="150" height="332" rx="4" fill="#8A6238"/>
+<circle cx="432" cy="224" r="13" fill="#F2C14E"/>
+<rect x="320" y="170" width="46" height="68" rx="5" fill="#fff" stroke="#8A8F92" stroke-width="3"/>
+<rect x="336" y="190" width="14" height="28" rx="3" fill="#8A8F92"/>
+<g transform="translate(300,320) rotate(0) scale(1.2)"><path d="M-42,-28 q20,-10 42,-2 q22,-8 42,2 l-4,54 q-20,8 -40,0 q-20,8 -38,0 Z" fill="#F2C14E" stroke="rgba(0,0,0,.25)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M-30,-10 q30,10 60,0" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></g>
+<circle cx="60" cy="40" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="60" y="50" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+<circle cx="66" cy="300" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="66" y="310" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">2</text>
+<circle cx="198" cy="220" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="198" y="230" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">3</text>
+<circle cx="470" cy="224" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="470" y="234" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">4</text>
+<circle cx="342" cy="144" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="342" y="154" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">5</text>
+<text x="300" y="384" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="middle">sink cloth</text>
+</svg>
