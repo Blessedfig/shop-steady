@@ -165,6 +165,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(true, '5. lead view opens');
   });
 
+  // ---------- security read: a checked-in shipment shows a looked-up title but never saves it ----------
+  await step('6', async () => {
+    await page.evaluate(() => { const S = SSApp.state(); S.receiving.push({ id: 'w42d', site: S.site, ven: 'Ingram', ref: 'PO-10', at: '2026-12-30', status: 'done', doneAt: '2026-12-30T17:00:00.000Z',
+      lines: [{ id: 'ld', code: '9780385550369', t: '', qty: 1, got: 1, bad: 0 }], charges: [], by: 'Owner' }); SSApp.save(true); });
+    await go('#/shipment/w42d', 'lead');
+    await page.waitForFunction(() => !/Looking up the title/.test(document.querySelector('main').innerText), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const l = (await ship('w42d')).lines[0];
+    ok(l.t === '' && !l.a, '6. checked-in shipment: the looked-up title is not written to the line (' + JSON.stringify(l.t) + ')');
+    ok(/James/.test(await row('9780385550369').innerText()), '6. checked-in shipment: the title still shows on screen');
+  });
+
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
