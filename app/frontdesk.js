@@ -563,6 +563,11 @@
     v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
     const n = savedReqs().length;
     if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
+    // fixw39 (anchor 27, a11): "did my request save?" after a reload. Only the tapped-in (or signed-in) person's own from
+    // today, counted from the saved list (nothing held on the device); nothing while the store tablet is locked.
+    const locked = !!(A.sharedTablet && A.sharedTablet()) && !(A.whoNow && A.whoNow()), day = new Date().toDateString();
+    const mine = locked ? [] : savedReqs().filter(x => x.by && A.samePerson(x.by, A.me()) && new Date(x.at).toDateString() === day);
+    if (mine.length) v.append(h('p',{class:'small mysavedcw'}, h('a',{href:'#/pickup'}, 'Saved by you today ('+mine.length+') ›')));
     const w = A.words(), on = WANTS.filter(([k]) => A.VIEWS[k.split('/')[0]] && A.viewOn(k.split('/')[0]))
       .map(([k, ic, t, sub]) => w.isBook ? [k, ic, t, sub] : k === 'wantbook' ? [k, '📦', w.dontHave, 'See how fast it can come, take their name.'] : k === 'jot' ? [k, ic, t, 'What they asked for, to sort out later. Takes ten seconds.'] : [k, ic, t, sub]);
     v.append(haveBox());

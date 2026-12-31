@@ -843,7 +843,10 @@
     const view = h('div',{class:'view'});
     // w28 (a11): in store mode the person started on the "Hi, Sam" screen; ← Home goes back there, not to another Home
     const homeAt = sharedTablet() && whoNow() && VIEWS.kiosk && viewOn('kiosk') ? '#/kiosk' : '#/home';
-    if (simple() && current !== 'home' && !(current === 'kiosk' && homeAt === '#/kiosk')) view.append(h('a',{class:'btn ghost sm backhome',href:homeAt},'← Home'));
+    // fixw39 (anchor 27, a11): the locked PIN screen IS the tablet's home; "← Home" there went nowhere, so it has none
+    const lockedHome = current === 'kiosk' && sharedTablet() && !whoNow();
+    if (lockedHome) { /* no back link on the lock screen */ }
+    else if (simple() && current !== 'home' && !(current === 'kiosk' && homeAt === '#/kiosk')) view.append(h('a',{class:'btn ghost sm backhome',href:homeAt},'← Home'));
     else if (window.SSAreas) window.SSAreas.crumb(view, current);
     // Viewing below your own level ("View as")? Say so on every screen, with the way back.
     const A = window.SSApp;

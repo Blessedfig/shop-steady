@@ -34,8 +34,10 @@
   const isMgr = () => { const a = activeP(); return MGR.includes(a ? a.tier : S().tier); };
 
   // ---------- sample team and checklists, by business type ----------
+  // fixw39 (anchor 27, a12): the bookstore opening step "Check messages and online orders" pointed at no online-orders
+  // place; it is "Read the notes from the last shift" (the holds shelf is its own step above it)
   const CHECKLISTS = {
-    bookstore: {open:['Get in and unlock (door code, key, and the alarm if the store has one: see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Check messages and online orders'],
+    bookstore: {open:['Get in and unlock (door code, key, and the alarm if the store has one: see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Check the special-order and holds shelf','Straighten the front tables and new releases','Read the notes from the last shift'],
                 close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Reshelve books left out','Note anything sold out for reordering','Tidy the register area','Lights off, doors locked (and the alarm set, if there is one)','Clock out (on your phone after you lock up is fine)']},
     retail:    {open:['Get in and unlock (door code, key, and the alarm if the store has one: see Opening alone, just above)','Clock in on Today (or tap your PIN on the store tablet)','Count the cash drawer in on the Cash drawer screen','Lights, music and open sign on','Walk the floor and face the shelves','Check online orders and holds'],
                 close:['Last customer: tell them kindly the store closes in 10 minutes, then turn the sign to Closed','Count the drawer out on the Cash drawer screen (it says what stays and what goes in the deposit envelope)','Note low stock for reordering','Tidy the floor and fitting area','Lights off, doors locked (and the alarm set, if there is one)','Clock out (on your phone after you lock up is fine)']},
@@ -539,6 +541,12 @@
       : w.out !== pu.out && pu.out ? ch(dl+'\'s clock-out', w.out && w.out !== w.in ? w.out : '', pu.out) : w.in !== pu.in ? ch(dl+'\'s clock-in', w.in, pu.in) : 'changed '+dl+'\'s time';
     return who.charAt(0).toUpperCase()+who.slice(1)+' '+what+'.'; };
   const fixesWaiting = per => (A.knowMine ? A.knowMine() : []).filter(a => /^(?:TODAY: )?TIME FIX:/.test(a.q || '') && !/\. Told by /.test(a.q) && !a.done && !fixedSince(per, a)); // not a note about someone else (anchor 11)
+  // fixw39 (anchor 27, a11): one fix for Sun Dec 27 said "not final" on this week and last week. The day it is about,
+  // from its words ("... on Sun, Dec 27."), else the day it was sent; My hours shows it only on that day's week.
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const fixDayOf = a => { const sent = a.at ? dayOf(a.at) : today(), m = / on (?:[A-Z][a-z]+, )?([A-Z][a-z]{2})[a-z]* (\d{1,2})\b/.exec(a.q || ''), mi = m ? MON.indexOf(m[1]) : -1;
+    if (mi < 0) return sent; const y = +sent.slice(0, 4) - (mi + 1 > +sent.slice(5, 7) ? 1 : 0);
+    return y+'-'+String(mi + 1).padStart(2, '0')+'-'+String(m[2]).padStart(2, '0'); };
   // fixw34 (anchor 22, a11): "This week so far: 0 h" right after sending yesterday's stop time read as lost hours. The
   // stop time sent and not fixed yet, read from the ask itself (the punch stays as the server keeps it):
   // "Yesterday: waiting for the owner's OK (6 h)".
@@ -947,11 +955,12 @@
   let payOpen = '';
   document.addEventListener('ss-lock', () => { payOpen = ''; });
   window.addEventListener('hashchange', () => { payOpen = ''; });
-  function myWeek(wk){
+  // byWeek ('this' | 'last'): My hours shows two weeks, so a time fix shows on its own week only (older ones on last week)
+  function myWeek(wk, byWeek){
     const cur = wk === weekStart(today()), wkName = 'Your hours and pay: '+(cur ? 'this week' : 'week of '+A.fmtDate(wk).replace(/, \d{4}$/,''));
     const act = activeP(), signedIn = !!A.myRole && !act, me = act || (signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI()));
     if (!me) return h('div',{class:'card soft'}, h('h2',null,'Your hours and pay'), h('p',{class:'small muted'},'Ask a manager to link your sign-in to your name on the team list. Then your hours and pay show here.'));
-    const m = hoursOf(weekHours(S().site, wk), me), x = payDays(me, dayMins(S().site, wk)[keyOf(me)], wk), rate = x.rate, fx = fixesWaiting(me), shared = sharedDevice();
+    const m = hoursOf(weekHours(S().site, wk), me), x = payDays(me, dayMins(S().site, wk)[keyOf(me)], wk), rate = x.rate, fx = fixesWaiting(me).filter(a => !byWeek || ((byWeek === 'last' || fixDayOf(a) >= wk) && fixDayOf(a) <= addDays(wk, 6))), shared = sharedDevice();
     const body = [
       // council r63: with a time fix waiting, the number is "so far, not final", never a bare $0.00
       h('p',null, hm(m)+' worked '+(cur ? 'this week' : 'that week')+(x.ot ? ' ('+A.fmtHrs(x.ot)+' overtime)' : '')+(rate && !shared ? ' · about '+money(x.pay)+' before taxes at '+rateSay(x) : '')+(fx.length ? ' (so far, not final: a time fix is waiting)' : '')),
@@ -989,7 +998,7 @@
       v.append(h('div',{class:'card myshifts'}, h('h2',null,'Your next shifts'),
         up.length ? h('ul',null, up.map(s => h('li',null, shiftText(s)))) : h('p',{class:'muted'},'Nothing scheduled yet. Your manager adds shifts.')));
       // Wave 7 (zv307 #1): on the shared tablet both boxes start folded; pay shows after "Show my pay".
-      [[wk, 'This week'], [addDays(wk, -7), 'Last week']].forEach(([w, t]) => { const c = myWeek(w), h2 = c.querySelector('h2');
+      [[wk, 'This week'], [addDays(wk, -7), 'Last week']].forEach(([w, t]) => { const c = myWeek(w, w === wk ? 'this' : 'last'), h2 = c.querySelector('h2');
         if (h2) h2.textContent = t+': hours and pay'; v.append(c); });
       if (sharedDevice()) v.append(h('div',{class:'row'}, h('button',{class:'btn ghost',type:'button',onclick:() => A.lockNow()},'Done: lock the tablet')));
     });
@@ -2323,7 +2332,7 @@
   const PARTS = {open:'Opening', close:'Closing'};
   let tickQ = Promise.resolve(); // ticks tapped fast run in order, one at a time
   // Round 56 (zv261, council r119 #13): a step that names a screen opens it (first one this person can open).
-  const STEP_GO = [[/cash drawer|count the (cash )?drawer/i, ['till']], [/special.order|\bholds?\b|pickup/i, ['pickup']], [/\bmessages\b/i, ['handoff']],
+  const STEP_GO = [[/cash drawer|count the (cash )?drawer/i, ['till']], [/special.order|\bholds?\b|pickup/i, ['pickup']], [/\bmessages\b|\bnotes from the last shift/i, ['handoff']],
     [/online orders/i, ['pickup']], [/reorder|sold out|low stock|low supplies|running low/i, ['out']]];
   const stepLinks = task => { const vs = [];
     STEP_GO.forEach(([re, opts]) => { if (!re.test(task)) return; const v = opts.find(k => A.VIEWS[k] && A.viewOn(k)); if (v && !vs.includes(v)) vs.push(v); });

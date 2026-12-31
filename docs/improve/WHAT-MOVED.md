@@ -183,3 +183,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Today (new owner, Start here): "No Shopify? Set up without it" is now a button, "I use another register or paper", beside Connect Shopify (Connect Shopify stays where it was).
+
+## Dec 28 (anchor 24)
+- Front desk (round 39): the bookstore opening step "Check messages and online orders" is now "Read the notes from the last shift" (it opens Notes from the last shift; the holds shelf keeps its own step). Stores that saved their own checklist keep their wording. The store tablet's locked PIN screen no longer shows "← Home".
