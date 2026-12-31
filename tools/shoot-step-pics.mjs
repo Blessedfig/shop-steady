@@ -33,7 +33,7 @@ async function shot(name, first, last, dots) {
     await page.locator(sel).first().evaluate((e, { n, side }) => {
       const r = e.getBoundingClientRect(), d = document.createElement('span');
       d.className = 'shot-dot'; d.textContent = n;
-      const x = side === 'left' ? r.left - 4 : r.right - 8, y = side === 'left' ? r.top + r.height / 2 : r.top + 2;
+      const x = side === 'left' ? r.left - 14 : side === 'after' ? r.right + 18 : r.right - 8, y = side === 'right' ? r.top + 2 : side === 'left' ? r.top + 12 : r.top + r.height / 2;
       d.style.cssText = `position:fixed;z-index:9999;left:${x - 14}px;top:${y - 14}px;width:28px;height:28px;border-radius:50%;background:#A8461A;border:2px solid #fff;box-sizing:border-box;color:#fff;font:800 16px/24px sans-serif;text-align:center`;
       document.body.append(d);
     }, { n: i + 1, side });
@@ -78,4 +78,26 @@ const birds = 'main .item:has-text("Winter Birds")';
 await page.locator(birds + ' .cibad').click(); await page.waitForTimeout(300);
 await shot('checkin-bad', birds, birds, [[birds + ' .cibad', 'right'], [birds + ' button:has-text("Photo of damage")', 'right']]);
 await shot('checkin-done', '.cidone button', '.cidone button', [['.cidone button', 'right']]);
+
+// ---------- A barcode scanner: the box to scan into ----------
+await page.evaluate(() => window.scrollTo(0, 0));
+await shot('scan-app', 'main [data-scan]', 'main button:has-text("Scan with camera")', [['main [data-scan]', 'right'], ['main button:has-text("Scan with camera")', 'right']]);
+
+// ---------- Handing over a pickup ----------
+await page.evaluate(() => {
+  const S = window.SSApp.state();
+  S.people = S.people || {}; S.people.customers = { ...S.people.customers, [S.site]: [{ id: 'shotp', n: 'Linda Park', phone: '715-555-0142', orders: [{ id: 'o1', item: 'Moon Harbor, Vol. 3', status: 'Arrived, customer told', price: 14, paid: 5 }] }] };
+  window.SSApp.save(true); location.hash = '#/pickup';
+});
+await page.waitForSelector('main input[type=search]');
+const FIND = 'main input[type=search]';
+await page.locator(FIND).fill('linda'); await page.waitForTimeout(300);
+await shot('pickup-find', FIND, 'main .item:has-text("Linda Park") .item b', [[FIND, 'right'], ['main .item:has-text("Linda Park") .item .chip', 'after']]);
+await shot('pickup-done', 'main .item:has-text("Linda Park") .item', 'main .item:has-text("Linda Park") .item', [['main .pickpay', 'left'], ['main button:has-text("Picked up")', 'right']]);
+
+// ---------- A damaged box: which order was it? ----------
+await page.evaluate(() => { const S = window.SSApp.state(); S.tier = 'owner'; Object.assign(S.receiving[0], { ven: 'Faire', ref: 'HP-2291' }); window.SSApp.save(true); location.hash = '#/damage'; });
+await page.waitForSelector('main [data-scan]');
+await page.locator('main [data-scan]').fill('Winter Birds'); await page.waitForTimeout(300);
+await shot('damage-find', 'main [data-scan]', 'main a.item[href="#/damage/shot1"]', [['main [data-scan]', 'right'], ['main a.item[href="#/damage/shot1"]', 'right']]);
 await browser.close();
