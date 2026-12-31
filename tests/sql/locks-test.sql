@@ -389,6 +389,12 @@ do $$ declare me text; w text; fl jsonb := '[{"id":"o1","n":"Olive","tier":"owne
   perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', '[{"id":"l1","n":"Louise","tier":"lead"}]')); perform public.t_is(public.t_doc('shifts') #> '{team,main}' @> '[{"id":"m1","n":"Max","tier":"manager"},{"id":"l1","n":"Louise"}]', true, 'a manager took themselves off');
   perform public.t_save('pay', '{"people":{"m1":{"rate":50},"l1":{"rate":18,"email":"mgr@test.local"}}}'); perform public.t_is(public.t_doc('pay') -> 'people', '{"m1":{"rate":20},"l1":{"rate":18,"email":null}}'::jsonb, 'not linked: own rate, and someone else''s entry');
   perform public.t_save('pay', '{"people":{"m1":{"rate":20,"hist":[{"rate":90,"from":""}]},"l1":{"rate":18}}}'); perform public.t_is(public.t_doc('pay') #> '{people,m1}', '{"rate":20}'::jsonb, 'not linked: own rate history');
+  -- the owner's pay schedule and the record of its changes (Dec 31): a manager can't change, clear or start them
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = data || '{"period":{"freq":"two","lag":5},"setLog":[{"t":"Set"}]}' where key = 'pay'; perform public.t_be('mgr');
+  perform public.t_save('pay', public.t_read('pay') || '{"period":{"freq":"two","lag":9},"setLog":[]}'); perform public.t_is(public.t_doc('pay') -> 'period' ->> 'lag', '5', 'a manager moved payday');
+  perform public.t_save('pay', public.t_read('pay') - 'period' - 'setLog'); perform public.t_is(jsonb_array_length(public.t_doc('pay') -> 'setLog'), 1, 'a manager cleared the pay schedule log');
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = data - 'period' - 'setLog' where key = 'pay'; perform public.t_be('mgr');
+  perform public.t_save('pay', public.t_read('pay') || '{"setLog":[{"t":"Made up"}]}'); perform public.t_is(public.t_doc('pay') ? 'setLog', false, 'a manager made up a schedule change');
   -- the owner's login on a clerk's entry
   perform public.t_save('pay', '{"people":{"m1":{"rate":20,"email":"mgr@test.local"},"l1":{"rate":18,"email":" Owner@test.local"}}}'); perform public.t_is(public.t_doc('pay') #>> '{people,l1,email}', null::text, 'a clerk linked to the owner''s login');
   perform public.t_is(public.t_doc('pay') #>> '{people,m1,email}', 'mgr@test.local', 'they can link themselves');

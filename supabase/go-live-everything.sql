@@ -5050,6 +5050,8 @@ begin
         and exists (select 1 from public.desk_members m where m.role = 'owner' and m.email = lower(trim(value ->> 'email'))) loop
       nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
     new.data := new.data || jsonb_build_object('people', nt);
+    -- the pay schedule and the record of its changes are the owner's (Dec 31): a manager's save keeps both as they were
+    new.data := (new.data - 'period' - 'setLog') || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(case when jsonb_typeof(was) = 'object' then was else '{}'::jsonb end) where key in ('period', 'setLog'));
   end if;
   if new.key = 'quests' then new.data := public.quests_keep(was, new.data, r); end if;
   return new;
