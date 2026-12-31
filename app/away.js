@@ -17,7 +17,7 @@
   const S = () => A.state();
   const SYN = {hurt:'injured bleeding fire smoke threat gun knife fight unconscious', faint:'dizzy faint fainted passed woozy sick ill collapse floor seizure diabetic', firstaid:'cut nosebleed bandage scrape',
       broke:'broke broken smashed shattered dropped spilled accident mess', pricetag:'price tag sticker wrong price different mismatch label zero 0.00 $0 blank no price free', giftcard:'gift card balance giftcard left',
-      coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', discount:'discount deal cheaper', refund:'refund return money back exchange',
+      coupon:'coupon price match competitor walmart target amazon cheaper', declined:'card declined denied', lowchange:'coins quarters dimes nickels pennies rolls ones fives', discount:'discount deal cheaper', refund:'refund return money back exchange',
       uncomfortable:'creepy harass number stalking flirt', ownerphone:'cell cellphone personal private mobile owner boss number call text home address', bathroom:'bathroom restroom toilet washroom lavatory loo potty pee',
       cod:'cod c.o.d. cash on delivery driver pay the driver invoice freight', group:'group bulk book club class school many copies wholesale',
       job:'job apply application applying hiring hire work here resume', rude:'rude complain complaint coworker co-worker staff mean attitude',
@@ -86,6 +86,7 @@
   A.splitSteps = splitSteps;
   A.stepsEl = t => { const r = splitSteps(t); if (!r.steps.length) return h('p',null, t);
     return h('div',{class:'stepsans'}, r.intro ? h('p',null, h('b',null, r.intro.replace(/:$/, ''))) : null, h('ol',{class:'gsteps',style:'font-size:1.05rem;line-height:1.5'}, r.steps.map(x => h('li',null,x)))); };
+  const NEED_CHANGE = 'Need change at the register (low on small bills and coins).'; // fixp1: Low on change
   // The store's own rule for a situation, else the starter (marked).
   A.situationInfo = id => { const st = R.SITUATIONS.find(x => x[0] === id); return st ? {id:st[0], ic:st[1], t:st[2], kind:st[3]} : null; };
   A.situationRule = id => { const st = R.SITUATIONS.find(x => x[0] === id); if (!st) return null; const key = st[4] || id;
@@ -433,11 +434,17 @@
       const r = A.storeRules && A.storeRules().find(x => x.sid === key);
       // No store rule yet: the app's starter, marked so nobody takes it for the owner's word (round 11, council item C).
       // Dec 27 anchor 11 (a12): someone was just yelled at. Their card starts kind; the "no rule yet" line is for managers up.
+      // fixp1 (p02): on every card, not only that one (it showed on almost every staff answer).
       const kind = id === 'rudeme', boss = A.RANK[S().tier] >= A.RANK.manager;
       if (kind) box.append(h('p',{class:'rudekind'}, h('b',null,'Sorry that happened. You did nothing wrong.')));
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
-        : h('div',null, kind && !boss ? null : h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, boss ? h('span',null,' ', h('a',{href:'#/rules/'+(key || id)},'Write the store\'s own rule ›')) : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
+        : h('div',null, !boss ? null : h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, boss ? h('span',null,' ', h('a',{href:'#/rules/'+(key || id)},'Write the store\'s own rule ›')) : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
         h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
+      // fixp1 (p02): typing a card in follows the owner's Store fact; low on change shows where the rolls are and
+      // one tap to tell the manager.
+      if (key === 'registerdown' && A.byHandLine) box.append(A.byHandLine());
+      if (key === 'declined' && A.cardByHand && A.cardByHand() === 'no' && !r) box.append(h('p',{class:'small byhand'}, h('b',null,'Typing a card in: '), 'the owner says no. Cash, another card, or hold the items.'));
+      if (key === 'lowchange') box.append(h('div',{class:'lowchange'}, A.changeWhere ? A.changeWhere() : null, A.needOwnerDraft && !boss && A.viewOn('needowner') ? h('p',null, h('button',{class:'btn ghost',type:'button',onclick:() => A.needOwnerDraft(NEED_CHANGE, true)},'Tell the manager: need change')) : null));
       // Round 37 (zv182, council r78): the money topic had nothing for a cash sale after the count-out.
       if (key === 'drawer' && A.drawerOn() && A.tillLateSteps) box.append(h('p',{class:'small latesale'}, h('b',null,'A cash sale after the drawer is counted out? '), A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
       const on = window.SSShifts && SSShifts.openNote ? SSShifts.openNote() : {};

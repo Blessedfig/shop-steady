@@ -3055,6 +3055,7 @@
       1,
     ],
   ];
+  A.cashTrainSize = () => ({ cards: LESSONS.length, qs: QUIZ.length }); // fixp1 (p01): the tip counts the real cards
   function train(v) {
     const me = actor();
     v.append(h('a', { class: 'small', href: '#/training' }, '← All training'));

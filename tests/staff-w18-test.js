@@ -193,7 +193,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 9. a rude customer ----------
   const a9 = await page.evaluate(async () => (await SSJune.answer('a customer was rude to me what do i do if he comes back')).t || '');
-  ok(/A customer is rude or yelling at me/.test(a9) && /Walk away to the back/.test(a9) && /call 911/.test(a9) && /owner hasn't written their own rule/.test(a9), 'Ask the app finds the rude-customer starter (' + a9.slice(0, 60) + ')');
+  ok(/A customer is rude or yelling at me/.test(a9) && /Walk away to the back/.test(a9) && /call 911/.test(a9) && !/owner hasn't written their own rule/.test(a9), 'Ask the app finds the rude-customer starter (' + a9.slice(0, 60) + ')');
   ok(/refund or return/.test(await page.evaluate(async () => (await SSJune.answer('I want my money back')).t || '')), '"money back" still finds refunds');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

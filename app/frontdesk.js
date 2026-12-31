@@ -629,6 +629,8 @@
   const DISC_CHECKED = '2026-12-19';
   A.discountSteps = () => ring().discount.slice(1);
   A.discountChecked = () => DISC_CHECKED;
+  const SHORT = new Map(); // full Stuck text -> [question, short steps]
+  const ST = (full, q, ...steps) => (SHORT.set(full, [q, steps]), full);
   const RING = {
     start:['On the register (the Shopify POS app), scan each item\'s barcode, or search the title and tap it. Each one goes in the cart.',
       'Check the cart with the customer: the right books, the right number of each.',
@@ -638,12 +640,12 @@
       'Tap Accept. The screen shows the change to give back.',
       'Leave their bills on top of the drawer, not inside, until the change is in their hand.',
       'Count the change into their hand, starting from the total: say it ("That\'s $17.50... $18, $19, $20.") or show each bill and coin as you hand it over.',
-      'Ask "Would you like a receipt?" (or show them the screen and point), pick their answer, then tap Done.',
+      'Ask "Would you like a receipt?" (or show them the screen and point), pick their answer, then tap Done. A gift? Tap Gift receipt.',
       'Now put their bills in the drawer and close it.'],
     card:['Tap Card.',
       'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
       'If it asks, they type their PIN. If the card fails or they cancel, you may need to type your own POS PIN again.',
-      'Tap Print if they want a paper receipt, then tap Done.'],
+      'Tap Print if they want a paper receipt, then tap Done. A gift? Tap Gift receipt.'],
     // Round 32 (zv162, council r67): selling a gift card was a dead end (six places tried). Starter steps from how the
     // store does it today (a custom sale, a card-stock card, written down), marked for the owner to confirm.
     // Round 44 (zv209; zv203 round 43; council r92): a discount got a "Yes, go ahead" and no way to put it on the register.
@@ -694,13 +696,22 @@
       'Mark it Picked up on Customer pickup in this app.',
       'Deposit was rung on its own (a "Deposit:" custom sale)? Ring the book as usual, then take the deposit off with a discount for that exact amount. The app shows what to collect.'],
     depositSetup:'Owner, once: on the register device, turn on Accept split payments and Allow split payments to be marked as partially paid (Settings, Checkout).',
-    stuck:['Wrong item in the cart? Tap it in the cart and remove it before Checkout.',
-      'Card declined twice? Keep it quiet and kind. Store rule: you may type the card in by hand on the register (tap Card, then the option to type the card in) with the customer there, or they pay cash, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
-      A.READER.short,
-      'The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
-      'A big bill ($50 or $100) for a small sale? In the morning the drawer is short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
-      'Asked to break a big bill or give change in a special mix? Fine if the drawer can spare it. If it would use up the small bills the day needs, kindly say: "Sorry, I need to keep my small bills for change today."',
-      'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+    // fixp1 (p01): each fix was one long paragraph. The screen shows the question, 1-3 short steps and "More" (the full
+    // text, which Ask also reads). {key} is the owner's Store fact on typing a card in (money.card_by_hand).
+    stuck:[ST('Wrong item in the cart? Tap it in the cart and remove it before Checkout.', 'Wrong item in the cart?', 'Tap it in the cart.', 'Remove it before Checkout.'),
+      ST('Card declined twice? Keep it quiet and kind. Store rule: you may type the card in by hand on the register (tap Card, then the option to type the card in) with the customer there, or they pay cash, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
+        'Card declined twice?', 'Keep it quiet and kind.', '{key2}', 'Or hold the items for them.'),
+      ST(A.READER.short, 'The card reader stops working?', 'Mid-sale? Check Orders first: no double charge.', 'Restart the reader once.', '{key}'),
+      ST('The register app won\'t open, or the internet is down? Write the sale on paper (title, price, cash or card) and tell a shift lead. Shopify POS can take some payments offline; a lead knows if yours does.',
+        'The register app won\'t open, or the internet is down?', 'Write the sale on paper.', 'Title, price, cash or card.', 'Then tell a shift lead.'),
+      ST('A big bill ($50 or $100) for a small sale? The drawer may be short on change, so ask nicely if they have something smaller or a card. No? Try to make it work: feel it, tilt it, check the strip, or use the counterfeit pen if there is one (Cash training shows how). Leave it on top of the drawer until you have counted their change back, then put it under the tray. Can\'t make change or it doesn\'t feel right? Politely say so and offer card.',
+        'A big bill ($50 or $100) for a small sale?', 'Ask kindly for smaller, or a card.', 'Check it: feel, tilt, look at the strip.', 'Keep it on top until change is given.'),
+      ST('Asked to break a big bill or give change in a special mix? Fine if the drawer can spare it. If it would use up the small bills the day needs, kindly say: "Sorry, I need to keep my small bills for change today."',
+        'Asked to break a big bill?', 'Fine if the drawer can spare it.', 'Keep the small bills the day needs.'),
+      ST('Low on change, any time of day? Ask the next customers for exact money or a card. Get spare rolls and small bills from where the store keeps them. Only someone allowed to open the safe swaps big bills for small, with a slip. Nobody to help? Tell the manager: "Need change at the register." All steps: Need a decision? > Low on change at the register.',
+        'Low on change?', 'Ask for exact money or a card.', '{rolls}', 'Tell the manager: need change.', '#/away/lowchange'),
+      ST('A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.',
+        'A return or a refund?', 'Open Need a decision?', 'Tap the refund one: it shows your limit.')]};
   // Wave 4 (zv279, zv286; council r122 #18): a store on Square or another register got Shopify POS button names.
   // Plain steps that fit any register: total, take the payment, receipt, count the change back. Shopify keeps RING.
   const RING_ANY = {
@@ -711,12 +722,12 @@
       'Type what they handed you. The register shows the change to give back.',
       'Leave their bills on top of the drawer, not inside, until the change is in their hand.',
       'Count the change into their hand, starting from the total: say it ("That\'s $17.50... $18, $19, $20.") or show each bill and coin as you hand it over.',
-      'Ask "Would you like a receipt?" and give them one if they do.',
+      'Ask "Would you like a receipt?" and give them one if they do. A gift? Give a gift receipt if the register has one.',
       'Now put their bills in the drawer and close it.'],
     card:['Pick card on the register.',
       'The customer taps their card or phone on the reader, or puts the chip card in and follows the screen. Swipe only if the chip fails.',
       'Wait for Approved. If it fails, try once more, or they pay another way.',
-      'Ask "Would you like a receipt?" and give them one if they do.'],
+      'Ask "Would you like a receipt?" and give them one if they do. A gift? Give a gift receipt if the register has one.'],
     discount:['Check it\'s within your limit first (Need a decision? → A customer wants a discount).',
       'Put the discount on the item, or on the whole sale, with the register\'s discount button.',
       'Check the new total with the customer before they pay.',
@@ -742,12 +753,15 @@
       'Take the payment for the rest.',
       'Mark it Picked up on Customer pickup in this app.'],
     depositSetup:'Owner: check these steps fit your register, and change them in Store rules if not.',
-    stuck:['Wrong item on the sale? Take it off before they pay.',
-      'Card declined twice? Keep it quiet and kind. They can pay cash or another card, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
-      A.READER.short,
-      'The register won\'t open, or the internet is down? Write the sale on paper (item, price, cash or card) and tell a shift lead.',
-      RING.stuck[4], RING.stuck[5],
-      'A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.']};
+    stuck:[ST('Wrong item on the sale? Take it off before they pay.', 'Wrong item on the sale?', 'Take it off before they pay.'),
+      ST('Card declined twice? Keep it quiet and kind. They can pay cash or another card, or you hold the items until they have the money (Need a decision? > Hold for a customer). Never write a card number down.',
+        'Card declined twice?', 'Keep it quiet and kind.', 'Cash or another card works.', 'Or hold the items for them.'),
+      RING.stuck[2],
+      ST('The register won\'t open, or the internet is down? Write the sale on paper (item, price, cash or card) and tell a shift lead.',
+        'The register won\'t open, or the internet is down?', 'Write the sale on paper.', 'Item, price, cash or card.', 'Then tell a shift lead.'),
+      RING.stuck[4], RING.stuck[5], RING.stuck[6],
+      ST('A return or a refund? Open Need a decision? and tap the refund one: it says what you can do yourself and up to how much.',
+        'A return or a refund?', 'Open Need a decision?', 'Tap the refund one: it shows your limit.')]};
   // Shopify POS (or not picked yet) keeps the Shopify steps exactly as they are
   const shopifyReg = () => !A.registerKind || A.registerKind() === 'shopify';
   const ring = () => shopifyReg() ? RING : RING_ANY;
@@ -791,9 +805,29 @@
   const upNow = () => { let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
     const p = on.find(x => A.RANK && A.RANK[x.tier] >= A.RANK.lead && !(A.samePerson && A.samePerson(x.n, A.me())));
     return p ? String(p.n).replace(' (sample)', '').split(' ')[0] : ''; };
-  const stuckNow = L => { const up = upNow();
-    return L.map(t => typeof t !== 'string' ? t : t.replace(/tell a shift lead\.( Shopify POS can take some payments offline; a lead knows if yours does\.)?/,
-      (m, pos) => up ? 'tell '+up+'.'+(pos ? ' Shopify POS can take some payments offline; '+up+' may know if yours does.' : '') : 'text the owner.'+(pos ? ' Shopify POS can take some payments offline; the owner knows if yours does.' : ''))); };
+  const tellUp = (t, up) => t.replace(/tell a shift lead\.( Shopify POS can take some payments offline; a lead knows if yours does\.)?/,
+    (m, pos) => up ? 'tell '+up+'.'+(pos ? ' Shopify POS can take some payments offline; '+up+' may know if yours does.' : '') : 'text the owner.'+(pos ? ' Shopify POS can take some payments offline; the owner knows if yours does.' : ''));
+  // fixp1 (p02): the owner's Store facts on typing a card in by hand, and where the spare change is
+  const fact = k => { try { return A.facts && A.facts.get ? A.facts.get(k) : undefined; } catch(e){ return undefined; } };
+  A.cardByHand = () => { const v = fact('money.card_by_hand'); return v === 'yes' || v === 'no' ? v : 'unsure'; };
+  const boss = () => A.RANK[A.state().tier] >= A.RANK.manager, factsLink = t => boss() && A.viewOn('facts') ? [' ', h('a',{href:'#/facts'}, t)] : '';
+  A.byHandLine = () => { const v = A.cardByHand();
+    return h('p',{class:'small byhand'}, h('b',null,'Card only, and the reader is down? '), v === 'no' ? 'The owner says don\'t type cards in. Take cash, or hold the item.'
+      : 'You may type the card in on the register (tap Card, then the option to type the card in), with the customer there. It needs the internet. Never write a card number down.',
+      v === 'unsure' ? factsLink('Owner: choose yes or no in Store facts ›') : ''); };
+  A.changeWhere = () => { const w = String(fact('money.change_where') || '').trim();
+    return h('p',{class:'small changewhere'}, h('b',null,'Spare change: '), w || 'The owner hasn\'t said where yet. Ask a manager.', w ? '' : factsLink('Add it in Store facts ›')); };
+  const KEY_STEP = () => A.cardByHand() === 'no' ? 'Card only? Take cash, or hold the item.' : 'Card only? Type it in on the register.',
+    KEY2_STEP = () => A.cardByHand() === 'no' ? 'Try once more, or they pay cash.' : 'Try once more, or type the card in.';
+  function stuckList(L){ const up = upNow(), noKey = A.cardByHand() === 'no';
+    return h('ol',{class:'gsteps ringsteps stucklist'}, L.map(full => { const sh = SHORT.get(full);
+      let t = tellUp(full, up);
+      if (noKey) t = t.replace(/Store rule: you may type the card in by hand on the register \(tap Card, then the option to type the card in\) with the customer there, or they pay cash/, 'They can pay cash');
+      if (full === A.READER.short) t += noKey ? ' Card only? The owner says don\'t type cards in.' : ' Card only? You may type it in on the register (tap Card, then the option to type the card in), with the customer there.';
+      if (!sh) return h('li',null, A.ownWords(t));
+      const href = sh[1].find(x => x.startsWith('#/')), steps = sh[1].filter(x => !x.startsWith('#/')).map(x => x === '{key}' ? KEY_STEP() : x === '{key2}' ? KEY2_STEP() : x === '{rolls}' ? (String(fact('money.change_where') || '').trim() ? 'Spare change: '+String(fact('money.change_where')).trim() : 'Get spare rolls (ask a manager where).') : tellUp(x, up));
+      return h('li',null, h('b',null, A.ownWords(sh[0])), h('ol',{class:'stuckshort'}, steps.map(x => h('li',null, A.ownWords(x)))), href ? h('a',{class:'small',href}, 'All steps ›') : null,
+        h('details',{class:'stuckmore'}, h('summary',null,'More'), h('p',{class:'small'}, A.ownWords(t)))); })); }
   function ringup(v){
     const RING = ring(), shop = shopifyReg(), regName = A.registerKind && A.registerKind() === 'square' ? 'Square' : 'your register';
     v.append(head('Front desk', 'Ring up a sale', shop ? 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.' : 'On '+regName+', step by step. This app doesn\'t take the payment; the register does.'));
@@ -815,22 +849,24 @@
     if (A.afterCountOut && A.afterCountOut() && A.tillLateSteps) v.append(h('p',{class:'msg latesale',role:'note'}, h('b',null,'The drawer is already counted out today. '), 'Cash sale now? '+A.tillLateSteps()+' ', h('a',{href:'#/till/late'},'Add it to tonight\'s count ›')));
     const list = steps => h('ol',{class:'gsteps ringsteps'}, steps.map(t => h('li',null,A.ownWords(t)))); // Store-type words (Dec 24)
     const how = h('div');
+    // fixp1 (p02): the "no rule yet" line is for managers and the owner; staff just follow the steps
+    const starterP = () => A.RANK[A.state().tier] >= A.RANK.manager ? h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : '') : null;
     const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
     const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both'],['twocards','💳+💳 Two cards']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1 1 40%',onclick:()=>pick(k)}, t));
     v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
       h('div',{class:'card'}, h('h2',null,'2. How are they paying?'), h('div',{class:'row'}, tabs)), how,
       changeHelper(),
       h('details',{class:'card ringdeposit',id:'deposit',open:A.param() === 'deposit'}, h('summary',null, h('b',null,'Take a deposit ('+A.words().so+')')),
-        h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
+        starterP(),
         h('h3',null,'Taking the deposit'), list(RING.deposit),
         h('h3',null,'When they pick it up'), list(RING.depositPickup),
         h('p',{class:'small muted'}, RING.depositSetup)),
       h('details',{class:'card ringgift',id:'giftcard',open:A.param() === 'giftcard' || null}, h('summary',null, h('b',null,'🎫 Sell a gift card')),
-        h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : ''),
+        starterP(),
         list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
       h('details',{class:'card ringdiscount',id:'discount',open:A.param() === 'discount' || null}, h('summary',null, h('b',null,'🏷️ Take money off (a discount)')),
         list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), shop ? h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.') : null),
-      h('details',{class:'card ringstuck',id:'stuck',open:A.param() === 'stuck' || null}, h('summary',null, h('b',null,'Stuck? (card reader, wrong item, no internet)')), list(stuckNow(RING.stuck)),
+      h('details',{class:'card ringstuck',id:'stuck',open:A.param() === 'stuck' || null}, h('summary',null, h('b',null,'Stuck? (card reader, wrong item, no internet)')), stuckList(RING.stuck),
         // fixw40 (r05): where the paper sale goes, and the count-out step that already reminds about it
         h('p',{class:'small paperwhere'}, h('b',null,'Wrote a sale on paper? '), 'Keep the paper in the drawer. Ring it on the register once it works, before the drawer is counted out.',
           A.drawerOn && A.drawerOn() ? [' ', h('a',{href:'#/till/out'},'Count the drawer out ›')] : '')),

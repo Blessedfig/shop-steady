@@ -60,6 +60,10 @@
     // ---------- money ----------
     'money.margin_target':  {g:'money', t:'Margin you aim for on orders', kind:'percent', see:'lead', def:0.5, min:0, max:0.95, help:'Customer orders under this get flagged with the price that reaches it.', say:['margin']},
     'money.special_order_tiers': {g:'money', t:'Special-order pricing tiers', kind:'text', see:'lead', linked:'#/pricing'},
+    // fixp1 (p02): a dropped card reader and a drawer low on change mid-rush. Front desk steps read these.
+    'money.card_by_hand':   {g:'money', t:'Card reader down: may staff type a card in by hand on the register?', kind:'choice', opts:[['yes','Yes, with the customer there'],['no','No: cash, or hold the item'],['unsure','Not decided yet']], see:'staff', def:'unsure',
+                             help:'Shown in Ring up a sale when the reader stops. In Shopify, manual card entry must be turned on for staff.', say:['type a card in','key in a card','manual card']},
+    'money.change_where':   {g:'money', t:'Where spare coin rolls and small bills are kept, and who can get them', kind:'text', see:'staff', nocode:true, help:'For example: Rolls in the office drawer. A manager or the owner opens the safe. Never type a safe code here.', say:['spare change','coin rolls','rolls are']},
     'owner.hours_per_week': {g:'money', t:'Hours you work in the business in a usual week', kind:'number', see:'owner', min:0, max:120, help:'Used to work out what you earn per hour.', say:['i work','hours a week']},
 
     // ---------- people and vendors ----------
@@ -95,6 +99,7 @@
     'routines.close':['checklists','kiosk','handover','handbook','bizplan'],
     'money.margin_target':['listorder','tobuy','aichats'],
     'owner.hours_per_week':['heading'],
+    'money.card_by_hand':['ringup','away'], 'money.change_where':['ringup','away'],
     'people.team':['team','schedule','timesheets','bizplan'],
     'vendors.list':['vendors','checkin','listorder','bizplan'],
     'ai.help':['ask','shelf','wantbook','notes','phone','records','connectai','facts']

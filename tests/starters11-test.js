@@ -63,7 +63,7 @@ const WORDS = [['charge', 'favor'], ['charger', 'favor'], ['phone', 'favor'], ['
   await page.fill(find, ''); await page.waitForTimeout(120);
 
   for (const id of NEW) {
-    await page.evaluate(id => { location.hash = '#/away/' + id; SSApp.route(); }, id); await page.waitForTimeout(400);
+    await page.evaluate(id => { SSApp.state().tier = 'manager'; location.hash = '#/away/' + id; SSApp.route(); }, id); await page.waitForTimeout(400); // fixp1: the starter line is for managers up
     const a = await page.locator('.away-ans').innerText().catch(() => '');
     ok(/Follow this\. It.s the standard way/.test(a) && /hasn.t written their own rule/.test(a) && (/1\. /.test(a) || (await page.locator('.away-ans .stepsans li').count()) > 1), id + ': answer opens, marked as a starter the owner confirms');
     if (id === 'favor') await page.screenshot({ path: path.join(OUT, 'starters11-favor-phone.png'), fullPage: false });

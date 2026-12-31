@@ -50,6 +50,8 @@
   function problem(k, v){
     const f = F[k]; if (!f) return 'The app doesn\'t know a fact called ' + k + '.';
     if (v == null) return null;
+    // fixp1: a "where is it" fact never keeps a safe or door code (only where things are, and who can get them)
+    if (f.nocode && typeof v === 'string' && /\b(code|combo|combination|pin)\s*(is|=|:)?\s*\d|\b\d{1,2}\s*-\s*\d{1,2}\s*-\s*\d{1,2}\b|\d{4,}/i.test(v)) return 'That looks like a code. Write only where things are and who can get them.';
     if (f.kind === 'text') return typeof v === 'string' && v.length <= 400 ? null : f.t + ' takes words (400 letters at most).';
     if (['number','sqft','money','percent'].includes(f.kind)){
       if (typeof v !== 'number' || !isFinite(v)) return f.t + ' takes a number.';

@@ -368,7 +368,10 @@
   // where it is needed (not in a text wall before), nothing is locked or forced, and each day ends with a short recap.
   const TIPS = {
     '#/checklists':'Tap each step as you do it. If one can\'t be done, say why: it goes to the manager, not the void.',
-    '#/cashtrain':'Nine short cards and six quick questions. Pass it and the cash drawer opens for you.',
+    // fixp1 (p01): counted from the real cards and questions (it said nine and six while the page had other numbers)
+    get '#/cashtrain'(){ const n = A.cashTrainSize ? A.cashTrainSize() : null, w = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+      const say = k => w[k] || String(k), up = t => t.charAt(0).toUpperCase() + t.slice(1);
+      return (n ? up(say(n.cards))+' short cards and '+say(n.qs)+' quick questions, about 5 minutes.' : 'Short cards and a few quick questions, about 5 minutes.')+' Pass it and the cash drawer opens for you.'; },
     '#/orders':'Start from "what needs reordering" and the order fills itself. Nothing goes to the vendor until you press Send.',
     '#/receiving':'Open a shipment, tap each line that arrived. Short or damaged? Mark it here and the claim date is tracked.',
     '#/inventory':'Red rows sold faster than they were restocked. That\'s your reorder list.',
