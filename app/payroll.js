@@ -2391,6 +2391,8 @@
       const say = paySay(g),
         ask = h('div', { class: 'msg guessask' }),
         yes = () => {
+          // fixw40: "Yes" confirms the payday shown in words, so Save keeps it without asking again (unless it was changed)
+          if (String(f.lag.value) === String(g.lag)) lagKept = true;
           if (f.provider.value) return f.requestSubmit();
           ask.replaceChildren(h('p', null, '✓ You pay ' + say + '. Now pick who pays your team, then Save.'));
           f.provider.focus();
