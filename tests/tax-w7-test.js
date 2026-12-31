@@ -115,12 +115,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Sep 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+( \([^)]*\))?: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+(—\s+)?\$[\d,]+/.test(await page.locator('main .esttable').first().innerText().catch(() => '')), 'Tax year: the table row "Sep 15 | $X | $500 | still owed"');
 
   // ---------- 7. last month: staff pay counts only that month's days; the tax line says it is not just that month ----------
-  // a steady week of pay (stubbed hours): November alone is 30 days of it, not 5 whole weeks
-  const lab = await page.evaluate(() => { const sh = window.SSShifts, real = sh.weekHours, S = SSApp.state(), team = S.shifts.team = S.shifts.team || {}, keep = team[S.site];
-    team[S.site] = [{ n: 'Test clerk', id: 'w7x', tier: 'staff' }]; S.pay = S.pay || {}; S.pay.people = S.pay.people || {}; S.pay.people.w7x = { rate: 15 };
-    sh.weekHours = () => ({ 'Test clerk': 600 }); const realD = sh.weekPay; sh.weekPay = () => [{ p: { n: 'Test clerk', id: 'w7x' }, m: 600, rate: 15, x: { pay: 150 } }]; // round 31: weekPay prices per day from punches; stub its result
+  // a steady day of pay: one clock-in a day, every day from late September into December. November alone is 30 days
+  // of it, not 5 whole weeks and not December's days. fixw39 (d91d08e9, a07): a week cut by the range counts its own
+  // days' punches (Payroll's rule), so the hours are real punches here, not a stubbed weekly total.
+  const lab = await page.evaluate(() => { const S = SSApp.state(), site = S.site, team = S.shifts.team = S.shifts.team || {}, keep = team[site],
+      pun = S.shifts.punches = S.shifts.punches || {}, keepP = pun[site];
+    team[site] = [{ n: 'Test clerk', id: 'w7x', tier: 'staff' }]; S.pay = S.pay || {}; S.pay.people = S.pay.people || {}; S.pay.people.w7x = { rate: 15 };
+    const L = []; for (let d = '2026-09-27'; d <= '2026-12-12'; d = SSApp.addDays(d, 1))
+      L.push({ id: 'w7p' + d, pid: 'w7x', who: 'Test clerk', in: d + 'T10:00:00', out: d + 'T11:00:00', brk: 0 });
+    pun[site] = L;
     try { return [SSApp.laborBetween('2026-11-01', '2026-11-07'), SSApp.laborBetween('2026-11-01', '2026-11-30'), SSApp.laborBetween('2026-10-01', '2026-10-31'), SSApp.laborBetween('2026-10-01', '2026-11-30')]; }
-    finally { sh.weekHours = real; sh.weekPay = realD; team[S.site] = keep; delete S.pay.people.w7x; } });
+    finally { team[site] = keep; pun[site] = keepP; delete S.pay.people.w7x; } });
   ok(lab[0] > 0 && Math.abs(lab[1] - (lab[0] * 30) / 7) < 0.05, 'Nov staff pay counts 30 days, not into December (' + lab.map(x => Math.round(x)).join(', ') + ')');
   ok(Math.abs(lab[2] + lab[1] - lab[3]) < 0.05, 'past months add up: Oct + Nov = Oct-Nov');
   await go('#/money', 1800);
