@@ -5,7 +5,8 @@
 //      decision is the credit, with the sticker price kept beside it. With a receipt the box is the receipt total.
 //   2. Hold: a date past the store's limit warns right under Hold until, before Save (also on a typed date).
 //   3. Safety: "You can do this one:" names the check whose Done is beside it.
-//   4. Price used books: We paid starts at the cash offer (editable), the book and the pile say "Offer $X cash or $Y
+//   4. Price used books: We paid shows the cash offer as a hint only (an untouched box saves no cost; "Use this offer"
+//      or typing saves one), the book and the pile say "Offer $X cash or $Y
 //      store credit", the owner sets the shares; an ISBN nobody knows says "Set it aside for the owner" (owner: "Look
 //      it up before you buy"), never "very rare and worth a lot".
 const fs = require('fs'), path = require('path');
@@ -122,15 +123,23 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.getByLabel('New price printed on the book').fill('17.99'); await page.getByLabel('New price printed on the book').dispatchEvent('change');
     await page.getByRole('radio', { name: 'Good', exact: true }).click(); await page.waitForTimeout(150);
     const paid = page.getByLabel('What we paid for it'), offer = () => page.locator('#ub-draft .ub-offer').innerText();
-    ok(await page.getByLabel('Sticker price').inputValue() === '6.00' && await paid.inputValue() === '1.50', '4. $6 sticker: We paid starts at $1.50 (25%) (' + (await paid.inputValue()) + ')');
+    ok(await page.getByLabel('Sticker price').inputValue() === '6.00' && await paid.inputValue() === '' && await paid.getAttribute('placeholder') === '1.50', '4. $6 sticker: We paid stays empty, $1.50 (25%) only as a hint (' + (await paid.inputValue()) + ')');
     ok(/Offer \$1\.50 cash or \$2\.10 store credit \(the lesson's guide; the owner can change it\)\./.test(await offer()), '4. "Offer $1.50 cash or $2.10 store credit" (' + (await offer()) + ')');
     await page.getByLabel('Sticker price').fill('8'); await page.waitForTimeout(100);
-    ok(await paid.inputValue() === '2.00' && /Offer \$2\.00 cash or \$2\.80/.test(await offer()), '4. the offer follows the sticker price ($8 → $2.00)');
-    await paid.fill('1'); await page.getByLabel('Sticker price').fill('10'); await page.waitForTimeout(100);
-    ok(await paid.inputValue() === '1', '4. a typed We paid stays put');
+    ok(await paid.inputValue() === '' && await paid.getAttribute('placeholder') === '2.00' && /Offer \$2\.00 cash or \$2\.80/.test(await offer()), '4. the offer follows the sticker price ($8 → $2.00)');
+    // security: an untouched box saves no cost (a donated book must not get a cost nobody paid)
+    await page.getByRole('button', { name: 'Add to the pile' }).click(); await page.waitForTimeout(200);
+    const l0 = await page.evaluate(() => { const S = SSApp.state(); return S.usedin[S.site].lines[0]; });
+    ok(l0 && l0.cost === null && l0.price === 8, '4. untouched We paid: no cost saved (' + JSON.stringify(l0 && [l0.price, l0.cost]) + ')');
+    await page.evaluate(() => { const S = SSApp.state(); S.usedin[S.site].lines = []; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(300);
+    await isbn.fill('9780140449136'); await isbn.press('Enter'); await page.waitForSelector('#ub-draft input[aria-label="Title"]');
+    await page.getByRole('radio', { name: 'Good', exact: true }).click(); await page.waitForTimeout(150);
+    await page.getByLabel('Sticker price').fill('10'); await page.waitForTimeout(100);
+    await page.locator('#ub-draft button.ub-useoffer', { hasText: 'Use this offer: $2.50' }).click(); await page.waitForTimeout(100);
+    ok(await paid.inputValue() === '2.50', '4. "Use this offer" fills We paid with $2.50');
     await page.getByRole('button', { name: 'Add to the pile' }).click(); await page.waitForTimeout(200);
     const l = await page.evaluate(() => { const S = SSApp.state(); return S.usedin[S.site].lines[0]; });
-    ok(l && l.cost === 1 && l.price === 10, '4. saved: price $10, we paid $1 (' + JSON.stringify(l && [l.price, l.cost]) + ')');
+    ok(l && l.cost === 2.5 && l.price === 10, '4. the tap saves the cost: price $10, we paid $2.50 (' + JSON.stringify(l && [l.price, l.cost]) + ')');
     const pileOff = await page.locator('main .ub-pileoffer').innerText();
     ok(/Offer \$2\.50 cash or \$3\.50 store credit for the pile \(the lesson's guide\)/.test(pileOff), '4. the pile: "Offer $2.50 cash or $3.50 store credit" (' + pileOff + ')');
     await shot('bkdesk-w42-pile');

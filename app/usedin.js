@@ -264,15 +264,17 @@
     if (d.cond){
       const s = suggest(d.list, d.cond, set); if (d.price == null) d.price = s.price;
       const price = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:(+d.price).toFixed(2), 'aria-label':'Sticker price', style:'max-width:7em;font-size:1.3rem;font-weight:700'});
-      // fixw42 (b01): We paid starts at the cash offer for this book (editable); it follows the price until typed in
+      // fixw42 (b01): the cash offer shows in We paid as a hint only (security: a donated or already-owned book must not get
+      // a cost nobody paid, which would reach Shopify). A cost is saved only when typed, or when "Use this offer" is tapped.
       const offer = () => offerOf(d.price, set.offerCash);
-      if (!d.costTyped) d.cost = offer() > 0 ? offer().toFixed(2) : '';
-      price.addEventListener('input', () => { d.price = +price.value || 0; if (!d.costTyped){ d.cost = offer() > 0 ? offer().toFixed(2) : ''; cost.value = d.cost; } offSay.textContent = offLine(); });
+      const offHint = () => { cost.placeholder = offer() > 0 ? offer().toFixed(2) : 'optional'; useOff.hidden = !(offer() > 0); useOff.textContent = 'Use this offer: ' + money(offer()); };
+      price.addEventListener('input', () => { d.price = +price.value || 0; offHint(); offSay.textContent = offLine(); });
       const qty = h('input',{type:'number', min:'1', max:'50', step:'1', value:d.qty || 1, 'aria-label':'How many copies like this', style:'max-width:5em'}); qty.addEventListener('input', () => { d.qty = Math.max(1, Math.round(+qty.value || 1)); });
-      const cost = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid for it', style:'max-width:7em'}); cost.addEventListener('input', () => { d.cost = cost.value; d.costTyped = true; });
+      const cost = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid for it', style:'max-width:7em'}); cost.addEventListener('input', () => { d.cost = cost.value; });
+      const useOff = h('button',{type:'button', class:'linkbtn small ub-useoffer', onclick:() => { cost.value = d.cost = offer().toFixed(2); }}, '');
       const offLine = () => +d.price > 0 ? 'Buying it? Offer ' + money(offerOf(d.price, set.offerCash)) + ' cash or ' + money(offerOf(d.price, set.offerCredit)) + ' store credit' + (set.offerAt ? ' (the owner\'s rule).' : ' (the lesson\'s guide; the owner can change it).') : '';
-      const offSay = h('p',{class:'small ub-offer'}, offLine());
-      box.append(h('h3',null,'3. Price'), h('div',{class:'row'}, h('label',null,'Sticker price $ ', price), h('label',null,'Copies ', qty), h('label',{class:'small'},'We paid $ ', cost)),
+      const offSay = h('p',{class:'small ub-offer'}, offLine()); offHint();
+      box.append(h('h3',null,'3. Price'), h('div',{class:'row'}, h('label',null,'Sticker price $ ', price), h('label',null,'Copies ', qty), h('label',{class:'small'},'We paid $ ', cost), useOff),
         h('p',{class:'small muted'}, s.why), offSay);
       if (!isMgr() && +d.price > set.staffMax) box.append(h('p',{class:'small'}, '⚠️ Over $' + set.staffMax + ': this one waits for the owner or a manager.'));
       const looksBox = h('details',{class:'small', open:d.look.length ? '' : null}, h('summary',null, 'Worth a closer look? ' + (d.look.length ? '(' + d.look.length + ' ticked)' : '')));
