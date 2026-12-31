@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420">
+<rect x="0" y="0" width="600" height="420" rx="18" fill="#E9EFE9"/>
+<rect x="32" y="20" width="540" height="200" rx="0" fill="#FFFDF6" stroke="#B9AB8C" stroke-width="2"/>
+<text x="66" y="60" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="29" font-weight="700" fill="#1B4332" text-anchor="start">Card machine contract</text>
+<rect x="66" y="78" width="460" height="5" rx="2" fill="#CFC4A8"/><rect x="66" y="96" width="276" height="5" rx="2" fill="#CFC4A8"/>
+<rect x="56" y="112" width="492" height="92" rx="6" fill="#FFF1C9"/>
+<text x="72" y="146" font-family="Georgia,'Times New Roman',serif" font-size="26" font-weight="400" fill="#2A2620" text-anchor="start">“…ends March 31. Renews one year</text><text x="72" y="180" font-family="Georgia,'Times New Roman',serif" font-size="26" font-weight="400" fill="#2A2620" text-anchor="start">unless you cancel 60 days before…”</text>
+<circle cx="38" cy="158" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="38" y="168" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+<path d="M300,226 L300,252 M289.7,234.9 L300,252 L310.3,234.9" fill="none" stroke="#A8461A" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="58" y="256" width="124" height="124" rx="10" fill="#fff" stroke="#B9AB8C" stroke-width="2"/><path d="M58,296 V266 q0,-10 10,-10 H172 q10,0 10,10 V296 Z" fill="#A8461A"/><text x="120" y="286" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="700" fill="#fff" text-anchor="middle">JAN</text><text x="120" y="359" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="54" font-weight="800" fill="#2A2620" text-anchor="middle">30</text>
+<text x="206" y="312" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="start">Last day to cancel</text>
+<text x="206" y="348" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="600" fill="#2A2620" text-anchor="start">Put it in the calendar today</text>
+<circle cx="58" cy="256" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="58" y="266" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">2</text>
+</svg>

@@ -24,7 +24,7 @@ await page.goto('https://shop.test/app/?demo#/home');
 await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
 
 // Frame what sits between two elements, put the dots on, and save it as webp.
-async function shot(name, first, last, dots) {
+async function shot(name, first, last, dots, top = 16) {
   // bars that float over the page would cover the part being shot
   await page.evaluate(() => document.querySelectorAll('body *').forEach(e => { if (/fixed|sticky/.test(getComputedStyle(e).position)) e.style.visibility = 'hidden'; }));
   const a = page.locator(first).first(), z = page.locator(last).last();
@@ -38,7 +38,7 @@ async function shot(name, first, last, dots) {
       d.style.cssText = `position:fixed;z-index:9999;left:${x - 14}px;top:${y - 14}px;width:28px;height:28px;border-radius:50%;background:#A8461A;border:2px solid #fff;box-sizing:border-box;color:#fff;font:800 16px/24px sans-serif;text-align:center`;
       document.body.append(d);
     }, { n: i + 1, side });
-  const A = await a.boundingBox(), Z = await z.boundingBox(), top = 16, below = 7;
+  const A = await a.boundingBox(), Z = await z.boundingBox(), below = 7;
   // always the full width of the phone, so every shot shows its words at the same size
   const png = await page.screenshot({ clip: { x: 0, y: A.y - top, width: 390, height: Z.y + Z.height + below - A.y + top } });
   const webp = await page.evaluate(async b64 => {
@@ -120,4 +120,63 @@ await page.locator('main input[name=item]').fill('3 art books, report 26-04417')
 await page.locator('main input[name=qty]').fill('3'); await page.locator('main input[name=cost]').fill('20.50');
 await page.locator('main input[name=cost]').blur();
 await shot('theft-log', 'main label:has(select[name=why])', 'main label:has(input[name=cost])', [['main select[name=why]', 'right'], ['main input[name=item]', 'right'], ['main input[name=cost]', 'right']]);
+
+// ---------- Papers and money: the screens those lessons send you to ----------
+await page.evaluate(() => { window.SSApp.state().tier = 'owner'; window.SSApp.save(true); });
+const M = t => 'main ' + t, btn = t => `main button:has-text("${t}")`;
+await go('#/bizinfo');
+const legal = M('label:has-text("Legal business name")');
+await page.locator(legal + ' input').first().fill('Juniper Books LLC');
+await shot('biz-name', legal, legal, [[legal + ' input', 'right']]);
+await go('#/expenses');
+await shot('exp-photo', M('.rrtip'), M('label:has(input[type=file])') + ' >> nth=0', [[M('label:has(input[type=file])'), 'left']]);
+await page.locator(M('select[name=cat]')).first().selectOption('Insurance');
+await page.locator(M('label:has-text("Amount") input')).first().fill('1450');
+await shot('exp-insurance', M('label:has(select[name=cat])'), M('label:has-text("Amount")'), [[M('select[name=cat]'), 'right'], [M('label:has-text("Amount") input'), 'right']]);
+await go('#/week');
+const left = M('table:has(th:has-text("This week so far")) tr:has-text("Left over")');
+await page.waitForTimeout(1500); // the sales come in a moment after the page
+await shot('week-left', left, left, [[left, 'left']], 2);
+await go('#/loans');
+const slide = async (label, n) => { const f = page.locator(M(`.rp-sl:has-text("${label}") input[type=number]`)).first(); await f.fill(n); await f.blur(); await page.waitForTimeout(200); };
+await slide('Amount you get', '24000'); await slide('Fixed fee or total interest', '2088'); await slide('Share of daily', '17'); await slide('Your sales a', '22000');
+await shot('loan-in', M('.rp-sl:has-text("Amount you get")'), M('.rp-sl:has-text("Fixed fee")'), [[M('.rp-sl:has-text("Amount you get") input[type=number]'), 'right'], [M('.rp-sl:has-text("Fixed fee") input[type=number]'), 'right']]);
+await shot('loan-rate', M('.rp-say') + ' >> nth=0', M('.rp-say') + ' >> nth=0', [[M('.rp-say'), 'right']]);
+await go('#/books');
+const profit = M('.stat:has-text("Estimated profit")');
+await shot('books-off', M('.stat:has-text("Other write-offs")') + ' >> nth=0', M('.stat:has-text("Estimated profit") + .stat') + ' >> nth=0', [[M('.stat:has-text("Other write-offs") b'), 'left'], [profit + ' b', 'left'], [M('.stat:has-text("Estimated profit") + .stat b'), 'left']]);
+await go('#/yearend');
+await shot('year-stand', M('h2:has-text("Where you stand")'), M('h2:has-text("Where you stand") + .taxdue'), [[M('h2:has-text("Where you stand") + .taxdue b'), 'left']]);
+const sep = M('div:has(> div > b:has-text("Retirement: SEP-IRA"))');
+await page.locator(sep + ' >> nth=-1').locator('input[type=number]').fill('3000'); await page.keyboard.press('Tab'); await page.waitForTimeout(400);
+await shot('year-sep', sep + ' >> nth=-1', sep + ' >> nth=-1', [[sep + ' >> nth=-1 >> input[type=number]', 'right']]);
+await go('#/setup');
+await shot('setup-download', btn('Download everything'), M('.downloadcard'), [[btn('Download everything'), 'right']]);
+await go('#/records');
+await shot('rec-import', M('a:has-text("Import a folder")'), btn('Add one by hand'), [[M('a:has-text("Import a folder")'), 'right'], [btn('Add one by hand'), 'right']]);
+await go('#/payroll');
+await shot('payroll-setup', M('h2:has-text("Set up pay periods")'), M('form:has(h2:has-text("Set up pay periods")) label') + ' >> nth=1', [[M('form:has(h2:has-text("Set up pay periods")) select'), 'right'], [M('form:has(h2:has-text("Set up pay periods")) select') + ' >> nth=1', 'right']]);
+await go('#/ripple/future');
+const FIFTEEN = btn('$15 minimum');
+await page.locator(FIFTEEN).click(); await page.waitForTimeout(400);
+await shot('rule-fifteen', btn('Today\'s Wisconsin rules'), FIFTEEN, [[FIFTEEN, 'right']]);
+const way = M('.rp-step:has-text("Way 1: sell more")');
+await shot('rule-sellmore', way, way, [[way + ' .amt', 'after']]);
+await go('#/decide');
+const plan = btn('Plan for a rule change');
+await shot('rule-plan', plan, plan, [[plan, 'right']]);
+await go('#/bills');
+await page.locator(M('textarea')).first().fill('Your statement from Sample Bank is ready. Statement balance: $2,140.55. Minimum payment due: $70.00. Payment due date: 01/18/2027.');
+await page.locator(btn('Read it')).click(); await page.waitForTimeout(400);
+await shot('bill-read', M('textarea') + ' >> nth=0', btn('Use this'), [[M('textarea'), 'right'], [M('li:has-text("Statement: balance")'), 'left'], [btn('Use this'), 'right']]);
+await page.evaluate(() => { const find = o => o && typeof o === 'object' ? (o.who === 'Sample Bank' ? o : Object.values(o).map(find).find(Boolean)) : null, a = find(window.SSApp.state()); a.login = 'https://www.samplebank.example/'; window.SSApp.save(true); });
+await go('#/home'); await go('#/bills');
+const CARD = M('details.billacct:has-text("Store credit card")');
+await page.locator(CARD + ' summary').first().click(); await page.waitForTimeout(400);
+const PAY = CARD + ' a:has-text("Sign in and pay on")', PAID = CARD + ' button:has-text("I paid this")';
+await shot('bill-due', CARD + ' summary', PAY, [[CARD + ' .billstate', 'left'], [PAY, 'right']]);
+await page.locator(CARD + ' input[placeholder="Amount"]').fill('70');
+await shot('bill-paid', CARD + ' input[placeholder="Amount"]', PAID, [[CARD + ' input[placeholder="Amount"]', 'right'], [PAID, 'right']]);
+await go('#/papers');
+await shot('pap-list', M('h2:has-text("Almost every vendor asks")'), M('summary:has-text("Seller\'s permit")'), [[M('summary:has-text("EIN letter") .chip'), 'after'], [M('summary:has-text("Seller\'s permit") .chip'), 'after']]);
 await browser.close();

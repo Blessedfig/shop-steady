@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 394" width="600" height="394">
+<rect x="0" y="0" width="600" height="394" rx="18" fill="#E9EFE9"/>
+<rect x="26" y="20" width="548" height="94" rx="18" fill="#fff" stroke="#1B4332" stroke-width="3"/><path d="M86,112 l4,26 l26,-26 Z" fill="#fff" stroke="#1B4332" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><rect x="87" y="108" width="28" height="5" rx="0" fill="#fff"/><text x="300" y="60" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="27" font-weight="600" fill="#2A2620" text-anchor="middle">“I'm offered an advance. What</text><text x="300" y="94" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="27" font-weight="600" fill="#2A2620" text-anchor="middle">would a microloan cost me?”</text><circle cx="36" cy="26" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="36" y="36" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+<text x="30" y="178" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#1B4332" text-anchor="start">What the money costs a year</text>
+<text x="30" y="226" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="600" fill="#2A2620" text-anchor="start">Microloan</text>
+<rect x="212" y="200" width="117" height="36" rx="4" fill="#3F6B57"/>
+<text x="342" y="227" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="700" fill="#2A2620" text-anchor="start">8% to 13%</text>
+<text x="30" y="286" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="600" fill="#2A2620" text-anchor="start">Advance</text>
+<rect x="212" y="260" width="270" height="36" rx="4" fill="#A8461A"/>
+<text x="496" y="287" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="700" fill="#2A2620" text-anchor="start">30%</text>
+<text x="30" y="346" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="24" font-weight="500" fill="#2A2620" text-anchor="start">Advance: $24,000 plus a $2,088 fee, repaid</text>
+<text x="30" y="374" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="24" font-weight="500" fill="#2A2620" text-anchor="start">in about 7 months</text>
+<circle cx="186" cy="218" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="186" y="228" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">2</text>
+<circle cx="186" cy="278" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="186" y="288" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">3</text>
+</svg>
