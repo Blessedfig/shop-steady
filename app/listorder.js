@@ -1,7 +1,7 @@
 // Order a customer's list (a Christmas list, a teacher's class list, a grandparent's "one book for each grandkid").
 // Christian, Dec 5 2026, after a customer's handwritten 14-kid Christmas list was sourced by hand: "We need the app
 // to do this. Without AI." So everything here is rules, lookups and the store's own data:
-//   1. Type, paste or scan the list. One line per book; "Garrett: House of Hades", an ISBN, "x2" all work.
+//   1. Type, paste or scan the list. One line per book; "Ana: House of Hades", an ISBN, "x2" all work.
 //   2. Shelf first: Shopify's count for each book (the store's synced stock, or the Shopify file from Stock count).
 //   3. Each line is Order / From shelf / Sold now / Skip. Lines on the shelf start as From shelf.
 //   4. The vendor comes from the publisher (ISBN prefix table, then the publisher name, then the person picks), by the
@@ -479,7 +479,7 @@
   }
 
   // ---------- reading a list ----------
-  // "Garrett: House of Hades", "Garrett - Heroes of Olympus House of Hades", "9781368051712", "Red Rising by Pierce Brown",
+  // "Ana: House of Hades", "Ana - Heroes of Olympus House of Hades", "9781368051712", "Red Rising by Pierce Brown",
   // "To All the Boys x2", "JJK volume 10". A name before ":" or " - " (up to 3 words, no digits) is who it's for.
   // A pasted spreadsheet with For / ISBN / Title columns works too (the Christmas list CSV).
   function splitCsv(text) {
@@ -1193,7 +1193,7 @@
       name: 'list',
       rows: '7',
       placeholder:
-        "Garrett: House of Hades\nBrielle - Complete Tales and Poems of Edgar Allan Poe\n9780345539809\nMaddie: To All the Boys I've Loved Before\nGage: Jujutsu Kaisen 10",
+        "Ana: The Lake Road\nBen - Winter Birds\n9780000000019\nCora: Garden Year\nDad: Moon Harbor 3",
       'aria-label': 'The list, one book per line',
     });
     const cam = h('div', { class: 'camwrap' });
@@ -1936,7 +1936,7 @@
     const i = h('input', {
       type: 'text',
       maxlength: '160',
-      placeholder: "Evan: Darktail's Judgment",
+      placeholder: "Cora: Garden Year",
       'aria-label': 'Add a book',
     });
     const f = h('form', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'submit' }, 'Add'));
