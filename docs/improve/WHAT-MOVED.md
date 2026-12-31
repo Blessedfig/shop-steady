@@ -156,33 +156,33 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 ## Dec 28 (anchor 23)
 - Money: the big number is now the one figure after bills due and income tax ("left so far this month (Dec 1–28), after bills due and income tax"); "Cash after what you paid", "after bills due" and "This week alone" moved under "How we got this ›" right below it, and the button next to it reads "Weekly summary ›". Weekly summary: the parts of Free to spend ("After bills you've logged", "Paid out this week", "after bills due in 7 days" under Left over) moved under "How we got this ›". Today's sales: the "Sales so far today" line sits under the form.
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Money: the four tiles used most (Today's sales, Expenses, Weekly summary, Tax year) come first; every other Money tile is folded under "More (N)" right below them, in its old groups (it opens by itself when Cash has drawer days not counted). Expenses: Category starts on "Pick one" (the last one you picked comes back), same place.
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Owner: Store rules' "Write your own rule" is now "Write a rule", at the very top with topic buttons under it (above search and money limits); a new rule's area and why boxes fold under "Add an area and the why (optional)". Links that open Tax year on Sales by month ("Type them in", "Add sales by month") open a short page with the month table first and "Show the rest of <year>" under it. Household "Start with the usual list" puts home costs first and store lines last.
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Tax year / Money: "2025 is filed and settled" moved from above the estimated tax rows to its own quiet line under them ("Done with 2025 already?"), and it now asks "Mark all of 2025 filed and settled? … Yes · Cancel" before saving. "Yes, all of 2026" now shows the amounts it will record, in boxes, with "Save: all of 2026 paid".
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Payroll: "After payday" now has two days, "Paid to staff on" (was "Paid on (the day it left the bank)") and "Taxes deposited on (can be later)"; a period with no run gets "Paid outside the app (payroll service or bank) on …" under Save this pay run. Close <Month>: "Yes, closed every Sunday" is now "Yes, closed these 4 Sundays" (that month only), with an "Every Sunday from now on" tick under it.
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Front desk: on Check in a delivery, "Done checking in" (and "Next box" while boxes are left) rides along at the bottom of the screen instead of sitting under the list. On the store tablet, "Done: lock for the next person" while clocked in first asks "Leaving for the day? Clock out · Just switching person". ☰ Menu now starts with Home and your screens.
 - Owner (round 37): Today's backup card is now one line, "The app can't back up by itself yet. Download a copy weekly ›" (it opens Backups) with "Download a copy now" beside it. Money's "Add sales by month" reads "Type 2025 by month ›" while last year has nothing typed. Sales tax by period: the first periods with no sales typed fold under "N months with no sales typed ›".
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Schedule, Add a shift (managers): after Save, Who is empty again; "Same times again" reads "Same again (Alex, 10am to 2pm)" and puts the person back too. Today/Timesheets: a manager's "Tell the owner" on a coworker's open clock-in is now "Fix Sam's clock-out ›".
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Schedule (managers): "Copy last week" is hidden when last week had no planned shifts and "Start this week from last week's clock-ins" is shown. Need a decision? refund over the limit: "Send to the owner ›" shows on the result line as soon as the amount is over (it writes the decision down, like Check my limit). Timesheets: each clock-in has a new "Not a real shift?" fold under Fix times.
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Money (owner): a "Bank meeting coming? Get loan-ready ›" link now sits under the four top tiles. The Get loan-ready tile also stays under More.
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Today (new owner, Start here): "No Shopify? Set up without it" is now a button, "I use another register or paper", beside Connect Shopify (Connect Shopify stays where it was).
 
-## Dec 28 (anchor 24)
+## Dec 28 (anchor 27)
 - Front desk (round 39): the bookstore opening step "Check messages and online orders" is now "Read the notes from the last shift" (it opens Notes from the last shift; the holds shelf keeps its own step). Stores that saved their own checklist keep their wording. The store tablet's locked PIN screen no longer shows "← Home".
