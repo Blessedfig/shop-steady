@@ -138,7 +138,7 @@
   }
   A.returnFit = returnFit;
   function ruleCard(r, edit){
-    const c = h('div',{class:'card rulecard','data-rid':r.id}, h('div',{class:'row'}, h('span',{class:'chip grey'}, r.area || 'Rule'), h('h2',{style:'margin:0'}, r.rule)),
+    const c = h('div',{class:'card rulecard','data-rid':r.id}, h('div',{class:'row'}, h('span',{class:'chip grey'}, areaOf(r) || 'Rule'), h('h2',{style:'margin:0'}, r.rule)),
       r.you ? h('p',null, h('b',null,'Why it helps you: '), r.you) : null,
       r.store && isMgr() ? h('p',{class:'small'}, h('b',null,'Why it helps the store: '), r.store) : r.store ? h('p',{class:'small'}, h('b',null,'Why the store needs it: '), r.store) : null,
       r.reason ? h('p',{class:'small'}, h('b',null,'In the owner\'s words: '), r.reason) : null,
@@ -171,6 +171,9 @@
   const isBook = () => !A.words || A.words().isBook;
   const offKind = r => !isBook() && BOOK_RULES.includes(r[0]);
   // w35 (a01): Wisconsin rules are not offered at all to a store in another state
+  // fixw40 (r03): rules about returns are filed under Returns (a new rule with no area gets it; old ones show there)
+  const RET_TEXT = /\b(returns?|returned|refunds?|refunded|final sale|exchanges?)\b/i;
+  const areaOf = r => r.area || (RET_TEXT.test(r.rule || '') ? 'Returns' : '');
   const offState = r => !!(A.taxState && !A.taxState().wi && /Wisconsin/.test(r.slice(2).join(' ')));
   const fitRule = r => isBook() || BOOK_RULES.includes(r[0]) ? r : r.map((t, i) => i < 2 || typeof t !== 'string' ? t : A.ownWords(t.replace(/^A book is/, 'Stock is').replace(/looks read/g, 'looks used')));
   let editing = null;
@@ -190,7 +193,7 @@
         r && !r.draft ? h('button',{class:'linkbtn small',type:'button',onclick:() => { if (!confirm('Remove this rule?')) return; HB().rules = rules().filter(x => x !== r); A.save(); back(); }},'Remove') : null,
         r ? h('button',{class:'linkbtn small',type:'button',onclick:back},'Cancel') : null));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), o = r || {id:'r'+uid(), at:new Date().toISOString(), by:A.me()};
-      ['area','rule','you','store','reason','broken'].forEach(k => o[k] = String(d.get(k) || '').trim()); o.upd = new Date().toISOString();
+      ['area','rule','you','store','reason','broken'].forEach(k => o[k] = String(d.get(k) || '').trim()); o.upd = new Date().toISOString(); if (!o.area) o.area = areaOf(o);
       if (!r || r.draft){ delete o.draft; rules().push(o); } A.save(); back(); toast('Saved. Everyone sees it under Store rules.');
       // Wave 2 (zv269): after Save, focus lands on the saved rule (the message above is read out: it is a live region)
       setTimeout(() => { const el = document.querySelector('main .rulecard[data-rid="'+o.id+'"] h2');
@@ -228,7 +231,7 @@
       v.append(h('div',{class:'row rulefindrow'}, find, h('button',{class:'btn ghost sm rulesreturns',type:'button',onclick:() => { find.value = 'return'; filter(); find.focus(); }},'Returns'))); }
     if (A.limitsLine) v.append(A.limitsLine());
     if (!mine.length) v.append(h('div',{class:'card'}, h('p',null, mgr ? 'No rules written yet. Start from Ideas above: keep, change or skip each one.' : 'The owner hasn\'t written the store rules down yet. Ask them, or use "Message the owner".'), mgr ? null : h('p',null,'Until then, ', h('a',{href:'#/away'},'Need a decision?'),' has a ready answer for common things (a spill, a refund, a package, a declined card), with search.')));
-    const byArea = {}; mine.forEach(r => (byArea[r.area || 'Other'] = byArea[r.area || 'Other'] || []).push(r));
+    const byArea = {}; mine.forEach(r => (byArea[areaOf(r) || 'Other'] = byArea[areaOf(r) || 'Other'] || []).push(r));
     for (const a in byArea){ const g = h('div',{class:'rulegrp'}, h('h2',{class:'sect'}, a)); byArea[a].forEach(r => g.append(ruleCard(r, mgr))); v.append(g); }
     v.append(stepsCard());
     if (!mgr) return;
@@ -375,7 +378,10 @@
   // Anchor 5 (a01): an owner who wrote their own rule under the area "Returns" (not from the starter) never reached the
   // staff refund card. The starter's rule first, else the newest own rule in a Returns or Refunds area.
   const AREA_OF = {returns:/^\s*(returns?|refunds?)\b/i};
-  A.storeRule = sid => rules().find(x => x.sid === sid) || (AREA_OF[sid] ? rules().slice().reverse().find(x => !x.sid && AREA_OF[sid].test(x.area || '')) : null) || null;
+  // fixw40 (r03): a rule the owner wrote with no area ("Anything tagged Vintage is final sale. No cash refunds.") is the
+  // returns rule too, so Need a decision? shows it first instead of the starter rule
+  A.storeRule = sid => rules().find(x => x.sid === sid) || (AREA_OF[sid] ? rules().slice().reverse().find(x => !x.sid && AREA_OF[sid].test(x.area || '')) : null)
+    || (sid === 'returns' ? rules().slice().reverse().find(x => !x.sid && !x.draft && RET_TEXT.test(x.rule || '')) : null) || null;
   A.register({id:'referee', name:'Fair and clear', what:'Store rules with the why, a page that explains decisions about hours and pay, and a "performance or personal?" check before any write-up.', tiers:['staff','lead','manager','owner'],
     views:{rules:{t:'Store rules', ic:'⚖️', render:rulesView, area:'home', group:'Start here'},
            calls:{t:'Explain a decision', ic:'🧭', render:callsView, min:'manager', area:'people', group:'Fair and clear'},

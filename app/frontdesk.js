@@ -104,7 +104,8 @@
       const lead = LEAD.includes(S().tier);
       const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
         return h('a',{class:'item',href:'#/checkin/'+x.id,style:'display:block;text-decoration:none;color:inherit;padding:.8rem'}, h('b',{style:'font-size:1.1rem'}, x.ven+(x.ref ? ' · '+x.ref : '')),
-          h('div',{class:'small muted'}, (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(bad ? ' · '+bad+' damaged' : '')+(x.desk ? ' · done by '+x.desk.by : ''))); };
+          // fixw40 (r10): the same words as Stock > Receiving (A.shipSay), so the two screens never disagree
+          h('div',{class:'small muted'}, A.shipSay ? A.shipSay(x)+(bad ? ' · '+bad+' damaged' : '') : (ex ? got+' of '+ex : got+' item'+(got === 1 ? '' : 's'))+' checked in'+(bad ? ' · '+bad+' damaged' : '')+(x.desk ? ' · done by '+x.desk.by : ''))); };
       const rowExp = e => h('button',{type:'button',class:'item',style:'display:block;width:100%;text-align:left;background:none;border:0;padding:.8rem;cursor:pointer;color:inherit;font:inherit',onclick:()=>{ location.hash = '#/checkin/'+startExp(e); }},
         h('b',{style:'font-size:1.1rem'}, e.ven+(e.brand ? ' · '+e.brand : '')+(e.ref ? ' · '+e.ref : '')),
         h('div',{class:'small muted'}, [e.delivered ? 'Delivered '+A.fmtDate(e.delivered) : e.eta ? 'Due '+e.eta : 'On its way',
@@ -750,6 +751,13 @@
       h('div',{class:'grid g2'}, h('label',{class:'f'}, 'Total', tot), h('label',{class:'f'}, 'They handed you', got)), out,
       h('p',{class:'small muted'}, SMALLBILLS));
   }
+  // fixw40 (r05): "tell a shift lead" when nobody senior is on the clock. Then it says to text the owner.
+  const upNow = () => { let on = []; try { on = window.SSShifts && SSShifts.onClock ? SSShifts.onClock() : []; } catch(e){}
+    const p = on.find(x => A.RANK && A.RANK[x.tier] >= A.RANK.lead && !(A.samePerson && A.samePerson(x.n, A.me())));
+    return p ? String(p.n).replace(' (sample)', '').split(' ')[0] : ''; };
+  const stuckNow = L => { const up = upNow();
+    return L.map(t => typeof t !== 'string' ? t : t.replace(/tell a shift lead\.( Shopify POS can take some payments offline; a lead knows if yours does\.)?/,
+      (m, pos) => up ? 'tell '+up+'.'+(pos ? ' Shopify POS can take some payments offline; '+up+' may know if yours does.' : '') : 'text the owner.'+(pos ? ' Shopify POS can take some payments offline; the owner knows if yours does.' : ''))); };
   function ringup(v){
     const RING = ring(), shop = shopifyReg(), regName = A.registerKind && A.registerKind() === 'square' ? 'Square' : 'your register';
     v.append(head('Front desk', 'Ring up a sale', shop ? 'On the store\'s register, step by step. This app doesn\'t take the payment; the register does.' : 'On '+regName+', step by step. This app doesn\'t take the payment; the register does.'));
@@ -786,7 +794,10 @@
         list(RING.giftsell), h('p',{class:'small'}, 'Someone wants to use one or check what\'s left? ', h('a',{href:'#/away/giftcard'},'Gift card balance ›'))),
       h('details',{class:'card ringdiscount',id:'discount',open:A.param() === 'discount' || null}, h('summary',null, h('b',null,'🏷️ Take money off (a discount)')),
         list(RING.discount), h('p',{class:'small'}, h('a',{href:'#/away/discount'},'Check your discount limit ›')), shop ? h('p',{class:'small muted'}, 'Steps checked against Shopify Help (applying discounts) on '+A.fmtDate(DISC_CHECKED)+'.') : null),
-      h('details',{class:'card ringstuck',id:'stuck',open:A.param() === 'stuck' || null}, h('summary',null, h('b',null,'Stuck? (card reader, wrong item, no internet)')), list(RING.stuck)),
+      h('details',{class:'card ringstuck',id:'stuck',open:A.param() === 'stuck' || null}, h('summary',null, h('b',null,'Stuck? (card reader, wrong item, no internet)')), list(stuckNow(RING.stuck)),
+        // fixw40 (r05): where the paper sale goes, and the count-out step that already reminds about it
+        h('p',{class:'small paperwhere'}, h('b',null,'Wrote a sale on paper? '), 'Keep the paper in the drawer. Ring it on the register once it works, before the drawer is counted out.',
+          A.drawerOn && A.drawerOn() ? [' ', h('a',{href:'#/till/out'},'Count the drawer out ›')] : '')),
       shop ? h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)]))
         : h('p',{class:'small muted ringany'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. These steps fit most registers. Button names differ, so the owner can add yours in Store rules.'));

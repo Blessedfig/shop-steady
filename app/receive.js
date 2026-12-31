@@ -29,6 +29,24 @@
   }
   const here = () => R().filter(x => x.site === S().site);
   const STATUS = { ordered: 'Ordered', arrived: 'Arrived, not checked in', done: 'Checked in' };
+  // fixw40 (r10): Today's "Check in a delivery" and Stock > Receiving said different things about one box ("2 items
+  // checked in · done by Max" and "Arrived, not checked in · 3 of 0 received"). One line for both screens.
+  const cnt = n => n + ' item' + (n === 1 ? '' : 's');
+  A.shipSay = x => {
+    const L = x.lines || [],
+      exp = L.reduce((a, l) => a + (l.qty || 0), 0),
+      got = L.reduce((a, l) => a + (l.got || 0), 0);
+    const what = exp ? got + ' of ' + exp + ' counted' : cnt(got) + ' counted';
+    const st =
+      x.status === 'done'
+        ? 'Checked in'
+        : x.desk
+          ? 'Counted at the front desk by ' +
+            String(x.desk.by || '').replace(' (sample)', '') +
+            ', a manager finishes it'
+          : STATUS[x.status];
+    return st + ' · ' + what;
+  };
 
   // ---------- reading documents ----------
   let pdfReady = null;
@@ -270,8 +288,6 @@
               'div',
               { class: 'list' },
               rows.map(x => {
-                const exp = x.lines.reduce((a, l) => a + (l.qty || 0), 0),
-                  got = x.lines.reduce((a, l) => a + (l.got || 0), 0);
                 return h(
                   'a',
                   { class: 'item', href: '#/shipment/' + x.id },
@@ -279,14 +295,10 @@
                   h(
                     'span',
                     { class: 'small muted' },
-                    STATUS[x.status] +
+                    A.shipSay(x) +
                       ' · ' +
                       x.lines.length +
                       ' lines · ' +
-                      got +
-                      ' of ' +
-                      exp +
-                      ' received · ' +
                       A.fmtDate(x.at) +
                       (x.eta && x.status === 'ordered' ? ' · expected ' + A.fmtDate(x.eta) : '') +
                       (x.claimBy && !x.claimed ? ' · claim by ' + A.fmtDate(x.claimBy) : ''),
@@ -323,7 +335,11 @@
   }
 
   async function shipment(v) {
-    const x = R().find(s => s.id === A.param());
+    let x = R().find(s => s.id === A.param());
+    // fixw40 (r10): typed Received, Damaged and Cost were gone after Check in. Every edit goes to the copy in the app's
+    // state now (a sync can swap in a fresh copy of this shipment), each key saves it, and Check in reads the boxes too.
+    const fresh = () => (x = R().find(s => s.id === x.id) || x);
+    const lineOf = l => x.lines.find(y => y === l) || x.lines.find(y => y.id === l.id) || l;
     if (!x) {
       v.append(head('Receiving', 'Shipment not found'), h('a', { href: '#/receiving' }, 'Back to Receiving'));
       return;
@@ -404,6 +420,7 @@
       inp = sf.input;
     const last = h('p', { class: 'msg big', 'aria-live': 'polite' }, 'Ready.');
     function checkIn(raw) {
+      fresh();
       if (x.status === 'done') return toast('This shipment is already checked in');
       const code = norm(raw);
       if (!code) return;
@@ -458,6 +475,7 @@
                 class: 'btn ghost sm',
                 type: 'button',
                 onclick: () => {
+                  fresh();
                   x.lines.forEach(l => (l.got = Math.max(l.got || 0, l.qty || 0)));
                   if (x.status === 'ordered') x.status = 'arrived';
                   A.save();
@@ -480,13 +498,32 @@
       }, 0);
     box.addEventListener('focusout', () =>
       setTimeout(() => {
-        if (!box.contains(document.activeElement)) draw();
+        if (box.contains(document.activeElement)) return;
+        if (x.status === 'done' && box.dataset.fixed)
+          A.route(); // a fixed count: the claim card follows
+        else draw();
       }, 0),
     );
     function draw() {
+      fresh();
       const tb = h('tbody');
       x.lines.forEach(l => {
         const short = (l.qty || 0) - (l.got || 0);
+        const keep = (k, el) => {
+          fresh();
+          const ln = lineOf(l),
+            v = el.value === '' ? null : +el.value;
+          if (el.validity && el.validity.badInput) return;
+          if (ln[k] === v || (v != null && isNaN(v))) return;
+          ln[k] = v;
+          if (x.status === 'done') {
+            reclaim(x);
+            box.dataset.fixed = '1';
+          }
+          A.save();
+        };
+        // after check-in a manager can still fix Received and Damaged (the claim date follows); the rest stays as it was
+        const fixable = k => x.status !== 'done' || (can(MGR) && (k === 'got' || k === 'bad'));
         const numIn = (k, w) =>
           h('input', {
             type: 'number',
@@ -494,11 +531,16 @@
             step: k === 'cost' ? '0.01' : '1',
             value: l[k] == null ? '' : String(l[k]),
             style: 'width:' + w,
-            'aria-label': k + ' for ' + (l.t || l.code),
-            disabled: x.status === 'done',
+            'aria-label':
+              ({ qty: 'Ordered', got: 'Received', bad: 'Damaged', cost: 'Cost each' }[k] || k) +
+              ' for ' +
+              (l.t || l.code),
+            'data-k': k,
+            'data-lid': l.id || '',
+            disabled: !fixable(k),
+            oninput: e => keep(k, e.target),
             onchange: e => {
-              l[k] = e.target.value === '' ? null : +e.target.value;
-              A.save();
+              keep(k, e.target);
               redraw();
             },
           });
@@ -535,7 +577,8 @@
                       class: 'linkbtn small',
                       type: 'button',
                       onclick: () => {
-                        x.lines = x.lines.filter(y => y !== l);
+                        fresh();
+                        x.lines = x.lines.filter(y => y !== lineOf(l));
                         A.save();
                         draw();
                       },
@@ -588,7 +631,18 @@
       );
     };
     const tot = h('p', { class: 'small' }, '');
-    v.append(h('div', { class: 'card' }, h('h2', null, 'Lines'), tot, box));
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Lines'),
+        tot,
+        x.status === 'done' && can(MGR)
+          ? h('p', { class: 'small muted rcvfix' }, 'Count wrong? Fix Received or Damaged below. It saves as you type.')
+          : null,
+        box,
+      ),
+    );
     draw();
     // finish
     if (x.status !== 'done' && can(LEAD)) {
@@ -617,6 +671,12 @@
               class: 'btn',
               type: 'button',
               onclick: () => {
+                fresh();
+                box.querySelectorAll('input[data-k]').forEach(el => {
+                  const ln = x.lines.find(y => y.id && y.id === el.dataset.lid),
+                    v = el.value === '' ? null : +el.value;
+                  if (ln && !isNaN(v)) ln[el.dataset.k] = v;
+                });
                 if (!x.lines.some(l => l.got)) return toast('Nothing has been checked in yet');
                 finish(x, showCost && toExp.checked);
                 A.timing && A.timing.unit(x.lines.reduce((a, l) => a + (l.got || 0), 0));
@@ -873,6 +933,12 @@
     return card;
   }
 
+  // a count fixed after check-in: the claim date comes or goes with the short, damaged and extra copies
+  function reclaim(x) {
+    const p = problems(x);
+    if (p.short || p.bad || p.extra) x.claimBy = x.claimBy || claimDue(x);
+    else if (!x.claimed) delete x.claimBy;
+  }
   function finish(x, toExp) {
     x.status = 'done';
     x.doneAt = new Date().toISOString();
