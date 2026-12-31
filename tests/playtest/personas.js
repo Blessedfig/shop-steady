@@ -3623,6 +3623,16 @@ Object.assign(module.exports, {
   p04: {port:48240, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p04', clock:'08:30', group:'book', bigText:true,
     who:'Ray, 61, bought the bookstore this month; the manager quit without notice; he has never run a store; reading glasses, large text on his phone.',
     week:['Find out what the manager used to do every day and week.','Open the store tomorrow with the one part-timer left.','Find what orders, holds and bills are still open.','Learn how the money works here: drawer, deposits, sales tax.','Hire someone to replace the manager.']},
+  // Dec 31 pass 2 angles: p05 bad signal, p06 screen reader, p07 Expert mode.
+  p05: {port:48241, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p05', clock:'12:30', group:'book', flaky:true,
+    who:'Jo, 26, clerk at a bookstore in an old building where the phone signal drops in the back room and the store wifi cuts out a few times a day.',
+    week:['Clock in while the wifi is down.','Save a customer request and a hold while offline, then check they arrived once back online.','Count the drawer out with a weak signal.','Leave a note for the owner that must not get lost.','Find out what did and did not save.']},
+  p06: {port:48242, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p06', clock:'10:30', group:'book', screenReader:true,
+    who:'Lee, 34, blind bookseller who uses VoiceOver on an iPhone; fast with gestures; judges everything by what the screen reader says: names of buttons, headings, order, announcements.',
+    week:['Clock in and open the store.','Look up whether a book is in and save a hold.','Do a no-receipt return.','Count the drawer out.','Leave the owner a note.']},
+  p07: {port:48243, email:'mgr@test.local', device:laptop, seed:'lived', db:'pt_p07', clock:'16:00', group:'book', expert:true,
+    who:'Dee, 45, veteran bookstore manager of 15 years; switches the app to Expert mode at once; hates hand-holding and wants speed and keyboard use.',
+    week:['Turn on Expert mode and set up her own fast routine.','Build next week\'s schedule quickly.','Check in a big shipment fast.','Review drawer counts and fix a staff time error.','Find anything the app still over-explains in Expert mode.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
