@@ -1,26 +1,7 @@
 // Papers and money lessons (basics-data.js, bills-data.js, papers-data.js): made-up filled samples with the line to look for.
 // Every store, person and amount is invented. Forms are sketches of where to look, never copies.
-import { BRANDY, CLOTH, EDGE, HAND, INK, MUSTARD, PINE, STEEL, WOOD, arrow, at, card, cross, dot, form, lines, mid, path, phoneSays, rect, room, say, shelfTop, svg, text, tick, words } from './parts.mjs';
+import { BRANDY, CLOTH, EDGE, INK, MUSTARD, NAVY, PINE, SHEET, STEEL, WOOD, acct, arrow, at, card, cross, day, dot, form, lines, mid, paper, path, pen, phoneSays, rect, room, say, sheet, shelfTop, svg, talk, text, tick, val, words } from './parts.mjs';
 
-const NAVY = '#2F4A6B', SHEET = '#FFFDF6';
-const val = (x, y, s, o = {}) => words(x, y, s, { anchor: 'end', ...o });
-// One filled paper. Rows: [label, value, dot number, 'total' | 'hand' | 'box' | 'no'].
-const paper = (x, y, w, title, rows, o = {}) => {
-  const gap = o.gap || 50;
-  return rect(x, y, w, 72 + rows.length * gap, SHEET, { stroke: EDGE }) + words(x + 26, y + 44, title, { size: o.size || 29, fill: PINE }) + rows.map(([a, b, n, kind], i) => {
-    const ty = y + 92 + i * gap;
-    return (kind === 'box' ? rect(x + 12, ty - 33, w - 24, 46, '#FFF1C9', { r: 6, stroke: BRANDY, sw: 4 }) : '') + (kind === 'total' ? rect(x + 26, ty - 36, w - 52, 3, INK) : '') +
-      words(x + 26, ty, a, { weight: kind === 'total' || kind === 'box' ? 800 : 500 }) +
-      (kind === 'hand' ? text(x + w - 26, ty, b, { font: HAND, size: 28, fill: NAVY, anchor: 'end' }) : val(x + w - 26, ty, b, kind === 'no' ? { fill: '#B3261E' } : {})) + (n ? dot(x, ty - 9, n) : '');
-  }).join('');
-};
-const sheet = (title, rows, o = {}) => svg(72 + rows.length * (o.gap || 50) + 40 + (o.more || 0), [paper(32, 20, 540, title, rows, o), o.extra]);
-// A tear-off calendar page.
-const day = (x, y, month, d, note = '', o = {}) => rect(x - 62, y, 124, 124, '#fff', { r: 10, stroke: EDGE }) + path(`M${x - 62},${y + 40} V${y + 10} q0,-10 10,-10 H${x + 52} q10,0 10,10 V${y + 40} Z`, o.color || BRANDY) + mid(x, y + 30, month, { size: 25, fill: '#fff' }) + mid(x, y + 103, d, { size: 54, weight: 800 }) + (note ? [note].flat().map((s, i) => mid(x, y + 160 + i * 31, s, { weight: 600, size: 25 })).join('') : '');
-// A bank account or place money sits.
-const acct = (x, y, w, name, rows, color = PINE, h = 60 + rows.length * 36) => rect(x, y, w, h, '#fff', { r: 12, stroke: color, sw: 4 }) + rect(x, y, w, 46, color, { r: 10 }) + mid(x + w / 2, y + 32, name, { size: 25, fill: '#fff' }) + rows.map((r, i) => mid(x + w / 2, y + 80 + i * 36, r, { size: 25, weight: 600 })).join('');
-const pen = (x, y, s, size = 34, o = {}) => text(x, y, s, { font: HAND, size, fill: NAVY, ...o });
-const talk = (...b) => { let y = 20; const out = b.map(([rows, n], i) => { const s = say(26, y, 548, rows, n, { tail: i % 2 ? 420 : 60 }); y += 26 + rows.length * 34 + 42; return s; }); return svg(y - 4, out); };
 const legal = (x, y, rows) => rows.map((r, i) => text(x, y + i * 34, r, { size: 26 })).join('');
 const building = (x, y, h, color) => rect(x - 60, y - h, 120, h, color, { stroke: INK }) + rect(x - 68, y - h - 12, 136, 14, INK) + [0, 1].map(i => rect(x - 42 + i * 50, y - h + 18, 34, 40, '#DCE9F0', { stroke: INK })).join('') + rect(x - 16, y - 50, 32, 50, WOOD, { stroke: INK });
 

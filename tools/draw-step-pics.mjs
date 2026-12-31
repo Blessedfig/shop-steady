@@ -23,6 +23,8 @@ let drawn = 0;
 for (const f of readdirSync(join(HERE, 'step-pics')).filter(n => n !== 'parts.mjs')) {
   const { PICS } = await import('./step-pics/' + f);
   for (const [id, body] of Object.entries(PICS)) {
+    // a bare & makes the whole picture fail to load
+    if (/&(?!\w+;|#\d+;)/.test(body)) throw new Error(`${id}: write &amp; instead of &`);
     writeFileSync(join(OUT, id + '.svg'), body);
     drawn++;
   }

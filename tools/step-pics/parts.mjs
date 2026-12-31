@@ -56,3 +56,24 @@ export const say = (x, y, w, rows, n, o = {}) => bubble(x, y, w, rows, o.tail ??
 export const form = (x, y, w, title, rows, o = {}) => rect(x, y, w, 62 + rows.length * 46, '#FFFDF6', { stroke: EDGE }) + words(x + 22, y + 42, title, { size: 29, fill: PINE }) + rows.map(([a, b], i) => words(x + 22, y + 88 + i * 46, a, { weight: 600 }) + text(x + (o.at || 170), y + 88 + i * 46, b, { font: HAND, size: 29, fill: '#2F4A6B' })).join('');
 export const phoneSays = (x, y, a, b, w = 136) => rect(x, y, w, 190, INK, { r: 16 }) + rect(x + 7, y + 16, w - 14, 156, '#fff', { r: 6 }) + mid(x + w / 2, y + 86, a, { size: 25 }) + (b ? mid(x + w / 2, y + 120, b, { size: 25 }) : '');
 export const shelfTop = (x, y, w, h) => rect(x, y, w, h, WOOD, { r: 3 });
+
+// ---------- papers, dates and accounts, used by the money and store-running lessons ----------
+export const NAVY = '#2F4A6B', SHEET = '#FFFDF6';
+export const val = (x, y, s, o = {}) => words(x, y, s, { anchor: 'end', ...o });
+// One filled paper. Rows: [label, value, dot number, 'total' | 'hand' | 'box' | 'no'].
+export const paper = (x, y, w, title, rows, o = {}) => {
+  const gap = o.gap || 50;
+  return rect(x, y, w, 72 + rows.length * gap, SHEET, { stroke: EDGE }) + words(x + 26, y + 44, title, { size: o.size || 29, fill: PINE }) + rows.map(([a, b, n, kind], i) => {
+    const ty = y + 92 + i * gap;
+    return (kind === 'box' ? rect(x + 12, ty - 33, w - 24, 46, '#FFF1C9', { r: 6, stroke: BRANDY, sw: 4 }) : '') + (kind === 'total' ? rect(x + 26, ty - 36, w - 52, 3, INK) : '') +
+      words(x + 26, ty, a, { weight: kind === 'total' || kind === 'box' ? 800 : 500 }) +
+      (kind === 'hand' ? text(x + w - 26, ty, b, { font: HAND, size: 28, fill: NAVY, anchor: 'end' }) : val(x + w - 26, ty, b, kind === 'no' ? { fill: '#B3261E' } : {})) + (n ? dot(x, ty - 9, n) : '');
+  }).join('');
+};
+export const sheet = (title, rows, o = {}) => svg(72 + rows.length * (o.gap || 50) + 40 + (o.more || 0), [paper(32, 20, 540, title, rows, o), o.extra]);
+// A tear-off calendar page.
+export const day = (x, y, month, d, note = '', o = {}) => rect(x - 62, y, 124, 124, '#fff', { r: 10, stroke: EDGE }) + path(`M${x - 62},${y + 40} V${y + 10} q0,-10 10,-10 H${x + 52} q10,0 10,10 V${y + 40} Z`, o.color || BRANDY) + mid(x, y + 30, month, { size: 25, fill: '#fff' }) + mid(x, y + 103, d, { size: 54, weight: 800 }) + (note ? [note].flat().map((s, i) => mid(x, y + 160 + i * 31, s, { weight: 600, size: 25 })).join('') : '');
+// A bank account or place money sits.
+export const acct = (x, y, w, name, rows, color = PINE, h = 60 + rows.length * 36) => rect(x, y, w, h, '#fff', { r: 12, stroke: color, sw: 4 }) + rect(x, y, w, 46, color, { r: 10 }) + mid(x + w / 2, y + 32, name, { size: 25, fill: '#fff' }) + rows.map((r, i) => mid(x + w / 2, y + 80 + i * 36, r, { size: 25, weight: 600 })).join('');
+export const pen = (x, y, s, size = 34, o = {}) => text(x, y, s, { font: HAND, size, fill: NAVY, ...o });
+export const talk = (...b) => { let y = 20; const out = b.map(([rows, n], i) => { const s = say(26, y, 548, rows, n, { tail: i % 2 ? 420 : 60 }); y += 26 + rows.length * 34 + 42; return s; }); return svg(y - 4, out); };
