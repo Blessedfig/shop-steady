@@ -296,7 +296,23 @@ const ok = (c, m) => {
     di >= 0 && needs[di] === 'Drawer: 4 worked days not counted, 1 count short past the limit > #/drawerlog',
     'one drawer line: ' + needs[di],
   );
-  ok(di >= 0 && di < 3, 'in the top three of Needs you (' + di + ')');
+  // Round 28 (0062b48f, w28 a05): with 2+ worked days not counted, the owner's Today shows the drawer line in the top
+  // block (A.drawerTop), above Needs you, and leaves it out of the list. Lines marked first (worked days with no sales,
+  // a clock-in with no shift) come later in the list order, so look where an owner sees it: on Today.
+  await go('#/home');
+  const top = await page.evaluate(() => {
+    const d = document.querySelector('main .drawertop'),
+      n = document.querySelector('main .card.needs');
+    return {
+      t: d ? d.innerText : '',
+      above: !!(d && (!n || d.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      inList: !!(n && /Drawer: /.test(n.innerText)),
+    };
+  });
+  ok(
+    /^Drawer: 4 worked days not counted, 1 count short past the limit\. Drawer counts ›/.test(top.t) && top.above && !top.inList,
+    'at the top of Today, above Needs you, not again in the list (' + JSON.stringify(top) + ')',
+  );
   ok(needs.filter(x => /drawer count/.test(x)).length === 0, 'the old separate drawer lines are gone');
   await page.evaluate(() => {
     SSApp.state().tier = 'staff';
