@@ -28,7 +28,10 @@
     {id:'R', t:'Reading copy', pct:0.15, d:'Rough but readable. Priced to move.'}];
   const condOf = id => CONDS.find(c => c.id === id) || null;
   const DEF_SET = {pct:{L:0.5, V:0.4, G:0.33, F:0.25, R:0.15}, floor:2, round:'whole', guess:12, layout:'avery5160', tiers:[1,2,3,4,5,6,8,10,12,15,20],
-    staffMax:25, start:1};
+    staffMax:25, start:1, offerCash:0.25, offerCredit:0.35};
+  // fixw42 (b01, b03): what to offer the seller, as a share of our sticker price. The starting guess is the lesson's
+  // guide (cash about a quarter, store credit 20-50% more) until the owner sets their own (set.offerAt).
+  const offerOf = (price, share) => Math.round((+price || 0) * (+share || 0) * 100) / 100;
 
   function roundPrice(x, how){
     if (!(x > 0)) return 0;
@@ -173,7 +176,7 @@
   }
   const titleFor = l => (String(l.title || 'Used book').slice(0, 200) + ' (used, ' + ((condOf(l.cond) || {}).t || 'used') + ')');
 
-  const api = {CONDS, DEF_SET, LAYOUTS, LOOK, condOf, roundPrice, suggest, isbn13, addonPrice, usedCode, tierCode, parseCode, c128Values, c128Widths, barsSvg, stickers, sheetHtml, lookLinks, shopifyCsv, titleFor};
+  const api = {offerOf, CONDS, DEF_SET, LAYOUTS, LOOK, condOf, roundPrice, suggest, isbn13, addonPrice, usedCode, tierCode, parseCode, c128Values, c128Widths, barsSvg, stickers, sheetHtml, lookLinks, shopifyCsv, titleFor};
   if (typeof module !== 'undefined' && module.exports){ module.exports = api; return; }
   window.SSUsed = api;
 
@@ -184,6 +187,7 @@
   const S = () => A.state();
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const isMgr = () => (RANK[S().tier] || 0) >= 3;
+  const isOwner = () => S().tier === 'owner';
   const newMode = () => !A.helpLevel || A.helpLevel() !== 'expert';
   const hint = t => newMode() ? h('p',{class:'small muted'}, t) : '';
   function U(){ const s = S(); s.usedin = s.usedin || {}; const m = s.usedin[s.site] = s.usedin[s.site] || {}; m.set = Object.assign({}, DEF_SET, m.set || {}); m.set.pct = Object.assign({}, DEF_SET.pct, m.set.pct || {}); m.lines = m.lines || []; return m; }
@@ -250,7 +254,8 @@
     list.addEventListener('change', () => { d.list = +list.value || null; if (d.list === drawn) return; d.price = null; if (list.isConnected) redraw(); });
     box.append(h('h2',null,'2. ' + (d.title || 'This book')), h('p',{class:'small muted'}, 'ISBN ' + d.isbn + (d.from ? ' · found in ' + d.from : ' · not found: type the title')),
       d.newOnHand > 0 ? h('p',{class:'small'}, 'You also have ' + d.newOnHand + ' new on the shelf. The used sticker keeps them apart at the register.') : '',
-      d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Nothing knows this one'), h('p',{class:'small'}, 'Shopify, our title list and Open Library have no record of it. That usually means one of two things: it\'s very rare and worth a lot, or it\'s obscure and worth little. Only someone who has seen a lot of books can tell, so it goes to the owner for a look. Type what you can see below.')) : '',
+      // fixw42 (b01): "very rare and worth a lot" made staff think a common manga was treasure. Plain next step instead.
+      d.novel ? h('div',{class:'card soft', role:'note'}, h('b',null,'🔎 Not found'), h('p',{class:'small'}, 'Shopify, our title list and Open Library have no record of it. ' + (isOwner() ? 'Look it up before you buy (sold listings say what people really pay).' : 'Set it aside for the owner.') + ' Type what you can see below.')) : '',
       h('div',{class:'grid small'}, h('label',null,'Title ', title), h('label',null,'Author ', author), h('label',null,'New price on the back ', list)));
     const chips = h('div',{class:'row', role:'radiogroup', 'aria-label':'Condition'});
     CONDS.forEach(c => chips.append(h('button',{type:'button', class:'btn sm ' + (d.cond === c.id ? '' : 'ghost'), role:'radio', 'aria-checked':String(d.cond === c.id), title:c.d,
@@ -259,11 +264,16 @@
     if (d.cond){
       const s = suggest(d.list, d.cond, set); if (d.price == null) d.price = s.price;
       const price = h('input',{type:'number', step:'0.01', min:'0', inputmode:'decimal', value:(+d.price).toFixed(2), 'aria-label':'Sticker price', style:'max-width:7em;font-size:1.3rem;font-weight:700'});
-      price.addEventListener('input', () => { d.price = +price.value || 0; });
+      // fixw42 (b01): We paid starts at the cash offer for this book (editable); it follows the price until typed in
+      const offer = () => offerOf(d.price, set.offerCash);
+      if (!d.costTyped) d.cost = offer() > 0 ? offer().toFixed(2) : '';
+      price.addEventListener('input', () => { d.price = +price.value || 0; if (!d.costTyped){ d.cost = offer() > 0 ? offer().toFixed(2) : ''; cost.value = d.cost; } offSay.textContent = offLine(); });
       const qty = h('input',{type:'number', min:'1', max:'50', step:'1', value:d.qty || 1, 'aria-label':'How many copies like this', style:'max-width:5em'}); qty.addEventListener('input', () => { d.qty = Math.max(1, Math.round(+qty.value || 1)); });
-      const cost = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid for it', style:'max-width:7em'}); cost.addEventListener('input', () => { d.cost = cost.value; });
+      const cost = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', value:d.cost, placeholder:'optional', 'aria-label':'What we paid for it', style:'max-width:7em'}); cost.addEventListener('input', () => { d.cost = cost.value; d.costTyped = true; });
+      const offLine = () => +d.price > 0 ? 'Buying it? Offer ' + money(offerOf(d.price, set.offerCash)) + ' cash or ' + money(offerOf(d.price, set.offerCredit)) + ' store credit' + (set.offerAt ? ' (the owner\'s rule).' : ' (the lesson\'s guide; the owner can change it).') : '';
+      const offSay = h('p',{class:'small ub-offer'}, offLine());
       box.append(h('h3',null,'3. Price'), h('div',{class:'row'}, h('label',null,'Sticker price $ ', price), h('label',null,'Copies ', qty), h('label',{class:'small'},'We paid $ ', cost)),
-        h('p',{class:'small muted'}, s.why));
+        h('p',{class:'small muted'}, s.why), offSay);
       if (!isMgr() && +d.price > set.staffMax) box.append(h('p',{class:'small'}, '⚠️ Over $' + set.staffMax + ': this one waits for the owner or a manager.'));
       const looksBox = h('details',{class:'small', open:d.look.length ? '' : null}, h('summary',null, 'Worth a closer look? ' + (d.look.length ? '(' + d.look.length + ' ticked)' : '')));
       LOOK.forEach(([k, t]) => { const cb = h('input',{type:'checkbox', checked:d.look.includes(k)}); cb.addEventListener('change', () => { d.look = cb.checked ? d.look.concat(k) : d.look.filter(x => x !== k); });
@@ -321,6 +331,9 @@
     const set = m.set, P = pile(), copies = P.reduce((a, l) => a + (+l.qty || 1), 0), total = P.reduce((a, l) => a + l.price * (+l.qty || 1), 0);
     const box = h('div',{class:'card'}, h('h2',null,'The pile: ' + copies + ' book' + (copies === 1 ? '' : 's') + (copies ? ' · ' + money(total) + ' on the shelf' : '')));
     if (!P.length){ box.append(h('p',{class:'muted small'}, 'Nothing waiting. Scan a used book above.')); return box; }
+    // fixw42 (b01, b03): the number needed with the seller standing there: the whole pile's offer
+    const offC = P.reduce((a, l) => a + offerOf(l.price, set.offerCash) * (+l.qty || 1), 0), offS = P.reduce((a, l) => a + offerOf(l.price, set.offerCredit) * (+l.qty || 1), 0);
+    if (offC > 0) box.append(h('p',{class:'ub-pileoffer'}, h('b',null,'Offer ' + money(offC) + ' cash or ' + money(offS) + ' store credit'), h('span',{class:'small muted'}, ' for the pile' + (set.offerAt ? ' (the owner\'s rule)' : ' (the lesson\'s guide)') + '.')));
     P.forEach(l => box.append(h('div',{class:'item'}, h('b',null, (l.qty > 1 ? l.qty + ' × ' : '') + l.title),
       h('span',{class:'small'}, [l.kind === 'tier' ? 'price-tier sticker' : (condOf(l.cond) || {}).t, money(l.price), l.code, l.printed ? 'printed' : 'not printed yet'].filter(Boolean).join(' · ')),
       h('button',{class:'linkbtn small', type:'button', onclick:() => { m.lines.splice(m.lines.indexOf(l), 1); A.save(); A.route(); }}, 'Remove'))));
@@ -404,8 +417,13 @@
     rnd.addEventListener('change', () => { set.round = rnd.value; A.save(); });
     const tiers = h('input',{type:'text', value:set.tiers.join(', '), 'aria-label':'Tier prices', style:'max-width:16em'});
     tiers.addEventListener('change', () => { const t = tiers.value.split(/[,\s]+/).map(Number).filter(x => x > 0 && x < 1000); if (t.length){ set.tiers = Array.from(new Set(t)).sort((a, b) => a - b); A.save(); } });
+    // fixw42 (b01): what to offer a seller is the owner's call; until saved it is the lesson's guide
+    const offBox = (k, t) => { const i = h('input',{type:'number', min:'0', max:'100', step:'1', value:Math.round(set[k] * 100), disabled:!isOwner(), 'aria-label':t + ': percent of our price', style:'max-width:5em'});
+      i.addEventListener('change', () => { set[k] = Math.max(0, Math.min(100, +i.value || 0)) / 100; set.offerAt = new Date().toISOString(); A.save(); toast(t + ': ' + Math.round(set[k] * 100) + '% of our price ✓'); });
+      return h('label',null, t + ': ', i, ' % of our price'); };
+    g.append(offBox('offerCash', 'Offer in cash'), offBox('offerCredit', 'Offer in store credit'));
     g.append(h('label',null,'Lowest price $ ', floor), h('label',null,'Unknown new price: assume $ ', guess), h('label',null,'Staff can price up to $ ', cap), h('label',null,'Round to ', rnd), h('label',null,'Tier prices ', tiers));
-    box.append(g);
+    box.append(g, h('p',{class:'small muted'}, set.offerAt ? 'Offers: the owner\'s numbers.' : 'Offers: starting guess from the lesson\'s guide (cash about a quarter of our price, store credit 20-50% more).' + (isOwner() ? ' Change them to your own.' : ' The owner sets these.')));
     return box;
   }
 
