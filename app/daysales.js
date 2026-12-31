@@ -21,7 +21,8 @@
   const isOwner = () => S().tier === 'owner' && (A.demo || !A.myRole || A.myRole === 'owner');
   const today = () => isoDay(new Date());
   const r2 = n => Math.round(n * 100) / 100;
-  const COGS_CATS = ['Inventory purchases', 'Food and ingredients'];
+  const COGS_CATS = ['Inventory purchases', 'Food and ingredients'],
+    DRAW = 'Owner draw or personal';
   const whole = n => money(Math.round(n)).replace(/\.\d\d$/, '');
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
@@ -255,10 +256,11 @@
     // months do too); taxes stay cash basis (books.js covK)
     const mk = from.slice(0, 7),
       covK = x => (/^\d{4}-\d\d$/.test(x.covers || '') ? x.covers : String(x.date || '').slice(0, 7)),
-      ex = (S().exp || []).filter(x => x.site === site && x.date && covK(x) === mk && x.date < to),
+      // fixp1 (p03 #13): a manager could work out the owner's draws from Spent and Left: owner only
+      mine = x => x.site === site && x.date && (isOwner() || x.cat !== DRAW),
+      ex = (S().exp || []).filter(x => mine(x) && covK(x) === mk && x.date < to),
       moved = (S().exp || []).filter(
-        x =>
-          x.site === site && x.date && covK(x) !== x.date.slice(0, 7) && (covK(x) === mk || x.date.slice(0, 7) === mk),
+        x => mine(x) && covK(x) !== x.date.slice(0, 7) && (covK(x) === mk || x.date.slice(0, 7) === mk),
       );
     let spent = r2(ex.reduce((a, x) => a + (+x.amt || 0), 0)),
       grid = 0,
@@ -314,7 +316,9 @@
             .then(c => c.cogsSrc || '')
             .catch(() => null)
         : null;
-    const left = r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0));
+    const left = r2(sales - spent - pay - (cogsEst ? cogsEst.amt : 0)),
+      // fixp1 (p03): an owner draw is in Spent (cash out), not a cost: income tax is on Left before it, as on Tax year
+      draws = r2(ex.filter(x => x.cat === DRAW).reduce((a, x) => a + (+x.amt || 0), 0));
     // fixw36 (a02 PAYING-BLOCKER): "$20,290 left" was sales less $0 spending. Rent, payroll or stock not logged yet this
     // month, while earlier months (or last year's) had them: said next to the figure, with what they usually come to.
     const rentHere = ex.some(x => x.cat === 'Rent or mortgage');
@@ -342,7 +346,7 @@
     });
     const big = Object.values(byPayee).sort((a, b) => b.amt - a.amt)[0] || null;
     // Dec 27 anchor 18 (a04): what left the bank this month (by the day paid), when a bill paid now counts in another month
-    const paidEx = (S().exp || []).filter(x => x.site === site && x.date && x.date.slice(0, 7) === mk && x.date < to),
+    const paidEx = (S().exp || []).filter(x => mine(x) && x.date.slice(0, 7) === mk && x.date < to),
       early = moved.filter(x => x.date.slice(0, 7) === mk && covK(x) !== mk);
     // Dec 27 (a03, a04): this week's figure always, so Money and the Weekly summary each point at the other
     // fixw35 (a04, a05): the Weekly summary's top figure (Free to spend, else Left over), so both screens say one number
@@ -398,6 +402,7 @@
       cogsEst,
       usual,
       left,
+      draws,
     };
   }
   const srcLine = m =>
@@ -1367,7 +1372,7 @@
       esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
       cats = {};
     (S().exp || [])
-      .filter(x => x.site === site && String(x.date).slice(0, 7) === k)
+      .filter(x => x.site === site && String(x.date).slice(0, 7) === k && (isOwner() || x.cat !== DRAW))
       .forEach(x => (cats[x.cat || 'Other'] = r2((cats[x.cat || 'Other'] || 0) + (+x.amt || 0))));
     const row = (t, v, cls) =>
       '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(t) + '</td><td class="r">' + esc(v) + '</td></tr>';
@@ -1900,7 +1905,7 @@
           ? 'After income tax at your ' +
             Math.round(t.rate * 1000) / 10 +
             '% Tax year rate: about ' +
-            sg(m.left - Math.max(0, m.left * t.rate)) +
+            sg(m.left - Math.max(0, (m.left + (m.draws || 0)) * t.rate)) +
             '.'
           : ''
         : 'Before bills due and income tax: ' + sg(m.left) + '.',
@@ -1977,9 +1982,12 @@
           whole(a.tax) +
           ' income tax (' +
           // fixw39 (a05): one rule, this month's share (never the next payment)
-          (t && a.tax < r2(m.left * t.rate) - 0.005
+          (t && a.tax < r2(taxBase(x) * t.rate) - 0.005
             ? 'all of ' + t.y + "'s income tax; " + pct + '% of Left would be more'
-            : pct + '% of Left, your Tax year rate') +
+            : pct +
+              '% of Left' +
+              (m.draws > 0 ? ' before your owner draws (' + whole(m.draws) + ')' : '') +
+              ', your Tax year rate') +
           ') = ' +
           sg(a.v) +
           ': the top figure.',
@@ -2039,7 +2047,7 @@
         .then(afterSet)
         .catch(() => null);
     const owe = A.billsOwed ? r2(A.billsOwed(31).reduce((a, x) => a + x.amt, 0)) : 0,
-      a = headTax({ left: m.left, owe }),
+      a = headTax({ left: m.left, owe, m }),
       after = [owe > 0 && 'bills due', a && 'income tax'].filter(Boolean);
     return {
       v: a ? a.v : r2(m.left - owe),
@@ -2703,7 +2711,7 @@
     if (!a) return '';
     return a.next
       ? 'the ' + A.fmtDate(a.next.date).replace(/, \d{4}$/, '') + ' payment'
-      : a.tax < r2(lastHead.left * t.rate) - 0.005
+      : a.tax < r2(taxBase(lastHead) * t.rate) - 0.005
         ? 'what ' + t.y + "'s tax still needs"
         : Math.round(t.rate * 1000) / 10 + '% of Left';
   };
@@ -4080,6 +4088,8 @@
     taxOwed()
       .then(incCap)
       .catch(() => null);
+  // fixp1 (p03): the profit the income tax is on: Left before owner draws ($1,500 drawn cut the set-aside by $420)
+  const taxBase = x => r2(x.left + ((x.m && x.m.draws) || 0));
   // {tax, v: left after bills and that tax}, or null: Money's headline and Today's Money tile use this one sum
   function headTax(x) {
     const t = lastTax && lastTax.site === S().site ? lastTax : null;
@@ -4087,7 +4097,7 @@
     // fixw39 (a05): one rule, this month's share (Left x rate, never more than the year's whole tax). w34 took the
     // next payment when larger, so answering April moved December's figure. Past answers change only what is still
     // to send (the Jan 15 payment is its own line under the figure).
-    const tax = monthInc(x.left, t.rate, t.yrCap);
+    const tax = monthInc(taxBase(x), t.rate, t.yrCap);
     return tax ? { tax, share: tax, next: null, v: x.left - (x.owe || 0) - tax } : null;
   }
   // "Still to send: $3,522 sales tax by Feb 1 · $7,846 2026 income tax (next payment $1,961 by Jan 15)": each tax with
@@ -4316,7 +4326,7 @@
       parts,
       o,
     };
-    lastTax.share = !!(lastHead && monthInc(lastHead.left, lastTax.rate, lastTax.yrCap));
+    lastTax.share = !!(lastHead && monthInc(taxBase(lastHead), lastTax.rate, lastTax.yrCap));
     const hd = document.querySelector('main .head .headline'),
       lab = hd && hd.querySelector('.biglabel');
     if (!lab || !lastHead || monthBack !== false || !/ so far this month/.test(lab.textContent)) return;

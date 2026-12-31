@@ -1271,6 +1271,7 @@
     const u = !r && A.payroll && A.payroll.employerCost && runs.filter(x => x.site === S.site && x.status !== 'paid' && String(x.payday || '').slice(0, 4) === y && (x.rows || []).length)
       .sort((a, b) => String(a.payday).localeCompare(String(b.payday))).pop();
     if (u){ const g = u.rows.reduce((t, x) => t + (+x.gross || 0), 0); if (g > 0) k = A.payroll.employerCost(u.rows, y, u).total / g; }
+    if (!r && !u && A.payroll && A.payroll.ytdTax) k = A.payroll.ytdTax(y) || 0; // fixp1 (p03): wages before the app saved
     return k > 0 && k < 0.25 ? Math.round(k * 1000) / 1000 : null;
   } catch(e){ return null; } };
   Object.defineProperty(window.SSApp, 'PAYROLL_TAX', {enumerable:true, configurable:true, get:() => runTax() || 0.11});

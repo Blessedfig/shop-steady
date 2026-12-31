@@ -954,6 +954,73 @@
     );
   }
 
+  // fixp1 (p03 PAYING-BLOCKER): the year's numbers for the accountant, from Tax year's own sum (books.js compute):
+  // sales, cost of goods with the stock counts, wages with the time clock's pay, payroll taxes, other write-offs, profit
+  function yrNums(c, y) {
+    const L = c.lines || {},
+      wages = L['26'] || 0,
+      tx = L['23'] || 0,
+      other = c.deductions - wages - tx,
+      inv = v => (v ? money(v.v) : 'not typed yet'),
+      cogsHow =
+        c.cogsSrc === 'books'
+          ? 'Stock on Jan 1 ' +
+            inv(c.beg) +
+            ' + stock bought ' +
+            money(c.purchases) +
+            ' − stock on Dec 31 ' +
+            inv(c.end) +
+            (c.end && c.end.soFar ? ' (latest value so far: count it on Dec 31)' : '') +
+            '.'
+          : c.cogsSrc === 'shopify'
+            ? "From Shopify's item costs. Jan 1 stock " + inv(c.beg) + ' · Dec 31 stock ' + inv(c.end) + '.'
+            : 'Stock bought, until both stock values are in: Jan 1 ' + inv(c.beg) + ' · Dec 31 ' + inv(c.end) + '.',
+      row = (t, v, b) =>
+        h('tr', null, h('td', null, b ? h('b', null, t) : t), h('td', null, b ? h('b', null, money(v)) : money(v)));
+    const go = e => {
+      S().booksYear = +y;
+      try {
+        S().booksYearAt = { y: +y, at: sessionStorage.getItem('ss-books-session') || '' };
+      } catch (er) {}
+      A.save(true);
+    };
+    return h(
+      'div',
+      null,
+      h(
+        'table',
+        { class: 't' },
+        h(
+          'tbody',
+          null,
+          row('Sales (before sales tax)', c.salesTotal),
+          row('Cost of goods sold', c.cogs),
+          row('Wages (incl. time clock pay)', wages),
+          row('Taxes and licenses (incl. employer payroll tax)', tx),
+          row('Other write-offs', other),
+          row(c.profit < 0 ? 'Loss' : 'Profit', c.profit, true),
+        ),
+      ),
+      h('p', { class: 'small' }, 'Cost of goods: ' + cogsHow),
+      h(
+        'p',
+        { class: 'small muted' },
+        'The same figures as Tax year (all stores). ',
+        h('a', { href: '#/books', onclick: go }, 'Open ' + y + ' on Tax year ›'),
+      ),
+    );
+  }
+  function strayFor(y) {
+    const el = A.strayLine('', y),
+      p = el && el.querySelector('p');
+    if (!p || !A.liveSites || A.liveSites().length > 1) return el;
+    const tn = p.firstChild;
+    if (tn && tn.nodeType === 3)
+      tn.textContent = tn.textContent
+        .replace(/ have no store/, " aren't marked for " + A.site().name + ' yet')
+        .replace(/ has no store/, " isn't marked for " + A.site().name + ' yet');
+    return el;
+  }
   function summary(v) {
     const t = T(),
       y = String(yearOf()),
@@ -966,10 +1033,32 @@
       ),
     );
     // What you owe and when: the same next-payment line as Tax year, Year-end plan, Owner pay and Today.
-    if (A.books && A.books.taxHeadFor)
-      v.append(
-        h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), A.books.taxHeadFor(null)),
-      );
+    // fixp1 (p03 PAYING-BLOCKER): for the year picked below (it showed 2026's next payment with 2025 picked), and the
+    // year's numbers from Tax year's own sum (books.js compute), so the accountant gets one set of figures
+    const B = A.books && A.books.compute && A.books.isOwner && A.books.isOwner() ? A.books : null,
+      taxCard = B ? h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), h('span')) : null,
+      yrCard = B
+        ? h(
+            'div',
+            { class: 'card yrnums' },
+            h('h2', null, 'Your ' + y + ' in numbers'),
+            h('p', { class: 'small muted' }, 'Adding up…'),
+          )
+        : null;
+    const cP = B ? B.compute(+y, 'all') : null;
+    let cNow = null; // the year's numbers once added up, for the records file
+    if (B) {
+      v.append(taxCard, yrCard);
+      cP.then(c => {
+        cNow = c;
+        taxCard.lastChild.replaceWith(B.taxHeadFor(c));
+        yrCard.lastChild.replaceWith(yrNums(c, y));
+      }).catch(e => {
+        console.error(e);
+        taxCard.lastChild.replaceWith(B.taxHeadFor(null));
+        yrCard.remove();
+      });
+    }
     // w31 (a07): payroll taxes too (federal deposit, 941, state unemployment), from the saved pay runs
     const pt = A.payroll && A.payroll.taxSay && A.payroll.taxSay();
     if (pt)
@@ -1040,6 +1129,17 @@
     const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt && !(A.noRcptOk && A.noRcptOk(x))).length;
     const sq = +(t.office.sqft || 0),
       office = Math.min(sq, 300) * 5;
+    // fixp1 (p03): staff pay from the time clock not paid through Expenses yet (December's), as Tax year counts it
+    const clockLi = h('p', { class: 'small clockpay', hidden: true });
+    if (cP)
+      cP.then(c => {
+        if (!(c.clockPay >= 0.5)) return;
+        clockLi.textContent =
+          'Plus staff pay from the time clock, not in Expenses yet: ' +
+          money(c.clockPay) +
+          ' (wages and employer taxes). Tax year counts it.';
+        clockLi.hidden = false;
+      }).catch(() => null);
     v.append(
       h(
         'div',
@@ -1055,12 +1155,18 @@
                   h(
                     'li',
                     null,
-                    c + ': ' + money(a) + (/meal/i.test(c) ? ' (usually 50% counts: ' + money(a / 2) + ')' : ''),
+                    c +
+                      ': ' +
+                      money(a) +
+                      (/meal/i.test(c) ? ' (usually 50% counts: ' + money(a / 2) + ')' : '') +
+                      (c === 'Owner draw or personal' ? ' (not a write-off)' : ''),
                   ),
                 ),
             )
           : h('p', { class: 'muted' }, 'No expenses for ' + y + '.'),
-        A.strayLine ? A.strayLine('') : null,
+        clockLi,
+        // fixp1 (p03): the year picked only; one store: "aren't marked for <store> yet", not "have no store"
+        A.strayLine ? strayFor(y) : null,
         noReceipt
           ? h('p', { class: 'small' }, '⚠ ' + noReceipt + ' expenses of $75 or more have no receipt photo.')
           : null,
@@ -1297,6 +1403,26 @@
           ]),
           ...notes.map(x => ['Note', x.date, OTHER[x.kind], x.amt ? x.amt.toFixed(2) : '', x.text, x.by]),
           ...(sq ? [['Home office', y + '-12-31', sq + ' sq ft (simplified)', office.toFixed(2), '', '']] : []),
+          // fixp1 (p03): the year's totals, the same as Tax year
+          ...(cNow
+            ? [
+                ['Sales (before sales tax)', cNow.salesTotal],
+                ['Inventory Jan 1', cNow.beg ? cNow.beg.v : ''],
+                ['Inventory bought', cNow.purchases],
+                ['Inventory Dec 31', cNow.end ? cNow.end.v : ''],
+                ['Cost of goods sold', cNow.cogs],
+                ['Wages (incl. time clock pay)', (cNow.lines || {})['26'] || 0],
+                ['Taxes and licenses (incl. employer payroll tax)', (cNow.lines || {})['23'] || 0],
+                ['Profit', cNow.profit],
+              ].map(([t, a]) => [
+                'Year total',
+                y + '-12-31',
+                t,
+                a === '' ? '' : (+a).toFixed(2),
+                'Same as Tax year',
+                '',
+              ])
+            : []),
         ]),
       );
     v.append(
