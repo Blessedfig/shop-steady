@@ -212,7 +212,8 @@
         // its register step offers Shopify (not asked twice)
         bt = (A.btype && A.btype()) || {}, ty = ((S().setup || {})[S().site] || {}).type,
         unlikely = !!ty && !pos && ((bt.fam && bt.fam !== 'shop' && bt.fam !== 'food') || ty === 'retail' || !!(A.serviceKind && A.serviceKind())),
-        shop = shopOn && !unlikely && !(bt.fam === 'food') && !(A.usesShopify && !A.usesShopify()) && !(pos && pos !== 'shopify') && !(qs.step > 0);
+        shop = shopOn && !unlikely && !(bt.fam === 'food') && !(A.usesShopify && !A.usesShopify()) && !(pos && pos !== 'shopify') && !(qs.step > 0)
+          && !(A.books && A.books.notOpenYet && A.books.notOpenYet()); // fixw42 (b03): not open yet: Quick start leads
       if (!shop && shopOn) return {kind:'start', kicker:'Start here', t:'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.',
         href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:unlikely ? null : ['Use Shopify? Connect it', '#/shopify']};
       return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',

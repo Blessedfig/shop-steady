@@ -86,7 +86,8 @@
     const out = [];
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
     // Wave 4 (zv286, council r122 #19): marked first (a leaver's keys and logins) goes to the top, above tax and the rest.
-    return out.filter(x => x.first).concat(out.filter(x => !x.first)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
+    // fixw42 (b03): marked last (calm, nothing to do yet) goes to the bottom
+    return out.filter(x => x.first).concat(out.filter(x => !x.first && !x.last), out.filter(x => !x.first && x.last)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
@@ -336,16 +337,20 @@
     const x = S().shifts || {}, team = ((x.team && x.team[site()]) || []).filter(p => p.tier !== 'owner' && !p.left);
     const st = S().setup && S().setup[site()];
     const hb = A.handbook ? A.handbook.HB() : {};
+    // fixw42 (b03): not open yet: Shopify waits until the rest is set up (before the first sale)
+    const notOpen = !!(A.books && A.books.notOpenYet && A.books.notOpenYet());
+    const shopStep = {t:notOpen ? 'Connect Shopify before your first sale' : 'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)};
     return [
       {t:'Quick start: store, you, a helper, your register', href:'#/start', done:!!(st && st.quick && st.quick.done)},
       {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
-      shopReg() ? {t:'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)} : null,
+      shopReg() && !notOpen ? shopStep : null,
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
       {t:'Give your team their sign-ins', href:'#/logins', done:!!(remote && remote.logins)},
       {t:'Make the opening and closing checklist yours', href:'#/checklists', done:!!(x.lists && x.lists[site()])},
       {t:'Set up the store tablet: open the app there and tap Store mode', href:'#/kiosk', done:!!((x.punches && x.punches[site()]) || []).length || !!(A.tabletDone && A.tabletDone())},
       {t:'Download your first backup', href:'#/setup', done:!!(S().lastExport || (A.lastDownload && A.lastDownload()))},
+      shopReg() && notOpen ? shopStep : null,
       // w37 (a02): open before this year with nothing typed for last year: straight to its month boxes
       A.books && A.books.lastYearAsk && A.books.lastYearAsk() ? {t:'Type '+(new Date().getFullYear() - 1)+' by month (for taxes and the bank)', href:'#/books/months', done:false} : null
     ].filter(Boolean);

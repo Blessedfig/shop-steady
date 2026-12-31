@@ -6063,6 +6063,16 @@
               ]
             : [];
       if (!owes(d, n) && n.date > A.addDays(t, 24)) return late;
+      // fixw42 (b03): not open yet, nothing owed: a calm line at the end, not a tax date at the top
+      if (!owes(d, n) && notOpenYet())
+        return late.concat([
+          {
+            t: 'No income tax to pay before you open. It starts after your first sales.',
+            href: '#/money',
+            area: 'money',
+            last: true,
+          },
+        ]);
       return late.concat([
         {
           t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),

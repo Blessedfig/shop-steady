@@ -118,6 +118,23 @@
   const queuedFor = l => U() ? U().Q().filter(x => !x.placed && !x.gone && ((l.isbn && x.isbn === l.isbn) || (!l.isbn && norm(x.title) === norm(l.title)))).reduce((a, x) => a + (+x.qty || 1), 0) : 0;
   const mixDir = l => { const X = W.SSMix; if (!X || !X.hasAim || !X.hasAim()) return 'none'; const p = X.profile({title:l.title, isbn:l.isbn}, X.tags(), X.cats(), new Date().getFullYear()); if (l.cat && !p.cat) p.cat = l.cat; return X.effect(X.current(), p, l.want, X.mySet().targets).dir; };
 
+  // fixw42 (b01): the app can't see any stock: no stock list here and no series kept
+  const blind = () => !A.demo && !inv().length && !(S().keep || []).some(x => x.site === site());
+  let shopLinked = null; // live: is Shopify connected? (asked once per load)
+  async function linked(){
+    if (shopLinked != null || A.demo || !A.sb) return !!shopLinked;
+    try { const r = await A.sb.rpc('shopify_status'); shopLinked = !!(r.data && r.data.connected); } catch(e){ shopLinked = false; }
+    return shopLinked;
+  }
+  function noStock(){
+    const shop = !A.usesShopify || A.usesShopify(), cnt = A.VIEWS.count && A.viewOn('count');
+    // Shopify connected: its counts are read on Restock; this list reads the app's own stock list
+    if (shopLinked) return h('div',{class:'card rv-nostock'}, h('p',null, 'Refills from Shopify\'s counts are on ', h('a',{href:'#/restock'},'Restock'), '. This list adds the manga rule and new volumes once you keep series in stock (',
+      h('a',{href:'#/keepstock'},'Keep in stock'), ').'));
+    return h('div',{class:'card warn rv-nostock'}, h('h2',null,'I can\'t see your stock yet'),
+      h('p',null, 'So I can\'t tell what to refill. ' + (shop ? 'Connect Shopify and your counts come in by themselves, or count a shelf.' : 'Count a shelf, or add what you sell on Inventory.')),
+      h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : h('a',{class:'btn',href:'#/inventory'},'Open Inventory'), cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null));
+  }
   const STATE = {ok:['', ''], listed:['Already on the running order list', 'calm'], ordered:['Already ordered', 'calm'], find:['Find the ISBN and price', 'grey'], noprice:['No price yet', 'grey'], margin:['Under your margin', 'amber']};
   async function view(v){
     v.append(head('Stock · ' + A.site().name, 'Reorder and reinvest', 'Where the next money for stock should go: refills, manga vol 1 and 2, new volumes in series you carry, then categories you want to grow. Fill it to a budget, then put it on the running order list.'));
@@ -136,13 +153,14 @@
     const out = h('div'); v.append(out);
     out.append(h('p',{class:'small muted'}, 'Working out the list…'));
     const rel = await releases(set);
+    if (blind()) await linked();
     const p = plan({refill:refillLines(), releases:rel.rows, carried:carried(), grow:growLines().lines, onOrder:guard, queued:queuedFor, mixDir,
       margins:{book:(+set.book || 0) / 100, game:(+set.game || 0) / 100}, budget:set.budget === '' ? null : +set.budget, now:today()});
     const g = growLines();
     out.replaceChildren();
-    out.append(h('div',{class:'card'}, h('h2',null, p.budget == null ? 'Everything worth buying: ' + money(p.spent) : money(p.spent) + ' of ' + money(p.budget) + ' planned'),
+    if (p.lines.length || !blind()) out.append(h('div',{class:'card'}, h('h2',null, p.budget == null ? 'Everything worth buying: ' + money(p.spent) : money(p.spent) + ' of ' + money(p.budget) + ' planned'),
       h('p',{class:'small'}, p.lines.filter(l => l.inBudget).length + ' lines fit' + (p.budget == null ? '' : ', ' + money(p.left) + ' left') + '. ' +
-        Object.entries(p.counts).filter(e => e[1]).map(e => e[1] + ' ' + STEP[e[0]].t.toLowerCase()).join(', ') + '.'),
+        (Object.entries(p.counts).filter(e => e[1]).map(e => e[1] + ' ' + STEP[e[0]].t.toLowerCase()).join(', ') + '.').replace(/^\.$/, '')),
       rel.src === 'missing' ? h('p',{class:'small muted'}, 'New volumes need the vendors\' title lists (Catalog imports) and supabase/bookmix.sql. Until then the list shows refills and the manga rule.') :
         rel.src === 'sample' ? h('p',{class:'small muted'}, 'Sample store: the new volumes are made up.') : null));
     if (g.under.length) out.append(h('div',{class:'card'}, h('h3',null, '🌱 Categories under your aim'), h('ul',{class:'small'}, g.under.map(r => h('li',null, r.l + ': aim ' + r.target + '%, ordering ' + Math.round(r.share) + '%'))),
@@ -167,7 +185,9 @@
       });
       out.append(card);
     });
-    if (!p.lines.length) out.append(h('div',{class:'card'}, h('p',null, 'Nothing to refill and no new volumes in your series right now. 🎉')));
+    // fixw42 (b01): no stock in the app means nothing can be checked: say so and how to fill it, never "all good"
+    if (!p.lines.length) out.append(blind() ? noStock() : h('div',{class:'card'}, h('p',null, 'Nothing to refill and no new volumes in your series right now.')));
+    else if (blind()) out.prepend(noStock());
     if (ticks.length) out.append(h('div',{class:'row'}, h('button',{class:'btn', type:'button', onclick:() => {
       const pick = ticks.filter(t => t.tick.checked && +t.qty.value > 0); if (!pick.length) return toast('Tick at least one line');
       const q = U().Q(), st = U().set();

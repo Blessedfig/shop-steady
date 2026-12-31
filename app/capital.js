@@ -572,8 +572,9 @@
     const soon = () => { if (fast) return; fast = W.requestAnimationFrame(() => { fast = 0; drawOdds(); drawOpts(); }); };
 
     function drawLoan(){
+      const exGone = () => { const e = box.loan.querySelector('.lr-example'); if (e) e.remove(); };
       const sl = (label, key, min, max, step, fmt) => { const r = h('input', {type:'range', min:String(min), max:String(max), step:String(step), value:String(m[key]), 'aria-label':label, 'aria-valuetext':fmt(m[key])}), o = h('output', null, fmt(m[key]));
-        r.addEventListener('input', () => { m[key] = +r.value; m.set = m.set || {}; m.set[key] = true; o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', () => { m.set = m.set || {}; m.set[key] = true; save(); later(() => { drawTop(); drawSane(); }); });
+        r.addEventListener('input', () => { m[key] = +r.value; m.set = m.set || {}; m.set[key] = true; if (key === 'amount') exGone(); o.textContent = fmt(m[key]); r.setAttribute('aria-valuetext', fmt(m[key])); if (box2) box2.value = m[key]; drawOut(); soon(); }); r.addEventListener('change', () => { m.set = m.set || {}; m.set[key] = true; save(); later(() => { drawTop(); drawSane(); }); });
         // the amount also takes typing: a slider is too coarse on a phone ($1,000 to $350,000)
         let box2 = null;
         // w31 (a02): a text box, so "$30,000" is read as 30000 (a number box dropped it and went back to $25,000)
@@ -581,7 +582,7 @@
           // w23 (a02): applied while typing ($30,000 kept the $25,000 payment until Enter); the box is only tidied
           // (kept in range) once the person leaves it, so typing 3 on the way to 30000 isn't turned into 1000
           const use = tidy => { const v = A.amt(box2.value); if (v == null || isNaN(v)) return; const x = clamp(Math.round(v), min, max); if (tidy) box2.value = x; if (x === m[key] && !tidy) return;
-            m[key] = x; r.value = x; o.textContent = fmt(x); r.setAttribute('aria-valuetext', fmt(x)); m.set = m.set || {}; m.set.amount = true; save(); drawOut(); later(() => { drawTop(); drawSane(); drawOdds(); drawOpts(); }); };
+            m[key] = x; r.value = x; o.textContent = fmt(x); r.setAttribute('aria-valuetext', fmt(x)); m.set = m.set || {}; m.set.amount = true; exGone(); save(); drawOut(); later(() => { drawTop(); drawSane(); drawOdds(); drawOpts(); }); };
           box2.addEventListener('input', () => { clearTimeout(box2.t); box2.t = setTimeout(() => use(false), 450); });
           box2.addEventListener('change', () => { clearTimeout(box2.t); use(true); }); }
         return h('label', {class:'f lr-sl'}, label + ': ', o, r, box2); };
@@ -625,7 +626,10 @@
         if (c2.slow != null && isFinite(c2.slow) && c2.slow > 0) pts.push(h('li', null, h('b', null, 'Slow months: '), 'your slowest month had ' + usd(c2.slow) + ' in sales; this payment is ' + Math.round(c2.pay / c2.slow * 100) + '% of that month.'));
         fill(out, pts);
       }
-      fill(box.loan, h('h2', null, '1. Your loan'), top,
+      // fixw42 (b03): the starting numbers are an example until chosen; the package leaves the loan blank until then
+      const ex = asked(m).amount == null ? h('p', {class:'small lr-example'}, h('b', null, 'Example, not saved. '), 'The lender package leaves the loan blank until you choose. ',
+        h('button', {class:'btn sm', type:'button', onclick:() => { m.set = m.set || {}; ['amount','rate','years','purpose'].forEach(k => { m.set[k] = true; }); save(); A.toast('Saved: ' + usd(m.amount) + ' at ' + pctTxt(m.rate) + ' for ' + m.years + (m.years === 1 ? ' year' : ' years')); drawLoan(); drawTop(); drawSane(); }}, 'Use these numbers')) : null;
+      fill(box.loan, h('h2', null, '1. Your loan'), ex, top,
         h('div', {class:'grid'}, sl('Amount', 'amount', 1000, 350000, 1000, usd), sl('Yearly rate', 'rate', 3, 30, 0.25, pctTxt), sl('Years', 'years', 1, 25, 1, x => x + (x === 1 ? ' year' : ' years')),
           h('label', {class:'f'}, 'What it\'s for', sel)), out,
         h('p', {class:'small muted'}, 'Prime was ' + D().prime.rate + '% on ' + A.fmtDate(D().prime.asOf) + '. Credit unions and banks often lend at prime plus a few points; SBA caps its rates (see the compare list).'));
