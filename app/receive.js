@@ -504,6 +504,38 @@
         else draw();
       }, 0),
     );
+    // fixw41: one record per round of typing in a box (each key saves the count, so the record follows it), closed
+    // when the box is left; then "Saved. The owner sees this change." with Undo. Kept outside draw() so a redraw
+    // that swaps the box keeps adding to the same record.
+    const typing = {};
+    const fixOf = id => (x.fixLog || []).find(e => e.id === id);
+    function track(ln, k, was, v, cf) {
+      const key = shipKey(ln) + '|' + k,
+        m = (typing[key] = typing[key] || { from: was, cf });
+      let e = m.id && fixOf(m.id);
+      if (!e) {
+        e = A.shipFix.add(x, ln, k, m.from, v, m.cf);
+        if (m.id) e.id = m.id;
+        m.id = e.id;
+      }
+      e.to = v;
+      A.shipFix.claim(x, e, m.cf);
+    }
+    function closeFix(l, k) {
+      const key = shipKey(lineOf(l)) + '|' + k,
+        m = typing[key];
+      if (!m) return;
+      delete typing[key];
+      fresh();
+      const e = fixOf(m.id);
+      if (!e) return;
+      // typed back to what it was: nothing changed, so no record
+      if (e.to === e.from && !('claimFrom' in e)) {
+        x.fixLog = x.fixLog.filter(y => y !== e);
+        return A.save();
+      }
+      A.shipFix.toast(x, [e], () => A.route());
+    }
     function draw() {
       fresh();
       const tb = h('tbody');
@@ -515,10 +547,13 @@
             v = el.value === '' ? null : +el.value;
           if (el.validity && el.validity.badInput) return;
           if (ln[k] === v || (v != null && isNaN(v))) return;
+          const was = ln[k],
+            cf = x.claimBy || null;
           ln[k] = v;
           if (x.status === 'done') {
             reclaim(x);
             box.dataset.fixed = '1';
+            if (k === 'got' || k === 'bad') track(ln, k, was, v, cf);
           }
           A.save();
         };
@@ -543,6 +578,8 @@
               keep(k, e.target);
               redraw();
             },
+            // the app also saves after a typing pause (a change event), so the record closes only when the box is left
+            onblur: () => closeFix(l, k),
           });
         tb.append(
           h(
@@ -641,6 +678,29 @@
           ? h('p', { class: 'small muted rcvfix' }, 'Count wrong? Fix Received or Damaged below. It saves as you type.')
           : null,
         box,
+        // fixw41: the owner sees every count changed after check-in (who, when, old and new)
+        S().tier === 'owner' && (x.fixLog || []).length
+          ? h(
+              'div',
+              { class: 'rcvlog' },
+              h('p', { class: 'small' }, h('b', null, 'Changed after check-in:')),
+              h(
+                'ul',
+                { class: 'small' },
+                x.fixLog.map(e =>
+                  h(
+                    'li',
+                    null,
+                    A.shipFix.say(e) +
+                      ' by ' +
+                      String(e.by || 'someone').replace(' (sample)', '') +
+                      ', ' +
+                      A.fmtTime(e.at),
+                  ),
+                ),
+              ),
+            )
+          : null,
       ),
     );
     draw();
@@ -939,6 +999,95 @@
     if (p.short || p.bad || p.extra) x.claimBy = x.claimBy || claimDue(x);
     else if (!x.claimed) delete x.claimBy;
   }
+  // fixw41 (security read v428): Received or Damaged changed after check-in keeps a record on the shipment (x.fixLog):
+  // who (person id + name), when, which line, the old and new count, and the claim date it moved. Add-only: no screen
+  // changes or removes a record, and Undo adds one more. The owner sees them on the shipment and in Changes.
+  const FIX_K = { got: 'Received', bad: 'Damaged' };
+  const shipKey = l => l.id || l.code || '';
+  const shipFix = {
+    add(x, l, k, from, to, claimFrom) {
+      const e = {
+        id: uid(),
+        at: new Date().toISOString(),
+        by: A.me(),
+        byId: ((A.whoNow && A.whoNow()) || {}).id || (A.myPay || {}).id || null,
+        line: shipKey(l),
+        t: l.t || l.code || 'an item',
+        k,
+        from: from == null ? null : from,
+        to: to == null ? null : to,
+      };
+      shipFix.claim(x, e, claimFrom);
+      (x.fixLog = Array.isArray(x.fixLog) ? x.fixLog : []).push(e);
+      return e;
+    },
+    // the claim date this change moved (only when it moved)
+    claim(x, e, claimFrom) {
+      const a = claimFrom || null,
+        b = x.claimBy || null;
+      if (a !== b) Object.assign(e, { claimFrom: a, claimTo: b });
+      else {
+        delete e.claimFrom;
+        delete e.claimTo;
+      }
+    },
+    say(e) {
+      const n = v => (v == null ? 'empty' : String(v));
+      return (
+        (e.undo ? 'Undo: ' : '') +
+        FIX_K[e.k] +
+        ' ' +
+        n(e.from) +
+        ' → ' +
+        n(e.to) +
+        ' for ' +
+        e.t +
+        ('claimFrom' in e
+          ? e.claimTo
+            ? ' (claim date now ' + A.fmtDate(e.claimTo) + ')'
+            : ' (no claim date now)'
+          : '')
+      );
+    },
+    // put the counts back (newest first); the claim date goes back only where the change moved it
+    undo(id, recs) {
+      const x = R().find(s => s.id === id);
+      if (!x) return;
+      recs
+        .slice()
+        .reverse()
+        .forEach(e => {
+          const ln = x.lines.find(l => shipKey(l) === e.line);
+          if (!ln) return;
+          const was = ln[e.k],
+            cf = x.claimBy || null;
+          ln[e.k] = e.from;
+          if ('claimFrom' in e) {
+            if (e.claimFrom) x.claimBy = e.claimFrom;
+            else if (!x.claimed) delete x.claimBy;
+          }
+          shipFix.add(x, ln, e.k, was, e.from, cf).undo = e.id;
+        });
+      A.save();
+    },
+    toast(x, recs, after) {
+      const id = x.id;
+      A.undoToast(
+        S().tier === 'owner'
+          ? 'Saved. It shows on the shipment as changed after check-in.'
+          : 'Saved. The owner sees this change.',
+        () => {
+          shipFix.undo(id, recs);
+          toast('Taken back. The owner sees that too.');
+          if (after) after();
+        },
+        12000,
+        'Undo',
+        { item: 'shipfix:' + id },
+      );
+    },
+  };
+  A.shipFix = shipFix;
   function finish(x, toExp) {
     x.status = 'done';
     x.doneAt = new Date().toISOString();

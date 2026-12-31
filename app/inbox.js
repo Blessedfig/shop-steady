@@ -380,6 +380,21 @@
     if (S().tier === 'owner') {
       (((s.payroll || {}).settings || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
       ((s.pay || {}).setLog || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
+      // fixw41: Received or Damaged changed on a shipment after check-in (receive.js A.shipFix), owner only
+      if (A.shipFix)
+        (s.receiving || [])
+          .filter(x => x.site === site)
+          .forEach(x =>
+            (Array.isArray(x.fixLog) ? x.fixLog : []).forEach(e =>
+              add(
+                e.at,
+                e.by,
+                'Changed shipment ' + x.ven + (x.ref ? ' ' + x.ref : '') + ' after check-in: ' + A.shipFix.say(e),
+                '#/shipment/' + x.id,
+                'stock',
+              ),
+            ),
+          );
     }
     (((s.handbook || {})[site] || {}).rules || []).forEach(
       r => r && !r.draft && add(r.at, r.by, 'Wrote a store rule: ' + r.rule, '#/rules', 'rules'),

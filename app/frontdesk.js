@@ -178,7 +178,14 @@
     // (round 11: a +1 was lost on a fast reload).
     const fresh = () => { x = ships().find(s => s.id === id) || x; };
     const lineOf = l => x.lines.find(y => y === l) || x.lines.find(y => l.id ? y.id === l.id : norm(y.code) === norm(l.code)) || l;
-    const tap = (l, fn) => { fresh(); const ln = lineOf(l); fn(ln); A.save(); draw(); return ln; };
+    // fixw41: a count changed on a shipment already checked in keeps a record for the owner (receive.js A.shipFix)
+    const counts = () => x.status === 'done' && A.shipFix ? new Map(x.lines.map(l => [l, [l.got||0, l.bad||0]])) : null;
+    const logFix = was => { if (!was) return; const L = [];
+      x.lines.forEach(l => { const [g, b] = was.get(l) || [0, 0];
+        if ((l.got||0) !== g) L.push(A.shipFix.add(x, l, 'got', g, l.got||0, x.claimBy));
+        if ((l.bad||0) !== b) L.push(A.shipFix.add(x, l, 'bad', b, l.bad||0, x.claimBy)); });
+      if (L.length){ A.save(); A.shipFix.toast(x, L, () => draw()); } };
+    const tap = (l, fn) => { fresh(); const was = counts(), ln = lineOf(l); fn(ln); logFix(was); A.save(); draw(); return ln; };
     // Dec 27 anchor 12 (a12): a title saved only on change, and that redraw replaced the next box being tapped, so the
     // second title went nowhere. Now each key saves it (no redraw), Done saves every open box, and the line says saved ✓.
     const titleText = t => h('span',{class:'cititle',style:'display:flex;align-items:center;min-height:48px;padding:0 .85rem;border:1px solid transparent;font-weight:600'}, t);
@@ -247,14 +254,14 @@
     // Done while a photo is still saving: the button says "Saving…" and finishes once it is kept
     const doneTap = go => async e => { const b = e && e.currentTarget; if (!photoWait) return go();
       if (b){ b.disabled = true; b.textContent = 'Saving…'; } await photoWait; go(); };
-    function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true;
+    function checkIn(raw){ const code = norm(raw); if (!code) return; fresh(); editing = true; const was = counts();
       let l = x.lines.find(y => norm(y.code) === code), ask = null;
       if (!l){ l = {id:uid(), code, t:titleOf(code) || '', a:'', qty:0, cost:null, price:null, got:0, bad:0, quote:'', check:'Not on the order'}; x.lines.push(l);
         // A barcode means nothing to a new person: find the title (bot playtest round 2, Dec 10).
         if (!l.t && A.scanner && A.scanner.lookup) A.scanner.lookup(code).then(r => { if (r && r.title && !l.t){ l.t = r.title; A.save(); if (ask && ask.isConnected){ ask.remove(); last.firstChild.textContent = '✓ '+r.title+' · '+l.got; } draw(); } }).catch(() => {}); }
       // In a box with no slip, the one just scanned goes to the top, next to its + damaged (it used to sit at the bottom).
       if (x.surprise && x.lines[0] !== l){ x.lines.splice(x.lines.indexOf(l), 1); x.lines.unshift(l); }
-      l.got = (l.got||0) + 1; boxAdd(1); if (x.status === 'ordered') x.status = 'arrived'; A.save();
+      l.got = (l.got||0) + 1; boxAdd(1); if (x.status === 'ordered') x.status = 'arrived'; logFix(was); A.save();
       const hits = so(code, l.t);
       last.replaceChildren(document.createTextNode((x.surprise ? '✓ ' : !l.qty ? '⚠ Not on the slip: ' : l.got > l.qty ? '⚠ Extra: ' : '✓ ')+(l.t || code)+' · '+l.got+(l.qty ? ' of '+l.qty : '')));
       last.className = 'msg big'+(!x.surprise && (!l.qty || l.got > l.qty) ? ' err' : '');
@@ -323,7 +330,7 @@
       if (!doneBox.querySelector('[role=alert]')) drawDone(); };
     drawBoxes(); boxRedraw = drawBoxes;
     v.append(h('div',{class:'card'}, fromBox, boxLine, topDone, last, scan, h('div',{class:'row'}, sf.cam), sf.box,
-      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
+      x.surprise ? null : h('div',{class:'row'}, big('Everything on the slip is here', () => { fresh(); const was = counts(); x.lines.forEach(l => l.got = Math.max(l.got||0, l.qty||0)); logFix(was); if (x.status === 'ordered') x.status = 'arrived'; A.save(); draw(); }, 'ghost'))),
       h('div',{class:'card'}, sofar, box),
       doneBox,
       tip(x.surprise ? 'A box nobody expected: keep it all aside, together with the packing slip, until a manager matches it to an order. Damaged items go in the back.'
