@@ -2013,13 +2013,20 @@
     el.scrollIntoView({ block: 'center' });
     el.focus();
   }
+  // fixw39 (a04): "about $0 by Jan 15. Too high while supplier costs are missing." A $0 figure says why instead
   const roughSay = d =>
     d.rough == null
       ? ''
-      : 'Rough, from sales minus logged costs: about ' +
-        usd(d.rough) +
-        (d.pastYear ? ' for ' + d.y : ' by ' + A.fmtDate(d.date)) +
-        '. Too high while supplier costs are missing.';
+      : d.rough < 1
+        ? 'Rough, from sales minus logged costs: $0' +
+          (d.pastYear ? ' for ' + d.y : ' by ' + A.fmtDate(d.date)) +
+          (d.roughLoss
+            ? '. Your costs so far, rent included, are more than your sales.'
+            : '. What you paid covers it so far.')
+        : 'Rough, from sales minus logged costs: about ' +
+          usd(d.rough) +
+          (d.pastYear ? ' for ' + d.y : ' by ' + A.fmtDate(d.date)) +
+          '. Too high while supplier costs are missing.';
   function whichCounts(c, site, m, own) {
     const days = A.daySales
       .typed(m.k + '-01', m.k + '-32', site)
@@ -4833,6 +4840,8 @@
       // wave 10 (council r127 E): with supplier costs missing, what is missing and a rough figure, always labelled rough
       why: unsure ? supWhat(c) : null,
       rough: unsure ? Math.max(0, Math.round((set * n.q) / 4 - paidFull)) : null,
+      // fixw39 (a04): $0 because costs are more than sales so far (said as the reason, never "too high")
+      roughLoss: unsure && !(set > 0),
       missed,
       askOpen,
       opened,
