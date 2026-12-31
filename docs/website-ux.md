@@ -72,3 +72,11 @@ Never commit the key.
 - Share card `assets/brand/og.png` (1200×630) with Open Graph and Twitter tags and a canonical link on the home, Features and Why downtown pages.
 - The home page dropped the "point of sale vs point of management" block and the "Your data stays yours" cards. The hero, Why Stube and the proof strip now say the same things in fewer words.
 - App screens on the site stay as drawn HTML examples, not screenshots. They stay sharp at any size, follow light and dark mode, and don't show a real store's data.
+
+## December refresh, December 31
+
+- Home has a "New in December" section (6 cards) before the lessons, and Features marks each December addition **New**.
+  Drop both when they stop being news (about the end of February).
+- "For tech people" (`#tech`) sits before the questions. It is one section plus a footer link on two pages, easy to remove.
+- Label rule: "Coming next" also covers things that run only in our own store, like the Shopify POS buttons.
+- Every claim was checked in the demo or the code on main. Work waiting in other branches is left out.

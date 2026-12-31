@@ -22,6 +22,9 @@ generated (data rule, Dec 5 2026: fixed structures, no AI-managed data).
 3. Add any new rule or idea he sets to `guidance.json` (themes only; `"site": true` also puts it on the website).
 4. Run `python3 tools/credits/build.py /mnt/project-files/credits/raw` and commit the two generated files.
 
+Website only (no change in `app/`, so no release stamp): put the project's thread total and today's date in
+`site-totals.json`, then run `python3 tools/credits/build.py --site`. It is used only while it is newer than the message export.
+
 ## What counts
 
 - **Prompt:** a message he wrote, in the project chat or inside a thread (each message id counted once).
