@@ -3060,6 +3060,15 @@
   const weekPay = (wk, byWho) => { byWho = byWho || weekHours(S().site, wk); const dm = dayMins(S().site, wk);
     return team().filter(p => p.tier !== 'owner').map(p => { const m = hoursOf(byWho, p), x = payDays(p, dm[keyOf(p)], wk), off = paidAway(wk, p);
       return {p, m, off, rate:x.rate, rates:x.rates, x:Object.assign({}, x, {pay:x.pay + Math.round(offPay(wk, p)*100)/100})}; }); };
+  // A manager's own paid time off waits for the owner (secure.sql keeps it as hoursAsk): not in pay until the owner says yes.
+  const asksHours = r => +r.hoursAsk > 0 && !r.hours;
+  function askLine(r, n){ if (!asksHours(r)) return null; const nm = n.replace(' (sample)',''), hrs = A.fmtHrs(r.hoursAsk*60);
+    if (S().tier !== 'owner') return ' (asked for '+hrs+' paid, waiting for the owner)';
+    const answer = yes => { const x = away().find(y => y.id === r.id); if (!x) return; if (yes) x.hours = +x.hoursAsk; delete x.hoursAsk;
+      schedLog((yes ? 'Said yes to ' : 'Said no to ')+hrs+' paid time off for '+nm+' on '+fmtDay(r.date)); A.save(); toast(yes ? hrs+' paid for '+nm+'.' : 'Kept as time off, not paid.'); A.route(); };
+    return [' (asks for '+hrs+' paid) ', h('button',{class:'linkbtn',type:'button','aria-label':'Pay '+nm+' '+hrs+' for '+dayName(r.date),onclick:() => answer(true)},'Pay it'), ' ',
+      h('button',{class:'linkbtn',type:'button','aria-label':'Do not pay '+nm+' for '+dayName(r.date),onclick:() => answer(false)},'Not paid')]; }
+  if (window.SSAreas) SSAreas.needs.push(() => S().tier !== 'owner' || !ready2() ? [] : away().filter(asksHours).map(r => ({t:String(r.who || 'A manager').replace(' (sample)','')+' asks for '+A.fmtHrs(r.hoursAsk*60)+' of paid time off, '+fmtDay(r.date), href:'#/timesheets/wk.'+weekStart(r.date), area:'people'})));
   function awayCard(wk){
     const recs = awayIn(wk), byWho = {};
     recs.forEach(r => (byWho[r.who] = byWho[r.who] || []).push(r));
@@ -3087,7 +3096,7 @@
       A.save(); toast('Saved: '+r.who.replace(' (sample)','')+', '+AWAY[r.why].toLowerCase()+', '+dayName(r.date)+'.'); A.route(); });
     return h('div',{class:'card awaycard'}, h('h2',null,'Out sick and time off'),
       recs.length ? h('ul',null, Object.entries(byWho).map(([n, list]) => h('li',null, h('b',null, n+': '),
-        list.map((r, i) => [i ? ' · ' : '', AWAY[r.why] || 'Out', ' ', dayName(r.date), r.hours ? ' ('+A.fmtHrs(r.hours*60)+' paid)' : '',
+        list.map((r, i) => [i ? ' · ' : '', AWAY[r.why] || 'Out', ' ', dayName(r.date), r.hours ? ' ('+A.fmtHrs(r.hours*60)+' paid)' : '', r.src === 'list' ? askLine(r, n) : null,
           r.src === 'list' ? [' ', h('button',{class:'linkbtn',type:'button','aria-label':'Remove '+n+' '+dayName(r.date),onclick:() => {
             X().away[S().site] = away().filter(x => x.id !== r.id); schedLog('Removed the '+(AWAY[r.why] || 'out').toLowerCase()+' record for '+n.replace(' (sample)','')+' on '+fmtDay(r.date)); A.save(); toast('Removed'); A.route(); }},'Remove')] : null])))) : h('p',{class:'small muted'},'Nobody out this week.'),
       h('details',null, h('summary',null,'Someone was out sick or off'),

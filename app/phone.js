@@ -844,7 +844,7 @@
       h(
         'p',
         { class: 'small muted' },
-        'The robot greets these callers by name and knows their last few orders. Notes here are read to the robot (for example "landline, no texts"). "Always ring me" puts them straight through to your cell on a day off: keep it to family and the few who truly can\'t wait. Forget removes the person and their number.',
+        'Once they say their name or the title they ordered, the robot knows their last few orders. Notes here are read to the robot (for example "landline, no texts"). "Always ring me" puts them straight through to your cell on a day off: keep it to family and the few who truly can\'t wait. Forget removes the person and their number.',
       ),
     );
     if (!d.callers.length) v.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Nobody has called yet.')));

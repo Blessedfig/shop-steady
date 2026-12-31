@@ -133,7 +133,7 @@
         await A.signOutHere(); }}, 'Wipe this device and sign out')),
       helpNew() ? h('p',{class:'small muted'},'Lost a phone? Use "Sign out other devices" above from another device. The lost one loses its sign-in within about an hour, and the copy on it comes off the next time the app opens there with internet. Until then someone who can unlock the phone could still read that copy, so lock or erase the phone too (Find My on iPhone, Find Hub on Android).') : null));
 
-    if (listed === 'owner') v.append(statusCard(sb), backupCard(sb), undoCard(sb), changesCard(sb));
+    if (listed === 'owner') v.append(statusCard(sb), backupCard(sb), undoCard(sb), vendorCard(sb), changesCard(sb));
   }
 
   // Which login the store tablet uses: the one that recorded the newest clock-in made with a PIN.
@@ -267,6 +267,26 @@
   const peekOk = sb => peekP || (peekP = sb.rpc('doc_peek', {p_key:'exp', p_id:null}).then(r => !(r.error && notSetUp(r.error)), () => true));
   const sendTech = () => h('div',{class:'small'}, h('p',null,'Looking at a copy and putting it back need one more setup step. Send this to whoever set up your app.'),
     techFold(h('p',{class:'small'},'Run the newest supabase/safekeep.sql (part of go-live-everything.sql). It adds doc_peek.'), h('a',{class:'btn ghost sm',href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor')));
+  // Vendors live in their own tables, so Undo a wipe doesn't cover them. The database keeps 90 days of what a change replaced
+  // (safekeep.sql vendor_changes); the owner puts one back here. The card stays away when there is nothing to put back.
+  function vendorCard(sb){
+    const card = h('div',{class:'card vendorback'}), WHAT = {vendors:'Vendor', vendor_discounts:'Discount', vendor_aliases:'Vendor name match', vendor_docs:'Vendor paper'};
+    card.hidden = true;
+    const draw = () => sb.rpc('vendor_changes', {p_limit:40}).then(({data, error}) => {
+      const rows = error ? [] : data || []; card.hidden = !rows.length; if (!rows.length) return;
+      card.replaceChildren(h('h2',null,'Undo a vendor change'),
+        h('p',null,'What each vendor change replaced, kept 90 days. Putting one back can be undone here too.'),
+        h('div',{class:'list'}, rows.map(r => h('div',{class:'item'},
+          h('b',null, (WHAT[r.tbl] || 'Vendor')+(r.name ? ': '+r.name : '')),
+          h('span',{class:'small muted'}, ' '+(r.op === 'delete' ? 'deleted' : r.op === 'put back' ? 'put back' : 'changed')+' '+stamp(r.at)+' by '+plainWho(r.who || '?')),
+          h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => {
+            if (!confirm('Put '+(r.name || 'this')+' back to how it was before '+stamp(r.at)+'?')) return toast('Nothing was put back.');
+            e.target.disabled = true; let x; try { x = await sb.rpc('vendor_put_back', {p_since:r.at, p_ref:r.ref}); } catch(er){ x = {error:er}; }
+            toast(x.error ? 'Could not put it back: '+A.plain(x.error.message || String(x.error)) : x.data ? (r.name || 'It')+' is back as it was.' : 'Nothing to put back: it is already as it was, or its vendor is gone.');
+            draw(); }}, 'Put this back'))))));
+    }, () => {});
+    draw(); return card;
+  }
   function undoCard(sb){
     const card = h('div',{class:'card undowipe'}, h('h2',null,'Undo a wipe'));
     const pick = h('select',{'aria-label':'Area to look at'}, h('option',{value:''},'Choose an area…'));
@@ -513,7 +533,7 @@
     if (live) v.append(backupCard(A.sb));
     else v.append(h('div',{class:'card'}, h('h2',null,'Backups'), h('p',null,'Nightly backups run only once you sign in for real. Until then, download a copy below.')));
     if (A.downloadCard) v.append(A.downloadCard());
-    if (live) v.append(undoCard(A.sb), changesCard(A.sb));
+    if (live) v.append(undoCard(A.sb), vendorCard(A.sb), changesCard(A.sb));
   }
 
   A.register({id:'safety', name:'Sign-in safety', what:'Two-step sign-in, signing out other devices, and what the database protects.', tiers:['staff','lead','manager','owner'],
