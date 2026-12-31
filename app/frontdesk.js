@@ -52,7 +52,10 @@
         || (t.length >= 3 && (c.orders||[]).some(o => OPEN.includes(o.status) && String(o.item||'').toLowerCase().includes(t))));
       // Saved requests not ordered yet (round 4: a saved order "waits under Customer wants" but Pickup said not found).
       const reqs = savedReqs().filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (digits.length >= 3 && String(x.contact || '').replace(/\D/g,'').includes(digits)));
-      const reqCard = reqs.length ? [h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(reqs, {redraw:draw, picked:(x, d) => { done = d ? {who:x.name || 'the customer', item:x.text, d} : null; }}))] : [];
+      // fixp1 (p02): holds sat under "Saved requests (not ordered yet)". They have their own heading.
+      const act = {redraw:draw, picked:(x, d) => { done = d ? {who:x.name || 'the customer', item:x.text, d} : null; }}, held = reqs.filter(x => x.hold), notHeld = reqs.filter(x => !x.hold);
+      const reqCard = [held.length ? h('div',{class:'card soft','aria-label':'On hold behind the counter'}, h('b',null,'On hold behind the counter'), reqLines(held, act)) : null,
+        notHeld.length ? h('div',{class:'card soft','aria-label':'Saved requests, not ordered yet'}, h('b',null,'Saved requests (not ordered yet)'), reqLines(notHeld, act)) : null].filter(Boolean);
       // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
       const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
@@ -474,7 +477,9 @@
     let t = null;
     const check = () => { const [text, name, contact] = get(); const x = {id:'_new', text, name, contact, site:S().site, status:'new'};
       const tw = (String(text || '').trim().length >= 4 && (String(name || '').trim() || digits(contact).length >= 7)) ? A.sameCustomer(x) : [];
-      if (!tw.length){ out.hidden = true; out.textContent = ''; return; }
+      if (!tw.length){ const hd = String(text || '').trim().length >= 4 ? A.heldElse(x) : [];
+        if (hd.length){ out.replaceChildren('⚠️ ', h('b',null, A.heldSay(hd)), ' Hold another copy only if we have one.'); out.hidden = false; return; }
+        out.hidden = true; out.textContent = ''; return; }
       const y = tw[0], who = y.name || name || 'This customer';
       out.replaceChildren('⚠️ ', h('b',null, who+' already has '+A.reqTitle(y)), ' ('+(y.hold ? 'on hold' : 'not ordered yet')+')'+(tw.length > 1 ? ' +'+(tw.length - 1)+' more' : '')+'. Same one? ',
         h('a',{href:'#/pickup'}, tw.length > 1 ? 'See them on Customer pickup ›' : 'See it on Customer pickup ›'));
@@ -482,6 +487,13 @@
     box.addEventListener('input', () => { clearTimeout(t); t = setTimeout(check, 250); });
     setTimeout(check, 0);
     return out; };
+  // fixp1 (p02): a second customer got a hold on the same last copy with no word. Active holds of a title alike, for
+  // someone else (same customer = custMatch above, never a first name alone).
+  const isoToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  A.heldElse = x => { if (!titleKey(x.text, x.name)) return [];
+    return allWants().filter(y => y.hold && y.status === 'new' && y.site === S().site && y !== x && y.id !== x.id && (!y.holdUntil || y.holdUntil >= isoToday()) && titleKey(y.text, y.name)
+      && !((digits(x.contact).length >= 7 && digits(y.contact) === digits(x.contact)) || (x.name && y.name && String(x.name).trim().toLowerCase() === String(y.name).trim().toLowerCase())) && A.titlesAlike(x, y)); };
+  A.heldSay = L => 'Already held for '+(L[0].name || 'another customer')+(L[0].holdUntil ? ' until '+new Date(L[0].holdUntil+'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}) : '')+' ('+A.reqTitle(L[0]).replace(/^Hold: /, '')+')'+(L.length > 1 ? ' +'+(L.length - 1)+' more' : '')+'.';
   // the same customer's other requests (different books): a calm line, not a warning
   A.alsoForCustomer = x => allWants().filter(y => custMatch(x, y) && !A.titlesAlike(x, y));
   // Round 23 (zv125): one with money on it or a hold is listed even with no name, so it can be found and fixed.
@@ -489,7 +501,7 @@
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h('b',null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
     x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
-    h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
+    h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.said ? ' · they said "'+x.said+'"' : '')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+' · '+(x.paid ? '$'+(+x.paid).toFixed(2)+' deposit taken' : 'no deposit')),
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'},'needed soon') : null,
     A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate of: '+A.reqTitle(A.sameCustomer(x)[0])+(A.sameCustomer(x).length > 1 ? ' +'+(A.sameCustomer(x).length - 1)+' more' : ''),
       act ? h('button',{class:'linkbtn small',type:'button',onclick:() => { A.sameCustomer(x).forEach(y => { x.notDup = (x.notDup || []).concat(y.id); y.notDup = (y.notDup || []).concat(x.id); }); A.save(); act.redraw(); }},' · Not the same') : null) : null,
@@ -526,12 +538,19 @@
     // Round 29 (zv147 "The Hobb", zv150 wrong phone, zv145; council r59): a saved hold or request can be fixed in place:
     // title, name, phone, hold-until. The deposit stays as it is (its own button); every change is kept for the owner
     // (who, when, what it was) and can be undone.
-    const edit = () => { const t = h('input',{type:'text',maxlength:'400','aria-label':'Book or item',value:x.text || ''}), nm = h('input',{type:'text',maxlength:'80','aria-label':'Customer name',value:x.name || ''}),
+    const edit = toHold => { toHold = toHold === true; const t = h('input',{type:'text',maxlength:'400','aria-label':'Book or item',value:x.text || ''}), nm = h('input',{type:'text',maxlength:'80','aria-label':'Customer name',value:x.name || ''}),
         ph = h('input',{type:'tel',maxlength:'120','aria-label':'Phone or email',value:x.contact || ''}), un = x.hold ? h('input',{type:'date','aria-label':'Hold until',value:x.holdUntil || ''}) : null,
         // Round 50 (zv227, zv231, zv233; council r105): a saved request could not become a full order (Day 4 wants a
         // needed-by date and a deposit). Both can be added here, in the same pass, with the same history and undo.
         nb = x.hold ? null : h('input',{type:'date','aria-label':'Needed by',value:x.needBy || ''}), dp = x.hold || +x.paid > 0 ? null : h('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal','aria-label':'Deposit taken ($)',value:''});
-      box.replaceChildren(h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'},'Book or item', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : '', nb ? h('label',{class:'f'},'Needed by (makes it a full order)', nb) : '', dp ? h('label',{class:'f'},'Deposit taken ($), after ringing it on the register', dp) : ''),
+      // fixp1 (p02): a hold saved as a request by mistake becomes a hold here (our copy, behind the counter), with its date
+      const max = A.holdDays ? A.holdDays() : 3, lim = A.addDays ? A.addDays(isoToday(), max) : '';
+      const mh = x.hold ? null : h('input',{type:'checkbox',class:'mkhold',checked:toHold}), mu = x.hold ? null : h('input',{type:'date','aria-label':'Hold until',value:x.needBy && x.needBy >= isoToday() ? x.needBy : lim}),
+        muSay = h('span',{class:'small'}), muBox = mh ? h('label',{class:'f',hidden:!toHold},'Hold until', mu, muSay) : '', nbBox = nb ? h('label',{class:'f',hidden:toHold},'Needed by (makes it a full order)', nb) : '';
+      const muCheck = () => { if (!mu) return; const hd = A.heldElse({text:t.value, name:nm.value, contact:ph.value, id:x.id});
+        muSay.textContent = (mu.value > lim ? 'Past the store\'s '+max+'-day limit: ask for a deposit, or ask the owner. ' : '')+(hd.length ? A.heldSay(hd)+' Hold another copy only if we have one.' : ''); };
+      if (mh){ mh.onchange = () => { muBox.hidden = !mh.checked; if (nbBox) nbBox.hidden = mh.checked; muCheck(); }; mu.oninput = mu.onchange = muCheck; muCheck(); }
+      box.replaceChildren(mh ? h('label',{class:'checkrow'}, mh, ' Make this a hold: we have it, it waits behind the counter') : '', h('div',{class:'grid g2 reqedit'}, h('label',{class:'f'},'Book or item', t), h('label',{class:'f'},'Name', nm), h('label',{class:'f'},'Phone or email', ph), un ? h('label',{class:'f'},'Hold until', un) : '', muBox, nbBox, dp ? h('label',{class:'f'},'Deposit taken ($), after ringing it on the register', dp) : ''),
         x.paid ? h('p',{class:'small muted'}, 'The '+money2(x.paid)+' deposit stays on it.') : '',
         h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => {
           if (!t.value.trim()) return toast('The book or item can\'t be empty.');
@@ -539,17 +558,21 @@
           const pv = ph.value.trim(); if (pv && !/@/.test(pv) && pv.replace(/\D/g, '').length < 7) return toast('That phone looks short: check the number (at least 7 digits), or type an email.');
           const dv = dp ? Math.round((+dp.value || 0) * 100) / 100 : 0; if (dp && dp.value.trim() && !(dv > 0)) return toast('Type the deposit as an amount, like 10.');
           if (dv > 0 && !nm.value.trim()) return toast('A deposit was taken: keep the customer\'s name on it.');
-          const was = {text:x.text, name:x.name, contact:x.contact, holdUntil:x.holdUntil, needBy:x.needBy, paid:x.paid};
-          const now = {text:t.value.trim(), name:nm.value.trim(), contact:ph.value.trim(), ...(un ? {holdUntil:un.value} : {}), ...(nb ? {needBy:nb.value} : {}), ...(dv > 0 ? {paid:dv} : {})};
+          const mk = !!(mh && mh.checked);
+          if (mk && !nm.value.trim()) return toast('A hold needs the customer\'s name. Add it, then save.');
+          if (mk && !ph.value.trim() && !x.noContact) return toast('A hold needs a phone or email, so they can be called. Add it, then save.');
+          if (mk && !mu.value) return toast('Pick the hold-until date.');
+          const was = {text:x.text, name:x.name, contact:x.contact, holdUntil:x.holdUntil, needBy:x.needBy, paid:x.paid, ...(mk ? {hold:''} : {})};
+          const now = {text:t.value.trim(), name:nm.value.trim(), contact:ph.value.trim(), ...(un ? {holdUntil:un.value} : {}), ...(mk ? {hold:true, holdUntil:mu.value, needBy:''} : nb ? {needBy:nb.value} : {}), ...(dv > 0 ? {paid:dv} : {})};
           const changed = Object.keys(now).filter(k => (now[k] || '') !== (was[k] || ''));
           if (!changed.length) return act.redraw();
           Object.assign(x, now); if (x.contact) delete x.noContact; if (changed.includes('contact')){ const dg = /@/.test(x.contact || '') ? 0 : String(x.contact || '').replace(/\s*(?:ext\.?|x)\s*\d+$/i, '').replace(/\D/g, '').length; if (dg && !(dg === 7 || dg === 10 || (dg === 11 && /^\D*1/.test(x.contact)))) x.phoneCheck = true; else delete x.phoneCheck; } // round 31 (zv155): the fix form checks the digits too
           (x.edits = x.edits || []).push({at:new Date().toISOString(), by:A.me(), was:Object.fromEntries(changed.map(k => [k, was[k] || '']))}); A.save(); /* council r106: an older save pop-up for this request closes once it is fixed by hand */ document.querySelectorAll('.toast[data-saveid="' + x.id + '"]').forEach(t => t.remove()); act.redraw();
           // council r59: undo puts back only what this edit changed (a later edit by someone else stays)
           const back = () => { const e = x.edits[x.edits.length - 1]; if (!e) return; Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); };
-          A.undoToast('Fixed: '+[x.text, x.name, x.contact].filter(Boolean).join(' · ')+'.', back, 20000); }}, 'Save changes'),
+          A.undoToast((mk ? 'Now a hold until '+A.fmtDate(x.holdUntil)+'. Put it behind the counter with a slip: name, phone, hold-until date. ' : 'Fixed: ')+[x.text, x.name, x.contact].filter(Boolean).join(' · ')+'.', back, 20000); }}, 'Save changes'),
           h('button',{class:'linkbtn',type:'button',onclick:act.redraw},'Cancel')));
-      setTimeout(() => t.focus(), 30); };
+      setTimeout(() => (toHold ? mu : t).focus(), 30); };
     if (x.phoneCheck) box.append(h('p',{class:'small'}, h('span',{class:'chip amber'},'Check this number'), ' '+x.contact+' doesn\'t have 7 or 10 digits. ', h('button',{class:'linkbtn',type:'button',onclick:edit},'Fix it')));
     box.append(h('p',{class:'small muted'}, x.hold ? 'Behind the counter with a slip (name, phone, hold-until date). Not picked up by then: back on the shelf, and tap Remove.' : 'Not ordered yet: the owner or a manager orders it.'),
       h('div',{class:'row'},
@@ -563,10 +586,11 @@
           const d = due({price, paid:x.paid}); act.picked(x, d); act.redraw();
           A.undoToast(d.collect+' on the register'+(d.note ? ' ('+d.note+')' : '')+'.', () => { Object.assign(x, was); delete x.pickedUp; act.picked(x, null); A.save(); act.redraw(); }, 10000, 'Undo: picked up '+String(x.text || '').slice(0, 30)); }, 'Picked up: show what to collect'))}, 'It\'s here: picked up'),
         h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or '+(A.words().isBook ? 'title' : 'item')),
+        !x.hold ? h('button',{class:'btn ghost sm mkholdbtn',type:'button',onclick:() => edit(true)},'Make this a hold') : null,
         h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove')),
       x.edits && x.edits.length ? (() => { const e = x.edits[x.edits.length - 1];
         // council r59: the old values stay on the entry, so the last fix can be put back at any time, not only for 20 seconds
-        return h('p',{class:'small muted'}, 'Fixed, last by '+(e.by || 'staff')+' '+A.fmtTime(e.at)+' (was: '+Object.values(e.was).filter(Boolean).join(' · ')+'). ',
+        return h('p',{class:'small muted'}, 'Fixed, last by '+(e.by || 'staff')+' '+A.fmtTime(e.at)+' (was: '+('hold' in e.was && !e.was.hold ? ['a request, not a hold'] : []).concat(Object.values(e.was).filter(Boolean)).join(' · ')+'). ',
           h('button',{class:'linkbtn small',type:'button',onclick:() => { Object.assign(x, e.was); x.edits.pop(); A.save(); act.redraw(); toast('Put back as it was.'); }},'Put that back')); })() : '');
     return box;
   }
@@ -590,7 +614,9 @@
       reqs.sort((a, b) => (a.needBy || '9') < (b.needBy || '9') ? -1 : 1);
       v.append(h('section',{class:'card','aria-label':'Saved requests'}, h('h2',null,'Saved requests ('+reqs.length+')'),
         h('p',{class:'small muted'},'Orders waiting to be looked up and ordered, and holds waiting on the shelf. Soonest needed first.'),
-        reqLines(reqs),
+        // fixp1 (p02): holds under their own heading
+        ...(reqs.some(x => x.hold) ? [h('h3',null,'On hold behind the counter'), reqLines(reqs.filter(x => x.hold)), reqs.some(x => !x.hold) ? h('h3',null,'Not ordered yet') : null] : []),
+        reqs.some(x => !x.hold) ? reqLines(reqs.filter(x => !x.hold)) : null,
         reqs.length > 12 ? h('p',{class:'small muted'},'And '+(reqs.length - 12)+' more in Notes.') : null));
     }
   }
