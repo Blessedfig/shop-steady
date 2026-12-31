@@ -3610,6 +3610,19 @@ Object.assign(module.exports, {
   b04: {port:48236, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_b04', clock:'14:30', group:'book',
     who:'Marcus, 29, store manager at a bookstore; runs ordering, receiving and the schedule; hosts a monthly book club; phone in his pocket on the floor.',
     week:['Check in a publisher shipment with one damaged box and two missing titles.','Make next week\'s schedule around the book club night.','Order the next book club pick for members (they pay full list price).','Tell the owner about a short drawer and what happened.','Find what special orders are waiting and call the customers.']},
+  // Dec 31 passes, each a different angle (bookstores first): p01-p04.
+  p01: {port:48237, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p01', clock:'09:45', group:'book',
+    who:'Tasha, 22, first shift ever at the bookstore today; owner is out; nobody trained her; reads the phone app in a hurry; mild dyslexia, so long text is hard.',
+    week:['Clock in and figure out what to do first.','Help a customer find a book and ring it up.','A customer asks to order a book we do not have.','Something goes wrong at the register and she has to ask for help.','Close up and tell the owner how the day went.']},
+  p02: {port:48238, email:'staff@test.local', device:tablet, seed:'lived', db:'pt_p02', clock:'14:00', group:'book',
+    who:'Omar, 30, experienced clerk on the Saturday before Christmas: line out the door, gift wrap questions, gift receipts, holds, a card reader hiccup; no time to read.',
+    week:['Handle a long line fast: gift receipt, gift card, hold pickup.','The card reader drops: keep selling.','A customer wants a book held but it is the last copy and someone else wants it.','Short on change in the drawer mid-rush.','Hand off to the evening person with what they need to know.']},
+  p03: {port:48239, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p03', clock:'20:00', group:'book',
+    who:'Grace, 50, bookstore owner closing out December at night: careful, wants the books right before New Year; keeps a paper notebook too.',
+    week:['Close the month: sales, expenses, sales tax, what is still owed.','Check staff hours and pay for the month are right.','See which sections made money this year and which did not.','Get papers ready for the accountant for year-end.','Decide one thing to change in January and set it up.']},
+  p04: {port:48240, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p04', clock:'08:30', group:'book', bigText:true,
+    who:'Ray, 61, bought the bookstore this month; the manager quit without notice; he has never run a store; reading glasses, large text on his phone.',
+    week:['Find out what the manager used to do every day and week.','Open the store tomorrow with the one part-timer left.','Find what orders, holds and bills are still open.','Learn how the money works here: drawer, deposits, sales tax.','Hire someone to replace the manager.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
