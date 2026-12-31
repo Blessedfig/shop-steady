@@ -100,7 +100,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.locator('input[aria-label="Deposit taken, in dollars"]:visible').fill('10'); await page.waitForTimeout(150);
     ok(/with a deposit: OK/.test(await warn.innerText()), '2. with a deposit typed: "with a deposit: OK"');
     await page.locator('main button.holdmax:visible').click(); await page.waitForTimeout(150);
-    ok(await warn.isHidden(), '2. "Use the 3-day limit" clears it');
+    // fixp1 (p02): the warning now says what it was set to, so the room stays and nothing moves
+    ok(await warn.isHidden() || /Set to .*3-day limit/.test(await warn.innerText()), '2. "Use the 3-day limit" clears the warning (' + (await warn.innerText()) + ')');
   });
 
   // ---------- 3. safety row names its check ----------
