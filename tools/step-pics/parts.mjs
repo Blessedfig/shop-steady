@@ -77,3 +77,15 @@ export const day = (x, y, month, d, note = '', o = {}) => rect(x - 62, y, 124, 1
 export const acct = (x, y, w, name, rows, color = PINE, h = 60 + rows.length * 36) => rect(x, y, w, h, '#fff', { r: 12, stroke: color, sw: 4 }) + rect(x, y, w, 46, color, { r: 10 }) + mid(x + w / 2, y + 32, name, { size: 25, fill: '#fff' }) + rows.map((r, i) => mid(x + w / 2, y + 80 + i * 36, r, { size: 25, weight: 600 })).join('');
 export const pen = (x, y, s, size = 34, o = {}) => text(x, y, s, { font: HAND, size, fill: NAVY, ...o });
 export const talk = (...b) => { let y = 20; const out = b.map(([rows, n], i) => { const s = say(26, y, 548, rows, n, { tail: i % 2 ? 420 : 60 }); y += 26 + rows.length * 34 + 42; return s; }); return svg(y - 4, out); };
+
+// ---------- lists, bars and checklists, used by the talking, lending and plan lessons ----------
+export const RED = '#B3261E', S25 = { size: 25, weight: 600 };
+// Two lists side by side. marks: true puts a tick and a cross on them.
+export const cols = (a, b, marks = true, h = 92 + (Math.max(a.length, b.length) - 1) * 46) => svg(h + 14, [[a, b].map((c, i) => card(14 + i * 292, 14, 280, h - 14, words(66, 44, c[0], { size: 25, fill: marks && i ? RED : PINE }) + c.slice(1).map((s, k) => words(24, 98 + k * 46, s, S25)).join(''))), marks ? tick(262, 48) + cross(554, 48) : '', dot(48, 48, 1), dot(340, 48, 2)]);
+// Rows of bars: [label, share of the width 0 to 1, what it says, dot, color]
+export const bars = (title, rows, more = '', extra = 0) => svg(64 + rows.length * 84 + extra, [words(40, 48, title, { fill: PINE }), rows.map(([a, w, b, n, c], i) => words(60, 92 + i * 84, a, S25) + rect(60, 104 + i * 84, w * 340, 32, c || CLOTH, { r: 5 }) + words(74 + w * 340, 129 + i * 84, b, S25) + (n ? dot(34, 118 + i * 84, n) : '')), more]);
+// A checklist: [words, ticked, dot]
+export const checks = (title, rows) => svg(92 + rows.length * 48, [rect(32, 18, 536, 56 + rows.length * 48, SHEET, { stroke: EDGE }), words(58, 58, title, { size: 27, fill: PINE }), rows.map(([t, on, n], i) => rect(58, 82 + i * 48, 28, 28, '#fff', { r: 5, stroke: INK, sw: 3 }) + (on ? path(`M63,${95 + i * 48} l7,8 l12,-16`, 'none', { stroke: '#276B4E', sw: 5 }) : '') + words(104, 105 + i * 48, t, S25) + (n ? dot(30, 96 + i * 48, n) : ''))]);
+// Three small cards: [title, line, line]
+export const three = rows => svg(196, rows.map((c, i) => card(14 + i * 196, 14, 180, 168, mid(90, 70, c[0], { fill: PINE }) + mid(90, 112, c[1], S25) + mid(90, 144, c[2], S25)) + dot(34 + i * 196, 32, i + 1)));
+

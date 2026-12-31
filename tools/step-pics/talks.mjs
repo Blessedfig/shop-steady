@@ -1,9 +1,7 @@
 // Talking with customers, staff, vendors and applicants (cues-data.js, team lessons, meetings-data.js). Every name, number and date is made up.
-import { BRANDY, CLOTH, EDGE, FLOOR, INK, MUSTARD, PINE, SHEET, arrow, card, cross, day, dot, face, form, mid, path, pen, rect, say, sheet, svg, talk, tick, top, val, words } from './parts.mjs';
+import { BRANDY, CLOTH, EDGE, FLOOR, INK, MUSTARD, PINE, RED, S25, SHEET, arrow, card, cols, cross, day, dot, face, form, mid, path, pen, rect, say, sheet, svg, talk, tick, top, val, words } from './parts.mjs';
 
-const WINE = '#7C3B32', RED = '#B3261E', S25 = { size: 25, weight: 600 };
-// Two lists side by side. marks: true puts a tick and a cross on them.
-const cols = (a, b, marks = true, h = 92 + (Math.max(a.length, b.length) - 1) * 46) => svg(h + 14, [[a, b].map((c, i) => card(14 + i * 292, 14, 280, h - 14, words(66, 44, c[0], { size: 25, fill: marks && i ? RED : PINE }) + c.slice(1).map((s, k) => words(24, 98 + k * 46, s, S25)).join(''))), marks ? tick(262, 48) + cross(554, 48) : '', dot(48, 48, 1), dot(340, 48, 2)]);
+const WINE = '#7C3B32';
 const says = (o, rows, n = 1, more = '', h = 230) => svg(h, [face(104, 92, o), say(196, 40, 384, rows, n, { tail: 24 }), more]);
 const letter = (rows, dots, h = 40 + rows.length * 40) => svg(h + 40, [rect(32, 20, 536, h, SHEET, { stroke: EDGE }), rows.map((r, i) => pen(62, 66 + i * 40, r, 27)), dots.map(([i, n]) => dot(32, 57 + i * 40, n))]);
 const step = (y, a, b, n) => card(14, y, 572, 84, words(66, 52, a, { fill: PINE }) + val(548, 52, b, S25)) + dot(46, y + 42, n);

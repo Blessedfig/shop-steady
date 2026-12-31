@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 216" width="600" height="216">
+<rect x="0" y="0" width="600" height="216" rx="18" fill="#E9EFE9"/>
+<text x="40" y="48" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="700" fill="#1B4332" text-anchor="start">Rent, pay, bills: $6,000 a month</text>
+<rect x="40" y="72" width="520" height="50" rx="6" fill="#fff" stroke="#B9AB8C" stroke-width="2"/>
+<rect x="40" y="72" width="223" height="50" rx="6" fill="#A8461A"/><text x="150" y="105" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="700" fill="#fff" text-anchor="middle">don't touch</text>
+<text x="410" y="105" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="600" fill="#2A2620" text-anchor="middle">yours to use</text>
+<path d="M263,62 V134" fill="none" stroke="#2A2620" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="263" y="170" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="27" font-weight="700" fill="#2A2620" text-anchor="middle">$6,000</text>
+<circle cx="190" cy="162" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="190" y="172" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+</svg>

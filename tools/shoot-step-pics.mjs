@@ -329,4 +329,17 @@ await shot('tv-check', M('label:has-text("Leave my name off")'), M(':text-is("No
 await go('#/skills');
 const JOB = t => M(`:text("${t}")`) + ' >> nth=0';
 await shot('sk-open', JOB('Open the store'), JOB('Close the store'), [[JOB('Open the store'), 'left']], 28);
+// ---------- Loans and theft ----------
+await page.evaluate(() => { window.SSApp.state().tier = 'owner'; window.SSApp.save(true); });
+await go('#/security');
+const LOSS = M('label:has-text("Shrink, % of sales") input'), LOST = M(':text("missing a year, at shelf price")') + ' >> nth=-1';
+await fill(LOSS, '2'); await page.waitForTimeout(400);
+await shot('tc-type', M('label:has-text("Shrink, % of sales")'), LOST, [[LOSS, R], [LOST, 'after']]);
+await go('#/loanready');
+const WHAT = M('label:has-text("What it\'s for") select'), BIG = M('input[type=number]') + ' >> nth=0';
+await shot('fp-amount', M('input[type=range]') + ' >> nth=0', WHAT, [[BIG, R], [WHAT, R]], 2);
+await shot('fc-likely', M('h2:has-text("How likely is a yes")'), M(':text("Fill these in first")') + ' >> nth=-1', [[M('h2:has-text("How likely is a yes")'), 'left'], [M(':text("Fill these in first")') + ' >> nth=-1', 'left']]);
+const CU = M(':text("Credit union or community")') + ' >> nth=-1', COST = M(':text("total cost")') + ' >> nth=0';
+await page.locator(CU).evaluate(e => { let c = e; while (c && !/total cost/.test(c.innerText)) c = c.parentElement; c.id = 'cucard'; });
+await shot('fp-card', '#cucard', '#cucard', [['#cucard :text("a year") >> nth=-1', 'left'], ['#cucard :text("total cost") >> nth=-1', 'left']]);
 await browser.close();

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" width="600" height="262">
+<rect x="0" y="0" width="600" height="262" rx="18" fill="#E9EFE9"/>
+<text x="30" y="46" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#1B4332" text-anchor="start">Sales by day</text>
+<rect x="56" y="140" width="64" height="80" rx="4" fill="#3F6B57"/><text x="88" y="250" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="600" fill="#2A2620" text-anchor="middle">Tue</text>
+<rect x="162" y="196" width="64" height="24" rx="4" fill="#A8461A"/><text x="194" y="250" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="600" fill="#2A2620" text-anchor="middle">Wed</text>
+<rect x="268" y="128" width="64" height="92" rx="4" fill="#3F6B57"/><text x="300" y="250" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="600" fill="#2A2620" text-anchor="middle">Thu</text>
+<rect x="374" y="102" width="64" height="118" rx="4" fill="#3F6B57"/><text x="406" y="250" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="600" fill="#2A2620" text-anchor="middle">Fri</text>
+<rect x="480" y="70" width="64" height="150" rx="4" fill="#3F6B57"/><text x="512" y="250" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="600" fill="#2A2620" text-anchor="middle">Sat</text>
+<circle cx="194" cy="170" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="194" y="180" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+</svg>
