@@ -307,7 +307,7 @@ await go('#/okay');
 const SURE = btn('OK the 2 sure ones');
 await shot('ok-top', M('h2:has-text("that Claude is sure of")'), SURE, [[M('h2:has-text("that Claude is sure of")'), 'left'], [SURE, R]]);
 const REO = M('h3:has-text("Reorder draft for"), main b:has-text("Reorder draft for"), main strong:has-text("Reorder draft for")');
-const NUM = M('input[type=number]') + ' >> nth=0', ADDIT = btn('OK, add to the order'), NOPE = M('button:text-is("No")');
+const ADDIT = btn('OK, add to the order'), NOPE = M('button:text-is("No")');
 await shot('ok-why', REO, M(':text("5 sold, 1 left")'), [[M(':text("Why: Each sold")'), 'left'], [M(':text("5 sold, 1 left")'), 'left']]);
 await shot('ok-count', M(':text("2 sold, 0 left")'), NOPE, [[ADDIT, R], [NOPE, R]]);
 const MAIL = M(':text("Open in my email")'), WORDS = M('textarea') + ' >> nth=0';
@@ -315,4 +315,18 @@ await shot('ok-mail', WORDS, MAIL, [[WORDS, R], [M('li:has-text("Attach your res
 const POST = btn('OK, make it a post');
 await shot('ok-post', M(':text("If you run an ad, spend")'), POST, [[M(':text("has to bring")'), 'left'], [POST, R]]);
 await shot('ok-undo', btn('Show the last 7 days'), btn('Show the last 7 days'), [[btn('Show the last 7 days'), R]]);
+// ---------- Team voice and skills, as staff see them ----------
+await page.evaluate(() => { window.SSApp.state().tier = 'staff'; window.SSApp.save(true); });
+await go('#/teamvoice');
+const WHOREAD = M('h2:has-text("who reads this")'), OWN = M('li:has-text("Your name goes with it")');
+await shot('tv-open', WHOREAD, OWN, [[M('li:has-text("The store manager and the owner")'), 'left'], [OWN, 'left']]);
+const MIND = M('textarea[placeholder^="Say it how"]'), TALK = btn('Tap and talk'), FIX = M('label:has-text("What would fix it") input'), HEARD = btn('Next: check what I heard');
+await fill(MIND, 'The label printer jammed twice again and I am sick of it.');
+await shot('tv-say', M('label:has-text("on your mind")'), TALK, [[MIND, R], [TALK, R]]);
+await fill(FIX, 'A new roller. $12.');
+await shot('tv-fix', M('label:has-text("What would fix it")'), FIX, [[FIX, R]]);
+await shot('tv-check', M('label:has-text("Leave my name off")'), M(':text-is("Nothing is sent yet.")'), [[HEARD, R]]);
+await go('#/skills');
+const JOB = t => M(`:text("${t}")`) + ' >> nth=0';
+await shot('sk-open', JOB('Open the store'), JOB('Close the store'), [[JOB('Open the store'), 'left']], 28);
 await browser.close();
