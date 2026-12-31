@@ -924,6 +924,7 @@
                             class: 'linkbtn',
                             type: 'button',
                             onclick: () => {
+                              if (canKeep()) (x.signups || []).forEach(s => delete evc()[s.id]); // a logged plan's private phones go too
                               S().events = E().filter(y => y.id !== x.id);
                               A.save();
                               A.route();
