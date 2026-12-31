@@ -6,8 +6,8 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const nice = s =>
   new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const pastDue = 'U.S. Bank card notice. Past due: $480.00 Days past due: 12';
-const statement = (bal, min) =>
-  `Prime Business Mastercard from U.S. Bank. New balance: $${bal} Minimum payment due: $${min} Payment due date: ${nice(day(20))}`;
+const statement = (bal, min, due = day(20)) =>
+  `Prime Business Mastercard from U.S. Bank. New balance: $${bal} Minimum payment due: $${min} Payment due date: ${nice(due)}`;
 const booking = 'Airbnb CONFIRMATION CODE HMTEST1234 canceled';
 let n = 0;
 const mail = (sender, subject, body) => ({
@@ -133,6 +133,107 @@ const stay = { id: 's1', code: 'HMTEST1234', kind: 'stay', guest: 'Pat Example',
     (await p.evaluate(b => SSMailWatch.readEmail(b, {}).bills.length, pastDue)) === 1,
     'pasted by hand: read as before, you see it first',
   );
+
+  const joined = 'Your credit union statement is now available';
+  for (const f of ['a@covantagecu.org', 'a@summitcreditunion.com', 'a@mail.uwcu.org'])
+    ok((await look(joined, f)) === '0,1,0,', 'a credit union notice from ' + f.split('@')[1]);
+  ok((await look(joined, 'a@faire.com')) === '0,0,0,', 'but not from a shop');
+
+  // ---------- what needs a question: steps, a bill that drops to nothing, a later date ----------
+  const steps = await p.evaluate(([d14, d20, d27, d40, d90, gone]) => {
+    const B = SSBills,
+      accs = SSApp.state().cashflow.main.accounts,
+      keep = JSON.stringify(accs),
+      out = {};
+    const base = { id: 'a1', preset: 'usbank-amazon', name: 'Test card', kind: 'card', every: 'month', history: [] };
+    const start = more => accs.splice(0, accs.length, { ...base, min: 40, balance: 900, due: d20, ...more });
+    const send = (set, yes) => {
+      const r = { acct: 'usbank-amazon', set, note: '' },
+        asked = !!B.askFirst(r);
+      if (!asked || yes) B.apply(r, yes);
+      return asked ? 'asks' : 'in';
+    };
+    start();
+    out.walk = [1390, 1700, 2700, 5300].map(balance => send({ balance })).join();
+    out.yes = [
+      send({ balance: 2700 }, true),
+      send({ balance: 2900 }),
+      send({ balance: 5300 }),
+      send({ balance: 5500 }),
+    ];
+    out.yes = out.yes.join();
+    start();
+    out.zero = [send({ balance: 0, min: 0 }), send({ balance: 0.5 }), send({ balance: 40, min: 25 })].join();
+    start({ min: null, balance: 0 });
+    out.stillZero = send({ balance: 0, min: 0 });
+    start();
+    out.later = [send({ due: d27 }), send({ due: d40 }), send({ due: d90 }), send({ due: d14 })].join();
+    start({ due: '', every: 'once' });
+    out.far = [send({ due: d40 }), send({ due: d90 })].join();
+    start({ every: 'once' });
+    out.invoice = [send({ due: d40, invoice: 'A1' }), send({ due: d90, invoice: 'A2' })].join();
+    start({ due: gone });
+    out.passed = send({ due: d20, balance: 950, min: 45 });
+    accs.splice(0, accs.length, ...JSON.parse(keep));
+    return out;
+  }, [14, 20, 27, 40, 90, -5].map(day));
+  ok(steps.walk === 'in,in,asks,asks', 'small steps are measured from what a person last settled: ' + steps.walk);
+  ok(steps.yes === 'asks,in,in,asks', 'after "Use this" the new amount is the everyday one: ' + steps.yes);
+  ok(steps.zero === 'asks,asks,in' && steps.stillZero === 'in', 'a bill that drops to nothing asks: ' + steps.zero);
+  ok(steps.later === 'in,asks,asks,in' && steps.far === 'in,asks', 'a due date moved far asks: ' + steps.later);
+  ok(steps.invoice === 'in,asks' && steps.passed === 'in', 'each new invoice, and the next statement, are everyday');
+
+  // ---------- a year of normal months: never a question ----------
+  const year = await p.evaluate(() => {
+    const B = SSBills,
+      accs = SSApp.state().cashflow.main.accounts,
+      keep = JSON.stringify(accs),
+      Real = Date,
+      asked = [];
+    let now = 0;
+    window.Date = class extends Real {
+      constructor(...a) {
+        super(...(a.length ? a : [now]));
+      }
+      static now() {
+        return now;
+      }
+    };
+    try {
+      accs.splice(0);
+      const iso = d => new Real(d).toISOString().slice(0, 10);
+      const send = (acct, set) => {
+        const q = B.askFirst({ acct, set });
+        if (q) asked.push(iso(now) + ' ' + acct + ' ' + JSON.stringify(set) + ' ' + q);
+        else B.apply({ acct, set });
+      };
+      for (let m = 0; m < 12; m++) {
+        const on = (d, k = 0) => Real.UTC(2027, m + k, d, 18),
+          bill = 80 + 15 * (m % 5),
+          soon = 200 + 30 * m;
+        now = on(4);
+        send('faire', { dueSoon: soon, min: soon, due: iso(on(9)) });
+        now = on(11);
+        send('usbank-amazon', {
+          balance: [820, 640, 990, 700][m % 4],
+          min: 40 + (m % 3),
+          due: iso(on(m % 2 ? 5 : 7, 1)),
+        });
+        now = on(12);
+        send('utility', { balance: bill, min: bill, due: iso(on(2, 1)) });
+        send('amazon-credit', { due: iso(on(11, 1)), invoice: 'A' + m });
+        send('creditunion', { statement: iso(now) });
+        now = on(19);
+        send('amazon-credit', { due: iso(on(18, 1)), invoice: 'B' + m });
+        send('faire', { dueSoon: 90, min: 90, due: iso(on(25)) });
+      }
+    } finally {
+      window.Date = Real;
+      accs.splice(0, accs.length, ...JSON.parse(keep));
+    }
+    return asked;
+  });
+  ok(!year.length, 'a year of normal months asks nothing ' + year.join(' | '));
 
   // ---------- small news goes in, big news asks ----------
   let w = await pull([

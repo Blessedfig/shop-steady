@@ -349,36 +349,51 @@
     }
     return a;
   }
-  function apply(r) {
+  // What a person last saw and settled on this account: the numbers they typed, said "Use this" to, or had left after "I
+  // paid this". An email that goes in by itself does not move it, so many small steps still add up to one question.
+  const nums = a => ({ min: +a.min || 0, balance: +a.balance || 0, due: a.due || '' });
+  const sureOf = a => (a.from === 'email' && a.sure) || nums(a);
+  // yes: a person pressed "Use this"
+  function apply(r, yes) {
     if (r.problem) {
       const c = C();
       if (!c.billNotes.some(n => n.key === r.problem.key))
         c.billNotes.push(Object.assign({ id: uid(), on: today() }, r.problem));
       return;
     }
-    const a = findOrMake(r.acct);
+    const a = findOrMake(r.acct),
+      was = sureOf(a);
     Object.assign(a, r.set, { updated: today(), from: 'email' }); // a past-due flag stays until "I paid" clears it
+    a.sure = yes ? nums(a) : { ...was, due: was.due >= today() ? was.due : a.due || '' }; // a new bill once that one is over
   }
   // Who may send what an email reader found: a U.S. Bank bill comes from U.S. Bank, not from anyone who writes its name.
   const SENDS = {
     'usbank-amazon': ['usbank.com'],
     'amazon-credit': ['amazon.com'],
     faire: ['faire.com'],
-    covantage: ['covantagecu.org'],
+    creditunion: ['covantagecu.org', 'summitcreditunion.com', 'uwcu.org'], // the ones the mailbox function looks for
     'shopify-capital': ['shopify.com'],
     utility: ['paymentservicenetwork.com'],
   };
   const senders = r => (r.problem ? ['amazon.com'] : SENDS[r.acct] || Object.values(SENDS).flat());
-  // What to ask about before an email's news goes in by itself: past due, or an amount far above what is on file.
-  // Returns what is on file now, in words, or '' when it can just go in.
+  // What to ask about before an email's news goes in by itself: past due, an amount far above what a person last settled, a
+  // bill that drops to nothing, or a due date moved later than a new month would. '' when it can just go in; otherwise what
+  // is on file now, in words. A new statement after the last due date has passed is an everyday one.
   function askFirst(r) {
     if (r.problem) return '';
-    const a = accounts().find(x => x.preset === r.acct),
+    const a = accounts().find(x => presetOf(x) === r.acct),
       s = r.set,
-      last = a && (a.history || [])[0];
-    const known = a ? Math.max(+a.min || 0, +a.balance || 0, last ? +last.amt || 0 : 0) : 0;
+      last = a && (a.history || [])[0],
+      sure = a ? sureOf(a) : nums({});
+    const known = Math.max(sure.min, sure.balance, last ? +last.amt || 0 : 0);
     const big = [s.min, s.balance].some(v => +v >= (known ? known + Math.max(500, known) : 1000));
-    if (!big && !s.pastDue && s.status !== 'past-due' && s.status !== 'paused') return '';
+    const gone = !!a && ['min', 'balance'].some(k => s[k] != null && +s[k] < 1 && +a[k] >= 1);
+    // an invoice is its own bill with its own date (the email has no amount), so only the far-off check fits it
+    const late =
+      !!s.due &&
+      (s.due > addDays(today(), a && a.every === 'month' ? 50 : 75) ||
+        (!s.invoice && sure.due >= today() && s.due > addDays(sure.due, 10)));
+    if (!big && !gone && !late && !s.pastDue && s.status !== 'past-due' && s.status !== 'paused') return '';
     if (!a) return 'Not on your Bills list yet.';
     const bits = [
       a.min != null ? 'minimum ' + whole(+a.min) : '',
@@ -677,6 +692,7 @@
           a.due = A.addMonths(a.due, 1, a.dueDay);
         } else if (a.every !== 'month') a.due = a.min ? a.due : '';
       }
+      a.sure = nums(a);
       syncForecast();
       acctOpen.add(a.id);
       A.save();
