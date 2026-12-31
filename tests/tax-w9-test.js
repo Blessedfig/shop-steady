@@ -113,10 +113,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // w25 (a01): due days show once the filing schedule is picked
   await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); SSApp.setStoreTax(6.875); const S0 = SSApp.state(); S0.duties = S0.duties || {}; S0.duties[S0.site] = S0.duties[S0.site] || {}; S0.duties[S0.site].a = Object.assign({}, S0.duties[S0.site].a, { salesTax: 'quarter' }); SSApp.save(true); });
   await go('#/money', 2800);
-  const dep = page.locator('.setaside a[href*="revenue.state.mn.us"]');
-  ok(await dep.count() === 1 && /Minnesota's site/.test(await dep.innerText()), 'Money: links to Minnesota\'s own tax site for the due date');
-  ok(!/Texas, want it by the 20th/.test(await page.locator('.setaside').innerText()), 'no guessed due-date rule');
+  // fixw40 (r01): Minnesota's day is now read on its own site (the 20th): the date and its source show
+  const dep = page.locator('.setaside a[href*="revenue.state.mn.us/sales-tax-return-filing-due-dates"]');
+  const sa4 = await page.locator('.setaside').innerText();
+  ok(await dep.count() === 1 && /Minnesota's tax site/.test(await dep.innerText()) && /Jan 20, 2027/.test(sa4), 'Money: Minnesota\'s due day (Jan 20, 2027) with its own tax site as the source');
+  ok(!/Texas, want it by the 20th/.test(sa4), 'no guessed due-date rule');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'tax-w9-money.png') });
+  // a state with a tax site but no checked day: "check Iowa's site, then pick the day on Owner duties"
+  await page.evaluate(() => SSApp.facts.set('business.state', 'IA'));
+  await go('#/money', 2800);
+  const ia = page.locator('.setaside a[href*="revenue.iowa.gov"]');
+  ok(await ia.count() === 1 && /Iowa's site/.test(await ia.innerText()), 'Money: no checked day: links to Iowa\'s own tax site');
   await page.locator('.setaside a:has-text("Pick the day on Owner duties")').click(); await page.waitForTimeout(1500);
   ok(/#\/duties\/answers/.test(await page.evaluate(() => location.hash)) && /What day of the next month is your sales tax due\?/.test(await txt()), 'the Owner duties link opens Your answers with the due-day question');
   await page.evaluate(() => SSApp.facts.set('business.state', 'AK'));
