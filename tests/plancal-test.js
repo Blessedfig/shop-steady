@@ -205,6 +205,13 @@ ok(near(PC.salesNeeded(450, 55), 1000), '$450 of costs with 55% going back into 
   const y0 = await p.evaluate(() => scrollY);
   await finger(p, chip(p, 'Bea4'), p.locator('.pcday[data-day="2027-03-10"] h3'), false);
   ok(!(await p.locator('.pcbar.trying').count()) && (await p.evaluate(() => scrollY)) !== y0, 'Phone: a quick swipe scrolls and moves nothing');
+  // a swipe glides on for a moment, and a tap on a gliding page only stops it: wait until it is still, as a person would
+  for (let was = -1, n = 0; n < 40; n++) {
+    const y = await p.evaluate(() => scrollY);
+    if (y === was) break;
+    was = y;
+    await p.waitForTimeout(150);
+  }
   await chip(p, 'Bea4').tap();
   ok(await p.locator('.pcsheet').isVisible(), 'Phone: a tap opens the editor');
   await shot(p, 'calendar-8-phone-editor');
