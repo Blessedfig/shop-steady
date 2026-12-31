@@ -3631,6 +3631,8 @@
     onClock:() => punches().filter(p => !p.out && !staleOpen(p)).map(p => team().find(t => t.id === p.pid) || person(p.who)).filter(Boolean), // who is on the clock now
     workingNow:() => active().filter(p => /^(in|sent)$/.test(workState(p))), workState}; // w31: on the clock, or start sent (upkeep.js closing list)
   window.SSShifts.stepOff = stepOff;
+  // fixw41 (security read v428): no PIN and no login that works, so they can't see Today (duties.js: a duty given to them)
+  window.SSShifts.noWayIn = p => !!p && pinNow(p) === false && !(payOf(p).email && phoneAllowed());
   // Dec 27 anchor 16 (a10): is this team member (by id) on the clock now (shell.js: leaving My hours and pay locks if not)
   window.SSShifts.inNow = id => { const p = team().find(x => x.id === id), o = p && openPunch(p); return !!(o && !staleOpen(o)); };
   // fixw33 (anchor 21, a10): working now (on the clock, or a start time sent to the owner). shell.js: not working = 30 s lock

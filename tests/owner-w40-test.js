@@ -113,8 +113,9 @@ const flat = x =>
     S.setup[site] = Object.assign({}, S.setup[site], { quick: { done: true } });
     const own = (S.shifts.team[site] || []).filter(p => p.tier === 'owner');
     S.shifts.team[site] = own.concat([
-      { id: 'w40m', n: 'Max', tier: 'manager' },
-      { id: 'w40s', n: 'Sam', tier: 'staff' },
+      // fixw41: each has a PIN, so a duty given to them reaches them (no PIN and no login = "can't sign in")
+      { id: 'w40m', n: 'Max', tier: 'manager', pinHash: 'x' },
+      { id: 'w40s', n: 'Sam', tier: 'staff', pinHash: 'x' },
     ]);
     S.handbook = S.handbook || {};
     S.handbook[site] = Object.assign(S.handbook[site] || {}, { away: {}, rhythm: [] });

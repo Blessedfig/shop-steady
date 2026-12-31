@@ -36,7 +36,7 @@
   // everyone reads; the owner's other duties stay owner only.
   function given() {
     const hb = ((S().handbook || {})[S().site] || {}).rhythm || [],
-      g = hb.filter(r => r.duty && r.who);
+      g = A.dutiesGiven ? A.dutiesGiven() : hb.filter(r => r.duty && r.who); // fixw41: only copies that still reach someone
     return {
       t: 'Your daily or weekly jobs are given to someone',
       ok: g.length > 0,
