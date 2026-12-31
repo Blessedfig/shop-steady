@@ -33,6 +33,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.accept());
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
+  // Pin the clock: on a day Front desk has a demo shift and hasn't clocked in (e.g. Thu), Home leads with Clock in
+  // and has no "A customer wants…" box (9 needs it). Mon Dec 28, 11 AM: not on the schedule, the box is there.
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') });
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.waitForFunction(() => window.SSShifts && window.SSRamp && SSApp.state().shifts, null, { timeout: 20000 });
