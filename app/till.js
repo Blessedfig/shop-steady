@@ -1933,7 +1933,8 @@
             if (!typedAny) {
               const b0 = document.querySelector('.tillout input[name]') || document.querySelector('form input[name]');
               if (b0) b0.focus();
-              return toast(
+              // said in the page by Finish, like the other count messages, so it can't pass by unread
+              return outSay(
                 'Nothing typed in the count yet: every bill and coin box is empty. Type how many of each (0 if none), then tap Finish my drawer.',
               );
             }

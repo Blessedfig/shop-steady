@@ -39,7 +39,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await fin(); await fin(); await fin();
   let o = await sess();
   ok(!o.closeAt, 'three taps on Finish with every box empty keep nothing');
-  ok(/Nothing typed in the count yet: every bill and coin box is empty\. Type how many of each \(0 if none\)/.test(await tray()), 'and say the boxes are empty and 0 is fine');
+  const said = await tray();
+  ok(/Nothing typed in the count yet: every bill and coin box is empty\. Type how many of each \(0 if none\)/.test(said), 'and say the boxes are empty and 0 is fine (said: ' + said.trim().slice(0, 200) + ')');
   ok(/Note for the owner \(needed if off by more than \$5\.00\)/.test(await page.locator('main').innerText()), 'the note label says when it is needed');
   // (b) over the limit: exact numbers, then a note is needed
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.fill('input[name="b5"]', '1'); await page.fill('input[name="b1"]', '1');
