@@ -374,7 +374,7 @@
           h(
             'p',
             { class: 'small' },
-            "The app reads with a read-only key from Zoho or Google. It never sees your password, and it can't send, move or delete mail. It only keeps emails from these senders: Faire, Penguin Random House, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage, Shopify and the city utility.",
+            "The app reads with a read-only key from Zoho or Google. It never sees your password, and it can't send, move or delete mail. It only keeps emails from these senders: Faire, Penguin Random House, Amazon, eBay, AbeBooks, U.S. Bank, some credit unions, Shopify and the city utility.",
           ),
           h('h3', null, 'Zoho Mail (the store inbox)'),
           h(

@@ -121,11 +121,11 @@ const ok = (c, m) => {
     }, k);
   await go('#/bills');
   let t = await main();
-  ok(/\+ CoVantage Credit Union/.test(t), '4. the home bookstore keeps its own quick buttons');
+  ok(/\+ Credit union/.test(t), '4. the home bookstore keeps its own quick buttons');
   await kind('hardware');
   await go('#/bills');
   t = await main();
-  ok(!/U\.S\. Bank|CoVantage|City utility/.test(t), '4. a hardware store sees no other store\'s banks');
+  ok(!/U\.S\. Bank|\+ Credit union|City utility/.test(t), '4. a hardware store sees no other store\'s banks');
   ok(/\+ Credit card/.test(t) && /\+ Loan/.test(t) && /\+ Supplier bill \(pay later\)/.test(t) && /\+ Utility/.test(t), '4. ...but plain choices: card, loan, supplier, utility');
   ok(!/Plaid/.test(t), '4. Plaid notes are folded away');
   ok(await page.evaluate(() => (SSApp.techNotes || []).some(x => /Live balances/.test(x.t))), '4. ...under Finish setup > "For whoever set up your app" (w23)');

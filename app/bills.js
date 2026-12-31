@@ -94,18 +94,17 @@
       ],
       note: 'Faire charges the payment method on file on each due date. If a charge fails, Faire pauses ordering until the overdue invoice is paid.',
     },
-    covantage: {
-      name: 'CoVantage Credit Union',
-      who: 'CoVantage Credit Union',
+    creditunion: {
+      name: 'Credit union',
+      who: 'Credit union',
       kind: 'bank',
       every: '',
-      match: /covantage/i,
-      login: 'https://www.covantagecu.org/',
-      phone: '800-398-2667',
-      phoneNote: 'Contact Center: Mon to Fri 7 a.m. to 7 p.m., Sat 8:30 to noon',
+      match: /credit union/i,
+      login: '',
+      phone: '',
       how: [
-        'Business accounts use MyCoVantage Business, a separate sign-in from personal MyCoVantage.',
-        'Locked out, or need a reset? Call the Contact Center, or visit a branch with your ID.',
+        'Business accounts often have their own sign-in, separate from a personal one.',
+        'Locked out, or need a reset? Call the number on your statement, or visit a branch with your ID.',
       ],
       note: '',
     },
@@ -138,7 +137,10 @@
     other: { name: '', who: '', kind: 'other', every: 'month', match: null, login: '', phone: '', how: [], note: '' },
   };
   const preset = id => PRESETS[id] || PRESETS.other;
-  // Wave 9 (zv330 #7): the named presets are the home store's own banks and city utility. Any other store (another
+  // which starter an account belongs to; a credit union saved under its own name counts as the credit union
+  const presetOf = a =>
+    PRESETS[a.preset] ? a.preset : /credit union/i.test((a.name || '') + ' ' + (a.who || '')) ? 'creditunion' : 'other';
+  // Wave 9 (zv330 #7): the named presets are starters for a Wisconsin bookstore. Any other store (another
   // kind, another state, or a store we set up) gets plain choices instead: a card, a loan, a supplier, a utility.
   const homeStore = () =>
     !(window.STUBE && window.STUBE.other) &&
@@ -280,12 +282,12 @@
       });
       return out;
     }
-    // CoVantage: "Your statement is now available"
-    if (/covantage/i.test(t) && /statement is now available/i.test(t)) {
+    // A credit union: "Your statement is now available"
+    if (/credit union/i.test(t) && /statement is now available/i.test(t)) {
       out.push({
-        acct: 'covantage',
+        acct: 'creditunion',
         set: { statement: ref || today() },
-        note: 'New statement ready' + (/Business/i.test(t) ? ' in MyCoVantage Business' : ' in MyCoVantage') + '.',
+        note: 'New statement ready' + (/Business/i.test(t) ? ' for the business account' : '') + '.',
       });
       return out;
     }
@@ -326,7 +328,7 @@
   // ---------- accounts ----------
   const accounts = () => C().accounts;
   function findOrMake(pid) {
-    let a = accounts().find(x => x.preset === pid);
+    let a = accounts().find(x => presetOf(x) === pid);
     if (!a) {
       const p = preset(pid);
       a = {
@@ -545,7 +547,7 @@
 
   // ---------- one account ----------
   function card(a) {
-    const p = preset(a.preset),
+    const p = preset(presetOf(a)),
       s = state(a),
       login = safeUrl(a.login),
       open = acctOpen.has(a.id);
@@ -1263,7 +1265,7 @@
           'p',
           { class: 'small muted' },
           (homeStore()
-            ? 'Reads U.S. Bank, Amazon, Faire, CoVantage and utility emails, and most card statements'
+            ? 'Reads U.S. Bank, Amazon, Faire, credit union and utility emails, and most card statements'
             : 'Reads most card, loan, supplier and utility emails') +
             ': balance, minimum, due date, past due, declined orders. Nothing leaves this device to read it.',
         ),
@@ -1275,7 +1277,7 @@
 
     // add an account
     const otherForm = anyOther(c);
-    const have = new Set(c.accounts.map(a => a.preset));
+    const have = new Set(c.accounts.map(presetOf));
     v.append(
       h(
         'div',
