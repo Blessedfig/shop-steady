@@ -184,7 +184,8 @@
           'label',
           { class: 'f' },
           'Three must-haves',
-          h('input', { name: 'musts', value: j.musts || '', maxlength: '200' }),
+          // fixp1 (p04): a box that shows all three, not one cut-off line
+          h('textarea', { name: 'musts', rows: '3', maxlength: '200' }, j.musts || ''),
         ),
         h(
           'label',
@@ -220,7 +221,11 @@
           type: 'button',
           onclick: () => {
             btn.remove();
-            if (A.ripplePanel) A.ripplePanel(box, 'hire', null, null, 'True cost of this hire');
+            // fixp1 (p04): the slider starts at the job's pay (the low end of the range typed above)
+            const lo = +f.elements.lo.value || +T().job.lo || 0,
+              hi = +f.elements.hi.value || +T().job.hi || 0,
+              rate = lo || hi;
+            if (A.ripplePanel) A.ripplePanel(box, 'hire', rate > 0 ? { rate } : null, null, 'True cost of this hire');
             else box.append(h('a', { href: '#/ripple/hire' }, 'Open Ripple effects'));
           },
         },

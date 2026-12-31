@@ -106,6 +106,14 @@
       t: 'Need a decision?',
       say: () => ruleSay(id),
     })),
+    // fixp1 (p04): "the manager quit, what did she do every week?" got lessons. The Hand-over writes it down.
+    {
+      re: /\b(manager|boss)\b[^?.!]{0,30}\b(quit|quits|walked out)\b|\b(manager|boss) (just |has |had )?left( us| the (job|store|company)| without notice)?\s*([,.!?]|$)|\btak(e|ing) over (the|this|a|my) (store|shop|business)\b|\bwhat did (the|our|my|her|his) (old |last |former )?manager do\b|\bhand-?over\b/i,
+      href: '#/handover',
+      t: 'Hand-over',
+      say: () =>
+        '1. Open Hand-over and pick "Taking over a store that already runs". 2. Go step by step: hours and weekly jobs, opening and closing, who you buy from, the money. 3. "What only the old manager knew" has the questions to send them.',
+    },
     // Dec 27 (a09): "Sam forgot to clock out yesterday" got "Not sure" and Clock in. Managers fix it on Timesheets.
     {
       re: /\b(forg[oe]t\w*|didn'?t|did not|never|missed?)\b[^?.!]{0,30}\bclock(ed|ing)?[- ]?out\b|\bmissed (a |the )?(clock[- ]?outs?|punch(es)?)\b|\bno clock[- ]?out\b/i,

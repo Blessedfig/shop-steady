@@ -87,7 +87,10 @@
     SSAreas.needs.forEach(f => { try { (f() || []).forEach(x => out.push(x)); } catch(e){ console.error(e); } });
     // Wave 4 (zv286, council r122 #19): marked first (a leaver's keys and logins) goes to the top, above tax and the rest.
     // fixw42 (b03): marked last (calm, nothing to do yet) goes to the bottom
-    return out.filter(x => x.first).concat(out.filter(x => !x.first && !x.last), out.filter(x => !x.first && x.last)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
+    // fixp1 (p04): a tax due today or past due went grey under "11 clock times to check". Due now leads (oldest first).
+    const now = isoDay(new Date()), due = x => !!x.dueOn && x.dueOn <= now;
+    const dueL = out.filter(due).sort((a, b) => a.dueOn.localeCompare(b.dueOn)), rest = out.filter(x => !due(x));
+    return dueL.concat(rest.filter(x => x.first), rest.filter(x => !x.first && !x.last), rest.filter(x => !x.first && x.last)).filter(x => { const k = x.href && (x.href.match(/^#\/([a-z]+)/) || [])[1]; return !x.href || A.listed(k) || (x.hiddenOk && A.viewOn(k)) || AREAS.some(a => a.id === k); }); // hiddenOk: a screen with no tile (e.g. Drawer counts); an area page (#/money)
   }
   // Today opens warm (Christian, Dec 6: "good news line, then next step"): a greeting and what went right lately,
   // never a count of problems. weekly.js swaps in yesterday's Shopify sales once they sync. The waiting list sits lower.
@@ -265,14 +268,16 @@
     const focusing = !!(window.SSRamp && SSRamp.focusing && SSRamp.focusing());
     // Calm opening (Christian, Dec 9: "a lot for opening the app"): the top three, the rest one tap away.
     const SHOW = 3;
-    const li = x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)));
+    // fixp1 (p04): due today or past due: a red date badge in place of the grey area chip
+    const now = isoDay(new Date()), chip = x => x.dueOn && x.dueOn <= now ? h('span',{class:'chip duebadge'}, x.dueOn === now ? 'Due today' : 'Past due') : h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t);
+    const li = x => h('li',{class:x.dueOn && x.dueOn <= now ? 'needdue' : null}, h('a',{href:x.href}, h('span',null,x.t), chip(x)));
     // Wave 7 (zv314 #7): "5 more" says "Show fewer" while open, and stays open when you come back.
     const moreList = () => { const sm = h('summary',null), d = h('details',{class:'needmore'}, sm, h('ul',{class:'needlist'}, list.slice(SHOW).map(li)));
       const say = () => { sm.textContent = d.open ? 'Show fewer' : (list.length - SHOW)+' more'; };
       try { d.open = sessionStorage.getItem(NEEDS_OPEN) === '1'; } catch(e){}
       say(); d.addEventListener('toggle', () => { say(); try { sessionStorage.setItem(NEEDS_OPEN, d.open ? '1' : '0'); } catch(e){} }); return d; };
     const shortList = () => [h('ul',{class:'needlist'}, list.slice(0, SHOW).map(li)), list.length > SHOW ? moreList() : null];
-    const ul = () => h('ul',{class:'needlist'}, list.map(x => h('li',null, h('a',{href:x.href}, h('span',null,x.t), h('span',{class:'chip grey'}, (AREAS.find(y => y.id === x.area) || a).t)))));
+    const ul = () => h('ul',{class:'needlist'}, list.map(li));
     if (list.length) v.append(focusing ? h('details',{class:'card needs'}, h('summary',null, h('b',null, list.length+' more thing'+(list.length > 1 ? 's' : '')+' waiting'), h('span',{class:'small muted'},' when you have a minute')), ul())
       : h('div',{class:'card needs'}, h('h2',null, isOwner() ? 'Needs you' : 'When you have a minute'), shortList()));
     add(A.pwLine && A.pwLine()); // the password ask, as a line, never a pop-up over Today
