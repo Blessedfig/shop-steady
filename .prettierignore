@@ -174,6 +174,8 @@ mobile/ios/
 !tests/takeout-test.js
 !tests/seams196-test.js
 !tests/phone-line-fn-test.mjs
+!tests/mailbox-fn-test.mjs
+!tests/mailwatch-test.js
 !tests/phone-line-test.mjs
 !tests/product-fix-fn-test.mjs
 !tests/social-post-test.mjs

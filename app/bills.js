@@ -359,6 +359,34 @@
     const a = findOrMake(r.acct);
     Object.assign(a, r.set, { updated: today(), from: 'email' }); // a past-due flag stays until "I paid" clears it
   }
+  // Who may send what an email reader found: a U.S. Bank bill comes from U.S. Bank, not from anyone who writes its name.
+  const SENDS = {
+    'usbank-amazon': ['usbank.com'],
+    'amazon-credit': ['amazon.com'],
+    faire: ['faire.com'],
+    covantage: ['covantagecu.org'],
+    'shopify-capital': ['shopify.com'],
+    utility: ['paymentservicenetwork.com'],
+  };
+  const senders = r => (r.problem ? ['amazon.com'] : SENDS[r.acct] || Object.values(SENDS).flat());
+  // What to ask about before an email's news goes in by itself: past due, or an amount far above what is on file.
+  // Returns what is on file now, in words, or '' when it can just go in.
+  function askFirst(r) {
+    if (r.problem) return '';
+    const a = accounts().find(x => x.preset === r.acct),
+      s = r.set,
+      last = a && (a.history || [])[0];
+    const known = a ? Math.max(+a.min || 0, +a.balance || 0, last ? +last.amt || 0 : 0) : 0;
+    const big = [s.min, s.balance].some(v => +v >= (known ? known + Math.max(500, known) : 1000));
+    if (!big && !s.pastDue && s.status !== 'past-due' && s.status !== 'paused') return '';
+    if (!a) return 'Not on your Bills list yet.';
+    const bits = [
+      a.min != null ? 'minimum ' + whole(+a.min) : '',
+      a.balance != null ? 'balance ' + whole(+a.balance) : '',
+      a.due ? 'due ' + A.fmtDate(a.due) : '',
+    ].filter(Boolean);
+    return a.name + ' on file now: ' + (bits.join(', ') || 'nothing due') + '.';
+  }
   // the bill's own day of the month: a.dueDay (31) while a short month pinned a.due to its last day, else a.due's day
   const dueDayOf = a =>
     +a.dueDay > +a.due.slice(8, 10) && A.addMonths(a.due, 0, +a.dueDay) === a.due ? +a.dueDay : +a.due.slice(8, 10);
@@ -1499,7 +1527,7 @@
       .filter(x => x.due && x.amt > 0 && x.due <= lim)
       .sort((x, y) => x.due.localeCompare(y.due));
   };
-  window.SSBills = { readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state };
+  window.SSBills = { readBill, payoff, PRESETS, safeUrl, syncForecast, apply, state, senders, askFirst };
   A.register({
     id: 'bills',
     name: 'Bills and accounts',

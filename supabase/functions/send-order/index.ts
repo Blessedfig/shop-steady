@@ -16,9 +16,12 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+// Same rule as csvCell in app/shell.js: text that starts like a formula gets a ' in front, so a spreadsheet shows it as
+// text; plain numbers stay numbers.
 const cell = (s: unknown) => {
-  const v = String(s ?? "");
-  return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  let v = String(s ?? "");
+  if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) v = "'" + v;
+  return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 };
 const money = (n: unknown) => (n == null || n === "" ? "" : "$" + Number(n).toFixed(2));
 const STOCK: Record<string, string> = {
@@ -49,7 +52,7 @@ Deno.serve(async req => {
   // deno-lint-ignore no-explicit-any
   let body: any;
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return json({ error: "bad-json" }, 400);
   }
