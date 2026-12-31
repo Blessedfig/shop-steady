@@ -127,7 +127,7 @@
   const site = () => S().site;
   const live = () => !A.demo && A.sb;
   function st(){ const s = S(); s.social = s.social || {}; const x = s.social; x.settings = x.settings || {}; x.posts = x.posts || [];
-    return x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', checks:[], approve:'owner'}); }
+    return x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', approve:'owner'}); }
   const hub = () => hubOf(st());
   const posts = () => (S().social && S().social.posts || []).filter(p => p.site === site());
   const names = () => [A.me(), A.myName, A.myEmail];

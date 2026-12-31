@@ -36,7 +36,10 @@
 
   function X(){ const s = S(); s.social = s.social || {}; const x = s.social; x.posts = x.posts || []; x.settings = x.settings || {}; return x; }
   const site = () => S().site;
-  const st = () => { const x = X(); return x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', checks:CHECKS.slice(), approve:'owner'}); };
+  // The feed screen (socialhub.js) may have made these settings first, without the photo checks: they are filled in here,
+  // so the privacy boxes under a post never go missing. An owner who clears the list keeps it empty.
+  const st = () => { const x = X(), s = x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', approve:'owner'});
+    if (!Array.isArray(s.checks)) s.checks = CHECKS.slice(); return s; };
   const posts = () => X().posts.filter(p => p.site === site());
   const byId = id => X().posts.find(p => p.id === id);
   const canOk = () => isOwner() || (S().tier === 'manager' && st().approve === 'manager');
