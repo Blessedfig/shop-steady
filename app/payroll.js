@@ -322,6 +322,17 @@
       );
     return by;
   }
+  // fixp1 (p03): no pay run yet this year, but wages before the app are saved: the employer taxes on a usual week
+  // from here on (the yearly caps already passed come off), so Money, Weekly and Tax year don't use a flat 11%.
+  // A share of wages, or null (nothing saved to go by).
+  function ytdTax(year) {
+    const done = ytd(year);
+    if (!Object.values(done).some(v => v > 0)) return null;
+    const team = (((S().shifts || {}).team || {})[site()] || []).filter(p => p.tier !== 'owner'),
+      rows = team.map(p => ({ id: p.id, gross: r2((A.rateOn ? A.rateOn(p) : 0) * 30) })).filter(x => x.gross > 0),
+      g = rows.reduce((a, x) => a + x.gross, 0);
+    return g > 0 ? employerCost(rows, year).total / g : null;
+  }
   function employerCost(rows, year, run) {
     const done = ytd(year, run),
       sui = (+P().settings.sui || RATES.suiNew) / 100;
@@ -735,9 +746,20 @@
       const f = figure(per),
         run = { start: per.start, end: per.end, payday: pd, rows: f.rows };
       A.add(v, beforeStep(pd.slice(0, 4), per.start));
-      if (per.end >= today())
+      // fixp1 (p03): a period that ends on its payday can be saved that day (it stayed greyed out "not over yet")
+      const payToday = per.end === today() && pd <= today(),
+        notOver = per.end >= today() && !payToday;
+      if (notOver)
         v.append(
           h('div', { class: 'card' }, h('p', null, 'This pay period is not over yet. These are the hours so far.')),
+        );
+      else if (payToday)
+        v.append(
+          h(
+            'div',
+            { class: 'card paytoday' },
+            h('p', null, 'This pay period ends today, its payday. Save it once the last shift today is clocked out.'),
+          ),
         );
       if (f.unclear.length) A.add(v, A.sameNameCard && A.sameNameCard(A.route));
       A.add(v, openLine(per));
@@ -790,7 +812,7 @@
           {
             class: 'btn',
             type: 'button',
-            disabled: !!clash || !f.rows.length || !!f.open.length || !!f.unclear.length || per.end >= today(),
+            disabled: !!clash || !f.rows.length || !!f.open.length || !!f.unclear.length || notOver,
             onclick: () => {
               P().runs.push({
                 // the same period saved on two devices is one run, not two
@@ -4123,6 +4145,7 @@
     periodOf,
     figure,
     employerCost,
+    ytdTax,
     overdue,
     payNext,
     payDue,

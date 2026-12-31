@@ -5464,6 +5464,21 @@
         h('summary', { style: 'display:inline' }, 'Late fees? ›'),
         who + ' an underpayment penalty, like interest, for each day it is late. Paying now stops it growing. ',
       ),
+      // fixp1 (p03): the prior-year safe harbor, next to "short", with its source
+      sh.length || days.length
+        ? h(
+            'span',
+            { class: 'small safeharbor', style: 'display:block' },
+            'Paid at least your whole ' +
+              ((list[0] || sh[0]).y - 1) +
+              ' tax this year, in 4 parts on time (110% if your income was over $150,000)? Then there is usually no federal penalty. ',
+            h(
+              'a',
+              { href: 'https://www.irs.gov/instructions/i2210', target: '_blank', rel: 'noopener' },
+              'IRS Form 2210 instructions',
+            ),
+          )
+        : '',
       ' Paid it already? ',
     ];
   }
@@ -5603,7 +5618,26 @@
   function splitNext(d) {
     const ts = A.taxState ? A.taxState() : {};
     if (d.unsure || d.pastYear || !(d.amount > 0) || ts.noIncome || !window.Ripple) return null;
-    const sp = incSplit(d.amount),
+    // fixp1 (p03): a payment gone by and part paid keeps its own split (an IRS payment leaves the state part short), as
+    // its row says; only the rest goes by the rate's shares. It said IRS $304 · Wisconsin $65 over rows of $22 · $347.
+    const part = (d.quarters || []).filter(
+        x => x.past && !x.before && x.paid > 0 && !x.split && !x.noAmt && x.paid < x.suggest - 5 && incSplit(x.suggest),
+      ),
+      own = part.reduce(
+        (a, x) => {
+          const q = incSplit(x.suggest);
+          a.fed += Math.max(0, q.fed - (x.paid - x.paidSt));
+          a.st += Math.max(0, q.st - x.paidSt);
+          return a;
+        },
+        { fed: 0, st: 0 },
+      ),
+      rest = d.amount - own.fed - own.st,
+      r0 =
+        part.length && rest >= -1 ? incSplit(Math.max(0, rest)) || { fed: Math.round(Math.max(0, rest)), st: 0 } : null,
+      sp = r0
+        ? { fed: Math.round(own.fed) + r0.fed, st: Math.round(own.st) + r0.st, name: incSplit(1000).name }
+        : incSplit(d.amount),
       who = ts.wi || ts.picked ? ts.label : 'your state',
       when = A.fmtDate(d.date).replace(/, \d{4}$/, '') + ': ';
     return h(
@@ -5617,7 +5651,7 @@
             sp.name +
             ' about ' +
             usd(sp.st) +
-            ' (the same shares as your rate).'
+            (r0 ? ' (what each payment still needs).' : ' (the same shares as your rate).')
         : when + 'all of it is for the IRS; ' + who + ' income tax is not in this estimate until you type its rate. ',
       sp ? '' : h('a', { href: '#/books', onclick: toRate }, 'Type it ›'),
     );

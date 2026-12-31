@@ -169,10 +169,31 @@
       .then(d => {
         taxNext.d = d;
         // fixw35 (a04): a rough figure too (a new store's Jan 15 payment was left out of Big payments)
-        if ((d.amount > 0 || d.rough > 0) && /cashflow/.test(location.hash)) A.route();
+        if ((d.amount > 0 || d.rough > 0) && /cashflow|moneymap/.test(location.hash)) A.route();
       })
       .catch(() => {});
   }
+  // fixp1 (p03): last year's sales by month (Tax year), so 90 days from December are not run at December's pace.
+  // {'2026-01': 8200, ...}; loaded once a day, owner only (Tax year is the owner's).
+  let season = null;
+  function loadSeason() {
+    const t = today();
+    if (S().tier !== 'owner' || !A.books || !A.books.compute) return;
+    if (season && season.day === t && season.site === S().site) return;
+    const y = +t.slice(0, 4),
+      me = (season = { day: t, site: S().site, by: {} });
+    Promise.all([y - 1, y].map(n => A.books.compute(n, S().site).catch(() => null))).then(cs => {
+      cs.forEach(c =>
+        ((c && c.months) || []).forEach(m => {
+          if (m.sales > 0 && !m.partial && m.k < t.slice(0, 7)) me.by[m.k] = m.sales;
+        }),
+      );
+      if (Object.keys(me.by).length && /cashflow|moneymap/.test(location.hash)) A.route();
+    });
+  }
+  // the month a year before day d ('2027-01-05' -> '2026-01'), and its days
+  const lastYr = d => +d.slice(0, 4) - 1 + d.slice(4, 7);
+  const monDays = k => new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
   function suggestBills() {
     // monthly-looking costs from the last 60 days of Expenses
     const since = addDays(today(), -60),
@@ -221,6 +242,11 @@
       payEvery: c.payEvery || '2weeks',
       taxPct: (A.salesTax && A.salesTax(S().site)) || 0, // wave 9: the store's one rate (facts.js)
       cushion: c.cushion != null ? +c.cushion : 1000,
+      // fixp1 (p03): the months a year back, when "a usual week" is not the owner's own number
+      season:
+        (c.sales == null || c.sales === '') && season && season.site === S().site && Object.keys(season.by).length
+          ? season.by
+          : null,
     };
   };
 
@@ -385,7 +411,8 @@
     for (let i = 0; i < 91; i++) {
       const d = addDays(t0, i);
       // fixw34 (a04): today's sales aren't made yet, so the lowest point is never above the balance typed today
-      const sales = i ? (o.sales * (1 + o.salesAdj / 100)) / 7 : 0,
+      const ly = o.season && o.season[lastYr(d)],
+        sales = i ? ((ly ? (ly / monDays(lastYr(d))) * 7 : o.sales) * (1 + o.salesAdj / 100)) / 7 : 0,
         tax = (sales * o.taxPct) / 100;
       bal += sales + tax - (sales * o.restockPct) / 100;
       inn += sales + tax;
@@ -412,7 +439,18 @@
       days.push({ d, bal });
     }
     const low = n => days.slice(0, n).reduce((m, x) => (x.bal < m.bal ? x : m), days[0]);
-    return { days, events, low30: low(30), low60: low(60), low90: low(91), inn, restock };
+    // the months of these 90 days that used last year's sales ('January, February')
+    const seasonMos = o.season
+      ? [
+          ...new Set(
+            days
+              .slice(1)
+              .map(x => lastYr(x.d))
+              .filter(k => o.season[k]),
+          ),
+        ].map(k => new Date(k + '-15T12:00:00').toLocaleString('en-US', { month: 'long' }))
+      : [];
+    return { days, events, low30: low(30), low60: low(60), low90: low(91), inn, restock, seasonMos };
   }
 
   // Dec 31 (r04): "✓ You can pay every bill" with only rent typed read as falsely cheerful. With no sales or no staff
@@ -656,6 +694,7 @@
     }
     loadShopSales();
     loadTax();
+    loadSeason();
     // accounts on Bills and accounts with a due date are bills here too (made fresh, in case they changed elsewhere)
     if (window.SSBills && SSBills.syncForecast) SSBills.syncForecast();
     const c = C(),
@@ -790,6 +829,15 @@
               : '',
         ),
         runway(o, f),
+        f.seasonMos && f.seasonMos.length
+          ? h(
+              'p',
+              { class: 'small cfseason' },
+              'Sales for ' +
+                f.seasonMos.join(', ').replace(/, ([^,]*)$/, ' and $1') +
+                ": last year's same months, from Tax year (season), not a usual week.",
+            )
+          : null,
         o.tax && o.tax.date <= addDays(today(), 90)
           ? h(
               'p',
@@ -952,13 +1000,14 @@
       });
       return h('label', { class: 'f' }, label, i, help ? h('span', { class: 'small muted' }, help) : null);
     };
-    const from = {
-      shopify: 'From Shopify, the last 4 weeks.',
-      sample: 'Sample number for the demo.',
-      you: 'Your number.',
-      typed: "From the days typed on Today's sales, the last 4 weeks.",
-      none: 'Connect Shopify, or type your usual week.',
-    }[o.salesFrom];
+    const from =
+      {
+        shopify: 'From Shopify, the last 4 weeks.',
+        sample: 'Sample number for the demo.',
+        you: 'Your number.',
+        typed: "From the days typed on Today's sales, the last 4 weeks.",
+        none: 'Connect Shopify, or type your usual week.',
+      }[o.salesFrom] + (o.season ? " For months you had last year, the forecast uses that month's sales instead." : '');
     const typeIt =
       o.salesFrom === 'none' || o.salesFrom === 'sample'
         ? [' ', h('a', { href: '#/sales' }, 'Type your sales instead')]
@@ -1189,6 +1238,9 @@
   A.cashForecast = o => {
     const c = (S().cashflow || {})[S().site];
     if (!c || c.bank == null) return null;
+    // fixp1 (p03): Where your money is had no Jan 15 estimated tax (it loaded only on this screen)
+    loadTax();
+    loadSeason();
     try {
       return forecast(Object.assign({}, settings(), { salesAdj: 0, buy: 0, buyOn: today() }, o || {}));
     } catch (e) {

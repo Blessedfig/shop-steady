@@ -107,6 +107,10 @@
     const end = addDays(wk, 7);
     return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && !SKIP_EXP.includes(x.cat) && !spread(x)).reduce((a, x) => a + (+x.amt || 0), 0);
   }
+  // fixp1 (p03): an owner draw is cash out, not a cost: income tax is on Left over before it, and staff never see it
+  const DRAW = 'Owner draw or personal';
+  const draws = wk => { const end = addDays(wk, 7);
+    return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === DRAW && !spread(x)).reduce((a, x) => a + (+x.amt || 0), 0); };
   // Anchor 9 (a03, a04): an expense can say the month it covers (x.covers, "2027-01"; else its own month). Rent, and a
   // bill marked for another month, spread over the days of the month covered, never before the opening day.
   // Anchor 15: Money and Tax year's months count it in that month too; the tax return counts it when paid.
@@ -180,7 +184,7 @@
     a.same = b.same = true;
   }
   async function week(wk){
-    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), o = other(wk) + rent.amt;
+    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + dr + rent.amt;
     if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
@@ -197,7 +201,7 @@
       // for labor % (Christmas, closed Sundays). It is not saved as closed: Money, the Close card and the drawer log keep their rules.
       const sh = window.SSShifts, worked = new Set(((((S().shifts || {}).punches) || {})[S().site] || []).filter(p => p.in).map(p => sh && sh.dayOf ? sh.dayOf(p.in) : String(p.in).slice(0, 10)).filter(d => d >= wk && d < addDays(wk, 7)));
       for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d) && (!worked.size || worked.has(d))){ s.salesMiss = (s.salesMiss || 0) + 1; (s.missDays = s.missDays || []).push(d); } }
-    return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
+    return {wk, s, l, o, rent, gross, dr, left: s ? gross - l.cost - o : null};
   }
   // w31 (a05): a week and the week before on one yardstick (align). The Weekly summary, Today and Money all use this,
   // so one week never has two Left overs.
@@ -427,7 +431,7 @@
     // anchor 16 (a03, a05): the same rule as Money's headline (daysales.js monthInc): capped at what the year still
     // needs, and nothing while the year has no income tax so far
     const D = A.daySales, cap = D && D.incCapNow ? await D.incCapNow() : null,
-      st = (a.s && a.s.typedTax) || 0, inc = D && D.monthInc ? D.monthInc(a.left, r, cap) : 0;
+      st = (a.s && a.s.typedTax) || 0, inc = D && D.monthInc ? D.monthInc(a.left + (a.dr || 0), r, cap) : 0;
     return {st, inc, r};
   }
   // fixw34 (a03): the employer taxes on this week's pay are taken off Left over with labor, but the money only leaves
@@ -446,8 +450,8 @@
     // anchor 17 (a04): capped at what the year still needs, "23% of this week's left over" did not match the figure
     // anchor 18 (a04): "this week's part", so it is not read as the year's figure Money shows
     // fixw37 (a04): each figure says which rent rule it uses (Money: in full; here: the week's share)
-    const capped = inc > 0 && inc < Math.round(a.left * r * 100) / 100 - 0.005,
-      rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money, where rent counts in full)' : ' (this week\'s part: '+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
+    const capped = inc > 0 && inc < Math.round((a.left + (a.dr || 0)) * r * 100) / 100 - 0.005,
+      rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money, where rent counts in full)' : ' (this week\'s part: '+Math.round(r * 100)+'% of this week\'s left over'+(a.dr > 0 ? ' before your owner draw' : '')+', your Tax year rate)';
     // fixw38 (a01): each amount with its due date, as Money says them
     const end = [addDays(a.wk, 6), isoDay(new Date())].sort()[0], D = A.daySales, B = A.books;
     const stD = st && D && D.stDueOn ? D.stDueOn(end) : '', incD = inc && B && B.nextTaxDate ? (B.nextTaxDate(end) || {}).date : '';
@@ -530,7 +534,7 @@
     // fixw35: one figure on top with its span and what it is after; every other figure under "How we got this ›"
     // fixw37 (a04): income tax is figured on Left over with the rent share, so it says so
     const how = h('details',{class:'weekhow small'}, h('summary',null,'How we got this ›'),
-      h('p',{class:'small'}, 'Left over '+money(a.left)+rentSt+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+' = '+(v < 0 ? '−' : '')+money(Math.abs(v))+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')+(inc > 0 && rentSt ? (inc < Math.round(a.left * (t.r || 0) * 100) / 100 - 0.005 ? ' Income tax is from Money, where rent counts in full.' : ' Income tax is figured on Left over (rent as the week\'s share).') : '')),
+      h('p',{class:'small'}, 'Left over '+money(a.left)+rentSt+(owe > 0 ? ' − bills due by '+md(lim)+' '+money(owe) : '')+(pay > 0 ? ' − pay still to come this week '+money(pay) : '')+(inc > 0 ? ' − income tax '+money(inc) : '')+' = '+(v < 0 ? '−' : '')+money(Math.abs(v))+'.'+(t.st > 0 ? ' Sales tax collected ('+money(t.st)+') is not in Left over: keep it apart.' : '')+(inc > 0 && rentSt ? (inc < Math.round((a.left + (a.dr || 0)) * (t.r || 0) * 100) / 100 - 0.005 ? ' Income tax is from Money, where rent counts in full.' : ' Income tax is figured on Left over (rent as the week\'s share).') : '')),
       out > 0 ? h('p',{class:'small weekpaidout'}, 'Paid out this week: '+money(out)+' ('+pe.l.map(x => x.t).join('; ')+').') : '',
       // fixw36 (a01): one rule. Free to spend takes off bills due in 7 days; the later ones are a line of their own, named so
       rest > 0 ? h('p',{class:'small weekallbills'}, 'If you also paid the bills due after '+md(lim)+' ('+whole(rest)+'): '+(all < 0 ? '−' : '')+whole(Math.abs(all))) : '',

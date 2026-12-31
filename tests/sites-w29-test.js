@@ -60,7 +60,8 @@ const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   ok(/Tax records · Pine Street Books/i.test(ts), '1. the year-end summary names the store, not "all locations"');
   const cats = await page.locator('main .card', { hasText: 'Expenses by category' }).innerText();
   ok(/Supplies: \$100\.00/.test(cats) && !/Cleaning/.test(cats), '1. the year-end summary counts only the store (' + cats.replace(/\s+/g, ' ').slice(0, 120) + ')');
-  ok(/have no store: See them and choose/.test(cats), '1. the summary names the expenses with no store too');
+  // fixp1 (p03): a one-store owner reads "aren't marked for <store> yet", not "have no store"
+  ok(/aren't marked for Pine Street Books yet: See them and choose/.test(cats), '1. the summary names the expenses with no store too');
   const c1 = await page.evaluate(async () => { const a = await SSApp.books.compute(2026, 'all'), m = await SSApp.books.compute(2026, 'main'); return [a.deductions + a.cogs, m.deductions + m.cogs]; });
   ok(Math.abs(c1[0] - c1[1]) < 0.01, '1. Tax year "all" equals the store (' + c1.join(' = ') + ')');
   await go('#/money', 4000);
