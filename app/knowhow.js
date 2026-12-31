@@ -583,7 +583,7 @@
   function askedView(v){
     v.append(head('Today', 'Asked of you', 'Questions and time-off asks from the team. Reply, Approve, or mark them done.'));
     if (!isMgr()){ v.append(A.needLevel('manager', 'Asked of you')); return; }
-    v.append(askedCard(true));
+    A.add(v, askedCard(true));
     const past = KH().asks.filter(a => a.site === site() && a.done).slice(0, 15);
     if (past.length) v.append(h('section',{class:'card','aria-label':'Answered'}, h('h2',null,'Answered lately'),
       h('ul',{class:'list'}, past.map(a => h('li',null, h('span',{class:'small muted'}, (a.by || '').replace(' (sample)','')+' · '+A.fmtTime(a.at)+' '), h(a.back ? 's' : 'span',null, a.q.replace(/^TODAY: /,'')),

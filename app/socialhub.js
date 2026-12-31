@@ -351,7 +351,7 @@
     v.append(bar);
     if (feedErr) v.append(h('div',{class:'card soft'}, h('p',{class:'small'}, '⚠️ ' + feedErr)));
     if (a.controls && !hub().on) v.append(h('div',{class:'card soft'}, h('p',{class:'small'},'The hub is off for everyone but you. Turn it on under Owner controls.')));
-    v.append(weekCard(), accountsCard(), websiteCard(), commentsCard(), readyCard(), ideasCard(), videoCard(), postsCard());
+    A.add(v, weekCard(), accountsCard(), websiteCard(), commentsCard(), readyCard(), ideasCard(), videoCard(), postsCard());
     if (a.controls) v.append(controlsCard());
     if (tried !== site() && !loading && (A.demo || live())){ tried = site(); load().then(() => { if (v.isConnected) A.route(); }); }
   }

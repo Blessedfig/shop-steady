@@ -130,14 +130,14 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await step('2', async () => {
     await store({ state: 'texas' });
     await go('#/money', 9000);
-    const btns = await page.locator('main .stfreqask button').allInnerTexts();
+    const btns = await page.locator('main .stfreqask .stfreqpick button').allTextContents();
     ok(btns.length === 3 && !btns.includes('Twice a year') && btns.includes('Yearly'), '2. Texas choices on Money: ' + btns.join(', '));
     await go('#/duties/answers', 3000);
     const seg = flat(await page.locator('main .dtq', { hasText: 'How often do you file sales tax?' }).first().innerText());
     ok(!/Twice a year/.test(seg) && /Every month/.test(seg) && /Not sure/.test(seg), '2. Owner duties choices: "' + seg.slice(0, 160) + '"');
     await store({ state: 'wisconsin' });
     await go('#/money', 9000);
-    const wi = await page.locator('main .stfreqask button').allInnerTexts();
+    const wi = await page.locator('main .stfreqask .stfreqpick button').allTextContents();
     ok(wi.includes('Twice a year') && wi.length === 4, '2. Wisconsin keeps all four: ' + wi.join(', '));
   });
 

@@ -252,7 +252,7 @@
 
   function income(T){
     const d = T.d, st = T.st, dl = debts(), owe = dl.reduce((a, x) => a + x.b, 0), m = T.left > 0 ? payoffMonths(dl, T.left) : null;
-    const when = n => { const x = new Date(); x.setMonth(x.getMonth() + n); return x.toLocaleDateString(undefined, {month:'long', year:'numeric'}); };
+    const when = n => { const x = new Date(A.addMonths(A.isoDay(new Date()), n) + 'T12:00:00'); return x.toLocaleDateString(undefined, {month:'long', year:'numeric'}); };
     return [
       h('div',{class:'card'}, h('h2',null,'What you really bring home'),
         h('div',{class:'grid g3'},

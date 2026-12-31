@@ -809,7 +809,7 @@
     // fixw35 (a02): Tax year's Dec 31 count, read only here
     const decRow = () => h('tr', {class:'lr-dec31'}, h('td', null, 'Inventory Dec 31, ' + N.c.y + ' (from Tax year)', h('div', {class:'small muted'}, 'Last year\'s cost of goods and profit use it')),
       h('td', {class:'num'}, N.inv == null ? '—' : usd(N.inv)), h('td', null, h('a', {href:'#/books', onclick:() => { S().booksYear = N.c.y; delete S().booksYearAt; A.save(true); }}, 'Change it on Tax year ›')));
-    d.append(h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : N.short ? 'not enough months yet' : 'type them, or fill Tax year'))),
+    A.add(d, h('summary', null, h('h2', {style:'display:inline'}, '4. Your numbers'), h('span', {class:'small muted'}, ' · ' + (N.c ? 'from ' + N.src : N.short ? 'not enough months yet' : 'type them, or fill Tax year'))),
       yearPick(m, N), ...(!N.c && N.short ? [h('p', {class:'small'}, shortTxt(N))] : []),
       h('table', {class:'lr-num'}, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'From the books'), h('th', null, 'Use instead'))), h('tbody', null,
         row('Sales, ' + per, 'sales', N.sales), row('Cost of goods sold, ' + per, 'cogs', N.cogs), row('Profit before your draws, ' + per, 'profit', N.profit, 'What the store kept after every cost'),

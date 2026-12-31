@@ -94,6 +94,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. sales tax due date once a frequency is picked ----------
   await go('#/money', 2500);
+  await page.locator('.setaside .stfreqask .stfreqchange').click(); // fixw40: the choices sit behind Change
   await page.locator('.setaside .stfreqask button:has-text("Quarterly")').click(); await page.waitForTimeout(1500);
   sa = await page.locator('.setaside').innerText();
   ok(/of it for Q4 2026 \(Oct–Dec\) due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');

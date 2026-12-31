@@ -784,9 +784,31 @@
     }
     return el;
   }
+  // Dec 31 (r04): a tap in the moment after a block above it filled in and pushed it down is dropped: it was aimed at
+  // what used to be there ("Add today's sales" became "Twice a year"). One tap is dropped at most.
+  let moved = null;
+  function movedBy(el, h0) {
+    if (el && el.isConnected && Math.abs(el.offsetHeight - h0) > 24) moved = { el, at: Date.now() };
+  }
+  document.addEventListener(
+    'click',
+    e => {
+      const m = moved;
+      if (!m || Date.now() - m.at > 700) return;
+      const t = e.target && e.target.closest && e.target.closest('main button, main a, main select, main input');
+      if (!t || !m.el.isConnected || m.el.contains(t)) return;
+      if (t.getBoundingClientRect().top < m.el.getBoundingClientRect().bottom) return; // only what it pushed down
+      moved = null;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
   function holdDone(el, k) {
     if (!el) return;
+    const h0 = el.offsetHeight;
     el.style.minHeight = '';
+    movedBy(el, h0);
     try {
       const m = holdMap();
       m[S().site + k] = el.hidden ? 0 : el.offsetHeight;
@@ -845,14 +867,17 @@
     let oldClose = c.nextElementSibling;
     if (oldClose && !oldClose.classList.contains('monthclose')) oldClose = null;
     if (oldClose && !back) oldClose.remove();
+    let h0 = 0;
     const done = () => {
       c.style.minHeight = '';
+      movedBy(c, h0);
       if (oldClose && oldClose.isConnected && !(back && isOwner())) oldClose.remove();
       keep();
     };
     thisMonth(back)
       .then(async m => {
         if (back !== monthBack) return; // switched again while adding up
+        h0 = c.offsetHeight;
         c.lastChild.remove();
         const out = m.left;
         // zv291 #7, zv292 #7, zv288 #4: with no sales in, "Short $1,043" in orange read like missing money.
@@ -2093,6 +2118,47 @@
   };
   // anchor 19 (a04): only schedules the state uses, where its site was read (facts.js DUE freqs)
   const freqOk = k => !A.salesFreqOk || A.salesFreqOk(k);
+  // Dec 31 (r04): a tap meant for another button switched the schedule with no word. Every change says so, with Undo.
+  function freqSet(k, after) {
+    const a = dutyA(),
+      was = a.salesTax,
+      redo = () => after && after();
+    if (was === k) return redo();
+    a.salesTax = k;
+    A.save();
+    A.undoToast(
+      'Saved: you file sales tax ' + (FREQ.find(x => x[0] === k) || [k, k])[1].toLowerCase() + '.',
+      () => {
+        if (was == null) delete dutyA().salesTax;
+        else dutyA().salesTax = was;
+        A.save();
+        redo();
+      },
+      12000,
+      null,
+      { item: 'stfreq' },
+    );
+    redo();
+  }
+  // the choice stays folded behind "Change" (r04: buttons that moved while Money loaded took a stray tap)
+  function behindChange(label, inner) {
+    const box = h('span', { class: 'stfreqpick', hidden: true }, inner),
+      b = h(
+        'button',
+        {
+          class: 'linkbtn small stfreqchange',
+          type: 'button',
+          onclick: () => {
+            box.hidden = false;
+            b.hidden = true;
+            const f = box.querySelector('button, select');
+            if (f) f.focus();
+          },
+        },
+        label,
+      );
+    return [b, box];
+  }
   const stFreq = () => {
     const f = (((S().duties || {})[S().site] || {}).a || {}).salesTax;
     return FREQ.some(x => x[0] === f) ? f : null;
@@ -4142,21 +4208,13 @@
   function freqGuess() {
     if (stFreq() || stNone()) return '';
     const g = freqGuessOf().f;
-    const set = k => () => {
-      dutyA().salesTax = k;
-      A.save();
-      toast(
-        k === 'month'
-          ? 'Saved: you file every month.'
-          : k === 'half'
-            ? 'Saved: you file twice a year.'
-            : 'Saved: you file every quarter.',
-      );
-      // fixw38 (a05): the question and "(guess)" went only after a reload (the set-aside kept by saRedo could be an
-      // old copy). The question goes at once, and the screen is drawn again.
-      document.querySelectorAll('main .stfreqguess').forEach(x => x.remove());
-      A.route();
-    };
+    const set = k => () =>
+      freqSet(k, () => {
+        // fixw38 (a05): the question and "(guess)" went only after a reload (the set-aside kept by saRedo could be an
+        // old copy). The question goes at once, and the screen is drawn again.
+        document.querySelectorAll('main .stfreqguess').forEach(x => x.remove());
+        A.route();
+      });
     return h(
       'span',
       { class: 'stfreqguess' },
@@ -4175,6 +4233,8 @@
             if (!el) return;
             e.preventDefault();
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const ch = el.querySelector('.stfreqchange');
+            if (ch && !ch.hidden) ch.click();
           },
         },
         'No, change',
@@ -4793,6 +4853,7 @@
     taxOwed()
       .then(o => {
         if (gen !== tx.gen) return;
+        const h0 = tx.offsetHeight;
         const { d, st, lateAmt, inc, known } = o,
           pt = payTaxNow();
         afterSet(o);
@@ -4804,11 +4865,7 @@
           'select',
           {
             'aria-label': 'How often you file sales tax',
-            onchange: e => {
-              dutyA().salesTax = e.target.value;
-              A.save();
-              setAsideInto(tx, back, name);
-            },
+            onchange: e => freqSet(e.target.value, () => setAsideInto(tx, back, name)),
           },
           FREQ.filter(([k]) => freqOk(k) || (st.chosen && st.f === k)).map(([k, l]) =>
             h('option', { value: k, selected: st.chosen && st.f === k ? '' : null }, l),
@@ -5008,30 +5065,29 @@
                   (ts.wi || ts.picked ? ts.label : 'your state') +
                   ' have you file sales tax? ' +
                   guessWhy() +
-                  ' Your permit letter says: ',
-                [
-                  ['month', 'Monthly'],
-                  ['quarter', 'Quarterly'],
-                  ['half', 'Twice a year'],
-                  ['year', 'Yearly'],
-                ]
-                  .filter(([k]) => freqOk(k))
-                  .map(([k, l]) => [
-                    h(
-                      'button',
-                      {
-                        class: 'btn sm ghost',
-                        type: 'button',
-                        onclick: () => {
-                          dutyA().salesTax = k;
-                          A.save();
-                          setAsideInto(tx, back, name);
+                  ' ',
+                behindChange('Change ›', [
+                  'Your permit letter says: ',
+                  [
+                    ['month', 'Monthly'],
+                    ['quarter', 'Quarterly'],
+                    ['half', 'Twice a year'],
+                    ['year', 'Yearly'],
+                  ]
+                    .filter(([k]) => freqOk(k))
+                    .map(([k, l]) => [
+                      h(
+                        'button',
+                        {
+                          class: 'btn sm ghost',
+                          type: 'button',
+                          onclick: () => freqSet(k, () => setAsideInto(tx, back, name)),
                         },
-                      },
-                      l,
-                    ),
-                    ' ',
-                  ]),
+                        l,
+                      ),
+                      ' ',
+                    ]),
+                ]),
               ),
           // w35 (a07): picked less often than the state wants at this pace: one gentle line stays
           st.chosen && stFreq() !== 'month' ? monthlyHint() : '',
@@ -5172,7 +5228,14 @@
                   'Add sales by month',
                 )
               : '',
-          st.chosen ? h('label', { class: 'small' }, 'You file sales tax ', freq) : '',
+          st.chosen
+            ? h(
+                'p',
+                { class: 'small stfreqnow' },
+                'You file sales tax ' + ((FREQ.find(x => x[0] === st.f) || [])[1] || '').toLowerCase() + '. ',
+                behindChange('Change', h('label', null, 'How often: ', freq)),
+              )
+            : '',
           refigLine(() => setAsideInto(tx, back, name)),
           // wave 8 (zv315 #5, zv318 #2): which state these taxes are for, and the rate used
           h(
@@ -5222,6 +5285,7 @@
           if (o.unList.length && o.unAmt >= 1) fold.before(h('p', { class: 'small unafter' }, unLine(o, true)));
         }
         holdDone(tx, 'setaside');
+        movedBy(tx, h0);
         keep();
         if (toTax) {
           toTax = false;
@@ -6670,7 +6734,7 @@
     // fixw35 (a04, a06): the "so far today" line goes under the form, so the boxes never move when it comes in late
     // or goes away on another day (a total landed in Tips)
     const so = h('div');
-    v.append(note, form(d), so, paperLine(), list(), importCard(p === 'import'));
+    A.add(v, note, form(d), so, paperLine(), list(), importCard(p === 'import')); // paperLine() can be null
     soFar().then(x => {
       if (x && !x.typed && d === today())
         so.append(h('p', { class: 'small sofar' }, x.t + ' ', h('a', { href: x.link2[1] }, x.link2[0])));

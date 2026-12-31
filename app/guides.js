@@ -143,7 +143,7 @@
     if (g.apply) links.append(ext(g.apply.url, g.apply.t || 'Open the online sign-up form', 'btn sm'));
     if (g.site && !g.apply) links.append(ext(g.site.url, g.site.t || 'Open their site', 'btn sm'));
     if (g.email) links.append(h('a',{class:'btn quiet sm', href:'mailto:'+g.email.to}, (g.apply ? 'Only if the form fails: email ' : 'No online form: email ')+g.email.to));
-    full.append(freshLine(g), progressBar(g));
+    A.add(full, freshLine(g), progressBar(g));
     if (links.childNodes.length) full.append(links);
     // papers.js: each paper this vendor asks for, why this vendor asks, and (for the owner) a tick for what's on file
     const papers = g.needs && g.needs.length && A.papersPanel ? A.papersPanel(g) : null;

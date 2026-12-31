@@ -141,11 +141,12 @@ const ok = (c, m) => {
 
     // ---------- 2. sales tax schedule ----------
     // fixw30 (a05, a06): quarterly is a labelled guess until picked
-    ok(/How often does Ohio have you file sales tax\? We guessed (quarterly|monthly: at your pace, about \$[\d,]+ sales tax a quarter; Ohio has you file monthly from \$600 a quarter)\. Your permit letter says: Monthly Twice a year/.test(sa) /* fixw33 */, '2. asks how often, no assumption');
+    ok(/How often does Ohio have you file sales tax\? We guessed (quarterly|monthly: at your pace, about \$[\d,]+ sales tax a quarter; Ohio has you file monthly from \$600 a quarter)\. Change ›( ?Your permit letter says: Monthly Twice a year)?/.test(sa) /* fixw40: choices behind Change */ /* fixw33 */, '2. asks how often, no assumption');
     const li = flat(await page.locator('main .setaside ul.small li').first().innerText());
     ok(/^Sales tax you collected .*: \$166\.29\.$/.test(li) && !/due|every quarter/.test(li), '2. no due day until picked: "' + li + '"');
     const need = await page.evaluate(() => SSAreas.needs.flatMap(f => { try { return f() || []; } catch (e) { return []; } }).map(x => x.t).filter(t => /Sales tax: send/.test(t)));
     ok(!need.length, '2. no "send by" date on Today either');
+    await page.locator('main .setaside .stfreqask .stfreqchange').click(); // fixw40: the choices sit behind Change
     await page.locator('main .setaside .stfreqask button:has-text("Monthly")').click(); // w34: Ohio vendors file monthly or twice a year (rule 5703-9-13)
     await page.waitForTimeout(2500);
     const li2 = flat(await page.locator('main .setaside ul.small li').first().innerText());

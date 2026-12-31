@@ -240,6 +240,7 @@ const ok = (c, m) => {
       SSApp.save(true);
     });
     await money();
+    await page.locator('main .setaside .stfreqask .stfreqchange').click(); // fixw40: the choices sit behind Change
     const ask = flat(await page.locator('main .setaside .stfreqask').innerText().catch(() => ''));
     ok(/Monthly Twice a year$/.test(ask), '5. Ohio\'s two choices (w34: rule 5703-9-13): "' + ask + '"');
     await page.locator('main .setaside .stfreqask button:has-text("Twice a year")').click();
