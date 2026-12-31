@@ -33,7 +33,8 @@
   // fixw42 (b04): a scanned ISBN with no title in the store's catalog asks the app's book lookup (booklookup.js: the
   // store's server, Google Books, Open Library). Never waits on it: the line is there at once, the title comes after.
   const looking = new Set(),
-    missed = new Set(); // asked once this session and not found
+    missed = new Set(), // asked once this session and not found
+    seen = new Map(); // code -> title found for a shipment already checked in: shown only, never saved (security read)
   function lookTitle(shipId, code, after) {
     const BL = window.SSBookLookup;
     if (!/^(97[89]\d{10}|\d{9}[\dX])$/.test(code) || looking.has(code) || missed.has(code)) return;
@@ -46,7 +47,8 @@
         looking.delete(code);
         if (!b || !b.title) missed.add(code);
         const x = R().find(s => s.id === shipId);
-        if (b && b.title && x) {
+        if (b && b.title && x && x.status === 'done') seen.set(code, b.title);
+        else if (b && b.title && x) {
           x.lines.forEach(l => {
             if (norm(l.code) !== code || l.t) return;
             l.t = b.title;
@@ -659,7 +661,13 @@
             h(
               'td',
               null,
-              h('div', null, l.t || h('i', null, looking.has(norm(l.code)) ? 'Looking up the title…' : 'Unknown item')),
+              h(
+                'div',
+                null,
+                l.t ||
+                  seen.get(norm(l.code)) ||
+                  h('i', null, looking.has(norm(l.code)) ? 'Looking up the title…' : 'Unknown item'),
+              ),
               h('div', { class: 'small muted' }, [l.code, l.a].filter(Boolean).join(' · ')),
               l.check && !(l.check === NOT_ON && l.qty) ? h('span', { class: 'chip amber' }, l.check) : null,
               l.quote ? h('div', { class: 'small muted' }, '“' + l.quote + '”') : null,
@@ -777,7 +785,13 @@
     x.lines
       .filter(l => !l.t && l.code)
       .slice(0, 20)
-      .forEach(l => lookTitle(x.id, norm(l.code), b => b && box.isConnected && redraw()));
+      .forEach(l =>
+        lookTitle(x.id, norm(l.code), b => {
+          // the screen may have been drawn again while the lookup ran: draw the one on show
+          if (box.isConnected) redraw();
+          else if (b && String(location.hash).split('?')[0] === '#/shipment/' + x.id) A.route();
+        }),
+      );
     // finish
     if (x.status !== 'done' && can(LEAD)) {
       const toExp = h('input', { type: 'checkbox', checked: showCost });
