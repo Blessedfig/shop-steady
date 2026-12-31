@@ -589,7 +589,7 @@
         };
         return p.append(
           (yy === y ? 'This year so far: ' + whole(c.salesTotal) : 'Last ' + mName + ': ' + whole(mm.sales)) +
-            (A.liveSites().length > 1 ? ' sales, all stores together · ' : ' sales · '),
+            (A.shopHere(S().site) ? ' sales · ' : ' sales, all stores together · '),
           h('a', { href: '#/books', onclick: go }, 'Tax year ›'),
         );
       }
