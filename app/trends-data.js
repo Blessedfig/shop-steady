@@ -1,5 +1,5 @@
-// Outside trend signals for "What will sell" (trends.js). Christian, Dec 4 2026: "I also need a market trend assistant,
-// what series are popular, in stock and will sell".
+// Outside trend signals for "What will sell" (trends.js). A market trend assistant: what series
+// are popular, in stock and will sell.
 //
 // RULES
 //   - Free, public sources only, each entry checked on the linked page. Never invent a rank, a date or an anime season.
@@ -66,23 +66,22 @@
       kind: 'release',
     },
   };
-  // Where each publisher's books come from for this store (Christian's routing, Dec 4 2026). trends.js uses the keep-in-stock
-  // "Order through" when a series has one, and this otherwise. status: 'open' (order today), 'paused', 'pending'.
+  // Where each publisher's books usually come from (general trade knowledge). trends.js uses the store's own keep-in-stock
+  // "Order through" when a series has one, and this otherwise. status: 'open' (publisher direct) or 'check' (the screen
+  // says "Check a vendor": whether a store's own account can order there is not known here).
   const ROUTES = {
     VIZ: {
       via: 'Faire (Simon & Schuster)',
-      status: 'paused',
-      note: 'This vendor is marked paused. Check that your account can order before you count on it.',
+      status: 'check',
     },
     'Yen Press': {
       via: 'Faire (Hachette)',
-      status: 'paused',
-      note: 'This vendor is marked paused. Check that your account can order before you count on it.',
+      status: 'check',
     },
     'Ize Press': {
       via: 'Faire (Hachette)',
-      status: 'paused',
-      note: "Ize Press is Yen's Korean-comics imprint. This vendor is marked paused.",
+      status: 'check',
+      note: "Ize Press is Yen's Korean-comics imprint.",
     },
     Kodansha: { via: 'PRH direct', status: 'open' },
     'Square Enix': { via: 'PRH direct', status: 'open' },
@@ -92,7 +91,7 @@
       via: 'PRH direct',
       status: 'open',
     },
-    Image: { via: 'Bookazine (pending) or Amazon', status: 'pending' },
+    Image: { via: 'Bookazine or Amazon', status: 'check' },
   };
   // One entry per series. chart: [source, rank, the exact title that charted]. anime: now (airing this season),
   // next (announced for the coming season), recent (aired in the last year). release: a new book or edition worth knowing.
