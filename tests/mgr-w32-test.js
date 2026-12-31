@@ -1,7 +1,7 @@
 // Run: node tests/mgr-w32-test.js [screenshot folder]
 // Round 32 manager, from anchor 20 bots a03, a05, a06, a07, a08 and a09 (Mon Dec 28), in the demo app:
 //   1. "(PIN since removed)" waits for the PIN list and is filled in place; a tap ("Ask Sam") never changes it
-//   2. "Set a PIN for Sam" on the Ask Sam row (box outside the fix form) and in the Tell message
+//   2. "Set a PIN for Sam" on the Ask Sam row (box outside the fix form); the Tell message points to it (round 39)
 //   3. Team buttons say whose they are (aria-label with the name)
 //   4. Ask the app: "who is working now and hours this week" answers from the People numbers
 //   5. Today, nothing scheduled: "Nobody scheduled yet." then "Last week on Mondays: ..."; typed hours say so
@@ -78,7 +78,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const btn = rec.locator('button.pinoffer');
     ok(await btn.count() === 1 && /Set a PIN for Sam/.test(await btn.innerText()), '2. the Ask Sam row offers "Set a PIN for Sam"');
     await rec.locator('button.askleft').click(); await page.waitForTimeout(700);
-    ok(await page.locator('#toasttray button.tellpin').count() === 1, '2. the "no PIN or login" message has "Set a PIN for Sam"');
+    // round 39 (bdf058fd): the message has no PIN button of its own; it points to the one on the page
+    const tmsg = await toasts();
+    ok(/Sam can't clock in yet \(no PIN, no login\)\. Set a PIN now on this page\./.test(tmsg) && await page.locator('#toasttray button', { hasText: 'Set a PIN' }).count() === 0, '2. the "no PIN or login" message points to "Set a PIN" on the page: ' + tmsg.slice(0, 120));
+    ok(await page.locator('main button.pinoffer', { hasText: 'Set a PIN' }).count() === 1, '2. after Ask Sam the page still has exactly one Set a PIN button for Sam');
     await clearToasts(); await shot('mgr-w32-pinoffer', 'main [data-pu="w32p"] button.pinoffer');
     await page.locator('main [data-pu="w32p"] button.pinoffer').click(); await page.waitForTimeout(300);
     const box = page.locator('main [data-pu="w32p"] form.pinbox');

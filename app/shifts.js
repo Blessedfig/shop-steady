@@ -155,7 +155,7 @@
   const pinsPaint = root => pinsFresh().then(() => (root || document).querySelectorAll('.pinslot').forEach(pinPaint));
   // Anchor 20 (a09): Sam had no PIN and no login, and the only way to set one was on Team. "Set a PIN for Sam" opens
   // the same PIN box (Team's) right there. A PIN only: never a password.
-  const pinOffer = (p, host, label) => h('button',{class:'btn ghost sm pinoffer',type:'button',onclick:e => { const b0 = e.currentTarget, at = host || (b0.closest('form') ? b0.closest('form').parentNode.closest('.item') : null) || b0.closest('.pinslot'); // never inside another form
+  const pinOffer = (p, host, label) => h('button',{class:'btn ghost sm pinoffer',type:'button','data-pid':p && p.id != null ? String(p.id) : '',onclick:e => { const b0 = e.currentTarget, at = host || (b0.closest('form') ? b0.closest('form').parentNode.closest('.item') : null) || b0.closest('.pinslot'); // never inside another form
     const was = at.querySelector('.pinbox'); if (was) return was.querySelector('input').focus();
     const b = pinBox(p, 'PIN set for ', () => { b.remove(); A.route(); }); at.append(b); b.querySelector('input').focus(); }}, label || 'Set a PIN for '+bareN(p.n).split(' ')[0]);
   // fixw36 (anchor 24, a09): Sam was put on the schedule with no PIN and no login, and nothing said he couldn't clock in.
@@ -1277,7 +1277,7 @@
     const pinHere = !!(p && pin === false && canPin(p));
     const tt = A.undoToast(notSent(p)+'. '+(pin === false ? nm+' can\'t clock in yet (no PIN, no login).'+(pinHere ? ' Set a PIN now on this page.' : '') : nm+' has no login, so the app can\'t reach them.'+(pin ? ' It shows on the store tablet when they tap their PIN.' : ''))+' The words: "'+t+'"', () => A.copy(t), 30000, 'Copy the message');
     { const sm = tt && smsTo(p, t); if (sm) tt.append(' ', sm); }
-    if (pinHere) setTimeout(() => { const m = document.querySelector('main .view') || document.getElementById('main'); if (!m || m.querySelector('.noclockline[data-pid="'+p.id+'"]')) return;
+    if (pinHere) setTimeout(() => { const m = document.querySelector('main .view') || document.getElementById('main'); if (!m || m.querySelector('.noclockline[data-pid="'+p.id+'"]') || m.querySelector('button.pinoffer[data-pid="'+p.id+'"]')) return; // one PIN button per person (a row's own one counts)
       const row = noClockOne(p); if (row){ row.classList.add('noclocktop'); m.prepend(row); } }, 400);
     return tt; };
   function tellSend(q){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
