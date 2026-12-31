@@ -2777,6 +2777,7 @@
                 '), plus drops, minus deposits and money taken out since.'
             : 'Count the safe once to set the starting balance.',
         ),
+        !lastCount && A.takeoverNote ? A.takeoverNote('safe') : null, // fixp1 (p04): after a takeover
       ),
     );
     const pending = drops.filter(d => !sf.checked[d.id]).sort((a, b) => b.at.localeCompare(a.at));

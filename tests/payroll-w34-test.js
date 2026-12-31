@@ -341,7 +341,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
       return SSAreas.needsList().map(x => x.t + ' @' + x.href);
     });
     const l = r.find(t => /^Sales tax for /.test(t)) || '';
-    ok(/send about \$[\d,.]+ to the state by Jan 20, 2027 \(not your money\)\. File and mark paid › @#\/money\/stpay\.2026-12-01/.test(l), '8. "' + (l || r.join(' | ')) + '"');
+    ok(/send about \$[\d,.]+ to the state by Jan 20, 2027 \(not your money\)\. File and mark paid › @#\/money\/stfile\.2026-12-01/.test(l), '8. "' + (l || r.join(' | ')) + '"');
   });
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

@@ -734,6 +734,14 @@
               ),
       ),
     );
+    // fixp1 (p04): #/money/stfile.<period start>: that period's filing step, right under the headline
+    if (isOwner() && /^stfile\.\d{4}-\d\d-\d\d$/.test(A.param())) {
+      const fc = stFileCard(A.param().slice(7)),
+        hd = v.querySelector('.head');
+      if (hd) hd.after(fc);
+      else v.prepend(fc);
+      setTimeout(() => fc.isConnected && fc.scrollIntoView({ block: 'start' }), 50);
+    }
     // Anchor 16 (a07): the sales tax period to pay now (stList fills it), first
     // w34 (a05): the cards that fill in late keep their room (holdRoom), so the page does not jump under a tap
     if (isOwner())
@@ -2323,11 +2331,163 @@
       parts: ins,
     };
   }
+  // fixp1 (p04): a period over before a new owner took over (duties[site].ownedFrom, owner only) is the previous
+  // owner's: not owed, not asked. It reads "Before you owned it: ask the previous owner if this was filed".
+  const ownedFrom = () => ((S().duties || {})[S().site] || {}).ownedFrom || '';
+  const prevOwn = p => !!ownedFrom() && p.to <= ownedFrom();
   const paidFor = p =>
-    paidRoll(p) || (p.due < today() && settledYr(p.from.slice(0, 4)) ? { settled: true, amt: null, d: '' } : null);
+    paidRoll(p) ||
+    (prevOwn(p)
+      ? { prev: true, settled: true, amt: null, d: '' }
+      : p.due < today() && settledYr(p.from.slice(0, 4))
+        ? { settled: true, amt: null, d: '' }
+        : null);
   // w13 (a02): the day the store opened: the owner's answer, else Jan 1 of the year it started ('' = not known).
   // openedFor(0): any year but the one asked, so a store that started this year still gets its Jan 1.
   const openedDay = () => (A.books && A.books.openedFor ? A.books.openedFor(0) : (S().tax || {}).opened) || '';
+  // fixp1 (p04): Today's "File and mark paid" opened the top of Money. #/money/stfile.<period start> opens this card
+  // first: the period and its due day, where to file (the state's own site), "Did the last person file this?" after
+  // a takeover, and Mark paid (the same record as "I paid Q3 2026").
+  function stFileCard(from) {
+    const t = today(),
+      p = stPeriod(from, stFreqUse());
+    Object.assign(p, { tax: taxIn(p), paid: paidRoll(p) });
+    const prev = prevOwn(p),
+      took = prev || !!(A.takeoverRecent && A.takeoverRecent()),
+      ts = A.taxState ? A.taxState() : {},
+      x = A.stateTaxHelp ? A.stateTaxHelp(ts.wi ? 'WI' : ts.code) : {},
+      fmt = d => A.fmtDate(d),
+      card = h('div', { class: 'card stfile' }),
+      redo = () => card.replaceWith(stFileCard(from));
+    card.append(
+      h('h2', null, 'File ' + p.name + ' sales tax'),
+      h(
+        'p',
+        null,
+        h(
+          'b',
+          { class: p.due <= t ? 'warnc' : '' },
+          money(p.tax.amt) +
+            ' collected · ' +
+            (p.due === t ? 'due today' : p.due < t ? 'was due ' + fmt(p.due) : 'due ' + fmt(p.due)),
+        ),
+        prev ? ' · before you owned the store (' + fmt(ownedFrom()) + ')' : '',
+      ),
+    );
+    if (p.paid) {
+      card.append(
+        h(
+          'p',
+          { class: 'msg small' },
+          p.paid.prevFiled
+            ? '✓ The last person filed it (you said so).'
+            : '✓ Marked paid' + (p.paid.amt != null ? ': ' + money(p.paid.amt) : '') + '.',
+          ' ',
+          h('a', { href: '#/money' }, 'Back to Money'),
+        ),
+      );
+      return card;
+    }
+    const d = dutyD(),
+      said = (d.stPrevAsk || {})[p.from] || '',
+      keep = (rec, msg) => {
+        (d.stPaid = d.stPaid || []).push(
+          Object.assign(
+            { id: A.uid(), from: p.from, to: p.to, by: A.me ? A.me() : '', at: new Date().toISOString() },
+            rec,
+          ),
+        );
+        A.save();
+        toast(msg);
+        redo();
+      };
+    if (took && said !== 'no') {
+      const pick = v => {
+        d.stPrevAsk = Object.assign({}, d.stPrevAsk, { [p.from]: v });
+        A.save();
+        if (v === 'yes')
+          return keep(
+            { d: '', amt: null, before: true, prevFiled: true },
+            'Saved: ' + p.name + ' was filed by the last person.',
+          );
+        redo();
+      };
+      card.append(
+        h(
+          'div',
+          { class: 'stprevask' },
+          h('b', null, prev ? 'Did the previous owner file this?' : 'Did the last person file this?'),
+          ' ',
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: () => pick('yes') }, 'Yes, they filed it'),
+          ' ',
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: () => pick('no') }, "No, I'll file it"),
+          ' ',
+          h('button', { class: 'btn sm quiet', type: 'button', onclick: () => pick('ask') }, "Don't know"),
+          said === 'ask'
+            ? h(
+                'p',
+                { class: 'small msg' },
+                'Ask them today. Or call ' +
+                  (x.label ? x.label + "'s" : "your state's") +
+                  ' tax office: they can see if it was filed. Not sure by the due day? Filing late costs more than a call.',
+              )
+            : null,
+        ),
+      );
+      if (said !== 'ask') return card;
+    }
+    const amt = h('input', {
+        type: 'number',
+        step: '0.01',
+        min: '0.01',
+        inputmode: 'decimal',
+        'aria-label': 'Amount paid ($)',
+        value: p.tax.amt > 0 ? String(p.tax.amt) : '',
+        style: 'width:7rem',
+      }),
+      day = h('input', { type: 'date', 'aria-label': 'Day you paid', max: t, value: t });
+    card.append(
+      h(
+        'ol',
+        { class: 'stfilesteps' },
+        h(
+          'li',
+          null,
+          'Sign in at ',
+          x.site
+            ? h('a', { href: x.site, target: '_blank', rel: 'noopener' }, (x.label || 'Your state') + "'s tax site ↗")
+            : "your state's tax website",
+          ". Use the store's login there (no login? your accountant or the old manager may have it).",
+        ),
+        h('li', null, 'File the return for ' + p.name + '. Your sales for those days are on Money > Tax year.'),
+        h('li', null, 'Pay what the return says (about ' + money(p.tax.amt) + ').'),
+        h(
+          'li',
+          null,
+          'Mark it paid here: ',
+          amt,
+          ' on ',
+          day,
+          ' ',
+          h(
+            'button',
+            {
+              class: 'btn sm',
+              type: 'button',
+              onclick: () => {
+                const v = r2(+amt.value);
+                if (!/^\d{4}-\d\d-\d\d$/.test(day.value)) return toast('Pick the day you paid.');
+                if (!(v > 0)) return toast('Type the amount you paid.');
+                keep({ d: day.value, amt: v }, 'Saved: ' + money(v) + ' sales tax for ' + p.name + '.');
+              },
+            },
+            'Mark paid',
+          ),
+        ),
+      ),
+    );
+    return card;
+  }
   // Every period from the day the store opened up to today (not known: this year's, and last year's last one while
   // its due date is this year; earlier ones only with sales tax collected or a payment saved).
   // fixw35 (a02): with the opening day known, every period since then (back to Jan 1 last year) shows, paid ones and
@@ -3578,7 +3738,11 @@
       const over = p.to <= t,
         cell = h('td', null);
       // anchor 17 (a06): a year the owner said is filed and settled: no amount, no Undo here (Undo on that year)
-      if (p.paid && p.paid.settled)
+      if (p.paid && p.paid.prev)
+        cell.append(
+          h('span', { class: 'muted stprev' }, 'Before you owned it: ask the previous owner if this was filed'),
+        );
+      else if (p.paid && p.paid.settled)
         cell.append(h('span', { class: 'muted' }, 'Settled with ' + p.y + ' (you said so)'));
       else if (p.paid)
         cell.append(
@@ -3586,16 +3750,18 @@
           '✓ ' +
             (p.paid.with
               ? 'Paid with ' + p.paid.with
-              : p.paid.amt == null
-                ? 'Marked paid (amount not entered)'
-                : 'Paid ' +
-                  money(p.paid.amt) +
-                  // anchor 16 (a07): "before the app" only for a period over before the store's first day in the app
-                  (p.paid.d
-                    ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '')
-                    : p.to <= appFirst()
-                      ? ' (before the app)'
-                      : ' (day not given)')) +
+              : p.paid.prevFiled
+                ? 'Filed by the last person (you said so)'
+                : p.paid.amt == null
+                  ? 'Marked paid (amount not entered)'
+                  : 'Paid ' +
+                    money(p.paid.amt) +
+                    // anchor 16 (a07): "before the app" only for a period over before the store's first day in the app
+                    (p.paid.d
+                      ? ' on ' + A.fmtDate(p.paid.d).replace(/, \d{4}$/, '')
+                      : p.to <= appFirst()
+                        ? ' (before the app)'
+                        : ' (day not given)')) +
             // fixw36 (a07): paid less and still owed: in the set-aside (taxOwed) until it is paid
             (p.paid.owe > 0 ? ' · ' + money(p.paid.owe) + ' still owed' : '') +
             ' ',
@@ -3815,7 +3981,9 @@
         b.click();
       }, 300);
     }
-    const rest = ps.filter(p => p !== next),
+    // fixp1 (p04): periods before a new owner took over fold on their own
+    const prevL = ps.filter(p => p !== next && p.paid && p.paid.prev),
+      rest = ps.filter(p => p !== next && !prevL.includes(p)),
       paidN = rest.filter(p => p.paid).length,
       fold = paidN > 4;
     // w37 (a02): the first periods, before any sales were typed, fold under one line ("10 months with no sales typed ›")
@@ -3858,6 +4026,14 @@
           head,
           h('tbody', null, rest.filter(p => (!fold || !p.paid) && !(leadFold && lead.includes(p))).map(row)),
         ),
+        prevL.length
+          ? h(
+              'details',
+              { class: 'stprevfold' },
+              h('summary', { class: 'small' }, 'Before you owned it (' + prevL.length + ')'),
+              h('table', { class: 'tbl small' }, head.cloneNode(true), h('tbody', null, prevL.map(row))),
+            )
+          : '',
         // fixw35 (a02): paid periods stay in the list; past 4 of them they fold under "Paid (N)"
         fold
           ? h(
@@ -5333,10 +5509,34 @@
             '). I paid ' +
             un[un.length - 1].name.replace(/ \d{4}$/, '') +
             ' ›',
-          // w33 (a07): straight to that period's I paid form on Money
-          href: '#/money/stpay.' + un[un.length - 1].from,
+          // w33 (a07): straight to that period's I paid form on Money. fixp1 (p04): its filing step, at the top
+          href: '#/money/stfile.' + un[un.length - 1].from,
           area: 'money',
+          dueOn: un[0].due, // fixp1 (p04): past due leads Today, with a date badge
         });
+      // fixp1 (p04): a period over before a new owner took over, due now: not theirs to owe, but the state's deadline
+      // still comes, so it says who to ask
+      stPeriods()
+        .filter(
+          p => p.paid && p.paid.prev && p.tax.amt > 0 && p.due <= addDays(today(), 7) && p.due >= addDays(today(), -30),
+        )
+        .slice(-1)
+        .forEach(p =>
+          out.push({
+            t:
+              'Sales tax for ' +
+              p.name +
+              ' (about ' +
+              whole(p.tax.amt) +
+              ') is due ' +
+              (p.due === today() ? 'today' : A.fmtDate(p.due)) +
+              '. Before you owned it: did the previous owner file it? ›',
+            href: '#/money/stfile.' + p.from,
+            area: 'money',
+            dueOn: p.due,
+            first: true,
+          }),
+        );
       // fixw34 (a04): a period that is over shows from 30 days before its due date, with its own I paid form
       // fixw40 (r07, r11): due within 7 days: at the top of Needs you, with a guessed schedule too (said so)
       const soon = st.amt > 0 && st.dayKnown && st.due <= addDays(today(), 7);
@@ -5355,9 +5555,11 @@
               .join('; ') +
             ')' +
             (st.ended ? '. File and mark paid ›' : ''),
-          href: st.ended ? '#/money/stpay.' + st.from : '#/duties',
+          // fixp1 (p04): the period's filing step (where to file, Mark paid), not the top of Money
+          href: st.ended ? '#/money/stfile.' + st.from : '#/duties',
           area: 'money',
           first: soon,
+          dueOn: st.due, // fixp1 (p04): due today or past: first on Today, with a date badge
         });
       return out;
     });
@@ -6877,6 +7079,7 @@
     stPeriod,
     stPeriods,
     stFreq,
+    stFileCard, // fixp1 (p04): the filing step for one sales tax period (#/money/stfile.<from>)
     // fixw38 (a01): the due day of the sales tax collected on day d. fixw40 (r01): '' when the state's day is not known
     // (no made-up end-of-month date on Weekly)
     stDueOn: d => (stDay() ? stPeriod(d, stFreqUse()).due : ''),
@@ -6892,6 +7095,9 @@
     // w30 (a02): Tax year asks under a past year's months while its sales tax has no payment answer
     yrAsk: y =>
       stOld().some(p => +p.y === +y) ||
-      (!yrPaid()[y] && !stAsked() && !(A.books && A.books.filedYes && A.books.filedYes(+y))),
+      (!yrPaid()[y] &&
+        !stAsked() &&
+        !(A.books && A.books.filedYes && A.books.filedYes(+y)) &&
+        !(ownedFrom() >= +y + 1 + '-01-01')), // fixp1 (p04): a year before a new owner took over is not theirs
   };
 })();

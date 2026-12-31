@@ -1661,3 +1661,27 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 .stucklist .stuckshort li{font-size:1.05rem;line-height:1.4}
 .stucklist .stuckmore summary{display:flex;align-items:center;font-weight:700;cursor:pointer}
 .stucklist .stuckmore p{margin:.2rem 0 0}
+
+/* fixp1 (p04): the hand-over on a phone with large text (390 wide, text 130-150%): nothing runs off the right edge,
+   step pills wrap, the save bar is slim and sits above the bottom tabs. A due-today tax gets a red badge on Today. */
+.hosteps{flex-wrap:wrap;overflow-x:visible}
+.hobody input,.hobody select,.hobody textarea{min-width:0;max-width:100%}
+.hobody button.chip{white-space:normal;text-align:left;max-width:100%;line-height:1.25}
+.hobody .btn{white-space:normal;max-width:100%}
+.hosteps a{white-space:normal;max-width:100%}
+.hohours{grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,1fr)}
+.hoowned[hidden]{display:none}
+.hofound{color:var(--sky);font-weight:600}
+.needlist .chip.duebadge{background:var(--red-soft);color:var(--red);border:1px solid var(--red)}
+.needlist li.needdue a{border-left:4px solid var(--red)}
+.stfile .stfilesteps li{margin:.35rem 0}
+@media (max-width:640px){
+  .hohours{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .hohours > .checkrow{grid-column:1/-1}
+  .hobody .horow{grid-template-columns:minmax(0,1fr)}
+  .hofoot{padding:.3rem 0;gap:.2rem .5rem}
+  .hofoot .btn{min-height:44px;padding:.35rem .9rem}
+  .hofoot a.btn.quiet{border:0;background:none;text-decoration:underline;min-height:36px;padding:0 .3rem}
+  body:not(.simple):not(.kiosk) .hofoot{bottom:calc(var(--navh,68px) + env(safe-area-inset-bottom))}
+  body:not(.simple) nav.side a{font-size:min(.78rem,3.2vw);overflow:hidden}
+}

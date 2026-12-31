@@ -1164,6 +1164,11 @@
           : null,
       ),
     );
+    // fixp1 (p04): after a takeover an empty list may only mean the last manager kept the bills on paper
+    if (!list.length && A.takeoverNote) {
+      const tn = A.takeoverNote('bills');
+      if (tn) v.append(tn);
+    }
     // things that need you but aren't a bill (a declined card)
     const notes = c.billNotes.filter(n => !n.done);
     if (notes.length)
