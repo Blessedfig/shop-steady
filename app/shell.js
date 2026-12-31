@@ -418,7 +418,8 @@
   const SIMPLE = [['checklists','✅','Today\'s checklist'],['ringup','🧾','Ring up a sale'],['sell','🧾','Ring up a sale'],['handoff','🔁','Note for next shift'],['cwant','🙋','Customer wants…'],['pickup','🛍️','Customer pickup'],['checkin','📦','Check in a delivery'],
                   ['till','💵','Cash drawer'],['schedule','📅','My schedule and pay'],['needowner','✋','I need the owner'],['away','🧭','Need a decision?'],
                   ['refund','↩️','Return or refund','#/away/refund','away'], // anchor 3 (a11): added last, nothing moves
-                  ['rough','😣','Rough moment with a customer?','#/away/rudeme','away']]; // anchor 14 (a11, a12): the rude-customer help, added last
+                  ['rough','😣','Rough moment with a customer?','#/away/rudeme','away'], // anchor 14 (a11, a12): the rude-customer help, added last
+                  ['signups','🎟️','Event sign-ups']]; // feature 2 (Dec 31): only while an event is planned in the next 2 weeks (events.js tileGate), added last
   const SIMPLE_MORE = [['doors','🔑','Door codes'],['fast','🎤','Listen for an order'],['trace','🔎','Where is it?'],['neworder','📝','Take a customer order'],['calendar','🗓️','What\'s coming up'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['cardcheck','📇','Check a rewards phone number'],['turnover','🛏️','Turnover between guests'],['teamvoice','💬','Let it out: rants and ideas'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
                   ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
