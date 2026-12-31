@@ -3597,7 +3597,7 @@ Object.assign(module.exports, {
   r12: {port:48232, email:'staff@test.local', device:phone, seed:'lived', db:'pt_r12', clock:'12:00', group:'large',
     who:'Bree (the login says Kayla), 19, part-timer who works at both stores of a two-store business; own phone; texts fast, hates long screens.',
     week:['Check where and when she works this week.','Clock in at the second store.','Swap a shift with a coworker.','A customer asks if the other store has an item: find out or pass it on.','Clock out and check her hours and pay for the week.']},
-  // Dec 31 bookstore round (Christian: "keep it for bookstores first for ours"): b01-b04, all bookstores.
+  // Dec 31 bookstore round (bookstores first): b01-b04, all bookstores.
   b01: {port:48233, email:'owner@test.local', device:phone, seed:'lived', db:'pt_b01', clock:'10:15', group:'book',
     who:'Rosa, 34, owns a new-and-used bookstore strong in manga and graphic novels in a small Midwest downtown; runs the register herself most days on her phone between customers; prepays new vendors, uses Faire on terms.',
     week:['Find which manga series are running low and plan a reorder that keeps margin near 50%.','Take a special order for a customer who wants a specific volume, with a deposit, and see it through to pickup.','Price a box of used books someone brought in and decide what to pay.','Check what she owes in sales tax this month and whether the store made money.','Set up a returns rule: like new = refund, long after = store credit.']},

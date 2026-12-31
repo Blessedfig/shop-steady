@@ -88,7 +88,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/home', 'staff');
     await page.evaluate(() => { if (!document.querySelector('input[aria-label="A customer wants"]')) document.querySelector('main').prepend(SSApp.quickJot()); }); await page.waitForTimeout(300);
     const box = page.locator('input[aria-label="A customer wants"]').first();
-    await box.fill('hold Dune for Sam 715-555-0111'); await box.press('Enter'); await page.waitForTimeout(300);
+    await box.fill('hold Dune for Sam 555-555-0111'); await box.press('Enter'); await page.waitForTimeout(300);
     const warn = page.locator('label.f:visible', { has: page.locator('input[aria-label="Hold until"]') }).locator('.holdlong');
     ok(await warn.count() === 1 && await warn.isHidden(), '2. a date inside the 3 days: no warning by the date');
     // typed as on a phone keyboard: an input event, no change yet
