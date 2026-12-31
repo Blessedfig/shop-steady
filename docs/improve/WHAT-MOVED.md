@@ -186,3 +186,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 27)
 - Front desk (round 39): the bookstore opening step "Check messages and online orders" is now "Read the notes from the last shift" (it opens Notes from the last shift; the holds shelf keeps its own step). Stores that saved their own checklist keep their wording. The store tablet's locked PIN screen no longer shows "← Home".
+
+## Dec 31 (r01-r12)
+- Today > Start here: "Store trial" (screen-use counts and trial targets) moved to Settings > This store. Links to it from other screens still work.

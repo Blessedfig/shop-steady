@@ -2423,6 +2423,52 @@
     };
     f.provider.addEventListener('change', showPv);
     showPv();
+    // fixw40 (r09): "Gusto needs 4 business days, so payday would be at least 10 days after the period ends. Use 10
+    // days?" Keep mine / Use 10. Nothing changes until one is tapped. lagKept: the owner chose to keep theirs.
+    let lagKept = false;
+    const lagAsk = (pv, need, saving) => {
+      if (!(need > +f.lag.value) || lagKept) return stays.replaceChildren();
+      stays.replaceChildren(
+        h(
+          'b',
+          null,
+          (leadOf(pv) ? PROVIDERS[pv] + ' needs ' + leadOf(pv) + ' business days, so payday' : 'Payday') +
+            ' would be at least ' +
+            need +
+            ' days after the period ends. Use ' +
+            need +
+            ' days?',
+        ),
+        ' ',
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            onclick: () => {
+              f.lag.value = String(need);
+              f.lag.dispatchEvent(new Event('input', { bubbles: true }));
+              stays.textContent = 'Payday is now ' + need + ' days after the period ends. Press Save to keep it.';
+            },
+          },
+          'Use ' + need,
+        ),
+        ' ',
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            onclick: () => {
+              lagKept = true;
+              stays.textContent = 'Kept at ' + f.lag.value + ' days. Press Save.';
+            },
+          },
+          'Keep mine',
+        ),
+      );
+      if (saving) stays.scrollIntoView({ block: 'center' });
+    };
     // Anchor 8 (a07): until the owner types a payday gap, it follows the service picked (Gusto: enough days for its lead)
     let lagTyped = false;
     f.lag.addEventListener('input', () => (lagTyped = true));
@@ -2456,9 +2502,12 @@
         // fixw32 (a07): a payday guessed from past pay stays (Dec 15 stayed Dec 15 on "ourselves"); it moves only
         // when the service needs more days, and then says so
         need = needLag(pv, endsFor(String(d.get('freq')), String(d.get('anchor'))));
-      f.lag.value = String(
-        g && g.lag != null ? Math.max(g.lag, need) : lagFor(pv, String(d.get('freq')), String(d.get('anchor'))),
-      );
+      // fixw40 (r09): a payday from past pay is the owner's number: never moved behind their back. Ask first.
+      if (g && g.lag != null) {
+        lagAsk(pv, need);
+        return;
+      }
+      f.lag.value = String(lagFor(pv, String(d.get('freq')), String(d.get('anchor'))));
       stays.textContent =
         f.lag.value === was
           ? ''
@@ -2473,7 +2522,27 @@
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f);
+      // fixw40 (r09): the service's lead warning comes on the first Save, as a question, not after a quiet change
+      if (g && g.lag != null && !lagKept) {
+        const pv = String(d.get('provider')) || 'gusto',
+          need = needLag(pv, endsFor(String(d.get('freq')), String(d.get('anchor'))));
+        if (need > +f.lag.value) return lagAsk(pv, need, true);
+      }
+      // fixw40 (r09): a payroll service change shows in Changes
+      const pvWas = picked() ? st.provider : '';
       st.provider = String(d.get('provider'));
+      if (pvWas !== st.provider)
+        st.log = (Array.isArray(st.log) ? st.log : [])
+          .concat([
+            {
+              at: new Date().toISOString(),
+              by: A.me(),
+              t:
+                (pvWas ? 'Changed who pays your team: ' + PROVIDERS[pvWas] + ' → ' : 'Picked who pays your team: ') +
+                PROVIDERS[st.provider],
+            },
+          ])
+          .slice(-50);
       st.picked = true;
       A.payPeriods.setSched({ freq: String(d.get('freq')), anchor: String(d.get('anchor')), lag: d.get('lag') });
       toast('Saved');
