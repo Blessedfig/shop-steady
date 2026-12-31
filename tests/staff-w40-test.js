@@ -126,13 +126,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); });
     await go('#/ringup/stuck', 'staff');
     const t = await page.locator('main .ringstuck').innerText();
-    ok(!/tell a shift lead/.test(t) && /internet is down\? Write the sale on paper .* text the owner\./.test(t), '4. nobody senior on the clock: "text the owner", not "tell a shift lead"');
+    ok(!/tell a shift lead/.test(t) && /internet is down\?\s+Write the sale on paper[\s\S]*Then text the owner\./.test(t), '4. nobody senior on the clock: "text the owner", not "tell a shift lead"');
     ok(/Wrote a sale on paper\? Keep the paper in the drawer/.test(t) && await page.locator('main .ringstuck .paperwhere a[href="#/till/out"]').count() === 1, '4. where the paper goes, with the count-out link');
     await page.evaluate(() => { const S = SSApp.state(), L = S.shifts.team[S.site].find(p => !p.left && (p.tier === 'manager' || p.tier === 'lead'));
       S.shifts.punches[S.site] = [{ id: 'w40p', pid: L.id, who: L.n, in: new Date(Date.now() - 36e5).toISOString(), out: null, brk: 0 }]; SSApp.save(true); });
     await go('#/ringup/stuck', 'staff');
     const t2 = await page.locator('main .ringstuck').innerText();
-    ok(/internet is down\? Write the sale on paper .* tell [A-Z][a-z]+\./.test(t2) && !/text the owner\. Shopify/.test(t2), '4. a lead on the clock: "tell <name>"');
+    ok(/internet is down\?\s+Write the sale on paper[\s\S]*Then tell [A-Z][a-z]+\./.test(t2) && !/text the owner\. Shopify/.test(t2), '4. a lead on the clock: "tell <name>"');
     await page.evaluate(() => { const S = SSApp.state(); S.shifts.punches[S.site] = []; SSApp.save(true); });
   });
   await step('5', async () => {

@@ -46,7 +46,20 @@
       (mine && mine.rule) || (start && start[2]) || "The store's rule for this is on Need a decision?. Open it below."
     );
   };
+  // fixp1 (p01): "declined but the customer says the money was taken" got the plain decline steps, so staff could
+  // charge twice. A question about money taken, charged or gone through answers "check Orders first" first.
+  const CHARGED =
+    /\b(money|payment|it|they|she|he|i|we|card)\b[^?.!]{0,25}\b(was |were |got |been |is )?(taken|charged|went through|gone through|came out)\b|\bdouble[- ]?charg\w*|\bcharged (twice|two times|double)\b/i;
+  const PAYWORD = /\b(card|pay\w*|paid|charg\w*|money|declin\w*|tap|chip|bank|receipt|register|reader|twice)\b/i;
+  A.askCharged = q => CHARGED.test(String(q || '')) && PAYWORD.test(String(q || ''));
   const HOWTO = [
+    {
+      re: { test: q => A.askCharged(q) },
+      href: '#/ringup/stuck',
+      t: 'Ring up a sale',
+      say: () =>
+        "Check Orders on the register first so you don't charge twice. 1. On the register, tap Orders and find this sale (look at the time). 2. It says Paid? The money went through: don't charge again. Offer the receipt. 3. Not there? It did not go through. Their bank may show a hold for a few days; it drops off by itself. Then try once more, or they pay another way. 4. Two payments for one sale? Write the time and both amounts, and tell the owner.",
+    },
     // Round 7 (Dec 11): these went to the wrong answer or nowhere. Each opens the store's rule on Need a decision?.
     ...[
       [
@@ -63,6 +76,10 @@
         'spill',
       ],
       [/\bdeclined?\b|\bcard (didn'?t|doesn'?t|won'?t) (go through|work)\b/i, 'declined'],
+      [
+        /\b(low|short|running out|run out|ran out|out)\b[^?.!]{0,12}\b(of |on )?(change|coins?|quarters|dimes|nickels|pennies|ones|small bills|rolls)\b|\bneed (more )?change\b/i,
+        'lowchange',
+      ],
       [
         /\b(package|parcel|box|delivery|sign|signature)\b.*\b(guest|neighbou?r|tenant|upstairs|rental|not (for )?(us|the store))\b|\b(guest|neighbou?r|tenant|upstairs|rental)\b.*\b(package|parcel|box|delivery|sign|signature)\b/i,
         'notours',
@@ -165,14 +182,20 @@
       re: /\b(card reader|reader|card machine|tap to pay|chip)\b.*\b(down|broken|not working|won'?t|stopped|dead|offline|restart\w*|reboot\w*|froze|frozen|turned off|shut off|went off)\b|\b(power|lights?)\b.*\b(flicker\w*|out|went off|cut)\b.*\b(sale|card|reader|register)\b|\b(can'?t|cannot) take cards?\b/i,
       href: '#/ringup',
       t: 'Ring up a sale',
-      say: () => A.READER.full + ' More under Stuck? on Ring up a sale.',
+      // fixp1 (p02): typing a card in follows the owner's Store fact (money.card_by_hand), like the Stuck? steps
+      say: () =>
+        A.READER.full.replace(/ Keying a card in on the register: only if your store rules say so\./, '') +
+        (A.cardByHand && A.cardByHand() === 'no'
+          ? " Card only: the owner says don't type cards in."
+          : ' Card only: you may type it in on the register (tap Card, then the option to type the card in), with the customer there.') +
+        ' More under Stuck? on Ring up a sale.',
     },
     {
       re: /\$?\b(50|100|hundred|fifty)\b.*\b(bill|note)\b|\b(big|large|fake|counterfeit) (bill|bills|money|note)\b/i,
       href: '#/ringup',
       t: 'Ring up a sale',
       say: () =>
-        "Early in the day the drawer is short on change, so first ask nicely: \"Do you have anything smaller, or a card?\" No? Try to make it work. Check a $50 or $100: feel it, tilt it, check the strip, or use the counterfeit pen if the store has one (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. Can't make change, or it doesn't feel right? Politely say so and offer card instead.",
+        "The drawer may be short on change, so first ask nicely: \"Do you have anything smaller, or a card?\" No? Try to make it work. Check a $50 or $100: feel it, tilt it, check the strip, or use the counterfeit pen if the store has one (Cash training shows how). Leave the bill on top of the drawer until you've counted their change back, then put it under the tray. Can't make change, or it doesn't feel right? Politely say so and offer card instead.",
     },
     // Round 32 (zv162, council r69): "what is my PIN" found Pinterest pins.
     {

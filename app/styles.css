@@ -1572,8 +1572,9 @@ button.pcchip{cursor:pointer}
 @media (max-width:640px){.brand .brand-store{white-space:normal;overflow:visible}}
 /* zv292 #3: Password, Sign-in safety and Sign out are real buttons with room between them; Sign out stands apart. */
 .top .who{gap:.5rem .6rem}
-.top .who .topbtn{display:inline-flex;align-items:center;min-height:44px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 .9rem/1 var(--body);text-decoration:none;cursor:pointer}
-.top .who .topbtn:hover{background:rgba(255,255,255,.12)}
+/* fixp1 (p01): the ☰ Menu screen links sit outside .who and were green on green */
+.top :is(.who,.menulinks) .topbtn{display:inline-flex;align-items:center;min-height:44px;padding:.4rem 1rem;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 .9rem/1 var(--body);text-decoration:none;cursor:pointer}
+.top :is(.who,.menulinks) .topbtn:hover{background:rgba(255,255,255,.12)}
 .top .who .signout{margin-left:1.5rem} /* anchor 22 (a08): stands apart; on a shared tablet it asks first */
 @media (max-width:640px){
   .top .who{flex-basis:100%;padding-bottom:.4rem}
@@ -1655,3 +1656,8 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 /* fixw33 (anchor 21, a12): each safety check is its own box, its buttons inside it */
 .up-safety .up-saferow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;margin:.45rem 0}
 .up-safety .up-yours{font-weight:600}
+/* fixp1 (p01): Stuck? fixes as 1-3 short numbered steps, the full text behind More */
+.stucklist .stuckshort{list-style:decimal;margin:.2rem 0 0;padding-left:1.4rem;display:grid;gap:.15rem}
+.stucklist .stuckshort li{font-size:1.05rem;line-height:1.4}
+.stucklist .stuckmore summary{display:flex;align-items:center;font-weight:700;cursor:pointer}
+.stucklist .stuckmore p{margin:.2rem 0 0}
