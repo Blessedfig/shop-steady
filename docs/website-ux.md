@@ -80,3 +80,4 @@ Never commit the key.
 - "For tech people" (`#tech`) sits before the questions. It is one section plus a footer link on two pages, easy to remove.
 - Label rule: "Coming next" also covers things that run only in our own store, like the Shopify POS buttons.
 - Every claim was checked in the demo or the code on main. Work waiting in other branches is left out.
+- Audience (Christian, Dec 31): made for retail stores, bookstores first. Lead with bookstores everywhere; other retail is "next".
