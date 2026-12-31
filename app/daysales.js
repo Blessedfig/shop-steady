@@ -786,15 +786,20 @@
   }
   // Dec 31 (r04): a tap in the moment after a block above it filled in and pushed it down is dropped: it was aimed at
   // what used to be there ("Add today's sales" became "Twice a year"). One tap is dropped at most.
-  let moved = null;
+  // A timer, not Date.now(): a fixed device clock (tests, bot drivers) kept the window open forever.
+  let moved = null,
+    movedT = 0;
   function movedBy(el, h0) {
-    if (el && el.isConnected && Math.abs(el.offsetHeight - h0) > 24) moved = { el, at: Date.now() };
+    if (!(el && el.isConnected && Math.abs(el.offsetHeight - h0) > 24)) return;
+    moved = { el };
+    clearTimeout(movedT);
+    movedT = setTimeout(() => (moved = null), 700);
   }
   document.addEventListener(
     'click',
     e => {
       const m = moved;
-      if (!m || Date.now() - m.at > 700) return;
+      if (!m) return;
       const t = e.target && e.target.closest && e.target.closest('main button, main a, main select, main input');
       if (!t || !m.el.isConnected || m.el.contains(t)) return;
       if (t.getBoundingClientRect().top < m.el.getBoundingClientRect().bottom) return; // only what it pushed down
