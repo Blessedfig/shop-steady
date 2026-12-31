@@ -49,7 +49,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.fill('main .factsay textarea', 'Sunday noon to 5pm'); await page.locator('main .factsay button', { hasText: 'Read it' }).click(); await page.waitForTimeout(200);
   ok(/Sun 12 PM–5 PM/.test(await page.locator('main .factsay').innerText()), 'the own-words reader shows Sunday 12 PM to 5 PM');
   await page.locator('main .factsay input[type=checkbox]').first().uncheck();
-  await page.locator('main .factsay button', { hasText: 'Save these' }).click(); await page.waitForTimeout(200);
+  await page.locator('main .factsay button', { hasText: 'Save these' }).click();
+  for (let i = 0; i < 30 && !/Nothing saved/.test(await toasts()); i++) await page.waitForTimeout(100); // a busy machine can take longer than one short wait
   ok(/Nothing saved: tick a line first/.test(await toasts()), 'Save with nothing ticked says so');
 
   // ---------- 2. Quick start: a helper ----------
