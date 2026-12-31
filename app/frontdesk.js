@@ -1049,7 +1049,7 @@
         else if (fix && cs && !cs.in && /I started at/.test(q.value) && !/I stopped at/.test(q.value)) A.undoToast('Sent. Still working? Clock in now: the owner moves your start back to the time you picked.', () => { location.hash = '#/clock'; const err = A.clockInNow ? A.clockInNow(' The owner moves your start back to the time you picked.') : 'x'; if (err) setTimeout(() => A.toast('You are NOT clocked in yet. '+(/already/i.test(err) ? err : 'Tap Clock in on this page.')), 300); }, 60000, 'Clock in now'); // Round 36 (zv175, council r77): clocks in for real; Dec 27 (a12): the clock card says when it is saved, or that it was NOT
         else if (fix) toast('Sent. The owner fixes your time; until then it shows as waiting on your hours.'); }},'Send to the owner')),
       fyAsk, sendMsg,
-      Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},'Sent to the owner ✓ It is under '+myTitle()+' below.') : null,
+      Date.now() - sentAt < 60000 ? h('p',{class:'chip calm sentok',role:'status'},(A.savedWord || String)('Sent to the owner ✓ It is under '+myTitle()+' below.')) : null,
       restored,
       mgr ? h('details',{class:'small mgrown'}, h('summary',null,'Your own time (forgot to clock in, time wrong), or a rude customer'), staffBits) : staffBits,
       h('p',{class:'small muted'},'While you wait: money or customer calls (refunds, discounts, deposits, a short drawer) are in ', h('a',{href:'#/away'},'Need a decision?'), ', with what you can do on your own. Safety first: call or text 911 if anyone is in danger.'),

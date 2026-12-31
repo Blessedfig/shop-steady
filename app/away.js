@@ -493,7 +493,7 @@
         const loc0 = A.askLocal && A.askLocal(t), loc = loc0 && !loc0.maybe ? loc0 : null; // the built-in answers (card reader down, a big bill, returns...)
         const maybe = loc0 && loc0.maybe ? loc0 : null; // council r61: a "can they / do we" question only matched by one word
         const sentLine = () => h('p',{class:'small',role:'status'}, 'Sent with "needed today" at '+A.fmtTime(new Date(lastAsk.urgentAt).toISOString())+'. The owner gets it on their phone; their answer shows under I need the owner > My questions.');
-        out.replaceChildren(h('p',{class:'msg ok askedsent',role:'status'}, h('b',null,'✓ Sent to the owner\'s list: '), '"'+t+'". Their answer shows under I need the owner > My questions.'),
+        out.replaceChildren(h('p',{class:'msg ok askedsent',role:'status'}, h('b',null,A.offline && A.offline.word() ? A.offline.word()+' ' : '✓ Sent to the owner\'s list: '), '"'+t+'". Their answer shows under I need the owner > My questions.'),
           loc ? h('div',{class:'msg'}, h('p',null, loc.say()), loc.href ? h('a',{class:'btn ghost sm',href:loc.href}, 'Open '+loc.t+' ›') : '') : '',
           // Round 13 (Dec 19, council): a word match isn't an answer. Say plainly there's no rule for this exact thing,
           // and show matches only as "maybe related", so nobody follows the wrong rule (a guest's package got the Holds rule).
@@ -559,7 +559,7 @@
     // Round 28 (zv143, zv145): "Written ✓" didn't say whether the owner would see it, so they sent it twice.
     // Council r55: short, and one button that carries the words over to I need the owner, so nothing is typed twice.
     // Dec 27 (read of v398): staff logins can read where it is kept, so not "only". Private things go to Let it out.
-    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, 'Sent to the owner ✓ The owner and managers see this. It is under My questions on ', h('a',{href:'#/needowner'},'I need the owner ›'))
+    const where = said => rough ? h('p',{class:'small notewhere roughsent',role:'status'}, (A.savedWord || String)('Sent to the owner ✓ The owner and managers see this. It is under My questions on '), h('a',{href:'#/needowner'},'I need the owner ›'))
       : h('p',{class:'small notewhere',role:'status'}, 'Written down. The owner sees it on their list. ',
       h('button',{class:'linkbtn',type:'button',onclick:() => { delete noted[nk]; A.needOwnerDraft((log.topic ? log.topic+': ' : '')+said); }},'Need an answer? Ask the owner ›'));
     const n = noted[nk] && Date.now() - noted[nk].at < 2 * 36e5 ? noted[nk] : null, done = rough ? 'Sent ✓' : 'Written ✓';

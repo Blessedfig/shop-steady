@@ -375,6 +375,9 @@ body.simple .top.open .topmore{display:flex;flex-wrap:wrap;align-items:flex-end;
 .tile .badge.hot{background:var(--mustard);border-color:var(--mustard);color:var(--ink)}
 /* offline banner */
 .netbar{position:sticky;top:0;z-index:30;background:var(--amber-soft);border-bottom:2px solid var(--amber);color:var(--ink);font-weight:600;padding:.65rem max(16px,env(safe-area-inset-left));text-align:center}
+.netbar.ok{background:var(--calm-soft);border-bottom-color:var(--calm)}
+.netbar .offlist{font-weight:400;margin:.4rem auto 0;max-width:30rem;text-align:left}.netbar .offlist ul{margin:0 0 .4rem;padding-left:1.2rem}
+.offwait.warn{color:var(--amber);font-weight:600}.offwait.ok{color:var(--calm);font-weight:600}
 /* checklist: one part at a time, progress, whole row to tap */
 .cl-progress{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .75rem;margin:.2rem 0 .6rem}
 .cl-progress b{white-space:nowrap}
