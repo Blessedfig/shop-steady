@@ -1575,6 +1575,7 @@
                     ': ',
                   ),
                   r.href ? h('a', { href: r.href }, r.t) : r.t,
+                  r.who ? ' (' + r.who + ')' : '', // fixw40: an owner duty given to someone
                 ),
               ),
           ),

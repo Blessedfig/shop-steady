@@ -275,8 +275,29 @@
     if (hidden.length) v.append(h('p',{class:'small muted'}, 'Not shown, from Your answers: '+hidden.map(x => x.t).join(' · ')+'.'));
     v.append(addOwn());
   }
+  // fixw40 (r06): "Give to <person>" hands a daily or weekly duty over. It becomes that person's job on Today on its
+  // day (the weekly rhythm in handbook[site], which everyone reads, so it holds only that one duty's title and day),
+  // and it leaves the owner's list (off). Take it back undoes both.
+  const RH = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {}; x.rhythm = Array.isArray(x.rhythm) ? x.rhythm : []; return x; };
+  const givenOf = id => RH().rhythm.find(r => r.duty === id && r.who) || null;
+  const DAYKEY = ['sun','mon','tue','wed','thu','fri','sat'];
+  function giveTo(x, d, p){
+    const wd = d.day[x.id] != null ? +d.day[x.id] : (x.due || {}).wd, daily = x.every === 'day', hb = RH();
+    hb.rhythm = hb.rhythm.filter(r => r.duty !== x.id).concat({id:A.uid(), t:x.t, href:x.href || '', day:daily ? 'daily' : DAYKEY[wd], who:p.n, duty:x.id, at:new Date().toISOString()});
+    d.off[x.id] = true; A.save();
+    toast('Given to '+p.n+'. It shows on their Today '+(daily ? 'every day' : 'on '+WD[wd]+'s')+'.'); A.route();
+  }
+  function takeBack(x, d){ const hb = RH(); hb.rhythm = hb.rhythm.filter(r => r.duty !== x.id); delete d.off[x.id]; A.save(); toast('Yours again: '+x.t); A.route(); }
+  function giveBox(x, d){
+    if (!['day','week'].includes(x.every)) return null;
+    const ppl = (A.teamNow ? A.teamNow() : []).filter(p => p.tier !== 'owner' && !p.left);
+    if (!ppl.length) return null;
+    return h('label',{class:'small givebox'}, 'Give to ', h('select',{'aria-label':'Give '+x.t+' to',onchange:e => { const p = ppl.find(q => q.n === e.target.value); if (p) giveTo(x, d, p); }},
+      h('option',{value:''},'Pick someone'), ppl.map(p => h('option',{value:p.n}, p.n))));
+  }
+  A.dutiesGiven = () => RH().rhythm.filter(r => r.duty && r.who);
   function dutyCard(x, d){
-    const off = !!d.off[x.id];
+    const off = !!d.off[x.id], gv = givenOf(x.id);
     const src = (x.src || []).map(k => DD.SRC[k]).filter(Boolean);
     const dayPick = x.every === 'week' ? h('label',{class:'small'}, 'Day ', h('select',{'aria-label':'Day of the week for '+x.t, onchange:e => { d.day[x.id] = +e.target.value; A.save(); A.route(); }},
         WD.map((w, i) => h('option',{value:i, selected:(d.day[x.id] != null ? +d.day[x.id] : x.due.wd) === i}, w))))
@@ -285,13 +306,15 @@
       : x.ownDate || x.every === 'years' || (x.custom && x.every === 'year') ? dateField(x) : null;
     const next = dueDates(x, today(), addDays(today(), 400))[0];
     return h('details',{class:'dtduty'+(off ? ' off' : '')},
-      h('summary',null, h('span',null, areaOf(x.area)[1]+' ', h('b',null, x.t), off ? h('span',{class:'small muted'},' (not mine)') : next ? h('span',{class:'small muted'},' · next '+when(next)) : null), lvChip(x)),
+      h('summary',null, h('span',null, areaOf(x.area)[1]+' ', h('b',null, x.t), gv ? h('span',{class:'small muted dtgiven'},' (given to '+gv.who+')') : off ? h('span',{class:'small muted'},' (not mine)') : next ? h('span',{class:'small muted'},' · next '+when(next)) : null), lvChip(x)),
       x.why ? h('p',null, h('b',null,'Why: '), x.why) : null,
       h('p',{class:'small'}, h('b',null,'What the app does: '), x.auto || ''),
       x.next ? h('p',{class:'small'}, h('b',null,'Automate it: '), x.next) : null,
       (x.steps || []).length ? h('div',null, h('b',{class:'small'}, x.level === 'auto' ? 'If you ever do it by hand:' : 'By hand, for now:'), h('ol',{class:'small'}, x.steps.map(s => h('li',null,s)))) : null,
       h('div',{class:'row dtacts'}, dayPick, go(x),
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (off) delete d.off[x.id]; else d.off[x.id] = true; A.save(); A.route(); }}, off ? 'Turn back on' : 'Not mine'),
+        gv ? h('button',{class:'btn quiet sm',type:'button',onclick:() => takeBack(x, d)}, 'Take it back from '+gv.who)
+          : h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (off) delete d.off[x.id]; else d.off[x.id] = true; A.save(); A.route(); }}, off ? 'Turn back on' : 'Not mine'),
+        gv || off ? null : giveBox(x, d),
         x.custom ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (!confirm('Delete your duty "'+x.t+'"?')) return; d.mine = d.mine.filter(m => m.id !== x.id); A.save(); A.route(); }},'Delete') : null),
       src.length ? h('div',{class:'small muted'}, 'Sources, checked '+A.fmtDate(DD.CHECKED)+':', h('ul',{class:'dtsrc'}, src.map(s => h('li',null, h('a',{href:s.u,target:'_blank',rel:'noopener noreferrer'}, s.t))))) : null);
   }
@@ -349,6 +372,8 @@
     v.append(head('Owner · '+A.site().name, 'Owner duties', 'The standing list of what you keep doing to run the business, the building and the taxes, plus your own to-dos. Missed ones stay until done.'));
     if (!isOwner()){ v.append(A.needLevel('owner', 'Owner duties')); return; }
     v.append(tabs(sub));
+    // fixw40 (r06): going away starts here too
+    if (A.VIEWS.away && A.viewOn('away')) v.append(h('p',{class:'small goinglink'}, 'Going away? Give daily and weekly jobs to someone under All duties, then ', h('a',{href:'#/away/going'},'pick who\'s in charge ›')));
     if (sub === 'all') allView(v); else if (sub === 'answers') answersView(v); else agendaView(v);
   }
 

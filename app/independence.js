@@ -32,6 +32,18 @@
     }
   };
   const cf = () => (S().cashflow || {})[S().site] || {};
+  // fixw40 (r06): an owner duty given to someone (Owner duties > Give to) counts. The weekly rhythm holds it, which
+  // everyone reads; the owner's other duties stay owner only.
+  function given() {
+    const hb = ((S().handbook || {})[S().site] || {}).rhythm || [],
+      g = hb.filter(r => r.duty && r.who);
+    return {
+      t: 'Your daily or weekly jobs are given to someone',
+      ok: g.length > 0,
+      note: g.length ? g.map(r => r.t + ': ' + r.who).join(' · ') : 'Only you',
+      fix: ['Give one away', '#/duties/all'],
+    };
+  }
   // [area, [check, done(), how to fix (text, href)]]
   function checks() {
     const job = (task, t, minTier) => {
@@ -86,6 +98,7 @@
         'People',
         [
           job('schedule', 'Someone else can make the schedule', 'lead'),
+          given(),
           {
             t: 'Who to call when something breaks is written down',
             ok: hbFilled('calls'),
@@ -152,6 +165,15 @@
           h('i', { style: 'width:' + Math.round(p * 100) + '%' }),
         ),
         h('p', { class: 'small muted' }, sc.done + ' of ' + sc.total + ' checks done.'),
+        // fixw40 (r06): going away? one tap to who's in charge and the dates
+        S().tier === 'owner' && A.VIEWS.away && A.viewOn('away')
+          ? h(
+              'p',
+              { class: 'small goinglink' },
+              'Going away? ',
+              h('a', { href: '#/away/going' }, "Pick who's in charge ›"),
+            )
+          : null,
       ),
     );
     // the next three steps, so it's never a wall of red
