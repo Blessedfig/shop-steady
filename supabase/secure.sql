@@ -414,9 +414,10 @@ create or replace function public.away_keep(ol jsonb, nl jsonb, t jsonb, mine te
 
 -- Pay after a store manager's save (o, n: pay.people before and after; mine: their own ids, already put back). A manager may
 -- change pay, and the owner is told: the database makes sure of the line the owner's notice reads (app/shifts.js payTold),
--- with who, the old and the new rate. Nobody is dropped, and lines already there stay. A first rate is not a change.
+-- with who, the old and the new rate. Nobody is dropped, and lines already there stay. A first rate is not a
+-- change; a rate after one was cleared is.
 create or replace function public.pay_told(o jsonb, n jsonb, mine text[], who text) returns jsonb language plpgsql volatile as $$
-declare s text; a jsonb; b jsonb; al jsonb; bl jsonb; ah jsonb; bh jsonb; prev jsonb; l jsonb; back text; at text;
+declare s text; a jsonb; b jsonb; al jsonb; bl jsonb; ah jsonb; bh jsonb; prev jsonb; l jsonb; back text; at text; was jsonb; now_is jsonb; frm text;
 begin
   for s in select jsonb_object_keys(o) loop
     a := o -> s; b := n -> s; back := null;
@@ -425,21 +426,27 @@ begin
     al := case when jsonb_typeof(a -> 'log') = 'array' then a -> 'log' else '[]'::jsonb end; bl := case when jsonb_typeof(b -> 'log') = 'array' then b -> 'log' else '[]'::jsonb end;
     ah := case when coalesce(a -> 'hist', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb) then jsonb_build_array(jsonb_build_object('rate', a -> 'rate', 'from', '')) else a -> 'hist' end;
     bh := case when coalesce(b -> 'hist', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb) then jsonb_build_array(jsonb_build_object('rate', b -> 'rate', 'from', '')) else b -> 'hist' end;
-    if nullif(a -> 'rate', 'null'::jsonb) is null and coalesce(a -> 'hist', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb) then ah := bh; end if;
+    if al = '[]'::jsonb and nullif(a -> 'rate', 'null'::jsonb) is null and coalesce(a -> 'hist', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb) then ah := bh; end if;
     l := null;
     if ah is distinct from bh or (nullif(a -> 'rate', 'null'::jsonb) is not null and a -> 'rate' is distinct from b -> 'rate') then
       -- Undo puts the rate back to what the newest line says it was: that line is marked, no new one
       prev := al -> 0 -> 'prev';
-      if prev is not null and not al -> 0 ? 'undone' and prev -> 'rate' = b -> 'rate' and nullif(prev -> 'hist', 'null'::jsonb) is not distinct from nullif(b -> 'hist', 'null'::jsonb) then back := al -> 0 ->> 'at';
+      if prev is not null and not al -> 0 ? 'undone' and al -> 0 -> 'now' in (a -> 'rate', ah -> -1 -> 'rate') and prev -> 'rate' = b -> 'rate' and nullif(prev -> 'hist', 'null'::jsonb) is not distinct from nullif(b -> 'hist', 'null'::jsonb) then back := al -> 0 ->> 'at';
       else
+        -- what changed: the rate in the history that wasn't there before, and what it was on that day
+        was := coalesce(nullif(a -> 'rate', 'null'::jsonb), '0'::jsonb); now_is := coalesce(nullif(b -> 'rate', 'null'::jsonb), '0'::jsonb); frm := bh -> -1 ->> 'from';
+        select coalesce(nullif(e -> 'rate', 'null'::jsonb), now_is), e ->> 'from' into now_is, frm from (select x.value e from jsonb_array_elements(case when jsonb_typeof(bh) = 'array' then bh else '[]'::jsonb end) with ordinality x(value, i)
+          where jsonb_typeof(x.value) = 'object' and not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(ah) = 'array' then ah else '[]'::jsonb end) y where y.value = x.value)
+          order by case when x.value ->> 'rate' ~ '^\d{1,9}(\.\d+)?$' then (x.value ->> 'rate')::numeric else 0 end desc, x.i desc limit 1) z;
+        if was = now_is then was := coalesce((select y.value -> 'rate' from jsonb_array_elements(case when jsonb_typeof(ah) = 'array' then ah else '[]'::jsonb end) with ordinality y(value, i) where coalesce(y.value ->> 'from', '') <= coalesce(frm, '') order by y.i desc limit 1), was); end if;
         l := case when jsonb_typeof(bl -> 0) = 'object' and coalesce(bl -> 0 ->> 'at', '') <> '' and not exists (select 1 from jsonb_array_elements(al) y where y.value ->> 'at' = bl -> 0 ->> 'at') then bl -> 0 else '{}'::jsonb end;
-        at := l ->> 'at'; l := (l - array['seen','undone']) || jsonb_build_object('at', coalesce(at, public.clock_text(now())), 'by', who, 'mgr', true, 'was', coalesce(nullif(a -> 'rate', 'null'::jsonb), '0'::jsonb), 'now', coalesce(nullif(b -> 'rate', 'null'::jsonb), '0'::jsonb),
+        at := l ->> 'at'; l := (l - array['seen','undone']) || jsonb_build_object('at', coalesce(at, public.clock_text(now())), 'by', who, 'mgr', true, 'was', was, 'now', now_is,
           'prev', jsonb_build_object('rate', a -> 'rate', 'hist', a -> 'hist', 'oppUntil', a -> 'oppUntil'));
-        if not l ? 'from' and coalesce(bh -> -1 ->> 'from', '') <> '' then l := l || jsonb_build_object('from', bh -> -1 -> 'from'); end if;
+        l := (l - 'from') || case when coalesce(frm, '') <> '' then jsonb_build_object('from', frm) else '{}'::jsonb end;
       end if;
     end if;
     with x as (select l v, 0::bigint i where l is not null
-      union all select (y.value - 'seen') || jsonb_build_object('by', who, 'mgr', true), y.i from jsonb_array_elements(bl) with ordinality y(value, i) where jsonb_typeof(y.value) = 'object' and y.value ->> 'at' is distinct from l ->> 'at' and not exists (select 1 from jsonb_array_elements(al) z where z.value ->> 'at' = y.value ->> 'at')
+      union all select (y.value - array['seen','prev']) || jsonb_build_object('by', who, 'mgr', true), y.i from jsonb_array_elements(bl) with ordinality y(value, i) where jsonb_typeof(y.value) = 'object' and y.value ->> 'at' is distinct from l ->> 'at' and not exists (select 1 from jsonb_array_elements(al) z where z.value ->> 'at' = y.value ->> 'at')
       union all select case when y.value ->> 'at' = back then y.value || jsonb_build_object('undone', jsonb_build_object('by', who, 'at', public.clock_text(now()))) else y.value end, 1000 + y.i from jsonb_array_elements(al) with ordinality y(value, i)),
     k as (select v, row_number() over (order by i) rn from x)
     select coalesce(jsonb_agg(v order by rn), '[]'::jsonb) into bl from k where rn <= 100 or (v ->> 'mgr' = 'true' and not v ? 'seen' and not v ? 'undone');
@@ -499,7 +506,8 @@ end $$;
 
 -- "While you were away" (handbook.<location>.awayLog) after a save below store manager. What someone decided at the counter
 -- stays: who, when, what, the amount, the limit and whether the owner looked at it. They can still send it to the owner, add
--- a note or the customer's phone, and take it back.
+-- a note or the customer's phone, and take it back. The newest 200 are kept, and every one the owner hasn't looked at yet;
+-- one save adds 200 at most.
 create or replace function public.decided_keep(ol jsonb, nl jsonb) returns jsonb language sql immutable as $$
   with a as (select distinct on (k) * from (select e.value v, e.i, coalesce('i:' || (e.value ->> 'id'), 'j:' || e.value::text) k from jsonb_array_elements(case when jsonb_typeof(ol) = 'array' then ol else '[]'::jsonb end) with ordinality e(value, i) where jsonb_typeof(e.value) = 'object') z order by k, i),
   b as (select distinct on (k) * from (select e.value v, e.i, coalesce('i:' || (e.value ->> 'id'), 'j:' || e.value::text) k from jsonb_array_elements(case when jsonb_typeof(nl) = 'array' then nl else '[]'::jsonb end) with ordinality e(value, i) where jsonb_typeof(e.value) = 'object') z order by k, i),
@@ -507,16 +515,16 @@ create or replace function public.decided_keep(ol jsonb, nl jsonb) returns jsonb
     select coalesce(b.i::numeric, a.i - 0.5) ord, case when a.v is null then b.v || '{"seen":false}'::jsonb when b.v is null or a.v = b.v then a.v
       else a.v || (b.v - array['id','at','by','sit','amt','ok','lim','again','seen','seenBy','seenAt'])
         || (select coalesce(jsonb_object_agg(f, a.v -> f), '{}'::jsonb) from unnest(array['note','undone','sent','askId','cashAsk','phone'] || case when coalesce(a.v ->> 'sent', '') <> '' then array['how','paid','ans','res','stop'] else '{}'::text[] end) f where coalesce(a.v ->> f, '') not in ('', 'false')) end v,
-      a.v is not null and coalesce(a.v ->> 'seen', 'false') <> 'true' waits
+      a.v is not null and coalesce(a.v ->> 'seen', 'false') <> 'true' waits, a.v is null fresh
       from a full join b using (k)),
-  y as (select *, row_number() over (order by ord) rn from x)
-  select coalesce(jsonb_agg(v order by rn), '[]'::jsonb) from y where rn <= 200 or (waits and rn <= 1000) $$;
+  y as (select *, row_number() over (order by ord) rn, row_number() over (partition by fresh order by ord) nth from x)
+  select coalesce(jsonb_agg(v order by rn), '[]'::jsonb) from y where waits or case when fresh then nth <= 200 else rn <= 200 end $$;
 
 -- Social posts (area 'social') after a save below store manager. The settings are the owner's; someone on the social team still
 -- marks comments done. A post needs an OK: written or changed here it waits, unless the owner lets this person post without one
--- (me: their login and names). One that has the OK can be marked as posted.
+-- at that store (me: their login and names); moved to another store, at both. One that has the OK can be marked as posted.
 create or replace function public.social_keep(o jsonb, n jsonb, me text[]) returns jsonb language plpgsql immutable as $$
-declare os jsonb := case when jsonb_typeof(o -> 'settings') = 'object' then o -> 'settings' else '{}'::jsonb end; ns jsonb := n -> 'settings'; s text; h jsonb; out jsonb := '[]'::jsonb; e record; p jsonb; q jsonb; st text; free boolean;
+declare os jsonb := case when jsonb_typeof(o -> 'settings') = 'object' then o -> 'settings' else '{}'::jsonb end; ns jsonb := n -> 'settings'; s text; h jsonb; out jsonb := '[]'::jsonb; e record; p jsonb; q jsonb; st text; free boolean; nm text;
         what constant text[] := array['caption','photo','nets','item','kind','site'];
 begin
   for s in select jsonb_object_keys(os) loop
@@ -530,12 +538,16 @@ begin
              left join (select distinct on (value ->> 'id') value ->> 'id' id, value p from jsonb_array_elements(case when jsonb_typeof(o -> 'posts') = 'array' then o -> 'posts' else '[]'::jsonb end) order by value ->> 'id') y on y.id = x.value ->> 'id' order by x.i loop
     p := e.p; q := e.x;
     if jsonb_typeof(q) = 'object' and p is distinct from q then
-      st := coalesce(q ->> 'status', 'waiting'); h := os #> array[coalesce(p ->> 'site', q ->> 'site', ''), 'hub'];
-      free := h ->> 'on' is distinct from 'false' and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(h -> 'team') = 'array' then h -> 'team' else '[]'::jsonb end) t
-                where t.value ->> 'post' = 'true' and (lower(trim(t.value ->> 'email')) = any(me) or lower(trim(t.value ->> 'who')) = any(me)));
+      st := coalesce(q ->> 'status', 'waiting'); free := true;
+      foreach s in array array[coalesce(p ->> 'site', q ->> 'site', ''), coalesce(q ->> 'site', '')] loop
+        h := os #> array[s, 'hub']; nm := null;
+        select coalesce(nullif(trim(t.value ->> 'who'), ''), me[1]) into nm from jsonb_array_elements(case when jsonb_typeof(h -> 'team') = 'array' then h -> 'team' else '[]'::jsonb end) t
+         where t.value ->> 'post' = 'true' and (lower(trim(t.value ->> 'email')) = any(me) or lower(trim(t.value ->> 'who')) = any(me)) limit 1;
+        free := free and h ->> 'on' is distinct from 'false' and nm is not null;
+      end loop;
       if st in ('approved','posted') and p ->> 'status' in ('approved','posted') and not exists (select 1 from unnest(what) f where coalesce(q -> f, 'null'::jsonb) <> coalesce(p -> f, 'null'::jsonb)) then
         q := q || case when p ->> 'status' = 'posted' then '{"status":"posted"}'::jsonb else '{}'::jsonb end;
-      elsif st in ('approved','posted') and free then q := q || jsonb_build_object('okBy', coalesce(nullif(q ->> 'by', ''), me[1]) || ' (no OK needed)');
+      elsif st in ('approved','posted') and free then q := q || jsonb_build_object('okBy', nm || ' (no OK needed)');
       elsif st = 'waiting' or p is null or p ->> 'status' in ('approved','posted') then q := q || '{"status":"waiting"}'::jsonb;
       else q := q || jsonb_build_object('status', coalesce(p -> 'status', '"waiting"'::jsonb)); end if;
       if not (q ->> 'status' in ('approved','posted') and free) then
@@ -947,6 +959,19 @@ language sql stable security definer set search_path = public as $$
     and (not public.owner_doc(d.key) or public.my_role() = 'owner') $$;
 revoke all on function public.read_new_docs(jsonb) from public, anon;
 grant execute on function public.read_new_docs(jsonb) to authenticated;
+
+-- save_doc, also saying when the shared copy is not what was sent (the guard kept an older value): {v, kept, data}. v is what
+-- save_doc returns; data is the area as this login may read it, so the device shows the truth at once. Older apps use save_doc.
+create or replace function public.save_doc_kept(p_key text, p_data jsonb, p_base bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare nv bigint := public.save_doc(p_key, p_data, p_base); d jsonb;
+begin
+  if nv <= 0 then return jsonb_build_object('v', nv); end if;
+  select public.mask_doc(a.key, a.data) into d from public.app_docs a where a.key = p_key;
+  return jsonb_build_object('v', nv) || case when d is distinct from p_data then jsonb_build_object('kept', true, 'data', d) else '{}'::jsonb end;
+end $$;
+revoke all on function public.save_doc_kept(text, jsonb, bigint) from public, anon;
+grant execute on function public.save_doc_kept(text, jsonb, bigint) to authenticated;
 
 drop policy if exists "members read app data" on public.app_docs;
 create policy "members read app data" on public.app_docs for select to authenticated
