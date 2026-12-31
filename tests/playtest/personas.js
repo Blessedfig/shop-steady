@@ -3597,6 +3597,19 @@ Object.assign(module.exports, {
   r12: {port:48232, email:'staff@test.local', device:phone, seed:'lived', db:'pt_r12', clock:'12:00', group:'large',
     who:'Bree (the login says Kayla), 19, part-timer who works at both stores of a two-store business; own phone; texts fast, hates long screens.',
     week:['Check where and when she works this week.','Clock in at the second store.','Swap a shift with a coworker.','A customer asks if the other store has an item: find out or pass it on.','Clock out and check her hours and pay for the week.']},
+  // Dec 31 bookstore round (Christian: "keep it for bookstores first for ours"): b01-b04, all bookstores.
+  b01: {port:48233, email:'owner@test.local', device:phone, seed:'lived', db:'pt_b01', clock:'10:15', group:'book',
+    who:'Rosa, 34, owns a new-and-used bookstore strong in manga and graphic novels in a small Midwest downtown; runs the register herself most days on her phone between customers; prepays new vendors, uses Faire on terms.',
+    week:['Find which manga series are running low and plan a reorder that keeps margin near 50%.','Take a special order for a customer who wants a specific volume, with a deposit, and see it through to pickup.','Price a box of used books someone brought in and decide what to pay.','Check what she owes in sales tax this month and whether the store made money.','Set up a returns rule: like new = refund, long after = store credit.']},
+  b02: {port:48234, email:'staff@test.local', device:tablet, seed:'lived', db:'pt_b02', clock:'11:00', group:'book',
+    who:'Eli, 17, first job, part-time Saturdays at the bookstore; reads manga, nervous with money and phone calls; uses the shared store tablet.',
+    week:['Open the store on a Saturday alone: count the drawer in, do the opening checklist.','A customer asks if a book is in stock and wants it held until next week.','A customer wants to return a book with no receipt.','Someone buys a gift card and another pays with an old paper gift card.','Close: count out, finish the closing checklist, leave a note for the owner.']},
+  b03: {port:48235, email:'owner@test.local', device:laptop, seed:'empty', db:'pt_b03', clock:'20:30', group:'book',
+    who:'Nadia, 41, ex-librarian opening a small used bookstore in Ohio in three months; careful reader, laptop at night; no retail experience; savings and a small loan.',
+    week:['Set the store up from nothing: kind of store, state, sales tax, hours.','Decide what to stock first and how much to spend on opening inventory.','Learn how buying used books from the public works (pricing, what to pay, records).','See what one part-time hire would really cost.','Get ready for a bank meeting about a small loan.']},
+  b04: {port:48236, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_b04', clock:'14:30', group:'book',
+    who:'Marcus, 29, store manager at a bookstore; runs ordering, receiving and the schedule; hosts a monthly book club; phone in his pocket on the floor.',
+    week:['Check in a publisher shipment with one damaged box and two missing titles.','Make next week\'s schedule around the book club night.','Order the next book club pick for members (they pay full list price).','Tell the owner about a short drawer and what happened.','Find what special orders are waiting and call the customers.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
