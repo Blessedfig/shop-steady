@@ -69,6 +69,7 @@ const RPC = {
     await p.waitForTimeout(800);
     await p.evaluate(() => document.querySelectorAll('.sspw-back').forEach(x => x.remove()));
   };
+  await p.clock.install({ time: new Date('2026-12-28T11:00:00Z') }); // the try reads "Dec 28, 11:00 AM" on any day the test runs
   await p.goto('https://shop.test/shop-steady/app/');
   await p.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), ['sb-' + REF + '-auth-token', session()]);
   await boot();
