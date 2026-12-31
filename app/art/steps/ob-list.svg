@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" width="600" height="262">
+<rect x="0" y="0" width="600" height="262" rx="18" fill="#E9EFE9"/>
+<rect x="32" y="20" width="536" height="222" rx="0" fill="#FFFDF6" stroke="#B9AB8C" stroke-width="2"/>
+<text x="62" y="62" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="29" font-weight="700" fill="#1B4332" text-anchor="start">Sam, March</text>
+<text x="62" y="114" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="start">On time</text><text x="540" y="114" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="end">19 of 20</text>
+<text x="62" y="164" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="start">Tasks done</text><text x="540" y="164" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="end">46 of 48</text>
+<text x="62" y="214" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="start">Mistakes fixed</text><text x="540" y="214" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#2A2620" text-anchor="end">3 of 3</text>
+<circle cx="32" cy="105" r="21" fill="#A8461A" stroke="#fff" stroke-width="4"/><text x="32" y="115" font-family="'Work Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="28" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+</svg>
