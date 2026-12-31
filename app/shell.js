@@ -963,7 +963,8 @@
   // fixw30 (a01): the box being typed in can be a PIN box too (kept in memory only, never in a draft): a PIN typed as a
   // redraw landed came out short ("Use 4 to 6 digits")
   const CARRY = TYPED+',input[type=password]';
-  const fieldKey = (el, seen) => { const t = el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''; seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  // Two forms with the same box names (count in, count out) name themselves with data-boxes, so typing never crosses from one to the other.
+  const fieldKey = (el, seen) => { const t = ((el.form && el.form.dataset.boxes) || '') + (el.getAttribute('aria-label') || el.name || el.placeholder || el.id || ''); seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
   // Selects count too (a bot's "Question" pick on Team voice came back as "Idea" after a sync redraw).
   const dflt = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value : el.defaultValue;
   function typedNow(main){ const seen = {}, out = {}; main.querySelectorAll(TYPED+',select').forEach(el => { const k = fieldKey(el, seen); if (el.value !== '' && el.value !== dflt(el)) out[k] = el.value; }); return out; }

@@ -29,7 +29,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; st.allow = 5; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(400);
-  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
+  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.evaluate(() => { SSApp.keepTyped = true; }); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
+  // a background sync redraw landing right on Start must not carry the count-in numbers into the count-out boxes
+  const kept = await page.evaluate(() => [...document.querySelectorAll('main form[data-boxes^="Finish"] input')].filter(i => i.value).map(i => i.name + '=' + i.value));
+  ok(!kept.length, 'the count-out starts with every box empty (kept: ' + kept + ')');
   const sales = page.locator('main input[aria-label*="ash sales"], main label:has-text("Cash sales") input').first();
   await sales.fill('0');
   const fin = () => page.locator('main button', { hasText: /^Finish/ }).first().click().then(() => page.waitForTimeout(400));

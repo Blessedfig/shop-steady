@@ -699,7 +699,7 @@
   };
   function countForm(label, onDone, hint, draft, extra) {
     const total = h('b', null, '$0.00'),
-      f = h('form', { class: 'grid' });
+      f = h('form', { class: 'grid', 'data-boxes': label + ': ' }); // a redraw never carries count-in numbers into the count-out
     const keep = () => {
       if (!draft) return;
       const d = {};
