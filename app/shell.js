@@ -215,8 +215,8 @@
   // Demo mode: no Supabase set up yet, or someone chose "Try the demo" (?demo in the address). Sample data only.
   // Signed in, a device starts empty and fills from the shared copy: sample records must never reach real data.
   const cfg = window.DESK_CONFIG || {};
-  let demo = /[?&]demo\b/.test(location.search); try { demo = demo || sessionStorage.getItem('shop-steady-demo') === '1'; } catch(e){}
-  demo = demo || !cfg.supabaseUrl || !window.supabase || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
+  // stores.js decides, and gives the demo its own saved names, so it never touches a real store's copy on this device.
+  const demo = window.STUBE ? !!window.STUBE.demo : /[?&]demo\b/.test(location.search) || !cfg.supabaseUrl || /YOUR-PROJECT-REF/.test(cfg.supabaseUrl);
   // Any store but the home store (stores.js) starts as one unnamed shop; its owner names it in quick start.
   if (!demo && window.STUBE && window.STUBE.other) D.SITES.splice(0, D.SITES.length, {id:'main', name:'Your store', type:'retail'});
   // A link to an app page that opens this same store on any device.
@@ -244,7 +244,16 @@
       Object.keys(v).forEach(k => { if (/^Sample (loft|suite)$/.test(k)){ delete v[k]; n++; } else walk(v[k], d + 1); }); return v; };
     (keys || Object.keys(st)).forEach(k => { if (!['tier','site','setup','mods'].includes(k) && st[k] && typeof st[k] === 'object') walk(st[k], 0); });
     return n; }
-  if (!demo && scrubSamples(S)) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  // Before the demo had its own names (Dec 31 2026) it was saved where a real store's copy goes. Two kinds of leftovers,
+  // and all of such a copy goes, not just the records marked as samples (it also holds made-up bills, people and pay):
+  //   - nobody signed in to it and it never synced: it is only the demo's
+  //   - it holds the demo's own stock list: someone tapped "Start over with sample data" over a real copy. Sent on, that
+  //     would read as every real record removed, so the real one loads again from the shared copy instead.
+  // sync.js start() clears the rest of it.
+  const oldDemo = () => { try { return !localStorage.getItem('shop-steady-who') && !Object.keys(JSON.parse(localStorage.getItem('shop-steady-sync') || '{}') || {}).length; } catch(e){ return false; } };
+  const startedOver = () => Object.values(S.inv || {}).some(l => Array.isArray(l) && l.filter(x => x && (SAMPLE_CODES.has(String(x.isbn || '')) || SAMPLE_CODES.has(String(x.sku || '')))).length > 2);
+  let demoLeft = !demo && startedOver();
+  if (!demo && scrubSamples(S)){ demoLeft = demoLeft || oldDemo(); if (demoLeft) S = fresh(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
   // If this device's storage is full the write fails: say so plainly (once a minute at most) instead of silently
   // losing it; the change still goes to the server when signed in, and sync.js stops trusting this device's copy.
@@ -268,6 +277,11 @@
   // Dec 27 (a01, a02, a05): the places the owner made: the named ones and the one you are in. Store pickers, "All
   // stores" lines and all-store sums use these, so a second place nobody made never shows or counts.
   const liveSites = () => D.SITES.filter(s => s.id === S.site || setupOf(s.id).named);
+  // Shopify's sales come in without saying which of these places made them, so with two or more they count once, at the
+  // first. shopHere(place): do they count there ('all' too)? The demo has its own made-up sales for each place.
+  const shopSite = () => (liveSites()[0] || D.SITES[0]).id;
+  const shopHere = id => demo || !id || id === 'all' || liveSites().length < 2 || id === shopSite();
+  const shopElse = () => 'Shopify\'s sales all count at '+setupOf(shopSite()).name+', so no sale counts twice. If some of them were made here, they are in the numbers there. Sales Shopify doesn\'t have can be typed on Today\'s sales here.';
   const siteLive = id => liveSites().some(s => s.id === id);
   // a place the app knows that nobody made (all-store sums leave its records out; records with no store still count)
   const siteGone = id => D.SITES.some(s => s.id === id) && !siteLive(id);
@@ -1250,7 +1264,7 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, emote, copy, site, liveSites, shopHere, shopElse, siteLive, siteGone, strayExp, strayLine, tier, btype, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 
@@ -1302,14 +1316,19 @@
     const soft = $('sendBtn') && $('sendBtn').closest('.card'); if (soft) soft.hidden = on;
     if ($('demoBtn')) $('demoBtn').hidden = on;
     $('mfaForm').hidden = !on; if (on) setTimeout(() => $('mfaCode').focus(), 50); }
-  window.SSApp.demo = demo;
-  $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
+  window.SSApp.demo = demo; window.SSApp.demoLeft = demoLeft;
+  $('demoBtn') && $('demoBtn').addEventListener('click', () => location.assign(location.pathname+'?demo#/home'));
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
+    $('signOut').textContent = 'Leave demo'; $('signOut').addEventListener('click', () => location.assign(location.pathname+'#/home')); // back to the real store
     const show = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); fillSwitchers(); route(); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
     return;
   }
+  let user = null, how = '';
+  // The sign-in part did not download: say so. (It used to open as the demo, over this device's real copy.)
+  if (!window.supabase){ gate('The app didn\'t finish loading. Check the internet and reload this page. Nothing on this device was lost.', true);
+    document.querySelectorAll('#gate form, #gate .card.soft').forEach(x => { x.hidden = true; }); const fl = $('firstload'); if (fl) fl.remove(); return; }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SSApp.sb = sb;
   // Name this device's own store, never the app's built-in first store (zv301, council r124 A9). Sign-out wipes the
@@ -1321,7 +1340,6 @@
   const nm = known();
   const gEye = document.querySelector('#gate .eyebrow'); if (gEye && nm) gEye.textContent = nm; // fixw22: the store's own name once known
   if (gs && T) gs.append(nm ? 'This sign-in is for '+nm+'. ' : '', T.other ? 'Store code: '+T.code+'. ' : '', h('a',{href:'store.html'},'Not your store?'));
-  let user = null, how = '';
   const emailVal = () => $('email').value.trim().toLowerCase();
   $('pwForm').addEventListener('submit', async e => {
     e.preventDefault(); gate(''); how = 'password';
@@ -1332,6 +1350,7 @@
     const email = emailVal(); if (!email){ gate('Type your email above first.', true); return; }
     const {error} = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:storeLink()}});
     if (error) return gate(/signups? not allowed|not found/i.test(error.message) ? 'That email is not set up yet. Ask the owner to add you.' : 'Could not send the email: '+error.message, true);
+    if (window.SSLink) SSLink.asked(email); // their own link then signs them in with one tap (lib/linkask.js)
     gate('Check '+email+' for a sign-in email. Type the code below, or tap the link.'); $('codeForm').hidden = false; $('code').focus();
   });
   $('codeForm').addEventListener('submit', async e => {

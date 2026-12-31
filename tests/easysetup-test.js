@@ -271,6 +271,7 @@ delete global.window;
     p.evaluate(keys => {
       const A = SSApp;
       A.demo = false;
+      window.STUBE.other = true; // the demo is the same whichever store the device opens, so say it here
       A.myRole = 'owner';
       const chain = () =>
         new Proxy(function () {}, {

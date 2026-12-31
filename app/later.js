@@ -2,6 +2,7 @@
 // right after, in this order (downloads run side by side, each runs in turn). Add a new module's file here,
 // not to index.html, unless the first screen needs it. sw.js keeps all of them for offline use.
 (() => {
+  if (window.STUBE && window.STUBE.hold) return; // another page is about to open (stores.js, lib/linkask.js)
   const LATER = [
     'scan.js',
     'inventory.js',
