@@ -784,36 +784,9 @@
     }
     return el;
   }
-  // Dec 31 (r04): a tap in the moment after a block above it filled in and pushed it down is dropped: it was aimed at
-  // what used to be there ("Add today's sales" became "Twice a year"). One tap is dropped at most.
-  // A timer, not Date.now(): a fixed device clock (tests, bot drivers) kept the window open forever.
-  let moved = null,
-    movedT = 0;
-  function movedBy(el, h0) {
-    if (!(el && el.isConnected && Math.abs(el.offsetHeight - h0) > 24)) return;
-    moved = { el };
-    clearTimeout(movedT);
-    movedT = setTimeout(() => (moved = null), 700);
-  }
-  document.addEventListener(
-    'click',
-    e => {
-      const m = moved;
-      if (!m) return;
-      const t = e.target && e.target.closest && e.target.closest('main button, main a, main select, main input');
-      if (!t || !m.el.isConnected || m.el.contains(t)) return;
-      if (t.getBoundingClientRect().top < m.el.getBoundingClientRect().bottom) return; // only what it pushed down
-      moved = null;
-      e.preventDefault();
-      e.stopPropagation();
-    },
-    true,
-  );
   function holdDone(el, k) {
     if (!el) return;
-    const h0 = el.offsetHeight;
     el.style.minHeight = '';
-    movedBy(el, h0);
     try {
       const m = holdMap();
       m[S().site + k] = el.hidden ? 0 : el.offsetHeight;
@@ -822,7 +795,11 @@
   }
   function fillMonth(c) {
     const keep = steady();
-    if (c.offsetHeight) c.style.minHeight = c.offsetHeight + 'px'; // hold the height while it adds up again
+    if (c.offsetHeight)
+      c.style.minHeight = c.offsetHeight + 'px'; // hold the height while it adds up again
+    // Dec 31 (r04): first draw: the height it had last time in this tab, so the buttons under it don't jump
+    else if (holdMap()[S().site + (monthBack ? 'monthB' : 'month')])
+      c.style.minHeight = holdMap()[S().site + (monthBack ? 'monthB' : 'month')] + 'px';
     const first = today().slice(0, 8) + '01',
       name = new Date((monthBack ? addDays(first, -1) : first) + 'T12:00:00').toLocaleString('en-US', {
         month: 'long',
@@ -872,17 +849,14 @@
     let oldClose = c.nextElementSibling;
     if (oldClose && !oldClose.classList.contains('monthclose')) oldClose = null;
     if (oldClose && !back) oldClose.remove();
-    let h0 = 0;
     const done = () => {
       c.style.minHeight = '';
-      movedBy(c, h0);
       if (oldClose && oldClose.isConnected && !(back && isOwner())) oldClose.remove();
       keep();
     };
     thisMonth(back)
       .then(async m => {
         if (back !== monthBack) return; // switched again while adding up
-        h0 = c.offsetHeight;
         c.lastChild.remove();
         const out = m.left;
         // zv291 #7, zv292 #7, zv288 #4: with no sales in, "Short $1,043" in orange read like missing money.
@@ -4858,7 +4832,6 @@
     taxOwed()
       .then(o => {
         if (gen !== tx.gen) return;
-        const h0 = tx.offsetHeight;
         const { d, st, lateAmt, inc, known } = o,
           pt = payTaxNow();
         afterSet(o);
@@ -5290,7 +5263,8 @@
           if (o.unList.length && o.unAmt >= 1) fold.before(h('p', { class: 'small unafter' }, unLine(o, true)));
         }
         holdDone(tx, 'setaside');
-        movedBy(tx, h0);
+        // Dec 31 (r04): the month card's whole height too, held on its next first draw (fillMonth)
+        holdDone(tx.closest('.thismonth'), back ? 'monthB' : 'month');
         keep();
         if (toTax) {
           toTax = false;

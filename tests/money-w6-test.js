@@ -87,6 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const needs = () => page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' | '));
   ok(/Sales tax( for [^:]+)?: send about \$55\.00 to the state by Dec 31, 2026/.test(await needs()), 'Needs you: sales tax due in 7 days');
   // the owner changes it to quarterly, here on Money: Oct-Dec is due Jan 31 (a Sunday, so Feb 1), not in 10 days
+  await page.locator('.setaside .stfreqnow .stfreqchange').click(); // fixw40: the dropdown sits behind Change
   await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(800);
   ok(await page.evaluate(() => SSApp.state().duties[SSApp.state().site].a.salesTax) === 'quarter', 'the choice is saved as the Owner duties answer');
   const sa2 = await page.locator('.setaside').innerText();
