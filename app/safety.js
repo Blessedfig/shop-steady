@@ -230,9 +230,12 @@
     return h('div',null,
       bkInfo && bkInfo.none ? h('p',{class:'small'},'The backup check turns on with supabase/safekeep.sql (part of go-live-everything.sql). ', h('a',{href:A.SUPA.sql(),target:'_blank',rel:'noopener'},'Open the SQL Editor'))
         : hrs < 36 ? h('p',{class:'small'},'Last backup: '+last.tables+' tables, '+(last.rows_n || 0).toLocaleString()+' records, '+(last.files || 0)+' files, locked with the passphrase. Putting one back: docs/BACKUPS.md.')
-        : h('p',{class:'small'},(last ? 'No nightly backup has run since '+when(last.at)+'.' : 'No backup has run yet.')+' Supabase\'s free plan keeps none. Set it up once (about 5 minutes) in a private GitHub repository, never in the app\'s public one. Steps: docs/BACKUPS.md.'),
+        : h('p',{class:'small'},(last ? 'No nightly backup has run since '+when(last.at)+'.' : 'No backup has run yet.')+' Supabase\'s free plan keeps none. Set it up once (about 5 minutes) in a private GitHub repository, never in the app\'s public one.'),
       bkInfo && bkInfo.last_failed && bkInfo.last_failed.note ? h('p',{class:'small'},'Last error: '+bkInfo.last_failed.note) : null,
-      hrs < 36 ? null : h('div',{class:'row'}, h('a',{class:'btn ghost sm',href:'https://github.com/Blessedfig/shop-steady/blob/main/docs/BACKUPS.md',target:'_blank',rel:'noopener'},'Read the steps'))); }});
+      hrs < 36 ? null : h('ol',{class:'small'},
+        h('li',null,'Make a private GitHub repository. Copy three files into it from the app\'s code, in the same places: .github/workflows/nightly-backup.yml, tools/backup-db.mjs and tools/restore-db.mjs.'),
+        h('li',null,'In that repository, open Settings > Secrets and variables > Actions. Add SUPABASE_URL and SUPABASE_SERVICE_KEY (both in Supabase > Project settings > API), and BACKUP_PASSPHRASE, a long passphrase you make up. Keep it in your password manager: without it a backup can\'t be opened.'),
+        h('li',null,'Open Actions > Nightly backup > Run workflow. When it is done, check that a file is listed under Artifacts.'))); }});
   function backupCard(sb){
     const card = h('div',{class:'card'}, h('h2',null,'Backups'), h('p',{class:'muted'},'Checking…'));
     sb.rpc('safekeep_status').then(({data, error}) => {

@@ -10,9 +10,59 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
+# A newer push to the same pull request stops the older run.
+concurrency:
+  group: site-check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# While the code is public the checks are free, so everything runs every time. In a private repository they are paid by the
+# minute: a change then gets "quick" (about 3 minutes: the basics and the tests it touches), and everything runs when asked
+# for. Before a release goes live, run it all on the branch: Actions > Site check > Run workflow, or
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/site-check.yml/dispatches -f ref=<branch>
 jobs:
+  quick:
+    if: github.event.repository.private && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: shop-steady
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/_art/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The basics (syntax, offline files, release stamp, shared copies, one-paste file, published site)
+        run: |
+          set -e
+          for f in shop-steady/app/*.js shop-steady/app/lib/*.js; do node --check "$f"; done
+          node shop-steady/tests/sw-shell-test.js
+          node shop-steady/tools/stamp-release.mjs --check
+          node shop-steady/tools/build-shared.js --check
+          node shop-steady/tests/build-site-test.js
+      - name: The tests this change touches
+        if: github.event_name == 'pull_request'
+        run: |
+          set -e
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files?per_page=100" \
+            --jq '.[] | select(.status != "removed") | .filename | select(test("^tests/[a-z0-9-]+-test\\.js$"))' > "$RUNNER_TEMP/tests"
+          [ -s "$RUNNER_TEMP/tests" ] || { echo "No test files in this change."; exit 0; }
+          npm init -y >/dev/null
+          npm install --no-save playwright@1.49.1 axe-core@4.10.2
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 >/dev/null 2>&1 &
+          sleep 1
+          export NODE_OPTIONS="--require $PWD/shop-steady/tests/wait-again.js" NODE_PATH="$PWD/node_modules"
+          xargs -P4 -I{} sh -c 'node shop-steady/{} > "$RUNNER_TEMP/$(basename {}).log" 2>&1 && echo "passed {}" || { echo "== FAILED {}"; cat "$RUNNER_TEMP/$(basename {}).log"; exit 1; }' < "$RUNNER_TEMP/tests"
   check:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -26,6 +76,8 @@ jobs:
         run: for f in shop-steady/app/*.js shop-steady/app/lib/*.js; do node --check "$f"; done
       - name: Offline file list (every cached file exists)
         run: node shop-steady/tests/sw-shell-test.js
+      - name: Published site (everything a visitor needs, and nothing else)
+        run: node shop-steady/tests/build-site-test.js
       - name: Kinds of business (every kind complete, every number sourced)
         run: node shop-steady/tests/biztypes-test.js
       - name: Product fixer tests
@@ -318,6 +370,7 @@ jobs:
 
   # The feature checks run beside the job above, in two halves: together they no longer fit in one job's time.
   features:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

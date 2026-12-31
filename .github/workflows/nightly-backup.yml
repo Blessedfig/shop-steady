@@ -36,6 +36,8 @@ jobs:
             if [ -n "$K" ]; then echo "::error::This repository is public (or couldn't be checked), so no backup was made here. Move the backup keys to the private backup repository (docs/BACKUPS.md) and delete them here."; exit 1; fi
             echo "::notice::Backups run from the private backup repository, not from here (docs/BACKUPS.md)."; exit 0
           fi
+          # the app's own code, once it is private: its backups still run from the backup repository
+          if [ -d app ] && [ -z "$U$K$P" ]; then echo "ok=no" >> "$GITHUB_OUTPUT"; echo "::notice::Backups run from the private backup repository, not from here (docs/BACKUPS.md)."; exit 0; fi
           if [ -z "$U" ] || [ -z "$K" ] || [ -z "$P" ]; then echo "::error::No backup was made: add SUPABASE_URL, SUPABASE_SERVICE_KEY and BACKUP_PASSPHRASE (see docs/BACKUPS.md)."; exit 1; else echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
         if: steps.ready.outputs.ok == 'yes'

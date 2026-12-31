@@ -2,7 +2,7 @@
 
 Supabase's free plan keeps no backups, so a GitHub job copies every table each night and locks the copy with your passphrase.
 
-**The job runs in a private repository of its own, never in this one.** This repository is public, and on a public
+**The job runs in a private repository of its own, never in this one.** This repository has been public, and on a public
 repository anyone signed in to GitHub can download what a job saves. The copy in this repository
 (`.github/workflows/nightly-backup.yml`) refuses to run while the repository is public.
 
