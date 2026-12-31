@@ -111,9 +111,11 @@
       T = window.SSShifts || {},
       dayOf = T.dayOf || (iso => iso.slice(0, 10));
     // still clocked in, or a break left running: reported, and the run waits
+    // fixw39 (security): a clock-in marked "Not a real shift" counts 0 h, so it never holds the run
+    const notReal = p => (T.notOff ? T.notOff(p) : !!p.notReal);
     const open = (((S().shifts || {}).punches || {})[site()] || []).filter(p => {
       const d = dayOf(p.in);
-      return d >= from && d <= to && (!p.out || (T.brkOdd && T.brkOdd(p)));
+      return d >= from && d <= to && !notReal(p) && (!p.out || (T.brkOdd && T.brkOdd(p)));
     });
     // Paid sick time and time off, the way Pay period adds it (payperiod.js)
     const offIn = weeks.map(wk => (T.awayIn ? T.awayIn(wk) : []).filter(o => o.date >= from && o.date <= to));
@@ -249,6 +251,13 @@
 
   // a07: the day a run's pay left the bank (Mark as paid); older runs: the payday they were for
   const paidOn = r => (r.paid && r.paid.on) || r.payday;
+  // fixw39 (anchor 27, a07): a run paid after its payday says so, plainly (no payday-rule guide to link yet)
+  const lateLine = r => {
+    const n = Math.round((Date.parse(paidOn(r) + 'T12:00:00') - Date.parse(r.payday + 'T12:00:00')) / 864e5);
+    return n > 0
+      ? h('p', { class: 'small paidlate' }, 'Paid ' + n + ' day' + (n > 1 ? 's' : '') + ' after payday.')
+      : null;
+  };
   // a07: wages paid this year before the app, per person, typed on the Paid tab
   const before = (id, y) => +((P().people[id] || {}).before || {})[y] || 0;
   // Payroll expenses this year that no pay run here made (the old payroll, typed or imported)
@@ -262,20 +271,23 @@
         .reduce((a, x) => a + (+x.amt || 0), 0),
     );
   // fixw37 (a06): a period marked "Paid outside the app" (payperiod.js), and the line said instead of an alarm for a
-  // payday from before the schedule was saved: "Pay before Dec 28 is in Expenses ($38,983 in 2026)."
+  // payday from before the schedule was saved: "Pay through Nov 30 is in Expenses ($38,983 in 2026)."
   const outside = per => (A.payPeriods.outsideOf ? A.payPeriods.outsideOf(per) : null);
   const beforeSched = per => !!PS().at && payday(per) < PS().at;
+  // fixw39 (anchor 27, a07): the cut-off said is the last payroll expense's day ("Pay through Nov 30"), not the day the
+  // schedule was saved, so it never sits next to "No pay recorded: Dec 1 to Dec 15" claiming to cover it
   function payBeforeSay() {
     const at = PS().at,
       y = at.slice(0, 4),
-      amt = r2(
-        (S().exp || [])
-          .filter(x => x.site === site() && x.cat === 'Payroll' && !String(x.src || '').startsWith('payroll:'))
-          .filter(x => String(x.date || '').startsWith(y) && x.date < at)
-          .reduce((a, x) => a + (+x.amt || 0), 0),
-      );
+      L = (S().exp || [])
+        .filter(x => x.site === site() && x.cat === 'Payroll' && !String(x.src || '').startsWith('payroll:'))
+        .filter(x => String(x.date || '').startsWith(y) && x.date < at),
+      amt = r2(L.reduce((a, x) => a + (+x.amt || 0), 0)),
+      last = L.map(x => x.date)
+        .sort()
+        .pop();
     return amt > 0
-      ? 'Pay before ' + A.fmtDate(at) + ' is in Expenses (' + money(amt) + ' in ' + y + ').'
+      ? 'Pay through ' + A.fmtDate(last) + ' is in Expenses (' + money(amt) + ' in ' + y + ').'
       : 'Pay before ' + A.fmtDate(at) + ' is not in Expenses yet.';
   }
   // Year-to-date is known once the owner saved the before-the-app wages, or the app ran pay from the year's start.
@@ -1473,6 +1485,7 @@
                 '. Locked.'
             : ' Saved ' + A.fmtTime(run.made) + '.',
         ),
+        paid ? lateLine(run) : null,
         paid ? taxDueLine(run) : null, // not paid yet: under What it costs the store
       ),
     );

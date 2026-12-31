@@ -125,8 +125,8 @@ const ok = (c, m) => {
   t = await text();
   ok(/Dec 1, 2026 to Dec 15, 2026/.test(t), '#/payroll/per.2026-12-01 opens Dec 1-15');
   ok(
-    /Pay before Dec 28, 2026 is in Expenses \(\$3,100\.00 in 2026\)\./.test(t),
-    'says "Pay before Dec 28, 2026 is in Expenses ($3,100.00 in 2026)."',
+    /Pay through Nov 30, 2026 is in Expenses \(\$3,100\.00 in 2026\)\./.test(t),
+    'says "Pay through Nov 30, 2026 is in Expenses ($3,100.00 in 2026)." (fixw39: the real cut-off)',
   );
   ok(await page.locator('main form.outsideform').isVisible(), 'a "Paid outside the app" form sits by Save this pay run');
   ok(

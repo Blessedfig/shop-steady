@@ -90,6 +90,9 @@ const num = s => +String(s).replace(/[^\d.-]/g, '');
   ok(/Cash in bank\s+not entered/.test(pk) && /Debts owed[^\n]*\s+not entered/.test(pk) && !/\$20,000/.test(pk.split('4. Balance sheet')[1].split('5. Debt')[0]), 'today\'s cash is not printed on the Dec 31 sheet');
   dialogs.length = 0;
   await page.locator('button:has-text("Print or save as PDF")').click(); await page.waitForTimeout(400);
+  // w34: with tax not answered, "Paid, still owed, or don't know?" comes first; its "Print now" then asks about Dec 31
+  const pnow = page.locator('.lr-ncask:visible button:has-text("Print now")');
+  if (await pnow.count()) { await pnow.click(); await page.waitForTimeout(400); }
   ok(dialogs.length === 1 && /not typed yet/.test(dialogs[0]), 'Print asks first while they are missing (' + dialogs[0] + ')');
   await page.fill('input[aria-label="Cash in the bank on Dec 31, 2025"]', '15000'); await page.locator('input[aria-label="Cash in the bank on Dec 31, 2025"]').dispatchEvent('change'); await page.waitForTimeout(300);
   await page.fill('input[aria-label="Debts owed on Dec 31, 2025"]', '4000'); await page.locator('input[aria-label="Debts owed on Dec 31, 2025"]').dispatchEvent('change'); await page.waitForTimeout(500);

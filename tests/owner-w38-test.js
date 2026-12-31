@@ -363,7 +363,7 @@ const src = f => fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
       r.salon === 'Get your store running|' && r.retail === 'Get your store running|',
       '8. salon / another shop: ' + JSON.stringify(r),
     );
-    ok(r.bookstore === 'Connect Shopify|No Shopify? Set up without it', '8. bookstore unchanged: ' + r.bookstore);
+    ok(r.bookstore === 'Connect Shopify|I use another register or paper', '8. bookstore unchanged: ' + r.bookstore);
   });
 
   // ---------- 9. Tax year why words by register ----------

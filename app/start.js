@@ -119,14 +119,19 @@
       const opened = h('input',{type:'date',max:today,'aria-label':'Day the store opened',value:one.opened != null ? one.opened : tx.opened || ''});
       const notYet = h('input',{type:'checkbox',checked:one.notYet != null ? one.notYet : !tx.opened && !!tx.notOpen});
       opened.disabled = notYet.checked;
-      opened.addEventListener('change', () => { one.opened = opened.value; });
-      notYet.addEventListener('change', () => { one.notYet = notYet.checked; opened.disabled = notYet.checked; });
+      // fixw39 (anchor 27, a02): open before this year: last year's month totals have a place (Tax year's month boxes)
+      const yr = today.slice(0, 4), paper = h('p',{class:'small qspaper'}, 'Have last year on paper by month? ',
+        h('a',{href:'#/books/months',onclick:() => { const s = S(); s.tax = s.tax || {}; if (opened.value && opened.value < yr && !notYet.checked){ s.tax.opened = opened.value; delete s.tax.notOpen; A.save(); } }},'Type month totals ›'));
+      const paperSay = () => { paper.hidden = notYet.checked || !opened.value || opened.value.slice(0, 4) >= yr; };
+      paperSay();
+      opened.addEventListener('change', () => { one.opened = opened.value; paperSay(); });
+      notYet.addEventListener('change', () => { one.notYet = notYet.checked; opened.disabled = notYet.checked; paperSay(); });
       card.append(h('h2',null,'What\'s your business called?'), name, h('h2',null,'What do you run?'), ...kindPart,
         h('h2',null,'Which state is it in?'), stPick,
         h('label',{class:'f'},'Sales tax rate, state and local together (%)', rate, hint), look, svcQ,
         h('h2',null,'When did the store open?'), opened,
         h('label',{class:'checkrow'}, notYet, 'Not open yet'),
-        h('p',{class:'small muted'},'Optional. Tax dates count from this day.'),
+        h('p',{class:'small muted'},'Optional. Tax dates count from this day.'), paper,
         // Wave 8 (zv317, zv318): say what "Starter version" means (w36: the open picker says it above its tiles)
         !folded || (D.BUSINESS_TYPES[type] || {}).depth !== 'starter' ? '' : h('p',{class:'small muted'}, h('b',null,'Starter version: '), 'checklists and guides made for this kind of business are coming. Money and tax numbers work the same for every store.'), // w30 (a01-a03)
         h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => {
