@@ -75,9 +75,12 @@ Never commit the key.
 
 ## December refresh, December 31
 
-- Home has a "New in December" section (6 cards) before the lessons, and Features marks each December addition **New**.
+- Home has one "New in December" line under the areas, and Features marks each December addition **New**.
   Drop both when they stop being news (about the end of February).
-- "For tech people" (`#tech`) sits before the questions. It is one section plus a footer link on two pages, easy to remove.
+- "For tech people" (`#tech`) is a folded list under Our story, plus a footer link on two pages, easy to remove.
+- Length limits, after the page broke rule 4 (31 Dec: Features was 29 phone screens with 96 cards): three cards per area on
+  Features, everything else in that area's folded list, new things first. A new feature goes in the fold unless it beats one
+  of the three. Home stays under 16 phone screens. Measure at 390 px before opening a pull request.
 - Label rule: "Coming next" also covers things that run only in our own store, like the Shopify POS buttons.
 - Every claim was checked in the demo or the code on main. Work waiting in other branches is left out.
 - Audience (Christian, Dec 31): made for retail stores, bookstores first. Lead with bookstores everywhere; other retail is "next".
