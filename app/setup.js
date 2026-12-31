@@ -599,7 +599,12 @@
       h(
         'p',
         { class: 'small muted' },
-        'One file with every record the store has saved, plus photos, receipts, business papers and other uploads. Passwords, PINs and the keys to other services are left out. Do it on a computer if you can: it may be large. It is yours if you ever stop using Downtown Stube.',
+        'One file with every record the store has saved, plus photos, receipts, business papers and other uploads. Passwords, PINs, door and alarm codes, and the keys to other services are left out. Do it on a computer if you can: it may be large. It is yours if you ever stop using Downtown Stube.',
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        "It is a copy to read and keep. The app can't load it back in. To put back something that was wiped, use Undo a wipe on Backups and download. Keep your door and alarm codes written down somewhere safe too.",
       ),
       h(
         'p',

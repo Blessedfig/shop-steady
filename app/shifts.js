@@ -729,9 +729,9 @@
   // Wave 8 (zv317 #4, zv322 #4, council r125 G): Store mode sat under the closed "More on Today". With a helper on the
   // team and no store tablet yet, the owner's Today shows this card until it is set up (or "Not now").
   const TABLETHIDE = 'ss-tabletcard-hidden';
-  A.tabletDone = () => !!opts().tabletSet || punches().some(pu => pu.via === 'tablet');
+  A.tabletDone = () => !!X() && (!!opts().tabletSet || punches().some(pu => pu.via === 'tablet'));
   A.tabletCard = () => {
-    if (S().tier !== 'owner' || sharedDevice() || !A.viewOn('kiosk') || A.tabletDone()) return null;
+    if (S().tier !== 'owner' || !X() || sharedDevice() || !A.viewOn('kiosk') || A.tabletDone()) return null;
     if (!team().some(p => p.tier !== 'owner' && !p.left && !/\(sample\)/.test(p.n))) return null;
     try { if (localStorage.getItem(TABLETHIDE) === S().site) return null; } catch(e){ return null; }
     const card = h('div',{class:'card soft tabletcard'}, h('h2',null,'📱 Set up the store tablet'),
@@ -2822,7 +2822,8 @@
     const mk = A.loginRole === 'owner' ? h('button',{class:'btn deskloginbtn',type:'button',onclick:() => { A.loginDraft = {name:'Store tablet', role:'staff'}; location.hash = '#/logins'; }},'Make a '+A.tierName('staff')+' login for it') : null;
     const out = h('button',{class:mk ? 'btn ghost' : 'btn',type:'button',onclick:() => document.getElementById('signOut').click()},'It has one: sign me out here');
     v.append(head('Store mode · '+A.site().name, 'Make this the store tablet?', 'First: which login should it use?'),
-      h('div',{class:'card ownlogin'}, h('h2',null,'This tablet has your full access right now'),
+      h('div',{class:'card warn ownlogin'}, h('h2',null,'⚠ This tablet has your full access right now'),
+        h('p',null, h('b',null,'Please don\'t leave the store tablet signed in as '+(A.loginRole === 'owner' ? 'the owner' : 'a manager')+'. '), 'Anyone who takes it could get at '+(A.loginRole === 'owner' ? 'pay, bills and people files' : 'pay and people files')+' without a PIN.'),
         h('p',null,'You\'re signed in here as '+lvl+(A.myEmail ? ' ('+A.myEmail+')' : '')+'. So this tablet keeps a copy of everything you can see, like pay, people files and customers. PINs lock the screens, but if the tablet is lost or someone knows their way around it, that\'s a lot to leave on a counter.'),
         h('p',null, h('b',null,'Better: give it its own '+A.tierName('staff')+' login. '), 'Clocking in, checklists, orders and the drawer all work the same, and nothing private is on it.'), OWNLOGIN_HOW(),
         h('div',{class:'row'}, mk, out), h('div',{class:'row'}, useMine, h('a',{class:'linkbtn',href:'#/home'},'Not this device')), noClockBox()));
@@ -2839,8 +2840,8 @@
   function ownLoginNote(tapped){
     if (!ownLogin()) return null; const now = String(tapped.since || 1);
     try { const was = localStorage.getItem(OWNSAID); if (was && was !== now) return null; localStorage.setItem(OWNSAID, now); } catch(e){ return null; }
-    const card = h('div',{class:'card soft ownloginnote',role:'note'}, h('h2',null,'One thing about this tablet'),
-      h('p',null,'It is signed in as '+(A.myEmail || A.tierName(A.loginRole))+', so it holds everything that login can see. When you have five minutes, give it its own '+A.tierName('staff')+' login. Nothing changes for the team.'), OWNLOGIN_HOW(),
+    const card = h('div',{class:'card warn ownloginnote',role:'note'}, h('h2',null,'⚠ This tablet has '+(A.loginRole === 'owner' ? 'the owner\'s' : 'a manager\'s')+' full access'),
+      h('p',null,'It is signed in as '+(A.myEmail || A.tierName(A.loginRole))+', so it keeps a copy of everything that login can see, and anyone who takes it could get at that without a PIN. Please give it its own '+A.tierName('staff')+' login. Nothing changes for the team.'), OWNLOGIN_HOW(),
       h('button',{class:'btn ghost sm',type:'button',onclick:() => { try { localStorage.setItem(OWNSAID, 'done'); } catch(e){} card.remove(); }},'Got it'));
     return card;
   }
