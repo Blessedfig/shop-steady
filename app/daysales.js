@@ -1372,7 +1372,7 @@
       esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
       cats = {};
     (S().exp || [])
-      .filter(x => x.site === site && String(x.date).slice(0, 7) === k)
+      .filter(x => x.site === site && String(x.date).slice(0, 7) === k && (isOwner() || x.cat !== DRAW))
       .forEach(x => (cats[x.cat || 'Other'] = r2((cats[x.cat || 'Other'] || 0) + (+x.amt || 0))));
     const row = (t, v, cls) =>
       '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(t) + '</td><td class="r">' + esc(v) + '</td></tr>';

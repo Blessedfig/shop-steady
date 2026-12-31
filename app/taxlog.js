@@ -1155,7 +1155,11 @@
                   h(
                     'li',
                     null,
-                    c + ': ' + money(a) + (/meal/i.test(c) ? ' (usually 50% counts: ' + money(a / 2) + ')' : ''),
+                    c +
+                      ': ' +
+                      money(a) +
+                      (/meal/i.test(c) ? ' (usually 50% counts: ' + money(a / 2) + ')' : '') +
+                      (c === 'Owner draw or personal' ? ' (not a write-off)' : ''),
                   ),
                 ),
             )

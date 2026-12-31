@@ -555,7 +555,7 @@
   function paidSince(a){
     const t = isoDay(new Date()), end = addDays(a.wk, 6);
     if (end >= t) return '';
-    const l = (S().exp || []).filter(x => x.site === S().site && x.date > end && x.date <= t && +x.amt >= 1).sort((x, y) => x.date < y.date ? -1 : 1);
+    const l = (S().exp || []).filter(x => x.site === S().site && x.date > end && x.date <= t && +x.amt >= 1 && (S().tier === 'owner' || x.cat !== DRAW)).sort((x, y) => x.date < y.date ? -1 : 1);
     if (!l.length) return '';
     const say = x => whole(+x.amt)+' '+(x.cat === RENT ? 'rent' : x.payee || String(x.cat || 'expense').toLowerCase())+' on '+mdy(x.date);
     return h('p',{class:'alsoowe weeksince'}, 'You also paid '+l.slice(0, 2).map(say).join(' and ')+(l.length > 2 ? ' and '+(l.length - 2)+' more' : '')+' after this week ended.');
