@@ -1,7 +1,7 @@
 // Run: node tests/fastorder-test.js
-// The fast customer order (Dec 11 2026): a regular texted "Richard Kadrey. Sandman slim book 18". By hand it took a general
-// assistant 1.5 minutes to learn that "book 18" is In the Devil Wind (Harper Voyager, Nov 17 2026, $20; the publisher
-// calls it #13), that Open Library didn't list it, and that Faire's HarperCollins shop has it at $10 with a $200 minimum.
+// The fast customer order, with a made-up series: someone asks for "Nora Vale. Lantern road book 18". There is no book 18;
+// the newest is The Salt Door ($20), Open Library doesn't list it yet, and Faire's HarperCollins shop has it at $10 with a
+// $200 minimum.
 // A. the lookup rules (app/booklookup.js)   B. the whole screen in the demo store, timed (Playwright)
 const fs = require('fs');
 const path = require('path');
@@ -14,57 +14,57 @@ const ok = (c, m) => {
 };
 
 // A1. reading the ask
-const s = B.seriesAsk('Richard Kadrey. Sandman slim book 18');
-ok(s && s.n === 18 && /sandman slim/i.test(s.series), '"book 18" is read as a series ask');
-ok(B.seriesAsk('latest sandman slim').newest, '"latest" means the newest one');
+const s = B.seriesAsk('Nora Vale. Lantern road book 18');
+ok(s && s.n === 18 && /lantern road/i.test(s.series), '"book 18" is read as a series ask');
+ok(B.seriesAsk('latest lantern road').newest, '"latest" means the newest one');
 ok(B.seriesAsk('Witch Hat Atelier vol 4').n === 4, '"vol 4" is a volume number');
 ok(B.seriesAsk('tale of two rivers by lasko') === null, 'a plain title is not a series ask');
-ok(B.queryFor('she wants 978-0-06-344252-8').isbn === '9780063442528', 'an ISBN with dashes anywhere');
-const q = B.queryFor('Richard Kadrey. Sandman slim book 18');
+ok(B.queryFor('she wants 978-0-06-999001-6').isbn === '9780069990016', 'an ISBN with dashes anywhere');
+const q = B.queryFor('Nora Vale. Lantern road book 18');
 ok(q.newest && !/18/.test(q.q) && /18$/.test(q.qn), 'searches the series newest-first, and "series 18" for numbered volumes');
 
-// A2. Open Library alone (what the screen used before): its newest Sandman Slim was King Bullet (2021)
+// A2. Open Library alone: the newest it knows is an older book
 const ol = B.fromOpenLibrary([
-  { title: 'King Bullet', first_publish_year: 2021, author_name: ['Richard Kadrey'], isbn: ['9780062951571'] },
-  { title: 'Ballistic Kiss', first_publish_year: 2020, author_name: ['Richard Kadrey'], isbn: ['9780062672629'] },
+  { title: 'Winter Ferry', first_publish_year: 2021, author_name: ['Nora Vale'], isbn: ['9780069990030'] },
+  { title: 'Glass Harbor', first_publish_year: 2020, author_name: ['Nora Vale'], isbn: ['9780069990047'] },
 ]);
 const g = B.fromGoogle({
   items: [
     {
       volumeInfo: {
-        title: 'In the Devil Wind',
-        subtitle: 'A Sandman Slim Novel',
-        authors: ['Richard Kadrey'],
+        title: 'The Salt Door',
+        subtitle: 'A Lantern Road Novel',
+        authors: ['Nora Vale'],
         publisher: 'Harper Voyager',
         publishedDate: '2026-11-17',
-        industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780063442528' }],
+        industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780069990016' }],
       },
       saleInfo: { saleability: 'NOT_FOR_SALE' },
     },
     {
       volumeInfo: {
-        title: 'In the Devil Wind',
-        authors: ['Richard Kadrey'],
+        title: 'The Salt Door',
+        authors: ['Nora Vale'],
         publishedDate: '2026-11-17',
-        industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780063442535' }],
+        industryIdentifiers: [{ type: 'ISBN_13', identifier: '9780069990023' }],
       },
       saleInfo: { isEbook: true, listPrice: { amount: 11.99, currencyCode: 'USD' } },
     },
   ],
 });
-ok(g[0].isbn === '9780063442528' && g[0].list === 0, 'Google Books: ISBN and date read; no print price, none made up');
+ok(g[0].isbn === '9780069990016' && g[0].list === 0, 'Google Books: ISBN and date read; no print price, none made up');
 ok(g[1].list === 0, "an ebook's price is never used as the book's list price");
-const r = B.decide('Richard Kadrey. Sandman slim book 18', g.concat(ol), '2026-12-11');
-ok(r.top && r.top.title === 'In the Devil Wind', 'with a fresher list, the newest comes first: In the Devil Wind');
-ok(/newest one is In the Devil Wind, out Nov 17, 2026/.test(r.say), 'words to check with the customer');
+const r = B.decide('Nora Vale. Lantern road book 18', g.concat(ol), '2026-12-11');
+ok(r.top && r.top.title === 'The Salt Door', 'with a fresher list, the newest comes first: The Salt Door');
+ok(/newest one is The Salt Door, out Nov 17, 2026/.test(r.say), 'words to check with the customer');
 ok(/book 18/.test(r.note), 'and why "book 18" may not match');
-const pre = B.decide('latest sandman slim', g.concat([{ isbn: '9780063999999', title: 'Sandman Slim 14', author: 'Richard Kadrey', date: '2027-10-01', src: 'Google Books' }]), '2026-12-11');
-ok(pre.top.title === 'In the Devil Wind' && /comes out Oct 1, 2027/.test(pre.say), 'a book not out yet is named as the next one, not sold as the newest');
+const pre = B.decide('latest lantern road', g.concat([{ isbn: '9780069990061', title: 'Lantern Road 14', author: 'Nora Vale', date: '2027-10-01', src: 'Google Books' }]), '2026-12-11');
+ok(pre.top.title === 'The Salt Door' && /comes out Oct 1, 2027/.test(pre.say), 'a book not out yet is named as the next one, not sold as the newest');
 const m = B.merge([[{ isbn: '1', title: 'X', list: 0, src: 'Google Books' }], [{ isbn: '1', title: 'X', list: 20, src: 'ISBNdb' }]]);
 ok(m.length === 1 && m[0].list === 20 && m[0].srcs.length === 2, 'same ISBN from two lists is one book, list price kept');
 
-// A3. the route and price for Dan's book: Faire's HarperCollins shop, 50% off a $20 list, $200 minimum, about 2 weeks
-const o = W.options({ isbn: '9780063442528', pub: 'Harper Voyager', list: 20, today: '2026-12-11', needBy: '', set: { target: 0.5, channels: {} }, typed: {} });
+// A3. the route and price for that book: Faire's HarperCollins shop, 50% off a $20 list, $200 minimum, about 2 weeks
+const o = W.options({ isbn: '9780069990016', pub: 'Harper Voyager', list: 20, today: '2026-12-11', needBy: '', set: { target: 0.5, channels: {} }, typed: {} });
 const f = o.find(x => x.id === 'faire');
 ok(f && f.cost === 10 && f.margin === 0.5 && f.min === 200 && f.at === '2026-12-25', 'Faire HarperCollins: $10, 50% margin, $200 minimum, about Dec 25');
 ok(W.rank(o).pick.id === 'faire', 'recommended: the 50% route');
@@ -111,12 +111,12 @@ try {
     });
     await page.locator('main textarea').first().waitFor();
     const t0 = Date.now();
-    await page.locator('main textarea').first().fill('Richard Kadrey. Sandman slim book 18');
-    await page.getByLabel('Customer name').fill('Dan'); // an order needs a name before it's saved (Dec 23)
+    await page.locator('main textarea').first().fill('Nora Vale. Lantern road book 18');
+    await page.getByLabel('Customer name').fill('Sam'); // an order needs a name before it's saved (Dec 23)
     await page.getByRole('button', { name: 'Find it' }).click();
     await page.getByText('Is this the one?').waitFor({ timeout: 5000 });
     const found = await page.locator('main').innerText();
-    ok(/The newest one is In the Devil Wind/.test(found), 'screen: says the newest one and asks to check');
+    ok(/The newest one is The Salt Door/.test(found), 'screen: says the newest one and asks to check');
     await page.getByRole('button', { name: 'This one' }).click();
     await page.getByText('4. Tell them').waitFor({ timeout: 5000 });
     const secs = (Date.now() - t0) / 1000;
@@ -147,7 +147,7 @@ try {
     await page.waitForTimeout(700);
     const after = await page.evaluate(() => {
       const s = SSApp.state();
-      const w = s.wants.list.find(x => x.title === 'In the Devil Wind');
+      const w = s.wants.list.find(x => x.title === 'The Salt Door');
       const lists = ((s.listorders || {})[s.site] || {}).lists || [];
       const l = lists.find(x => x.fromWant === w.id);
       return { status: w.status, paidAt: !!w.paidAt, wait: w.waitMin || '', line: l && l.lines[0] };

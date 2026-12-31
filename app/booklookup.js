@@ -1,13 +1,10 @@
 // Fast book lookup for "Order a book for a customer": one box in, the right book out, in seconds, with no chat AI.
-// Christian, Dec 11 2026: "I want to show how fast I can
-// order in books for you and have a price ready later. And so easy my untrained staff could do it." Then: "it takes some
-// time some times, can the app do it faster and specialized?" and "This needs to be something we can offer easy and cheap".
 //
-// What was slow or wrong when it was done by hand that day (1.5 minutes, by a general assistant):
-//   - "book 18" doesn't exist. The publisher counts In the Devil Wind (Nov 17 2026) as Sandman Slim #13; fan lists count
-//     the short stories too. So a series ask has to mean "the newest one", said back to the customer to confirm.
-//   - Open Library, the free lookup the screen used, didn't know the Nov 2026 book at all: its newest was King Bullet
-//     (2021). New releases need a second, fresher list (Google Books; ISBNdb if the store adds a key).
+// What is slow or goes wrong by hand:
+//   - People ask for a number that doesn't exist ("book 18"): publishers and fan lists count a series differently. So a
+//     series ask has to mean "the newest one", said back to the customer to confirm.
+//   - Open Library, a free lookup, can miss new releases. They need a second, fresher list (Google Books; ISBNdb if the
+//     store adds a key).
 //   - The list price is what the 50% margin is figured from, and the free lists rarely have it for print books.
 //
 // So: one lookup (the book-lookup function on the store's server, cached, or the browser itself when that isn't set up)
@@ -37,7 +34,7 @@
       .trim();
 
   // ---------- what kind of ask is it? ----------
-  // "Sandman Slim book 18", "sandman slim #18", "vol 4 of witch hat atelier", "the new Kadrey", "latest Sandman Slim",
+  // "Lantern Road book 18", "lantern road #18", "vol 4 of witch hat atelier", "the new Vale", "latest Lantern Road",
   // "newest one in the Murderbot series". Returns {series, n, newest} or null for a plain title ask.
   const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
   function seriesAsk(text) {
@@ -252,13 +249,12 @@
     };
   }
 
-  // Demo store: the same books the walkthrough on the website uses, so the demo shows the real flow with no network.
-  // Prices and dates are the real ones (publisher pages and Faire, Dec 11 2026).
+  // Demo store: the same made-up books the walkthrough on the website uses, so the demo shows the real flow with no network.
   const DEMO = [
-    { isbn: '9780063442528', title: 'In the Devil Wind', sub: 'A Sandman Slim Novel', author: 'Richard Kadrey', pub: 'Harper Voyager', date: '2026-11-17', fmt: 'Paperback', list: 20, series: 'Sandman Slim', src: 'Google Books' },
-    { isbn: '9780062951571', title: 'King Bullet', sub: 'A Sandman Slim Novel', author: 'Richard Kadrey', pub: 'Harper Voyager', date: '2021-09-21', fmt: 'Paperback', list: 17.99, series: 'Sandman Slim', src: 'Google Books' },
-    { isbn: '9780062672629', title: 'Ballistic Kiss', sub: 'A Sandman Slim Novel', author: 'Richard Kadrey', pub: 'Harper Voyager', date: '2020-06-30', fmt: 'Paperback', list: 16.99, series: 'Sandman Slim', src: 'Google Books' },
-    { isbn: '9780061714306', title: 'Sandman Slim', sub: 'A Novel', author: 'Richard Kadrey', pub: 'Harper Voyager', date: '2009-08-04', fmt: 'Paperback', list: 17.99, series: 'Sandman Slim', src: 'Google Books' },
+    { isbn: '9780069990016', title: 'The Salt Door', sub: 'A Lantern Road Novel', author: 'Nora Vale', pub: 'Harper Voyager', date: '2026-11-17', fmt: 'Paperback', list: 20, series: 'Lantern Road', src: 'Google Books' },
+    { isbn: '9780069990030', title: 'Winter Ferry', sub: 'A Lantern Road Novel', author: 'Nora Vale', pub: 'Harper Voyager', date: '2021-09-21', fmt: 'Paperback', list: 17.99, series: 'Lantern Road', src: 'Google Books' },
+    { isbn: '9780069990047', title: 'Glass Harbor', sub: 'A Lantern Road Novel', author: 'Nora Vale', pub: 'Harper Voyager', date: '2020-06-30', fmt: 'Paperback', list: 16.99, series: 'Lantern Road', src: 'Google Books' },
+    { isbn: '9780069990054', title: 'Lantern Road', sub: 'A Novel', author: 'Nora Vale', pub: 'Harper Voyager', date: '2009-08-04', fmt: 'Paperback', list: 17.99, series: 'Lantern Road', src: 'Google Books' },
     { isbn: '9780385550369', title: 'James', sub: 'A Novel', author: 'Percival Everett', pub: 'Doubleday', date: '2024-03-19', fmt: 'Hardcover', list: 28, src: 'Google Books' },
   ];
   function demoFind(ask) {
