@@ -83,9 +83,10 @@ async function aiOff(db: any): Promise<boolean> {
   const { data, error } = await db.rpc("ai_help_mode", { p_site: "main" });
   return !error && data != null && data !== "built";
 }
-async function aiRead(text: string): Promise<Notice | null> {
+// null: read, and it holds no tracking number. undefined: not read (AI is off, or the month's budget is used up).
+async function aiRead(text: string): Promise<Notice | null | undefined> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey || !aiAllowed) return null;
+  if (!apiKey || !aiAllowed) return undefined;
   const client = metered(
     new Anthropic({ apiKey }),
     createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -110,7 +111,7 @@ async function aiRead(text: string): Promise<Notice | null> {
     // the month's AI budget is used up: stop reading other vendors' emails with AI until next month (PRH still read in code)
     if (e instanceof AiCapError) {
       aiAllowed = false;
-      return null;
+      return undefined;
     }
     throw e;
   }
@@ -149,12 +150,34 @@ const htmlToText = (h: string) =>
     .replace(/[ \t]+/g, " ")
     .trim();
 
+// ---------- who sent it ----------
+// A mailbox search for "usbank.com" can also find that text in a name or inside a longer domain, so the sender is checked
+// here too. The address is the part in the last < >; the name in front of it is whatever the sender typed.
+// app/mailwatch.js checks the same way (tests/mailbox-fn-test.mjs runs both on the same list).
+export function addressOf(from: unknown): string {
+  const s = String(from ?? "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .trim();
+  const m = /<([^<>]*)>$/.exec(s);
+  const a = (m ? m[1] : s).trim().toLowerCase();
+  return /^[^\s@<>,;:"()]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(a) ? a : "";
+}
+// who: a domain ("faire.com", also mail.faire.com) or one whole address ("automated@airbnb.com").
+export function isFrom(from: unknown, who: string): boolean {
+  const a = addressOf(from),
+    d = a.split("@")[1] ?? "";
+  who = who.toLowerCase();
+  return !!a && (who.includes("@") ? a === who : d === who || d.endsWith("." + who));
+}
+
 // ---------- Zoho Mail (read only) ----------
 const SEARCHES = [
-  { key: "sender:sdbatch@prh.com", exact: true }, // PRH Email ASN
-  { key: "sender:shipment-tracking@amazon.com", exact: false }, // Amazon shipped
-  { key: "subject:shipped AND sender:faire.com", exact: false }, // Faire shipped
+  { key: "sender:sdbatch@prh.com", who: "sdbatch@prh.com", exact: true }, // PRH Email ASN
+  { key: "sender:shipment-tracking@amazon.com", who: "shipment-tracking@amazon.com", exact: false }, // Amazon shipped
+  { key: "subject:shipped AND sender:faire.com", who: "faire.com", exact: false }, // Faire shipped
 ];
+const AI_A_DAY = 20; // emails read by AI in a day, so odd mail can never use up the month's AI budget
 async function zoho() {
   const id = Deno.env.get("ZOHO_CLIENT_ID"),
     secret = Deno.env.get("ZOHO_CLIENT_SECRET"),
@@ -288,7 +311,7 @@ async function collectOrderMail(admin: any, mail: any, gm: any, cap = 80) {
     at: number,
     body: () => Promise<string>,
   ) => {
-    if (kept >= cap || at < since) return;
+    if (kept >= cap || at < since || !WATCH.some(w => isFrom(sender, w))) return;
     const { data: seen } = await admin.from("order_mail").select("id").eq("source_id", source_id).maybeSingle();
     if (seen) return;
     const text = String(await body()).slice(0, 300000);
@@ -309,7 +332,7 @@ async function collectOrderMail(admin: any, mail: any, gm: any, cap = 80) {
         await keep(
           "zoho:" + m.messageId,
           "zoho",
-          String(m.fromAddress ?? m.sender ?? ""),
+          String(m.fromAddress ?? ""),
           String(m.subject ?? ""),
           Number(m.receivedTime),
           () => mail.content(m.folderId, m.messageId),
@@ -337,7 +360,7 @@ Deno.serve(async req => {
   // deno-lint-ignore no-explicit-any
   let body: any;
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     body = {};
   }
@@ -350,7 +373,7 @@ Deno.serve(async req => {
     if (role !== "owner" && role !== "manager") return json({ error: "manager-only" }, 403);
     const text = String(body.text ?? "").slice(0, 200000);
     if (!text.trim()) return json({ error: "no-input" }, 400);
-    let n: Notice | null = parsePrhAsn(text);
+    let n: Notice | null | undefined = parsePrhAsn(text);
     try {
       if (!n) n = await aiRead(/<[a-z][\s\S]*>/i.test(text) ? htmlToText(text) : text);
     } catch (e) {
@@ -412,24 +435,49 @@ Deno.serve(async req => {
   let read = 0,
     matched = 0,
     ai = 0;
+  const { count } = await admin
+    .from("ai_spend")
+    .select("id", { count: "exact", head: true })
+    .eq("job", "mailbox")
+    .gte("at", new Date(Date.now() - 864e5).toISOString());
+  const aiMax = Math.min(10, AI_A_DAY - (count ?? 0));
   for (const s of SEARCHES) {
     for (const m of await mail.search(s.key)) {
+      if (!isFrom(m.fromAddress, s.who)) continue;
       const sid = "zoho:" + m.messageId;
       const { data: seen } = await admin.from("shipment_notices").select("id").eq("source_id", sid).maybeSingle();
       if (seen) continue;
       if (Date.now() - Number(m.receivedTime) > 45 * 864e5) continue;
+      // An email the AI found nothing in is not read again; one where the call failed gets a second try, then no more.
+      const ref = "mail:" + sid,
+        failed = "mail-try:" + sid;
+      let tried = false;
+      if (!s.exact) {
+        if (ai >= aiMax || !aiAllowed) continue;
+        const { data: before } = await admin.from("ok_seen").select("ref").in("ref", [ref, failed]);
+        if ((before ?? []).some((x: { ref: string }) => x.ref === ref)) continue;
+        tried = !!before?.length;
+      }
+      const done = (r: string) => admin.from("ok_seen").upsert({ ref: r });
       const html = await mail.content(m.folderId, m.messageId);
-      let n = s.exact ? parsePrhAsn(html) : null;
-      if (!n && !s.exact && ai < 10) {
+      let n: Notice | null | undefined = null;
+      if (s.exact) n = parsePrhAsn(html);
+      else {
         ai++;
         try {
           n = await aiRead(htmlToText(html));
         } catch (_) {
-          n = null;
+          await done(tried ? ref : failed);
+          continue;
         }
+        if (n === null) await done(ref);
       }
       if (!n) continue;
-      const { data } = await admin.rpc("record_shipment_notice", { p: { ...n, source_id: sid } });
+      const { data, error } = await admin.rpc("record_shipment_notice", { p: { ...n, source_id: sid } });
+      if (error) {
+        if (!s.exact) await done(tried ? ref : failed);
+        continue;
+      }
       read++;
       if (data?.matched) matched++;
     }
@@ -469,7 +517,7 @@ Deno.serve(async req => {
   for (const d of [...new Set((watch ?? []).map(w => w.domain))]) {
     const vid = watch!.find(w => w.domain === d)!.vendor_id;
     for (const m of await mail.search("sender:" + d)) {
-      if (Number(m.receivedTime) < since) continue;
+      if (Number(m.receivedTime) < since || !isFrom(m.fromAddress, d)) continue;
       await file(
         m,
         vid,

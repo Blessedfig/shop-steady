@@ -356,9 +356,12 @@ jobs:
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/keeptyping54-test.js
       - name: Screens that draw after a wait keep open sections and typing (round 55)
         run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/asyncredraw55-test.js
+      - name: Bills from email, only from the right sender, and a big change asks first
+        run: NODE_PATH="$PWD/node_modules" node shop-steady/tests/mailwatch-test.js
       - name: Who gets through the server functions, serious words, and what the public log may print
         run: |
           node --experimental-strip-types --no-warnings shop-steady/tests/guards-fn-test.mjs
+          node --experimental-strip-types --no-warnings shop-steady/tests/mailbox-fn-test.mjs
           node shop-steady/tests/heard-words-test.js
           node shop-steady/tests/golive-log-test.mjs
       - name: Social feed and site publish functions
