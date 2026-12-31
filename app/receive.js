@@ -251,6 +251,7 @@
         'What you ordered and what actually came in. Check shipments in as you unpack so counts, costs and reorders stay right.',
       ),
     );
+    v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
     if (!can(LEAD)) {
       v.append(h('div', { class: 'card' }, 'A shift lead, manager or owner checks shipments in.'));
       return;
@@ -349,7 +350,7 @@
         h('h2', null, 'Getting orders in'),
         h(
           'ul',
-          { class: 'small' },
+          { class: 'small teach' }, // p2: Expert tucks the how-to behind a "?" (expert.js)
           h(
             'li',
             null,
@@ -1450,6 +1451,7 @@
         "Books came in dirty, bent, wet or missing? Find the order, take photos, and send the claim before the vendor's window closes.",
       ),
     );
+    v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
     if (!can(LEAD)) {
       v.append(
         h(
@@ -1529,7 +1531,7 @@
         out,
         h(
           'p',
-          { class: 'small muted' },
+          { class: 'small muted teach' },
           'Tip: the shipping label often names the real sender and the order number (PO). A box "From HarperCollins" can still be a Faire order: the PO matches the Faire order.',
         ),
       ),
@@ -1642,7 +1644,7 @@
           x
             ? h('p', { class: 'small' }, h('b', null, 'They need: '), r.need, ' ', h('b', null, 'Keep: '), r.keep)
             : null,
-          r.unsure ? h('p', { class: 'small muted' }, r.unsure) : null,
+          r.unsure ? h('p', { class: 'small muted teach' }, r.unsure) : null,
           h(
             'p',
             { class: 'small muted' },

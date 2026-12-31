@@ -40,6 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 1 + 2. "+ Add shift" on a day; the week label ----------
   await reset();
+  await page.evaluate(() => SSApp.setHelpLevel('new')); // p2: Show me around starts Who and times empty (Expert keeps them: expert-p2-test)
   await go('#/schedule');
   const nav = await page.locator('main .weeknav').innerText();
   ok(/Week of Dec 27 \(starts today\)/.test(nav) && /Sun Dec 27 to Sat Jan 2/.test(nav), '2. the week says it starts today, with its days: ' + nav.replace(/\s+/g, ' '));
@@ -64,6 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const s1 = (await sched()).find(s => s.date === '2026-12-30') || {};
   ok(s1.who === 'Alex (sample)' && s1.start === '10:00' && s1.end === '14:00', '1. a second day for Alex is three taps (day, Same times again, Save)');
   await shot('mgr6-w25-addonday');
+  await page.evaluate(() => SSApp.setHelpLevel('expert'));
 
   // ---------- 5. Tell after a cover stays; "Not told yet" ----------
   await reset();

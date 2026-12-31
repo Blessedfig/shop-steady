@@ -19,7 +19,7 @@
   const HERE = ['Arrived','Customer told','Arrived, customer told'], OPEN = ['To order','Ordered'].concat(HERE);
   const TOLD = o => o.status !== 'Arrived' && HERE.includes(o.status);
   const big = (t, onclick, cls) => h('button',{class:'btn '+(cls||''),type:'button',style:'min-height:3rem;font-size:1.05rem',onclick}, t);
-  const tip = t => h('p',{class:'small muted'}, t);
+  const tip = t => h('p',{class:'small muted teach'}, t); // p2: Expert tucks it behind a "?" (expert.js)
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : ''; };
 
   // ---------- customer pickup ----------
@@ -103,6 +103,7 @@
       const carried = A.scanner.take(); if (carried){ const c = norm(carried), hit = open.find(x => x.lines.some(l => norm(l.code) === c)); if (hit){ A.scanner.open('checkin/'+hit.id, carried); return; }
         const e = exp.find(y => y.lines.some(l => norm(l.code) === c)); if (e){ A.scanner.open('checkin/'+startExp(e), carried); return; } }
       v.append(head('Front desk', 'Check in a delivery', 'Pick the shipment that matches the box (look at the packing slip), or scan any item from the box.'));
+      v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
       A.scanner.listen(v, findShip);
       const lead = LEAD.includes(S().tier);
       const rowOpen = x => { const ex = x.lines.reduce((a,l) => a + (l.qty||0), 0), got = x.lines.reduce((a,l) => a + (l.got||0), 0), bad = x.lines.reduce((a,l) => a + (l.bad||0), 0);
@@ -134,7 +135,7 @@
           lines:[], charges:[], by:A.me()});
         A.save(); toast('Started. Scan each item in the box.'); location.hash = '#/checkin/'+id; };
       v.append(h('details',{class:'card surprisebox',open:!(open.length || exp.length) || !!fromDraft.trim()}, h('summary',null, h('b',null,'A box nobody expected?')),
-        h('p',{class:'small'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
+        h('p',{class:'small teach'},'Check it in anyway. Write who it is from, then scan each item. A manager matches it to an order later.'),
         h('label',{class:'f'}, 'Who is it from? (name on the label or packing slip)', from), fromMsg, h('div',{class:'row'}, big('Start checking it in', surprise))));
       if (lead && exp.some(e => e.partial)) v.append(h('div',{class:'card'}, h('p',{class:'small'}, h('b',null,'Faire order: get the whole list. '),
         'Faire\'s emails name only the first 5 products. On faire.com open Orders, then View details on the order, select the whole page (Ctrl+A, or long-press and Select all on a phone), copy it, and paste it into the box on ',
@@ -152,6 +153,7 @@
         full.forEach(l => { if (!have.has(norm(l.code))) x.lines.push({id:uid(), code:l.code, t:l.t, a:'', qty:l.qty, cost:null, price:null, got:0, bad:0, quote:'', check:''}); });
         delete x.partial; A.save(); } }
     v.append(head('Front desk', x.ven+(x.ref ? ' · '+x.ref : ''), x.surprise ? 'A box nobody expected: scan each item in it. If one is damaged, tap Mark 1 damaged on its line. A manager matches it to an order.' : 'Scan each item. If it is damaged, tap Mark 1 damaged on its line.'));
+    v.lastChild.querySelector('p').classList.add('teach'); // p2: Expert opens it with the title's "?" (expert.js)
     const last = h('div',{class:'msg big','aria-live':'assertive'},'Ready to scan');
     const sf = A.scanner.field(code => checkIn(code), {style:'font-size:1.3rem'}), scan = sf.input;
     const box = h('div',{class:'list'});

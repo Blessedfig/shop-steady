@@ -522,6 +522,17 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius
 .helpq{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--sky);font:800 .95rem/1 var(--display);cursor:pointer;vertical-align:middle;margin-left:.25rem;position:relative}
 .helpq::before{content:"";position:absolute;inset:-9px}
 .helpq[aria-expanded="true"]{background:var(--sky);color:#fff;border-color:var(--sky)}
+/* p2 Expert (expert.js): tucked help behind a small "?", Pin on tiles, the keys list */
+.teachdone[hidden]{display:none!important}
+.teachq{display:inline-grid;place-items:center;width:44px;height:44px;min-height:44px;margin:-10px -4px;padding:0;border:0;background:none;cursor:pointer;vertical-align:middle}
+.teachq>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--sky);font:800 .8rem/1 var(--display)}
+.teachq[aria-expanded="true"]>span{background:var(--sky);color:#fff;border-color:var(--sky)}
+.tilewrap{position:relative;display:grid}
+.tilewrap>.tile{padding-right:3.2rem}
+.tilepin{position:absolute;top:.35rem;right:.35rem;min-width:44px;min-height:32px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-size:.8rem;cursor:pointer}
+.tilepin.on{color:var(--ink);border-color:var(--line-strong)}
+.pinrowkeys{text-transform:none;letter-spacing:0;font-weight:400}
+.keyhelp kbd{display:inline-block;min-width:1.4em;padding:0 .3em;border:1px solid var(--line-strong);border-radius:4px;font:700 .85em/1.4 ui-monospace,monospace;text-align:center}
 .helpbox{background:var(--sky-soft);border-color:var(--sky-deep);box-shadow:none}
 .modeask .hocard{min-height:120px}
 .modeseg button{flex:0 1 auto}

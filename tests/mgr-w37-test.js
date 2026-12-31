@@ -52,6 +52,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 2. Who is empty after a save ----------
   await step('2', async () => {
     await reset();
+    await page.evaluate(() => SSApp.setHelpLevel('new')); // p2: Show me around starts Who and times empty (Expert keeps them: expert-p2-test)
     await go('#/schedule');
     const f = page.locator('form', { has: page.locator('h2', { hasText: 'Add a shift' }) });
     await dayCard('2026-12-30').locator('button.addonday').click(); await page.waitForTimeout(300);
@@ -66,6 +67,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(() => SSApp.route()); await page.waitForTimeout(600);
     ok(await page.locator('form select[name=who]').first().inputValue() === '', '2. still empty after a redraw');
     await notNow();
+    await page.evaluate(() => SSApp.setHelpLevel('expert'));
   });
 
   // ---------- 3. Today: last week's clock-ins ----------
@@ -78,7 +80,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/home');
     const w = page.locator('main .workingline');
     const t = w.count() ? flat(await w.first().innerText()) : '';
-    ok(/Nobody scheduled yet\./.test(t) && /Last week: Alex Mon-Thu 9am to 5pm; Sam Tue\/Thu 3pm to 8pm\./.test(t), '3. Today: ' + t.slice(0, 200));
+    ok(/Nobody scheduled yet\./.test(t) && /Usually here \(from last week\): Alex Mon-Thu 9am to 5pm; Sam Tue\/Thu 3pm to 8pm\./.test(t), '3. Today: ' + t.slice(0, 200));
     ok(await w.locator('button', { hasText: "Start this week from last week's clock-ins" }).count() === 1, '3. "Start this week from last week\'s clock-ins" is right there');
     ok(!/worked .* last Monday/.test(t), '3. the one-day guess line is replaced, not added to');
     await shot('mgr-w37-lastweek');

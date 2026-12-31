@@ -179,7 +179,7 @@
     return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'+(x.wait ? ' adding' : '')}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
       x.line2 ? h('span',{class:'biglabel line2',style:'display:block'}, x.line2) : null, // w32: a second line, label size
       x.note ? x.note() : null, x.how ? x.how() : null, // fixw35: a note next to the figure, and its "How we got this ›" fold
-      link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub ? h('p',{class:'small muted'}, x.sub) : null,
+      link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub || x.teach ? h('p',{class:'small muted'}, x.sub || '', x.teach ? [' ', h('span',{class:'teach'}, x.teach)] : null) : null, // p2: teach = how-to words Expert tucks behind "?"
       act ? h('a',{class:'btn sm act',href:act.href}, act.t) : null, act2 ? [' ', h('a',{class:'btn ghost sm act2',href:act2.href}, act2.t)] : null);
   }
   function headline(area){
@@ -188,14 +188,18 @@
     if (!x) return null;
     el = headEl(x); return el;
   }
-  const tileGrid = (list, say) => h('div',{class:'grid g3 tiles'}, list.map(k => h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t))));
+  // p2 (p07): Expert hides the learning tiles here (still in the Menu and Ask), and each tile gets a small Pin (expert.js)
+  const LEARNISH = ['learn','basics','lesson','stories','ramp','guides','vendorbasics','posguide','oldway','teach','capture','talk','runweek','storesim'];
+  const forMe = list => A.expertOn && A.expertOn() ? list.filter(k => !LEARNISH.includes(k)) : list;
+  const tileGrid = (list, say, noPin) => h('div',{class:'grid g3 tiles'}, forMe(list).map(k => { const a = h('a',{class:'tile',href:'#/'+k}, h('span',{class:'ic','aria-hidden':'true'},VIEWS[k].ic), h('b',null,(say && say[k]) || VIEWS[k].t));
+    return A.pinTile && !noPin ? A.pinTile(k, a) : a; }));
   // Dec 27 (a07): two lookalike tiles under People > Pay, named by their job (the screens keep their names)
   const TILE_SAY = {payroll:'Pay the team (Payroll)', payperiod:'Hours for this pay period'};
   // w33 (a01): Store mode's second tile in Settings says what it sets up (the Today tile keeps its name)
   const AREA_SAY = {settings:{kiosk:'Store tablet (Store mode)'}};
   function groupTiles(sc, area){
     const wrap = h('div',{class:'areagroups'}), say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
-    for (const g in sc) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
+    for (const g in sc) if (forMe(sc[g]).length) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
     return wrap;
   }
   // fixw36 (a04): Money was a wall of tiles. The four used most come first; the rest fold under "More (N)", open when a
@@ -205,7 +209,7 @@
     const sc = screens(area), top = (TOP[area] || []).filter(k => Object.values(sc).some(l => l.includes(k)));
     if (top.length < 2) return groupTiles(sc, area);
     const rest = {}; let n = 0;
-    for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += l.length; } }
+    for (const g in sc){ const l = sc[g].filter(k => !top.includes(k)); if (l.length){ rest[g] = l; n += forMe(l).length; } }
     const say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
     // fixw38 (a02): Get loan-ready sat under More (20); a short link under the top tiles finds it
     const bank = area === 'money' && Object.values(sc).some(l => l.includes('loanready')) ? h('p',{class:'small banklink'}, 'Bank meeting coming? ', h('a',{href:'#/loanready'}, 'Get loan-ready ›')) : null;
@@ -317,10 +321,11 @@
     // Anchor 10 (a08): Need a decision? (refunds and limits) sat under More. An everyday button for anyone but the owner.
     if (!isOwner() && all.includes('away') && !daily.includes('away')) daily.push('away');
     for (const g in sc){ const l = sc[g].filter(k => !daily.includes(k)); if (l.length) rest[g] = l; }
-    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily, {needowner:'Message the owner'})));
-    v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner).map(x => door(x))));
+    add(A.pinRow && A.pinRow()); // p2 (p07): Expert's pinned tiles ("Your shortcuts", expert.js)
+    if (daily.length) v.append(h('section',{class:'areagroup','aria-label':'Every day'}, h('h2',null,'Every day'), tileGrid(daily, {needowner:'Message the owner'}, true))); // already on Today: no Pin
+    v.append(h('nav',{class:'areadoors','aria-label':'Areas'}, visibleAreas().filter(x => x.id !== 'home' && !x.owner && !(x.id === 'learn' && A.expertOn && A.expertOn())).map(x => door(x))));
     const more = h('details',{class:'card todaymore'}), box = h('div',{class:'grid g2 glance'});
-    const n = Object.values(rest).reduce((t, l) => t + l.length, 0);
+    const n = Object.values(rest).reduce((t, l) => t + forMe(l).length, 0);
     more.append(h('summary',null, h('b',null,'More on Today'), h('span',{class:'small muted'},' '+n+' more tools, the drawer and who\'s working'+(isOwner() ? ', and the team\'s messages (Inbox)' : '')+(A.askedOpen && A.askedOpen().length ? '. Questions for you: Asked of you, at the top' : ''))),
       groupTiles(rest), box);
     A.homeHooks.forEach(f => { try { f(box); } catch(e){ console.error(e); } });

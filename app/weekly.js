@@ -685,7 +685,7 @@
     // Dec 27 (a06, a08): no register sending sales in: one line on what today has so far
     const sf = A.daySales && A.daySales.soFar ? await A.daySales.soFar().catch(() => null) : null;
     if (!s || !s.lines || !(s.net > 0)){
-      if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
+      if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return A.expertOn && A.expertOn() ? {n:'', label:g+'.', teach:sf.t, act:{t:sf.link[0], href:sf.link[1]}} : {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
       // zv299 #4: no yesterday yet, but today typed in on Today's sales: show that, the same number Money shows
       const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
       // fixw34 (a01): "$817 in sales today" when the register took $860: the money taken in first, then the part that is yours
@@ -698,6 +698,8 @@
     if (wk && wk.lines && wk.net > 0){ const pct = Math.round((s.net - wk.net) / wk.net * 100);
       vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+whole(wk.net)+')'; }
     // Anchor 9 (a05): the register tape has sales tax in it; this is the net figure the books use, so say so
+    // p2 (p07): Expert tucks the how-to words behind a "?" (the numbers stay)
+    if (A.expertOn && A.expertOn()) return {n:whole(s.net), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+(sf && sf.typed ? sf.t+' ' : '')+g+'.', teach:'Sales without the tax.'+(sf && !sf.typed ? ' '+sf.t : '')};
     return {n:whole(s.net), label:'in sales yesterday', sub:'Sales without the tax. '+(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
   }
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.

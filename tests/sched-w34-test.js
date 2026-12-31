@@ -49,7 +49,8 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
 
   // ---------- 1. Add a shift ----------
   await step('1', async () => {
-    await reset(); await go('#/schedule');
+    await reset(); await page.evaluate(() => SSApp.setHelpLevel('new')); // p2: Show me around starts Who and times empty (Expert keeps them: expert-p2-test)
+    await go('#/schedule');
     const f = page.locator(F);
     await f.locator('input[name=rep][value="2026-12-30"]').check();
     await f.locator('input[name=start]').fill('15:00'); await f.locator('input[name=end]').fill('20:00');
@@ -79,6 +80,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
     await f.locator('button[type=submit]').click(); await page.waitForTimeout(800);
     const s2 = (await sched()).find(x => x.who === 'Alex (sample)') || {};
     ok(s2.date === '2027-01-02' && s2.start === '10:00' && s2.end === '16:00', '1. Alex saved with the typed times (' + s2.start + '-' + s2.end + ')');
+    await page.evaluate(() => SSApp.setHelpLevel('expert'));
   });
 
   // ---------- 2. week kept over a reload ----------
