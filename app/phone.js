@@ -4,7 +4,7 @@
 // order by itself. When receiving checks it in, the caller gets a text, or a short robo-call if they have no texts.
 //   #/phone  owner and store managers: Requests, While you were away, Try the robot (by typing), Callers it remembers,
 //            Settings (incl. Day off).
-// Day-off mode (Christian, Dec 7 2026, after a bulletin-board ad call reached him on his day off): on the owner's days
+// Day-off mode (so sales calls don't reach the owner on a day off): on the owner's days
 // off the robot says when they're back and who's at the counter, handles hours, order status and new orders itself,
 // takes a message for the rest, turns sales calls away, and rings the owner's cell only for a real emergency or an
 // "always ring" caller. Everything from the day off waits in "While you were away", to read in one sitting.

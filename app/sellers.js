@@ -5,7 +5,7 @@
 //   note()   keeps every answer anyone finds (has it, doesn't, our cost) with its date, so the next ask needs no looking up.
 //            fastorder.js reads it back; an old answer is shown with its age and not trusted as today's.
 //   plan()   what is left to do at each seller once the owner says yes. No bookseller here takes an order from an app
-//            today without an agreement (Amazon's is applied for), so each one gets the fewest taps that exist:
+//            today without an agreement (Amazon has one to apply for), so each one gets the fewest taps that exist:
 //              Hachette, small presses   the email is written, he presses Send
 //              Amazon                    the cart is filled, he checks out
 //              Penguin Random House, Bookazine, the rest   the numbers are copied and the order page opens

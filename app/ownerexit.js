@@ -1,7 +1,6 @@
 // When an owner or partner leaves (#/ownerexit): the paper trail of who owns the store, set up right at the start and
-// cleaned up when it changes. Christian, Dec 9 2026: "we need all this in the divorce or exchange of ownership, or
-// formation, just such an occasion, from our lawyer." He had just found an ex-spouse still listed as a co-organizer,
-// on a joint bank account, as a Shopify POS user and as a vendor contact, months after the divorce.
+// cleaned up when it changes. One checklist for when an owner or partner leaves, because names are easily left on bank,
+// register and vendor accounts.
 // Four paths, each a checklist of what to check, who does it (you, the bank, the county, a lawyer) and why:
 //   start   - setting it up right (operating agreement with a buy-sell, who is on what, title, a papers box)
 //   partner - a partner or co-owner leaves (buyout)

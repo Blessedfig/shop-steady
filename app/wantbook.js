@@ -1,7 +1,5 @@
 // "Order a book for a customer": one book, one customer, while they are still standing at the counter.
-// Christian, Dec 5 2026, after a sale was lost because about a week
-// was too slow: "We need an auto request for this."
-//   1. When do they need it? Asked FIRST, because speed decided that sale.
+//   1. When do they need it? Asked FIRST, because speed often decides the sale.
 //   2. What did they ask for? Type it, paste the text from a screenshot of a search (on a phone, press and hold the text in
 //      the photo and Copy), scan the barcode, or (optional, AI) send the photo and the app reads the titles off it.
 //   3. Pick the edition. If the search showed several books with that name, the screen says so: ask which one they mean.
@@ -617,7 +615,7 @@
     if (o && o.id === 'direct' && o.cost == null) no.push("Wait for the publisher's quote.");
     return { ok: !no.length, why: no };
   }
-  // ---------- which book, which edition (Christian, Dec 9 2026, testing Huck Finn for a customer) ----------
+  // ---------- which book, which edition (Dec 9 2026) ----------
   // "There's so many versions it is a confusing mess. We should probably scan our publishers and vendors first."
   // So: the store's own shelf and vendor lists come first; then different BOOKS are kept apart from EDITIONS of the
   // same book; then only editions a store can actually order new are shown (an ISBN, printed recently, in English,
@@ -3342,8 +3340,7 @@
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // ---------- paid pay links order themselves ----------
-  // Christian, Dec 11 2026: "Tell him you will automatically order it when he
-  // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
+  // When a link's Shopify order shows paid, the request is approved on its own and goes on the order
   // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
   const autoOn = () => {

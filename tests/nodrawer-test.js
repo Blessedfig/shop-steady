@@ -1,4 +1,4 @@
-// A store that doesn't count a cash drawer (Christian, Dec 24 2026): one switch on Set up this location hides the count
+// A store that doesn't count a cash drawer: one switch on Set up this location hides the count
 // screens, checklist steps, training and reminders. Money pages must read exactly the same with it on or off, and
 // turning it back on brings every count back. On stays the default.
 // Run: node tests/nodrawer-test.js [screenshot folder]

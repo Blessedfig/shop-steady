@@ -101,7 +101,7 @@
       ['Thank him, take his name, number and a photo of the box, and tell the owner. The owner decides what to buy.', 10, 3, 0, 'The owner decides what the store buys used.'],
       ['Give him $20 from the drawer.', 0, 4, -20, 'Don\'t pay from the drawer unless the owner\'s rule says you can.'],
       ['"We don\'t buy books."', 0, -6, 0, 'The store might want some. Let the owner look.']]),
-    // Owner days: Christian's own buying rules.
+    // Owner days: sample buying rules.
     margin: () => C('margin', '📈', 'A customer asks you to order a $30 art book. Your cost is $21.', [
       ['That\'s only 30% margin. Ask for a deposit, look for a better source, or decline kindly.', 10, 0, 0, 'Customer orders need at least 50% margin, new copies only.'],
       ['Order it; any sale is a sale.', 0, 2, -6, 'At 30% the shipping and time eat the profit.'],

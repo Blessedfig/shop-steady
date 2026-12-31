@@ -469,7 +469,7 @@
     v.append(form);
     v.append(placesCard());
 
-    // Not every store counts a drawer (Christian, Dec 24 2026). One switch, saved at once; see drawerOn in shell.js.
+    // Not every store counts a drawer. One switch, saved at once; see drawerOn in shell.js.
     const dw = h('input', {
       type: 'checkbox',
       name: 'countdrawer',

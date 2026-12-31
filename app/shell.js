@@ -401,7 +401,7 @@
     else { if (S.ownTier) S.tier = S.ownTier; delete S.tapId; delete S.ownTier; }
     save(true); try { if (rendered) window.SSApp.fillSwitchers(); } catch(e){ /* not drawn yet */ } }
   const clampTier = () => { tapSync(); if ((RANK[S.tier] || 1) > myRank()){ S.tier = rankTier(myRank()); save(true); } };
-  // Counting a cash drawer is the store's choice (Christian, Dec 24: his store doesn't). Off hides the count screens, steps
+  // Counting a cash drawer is the store's choice: some stores don't count every shift. Off hides the count screens, steps
   // and reminders; nothing counted before is erased, and sales, refunds, the Safe log and the money pages never read it.
   const DRAWER_VIEWS = ['till', 'drawerlog', 'cashtrain'];
   const drawerOn = () => modState('till').on && !(((S.mods[S.site] || {}).nodrawer || {}).on);

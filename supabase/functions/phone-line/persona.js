@@ -105,7 +105,7 @@ export const VOICEMAIL = s =>
   `Okay. After the beep, tell ${s.owner_name || "the owner"} what you need, your name and your number. Take your time. When you're done, just hang up.`;
 export const VM_THANKS = "Got it, thank you. A real human will hear that. Goodbye!";
 
-// ---------- day-off mode (Christian, Dec 7 2026: a bulletin-board ad call reached him on his day off) ----------
+// ---------- day-off mode (so sales calls don't reach the owner) ----------
 // The owner is off: by the switch (until a date, or until they switch it back) or by their regular days off. The robot
 // still says it's a robot first, says when the owner is back and who's at the counter, handles the routine itself
 // (hours, order status, new orders), takes a message for everything else, turns sales calls away politely, and rings

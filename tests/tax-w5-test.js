@@ -113,7 +113,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const put = async (k, v) => (k === 'entity_type' ? page.locator('#bizinfo [name=' + k + ']').selectOption(v) : page.locator('#bizinfo [name=' + k + ']').fill(v));
   await put('legal_name', 'Sample Antiques LLC'); await put('entity_type', 'Sole proprietor'); await put('year_started', '1987');
   await put('ein', '12-3456789'); await put('contact_name', 'Pat Sample'); await put('street', '1 Main St'); await put('city', 'Anytown');
-  await put('state', 'WI'); await put('zip', '54409'); await put('phone', '(715) 555-0100');
+  await put('state', 'WI'); await put('zip', '54999'); await put('phone', '(715) 555-0100');
   await page.locator('.bizsave button, #bizinfo button[type=submit]').first().click(); await page.waitForTimeout(800);
   await go('#/bizinfo', 1200);
   ok(await page.locator('#bizinfo [name=ein]').inputValue() === '12-3456789', 'Business details keep the EIN after a redraw (demo)');
@@ -123,7 +123,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Years open\s+39 \(since 1987\)/.test(bor), 'Years open from the year started (' + bor.replace(/\n/g, ' | ') + ')');
   ok(/Owner\(s\) and share\s+Pat Sample, 100%/.test(bor), 'Owner(s) and share filled');
   ok(/Legal form and EIN\s+Sole proprietor · EIN 12-3456789/.test(bor), 'Legal form and EIN filled');
-  ok(/Address and phone\s+1 Main St, Anytown, WI 54409 · \(715\) 555-0100/.test(bor), 'Address and phone filled');
+  ok(/Address and phone\s+1 Main St, Anytown, WI 54999 · \(715\) 555-0100/.test(bor), 'Address and phone filled');
   ok(!/______/.test(bor), 'no blank lines left in Borrower');
 
   // ---------- 4. pasted totals with no tax column ----------

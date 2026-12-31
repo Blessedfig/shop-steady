@@ -8092,7 +8092,7 @@ grant execute on function public.clear_pin_locks() to authenticated;
 -- ######################################################################
 -- doors.sql
 -- ######################################################################
--- Door codes (Dec 26 2026, app/doors.js, #/doors). Christian: staff kept forgetting the codes, and calling was the only way in.
+-- Door codes (Dec 26 2026, app/doors.js, #/doors). Codes are easy to forget; this is where to look one up.
 -- Part of go-live-everything.sql. Run after pins.sql (it uses check_pin and person_level). Running it again is safe; no code changes.
 --
 -- The codes are never in the shared areas (app_docs) that every phone keeps a copy of. They sit in one table no login can

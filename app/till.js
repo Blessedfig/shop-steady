@@ -8,8 +8,7 @@
 //   - Only someone who passed Cash training can count a drawer in.
 //   - Safe log (store manager and owner): drops waiting to be checked, deposits to the bank, other money out and
 //     safe counts. It is a private area in the database (supabase/private-areas.sql), so staff phones never get it.
-//   - Quick close (Christian, Dec 24 2026: a full count "takes a lot out of a shift"; "keeping it at 100 ... honor
-//     system locking it"): the owner or manager can switch it on. Nobody counts in. At closing the float stays in the
+//   - Quick close (some stores don't count every shift): the owner or manager can switch it on. Nobody counts in. At closing the float stays in the
 //     drawer, the rest goes in a dated envelope, and one typed amount is checked against the register's cash. The
 //     float itself is counted once a week, and a full count is one tap away. It saves a normal finished shift
 //     (quick: true), so Drawer counts, the Safe log and over/short all keep working.

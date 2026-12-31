@@ -617,7 +617,7 @@
   }
 
   function sayCard(done){
-    const ta = h('textarea',{rows:'3', maxlength:'2000', placeholder:'For example: The front room is 22 by 40, the middle room is 18 by 30. We\'re open Monday through Friday 10 to 6, Saturday 10 to 4, closed Sunday. We aim for 50% margin. We own the building, in Antigo, WI, Langlade County.', 'aria-label':'Say or type facts about your store'});
+    const ta = h('textarea',{rows:'3', maxlength:'2000', placeholder:'For example: The front room is 20 by 30, the back room is 12 by 15. We\'re open Tuesday through Friday 9 to 5, Saturday 9 to 3, closed Sunday and Monday. We aim for 45% margin. We rent the building, in Pine Falls, WI, Birch County.', 'aria-label':'Say or type facts about your store'});
     const res = h('div',{class:'grid'});
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const mic = Rec ? h('button',{class:'btn ghost sm', type:'button', onclick:() => { try { const r = new Rec(); r.lang = 'en-US'; r.interimResults = false;

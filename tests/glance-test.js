@@ -13,7 +13,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const fx = n => fs.readFileSync(path.join(FX, n), 'utf8');
 
 // ---------- A: without a browser ----------
-const state = { site: 's1', tier: 'owner', upkeep: { s1: { units: ['Aurora', 'Bento', 'Clermont'] } } };
+const state = { site: 's1', tier: 'owner', upkeep: { s1: { units: ['Unit C', 'Unit B', 'Unit A'] } } };
 const iso = d => d.toISOString().slice(0, 10);
 const A = { state: () => state, isoDay: iso, addDays: (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); },
   uid: (() => { let i = 0; return () => 'id' + (++i); })(), me: () => 'Tester', save: () => {}, route: () => {}, h: () => ({}), head: () => ({}), toast: () => {}, fmtDate: d => d,
@@ -32,7 +32,7 @@ ok(b[0] && b[0].key === 'airbnb|stay|HMTEST1234|', 'Keyed like the Airbnb CSV im
 const late = G.readBooking(fx('airbnb-confirmed.txt').replace(/Dec 18/g, 'Jan 2').replace(/Dec 21/g, 'Jan 5'), { at: '2026-12-20', from: 'automated@airbnb.com', subject: 'Reservation confirmed - Pat Example arrives Jan 2' });
 ok(late[0] && late[0].checkIn === '2027-01-02' && late[0].checkOut === '2027-01-05', 'A January stay booked in December lands in next year');
 ok(G.addBookings(b) === 1 && G.addBookings(b) === 0, 'The same booking email twice adds one stay');
-ok(state.stays.s1.inc[0].unit === 'Clermont' && state.stays.s1.inc[0].seen === false, 'Matched to the Clermont by the listing name, and marked new');
+ok(state.stays.s1.inc[0].unit === 'Unit A' && state.stays.s1.inc[0].seen === false, 'Matched to Unit A by the listing name, and marked new');
 G.addBookings(G.readBooking('CONFIRMATION CODE HMTEST1234 canceled', { at: '2026-12-10', from: 'automated@airbnb.com', subject: 'Reservation canceled: HMTEST1234' }));
 ok(state.stays.s1.inc[0].cancelled === '2026-12-10', 'A cancellation email marks that stay cancelled');
 ok(G.readBooking('Earn $105 when you refer a host', { from: 'automated@airbnb.com', subject: 'Refer a host, earn cash' }).length === 0, 'Airbnb newsletters read as nothing');
@@ -68,8 +68,8 @@ ok(p[0] && p[0].phone === '800-733-3000' && p[0].lines.length === 2 && p[0].line
       SSGlance.addBookings(SSGlance.readBooking(air.replace(/Dec 18/g, new Date(d(9) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))
         .replace(/Dec 21/g, new Date(d(12) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })), { at: t0, from: 'automated@airbnb.com', subject: 'Reservation confirmed - Pat Example arrives soon' }));
       const st = S.stays[S.site];
-      st.inc.push({ id: 's2', src: 'airbnb', kind: 'stay', code: 'HMTEST0002', guest: 'Morgan Reyes', unit: 'Bento', checkIn: t0, checkOut: d(2), nights: 2, inAt: '3:00 PM', seen: true },
-        { id: 's3', src: 'vrbo', kind: 'stay', code: 'V-TEST-3', guest: 'Lee Park', unit: 'Aurora', checkIn: d(4), checkOut: d(7), nights: 3, seen: true });
+      st.inc.push({ id: 's2', src: 'airbnb', kind: 'stay', code: 'HMTEST0002', guest: 'Morgan Reyes', unit: 'Unit B', checkIn: t0, checkOut: d(2), nights: 2, inAt: '3:00 PM', seen: true },
+        { id: 's3', src: 'vrbo', kind: 'stay', code: 'V-TEST-3', guest: 'Lee Park', unit: 'Unit C', checkIn: d(4), checkOut: d(7), nights: 3, seen: true });
       SSApp.save(true); location.hash = '#/glance';
     }, [fx('prh-prepay.txt'), fx('airbnb-confirmed.txt')]);
     await page.waitForTimeout(500);
@@ -80,9 +80,9 @@ ok(p[0] && p[0].phone === '800-733-3000' && p[0].lines.length === 2 && p[0].line
   const t = await txt();
   ok(/Everything at a glance/.test(t) && /Needs you now/.test(t) && /This week/.test(t), 'Owner sees Needs you now, Today and This week');
   ok(/Penguin Random House order 1234567: pay by/.test(t) && /Call 800-733-3000/.test(t), 'The PRH cancel date leads, with a Call button');
-  ok(/New booking: Pat in The Clermont/.test(t), 'A new booking shows in Needs you now');
+  ok(/New booking: Pat in Unit A/.test(t), 'A new booking shows in Needs you now');
   ok(/Frieren.*is in for Rosa Lindqvist/.test(t) && await page.locator('a[href^="sms:"]:has-text("Text Rosa")').count() === 1, 'Which box is whose: Frieren is in for Rosa, with a Text Rosa button');
-  ok(/Morgan arrives at Bento today/.test(t) && /Lee arrives at Aurora/.test(t), 'Guests arriving today and this week');
+  ok(/Morgan arrives at Unit B today/.test(t) && /Lee arrives at Unit C/.test(t), 'Guests arriving today and this week');
   ok(/1 box on the way/.test(t), 'A box on the way shows under This week');
   // Wave 5 (council r123 #11): the Airbnb line shows only where rentals (Rental money) are on
   const rentals = await page.evaluate(() => !!(SSApp.VIEWS.stays && SSApp.viewOn('stays')));

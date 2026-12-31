@@ -492,8 +492,7 @@
     }
     return box;
   }
-  // Someone wants a job (round 11: a shy 16-year-old had nowhere to put the name). Owner's answer (Dec 13): not hiring,
-  // wishes he could afford a worker. A name left anyway goes on the owner's list for later.
+  // Someone wants a job (round 11: a shy 16-year-old had nowhere to put the name). A name left anyway goes on the owner's list for later.
   function jobForm(log){
     const f = (lab, a) => { const i = h('input', Object.assign({maxlength:'80','aria-label':lab}, a)); return [h('label',{class:'f'}, lab, i), i]; };
     const [l1, nm] = f('Their name', {autocomplete:'off'}), [l2, ph] = f('Their phone', {type:'tel',autocomplete:'off'}), [l3, wh] = f('When they can work', {placeholder:'e.g. weekends, after 3 on school days'});

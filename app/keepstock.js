@@ -7,7 +7,7 @@
 //   Guard         : every reorder suggestion takes off what is already ordered or in a box not counted into Shopify yet,
 //                   and says so in big letters: "Already ordered 3 on Nov 4 (Faire ABCD123456), came in Nov 11, not in
 //                   Shopify's count yet". A line that would go past the keep-in-stock number says that too.
-// Christian, Dec 4 2026: "I often reorder too much" ... "if I count those missing twice I fuck up". So the guard runs on
+// Over-ordering is easy when a box is on the way and not counted yet. So the guard runs on
 // Restock what sold, Reorder suggestions and every Add to order, and can't be scrolled past.
 (function () {
   'use strict';
