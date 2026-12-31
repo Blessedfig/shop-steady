@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2200);
   let sa = await page.locator('.setaside').innerText().catch(() => '');
   ok(/Set aside for tax: unknown until sales are in/.test(sa) && !/about \$0\.00/.test(sa), 'Money with no sales: "unknown until sales are in" (' + sa.split('\n')[0] + ')');
-  ok(await page.locator('.setaside a.btn:has-text("Add sales by month")').count() === 1, 'and a button to add sales by month');
+  ok(await page.locator('.setaside a.btn:text-matches("Add sales by month|Type 20[0-9][0-9] by month")').count() === 1, 'and a button to add sales by month');
 
   // ---------- 1. sales typed, no stock bought: no tax bill anywhere ----------
   const MONTHS = ['01','02','03','04','05','06','07','08','09','10','11'];
@@ -76,7 +76,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await statFor('Set aside for tax') === "Can't tell yet" && await statFor('Still to pay') === "Can't tell yet", 'Year-end plan: set-aside and still to pay say "Can\'t tell yet"');
   await go('#/money', 2500);
   sa = await page.locator('.setaside').innerText().catch(() => '');
-  ok(/Set aside for tax: can't tell yet: add what you paid suppliers/.test(sa) && !/Income tax for 2026: about/.test(sa), 'Money: no income tax figure (' + sa.split('\n')[0] + ')');
+  // Dec 27 (a01): one figure, the rough one, labelled rough (no "can't tell yet" above a figure lower down)
+  ok(/Put aside \$[\d,]+ for income tax (by|for) /.test(sa) && /Goes down when you/.test(sa) && !/can't tell yet/i.test(sa.split('Income tax')[0]) && !/Income tax for 2026: about/.test(sa), 'Money: one rough figure, no income tax figure of its own (' + (sa.match(/Set aside[^\n]*/) || [''])[0] + ')');
   await go('#/home', 2500);
   const nd = await needs();
   ok(/Can't tell yet: add what you paid suppliers[^|]*@#\/books/.test(nd), 'Today: the tax line asks for supplier costs and goes to Tax year');
@@ -93,9 +94,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. sales tax due date once a frequency is picked ----------
   await go('#/money', 2500);
-  await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(1500);
+  await page.locator('.setaside .stfreqask .stfreqchange').click(); // fixw40: the choices sit behind Change
+  await page.locator('.setaside .stfreqask button:has-text("Quarterly")').click(); await page.waitForTimeout(1500);
   sa = await page.locator('.setaside').innerText();
-  ok(/of it for Q4 due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');
+  ok(/of it for Q4 2026 \(Oct–Dec\) due Feb 1, 2027/.test(sa), 'quarterly: Q4 sales tax due Feb 1, 2027 (Jan 31 is a Sunday) (' + (sa.match(/Sales tax[^\n]*/) || [''])[0] + ')');
   const st = await page.evaluate(() => SSApp.daySales.salesTaxHeld());
   ok(st.amt > 1900 && st.amt < 1900 + 34000 * 0.06, 'Q4 amount: Nov typed $1,900 plus Oct at the store rate (' + st.amt + ')');
 
@@ -104,25 +106,31 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { unsure: d.unsure, amount: d.amount, set: d.set }; });
   ok(!d.unsure && d.amount > 0, 'with stock bought typed, the bill shows (' + d.amount + ')');
   // 6. a short payment says so
-  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'q3', y: 2026, q: 'Q3', to: 'fed', date: '2026-09-12', amt: 500 }]; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); S.payroll.est = [{ id: 'q3', y: 2026, q: 'Q3', to: 'fed', date: '2026-09-12', amt: 500 }]; S.payroll.estNo = ['2026-Q1', '2026-Q2']; SSApp.save(true); }); // w15: Q1, Q2 said not paid
   await go('#/ownerpay', 2200);
   t = await txt();
-  ok(/paid \$500\.00 of about \$[\d,.]+, short about \$[\d,.]+/.test(t), 'Owner pay: Q3 "paid $500.00 of about $X, short about $Y"');
+  ok(/paid \$500\.00 of about \$[\d,.]+, short (about|IRS about|Wisconsin about) \$[\d,.]+/.test(t), 'Owner pay: Q3 "paid $500.00 of about $X, short (who) about $Y"');
   await go('#/books', 2200);
-  ok(/Recorded for Sep 15: \$500 of about \$[\d,]+/.test(await txt()), 'Tax year: "Recorded for Sep 15: $500 of about $X"');
+  // w19 (a05): the estimated tax table row says it
+  ok(/Sep 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+( \([^)]*\))?: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+(—\s+)?\$[\d,]+/.test(await page.locator('main .esttable').first().innerText().catch(() => '')), 'Tax year: the table row "Sep 15 | $X | $500 | still owed"');
 
   // ---------- 7. last month: staff pay counts only that month's days; the tax line says it is not just that month ----------
-  // a steady week of pay (stubbed hours): November alone is 30 days of it, not 5 whole weeks
-  const lab = await page.evaluate(() => { const sh = window.SSShifts, real = sh.weekHours, S = SSApp.state(), team = S.shifts.team = S.shifts.team || {}, keep = team[S.site];
-    team[S.site] = [{ n: 'Test clerk', id: 'w7x', tier: 'staff' }]; S.pay = S.pay || {}; S.pay.people = S.pay.people || {}; S.pay.people.w7x = { rate: 15 };
-    sh.weekHours = () => ({ 'Test clerk': 600 });
+  // a steady day of pay: one clock-in a day, every day from late September into December. November alone is 30 days
+  // of it, not 5 whole weeks and not December's days. fixw39 (d91d08e9, a07): a week cut by the range counts its own
+  // days' punches (Payroll's rule), so the hours are real punches here, not a stubbed weekly total.
+  const lab = await page.evaluate(() => { const S = SSApp.state(), site = S.site, team = S.shifts.team = S.shifts.team || {}, keep = team[site],
+      pun = S.shifts.punches = S.shifts.punches || {}, keepP = pun[site];
+    team[site] = [{ n: 'Test clerk', id: 'w7x', tier: 'staff' }]; S.pay = S.pay || {}; S.pay.people = S.pay.people || {}; S.pay.people.w7x = { rate: 15 };
+    const L = []; for (let d = '2026-09-27'; d <= '2026-12-12'; d = SSApp.addDays(d, 1))
+      L.push({ id: 'w7p' + d, pid: 'w7x', who: 'Test clerk', in: d + 'T10:00:00', out: d + 'T11:00:00', brk: 0 });
+    pun[site] = L;
     try { return [SSApp.laborBetween('2026-11-01', '2026-11-07'), SSApp.laborBetween('2026-11-01', '2026-11-30'), SSApp.laborBetween('2026-10-01', '2026-10-31'), SSApp.laborBetween('2026-10-01', '2026-11-30')]; }
-    finally { sh.weekHours = real; team[S.site] = keep; delete S.pay.people.w7x; } });
+    finally { team[site] = keep; pun[site] = keepP; delete S.pay.people.w7x; } });
   ok(lab[0] > 0 && Math.abs(lab[1] - (lab[0] * 30) / 7) < 0.05, 'Nov staff pay counts 30 days, not into December (' + lab.map(x => Math.round(x)).join(', ') + ')');
   ok(Math.abs(lab[2] + lab[1] - lab[3]) < 0.05, 'past months add up: Oct + Nov = Oct-Nov');
   await go('#/money', 1800);
   await page.locator('.thismonth .seg button:has-text("Last month")').click(); await page.waitForTimeout(2200);
-  sa = await page.locator('.setaside').innerText();
+  sa = await page.locator('.setaside').evaluate(e => e.textContent); // fixw38: the old line sits in the "What is in it" fold
   ok(/Set aside for tax \(all months still open, not just November\): about/.test(sa), 'Last month: the set-aside says it is for all open months');
 
   // ---------- 8. lender package: high coverage alone is no warning with no debt ----------

@@ -148,6 +148,7 @@
   const photoKey = id => 'oneoff:' + id;
   const store = () => A.site().name;
   let draft = null;
+  document.addEventListener('ss-lock', () => { draft = null; }); // w29 (security): the next person starts empty
   const blankDraft = () => ({id:uid(), title:'', price:'', qty:1, cat:M().set.lastCat || '', cost:'', weight:'', details:'', online:!!M().set.online, photo:'', thumb:'', fill:null});
 
   // a small square thumbnail (for the list and the paper batch sheet), from the photo

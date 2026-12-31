@@ -294,6 +294,7 @@
         { class: 'whatif' },
         whatIf.map(x => h('li', null, x)),
       ),
+      id === 'returns' && A.limitsTable ? A.limitsTable() : null, // w33 (a08): the money limits, right here
       buttons,
     );
   }

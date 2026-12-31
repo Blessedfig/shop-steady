@@ -15,7 +15,7 @@
       [
         ['legal_name', 'Legal business name', 'As on your IRS and state papers'],
         ['dba', 'Store name (doing business as)'],
-        ['entity_type', 'Business type', 'For example: LLC (single member)'],
+        ['entity_type', 'Business type', 'As on your IRS papers. Not sure? Ask your accountant.'],
         ['store_type', 'Kind of store', 'For example: Independent bookstore'],
         ['year_started', 'Year started', 'For example: 2025, or March 2025', { maxlength: '20' }],
         ['square_feet', 'Selling space (square feet)', null, { inputmode: 'numeric' }],
@@ -69,6 +69,22 @@
       [['notes', 'Notes', 'Kept with your details. Shown to you, not filled into forms.', { maxlength: '600' }]],
     ],
   ];
+  // fixw35 (a02): Business type is a choice (the lender package reads "Sole" or "Single" as one owner, 100%)
+  const ENTITY = [
+    'Sole proprietor',
+    'Single-member LLC',
+    'LLC (more than one owner)',
+    'S corp',
+    'Partnership',
+    'Other',
+  ];
+  const entityBox = (v, attrs) =>
+    h(
+      'select',
+      Object.assign({ name: 'entity_type' }, attrs || {}),
+      h('option', { value: '' }, 'Pick one'),
+      ...(v && !ENTITY.includes(v) ? [v] : []).concat(ENTITY).map(x => h('option', { value: x, selected: x === v }, x)),
+    );
   const DEMO = {
     legal_name: 'Sample Books LLC',
     dba: 'Sample Books',
@@ -102,6 +118,9 @@
   // contact are the business's (shared); the store name, kind, address, phone, website, year and floor are the store's.
   const PER = ['dba'].concat(Object.keys(SHARED));
   let dirty = false;
+  // Dec 27 (a02): after Save, a redraw put back "Nothing changed yet". The last save per store, said until reload.
+  const savedAt = {};
+  const savedSay = t => '✓ Saved ' + A.clockAt(t);
   window.addEventListener('beforeunload', e => {
     if (dirty && location.hash.startsWith('#/bizinfo')) {
       e.preventDefault();
@@ -118,7 +137,63 @@
     A.save();
     if (A.fillSwitchers) A.fillSwitchers();
   }
+  // w35 (a03): "Change the sales tax rate" opens the rate box alone (#/bizinfo/rate), not the vendor-form page
+  function rateOnly(v) {
+    const sid = A.state().site,
+      ts = A.taxState ? A.taxState() : { picked: false },
+      r0 = A.storeTax(sid),
+      said = h('span', { class: 'small muted', 'aria-live': 'polite' }),
+      rate = h('input', {
+        type: 'number',
+        min: '0',
+        max: '20',
+        step: '0.001',
+        inputmode: 'decimal',
+        value: r0 == null ? '' : r0,
+        'aria-label': 'Sales tax rate (%)',
+      });
+    const keep = n => {
+      if (n != null && !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.875');
+      A.setStoreTax(n, sid);
+      rate.value = n == null ? '' : A.storeTax(sid);
+      said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
+    };
+    rate.addEventListener('change', () => keep(rate.value === '' ? null : +rate.value));
+    const sug = r0 == null && A.taxSuggest ? A.taxSuggest(n => (keep(n), sug && sug.remove())) : null;
+    v.append(
+      head(
+        'Settings · owner only',
+        'Sales tax rate',
+        "One rate, state and local together. Money and Today's sales use it.",
+      ),
+      h(
+        'div',
+        { class: 'card grid', id: 'taxrate' },
+        h(
+          'p',
+          { class: 'small' },
+          'State: ' + (ts.picked ? ts.label : 'not picked yet') + '. ',
+          h('a', { href: '#/bizinfo' }, 'Change it'),
+        ),
+        h('label', { class: 'f' }, 'Sales tax rate (%)', rate),
+        A.rateLookup ? A.rateLookup() : null,
+        sug,
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => keep(rate.value === '' ? null : +rate.value) },
+            'Save rate',
+          ),
+          said,
+        ),
+      ),
+      h('p', { class: 'small' }, h('a', { href: '#/bizinfo' }, 'All business details ›')),
+    );
+  }
   async function view(v) {
+    if (A.param() === 'rate') return rateOnly(v);
     v.append(
       head(
         'Settings · owner only',
@@ -191,6 +266,10 @@
     // Wave 10 (zv333): the kind picked in Quick start or on Today fills an empty "Kind of store" box (tap Save to keep it)
     if (!p.store_type && (A.state().setup[sid] || {}).type && kind.name && !/^Another kind/.test(kind.name))
       p = Object.assign({}, p, { store_type: kind.name });
+    // w15 (a02): the owner's name typed in Quick start fills an empty "Your name" box too (tap Save to keep it)
+    const owners = A.ownerNames ? A.ownerNames() : [];
+    if (!p.contact_name && !p.contact_first && owners.length)
+      p = Object.assign({}, p, { contact_name: owners.join(' and ') });
     const helpOf = (k, help) =>
       k === 'seller_permit' && !ts.wi
         ? "The number on the seller's permit or sales tax license your state gave you. Vendors ask for it with your state's resale certificate."
@@ -214,7 +293,9 @@
               many && PER.includes(k) ? h('span', { class: 'chip grey small' }, 'this store') : null,
               k === 'notes'
                 ? h('textarea', Object.assign({ name: k, rows: '3' }, attrs || {}), p[k] || '')
-                : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
+                : k === 'entity_type'
+                  ? entityBox(p[k] || '', attrs)
+                  : h('input', Object.assign({ name: k, type: 'text', value: p[k] ?? '' }, attrs || {})),
               helpOf(k, help) ? h('span', { class: 'small muted' }, helpOf(k, help)) : null,
             ),
           ),
@@ -264,7 +345,11 @@
       ),
     );
     // One Save that stays on screen while you scroll, and says plainly whether what's typed is saved (zv285)
-    const status = h('span', { class: 'small savestate', 'aria-live': 'polite' }, 'Nothing changed yet');
+    const status = h(
+      'span',
+      { class: 'small savestate', 'aria-live': 'polite' },
+      savedAt[sid] ? savedSay(savedAt[sid]) : 'Nothing changed yet',
+    );
     f.append(
       h(
         'div',
@@ -342,6 +427,58 @@
       });
       yearIn.closest('label').after(h('label', { class: 'f' }, 'Day the store opened (if you know it)', day, said));
     }
+    // w18 (a03): the sales tax rate next to the state, the same one rate as Money > Your register (A.setStoreTax). It
+    // saves by itself, like the opening day.
+    const stateIn = f.querySelector('input[name=state]');
+    if (stateIn && A.setStoreTax) {
+      const r0 = A.storeTax(sid),
+        said = h('span', { class: 'small muted', 'aria-live': 'polite' }),
+        rate = h('input', {
+          type: 'number',
+          min: '0',
+          max: '20',
+          step: '0.001',
+          inputmode: 'decimal',
+          value: r0 == null ? '' : r0,
+          'aria-label': 'Sales tax rate (%)',
+        });
+      const keepRate = n => {
+        A.setStoreTax(n, sid);
+        rate.value = n == null ? '' : A.storeTax(sid);
+        said.textContent = n == null ? 'Cleared.' : '✓ Saved: sales tax ' + A.storeTax(sid) + '%. Money uses it too.';
+      };
+      rate.addEventListener('input', e => e.stopPropagation()); // saves by itself, so the form's Save isn't asked for
+      rate.addEventListener('change', () => {
+        const n = rate.value === '' ? null : +rate.value;
+        if (n != null && !(n >= 0 && n <= 20)) return toast('Type the rate as a percent, like 6.875');
+        keepRate(n);
+      });
+      const sug = r0 == null && A.taxSuggest ? A.taxSuggest(n => (keepRate(n), sug && sug.remove())) : null;
+      stateIn
+        .closest('label')
+        .after(
+          h(
+            'div',
+            { class: 'f', id: 'taxrate' },
+            h(
+              'label',
+              { class: 'f' },
+              'Sales tax rate (%)',
+              rate,
+              h(
+                'span',
+                { class: 'small muted' },
+                ts.wi
+                  ? 'State and local together. Most Wisconsin counties: 5.5%.'
+                  : "State and local together. Your state's tax department has your total rate.",
+              ),
+            ),
+            A.rateLookup ? A.rateLookup() : null,
+            sug,
+            said,
+          ),
+        );
+    }
     if (kindIn) {
       kindIn.parentNode.append(offer);
       kindIn.addEventListener('input', kindCheck);
@@ -365,7 +502,8 @@
       status.textContent = 'Saving…';
       const done = msg => {
         dirty = false;
-        status.textContent = '✓ Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        savedAt[sid] = Date.now();
+        status.textContent = savedSay(savedAt[sid]);
         toast(msg);
       };
       // this store's own facts (another store's: always; the first store's in the demo, where nothing keeps them in step)
@@ -481,10 +619,11 @@
       body.append(kit);
     }
     body.append(
+      // w35 (a03): the install steps are for whoever set up the app, folded
       h(
-        'div',
-        { class: 'card grid' },
-        h('h2', null, 'The browser helper'),
+        'details',
+        { class: 'card grid helperfold' },
+        h('summary', null, 'For whoever set up your app: the browser helper'),
         h(
           'p',
           null,

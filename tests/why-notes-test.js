@@ -41,10 +41,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await set({ A: { myRole: 'manager', myEmail: 'pat@example.com' }, tier: 'manager', hash: '#/bizinfo' });
   t = await txt();
   ok(/set as .* in the database/.test(t) && /pat@example.com/.test(t), 'manager login: names the login and its level');
-  await page.locator('details summary', { hasText: "I'm the owner" }).click();
-  t = await txt();
-  ok(/update public\.desk_members set role = 'owner' where email = 'pat@example.com';/.test(t), 'owner fix SQL uses this login\'s email');
-  ok(await page.locator('a', { hasText: 'Open the SQL Editor' }).getAttribute('href') === 'https://supabase.com/dashboard/project/rtgpxuiwcdfdpnepfnoy/sql/new', 'SQL Editor link goes to this project');
+  // anchor 24 (a08): a login below owner gets no database line and no "I'm the owner" fold; they ask the owner
+  ok(/Ask the owner to do this\. If you are the owner, your login was set up at the wrong level/.test(t), 'manager login: asks the owner instead');
+  ok(!/desk_members/.test(t) && (await page.locator('details summary', { hasText: "I'm the owner" }).count()) === 0, 'no "I\'m the owner" fold or SQL line for a manager login');
   await page.screenshot({ path: OUT + '/2-manager-login-owner-screen.png', fullPage: false });
 
   // 3. Signed in as the owner but viewing as manager: the bar on every screen, and the Shopify Connect note.

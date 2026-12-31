@@ -68,7 +68,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const s = SSApp.state(); s.shifts.sched[s.site] = []; SSApp.save(true); });
   await go('#/home', 'owner');
   wl = await page.locator('.workingline').innerText().catch(() => '');
-  ok(/^Nobody on the schedule today\./.test(wl), 'owner Today, empty day: "' + wl + '"');
+  ok(/^Nobody scheduled yet\./.test(wl), 'owner Today, empty day: "' + wl + '"');
 
   // ---------- 4. an owner-only note, read again by the sender ----------
   await go('#/handoff');

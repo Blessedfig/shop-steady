@@ -27,6 +27,22 @@
   // Consignment: what the store owes the consignor for a sale (split = consignor share).
   const owed = (it, salePrice) => +(salePrice * (it.split || 0)).toFixed(2);
 
+  // fixw22 (a03): a store with no Shopify adds its products here, in the shape Ring up a sale reads (sku, price, tax).
+  function addForm(){
+    const f = h('form',{class:'grid', style:'margin-top:.5rem'});
+    const box = (n, lab, at) => h('label',{class:'f'}, lab, h('input', Object.assign({name:n}, at)));
+    const num = {type:'number', step:'0.01', min:'0', inputmode:'decimal', style:'max-width:9em'};
+    f.append(h('h3',null,'Add a product'), box('t', 'Name', {type:'text', maxlength:'120', required:true}),
+      box('cost', 'What it costs you ($)', num), box('price', 'Price ($)', Object.assign({required:true}, num)),
+      h('label',{class:'f'}, 'Taxed?', h('select',{name:'tax'}, h('option',{value:'y'},'Yes, charge sales tax'), h('option',{value:'n'},'No sales tax on it'))),
+      h('button',{class:'btn', type:'submit'}, 'Add'));
+    f.addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(f), t = String(fd.get('t') || '').trim(), price = +fd.get('price'), cost = fd.get('cost');
+      if (!t) return toast('Type the name.'); if (!(price >= 0)) return toast('Type the price.');
+      const it = {sku:'P' + Date.now().toString(36).toUpperCase(), t:t.slice(0, 120), cat:'', have:0, min:0, sold30:0, cost:cost === '' ? null : Math.max(0, +cost || 0), price:Math.round(price * 100) / 100, vendor:'', lead:0, src:'stock'};
+      if (fd.get('tax') === 'n') it.tax = false;
+      items().push(it); A.save(); toast(t + ' added'); A.route(); });
+    return f;
+  }
   function inventory(v){
     v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor.'+(A.demo ? ' Demo: made-up stock.' : '')));
     const days = S().cover || 14;
@@ -39,7 +55,8 @@
       v.append(h('div',{class:'card'}, h('h2',null,'No stock in the app yet'),
         h('p',null, shop ? 'Your titles, counts and costs come in from Shopify once it is connected, and stay in step every 15 minutes. No Shopify? Count a shelf and add what you find.'
           : 'Add the products you sell, with what each costs you.' + (cnt ? ' Or count a shelf and add what you find.' : '')),
-        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : null, cnt ? h('a',{class:shop ? 'btn ghost' : 'btn',href:'#/count'},'Count a shelf') : null)));
+        shop ? null : addForm(),
+        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : A.VIEWS.bringin && S().tier === 'owner' ? h('a',{class:'btn',href:'#/bringin'},'Bring in a list from another system') : null, cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
       return;
     }
     const low = list.filter(it => it.have <= it.min && it.src !== 'used');
@@ -51,7 +68,7 @@
 
     const tb = h('tbody');
     list.forEach(it => tb.append(h('tr',null,
-      h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, it.a || '', it.isbn ? ' · ISBN '+it.isbn : (it.sku ? ' · '+it.sku : ''), it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
+      h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, it.a || '', it.isbn ? ' · ISBN '+it.isbn : (it.sku ? ' · '+it.sku : ''), it.tax === false ? ' · no sales tax' : '', it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
       h('td',null, h('span',{class:'chip '+(it.src==='consign'?'amber':it.src==='used'?'grey':'')}, {stock:'New',used:'Used',consign:'Consignment',supply:'Supply'}[it.src]||it.src)),
       h('td',null, String(it.have), it.have <= it.min && it.src !== 'used' ? h('span',{class:'chip amber'},'low') : null),
       h('td',null, String(reorder(it, days))),
@@ -73,6 +90,7 @@
         h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('order-'+ven.replace(/\W+/g,'-').toLowerCase()+'-'+isoDay(new Date())+'.csv','text/csv',toCsv([['ISBN or SKU','Title','Quantity','Unit cost'], ...rows]))},'Download order (.csv)'))));
     }
     v.append(card);
+    if (!A.demo && A.usesShopify && !A.usesShopify()) v.append(h('details',{class:'card'}, h('summary',null,'Add a product'), addForm()));
     if (A.demo || list.some(i => i.src === 'consign')) v.append(h('p',{class:'small muted'},'Consignment example: selling "'+((list.find(i=>i.src==='consign')||{}).t || 'a consigned book')+'" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
   }
 
@@ -87,7 +105,10 @@
     {k:'self', t:'Just me, on a regular work day', share:0, line:'—', need:'Your own meals do not count.'}];
   const mealOf = x => MEALS.find(m => m.k === x.meal) || null;
   // What proof an expense still needs: shown on each line so it can be fixed on the spot.
-  const missing = x => { const out = []; if (!x.receipt && (+x.amt || 0) >= 0) out.push('receipt photo');
+  // Anchor 6 (a03, a04, a07): rent, payroll and utilities are paid by bank transfer or lease, so no receipt is asked for
+  const NO_RCPT = ['Rent or mortgage', 'Utilities', 'Payroll', 'Payroll taxes'];
+  const noRcptOk = x => NO_RCPT.includes(x.cat);
+  const missing = x => { const out = []; if (!x.receipt && !noRcptOk(x) && (+x.amt || 0) >= 0) out.push('receipt photo');
     if (x.cat === 'Meals (business)'){ if (!x.meal) out.push('who the meal was for'); else if (mealOf(x).share > 0){ if (!x.who) out.push('who was there'); if (!x.why) out.push('business reason'); } }
     return out; };
 
@@ -102,17 +123,47 @@
     async get(x){ if (A.demo || !A.sb) return (S().receiptsLocal || {})[x.id] || null;
       const r = await A.sb.from('receipts').select('image').eq('exp_id', x.id).maybeSingle(); if (r.error) throw r.error; return r.data && r.data.image; }};
   // A receipt is proof for the IRS, so it's kept big enough to read (about 1500 px, well under the table's limit).
-  async function addReceipt(x, file){ const data = typeof file === 'string' ? file : await shrink(file, 1500); if (!data) return toast('That photo could not be opened.');
-    try { await R.save(x, data); x.receipt = true; A.save(); toast('Receipt saved'); } catch(e){ toast(e.message || String(e)); } }
+  // Returns '' when saved, else what went wrong (quiet: the caller says it).
+  async function addReceipt(x, file, quiet){ const data = typeof file === 'string' ? file : await shrink(file, 1500); if (!data){ if (!quiet) toast('That photo could not be opened.'); return 'That photo could not be opened.'; }
+    try { await R.save(x, data); x.receipt = true; A.save(); if (!quiet) toast('Receipt saved'); return ''; } catch(e){ if (!quiet) toast(e.message || String(e)); return e.message || String(e); } }
+  // Dec 27 (a03): the photo picked on the form, kept across a redraw (a sync redraws the screen; the file box comes back
+  // empty, and the photo was dropped while the typed numbers came back). Per store, until the expense is saved.
+  let held = null, billSaved = null;
+  // Dec 27 (security read): dropped when the store tablet locks or someone else taps in
+  // Dec 27 (a04): leaving Expenses mid-entry lost every typed box (the photo stayed). A draft per person and store keeps
+  // date, category, amount, month covered, paid to and note until Add expense or Clear (this tab only).
+  // w37 (a01): the paid/due choice, the due date and the meal boxes come back too (a bill came back as "Paid already")
+  const DRAFT = 'ss-expdraft', DF = ['date', 'cat', 'amt', 'payee', 'note', 'covers', 'when', 'due', 'meal', 'who', 'why', 'unit'];
+  let draft = null; try { draft = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); if (draft) draft.away = true; } catch(e){}
+  const keepDraft = d => { draft = d; try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch(e){} };
+  window.addEventListener('hashchange', () => { if (draft && !/^#\/expenses/.test(location.hash)) draft.away = true; });
+  // Dec 27 (security read of v397): the lock drops the photo too; say so once on the next visit
+  let photoGone = false;
+  // fixw36 (a07): no category is picked for you (rent saved as "Inventory purchases"). The last one this person picked
+  // comes back next time: in memory only, per person and store; the store tablet's lock clears it.
+  let lastCat = {};
+  document.addEventListener('ss-lock', () => { if (held) photoGone = true; held = null; keepDraft(null); lastCat = {}; });
 
   const addDaysIso = n => A.addDays(isoDay(new Date()), n);
   // Wave 10 (zv334): "Food and ingredients" shows for food kinds (café, bakery, restaurant), or once a store has used it
   const FOOD = 'Food and ingredients';
-  A.expCats = () => A.D.EXP_CATS.filter(c => c !== FOOD || (A.words && A.words().kind === 'food') || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
+  // w27 (a04): a café or restaurant buys food, so it comes first (the default); Inventory purchases stays in the list
+  A.expCats = () => { const food = !!(A.words && A.words().kind === 'food'), L = A.D.EXP_CATS.filter(c => c !== FOOD || food || (S().exp || []).some(x => x.cat === FOOD && x.site === S().site));
+    return food ? [FOOD].concat(L.filter(c => c !== FOOD)) : L; };
+  const COVER = ['Rent or mortgage', 'Utilities'];
+  const coverSay = x => x.covers ? ' · covers '+new Date(x.covers+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : '';
   function expenses(v){
     v.append(head('Money · '+A.site().name, 'Expenses', 'Log receipts the week you spend. Owners see totals by category on Today.'));
     const D = A.D, ex = S().exp;
-    const cat = h('select',{name:'cat'}, A.expCats().map(c => h('option',null,c)));
+    const lk = A.personKey ? A.personKey(S().site) : S().site;
+    const cat = h('select',{name:'cat',required:true}, h('option',{value:''},'Pick one'), A.expCats().map(c => h('option',null,c)));
+    if (lastCat[lk] && A.expCats().includes(lastCat[lk])) cat.value = lastCat[lk];
+    const cat0 = cat.value;
+    // fixw38 (a04): the remembered category says so ("Inventory purchases (last used) · change"), so a food bill is not
+    // logged as the last thing picked. Rent and utilities are not remembered (once a month).
+    const lastHint = cat0 ? h('span',{class:'small lastcat'}, cat0+' (last used) · ', h('button',{class:'linkbtn small',type:'button',onclick:() => {
+      cat.value = ''; cat.dispatchEvent(new Event('change', {bubbles:true})); cat.focus(); }},'change')) : null;
+    if (lastHint) cat.addEventListener('change', () => { lastHint.style.visibility = cat.value !== cat0 ? 'hidden' : ''; }); // its line stays: Add expense never moves
     const where = h('span',{class:'small muted',hidden:true}, 'Food cost (cost of goods). Money counts it the week you pay. Tax year counts it in cost of goods sold, less food still on hand at year end.');
     const amt = h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true});
     const meal = h('select',{name:'meal'}, h('option',{value:''},'Pick one'), MEALS.map(m => h('option',{value:m.k}, m.t)));
@@ -122,6 +173,11 @@
       h('label',{class:'f'},'Who was there', h('input',{type:'text',name:'who',maxlength:'160',placeholder:'Names, or "all 6 staff"'})),
       h('label',{class:'f'},'Business reason', h('input',{type:'text',name:'why',maxlength:'160',placeholder:'e.g. planning the holiday window with the author'})));
     const photo = h('input',{type:'file',name:'photo',accept:'image/*',capture:'environment','aria-label':'Receipt photo'});
+    let shot = held && held.site === S().site && held.by === ((A.me && A.me()) || '') ? held.data : null;
+    const thumb = h('div',{class:'row rcptthumb'});
+    const goneNote = photoGone && !shot ? h('p',{class:'small msg photogone',role:'status'},'The tablet locked, so the receipt photo was cleared for privacy. Take the photo again.') : null; photoGone = false;
+    const drawThumb = () => { thumb.hidden = !shot; thumb.replaceChildren(...(shot ? [h('img',{src:shot,alt:'Receipt photo',style:'max-height:64px;max-width:64px;border-radius:6px'}),
+      h('span',{class:'small'},'✓ Photo attached'), h('button',{class:'linkbtn small',type:'button',onclick:() => { shot = null; held = null; photo.value = ''; drawThumb(); if (rr) rr.read(null); }},'Remove photo')] : [])); };
     // A location with rental units (staymoney.js): which unit this was for, so Rental money shows profit per unit.
     const units = A.stayUnits ? A.stayUnits() : [];
     const unitBox = units.length ? h('label',{class:'f'},'Which unit', h('select',{name:'unit'}, h('option',{value:''},'Shared by all units'), units.map(u => h('option',null,u)))) : null;
@@ -130,68 +186,197 @@
       share.textContent = !m ? 'Pick who it was for: it decides how much counts.' : (m.share === 1 ? 'All of it counts' : m.share ? 'Half counts' : 'None of it counts') +
         (a ? ' (' + money(a * m.share) + ' of ' + money(a) + ').' : '.') + ' ' + m.need; };
     [cat, meal, amt].forEach(el => el.addEventListener('input', upd));
+    // Anchor 9 (a03, a04): rent or utilities paid ahead: the month it covers (the Weekly summary spreads it there)
+    // w30 (a03): the month is asked, not guessed ("Pick a month"), and its slot keeps its height for every category, so
+    // picking Rent never moves Add expense
+    const covSel = h('select',{name:'covers'}), covAsk = h('span',null,'This covers'), covBox = h('label',{class:'f covers',hidden:true,style:'grid-template-columns:1fr'}, covAsk, covSel); // .covers is also findit's tile grid
+    const covNo = h('p',{class:'small muted covno'},'Rent or utilities? You pick the month they are for here.');
+    const covSlot = h('div',{class:'covslot',style:'min-height:4.6rem'}, covBox, covNo);
+    const covUpd = () => { const d = form.date.value || isoDay(new Date()), k = d.slice(0, 7), nx = A.addDays(k+'-01', 32).slice(0, 7), was = covSel.value;
+      covBox.hidden = !COVER.includes(cat.value); covNo.hidden = !covBox.hidden;
+      covAsk.textContent = cat.value === 'Utilities' ? 'Which month is this bill for?' : 'Which month is this rent for?';
+      covSel.replaceChildren(h('option',{value:''},'Pick a month'), ...[k, nx].map(m => h('option',{value:m, selected:m === was}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'})))); };
+    cat.addEventListener('input', covUpd); cat.addEventListener('change', covUpd);
+    // Dec 27 (a07): a date in a month the owner closed (Money > Last month) gets one line; it still saves
+    const cw = h('p',{class:'small warnc closedwarn',hidden:true}), cwUpd = el => { const t = A.closedWarn ? A.closedWarn(el.value) : ''; cw.textContent = t; cw.hidden = !t; };
+    // w23 (a04): "not paid yet, due Jan 7" is a bill to pay (Bills and accounts), not money spent. Managers and owners.
+    const dueDate = h('input',{type:'date',name:'due',value:addDaysIso(30),'aria-label':'Due on',hidden:true});
+    const payBox = A.billAdd && A.RANK[S().tier] >= A.RANK.manager ? h('div',{class:'row paidwhen',role:'radiogroup','aria-label':'Paid yet?'},
+      h('label',{class:'small'}, h('input',{type:'radio',name:'when',value:'paid',checked:true,onchange:() => { dueDate.hidden = true; }}), ' Paid already'),
+      h('label',{class:'small'}, h('input',{type:'radio',name:'when',value:'due',onchange:() => { dueDate.hidden = false; }}), ' Due on '), dueDate) : null;
     const form = h('form',{class:'card grid'},
-      h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true})),
-      h('label',{class:'f'},'Category', cat, where),
-      h('label',{class:'f'},'Amount ($)', amt),
-      mealBox,
+      h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',value:isoDay(new Date()),required:true,oninput:e => { cwUpd(e.target); covUpd(); }})), cw,
+      h('label',{class:'f'},'Category', cat, lastHint, where),
+      h('label',{class:'f'},'Amount ($)', amt), payBox,
       h('label',{class:'f'},'Paid to (optional)', h('input',{type:'text',name:'payee',maxlength:'80',placeholder:'Store, company or person'})),
       h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120'})),
+      // Dec 27 (a03): boxes that show for one category (Rent: This covers; Meals: who it was for) come after the boxes
+      // everyone fills, so picking Rent never moves Amount, Paid to or Note while you type
+      covSlot, mealBox,
       unitBox,
-      h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo),
+      h('label',{class:'f'},'Receipt photo (keep it for the IRS)', photo), thumb,
       h('button',{class:'btn',type:'submit'},'Add expense'));
     // Take the photo first and the app fills the form from it (receiptread.js); you check and press Add expense.
-    let shot = null;
     let pre = A.expPrefill ? A.expPrefill(form, cat) : null; // turnover supplies being bought (turnover.js)
     // A bill marked paid (bills.js, "Log it as an expense"): fill the form from it; you check and press Add expense.
     let fromBill = null; try { fromBill = JSON.parse(sessionStorage.getItem('ss-exp-prefill') || 'null'); sessionStorage.removeItem('ss-exp-prefill'); } catch(e){}
     if (fromBill && !pre){ form.date.value = fromBill.date || form.date.value; amt.value = fromBill.amt || ''; form.payee.value = fromBill.payee || ''; form.note.value = fromBill.note || '';
       if (D.EXP_CATS.includes(fromBill.cat)) cat.value = fromBill.cat;
+      // v404: a bill being logged keeps its month (the one it was paid in) picked, so it still saves in one tap; it can be changed
+      if (fromBill.bill && COVER.includes(cat.value)){ covUpd(); covSel.value = String(form.date.value || '').slice(0, 7); }
       // Wave 8 (zv319 #1): Money's "Add stock bought" lands here, the one home for stock bought
-      pre = h('p',{class:'msg small'}, fromBill.from === 'stock' ? '📦 Stock bought: what you paid a supplier for things you resell. Type the amount and who you paid, then press Add expense. Money and the Weekly summary count it the week you pay; Tax year counts it when it sells.'
+      pre = h('p',{class:'msg small'}, fromBill.from === 'stock' ? '📦 Stock bought: what you paid a supplier for '+(A.words && A.words().kind === 'food' ? 'food you cook and sell' : 'things you resell')+'. Type the amount and who you paid, then press Add expense. Money and the Weekly summary count it the week you pay; Tax year counts it when it sells.'
         : '🧾 From the bill you marked paid. Check the category and amount, add the receipt if you have one, then press Add expense.'); } else fromBill = null;
+    if ((fromBill || pre) && payBox) payBox.remove(); // a bill being paid, or a purchase being made: it is paid
     const rr = A.receiptReader ? A.receiptReader.attach({form, date:form.date, payee:form.payee, amt, cat, note:form.note, meal, list:() => ex, hasPhoto:() => !!shot}) : null;
-    if (rr){ form.insertBefore(photo.parentNode, form.firstChild); photo.parentNode.firstChild.textContent = '📷 Receipt photo (the app reads it and fills in the rest)';
-      form.insertBefore(h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.'), form.firstChild);
-      form.insertBefore(rr.box, form.lastChild); }
-    photo.addEventListener('change', async () => { shot = photo.files[0] ? await shrink(photo.files[0], 1500) : null; if (!shot && photo.files[0]) return toast('That photo could not be opened.'); if (rr) rr.read(shot); });
+    // Anchor 6 (a04): say "reads it" only when reading is switched on (the same test as receiptread.js)
+    // w37 (a03): and not when this store's reading isn't switched on yet (receiptread.js off/check): "Photo kept as proof"
+    const RR = A.receiptReader || {}, reads = (A.demo || !A.ai || A.ai.ready()) && !(RR.off && !A.demo && RR.off());
+    const noRead = '📷 Receipt photo (kept as proof for the IRS)';
+    if (rr){ form.insertBefore(photo.parentNode, form.firstChild); const lbl = photo.parentNode.firstChild; lbl.textContent = reads ? '📷 Receipt photo (the app reads it and fills in the rest)' : noRead;
+      const tip = reads ? h('p',{class:'small rrtip'}, h('b',null,'Quickest: '), 'take the receipt photo first. Check what it fills in, then press Add expense. The photo is kept as your proof for the IRS.') : null;
+      if (tip) form.insertBefore(tip, form.firstChild);
+      if (reads && RR.offCheck && !A.demo) RR.offCheck().then(o => { if (o){ lbl.textContent = noRead; if (tip) tip.remove(); } });
+      // Dec 27 (a04): the explainers go under Add expense, so the button stays under the fields on a phone
+      form.append(rr.box); }
+    photo.parentNode.after(thumb); if (goneNote) thumb.before(goneNote); drawThumb();
+    photo.addEventListener('change', async () => { const fl = photo.files[0]; if (!fl) return; const d = await shrink(fl, 1500); if (!d) return toast('That photo could not be opened.');
+      shot = d; held = {site:S().site, by:(A.me && A.me()) || '', data:d}; drawThumb(); if (rr) rr.read(shot); });
+    const fut = h('div',{class:'msg small futask',role:'alert',hidden:true});
+    const futAsk = (x, sig) => { const d = new Date(x.date+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric'}),
+        n = Math.round((new Date(x.date+'T12:00:00') - new Date(addDaysIso(0)+'T12:00:00')) / 864e5);
+      const go = () => { fut.hidden = true; form.requestSubmit(); };
+      fut.replaceChildren(h('p',null, d+' is '+(n === 1 ? 'tomorrow' : 'in '+n+' days')+'. '+(payBox ? 'Save as a bill due then?' : 'Save it anyway?')),
+        h('div',{class:'row'}, payBox ? h('button',{class:'btn sm',type:'button',onclick:() => { const r = form.querySelector('input[name=when][value=due]'); r.checked = true; dueDate.hidden = false; dueDate.value = x.date; go(); }},'Bill') : null,
+          h('button',{class:payBox ? 'btn ghost sm' : 'btn sm',type:'button',onclick:() => { form.dataset.later = sig; go(); }},'Save anyway')));
+      fut.hidden = false; fut.scrollIntoView({block:'center'}); };
+    form.querySelector('button[type=submit]').before(fut); form.date.addEventListener('input', () => { fut.hidden = true; });
     let saving = false; // Dec 24 stress test: on slow internet each extra tap while the photo uploaded made another expense
     form.addEventListener('submit', async e => { e.preventDefault(); if (saving) return; const f = new FormData(form), isMeal = f.get('cat') === 'Meals (business)';
       const x = {id:A.uid(), site:S().site, date:f.get('date'), cat:f.get('cat'), amt:+f.get('amt'), payee:String(f.get('payee')||'').trim(), note:String(f.get('note')||'')};
       if (isMeal){ x.meal = String(f.get('meal')||''); x.who = String(f.get('who')||'').trim(); x.why = String(f.get('why')||'').trim(); }
+      if (COVER.includes(x.cat) && f.get('covers') && f.get('covers') !== String(x.date).slice(0, 7)) x.covers = String(f.get('covers'));
       // Slips during a rush (playtest Dec 9: $0 and $99,999,999 saved silently; a 2019 date vanished from the list).
       // An odd amount or date asks for a second tap instead of a pop-up.
       if (!(x.amt > 0)) return toast('Type the amount (more than $0).');
-      const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : x.date > addDaysIso(31) ? 'That date is in the future ('+A.fmtDate(x.date)+').' : '';
+      if (!x.cat){ cat.focus(); return toast('Pick a category.'); }
+      lastCat[lk] = COVER.includes(x.cat) ? '' : x.cat;
+      if (payBox && f.get('when') === 'due'){ const due = String(f.get('due') || '');
+        if (!due) return toast('Pick the day it is due.');
+        const b = A.billAdd({name:x.payee || x.cat, amt:x.amt, due, got:x.date, cat:x.cat, note:x.note});
+        held = null; keepDraft(null); billSaved = {name:b.name, due, amt:x.amt, stock:['Inventory purchases', 'Food and ingredients'].includes(x.cat)};
+        toast('Saved as a bill to pay by '+A.fmtDate(due)+'. Not in spent until you pay it.');
+        return A.route(); }
+      if (COVER.includes(x.cat) && !f.get('covers')){ covSel.focus(); return toast(covAsk.textContent+' Pick it above Add expense.'); }
       const sig = x.amt+'|'+x.date;
+      // Dec 27 anchor 18 (a03): a date after today asks first: a bill due then (managers, owners), or save anyway
+      if (x.date > addDaysIso(0) && form.dataset.later !== sig){ futAsk(x, sig); return; }
+      const odd = x.amt >= 20000 ? 'That\'s '+money(x.amt)+'.' : x.date < addDaysIso(-366) ? 'That date is more than a year ago ('+A.fmtDate(x.date)+').' : '';
       if (odd && form.dataset.sure !== sig){ form.dataset.sure = sig; return toast(odd+' If it\'s right, tap Add expense again.'); }
       delete form.dataset.sure;
+      // w36 (a07): a date in a closed month asks in the page first (Save anyway / Cancel), and the change is kept on the close
+      const cAsk = form.dataset.closedOk !== sig && A.closedAsk && A.closedAsk(x.date, () => { form.dataset.closedOk = sig; form.requestSubmit(); });
+      if (cAsk){ form.querySelectorAll('.closedask').forEach(n => n.remove()); form.querySelector('button[type=submit]').before(cAsk); cAsk.scrollIntoView({block:'center'}); return; }
+      delete form.dataset.closedOk;
       saving = true; const go = form.querySelector('button[type=submit]'); go.disabled = true; go.textContent = 'Saving…';
       if (f.get('unit')) x.unit = String(f.get('unit'));
       if (rr){ rr.extras(x); rr.record(x); }
       if (A.expSaved) A.expSaved(x);
       if (fromBill && fromBill.bill && A.billExpSaved) A.billExpSaved(fromBill, x);
+      if (A.closedChange) A.closedChange(x.date, x.amt, 'expense');
       ex.push(x); A.timing && A.timing.unit(1); A.save();
-      if (shot || photo.files[0]) await addReceipt(x, shot || photo.files[0]);
-      const need = missing(x); toast(need.length ? 'Saved. Still needed: ' + need.join(', ') : 'Saved with everything the IRS asks for');
+      const bad = shot || photo.files[0] ? await addReceipt(x, shot || photo.files[0], true) : '';
+      held = null; keepDraft(null);
+      // w29 (a04): the toast says the day it saved for ("Saved: Sysco $612.40 on Wed, Dec 23.")
+      const said = 'Saved: ' + (x.payee || x.cat) + ' ' + money(x.amt) + ' on ' + new Date(x.date+'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'}) + '.';
+      const need = missing(x); toast(bad ? said + ' The receipt photo was not kept: ' + bad + ' Tap Add receipt photo on the line to try again.'
+        : need.length ? said + ' Still needed: ' + need.join(', ')
+        // Dec 27 (a04): no photo on rent or a bank transfer: say what the proof is, not "everything the IRS asks for"
+        : !x.receipt && noRcptOk(x) ? said + (x.cat === 'Rent or mortgage' ? ' A lease or bank statement is your proof for rent.' : ' A bank statement is your proof for this.')
+        : said + ' It has everything the IRS asks for.');
       A.route(); });
-    upd(); if (pre) v.append(pre); v.append(form);
+    const dk = S().site+'|'+((A.me && A.me()) || ''), today = form.date.value, mineD = draft && draft.k === dk && !pre ? draft : null;
+    if (mineD){ DF.forEach(n => { if (n !== 'covers' && mineD.v[n] != null && form[n]) form[n].value = mineD.v[n]; }); covUpd(); if (mineD.v.covers) covSel.value = mineD.v.covers;
+      dueDate.hidden = !(payBox && mineD.v.when === 'due'); }
+    const dSave = () => { const v = {}; DF.forEach(n => { if (form[n]) v[n] = form[n].value; });
+      const any = v.amt || v.payee.trim() || v.note.trim() || v.date !== today || v.cat !== cat0 || v.when === 'due';
+      keepDraft(any ? {k:dk, v} : null); }; // typing again: the "is back" line has done its job (away stays off)
+    form.addEventListener('input', dSave); form.addEventListener('change', dSave);
+    upd(); cwUpd(form.date); covUpd(); if (pre) v.append(pre);
+    if (mineD && mineD.away){
+      v.append(h('p',{class:'msg small expdraft',role:'status'}, 'Your unsaved expense is back. ',
+        h('button',{class:'linkbtn',type:'button',onclick:() => { keepDraft(null); held = null; A.route(); }},'Clear'))); }
+    if (billSaved){ v.append(h('p',{class:'msg small billsaved',role:'status'}, billSaved.name+' '+money(billSaved.amt)+': a bill due '+A.fmtDate(billSaved.due)+(billSaved.stock ? '. Counts as stock bought when you pay it. ' : ', not spent yet. '), h('a',{href:'#/bills'},'Bills and accounts ›'))); billSaved = null; }
+    v.append(form);
     const mine = ex.map((x, i) => [x, i]).filter(([x]) => x.site === S().site).sort((a,b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(([x]) => x); // newest first, also within a day
     const line = x => { const m = mealOf(x), need = missing(x), fi = h('input',{type:'file',accept:'image/*',capture:'environment','aria-label':'Add receipt photo for '+x.cat+' '+money(x.amt),style:'display:none'});
       fi.addEventListener('change', async () => { if (fi.files[0]){ await addReceipt(x, fi.files[0]); A.route(); } });
       const view = async () => { try { let img = await R.get(x).catch(() => null); if (!img && typeof x.receipt === 'string' && A.photos) img = await A.photos.get(x.receipt); if (!img) return toast('No photo found (a photo from Tax records stays on the phone that took it)'); const w = window.open(''); if (w){ w.document.title = 'Receipt'; const i = w.document.createElement('img'); i.src = img; i.style.maxWidth = '100%'; w.document.body.append(i); } } catch(e){ toast(e.message || String(e)); } };
-      return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+(x.unit?' · '+x.unit:'')+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
+      return h('div',{class:'item'}, h('b',null,money(x.amt)+' · '+x.cat), h('span',{class:'small muted'}, A.fmtDate(x.date)+coverSay(x)+(x.unit?' · '+x.unit:'')+(x.payee?' · '+x.payee:'')+(x.note?' · '+x.note:'')),
         m ? h('div',{class:'small'}, (m.share === 1 ? 'All counts' : m.share ? 'Half counts' : 'Does not count') + ' (' + money((+x.amt||0) * m.share) + ') · ' + m.t + (x.who ? ' · ' + x.who : '') + (x.why ? ' · ' + x.why : '')) : null,
-        need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'},'Proof complete')),
+        need.length ? h('div',{class:'small'}, h('span',{class:'chip warnc'},'Missing'), ' ' + need.join(', ')) : h('div',{class:'small'}, h('span',{class:'chip calm'}, !x.receipt && noRcptOk(x) ? 'No receipt (bank transfer or lease)' : 'Proof complete')),
         h('div',{class:'row'}, x.receipt ? h('button',{class:'btn quiet sm',type:'button',onclick:view},'See receipt') : null, fi,
           h('button',{class:'btn quiet sm',type:'button',onclick:()=>fi.click()}, x.receipt ? 'Replace receipt photo' : 'Add receipt photo'),
+          h('button',{class:'linkbtn small',type:'button','aria-expanded':'false','aria-label':'Edit the '+money(x.amt)+' '+x.cat+' expense',onclick:e=>editExp(x, e.currentTarget)},'Edit'),
           h('button',{class:'linkbtn small',type:'button','aria-label':'Remove the '+money(x.amt)+' '+x.cat+' expense',onclick:()=>{
-            const i = ex.indexOf(x); if (i < 0) return; ex.splice(i, 1); A.save(); A.route();
-            A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); }},'Remove'))); };
-    v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, mine.slice(0, 60).map(line)),
+            const i = ex.indexOf(x); if (i < 0) return; if (A.closedChange) A.closedChange(x.date, -(+x.amt || 0), 'expense removed'); ex.splice(i, 1); A.save(); A.route();
+            A.undoToast('Removed '+money(x.amt)+' · '+x.cat+'.', () => { ex.splice(Math.min(i, ex.length), 0, x); A.save(); A.route(); }); }},'Remove')),
+        logOf(x)); };
+    // Wave 11 (zv344 #3): fix a slip after saving. The receipt stays with the row; each change keeps the old and new values.
+    const FIELDS = [['amt','amount'],['date','date'],['cat','category'],['covers','covers'],['payee','paid to'],['note','note']];
+    const shown = (k, v) => k === 'amt' ? money(v) : k === 'date' ? A.fmtDate(v) : k === 'covers' ? (v ? new Date(v+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}) : 'the month paid') : (v || '(blank)');
+    const logOf = x => (x.log || []).length ? h('details',{class:'small'}, h('summary',null,'Changed '+x.log.length+(x.log.length === 1 ? ' time' : ' times')),
+      h('ul',null, x.log.map(l => h('li',null, (A.storeTime ? A.storeTime(l.at) : A.fmtTime(l.at))+' · '+(l.by || 'someone')+': '
+        +Object.keys(l.now).map(k => ((FIELDS.find(f => f[0] === k) || [k, k])[1])+' '+shown(k, l.was[k])+' → '+shown(k, l.now[k])).join(', '))))) : null;
+    function editExp(x, btn){
+      const row = btn.closest('.item'), old = row.querySelector('form.expedit');
+      if (old){ old.remove(); btn.setAttribute('aria-expanded','false'); return; }
+      btn.setAttribute('aria-expanded','true');
+      const cats = A.expCats().includes(x.cat) ? A.expCats() : A.expCats().concat(x.cat);
+      const ewT = A.closedWarn ? A.closedWarn(x.date) : '', ew = h('p',{class:'small warnc closedwarn',hidden:!ewT}, ewT);
+      const f = h('form',{class:'grid expedit'},
+        h('label',{class:'f'},'Amount ($)', h('input',{type:'number',name:'amt',step:'0.01',min:'0',required:true,value:String(+x.amt || '')})),
+        h('label',{class:'f'},'Date', h('input',{type:'date',name:'date',required:true,value:x.date || '',oninput:e => { const t = A.closedWarn ? A.closedWarn(e.target.value) || A.closedWarn(x.date) : ''; ew.textContent = t; ew.hidden = !t; }})), ew,
+        h('label',{class:'f'},'Category', h('select',{name:'cat'}, cats.map(c => h('option',{selected:c === x.cat},c)))),
+        COVER.includes(x.cat) ? h('label',{class:'f'},'This covers', h('select',{name:'covers'}, [String(x.date).slice(0, 7), A.addDays(String(x.date).slice(0, 7)+'-01', 32).slice(0, 7)].concat(x.covers ? [x.covers] : []).filter((m, i, l) => l.indexOf(m) === i)
+          .map(m => h('option',{value:m, selected:m === (x.covers || String(x.date).slice(0, 7))}, new Date(m+'-15T12:00:00').toLocaleString('en-US', {month:'long', year:'numeric'}))))) : null,
+        h('label',{class:'f'},'Paid to', h('input',{type:'text',name:'payee',maxlength:'80',value:x.payee || ''})),
+        h('label',{class:'f'},'Note', h('input',{type:'text',name:'note',maxlength:'120',value:x.note || ''})),
+        h('div',{class:'row'}, h('button',{class:'btn sm',type:'submit'},'Save changes'), h('button',{class:'btn ghost sm',type:'button',onclick:() => { f.remove(); btn.setAttribute('aria-expanded','false'); }},'Cancel')));
+      f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), now = {}, was = {};
+        // Removed on another device while this form was open (sync keeps the same list and records): save nothing.
+        if (!(S().exp || []).includes(x)){ f.remove(); btn.setAttribute('aria-expanded','false'); toast('Not saved: this expense was removed on another device.'); return A.route(); }
+        const next = {amt:+d.get('amt'), date:String(d.get('date') || ''), cat:String(d.get('cat') || x.cat), payee:String(d.get('payee') || '').trim(), note:String(d.get('note') || '')};
+        // Anchor 9: the month it covers (blank: the month it was paid, or not rent or utilities)
+        const cv = COVER.includes(next.cat) ? String(d.get('covers') || x.covers || '') : '';
+        next.covers = cv && cv !== next.date.slice(0, 7) ? cv : '';
+        if (!(next.amt > 0)) return toast('Type the amount (more than $0).');
+        if (!next.date) return toast('Pick the date.');
+        FIELDS.forEach(([k]) => { if (String(next[k]) !== String(x[k] == null ? '' : x[k])){ was[k] = x[k] == null ? '' : x[k]; now[k] = next[k]; } });
+        if (!Object.keys(now).length){ f.remove(); return toast('Nothing changed.'); }
+        const oldD = String(x.date || ''), oldA = +x.amt || 0, cc = A.closedChange || (() => {});
+        Object.assign(x, now); if (!x.covers) delete x.covers;
+        if (oldD.slice(0, 7) === x.date.slice(0, 7)) cc(x.date, x.amt - oldA, 'expense changed'); else { cc(oldD, -oldA, 'expense moved out'); cc(x.date, x.amt, 'expense moved in'); }
+        (x.log = x.log || []).unshift({at:new Date().toISOString(), by:(A.me && A.me()) || S().tier, was, now}); x.log.splice(20);
+        A.save(); toast('Saved. Changed: '+Object.keys(now).map(k => FIELDS.find(q => q[0] === k)[1]).join(', ')+'.'); A.route(); });
+      row.append(f); f.amt.focus();
+    }
+    // Dec 27 (a04): a bill saved "Due on" is not an expense yet, but it stays in sight here until it is paid
+    const bills = ((((S().cashflow || {})[S().site] || {}).accounts) || []).filter(a => a.kind === 'vendor' && +a.balance > 0 && a.due)
+      .sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    // fixw38 (a04): in December, a bill from this year due next year: a quiet line that paying it now counts it this year
+    // (the app counts costs the day they are paid)
+    const yearEndLine = a => { const t = isoDay(new Date()), y = t.slice(0, 4);
+      return t.slice(5, 7) === '12' && String(a.due).slice(0, 4) > y && (!a.got || String(a.got).slice(0, 4) === y) && (!A.books || !A.books.isOwner || A.books.isOwner())
+        ? h('div',{class:'small muted yearendpay'}, 'Pay it by Dec 31 to count it on '+y+'\'s taxes.') : null; };
+    // w37 (a04): the day it came too: "Got Dec 28 · due Jan 7"
+    const sd = d => A.fmtDate(d).replace(/, \d{4}$/, ''), gotOf = a => a.got;
+    const billLine = a => h('div',{class:'item billdue'}, h('b',null,money(+a.balance)+' · Bill, '+(gotOf(a) ? 'got '+sd(gotOf(a))+' · ' : '')+'due '+sd(a.due)+' (not paid yet)'),
+      h('span',{class:'small muted'}, [a.name, a.cat, a.note].filter(Boolean).join(' · ')), h('div',{class:'small'}, h('a',{href:'#/bills'},'Pay it on Bills and accounts ›')), yearEndLine(a));
+    v.append(h('div',{class:'card'}, h('h2',null,'Recent'), h('div',{class:'list'}, bills.map(billLine), mine.slice(0, 60).map(line)),
       h('button',{class:'btn quiet sm',type:'button',onclick:()=>download('expenses-'+isoDay(new Date())+'.csv','text/csv',toCsv([['Date','Store','Unit','Category','Amount','Paid to','Meal type','Who','Business reason','Receipt','Note'], ...ex.map(x=>[x.date,x.site,x.unit||'',x.cat,(+x.amt||0).toFixed(2),x.payee||'',(mealOf(x)||{}).t||'',x.who||'',x.why||'',x.receipt?'yes':'no',x.note])]))},'Download all expenses (.csv)')));
   }
-  A.MEALS = MEALS; A.expMissing = missing; A.receiptStore = R; A.shrinkPhoto = shrink;
+  A.MEALS = MEALS; A.expMissing = missing; A.noRcptOk = noRcptOk; A.receiptStore = R; A.shrinkPhoto = shrink;
 
   A.register({id:'inventory', name:'Inventory and reorders', what:'Stock by ISBN or SKU, low-stock flags, suggested orders per vendor, consignment and used copies.', tiers:['lead','manager','owner'],
     views:{inventory:{t:'Inventory', ic:'📚', render:inventory}}});
@@ -199,14 +384,26 @@
     views:{expenses:{t:'Expenses', ic:'🧾', render:expenses}}});
   // Owner money card on Home (Steady Shift's "owner money view" pattern, much smaller)
   // zv278/zv272: the Money headline counts this store, so this list does too (it said "all stores" and added up to more).
-  A.ownerHooks.push(v => {
-    const ym = isoDay(new Date()).slice(0,7), all = S().exp.filter(x => String(x.date).startsWith(ym)), ex = all.filter(x => x.site === S().site);
+  // Wave 12 (a07): it follows Money's This month / Last month switch (A.monthSpend(back) redraws it).
+  function spendFill(c, back){
+    const t = isoDay(new Date()), first = t.slice(0,8)+'01', ym = (back ? A.addDays(first, -1) : first).slice(0,7),
+      mo = new Date(ym+'-15T12:00:00').toLocaleString('en-US', {month:'long'});
+    // Dec 27 (a05): "All stores together" only with two named stores; expenses with no store say so, with Move
+    const all = S().exp.filter(x => String(x.date).startsWith(ym) && A.siteLive(x.site) && !x.notStore), ex = all.filter(x => x.site === S().site);
     const byCat = {}; ex.forEach(x => byCat[x.cat] = (byCat[x.cat]||0) + (+x.amt || 0));
     const tot = ex.reduce((t, x) => t + (+x.amt || 0), 0), totAll = all.reduce((t, x) => t + (+x.amt || 0), 0);
-    v.append(h('div',{class:'card'}, h('h2',null,'This month’s spending, '+A.site().name),
-      Object.keys(byCat).length ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([c,a]) => h('li',null,c+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store this month yet.'),
-      Object.keys(byCat).length ? h('p',null, h('b',null,'Total: '+money(tot))) : null,
-      Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : null));
+    // fixw38 (a06): Money's Spent has staff pay from the time clock in it too; said here at once, so the totals meet
+    let pay = 0; try { pay = A.daySales && A.daySales.monthPay ? Math.round(A.daySales.monthPay(ym+'-01', back ? A.addDays(first, -1) : t).cost * 100) / 100 : 0; } catch(e){}
+    const has = Object.keys(byCat).length;
+    c.replaceChildren(h('h2',null,(back ? mo+' spending, ' : 'This month’s spending, ')+A.site().name),
+      has ? h('ul',null, Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([k,a]) => h('li',null,k+': '+money(a)))) : h('p',{class:'muted'},'No expenses logged for this store '+(back ? 'in '+mo : 'this month')+' yet.'),
+      has ? h('p',null, h('b',null,'Total: '+money(tot))) : '',
+      pay >= 0.01 ? h('p',{class:'small spendpay'}, 'Plus staff pay from the time clock (not in Expenses): '+money(pay)+'. With it: '+money(Math.round((tot + pay) * 100) / 100)+', as Money\'s Spent counts it.') : '',
+      A.liveSites().length > 1 && Math.round(totAll * 100) !== Math.round(tot * 100) ? h('p',{class:'small muted'},'All stores together: '+money(totAll)+'.') : '', A.strayLine(undefined, ym) || '');
+  }
+  A.monthSpend = back => document.querySelectorAll('main .monthspend').forEach(c => spendFill(c, back));
+  A.ownerHooks.push(v => {
+    const c = h('div',{class:'card monthspend'}); spendFill(c, !!(A.daySales && A.daySales.monthBack && A.daySales.monthBack())); v.append(c);
   });
   window.SSInventory = {isbnOk, reorder, owed};
 })();

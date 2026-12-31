@@ -66,11 +66,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const answer = async pairs => { for (const [g, v] of pairs) await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click(); await page.waitForTimeout(150); };
   await go('staff', '#/away/refund', 900);
   await answer([['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 30 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name'], ['How did they pay?', 'Card']]);
-  ok(/Full refund to their card\./.test(await page.locator('main .retpin').innerText()), 'all answered: "Full refund to their card."');
+  ok(/Full refund to their card( if it's \$[\d.]+ or less)?\./.test(await page.locator('main .retpin').innerText()), 'all answered: "Full refund to their card."');
   await page.locator('main input[aria-label="Amount in dollars"]').fill('18.99'); await page.waitForTimeout(150);
   ok(/Full refund to their card: \$18\.99/.test(await page.locator('main .retpin').innerText()), 'with the amount: "Full refund to their card: $18.99"');
   await shot('returns-w9-line');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(400);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(400);
   ok(/Saved: Full refund to their card: \$18\.99/.test(await main()), 'after Check: "Saved: Full refund to their card: $18.99"');
   let e = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog[0]; });
   ok(e.res === 'Full refund to their card' && e.paid === 'card' && e.how === 'full' && e.ok === true, 'saved with the result and how they paid (' + e.res + ', ' + e.paid + ')');
@@ -83,14 +83,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await answer([['Did they buy it here?', 'Yes'], ['How is it?', 'Looks read or used'], ['When did they buy it?', 'In the last 30 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name'], ['How did they pay?', 'Cash']]);
   await page.locator('main input[aria-label="Amount in dollars"]').fill('12'); await page.waitForTimeout(150);
   ok(/Store credit: \$12\.00/.test(await page.locator('main .retpin').innerText()), 'used book: "Store credit: $12.00"');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(400);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(400);
 
   // the rule doesn't decide: not sure it was bought here, no receipt
   await go('staff', '#/away/refund', 900);
   await answer([['Did they buy it here?', 'Not sure'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 30 days'], ['Proof they bought it here?', 'No receipt']]);
   ok(/Ask the owner\./.test(await page.locator('main .retpin').innerText()) && /Ask the owner first/.test(await main()), 'not sure + no receipt: "Ask the owner"');
   await page.locator('main input[aria-label="Amount in dollars"]').fill('9'); await page.waitForTimeout(100);
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(400);
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(400);
   e = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog[0]; });
   ok(e.how === 'ask' && e.ok === false && e.res === 'Ask the owner', 'saved as not given, ask the owner');
   ok(/Ask the owner: the store rule doesn't decide this one/.test(await main()) && /Send to the owner/.test(await main()), 'the answer says ask the owner, with Send to the owner');

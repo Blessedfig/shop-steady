@@ -28,7 +28,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => SSApp.ownerAsk('The bathroom sink drips'));
   await page.evaluate(() => { location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(600);
   await page.fill('main input[aria-label="Amount in dollars"]', '18'); await page.locator('main label.f', { hasText: 'Note' }).locator('input, textarea').first().fill('Unopened, receipt');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
+  await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(500);
   await page.evaluate(() => { window.__route = SSApp.route; SSApp.route = () => { document.querySelector('main').replaceChildren(SSApp.quickJot()); }; SSApp.route(); }); await page.waitForTimeout(300);
   ok(/📝 Saved by you today \(2: 1 question, 1 decision\)/.test(await page.locator('main').innerText()), 'the Home count includes the owner question and the refund decision');
   await page.evaluate(() => { SSApp.route = window.__route; location.hash = '#/jot/mine'; SSApp.route(); }); await page.waitForTimeout(700);

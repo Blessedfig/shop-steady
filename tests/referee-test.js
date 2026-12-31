@@ -39,10 +39,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // A. rules
     await view('staff', '#/rules');
     ok(/hasn't written the store rules down yet/.test(await txt()), tag + ': staff see an honest "no rules yet"');
-    ok(!/Suggested rules/.test(await txt()), tag + ': staff do not get the suggestions');
+    ok(!/Suggested rules|Ideas \(\d+\)/.test(await txt()), tag + ': staff do not get the suggestions');
     await view('owner', '#/rules');
-    ok(/Suggested rules/.test(await txt()), tag + ': owner sees suggested rules');
-    for (let i = 0; i < 6; i++) await page.locator('button:has-text("Keep")').first().click();
+    ok(/Ideas \(\d+\)/.test(await txt()), tag + ': owner sees suggested rules (folded as "Ideas (N)", fixw38)');
+    // fixw33 (a01): suggestions fold by topic; open them to keep six
+    for (let i = 0; i < 6; i++){ await page.evaluate(() => document.querySelectorAll('main details.rulesug, main details.rulesugtopic').forEach(d => (d.open = true))); await page.locator('button:has-text("Keep")').first().click(); }
     await page.waitForTimeout(200);
     let t = await txt();
     ok(/Clock in at your shift start/.test(t) && /Why it helps you:/.test(t), tag + ': kept rules show with their why');
@@ -124,6 +125,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Your limits/.test(t) && /Before you go/.test(t), tag + ': owner sets limits and sees what the stand-in knows');
     await page.fill('input[name="refund"]', '30');
     await page.locator('button:has-text("Save limits")').click(); await page.waitForTimeout(250);
+    await view('owner', '#/away/going'); // fixw40: Going away has its own page
     await page.check('input[name="on"]');
     await page.fill('input[name="until"]', await page.evaluate(() => SSApp.addDays(SSApp.isoDay(new Date()), 10)));
     await page.fill('input[name="who"]', 'Christian');
@@ -138,12 +140,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!/Your limits/.test(await txt()), tag + ': staff do not see the owner\'s settings');
     await page.locator('.sit-grid button:has-text("refund")').click(); await page.waitForTimeout(200);
     await page.fill('.card.away input[type="number"]', '18');
+    // w31: a refund's Check waits for the return questions
+    await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); }));
     await page.locator('.card.away button:has-text("Check")').click(); await page.waitForTimeout(200);
-    ok(/Yes, up to the limit/.test(await txt()), tag + ': a $18 refund inside the $30 limit is a yes');
+    ok(/Yes, (up to the limit|refund it)/.test(await txt()), tag + ': a $18 refund inside the $30 limit is a yes');
     await page.fill('.card.away input[type="number"]', '60');
     await page.locator('.card.away button:has-text("Check")').click(); await page.waitForTimeout(200);
     t = await txt();
-    ok(/over the \$30\.00 limit/.test(t) && rx('Ask ' + who.n).test(t), tag + ': $60 is over the limit and says who to ask');
+    ok(/over (the|your) \$30\.00 limit/i.test(t) && rx('Ask ' + who.n).test(t), tag + ': $60 is over the limit and says who to ask');
     await shot('8-staff-refund');
     await page.locator('.sit-grid button:has-text("hurt")').click(); await page.waitForTimeout(200);
     ok(/call 911 first/.test(await txt()), tag + ': an emergency starts with 911');

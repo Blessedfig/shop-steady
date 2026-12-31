@@ -8,6 +8,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checked').count()) await f.locator('input[name=rep]:checked').first().uncheck(); await f.locator('input[name=rep][value="' + d + '"]').check(); }; // anchor 10: the day boxes are the Day
 
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -32,7 +33,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 1. overlap
   const wed = await page.evaluate(w => SSApp.addDays(w, 3), wk0);
   const fill = async (date, st, en, who) => { const f = page.locator('form', { hasText: 'Add a shift' });
-    await f.locator('select[name=date]').selectOption(date); await f.locator('input[name=start]').fill(st); await f.locator('input[name=end]').fill(en);
+    await pickDay(f, date); await f.locator('input[name=start]').fill(st); await f.locator('input[name=end]').fill(en);
     await f.locator('select[name=who]').selectOption(who); await f.locator('button[type=submit]').click(); await page.waitForTimeout(500); };
   const count = () => page.evaluate(() => { const s = SSApp.state(); return s.shifts.sched[s.site].length; });
   await fill(wed, '06:30', '12:30', 'Alex (sample)');
@@ -51,11 +52,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!(await txt()).includes('Week of ' + label), 'browsing to next week works while you stay');
   await go('#/home'); await go('#/schedule');
   ok((await txt()).includes('Week of ' + label), 'leaving and coming back opens this week again');
-  await go('#/timesheets'); await page.waitForSelector('text=Clock-ins this week', { timeout: 8000 });
+  await go('#/timesheets'); await page.locator('h2', { hasText: /^Clock-ins( this week|, week of)/ }).waitFor({ timeout: 8000 });
   await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(400); await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(400);
   ok(/Back to this week/.test(await txt()), 'timesheets browse to an older week, with a way back');
   await go('#/home'); await go('#/timesheets');
-  ok(/This week, /.test(await txt()), 'timesheets open on this week again when you come back');
+  ok(/This week, |; showing last week\./.test(await txt()), 'timesheets open on this week again when you come back (or last week, said so, before anyone clocks in: anchor 9)');
   ok(await page.evaluate(() => !('tsWeek' in SSApp.state()) && !('schedWeek' in SSApp.state())), 'the browsed week isn\'t saved');
 
   // 3. sick call
@@ -69,7 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => location.hash) === '#/schedule/cover', 'marking today\'s shift out sick opens who could cover');
   ok(await page.evaluate(() => { const s = SSApp.state(), x = s.shifts.sched[s.site].find(y => y.id === 'sk1'); return x.who === null && x.out && x.out.who === 'Alex (sample)'; }), 'the shift stays on the schedule as open, with who is out');
   const coverTxt = await page.locator('#sched-cover').innerText();
-  ok(/Who could cover today/.test(coverTxt) && /Open \(Alex out sick\) 10am to 3pm/.test(coverTxt) && /1 shift needs someone/.test(coverTxt), 'the cover card shows today and the open shift');
+  ok(/Who could cover today/.test(coverTxt) && /Open \(Alex out sick\) 10am to 3pm/.test(coverTxt) && /1 shift needs someone|✓ 1\. Alex is out sick today/.test(coverTxt), 'the cover card shows today and the open shift');
   const freeT = await page.locator('#sched-cover .list').innerText();
   ok(/Jordan \(sample\)/.test(freeT) && !/Sam|Alex/.test(freeT), 'it lists who isn\'t working today (Jordan), not who is (Sam) or who is out sick (Alex)');
   ok((await page.locator('main .view > *').evaluateAll(ns => ns.findIndex(n => n.id === 'sched-cover'))) <= 2, 'the cover card is at the top of the screen');
@@ -88,15 +89,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     s.shifts.punches[site] = [{ id: 'p1', pid: id('Alex (sample)'), who: 'Alex (sample)', in: at(y, '10:00'), out: null, brk: 0 },
       { id: 'p2', pid: id('Sam (sample)'), who: 'Sam (sample)', in: at(y, '10:00'), out: at(y, '21:00'), brk: 0 }];
     SSApp.save(true); });
-  await go('#/home'); await go('#/timesheets'); await page.waitForSelector('text=Clock-ins this week', { timeout: 8000 });
+  await go('#/home'); await go('#/timesheets'); await page.locator('h2', { hasText: /^Clock-ins( this week|, week of)/ }).waitFor({ timeout: 8000 });
   t = await txt();
-  const flagsT = await page.locator('.tsflags').innerText().catch(() => '');
-  // yesterday may fall in last week on a Sunday; then browse back
-  if (!flagsT) { await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(500); }
-  const fl = await page.locator('.tsflags').innerText().catch(() => '');
-  ok(/Check these before payroll/.test(fl) && /Alex \(sample\): No clock-out/.test(fl), 'a missing clock-out is flagged');
-  ok(/Sam \(sample\): Long: 11 h, scheduled 4 h/.test(fl), 'a punch much longer than the scheduled shift is flagged');
-  ok(/Jordan \(sample\): Scheduled .*never clocked in/.test(fl), 'a scheduled shift with no clock-in is flagged');
+  // w15: an open clock-in from an earlier day is listed under "Check these" at the top (.clockcheck), whatever week shows
+  const fl = await page.locator('main .clockcheck').innerText().catch(() => '');
+  ok(/^Check these:/.test(fl) && /Alex( \(sample\))?: No clock-out/.test(fl), 'a missing clock-out is flagged (' + fl.replace(/\s+/g, ' ').slice(0, 120) + ')');
+  // the other flags stay on that week's "Check these before payroll" card; yesterday may fall in last week on a Sunday
+  if (!(await page.locator('.tsflags').count())) { await page.locator('button', { hasText: '‹ Last week' }).click(); await page.waitForTimeout(500); }
+  const tsf = await page.locator('.tsflags').innerText().catch(() => '');
+  ok(/Sam \(sample\): Long: 11 h, scheduled 4 h/.test(tsf), 'a punch much longer than the scheduled shift is flagged');
+  ok(/Jordan \(sample\): Scheduled .*never clocked in/.test(tsf), 'a scheduled shift with no clock-in is flagged');
   ok(await page.locator('.item .chip.amber', { hasText: 'No clock-out' }).count() === 1, 'the punch itself carries the flag');
   const order = await page.evaluate(() => { const m = document.querySelector('main'), tb = m.querySelector('[aria-label=Timesheet]'), why = [...m.querySelectorAll('summary')].find(x => /Why Timesheets is here/.test(x.textContent));
     return { tb: !!tb, before: !why || !!(tb.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING) }; });

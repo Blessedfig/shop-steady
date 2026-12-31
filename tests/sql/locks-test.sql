@@ -228,11 +228,15 @@ do $$ declare w text; d jsonb; team jsonb := public.t_doc('shifts') #> '{team,ma
 end $$;
 
 -- PINs
-select public.t_be('owner'); select public.set_pin('main', 'o1', '975310'); select public.set_pin('main', 'p1', '1111');
+select public.t_be('owner'); select public.set_pin('main', 'o1', '975310');
+do $$ begin perform public.t_is(public.set_pin('main', 'p1', '1111'), 'weak', 'an easy PIN is turned down');
+  perform public.t_is(public.set_pin('main', 'p1', '123456'), 'weak', 'a run is turned down'); perform public.t_is(public.set_pin('main', 'p1', '1212'), 'weak', 'a pair again is turned down'); end $$;
+-- p1 still has an easy PIN from before Dec 26: it keeps working
+reset role; insert into public.desk_pins (site, person_id, pin_hash, legacy) values ('main', 'p1', crypt('1111', gen_salt('bf', 4)), false);
 select public.t_be('mgr');
 do $$ begin
   perform public.t_is(public.t_try($q$select public.set_pin('main','o1','4321')$q$), 'Only the owner can set the owner''s PIN.', 'a manager set the owner''s PIN');
-  perform public.t_is(public.set_pin('main', 'p2', '2222'), 'ok', 'a manager sets a clerk''s PIN');
+  perform public.t_is(public.set_pin('main', 'p2', '2468'), 'ok', 'a manager sets a clerk''s PIN');
   for i in 1..5 loop perform public.check_pin('main', '000' || i); end loop;
   perform public.t_is(public.check_pin('main', '1111') ? 'locked', true, 'locked after 5');
   perform public.t_is(public.t_try('select public.clear_pin_locks()') like 'You can''t unlock your own login%', true, 'a manager unlocked themselves');
@@ -247,33 +251,59 @@ do $$ begin
   perform public.t_be('owner'); perform public.t_is(public.clear_pin_locks() >= 1, true, 'the owner unlocks it');
   perform public.t_be('desk'); perform public.t_is(public.check_pin('main', '1111') ->> 'id', 'p1', 'and the right PIN works');
   -- a name tapped first: wrong PINs lock that name, not the counter
-  perform public.t_be('owner'); perform public.set_pin('main', 'p2', '2222'); perform public.t_be('kay');
-  perform public.t_is(public.check_pin('main', '2222', 'p1') ->> 'id', null::text, 'someone else''s PIN under this name is a miss, and it does not say whose');
+  perform public.t_be('owner'); perform public.set_pin('main', 'p2', '2468'); perform public.t_be('kay');
+  perform public.t_is(public.check_pin('main', '2468', 'p1') ->> 'id', null::text, 'someone else''s PIN under this name is a miss, and it does not say whose');
   for i in 1..3 loop perform public.check_pin('main', '000' || i, 'p1'); end loop;
-  perform public.t_is(public.check_pin('main', '0009', 'p1') ? 'locked', true, 'the fifth miss locks the name');
+  perform public.t_is((public.check_pin('main', '0009', 'p1') ->> 'locked')::int > 14 * 60, true, 'the fifth miss locks the name, for 15 minutes');
   perform public.t_is(public.check_pin('main', '1111', 'p1') ? 'locked', true, 'even the right PIN waits');
-  perform public.t_is(public.check_pin('main', '2222', 'p2') ->> 'id', 'p2', 'a coworker still taps in');
-  perform public.t_is(public.check_pin('main', '2222') ->> 'id', 'p2', 'also without a name');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'a coworker still taps in');
+  perform public.t_is(public.check_pin('main', '2468') ->> 'id', 'p2', 'also without a name');
   for i in 1..4 loop perform public.check_pin('main', '000' || i, 'p2'); end loop;
-  perform public.t_is(public.check_pin('main', '2222', 'p2') ->> 'id', 'p2', 'four typos, then the right PIN');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'four typos, then the right PIN');
   for i in 1..4 loop perform public.check_pin('main', '000' || i, 'p2'); end loop;
-  perform public.t_is(public.check_pin('main', '2222', 'p2') ->> 'id', 'p2', 'and the count started over');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'and the count started over');
   for i in 1..5 loop perform public.check_pin('main', '000' || i, 'p2'); perform public.check_pin('main', '000' || i, 'o1'); end loop;
   perform public.t_is(public.check_pin('main', '1111') ? 'locked', true, '15 misses over all names: the whole tablet waits');
   perform public.t_be('desk'); perform public.t_is(public.check_pin('main', '1111', 'p1') ->> 'id', 'p1', 'another device is not held up');
   perform public.t_be('mgr'); perform public.t_is(public.clear_pin_locks() >= 1, true, 'a manager unlocks it');
   perform public.t_be('kay'); perform public.t_is(public.check_pin('main', '1111', 'p1') ->> 'id', 'p1', 'and it works again');
+  -- PINs typed with no name are counted apart: a passer-by's misses under "Someone else" never lock a tapped name (Dec 28 2026)
+  perform public.t_be('desk'); for i in 1..5 loop perform public.check_pin('main', '000' || i); end loop;
+  perform public.t_is(public.check_pin('main', '2468') ? 'locked', true, 'no name: waits after 5');
+  perform public.t_is(public.check_pin('main', '2468', 'p2') ->> 'id', 'p2', 'the tapped name still gets in');
+  perform public.t_be('owner'); perform public.clear_pin_locks();
   perform public.t_be('mgr'); for i in 1..5 loop perform public.check_pin('main', '000' || i, 'o1'); end loop;
   perform public.t_is(public.t_try('select public.clear_pin_locks()') like 'You can''t unlock your own login%', true, 'a manager can''t guess the owner''s PIN, unlock and guess again');
   perform public.t_be('desk'); for i in 1..3 loop perform public.check_pin('main', '000' || i, 'nobody'); end loop;
   perform public.t_is(public.check_pin('main', '0008', 'nobody') ? 'left', true, 'a made-up name counts on the login');
   -- the names on the tablet, and the level the server gives
   perform public.t_is(public.pins_who('main'), '{"o1":true,"p1":true,"p2":true}'::jsonb, 'who has a PIN');
+  perform public.t_is(public.pins_weak('main'), null::text[], 'a clerk asks who has an easy PIN');
+  perform public.t_be('mgr'); perform public.t_is(public.pins_weak('main'), '{p1}'::text[], 'the easy PIN that was typed right is on the manager''s list');
+  perform public.t_be('desk');
   perform public.t_is(public.check_pin_level('main', 'o1'), 'owner', 'level of the owner'); perform public.t_is(public.check_pin_level('main', 'm1'), 'manager', 'level of the manager');
   perform public.t_is(public.check_pin_level('main', 'p1'), 'staff', 'level of a clerk'); perform public.t_is(public.check_pin_level('main', 'nobody'), null::text, 'level of nobody');
   perform public.t_be('stranger'); perform public.t_is(public.pins_who('main'), null::jsonb, 'an outsider asks who has a PIN');
   perform public.t_is(public.t_try($q$select public.check_pin_level('main','o1')$q$), 'not-member', 'an outsider asks for a level');
 end $$;
+-- the easy-PIN list shows a manager only the PINs they can change: not the owner's or another manager's, but their own
+reset role; select set_config('request.jwt.claims', '', true);
+update public.desk_pins set weak = true where site = 'main' and person_id = 'o1';
+insert into public.desk_pins (site, person_id, pin_hash, weak) values ('main', 'm1', 'x', true), ('main', 'l1', 'x', true);
+update public.desk_members set role = 'manager' where email = 'lead@test.local';
+select public.t_be('mgr');
+do $$ declare w text[] := public.pins_weak('main'); begin
+  perform public.t_is('o1' = any(w), false, 'a manager is not told the owner has an easy PIN');
+  perform public.t_is('l1' = any(w), false, 'a manager is not told another manager has an easy PIN');
+  perform public.t_is('p1' = any(w), true, 'a manager still sees a clerk''s easy PIN');
+  perform public.t_is('m1' = any(w), true, 'a manager sees their own easy PIN');
+end $$;
+select public.t_be('owner');
+do $$ begin perform public.t_is((select array_agg(x order by x) from unnest(public.pins_weak('main')) x), '{l1,m1,o1,p1}'::text[], 'the owner sees every easy PIN'); end $$;
+reset role; select set_config('request.jwt.claims', '', true);
+update public.desk_members set role = 'lead' where email = 'lead@test.local';
+delete from public.desk_pins where site = 'main' and person_id in ('m1', 'l1');
+update public.desk_pins set weak = false where site = 'main' and person_id = 'o1';
 -- a level faked before this file ran doesn't count when the person's own login says otherwise
 reset role; select set_config('request.jwt.claims', '', true); update public.app_docs set data = jsonb_set(data, '{team,main,3,tier}', '"owner"'), version = version + 1 where key = 'shifts';
 select public.t_be('desk'); do $$ begin perform public.t_is(public.check_pin_level('main', 'p1'), 'staff', 'a faked level'); end $$;
@@ -289,6 +319,8 @@ do $$ declare d jsonb; n int; begin
   perform public.t_is(public.t_save('pay', '{"people":{"p1":{"rate":15.5,"email":"kay@test.local"},"p2":{"rate":16,"email":"mgr@test.local"},"m1":{"rate":95,"email":""},"l1":{"rate":17,"email":"lead@test.local"}}}'), 'ok', 'a manager saves pay');
   d := public.t_doc('pay') -> 'people';
   perform public.t_is(d #>> '{m1,rate}', '20', 'a manager changed their own rate'); perform public.t_is(d #>> '{m1,email}', 'mgr@test.local', 'a manager unlinked themselves');
+  perform public.t_save('pay', jsonb_set(public.t_read('pay'), '{people,m1,hist}', '[{"rate":90,"from":""}]')); perform public.t_is(public.t_doc('pay') #> '{people,m1,hist}', null::jsonb, 'a linked manager wrote their own rate history');
+  d := public.t_doc('pay') -> 'people';
   perform public.t_is(d #>> '{p1,rate}', '15.5', 'a manager sets a clerk''s rate'); perform public.t_is(d #>> '{p2,email}', 'lee@test.local', 'a manager took over a clerk''s entry');
   -- someone else's time: fixed. Their own: becomes an ask for the owner
   d := public.t_read('shifts');
@@ -356,6 +388,13 @@ do $$ declare me text; w text; fl jsonb := '[{"id":"o1","n":"Olive","tier":"owne
   perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main,0,n}', '"Maxx"')); perform public.t_is(public.t_doc('shifts') #>> '{team,main,0,n}', 'Max', 'a manager renamed themselves');
   perform public.t_save('shifts', jsonb_set(public.t_read('shifts'), '{team,main}', '[{"id":"l1","n":"Louise","tier":"lead"}]')); perform public.t_is(public.t_doc('shifts') #> '{team,main}' @> '[{"id":"m1","n":"Max","tier":"manager"},{"id":"l1","n":"Louise"}]', true, 'a manager took themselves off');
   perform public.t_save('pay', '{"people":{"m1":{"rate":50},"l1":{"rate":18,"email":"mgr@test.local"}}}'); perform public.t_is(public.t_doc('pay') -> 'people', '{"m1":{"rate":20},"l1":{"rate":18,"email":null}}'::jsonb, 'not linked: own rate, and someone else''s entry');
+  perform public.t_save('pay', '{"people":{"m1":{"rate":20,"hist":[{"rate":90,"from":""}]},"l1":{"rate":18}}}'); perform public.t_is(public.t_doc('pay') #> '{people,m1}', '{"rate":20}'::jsonb, 'not linked: own rate history');
+  -- the owner's pay schedule and the record of its changes (Dec 31): a manager can't change, clear or start them
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = data || '{"period":{"freq":"two","lag":5},"setLog":[{"t":"Set"}]}' where key = 'pay'; perform public.t_be('mgr');
+  perform public.t_save('pay', public.t_read('pay') || '{"period":{"freq":"two","lag":9},"setLog":[]}'); perform public.t_is(public.t_doc('pay') -> 'period' ->> 'lag', '5', 'a manager moved payday');
+  perform public.t_save('pay', public.t_read('pay') - 'period' - 'setLog'); perform public.t_is(jsonb_array_length(public.t_doc('pay') -> 'setLog'), 1, 'a manager cleared the pay schedule log');
+  reset role; perform set_config('request.jwt.claims', '', true); update public.app_docs set data = data - 'period' - 'setLog' where key = 'pay'; perform public.t_be('mgr');
+  perform public.t_save('pay', public.t_read('pay') || '{"setLog":[{"t":"Made up"}]}'); perform public.t_is(public.t_doc('pay') ? 'setLog', false, 'a manager made up a schedule change');
   -- the owner's login on a clerk's entry
   perform public.t_save('pay', '{"people":{"m1":{"rate":20,"email":"mgr@test.local"},"l1":{"rate":18,"email":" Owner@test.local"}}}'); perform public.t_is(public.t_doc('pay') #>> '{people,l1,email}', null::text, 'a clerk linked to the owner''s login');
   perform public.t_is(public.t_doc('pay') #>> '{people,m1,email}', 'mgr@test.local', 'they can link themselves');
@@ -541,6 +580,10 @@ create function public.t_clock(who text, id text, n text) returns void language 
   perform public.t_is(clock_timestamp() - t0 < interval '5 seconds', true, 'a clock in on a long record was slow for ' || who); end $$;
 select public.t_clock('kay', 'p1', 'Kay'); select public.t_clock('mgr', 'm1', 'Max');
 do $$ begin perform public.t_is(jsonb_array_length(public.t_doc('shifts') #> '{punches,main}'), 12002, 'punches kept'); end $$;
+-- my_pay(): a raise that starts later is left out until its day (Dec 28 security read)
+reset role; update public.app_docs set data = jsonb_set(data, '{people,p1}', '{"rate":19,"email":"kay@test.local","hist":[{"rate":15,"from":""},{"rate":19,"from":"2999-01-01"}]}') where key = 'pay';
+select public.t_be('kay');
+do $$ begin perform public.t_is(public.my_pay() ->> 'rate', '15', 'my_pay gave a raise before its day'); perform public.t_is(jsonb_array_length(public.my_pay() -> 'hist'), 1, 'my_pay listed a later raise'); end $$;
 rollback;
 \o
 \echo 'Locks check passed: vendors, store rules, paid hours, levels, PINs, own pay and time, private posts and counts, undo copies, rewards, quests.'

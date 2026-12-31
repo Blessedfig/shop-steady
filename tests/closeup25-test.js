@@ -31,36 +31,35 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(500);
   let t = await page.locator('main').innerText();
   ok(/Cash training first/.test(t), 'untrained: the training card shows');
+  // Dec 27 anchor 11 (a10): one big training button first; the other ways wait under "Can't do it now? ›"
+  ok(await page.locator('main a.cashtrainnow').count() === 1, 'the big "Take the 5-minute cash training now" button leads');
+  await page.locator('main details.tillcant > summary').click(); await page.waitForTimeout(150);
   const d1 = page.locator('main details.tillclose').first();
   ok(/Closing up right now, with no time for the training\?/.test(await d1.innerText()), 'it offers "Closing up right now…"');
-  if (!(await d1.evaluate(x => x.open))) await d1.locator('summary').click(); // open by itself after 2 PM (wave 7)
+  if (!(await d1.evaluate(x => x.open))) await d1.locator('> summary').click(); // open by itself after 2 PM (wave 7)
   await page.waitForTimeout(200);
   t = await d1.innerText();
-  ok(/Do not guess/.test(t) && /write each number on paper/.test(t) && /Tell the owner/.test(t), 'closing steps without the app count: paper, lock away, tell the owner');
+  ok(/Count the cash once/.test(t) && /[Ww]rite each number on paper/.test(t) && /Lock the drawer away/.test(t) && /Tell the owner/.test(t), 'closing steps without the app count: paper, lock away, tell the owner (fixw36: 3 lines)');
   ok(await page.locator('main a[href="#/away/wrongchange"]').count() >= 1, 'a wrong-change link sits right there');
   await shot('closeup25-untrained');
   // trained, no drawer counted in today
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'manager'; S.till.trained[SSApp.me()] = new Date().toISOString(); SSApp.save(true); SSApp.route(); });
   await page.waitForTimeout(400);
-  const d2 = page.locator('main details.tillclose', { hasText: 'nobody counted the drawer in today' }).first();
-  ok(await d2.count() === 1, 'trained, no drawer open: "Closing, and nobody counted the drawer in today?"');
-  if (!(await d2.evaluate(x => x.open))) await d2.locator('summary').click(); // open by itself after 2 PM
-  await page.waitForTimeout(200);
-  t = await d2.innerText();
-  ok(/Count it in now with the float/.test(t) && /Count out right away/.test(t) && /closing count/.test(t), 'it says count in with the float, then count out at once, marked as a closing count');
-  // a closing count is marked as one on the record
-  await page.locator('main input.closingin').check(); // in the steps, or just above Start my drawer after 2 PM
-  await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0].closingIn === true; }), 'the count-in made at closing is marked as a closing count');
+  // Dec 27 anchor 11 (a10): one button goes straight to a full count from the float
+  const cb = page.locator('main button.closeallbtn');
+  ok(await cb.count() === 1 && /Closing, and nobody counted in\? Count it all now|Count it all now \(closing\)/.test(await cb.innerText()), 'trained, no drawer open: "Closing, and nobody counted in? Count it all now"');
+  await cb.click(); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.slice(-1)[0].closingIn === true; }), 'the closing count is marked as one on the record');
   // round 26 (council r48): a closing count asks the register for the whole day, from midnight
   await page.evaluate(() => { window.__real = { demo: SSApp.demo, sb: SSApp.sb }; window.__from = null; SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc: (n, a) => { window.__from = a.p_from; return Promise.resolve({ data: { cash: 13.35, orders: 2, synced_to: new Date().toISOString() }, error: null }); } }); SSApp.demo = false; SSApp.route(); });
   await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const f = new Date(window.__from); return f.getHours() === 0 && f.getMinutes() === 0; }), 'the closing count takes the register cash from midnight: ' + (await page.evaluate(() => window.__from)));
   ok(/13\.35 cash on 2 orders today/.test(await page.locator('main').innerText()), 'and says "today"');
   await page.evaluate(() => { SSApp.demo = window.__real.demo; SSApp.sb = window.__real.sb; });
-  ok(/Never pay from your own pocket/.test(await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; S.tier = 'staff'; S.till.sites[S.site].sessions = []; SSApp.save(true); SSApp.route(); return document.querySelector('main').innerText; })), 'the wrong-change steps are right on the lock screen');
+  ok(/Never pay from your own pocket/.test(await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; S.tier = 'staff'; S.till.sites[S.site].sessions = []; SSApp.save(true); SSApp.route(); const d = document.querySelector('main details.tillcant'); if (d) d.open = true; return document.querySelector('main').innerText; })), 'the wrong-change steps are on the lock screen (w32: under "Can\'t now? ›")');
   // the paper route ticks the closing step and the owner sees a paper count to check
-  const d3 = page.locator('main details.tillclose').first(); if (!(await d3.evaluate(x => x.open))) await d3.locator('summary').click(); // open by itself after 2 PM (wave 7)
+  if (!(await page.locator('main details.tillcant').evaluate(x => x.open))) await page.locator('main details.tillcant > summary').click();
+  const d3 = page.locator('main details.tillclose').first(); if (!(await d3.evaluate(x => x.open))) await d3.locator('> summary').click(); // open by itself after 2 PM (wave 7)
   await page.waitForTimeout(150);
   ok(await page.locator('main a[href="#/cashtrain"]').count() >= 2, 'the closing steps offer the 5-minute training as the faster way');
   await page.locator('main button.paperdone').click(); await page.waitForTimeout(200);

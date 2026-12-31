@@ -35,7 +35,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(toasts.length === 1, 'saving as a note shows one Saved message, not two (' + toasts.length + ')');
   ok(/Saved by you today/.test(toasts[0] || '') && !/More room page/.test(toasts[0] || ''), 'it names where to remove it later (Saved by you today)');
   await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(400);
-  ok(await page.locator('.toast button', { hasText: 'Undo' }).count() === 0 && (await page.evaluate(() => ((SSApp.state().wants || {}).list || []).some(w => /grandson/.test(w.text)))) === false && /Taken back/.test(await page.locator('body').innerText()), 'after Undo no Undo is left and the note is gone');
+  ok(await page.locator('.toast button', { hasText: 'Undo' }).count() === 0 && (await page.evaluate(() => ((SSApp.state().wants || {}).list || []).some(w => /grandson/.test(w.text)))) === false && /Request deleted/.test(await page.locator('body').innerText()), 'after Undo no Undo is left and the note is gone');
   // round 35 (zv171, council r75): three requests typed fast with Enter all save (the redraw puts the cursor back)
   await page.evaluate(() => { window.__route = SSApp.route; SSApp.route = () => { document.querySelector('main').replaceChildren(SSApp.quickJot()); }; SSApp.route(); });
   const before = await page.evaluate(() => ((SSApp.state().wants || {}).list || []).length);

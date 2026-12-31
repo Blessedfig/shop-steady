@@ -39,7 +39,7 @@
   const D = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch(e){ return {}; } };
   const saveD = d => { try { localStorage.setItem(DKEY, JSON.stringify(d)); } catch(e){} };
   const fmtClock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const hhmm = t => new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  const hhmm = t => A.clockAt(t);
   const left = r => r.start + r.mins * 60000 - Date.now();
   const smsHref = (phone, body) => 'sms:' + String(phone || '').replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(body);
   const storeName = () => (A.site && A.site().name) || 'the store';

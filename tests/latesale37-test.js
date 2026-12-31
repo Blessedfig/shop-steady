@@ -19,9 +19,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   const page = await ctx.newPage(); const errs = [];
+  // Dec 27 anchor 8: the count-out folds until near the end of the shift (till.js); this test counts out at once, at any hour
+  await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true }));
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => { errs.push('browser dialog: ' + d.message()); d.dismiss(); });
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') }); // the drawer's count-in leads before 2 PM: don't depend on the hour the suite runs
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
   await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
@@ -53,10 +56,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const nag = await page.evaluate(async () => { SSApp.state().tier = 'staff'; location.hash = '#/clock'; SSApp.route(); await new Promise(r => setTimeout(r, 500));
     const btn = t => [...document.querySelectorAll('main button')].find(b => b.textContent.trim().startsWith(t));
     const ci = btn('Clock in'); if (!ci) return { skipped: 'no clock in' }; ci.click(); await new Promise(r => setTimeout(r, 2600));
-    const co = btn('Clock out'); if (!co) return { skipped: [...document.querySelectorAll('main button')].map(b => b.textContent.trim()).join('|') }; co.click(); await new Promise(r => setTimeout(r, 600));
+    const co = btn('Clock out'); if (!co) return { skipped: [...document.querySelectorAll('main button')].map(b => b.textContent.trim()).join('|') }; co.click(); await new Promise(r => setTimeout(r, 600)); { const sa = [...document.querySelectorAll('main .stepsask button')].find(b => /^Clock out, /.test(b.textContent)); if (sa) { sa.click(); await new Promise(r => setTimeout(r, 600)); } } // w28: closing steps not done are asked first
     const got = []; const real = SSApp.undoToast; SSApp.undoToast = (t, fn, ms, label) => got.push(t + ' | ' + label);
     location.hash = '#/checklists'; SSApp.route(); await new Promise(r => setTimeout(r, 500));
-    const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer/i.test(b.closest('label, div').innerText));
+    const c = [...document.querySelectorAll('main .cl-steps input[type=checkbox]')].filter(b => !b.checked && !/clock|drawer|sold out/i.test(b.closest('label, div').innerText));
     if (c[0]) { c[0].click(); await new Promise(r => setTimeout(r, 400)); }
     const cs = SSApp.clockState ? SSApp.clockState() : null; SSApp.undoToast = real; return { got, cs: cs && cs.in, n: c.length, btns: [...document.querySelectorAll('main button')].length };  });
   ok(!nag.skipped && nag.got.length === 1 && /You clocked out at .+That's fine: closing steps still save/.test(nag.got[0]) && /Still working\? Clock in/.test(nag.got[0]), 'just clocked out: a calm note, not "not being paid": ' + JSON.stringify(nag));

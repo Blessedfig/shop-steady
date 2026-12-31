@@ -114,9 +114,8 @@ const ok = (c, m) => {
   const whoOn = d =>
     page.evaluate(d => {
       const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('select[name=who]'));
-      const sel = f.querySelector('select[name=date]');
-      sel.value = d;
-      sel.dispatchEvent(new Event('change'));
+      f.querySelectorAll('input[name=rep]').forEach(b => (b.checked = b.value === d)); // anchor 10: the day boxes are the Day
+      f.querySelector('input[name=rep][value="' + d + '"]').dispatchEvent(new Event('change', { bubbles: true }));
       return [...f.querySelectorAll('select[name=who] option')].map(o => o.textContent);
     }, d);
   ok((await whoOn(T)).some(o => /^Sam \(sample\) \(last day /.test(o)), 'on their last day they are offered, with "(last day ...)"');
@@ -127,7 +126,7 @@ const ok = (c, m) => {
       const sel = document.querySelector('main select[name=who]');
       sel.append(new Option('Sam (sample)', 'Sam (sample)', true, true));
     });
-    await page.click('main button:has-text("Add shift")');
+    await page.click('main form button[type=submit]:has-text("Save shift")');
     await page.waitForTimeout(300);
     const warn = await page.locator('main .dupwarn').innerText();
     ok(/Sam's last day is .+\. Make this an open shift\?/.test(warn), 'adding them after the last day warns (' + warn.trim() + ')');
@@ -193,16 +192,22 @@ const ok = (c, m) => {
   }, [T, wkEnd]);
   await go('#/schedule');
   t = await text();
-  ok(/: nobody yet\./.test(t), 'the week says which days have nobody yet');
+  ok(/Nobody yet: /.test(t), 'the week says which days have nobody yet');
   await page.evaluate(t => {
     const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('select[name=who]'));
-    f.querySelector('select[name=date]').value = t;
+    f.querySelectorAll('input[name=rep]').forEach(b => (b.checked = b.value === t));
     f.querySelector('select[name=who]').value = 'Alex (sample)';
+    // w34 (a09): after a save the times start empty, so type them
+    const s = f.querySelector('input[name=start]'), e = f.querySelector('input[name=end]');
+    if (s && !s.value) s.value = '09:00';
+    if (e && !e.value) e.value = '17:00';
   }, T);
-  await page.click('main button:has-text("Add shift")');
+  await page.click('main form button[type=submit]:has-text("Save shift")');
   await page.waitForTimeout(400);
-  const nextPick = await page.evaluate(() => document.querySelector('main select[name=date]').value);
-  ok(wkEnd === T ? nextPick === T : nextPick > T, 'after adding a shift the Day picker moves to the next day');
+  const nextPick = await page.evaluate(() => [[...document.querySelectorAll('main input[name=rep]:checked')].map(b => b.value).join(','), document.querySelector('main select[name=who]').value]);
+  // anchor 9 (a08, a09): Day moving on with Who kept saved an extra shift by accident. w23 (a09): the day boxes clear too
+  // w25 (a09): Who stays as picked; the day boxes clear so a second tap adds nothing
+  ok(nextPick[0] === '', 'after adding a shift the day boxes are cleared (Who stays: ' + nextPick[1] + ')');
   await page.evaluate(([t, e]) => {
     const st = SSApp.state();
     for (let d = t; d <= e; d = SSApp.addDays(d, 1))
@@ -219,7 +224,7 @@ const ok = (c, m) => {
     const f = [...document.querySelectorAll('main form')].find(x => x.querySelector('input[name=pin]'));
     f.querySelector('input[name=n]').value = 'Casey (sample)';
     f.querySelector('input[name=start]').value = d;
-    f.querySelector('input[name=pin]').value = '5656';
+    f.querySelector('input[name=pin]').value = '3579';
   }, firstDay);
   await page.click('main button:has-text("Add to team")');
   await page.waitForTimeout(600);
@@ -252,7 +257,7 @@ const ok = (c, m) => {
   });
   await go('#/timesheets');
   t = await page.locator('main .awaycard').innerText();
-  ok(/5 paid h/.test(t), 'paid sick hours show when the store records them');
+  ok(/5 h paid/.test(t), 'paid sick hours show when the store records them');
   await shot('w3-timesheets');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

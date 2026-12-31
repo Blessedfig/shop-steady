@@ -161,7 +161,7 @@ export const NEXT = {
   here: [['told', 'I told them'], ['picked', 'Picked up']],
   told: [['picked', 'Picked up']],
 };
-// What a tap did, for the undo line: "Dune for Heidi: picked up"
+// What a tap did, for the undo line: "Dune for Nora: picked up"
 const DID = { ordered: 'ordered', here: 'came in', told: 'told them', picked: 'picked up', paid: 'deposit paid' };
 export const didLine = m => m.title + (m.name ? ' for ' + m.name : '') + ': ' + (DID[m.to] || m.to);
 
@@ -242,7 +242,7 @@ export function scanHits(open, book) {
   return hits.sort((x, y) => { const a = key(x), c = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== c[i]) return a[i] < c[i] ? -1 : 1; return 0; }).filter((h, i) => h.how !== 'check' || i < 6);
 }
 export const HOW = { title: 'Same title. This order has no ISBN, so check it\'s the right one.', edition: 'Same title, but a different edition than ordered. Check with them.', maybe: 'Could be this one. Check the title.', check: '' };
-// The rest of what this customer is waiting for: "Heidi has 2 more on the way, 1 already here"
+// The rest of what this customer is waiting for: "Nora has 2 more on the way, 1 already here"
 export function matesLine(open, o) {
   const m = (open || []).filter(x => x.id !== o.id && ((o.group && x.group === o.group) || (o.contact && x.contact === o.contact)));
   const way = m.filter(x => WAITED.includes(x.stage)).length, here = m.length - way;

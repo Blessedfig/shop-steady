@@ -104,10 +104,11 @@
   }
   // The day, the way checkout.js adds up Shopify's: money taken, sales before tax, tax, discounts, refunds, by payment.
   function dayTotals(sales, day){
-    const t = {orders:0, items:0, sales:0, tax:0, discounts:0, refunded:0, refundTax:0, taken:0, pay:{}, hours:{}};
+    const t = {orders:0, items:0, sales:0, untaxed:0, tax:0, discounts:0, refunded:0, refundTax:0, taken:0, pay:{}, hours:{}};
     const add = (m, v) => { t.pay[m] = r2((t.pay[m] || 0) + v); t.taken = r2(t.taken + v); };
     (sales || []).forEach(s => {
       if (s.day === day && !s.voided){ t.orders++; t.items += s.items; t.sales = r2(t.sales + s.sub - s.disc); t.tax = r2(t.tax + s.tax); t.discounts = r2(t.discounts + s.disc);
+        t.untaxed = r2(t.untaxed + s.lines.reduce((a, l) => a + (l.tax === false ? l.qty * l.price - (l.off || 0) : 0), 0)); // fixw22 (a03): services
         add(s.pay.method, s.total); const hr = new Date(s.at).getHours(); t.hours[hr] = r2((t.hours[hr] || 0) + s.sub - s.disc); }
       (s.refunds || []).forEach(r => { if (dayOf(new Date(r.at)) === day){ t.refunded = r2(t.refunded + r.amt); t.refundTax = r2(t.refundTax + refundTax(s, r)); add(r.method, -r.amt); } });
     });
@@ -123,7 +124,7 @@
   }
   // Stock: a sale takes items off the shelf count, a return (or a void) puts them back. Only lines that matched an
   // Inventory item (stock:true) move anything.
-  const sameCode = (it, code) => { const c = String(code || '').toUpperCase(); return !!c && (String(it.isbn || '').toUpperCase() === c || String(it.sku || '').toUpperCase() === c); };
+  const sameCode = (it, code) => { const c = String(code || '').toUpperCase(); return !!c && (String(it.isbn || '').toUpperCase() === c || String(it.sku || '').toUpperCase() === c || String(it.barcode || '').toUpperCase() === c); };
   function moveStock(inv, lines, sign){
     let n = 0; (lines || []).forEach(l => { if (!l.stock || !l.code) return; const it = (inv || []).find(x => sameCode(x, l.code)); if (!it) return;
       it.have = Math.max(0, (Number(it.have) || 0) + sign * l.qty); n++; });
@@ -162,7 +163,10 @@
   // Keep the newest KEEP sales whole; days keep their totals.
   function trim(st){ if (st.sales.length > KEEP) st.sales.splice(0, st.sales.length - KEEP); }
 
-  const api = {KINDS, PAY, totals, quickCash, change, receiptNo, makeSale, left, refundFor, applyRefund, dayTotals, cashBetween, moveStock, find, receiptText, receiptHtml, dayOf, KEEP};
+  // fixw22 (a03): kinds whose one-off lines are services with no sales tax unless someone ticks Taxed. Auto repair,
+  // fitness and lawn care are left out: many states (Wisconsin too) tax those.
+  const SERVICE_KINDS = ['salon', 'daycare', 'cleaning', 'contractor', 'services'];
+  const api = {KINDS, PAY, SERVICE_KINDS, totals, quickCash, change, receiptNo, makeSale, left, refundFor, applyRefund, dayTotals, cashBetween, moveStock, find, receiptText, receiptHtml, dayOf, KEEP};
   if (typeof module !== 'undefined' && module.exports){ module.exports = api; return; }
   window.SSRegister = api;
 
@@ -179,17 +183,25 @@
   A.registerKind = kind;
   // Wave 5 (zv287): screens offer "Connect Shopify" only to a store that rings up in Shopify POS.
   A.usesShopify = () => kind() === 'shopify';
+  // Anchor 19 (a11): "the register" meant nothing to a new clerk. Named when it is Shopify POS; otherwise "your register".
+  // fixw36 (anchor 24, a06, a08): picked by the owner (here or in Quick start). Until then no screen names Shopify POS.
+  A.registerPicked = () => !!KINDS[R().set.kind];
+  A.regSay = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
+  // fixw34 (anchor 22, a11): where a refund is done, with the app named first: Shopify only for Shopify stores
+  A.regApp = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');
   const inv = () => { const s = S(); s.inv = s.inv || {}; return (s.inv[s.site] = s.inv[s.site] || []); };
   const store = () => A.site().name;
   const who = () => { const k = A.whoNow(); return k ? k.n : A.me(); };
   const today = () => dayOf(new Date());
   const rate = () => { const r = A.storeTax ? A.storeTax() : Number(R().set.tax); return r != null && isFinite(r) && r >= 0 ? r : null; }; // wave 9: the store's one saved rate
-  function remember(day){ const st = R(); st.days[day] = (({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}) => ({orders, items, sales, tax, discounts, refunded, refundTax, taken, pay}))(dayTotals(st.sales, day)); }
+  function remember(day){ const st = R(); st.days[day] = (({orders, items, sales, untaxed, tax, discounts, refunded, refundTax, taken, pay}) => ({orders, items, sales, untaxed, tax, discounts, refunded, refundTax, taken, pay}))(dayTotals(st.sales, day)); }
   // Each day rung up here, for the money screens (daysales.js): {site: {day: {total, refunds, tax, ...}}}.
   A.registerDays = site => { const st = ((S().register || {}).sites || {})[site], out = {};
     Object.entries((st && st.days) || {}).forEach(([d, t]) => { if (!t.orders && !t.refunded) return;
-      const p = t.pay || {}; out[d] = {total:r2(t.sales + t.tax), refunds:t.refunded, tax:r2(t.tax - (t.refundTax || 0)), cash:p.Cash || 0, card:p.Card || 0, rung:true}; });
+      const p = t.pay || {}; out[d] = {total:r2(t.sales + t.tax), refunds:t.refunded, tax:r2(t.tax - (t.refundTax || 0)), cash:p.Cash || 0, card:p.Card || 0, rung:true};
+      if (t.untaxed > 0) out[d].untaxed = t.untaxed; });
     return out; };
+  A.serviceKind = () => SERVICE_KINDS.includes(A.site().type);
   A.registerCash = (from, to) => kind() === 'none' ? cashBetween(R().sales, from, to) : null;
 
   // Switching modules with the register: "none" turns Ring up and Sales on and Shopify's screens off; anything else undoes it.
@@ -251,7 +263,7 @@
     const code = it.isbn || it.sku || '';
     const same = code && cart.lines.find(l => l.code === code);
     if (same) same.qty++;
-    else cart.lines.push({code, t:it.t, qty:1, price:Number(it.price) || 0, tax:!/gift card/i.test(it.cat || ''), cost:it.cost == null ? null : it.cost, stock:true});
+    else cart.lines.push({code, t:it.t, qty:1, price:Number(it.price) || 0, tax:it.tax !== false && !/gift card/i.test(it.cat || ''), cost:it.cost == null ? null : it.cost, stock:true});
   }
   function sell(v){
     done = done && Date.now() - done.at < 10 * 60000 ? done : null;
@@ -273,10 +285,15 @@
     const cam = A.scanner && A.scanner.camButton ? A.scanner.camButton(code => { const hit = find(inv(), code); if (hit.length){ addItem(hit[0]); A.route(); } else toast('Not in Inventory: ' + code); }, h('div'), {}) : null;
     // one-off line
     const ot = h('input',{type:'text', placeholder:'What is it?', maxlength:'120', 'aria-label':'One-off item'}), op = h('input',{type:'number', min:'0', step:'0.01', inputmode:'decimal', placeholder:'Price', 'aria-label':'Price', style:'max-width:7em'});
-    const addOne = () => { const p = num(op.value); if (!ot.value.trim()) return ot.focus(); if (!(p >= 0)) return op.focus(); cart.lines.push({code:'', t:ot.value.trim(), qty:1, price:r2(p), tax:true, cost:null, stock:false}); A.route(); };
+    // fixw22 (a03): a one-off line can be a service with no sales tax; service kinds start with it ticked
+    if (!cart.svcSet) cart.svc = A.serviceKind();
+    const osv = h('input',{type:'checkbox', checked:cart.svc}); osv.addEventListener('change', () => { cart.svc = osv.checked; cart.svcSet = true; });
+    const addOne = () => { const p = num(op.value); if (!ot.value.trim()) return ot.focus(); if (!(p >= 0)) return op.focus(); cart.lines.push({code:'', t:ot.value.trim(), qty:1, price:r2(p), tax:!cart.svc, cost:null, stock:false}); A.route(); };
     op.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addOne(); } });
     v.append(h('div',{class:'card grid'}, q, cam, res,
-      h('details',null, h('summary',null,'Something not in Inventory'), h('div',{class:'row'}, ot, op, h('button',{class:'btn quiet', type:'button', onclick:addOne}, 'Add')))));
+      h('details',{open:A.serviceKind() ? '' : null}, h('summary',null, A.serviceKind() ? 'A service, or something not in Inventory' : 'Something not in Inventory'),
+        h('div',{class:'row'}, ot, op, h('button',{class:'btn quiet', type:'button', onclick:addOne}, 'Add')),
+        h('label',{class:'small', style:'display:block'}, osv, ' Service (not taxed)'))));
 
     // the cart
     const c = h('div',{class:'card'});
@@ -286,7 +303,8 @@
     cart.lines.forEach((l, i) => {
       const qb = (d, lab) => h('button',{class:'btn quiet sm', type:'button', 'aria-label':lab + ' ' + l.t, style:'min-width:44px;min-height:44px', onclick:() => { l.qty += d; if (l.qty <= 0) cart.lines.splice(i, 1); A.route(); }}, d > 0 ? '+' : '−');
       c.append(h('div',{class:'row', style:'justify-content:space-between;border-top:1px solid var(--line,#ddd);padding:.3rem 0'},
-        h('span',null, l.t, l.tax ? '' : h('span',{class:'small muted'}, ' · no tax')),
+        h('span',null, l.t, l.stock ? (l.tax ? '' : h('span',{class:'small muted'}, ' · no tax'))
+          : h('button',{class:'linkbtn small', type:'button', 'aria-label':l.t + (l.tax ? ': taxed. Tap to make it a service with no tax' : ': service, not taxed. Tap to tax it'), onclick:() => { l.tax = !l.tax; A.route(); }}, l.tax ? ' · taxed' : ' · service, no tax')),
         h('span',{class:'row'}, qb(-1, 'One less'), h('b',null, String(l.qty)), qb(1, 'One more'), h('span',{style:'min-width:5.5em;text-align:right'}, money(r2(l.qty * l.price))))));
     });
     if (cart.lines.length){
@@ -380,7 +398,7 @@
   }
   function saleRow(s){
     const lf = left(s), canReturn = !s.voided && lf.some(x => x > 0);
-    const row = h('details',{open:open === s.id}, h('summary',null, new Date(s.at).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}) + ' · ' + s.no + ' · ' + s.items + ' item' + (s.items === 1 ? '' : 's') + ' · ',
+    const row = h('details',{open:open === s.id}, h('summary',null, A.clockAt(s.at) + ' · ' + s.no + ' · ' + s.items + ' item' + (s.items === 1 ? '' : 's') + ' · ',
       h('b',null, money(s.total)), ' · ' + s.pay.method + (s.voided ? ' · VOIDED' : '') + ((s.refunds || []).length ? ' · returns ' + money(r2(s.refunds.reduce((a, r) => a + r.amt, 0))) : '')));
     row.addEventListener('toggle', () => { if (row.open) open = s.id; });
     row.append(h('pre',{class:'small', style:'white-space:pre-wrap'}, receiptText(s, store())),

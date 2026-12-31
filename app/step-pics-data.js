@@ -22,7 +22,7 @@
         key:['The slip says 2 and this is number 3. Keep it with the box.']}],
       ['Scan every item', {src:'checkin-notslip.webp', cap:'Not on the slip', alt:'The big line turns orange and reads: Not on the slip, Garden Year, 1.', from:'frontdesk.js', says:['⚠ Not on the slip: '],
         key:['They sent something you did not order. Set it aside for a lead.']}],
-      ['Damaged?', {src:'checkin-bad.webp', cap:'Mark it in the app', alt:'The line for Winter Birds after tapping plus damaged. It says 1 copy, damaged, and shows a Photo of damage button.', from:'frontdesk.js', says:['+ damaged', '📸 Photo of damage'],
+      ['Damaged?', {src:'checkin-bad.webp', cap:'Mark it in the app', alt:'The line for Winter Birds after tapping Mark 1 damaged. It says 1 copy, damaged, and shows a Photo of damage button.', from:'frontdesk.js', says:['Mark 1 damaged', '📸 Photo of damage'],
         key:['Tap this once for each damaged copy.', 'Then take a photo. It helps get the money back.']}],
       ['Damaged?', {src:'checkin-damaged', cap:'Then set the book aside', alt:'A book with a torn corner, next to a box marked Damaged, don\'t shelve.',
         key:['Show the damage up close in the photo.', 'Keep it in the back, away from books for sale.']}],
@@ -558,7 +558,7 @@
         key:['Leave this alone until a slow month.', 'This was never yours to spend.']}],
       ['Set an', {src:'cash-auto', cap:'What to ask the bank for', alt:'An automatic transfer from Everyday to Cushion, $50 every Monday, then $150 a week after the rush.',
         key:['Small is fine. It adds up.', 'Raise it while the Christmas money is still there.']}],
-      ['Check', {src:'week-left.webp', cap:'The line to look at', alt:'The weekly summary. Left over: $846.46 this week so far, $1,086.00 the week before.', from:'weekly.js', says:['Left over'],
+      ['Check', {src:'week-left.webp', cap:'The line to look at', alt:'The weekly summary. Left over this week: $997.42, and $1,086.00 the week before.', from:'weekly.js', says:['Left over'],
         key:['What is left after stock, pay and bills. The week before is beside it.']}]
     ],
     loans:[
@@ -582,7 +582,7 @@
         key:['Who, and what for. Write it the same day.', 'In a year, nobody can say what this was for.']}],
       ['Never run', {src:'off-never', cap:'Who pays for what', alt:'The store pays for a bookshelf, book orders, the light bill and bags. You pay for groceries, your clothes, family phones and weekend trips.',
         key:['For the store, so it counts.', 'For you, so use your own money.']}],
-      ['Check your', {src:'books-off.webp', cap:'Where to look', alt:'The Tax year screen: other write-offs $30,146.89, estimated profit $51,874.01, tax the write-offs save about $8,441.13.', from:'books.js', says:['Tax the write-offs save', 'Estimated profit'],
+      ['Check your', {src:'books-off.webp', cap:'Where to look', alt:'The Tax year screen: other write-offs $31,477.23, estimated profit $50,543.67, tax the write-offs save about $8,813.62.', from:'books.js', says:['Tax the write-offs save', 'Estimated profit'],
         key:['Everything you logged this year.', 'What is left. This is what you pay tax on.', 'What the write-offs save you.']}]
     ],
     incometax:[
@@ -594,7 +594,7 @@
         key:['For January to March.', 'For April and May.', 'For June to August.', 'For September to December. It falls in the next year.']}],
       ['Pay federal', {src:'inc-proof', cap:'What to save', alt:'Two confirmations: IRS Direct Pay, $1,800, and Wisconsin My Tax Account, $350. The confirmation numbers are boxed.',
         key:['Take a picture of this number.', 'And this one. It is a separate payment.']}],
-      ['Check the', {src:'year-stand.webp', cap:'Where to look', alt:'The Year-end plan says: pay about $14,525 by January 15, 2027, estimate.', from:'yearend.js', says:['Where you stand for'],
+      ['Check the', {src:'year-stand.webp', cap:'Where to look', alt:'The Year-end plan says: next payment about $3,538 by January 15, 2027, an estimate.', from:'yearend.js', says:['Where you stand for'],
         key:['How much, and by when. It is an estimate from your own sales.']}]
     ],
     ownerpay:[
@@ -610,7 +610,7 @@
     disaster:[
       ['Walk the', {src:'dis-walk', cap:'One way to walk it', alt:'A store from above. A dashed line starts at the front door, goes around every shelf and ends in the back room.',
         key:['Start at the door and hold the phone still.', 'Go slowly along both sides of every shelf.', 'The back room too, with the boxes.']}],
-      ['Keep a', {src:'setup-download.webp', cap:'The button to press', alt:'The Setup screen with the button Download everything, and a line that says once a month is a good habit.', from:'setup.js', says:['Download everything (.zip)'],
+      ['Keep a', {src:'setup-download.webp', cap:'The button to press', alt:'The Setup screen with the button Download everything, and a line that says once a week is a good habit.', from:'setup.js', says:['Download everything (.zip)'],
         key:['Press this, then keep the file somewhere other than the store.']}],
       ['Write down', {src:'dis-call', cap:'A filled-in list', alt:'A list of who to call with made-up numbers: insurance, claim number, landlord, furnace, alarm, bank and power.',
         key:['Your agent, by name if you can.', 'Leave a line. You get this number when you call.', 'If the store burns, the list burns too.']}],
@@ -650,7 +650,7 @@
         key:['Look at the real ID yourself.', 'Says how much federal tax to take out.', 'The same for Wisconsin.']}],
       ['Report the', {src:'hire-report', cap:'Count the days', alt:'First day March 3. Report by March 23, 20 days later.',
         key:['The day they start.', 'The last day to report. The first week is easier to remember.']}],
-      ['Set up payroll', {src:'payroll-setup.webp', cap:'The first two boxes', alt:'The Payroll screen with Gusto as the payroll service and pay every two weeks.', from:'payroll.js', says:['Set up pay periods', 'How often you pay'],
+      ['Set up payroll', {src:'payroll-setup.webp', cap:'The first two boxes', alt:'The Payroll screen: Who pays your team, with a list to pick from, and pay every two weeks.', from:'payroll.js', says:['Set up pay periods', 'Who pays your team?', 'How often you pay'],
         key:['Who runs payroll for you.', 'How often you pay.']}]
     ],
     rulechange:[
@@ -704,7 +704,7 @@
     checklist:[
       ['Open the', {src:'ck-start', cap:'The same list, two ways', alt:'A list started at 9:45, before opening, with one job ticked. The same list filled in at 10:30 from memory.',
         key:['You see the next job before you do it.', 'Ticked from memory, a missed job looks done.']}],
-      ['Do the step', {src:'ck-tick.webp', cap:'What it looks like', alt:'The checklist with two jobs ticked and crossed out, with a name and time, and one job still open.', from:'shifts.js', says:['cl-by'],
+      ['Do the step', {src:'ck-tick.webp', cap:'What it looks like', alt:'The checklist with two jobs ticked and crossed out, with who did them and when, and one job still open.', from:'shifts.js', says:['cl-by'],
         key:['Done. It keeps who and when.', 'Next. Not ticked until it is done.']}],
       ['Can\'t do', {src:'ck-wrong.webp', cap:'A filled-in example', alt:'The Something\'s wrong form. The step is counting the drawer, and the note says Drawer is $3 short.', from:'shifts.js', says:['Which step?', 'What happened? (optional)', 'Add a photo (it helps)'],
         key:['Pick the step.', 'Say what happened in a few words.', 'Tap Send.']}],
@@ -876,7 +876,7 @@
     schedule:[
       ['Start from', {src:'sch-copy.webp', cap:'The button to tap', alt:'The Copy last week button.', from:'shifts.js', says:['Copy last week'],
         key:['This fills in the week. Then change what you need to.']}],
-      ['Add shifts', {src:'sch-add.webp', cap:'A filled-in example', alt:'The shift form: 10:00 AM to 3:00 PM, Alex, and the Add shift button.', from:'shifts.js', says:['Add shift'],
+      ['Add shifts', {src:'sch-add.webp', cap:'A filled-in example', alt:'The shift form: 10:00 AM to 3:00 PM, Alex, and the Save shift for Alex button.', from:'shifts.js', says:['Save shift'],
         key:['Who is working.', 'Tap this for each shift.']}],
       ['Post the', {src:'sch-early', cap:'Count back a week', alt:'Post it on March 1 for the week that starts March 8.',
         key:['Post it by this day.', 'The first day of the new week.']}],
@@ -1162,7 +1162,7 @@
         key:['They are still your neighbor and customer.']}]
     ],
     teamvoice:[
-      ['Open Team', {src:'tv-open.webp', cap:'Read this part first', alt:'Before you say it, who reads this: the store manager and the owner. Your name goes with it unless you leave it off.', from:'heard.js', says:['who reads this', 'Your name goes with it'],
+      ['Open Team', {src:'tv-open.webp', cap:'Read this part first', alt:'Who reads this: the store manager and the owner, or just the owner if you pick that. Your name goes with it unless you leave it off.', from:'heard.js', says:['Who reads this: ', 'Your name goes with it'],
         key:['Who will see it.', 'You can leave your name off.']}],
       ['Say what', {src:'tv-say.webp', cap:'An example', alt:'The What\'s on your mind box: The label printer jammed twice again and I am sick of it.', from:'heard.js', says:['on your mind'],
         key:['Type it the way you would say it.', 'Or tap this and talk.']}],
@@ -1296,7 +1296,7 @@
     fundingpaths:[
       ['Set the', {src:'fp-amount.webp', cap:'The two boxes', alt:'The loan box with 25000 typed in, sliders for rate and years, and What it\'s for set to Stock that sells.', from:'capital.js', says:['What it\\\'s for'],
         key:['Type the amount, or slide it.', 'Pick what the money is for.']}],
-      ['Read the', {src:'fp-card.webp', cap:'How to read one choice', alt:'Credit union or community bank term loan: 9.3 percent a year, $522 a month, $6,320 total cost, 2 to 6 weeks.', from:'capital.js', says:['total cost'],
+      ['Read the', {src:'fp-card.webp', cap:'How to read one choice', alt:'Credit union or community bank term loan: 9.25 percent a year, $522 a month, $6,320 total cost, 2 to 6 weeks.', from:'capital.js', says:['total cost'],
         key:['Compare this number first.', 'What you pay on top of the money you got.']}],
       ['For Shopify', {src:'fp-offer', cap:'A filled-in example', alt:'You get $10,000. Fee $1,300. Share of sales 10 percent each day.',
         key:['In dollars, from the offer page.', 'What they take from each day\'s sales.']}],
@@ -1566,9 +1566,9 @@
     'books-cart':310, 'books-closed':300, 'books-even':300, 'books-off.webp':464, 'books-shelf':290, 'books-top':310, 'cam-door':350, 'cam-login':330,
     'cam-never':310, 'cam-walk':370, 'cash-auto':380, 'cash-fixed':520, 'cash-three':320, 'caught-dont':330, 'caught-kid':270, 'caught-note':370,
     'caught-offer':290, 'caught-thanks':270, 'ch-day':222, 'ch-drop.webp':404, 'ch-export':372, 'ch-finish':308, 'ch-keep':286, 'ch-one':300,
-    'ch-pick':272, 'checkin-bad.webp':562, 'checkin-damaged':320, 'checkin-done.webp':148, 'checkin-extra.webp':218, 'checkin-hold':330, 'checkin-notslip.webp':218, 'checkin-ok.webp':156,
-    'checkin-pick.webp':208, 'checkin-slip':440, 'chem-air':290, 'chem-help':300, 'chem-label':400, 'chem-mix':330, 'chem-order':290, 'chem-store':300,
-    'ck-start':306, 'ck-tell':288, 'ck-tick.webp':516, 'ck-wrong.webp':562, 'clk-break.webp':136, 'clk-forgot':152, 'clk-in.webp':294, 'clk-out':236,
+    'ch-pick':272, 'checkin-bad.webp':734, 'checkin-damaged':320, 'checkin-done.webp':148, 'checkin-extra.webp':218, 'checkin-hold':330, 'checkin-notslip.webp':218, 'checkin-ok.webp':156,
+    'checkin-pick.webp':254, 'checkin-slip':440, 'chem-air':290, 'chem-help':300, 'chem-label':400, 'chem-mix':330, 'chem-order':290, 'chem-store':300,
+    'ck-start':306, 'ck-tell':288, 'ck-tick.webp':720, 'ck-wrong.webp':562, 'clk-break.webp':136, 'clk-forgot':152, 'clk-in.webp':406, 'clk-out':236,
     'clk-pin.webp':634, 'cm-gap':300, 'cm-match':230, 'cm-one':222, 'cm-real':262, 'cm-year':190, 'con-consign':404, 'con-renew':420,
     'con-strike':400, 'damage-day':300, 'damage-find.webp':524, 'damage-keep':300, 'damage-photos':290, 'damage-vendor':330, 'di-ask':244, 'di-back':222,
     'di-file':236, 'di-free':196, 'di-note':256, 'di-talk':288, 'di-tell':198, 'di-thanks':230, 'dis-call':450, 'dis-map':330,
@@ -1602,7 +1602,7 @@
     'off-real':310, 'off-sales':288, 'off-why':320, 'off-words':262, 'oh-hours':262, 'oh-house':308, 'oh-level':330, 'oh-report':196,
     'oh-tier':262, 'oh-zip':262, 'ok-count.webp':442, 'ok-mail.webp':788, 'ok-post.webp':460, 'ok-send':196, 'ok-top.webp':444, 'ok-undo.webp':134,
     'ok-why.webp':748, 'out-asked.webp':142, 'out-say':152, 'out-tap.webp':148, 'out-type.webp':298, 'pap-cert':480, 'pap-ein':410, 'pap-front':330,
-    'pap-list.webp':658, 'pap-never':310, 'pap-sign':300, 'pay-day':400, 'pay-health':262, 'pay-ira':250, 'payroll-setup.webp':470, 'pc-aside':196,
+    'pap-list.webp':658, 'pap-never':310, 'pap-sign':300, 'pay-day':400, 'pay-health':262, 'pay-ira':250, 'payroll-setup.webp':504, 'pc-aside':196,
     'pc-below':198, 'pc-floor':216, 'pc-left':172, 'pc-yes':190, 'pg-ask':186, 'pg-help':198, 'pg-lose':262, 'pg-spouse':152,
     'pg-step':252, 'pg-words':292, 'pickup-check':340, 'pickup-close':280, 'pickup-cover':300, 'pickup-done.webp':484, 'pickup-find.webp':558, 'po-ask':230,
     'po-link':262, 'po-next':226, 'po-photo':250, 'po-send.webp':910, 'po-words':410, 'pr-cover':312, 'pr-date':212, 'pr-papers':222,
@@ -1629,14 +1629,14 @@
     'td-reason':152, 'td-when':152, 'theft-agent':340, 'theft-list':330, 'theft-log.webp':762, 'theft-paid':300, 'theft-report':300, 'tn-good':236,
     'tn-list':262, 'tn-where':340, 'tn-who':312, 'to-back':288, 'to-get':470, 'to-next':152, 'to-one':262, 'to-write':276,
     'tr-chart':260, 'tr-guess':238, 'tr-line':214, 'tr-route':212, 'tr-sure':134, 'tv-answer':262, 'tv-check.webp':368, 'tv-fix.webp':246,
-    'tv-open.webp':656, 'tv-say.webp':516, 'upset-after':280, 'upset-calm':300, 'upset-explain':330, 'upset-right':340, 'upset-shout':330, 'upset-sorry':330,
+    'tv-open.webp':724, 'tv-say.webp':652, 'upset-after':280, 'upset-calm':300, 'upset-explain':330, 'upset-right':340, 'upset-shout':330, 'upset-sorry':330,
     'upset-stop':290, 'upset-write':330, 'used-honest':330, 'used-log':330, 'used-mold':300, 'used-offer':400, 'used-return':330, 'used-sign':400,
     'used-sort':310, 'used-where':290, 'vac-edge':300, 'vac-empty':300, 'vac-overlap':310, 'vac-path':350, 'vac-pickup':270, 'vm-email':240,
     'vm-first':152, 'vm-listen':262, 'vm-three':262, 'vm-trade':238, 'vm-warm':152, 'vo-call':244, 'vo-end':152, 'vo-hello':152,
     'vo-low':250, 'vo-smile':290, 'vo-warm':244, 'want-say':260, 'want-used':360, 'want-ways':350, 'want-what.webp':406, 'want-when.webp':310,
     'want-which':300, 'wat-near':400, 'wat-never':270, 'wat-tell':262, 'wc-close':152, 'wc-find':152, 'wc-hello':230, 'wc-high':240,
-    'wc-low':230, 'wc-stakes':244, 'week-left.webp':232, 'winter-haze':290, 'winter-mats':330, 'winter-slush':300, 'winter-steps':300, 'winter-walk':340,
-    'wp-facebook':236, 'wp-fit':244, 'wp-google':284, 'wp-insta':262, 'wp-month':262, 'wp-next':262, 'year-sep.webp':550, 'year-stand.webp':624
+    'wc-low':230, 'wc-stakes':244, 'week-left.webp':284, 'winter-haze':290, 'winter-mats':330, 'winter-slush':300, 'winter-steps':300, 'winter-walk':340,
+    'wp-facebook':236, 'wp-fit':244, 'wp-google':284, 'wp-insta':262, 'wp-month':262, 'wp-next':262, 'year-sep.webp':550, 'year-stand.webp':326
   };
   // the pictures for one step of one lesson: those tied to its first words, plus any the step carries itself
   const of = (lesson, step) => { const t = typeof step === 'string' ? step : step.t;

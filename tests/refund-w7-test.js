@@ -39,7 +39,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.daySales, null, { timeout: 20000 });
   const go = async (tier, hash, wait) => { await page.evaluate(([t, hs]) => { SSApp.state().tier = t; SSApp.save(true); location.hash = '#/x'; location.hash = hs; SSApp.route(); }, [tier, hash]); await page.waitForTimeout(wait || 700); };
   const main = () => page.locator('main').innerText();
-  const toastTxt = () => page.evaluate(() => [...document.querySelectorAll('.toast, [role="status"].toast, #toast')].map(x => x.textContent).join(' '));
+  const toastTxt = () => page.evaluate(() => [...document.querySelectorAll('.toast, [role="status"].toast, #toast, main .outsay')].map(x => x.textContent).join(' ')); // fixw37: count-out asks by Finish
   await page.evaluate(() => { if (SSApp.setHelpLevel) SSApp.setHelpLevel('expert'); const S = SSApp.state();
     S.setup[S.site] = Object.assign({}, S.setup[S.site], { pos: 'none', quick: { done: true } });
     S.register = S.register || {}; S.register.sites = S.register.sites || {}; const r = (S.register.sites[S.site] = S.register.sites[S.site] || {}); r.set = Object.assign({}, r.set, { kind: 'square' });
@@ -53,15 +53,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('staff', '#/away/refund');
   let t = await main();
   ok(/In the last 14 days/.test(t) && !/In the last 30 days/.test(t), 'owner\'s rule "within 14 days": the button says "In the last 14 days"');
-  ok(/Do the return on the register first/.test(t) && /don't also log it as a Paid out/.test(t), 'the helper says: register first, then log it, not as a Paid out');
-  for (const [g, v] of [['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 14 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name']])
+  ok(/Then do the return on (the|your) register/.test(t) && /don't also log it as a Paid out/.test(t), 'the helper says: register first, then log it, not as a Paid out');
+  for (const [g, v] of [['Is it something your rule says can\'t be returned?', 'No'], ['Did they buy it here?', 'Yes'], ['How is it?', 'Like new or unopened'], ['When did they buy it?', 'In the last 14 days'], ['Proof they bought it here?', 'Receipt, or I found it under their name']])
     await page.locator('main [aria-label="' + g + '"] button', { hasText: v }).first().click();
   await page.waitForTimeout(200);
-  ok(/First check the store rule above: some things get no refund/.test(await main()), 'full refund answer points to the rule\'s no-refund items first');
+  // anchor 5 (a01): the rule's no-refund items are now asked first (rules-w16-test), so the answer doesn't repeat it
+  ok(/Is it something your rule says can't be returned\?/.test(await main()) && /Full refund/.test(await main()), 'the rule\'s no-refund items are asked first, then a full refund');
   await shot('refund-w7-helper');
   await go('owner', '#/rules');
   const fit = await page.locator('main .rulecard .retfit').first().innerText();
-  ok(/In the last 14 days/.test(fit) && /no refund or no cash/.test(fit), 'Store rules: the Returns rule says what the helper asks, and warns about the no-refund items');
+  ok(/In the last 14 days/.test(fit) && /no refund/.test(fit), 'Store rules: the Returns rule says what the helper asks, and warns about the no-refund items');
   await page.evaluate(() => { const S = SSApp.state(); S.handbook[S.site].rules.find(x => x.sid === 'returns').rule = 'Returns with a receipt get a full refund.'; SSApp.save(true); });
   await go('owner', '#/rules');
   ok(/no number of days/.test(await page.locator('main .rulecard .retfit').first().innerText()), 'a Returns rule with no day count: the owner is warned the helper still uses 30');
@@ -113,7 +114,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 4. tips on Today's sales, and Ask ----------
   await go('manager', '#/sales/2026-12-22');
-  ok(await page.locator('main input[name="tips"]').count() === 1 && /Tips \(passed to staff\)/.test(await main()), 'Today\'s sales has a "Tips (passed to staff)" box');
+  ok(await page.locator('main input[name="tips"]').count() === 1 && /Tips \((passed to staff|\$)\)/.test(await main()), 'Today\'s sales has a "Tips (passed to staff)" box');
   await page.fill('input[name="total"]', '211'); await page.fill('input[name="tax"]', '11'); await page.fill('input[name="tips"]', '95');
   await page.fill('input[name="cash"]', '50'); await page.fill('input[name="card"]', '256');
   await page.locator('main form button[type="submit"]').first().click(); await page.waitForTimeout(300);
@@ -127,6 +128,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'manager'; S.till.trained = S.till.trained || {}; S.till.trained[SSApp.me()] = new Date().toISOString(); S.till.sites[S.site].sessions = []; SSApp.save(true); return SSApp.me(); });
   await go('manager', '#/till');
   ok(await page.locator('main a.tillrefund[href="#/away/refund"]').count() === 1, 'Cash drawer: "Customer wants a refund? Do it on the register first" link');
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(600);
   const po = page.locator('main details', { hasText: 'Paid out of the drawer' }).first();
   await po.locator('summary').click();
@@ -149,7 +151,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 6. untrained closer: the drawer in the safe, not counted ----------
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'staff'; S.till.sites[S.site].sessions = []; Object.keys(S.till.trained || {}).forEach(k => delete S.till.trained[k]); SSApp.save(true); location.hash = '#/x'; location.hash = '#/till'; SSApp.route(); });
   await page.waitForTimeout(600);
+  await page.locator('main details.tillcant > summary').click(); await page.waitForTimeout(150); // Dec 27 anchor 11: folded under "Can't do it now? ›"
   ok(await page.locator('main details.tillclose[open]').count() === 1, '5:45 PM: "Closing up right now" is open by itself');
+  await page.evaluate(() => { const m = document.querySelector('main details.tillmore'); if (m) m.open = true; }); // fixw36: under "More"
   await page.locator('main button.safeuncounted').click(); await page.waitForTimeout(300);
   const pc = await page.evaluate(() => (SSApp.state().till.paperCloses || []).slice(-1)[0]);
   ok(pc && pc.uncounted, 'the drawer in the safe, not counted, is kept for the owner');

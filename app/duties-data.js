@@ -66,8 +66,8 @@
   // Which day of the month after the period: 'last' (Wisconsin's usual rule) or a day number (Wisconsin early monthly filers
   // and Texas: the 20th). Each state sets its own, so outside Wisconsin there are no dates until the owner picks the day.
   const SALES = (y, c) => { const day = c.salesDay; if (!day) return [];
-    return (c.salesTax === 'year' ? [1] : c.salesTax === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
-      .map(m => y+'-'+String(m).padStart(2,'0')+'-'+String(day === 'last' ? new Date(y, m, 0).getDate() : +day).padStart(2,'0')); };
+    return (c.salesTax === 'year' ? [1] : c.salesTax === 'half' ? [1,7] : c.salesTax === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10])
+      .map(m => y+'-'+String(m).padStart(2,'0')+'-'+String(day === 'last' ? new Date(y, m, 0).getDate() : Math.min(+day, new Date(y, m, 0).getDate())).padStart(2,'0')); };
 
   const DUTIES = [
     // ---------- every day ----------
@@ -83,7 +83,7 @@
     // ---------- every week ----------
     {id:'receipts', area:'money', every:'week', due:{wd:3}, t:'Log the week\'s receipts and expenses', level:'half', detect:'receipts', show:() => true,
       why:'A receipt logged the week you got it is a write-off you keep; one found in April is a guess. It also keeps the cash forecast true.',
-      auto:'Take a photo and the receipt reader fills the form. Any expense logged that week ticks this.', next:'Card and bank feeds could bring every charge in by themselves (QuickBooks or Plaid). Needs your OK and a fee; until then, photos.',
+      auto:'Take a photo as proof; with reading on, the receipt reader fills the form. Any expense logged that week ticks this.', next:'Card and bank feeds could bring every charge in by themselves (QuickBooks or Plaid). Needs your OK and a fee; until then, photos.',
       steps:['Empty your wallet, car and email of receipts.','Expenses > photo each one; check what the reader filled in.','Save.'], href:'#/expenses'},
     {id:'bills', area:'money', every:'week', due:{wd:3}, t:'Pay or check the bills due in the next week', level:'auto', detect:'bills', show:() => true,
       why:'A missed minimum costs a late fee and can raise your interest rate; Faire pauses ordering until it\'s paid.',
@@ -224,7 +224,7 @@
   // Answers that decide which duties apply. [key, question, options, default]
   const QUESTIONS = [
     ['sells', 'Do you sell things (sales tax)?', [['yes','Yes'],['no','No']], 'yes'],
-    ['salesTax', 'How often do you file sales tax?', [['quarter','Every quarter'],['month','Every month'],['year','Once a year'],['unsure','Not sure']], 'unsure'],
+    ['salesTax', 'How often do you file sales tax?', [['quarter','Every quarter'],['month','Every month'],['half','Twice a year'],['year','Once a year'],['unsure','Not sure']], 'unsure'],
     ['salesDay', 'What day of the next month is your sales tax due? (Wisconsin: the last day, or the 20th if the state calls you an early monthly filer. Texas: the 20th.)', [['last','The last day'],['15','The 15th'],['20','The 20th'],['25','The 25th'],['','Not sure']], ''],
     ['shopifyFiles', 'Does Shopify file your sales tax return for you? (It takes no new stores.)', [['no','No, I file'],['yes','Yes, Automated filing'],['unsure','Not sure']], 'unsure'],
     ['cash', 'Do you take cash?', [['yes','Yes'],['no','No']], 'yes'],

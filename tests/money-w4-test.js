@@ -74,7 +74,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 8. one coverage figure ----------
   await page.evaluate(() => { const S = SSApp.state(); (S.loanready = S.loanready || {})[S.site] = { over: { sales: 160000, cogs: 84000, profit: 38000, interest: 1600, dep: 3200 }, pfs: { living: 30000, salary: 26800 }, amount: 25000, rate: 9.25, years: 5, purpose: 3, set: { amount: true, rate: true, years: true, purpose: true } }; SSApp.save(true); });
   await go('#/loanready'); await page.waitForTimeout(1500);
-  const lr = ((await txt()).match(/\$([\d.]+) a year for each \$1 of loan payments/) || [])[1];
+  // fixw35 (a02): with household costs the line says both ("Store: $X per $1 … household …: $Y per $1"); the lead is the lower
+  const both = [...(await txt()).matchAll(/\$([\d.]+) per \$1/g)].map(x => x[1]), lr = both.length ? both.sort((a, b) => a - b)[0] : ((await txt()).match(/you'd have \$([\d.]+) for every \$1 of payments/) || [])[1];
   await go('#/loanpack'); await page.waitForTimeout(1500);
   const lp = ((await txt()).match(/Coverage[^\n]*\t([\d.]+)x \(\$([\d.]+) for each \$1/) || [])[1];
   ok(lr && lr === lp, 'Get loan-ready and the lender package lead with the same coverage (' + lr + ' / ' + lp + ')');
@@ -89,7 +90,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Sales tax collected 2026: \$49\.50/.test(t), 'typed sales tax collected shows on Tax year');
   const rates = await page.evaluate(async () => { const c = await SSApp.books.compute(2026); return { books: c.rate, ripple: Math.round(Ripple.taxRate(Object.assign({}, Ripple.DEFAULTS)).all * 100) / 100 }; });
   ok(rates.books === rates.ripple && rates.books === 0.28, 'one tax rate: Tax year and the Hire calculator both use 28% (' + JSON.stringify(rates) + ')');
-  ok(/Tax figures use 28%/.test(t), 'Tax year says 28% (half of self-employment tax comes off before income tax)');
+  ok(/(Tax figures use|We guessed) 28%/.test(await page.locator('main').textContent()), 'Tax year says 28% (half of self-employment tax comes off before income tax)');
   await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2026); Y.rate = 0.31; await SSApp.books.DB.saveYear(2026, Y); });
   await go('#/ripple/hire'); await page.waitForTimeout(1500);
   t = await txt();

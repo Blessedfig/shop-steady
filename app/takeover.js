@@ -69,7 +69,11 @@
     sun: null,
   });
   // Open hours are a store fact (facts.js, 'hours.week'): typed once, read by checklists, June, the handbook and Ask.
-  const hoursOf = () => (A.facts ? A.facts.get('hours.week') : HB().hours) || null;
+  // Dec 27 (a06): a week with only regular closed days in it (no open hours typed) is not hours yet
+  const hoursOf = () => {
+    const w = (A.facts ? A.facts.get('hours.week') : HB().hours) || null;
+    return w && DAYKEY.some(k => w[k]) ? w : null;
+  };
   const t12 = t => {
     if (!t) return '';
     const [hh, mm] = t.split(':').map(Number);
@@ -647,7 +651,11 @@
 
   PAINT.hours = (v, foot) => {
     const hb = HB(),
-      hrs = hoursOf() ? JSON.parse(JSON.stringify(hoursOf())) : defaultHours();
+      hrs = hoursOf()
+        ? JSON.parse(JSON.stringify(hoursOf()))
+        : A.facts && A.facts.weekFor
+          ? A.facts.weekFor(defaultHours())
+          : defaultHours();
     const grid = h('div', { class: 'hohours' });
     DAYS.forEach(([d, name]) => {
       const x = hrs[d];
@@ -1567,6 +1575,7 @@
                     ': ',
                   ),
                   r.href ? h('a', { href: r.href }, r.t) : r.t,
+                  r.who ? ' (' + r.who + ')' : '', // fixw40: an owner duty given to someone
                 ),
               ),
           ),

@@ -79,6 +79,8 @@ await shot('checkin-notslip', BIG, BIG, [[BIG, 'right']]);
 const birds = 'main .item:has-text("Winter Birds")';
 await page.locator(birds + ' .cibad').click(); await page.waitForTimeout(300);
 await shot('checkin-bad', birds, birds, [[birds + ' .cibad', 'right'], [birds + ' button:has-text("Photo of damage")', 'right']]);
+// the button rides along the bottom of the screen now, so it is let down to its own place first
+await page.evaluate(() => { const d = document.querySelector('.cidone'); d.classList.remove('stickybar'); d.style.visibility = ''; });
 await shot('checkin-done', '.cidone button', '.cidone button', [['.cidone button', 'right']]);
 
 // ---------- A barcode scanner: the box to scan into ----------
@@ -135,7 +137,7 @@ await page.locator(M('select[name=cat]')).first().selectOption('Insurance');
 await page.locator(M('label:has-text("Amount") input')).first().fill('1450');
 await shot('exp-insurance', M('label:has(select[name=cat])'), M('label:has-text("Amount")'), [[M('select[name=cat]'), 'right'], [M('label:has-text("Amount") input'), 'right']]);
 await go('#/week');
-const left = M('table:has(th:has-text("This week so far")) tr:has-text("Left over")');
+const left = M('table:has(th:has-text("This week so far")) tr:has-text("Left over this week")');
 await page.waitForTimeout(1500); // the sales come in a moment after the page
 await shot('week-left', left, left, [[left, 'left']], 2);
 await go('#/loans');
@@ -147,7 +149,8 @@ await go('#/books');
 const profit = M('.stat:has-text("Estimated profit")');
 await shot('books-off', M('.stat:has-text("Other write-offs")') + ' >> nth=0', M('.stat:has-text("Estimated profit") + .stat') + ' >> nth=0', [[M('.stat:has-text("Other write-offs") b'), 'left'], [profit + ' b', 'left'], [M('.stat:has-text("Estimated profit") + .stat b'), 'left']]);
 await go('#/yearend');
-await shot('year-stand', M('h2:has-text("Where you stand")'), M('h2:has-text("Where you stand") + .taxdue'), [[M('h2:has-text("Where you stand") + .taxdue b'), 'left']]);
+const PAYBY = M('.taxdue b:has-text("by Jan 15")') + ' >> nth=0';
+await shot('year-stand', M('h2:has-text("Where you stand")'), PAYBY, [[PAYBY, 'left']]);
 const sep = M('div:has(> div > b:has-text("Retirement: SEP-IRA"))');
 await page.locator(sep + ' >> nth=-1').locator('input[type=number]').fill('3000'); await page.keyboard.press('Tab'); await page.waitForTimeout(400);
 await shot('year-sep', sep + ' >> nth=-1', sep + ' >> nth=-1', [[sep + ' >> nth=-1 >> input[type=number]', 'right']]);
@@ -186,6 +189,7 @@ await go('#/checklists');
 await tap(M('button[data-part=close]'));
 const steps = ['Reshelve books', 'Note anything', 'Tidy the register'].map(t => M(`.checkrow:has-text("${t}")`));
 for (const s of steps.slice(0, 2)) await tap(s + ' input');
+await tap(M('button:has-text("Nothing sold out")'));
 await shot('ck-tick', steps[0], steps[2], [[steps[0] + ' input', 'left'], [steps[2] + ' input', 'left']]);
 const WRONG = 'What happened? (optional)';
 if (!await page.locator(M(`input[placeholder="${WRONG}"]`)).first().isVisible()) await tap(btn('Something\'s wrong'));
@@ -253,7 +257,7 @@ await go('#/schedule');
 await shot('sch-copy', btn('Copy last week'), btn('Copy last week'), [[btn('Copy last week'), 'right']]);
 const WHO = M('label:has-text("Who"):has(select)');
 await page.locator(WHO + ' select').last().selectOption({ index: 1 });
-await shot('sch-add', M('label:has-text("Start"):has(input[type=time])'), btn('Add shift'), [[WHO + ' >> nth=-1 >> select', 'right'], [btn('Add shift'), 'right']]);
+await shot('sch-add', M('label:has-text("Start"):has(input[type=time])'), btn('Save shift'), [[WHO + ' >> nth=-1 >> select', 'right'], [btn('Save shift'), 'right']]);
 await page.locator(WHO + ' select').last().selectOption({ index: 0 });
 await shot('sch-open', WHO + ' >> nth=-1', WHO + ' >> nth=-1', [[WHO + ' >> nth=-1 >> select', 'right']]);
 await shot('sch-hours', M('h2:has-text("Planned hours this week")'), M('h2:has-text("Planned hours this week") ~ ul') + ' >> nth=0', [[M('h2:has-text("Planned hours this week") ~ ul li'), 'left']]);
@@ -319,8 +323,9 @@ await shot('ok-undo', btn('Show the last 7 days'), btn('Show the last 7 days'), 
 // ---------- Team voice and skills, as staff see them ----------
 await page.evaluate(() => { window.SSApp.state().tier = 'staff'; window.SSApp.save(true); });
 await go('#/teamvoice');
-const WHOREAD = M('h2:has-text("who reads this")'), OWN = M('li:has-text("Your name goes with it")');
-await shot('tv-open', WHOREAD, OWN, [[M('li:has-text("The store manager and the owner")'), 'left'], [OWN, 'left']]);
+await tap(M('.heardrights summary'));
+const WHOREAD = M('.heardwho p') + ' >> nth=0', OWN = M('li:has-text("Your name goes with it")');
+await shot('tv-open', WHOREAD, OWN, [[WHOREAD, 'left'], [OWN, 'left']]);
 const MIND = M('textarea[placeholder^="Say it how"]'), TALK = btn('Tap and talk'), FIX = M('label:has-text("What would fix it") input'), HEARD = btn('Next: check what I heard');
 await fill(MIND, 'The label printer jammed twice again and I am sick of it.');
 await shot('tv-say', M('label:has-text("on your mind")'), TALK, [[MIND, R], [TALK, R]]);
@@ -337,7 +342,7 @@ const LOSS = M('label:has-text("Shrink, % of sales") input'), LOST = M(':text("m
 await fill(LOSS, '2'); await page.waitForTimeout(400);
 await shot('tc-type', M('label:has-text("Shrink, % of sales")'), LOST, [[LOSS, R], [LOST, 'after']]);
 await go('#/loanready');
-const WHAT = M('label:has-text("What it\'s for") select'), AMT = M('input[type=number]') + ' >> nth=0';
+const WHAT = M('label:has-text("What it\'s for") select'), AMT = M('input[inputmode=numeric]') + ' >> nth=0';
 await shot('fp-amount', M('input[type=range]') + ' >> nth=0', WHAT, [[AMT, R], [WHAT, R]], 2);
 await shot('fc-likely', M('h2:has-text("How likely is a yes")'), M(':text("Fill these in first")') + ' >> nth=-1', [[M('h2:has-text("How likely is a yes")'), 'left'], [M(':text("Fill these in first")') + ' >> nth=-1', 'left']]);
 const CU = M(':text("Credit union or community")') + ' >> nth=-1';

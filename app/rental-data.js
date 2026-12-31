@@ -1,6 +1,6 @@
 // Rental units: what each place is, what it needs, and the rules behind the cleaning (Christian, Dec 7 2026: "include the
 // lists for cleaning the apartments and what we're doing with them for other people to know ... make this applicable to
-// the other app as well, for Angelika's house care, cleaning, assisted living stuff." And: "What are the standard cleaning
+// the other app as well, for house care, cleaning, assisted living stuff." And: "What are the standard cleaning
 // association things for Airbnb that we need to worry about and phase into this?").
 //
 // SHARED DATA (data rule, Dec 5): plain content with no business or place named, so the services / home-care version of

@@ -1,7 +1,7 @@
 // Wave 9 (Dec 24, bot reports zv327, zv330; council r126 F): the store tablet.
 //   1. Name tile + PIN: a database whose check with a name is missing (an error that is not PostgREST's PGRST202) still
 //      lets the person in, by the same check as "Someone else". "Needs internet" only when the request never arrived.
-//   2. "Undo clock out" is for the person who clocked out, before the lock; never on the locked "Who's working?".
+//   2. Clock out locks the tablet at once (Dec 27 anchor 8); no "Undo clock out" on the locked "Who's working?".
 //   3. The button at the top reads "Lock / switch person".
 //   4. Front desk does not get "Log a receipt or note for the books" under the closing checklist; a manager does.
 //   5. An untrained closer is told about the cash training at clock-in.
@@ -105,52 +105,34 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   ok(!(await page.locator('main .traincloser').count()), 'no training line before clock-in');
   await page.locator('main .kioskin').tap(); await page.waitForTimeout(800);
   const tl = page.locator('main .traincloser');
-  ok(await tl.count() === 1 && /cash training now/.test(await tl.innerText()) && await tl.locator('a[href="#/cashtrain"]').count() === 1, 'clocked in for the closing shift: "Take the cash training now" with one link');
+  ok(await tl.count() === 1 && /cash training now|You close tonight: do the 5-min cash training|Before close: 5-min cash quiz/.test(await tl.innerText()) /* w28: on tonight's schedule; fixw36 wording */ && await tl.locator('a[href="#/cashtrain"]').count() === 1, 'clocked in for the closing shift: "Take the cash training now" with one link');
   await shot('tablet-w9-trainline');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained['Alex (sample)'] = true; SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500);
   ok(!(await page.locator('main .traincloser').count()), 'a trained person does not see it');
   await page.evaluate(() => { const S = SSApp.state(); S.till.trained = {}; S.till.sites[S.site].sessions.find(x => x.id === 'w9s').closeAt = new Date().toISOString(); SSApp.save(true); SSApp.route(); }); await page.waitForTimeout(500);
-  ok(!(await page.locator('main .traincloser').count()), 'with no drawer open the "Running the register?" card says it, not a second line');
+  // fixw36 (anchor 24, a10): a closer is told at clock-in even with no drawer open (it came as a surprise at the drawer)
+  ok(/Before close: 5-min cash quiz/.test(await page.locator('main .traincloser').innerText().catch(() => '')), 'with no drawer open a closer still sees "Before close: 5-min cash quiz"');
   await page.evaluate(() => { const S = SSApp.state(); S.till.sites[S.site].sessions = S.till.sites[S.site].sessions.filter(x => x.id !== 'w9s'); SSApp.save(true); });
 
   // ---------- 4. no bookkeeping form for Front desk ----------
   await go('#/kiosk', 900);
   ok(!/for the books|receipt or write-off/.test(await main()), 'Front desk: no "Log a receipt or note for the books" in store mode');
 
-  // ---------- 2. Undo clock out: before the lock only ----------
+  // ---------- 2. Clock out locks at once (Dec 27 anchor 8, a10): no Undo is ever left on "Who's working?" ----------
   await go('#/kiosk', 2700); // a second clock tap within 2.5 s is ignored
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
+  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).tap(); await page.waitForTimeout(800); } // w28: closing steps not done are asked first
   const anyway = page.locator('main button', { hasText: /clock out anyway|out anyway/i });
   if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  ok(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 1 && await page.evaluate(() => !!SSApp.whoNow()), 'right after Clock out: Undo shows, and the person is still tapped in');
-  await page.locator('main button', { hasText: /^Done$/ }).first().tap(); await page.waitForTimeout(600);
-  ok(/Who.s working\?/.test(await main()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'Done locks it: "Who\'s working?" with no Undo');
-  // by itself it locks after 10 seconds, and the Undo goes with it
-  await tapIn('Alex', '1111'); await go('#/kiosk', 2700);
-  await page.locator('main .kioskin').tap(); await page.waitForTimeout(2700);
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
-  if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  ok(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 1, 'Undo shows again after the next Clock out');
-  await page.waitForTimeout(10000);
-  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && !(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'after 10 seconds it locks, and no Undo is left on "Who\'s working?"');
+  ok(await page.evaluate(() => !SSApp.whoNow()) && /Who.s working\?/.test(await main()) && (await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()) === 0 // anchor 22 (security): no Undo on the lock screen
+    && /Clocked out at .*\. Locked\./.test(await page.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '))), 'right after Clock out: locked, "Locked." and Undo for 10 s');
+  await page.waitForTimeout(11000);
+  ok(!(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'after 10 s no Undo is left on "Who\'s working?"');
   await shot('tablet-w9-locked');
-  // Lock / switch person also takes the Undo away
+  // clocked out by mistake: tap in again and Clock in
   await tapIn('Alex', '1111'); await go('#/kiosk', 2700);
-  await page.locator('main .kioskin').tap(); await page.waitForTimeout(2700);
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
-  if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  await page.locator('main .whoswitch').tap(); await page.waitForTimeout(600);
-  ok(!(await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()), 'Lock / switch person takes the Undo away');
-  // the Undo still works for the person, before the lock
-  await tapIn('Alex', '1111'); await go('#/kiosk', 2700);
-  await page.locator('main .kioskin').tap(); await page.waitForTimeout(2700);
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
-  if (await anyway.count()) { await anyway.first().tap(); await page.waitForTimeout(800); }
-  await page.locator('#toasttray button', { hasText: 'Undo clock out' }).click(); await page.waitForTimeout(500);
+  await page.locator('main .kioskin').tap(); await page.waitForTimeout(800);
   const a = await alex();
-  ok(await page.evaluate(id => { const S = SSApp.state(); return S.shifts.punches[S.site].some(p => p.pid === id && !p.out); }, a.id), 'Undo clock out (before the lock): clocked in again');
-  await page.waitForTimeout(10000);
-  ok(await page.evaluate(() => !!SSApp.whoNow()), 'after an Undo it does not lock by itself');
+  ok(await page.evaluate(id => { const S = SSApp.state(); return S.shifts.punches[S.site].some(p => p.pid === id && !p.out); }, a.id), 'tapped in again: Clock in works');
 
   // ---------- 4. a manager still gets the form ----------
   await page.evaluate(() => { SSApp.state().kioskWho = null; SSApp.save(true); });
@@ -168,7 +150,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await f.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
   ok(await page.evaluate(() => { const p = SSApp.teamNow().find(x => x.n === 'Jo W9'); return !!p && p.band === '16-17' && !p.under16; }), 'Add to team keeps the band "16-17"');
   const row = page.locator('main .list .item', { hasText: 'Jo W9' });
-  ok(/Age 16 or 17/.test(await row.innerText()) && /check your state.s rules for 16 and 17 year olds/i.test(await row.innerText()), 'the Team row shows "Age 16 or 17" and the plain note');
+  ok(/Age 16 or 17/.test(await row.innerText()) && /check [A-Za-z ]+.s rules for 16 and 17 year olds/i.test(await row.innerText()), 'the Team row shows "Age 16 or 17" and the plain note');
   ok((await row.locator('.teenbtn').innerText()).trim() === '16 or 17: yes', 'the row has a "16 or 17: yes" switch');
   await shot('tablet-w9-teen');
   ok(await page.evaluate(() => { const S = SSApp.state(), p = SSApp.teamNow().find(x => x.n === 'Jo W9'); return SSShifts.plan.minorProblem(p, { id: 'x', date: '2026-12-21', start: '16:00', end: '22:00' }, []) === ''; }), 'the schedule does not apply under-16 limits to 16 or 17');

@@ -1,6 +1,6 @@
 // "Was this an order?": a register sale typed in by hand (no product behind it) that matches no customer order.
-// Christian's store, Dec 2026: a customer paid for special-ordered books as one "Custom sale" with no name and no
-// titles. The app follows every order saved in it, but nobody had saved that one, so nothing could warn anyone.
+// Special-ordered books can be paid for as one "Custom sale" with no name and no titles. The app follows every
+// order saved in it, but it can't warn anyone about one that nobody saved.
 // So this compares the hand-typed sales with the orders, and asks about the ones left over: who was it, and what for?
 // It reads the sales Shopify already sends every 5 minutes (custom-sales.sql), so the register itself does no extra work.
 // Answers live in people.saleAsks: {id: the Shopify order, k: 'no' | 'linked', at, by}, or {id: 't:coffee', k: 'never'}.

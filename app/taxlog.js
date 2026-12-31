@@ -390,7 +390,10 @@
         h(
           'p',
           { class: 'small muted' },
-          'Take the photo first: the app reads it and fills in the rest for you to check.',
+          // Dec 27 (a04): promise the reading only when it is on (the same test as receiptread.js)
+          A.demo || !A.ai || A.ai.ready()
+            ? 'Take the photo first: the app reads it and fills in the rest for you to check.'
+            : 'The photo is kept as proof. Type the rest below.',
         ),
         h(
           'label',
@@ -957,7 +960,7 @@
       inY = x => x.date && x.date.startsWith(y) && x.status !== 'pending' && x.status !== 'no';
     v.append(
       head(
-        'Tax records · all locations',
+        'Tax records · ' + (A.liveSites && A.liveSites().length < 2 ? A.site().name : 'all locations'),
         'Year-end summary',
         'Everything logged for the year, in one place for your accountant. Record keeping only, not tax advice.',
       ),
@@ -966,6 +969,17 @@
     if (A.books && A.books.taxHeadFor)
       v.append(
         h('div', { class: 'card' }, h('h2', null, 'Income tax: what you owe and when'), A.books.taxHeadFor(null)),
+      );
+    // w31 (a07): payroll taxes too (federal deposit, 941, state unemployment), from the saved pay runs
+    const pt = A.payroll && A.payroll.taxSay && A.payroll.taxSay();
+    if (pt)
+      v.append(
+        h(
+          'div',
+          { class: 'card paytaxsum' },
+          h('h2', null, 'Payroll taxes: what you owe and when'),
+          h('p', { class: 'small' }, pt),
+        ),
       );
     if (A.VIEWS.books)
       v.append(
@@ -999,7 +1013,8 @@
         ),
       ),
     );
-    const ex = S().exp.filter(inY),
+    // Dec 27 (a05): only stores the owner made; expenses with no store are named below, with Move
+    const ex = S().exp.filter(x => inY(x) && !x.notStore && !(A.siteGone && A.siteGone(x.site))),
       byCat = {};
     ex.forEach(x => (byCat[x.cat] = (byCat[x.cat] || 0) + x.amt));
     const trips = S().trips.filter(inY),
@@ -1021,7 +1036,8 @@
     const noLetter = wo.filter(x => (REASONS[x.why] || {}).g === 'charity' && !x.c501).length;
     const notes = t.notes.filter(inY),
       owed = ex.filter(x => /own money/.test(x.pay || ''));
-    const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt).length;
+    // rent, payroll and utilities need no receipt photo (inventory.js)
+    const noReceipt = ex.filter(x => x.amt >= 75 && !x.receipt && !(A.noRcptOk && A.noRcptOk(x))).length;
     const sq = +(t.office.sqft || 0),
       office = Math.min(sq, 300) * 5;
     v.append(
@@ -1044,6 +1060,7 @@
                 ),
             )
           : h('p', { class: 'muted' }, 'No expenses for ' + y + '.'),
+        A.strayLine ? A.strayLine('') : null,
         noReceipt
           ? h('p', { class: 'small' }, '⚠ ' + noReceipt + ' expenses of $75 or more have no receipt photo.')
           : null,

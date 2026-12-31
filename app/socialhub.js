@@ -127,7 +127,7 @@
   const site = () => S().site;
   const live = () => !A.demo && A.sb;
   function st(){ const s = S(); s.social = s.social || {}; const x = s.social; x.settings = x.settings || {}; x.posts = x.posts || [];
-    return x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', checks:[], approve:'owner'}); }
+    return x.settings[site()] || (x.settings[site()] = {nets:{facebook:true, instagram:true, pinterest:false}, tags:'', signoff:'', link:'', approve:'owner'}); }
   const hub = () => hubOf(st());
   const posts = () => (S().social && S().social.posts || []).filter(p => p.site === site());
   const names = () => [A.me(), A.myName, A.myEmail];
@@ -351,7 +351,7 @@
     v.append(bar);
     if (feedErr) v.append(h('div',{class:'card soft'}, h('p',{class:'small'}, '⚠️ ' + feedErr)));
     if (a.controls && !hub().on) v.append(h('div',{class:'card soft'}, h('p',{class:'small'},'The hub is off for everyone but you. Turn it on under Owner controls.')));
-    v.append(weekCard(), accountsCard(), websiteCard(), commentsCard(), readyCard(), ideasCard(), videoCard(), postsCard());
+    A.add(v, weekCard(), accountsCard(), websiteCard(), commentsCard(), readyCard(), ideasCard(), videoCard(), postsCard());
     if (a.controls) v.append(controlsCard());
     if (tried !== site() && !loading && (A.demo || live())){ tried = site(); load().then(() => { if (v.isConnected) A.route(); }); }
   }

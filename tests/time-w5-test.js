@@ -83,7 +83,7 @@ const ok = (c, m) => {
   const mins = await page.evaluate(() => { const S = SSApp.state(), d = SSApp.isoDay(new Date()), wk = SSApp.addDays(SSApp.addDays(d, -1), -new Date(SSApp.addDays(d, -1) + 'T12:00:00').getDay()); return SSShifts.weekHours(S.site, wk)['Alex (sample)']; });
   ok(mins === 240, 'the 4 added hours count in that week\'s hours (' + mins + ' min)');
   let t = await main();
-  ok(/Added/.test(t) && /Fixed: Added \(missed clock-in\) by [^,]+, [A-Z][a-z]{2} \d+: Forgot to clock in/.test(t), 'Timesheets show it as added, by whom and why');
+  ok(/Added/.test(t) && /Clock-in added \(was missing\), by [^,]+, [A-Z][a-z]{2} \d+: Forgot to clock in/.test(t), 'Timesheets show it as added, by whom and why');
   await shot('time-w5-added');
   // the same time again is refused
   await card.locator('summary').click().catch(() => {});
@@ -100,7 +100,7 @@ const ok = (c, m) => {
   // Pay period and the payroll file
   await page.evaluate(d => { SSApp.payPeriods.setSched({ freq: 'weekly', anchor: d, lag: 5 }); SSApp.save(true); }, yest);
   const pp = await page.evaluate(d => { const P = SSApp.payPeriods, f = P.figure(P.periodOf(d)), r = f.rows.find(x => x.p.n === 'Alex (sample)'); return r ? { n: r.fixed.length, reg: r.reg, lines: [].concat(...r.fixed.map(SSShifts.fixText)) } : null; }, yest);
-  ok(pp && pp.n === 1 && pp.reg >= 240 && /Added \(missed clock-in\)/.test(pp.lines.join(' ')), 'Pay period counts the added hours and lists the addition');
+  ok(pp && pp.n === 1 && pp.reg >= 240 && /Clock-in added \(was missing\)/.test(pp.lines.join(' ')), 'Pay period counts the added hours and lists the addition');
   // the screen shows the period due for payday: pick the payday lag that makes that the one with the added day
   await page.evaluate(d => { const P = SSApp.payPeriods;
     for (const lag of [0, 6]) { P.setSched({ freq: 'weekly', anchor: d, lag }); const p = P.duePeriod(); if (p.start <= d && p.end >= d) break; }
@@ -112,8 +112,8 @@ const ok = (c, m) => {
     await page.locator('main button', { hasText: 'Download for payroll (.csv)' }).click().catch(() => {});
     const d = await dl;
     const csv = d ? fs.readFileSync(await d.path(), 'utf8') : '';
-    ok(/Time fix: Added \(missed clock-in\)/.test(t2) || /Added \(missed clock-in\)/.test(csv), 'Pay period screen or payroll file shows the added clock-in');
-    ok(/Added \(missed clock-in\)/.test(csv), 'the payroll .csv carries the added clock-in under Time fixes');
+    ok(/Time fix: Clock-in added \(was missing\)/.test(t2) || /Clock-in added \(was missing\)/.test(csv), 'Pay period screen or payroll file shows the added clock-in');
+    ok(/Clock-in added \(was missing\)/.test(csv), 'the payroll .csv carries the added clock-in under Time fixes');
   } else ok(false, 'Pay period opened with the period figures');
 
   // A manager's own punch: no Fix times for them; the owner can fix it
@@ -159,8 +159,15 @@ const ok = (c, m) => {
   await pad('1111');
   await page.waitForTimeout(600);
   const as = page.locator('main .clockas');
-  ok((await as.count()) === 1 && /Using the app as Alex\. Not you\?/.test(await as.innerText()), 'Store mode, before Clock in: "Using the app as Alex. Not you?"');
-  ok(/has no shift today/.test(await as.innerText()) && /warn/.test((await as.getAttribute('class')) || ''), 'no shift today: a stronger warning');
+  // w32 (a11): right after your own PIN, no "Not you?"; that line is for a device left signed in
+  ok((await as.count()) === 1 && !/Using the app as/.test(await as.innerText()), 'Store mode, right after the PIN: no "Using the app as Alex. Not you?"');
+  ok(/Not on today's schedule\. That's OK, your hours still count/.test(await as.innerText()) && !/warn/.test((await as.getAttribute('class')) || ''), 'no shift today: a calm line (anchor 22: the warning box read as "you shouldn\'t be here")');
+  // left signed in as Alex (this page saw no PIN for it): the line and its way out
+  await page.evaluate(() => { const S = SSApp.state(), k = S.kioskWho; S.kioskWho = null; SSApp.save(true); window.__k = k; });
+  await go('owner', '#/kiosk', 900); await pad('3333'); await page.waitForTimeout(400);
+  await page.evaluate(() => { SSApp.state().kioskWho = Object.assign(window.__k, { at: Date.now() }); SSApp.save(true); location.hash = '#/x'; location.hash = '#/kiosk'; SSApp.route(); });
+  await page.waitForTimeout(900);
+  ok((await as.count()) === 1 && /Using the app as Alex\. Not you\?/.test(await as.innerText()), 'left signed in: "Using the app as Alex. Not you?"');
   await shot('time-w5-notyou');
   await as.locator('button', { hasText: 'Enter my own PIN' }).tap();
   await page.waitForTimeout(500);
@@ -169,13 +176,13 @@ const ok = (c, m) => {
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.sched[S.site].push({ id: 'w5s', date: SSApp.isoDay(new Date()), who: 'Alex (sample)', start: '00:00', end: '23:59' }); SSApp.save(true); });
   await pad('1111');
   await page.waitForTimeout(600);
-  ok(!/has no shift today/.test(await as.innerText().catch(() => '')) && /Not you\?/.test(await as.innerText().catch(() => '')), 'with a shift today: only "Using the app as Alex. Not you?"');
+  ok((await as.count()) === 0, 'with a shift today, right after the PIN: no line at all');
   await page.locator('main button.kioskin').tap();
   await page.waitForTimeout(600);
   ok((await page.locator('main .clockas').count()) === 0, 'after Clock in the line is gone');
   t = await main();
   ok(/Clock in with your PIN/.test(t) || !/tap your PIN on the store tablet/.test(t), 'Store mode checklist: the clock-in step says "with your PIN", not both ways');
-  await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap();
+  await page.locator('main .kioskcard .kioskdone').tap();
   await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); SSApp.route(); }); // leaving store mode brings this device's own level back
 

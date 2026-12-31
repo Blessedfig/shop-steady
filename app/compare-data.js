@@ -148,7 +148,21 @@ window.SSCompareData = (function(){
     services:[['Raise prices for the work you\'re best at', 'Charge by value, not the hour.', 'Fixes low pay per hour'], ['Memberships or plans', 'Monthly plans smooth the income.', 'Fixes lumpy income'], ['Hire and lead', 'Pay someone for the routine work.', 'Fixes long hours']],
     rental:[['Price by the night and the season', 'Weekends and events higher.', 'Fixes low rate'], ['Mid-term stays', 'Traveling nurses and workers stay a month or more.', 'Fixes low occupancy'], ['Long-term lease', 'Steady rent, less cleaning.', 'Fixes the work per night']]
   };
-  return {CHECKED, METRICS, BENCH, INCOME, PLACES, TRY, SURVIVAL, WAGES, PIVOTS};
+  // Rough usual shares of sales by kind of store: gross margin, payroll, rent. NOT checked figures like BENCH above:
+  // bookstores follow ABA ABACUS (typical gross margin about 46%, payroll about 24%); the others are rough trade rules
+  // of thumb (hardware: NHPA cost-of-doing-business studies, about 35-45% margin). Deliberately wide. One table for Get
+  // loan-ready ("Before the banker sees it") and How you compare (a kind with no checked figure), so both say the same.
+  const RANGES = {
+    bookstore:{t:'bookstores', gm:[38, 46], pay:[15, 28], rent:[5, 12]},
+    hardware:{t:'hardware stores', gm:[35, 45], pay:[12, 22], rent:[3, 9]},
+    cafe:{t:'coffee shops', gm:[60, 75], pay:[25, 38], rent:[6, 12]},
+    salon:{t:'salons', gm:null, pay:[35, 55], rent:[6, 14]},
+    other:{t:'small shops', gm:[35, 55], pay:[10, 28], rent:[4, 12]},
+  };
+  // the row for a kind id (its base kind decides bookstore; anything else unknown is "small shops")
+  const rangeKind = (t, base) => RANGES[t] ? t : base === 'bookstore' ? 'bookstore' : 'other';
+  const rangeFor = (t, base) => Object.assign({k:rangeKind(t, base)}, RANGES[rangeKind(t, base)]);
+  return {CHECKED, METRICS, BENCH, INCOME, PLACES, TRY, SURVIVAL, WAGES, PIVOTS, RANGES, rangeKind, rangeFor};
 })();
 
 // The "Learn this" lesson on How you compare (Money, owner), its "?" line, and where it shows.

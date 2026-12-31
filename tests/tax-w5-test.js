@@ -35,7 +35,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 1a. one day of sales: nothing owed yet ----------
   await go('#/home', 1800);
-  ok(/covers it/.test(await needTax()), 'Today with one day of sales: next payment Jan 15, paid covers it (' + await needTax() + ')');
+  ok(/covers it|^Nothing owed yet: no profit so far this year\. Next estimated tax is due Jan 15, 2027\.$/.test(await needTax()), // w23 (a04): no profit, nothing paid says so
+     'Today with one day of sales: next payment Jan 15, paid covers it (' + await needTax() + ')');
 
   // ---------- 2. month boxes: quick edits all save ----------
   await go('#/books', 1500);
@@ -43,7 +44,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   for (const [m, v] of [['Aug', 12000], ['Sep', 13000], ['Nov', 14000], ['Oct', 13500]]) { await box(m).fill(String(v)); await box(m).press('Tab'); }
   await page.waitForTimeout(400);
   const notes = await page.evaluate(() => [...document.querySelectorAll('.monthsave')].map(x => x.textContent).filter(Boolean));
-  ok(notes.length === 4 && notes.every(t => /^(Saved|Saving…)$/.test(t)), 'each typed box says Saving… or Saved (' + notes.join(', ') + ')');
+  ok(notes.length === 4 && notes.every(t => /^(✓ Saved|Saved|Saving…)$/.test(t)), 'each typed box says Saving… or Saved (' + notes.join(', ') + ')');
   await page.waitForTimeout(1500);
   let Y = await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2026); return (Y.salesTypedBy || {})[SSApp.state().site] || {}; });
   ok(Y['2026-08'] === 12000 && Y['2026-09'] === 13000 && Y['2026-10'] === 13500 && Y['2026-11'] === 14000, 'all four quick edits are saved (' + JSON.stringify(Y) + ')');
@@ -65,20 +66,23 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const want = '$' + due.amount.toLocaleString('en-US');
   await go('#/home', 2200);
   const td = await needTax();
-  ok(td.includes('Pay about ' + want + ' by Jan 15, 2027'), 'Today now says "Pay about ' + want + ' by Jan 15" (' + td + ')');
-  ok(/Pay about/.test(await page.locator('main .needs').innerText()), 'and it shows in Needs you on screen');
+  // w23 (a02): Jan to Jul have no sales typed, so the figure is marked partial
+  ok(td.includes('Income tax estimate: next payment about ' + want + ' by Jan 15, 2027 (partial, if the earlier ones were paid). Jan to Jul 2026 aren\'t typed yet'), 'Today now says "Income tax estimate: next payment about ' + want + ' by Jan 15" (' + td + ')');
+  ok(/Income tax estimate/.test(await page.locator('main .needs').innerText()), 'and it shows in Needs you on screen');
   await go('#/books', 1800);
   let t = await txt();
-  ok(t.includes('Pay about ' + want + ' by Jan 15, 2027'), 'Tax year shows the same amount at the top');
-  ok(/No payment is recorded for Apr 15, Jun 15 or Sep 15\./.test(t), 'missed Apr, Jun and Sep payments are named in one line');
+  ok(t.includes('Next payment: about ' + want + ' by Jan 15, 2027'), 'Tax year shows the same amount at the top');
+  // anchor 14 (a02): Apr and Jun cover Jan to May, with no sales typed: not sized or asked; Sep (Jun to Aug) is
+  ok(/Not recorded: Sep 15\. Already paid\?/.test(t), 'only the Sep payment (Aug typed) is named, "not recorded yet"');
   ok(/Set aside for tax[^\n]*this store only/.test(t), 'the one-store set-aside says it is this store only');
   if (OUT) await page.locator('main .taxdue').first().screenshot({ path: path.join(OUT, 'w5-taxhead.png') });
   await go('#/yearend', 1800);
   t = await txt();
-  const pays = [...t.matchAll(/Pay about (\$[\d,]+)/g)].map(x => x[1]);
+  const pays = [...t.matchAll(/(?:Pay about|Next payment: about) (\$[\d,]+)/g)].map(x => x[1]);
   ok(pays.length >= 1 && pays.every(x => x === want), 'Year-end plan: every "Pay about" is ' + want + ' (' + pays.join(', ') + ')');
   const still = (t.match(/(\$[\d,]+)\s*Still to pay/) || [])[1];
-  ok(still === want, 'Year-end "Still to pay" is the same ' + want + ' (' + still + ')');
+  // wave 12: with nothing recorded, "Pay about" is this payment; "Still to pay for the year" is the whole year so far
+  ok(still === '$' + due.total.toLocaleString('en-US'), 'Year-end "Still to pay for the year" is the year so far $' + due.total + ' (' + still + ')');
   ok(new RegExp('a week into a separate tax savings account gets you to \\' + want + ' by Jan 15, 2027').test(t) && !/by Apr 15/.test(t.split('Savings goal')[1].split('\n')[0]), 'the savings goal aims at Jan 15, not Apr 15');
   ok(/this plan adds up all your stores/.test(t), 'it says the plan adds up all stores');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'w5-yearend.png') });
@@ -96,7 +100,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.clock.setFixedTime(new Date('2026-11-20T15:00:00'));
   await go('#/home', 2500);
   const early = await needTax();
-  ok(/^Pay about \$[\d,]+ by Jan 15, 2027/.test(early), 'Nov 20 (8 weeks out) with money owed: Today shows "Pay about" (' + early + ')');
+  ok(/^Income tax estimate: next payment about \$[\d,]+ by Jan 15, 2027/.test(early), 'Nov 20 (8 weeks out) with money owed: Today shows the income tax estimate (' + early + ')');
   await page.evaluate(async () => { const Y = await SSApp.books.DB.year(2026); Y.salesTypedBy = {}; await SSApp.books.DB.saveYear(2026, Y); });
   await page.waitForTimeout(1600);
   await go('#/home', 2500);
@@ -105,7 +109,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. lender package from Business details ----------
   await go('#/bizinfo', 1500);
-  const put = async (k, v) => page.locator('#bizinfo [name=' + k + ']').fill(v);
+  // fixw35: Business type is a choice (select)
+  const put = async (k, v) => (k === 'entity_type' ? page.locator('#bizinfo [name=' + k + ']').selectOption(v) : page.locator('#bizinfo [name=' + k + ']').fill(v));
   await put('legal_name', 'Sample Antiques LLC'); await put('entity_type', 'Sole proprietor'); await put('year_started', '1987');
   await put('ein', '12-3456789'); await put('contact_name', 'Pat Sample'); await put('street', '1 Main St'); await put('city', 'Anytown');
   await put('state', 'WI'); await put('zip', '54409'); await put('phone', '(715) 555-0100');

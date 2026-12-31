@@ -90,6 +90,11 @@ ok(H.replyStart('thanks', '@kim.reads') === 'Thank you, Kim! That means a lot to
     ok(await page.locator('a.tile.big', { hasText: 'Social media' }).count() === 0, tag + ': Alex (not named) has no button');
     await go('staff', '#/socialhub', 'Alex');
     ok(/owner picks who runs/.test(await txt()), tag + ': Alex opening the link is told why');
+    // a store whose settings were first made by this screen still asks about faces and private things under a post
+    await page.evaluate(() => { window.keep = JSON.stringify(SSApp.state().social.settings); SSApp.state().social.settings = {}; });
+    await go('staff', '#/socialhub', 'Sam'); await go('staff', '#/post', 'Sam');
+    ok(await page.locator('main input[name^=chk_]').count() === 4, tag + ': the photo checks show under a post even when this screen made the settings');
+    await page.evaluate(() => { SSApp.state().social.settings = JSON.parse(window.keep); });
     // Sam's post skips the OK and lands in Ready to go out
     await go('staff', '#/post', 'Sam');
     await page.locator('main textarea[name=caption]').fill('Story time this Saturday at 10!');

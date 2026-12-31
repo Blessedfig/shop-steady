@@ -89,7 +89,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(day.quiet, 'a day only the owner worked is not flagged');
   await as('manager', '#/home');
   const line = (await missing().count()) ? await missing().innerText() : '';
-  ok(/worked, no drawer count/.test(line) && line.includes(day.who), 'Today (manager) shows "' + line.split('\n')[0] + '" linking to Drawer counts');
+  ok(/Drawer: .*worked, no count/.test(line) && line.includes(day.who), 'Today (manager) shows "' + line.split('\n')[0] + '" linking to Drawer counts');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'w2-missed-count.png'), fullPage: true });
   await as('owner', '#/home');
   if (await page.locator('main button:has-text("Hide the quick start")').count()){ await page.click('main button:has-text("Hide the quick start")'); await as('owner', '#/home'); } // a brand-new store shows only Connect Shopify

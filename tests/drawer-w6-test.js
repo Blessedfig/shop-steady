@@ -20,6 +20,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' }); });
   await c.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
   const page = await c.newPage(); const errs = [];
+  // Dec 27 anchor 8: the count-out folds until near the end of the shift (till.js); this test counts out at once, at any hour
+  await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true }));
   page.on('pageerror', x => errs.push(x.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource|net::ERR/.test(m.text())) errs.push(m.text()); });
   page.on('dialog', d => d.accept());
   await page.clock.install({ time: new Date('2026-12-24T12:00:00') });
@@ -28,7 +30,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const clearToasts = () => page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   const ready = () => page.waitForFunction(() => window.SSShifts && SSApp.state().shifts && SSApp.state().shifts.v === 1 && SSApp.tillMissedCounts && SSApp.upkeepDueLine, null, { timeout: 15000 });
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view')); await ready();
-  const openD = async (box, t) => { for (let i = 0; i < 5; i++) { const d = box.locator('details', { has: page.locator('summary:text-is("' + t + '")') }).first();
+  const openD = async (box, t) => { if (await box.evaluate(e => e.tagName === 'DETAILS' && !e.open)) await box.locator(':scope > summary').click(); for (let i = 0; i < 5; i++) { const d = box.locator('details', { has: page.locator('summary:text-is("' + t + '")') }).first();
     if (await d.evaluate(e => e.open)) return; await d.locator('summary').click(); await page.waitForTimeout(300); } };
 
   // a staff member (Sam's part) and a manager "Max" whose login name is "Max Ruiz"
@@ -47,9 +49,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await tap('Did they buy it here?', 'Yes'); await tap('How is it?', 'Like new'); await tap('When did they buy it?', 'In the last 30'); await tap('Proof they bought it here?', 'Receipt'); await tap('How did they pay?', 'Cash');
   await page.evaluate(() => { const S = SSApp.state(); S.till.sites[S.site].sessions = [{ id: 'w6', site: S.site, who: SSApp.me(), inAt: new Date(Date.now() - 36e5).toISOString(), inTotal: 150, events: [] }]; SSApp.save(true); });
   await page.fill('main input[aria-label="Amount in dollars"]', '18.99'); await page.locator('main label.f', { hasText: 'Note' }).locator('input').first().fill('cash return, one book');
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(600);
+  await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(600);
   const left = await page.evaluate(() => [document.querySelector('main input[aria-label="Amount in dollars"]').value, [...document.querySelectorAll('main label.f')].find(l => /Note/.test(l.textContent)).querySelector('input').value]);
-  ok(left[0] === '' && left[1] === '', 'the refund form is empty after the log (amount and note): ' + JSON.stringify(left));
+  // anchor 4 (a08): the amount and note now stay with their answer (a second tap is caught as the same refund)
+  ok(left[0] === '18.99' && left[1] === 'cash return, one book', 'the refund form keeps the amount and note with the answer: ' + JSON.stringify(left));
   ok(/It fills Cash refunds given/.test(await page.locator('main').innerText()), 'the answer still promises the count-out box (now kept)');
   // count-out with Shopify connected: the register says $0.00 (no POS refund in this window)
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'owner'; window.__demo = SSApp.demo; window.__sb = SSApp.sb;
@@ -95,7 +98,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/drawerlog/Max');
   const mv = await page.locator('main').innerText();
   ok(/cash stayed in the safe/.test(mv) && /Counted in \$150\.00 \(by Max Ruiz\)/.test(mv), 'Show: Max has the count saved under the login name "Max Ruiz", and Max\'s reason');
-  ok(!/412\.35/.test(mv), 'Show: Max does not list the late count for the other person\'s day');
+  // Dec 27 (a06): Show lists the counts a person made too, so Max sees the late count Max typed (it still says who worked)
+  ok(/412\.35/.test(mv) && /worked by/.test(mv), 'Show: Max lists the late count Max made for the other person\'s day');
   await clearToasts(); await shot('drawer-w6-show');
 
   // ---------- 4. far-off check: "Let me retype" ----------
@@ -116,7 +120,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; const x = S.upkeep[S.site] = S.upkeep[S.site] || {}; x.done = x.done || {}; x.off = {};
     x.done.smoke = { d: '2026-11-20', by: 'someone' }; S.tier = 'staff'; SSApp.save(true); });
   const line = await page.evaluate(() => { const e = SSApp.upkeepDueLine('close'); return e ? e.textContent : ''; });
-  ok(/Safety checks? due tonight/.test(line) && /Test the smoke and CO alarms/.test(line) && /Who: A shift lead, manager or owner/.test(line), 'the closing list names tonight\'s alarm test and who may do it: ' + line.slice(0, 200));
+  ok(/Safety checks? due tonight/.test(line) && /Test the smoke and CO alarms/.test(line) && /Who: shift lead or above/.test(line), 'the closing list names tonight\'s alarm test and who may do it: ' + line.slice(0, 200));
   const open = await page.evaluate(() => { const e = SSApp.upkeepDueLine('open'); return e ? e.textContent : ''; });
   ok(!/due tonight/.test(open), 'the opening list has no "due tonight" box');
   // store tablet: a Front desk tap-in can't change or drop a safety check; a manager's tap-in can

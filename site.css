@@ -294,3 +294,24 @@ footer nav a{min-height:40px}
 .fast-video video{width:100%;max-width:330px;height:auto;border-radius:28px;border:8px solid var(--pine);background:var(--pine-soft);box-shadow:var(--shadow)}
 @media (max-width:860px){.fast{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.fast-video video{animation:none}}
+
+/* Folded lists (Dec 31 2026): three cards up front, the rest one tap away */
+.more-list{margin-top:1rem}
+.more-list ul{list-style:none;margin:0;padding:0 0 1rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 2rem}
+.more-list h3{font-size:1.02rem}
+.more-list h3 .tag{margin-left:.35rem;vertical-align:middle}
+.more-list li p{padding:0;margin:.2rem 0 0}
+.new-line{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.1rem;margin-top:1.25rem}
+.new-line a{min-height:48px;display:inline-flex;align-items:center;font-weight:700}
+#tech .ticks{padding-bottom:1rem}
+.fast-facts p{padding-bottom:.75rem}
+@media (max-width:760px){
+  .more-list ul{grid-template-columns:1fr}
+  .steps .card{grid-template-columns:84px minmax(0,1fr);gap:.35rem 1rem;align-items:start}
+  .steps .card::before{display:none}
+  .steps .card .art{grid-row:1 / span 2;width:84px;height:84px}
+  .steps .card h3{align-self:end}
+  .legend li{flex-wrap:nowrap;align-items:flex-start;font-size:.95rem}
+  .legend .tag{min-width:7.2rem;flex:none}
+  .areas a.card{gap:.25rem;padding:1rem 1.1rem}
+}

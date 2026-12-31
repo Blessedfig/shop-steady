@@ -106,6 +106,20 @@
       t: 'Need a decision?',
       say: () => ruleSay(id),
     })),
+    // Dec 27 (a09): "Sam forgot to clock out yesterday" got "Not sure" and Clock in. Managers fix it on Timesheets.
+    {
+      re: /\b(forg[oe]t\w*|didn'?t|did not|never|missed?)\b[^?.!]{0,30}\bclock(ed|ing)?[- ]?out\b|\bmissed (a |the )?(clock[- ]?outs?|punch(es)?)\b|\bno clock[- ]?out\b/i,
+      get href() {
+        return A.RANK[S().tier] >= A.RANK.manager ? '#/timesheets' : '#/clock';
+      },
+      get t() {
+        return A.RANK[S().tier] >= A.RANK.manager ? 'Timesheets' : 'Clock in or out';
+      },
+      say: () =>
+        A.RANK[S().tier] >= A.RANK.manager
+          ? '1. Open Timesheets. 2. Under "Check these", tap Fix times on that clock-in. 3. Type when they really stopped, and why. 4. Tap Save the fix. The first time stays in the record.'
+          : 'Tell the owner or a manager the time you stopped. They fix it on Timesheets, and the first time stays in the record.',
+    },
     // Round 13 (Dec 19): "how do I ring up the deposit" got general cash steps.
     {
       re: /\b(ring|take|taking|charge|collect|register|pay|rest|balance)\b.*\bdeposit\b|\bdeposit\b.*\b(register|ring|pick ?up|balance|rest|left)\b/i,
@@ -238,11 +252,28 @@
         ", and see Need a decision? (the drawer one) for the owner's rule. Small differences happen; the note is what matters.",
     },
     {
-      re: /\b(alarm|door code|keys?|lock(ed)? out|can'?t get in)\b/i,
+      re: /\b(alarm|door code|(front|back|safe|gate|building) code|forgot (the|a|my) code|keys?|lock(ed)? out|can'?t get in)\b/i,
+      href: '#/doors',
+      t: 'Door codes',
+      say: () =>
+        "Open Door codes and tap Show code: it works on your own phone, or with your PIN on the store tablet. Can't get in, or a lost key or an alarm? The steps and who to call are on the same screen, under If you're stuck. Where the key and the alarm panel are is in Opening alone, on Today's checklist (Opening).",
+    },
+    // Anchor 9 (a09): "leave a note for the owner" got "Not sure" and a note-taking lesson.
+    {
+      re: /\b(leave|send|write|give|get|pass)\b[^?.!]{0,20}\b(note|message|msg|word|fyi)\b[^?.!]{0,20}\b(owner|boss)\b|\b(tell|message|text|reach|contact|let)\b (the )?(owner|boss)\b/i,
       href: '#/needowner',
       t: 'I need the owner',
+      toOwner: true,
       say: () =>
-        "Open Today's checklist (Opening): the Opening alone box says where the key is, where the alarm panel is, how you get the code and who to text. The code itself is never in the app. Nothing written there yet? Don't open alone: text the owner and tap I need the owner.",
+        '1. Open I need the owner. 2. Type your message. 3. Tap Send to the owner. It waits under Asked of you for them. Managers: tick Just so you know when no answer is needed.',
+    },
+    // w25 (a06): "leave a note for Max for tomorrow morning" went to Notes, which the next shift never sees.
+    {
+      re: /\b(note|message|tell)\b[^?.!]{0,30}\b(next|morning|evening|closing|opening) (shift|person|crew)\b|\bshift (log|note)s?\b|\bhand ?off note\b|\b(leave|write|pass)\b[^?.!]{0,20}\b(note|message)\b[^?.!]{0,30}\b(tomorrow|tonight|opener|closer|after me)\b/i,
+      href: '#/handoff',
+      t: 'Note for next shift',
+      say: () =>
+        '1. Open Note for next shift. 2. Write what they need to know. 3. Tap Pass it on. It shows at the top of Today for the next person until they tap Got it.',
     },
   ];
   // Store words, in plain English (same test: float, paid-out, drop limit, margin, shrink were never explained).
@@ -276,7 +307,7 @@
     const l = word(q) || HOWTO.find(x => x.re.test(q));
     // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe.
     // Wave 5: the refund answer is not a rule about the asked thing ("do we buy used comics… store credit?").
-    return l && POLICY.test(q) && !l.sit ? Object.assign({}, l, { maybe: true }) : l;
+    return l && POLICY.test(q) && !l.sit && !l.toOwner ? Object.assign({}, l, { maybe: true }) : l;
   };
   // Wave 4 (zv282, council r122): "how do I do a return" got the rule (can I?) before the steps (how do I?). A "how"
   // question about a register job links Guide me in Shopify POS first and the owner's rule second.

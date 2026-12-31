@@ -4,8 +4,7 @@
 const window = {};
 // Take a customer order (#/neworder) and the buttons that move each book along (used on "Where is it?", trace.js).
 // Christian, Dec 24 2026: "I ordered it in, it's going to go through, it's going to be good."
-// The order that taught this: a customer paid for used books as one nameless "custom sale" with the tax added twice,
-// the books then sat in a seller's basket, one copy sold to someone else, and nobody told the customer it was late.
+// What this prevents: books paid for with no name on the sale, or left in a seller's basket and never ordered.
 // So every book on an order is its own line, and each line always has one next step until it is in their hands:
 //   - an order can't be saved without a name, a way to reach them, the books and a needed-by answer
 //   - "I ordered it" needs the seller's order number (or who took the phone order); a basket is not an order
@@ -1481,8 +1480,8 @@ const window = {};
 })();
 
 // "Was this an order?": a register sale typed in by hand (no product behind it) that matches no customer order.
-// Christian's store, Dec 2026: a customer paid for special-ordered books as one "Custom sale" with no name and no
-// titles. The app follows every order saved in it, but nobody had saved that one, so nothing could warn anyone.
+// Special-ordered books can be paid for as one "Custom sale" with no name and no titles. The app follows every
+// order saved in it, but it can't warn anyone about one that nobody saved.
 // So this compares the hand-typed sales with the orders, and asks about the ones left over: who was it, and what for?
 // It reads the sales Shopify already sends every 5 minutes (custom-sales.sql), so the register itself does no extra work.
 // Answers live in people.saleAsks: {id: the Shopify order, k: 'no' | 'linked', at, by}, or {id: 't:coffee', k: 'never'}.
@@ -2771,6 +2770,9 @@ const window = {};
     return b;
   }
   let last = ''; // what was typed, kept when they open an order and come back
+  document.addEventListener('ss-lock', () => {
+    last = ''; // w29 (security): the tapped-in person's only; the next person starts empty
+  });
   function view(v) {
     v.append(
       head(

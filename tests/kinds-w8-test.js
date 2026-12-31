@@ -9,7 +9,7 @@
 //   4. Day's sales: cash and card include tips (said in the labels); cash and card that add up without the tips get a
 //      read-back, not a contradicting warning; the total never changes
 //   5. the help choice is read under any of a sign-in's keys and saved under all of them
-//   6. the header says "Downtown Stube app" under the store's name
+//   6. the header shows only the store's name (fixw22: no "Downtown Stube app" line under it)
 // Run: node tests/kinds-w8-test.js [screenshot folder]
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
@@ -49,20 +49,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => { const s = SSApp.setupOf('main'); return s.name === 'Happy Paws' && s.type === 'salon'; }), '1. Save keeps both');
 
   // ---------- 6. header ----------
-  ok(await page.evaluate(() => (document.querySelector('header .brand-app') || {}).textContent) === 'Downtown Stube app', '6. the small line under the store name says "Downtown Stube app"');
+  ok(await page.evaluate(() => !document.querySelector('header .brand-app') && document.querySelector('header .brand').textContent === 'Happy Paws'), '6. the header shows only the store name');
 
   // ---------- 3. grammar and Starter version ----------
   ok(await page.evaluate(() => [SSApp.aKind('retail'), SSApp.aKind('autorepair'), SSApp.aKind('gift')].join('|')) === 'another kind of shop|an auto repair shop|a gift shop', '3. "another kind of shop", "an auto repair shop", "a gift shop"');
   await page.evaluate(() => { const S = SSApp.state(); S.setup.main.quick = { step: 0 }; SSApp.save(true); });
   await go('#/start');
-  ok(/Starter version: the words, checklists and tools fit this kind/.test(await main()), '3. Quick start says what "Starter version" means');
+  ok(/Starter version: checklists and guides made for this kind of business are coming\. Money and tax numbers work the same for every store\./.test(await main()), '3. Quick start says what "Starter version" means');
   await kind('retail');
   await page.evaluate(() => { SSApp.state().setup.main.quick = { step: 4 }; SSApp.save(true); }); await go('#/start');
   let t = await main();
   ok(/filled in for another kind of shop/.test(t) && !/an another/.test(t), '3. done screen: "filled in for another kind of shop"');
   await shot('kinds-w8-start-done');
   await go('#/whatittakes');
-  ok(/Starter version: the words/.test(await main()), '3. What it takes explains "Starter version" too');
+  ok(/Starter version: checklists and guides made for that kind of business are coming/.test(await main()), '3. What it takes explains "Starter version" too');
 
   // ---------- 2. book words for other kinds ----------
   await kind('salon'); await go('#/home');
@@ -74,13 +74,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/bizinfo'); await page.waitForTimeout(400);
   ok(await page.locator('main input[name=san]').count() === 0, '2. salon Business details: no SAN box');
   await go('#/rules'); t = await main();
-  const fitsTxt = await page.evaluate(() => { const b = [...document.querySelectorAll('main .card')].find(x => /Suggested rules/.test(x.textContent)); if (!b) return ''; const c = b.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent; });
+  const fitsTxt = await page.evaluate(() => { const b = [...document.querySelectorAll('main .card')].find(x => /Suggested rules/.test(x.textContent)); if (!b) return ''; const c = b.cloneNode(true); c.querySelectorAll('details:not(.rulesugtopic)').forEach(d => d.remove()); return c.textContent; });
   ok(fitsTxt && !/Book club|ISBN|used books|looks read/.test(fitsTxt), '2. salon rules: no book-only rules in the main suggestions');
   ok(/looks used/.test(fitsTxt), '2. the return rule says "looks used" for a salon');
-  ok(/Rules written for bookstores or for another state \(\d+\)/.test(t), '2. they wait in a closed box, still one tap away');
+  ok(/Rules written for bookstores \(\d+\)/.test(await page.evaluate(() => document.querySelector('main details.rulesug').textContent)), '2. they wait in a closed box, still one tap away (inside Ideas, fixw38)');
   // outside Wisconsin, the S-211 rule waits in the box too (no state typed keeps Wisconsin's, as the rest of the app)
   await page.evaluate(() => SSApp.facts.set('business.state', 'MN', { site: 'main' })); await go('#/rules');
-  ok(!/S-211/.test(await page.evaluate(() => { const b = [...document.querySelectorAll('main .card')].find(x => /Suggested rules/.test(x.textContent)); const c = b.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent; })), '2. a Minnesota store: no S-211 rule in the main suggestions');
+  ok(!/S-211/.test(await page.evaluate(() => { const b = [...document.querySelectorAll('main .card')].find(x => /Suggested rules/.test(x.textContent)); const c = b.cloneNode(true); c.querySelectorAll('details:not(.rulesugtopic)').forEach(d => d.remove()); return c.textContent; })), '2. a Minnesota store: no S-211 rule in the main suggestions');
   await page.evaluate(() => SSApp.facts.set('business.state', null, { site: 'main' }));
   // a book rule the owner already kept stays, whatever the kind
   await kind('bookstore'); await go('#/rules');
@@ -106,7 +106,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 4. Day's sales and tips ----------
   await kind('salon'); await go('#/sales/2026-12-23'); await page.waitForSelector('main input[name=total]');
   t = await main();
-  ok(/Cash taken in, with tips/.test(t) && /Card taken in, with tips/.test(t) && /Total taken in, no tips/.test(t), "4. the labels say cash and card include tips, the total does not");
+  ok(/How it was paid \(tips included\)\s*Cash/.test(t) && /Total, no tips/.test(t), "4. the labels say cash and card include tips, the total does not");
   const day = async (cash, card) => {
     await go('#/sales/2026-12-23'); await page.waitForSelector('main input[name=total]');
     await page.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));

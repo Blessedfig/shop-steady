@@ -104,7 +104,7 @@
       pass: 'Shared today\'s numbers in one sentence (said, signed or written): cash sales, plus last week\'s same day if a manager can tell you. And built a reorder that keeps the store\'s margin.', skills: ['ordering'],
       tasks: [
         T('wpol', 'Store policies', 'Returns, holds and discounts, the way this store does them.', '#/course/policies', 3, { auto: trained('policies') }),
-        T('wexp', 'Log a receipt', 'Snap it; the app fills the form and you check it.', '#/expenses', 5, { visit: true }),
+        T('wexp', 'Log a receipt', 'Snap it as proof, check the form, then save.', '#/expenses', 5, { visit: true }),
         T('wre', 'Build a reorder', 'What sold, what\'s low, and what it costs against what it sells for.', '#/inventory', 15, { visit: true }),
         // Round 16 (zv96, zv97 BLOCKER, council r14): staff don't see sales on Today; cash sales are on the drawer count-out.
         numbersTask(),
@@ -157,7 +157,7 @@
     if (same) { if (gap && !same.gap) { same.gap = true; A.save(); } return; }
     // Round 29 (zv148, council r60): a pay fix ("TIME FIX: I forgot to clock in…") is logged on its own line, not as needing the owner.
     const wy = String(why || '').replace(/^TODAY: /, '');
-    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
+    w.asks.push(Object.assign({ at: new Date().toISOString(), day, why: wy.slice(0, 1000) }, gap ? { gap: true } : {}, /^(?:TODAY: )?TIME FIX:/.test(wy) ? { timefix: true } : {}, MONEYSAFE.test(wy) ? { must: true } : {}));
     A.save();
   }
   function helped(p) { const w = wk(p), d = isoDay(new Date()); w.helped[d] = (+w.helped[d] || 0) + 1; A.save(); }
@@ -377,7 +377,7 @@
   const ROOMS = {
     sale: { t: 'First sale', ic: '🧾', story: 'Your first customer walks up with two things and pays cash. Nobody is beside you. Take it one step at a time.',
       locks: [
-        { t: 'Ring it up', q: 'A mug for $14.99 and a card for $8.50. Sales tax here is 5.5%. The register adds it for you, but you should know roughly what to expect. What is the total, to the cent?',
+        { t: 'Ring it up', q: 'A mug for $14.99 and a card for $8.50. Say sales tax here is 5.5%. The register adds it for you, but you should know roughly what to expect. What is the total, to the cent?',
           n: 24.78, hint: ['june', 'Add the two prices ($23.49), then add 5.5% of that. Round to the nearest cent.'],
           learn: '$23.49 plus $1.29 tax is $24.78. When the register shows something far off, stop and check before you take the money.' },
         { t: 'Make change', q: 'They hand you a $20 and a $20. The total is $24.78. How much change do they get?',

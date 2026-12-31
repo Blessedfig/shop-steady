@@ -1,5 +1,5 @@
 // Run: node tests/damage-test.js [screenshot folder]
-// "Report a damaged shipment", in the demo served from disk, using the store's real Dec 4 2026 case
+// "Report a damaged shipment", in the demo served from disk, using a worked example
 // (2 dirty Screwtape Letters from HarperCollins via Faire, order TESTORD456, UPS ref TESTREF123):
 //   A. reading the Faire order email and the UPS "delivered" email fills one shipment (vendor, order, items, delivered day)
 //   B. the claim screen shows Faire's 14-day window, its steps, and claim text with the order and carton notes

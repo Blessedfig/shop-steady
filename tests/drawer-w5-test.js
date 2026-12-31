@@ -17,6 +17,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     rt.fulfill({ status: 200, body: fs.readFileSync(fl), contentType: types[path.extname(fl)] || 'application/octet-stream' }); });
   await c.route(/^https:\/\/(?!shop\.test)/, r => r.abort());
   const page = await c.newPage(); const errs = [];
+  // Dec 27 anchor 8: the count-out folds until near the end of the shift (till.js); this test counts out at once, at any hour
+  await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true }));
   page.on('pageerror', x => errs.push(x.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource|net::ERR/.test(m.text())) errs.push(m.text()); });
   page.on('dialog', d => d.accept());
   await page.clock.install({ time: new Date('2026-12-24T12:00:00') });
@@ -26,7 +28,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const ready = () => page.waitForFunction(() => window.SSShifts && SSApp.state().shifts && SSApp.state().shifts.v === 1 && SSApp.tillMissedCounts && SSApp.daySales, null, { timeout: 15000 });
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await page.waitForFunction(() => window.SSApp && document.querySelector('main .view')); await ready();
   // a redraw can land just after a tap: open the fold until it stays open
-  const openD = async (box, t) => { for (let i = 0; i < 5; i++) { const d = box.locator('details', { has: page.locator('summary:text-is("' + t + '")') }).first();
+  const openD = async (box, t) => { if (await box.evaluate(e => e.tagName === 'DETAILS' && !e.open)) await box.locator(':scope > summary').click(); for (let i = 0; i < 5; i++) { const d = box.locator('details', { has: page.locator('summary:text-is("' + t + '")') }).first();
     if (await d.evaluate(e => e.open)) return; await d.locator('summary').click(); await page.waitForTimeout(300); } };
   const missFix = () => page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].missFix || {}; });
 
@@ -88,11 +90,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   sum = await page.locator('main .drawersum').innerText();
   ok(/1 past the \$5\.00 limit/.test(sum) && /late count not known/.test(sum), 'with sales typed for one day: over/short known, the other not: ' + sum);
   const needT = () => page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' | '));
-  ok(/1 late drawer count over or short/.test(await needT()), 'Today\'s Needs you has the late count past the limit: ' + await needT());
+  ok(/Drawer: 1 count (short|over or short) past the limit/.test(await needT()), 'Today\'s Needs you has the late count past the limit: ' + await needT());
   await go('#/drawerlog');
   const rv = page.locator('main .drawerlog .lateitem', { hasText: 'should be' });
   await rv.locator('input[aria-label="What happened"]').fill('talked it through'); await rv.locator('button:text-is("Mark reviewed")').click(); await page.waitForTimeout(300);
-  ok(!/late drawer count over or short/.test(await needT()), 'marked reviewed: off Today');
+  ok(!/past the limit/.test(await needT()), 'marked reviewed: off Today');
   ok(/Counted/.test(await (async () => { await go('#/drawerlog'); return dayT('2026-12-22'); })()), 'the 7-day list says Counted for the late-counted day');
 
   // ---------- 3. refund helper: how they paid, cash refund to count-out, Undo labels ----------
@@ -100,9 +102,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const tap = async (g, lab) => { await page.locator('main [role=group][aria-label="' + g + '"] button', { hasText: lab }).first().click(); await page.waitForTimeout(150); };
   ok(await page.locator('main [role=group][aria-label="How did they pay?"] button').count() === 3, 'the refund helper asks how they paid (3 choices)');
   await tap('Did they buy it here?', 'Yes'); await tap('How is it?', 'Like new'); await tap('When did they buy it?', 'In the last 30'); await tap('Proof they bought it here?', 'Receipt'); await tap('How did they pay?', 'Cash');
-  ok(/Full refund, in cash/.test(await page.locator('main').innerText()), 'the answer says "Full refund, in cash"');
+  ok(/Full refund,? in cash/.test(await page.locator('main').innerText()), 'the answer says "Full refund in cash"'); // anchor 4: the answer line leads
   const rec = async v => { await page.fill('main input[aria-label="Amount in dollars"]', v); await page.locator('main label.f', { hasText: 'Note' }).locator('input').first().fill('book ' + v);
-    await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(1700); };
+    await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(1700); };
   await rec('18.99'); await page.clock.fastForward(60000); await rec('6.50');
   const log = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog.filter(x => x.sit === 'refund').map(x => [x.amt, x.paid, x.how, x.ok]); });
   ok(log.length === 2 && log.every(x => x[1] === 'cash' && x[2] === 'full' && x[3]), 'logged with how they paid: ' + JSON.stringify(log));

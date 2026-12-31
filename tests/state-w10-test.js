@@ -30,6 +30,8 @@ const ok = T.ok;
   ok(await t.p.evaluate(() => !SSApp.taxState().wi && SSApp.salesTax() == null), '1. no Wisconsin and no 5.5% before a state is picked');
   await sel.selectOption('OH'); await t.p.waitForTimeout(200);
   await t.p.locator('input[aria-label="Sales tax rate (%), optional"]').fill('7.5');
+  // round 24: a new store picks its kind before Next
+  await t.p.locator('.qs .qstype[data-kind=bookstore]').click();
   await t.p.locator('.qs .row .btn:has-text("Next")').click(); await t.p.waitForTimeout(800);
   let r = await t.p.evaluate(() => ({ code: SSApp.taxState().code, rate: SSApp.storeTax() }));
   ok(r.code === 'OH' && r.rate === 7.5, '1. while the facts load: Ohio and 7.5% show at once (' + JSON.stringify(r) + ')');
@@ -67,17 +69,20 @@ const ok = T.ok;
   await go('#/money', 2800);
   const box = page.locator('.setaside input[aria-label="Your sales tax rate (%)"]');
   ok(await box.count() === 1 && /^6\.25/.test(await box.getAttribute('placeholder')), '2. Money: a box for the full rate, Texas 6.25% as the hint');
-  await box.fill('8.25'); await page.locator('.setaside button:has-text("Save")').first().click(); await page.waitForTimeout(2500);
+  await box.fill('8.25'); await page.locator('.setaside .raterow button:has-text("Save")').first().click(); await page.waitForTimeout(2500);
   ok(await page.evaluate(() => SSApp.storeTax() === 8.25 && SSApp.salesTax() === 8.25), '2. it saves the one store rate (8.25%)');
   ok(await page.locator('.setaside input[aria-label="Your sales tax rate (%)"]').inputValue() === '8.25', '2. and the box shows it to change later');
 
-  // 5. due day
+  // 5. due day (w25: shown once the filing schedule is picked)
+  await page.evaluate(() => { const S0 = SSApp.state(); S0.duties = S0.duties || {}; S0.duties[S0.site] = S0.duties[S0.site] || {}; S0.duties[S0.site].a = Object.assign({}, S0.duties[S0.site].a, { salesTax: 'quarter' }); SSApp.save(true); });
+  await go('#/money', 2800);
   const sa = await page.locator('.setaside').innerText();
   ok(/Texas due /.test(sa) || /due [A-Z][a-z]{2} 20/.test(sa), '5. Texas: a due date (the 20th)');
   ok(await page.locator('.setaside a[href="https://comptroller.texas.gov/taxes/sales/"]').count() === 1 && /checked Dec 25, 2026/.test(sa), '5. with its source and the check date');
-  await page.evaluate(() => SSApp.facts.set('business.state', 'OH'));
+  // Ohio's 23rd was added in wave 12 (owed-w12-test); Michigan stays unchecked
+  await page.evaluate(() => SSApp.facts.set('business.state', 'MI'));
   await go('#/money', 2800);
-  ok(/Due date: confirm with Ohio's tax department/.test(await page.locator('.setaside').innerText()), '5. Ohio (not checked): "confirm with your state"');
+  ok(/Due day: check Michigan's site/.test(await page.locator('.setaside').innerText()), '5. Michigan (not checked): "check Michigan\'s site"');
   await page.evaluate(() => SSApp.facts.set('business.state', 'TX'));
 
   // 3. no Wisconsin for Texas

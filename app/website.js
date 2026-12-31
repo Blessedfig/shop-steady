@@ -115,7 +115,7 @@
 
   // Up / not answering / answered with an error / turned the check away / couldn't check: never "down" unless it is.
   function upTile(L){
-    const at = L.at ? ' · checked ' + new Date(L.at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '';
+    const at = L.at ? ' · checked ' + A.clockAt(L.at) : '';
     const [cls, big, small] = L.status === 'up' ? ['', '✅ Up', 'Answered in ' + ((L.ms || 0) / 1000).toFixed(1) + ' s' + at]
       : L.status === 'down' ? [' urgent', '⚠️ Not answering', 'No answer, checked twice' + at + '. Open it on your phone; if it won\'t open, call your host.']
       : L.status === 'error' ? [' urgent', '⚠️ Answers with an error', 'The site\'s server gave an error' + (L.http ? ' (' + L.http + ')' : '') + at + '. Try again in a few minutes, then your host.']

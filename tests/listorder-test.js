@@ -1,6 +1,6 @@
 // Run: node tests/listorder-test.js
 // Order a customer's list (app/listorder.js), the rules only, no browser and no AI. The books and the expected
-// answers come from a real Dec 4 2026 Christmas list worked by hand; the names here are made up.
+// answers are examples worked by hand; the names are made up.
 //   A. reading the list: "Name: title", ISBNs, x2, "by Author", a pasted spreadsheet
 //   B. publisher from the ISBN (Disney Hyperion -> PRH, VIZ, Yen, Macmillan, Sourcebooks, Harper) and from the name
 //   C. routing: PRH direct; Faire paused -> Amazon; Macmillan/Sourcebooks -> Amazon; never Ingram or Book Outlet
@@ -79,14 +79,14 @@ ok(
 
 // C. routing
 const open = { target: 0.5, channels: {} };
-const paused = { target: 0.5, channels: { faire: { open: false, why: 'paused until $846.60 is paid' } } };
+const paused = { target: 0.5, channels: { faire: { open: false, why: 'paused until $500.00 is paid' } } };
 ok(L.routeOf('prh', open).pick === 'prh', 'PRH books go PRH direct');
 ok(
   L.routeOf('viz', open).pick === 'faire' && L.routeOf('viz', paused).pick === 'amazon',
   'VIZ goes through Faire; Faire paused -> Amazon',
 );
 ok(
-  L.routeOf('viz', paused).skipped.find(x => x.id === 'faire').why === 'paused until $846.60 is paid',
+  L.routeOf('viz', paused).skipped.find(x => x.id === 'faire').why === 'paused until $500.00 is paid',
   'the reason Faire was skipped is kept',
 );
 ok(
@@ -279,9 +279,9 @@ ok(
   'Ingram never appears in the trail',
 );
 
-// H. the running order list (Christian: "Then we should have a larger ordering list going")
+// H. the running order list
 const sheetText = `Route,Source,ISBN,Title,Qty,Status,Note
-Faire (Hachette / S&S) — PAUSED until $846.60 is paid,Counter ask Dec 3,9781974768639,"After God, Vol. 10",1,Check Faire order first,"may be on J6SNZFYWYF"
+Faire (Hachette / S&S) — PAUSED until $500.00 is paid,Counter ask Dec 3,9781974768639,"After God, Vol. 10",1,Check Faire order first,"may be on TESTORD789"
 PRH direct,Nov 27 restock,9781646516568,My Dress-Up Darling 01,2,Order,
 Already ordered,Counter ask Dec 3,9781421597713,Death Note All-in-One,1,On the way,
 Bookazine pending → Amazon if needed now,Nov 27 restock,9781638589679,Some Seven Seas book,1,Order,`;
@@ -302,7 +302,7 @@ const gq = L.queueGroups(
     { ch: 'scholastic', qty: 100, cost: 9 },
     { ch: 'amazon', qty: 1, cost: 7.19 },
   ],
-  { target: 0.5, channels: { faire: { open: false, why: 'paused until $846.60 is paid' }, scholastic: { min: 1500 } } },
+  { target: 0.5, channels: { faire: { open: false, why: 'paused until $500.00 is paid' }, scholastic: { min: 1500 } } },
 );
 ok(gq[0].ch === 'prh' && gq[0].open && gq[0].cost === 15, 'open vendors first: PRH ready, 3 books, $15.00');
 const sch = gq.find(x => x.ch === 'scholastic'),
@@ -312,7 +312,7 @@ ok(
   'Scholastic waits for its account, $900 of a $1,500 minimum: $600 to go',
 );
 ok(
-  !fa.open && fa.why === 'paused until $846.60 is paid' && fa.unpriced === 1,
+  !fa.open && fa.why === 'paused until $500.00 is paid' && fa.unpriced === 1,
   'Faire lines wait, with the reason; unpriced lines counted',
 );
 ok(

@@ -4,7 +4,7 @@
 //   2. "Under 16" in the Add someone form and the Quick start helper step.
 //   3. On the shared tablet the Team list hides each hourly rate until "Show pay".
 //   4. The owner tapped in on the store tablet is locked on a fresh open of the app, and is told how it locks.
-//   5. Typed text in Add someone stays after a redraw (the PIN is not kept).
+//   5. Typed text in Add someone stays after a redraw (the PIN only while you stay on Team, saves-w28).
 // Run: node tests/tablet-w8-test.js [screenshot folder]
 const fs = require('fs');
 const path = require('path');
@@ -78,7 +78,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await f.locator('input[name="u16"]').check(); await f.locator('input[name="pin"]').fill('571946');
   await go('#/team', 1200); // a redraw, like a row's PIN or a sync
   ok(await f.locator('input[name="n"]').inputValue() === 'Robin W8' && await f.locator('input[name="rate"]').inputValue() === '11.5' && await f.locator('input[name="u16"]').isChecked(), 'name, pay and Under 16 stay after a redraw');
-  ok(await f.locator('input[name="pin"]').inputValue() === '', 'the PIN is not kept');
+  // saves-w28 (a03): the PIN is held in memory (never saved) while you stay on Team, so a sync can't empty it
+  ok(await f.locator('input[name="pin"]').inputValue() === '571946', 'the PIN stays through a redraw on Team (memory only)');
+  await go('#/home', 400); await go('#/team', 1200);
+  ok(await f.locator('input[name="pin"]').inputValue() === '', 'leaving Team drops the PIN');
   await f.locator('input[name="pin"]').fill('571946'); await f.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
   ok(await page.evaluate(() => { const p = SSApp.teamNow().find(x => x.n === 'Robin W8'); return !!(p && p.under16); }), 'Add to team saves Under 16');
   ok(await f.locator('input[name="n"]').inputValue() === '', 'the form is empty after the person is added');
@@ -98,20 +101,20 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 4. the owner tapped in: how it locks, and a fresh open locks ----------
   await go('#/kiosk', 900);
-  ok(/lock again when you tap Done or Lock \/ switch person, after 5 minutes with no tap, or when the app is closed/.test(await main()), 'the owner is told how the tablet locks');
+  ok(/lock again when you tap Done or Lock \/ switch person, after 2 minutes with no tap, or when the app is closed/.test(await main()), 'the owner is told how the tablet locks');
   await shot('tablet-w8-lockhow');
   await page.reload(); await page.locator('main .view').first().waitFor(); await page.waitForTimeout(800);
-  ok(await page.evaluate(() => !!SSApp.whoNow()), 'a reload (same session) keeps the owner tapped in');
+  ok(await page.evaluate(() => !SSApp.whoNow()), 'a reload locks the owner out too (anchor 5, a01: rules-w16-test)');
   const p2 = await ctx.newPage(); p2.on('pageerror', e => errs.push(e.message));
   await page.close();
   await p2.goto('https://shop.test/shop-steady/app/?demo#/home'); await p2.locator('main .view').first().waitFor(); await p2.waitForTimeout(800);
   ok(await p2.evaluate(() => !SSApp.whoNow() && !SSApp.state().kioskWho), 'opening the app again locks the owner out (back to Who\'s working)');
   ok(/Who.s working\?/.test(await p2.locator('main').innerText()), 'it opens on Who\'s working?');
-  // a clerk tapped in stays on a fresh open (inside the lock time)
+  // fixw33 (anchor 21, a10): a clerk tapped in is asked for the PIN again on a fresh open too
   await p2.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.tier === 'staff' && !p.left); S.kioskWho = { n: a.n, id: a.id, at: Date.now(), since: Date.now() }; SSApp.save(true); });
   const p3 = await ctx.newPage(); await p2.close();
   await p3.goto('https://shop.test/shop-steady/app/?demo#/home'); await p3.locator('main .view').first().waitFor(); await p3.waitForTimeout(800);
-  ok(await p3.evaluate(() => !!SSApp.state().kioskWho), 'a clerk tapped in is not locked by a fresh open');
+  ok(await p3.evaluate(() => !SSApp.state().kioskWho), 'a clerk tapped in is asked for the PIN again on a fresh open');
   await p3.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); const S = SSApp.state(); S.kioskWho = null; SSApp.save(true); });
 
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));

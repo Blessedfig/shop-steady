@@ -87,7 +87,7 @@
     {id:'dscr', c:'capacity', t:'Cash covers loan payments (lenders say DSCR)', w:28, src:['sbasmall2026','sop81sum','fdicsbls2022','ncuaeg'],
       steps:[[1.25,1,'1.25 or more: common lender policy (SBA\'s small-loan floor is 1.10)'],[1.15,0.75,'1.15 to 1.25: tight for a bank (SBA asks 1.15 for some expansions)'],[1.10,0.5,'1.10 to 1.15: just meets SBA\'s small-loan floor'],[1.0,0.2,'1.00 to 1.10: pays, with nothing to spare'],[0,0,'Under 1.00: the store can\'t cover the payments yet']]},
     {id:'credit', c:'character', t:'Owner\'s personal credit score', w:18, thumb:true, src:['cowan2006','bcf2009','fdicsbls2022','sbcs2023risk'],
-      steps:[[740,1,'740 or more'],[680,0.8,'680 to 739'],[640,0.5,'640 to 679: some lenders, more questions'],[580,0.25,'580 to 639: mission lenders (CDFI, WWBIC) mostly'],[0,0,'Under 580']]},
+      steps:[[740,1,'740 or more'],[680,0.8,'680 to 739'],[640,0.5,'640 to 679: some lenders, more questions'],[580,0.25,'580 to 639: mission lenders (CDFIs) mostly'],[0,0,'Under 580']]},
     {id:'years', c:'character', t:'Time in business', w:8, thumb:true, src:['sbcs2026'],
       steps:[[3,1,'3 years or more'],[2,0.85,'2 years: two tax returns to show'],[1,0.5,'1 to 2 years'],[0,0.2,'Under a year: a plan and your own cash carry it']]},
     {id:'collat', c:'collateral', t:'Collateral covers the loan', w:8, src:['sbacollat','crs2025'],
@@ -107,7 +107,7 @@
   ];
   const BANDS = [[75,'strong','Strong: most lenders would look closely','A lender would likely want the full package. Shop it to two or three.'],
     [55,'likely','Likely, with work','Fix the top item below first; it moves the result most.'],
-    [35,'long','A long shot today','Mission lenders (WWBIC, a CDFI) and SBA microloans fit better than a bank right now.'],
+    [35,'long','A long shot today','Mission lenders (a CDFI near you) and SBA microloans fit better than a bank right now.'],
     [0,'notyet','Not yet','Work on the first two items below for a few months; then come back.']];
   // Lenders discount collateral to what a quick sale would bring. Common starting points, not rules: ask your lender.
   const ADVANCE = {realestate:[0.8,'Building or land'], home:[0.75,'Home equity (your house, minus the mortgage)'], equipment:[0.3,'Equipment and fixtures (used)'], inventory:[0.2,'Stock (inventory)'], vehicle:[0.5,'Vehicle'], receivables:[0.7,'Money owed to you'], savings:[0.9,'Savings or CD at the lender'], other:[0.3,'Other']};
@@ -134,16 +134,21 @@
     {id:'micro', ic:'🌱', t:'SBA microloan (up to $50,000)', kind:'Through a nonprofit lender', cost:{type:'apr', fixed:10.5, years:6}, speed:'2 to 6 weeks',
       needs:'A business plan, a short training or coaching, often a guarantee; every owner a U.S. citizen or national (since April 2026); credit problems explained, not disqualifying', src:['sbamicro'],
       good:'Made for newer and smaller businesses, with coaching built in.', watch:'Can\'t refinance debt or buy real estate.'},
-    {id:'wwbic', ic:'🧭', t:'WWBIC or another CDFI (Wisconsin)', kind:'Mission lender', cost:{type:'apr', fixed:11.25, years:6, feePct:6, feeLabel:'closing costs (WWBIC estimates 5% to 7%)'}, speed:'WWBIC: usually 6 to 8 weeks for approval, about 4 more with an SBA guarantee, then closing',
+    // w18 (a02): state lenders show only to a store in that state; elsewhere one line points to the CDFI Fund
+    {id:'wwbic', state:'WI', ic:'🧭', t:'WWBIC or another CDFI (Wisconsin)', kind:'Mission lender', cost:{type:'apr', fixed:11.25, years:6, feePct:6, feeLabel:'closing costs (WWBIC estimates 5% to 7%)'}, speed:'WWBIC: usually 6 to 8 weeks for approval, about 4 more with an SBA guarantee, then closing',
       needs:'Wisconsin business; a lien on business assets and guarantees (WWBIC: guarantors must be U.S. citizens or nationals, and applying costs $100, not refunded); all credit histories invited; free training', src:['wwbic2026'],
       good:'Says yes where banks say "not yet", and teaches while it lends.', watch:'Higher rate than a bank; their sheet lists owner and spouse guarantees (see the lesson on guarantees).'},
+    {id:'cdfi', noStateMatch:true, ic:'🧭', t:'A CDFI near you (mission lender)', kind:'Mission lender', cost:{type:'apr', fixed:11.25, years:6}, speed:'Often 4 to 10 weeks',
+      needs:'Find one at cdfifund.gov (see FAQ: "seeking a loan"); each sets its own rules and fees', src:[], url:'https://www.cdfifund.gov/faq',
+      good:'Community lenders that say yes where banks say "not yet", often with free coaching.', watch:'Rates and closing costs run higher than a bank; ask for the yearly rate with fees in writing.'},
     {id:'kiva', ic:'🫱', t:'Kiva U.S. (0% crowdfunded loan)', kind:'Crowdfunded loan', cost:{type:'apr', fixed:0, years:3}, speed:'Weeks: people you know lend first, then the public',
       needs:'Up to $15,000; 5 to 40 people you know lend first within 15 days; a PayPal account; one loan at a time', src:['kiva'],
       good:'No interest and no fees. Your regulars become lenders, and the public sees it.', watch:'Can\'t refinance debt; your own circle has to step up first, in public.'},
     {id:'sba504', ic:'🏛️', t:'SBA 504 (building or big equipment)', kind:'Bank + CDC, fixed rate', cost:{type:'apr', fixed:6.75, years:20}, speed:'2 to 3 months',
       needs:'Buying or fixing a building you work in, or equipment that lasts 10+ years; about 10% down (15% to 20% for a startup or special-use building); every owner a U.S. citizen or national', src:['sba504'],
       good:'Long fixed rate for the building you work in.', watch:'Not for stock or working capital.'},
-    {id:'faire', ic:'🧺', t:'Faire 60-day terms', kind:'Wholesale terms', cost:{type:'free', note:'No fee listed for paying within terms'}, speed:'At checkout',
+    // kinds: store types that buy the wholesale goods Faire sells (gifts, books, clothes, toys, pet and home goods)
+    {id:'faire', kinds:['bookstore','games','gift','boutique','florist','pets','retail'], ic:'🧺', t:'Faire 60-day terms', kind:'Wholesale terms', cost:{type:'free', note:'No fee listed for paying within terms'}, speed:'At checkout',
       needs:'A Faire account; the limit is Faire\'s, set from your history', src:['faireterms'],
       good:'Stock now, pay in 60 days: it can sell before the bill is due.', watch:'Only for Faire orders; an overdue invoice stops terms.'},
     {id:'card', ic:'💳', t:'Business credit card', kind:'Card', cost:{type:'apr', fixed:22, years:2}, speed:'1 to 2 weeks',
@@ -203,10 +208,10 @@
   const PFS = {
     assets:[['cash','Cash in banks'],['savings','Savings, CDs'],['retire','Retirement accounts (IRA, 401k)'],['stocks','Stocks and bonds'],['lifeins','Life insurance cash value'],
       ['home','Home (market value)'],['realestate','Other real estate'],['vehicles','Vehicles'],['personal','Other personal property'],['notes','Money owed to you']],
-    liabs:[['cards','Credit cards'],['autoloan','Vehicle loans'],['mortgage','Mortgage on home'],['remort','Mortgages on other real estate'],['otherloans','Other loans'],['taxes','Unpaid taxes'],['otherl','Other debts']],
+    liabs:[['cards','Credit cards'],['autoloan','Vehicle loans'],['mortgage','Mortgage on home'],['remort','Mortgages on other real estate'],['otherloans','Other loans'],['taxes','Unpaid or back taxes'],['otherl','Other debts']],
     income:[['salary','Wages or salary (yearly)'],['draw','Owner draws from the business (yearly)'],['rental','Net rental income (yearly)'],['invest','Investment income (yearly)'],['otheri','Other income (yearly)']],
     yearly:[['living','Household living costs (yearly)'],['persdebt','Personal debt payments (yearly)']],
-    contingent:[['guar','Loans you\'ve guaranteed for others'],['legal','Legal claims or judgments'],['taxdue','Back taxes owed']]
+    contingent:[['guar','Loans you\'ve guaranteed for others'],['legal','Legal claims or judgments']]
   };
 
   // The loan tutorial (Get loan-ready, top card): lesson id, step, what to do on the screen, where.

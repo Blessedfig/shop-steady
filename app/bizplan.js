@@ -192,7 +192,9 @@
     }
     if (key === 'stress' && n.sales && n.profit != null){
       const ds = n.debtYear + (n.pay ? n.pay * 12 : 0), mg = n.cogs != null ? 1 - n.cogs / n.sales : 0.45, cf = n.profit + n.interest + n.dep;
-      if (ds > 0) add('If sales fell 15%, coverage would be ' + cov((cf - n.sales * 0.15 * mg) / ds) + ' (now ' + cov(cf / ds) + ').', '#/loanready', 'Get loan-ready');
+      // w23 (a02): income tax (or owner draws, when more) comes off first, as on Get loan-ready
+      const out = p => (A.capital && A.capital.cashOut ? A.capital.cashOut(n.N, p, LRM()) : 0), low = n.profit - n.sales * 0.15 * mg;
+      if (ds > 0) add('If sales fell 15%, coverage would be ' + cov((cf - n.sales * 0.15 * mg - out(low)) / ds) + ' (now ' + cov((cf - out(n.profit)) / ds) + '), after income tax.', '#/loanready', 'Get loan-ready');
     }
     return out;
   }
@@ -393,7 +395,7 @@
       h('section', null, h('h2', null, 'Contents'), h('ol', {class:'small'}, ...secs.map(s => h('li', null, s.t)), h('li', null, 'Attached papers'))),
       ...body,
       h('section', null, h('h2', null, (secs.length + 1) + '. Attached papers'), h('ul', {class:'small'}, ...att.map(([t]) => h('li', null, (paperOn(t) ? '☑ ' : '☐ ') + t)))),
-      h('p', {class:'small muted lr-foot'}, 'Made with Downtown Stube. ' + a.t + ' version.'));
+      h('p', {class:'small muted lr-foot'}, a.t + ' version.')); // Dec 27 (a02): no app name on papers for a bank
   }
 
   // ---------- #/building ----------

@@ -28,7 +28,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   for (const [sit, lab, v, n] of [['discount', 'Discount in percent', '8', 'Scuffed cover'], ['refund', 'Amount in dollars', '6', 'Unread']]) {
     await page.evaluate(s => { location.hash = '#/away/' + s; SSApp.route(); }, sit); await page.waitForTimeout(600);
     await page.fill('main input[aria-label="' + lab + '"]', v); await page.locator('main label.f', { hasText: 'Note' }).locator('input, textarea').first().fill(n);
-    await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(500);
+    await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
+    await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(500);
   }
   await page.evaluate(() => { location.hash = '#/jot/mine'; SSApp.route(); }); await page.waitForTimeout(700);
   const t = await page.locator('main .mysavedmore').innerText();

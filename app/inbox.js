@@ -85,7 +85,7 @@
         href: '#/notes',
       }),
     );
-    (s.notes || []).forEach(x =>
+    (Array.isArray(s.notes) ? s.notes : []).forEach(x =>
       out.push({
         key: 'notes',
         x,
@@ -141,7 +141,7 @@
       shown = (S().inboxAll ? all : unseen).slice(0, 40);
     const card = h(
       'div',
-      { class: 'card' },
+      { class: 'card', id: 'inboxcard' },
       h(
         'h2',
         null,
@@ -240,7 +240,31 @@
   const first = n => bare(n).split(/[ @]/)[0].toLowerCase();
   const isMgr = () => A.RANK[S().tier] >= A.RANK.manager;
   const dayOf = t => A.fmtDate(String(t).slice(0, 10));
-  const tm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const tm = t => A.clockAt(t);
+  // Dec 27 (a09): "(was 12:02 PM)" read as a moved start when the clock-out was what was missing. Name the end that changed.
+  // now: what this edit made (the next edit's "was", or the punch as it is).
+  function fixLine(p, e, now) {
+    const w = e.was || {},
+      on = bare(p.who) + ' on ' + dayOf(w.in || p.in),
+      noOut = !w.out || w.out === w.in,
+      inMoved = w.in && now.in && w.in !== now.in;
+    if (noOut && now.out && now.out !== now.in)
+      return (
+        'Added missing clock-out ' +
+        tm(now.out) +
+        ' for ' +
+        on +
+        (inMoved
+          ? ' (clock-in moved from ' + tm(w.in) + ' to ' + tm(now.in) + ')'
+          : ' (clock-in ' + tm(w.in) + ' kept)')
+      );
+    const parts = [];
+    if (inMoved) parts.push('clock-in ' + tm(w.in) + ' → ' + tm(now.in));
+    if (!noOut && now.out && w.out !== now.out) parts.push('clock-out ' + tm(w.out) + ' → ' + tm(now.out));
+    return parts.length
+      ? 'Changed ' + parts.join(', ') + ' for ' + on
+      : (w.brk !== undefined ? 'Fixed the break for ' : 'Checked the time for ') + on;
+  }
   function changes() {
     const s = S(),
       site = s.site,
@@ -249,19 +273,11 @@
     const x = s.shifts || {},
       team = (x.team || {})[site] || [];
     ((x.punches || {})[site] || []).forEach(p => {
-      (p.edits || []).forEach(e =>
+      (p.edits || []).forEach((e, i, all) =>
         add(
           e.at,
           e.by,
-          'Fixed the time for ' +
-            bare(p.who) +
-            ' on ' +
-            dayOf(p.in) +
-            ' (was ' +
-            tm(e.was.in) +
-            (e.was.out ? ' to ' + tm(e.was.out) : '') +
-            ')' +
-            (e.why ? ': ' + e.why : ''),
+          fixLine(p, e, (all[i + 1] || {}).was || p) + (e.why ? ': ' + e.why : ''),
           '#/timesheets',
           'time',
         ),
@@ -295,7 +311,15 @@
         add(
           e.at,
           e.by,
-          'Changed pay for ' + bare(p.n) + ': ' + A.money(e.was) + ' to ' + A.money(e.now) + ' an hour',
+          'Changed pay for ' +
+            bare(p.n) +
+            ': ' +
+            A.money(e.was) +
+            ' to ' +
+            A.money(e.now) +
+            ' an hour' +
+            (e.from ? ' from ' + A.fmtDate(e.from) : '') + // Dec 28 (a09): the day the new rate starts
+            (e.undone ? ' (put back by ' + bare(e.undone.by) + ')' : ''),
           '#/team',
           'pay',
         ),
@@ -350,6 +374,27 @@
           ),
         ),
       );
+    }
+    // fixw40 (r09): the owner's setting changes: limits (this store), payroll service and pay schedule (owner only)
+    ((((s.handbook || {})[site] || {}).away || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/away', 'settings'));
+    if (S().tier === 'owner') {
+      (((s.payroll || {}).settings || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
+      ((s.pay || {}).setLog || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
+      // fixw41: Received or Damaged changed on a shipment after check-in (receive.js A.shipFix), owner only
+      if (A.shipFix)
+        (s.receiving || [])
+          .filter(x => x.site === site)
+          .forEach(x =>
+            (Array.isArray(x.fixLog) ? x.fixLog : []).forEach(e =>
+              add(
+                e.at,
+                e.by,
+                'Changed shipment ' + x.ven + (x.ref ? ' ' + x.ref : '') + ' after check-in: ' + A.shipFix.say(e),
+                '#/shipment/' + x.id,
+                'stock',
+              ),
+            ),
+          );
     }
     (((s.handbook || {})[site] || {}).rules || []).forEach(
       r => r && !r.draft && add(r.at, r.by, 'Wrote a store rule: ' + r.rule, '#/rules', 'rules'),
@@ -444,11 +489,32 @@
         ),
       );
     if (qs) bits.push(h('a', { href: '#/asked' }, qs + ' question' + (qs > 1 ? 's' : '')));
+    // w28 (a06): the Inbox sat at the bottom of a long Today, under a closed "More on Today". One line here opens it.
+    // (Not while Quick start or a first-days plan holds Today: More on Today, with the Inbox, isn't drawn then.)
+    const inOn = !(A.quickStartLeft && A.quickStartLeft()) && !(window.SSRamp && SSRamp.focusing && SSRamp.focusing()),
+      inAll = items(),
+      nIn = inAll.filter(i => !i.x.seen).length,
+      toInbox = e => {
+        const c = document.getElementById('inboxcard'),
+          d = c && c.closest('details');
+        if (!c) return;
+        e.preventDefault();
+        if (d) d.open = true;
+        c.scrollIntoView({ block: 'start' });
+      };
     return h(
       'p',
       { class: 'small teamline' },
       h('b', null, 'From your team: '),
       bits.length ? bits.flatMap((b, i) => (i ? [', ', b] : [b])) : 'nothing new',
+      inOn ? ' · ' : null,
+      inOn
+        ? h(
+            'a',
+            { href: '#/home', class: 'inboxline', onclick: toInbox },
+            nIn ? 'Inbox: ' + nIn + ' new' : inAll.length ? 'Inbox: nothing new' : 'Inbox: no messages',
+          )
+        : null,
     );
   };
   let days = 7;

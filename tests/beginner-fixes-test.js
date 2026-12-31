@@ -19,12 +19,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: types[path.extname(f)] || 'application/octet-stream' });
   });
   const page = await ctx.newPage(); const errs = [];
+  await page.addInitScript(() => new MutationObserver(() => document.querySelectorAll('details.tillout-fold:not([open])').forEach(d => { d.open = true; })).observe(document, { subtree: true, childList: true })); // Dec 27 anchor 8: count-out folds until the shift's end
   page.on('pageerror', e => errs.push(e.message));
+  await page.clock.install({ time: new Date('2026-12-28T11:00:00') }); // the drawer's count-in leads before 2 PM: don't depend on the hour the suite runs
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && window.SSApp.depositFor && window.SSApp.ringSteps && document.querySelector('main .view'));
   await page.waitForTimeout(1500);
   const txt = () => page.locator('main').innerText();
-  const open = (tier, hash) => page.evaluate(([t, hs]) => { const A = SSApp; A.state().tier = t; A.save(true); A.fillSwitchers && A.fillSwitchers(); if (location.hash === hs) A.route(); else location.hash = hs; }, [tier, hash]).then(() => page.waitForTimeout(500));
+  const open = (tier, hash) => page.evaluate(([t, hs]) => { const A = SSApp; A.state().tier = t; A.save(true); A.fillSwitchers && A.fillSwitchers(); if (location.hash === hs) A.route(); else location.hash = hs; }, [tier, hash]).then(() => page.waitForTimeout(500)).then(() => page.evaluate(() => document.querySelectorAll('details.othertopics').forEach(d => { d.open = true; })));
   const shot = n => OUT ? page.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true }) : null;
 
   // 1. ring up a cash sale on the real register
@@ -64,7 +66,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/From:\s*Faire/.test(await page.locator('main .fromline').innerText()), 'the sender typed before starting shows on the check-in (as text, round 12)');
   await page.fill('main input[aria-label="Barcode"]', '9781111111113'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   const tbox = page.locator('main input[placeholder="Type the title"]');
-  if (await tbox.count()){ await tbox.first().fill('Test Book Title'); await tbox.first().press('Tab'); await page.waitForTimeout(300); }
+  if (await tbox.count()){ await tbox.first().fill('Test Book Title'); const sv = page.locator('main .titleask button', { hasText: 'Save title' }); if (await sv.count()) await sv.first().click(); else await tbox.first().press('Tab'); await page.waitForTimeout(300); } // w29: the title ask right after the scan has Save title
   await shot('beginner-surprise-title-phone');
   ok(/Test Book Title/.test(await txt()), 'an unknown barcode can be named with the title on the cover');
 
@@ -232,18 +234,18 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await open('staff', '#/away');
   await page.locator('.sit-grid button', { hasText: /discount/i }).first().click(); await page.waitForTimeout(600);
   await page.fill('.away-ans input[aria-label="Discount in percent"]', '20');
-  await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(300);
+  await page.locator('.away-ans button', { hasText: /^Check my limit$/ }).click(); await page.waitForTimeout(300);
   t = await txt();
   ok(/You can offer up to 10% now/.test(t) && /Send to the owner \(needed today\)/.test(t), 'over the discount limit: offer what you can, and send it in one tap');
   await page.locator('text=Send to the owner (needed today)').click(); await page.waitForTimeout(300);
-  ok(/Sent to the owner ✓/.test(await txt()), 'the send button confirms');
+  ok(/Sent to the owner( ✓| at )/.test(await txt()), 'the send button confirms');
   await open('staff', '#/away');
   ok(/What you asked or decided today/.test(await txt()), 'Need a decision? lists what I decided today');
   await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600);
   if (!(await page.locator('text=Gift receipt').count())) { await page.locator('.sit-grid button', { hasText: /refund/i }).first().click(); await page.waitForTimeout(600); }
   await page.locator('.away-ans [aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click(); for (const w of ['Like new or unopened', 'In the last 30 days', 'Gift receipt (it was a present)']) await page.locator('.away-ans button', { hasText: w }).first().click();
   await page.waitForTimeout(200);
-  t = await txt();
+  t = await page.locator('main').textContent(); // w15: the full rule and register steps sit in a "Why?" fold
   ok(/Store credit( if it's \$[\d.]+ or less)?, or swap it/.test(t) && /On the register:/.test(t), 'a gift return gets store credit, with the register steps');
   await open('staff', '#/checklists');
   await page.locator('.seg button', { hasText: /^Closing/ }).first().click(); await page.waitForTimeout(300);
@@ -350,13 +352,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('.sit-grid button[data-sit="refund"]').click(); await page.waitForTimeout(400);
   await page.locator('[aria-label="Did they buy it here?"] button', { hasText: 'Somewhere else' }).click(); await page.waitForTimeout(200);
   t = await txt(); ok(/No refund: it wasn't bought here/.test(t), 'bought elsewhere: a firm, kind no');
-  await page.fill('input[aria-label="Amount in dollars"]', '18'); await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(200);
+  await page.fill('input[aria-label="Amount in dollars"]', '18'); await page.locator('.away-ans button', { hasText: /^Check my limit$/ }).click(); await page.waitForTimeout(200);
   t = await txt(); ok(!/Yes, go ahead/.test(t), 'the amount check never says yes for something bought elsewhere');
   await page.locator('[aria-label="Did they buy it here?"] button', { hasText: /^Yes$/ }).click();
   await page.locator('[aria-label="How is it?"] button', { hasText: 'Like new' }).click();
   await page.locator('[aria-label="When did they buy it?"] button', { hasText: 'In the last 30 days' }).click();
   await page.locator('[aria-label="Proof they bought it here?"] button', { hasText: 'No receipt' }).click(); await page.waitForTimeout(200);
-  await page.locator('.away-ans button', { hasText: /^Check and tell the owner$/ }).click(); await page.waitForTimeout(200);
+  await page.locator('.away-ans button', { hasText: /^Check my limit$/ }).click(); await page.waitForTimeout(200);
   t = await txt(); ok(/Yes, as store credit \(not cash\)/.test(t), 'no receipt: the amount check says store credit, not cash');
   await shot('beginner-return-elsewhere-phone');
 

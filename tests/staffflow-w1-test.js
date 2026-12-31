@@ -48,7 +48,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/2 of 7 done/.test(await page.locator('main .cl-progress b').innerText()), 'the count updates in place: ' + await page.locator('main .cl-progress b').innerText());
   // three taps in one go, faster than any save
   await page.evaluate(() => { const bx = document.querySelectorAll('main .cl-steps .checkrow input[type=checkbox]'); bx[3].click(); bx[4].click(); bx[5].click(); });
-  await page.waitForTimeout(400); tk = await ticked();
+  await page.waitForTimeout(400);
+  // w28: the sold-out step asks what sold out before it ticks
+  if (await page.locator('main .cl-soldbox').count()) { await page.locator('main .cl-soldbox button', { hasText: 'Nothing sold out' }).click(); await page.waitForTimeout(400); }
+  tk = await ticked();
   ok(['3', '4', '5'].every(n => tk.some(k => k.endsWith(n))) && /5 of 7 done/.test(await page.locator('main .cl-progress b').innerText()), 'three taps at once all tick, in order (' + tk.length + ' ticked)');
   // a failed save says so and leaves the step unticked
   await page.evaluate(() => { window.__save = SSApp.save; SSApp.save = () => false; document.querySelectorAll('main .cl-steps .checkrow input[type=checkbox]')[6].click(); });
@@ -60,7 +63,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 3. links and upkeep ----------
   const hrefs = i => rows.nth(i).locator('a.cl-go').evaluateAll(a => a.map(x => x.getAttribute('href')));
-  ok((await hrefs(0)).includes('#/till'), 'the count-out step links to Cash drawer');
+  ok((await hrefs(0)).some(x => /^#\/till(\/out)?$/.test(x)), 'the count-out step links to Cash drawer');
   ok((await hrefs(3)).includes('#/pickup'), 'the special-order and holds step links to Customer pickup');
   ok((await hrefs(4)).includes('#/out'), 'the sold-out step links to the reorder list (We\'re out of…)');
   ok((await hrefs(5)).length >= 1, 'the messages and online orders step links somewhere: ' + (await hrefs(5)).join(', '));
@@ -68,7 +71,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const up = await page.evaluate(() => { if (!window.SSUpkeep) return null; const all = SSUpkeep.dueList(); return { all: all.length, staff: all.filter(o => o.t.who === 'staff').length }; });
   if (up && up.all > up.staff) {
     const line = await page.locator('main .up-dueline').innerText().catch(() => '');
-    ok(/Not yours|Nobody above you is clocked in/.test(line) && !new RegExp('\\b' + up.all + ' things? due for you').test(line), 'upkeep on a new hire\'s checklist: the lead and owner jobs are "not yours": ' + line);
+    ok(/Not yours|Nobody above you is clocked in|Left for (a|the)|Who: /.test(line) /* w25: lead safety checks read "Left for ..." */ && !new RegExp('\\b' + up.all + ' things? due for you').test(line), 'upkeep on a new hire\'s checklist: the lead and owner jobs are "not yours": ' + line);
     await page.evaluate(() => { SSApp.state().tier = 'owner'; SSApp.save(true); }); await go('#/checklists');
     ok(!/Not yours/.test(await page.locator('main .up-dueline').innerText().catch(() => '')), 'the owner sees all of them as theirs');
     await page.evaluate(() => { SSApp.state().tier = 'staff'; SSApp.save(true); });
@@ -91,6 +94,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/till');
   let t = await txt();
   ok(/Cash training first/.test(t), 'untrained staff on Cash drawer: the training card');
+  await page.locator('main details.tillcant > summary').click(); await page.waitForTimeout(150); // Dec 27 anchor 11: folded under "Can't do it now? ›"
   const op = page.locator('main details.tillopen');
   ok(await op.count() === 1 && /Opening up right now, with no time for the training\?/.test(await op.locator('summary').innerText()), 'it offers "Opening up right now…" next to "Closing up right now…" (' + await page.locator('main details.tillclose').count() + ')');
   await op.evaluate(d => { d.open = true; });

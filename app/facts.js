@@ -190,7 +190,9 @@
   const NO_INCOME = ['AK','FL','NH','NV','SD','TN','TX','WA','WY'];
   function taxState(){
     let s = ''; try { s = String(get('business.state') || '').trim(); } catch(e){}
-    const wi = /^(wi|wis|wisc|wisconsin)$/i.test(s), code = wi ? 'WI' : s.toUpperCase(), label = wi ? 'Wisconsin' : US[code] || s;
+    // w13 (a04): a state typed out in full ("Texas") is the same as its two letters
+    const full = Object.keys(US).find(k => US[k].toLowerCase() === s.toLowerCase());
+    const wi = /^(wi|wis|wisc|wisconsin)$/i.test(s), code = wi ? 'WI' : full || s.toUpperCase(), label = wi ? 'Wisconsin' : US[code] || s;
     const noInc = NO_INCOME.includes(code);
     return {code, wi, picked:!!s, label, noIncome:noInc,
       name:wi ? 'Wisconsin' : 'your state', fedAnd:wi ? 'federal and Wisconsin' : noInc ? 'federal only (' + label + ' has no state income tax)' : 'federal and your state',
@@ -198,6 +200,14 @@
       check:'Check your state\'s rules: your state\'s tax department sets its own forms, due dates and rates. Its website has them, or ask your accountant.'};
   }
   A.taxState = taxState;
+  // fixw38 (a01): the 16-or-17 box names the store's state and links its rules for minors' hours. The app checks no
+  // rules for that age; the US Department of Labor's page lists every state's (agency named for the states we know).
+  const TEEN_AGENCY = {OH:'Ohio Department of Commerce', WI:'Wisconsin DWD', TX:'Texas Workforce Commission', MN:'Minnesota Department of Labor and Industry',
+    MI:'Michigan Department of Labor', IL:'Illinois Department of Labor', IA:'Iowa Division of Labor', IN:'Indiana Department of Labor'};
+  A.teenRule = () => { const st = taxState(), nm = st.picked ? st.label : 'your state';
+    return {nm, t:'Check '+nm+'\'s rules for 16 and 17 year olds (hours, late nights, breaks)'+(TEEN_AGENCY[st.code] ? ', set by the '+TEEN_AGENCY[st.code] : '')+'.',
+      u:'https://www.dol.gov/agencies/whd/state/child-labor'}; };
+  A.teenLink = () => { const r = A.teenRule(); return A.h('a',{href:r.u,target:'_blank',rel:'noopener',class:'teenlink'}, r.nm+'\'s rules for minors\' hours ›'); };
 
   // Wave 9 (zv323, zv324; council r126 A): one sales tax rate per store, read by every screen (customer orders, Ring
   // up a sale, Money, Today's sales, Set it up for me). Saved in the three places older screens kept it, so they agree.
@@ -243,16 +253,57 @@
   // Wave 10 (council r127 A): the day of the next month sales tax is due, only where read on the state's own site
   // (most filers; 'last' = the month's last day). Any other state: "confirm with your state". Checked 2026-12-25;
   // sources in docs/improve/state-tax-sources.md
-  const DUE = {WI:{day:'last', url:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx'},
-    TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/'},
+  // w33 (a04): monQ = sales tax a quarter from which the state has you file monthly (TX 34 TAC 3.94: under $1,500 a
+  // quarter may file quarterly; WI: monthly from $1,201 a quarter; OH rule 5703-9-13: $200 a month or more)
+  const DUE = {WI:{day:'last', url:'https://www.revenue.wi.gov/Pages/FAQS/pcs-sales.aspx', monQ:1201},
+    TX:{day:'20', url:'https://comptroller.texas.gov/taxes/sales/', freqs:['month','quarter','year'], monQ:1500},
     TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
-    ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'}};
+    ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
+    // fixw34 (a01): OAC 5703-9-13(A): vendors file monthly, or twice a year under $200 a month (no quarterly for vendors)
+    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true, monQ:600, freqs:['month','half']},
+    // fixw40 (r01, r03): MN monthly/quarterly the 20th, yearly Feb 5 (yearDay); IL the 20th, yearly Jan 20
+    MN:{day:'20', url:'https://www.revenue.state.mn.us/sales-tax-return-filing-due-dates', checked:'Dec 31, 2026', yearDay:'02-05', freqs:['month','quarter','year']},
+    IL:{day:'20', url:'https://tax.illinois.gov/research/taxinformation/sales/rot.html', checked:'Dec 31, 2026', freqs:['month','quarter','year']}};
   const DUE_CHECKED = 'Dec 25, 2026';
-  A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code];
-    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '',
-      due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? DUE_CHECKED : null}; };
+  // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
+  const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
+    license:'Ohio needs a vendor\'s license from your county auditor.'}};
+  // w35 (a04): the state's own rate lookup by address, where it has local rates (checked on each page, Dec 28, 2026).
+  // Other states: the tax department's site (DOR) is the link.
+  const LOOKUP = {MN:'https://www.revenue.state.mn.us/sales-tax-rate-calculator', TX:'https://gis.cpa.texas.gov/search/',
+    OH:'https://thefinder.tax.ohio.gov/', WI:'https://revenue.wi.gov/Pages/FAQS/pcs-county.aspx'};
+  A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code], n = NOTES[code] || {};
+    return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '', lookup:LOOKUP[code] || null,
+      due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };
   // The store's sales tax due day from its saved state ('' when not verified for that state).
   A.salesDueDay = () => { const ts = taxState(); return (DUE[ts.code] || {}).day || ''; };
+  // Anchor 15 (a01): the same day for twice-a-year filers, only where the state's source says so (half)
+  // w33 (a04): the state's monthly line ({q: tax a quarter, name}) or null where no limit was read on its site
+  A.salesMonQ = () => { const ts = taxState(), d = DUE[ts.code]; return d && d.monQ ? {q:d.monQ, name:US[ts.code] || ts.code} : null; };
+  // fixw40 (r01): a yearly return due on its own day of the next year ('02-05' in Minnesota), else '' (the usual day)
+  A.salesDueYear = () => (DUE[taxState().code] || {}).yearDay || '';
+  A.salesDueHalf = () => { const ts = taxState(); return !!(DUE[ts.code] || {}).half; };
+  // Anchor 19 (a04): only the filing schedules the state uses, where its site was read (freqs); else every choice
+  A.salesFreqOk = k => { const f = (DUE[taxState().code] || {}).freqs; return !f || f.includes(k) || k === 'unsure'; };
+  // w35 (a04): "Look up your total rate ↗" for the store's state: its lookup page, else its tax department, else null
+  A.rateLookup = code => { const ts = taxState(), x = A.stateTaxHelp(code || ts.code), u = x.lookup || x.site;
+    return u ? h('a',{class:'small ratelookup', href:u, target:'_blank', rel:'noopener'}, (x.lookup ? 'Look up your rate by address' : 'Your state\'s tax department') + (x.label ? ' (' + x.label + ')' : '') + ' ↗') : null; };
+  // fixw40 (r01): state minimum wage per hour, only where read on the state's own labor site (Dec 31, 2026; sources
+  // in docs/improve/labor-sources.md). [from, rate] oldest first. Others: the federal $7.25 and "check yours".
+  const MINW = {WI:[['2009-07-24', 7.25]], TX:[['2009-07-24', 7.25]], IL:[['2025-01-01', 15]],
+    MN:[['2026-01-01', 11.41], ['2027-01-01', 11.87]], OH:[['2027-01-01', 11.40]]};
+  // {r, from, next: {r, from} | null, label} for the store's state on day d (today), or null when not known
+  A.stateMinWage = (code, d) => { const ts = taxState(), c = String(code || ts.code || '').toUpperCase(), l = MINW[c];
+    if (!l) return null; d = d || A.isoDay(new Date());
+    const now = l.filter(x => x[0] <= d).pop(), nx = l.find(x => x[0] > d);
+    return {r:now ? now[1] : null, from:now ? now[0] : null, next:nx ? {r:nx[1], from:nx[0]} : null, label:US[c] || c}; };
+  // "Minnesota's minimum wage is $11.41 ($11.87 from Jan 1, 2027). Your city may be higher." or the federal line
+  A.minWageSay = () => { const m = A.stateMinWage(), f = x => '$' + x.toFixed(2), dt = x => A.fmtDate(x);
+    if (!m) return 'The federal minimum wage is $7.25. Many states and some cities are higher, so check yours.';
+    const nx = m.next ? f(m.next.r) + ' from ' + dt(m.next.from) : '';
+    return (m.r == null ? m.label + '\'s minimum wage goes to ' + nx + '. Your city may be higher.'
+      : m.label + '\'s minimum wage is ' + f(m.r) + (nx ? ' (' + nx + ')' : '') + '. Your city may be higher.') +
+      (m.label === 'Ohio' ? ' A store grossing under $419,000 a year may pay the federal $7.25.' : ''); };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));
@@ -282,13 +333,15 @@
     const why = problem(k, v); if (why) throw new Error(why);
     // Wave 10 (zv331): a change made while the facts still load waits (send) instead of being refused; the server checks the level too
     if (!(ready() || sb) || rankNow() < Math.max(3, RANK[f.see] || 3)) throw new Error(f.see === 'owner' ? 'Only the owner can change ' + f.t.toLowerCase() + '.' : 'A store manager or the owner can change this.');
+    // Dec 27 anchor 12 (a06): new open hours can turn old clock-outs into "after closing" checks; the save says so
+    const late0 = k === 'hours.week' && A.lateChecks ? A.lateChecks() : null, lateSay = () => { if (late0) setTimeout(() => A.hoursFlagsSay(late0), 400); };
     const st = store(), by = st.facts[s] = st.facts[s] || {}, before = by[k];
     if (v == null) delete by[k]; else by[k] = {val:v, source:o.source || 'typed', at:new Date().toISOString(), by:A.myEmail || null};
     keep();
     // Wave 10: a store that moves to another state drops the old state's sales tax rate (it was for the old state)
     if (k === 'business.state' && before && before.val && v && String(before.val).toUpperCase() !== String(v).toUpperCase() && A.setStoreTax) A.setStoreTax(null, s);
-    if (A.demo) return true;
-    try { await send({fn:'fact_set', args:{p_site:s, p_key:k, p_val:v, p_source:o.source || 'typed'}}); return true; }
+    if (A.demo){ lateSay(); return true; }
+    try { await send({fn:'fact_set', args:{p_site:s, p_key:k, p_val:v, p_source:o.source || 'typed'}}); lateSay(); return true; }
     catch(e){ if (before) by[k] = before; else delete by[k]; keep(); throw new Error(errText(e)); }
   }
   const toSpaceRow = x => ({id:x.id, site:x.site || site0(), parent:x.parent || '', kind:x.kind || 'room', name:x.name, use:x.use || 'other', sqft:x.sqft ?? '', shelfFt:x.shelfFt ?? '',
@@ -353,7 +406,8 @@
     // unless someone is typing (then the next screen change shows it). Playtest Dec 9: a saved checklist looked lost after reopening.
     if (!wasLive || before !== JSON.stringify([cache.facts, cache.spaces, cache.routines])) setTimeout(() => {
       const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.value;
-      const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.route(); } catch(e){ console.error(e); } } }, 0);
+      // w29 (a07, a11, a12): this redraw kept nothing typed in a box no longer in focus; it now keeps it, like a sync redraw
+      const app = document.getElementById('app'); if (!typing && app && !app.hidden) { try { A.keepTyped = true; A.route(); } catch(e){ console.error(e); } } }, 0);
     return true;
   }
   async function flush(){
@@ -420,8 +474,33 @@
 
   // ---------- showing values ----------
   const t12 = t => { if (!t) return ''; const [hh, mm] = t.split(':').map(Number); return ((hh % 12) || 12) + (mm ? ':' + String(mm).padStart(2,'0') : '') + (hh < 12 ? ' AM' : ' PM'); };
+  // Dec 27 (a04, a05, a06, a08): regular closed days. A week with open hours: a day with no hours is closed. No hours
+  // typed yet: only the closed days are kept ({sun:null}) and the other days are left open. Screens ask closedDay(d)
+  // (or A.storeShut(d), which adds "Closed that day"), never their own copy of the week.
+  const WK = ['sun','mon','tue','wed','thu','fri','sat'];
+  const anyOpen = w => !!w && typeof w === 'object' && WK.some(k => w[k]);
+  function closedKeys(w){
+    w = w === undefined ? get('hours.week') : w; if (!w || typeof w !== 'object') return [];
+    const ks = anyOpen(w) ? WK.filter(k => !w[k]) : WK.filter(k => k in w && w[k] === null);
+    return ks.length < 7 ? ks : [];
+  }
+  const closedDay = d => closedKeys().includes(WK[new Date(d + 'T12:00:00').getDay()]);
+  // the week the hours editors start from: the typed hours, or a usual week with the closed days applied
+  const weekFor = dflt => { const w = get('hours.week'); if (anyOpen(w)) return JSON.parse(JSON.stringify(w));
+    const out = Object.assign({}, dflt); closedKeys(w).forEach(k => out[k] = null); return out; };
+  async function setClosedDays(keys){
+    if (keys.length >= 7) throw new Error('Tick only the days you are closed.');
+    const had = get('hours.week'); let w;
+    if (anyOpen(had)){ w = Object.assign({}, had);
+      const n = {}; WK.forEach(k => { if (w[k]) n[JSON.stringify(w[k])] = (n[JSON.stringify(w[k])] || 0) + 1; });
+      const pair = JSON.parse(Object.keys(n).sort((a, b) => n[b] - n[a])[0]);
+      WK.forEach(k => { if (keys.includes(k)) w[k] = null; else if (!w[k]) w[k] = pair.slice(); }); }
+    else { w = {}; keys.forEach(k => w[k] = null); }
+    await set('hours.week', Object.keys(w).length ? w : null);
+  }
   function hoursText(w){
     if (!w) return '';
+    if (!anyOpen(w)){ const c = closedKeys(w); return c.length ? 'Closed ' + FD.DAYS.filter(x => c.includes(x[0])).map(x => x[1]).join(', ') + ' (open hours not typed yet)' : ''; }
     const parts = []; let i = 0; const D = FD.DAYS;
     while (i < D.length){ const x = w[D[i][0]], key = JSON.stringify(x || null); let j = i; while (j + 1 < D.length && JSON.stringify(w[D[j + 1][0]] || null) === key) j++;
       const days = D[i][1].slice(0, 3) + (j > i ? '–' + D[j][1].slice(0, 3) : '');
@@ -466,7 +545,7 @@
     return wrap;
   }
   function hoursEditor(k, done){
-    const cur = get(k) || {mon:['10:00','18:00'], tue:['10:00','18:00'], wed:['10:00','18:00'], thu:['10:00','18:00'], fri:['10:00','18:00'], sat:['10:00','16:00'], sun:null};
+    const cur = weekFor({mon:['10:00','18:00'], tue:['10:00','18:00'], wed:['10:00','18:00'], thu:['10:00','18:00'], fri:['10:00','18:00'], sat:['10:00','16:00'], sun:null});
     const w = JSON.parse(JSON.stringify(cur)), grid = h('div',{class:'hohours'});
     FD.DAYS.forEach(([d, name]) => { const x = w[d];
       const o = h('input',{type:'time', value:x ? x[0] : '10:00', 'aria-label':name + ' opens', disabled:!x}), c = h('input',{type:'time', value:x ? x[1] : '18:00', 'aria-label':name + ' closes', disabled:!x});
@@ -506,10 +585,17 @@
       if (len > 0 && wid > 0 && len < 1000 && wid < 1000) out.push({space:{name:name.charAt(0).toUpperCase() + name.slice(1), kind:'room', len, wid, sqft:round1(len * wid),
         use:/apartment|airbnb|rental/i.test(name) ? 'rental' : /office/i.test(name) ? 'office' : /stock|back room|storage|basement|attic/i.test(name) ? 'stock' : /kitchen/i.test(name) ? 'kitchen' : 'sales'}, said:m[0].trim()}); }
     // hours: "Monday through Friday 10 to 6", "Saturday 10-4", "closed Sundays"
-    const had = base || get('hours.week'), w = Object.assign({}, had || {}); let hoursHit = [], spans = 0;
+    const g0 = get('hours.week'), had = base || (anyOpen(g0) ? g0 : null), w = Object.assign({}, had || g0 || {}); let hoursHit = [], spans = 0;
     const span = new RegExp(DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?\\s*(?:from\\s*)?' + TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE, 'gi');
     while ((m = span.exec(t))){ const a = dayKey(m[1]), b = m[2] ? dayKey(m[2]) : a; if (a == null || b == null) continue;
       const o = to24(m[3], m[4], m[5], false), c = to24(m[6], m[7], m[8], true, +o.slice(0, 2));
+      for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
+      hoursHit.push(m[0]); spans++; }
+    // Dec 27 (a05): times before days, "open 10 to 6 Monday to Saturday" (only when no day-first hours were heard)
+    const span2 = new RegExp(TRE + '\\s*(?:-|–|to|until|till)\\s*' + TRE + '\\s*(?:on\\s+|every\\s+|,\\s*)?' + DAYRE + '(?:\\s*(?:-|–|to|through|thru)\\s*' + DAYRE + ')?', 'gi');
+    const dayFirst = spans;
+    while (!dayFirst && (m = span2.exec(t))){ const a = dayKey(m[7]), b = m[8] ? dayKey(m[8]) : a; if (a == null || b == null) continue;
+      const o = to24(m[1], m[2], m[3], false), c = to24(m[4], m[5], m[6], true, +o.slice(0, 2));
       for (let i = DAYIX[a]; ; i = (i + 1) % 7){ w[FD.DAYS[i][0]] = [o, c]; if (i === DAYIX[b]) break; }
       hoursHit.push(m[0]); spans++; }
     const shut = new RegExp('closed\\s+(?:on\\s+)?' + DAYRE + '(?:\\s*(?:and|&|,)\\s*' + DAYRE + ')?', 'gi');
@@ -621,6 +707,8 @@
   }
 
   // ---------- the screen ----------
+  let closedGo = false;
+  window.addEventListener('hashchange', () => { closedGo = false; });
   function view(v){
     if (A.param() === 'rooms') return roomsView(v);
     v.append(head('This store · ' + (siteName() || A.site().name), 'Your store, once', 'Tell the app each thing about your store one time. Every screen that needs it reads it from here, so nothing is typed twice and nothing drifts.'));
@@ -657,9 +745,25 @@
           h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
             u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
           help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
+      if (keys.includes('hours.week')) card.append(closedRow(draw));
       v.append(card);
     });
+    // w24 (a05, a06, a08): "Set regular closed days ›" (#/facts/closed) opens on that row, once per visit
+    if (A.param() === 'closed' && !closedGo) setTimeout(() => { const r = document.getElementById('facts-closed');
+      if (r && !closedGo){ closedGo = true; r.scrollIntoView({block:'center'}); const b = r.querySelector('input'); if (b) b.focus({preventScroll:true}); } }, 0);
     v.append(h('p',{class:'small muted'}, '🔒 Each fact shows only to the levels that need it: open hours and rooms to everyone, the margin target to shift leads and up, your own hours and whether you own the building to you only. Passwords, bank and card numbers never go here.'));
+  }
+  // Dec 27 (a04, a05, a06, a08): "We're closed Sundays", said once. Weekly, Today, drawer reminders, the Close card and
+  // the Schedule all believe it.
+  function closedRow(done){
+    const on = closedKeys(), can = canWrite('hours.week'), msg = h('p',{class:'small savestate', role:'status'});
+    const nm = FD.DAYS.filter(x => on.includes(x[0])).map(x => x[1]).join(', ') || 'None';
+    const boxes = FD.DAYS.map(([d, n]) => h('label',{class:'checkrow'}, h('input',{type:'checkbox', value:d, checked:on.includes(d)}), n.slice(0, 3)));
+    const save = async () => { msg.textContent = 'Saving…';
+      try { await setClosedDays(boxes.map(b => b.firstChild).filter(c => c.checked).map(c => c.value)); msg.textContent = '✓ Saved';
+        toast('Saved. Those days are not counted as missing, and the Schedule shows them closed.'); done && done(); } catch(e){ said(msg, e); } };
+    return h('div',{class:'factrow closeddays', id:'facts-closed'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, 'Regular closed days'), h('b',null, nm)),
+      can ? h('div',{class:'row'}, boxes, h('button',{class:'btn sm', type:'button', onclick:save}, 'Save closed days'), msg) : null);
   }
   const openFacts = {}; // editors open on Store facts, kept across a redraw
   const helpNew = () => !(A.helpLevel && A.helpLevel() === 'expert');
@@ -691,7 +795,8 @@
     settingHref: '#/facts'
   };
 
-  A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
+  A.storeShut = d => closedDay(d) || !!((((S().shifts || {}).closed || {})[S().site] || {})[d] || (((S().duties || {})[S().site] || {}).shut || {})[d]);
+  A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, closedKeys, closedDay, setClosedDays, weekFor, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
     routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
   A.floorZones = floorZones;
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],

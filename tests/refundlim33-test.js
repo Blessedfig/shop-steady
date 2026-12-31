@@ -30,13 +30,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await tap('Did they buy it here?', 'Yes'); await tap('How is it?', 'Looks read'); await tap('When did they buy it?', 'In the last 30'); await tap('Proof they bought it here?', 'No receipt');
   const t = await page.locator('main').innerText();
   ok(/Store credit if it's \$\d+(\.\d\d)? or less\./.test(t), 'the answer says "Store credit if it\'s $N or less"');
-  ok(await page.locator('main .refundlim').count() === 1 && /Type the amount below: it goes to the owner first/.test(t), 'and over the limit: type the amount and it goes to the owner first');
-  await page.locator('main .refundlim button').click(); await page.waitForTimeout(300);
+  // anchor 4 (a11): the over-the-limit rule folds under Why?; the answer line's next step opens the amount box
+  ok(await page.locator('main .refundlim').count() === 1 && /Type the amount above: it goes to the owner first/.test(await page.locator('main .refundlim').textContent()), 'and over the limit: type the amount and it goes to the owner first');
+  await page.locator('main .retpin .amtnow').click(); await page.waitForTimeout(300);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Amount in dollars'), '"Type the amount now" puts the cursor in the amount box');
   // round 34 (zv167, council r73): a second tap doesn't record the same refund twice, unless asked
   const nref = () => page.evaluate(() => { const st = SSApp.state(); const hb = (st.handbook || {})[st.site] || {}; return (hb.awayLog || []).filter(x => x.sit === 'refund' && x.amt === 32).length; });
   await page.fill('main input[aria-label="Amount in dollars"]', '32');
-  const check = page.locator('main button', { hasText: 'Check and tell the owner' }).first();
+  const check = page.locator('main button', { hasText: 'Check my limit' }).first();
+  await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
   await check.click(); await page.waitForTimeout(1700);
   ok((await nref()) === 1, 'the first tap records the refund');
   await check.click(); await page.waitForTimeout(400);
@@ -46,7 +48,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // round 36 (zv178, council r77): after a reload the same refund (same note) is still caught, and Undo names it
   const again = async () => { await page.reload(); await page.waitForTimeout(900); await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(700);
     await page.fill('main input[aria-label="Amount in dollars"]', '32'); await page.locator('main label.f', { hasText: 'Note' }).locator('input, textarea').first().fill('Returned Dune paperback');
-    await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(500); };
+    await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); 
+    await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(500); };
   await again(); ok((await nref()) === 3, 'a new note is a new refund');
   ok(await page.locator('main button', { hasText: /Not doing it\? Undo this \$32(\.00)? \(\d/ }).count() === 1, 'the Undo names the amount and time');
   await again(); ok((await nref()) === 3 && /already recorded at \d/.test(await page.locator('body').innerText()), 'the same refund after a reload is not added twice');

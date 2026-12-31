@@ -56,7 +56,7 @@
     });
     lines.sort((a, b) => TIER[a.tier].n - TIER[b.tier].n || (b.core ? 1 : 0) - (a.core ? 1 : 0) || b.sold - a.sold || String(a.title).localeCompare(String(b.title)));
     const sales30 = r2(sales * k30 * adj), cogs30 = r2(cogsNew * k30 * adj), gross = r2((sales - cogsAll) * k30 * adj);
-    // debt first (Christian, Dec 11: "with this order still paying down my debt"): the loan's automatic share of sales
+    // debt first: the loan's automatic share of sales
     // (Shopify Capital) and the extra paydown come out of what the store kept; only past that does it eat into restock
     const holdback = r2(sales30 * Math.max(0, Math.min(100, +input.holdPct || 0)) / 100), paydown = r2(Math.max(0, +input.debtPay || 0));
     const debtOut = r2(holdback + paydown), keptAfterDebt = r2(gross - debtOut);
@@ -301,7 +301,7 @@
       const p = calc(); view.p = p;
       const pct = n => (p.budget > 0 ? Math.max(0, Math.min(100, (n / p.budget) * 100)) : 0);
       const df = debtFree(debts(), { holdback: p.holdback, paydown: p.paydown });
-      const when = n => { if (n == null) return 'needs extra paydown'; if (!n) return 'now'; const d = new Date(today() + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+      const when = n => { if (n == null) return 'needs extra paydown'; if (!n) return 'now'; const d = new Date(A.addMonths(today(), n) + 'T12:00:00'); return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
       view.df = df; view.when = when;
       put(money1, h('h2', null, 'This month\'s buying money: ' + whole(p.budget)),
         h('div', { class: 'grid g2' }, h('div', { class: 'stat' }, h('b', null, whole(Math.min(p.reserved, p.budget))), h('span', null, 'restock money')),

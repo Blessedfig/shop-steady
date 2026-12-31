@@ -173,9 +173,12 @@
   window.addEventListener('hashchange', e => {
     if (/#\/till/.test(e.oldURL || '') && !/#\/till/.test(location.hash)) markDrafts();
     if (location.hash !== '#/till/out') outJumped = false;
+    if (!/#\/till/.test(location.hash)) inJust = null;
   });
-  let closingIn = false; // round 25 (council r45): a count-in made at closing because nobody counted in
   let outJumped = false; // #/till/out jumps to the count-out once per visit
+  // Anchor 20 (a12): right after "Drawer started. It matches." the screen jumped to the empty count-out form. The
+  // drawer just counted in keeps the count-out folded (30 minutes, or until this page is left) unless it is closing time.
+  let inJust = null;
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
@@ -235,15 +238,62 @@
     }
   }; // counting takes a while: keep them tapped in
   const isMgr = () => MGR.includes(actor().tier);
+  // Anchor 11 (a08): a manager's drawer note goes to the owner, not "the manager" (themselves)
+  const noteFor = () =>
+    actor().tier === 'owner'
+      ? 'Note (kept with the count)'
+      : actor().tier === 'manager'
+        ? 'Note for the owner'
+        : 'Note for the manager';
   // Training is saved under the login's name ("Kayla Berg"), the time clock uses the team name ("Kayla"): match either.
   const first = x =>
     String(x || '')
       .split(' ')[0]
       .toLowerCase();
+  const firstName = x =>
+    String(x || '')
+      .replace(' (sample)', '')
+      .split(' ')[0]; // for showing
   const trained = n =>
     !!T() &&
     (!!S().till.trained[n] || Object.keys(S().till.trained).some(k => S().till.trained[k] && A.samePerson(k, n)));
   const openSession = () => T().sessions.find(x => !x.closeAt);
+  // Dec 27 anchor 12 (a12): "Cash sales on the register" with no word on where that number is. A short fold under the box.
+  // Anchor 18 (a12): count-out had two folds of help. One "Where do I find this? ›" holds it all (more: extra lines).
+  const whereCash = (regKind, more) =>
+    h(
+      'details',
+      { class: 'small wherecash' + (more ? ' readreg' : '') },
+      h('summary', null, 'Where do I find this? ›'),
+      regKind === 'own'
+        ? null
+        : h(
+            'ol',
+            null,
+            (regKind === 'shopify' && (!A.registerPicked || A.registerPicked()) // fixw36: Shopify steps only once it is picked
+              ? [
+                  'On the register (Shopify POS), open Cash tracking from the menu (some stores have it on the home screen).',
+                  "Open today's open session. It shows Cash sales and Cash refunds.",
+                  'Type those numbers here.',
+                ]
+              : [
+                  "On the register, open its end-of-day or cash report for today's shift.",
+                  'Find the cash sales and the cash refunds.',
+                  'Type those numbers here.',
+                ]
+            )
+              // Anchor 20 (a08): a manager was told to ask a manager. The owner sees no "ask" line.
+              .concat(
+                actor().tier === 'owner'
+                  ? []
+                  : isMgr()
+                    ? ["Can't find it? Ask the owner."]
+                    : ["Can't find it? Ask a manager or the owner."],
+              )
+              .map(t => h('li', null, t)),
+          ),
+      ...(more || []),
+    );
   // Wave 3 (#22): the owner marks the team name as trained; on your own login, your team name counts too.
   const trainedNow = n =>
     trained(n) || (n === A.me() && !tapped() && !!window.SSShifts && !!SSShifts.meName && trained(SSShifts.meName()));
@@ -315,20 +365,35 @@
           class: 'btn sm',
           type: 'button',
           onclick: () => {
-            let n = null;
-            try {
-              n = A.handoffAdd({
-                numbers: line + ' Last week: ' + (extra.value.trim() || "couldn't compare (no manager to ask)."),
-              });
-            } catch (e) {
-              console.error(e);
+            // Anchor 4 (a12): the first tap looked like nothing happened. The saved count is read fresh, the button turns
+            // into the ✓ line at once, and a second tap (or a note already passed on) adds nothing.
+            const live = (T().sessions || []).find(y => y.id === x.id) || x;
+            if (!live.shared) {
+              // Anchor 19 (a10): a blank last week wrote words under the clerk's name they never said. Blank: left out.
+              const nums = line + (extra.value.trim() ? ' Last week: ' + extra.value.trim() : '');
+              let n = (A.state().handoff || []).find(
+                y =>
+                  y.site === S().site &&
+                  y.by === A.me() &&
+                  y.numbers === nums &&
+                  Date.now() - Date.parse(y.at) < 12 * 36e5,
+              );
+              try {
+                n = n || A.handoffAdd({ numbers: nums });
+              } catch (e) {
+                console.error(e);
+              }
+              if (!n) return toast("Couldn't pass them on. Try again, or write them in Note for next shift.");
+              live.shared = new Date().toISOString();
+              live.sharedId = n.id;
+              if (A.runWeek && A.runWeek.tickJob) A.runWeek.tickJob('wnum');
+              A.save();
             }
-            if (!n) return toast("Couldn't pass them on. Try again, or write them in Note for next shift.");
-            x.shared = new Date().toISOString();
-            x.sharedId = n.id;
-            if (A.runWeek && A.runWeek.tickJob) A.runWeek.tickJob('wnum');
-            A.save();
-            A.route();
+            if (live !== x) Object.assign(x, { shared: live.shared, sharedId: live.sharedId });
+            const box = document.querySelector('main .sharenums'),
+              done = shareNums(live);
+            if (box && done) box.replaceWith(done);
+            else A.route();
           },
         },
         "Pass on today's numbers",
@@ -345,10 +410,11 @@
       return null;
     }
   };
+  // Dec 27 anchor 14 (a11): on the store tablet it went Home still clocked in. It now clocks out through the same
+  // function as Home's Clock out (shifts.js A.clockOutNow): the tablet locks and says "Clocked out at … Locked."
   function clockOutNow() {
-    const back = tillBack(),
-      SH = window.SSShifts;
-    if (!back || !(SH && SH.clockedIn && SH.clockedIn(actor().n))) return null;
+    const back = tillBack();
+    if (!back || !(A.clockOutWho && A.clockOutWho())) return null;
     return h(
       'p',
       null,
@@ -357,16 +423,13 @@
         {
           class: 'btn big clockoutnow',
           type: 'button',
-          onclick: () => {
-            try {
-              sessionStorage.removeItem('ss-till-back');
-            } catch (e) {}
-            const r = A.clockOutNow ? A.clockOutNow() : 'PIN';
-            if (!r) {
-              toast('Clocked out. Thanks!');
-              location.hash = '#/home';
-            } else if (/PIN/.test(r)) location.hash = back;
-            else toast(r);
+          onclick: e => {
+            const r = A.clockOutNow(e.currentTarget.parentNode, { home: true });
+            if (r === null) location.hash = back; // nobody tapped in any more: the clock page asks for the PIN
+            if (r === '')
+              try {
+                sessionStorage.removeItem('ss-till-back');
+              } catch (err) {}
           },
         },
         'Clock out now',
@@ -459,9 +522,12 @@
           A.fmtTime(o.recountOut.at) +
           '. The owner sees both.',
       );
+    // Dec 27 (a10): the recount closes when the counter clocks out (the owner or a manager can still review the count)
+    const gone = () => (window.SSShifts && SSShifts.outSince ? SSShifts.outSince(o.closedBy, o.closeAt) : '');
     if (
       !known(o) ||
       o.closedBy !== actor().n ||
+      gone() ||
       Date.now() > end ||
       (o.late || []).length ||
       st.sessions.some(x => x !== o && x.inAt > o.closeAt)
@@ -477,7 +543,7 @@
     return h(
       'details',
       { class: 'small recountout' },
-      h('summary', null, 'Typed it wrong? Recount (until ' + A.fmtTime(end.toISOString()) + ')'),
+      h('summary', null, 'Typed it wrong? Recount (until you clock out or ' + A.fmtTime(end.toISOString()) + ')'), // anchor 18 (a10): clocking out closes it too
       h(
         'label',
         { class: 'f' },
@@ -489,17 +555,44 @@
         {
           class: 'btn sm',
           type: 'button',
-          onclick: () => {
+          onclick: e => {
             const v = r2(+box.value);
             if (box.value.trim() === '' || !(v >= 0)) return box.focus();
-            o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
-            o.outTotal = v;
-            o.diff = r2(v - o.expected);
-            o.left = Math.min(v, st.float);
-            o.toSafe = r2(v - o.left);
-            A.save();
-            toast('Recount saved: ' + money(v) + '. The owner sees the first count too.');
-            A.route();
+            // Dec 27 anchor 14 (a10): a big change asks first, and on the store tablet the recount needs the PIN of
+            // the person who counted (or a manager's or the owner's) again, since anyone can walk up to it.
+            const nd = r2(v - o.expected),
+              say = d => (Math.abs(d) < 0.005 ? 'balanced' : money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
+            if (
+              Math.abs(nd - (o.diff || 0)) > (st.allow || 0) + 0.004 &&
+              !confirm('Change ' + say(o.diff || 0) + ' to ' + say(nd) + '?')
+            )
+              return;
+            const save = by => {
+              o.recountOut = { was: o.outTotal, wasAt: o.closeAt, at: new Date().toISOString(), by: actor().n };
+              o.recountOut.want = o.expected; // v396 security: the first over/short stays known (firstOff)
+              if (by && by !== actor().n) o.recountOut.pin = by;
+              if (gone()) o.recountOut.afterOut = gone(); // a screen left open: the owner is told (toReview)
+              o.outTotal = v;
+              o.diff = nd;
+              o.left = Math.min(v, st.float);
+              o.toSafe = r2(v - o.left);
+              A.save();
+              toast('Recount saved: ' + money(v) + '. The owner sees the first count too.');
+              A.route();
+            };
+            if (!(A.clockShared && A.clockShared())) return save();
+            if (!A.pinAsk) return toast('Ask a manager to fix this count.');
+            A.pinAsk(
+              e.currentTarget,
+              o.closedBy,
+              [
+                'To change a finished count on the store tablet, ' +
+                  first(o.closedBy) +
+                  ' or a manager types their PIN.',
+              ],
+              'PIN to recount',
+              save,
+            );
           },
         },
         'Save the recount',
@@ -572,6 +665,8 @@
     const o = openSession();
     return !!(o && isWho(o.who, n, self));
   };
+  // Dec 27 (a11): anyone's drawer still counted in (the last one out at closing is told, shifts.js leftNote)
+  A.tillOpenAny = () => A.drawerOn() && !!openSession();
   // Wave 3 (zv274, council r121 #2): Clock out warns, it doesn't block. "Clock out anyway" marks the open drawer, so
   // Today says "Drawer still open" until someone counts it out.
   A.tillLeftOpen = (n, self) => {
@@ -583,9 +678,16 @@
 
   // draft: a localStorage key. What's typed survives a reload or a locked phone mid-count (round 3: a power blink
   // wiped a half-done count-out); extra inputs (cash sales, refunds) are kept with it.
+  // Dec 27 anchor 16 (a10): a draft belongs to the person who typed it (the store tablet locks mid-count; the next
+  // person tapped in starts empty, the same person picks up where they left off)
+  const draftWho = () => {
+    const kw = A.whoNow && A.whoNow();
+    return kw ? 'id:' + kw.id : A.me();
+  };
   const loadDraft = k => {
     try {
-      return JSON.parse(localStorage.getItem(k) || 'null');
+      const d = JSON.parse(localStorage.getItem(k) || 'null');
+      return d && d._by && d._by !== draftWho() ? null : d;
     } catch (e) {
       return null;
     }
@@ -604,19 +706,36 @@
       f.querySelectorAll('input[name]').forEach(i => i.value !== '' && (d[i.name] = i.value));
       (extra || []).forEach(i => i.value !== '' && (d['x:' + i.name] = i.value));
       try {
-        if (Object.keys(d).length) localStorage.setItem(draft, JSON.stringify(d));
+        if (Object.keys(d).length) localStorage.setItem(draft, JSON.stringify(Object.assign(d, { _by: draftWho() })));
         else localStorage.removeItem(draft); // council r91: an empty draft is nothing to pick up
       } catch (e) {}
     };
     (extra || []).forEach(i => i.addEventListener('input', keep));
+    // Dec 27 (a10): "212.40" dimes counted as 21.24 dollars. Bills and coins take a whole count; a part is left out and flagged.
+    const part = (k, n) => k !== 'roll' && n && !Number.isInteger(n);
     const calc = () => {
       const d = new FormData(f);
       let t = 0;
       DENOMS.forEach(([k, v]) => {
         const n = +d.get(k) || 0,
-          o = f.querySelector('.rowsum[data-k="' + k + '"]');
-        t += n * v;
-        if (o) o.textContent = n ? '= ' + money(r2(n * v)) : '';
+          o = f.querySelector('.rowsum[data-k="' + k + '"]'),
+          bad = part(k, n);
+        if (!bad) t += n * v;
+        if (o) {
+          o.textContent = bad
+            ? k[0] === 'c'
+              ? 'Whole coins only'
+              : 'Whole bills only'
+            : n
+              ? '= ' + money(r2(n * v))
+              : '';
+          o.classList.toggle('warn', !!bad);
+        }
+        // the phone's own "not a valid value" pop-up says it in the same words
+        if (f.elements[k] && f.elements[k].setCustomValidity)
+          f.elements[k].setCustomValidity(
+            bad ? (k[0] === 'c' ? 'Whole coins only' : 'Whole bills only') + ': type how many, like 212' : '',
+          );
       });
       total.textContent = money(r2(t));
       return r2(t);
@@ -652,7 +771,12 @@
     f.addEventListener('submit', e => {
       e.preventDefault();
       const d = new FormData(f),
-        c = {};
+        c = {},
+        odd = DENOMS.find(([k]) => part(k, +d.get(k) || 0));
+      if (odd) {
+        f.elements[odd[0]].focus();
+        return toast(odd[2].replace(/ \(how many\)/, '') + ': type how many, a whole number (like 212). Not dollars.');
+      }
       DENOMS.forEach(([k]) => {
         const n = +d.get(k) || 0;
         if (n) c[k] = n;
@@ -665,7 +789,7 @@
       );
     });
     const was = draft && loadDraft(draft);
-    if (was && Object.keys(was).length) {
+    if (was && Object.keys(was).some(k => k !== '_by')) {
       f.querySelectorAll('input[name]').forEach(i => was[i.name] != null && (i.value = was[i.name]));
       (extra || []).forEach(i => was['x:' + i.name] != null && (i.value = was['x:' + i.name]));
       calc();
@@ -726,7 +850,7 @@
         ),
         weekCard(true),
       );
-    v.append(
+    const tips = [
       h(
         'p',
         { class: 'small' },
@@ -737,168 +861,243 @@
         h('a', { href: '#/away/refund', class: 'tillrefund' }, 'Do it on the register first ›'),
       ),
       words(),
-    );
+    ];
+    // w29 (a12): counting out, the page above the count read as a wall. Those lines fold; the count leads.
+    if (o && /^#\/till\/out/.test(location.hash))
+      v.append(
+        h('details', { class: 'small outhelp' }, h('summary', null, 'Ringing up, refunds and drawer words ›'), ...tips),
+      );
+    else v.append(...tips);
     // Round 56 (zv259, council r119 #12): managers and owners are not asked to take the cash training.
     if (!trainedNow(me.n) && !(o && o.who === me.n) && !isMgr()) {
+      const late = new Date().getHours() >= 14;
       v.append(
         h(
           'div',
           { class: 'card' },
           h('h2', null, 'Cash training first'),
-          h('p', null, 'Before you run the register, take the short cash training (about 5 minutes).'),
-          h('a', { class: 'btn', href: '#/cashtrain' }, 'Start cash training'),
+          // Dec 27 anchor 11 (a10): one big button and one line why. The other ways (paper count, the safe) wait folded.
+          // Anchor 20 (a10, a12): still a wall in a hurry. One big button and one line; every other way and rule sits
+          // under "Can't now? ›" (the rule itself is the owner's and stays).
+          h('a', { class: 'btn big cashtrainnow', href: '#/cashtrain' }, 'Take the 5-min quiz now, then count'),
+          h('p', null, 'It shows you how to count the drawer, so the money count is right and safe for you.'),
+          // fixw38 (anchor 26, a10, a12): the ways out were folded shut, so a closer in a hurry didn't see them. The
+          // choices are buttons in view; their steps and the rules stay folded under More.
           h(
-            'p',
-            { class: 'small muted' },
-            'Already know how to count a drawer? The owner can mark you as trained on Cash training.',
+            'div',
+            { class: 'row tillcantrow', role: 'group', 'aria-label': "Can't now?" },
+            h('b', null, "Can't now?"),
+            h(
+              'button',
+              {
+                class: 'btn ghost sm paperway',
+                type: 'button',
+                onclick: e => {
+                  const c = e.currentTarget.closest('.card'),
+                    d = c.querySelector(late ? 'details.tillclose' : 'details.tillopen');
+                  c.querySelector('details.tillcant').open = true;
+                  if (d) {
+                    d.open = true;
+                    d.scrollIntoView({ block: 'start' });
+                  }
+                },
+              },
+              late ? 'Count on paper' : 'Open without it',
+            ),
+            // w28 (a10): at closing the other way is a big button; its steps stay folded below until tapped
+            late
+              ? h(
+                  'button',
+                  {
+                    class: 'btn ghost sm nosafe',
+                    type: 'button',
+                    onclick: e => {
+                      const c = e.currentTarget.closest('.card');
+                      c.querySelectorAll('details.tillcant, details.tillclose, details.tillmore').forEach(
+                        d => (d.open = true),
+                      );
+                      const b = c.querySelector('.safeuncounted');
+                      if (b) {
+                        b.scrollIntoView({ block: 'center' });
+                        b.focus();
+                      }
+                    },
+                  },
+                  'No time: lock the drawer in the safe',
+                )
+              : null,
+            // Dec 27 anchor 14 (a10, a12): one tap sends the ask
+            A.ownerAsk && A.viewOn && A.viewOn('needowner') ? cantAsk() : null,
           ),
-          // Round 56 (zv262, council r119 #12): opening alone with no time for the training had no way forward. This
-          // only leads to the rest of the opening list and to the owner, never to handling cash untrained.
           h(
             'details',
-            { class: 'tillopen', open: new Date().getHours() < 14 || null },
-            h('summary', null, 'Opening up right now, with no time for the training?'),
+            { class: 'tillcant' },
+            h('summary', null, 'More: the steps and rules ›'),
             h(
-              'ol',
-              { class: 'small' },
+              'p',
+              { class: 'small muted' },
+              'Already know how to count a drawer? The owner can mark you as trained on Cash training.',
+            ),
+            // Round 56 (zv262, council r119 #12): opening alone with no time for the training had no way forward. This
+            // only leads to the rest of the opening list and to the owner, never to handling cash untrained.
+            h(
+              'details',
+              { class: 'tillopen', open: new Date().getHours() < 14 || null },
+              h('summary', null, 'Opening up right now, with no time for the training?'),
               h(
-                'li',
-                null,
-                "Leave the cash drawer closed. Don't count it and don't take cash until you've done the training.",
-              ),
-              h(
-                'li',
-                null,
-                'Do the rest of the opening steps: ',
-                h('a', { href: '#/checklists' }, 'Opening checklist ›'),
-              ),
-              h(
-                'li',
-                null,
-                "Text the owner that you're open and haven't done the cash training yet. They tell you what to do about cash today: ",
-                A.viewOn && A.viewOn('needowner')
-                  ? h(
-                      'a',
-                      {
-                        href: '#/needowner',
-                        class: 'tillopen-ask',
-                        onclick: () => {
-                          try {
-                            localStorage.setItem(
-                              'ss-needowner-draft:' + A.me(),
-                              JSON.stringify({
-                                q: "I'm opening and haven't done the cash training yet, so I'm leaving the cash drawer closed. What should I do about cash today?",
-                                urg: true,
-                                at: Date.now(),
-                                app: true,
-                              }),
-                            );
-                          } catch (e) {}
+                'ol',
+                { class: 'small' },
+                h(
+                  'li',
+                  null,
+                  "Leave the cash drawer closed. Don't count it and don't take cash until you've done the training.",
+                ),
+                h(
+                  'li',
+                  null,
+                  'Do the rest of the opening steps: ',
+                  h('a', { href: '#/checklists' }, 'Opening checklist ›'),
+                ),
+                h(
+                  'li',
+                  null,
+                  "Text the owner that you're open and haven't done the cash training yet. They tell you what to do about cash today: ",
+                  A.viewOn && A.viewOn('needowner')
+                    ? h(
+                        'a',
+                        {
+                          href: '#/needowner',
+                          class: 'tillopen-ask',
+                          onclick: () => {
+                            try {
+                              localStorage.setItem(
+                                A.needOwnerKey(),
+                                JSON.stringify({
+                                  q: "I'm opening and haven't done the cash training yet, so I'm leaving the cash drawer closed. What should I do about cash today?",
+                                  urg: true,
+                                  at: Date.now(),
+                                  app: true,
+                                }),
+                              );
+                            } catch (e) {}
+                          },
                         },
-                      },
-                      'I need the owner ›',
-                    )
-                  : 'call or text them',
-              ),
-              h(
-                'li',
-                null,
-                'Have 5 minutes later? ',
-                h('a', { href: '#/cashtrain' }, 'Take the cash training ›'),
-                ', then count the drawer in.',
+                        'I need the owner ›',
+                      )
+                    : 'call or text them',
+                ),
+                h(
+                  'li',
+                  null,
+                  'Have 5 minutes later? ',
+                  h('a', { href: '#/cashtrain' }, 'Take the cash training ›'),
+                  ', then count the drawer in.',
+                ),
               ),
             ),
-          ),
-          // Round 25 (zv132, zv134, council r45): the lock landed at closing time with nothing else to do, and an
-          // upset customer about change had no way in from here.
-          h(
-            'details',
-            // Wave 7 (zv312 #2): a closer at 5:45 PM only saw the opening steps open. After 2 PM this one is open.
-            { class: 'tillclose', open: new Date().getHours() >= 14 || null },
-            h('summary', null, 'Closing up right now, with no time for the training?'),
+            // Round 25 (zv132, zv134, council r45): the lock landed at closing time with nothing else to do, and an
+            // upset customer about change had no way in from here.
             h(
-              'ol',
-              { class: 'small' },
-              h('li', null, 'Do not guess and do not take cash home. Only you and the owner touch the drawer tonight.'),
+              'details',
+              // Wave 7 (zv312 #2): a closer at 5:45 PM only saw the opening steps open. After 2 PM this one is open.
+              { class: 'tillclose', open: new Date().getHours() >= 14 || null },
+              h('summary', null, 'Closing up right now, with no time for the training?'),
+              // fixw36 (anchor 24, a10): a wall for a 19-year-old at closing. Three lines; the rest waits under More.
               h(
-                'li',
-                null,
-                'Count the cash once and write each number on paper (twenties, tens, fives, ones, coins), with the date and your name. Put the paper in the drawer.',
+                'ol',
+                { class: 'small' },
+                h(
+                  'li',
+                  null,
+                  'Count the cash once. Write each number on paper with the date and your name. Put the paper in the drawer.',
+                ),
+                h('li', null, 'Lock the drawer away the way the closing checklist says. Never take cash home.'),
+                h(
+                  'li',
+                  null,
+                  'Tell the owner and type the same numbers: ',
+                  A.viewOn && A.viewOn('needowner')
+                    ? h('a', { href: '#/needowner' }, 'I need the owner ›')
+                    : 'call or text them',
+                ),
               ),
-              h('li', null, 'Lock the drawer away the way the closing checklist says.'),
               h(
-                'li',
-                null,
-                'Tell the owner, and type the same numbers there too, so the paper is not the only record: ',
-                A.viewOn && A.viewOn('needowner')
-                  ? h('a', { href: '#/needowner' }, 'I need the owner ›')
-                  : 'call or text them',
-                '. They count it out in the app tomorrow.',
+                'button',
+                {
+                  class: 'btn ghost sm paperdone',
+                  type: 'button',
+                  onclick: e => {
+                    T();
+                    const t = S().till;
+                    t.paperCloses = t.paperCloses || [];
+                    t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site });
+                    if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                    A.save();
+                    e.target.disabled = true;
+                    e.target.textContent =
+                      'Done: the closing checklist step is ticked, and the owner sees a paper count';
+                  },
+                },
+                'I did the paper count and told the owner',
+              ),
+              h(
+                'details',
+                { class: 'tillmore' },
+                h('summary', null, 'More'),
+                h(
+                  'p',
+                  { class: 'small' },
+                  'Do not guess. Count twenties, tens, fives, ones and coins. Only you and the owner touch the drawer tonight. Typing the numbers to the owner means the paper is not the only record; they count it out in the app tomorrow.',
+                ),
+                // Round 26 (zv135, council r48): the faster way (train now, then count here)
+                h(
+                  'p',
+                  { class: 'small' },
+                  'Have 5 minutes? ',
+                  h('a', { href: '#/cashtrain' }, 'Take the cash training now ›'),
+                  ', then count it here instead of on paper.',
+                ),
+                // Wave 7 (zv312 #2): no time even to count (a line, a ride waiting): the drawer goes in the safe uncounted
+                h(
+                  'p',
+                  { class: 'small tillsafe' },
+                  h('b', null, 'No time to count at all? '),
+                  "Don't count it. Put the whole drawer in the safe and lock it. Then tap this, so the owner counts it tomorrow:",
+                ),
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm safeuncounted',
+                    type: 'button',
+                    onclick: e => {
+                      T();
+                      const t = S().till;
+                      t.paperCloses = t.paperCloses || [];
+                      t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
+                      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                      A.save();
+                      e.target.disabled = true;
+                      e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
+                    },
+                  },
+                  'The drawer is in the safe, not counted',
+                ),
               ),
             ),
-            // Round 26 (zv135, council r48): the paper route left the closing checklist step unticked, and the faster
-            // way (train now, then count here) wasn't mentioned.
+            // the change was wrong: not about the training (anchor 20: folded with the rest)
             h(
               'p',
               { class: 'small' },
-              'Have 5 minutes? ',
-              h('a', { href: '#/cashtrain' }, 'Take the cash training now ›'),
-              ', then count it here instead of on paper.',
+              h('b', null, 'A customer says the change was wrong? '),
+              "Stay calm and don't argue. Never pay from your own pocket. " +
+                (compLim() > 0
+                  ? 'Up to ' +
+                    money(compLim()) +
+                    ' (the make-it-right limit) you may give it back now. More than that: '
+                  : '') +
+                'Write down their name, phone, the time and the amount, and tell the owner. ',
+              h('a', { href: '#/away/wrongchange' }, 'The full answer ›'),
             ),
-            h(
-              'button',
-              {
-                class: 'btn ghost sm paperdone',
-                type: 'button',
-                onclick: e => {
-                  T();
-                  const t = S().till;
-                  t.paperCloses = t.paperCloses || [];
-                  t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site });
-                  if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
-                  A.save();
-                  e.target.disabled = true;
-                  e.target.textContent = 'Done: the closing checklist step is ticked, and the owner sees a paper count';
-                },
-              },
-              'I did the paper count and told the owner',
-            ),
-            // Wave 7 (zv312 #2): no time even to count (a line, a ride waiting): the drawer goes in the safe uncounted
-            h(
-              'p',
-              { class: 'small tillsafe' },
-              h('b', null, 'No time to count at all? '),
-              "Don't count it. Put the whole drawer in the safe and lock it. Then tap this, so the owner counts it tomorrow:",
-            ),
-            h(
-              'button',
-              {
-                class: 'btn ghost sm safeuncounted',
-                type: 'button',
-                onclick: e => {
-                  T();
-                  const t = S().till;
-                  t.paperCloses = t.paperCloses || [];
-                  t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
-                  if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
-                  A.save();
-                  e.target.disabled = true;
-                  e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
-                },
-              },
-              'The drawer is in the safe, not counted',
-            ),
-          ),
-          h(
-            'p',
-            { class: 'small' },
-            h('b', null, 'A customer says the change was wrong? '),
-            "Stay calm and don't argue. Never pay from your own pocket. " +
-              (compLim() > 0
-                ? 'Up to ' + money(compLim()) + ' (the make-it-right limit) you may give it back now. More than that: '
-                : '') +
-              'Write down their name, phone, the time and the amount, and tell the owner. ',
-            h('a', { href: '#/away/wrongchange' }, 'The full answer ›'),
           ),
         ),
       );
@@ -952,6 +1151,14 @@
             prev.toSafe > 0
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
+            // fixw38 (anchor 26, a08): more than the safe-drop amount stays in the drawer: say so here
+            st.cap > 0 && (prev.left || 0) > st.cap + 0.004
+              ? h(
+                  'p',
+                  { class: 'msg small safebig' },
+                  'Drop large bills to the safe: more than ' + money(st.cap) + ' stays in the drawer.',
+                )
+              : null,
             underF(prev) ? h('p', { class: 'underfloat' }, underF(prev)) : '',
             known(prev) && Math.abs(prev.diff) >= 0.005 ? offNote(prev) : null,
             clockOutNow(),
@@ -989,20 +1196,41 @@
       }
       const SH = window.SSShifts;
       const outNow = () => !!(SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock);
-      const clockHere = () => {
-        const r = A.clockInNow ? A.clockInNow() : 'Clock in on the clock page.';
-        if (!r || /already/i.test(r)) {
-          toast(
-            'Clocked in at ' +
-              new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
-              '. Your hours count from now.',
-          );
+      const clockHere = e => {
+        // fixw39 (anchor 27, a08): more than 15 minutes before their shift, ask first (Clock in / Not yet)
+        if (e && e.currentTarget && A.earlyAsk && A.earlyAsk(e.currentTarget, () => clockHere())) return;
+        // Dec 27 (a12): the clock says "Saved" only once the time is saved (or that it was NOT)
+        const r = A.clockInNow ? A.clockInNow(' Your hours count from now.') : 'Clock in on the clock page.';
+        if (!r) return A.route();
+        if (/already/i.test(r)) {
+          toast(r);
           return A.route();
         }
         toast(r);
         location.hash = '#/clock';
       };
-      if (outNow())
+      // Dec 27 (a08, a12): after this device's clock-in was turned down, "Clock in now" only failed again. The clock card
+      // has the one way out (send the start time).
+      const refused = () => !!(SH && SH.clockRefused && SH.clockRefused(me.n));
+      // Anchor 20 (a12): "Clock in first" under a balanced count, with the start time already sent. One calm line instead.
+      const sentSay = () => (SH && SH.startSentSay ? SH.startSentSay(me.n) : '');
+      if (outNow() && sentSay())
+        v.append(h('div', { class: 'card soft small clockfirst clocksent', role: 'note' }, sentSay()));
+      else if (outNow() && refused())
+        v.append(
+          h(
+            'div',
+            { class: 'card soft small clockfirst', role: 'note' },
+            h('b', null, 'Your clock-in was not saved. '),
+            "This device's time looks off. Send your start time from the clock card. You can count the drawer now. ",
+            h(
+              'a',
+              { class: 'btn sm ghost', href: A.clockShared && A.clockShared() ? '#/kiosk' : '#/clock' },
+              'Clock card ›',
+            ),
+          ),
+        );
+      else if (outNow())
         v.append(
           h(
             'div',
@@ -1015,22 +1243,65 @@
       let clockAsked = false;
       // Wave 3 (zv277): "Tick the box below" pointed into a closed section. After 2 PM with nothing counted in today,
       // the steps are open and the box sits in the count form, just above Start my drawer.
-      const closingNow = new Date().getHours() >= 14 && !st.sessions.some(x => x.inAt >= dayStart());
-      // council r45: the record says it was a closing count, so reports stay honest
-      const closeBox = h(
-        'label',
-        { class: 'f small closingbox' },
-        h('input', {
-          type: 'checkbox',
-          class: 'closingin',
-          checked: closingIn || null,
-          onchange: e => (closingIn = e.target.checked),
-        }),
-        ' This is a closing count: nobody counted in today',
-      );
+      // Dec 27 anchor 13 (a10): also when the Closing checklist is the one open (shifts.js)
+      const closingNow =
+        (new Date().getHours() >= 14 || !!(A.closingPicked && A.closingPicked())) &&
+        !st.sessions.some(x => x.inAt >= dayStart());
+      // fixw33 (anchor 21, a10): closing for sure: the Closing checklist is the one open, or this person is tonight's last
+      // shift. Then the full count is the form on the page and Count in is folded under it.
+      // fixw35 (anchor 23, a10): after 2 PM with nothing counted in, the full count leads too; a late start opens the fold.
+      const closeLead = closingNow;
+      // Dec 27 anchor 11 (a10): closing, and nobody counted in? Straight to one full count. The drawer is taken to have
+      // started with the float (as when the float was counted in by hand), the record says closing count, and the count-out
+      // asks for the whole day's cash sales.
+      const closeAll = hd =>
+        h(
+          'div',
+          { class: 'closeall' + (closingNow ? ' card soft' : '') },
+          hd ? h('h2', { class: 'closeallhead' }, 'Count the drawer out') : null,
+          h(
+            'button',
+            {
+              class: 'btn closeallbtn' + (closingNow ? '' : ' ghost sm'),
+              type: 'button',
+              onclick: () => {
+                if (!st.sessions.some(x => !x.closeAt))
+                  st.sessions.push({
+                    id: uid(),
+                    site: S().site,
+                    who: me.n,
+                    inAt: new Date().toISOString(),
+                    inTotal: st.float,
+                    inWant: st.float,
+                    events: [],
+                    sales: null,
+                    refunds: null,
+                    closingIn: true,
+                    noCountIn: true,
+                    ...(outNow() && !refused() ? { clockedOut: true } : {}),
+                  });
+                A.save();
+                location.hash = '#/till/out';
+                A.route();
+              },
+            },
+            closingNow ? 'Count it all now (closing)' : 'Closing, and nobody counted in? Count it all now',
+          ),
+          // Dec 27 anchor 12 (a12): this line read as part of a morning count-in. It shows only at closing time.
+          closingNow
+            ? h(
+                'p',
+                { class: 'small muted' },
+                'One count of every bill and coin. The app takes off the ' +
+                  money(st.float) +
+                  ' float itself, and the owner sees it marked as a closing count.',
+              )
+            : null,
+        );
       const card = h(
         'div',
         { class: 'card grid' },
+        closingNow && (!closeLead || fresh) ? closeAll() : null,
         h('h2', null, 'Count the drawer in'),
         h(
           'p',
@@ -1054,37 +1325,9 @@
           : null,
         h('p', { class: 'small drawlimit' }, 'At count-out, over or short by ' + money(st.allow) + ' or less is OK.'),
         // Round 25 (zv132, council r45): closing with no drawer counted in today was a dead end (this screen only
-        // offered a count-in).
-        h(
-          'details',
-          { class: 'tillclose', open: closingNow || null },
-          h('summary', null, 'Closing, and nobody counted the drawer in today?'),
-          h(
-            'ol',
-            { class: 'small' },
-            h(
-              'li',
-              null,
-              'Count it in now with the float: count only ' +
-                money(st.float) +
-                ' into the drawer form below, and set the rest aside on the counter.',
-            ),
-            h(
-              'li',
-              null,
-              closingNow
-                ? 'Tick "This is a closing count" just above Start my drawer, then tap Start my drawer. Count out appears.'
-                : 'Tick the box below, then tap Start my drawer. Count out appears.',
-            ),
-            h(
-              'li',
-              null,
-              "Count out right away: type the register's cash sales for the whole day, then count everything, the set-aside cash too.",
-            ),
-            h('li', null, 'The owner sees it marked as a closing count, not a normal start.'),
-          ),
-          closingNow ? null : closeBox,
-        ),
+        // offered a count-in). Dec 27 anchor 11 (a10): three steps to hold in your head while holding cash became one
+        // button: one full count, from the float, marked as a closing count (the same record as before).
+        closingNow ? null : closeAll(),
       );
       let inWarned = -1;
       // Round 37-38 (zv180, zv184; council r79): a reload mid count-in wiped every box; the count-out already kept a draft.
@@ -1141,7 +1384,7 @@
             (tot, c) => {
               // council r109: once per count-in, a clocked-out start pauses with Clock in now (main) or count anyway
               // (managers and owners set their own hours: only staff and leads get the pause)
-              if (outNow() && !isMgr() && !clockAsked) {
+              if (outNow() && !isMgr() && !clockAsked && !refused() && !sentSay()) {
                 clockAsked = true;
                 const f = card.querySelector('form');
                 const pause = h(
@@ -1214,15 +1457,16 @@
                 events: [],
                 sales: null,
                 refunds: null,
-                ...(closingIn ? { closingIn: true } : {}),
                 // council r109: the owner can see a drawer counted while clocked out
-                ...(outNow() ? { clockedOut: true } : {}),
+                // Dec 27 (a08): not when this device's clock-in was just turned down (the person did clock in)
+                ...(outNow() && !(SH.clockRefused && SH.clockRefused(me.n)) ? { clockedOut: true } : {}),
                 ...(inNote.value.trim() ? { inNote: inNote.value.trim().slice(0, 200) } : {}),
               });
               inOffState = null;
+              inJust = { id: st.sessions[st.sessions.length - 1].id, at: Date.now() };
+              outJumped = true;
               // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
-              if (A.autoTick && !closingIn) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
-              closingIn = false;
+              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
               dropDraft(inDraft);
               A.save();
               toast(
@@ -1251,7 +1495,6 @@
         const f = card.querySelector('form'),
           b = f && f.querySelector('button[type=submit]');
         if (b) f.insertBefore(inOff, b);
-        if (b && closingNow) f.insertBefore(closeBox, inOff);
         if (inNote.value) inOff.hidden = false;
         // council r91: put the warning back after any redraw while the count is the same; any change to a count clears it
         const nowTot = () => {
@@ -1276,12 +1519,33 @@
           });
       }
       // with quick close nobody counts in
-      if (fresh && !isQuick())
+      // Dec 27 anchor 13 (a10): after a closing count (anyone's, all evening) the next count-in stays folded too
+      const lateClose =
+        prev && prev.closeAt >= dayStart() && (prev.closingIn || new Date(prev.closeAt).getHours() >= 14);
+      // w29 (a10): after a count-out the next count-in form ($0.00) could still sit open on the page. Folded after any
+      // count-out in the last 30 minutes, or one by this person today.
+      const justOut =
+        !!prev &&
+        (Date.now() - new Date(prev.closeAt) < 30 * 60000 ||
+          (prev.closeAt >= dayStart() && A.samePerson(prev.closedBy || '', me.n)));
+      // fixw33 (anchor 21, a10): at closing the full count is the form on the page; Count in waits in a fold below it
+      // fixw36 (anchor 24, a10): the heading names the form that leads (the closing count), not the folded count-in
+      if (closeLead && !fresh && !isQuick())
+        v.append(
+          closeAll(true),
+          h(
+            'details',
+            { class: 'tillnext tillinfold', open: !!loadDraft(inDraft) || null },
+            h('summary', null, 'Starting a shift instead? Count the drawer in ›'),
+            card,
+          ),
+        );
+      else if ((fresh || lateClose || justOut) && !isQuick())
         v.append(
           h(
             'details',
-            { class: 'tillnext' },
-            h('summary', null, 'Starting the next shift, or someone else counting in? Count the drawer in'),
+            { class: 'tillnext', open: !!loadDraft(inDraft) || null },
+            h('summary', null, 'Someone starting a new shift? Count the drawer in ›'),
             card,
           ),
         );
@@ -1296,7 +1560,8 @@
           h(
             'p',
             null,
-            'Counted in: ' +
+            // Dec 27 anchor 11 (a10): a closing count has no count-in; it starts from the float
+            (o.noCountIn ? 'Closing count: nobody counted in, so it starts from the float, ' : 'Counted in: ') +
               money(o.inTotal) +
               (Math.abs(o.inTotal - o.inWant) > 0.004
                 ? ' (' +
@@ -1305,7 +1570,7 @@
                   ' at the start)'
                 : '') +
               (o.inNote ? ' · Note: ' + o.inNote : '') +
-              (o.clockedOut ? ' · counted in while clocked out' : ''),
+              (o.clockedOut ? ' · counted in with no clock-in on record' : ''),
           ),
           mine &&
             !o.events.length &&
@@ -1445,48 +1710,59 @@
       // Which system rings up sales here (register.js): Shopify POS unless the owner picked another.
       const regKind = A.registerKind ? A.registerKind() : 'shopify',
         own = regKind === 'none' && !!A.registerCash,
-        regName = { square: 'Square', other: 'your register' }[regKind] || 'Shopify POS';
+        regName =
+          A.registerPicked && !A.registerPicked()
+            ? ''
+            : { square: 'Square', other: 'your register' }[regKind] || 'Shopify POS';
       const typed = new Set();
       [sales, refunds].forEach(i => ['input', 'keydown'].forEach(ev => i.addEventListener(ev, () => typed.add(i))));
       let posCash = null,
         crFilled = false, // refunds box filled from Need a decision? (wave 5)
         warned = false,
         dupWarned = -1,
+        zeroWarned = false,
         offWarned = -1; // the register's own cash figure, when Shopify is connected
+      // a closing count (nobody counted in) takes the whole day's register cash, from midnight
+      // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
+      const cashFrom = o.closingIn
+        ? st.sessions
+            .filter(x => x.closeAt && x.closeAt >= dayStart())
+            .map(x => x.closeAt)
+            .concat(dayStart())
+            .sort()
+            .pop()
+        : o.cashFrom || o.inAt;
+      // Dec 27 anchor 14 (a10): one wording for the cash sales, from the same start time the expected cash uses
+      const fromT = cashFrom >= dayStart() ? A.clockAt(cashFrom) : A.fmtTime(cashFrom),
+        salesWord = !o.closingIn
+          ? 'Cash sales for your shift, since ' + fromT + ' ($)'
+          : cashFrom === dayStart()
+            ? 'Cash sales for the whole day ($)'
+            : 'Cash sales since ' + fromT + ' ($)';
+      // Dec 27 anchor 14 (a10): the boxes first. How to read the register folds under one line.
       const outCard = h(
         'div',
         { class: 'card grid' },
         h('h2', null, 'Count the drawer out'),
-        h(
-          'p',
-          { class: 'small muted' },
-          own
-            ? 'Cash sales and refunds rung up in this app during your shift are filled in. Count everything in the drawer.'
-            : 'From the register (' +
-                regName +
-                '): the cash taken in and cash refunds given during your shift, exactly as the register shows them. Then count everything in the drawer.',
-        ),
-        // Round 17 (council r20): the Day 1 rule points here for the limit (zv102), and cash taken without the register
-        // made a count look over (zv101).
-        h(
-          'p',
-          { class: 'small drawlimit' },
-          h('b', null, 'Over or short by ' + money(st.allow) + ' or less is OK. '),
-          'More than that: count again, then write a note for the manager.',
-        ),
-        h(
-          'p',
-          { class: 'small' },
-          "The count only matches the register's cash sales. Took any cash this shift without ringing it on the register (a special-order deposit, a sale written on paper)? Ring it on the register now, before you count out.",
-        ),
-        h('label', { class: 'f' }, 'Cash sales on the register this shift ($)', sales),
+        h('label', { class: 'f' }, salesWord, sales),
+        whereCash(own ? 'own' : regKind, [
+          h(
+            'p',
+            null,
+            own
+              ? 'Cash sales and refunds rung up in this app are filled in. Count everything in the drawer.'
+              : 'Type the cash taken in and cash refunds given, exactly as the register' +
+                  (regName ? ' (' + regName + ')' : '') +
+                  ' shows them. Then count everything in the drawer.',
+          ),
+          h(
+            'p',
+            null,
+            "The count only matches the register's cash sales. Took any cash without ringing it on the register (a special-order deposit, a sale written on paper)? Ring it on the register now, before you count out.",
+          ),
+          h('p', null, 'Paid-outs and drops you logged above are taken off the cash the drawer should hold.'),
+        ]),
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
-        h(
-          'label',
-          { class: 'f' },
-          'Note for the manager (needed if off by more than ' + money(st.allow) + ')',
-          outNote,
-        ),
       );
       // Shopify connected: fill the cash sales from the POS orders since this drawer was counted in (one total,
       // through till_cash() in supabase/till-cash.sql, so staff never read the orders themselves). The person checks
@@ -1500,17 +1776,7 @@
         }, 80);
       }
       const fromPos = h('p', { class: 'small muted', 'aria-live': 'polite' }, '');
-      outCard.insertBefore(fromPos, sales.closest('label'));
-      // a closing count (nobody counted in) takes the whole day's register cash, from midnight
-      // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
-      const cashFrom = o.closingIn
-        ? st.sessions
-            .filter(x => x.closeAt && x.closeAt >= dayStart())
-            .map(x => x.closeAt)
-            .concat(dayStart())
-            .sort()
-            .pop()
-        : o.cashFrom || o.inAt;
+      (outCard.querySelector('.wherecash') || sales.closest('label')).after(fromPos);
       if (own) {
         // Sales rung up in this app (register.js, "No register") fill both boxes in by themselves.
         const c = A.registerCash(cashFrom);
@@ -1529,8 +1795,9 @@
             // made-up $0. No reading then: the box stays empty to type, with no "register says" line or warning.
             const x = r && !r.error && r.data && r.data.synced_to ? r.data : null;
             if (!x) {
-              fromPos.textContent =
-                'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.';
+              fromPos.textContent = regName
+                ? 'Type it from Shopify POS. Once Shopify is connected, this box fills itself with the cash the register took since you counted in.'
+                : "Type it from the register's cash report.";
               return;
             }
             posCash = r2(+x.cash || 0);
@@ -1568,7 +1835,7 @@
                 (x.orders || 0) +
                 ' order' +
                 (x.orders === 1 ? '' : 's') +
-                (o.closingIn ? ' today' : ' since ' + A.fmtTime(o.inAt)) +
+                (o.closingIn && cashFrom === dayStart() ? ' today' : ' since ' + fromT) +
                 ', after change. Refunds for older sales are not in it. Check it matches the register, then count.' +
                 (x.synced_to && Date.now() - new Date(x.synced_to) > 15 * 60000
                   ? ' (Last synced ' + A.fmtTime(x.synced_to) + ', so the newest sales may be missing.)'
@@ -1578,6 +1845,19 @@
             sales.addEventListener('input', say);
           })
           .catch(() => {});
+      // fixw37 (anchor 25, a10): "count again, then tap Finish my drawer again" came as a message over that button.
+      // It shows in the page, right above Finish, until something is typed. No over/short while counting (security).
+      const outSay = (t, calm) => {
+        const fin = [...outCard.querySelectorAll('form button[type=submit]')].find(x =>
+          /Finish my drawer/.test(x.textContent),
+        );
+        if (!fin) return toast(t);
+        outCard.querySelectorAll('.outsay').forEach(x => x.remove());
+        const m = h('p', { class: 'msg small outsay' + (calm ? '' : ' warn'), role: 'status' }, t);
+        fin.before(m);
+        if (fin.form) fin.form.addEventListener('input', () => m.remove(), { once: true });
+        setTimeout(() => m.isConnected && m.scrollIntoView && m.scrollIntoView({ block: 'nearest' }), 50);
+      };
       outCard.append(
         countForm(
           'Finish my drawer',
@@ -1600,7 +1880,7 @@
             if (dup && dupWarned !== rf) {
               dupWarned = rf;
               refunds.focus();
-              return toast(
+              return outSay(
                 money(rf) +
                   ' is in Paid out' +
                   (dup.note ? ' ("' + dup.note + '")' : '') +
@@ -1615,7 +1895,7 @@
               const w0 = expected(Object.assign({}, o, { sales: amt(sales), refunds: amt(refunds) || 0 })),
                 d0 = r2(tot - w0);
               offWarned = tot;
-              return toast(
+              return outSay(
                 'The register says ' +
                   money(posCash) +
                   ' in cash sales, not ' +
@@ -1640,11 +1920,12 @@
             ) {
               offWarned = tot;
               outNote.focus();
-              return toast(
+              return outSay(
                 'You are ' +
                   money(Math.abs(tot - want)) +
                   (tot > want ? ' over' : ' short') +
-                  '. Count once more, bill by bill. Same number? Write a few words in the note if you know why, then tap Finish my drawer again. Small differences happen.',
+                  ': within the limit; one quick recount to be sure. Same number? Tap Finish my drawer again (a note helps if you know why).',
+                true, // anchor 19 (a12): by the button, calm, no "Not saved"
               );
             }
             // Round 52 (zv241, council r108): a thumb double-tap kept an all-empty count as "$150.00 short" for good.
@@ -1652,15 +1933,28 @@
             if (!typedAny) {
               const b0 = document.querySelector('.tillout input[name]') || document.querySelector('form input[name]');
               if (b0) b0.focus();
-              return toast(
+              // said in the page by Finish, like the other count messages, so it can't pass by unread
+              return outSay(
                 'Nothing typed in the count yet: every bill and coin box is empty. Type how many of each (0 if none), then tap Finish my drawer.',
+              );
+            }
+            // Anchor 2 (a11): a $0.00 count with a float in the drawer is almost always boxes that got emptied
+            if (tot < 0.005 && st.float > 0 && !zeroWarned) {
+              zeroWarned = true;
+              offWarned = tot;
+              const b0 = outCard.querySelector('form input[name]');
+              if (b0) b0.focus();
+              return outSay(
+                'Total is $0.00, but the drawer starts with ' +
+                  money(st.float) +
+                  '. Check each box has your count. Really empty? Tap Finish my drawer again.',
               );
             }
             const over = Math.abs(tot - want) > Math.max(st.allow, 0.004);
             if (over && offWarned !== tot) {
               offWarned = tot;
               outNote.focus();
-              return toast(
+              return outSay(
                 'Counted ' +
                   money(tot) +
                   ', expected ' +
@@ -1676,7 +1970,7 @@
             // council r108: past the limit the store rule asks for a note, so it is needed before Finish ("Don't know" is fine)
             if (over && !outNote.value.trim()) {
               outNote.focus();
-              return toast(
+              return outSay(
                 'Write a few words in the note first: the store rule asks for one when the drawer is off by more than ' +
                   money(st.allow) +
                   '. "Don\'t know why" is fine.',
@@ -1722,11 +2016,67 @@
             );
             A.route();
           },
-          'Count after you take the reading from the register.',
+          '',
           'ss-till-out-' + o.id,
           [sales, refunds, outNote],
         ),
       );
+      // The limit and the note sit right above Finish (Round 17, council r20: the Day 1 rule points here for the limit)
+      {
+        const fin = outCard.querySelector('form button[type=submit]');
+        if (fin)
+          fin.before(
+            h(
+              'p',
+              { class: 'small drawlimit' },
+              h('b', null, 'Over or short by ' + money(st.allow) + ' or less is OK. '),
+              // w27 (a08): a manager counting out was told to write a note "for the manager" (themselves)
+              'More than that: count again, then write a note' +
+                (actor().tier === 'owner' ? '.' : actor().tier === 'manager' ? ' for the owner.' : ' for the manager.'),
+            ),
+            h('label', { class: 'f' }, noteFor() + ' (needed if off by more than ' + money(st.allow) + ')', outNote),
+          );
+      }
+      // Dec 27 anchor 10 (a10): over or short showed only after Finish. A live line under the total, once cash sales are typed.
+      {
+        const fo = [...outCard.querySelectorAll('form')].find(f =>
+            /Finish my drawer/.test((f.querySelector('button[type=submit]') || {}).textContent || ''),
+          ),
+          big = fo && fo.querySelector('p.big'),
+          live = h('p', { class: 'small outlive', 'aria-live': 'polite' });
+        const draw = () => {
+          let t = 0,
+            any = false;
+          DENOMS.forEach(([k, v]) => {
+            const el = fo.elements[k],
+              n = +((el || {}).value || 0) || 0;
+            if (el && String(el.value).trim() !== '') any = true;
+            if (k === 'roll' || Number.isInteger(n)) t += n * v;
+          });
+          const sv = amt(sales);
+          if (!any || sales.value.trim() === '' || isNaN(sv)) return (live.textContent = '');
+          const want = expected(Object.assign({}, o, { sales: sv, refunds: amt(refunds) || 0 })),
+            d = r2(r2(t) - want);
+          // Security read (Dec 27): no live over/short while counting, so a short drawer can't be counted "until it matches".
+          // The difference shows only after Finish, as before.
+          void want;
+          void d;
+          live.textContent = '';
+        };
+        if (big) {
+          // w28 (a10, a12): say why no "should be" shows (a blind count). No expected amount here.
+          big.after(
+            h(
+              'p',
+              { class: 'small blindline' },
+              'This is a blind count: you count without seeing the expected amount. The app checks it when you tap Finish my drawer.',
+            ),
+            live,
+          );
+          [fo, sales, refunds].forEach(x => x.addEventListener('input', draw));
+          setTimeout(draw, 0); // after the cash refunds box fills itself (below)
+        }
+      }
       // Wave 5 (zv289): a cash refund logged on Need a decision? had to be remembered at count-out. Cash refunds
       // logged since this drawer was counted in fill the box (still editable). Not with the app's own register (it
       // fills both boxes). Wave 6 (zv300): a Shopify reading no longer puts it back to 0 (see till_cash above).
@@ -1755,7 +2105,41 @@
             ),
           );
       }
-      v.append(outCard);
+      // Dec 27 (a12): right after counting in, the count-out form sat under it. It folds until the closing part of the
+      // day (2 PM), an hour before this person's shift ends, a count-out already started, or a drawer from an earlier day.
+      const SHo = window.SSShifts,
+        end = SHo && SHo.endToday ? SHo.endToday(o.who) : '',
+        mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5),
+        nowM = new Date().getHours() * 60 + new Date().getMinutes();
+      const fresh = inJust && inJust.id === o.id && Date.now() - inJust.at < 30 * 6e4;
+      const outOpen = fresh
+        ? o.closingIn || nowM >= 16 * 60 || (end && mins(end) - nowM <= 60) || !!(A.closingPicked && A.closingPicked())
+        : o.closingIn ||
+          nowM >= 14 * 60 ||
+          (end && mins(end) - nowM <= 60) ||
+          (A.param && A.param() === 'out') ||
+          !!loadDraft('ss-till-out-' + o.id) ||
+          o.inAt < dayStart() ||
+          !!o.leftOpen;
+      // Dec 27 anchor 13 (a12): it opened below the fold; a tap that opens it brings the count-out into view (a redraw
+      // that opens it again doesn't scroll)
+      const outFold = outOpen
+        ? null
+        : h(
+            'details',
+            { class: 'card tillout-fold' },
+            h(
+              'summary',
+              {
+                onclick: () => {
+                  if (!outFold.open) setTimeout(() => outFold.scrollIntoView({ block: 'start' }), 60);
+                },
+              },
+              h('b', null, 'End of shift: count out ›'),
+            ),
+            outCard,
+          );
+      v.append(outFold || outCard);
     }
     // Round 26 (council r48): paper counts made at closing by someone without cash training, for the owner to count out
     const papers = ((S().till || {}).paperCloses || []).filter(x => x.site === S().site && !x.checkedAt);
@@ -1875,29 +2259,28 @@
                           ' · recounted in (first typed ' + money(x.recount.was) + ')',
                         )
                       : null,
+                    recountLine(x) ? h('span', { class: 'small recountoff' }, ' · ' + recountLine(x)) : null,
+                    x.recountOut && x.recountOut.afterOut
+                      ? h(
+                          'span',
+                          { class: 'chip amber afterout' },
+                          'Recounted after ' + firstName(x.closedBy) + ' clocked out',
+                        )
+                      : null,
                     x.salesFlag ? h('span', { class: 'chip amber' }, '⚠ ' + x.salesFlag) : null,
                   ),
-                  isMgr() && Math.abs(x.diff) > st.allow && !x.note
-                    ? h(
-                        'form',
-                        {
-                          class: 'row',
-                          onsubmit: e => {
-                            e.preventDefault();
-                            x.note = 'Reviewed by ' + actor().n + ': ' + String(new FormData(e.target).get('n')).trim();
-                            A.save();
-                            A.route();
-                          },
+                  // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
+                  isMgr() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
+                  // fixw40 (r02): one review action. It saves the typed words (if any), marks it reviewed and says so.
+                  isMgr() && toReview(x, st.allow) && !ownCount(countNames(x))
+                    ? reviewForm(
+                        t => {
+                          const at = new Date().toISOString();
+                          x.reviewed = Object.assign({ by: actor().n, at }, t ? { why: t } : {});
+                          x.note = 'Reviewed by ' + actor().n + (t ? ': ' + t : ', ' + A.fmtTime(at)); // w25 (a05, a06): the date once
                         },
-                        h('input', {
-                          type: 'text',
-                          name: 'n',
-                          maxlength: '140',
-                          required: true,
-                          'aria-label': 'What happened',
-                          placeholder: 'What happened (talked it through, recount...)',
-                        }),
-                        h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
+                        !!(x.outNote || x.staffNote),
+                        'outreviewed',
                       )
                     : null,
                 ),
@@ -2003,7 +2386,7 @@
         name: 'qnote',
         maxlength: '300',
         oninput: touch,
-        'aria-label': 'Note for the manager',
+        'aria-label': noteFor(),
       }),
       say = h('p', { class: 'small muted', 'aria-live': 'polite' }, ''),
       result = h('p', { class: 'quicksay', role: 'status' }, '');
@@ -2013,19 +2396,10 @@
     const left = () => (due && float.value.trim() !== '' ? asMoney(float) : st.float);
     const off = () => r2(asMoney(env) + left() - st.float - want());
     const bad = () => [env, sales, refunds, paid, float].find(i => isNaN(asMoney(i)));
+    // Security read (Dec 27): no live over/short (or expected envelope) while counting, here too; the result
+    // shows only after "Drawer closed and locked", same as the full count-out.
     const draw = () => {
-      if (env.value.trim() === '' || sales.value.trim() === '' || bad()) return (result.textContent = '');
-      const d = off();
-      result.textContent =
-        'The envelope should hold about ' +
-        money(Math.max(0, want())) +
-        '. ' +
-        (Math.abs(d) < 0.005
-          ? 'It matches.'
-          : 'You are ' +
-            money(Math.abs(d)) +
-            (d > 0 ? ' over' : ' short') +
-            (Math.abs(d) <= st.allow + 0.004 ? ', within the store’s limit.' : '.'));
+      result.textContent = '';
     };
     [env, sales, refunds, paid, float].forEach(i => i.addEventListener('input', draw));
     const since = 'since ' + (from.at === dayStart() ? 'this morning' : A.fmtTime(from.at));
@@ -2054,6 +2428,7 @@
       { class: 'grid quickform' },
       h('label', { class: 'f' }, 'Cash in the envelope ($)', env),
       h('label', { class: 'f' }, 'Cash sales on the register ($)', sales),
+      own ? null : whereCash(regKind),
       say,
       h(
         'details',
@@ -2516,6 +2891,33 @@
     );
   }
 
+  // Dec 27 anchor 14 (a10, a12): "Can't now: ask Jordan (manager)" sends one needed-today note; the drawer stays closed.
+  const cantAsk = () => {
+    const who = A.askWho ? A.askWho() : 'the owner';
+    const b = h(
+      'button',
+      {
+        class: 'btn quiet sm tillcantask',
+        type: 'button',
+        onclick: () => {
+          const q =
+            "I haven't done the cash training yet and can't do it right now, so I'm leaving the cash drawer closed. What should I do about cash today?";
+          if (!A.ownerAsk(q, true)) return;
+          b.replaceWith(
+            h(
+              'p',
+              { class: 'msg small tillcantsent', role: 'status' },
+              'Sent to ' +
+                who +
+                '. Leave the drawer closed until they answer. Their answer shows under I need the owner.',
+            ),
+          );
+        },
+      },
+      'Ask ' + who,
+    );
+    return b;
+  };
   // ---------- cash training ----------
   const LESSONS = [
     [
@@ -2541,6 +2943,11 @@
     [
       'Drop the extra',
       'When the drawer has more bills than the drop limit, put the extra large bills in an envelope. Write the date, time, amount and your initials on it, log the drop, and put it in the drop safe straight away.',
+    ],
+    // Dec 27 anchor 14 (a11): the Return screen asks for this training before cash goes back, and no card said how
+    [
+      'Refund in cash',
+      'Do the Return on the register first, then count the cash back from the drawer, the same way as change. The register keeps the record.',
     ],
     [
       'Count out',
@@ -2570,7 +2977,7 @@
       'A coworker needs to make change from your drawer during your shift. What happens?',
       [
         'They use it quickly',
-        'You count out and they count in, or you make the change yourself',
+        'You make the change for them: nobody else uses your drawer',
         'They write it on a sticky note',
       ],
       1,
@@ -2599,6 +3006,15 @@
       1,
     ],
     [
+      'A customer gets a cash refund. What comes first?',
+      [
+        'Hand them the cash, then ring it up later',
+        'Do the Return on the register, then count the cash back from the drawer',
+        'Pay them from your own pocket',
+      ],
+      1,
+    ],
+    [
       'Someone demands the money in the drawer.',
       ['Refuse', 'Give it to them and stay safe, then call 911 and the manager', 'Chase them'],
       1,
@@ -2611,7 +3027,9 @@
       head(
         'Training',
         'Cash handling',
-        'How we handle the drawer and the safe. Read it through, then answer six questions. You need all six right to run the register.',
+        'How we handle the drawer and the safe. Read it through, then answer ' +
+          QUIZ.length +
+          ' questions. You need all of them right to run the register.',
       ),
     );
     if (trained(me.n))
@@ -2644,8 +3062,14 @@
       QUIZ.map(([q, opts], i) =>
         h(
           'fieldset',
-          { class: 'grid' + (quiz.wrong[i] ? ' quizwrong' : ''), id: 'quiz-q' + (i + 1) },
-          h('legend', null, i + 1 + '. ' + q),
+          // fixw37 (anchor 25, a10): the question is the group's name for screen readers, said with each answer
+          {
+            class: 'grid' + (quiz.wrong[i] ? ' quizwrong' : ''),
+            id: 'quiz-q' + (i + 1),
+            role: 'radiogroup',
+            'aria-labelledby': 'quiz-l' + (i + 1),
+          },
+          h('legend', { id: 'quiz-l' + (i + 1) }, i + 1 + '. ' + q),
           quiz.wrong[i]
             ? h(
                 'p',
@@ -2863,15 +3287,25 @@
   // Wave 9 (zv327 #2, council r126): an untrained closer met "Cash training first" at the drawer, mid-close. At clock-in
   // for a closing shift (or after 3 PM) the clock card says it now, in one line with one link. Only while someone else
   // has the drawer: with no drawer open, the "Running the register?" card (tillCard) and tillNext already say it.
-  A.tillTrainFirst = (who, tier) => {
-    const o = A.drawerOn() && openSession();
-    if (!o || isWho(o.who, who, true) || MGR.includes(tier) || trained(who)) return null;
-    return h(
-      'p',
-      { class: 'tillnext traincloser', role: 'status' },
-      h('b', null, 'You may count the drawer at close. '),
-      h('a', { href: '#/cashtrain' }, 'Take the cash training now (about 5 minutes) ›'),
-    );
+  // Dec 27 anchor 12 (a10, a12): found out only at the drawer at close. Not a closer (closing false): a small badge.
+  // fixw36 (anchor 24, a10): closing alone, the quiz still came as a surprise at the drawer. A closer (and the closing
+  // checklist's drawer step) says it in one line: what it is, how long, and why it is needed before close.
+  const BEFORE_CLOSE = 'Before close: 5-min cash quiz (needed to count the drawer) ›';
+  A.tillTrainBadge = (who, tier, close) =>
+    !A.drawerOn() || MGR.includes(tier) || trained(who)
+      ? null
+      : h(
+          'a',
+          { class: 'chip amber trainbadge', href: '#/cashtrain' },
+          close ? BEFORE_CLOSE : 'Cash training not done yet: 5 min ›',
+        );
+  A.tillTrainFirst = (who, tier, closing) => {
+    if (!A.drawerOn() || MGR.includes(tier) || trained(who)) return null;
+    const o = openSession();
+    if (o && isWho(o.who, who, true)) return null;
+    // no drawer open: the "Running the register?" card says it for a shift that doesn't close
+    if (closing === false) return o ? h('p', { class: 'tillnext' }, A.tillTrainBadge(who, tier)) : null;
+    return h('p', { class: 'tillnext traincloser', role: 'status' }, h('a', { href: '#/cashtrain' }, BEFORE_CLOSE));
   };
   // Wave 3 (zv274): clocked out with the drawer still counted in: the clock card says so until it is counted out.
   A.tillStillOpen = who => {
@@ -2916,7 +3350,7 @@
           'p',
           { class: 'small muted' },
           'At ' +
-            new Date(done.closeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
+            A.clockAt(done.closeAt) +
             ': ' +
             (!known(done)
               ? WITH_MGR
@@ -2998,6 +3432,24 @@
   // owner taps Seen (on Asked of you or Drawer counts).
   const sameP = (a, b) => !!a && !!b && String(a).replace(/ \(sample\)$/, '') === String(b).replace(/ \(sample\)$/, '');
   const ownOf = names => actor().tier !== 'owner' && names.some(n => sameP(n, actor().n));
+  // Dec 27 (security): a manager may not mark their own short count reviewed (it would leave the owner's Today).
+  const ownCount = names =>
+    actor().tier !== 'owner' && names.some(n => n && (A.samePerson ? A.samePerson(n, actor().n) : sameP(n, actor().n)));
+  // Dec 27 (security, v396): a recount replaces x.diff, so a $40 short count recounted to balanced left Today. A first
+  // count past the limit stays to review until someone other than the counter or recounter marks it reviewed.
+  const firstOff = x =>
+    x.recountOut && x.recountOut.was != null && (x.recountOut.want != null || x.expected != null)
+      ? r2(x.recountOut.was - (x.recountOut.want != null ? x.recountOut.want : x.expected))
+      : null;
+  const offSay = d => (Math.abs(d) < 0.005 ? 'balanced' : money(Math.abs(d)) + (d > 0 ? ' over' : ' short'));
+  const pastLimit = (x, allow) => Math.abs(x.diff) > allow || Math.abs(firstOff(x) || 0) > allow;
+  const toReview = (x, allow) =>
+    !!x.closeAt && (pastLimit(x, allow) || !!(x.recountOut && x.recountOut.afterOut)) && !x.note;
+  const reviewDiff = (x, allow) => (Math.abs(x.diff) > allow || firstOff(x) == null ? x.diff : firstOff(x));
+  const countNames = x => [x.who, x.closedBy, x.recountOut && x.recountOut.by, x.recountOut && x.recountOut.pin];
+  const recountLine = x =>
+    firstOff(x) != null ? 'recounted from ' + offSay(firstOff(x)) + ' to ' + offSay(x.diff || 0) : '';
+  const ownWait = () => h('p', { class: 'small muted ownwait' }, 'Waits for the owner (your own count)');
   function addFix(x, field, now, why) {
     const was = field === 'in' ? x.inTotal : x.outTotal,
       own = ownOf([x.who, x.closedBy]);
@@ -3175,6 +3627,7 @@
             ? ' · should be ' + money(f.want) + ' (start ' + money(f.start) + ' + cash sales ' + money(f.cash) + ')'
             : ''),
       ),
+      f.note ? h('p', { class: 'small' }, 'Note: ' + f.note) : null,
       f.want != null
         ? null
         : h(
@@ -3209,14 +3662,26 @@
           )
         : null,
       f.src.reviewed
-        ? h('p', { class: 'small muted' }, 'Reviewed by ' + f.src.reviewed.by + ': ' + f.src.reviewed.why)
+        ? h(
+            'p',
+            { class: 'small muted latereviewed' },
+            'Reviewed by ' +
+              f.src.reviewed.by +
+              (f.src.reviewed.at ? ', ' + A.fmtTime(f.src.reviewed.at) : '') +
+              (f.src.reviewed.why ? ': ' + f.src.reviewed.why : ''),
+          )
         : null,
-      f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed
-        ? reviewForm(t => {
-            f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: t };
-            A.save();
-            A.route();
-          })
+      // Dec 27 anchor 12 (a06): the count already had a note and Today still said "1 count short past the limit".
+      // One tap marks it reviewed (who and when stay on the record); the box is there for a few more words.
+      f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed && ownCount([f.by]) ? ownWait() : null,
+      f.diff != null && Math.abs(f.diff) > allow && !f.src.reviewed && !ownCount([f.by])
+        ? h(
+            'div',
+            { class: 'latereview' },
+            reviewForm(t => {
+              f.src.reviewed = Object.assign({ by: actor().n, at: new Date().toISOString() }, t ? { why: t } : {});
+            }, !!f.note),
+          )
         : null,
       lateFixForm(f),
     );
@@ -3280,27 +3745,40 @@
     );
   }
   // A count past the limit, looked at: a few words, kept with the name (clears it from Today's Needs you).
-  const reviewForm = save =>
-    h(
-      'form',
-      {
-        class: 'row',
-        onsubmit: e => {
-          e.preventDefault();
-          const t = String(new FormData(e.target).get('n') || '').trim();
-          if (t) save(t);
-        },
-      },
-      h('input', {
+  // w25 (a05): with a note already written, "Mark reviewed" said "Fill in What happened first".
+  // anchor 19 (a05): the box started with the counter's note, so the review repeated it. It starts empty and is optional.
+  // fixw40 (r02): typing words then "Mark reviewed" gave no message, and the one-tap "Reviewed" sat beside it. Now one
+  // button: "Reviewed" when the count already has a note and the box is empty, "Mark reviewed" once words are typed.
+  // Either way it saves the words, marks it reviewed and confirms. ownCount still hides it on a manager's own count.
+  const reviewForm = (save, hasNote, cls) => {
+    const inp = h('input', {
         type: 'text',
         name: 'n',
         maxlength: '140',
-        required: true,
         'aria-label': 'What happened',
-        placeholder: 'What happened (talked it through, recount...)',
+        placeholder: 'What happened, if anything to add (optional)',
       }),
-      h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
+      lab = () => (hasNote && !inp.value.trim() ? 'Reviewed' : 'Mark reviewed'),
+      btn = h('button', { class: 'btn sm' + (cls ? ' ' + cls : ''), type: 'submit' }, lab());
+    inp.addEventListener('input', () => (btn.textContent = lab()));
+    return h(
+      'form',
+      {
+        class: 'row reviewform',
+        onsubmit: e => {
+          e.preventDefault();
+          const t = inp.value.trim().slice(0, 140);
+          save(t);
+          A.save();
+          inp.value = '';
+          toast('Reviewed' + (t ? ', with your note' : '') + '. It is off Today, and kept here with your name.');
+          A.route();
+        },
+      },
+      inp,
+      btn,
     );
+  };
   function drawerLog(v) {
     v.append(
       head(
@@ -3329,8 +3807,8 @@
       people = [
         ...new Set(
           all
-            .map(x => oneName(x.who))
-            .concat(lates.flatMap(f => dayOwners(f.d, f.by)))
+            .flatMap(x => [oneName(x.who), x.closedBy && oneName(x.closedBy)])
+            .concat(lates.flatMap(f => dayOwners(f.d, f.by).concat([oneName(f.by)])))
             .concat(
               teamHere()
                 .filter(p => !p.left)
@@ -3341,8 +3819,11 @@
         .filter(Boolean)
         .sort(),
       who = A.param() && people.includes(A.param()) ? A.param() : '',
-      list = all.filter(x => !who || oneName(x.who) === who).slice(0, 60),
-      lateList = lates.filter(f => !who || dayOwners(f.d, f.by).includes(who));
+      // Dec 27 (a06): a person's counts are the shifts they worked and the counts they made (counted out, late count)
+      list = all
+        .filter(x => !who || oneName(x.who) === who || (x.closedBy && oneName(x.closedBy) === who))
+        .slice(0, 60),
+      lateList = lates.filter(f => !who || dayOwners(f.d, f.by).includes(who) || oneName(f.by) === who);
     const pick = h(
       'select',
       {
@@ -3356,13 +3837,50 @@
     const shown = list.filter(known),
       knownLate = lateList.filter(f => f.diff != null),
       tot = shown.reduce((a, x) => a + x.diff, 0) + knownLate.reduce((a, f) => a + f.diff, 0),
-      offN = shown.concat(knownLate).filter(x => Math.abs(x.diff || 0) > st.allow).length,
+      offN = shown.concat(knownLate).filter(x => pastLimit(x, st.allow)).length,
       n = list.length + lateList.length;
+    // fixw38 (anchor 26, a05): the week first, in one line: days counted, days not counted, net over or short
+    const wk7 = A.addDays(A.isoDay(new Date()), -7),
+      wkShown = shown.filter(x => x.closeAt.slice(0, 10) >= wk7),
+      wkLate = knownLate.filter(f => f.d >= wk7),
+      wkNet = wkShown.reduce((a, x) => a + x.diff, 0) + wkLate.reduce((a, f) => a + f.diff, 0),
+      wkDays = new Set(
+        list
+          .filter(x => x.closeAt.slice(0, 10) >= wk7)
+          .map(x => x.closeAt.slice(0, 10))
+          .concat(lateList.filter(f => f.d >= wk7).map(f => f.d)),
+      ).size,
+      wkMiss = who ? 0 : missedCounts().length,
+      // (only when it says more than the line under it: days not counted, or older counts in that line)
+      wkLine =
+        (wkDays || wkMiss) &&
+        (wkMiss ||
+          wkShown.length + wkLate.length < shown.length + knownLate.length ||
+          lateList.length > knownLate.length)
+          ? h(
+              'p',
+              { class: 'drawerwk7' },
+              h('b', null, 'Last 7 days: '),
+              wkDays + ' day' + (wkDays === 1 ? '' : 's') + ' counted',
+              wkMiss ? ' · ' + wkMiss + ' not counted' : '',
+              ' · net ',
+              h(
+                'b',
+                null,
+                !wkShown.length && !wkLate.length
+                  ? 'unknown'
+                  : Math.abs(wkNet) < 0.005
+                    ? 'even'
+                    : money(Math.abs(wkNet)) + (wkNet > 0 ? ' over' : ' short'),
+              ),
+            )
+          : null;
     v.append(
       h(
         'div',
         { class: 'card' },
         h('label', { class: 'f' }, 'Show', pick),
+        wkLine,
         n
           ? h(
               'p',
@@ -3395,7 +3913,7 @@
               'p',
               { class: 'muted' },
               who
-                ? 'No drawer counts for ' + who + "'s shifts yet."
+                ? 'No drawer counts by or for ' + who + ' yet.'
                 : // Wave 5 (zv291): "No drawer counted out yet" read as nothing ever counted; say what there is
                   (openSession()
                     ? 'No count-outs to list. ' + openSession().who + ' has the drawer counted in now. '
@@ -3404,99 +3922,134 @@
             ),
       ),
     );
+    // Dec 27 (a06): counts saved in the last 7 days come first (a late count sat under five open forms), then the
+    // days still missing, the week, and older counts last.
+    const wk = A.addDays(A.isoDay(new Date()), -7);
+    const boxOf = (items, lates, title) => {
+      let day = '';
+      const box = h(
+        'div',
+        { class: 'card drawerlog' + (title ? ' drawerold' : '') },
+        title ? h('h2', null, title) : null,
+      );
+      const dayHead = d => {
+        if (d !== day) {
+          day = d;
+          box.append(h('h3', null, A.fmtDate(d)));
+        }
+      };
+      const lateQ = lates.slice();
+      const lateUpTo = d => {
+        while (lateQ.length && lateQ[0].d >= d) {
+          const f = lateQ.shift();
+          dayHead(f.d);
+          box.append(lateItem(f, st.allow));
+        }
+      };
+      items.forEach(x => {
+        const d = x.closeAt.slice(0, 10);
+        lateUpTo(d);
+        dayHead(d);
+        box.append(shiftItem(x));
+      });
+      lateUpTo('');
+      return items.length || lates.length ? box : null;
+    };
+    const shiftItem = x => {
+      const fx = fixesOf(x);
+      return h(
+        'div',
+        { class: 'item' },
+        h('b', null, x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt), ' ', offChip(x, st.allow)),
+        h(
+          'span',
+          { class: 'small' },
+          !known(x)
+            ? 'The numbers are with the manager.'
+            : 'Counted in ' +
+                money(x.inTotal) +
+                ' (by ' +
+                x.who +
+                ') · counted out ' +
+                money(x.outTotal) +
+                ' (by ' +
+                (x.closedBy || x.who) +
+                ') · should be ' +
+                money(x.expected),
+        ),
+        [
+          x.inNote && 'Count-in note: ' + x.inNote,
+          x.outNote && 'Count-out note: ' + x.outNote,
+          x.staffNote && x.who + ': ' + x.staffNote,
+          x.note,
+        ]
+          .filter(Boolean)
+          .map(t => h('p', { class: 'small' }, t)),
+        x.recountOut
+          ? h(
+              'p',
+              { class: 'small muted' },
+              'Recounted by ' +
+                x.recountOut.by +
+                (x.recountOut.pin ? ' with ' + x.recountOut.pin + "'s PIN" : '') +
+                ': first count-out was ' +
+                money(x.recountOut.was) +
+                (recountLine(x) ? ' (' + recountLine(x) + ')' : '') +
+                '.' +
+                (x.recountOut.afterOut
+                  ? ' The recount came after ' +
+                    firstName(x.closedBy) +
+                    ' clocked out at ' +
+                    A.fmtTime(x.recountOut.afterOut) +
+                    '.'
+                  : ''),
+            )
+          : null,
+        fx.length
+          ? h(
+              'ul',
+              { class: 'small muted drawerfixes' },
+              fx.map(f =>
+                h(
+                  'li',
+                  null,
+                  ownChip(f),
+                  S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
+                  'Corrected ' +
+                    A.fmtTime(f.at) +
+                    ' by ' +
+                    f.by +
+                    ': count-' +
+                    f.field +
+                    ' ' +
+                    money(f.was) +
+                    ' → ' +
+                    money(f.now) +
+                    ' (' +
+                    f.why +
+                    ')',
+                ),
+              ),
+            )
+          : null,
+        fixForm(x),
+      );
+    };
+    const recent = x => x.closeAt.slice(0, 10) >= wk,
+      first = boxOf(
+        list.filter(recent),
+        lateList.filter(f => f.d >= wk),
+      );
+    if (first) v.append(first);
     const miss = missedCard(who);
     if (miss) v.append(miss);
     if (!who) v.append(weekCard());
-    let day = '';
-    const box = h('div', { class: 'card drawerlog' });
-    const dayHead = d => {
-      if (d !== day) {
-        day = d;
-        box.append(h('h3', null, A.fmtDate(d)));
-      }
-    };
-    const lateQ = lateList.slice();
-    const lateUpTo = d => {
-      while (lateQ.length && lateQ[0].d >= d) {
-        const f = lateQ.shift();
-        dayHead(f.d);
-        box.append(lateItem(f, st.allow));
-      }
-    };
-    list.forEach(x => {
-      const d = x.closeAt.slice(0, 10);
-      lateUpTo(d);
-      dayHead(d);
-      const fx = fixesOf(x);
-      box.append(
-        h(
-          'div',
-          { class: 'item' },
-          h('b', null, x.who + ' · ' + A.fmtTime(x.inAt) + ' to ' + A.fmtTime(x.closeAt), ' ', offChip(x, st.allow)),
-          h(
-            'span',
-            { class: 'small' },
-            !known(x)
-              ? 'The numbers are with the manager.'
-              : 'Counted in ' +
-                  money(x.inTotal) +
-                  ' (by ' +
-                  x.who +
-                  ') · counted out ' +
-                  money(x.outTotal) +
-                  ' (by ' +
-                  (x.closedBy || x.who) +
-                  ') · should be ' +
-                  money(x.expected),
-          ),
-          [
-            x.inNote && 'Count-in note: ' + x.inNote,
-            x.outNote && 'Count-out note: ' + x.outNote,
-            x.staffNote && x.who + ': ' + x.staffNote,
-            x.note,
-          ]
-            .filter(Boolean)
-            .map(t => h('p', { class: 'small' }, t)),
-          x.recountOut
-            ? h(
-                'p',
-                { class: 'small muted' },
-                'Recounted by ' + x.recountOut.by + ': first count-out was ' + money(x.recountOut.was) + '.',
-              )
-            : null,
-          fx.length
-            ? h(
-                'ul',
-                { class: 'small muted drawerfixes' },
-                fx.map(f =>
-                  h(
-                    'li',
-                    null,
-                    ownChip(f),
-                    S().tier === 'owner' && f.own && !f.seen ? seenBtn(f) : null,
-                    'Corrected ' +
-                      A.fmtTime(f.at) +
-                      ' by ' +
-                      f.by +
-                      ': count-' +
-                      f.field +
-                      ' ' +
-                      money(f.was) +
-                      ' → ' +
-                      money(f.now) +
-                      ' (' +
-                      f.why +
-                      ')',
-                  ),
-                ),
-              )
-            : null,
-          fixForm(x),
-        ),
-      );
-    });
-    lateUpTo('');
-    if (n) v.append(box);
+    const older = boxOf(
+      list.filter(x => !recent(x)),
+      lateList.filter(f => f.d < wk),
+      first ? 'Earlier counts' : '',
+    );
+    if (older) v.append(older);
     v.append(
       h(
         'p',
@@ -3671,6 +4224,12 @@
       known = dayCash(d),
       cash = num("That day's cash sales ($)", known),
       start = num('Cash in the drawer at the start ($)', T().float || 0),
+      // Dec 27 (a06): a late count off by more than the limit asks for a note, like a count-out (same rule)
+      note = h('input', {
+        type: 'text',
+        maxlength: '140',
+        'aria-label': 'Note (needed if off by more than ' + money(T().allow) + ')',
+      }),
       why = h('input', {
         type: 'text',
         maxlength: '140',
@@ -3682,8 +4241,17 @@
       });
     return h(
       'details',
-      { class: 'missfix' },
-      h('summary', { class: 'small' }, kind === 'late' ? 'Add a late count' : 'Give a reason'),
+      // fixw30 (a06): named by its day, so a redraw after one day is saved never opens the next day's form (shell.js partKey)
+      { class: 'missfix', 'data-part': kind + d },
+      // fixw38 (anchor 26, a06): each one names its day for a screen reader (dozens read alike)
+      h(
+        'summary',
+        {
+          class: 'small',
+          'aria-label': (kind === 'late' ? 'Add a late count for ' : 'Give a reason for ') + dayName(d),
+        },
+        kind === 'late' ? 'Add a late count' : 'Give a reason',
+      ),
       h(
         'form',
         {
@@ -3701,14 +4269,43 @@
             if (kind === 'late' && ((cs != null && !(cs >= 0)) || (sv != null && !(sv >= 0))))
               return toast('Type just the number, like 86.50');
             const more = Object.assign({}, cs != null ? { cash: cs } : {}, sv != null ? { start: sv } : {});
+            const nt = note.value.trim(),
+              form = e.target;
             const go = n => {
+              const off = kind === 'late' ? lateWant(d, n, more).diff : null;
+              if (off != null && Math.abs(off) > T().allow + 0.004 && !nt) {
+                if (form.dataset.asked !== String(n)) {
+                  form.dataset.asked = String(n);
+                  amt.focus();
+                  // fixw30 (a06): say which cash sales figure it used; the typed boxes stay as they are
+                  return toast(
+                    money(Math.abs(off)) +
+                      (off > 0 ? ' over' : ' short') +
+                      '. Count it once more. Same number? Write a note and tap again.' +
+                      (cs != null
+                        ? ' Cash sales: ' + money(cs) + ' as typed.'
+                        : known != null
+                          ? ' Using ' + money(known) + " cash sales from that day's sales."
+                          : ''),
+                  );
+                }
+                note.focus();
+                return toast('Write a few words in the note. "Don’t know why" is fine.');
+              }
               addMissFix(
                 d,
                 kind === 'late'
-                  ? Object.assign({ kind, amt: n, why: why.value.trim() }, more)
+                  ? Object.assign({ kind, amt: n, why: why.value.trim() }, more, nt ? { note: nt } : {})
                   : { kind, why: why.value.trim() },
               );
-              toast('Added for ' + dayName(d) + ', with your name and the time. It is off the Today list now.');
+              toast(
+                'Added for ' +
+                  dayName(d) +
+                  ', with your name and the time. ' +
+                  (off != null && Math.abs(off) > T().allow + 0.004
+                    ? 'It is past the limit, so it waits in Drawer counts until a manager or the owner marks it reviewed.'
+                    : 'It is off the Today list now.'),
+              );
               A.route();
             };
             if (kind !== 'late' || !askOdd(e.target, amt, v, (lateWant(d, v, more) || {}).want, go)) go(v);
@@ -3719,7 +4316,14 @@
               h('ol', { class: 'small' }, [
                 h('li', null, 'Count the cash from that day (the drawer or its envelope).'),
                 h('li', null, 'Type the total and where you counted it.'),
-                h('li', null, "Type that day's cash sales from the register, so the app can show over or short."),
+                // fixw37 (a05): only the true one: the cash sales the app has for that day, or that it has none
+                h(
+                  'li',
+                  null,
+                  known != null
+                    ? 'Check ' + dayName(d) + "'s cash sales: the app has " + money(known) + '.'
+                    : 'Type ' + dayName(d) + "'s cash sales from the register, so the app can show over or short.",
+                ),
               ]),
               h('label', { class: 'f' }, 'Cash counted ($)', amt),
               h(
@@ -3731,8 +4335,8 @@
                   'span',
                   { class: 'small muted' },
                   known != null
-                    ? 'Empty: uses ' + money(known) + " from Today's sales."
-                    : 'Optional. Without it, over or short is not known.',
+                    ? 'Leave empty to use ' + money(known) + ', the cash sales saved for ' + dayName(d) + '.'
+                    : 'No cash sales saved for ' + dayName(d) + ". Type them, or over or short can't be shown.",
                 ),
               ),
               h(
@@ -3745,7 +4349,56 @@
             ]
           : null,
         h('label', { class: 'f' }, kind === 'late' ? 'What you counted' : 'Why there was no count', why),
-        h('button', { class: 'btn sm', type: 'submit' }, kind === 'late' ? 'Add the late count' : 'Add the reason'),
+        kind === 'late'
+          ? h('label', { class: 'f' }, 'Note (needed if off by more than ' + money(T().allow) + ')', note)
+          : null,
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'submit',
+            'aria-label': (kind === 'late' ? 'Add the late count for ' : 'Add the reason for ') + dayName(d),
+          },
+          kind === 'late' ? 'Add the late count' : 'Add the reason',
+        ),
+      ),
+    );
+  }
+  // anchor 17 (a06): 5 missing days took 5 forms. One reason for all of them; each day still gets its own record.
+  function sameReason(days) {
+    const why = h('input', {
+      type: 'text',
+      maxlength: '140',
+      'aria-label': 'Reason for all ' + days.length + ' days',
+      placeholder: 'e.g. counted on paper, sheets in the office',
+    });
+    return h(
+      'details',
+      { class: 'missfix missall' },
+      h('summary', { class: 'small' }, 'Give the same reason for all ' + days.length + ' days'),
+      h(
+        'form',
+        {
+          class: 'grid',
+          onsubmit: e => {
+            e.preventDefault();
+            const w = why.value.trim();
+            if (!w) {
+              why.focus();
+              return toast('Say why in a few words.');
+            }
+            days.forEach(d => addMissFix(d, { kind: 'reason', why: w }));
+            toast(
+              'Added the reason to ' +
+                days.length +
+                ' days, each with your name and the time. A late count can still be added.',
+            );
+            A.route();
+          },
+        },
+        h('p', { class: 'small muted' }, 'Each day gets its own record: ' + days.map(dayName).join(', ') + '.'),
+        h('label', { class: 'f' }, 'Why there was no count', why),
+        h('button', { class: 'btn sm', type: 'submit' }, 'Add the reason to all ' + days.length),
       ),
     );
   }
@@ -3758,7 +4411,74 @@
         .sort()
         .reverse()
         .slice(0, 14);
-    if (!list.length && !done.length) return null;
+    // anchor 17 (a05): worked days older than the last 7 dropped off. They fold under one line, by month.
+    const earlier = missedCounts(90, A.addDays(A.isoDay(new Date()), -7)).filter(
+      x => !who || x.who.map(oneName).includes(who),
+    );
+    if (!list.length && !done.length && !earlier.length) return null;
+    // w31 (a08, a06): days from before the store's first count in the app ("70 earlier worked days"). The owner closes
+    // them in one tap with one reason; days after the first count stay. Undo takes them back.
+    const first = st.sessions
+        .map(x => x.inAt || x.closeAt)
+        .filter(Boolean)
+        .map(t => A.isoDay(new Date(t)))
+        .sort()[0],
+      pre = first && S().tier === 'owner' && !who ? list.concat(earlier).filter(x => x.d < first) : [];
+    const preBtn = pre.length
+      ? h(
+          'p',
+          { class: 'small precount' },
+          h(
+            'button',
+            {
+              class: 'btn ghost sm precountbtn',
+              type: 'button',
+              onclick: () => {
+                const at = new Date().toISOString(),
+                  why = 'We did not count the drawer per shift before ' + dayName(first) + ' (before the app)';
+                pre.forEach(x => addMissFix(x.d, { kind: 'reason', why, at, pre: first }));
+                A.route();
+                A.undoToast(
+                  'Closed ' + pre.length + ' day' + (pre.length > 1 ? 's' : '') + ' before ' + dayName(first) + '.',
+                  () => {
+                    pre.forEach(x => {
+                      const mf = T().missFix || {};
+                      mf[x.d] = fixesFor(x.d).filter(f => !(f.pre === first && f.at === at));
+                      if (!mf[x.d].length) delete mf[x.d];
+                    });
+                    A.save();
+                    A.route();
+                    toast('Put back.');
+                  },
+                  120000,
+                );
+              },
+            },
+            "We didn't count per shift before " + dayName(first) + ': close these (' + pre.length + ')',
+          ),
+        )
+      : null;
+    const missRow = x =>
+      h(
+        'div',
+        { class: 'item missday', 'data-day': x.d },
+        h(
+          'p',
+          { class: 'missdayline' },
+          h('b', null, dayName(x.d)),
+          h(
+            'span',
+            { class: 'small' },
+            ' · ' +
+              (x.salesOnly
+                ? 'Sales typed, nobody clocked in'
+                : 'Worked: ' + x.who.map(n => n.replace(/ \(sample\)$/, '')).join(', ')),
+          ),
+        ),
+        h('div', { class: 'row missacts' }, missForm(x.d, 'late'), missForm(x.d, 'reason')),
+      );
+    const months = {};
+    earlier.forEach(x => (months[x.d.slice(0, 7)] = months[x.d.slice(0, 7)] || []).push(x));
     return h(
       'div',
       { class: 'card missedcounts' },
@@ -3766,16 +4486,44 @@
       list.length
         ? h('p', { class: 'small' }, 'Someone worked, but nobody counted the drawer. Fix each day one of two ways:')
         : null,
-      list.map(x =>
-        h(
-          'div',
-          { class: 'item missday', 'data-day': x.d },
-          h('b', null, dayName(x.d)),
-          h('span', { class: 'small' }, 'Worked: ' + x.who.map(n => n.replace(/ \(sample\)$/, '')).join(', ')),
-          missForm(x.d, 'late'),
-          missForm(x.d, 'reason'),
-        ),
-      ),
+      // Dec 27 (a06): each day is one row; its two forms open from it
+      // w28 (a06, a08): folded, the row showed two small buttons with no words. Now the two are in view, by name.
+      list.map(missRow),
+      list.length > 1 ? sameReason(list.map(x => x.d)) : null,
+      preBtn,
+      earlier.length
+        ? h(
+            'details',
+            { class: 'missearlier' },
+            h(
+              'summary',
+              { class: 'small' },
+              (list.length ? 'and ' : '') +
+                earlier.length +
+                ' earlier worked day' +
+                (earlier.length > 1 ? 's' : '') +
+                ' never counted ›',
+            ),
+            Object.keys(months)
+              .sort()
+              .reverse()
+              .map(k =>
+                h(
+                  'div',
+                  { class: 'missmonth' },
+                  h(
+                    'h3',
+                    null,
+                    new Date(k + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) +
+                      ' · ' +
+                      months[k].length,
+                  ),
+                  months[k].map(missRow),
+                ),
+              ),
+            earlier.length > 1 ? sameReason(earlier.map(x => x.d)) : null,
+          )
+        : null,
       done.length
         ? h(
             'ul',
@@ -3808,27 +4556,53 @@
         : null,
     );
   }
-  function missedCounts() {
+  // w22 (a06): a day the store was closed (regular closed day or "Closed that day") never needs a drawer count
+  // back/upto (anchor 17, a05): the days before the last 7 too ("15 earlier worked days never counted"), same rules
+  // w31 (a03): hours typed as a week's total on Weekly summary are not clock-ins: they never make a drawer to-do
+  // (a sales day still shows "sales typed, nobody clocked in")
+  const typedWk = p => p.typedWk || /^Hours typed on the Weekly summary/.test((p.added && p.added.why) || '');
+  function missedCounts(back, upto) {
     if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
     const st = T(),
-      today = A.isoDay(new Date()),
-      from = A.addDays(today, -7),
+      today = upto || A.isoDay(new Date()),
+      from = A.addDays(A.isoDay(new Date()), -(back || 7)),
       day = t => A.isoDay(new Date(t)),
       counted = new Set(),
       worked = {};
     st.sessions.forEach(x => [x.inAt, x.closeAt].forEach(t => t && counted.add(day(t))));
     const team = teamHere();
+    const sold = A.daySales ? A.daySales.typed(from, today, S().site).filter(x => +x.total > 0) : [];
+    const soldOn = new Set(sold.map(x => x.d));
+    // Security read (Dec 27): a day people clocked in is skipped only when it is a regular closed day with no sales
+    // typed, never because someone tapped "Closed that day" (that would let a skipped count hide from the owner).
+    const regClosed = d => !!(A.facts && A.facts.closedDay && A.facts.closedDay(d)) && !soldOn.has(d);
+    // fixw38: a clock-in marked "Not a real shift" (shifts.js notOff) is no worked day
+    const notReal = p => !!(p.notReal && !(p.notReal.byId && p.notReal.byId === p.pid));
     (((S().shifts || {}).punches || {})[S().site] || []).forEach(p => {
+      if (typedWk(p) || notReal(p)) return;
       const d = p.in && day(p.in),
         per = team.find(x => x.id === p.pid) || team.find(x => x.n === p.who);
-      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length) return;
+      if (!d || d < from || d >= today || p.via === 'sample' || counted.has(d) || fixesFor(d).length || regClosed(d))
+        return;
       if (per && per.tier === 'owner') return;
       (worked[d] = worked[d] || new Set()).add(p.who);
+    });
+    // Dec 27 (a05): a day with sales typed and nobody clocked in is listed too ("sales typed, nobody clocked in"),
+    // in both lists on Drawer counts. It stays off Today's Needs you (an owner who works alone doesn't clock in).
+    const anyIn = new Set(
+      (((S().shifts || {}).punches || {})[S().site] || [])
+        .filter(p => p.in && p.via !== 'sample' && !typedWk(p) && !notReal(p))
+        .map(p => day(p.in)),
+    );
+    // Sales typed mean the store was open: no closed-day skip here.
+    sold.forEach(x => {
+      if (upto && x.d >= upto) return;
+      if (!anyIn.has(x.d) && !counted.has(x.d) && !fixesFor(x.d).length) worked[x.d] = worked[x.d] || new Set();
     });
     return Object.keys(worked)
       .sort()
       .reverse()
-      .map(d => ({ d, who: [...worked[d]] }));
+      .map(d => ({ d, who: [...worked[d]], salesOnly: !worked[d].size }));
   }
   A.tillMissedCounts = missedCounts;
   // Wave 5 (zv291): yesterday was listed nowhere when nobody worked. One line for each of the last 7 days: counted,
@@ -3838,7 +4612,7 @@
       today = A.isoDay(new Date()),
       day = t => A.isoDay(new Date(t)),
       miss = new Set(missedCounts().map(x => x.d)),
-      pun = ((S().shifts || {}).punches || {})[S().site] || [],
+      pun = (((S().shifts || {}).punches || {})[S().site] || []).filter(p => !typedWk(p)),
       rows = [];
     // Wave 7 (zv314 #4): today first, then the 7 days before it.
     const o = openSession(),
@@ -3887,7 +4661,9 @@
         [k, c, t] = [
           'Missing',
           'amber',
-          who.join(', ') + ' worked, nobody counted. ' + (away ? 'Fix it on Drawer counts.' : 'Fix it above.'),
+          (who.length ? who.join(', ') + ' worked' : 'Sales typed, nobody clocked in') +
+            ', nobody counted. ' +
+            (away ? 'Fix it on Drawer counts.' : 'Fix it above.'),
         ];
       } else if (who.length) {
         [k, c, t] = ['No count', '', who.join(', ') + ' worked.'];
@@ -3963,60 +4739,78 @@
         },
       ];
     });
-  if (window.SSAreas)
-    SSAreas.needs.push(() => {
-      const list = missedCounts();
-      if (!list.length) return [];
-      const x = list[0],
-        when = new Date(x.d + 'T12:00:00').toLocaleDateString(undefined, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
+  // Anchor 9 (a05): missing counts and counts past the limit were two lines at the foot of Needs you (folded under
+  // "more"), so an owner never saw them. Now one line near the top: "Drawer: 4 days with no count, 1 count short past
+  // the limit". Missing: days someone worked with no count (wave 5). Past the limit: late counts not yet reviewed
+  // (wave 5, zv292) and count-outs with no note (areas.js had that line). Managers and the owner.
+  // (placed after "Drawer still open" just above and "Payday today" from payperiod.js, so those still lead)
+  // w28 (a05): a week with no counts was one low line. With 2+ worked days not counted, the owner's Today shows it in
+  // the top block (top: true) and Money > Cash shows it too (A.drawerTop).
+  const drawerNeed = () => {
+    if (!MGR.includes(S().tier) || !A.viewOn('till')) return null;
+    const st = T(),
+      ml = missedCounts().filter(x => !x.salesOnly),
+      miss = ml.length,
+      late = Object.keys(st.missFix || {}).filter(d =>
+        fixesFor(d).some(f => {
+          const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt, f);
+          return w && w.diff != null && Math.abs(w.diff) > st.allow;
         }),
-        names = x.who.length > 2 ? x.who.slice(0, 2).join(', ') + ' and others' : x.who.join(' and ');
-      const more = list.length - 1;
-      return [
-        {
-          t:
-            when.replace(',', '') +
-            ': ' +
-            names +
-            ' worked, no drawer count' +
-            (more ? ' (and ' + more + ' more day' + (more > 1 ? 's' : '') + ')' : ''),
-          href: '#/drawerlog',
-          hiddenOk: true,
-          area: 'home',
-        },
-      ];
-    });
-  // Wave 5 (zv292): a late count past the over/short limit never reached Today. Shift counts are already there
-  // (areas.js); late counts join them until a manager marks them reviewed or corrects them.
+      ),
+      outs = A.drawerOn() ? st.sessions.filter(x => toReview(x, st.allow)) : [],
+      off = late.length + outs.length,
+      short =
+        off &&
+        late.every(d => fixesFor(d).every(f => !(f.kind === 'late' && lateWant(d, f.amt, f).diff > 0))) &&
+        outs.every(x => reviewDiff(x, st.allow) < 0);
+    if (!miss && !off) return null;
+    return {
+      t:
+        'Drawer: ' +
+        [
+          // one day: who worked, as before (they can say what happened); more: how many
+          miss === 1
+            ? new Date(ml[0].d + 'T12:00:00')
+                .toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+                .replace(',', '') +
+              ': ' +
+              (ml[0].who.length > 2 ? ml[0].who.slice(0, 2).join(', ') + ' and others' : ml[0].who.join(' and ')) +
+              ' worked, no count'
+            : miss
+              ? miss + ' worked days not counted'
+              : '',
+          off ? off + ' count' + (off > 1 ? 's' : '') + (short ? ' short' : ' over or short') + ' past the limit' : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
+      href: '#/drawerlog',
+      hiddenOk: true,
+      area: 'home',
+      top: miss >= 2,
+    };
+  };
   if (window.SSAreas)
-    SSAreas.needs.push(() => {
-      if (!MGR.includes(S().tier) || !A.viewOn('till')) return [];
-      const st = T(),
-        n = Object.keys(st.missFix || {}).filter(d =>
-          fixesFor(d).some(f => {
-            const w = f.kind === 'late' && !f.reviewed && lateWant(d, f.amt, f);
-            return w && w.diff != null && Math.abs(w.diff) > st.allow;
-          }),
-        ).length;
-      return n
-        ? [
-            {
-              t: n + ' late drawer count' + (n > 1 ? 's' : '') + ' over or short',
-              href: '#/drawerlog',
-              hiddenOk: true,
-              area: 'home',
-            },
-          ]
-        : [];
+    SSAreas.needs.splice(Math.min(2, SSAreas.needs.length), 0, () => {
+      const it = drawerNeed();
+      return it ? [it] : [];
     });
+  // any: Money > Cash shows it for one day too; Today only with 2+ days not counted
+  A.drawerTop = any => {
+    const it = A.drawerOn() ? drawerNeed() : null;
+    if (!it || !(any || it.top)) return null;
+    return h(
+      'p',
+      { class: 'msg small drawertop' },
+      h('b', null, it.t + '. '),
+      any ? 'Fix each day on Drawer counts, above.' : h('a', { href: '#/drawerlog' }, 'Drawer counts ›'),
+      " To count today's drawer, count on Cash drawer.",
+    );
+  };
   A.ownerHooks.push(v => {
     if (!A.drawerOn()) return;
     const st = T(),
       o = openSession(),
-      bad = st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > st.allow && !x.note);
+      bad = st.sessions.filter(x => toReview(x, st.allow));
     v.append(
       h(
         'div',

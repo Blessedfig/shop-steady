@@ -59,7 +59,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .storeopen button', { hasText: 'Switch' }).click(); await page.waitForTimeout(800);
   ok(/#\/kiosk/.test(page.url()) && await page.locator('main .pinkeys').count() === 1 && !(await page.evaluate(() => SSApp.state().kioskWho)), 'Switch locks and goes back to the PIN pad');
   await pad('3333'); await page.waitForTimeout(600);
-  await page.locator('main button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(400);
+  await page.locator('main .kioskdone').first().tap(); await page.waitForTimeout(400);
   await go('owner', '#/home', 1000);
   ok(/#\/kiosk/.test(page.url()), 'Done locks it again (Today is the PIN pad)');
   await pad('3333'); await page.waitForTimeout(600);
@@ -73,7 +73,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.waitForTimeout(6000);
   ok(/#\/kiosk/.test(page.url()) && !(await page.evaluate(() => SSApp.state().kioskWho)), 'after 5 minutes with no tap, it locks by itself and goes back to Who\'s working');
   // taps keep it open
-  await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'manager'); S.kioskWho = { n: p.n, id: p.id, at: Date.now() - 290000 }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'manager'); S.kioskWho = { n: p.n, id: p.id, at: Date.now() - 100000 }; SSApp.save(true); });
   await page.mouse.click(200, 400); await page.waitForTimeout(200);
   ok(await page.evaluate(() => Date.now() - SSApp.state().kioskWho.at < 5000), 'a tap while unlocked counts as use and keeps it open');
   await page.evaluate(() => { SSApp.state().kioskWho = null; SSApp.save(true); });
@@ -82,7 +82,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(); (S.shifts.punches[S.site] || []).forEach(p => { if (!p.out) p.out = p.in; }); SSApp.save(true); });
   await go('owner', '#/kiosk');
   await pad('1111'); await page.waitForTimeout(500);
-  const doneBox = () => page.locator('main .kioskcard button', { hasText: /^Done$/ }).boundingBox();
+  const doneBox = () => page.locator('main .kioskcard .kioskdone').boundingBox();
   const inBox = await page.locator('main button.kioskin').boundingBox(), d1 = await doneBox();
   await page.locator('main button.kioskin').tap(); await page.waitForTimeout(600);
   const d2 = await doneBox(), brk = page.locator('main .kioskbreak button', { hasText: 'Start meal break' });
@@ -93,7 +93,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const onBrk = await page.evaluate(() => { const S = SSApp.state(), p = (S.shifts.punches[S.site] || []).find(x => !x.out); return !!(p && (p.breaks || []).some(x => !x.e)); });
   ok(!onBrk && /just clocked in/.test(await page.locator('.toast').last().innerText()), 'a break tap in the first seconds after Clock in only asks');
   await shot('tablet-w4-clockin');
-  await page.locator('main .kioskcard button', { hasText: /^Done$/ }).tap(); await page.waitForTimeout(300);
+  await page.locator('main .kioskcard .kioskdone').tap(); await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
 
   // ---------- 4. Team: a PIN in use, and the badge ----------
@@ -102,7 +102,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const row = () => page.locator('main .item').first();
   await row().locator('button', { hasText: 'Set a PIN' }).click();
   await row().locator('.pinbox input').fill('2222'); await row().locator('.pinbox button[type=submit]').click(); await page.waitForTimeout(500);
-  ok(/That PIN is in use\. Pick another one\./.test(await row().locator('.pinerr').innerText().catch(() => '')), 'a PIN in use: "That PIN is in use. Pick another one." stays in the box');
+  ok(/too easy to guess/.test(await row().locator('.pinerr').innerText().catch(() => '')), 'an easy PIN: the reason stays in the box (wave 11; "in use" is in pins-w11-test)');
   await shot('tablet-w4-pin-taken');
   await row().locator('.pinbox input').fill('7350'); await row().locator('.pinbox button[type=submit]').click(); await page.waitForTimeout(150);
   ok(await row().locator('.pinset').count() === 1, 'a saved PIN shows "PIN set ✓" on the row at once');
