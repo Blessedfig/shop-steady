@@ -667,6 +667,27 @@
   };
   // Dec 27 (a11): anyone's drawer still counted in (the last one out at closing is told, shifts.js leftNote)
   A.tillOpenAny = () => A.drawerOn() && !!openSession();
+  // fixf1 (used books): cash paid to someone selling us books comes out of the drawer. It goes on the counted-in
+  // drawer's Paid out list ('logged'). With Quick close (nobody counts in) it waits for the closing count, which
+  // lists it and takes it off ('later'). 'none': the drawer isn't counted in; 'off': this store counts no drawer.
+  A.tillPayOut = (amt, note, by) => {
+    if (!A.drawerOn() || !(amt > 0)) return 'off';
+    const st = T(),
+      o = openSession(),
+      x = {
+        id: uid(),
+        k: 'payout',
+        amt: r2(amt),
+        note: String(note || '').slice(0, 100),
+        at: new Date().toISOString(),
+        by,
+      };
+    if (o) o.events.push(x);
+    else if (isQuick()) (st.outLater = st.outLater || []).push(x);
+    else return 'none';
+    A.save();
+    return o ? 'logged' : 'later';
+  };
   // Wave 3 (zv274, council r121 #2): Clock out warns, it doesn't block. "Clock out anyway" marks the open drawer, so
   // Today says "Drawer still open" until someone counts it out.
   A.tillLeftOpen = (n, self) => {
@@ -2392,7 +2413,10 @@
       result = h('p', { class: 'quicksay', role: 'status' }, '');
     let posCash = null,
       asked = -1;
-    const want = () => r2(had + asMoney(sales) - asMoney(refunds) - asMoney(paid) - st.float);
+    // fixf1: cash already paid out for used books since the last close (A.tillPayOut), counted with Paid out
+    const later = (st.outLater || []).filter(x => x.at >= from.at),
+      laterSum = r2(later.reduce((a, x) => a + (+x.amt || 0), 0));
+    const want = () => r2(had + asMoney(sales) - asMoney(refunds) - asMoney(paid) - laterSum - st.float);
     const left = () => (due && float.value.trim() !== '' ? asMoney(float) : st.float);
     const off = () => r2(asMoney(env) + left() - st.float - want());
     const bad = () => [env, sales, refunds, paid, float].find(i => isNaN(asMoney(i)));
@@ -2437,6 +2461,15 @@
         h('label', { class: 'f' }, 'Cash refunds given ($)', refunds),
         h('label', { class: 'f' }, 'Paid out of the drawer ($), receipt in the envelope', paid),
       ),
+      laterSum
+        ? h(
+            'p',
+            { class: 'small usedout' },
+            'Cash paid for used books: ' +
+              money(laterSum) +
+              '. Already counted as paid out; don’t type it again above.',
+          )
+        : null,
       due
         ? h(
             'div',
@@ -2493,9 +2526,10 @@
           cashFrom: from.at,
           inTotal: had,
           inWant: had,
-          events: paidOut
+          events: (paidOut
             ? [{ id: uid(), k: 'payout', amt: paidOut, note: 'Typed at quick close', at: now, by: me.n }]
-            : [],
+            : []
+          ).concat(later),
           sales: s,
           refunds: asMoney(refunds),
           outTotal: r2(kept + asMoney(env)),
@@ -2514,6 +2548,7 @@
         st.floatAt = now;
       }
       st.sessions.push(o);
+      if (later.length) st.outLater = (st.outLater || []).filter(x => !later.includes(x));
       justFinished = o.id;
       if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
       A.save();
