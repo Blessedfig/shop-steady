@@ -2168,14 +2168,17 @@
     const kept = ((S().duties || {})[S().site] || {}).stGuess;
     if (kept && kept.lim === lim.name && FREQ.some(x => x[0] === kept.f) && freqOk(kept.f))
       return { f: kept.f, q: +kept.q || 0, lim };
-    if (guessMemo && guessMemo.key === key) return guessMemo.g;
     const ds = typed(addDays(t, -90), addDays(t, 1), S().site).filter(x => +x.tax > 0);
+    // new sales (just typed or brought in) are a new guess, not the last ten seconds' one
+    const sum = r2(ds.reduce((a, x) => a + +x.tax, 0)),
+      memoKey = key + '|' + ds.length + '|' + sum;
+    if (guessMemo && guessMemo.key === memoKey) return guessMemo.g;
     let q = 0,
       month = false; // a month or more of sales to go on: the guess is kept
     if (ds.length) {
       // at least a week, so one big day is not a whole quarter's pace
       const n = Math.max(7, Math.round((new Date(t + 'T12:00:00') - new Date(ds[0].d + 'T12:00:00')) / 864e5) + 1);
-      q = r2((ds.reduce((a, x) => a + +x.tax, 0) / n) * 91);
+      q = r2((sum / n) * 91);
       month = n >= 28;
     } else if (A.books && A.books.typedTax) {
       // months typed as a whole on Tax year (the last 12 with sales; fixw38 a02: back up to 24 months, so a store
@@ -2197,7 +2200,7 @@
     if (q > 0 && month && isOwner()) {
       dutyD().stGuess = { f: g.f, q, lim: lim.name, at: t };
       setTimeout(() => A.save(), 0);
-    } else guessMemo = { key, g };
+    } else guessMemo = { key: memoKey, g };
     return g;
   }
   const stFreqUse = () => stFreq() || freqGuessOf().f;

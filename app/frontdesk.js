@@ -322,11 +322,14 @@
     // Dec 27 anchor 14 (a12): a surprise delivery of several boxes had no way to say which box you're on. A count only:
     // nothing is matched to an order here.
     const boxLine = x.surprise ? h('div',{class:'boxcount'}) : null;
-    const drawBoxes = () => { if (!boxLine) return; const n = +x.boxes || 0, on = Math.min(+x.boxOn || 1, n || 1);
+    let boxing = false; // taking the box someone is typing in off the page can fire its change again, in the middle of a draw
+    const drawBoxes = () => { if (!boxLine || boxing) return; const n = +x.boxes || 0, on = Math.min(+x.boxOn || 1, n || 1);
       const inp = h('input',{type:'number',min:'1',max:'99',inputmode:'numeric',value:n || '',style:'width:5rem','aria-label':'How many boxes?',onchange:() => { fresh(); x.boxes = Math.max(0, Math.min(99, Math.round(+inp.value || 0))); if ((+x.boxOn || 1) > x.boxes) x.boxOn = x.boxes || 1; A.save(); drawBoxes(); }});
       const inBox = ((x.boxGot || {})[String(on)] || 0), all = x.lines.reduce((a, l) => a + (l.got||0), 0);
+      boxing = true;
       boxLine.replaceChildren(h('label',{class:'f small'}, 'How many boxes?', inp), n > 1 ? h('p',{class:'small boxon'}, h('b',null,'Box '+on+' of '+n+'. '), h('span',{class:'boxtally'}, 'Box '+on+': '+inBox+' · total '+all+'. '), on < n ? 'Empty? Tap Next box. ' : 'Last box: tap Done checking in when it is empty. ',
         on < n ? h('button',{class:'btn quiet sm nextbox',type:'button',onclick:() => { fresh(); x.boxOn = on + 1; A.save(); drawBoxes(); toast('Box '+x.boxOn+' of '+n+': scan each item in it.'); scan.focus(); }},'Next box') : null) : '');
+      boxing = false;
       if (!doneBox.querySelector('[role=alert]')) drawDone(); };
     drawBoxes(); boxRedraw = drawBoxes;
     v.append(h('div',{class:'card'}, fromBox, boxLine, topDone, last, scan, h('div',{class:'row'}, sf.cam), sf.box,

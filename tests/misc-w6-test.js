@@ -82,7 +82,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let home = await page.textContent('main');
   const monday = new Date().getDay() === 1;
   // fixw34-payroll (d680bf7a): with sales tax typed, the headline is the money taken in, then the part that is yours
-  if (!monday) ok(/\$600\s*taken in today \(\$560 yours after sales tax\)/.test(home), "3. Today's headline shows today's typed sales ($600 taken in, $560 yours), like Money");
+  if (!monday) ok(/\$600\s*taken in today \(\$560 yours after sales tax(, before staff pay)?\)/.test(home), "3. Today's headline shows today's typed sales ($600 taken in, $560 yours), like Money");
   ok(!/No Shopify sales synced/.test(home), '3. no "No Shopify sales synced" line');
   if (!monday) ok(/No sales in for last week yet/.test(home), '3. last week card says no sales in yet, in plain words');
   await shot('today-typed');

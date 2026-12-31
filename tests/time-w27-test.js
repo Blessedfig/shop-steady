@@ -114,7 +114,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const card = page.locator('main .monthclose');
     const mark = card.locator('.closedays li[data-day="2026-11-12"] button', { hasText: 'Closed that day' });
     // both on screen (as on a laptop): Close November near the bottom, where the Undo message comes up
-    await page.evaluate(() => { const bt = document.querySelector('main .monthclose button.closebtn'); window.scrollBy(0, bt.getBoundingClientRect().bottom - innerHeight + 110); });
+    await page.evaluate(() => { const bt = document.querySelector('main .monthclose button.closebtn'); window.scrollBy(0, bt.getBoundingClientRect().bottom - innerHeight + 60); });
     await page.waitForTimeout(300);
     const vis = await page.evaluate(() => { const r = document.querySelector('main .monthclose li[data-day="2026-11-12"]').getBoundingClientRect(); return r.top >= 0; });
     ok(vis, '3. (setup) "Closed that day" and Close November are both on screen');
