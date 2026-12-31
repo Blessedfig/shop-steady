@@ -77,22 +77,65 @@ const wordsOf = t =>
 const SMALL = new Set(
   "the and for from with you your this that vol volume book books by of to in on an is it my".split(" "),
 );
+// Filler around a short answer to "What name is it under?"
+const FILLER = new Set("yes yeah yep ok okay oh um uh hi hello hey sure well please mr mrs ms miss dr".split(" "));
+const INTRO = /\b(?:this is|my name is|the name is|name is|name s|names|i am|i m|im|it is|it s|its|under|call me)\s+$/;
+const ASKED = /\b(?:called|titled|ordered|order|copy|book|title|got|get|have|about|for|of|is|did|has|the|my)\s+$/;
+const ENDS = /^\s+(?:here|calling|speaking|again)\b/;
+/** Is this name said as a name? Many names are also everyday words (Will, Hope, May), so a word somewhere in a sentence is
+ * not enough: the whole name, "this is Will", "Will calling", or a bare answer. */
+function saidName(line, name) {
+  const words = wordsOf(name);
+  if (!words.length) return false;
+  const text = wordsLine(line);
+  if (bare(text, words)) return true;
+  if (words.length > 1 && ` ${text} `.replace(/ [a-z0-9](?= )/g, "").includes(` ${words.join(" ")} `)) return true;
+  return words.some(w =>
+    [...text.matchAll(new RegExp(`\\b${w}\\b`, "g"))].some(m => {
+      const before = text.slice(0, m.index).replace(/\b(?:mr|mrs|ms|miss|dr)\s+$/, "");
+      return INTRO.test(before) || ENDS.test(text.slice(m.index + w.length));
+    }),
+  );
+}
+const wordsLine = t =>
+  String(t || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+/** The whole answer is these words, give or take a "yes" or a "hello". */
+const bare = (text, words) => {
+  const rest = wordsOf(text).filter(w => !FILLER.has(w));
+  return rest.length > 0 && rest.every(w => words.includes(w));
+};
 /** Has the caller said who they are (a name we have for this number) or named a title they ordered? Until then the robot
  * is not told what we know about the number. */
 export function knows(caller, lines) {
   if (!caller) return false;
-  const said = new Set((lines || []).filter(l => l.role === "caller").flatMap(l => wordsOf(l.text)));
-  if ([caller.name, caller.nickname].some(n => wordsOf(n).some(w => said.has(w)))) return true;
+  const said = (lines || []).filter(l => l.role === "caller").map(l => l.text);
+  if (said.some(t => [caller.name, caller.nickname].some(n => saidName(t, n)))) return true;
   return (caller.recent || []).some(r => {
-    const t = [...new Set(wordsOf(r.title || r.item))].filter(w => !SMALL.has(w));
-    const hit = t.filter(w => said.has(w)).length;
-    return t.length > 0 && hit >= Math.min(2, t.length);
+    const title = [...new Set(wordsOf(r.title || r.item))].filter(w => !SMALL.has(w));
+    return said.some(t => {
+      const words = new Set(wordsOf(t)),
+        text = wordsLine(t);
+      // one word can be an everyday one too ("I wonder if"), so it has to be asked for
+      if (title.length === 1)
+        return (
+          bare(text, title) ||
+          [...text.matchAll(new RegExp(`\\b${title[0]}\\b`, "g"))].some(m => ASKED.test(text.slice(0, m.index)))
+        );
+      return title.length > 0 && title.filter(w => words.has(w)).length >= Math.min(2, title.length);
+    });
   });
 }
-/** A name safe to put in a text we send: letters only, short. Empty when it doesn't look like a name. */
+/** A name safe to put in a text we send: letters only, short, and a dot only where names have one (St. John, J.R. Smith),
+ * so a web address never passes. Empty when it doesn't look like a name. */
 export function textName(n) {
   const t = String(n || "").trim();
-  return /^\p{L}[\p{L}\p{M}'’. -]{0,39}$/u.test(t) && t.split(/\s+/).length <= 4 ? t : "";
+  const word = /^(?:\p{L}[\p{L}\p{M}'’-]*|(?:\p{L}\.)+|\p{L}{2,3}\.)$/u;
+  return t.length <= 40 && t.split(/\s+/).length <= 4 && t.split(/\s+/).every(w => word.test(w)) ? t : "";
 }
 
 export const LINE_OFF = s =>

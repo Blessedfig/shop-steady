@@ -37,6 +37,29 @@ for (const spice of ['mild', 'medium', 'spicy'])
     P.knows(abby, [{ role: 'robot', text: 'Abby? Winter Garden?' }, ...t.map(text => ({ role: 'caller', text }))]);
   assert(!heard() && !heard('Is my book in yet?') && !heard('I want a book for the garden'), 'not said yet');
   assert(heard("Hi, it's abby") && heard('Is the winter garden in?') && !P.knows(null, []), 'said');
+  const said = (who, text) => P.knows(who, [{ role: 'caller', text }]);
+  const will = { name: 'Will Hope', recent: [{ item: 'x', title: 'Wonder' }] };
+  for (const t of [
+    'When will my order come? I hope soon.',
+    'Will it be in this week?',
+    'I wonder if you are open',
+    'I am calling for a friend',
+  ])
+    assert(!said(will, t), 'an everyday word is not a name or a title: ' + t);
+  for (const t of [
+    'Will',
+    'Yes, Will Hope.',
+    "It's Will",
+    'My name is Will',
+    'this is Mr. Hope',
+    'Hi, Will here',
+    'It is under Hope',
+    'Hello, uh, Will Hope, I have a question about my order',
+    'Is Wonder in yet?',
+    'Wonder',
+  ])
+    assert(said(will, t), 'said: ' + t);
+  assert(said({ name: "Mary O'Neil" }, "Hi there it's Mary O'Neil calling about a book"), 'a name with a mark in it');
   const before = P.systemPrompt(s, abby, 'x', null, false),
     after = P.systemPrompt(s, abby, 'x', null, true);
   assert(!/Abby|Yoder|Winter Garden/.test(before) && /called before/.test(before), before);
@@ -46,6 +69,10 @@ for (const spice of ['mild', 'medium', 'spicy'])
     ['Abby Yoder', 'José', "Mary O'Neil", '', '', '', ''],
     'only a name goes in a text',
   );
+  const names = ['J.R. Smith', 'St. John', 'Mrs. Lee', 'Mary-Ann O’Neil', 'Sam Lee Jr.'];
+  assert.deepStrictEqual(names.map(P.textName), names, 'a dot where names have one');
+  for (const n of ['shop.test', 'Pay at shop.test now', 'ab.cd', 'x.ab', 'Sam.test'])
+    assert.strictEqual(P.textName(n), '', 'a web address is not a name: ' + n);
 }
 assert(/robot/i.test(P.LINE_OFF(s)));
 

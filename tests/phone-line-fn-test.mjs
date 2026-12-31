@@ -53,9 +53,11 @@ const T = {
   phone_calls: [],
   phone_requests: [],
   phone_outbox: [],
+  ok_seen: [],
   shopify_conn: [{ id: 1, cron_key: 'k' }],
 };
-const PK = { phone_calls: 'sid', phone_settings: 'site' };
+const PK = { phone_calls: 'sid', phone_settings: 'site', ok_seen: 'ref' };
+let slow = 0; // how long the pretend Stripe takes
 let seq = 1;
 class Q {
   constructor(t) {
@@ -126,6 +128,7 @@ class Q {
     if (this.op === 'insert' || this.op === 'upsert') {
       const out = this.rows.map(r => {
         const ex = r[pk] != null && tab.find(x => x[pk] === r[pk]);
+        if (ex && this.t === 'ok_seen') return null;
         if (ex) return Object.assign(ex, r);
         const row = { ...r };
         if (row[pk] == null)
@@ -138,6 +141,7 @@ class Q {
         tab.push(row);
         return row;
       });
+      if (out.includes(null)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
       return { data: this.one ? out[0] : out, error: null };
     }
     let rows = tab.filter(r => this.f.every(f => f(r)));
@@ -211,6 +215,8 @@ globalThis.__stripeMod = {
         sessions: {
           create: async p => {
             sessions.push(p);
+            if (slow) await new Promise(r => setTimeout(r, slow));
+            if (slow < 0) throw new Error('Stripe is down');
             return { id: 'cs_1', url: 'https://pay.example/cs_1' };
           },
         },
@@ -569,6 +575,18 @@ assert(
   assert.strictEqual(texts().length, n + 1, 'three orders on one call, told twice that it ended: one text');
   assert(texts().at(-1).to_phone === '+17155550121' && texts().at(-1).body.startsWith("Hi, it's the order robot"));
   assert(got[1].status === 'quoted' && /Send it yourself/.test(got[1].auto_note), 'the others wait for a person');
+  // told at the same moment, while Stripe is slow: still one
+  slow = 40;
+  await order('CB6', '+17155550123', [{}], 0);
+  const ends = () => twilio('status', { CallSid: 'CB6', From: '+17155550123', CallStatus: 'completed' });
+  await Promise.all([ends(), ends()]);
+  assert.strictEqual(texts().filter(x => x.to_phone === '+17155550123').length, 1, 'told twice at once: one text');
+  slow = -1;
+  got = await order('CB7', '+17155550124', [{}]);
+  assert(/Send it yourself/.test(got[0].auto_note), 'the link could not be made: a person is told');
+  slow = 0;
+  T.phone_requests.filter(x => x.call_sid === 'CB6').forEach(x => delete x.link_sent_at);
+  n++;
   for (let i = 0; i < 4; i++) await order('CB3' + i, '+17155550122', [{}]);
   assert.strictEqual(texts().filter(x => x.to_phone === '+17155550122').length, 3, 'one number: three a day');
   for (let i = 0; i < 20; i++) await order('CB4' + i, '+171555502' + (10 + i), [{}]);
