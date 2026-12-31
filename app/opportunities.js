@@ -57,8 +57,8 @@
     const o = O(),
       id = S().site;
     if (!o.profile[id]) {
-      // The demo's first store is the Blessed Fig Tree in downtown Antigo; every other store starts blank.
-      const fig = /blessed fig/i.test(A.site().name);
+      // The demo's first store is a made-up bookstore in downtown Antigo; every other store starts blank.
+      const fig = A.demo && id === A.D.SITES[0].id;
       o.profile[id] = Object.assign(
         {},
         BLANK,

@@ -1095,8 +1095,15 @@ label.f > .holdlong{color:var(--red);font-weight:600}
 .bas-more{display:grid;gap:1rem}
 
 /* shown while the app's files arrive on a first visit */
-.firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:20vh auto 0;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
+.firstload{display:flex;flex-direction:column;gap:.4rem;max-width:30rem;margin:0 auto;position:relative;top:20vh;padding:1.2rem 1.4rem;text-align:center;color:#2f3b33}
 .firstload b{font-size:1.15rem}
+/* fixp1: the loading line is moved down, not pushed down by a margin (that moved the whole page: layout shift 0.39), and
+   floats over the empty page once the app shows */
+.firstload:has(~ #app:not([hidden])){position:fixed;left:0;right:0;z-index:1}
+/* fixp1: the Ask box's place on Today while its file is still on the way (areas.js askLine) */
+.askhold{min-height:calc(48px + .5rem + 2px);margin:.25rem 0 1rem}
+/* fixp1: the demo's line at the top (shell.js shows it only in the demo) */
+.demobar{max-width:none;margin:0;padding:.3rem 1rem;background:var(--mustard);color:#1B2A22;font-weight:700;font-size:.9rem;text-align:center}
 /* Critique Dec 6 (Design 4): on phones every level gets the one Menu button; View as, Help, Store, Password,
    Safety and Sign out fold behind it (they took about 300 of 844 px on an owner's phone). */
 @media (max-width:640px){

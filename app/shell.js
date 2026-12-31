@@ -1305,6 +1305,7 @@
   $('demoBtn') && $('demoBtn').addEventListener('click', () => { try { sessionStorage.setItem('shop-steady-demo','1'); } catch(e){} location.reload(); });
   if (window.SSApp.demo){
     $('gate').hidden = true; $('app').hidden = false; $('whoEmail').textContent = 'Demo with sample data';
+    const db = $('demoBar'); if (db && D.DEMO){ db.textContent = D.DEMO.banner; db.hidden = false; } // fixp1: "Demo store, made-up numbers."
     const show = () => whenAll(1500).then(() => { const fl = document.getElementById('firstload'); if (fl) fl.remove(); fillSwitchers(); route(); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
     return;
