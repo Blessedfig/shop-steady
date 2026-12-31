@@ -6,6 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeSizes } from './step-pic-sizes.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -375,3 +376,4 @@ const FACE = M('label:has-text("No customer\'s face") input'), SEND = M('button:
 for (const t of ["No customer's face", "No children's faces", 'Prices and names', 'Nothing private']) await page.locator(M(`label:has-text("${t}") input`)).check();
 await shot('po-send', M('legend:has-text("Before you send it")'), SEND, [[FACE, 'left'], [SEND, R]]);
 await browser.close();
+writeSizes();

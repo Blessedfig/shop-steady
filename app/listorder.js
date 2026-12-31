@@ -1192,8 +1192,7 @@
     const ta = h('textarea', {
       name: 'list',
       rows: '7',
-      placeholder:
-        "Ana: The Lake Road\nBen - Winter Birds\n9780000000019\nCora: Garden Year\nDad: Moon Harbor 3",
+      placeholder: 'Ana: The Lake Road\nBen - Winter Birds\n9780000000019\nCora: Garden Year\nDad: Moon Harbor 3',
       'aria-label': 'The list, one book per line',
     });
     const cam = h('div', { class: 'camwrap' });
@@ -1936,7 +1935,7 @@
     const i = h('input', {
       type: 'text',
       maxlength: '160',
-      placeholder: "Cora: Garden Year",
+      placeholder: 'Cora: Garden Year',
       'aria-label': 'Add a book',
     });
     const f = h('form', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'submit' }, 'Add'));

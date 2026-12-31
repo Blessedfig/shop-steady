@@ -48,7 +48,7 @@
   const picsOf = (l, o) => window.SSStepPics ? window.SSStepPics.of(l.id, o) : [];
   const stepPics = (l, o) => picsOf(l, o).map(p => h('figure',{class:'step-pic'},
     h('figcaption',{class:'small'}, p.cap),
-    h('img',{src:window.SSStepPics.file(p), alt:p.alt, loading:'lazy', onerror:e => e.target.remove()}),
+    h('img',{src:window.SSStepPics.file(p), alt:p.alt, ...window.SSStepPics.box(p), loading:'lazy', onerror:e => e.target.remove()}),
     h('ol',{class:'small step-key'}, p.key.map(k => h('li',null, k)))));
   function stepList(l){
     const done = doneOf(l.id);

@@ -50,8 +50,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.waitForFunction(id => { const l = window.SSBasicsData.lessons[id]; return document.querySelector('main .gsteps') && document.querySelector('main').innerText.includes(l.t); }, id);
     const seen = await page.evaluate(async () => { const I = [...document.querySelectorAll('.step-pic img')]; I.forEach(i => { i.loading = 'eager'; });
       const loaded = await Promise.all(I.map(i => i.decode().then(() => true, () => false)));
-      return { n: I.length, broken: loaded.filter(x => !x).length, steps: document.querySelectorAll('.gsteps>li').length, bare: [...document.querySelectorAll('.gsteps>li')].filter(l => !l.querySelector('.step-pic img')).length, wide: document.documentElement.scrollWidth - innerWidth }; });
-    ok(seen.steps && seen.n >= seen.steps && !seen.bare && !seen.broken && seen.wide <= 0, id + ': all ' + seen.steps + ' steps show a picture (' + seen.n + '), and it fits a phone' + (seen.bare ? '. Bare: ' + seen.bare : ''));
+      return { n: I.length, jumps: I.filter(i => Math.abs(i.naturalHeight / i.naturalWidth - i.getAttribute('height') / i.getAttribute('width')) > 0.01).length, broken: loaded.filter(x => !x).length, steps: document.querySelectorAll('.gsteps>li').length, bare: [...document.querySelectorAll('.gsteps>li')].filter(l => !l.querySelector('.step-pic img')).length, wide: document.documentElement.scrollWidth - innerWidth }; });
+    ok(seen.steps && seen.n >= seen.steps && !seen.bare && !seen.broken && !seen.jumps && seen.wide <= 0, id + ': all ' + seen.steps + ' steps show a picture (' + seen.n + '), and it fits a phone' + (seen.bare ? '. Bare: ' + seen.bare : '') + (seen.jumps ? '. Size not saved, so the page would jump (node tools/step-pic-sizes.mjs): ' + seen.jumps : ''));
     if (OUT) await page.locator('.gsteps').first().screenshot({ path: path.join(OUT, id + '.png') });
   }
   await page.locator('.gtick').first().check();

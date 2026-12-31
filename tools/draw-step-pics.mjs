@@ -14,6 +14,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeSizes } from './step-pic-sizes.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '..', 'app', 'art', 'steps');
@@ -30,3 +31,4 @@ for (const f of readdirSync(join(HERE, 'step-pics')).filter(n => n !== 'parts.mj
   }
 }
 console.log(`Drew ${drawn} pictures in app/art/steps`);
+writeSizes();
