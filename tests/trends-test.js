@@ -110,8 +110,8 @@ ok(
   'Steel Ball Run: 2 already ordered (matched by its short name) and the 76-item S&S Faire order is flagged',
 );
 ok(
-  jo.route.status === 'paused' && by(rows, 'Gachiakuta').route.status === 'open',
-  'VIZ comes through paused Faire; Kodansha through PRH, open today',
+  jo.route.status === 'check' && by(rows, 'Gachiakuta').route.status === 'open',
+  'VIZ comes through Faire, to be checked; Kodansha through PRH, open today',
 );
 // A5. a pasted chart
 const pasted = T.readChart(
@@ -127,7 +127,7 @@ ok(
 );
 rows = run({ charts: [{ id: 'x', month: '2026-11', source: 'BookScan Nov', entries: pasted }] });
 ok(
-  by(rows, 'Moon Garden') && by(rows, 'Moon Garden').isNew && by(rows, 'Moon Garden').route.status === 'paused',
+  by(rows, 'Moon Garden') && by(rows, 'Moon Garden').isNew && by(rows, 'Moon Garden').route.status === 'check',
   "a series new to the pasted chart gets a row and its publisher's route",
 );
 ok(
@@ -223,9 +223,9 @@ ok(
   ok(
     /Sure/.test(await txt()) &&
       /Keep \d of/.test(await txt()) &&
-      /Vendor paused/.test(await txt()) &&
+      /Check a vendor/.test(await txt()) &&
       /Can order today/.test(await txt()),
-    'rows show how sure, how many to keep, and whether the vendor is open',
+    'rows show how sure, how many to keep, and whether to check the vendor first',
   );
   ok(/1 counter ask/.test(await txt()), 'the counter note "Chainsaw Man 23" counts as an ask');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'trends-1-top-phone.png') });

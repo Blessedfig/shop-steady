@@ -236,7 +236,7 @@ let tr = L.trail(
   line({
     ch: 'amazon',
     isbn: '9781250187642',
-    checks: { prh: { r: 'no', from: 'hand', by: 'Christian', on: '2026-12-05' } },
+    checks: { prh: { r: 'no', from: 'hand', by: 'Owner', on: '2026-12-05' } },
   }),
   open,
 );
@@ -245,8 +245,8 @@ ok(
   'trail order: PRH, S&S, Hachette, Scholastic (direct), Faire, Bookazine, Amazon, eBay, AbeBooks',
 );
 ok(
-  tr[0].state === 'no' && /checked by Christian, 2026-12-05/.test(tr[0].why),
-  "PRH: doesn't have it, checked by Christian on Dec 5",
+  tr[0].state === 'no' && /checked by Owner, 2026-12-05/.test(tr[0].why),
+  "PRH: doesn't have it, checked by the owner on Dec 5",
 );
 ok(
   tr[4].state === 'open' && tr[4].before && tr[1].state === 'closed',
@@ -281,7 +281,7 @@ ok(
 
 // H. the running order list
 const sheetText = `Route,Source,ISBN,Title,Qty,Status,Note
-Faire (Hachette / S&S) — PAUSED until $500.00 is paid,Counter ask Dec 3,9781974768639,"After God, Vol. 10",1,Check Faire order first,"may be on TESTORD789"
+Faire (Hachette / S&S) — PAUSED,Counter ask Dec 3,9781974768639,"After God, Vol. 10",1,Check Faire order first,"may be on TESTORD789"
 PRH direct,Nov 27 restock,9781646516568,My Dress-Up Darling 01,2,Order,
 Already ordered,Counter ask Dec 3,9781421597713,Death Note All-in-One,1,On the way,
 Bookazine pending → Amazon if needed now,Nov 27 restock,9781638589679,Some Seven Seas book,1,Order,`;

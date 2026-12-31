@@ -18,7 +18,7 @@ generated (data rule, Dec 5 2026: fixed structures, no AI-managed data).
    - `read_thread` for every thread (all pages): `threads-N.jsonl`, one line per thread
      `{"thread_id","christian_messages":[{"id","date"}],"decisions":[{"id","date"}]}`. Skip the thread's root message
      (it is a copy of a project-chat message). A decision counts only when `chosen_by` is his user id.
-2. Give any new thread an area in `thread-areas.json` (unknown threads count as "Steering in the project chat").
+2. Give any new thread an area in the private export's `thread-areas.json` (unknown threads count as "Steering in the project chat").
 3. Add any new rule or idea he sets to `guidance.json` (themes only; `"site": true` also puts it on the website).
 4. Run `python3 tools/credits/build.py /mnt/project-files/credits/raw` and commit the two generated files.
 

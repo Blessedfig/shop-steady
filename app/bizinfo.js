@@ -98,7 +98,7 @@
     street: '100 Main St',
     city: 'Anytown',
     state: 'WI',
-    zip: '54409',
+    zip: '54999',
     country: 'United States',
     ship_same: true,
   };

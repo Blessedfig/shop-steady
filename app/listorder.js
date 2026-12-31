@@ -1,6 +1,5 @@
 // Order a customer's list (a Christmas list, a teacher's class list, a grandparent's "one book for each grandkid").
-// Christian, Dec 5 2026, after a customer's handwritten 14-kid Christmas list was sourced by hand: "We need the app
-// to do this. Without AI." So everything here is rules, lookups and the store's own data:
+// No AI: everything here is rules, lookups and the store's own data:
 //   1. Type, paste or scan the list. One line per book; "Ana: House of Hades", an ISBN, "x2" all work.
 //   2. Shelf first: Shopify's count for each book (the store's synced stock, or the Shopify file from Stock count).
 //   3. Each line is Order / From shelf / Sold now / Skip. Lines on the shelf start as From shelf.
@@ -323,14 +322,14 @@
     ss: ['ssd', 'faire', 'amazon'],
     scholastic: ['scholastic', 'faire', 'amazon'],
     harper: ['faire', 'amazon', 'ebay'],
-    macmillan: ['faire', 'amazon'], // Macmillan's Faire shop until the direct account is signed (Dec 6 2026)
+    macmillan: ['faire', 'amazon'], // Macmillan's Faire shop until a store has a direct account
     sourcebooks: ['amazon'],
     other: ['bookazine', 'amazon', 'ebay'],
   };
-  // How Faire ships, per publisher (real Faire orders, Nov 2026): Harper and stalled S&S took about 2 weeks.
+  // How Faire usually ships, per publisher, in days.
   const FAIRE_LEAD = { harper: 14, viz: 14, ss: 14, scholastic: 10, yen: 7, hachette: 7 };
-  // Each publisher's Faire shop: wholesale as a share off list, and the brand's order minimum (Faire search, Dec 11
-  // 2026: In the Devil Wind $10 of $20 MSRP, HarperCollins $200 min; S&S, Hachette, Scholastic $150; Macmillan $100).
+  // Each publisher's Faire shop: wholesale as a share off list, and the brand's order minimum (Faire search, Dec
+  // 2026: half off list; HarperCollins $200 min; S&S, Hachette, Scholastic $150; Macmillan $100).
   // A one-book customer order rides along with the next order from that shop unless the owner fills it up now.
   const FAIRE_SHOP = {
     harper: { off: 0.5, min: 200, shop: 'HarperCollins' },
@@ -373,8 +372,7 @@
     return { pick: open[0] || 'amazon', fallbacks: open.slice(1), skipped };
   }
   // ---------- the "checked" trail: every vendor, in the store's order, for every book ----------
-  // Christian, Dec 5 2026, on the hand-sourced list: "Like checked penguin house and faire? See this is the issue."
-  // So each book shows PRH, then Faire, then Amazon Business, then eBay / AbeBooks, each with what was found and how
+  // Each book shows PRH, then Faire, then Amazon Business, then eBay / AbeBooks, each with what was found and how
   // the app knows: the vendor's data feed (Title search), the person's own check (one tap, dated), or a store rule
   // (account not open, never-buy list). A book can't be ordered from a later vendor while an earlier one is unchecked.
   const CHECK_ORDER = ['prh', 'ssd', 'hbg', 'scholastic', 'faire', 'bookazine', 'amazon', 'ebay', 'abebooks'];
@@ -742,9 +740,8 @@
     return out;
   }
   // ---------- the running order list: everything waiting to be ordered, by vendor ----------
-  // Christian, Dec 5 2026: "Then we should have a larger ordering list going." Customer list lines, special orders still
-  // "To order", restock and counter asks wait under the vendor they should come from. A closed account (Faire unpaid,
-  // S&S/Hachette/Scholastic not open yet) keeps its lines waiting, so when it opens the whole batch goes in one order
+  // Customer list lines, special orders still "To order", restock and counter asks wait under the vendor they should
+  // come from. A closed or paused account keeps its lines waiting, so when it opens the whole batch goes in one order
   // (and opening-order minimums are easier to reach).
   const vendorOf = name => {
     const n = String(name || '');
@@ -2907,7 +2904,7 @@
             ? h(
                 'p',
                 { class: 'small muted' },
-                'Faire lead times by publisher when you leave this as is: Harper and S&S about 14 days, Scholastic 10, Hachette/Yen 7 (real Faire orders, Nov 2026).',
+                'Faire lead times by publisher when you leave this as is: Harper and S&S about 14 days, Scholastic 10, Hachette/Yen 7 (typical, checked Nov 2026).',
               )
             : null,
         ),

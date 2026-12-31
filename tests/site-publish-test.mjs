@@ -17,7 +17,7 @@ assert(P.merge({}, {}, 'd').error, 'needs a sections list');
 
 const calls = [], reply = (s, b) => ({ ok: s < 300, status: s, json: async () => b });
 const fake = routes => async (url, o = {}) => { calls.push({ url, o }); for (const [re, fn] of routes) if (re.test(url) && (fn.m || 'GET') === (o.method || 'GET')) return fn(url, o); return reply(404, { message: 'Not Found' }); };
-const cfg = { repo: 'Blessedfig/blessedfig-shop', branch: 'main', token: 'ghp_SECRET_TOKEN_abcdefghij' };
+const cfg = { repo: 'sample-owner/sample-site', branch: 'main', token: 'ghp_SECRET_TOKEN_abcdefghij' };
 const content = Buffer.from(JSON.stringify(cur)).toString('base64');
 const get = () => reply(200, { sha: 'abc', content }); get.m = 'GET';
 let l = await P.load(fake([[/contents\/site\.json\?ref=main$/, get]]), cfg);

@@ -1,7 +1,7 @@
 Payment declined
 Order # 114-0000002-0000002 We are having difficulty processing your payment for this order. There is no need to place a new order, as we will automatically try your payment method again.
 Pending payment authorization
-Order date December 3, 2026 Order Total $23.76 Group Sample Bookstore LLC Shipping address 100 Main St Anytown WI 54409
+Order date December 3, 2026 Order Total $23.76 Group Sample Bookstore LLC Shipping address 100 Main St Anytown WI 54999
 Update payment method (https://www.amazon.com/gp/your-account/order-details/)
 View order details (https://www.amazon.com/gp/your-account/order-details/?orderID=114-0000002-0000002)
 The Huggetts Collection [DVD]

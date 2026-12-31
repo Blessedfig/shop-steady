@@ -2,7 +2,7 @@
 //   #/govpath   pick the kind of business, answer a few chip questions, and get the federal, state, county and city
 //               paperwork in the order you do it ("In order"), or sorted by who you deal with ("By government").
 //   Each step: why it helps you, cost and time, "Just the clicks" or "Walk me through it", your own answers from
-//   Business details with Copy buttons, the official page, a real Antigo example, what we couldn't confirm, sources
+//   Business details with Copy buttons, the official page, an example, what we couldn't confirm, sources
 //   and the day it was checked. Done / I already have this / Doesn't apply, with renewal dates and a calendar file.
 //   New: the next step opens with everything. Expert: a short checklist per step, "Explain this" folded.
 // Nothing is ever filed for you: the owner opens the official page and presses Submit.
@@ -36,7 +36,7 @@
   const FIELDS = {legal_name:'Legal business name', dba:'Store name', ein:'EIN', seller_permit:'Seller\'s permit number', street:'Street', city:'City', zip:'ZIP',
     contact_name:'Your name', contact_title:'Your title', phone:'Phone', email:'Email'};
   const SECRET = ['ein','seller_permit'];
-  const DEMO = {legal_name:'Sample Books LLC', dba:'Sample Books', ein:'12-3456789', seller_permit:'456-1234567890-02', street:'100 Main St', city:'Anytown', zip:'54409',
+  const DEMO = {legal_name:'Sample Books LLC', dba:'Sample Books', ein:'12-3456789', seller_permit:'456-1234567890-02', street:'100 Main St', city:'Anytown', zip:'54999',
     contact_name:'Sam Sample', contact_title:'Owner', phone:'(715) 555-0100', email:'owner@example.com'};
   let prof = null, profLoading = null;
   function loadProfile(){
@@ -88,7 +88,7 @@
       copyPanel(s),
       s.guide || s.paper ? h('p',{class:'small'}, s.guide ? h('a',{href:'#/guide/' + s.guide}, 'Full how-to guide') : null, s.guide && s.paper ? ' · ' : null,
         s.paper ? h('a',{href:'#/papers/' + s.paper}, 'Keep the paper in your papers kit') : null) : null,
-      s.example && ts().wi ? h('p',{class:'small'}, h('b',null, '🏪 How a real Antigo store did it: '), s.example) : null,
+      s.example && ts().wi ? h('p',{class:'small'}, h('b',null, '🏪 For example: '), s.example) : null,
       s.unsure && s.unsure.length ? h('div',{class:'small gp-unsure'}, h('b',null, 'We couldn\'t confirm: '), s.unsure.join(' ')) : null,
       sources(s)];
   }

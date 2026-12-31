@@ -5,7 +5,7 @@
 //            are read by the AI, which only extracts.
 //         2. Supplier replies: mail from the domains of vendors you are opening accounts with (and bounces of mail
 //            sent to them) is filed in vendor_mail, so Vendor setup shows what is waiting on you.
-//         3. Order, shipping, receipt and bill emails (Faire, PRH, Amazon, eBay, AbeBooks, U.S. Bank, CoVantage,
+//         3. Order, shipping, receipt and bill emails (Faire, PRH, Amazon, eBay, AbeBooks, U.S. Bank, credit unions,
 //            Shopify Capital, the utility) are kept once each in order_mail, from Zoho and from Gmail when connected.
 //            The app reads them with its own readers when a manager opens it (app/mailwatch.js, supabase/order-watch.sql).
 //   paste (manager or owner): the same for a shipping email or notice pasted on the Orders screen.
@@ -270,7 +270,10 @@ export const WATCH = [
   "ebay.com",
   "abebooks.com",
   "usbank.com",
+  // credit unions (statement notices): add a store's own here
   "covantagecu.org",
+  "summitcreditunion.com",
+  "uwcu.org",
   "shopify.com",
   "paymentservicenetwork.com",
   "automated@airbnb.com",

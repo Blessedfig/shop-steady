@@ -1,5 +1,5 @@
 // The store website's home page settings (site.json) and the GitHub call that saves them, kept apart from the
-// function so tests can run them. site.json is read by the website (blessedfig-shop: site-layout.js):
+// function so tests can run them. site.json is read by the website (its own layout script):
 //   {updated, sections:[{id, t}], order:[id], hidden:[id], notice:{text, link, until}}
 // The app may only change order, hidden and notice; "sections" (what exists on the page) stays whatever the site says.
 // GitHub: GET then PUT /repos/{repo}/contents/site.json with the file's sha (contents API). The token goes in a header.

@@ -46,7 +46,7 @@
   wantbook: {ch:'backroom', ic:'⚡', t:'A customer wants one book: price and date before they leave', min:3, who:'staff',
     now:'They\'re at the counter, curious, maybe with a search on their phone. What you say in the next two minutes decides whether this becomes a sale.',
     tip:'Ask when they need it before anything else. Then offer the fastest way and the best-margin way, with a price and a date.',
-    short:['On Dec 5 a customer asked for a small-press fly-fishing book. We found it, but the honest answer was "about a week", and she said no: she wanted it sooner. Nobody had asked her when she needed it first.',
+    short:['Say a customer asks for a small-press gardening book. You find it, but the honest answer is "about a week", and they say no: they wanted it sooner. Nobody asked when they needed it first.',
       'So this screen starts with that question. Then it shows every way to get a new copy (publisher, Faire, Amazon at standard and fastest speed, and used sellers if the customer is fine with used), each with what it costs us, the margin and the day it arrives. You read out one line, they say yes or no, and either way it is saved.'],
     steps:['Ask: "When do you need it?" Tap the answer.',
       'Type, paste or scan what they asked for. If they show you a search on their phone, copy the text from the screenshot and paste it.',
@@ -382,7 +382,7 @@
     sources:['https://www.fmi.org/newsroom/news-archive/view/2002/10/14/new-industry-study-explores-root-causes-of-global-out-of-stock-dilemma','https://www.netsuite.com/portal/resource/articles/inventory-management/inventory-carrying-costs.shtml','https://bookweb.org/node/574653'],
     unsure:['The growth share and "a month\'s worth" for steady sellers are this store\'s own rules, not industry numbers. Out-of-stock behavior comes from grocery and general retail; bookstores may differ.']},
 
-  // Christian, Dec 7 2026: a bulletin-board ad call reached him on his day off. In a small town, everyone wants the
+  // In a small town, everyone wants the
   // owner, every day; boundaries have to be built into the store, kindly, or there are none.
   dayoff: {ch:'team', ic:'🌙', t:'Your day off: phone boundaries that stay friendly', min:4, who:'staff',
     now:'A day off that the phone can break isn\'t a day off. Rest is part of the job: a tired owner makes worse calls on the days that count.',

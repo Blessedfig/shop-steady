@@ -296,8 +296,8 @@ Deno.serve(async req => {
   }
 
   // ---------- a customer's pay link for a special order (anyone at the desk) ----------
-  // body: { action:"paylink", title:"In the Devil Wind", author, isbn, price: 20, note:"Special order for Ana, in ~Dec 22-26" }
-  // Christian, Dec 11 2026: "order it for him with a payment receipt he needs to fill". A Shopify draft order with one
+  // body: { action:"paylink", title:"The Salt Door", author, isbn, price: 20, note:"Special order for Ana, in ~Dec 22-26" }
+  // A Shopify draft order with one
   // custom line (taxable, no shipping: picked up at the store) and its checkout link, which the person texts or emails
   // to the customer. Shopify works out the tax. Needs the write_draft_orders permission (connect Shopify again once).
   if (action === "paylink") {
@@ -440,7 +440,7 @@ Deno.serve(async req => {
   // ---------- were these pay links paid? (anyone at the desk; the app asks when the order screen opens) ----------
   // body: { action:"paylink-check", ids:["gid://shopify/DraftOrder/..."] }  ->  { paid: { id: { order:"#1234", at, paid: 21.10 } } }
   // paid = the dollars that really came in (tax included, refunds taken off), so a tiny link can't pass as paid in full.
-  // Christian, Dec 11 2026: "Tell him you will automatically order it when he purchases it." A paid link turns the
+  // A paid link turns the
   // draft into a real Shopify order; the app then puts the book on the order list by itself.
   if (action === "paylink-check") {
     const ids = (Array.isArray(body.ids) ? body.ids : [])

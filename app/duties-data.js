@@ -2,9 +2,7 @@
 // Read by duties.js (#/duties). Shared data: no store, person or account is named here. The owner's own dates,
 // answers, ticks and personal to-dos live in the owner-only 'duties' area (supabase/duties.sql), never in code.
 //
-// Christian, Dec 9 2026: "Because I have business and property management and taxes I would love to automate";
-// "we need a checklist that doesn't go away but has buildups, how to update that or automate them is harder."
-// So: a duty never disappears. Each time it comes due it is a new line; a missed one stays on the list, stacked,
+// A duty never disappears. Each time it comes due it is a new line; a missed one stays on the list, stacked,
 // until it's done or skipped on purpose. Every duty says how far the app can take it (auto / half / by hand), what it
 // would take to automate it further, and the by-hand steps for now.
 //

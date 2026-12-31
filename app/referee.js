@@ -80,7 +80,7 @@
   }
 
   // ---------- pay steps: raises follow the work ----------
-  // Christian, Dec 7: raises given before the work felt random and blurred boss and friend. Each step says what earns
+  // Raises given before the work can feel random. Each step says what earns
   // it, read from the app's own numbers; the owner keeps the dollar amounts on the Team pay screen.
   const steps = () => { const x = HB(); if (!Array.isArray(x.paySteps) || !x.paySteps.length) x.paySteps = R.PAY_STEPS.map(s => Object.assign({}, s)); return x.paySteps; };
   function stepCheck(n, s){ // [{t, ok}] for one step's needs, from numbers()

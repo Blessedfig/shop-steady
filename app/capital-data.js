@@ -1,7 +1,5 @@
-// Get loan-ready (#/loanready): the data behind the capital and finance section. Christian, Dec 11 2026: a well
-// researched section with sitcom stills; then "a loan calculator, how likely we would be
-// they or someone else would fund it with their current revenue", "and everything else at play", and "right now
-// Shopify will, and a few might, having some options would be useful". capital.js draws it.
+// Get loan-ready (#/loanready): the data behind the capital and finance section. a loan
+// calculator, how likely a lender is to say yes, and the options side by side. capital.js draws it.
 //
 // What lives here (plain data, no AI text, nothing generated at run time):
 //   FACTORS   what a lender weighs, each with its published threshold or an honest "rule of thumb" label

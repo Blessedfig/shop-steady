@@ -102,7 +102,7 @@ ok(near(PC.salesNeeded(450, 55), 1000), '$450 of costs with 55% going back into 
       S.cal = [{ id: 'e1', site, date: D(6), time: '11:00', dur: 60, t: 'Story time', kind: 'event', note: '' }];
       S.people = S.people || {}; S.people.customers = S.people.customers || {}; S.people.customers[site] = [{ id: 'c1', n: 'Maya Thao', orders: [{ id: 'o1', item: 'The Hobbit', status: 'Ordered', needBy: D(5), price: 20, paid: 20, at: D(1) }] }];
       S.cashflow = S.cashflow || {}; S.cashflow[site] = { sales: 6000, bills: [{ id: 'b1', t: 'Electric bill', amt: 420, every: 'month', next: D(5) }] };
-      S.duties = {}; S.duties[site] = { since: D(3), a: {}, done: {}, dates: {}, day: {}, off: {}, mine: [], seen: {}, todos: [{ id: 'td', t: 'Call the credit union', due: D(4), done: '' }] };
+      S.duties = {}; S.duties[site] = { since: D(3), a: {}, done: {}, dates: {}, day: {}, off: {}, mine: [], seen: {}, todos: [{ id: 'td', t: 'Call the bank about the new card', due: D(4), done: '' }] };
       SSApp.save(true); location.hash = '#/calendar';
     }, tier);
     await page.waitForSelector('.pcboard');
@@ -127,7 +127,7 @@ ok(near(PC.salesNeeded(450, 55), 1000), '$450 of costs with 55% going back into 
   // B: the owner on a computer
   let p = await open({ width: 1280, height: 1500 }, 'owner');
   let t = await p.textContent('main');
-  ok(/Penguin Random House/.test(t) && /Story time/.test(t) && /Electric bill/.test(t) && /Call the credit union/.test(t) && /needs The Hobbit/.test(t), 'Shifts, boxes, an event, a customer date, a bill and a to-do share one calendar');
+  ok(/Penguin Random House/.test(t) && /Story time/.test(t) && /Electric bill/.test(t) && /Call the bank about the new card/.test(t) && /needs The Hobbit/.test(t), 'Shifts, boxes, an event, a customer date, a bill and a to-do share one calendar');
   await shot(p, 'calendar-1-owner', true);
   const t0 = await total(p);
   let hint = '';
@@ -195,7 +195,7 @@ ok(near(PC.salesNeeded(450, 55), 1000), '$450 of costs with 55% going back into 
   await finger(p, chip(p, 'Cal5'), cell(p, 12, 'Dee'), true);
   await p.click('.pcbar button:has-text("Save")');
   ok((await saved(p, 'Cal5')).startsWith('Dee 2027-03-12'), 'Tablet: hold with a finger, drag to another person, save');
-  ok(!/Call the credit union/.test(await p.textContent('main')), "A manager doesn't see the owner's to-dos");
+  ok(!/Call the bank about the new card/.test(await p.textContent('main')), "A manager doesn't see the owner's to-dos");
   await shot(p, 'calendar-6-tablet');
   p = await open({ width: 390, height: 844 }, 'manager', true);
   await finger(p, chip(p, 'Bea4'), p.locator('.pcday[data-day="2027-03-12"] h3'), true);

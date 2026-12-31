@@ -1,6 +1,5 @@
-// "Price a stack" (#/stack): a customer carries used books up from the basement and wants a price now.
-// Christian, Dec 9 2026, at the counter with ten 1978-79 Marvel novel paperbacks: "We need an app to do this too, from
-// inventory people get from the downstairs." This screen joins the two used-book screens into one counter flow:
+// "Price a stack" (#/stack): a customer brings used books to the counter and wants a price now.
+// This screen joins the two used-book screens into one counter flow:
 //   1. Add the books: scan each ISBN, type a title, or take one photo of the stack and let the reader list the spines
 //      (Edge Function doc-import, mode "stack"; optional, it only reads). Copies of the same book are counted together.
 //   2. Each book gets a price with its basis, in words staff can say to the customer:

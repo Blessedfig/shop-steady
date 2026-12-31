@@ -1,6 +1,5 @@
-// Turnover between guests (#/turnover), for rental and service locations. Christian, Dec 6 2026, after finding
-// there was no written checklist for cleaning a rental, and the supply list came together one text at a time. "See how I have to ask for this? How do
-// we pay for and scan in the costs and what we get?" ... "Let's build it around how these situations work."
+// Turnover between guests (#/turnover), for rental and service locations. A written
+// checklist for cleaning a rental, with the supply list and its costs built in, so nobody has to ask by text.
 //
 // So the app asks at the moment the work happens:
 //   1. Start a turnover for a unit. Tick the steps (upkeep-data.js TURNOVER: each has its why and, where one exists, the

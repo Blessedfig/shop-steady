@@ -1,7 +1,7 @@
 // Run: node tests/bills-test.js [screenshot folder]
 // Bills and accounts (#/bills):
-//   A. email readers on real (redacted) lender emails: Faire due soon, Amazon invoice, Amazon declined order, U.S. Bank
-//      past due, CoVantage statement, a card statement. faire-overdue.txt is made-up wording (no real one on file yet).
+//   A. email readers on sample lender emails: Faire due soon, Amazon invoice, Amazon declined order, U.S. Bank
+//      past due, a credit union statement, a card statement. faire-overdue.txt is made-up wording.
 //   B. payoff math; only https links are offered
 //   C. in the demo app: the screen opens for the owner, sample accounts show, an email is read into an account, "I paid"
 //      lowers the balance, each due date appears in the cash forecast, and a manager-only screen stays closed to staff
@@ -97,8 +97,8 @@ ok(
   r[0] && r[0].acct === 'usbank-amazon' && r[0].set.pastDue === 45 && r[0].set.status === 'past-due',
   'U.S. Bank past due: $45 on the Amazon business card',
 );
-r = B.readBill(fx('covantage-statement.txt'), REF);
-ok(r[0] && r[0].acct === 'covantage' && /Business/.test(r[0].note), 'CoVantage: business statement ready');
+r = B.readBill(fx('credit-union-statement.txt'), REF);
+ok(r[0] && r[0].acct === 'creditunion' && /business/.test(r[0].note), 'Credit union: business statement ready');
 r = B.readBill(fx('card-statement.txt'), REF);
 ok(
   r[0] &&
@@ -133,6 +133,20 @@ ok(
 state.cashflow.s1.accounts[0].min = 0;
 B.syncForecast();
 ok(!state.cashflow.s1.bills.some(b => b.id.startsWith('acct-')), 'Nothing due: the forecast line goes away');
+// an account saved earlier under its own name and an older starter keeps getting its statements
+state.cashflow.s1.accounts.push({
+  id: 'cu',
+  preset: 'older',
+  name: 'Sample Credit Union',
+  who: 'Sample Credit Union',
+  kind: 'bank',
+});
+B.readBill(fx('credit-union-statement.txt'), REF).forEach(B.apply);
+const cus = state.cashflow.s1.accounts.filter(a => /credit union/i.test(a.name));
+ok(
+  cus.length === 1 && cus[0].id === 'cu' && cus[0].statement === REF,
+  'A credit union saved under its own name gets the new statement, with no second account made',
+);
 
 // ---------- C: in the demo app ----------
 (async () => {

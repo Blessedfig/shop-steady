@@ -1,7 +1,6 @@
-// Get loan-ready (#/loanready) and the lender package (#/loanpack). Christian, Dec 11 2026: a capital and finance
-// section written to the standards a careful lender would respect, with "a loan calculator,
-// how likely we would be they or someone else would fund it with their current revenue", "and everything else at
-// play", and the options side by side ("right now Shopify will, and a few might").
+// Get loan-ready (#/loanready) and the lender package (#/loanpack). A capital and finance
+// section written to the standards a careful lender would respect: a loan calculator, how likely a lender is to say
+// yes, and the options side by side.
 //
 // One owner screen, in the order an owner needs it:
 //   1. Your loan       sliders: amount, rate, years, what it's for -> payment, total interest, the write-off, the extra
