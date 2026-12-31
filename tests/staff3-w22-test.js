@@ -9,7 +9,7 @@
 //   7. Safety checks: each has its own Done / Left for the owner, none looks picked, not counted again below
 //   8. A note about Sam's open clock-in reads "1 note about Sam's clock-in sent", not "1 time fix"
 //   9. Rude customer: staff's card starts kind, the "no rule yet" line is for managers and the owner
-//  10. "Check messages" opens the last notes to read; the checklist tile shows closing progress
+//  10. "Read the notes from the last shift" opens the last notes to read; the checklist tile shows closing progress
 // Run: node tests/staff3-w22-test.js [screenshot folder]
 const fs = require('fs');
 const path = require('path');
@@ -117,8 +117,9 @@ const T0 = new Date('2026-12-28T17:30:00');
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.checks = {}; SSApp.save(true); });
   await go('staff', '#/checklists');
   await page.locator('main .seg button[data-part="open"]').click(); await page.waitForTimeout(300);
-  const msg = page.locator('main .cl-steps .checkrow', { hasText: 'Check messages' }).locator('a.cl-go').first();
-  ok(await msg.getAttribute('href') === '#/handoff/read' && /Notes from the last shift/.test(await msg.innerText()), '"Check messages" links to the last shift\'s notes');
+  // fixw39 (anchor 27, a12): the bookstore step "Check messages and online orders" is now "Read the notes from the last shift"
+  const msg = page.locator('main .cl-steps .checkrow', { hasText: 'Read the notes from the last shift' }).locator('a.cl-go').first();
+  ok(await msg.getAttribute('href') === '#/handoff/read' && /Notes from the last shift/.test(await msg.innerText()), '"Read the notes from the last shift" links to the last shift\'s notes');
   await go('staff', '#/handoff/read');
   ok(await page.evaluate(() => { const r = document.querySelector('main .handrecent'), f = document.querySelector('main form'); return !!r && !!f && !!(r.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'read mode: Recent notes first, the form under them');
   await page.clock.setSystemTime(T0);
