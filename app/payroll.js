@@ -2278,6 +2278,7 @@
       t: (e.k === 'fed' ? 'Payroll tax: ' : '') + e.say(e.amt, e),
       href: '#/payroll',
       area: 'people',
+      first: !!e.due && e.due <= addDays(today(), 7), // fixw40 (r07): a tax due within 7 days leads Needs you
     }));
   }
   // w31 (a07): "Payroll taxes: federal deposit $381.18 by Jan 15 (employer share $122.13 + withheld $259.05) · Form 941

@@ -260,7 +260,10 @@
     TN:{day:'20', url:'https://www.tn.gov/revenue/taxes/sales-and-use-tax/due-dates-and-tax-rates.html'},
     ME:{day:'15', url:'https://www.maine.gov/revenue/taxes/sales-use-service-provider-tax/rates-due-dates'},
     // fixw34 (a01): OAC 5703-9-13(A): vendors file monthly, or twice a year under $200 a month (no quarterly for vendors)
-    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true, monQ:600, freqs:['month','half']}};
+    OH:{day:'23', url:'https://codes.ohio.gov/oac/5703-9-13', checked:'Dec 26, 2026', half:true, monQ:600, freqs:['month','half']},
+    // fixw40 (r01, r03): MN monthly/quarterly the 20th, yearly Feb 5 (yearDay); IL the 20th, yearly Jan 20
+    MN:{day:'20', url:'https://www.revenue.state.mn.us/sales-tax-return-filing-due-dates', checked:'Dec 31, 2026', yearDay:'02-05', freqs:['month','quarter','year']},
+    IL:{day:'20', url:'https://tax.illinois.gov/research/taxinformation/sales/rot.html', checked:'Dec 31, 2026', freqs:['month','quarter','year']}};
   const DUE_CHECKED = 'Dec 25, 2026';
   // Dec 27 (a01): a state's own extra steps, one line each. city: on the tax due lists; license: by the sales tax setup.
   const NOTES = {OH:{city:'City income tax: most Ohio cities tax business profit; check your city (due with your city return, often Apr 15).',
@@ -277,12 +280,30 @@
   // Anchor 15 (a01): the same day for twice-a-year filers, only where the state's source says so (half)
   // w33 (a04): the state's monthly line ({q: tax a quarter, name}) or null where no limit was read on its site
   A.salesMonQ = () => { const ts = taxState(), d = DUE[ts.code]; return d && d.monQ ? {q:d.monQ, name:US[ts.code] || ts.code} : null; };
+  // fixw40 (r01): a yearly return due on its own day of the next year ('02-05' in Minnesota), else '' (the usual day)
+  A.salesDueYear = () => (DUE[taxState().code] || {}).yearDay || '';
   A.salesDueHalf = () => { const ts = taxState(); return !!(DUE[ts.code] || {}).half; };
   // Anchor 19 (a04): only the filing schedules the state uses, where its site was read (freqs); else every choice
   A.salesFreqOk = k => { const f = (DUE[taxState().code] || {}).freqs; return !f || f.includes(k) || k === 'unsure'; };
   // w35 (a04): "Look up your total rate ↗" for the store's state: its lookup page, else its tax department, else null
   A.rateLookup = code => { const ts = taxState(), x = A.stateTaxHelp(code || ts.code), u = x.lookup || x.site;
     return u ? h('a',{class:'small ratelookup', href:u, target:'_blank', rel:'noopener'}, (x.lookup ? 'Look up your rate by address' : 'Your state\'s tax department') + (x.label ? ' (' + x.label + ')' : '') + ' ↗') : null; };
+  // fixw40 (r01): state minimum wage per hour, only where read on the state's own labor site (Dec 31, 2026; sources
+  // in docs/improve/labor-sources.md). [from, rate] oldest first. Others: the federal $7.25 and "check yours".
+  const MINW = {WI:[['2009-07-24', 7.25]], TX:[['2009-07-24', 7.25]], IL:[['2025-01-01', 15]],
+    MN:[['2026-01-01', 11.41], ['2027-01-01', 11.87]], OH:[['2027-01-01', 11.40]]};
+  // {r, from, next: {r, from} | null, label} for the store's state on day d (today), or null when not known
+  A.stateMinWage = (code, d) => { const ts = taxState(), c = String(code || ts.code || '').toUpperCase(), l = MINW[c];
+    if (!l) return null; d = d || A.isoDay(new Date());
+    const now = l.filter(x => x[0] <= d).pop(), nx = l.find(x => x[0] > d);
+    return {r:now ? now[1] : null, from:now ? now[0] : null, next:nx ? {r:nx[1], from:nx[0]} : null, label:US[c] || c}; };
+  // "Minnesota's minimum wage is $11.41 ($11.87 from Jan 1, 2027). Your city may be higher." or the federal line
+  A.minWageSay = () => { const m = A.stateMinWage(), f = x => '$' + x.toFixed(2), dt = x => A.fmtDate(x);
+    if (!m) return 'The federal minimum wage is $7.25. Many states and some cities are higher, so check yours.';
+    const nx = m.next ? f(m.next.r) + ' from ' + dt(m.next.from) : '';
+    return (m.r == null ? m.label + '\'s minimum wage goes to ' + nx + '. Your city may be higher.'
+      : m.label + '\'s minimum wage is ' + f(m.r) + (nx ? ' (' + nx + ')' : '') + '. Your city may be higher.') +
+      (m.label === 'Ohio' ? ' A store grossing under $419,000 a year may pay the federal $7.25.' : ''); };
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));

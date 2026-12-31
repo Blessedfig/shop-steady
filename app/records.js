@@ -47,7 +47,7 @@
   };
   const PAPERS = {
     w4: 'W-4',
-    wt4: 'State withholding (WT-4)',
+    wt4: 'State withholding form',
     i9: 'I-9',
     newhire: 'New-hire report',
     deposit: 'Direct deposit form',

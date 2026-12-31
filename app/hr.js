@@ -59,7 +59,15 @@
   const today = () => isoDay(new Date());
   const ago = d => (d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / 864e5) : null);
 
-  const papers = () => PAPER.filter(([k]) => k !== 'cash' || A.drawerOn()); // no cash training where no drawer is counted
+  // fixw40 (r01): Wisconsin's form and days only for a Wisconsin store; other states read "your state"
+  const PAPER_OTHER = {
+    wt4: "Your state's withholding form, if it has one",
+    newhire: "Your state's new-hire report (most states: within 20 days; check yours)",
+    permit: "Work permit, if a minor (your state's rule; check yours)",
+  };
+  const papers = () =>
+    PAPER.filter(([k]) => k !== 'cash' || A.drawerOn()) // no cash training where no drawer is counted
+      .map(r => (A.taxState && !A.taxState().wi && PAPER_OTHER[r[0]] ? [r[0], PAPER_OTHER[r[0]]] : r));
   function paperDone(p) {
     const f = file(p.id);
     return papers().filter(([k]) =>

@@ -6068,6 +6068,7 @@
           t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
           href: d && d.unsure ? (unpaidSup().length ? '#/bills' : '#/books') : '#/ownerpay',
           area: 'money',
+          first: n.date <= A.addDays(t, 7), // fixw40 (r07): a tax due within 7 days leads Needs you
         },
       ]);
     });

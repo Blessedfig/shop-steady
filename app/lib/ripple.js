@@ -111,6 +111,14 @@
   // Wave 12 (a02): Wisconsin figures only for a Wisconsin store (the store's state: SSApp.taxState, facts.js). Any other
   // state reads "your state", and its income tax and unemployment rates stay blank (counted as 0) until the owner types them.
   const ST = () => (window.SSApp && SSApp.taxState ? SSApp.taxState() : { wi: true, label: 'Wisconsin' });
+  // fixw40 (r01): the store's state tax department (facts.js), where its forms are; null when not known
+  const deptLink = () => {
+    const t = ST(),
+      x = window.SSApp && SSApp.stateTaxHelp && t.code ? SSApp.stateTaxHelp(t.code) : null;
+    return x && x.site
+      ? h('a', { href: x.site, target: '_blank', rel: 'noopener' }, (x.label || 'Your state') + "'s tax department ↗")
+      : null;
+  };
   const stName = cap1 => (ST().wi ? 'Wisconsin' : cap1 ? 'Your state' : 'your state');
   // w18 (a03): book-only lines only for a bookstore (SSApp.words, shell.js); no app = the bookstore it was written for
   const isBook = () => !(window.SSApp && SSApp.words) || SSApp.words().isBook;
@@ -188,7 +196,11 @@
           0.25,
           13,
           '$',
-          'The federal minimum wage is $7.25; your state may be higher',
+          // fixw40 (r01): the store's state minimum where known (facts.js A.minWageSay)
+          () =>
+            window.SSApp && SSApp.minWageSay
+              ? SSApp.minWageSay()
+              : 'The federal minimum wage is $7.25; your state may be higher',
         ],
         [
           'hours',
@@ -220,7 +232,17 @@
       intro:
         'A new person costs more than their wage. See the full cost, the write-off, and how much more the store has to sell to carry them.',
       sliders: [
-        ['rate', 'Hourly pay', RATES.minWage, 30, 0.25, 13, '$'],
+        [
+          'rate',
+          'Hourly pay',
+          RATES.minWage,
+          30,
+          0.25,
+          13,
+          '$',
+          // fixw40 (r01): the store's state minimum where known
+          () => (window.SSApp && SSApp.minWageSay ? SSApp.minWageSay() : ''),
+        ],
         [
           'hours',
           'Hours a week',
@@ -531,7 +553,7 @@
               pct(tr.all, 1) +
               ' (federal' +
               (s.qbi ? ' after the 20% QBI deduction' : '') +
-              ', Wisconsin' +
+              (ST().wi ? ', Wisconsin' : ST().noIncome ? '' : ', state') + // fixw40 (r01)
               (s.se ? ', self-employment tax' : '') +
               ') you owe about this much less tax.',
             'save',
@@ -755,9 +777,17 @@
           ]),
         ],
         learn: [
-          "Before the first paycheck, register with your state's tax and unemployment agencies (in Wisconsin: Department of Revenue and Workforce Development) and collect a W-4, your state's form (WT-4 in Wisconsin) and an I-9. Report the new hire to your state within 20 days, or sooner if your state says so.",
-          (ST().wi ? "Wisconsin's minimum wage is $7.25." : 'The federal minimum wage is $7.25.') +
-            ' Many states and some cities are higher, so check yours. Overtime is 1.5 times past 40 hours in a workweek, and some states, like California, add daily overtime.',
+          // fixw40 (r01): Wisconsin's agencies and form only for a Wisconsin store
+          ST().wi
+            ? 'Before the first paycheck, register with the Wisconsin Department of Revenue and Department of Workforce Development, and collect a W-4, a WT-4 and an I-9. Report the new hire to Wisconsin within 20 days.'
+            : [
+                "Before the first paycheck, register with your state's tax and unemployment agencies, and collect a W-4, an I-9 and your state's withholding form, if it has one. Send your state's new-hire report within 20 days, or sooner if your state says so. ",
+                deptLink(),
+              ],
+          (window.SSApp && SSApp.minWageSay
+            ? SSApp.minWageSay()
+            : 'The federal minimum wage is $7.25. Many states and some cities are higher, so check yours.') +
+            ' Overtime is 1.5 times past 40 hours in a workweek, and some states, like California, add daily overtime.',
           'The unemployment taxes stop once the person passes $7,000 (federal) and ' +
             (ST().wi ? '$14,000 (Wisconsin)' : "your state's limit") +
             ' for the year.',
@@ -1890,7 +1920,11 @@
         0.25,
         15,
         '$',
-        'Wisconsin and federal: $7.25 today. Michigan reaches $15 and Washington $17.73 on Jan 1, 2027',
+        // fixw40 (r01): the store's own state where known
+        () =>
+          (ST().wi || !(window.SSApp && SSApp.minWageSay)
+            ? 'Wisconsin and federal: $7.25 today.'
+            : 'Federal: $7.25. ' + SSApp.minWageSay()) + ' Michigan reaches $15 and Washington $17.73 on Jan 1, 2027',
       ],
       'Hiring and payroll costs',
       [
@@ -2223,9 +2257,14 @@
           ],
       learn: [
         'These are what-ifs, not predictions. People disagree about which way these rules should go; the app only shows what each would do to your numbers so you can plan for any of them.',
-        'Today in Wisconsin (checked ' +
-          FUTURE_CHECKED +
-          '): minimum wage $7.25, the same as federal and unchanged since 2009; no state paid sick leave law; no paid-leave payroll tax; no tax on automation anywhere in the US (only proposals, like one floated in the Senate in October 2026).',
+        ST().wi
+          ? 'Today in Wisconsin (checked ' +
+            FUTURE_CHECKED +
+            '): minimum wage $7.25, the same as federal and unchanged since 2009; no state paid sick leave law; no paid-leave payroll tax; no tax on automation anywhere in the US (only proposals, like one floated in the Senate in October 2026).'
+          : (window.SSApp && SSApp.minWageSay
+              ? SSApp.minWageSay()
+              : 'The federal minimum wage is $7.25. Many states and some cities are higher, so check yours.') +
+            " Check your state's paid sick leave rules too. No US tax on automation exists (only proposals, like one floated in the Senate in October 2026).",
         'Around you on January 1, 2027: Michigan $15.00, Nebraska $15.26, South Dakota $12.30, Minnesota $11.87, Ohio $11.40. Sixteen states raise their minimum that day; Washington is highest at $17.73. 18 states and DC require paid sick leave.',
         'Big changes usually phase in over a few years with months of notice. Michigan reached $15 in steps from 2025 to 2027. Running the numbers early turns a surprise into a plan.',
         'When the minimum rises, people paid a little above it usually expect a raise too, so the pay ladder stays fair. Try the Raise tab for them.',
@@ -2810,7 +2849,8 @@
           left.append(h('h4', { class: 'rp-group' }, row));
           return;
         }
-        const [key, label, min, max, stp, , unit, hint] = row;
+        const [key, label, min, max, stp, , unit, hint0] = row,
+          hint = typeof hint0 === 'function' ? hint0() : hint0;
         const id = uidp + '-' + kind + '-' + key,
           nid = id + '-n';
         const range = h('input', {
