@@ -80,13 +80,24 @@ async function look(full){
       }
       lines.push(`  ${k}. ${d}`);
     }
+    // fixw40 (r09, r11): the top bar's Store / View as / Help dropdowns sit under ☰ Menu on a phone, so bots never saw
+    // them. Listed last (numbers above stay the same), with where they are; "choose" opens the menu first.
+    for (const el of document.querySelectorAll('header select')){
+      if (el.hasAttribute('data-pt')) continue;
+      const lb = el.closest('label'); if (lb && (lb.hidden || getComputedStyle(lb).display === 'none')) continue;
+      if (!el.options.length) continue;
+      k++; el.setAttribute('data-pt', k);
+      lines.push(`  ${k}. [dropdown${vis(el) ? '' : ', under ☰ Menu'}] ${(el.getAttribute('aria-label') || label(el)).slice(0, 60)} = "${(el.selectedOptions[0] || {}).text || ''}" options: ${[...el.options].slice(0, 12).map(o => o.text.trim()).join(' | ')}`);
+    }
     const text = [];
     const main = document.querySelector('#app:not([hidden])') || document.body;
     const walker = document.createTreeWalker(main, NodeFilter.SHOW_ELEMENT);
     let node; const took = new Set();
     while ((node = walker.nextNode())){
-      if (!/^(H1|H2|H3|H4|P|LI|SPAN|DIV|SMALL|STRONG|B|EM|TD|TH|SUMMARY|LABEL|FIGCAPTION|BLOCKQUOTE)$/.test(node.tagName)) continue;
+      // fixw40: LEGEND too (quiz questions are legends); words inside a closed <details> are not shown, only its summary
+      if (!/^(H1|H2|H3|H4|P|LI|SPAN|DIV|SMALL|STRONG|B|EM|TD|TH|SUMMARY|LABEL|LEGEND|FIGCAPTION|BLOCKQUOTE)$/.test(node.tagName)) continue;
       if (!vis(node) || (!full && !onScreen(node))) continue;
+      { const dt = node.closest('details:not([open])'); if (dt && !node.closest('summary')) continue; }
       const own = [...node.childNodes].filter(c => c.nodeType === 3).map(c => c.textContent).join(' ').replace(/\s+/g, ' ').trim();
       if (!own || own.length < 2 || took.has(own)) continue; took.add(own);
       const pre = /^H[1-4]$/.test(node.tagName) ? '# ' : '';
@@ -124,7 +135,10 @@ async function run(cmd, args){
     case 'lookall': return look(true);
     case 'click': case 'tap': { const h = await el(args[0]); await h.scrollIntoViewIfNeeded().catch(() => {}); await h.click({timeout:4000}).catch(async e => { await h.evaluate(x => x.click()); errs.push('(that was hard to tap: something covered it)'); }); await settle(); return look(false); }
     case 'fill': case 'type': { const h = await el(args[0]); await h.fill(args.slice(1).join(' ')); await settle(); return 'Typed. ' + (await look(false)); }
-    case 'choose': { const h = await el(args[0]); await h.selectOption({label:args.slice(1).join(' ')}).catch(() => h.selectOption(args.slice(1).join(' '))); await settle(); return look(false); }
+    case 'choose': { const h = await el(args[0]);
+      // a top-bar dropdown under ☰ Menu: open the menu first, as a person would
+      if (!(await h.isVisible()) && await h.evaluate(x => !!x.closest('header'))){ const m = await page.$('#menuBtn'); if (m && await m.isVisible()) await m.click().catch(() => {}); }
+      await h.selectOption({label:args.slice(1).join(' ')}).catch(() => h.selectOption(args.slice(1).join(' '))); await settle(); return look(false); }
     case 'check': { const h = await el(args[0]); await h.click(); await settle(); return look(false); }
     case 'upload': { const h = await el(args[0]); await h.setInputFiles(path.join(__dirname, 'fixtures', args[1] || 'receipt.png')); await page.waitForTimeout(1500); return look(false); }
     case 'key': await page.keyboard.press(args[0] || 'Enter'); await settle(); return look(false);

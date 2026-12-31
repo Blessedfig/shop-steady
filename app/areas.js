@@ -233,6 +233,7 @@
       if (A.handoffCard) add(A.handoffCard()); if (A.tellCard) add(A.tellCard()); if (A.askedCard) add(A.askedCard()); // Dec 27 (a09): a schedule change told in the app
       if (isOwner() && A.drawerTop && (drawerUp = A.drawerTop())) add(drawerUp); }; // w28 (a05): 2+ worked days with no drawer count (till.js)
     let drawerUp = null;
+    add(A.awayPin && A.awayPin()); // fixw40 (r06): the owner is away: who's in charge leads Today for everyone (away.js)
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
@@ -386,6 +387,8 @@
       if (id === 'money' && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): before any money is read as a rental's
       if (id === 'people' && A.workingLine){ const w = A.workingLine(); if (w) v.append(w); } // w33 (a06): who is scheduled today, same line as Today
       if (id === 'people' && A.noClockWeek){ const w = A.noClockWeek(); if (w) v.append(w); } // fixw36 (a09): on this week's schedule, can't clock in
+      if (id === 'people' && isOwner() && A.viewOn('away') && !(A.awayNow && A.awayNow())) v.append(h('p',{class:'small goinglink'}, 'Going away? ', h('a',{href:'#/away/going'},'Pick who\'s in charge ›'))); // fixw40 (r06)
+      if (id === 'people' && A.awayPin){ const p = A.awayPin(); if (p) v.append(p); } // fixw40 (r06): away now: the card, with Change or end it
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
       // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked

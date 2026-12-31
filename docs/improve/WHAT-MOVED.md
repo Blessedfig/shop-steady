@@ -186,3 +186,6 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 27)
 - Front desk (round 39): the bookstore opening step "Check messages and online orders" is now "Read the notes from the last shift" (it opens Notes from the last shift; the holds shelf keeps its own step). Stores that saved their own checklist keep their wording. The store tablet's locked PIN screen no longer shows "← Home".
+
+## Dec 28 (anchor 24)
+- Need a decision? (owner): the Going away form (I'm away, dates, who's in charge, Reach you for, number) moved to its own page, #/away/going ("Set it up" / "Change or end it" where the form was). It now has an "Away from" date. Also linked from People, Owner duties, Could it run without you? and Ask.

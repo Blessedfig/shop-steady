@@ -103,7 +103,9 @@
     x.away = x.away || {}; x.away.lim = Object.assign({}, R.LIMIT_DEFAULTS, x.away.lim || {}); x.awayLog = Array.isArray(x.awayLog) ? x.awayLog : []; x.contacts = x.contacts || []; return x; };
   const AW = () => HB().away;
   const today = () => isoDay(new Date());
-  const awayNow = () => { const a = AW(); return !!(a.on && (!a.until || a.until >= today())); };
+  // fixw40 (r06): "Away from" starts it by itself on that day (saving ahead said "Welcome back.")
+  const awayNow = () => { const a = AW(); return !!(a.on && (!a.from || a.from <= today()) && (!a.until || a.until >= today())); };
+  const awaySoon = () => { const a = AW(); return !!(a.on && a.from && a.from > today() && (!a.until || a.until >= a.from)); };
   const owner = () => AW().who || 'The owner';
   const inCharge = () => AW().charge || 'the person in charge';
   const fmtLim = (k, v) => k === 'discount' ? v+'%' : money(+v || 0);
@@ -536,16 +538,26 @@
 
   // ---------- owner: limits, away switch, before you go, while you were away ----------
   function ownerPart(v){
-    const a = AW(), ppl = (A.teamNow ? A.teamNow() : []);
+    const a = AW();
     const f = h('form',{class:'card grid'}, h('h2',null,'Your limits'), h('p',{class:'small muted'},'What anyone working can decide without asking you, whether you\'re here or not. Set them once; staff see "yes, go ahead" inside them.'),
       h('div',{class:'grid g2'}, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('label',{class:'f'}, s[5], h('input',{type:'number',min:'0',name:s[4],value:String(a.lim[s[4]])})))),
       h('label',{class:'f'},'Closing early', h('select',{name:'early'}, [['ask','Ask the person in charge first'],['yes','They can decide (safety or no cover)'],['no','Stay open on posted hours']].map(([k, t]) => h('option',{value:k,selected:a.lim.early === k}, t)))),
       h('button',{class:'btn sm',type:'submit'},'Save limits'));
     f.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(f); R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0)); a.lim.early = String(d.get('early')); a.limAt = new Date().toISOString(); A.save(); toast('Saved'); A.route(); });
 
-    const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? '🌙 You\'re away' : 'Going away?'),
+    // fixw40 (r06): the Going away form has its own page (#/away/going); here one line says where it stands.
+    v.append(ready(), f, goingLine(), review());
+  }
+  function goingLine(){ const a = AW();
+    const t = awayNow() ? '🌙 You\'re away'+(a.until ? ' until '+A.fmtDate(a.until) : '') : awaySoon() ? 'Going away '+A.fmtDate(a.from)+(a.until ? ' to '+A.fmtDate(a.until) : '') : 'Going away?';
+    return h('div',{class:'card goingline'}, h('h2',null, t), h('p',{class:'small muted'}, (a.charge ? a.charge : 'The most senior person working')+' is in charge while you\'re away.'),
+      h('a',{class:'btn sm',href:'#/away/going'}, awayNow() || awaySoon() ? 'Change or end it' : 'Set it up')); }
+  function goingForm(){
+    const a = AW(), ppl = (A.teamNow ? A.teamNow() : []);
+    const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? '🌙 You\'re away' : awaySoon() ? 'Going away '+A.fmtDate(a.from) : 'Going away?'),
       h('p',{class:'small muted'},'A newborn, a sick day, a trip, or a manager out: switch this on and everyone sees who\'s in charge and that the app answers first.'),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'on',checked:!!a.on}), 'I\'m away'),
+      h('label',{class:'f'},'Away from (empty: from now)', h('input',{type:'date',name:'from',value:a.from || '',onchange:e => { if (e.target.value) e.target.form.elements.on.checked = true; }})),
       h('label',{class:'f'},'Back on', h('input',{type:'date',name:'until',value:a.until || ''})),
       h('label',{class:'f'},'Your name as staff know it', h('input',{name:'who',maxlength:'40',value:a.who || String(A.me()).split(/[ @]/)[0]})),
       h('label',{class:'f'},'Who\'s in charge', h('select',{name:'charge'}, h('option',{value:''},'(the most senior person working)'), ppl.filter(p => p.tier !== 'owner').map(p => h('option',{value:p.n,selected:a.charge === p.n}, p.n)))),
@@ -553,11 +565,21 @@
       h('label',{class:'f'},'Number for emergencies (optional)', h('input',{type:'tel',name:'phone',maxlength:'30',value:a.phone || '',autocomplete:'off'})),
       h('p',{class:'small muted awayphone-note'},'Staff can see this number.'),
       h('button',{class:'btn sm',type:'submit'},'Save'));
-    w.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(w);
-      Object.assign(a, {on:!!d.get('on'), until:String(d.get('until') || ''), who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), at:new Date().toISOString(), by:A.me()});
-      A.save(); toast(a.on ? 'Everyone sees it on Today. Go rest.' : 'Welcome back.'); A.route(); });
-    v.append(ready(), f, w, review());
+    w.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(w), was = awayNow();
+      const from = String(d.get('from') || ''), until = String(d.get('until') || '');
+      if (from && until && until < from) return toast('Back on is before Away from. Check the dates.');
+      Object.assign(a, {on:!!d.get('on'), from, until, who:String(d.get('who') || '').trim(), charge:String(d.get('charge') || ''), reach:String(d.get('reach')), phone:String(d.get('phone') || '').trim(), at:new Date().toISOString(), by:A.me()});
+      A.save(); toast(awaySoon() ? 'Saved. '+(a.charge || 'The most senior person working')+' will be in charge from '+A.fmtDate(a.from).replace(/, \d{4}$/, '')+'.'
+        : awayNow() ? 'Everyone sees it on Today. Go rest.' : was ? 'Welcome back.' : 'Saved.'); A.route(); });
+    return w;
   }
+  // fixw40 (r06): #/away/going, the owner's own page for going away: the form, Before you go, While you were away
+  function goingPage(v){
+    v.append(head('People', 'Going away', 'Pick who\'s in charge and the dates. The app answers staff the way you set it up, and logs every decision for you.'));
+    if (!isOwner()){ v.append(h('p',null, awayNow() ? owner()+' is away. '+(AW().charge ? AW().charge+' is in charge.' : '') : 'The owner sets this.'), h('a',{class:'btn sm',href:'#/away'},'Need a decision? ›')); return; }
+    v.append(goingForm(), ready(), review(), h('p',{class:'small'}, h('a',{href:'#/away'},'Your limits and the staff answers: Need a decision? ›')));
+  }
+
   // Wave 10 (zv332 #3, #7): a manager sees what they may approve, not the owner's settings form
   function mgrPart(v){
     // w27 (a08): one list didn't say what a clerk may do. The clerk's and the manager's limits side by side (read only).
@@ -605,6 +627,7 @@
   let lastParam = '';
   function view(v){
     const a = AW(); heldMine();
+    if (A.param() === 'going'){ lastParam = 'going'; return goingPage(v); }
     // #/away/<situation> opens that answer directly (links from Customer pickup and Ask)
     const prm = A.param(); if (prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; retKeep = prm === 'refund' && retPre ? retPre : null; retPre = null; } lastParam = prm;
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
@@ -664,19 +687,24 @@
   // The card on Today (and the Front desk home) while the owner is away; for the owner, what waits for them.
   function card(){
     if (!A.VIEWS.away || !A.viewOn('away')) return null;
-    if (isMgr() && S().tier === 'owner'){ const n = HB().awayLog.filter(x => !x.seen).length; if (!n || awayNow()) return null;
+    if (isMgr() && S().tier === 'owner' && !awayNow()){ const n = HB().awayLog.filter(x => !x.seen).length; if (!n) return null;
       return h('div',{class:'card away'}, h('h2',null,'While you were away'), h('p',null, n+' decision'+(n > 1 ? 's' : '')+' made by the team, ready to look over.'), h('a',{class:'btn sm',href:'#/away'},'Look over')); }
     if (!awayNow()) return null; const a = AW();
-    return h('div',{class:'card away',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
+    // fixw40 (r06): the owner sees it too (it was the manager's ~115th line): who's in charge, and one tap to change it
+    if (isOwner()) return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 You\'re away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
+      h('p',null, (a.charge ? a.charge : 'The most senior person working')+' is in charge. Staff see this at the top of Today.'), h('a',{class:'btn sm',href:'#/away/going'},'Change or end it'));
+    return h('div',{class:'card away awaypin',role:'note'}, h('h2',null,'🌙 '+owner()+' is away'+(a.until ? ' until '+A.fmtDate(a.until) : '')),
       h('p',null, (a.charge ? a.charge+' is in charge. ' : '')+'Before you call anyone, ask the app: refunds, discounts, call-ins, closing early and more are already decided.'),
       h('a',{class:'btn sm',href:'#/away'},'Need a decision?'));
   }
   A.awayCard = card; A.awayNow = awayNow;
+  // fixw40 (r06): while the owner is away, the card leads Today for everyone (areas.js), not folded under More
+  A.awayPin = () => awayNow() ? card() : null;
   // Anchor 10 (a08): Store rules named no dollar limit. The money limits in one line at its top.
   A.limitsLine = () => { const a = AW(), L = a.lim;
     return h('p',{class:'msg small limitsline'}, h('b',null,'Money limits: '), 'refunds up to '+fmtLim('refund', L.refund)+' · discounts up to '+fmtLim('discount', L.discount)+' · making it right up to '+fmtLim('comp', L.comp)+'. ',
       a.limAt ? null : h('span',{class:'small muted'},'(starter amounts; the owner can change them) '), h('a',{href:'#/away'},'Need a decision? ›')); };
-  A.homeHooks.push(v => { if (S().tier === 'staff') return; const c = card(); if (c) v.prepend(c); });
+  A.homeHooks.push(v => { if (S().tier === 'staff' || (awayNow() && window.SSAreas)) return; const c = card(); if (c) v.prepend(c); }); // away: pinned on Today instead
   A.register({id:'away', name:'Need a decision?', what:'The owner\'s stand-in: staff tap the situation and get the owner\'s answer within the owner\'s limits; an "I\'m away" switch with who\'s in charge; every decision logged for the owner to look over.', tiers:['staff','lead','manager','owner'],
     views:{away:{t:'Need a decision?', ic:'🙋', render:view, area:'home', group:'Run the shift'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('away')) t.modules.push('away'); });

@@ -191,7 +191,8 @@
   // ---------- "Do this next" ----------
   function rhythmToday(){ const hb = A.handbook && A.handbook.HB(), d = A.handbook ? A.handbook.DAYKEY[new Date().getDay()] : '';
     if (!hb) return []; hb.rhythmDone = hb.rhythmDone || {}; const today = isoDay(new Date());
-    return hb.rhythm.filter(r => (r.day === d || r.day === 'daily') && hb.rhythmDone[r.id] !== today); }
+    // fixw40 (r06): an owner duty given to someone (Owner duties > Give to) is that person's job only
+    return hb.rhythm.filter(r => (r.day === d || r.day === 'daily') && hb.rhythmDone[r.id] !== today && (!r.who || A.samePerson(r.who, A.me()))); }
   function nextUp(){
     // 1. Your plan's next job.
     const p = myPlan();

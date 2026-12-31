@@ -179,6 +179,9 @@
       return {t:'What\'s left is the first list on the week page: one line per day, with the day check and the jobs left.', acts:[['What\'s left','#/runweek']]};
     if (/\b(share|send|tell|say)\b.*\b(today'?s |the day'?s |day'?s )?numbers\b|\b(today'?s|the day'?s) (numbers|sales)\b/.test(s)){ const w = A.runWeek && (A.runWeek.DAYS[4].tasks || []).find(x => x.id === 'wnum');
       return {t:w ? w.why : A.drawerOn() ? 'Today\'s cash sales are on Cash drawer when you count out.' : 'Ask a manager: they see today\'s sales on Today.', acts:A.viewOn('till') ? [['Cash drawer','#/till']] : []}; }
+    // fixw40 (r06): the owner asking about a vacation, a trip or a week off gets the Going away page (who's in charge, dates)
+    if (A.VIEWS.away && A.viewOn('away') && S().tier === 'owner' && /\b(vacation|trip|week off|weeks off|days off|going away|go away|be away|away for|out of town|leave the store|honeymoon)\b/.test(s))
+      return {t:'Going away? Pick who\'s in charge and the dates. Staff see it at the top of Today, and the app answers them the way you set it up.', acts:[['Going away','#/away/going'], ['Your limits','#/away']]};
     if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b(?!.*\b(number|phone|cell|address)\b)|\b(close early|called in sick)\b/.test(s)))
       return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask. Not on the list? Send it to the owner.', acts:[['Need a decision?','#/away']].concat(toOwner, [['Store rules','#/rules']])};
     // Wave 5 (zv290, zv292, zv294; council r123 B12): handoff notes and store rules got a customer answer from one word

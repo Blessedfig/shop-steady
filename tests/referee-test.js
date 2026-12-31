@@ -125,6 +125,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Your limits/.test(t) && /Before you go/.test(t), tag + ': owner sets limits and sees what the stand-in knows');
     await page.fill('input[name="refund"]', '30');
     await page.locator('button:has-text("Save limits")').click(); await page.waitForTimeout(250);
+    await view('owner', '#/away/going'); // fixw40: Going away has its own page
     await page.check('input[name="on"]');
     await page.fill('input[name="until"]', await page.evaluate(() => SSApp.addDays(SSApp.isoDay(new Date()), 10)));
     await page.fill('input[name="who"]', 'Christian');
