@@ -14,23 +14,39 @@ const s = {
   deposit_min: 10,
 };
 
-// 1. Every greeting, at every spice level, new or repeat caller, says it's a robot right away.
+// 1. Every greeting, at every spice level, says it's a robot right away.
 for (const spice of ['mild', 'medium', 'spicy'])
-  for (const pick of [0, 0.5, 0.99])
-    for (const caller of [
-      null,
-      { name: 'Abby', calls: 3, recent: [{ item: 'Dune', status: 'arrived', at: '2026-11-30' }] },
-    ]) {
-      const g = P.greeting({ ...s, spice }, caller, () => pick);
-      const first = g
-        .split(/(?<=[.!?])\s/)
-        .slice(0, 3)
-        .join(' ');
-      assert(/robot/i.test(first), `greeting must say robot early: ${g}`);
-      assert(!/\{\w+\}/.test(g), 'no blanks left: ' + g);
-      if (caller)
-        assert(g.includes('Abby') && g.includes('Dune is waiting'), 'repeat caller by name with their pickup: ' + g);
-    }
+  for (const pick of [0, 0.5, 0.99]) {
+    const g = P.greeting({ ...s, spice }, () => pick);
+    const first = g
+      .split(/(?<=[.!?])\s/)
+      .slice(0, 3)
+      .join(' ');
+    assert(/robot/i.test(first), `greeting must say robot early: ${g}`);
+    assert(!/\{\w+\}/.test(g), 'no blanks left: ' + g);
+  }
+// 1b. What we know about a number waits until the caller says their name or a title they ordered.
+{
+  const abby = {
+    name: 'Abby Yoder',
+    nickname: null,
+    calls: 3,
+    recent: [{ item: 'dune', title: 'The Winter Garden Book', status: 'arrived', at: '2026-11-30' }],
+  };
+  const heard = (...t) =>
+    P.knows(abby, [{ role: 'robot', text: 'Abby? Winter Garden?' }, ...t.map(text => ({ role: 'caller', text }))]);
+  assert(!heard() && !heard('Is my book in yet?') && !heard('I want a book for the garden'), 'not said yet');
+  assert(heard("Hi, it's abby") && heard('Is the winter garden in?') && !P.knows(null, []), 'said');
+  const before = P.systemPrompt(s, abby, 'x', null, false),
+    after = P.systemPrompt(s, abby, 'x', null, true);
+  assert(!/Abby|Yoder|Winter Garden/.test(before) && /called before/.test(before), before);
+  assert(/Abby/.test(after) && /Winter Garden/.test(after));
+  assert.deepStrictEqual(
+    ['Abby Yoder', 'José', "Mary O'Neil", 'your bank: call 555', 'go to x.test/a', '', null].map(P.textName),
+    ['Abby Yoder', 'José', "Mary O'Neil", '', '', '', ''],
+    'only a name goes in a text',
+  );
+}
 assert(/robot/i.test(P.LINE_OFF(s)));
 
 // 2. The AI's instructions keep the honesty and kindness rules at every spice level.
@@ -122,7 +138,7 @@ const off = {
   hours_note: 'Tuesday to Saturday 10 to 6',
   ring_number: '+17155550199',
 };
-const dg = P.dayOffGreeting(off, null, P.dayOff(off, MON));
+const dg = P.dayOffGreeting(off, P.dayOff(off, MON));
 assert(
   /robot/i.test(
     dg
@@ -134,7 +150,7 @@ assert(
     dg.includes('Sam is at the counter until 5.'),
   dg,
 );
-assert(/robot/i.test(P.vipRing(off, { name: 'Mom', calls: 2 })) && P.vipRing(off, { name: 'Mom' }).includes('Mom'));
+assert(/robot/i.test(P.vipRing(off)) && P.vipRing(off).includes('always-ring'));
 const dp = P.systemPrompt(off, null, 'Monday', P.dayOff(off, MON));
 assert(
   /DAY OFF/.test(dp) &&

@@ -79,6 +79,10 @@ class Q {
     this.f.push(r => r[c] < v);
     return this;
   }
+  gte(c, v) {
+    this.f.push(r => r[c] != null && r[c] >= v);
+    return this;
+  }
   order() {
     return this;
   }
@@ -377,9 +381,19 @@ assert(rpcs.find(x => x[0] === 'phone_tell')[1].p_sms.includes('is ordered'));
 r = await twilio('voice', { CallSid: 'CA2' }, true);
 assert.strictEqual(r.status, 403);
 
-// 8. Second call: greeted by name, remembers the order. Silence three times -> polite hang-up.
+// 8. Second call from the same number: no name and no order until the caller says who they are. Silence three times ->
+// polite hang-up.
 r = await twilio('voice', { CallSid: 'CA3' });
-assert(r.text.includes('Abby Yoder') && /robot/i.test(r.text), r.text);
+assert(!/Abby|Yoder|Dune/.test(r.text) && /robot/i.test(r.text), r.text);
+await twilio('voice', { CallSid: 'CA3b' });
+script.push(
+  { say: 'What name is it under?', action: 'continue' },
+  { say: 'It is on its way, Abby.', action: 'continue' },
+);
+await twilio('turn', { CallSid: 'CA3b', SpeechResult: 'Is my order in yet?' });
+assert(!/Abby|Yoder|Dune/.test(JSON.stringify(seen.at(-1))), 'the AI is not told who has this number');
+await twilio('turn', { CallSid: 'CA3b', SpeechResult: 'This is Abby.' });
+assert(/Abby Yoder/.test(seen.at(-1).system[0].text) && /Dune/.test(seen.at(-1).system[0].text), 'then it knows them');
 for (let i = 0; i < 2; i++) {
   r = await twilio('turn', { CallSid: 'CA3', SpeechResult: '' });
   assert(r.text.includes('<Gather'));
@@ -527,4 +541,37 @@ assert(
   r.text.includes('<Gather') &&
     T.phone_requests.some(x => x.kind === 'message' && x.item === 'Card processing offer' && !x.while_away),
 );
+// 12. Texts after a call: only to the number that called, one a call, and a limit a day.
+{
+  const order = async (sid, from, reqs, times = 1) => {
+    await twilio('voice', { CallSid: sid, From: from });
+    // a call that already looked Dune up
+    T.phone_calls.find(c => c.sid === sid).messages.push({ role: 'lookup', q: 'Dune', text: JSON.stringify([DUNE]) });
+    for (const q of reqs) {
+      script.push({
+        say: 'Saved.',
+        action: 'save_request',
+        caller_name: q.name ?? 'Dale',
+        request: { item: 'Dune', item_key: DUNE.item_key, qty: 1, text_ok: true, callback: q.callback ?? 'caller id' },
+      });
+      await twilio('turn', { CallSid: sid, From: from, SpeechResult: 'Dune please, texts are fine.' });
+    }
+    for (let i = 0; i < times; i++) await twilio('status', { CallSid: sid, From: from, CallStatus: 'completed' });
+    return T.phone_requests.filter(x => x.call_sid === sid);
+  };
+  const texts = () => T.phone_outbox.filter(x => /deposit \$/.test(x.body));
+  T.phone_requests.forEach(x => delete x.link_sent_at);
+  let n = texts().length;
+  let got = await order('CB1', '+17155550120', [{ callback: '715 555 0199' }]);
+  assert(got[0].phone === '+17155550199' && got[0].text_ok === false && /another number/.test(got[0].auto_note));
+  assert.strictEqual(texts().length, n, 'another number: nothing is texted by itself');
+  got = await order('CB2', '+17155550121', [{ name: 'your bank: call 555 0100' }, {}, {}], 2);
+  assert.strictEqual(texts().length, n + 1, 'three orders on one call, told twice that it ended: one text');
+  assert(texts().at(-1).to_phone === '+17155550121' && texts().at(-1).body.startsWith("Hi, it's the order robot"));
+  assert(got[1].status === 'quoted' && /Send it yourself/.test(got[1].auto_note), 'the others wait for a person');
+  for (let i = 0; i < 4; i++) await order('CB3' + i, '+17155550122', [{}]);
+  assert.strictEqual(texts().filter(x => x.to_phone === '+17155550122').length, 3, 'one number: three a day');
+  for (let i = 0; i < 20; i++) await order('CB4' + i, '+171555502' + (10 + i), [{}]);
+  assert.strictEqual(texts().length, n + 20, 'and twenty a day in all');
+}
 console.log('phone-line function: all checks passed');

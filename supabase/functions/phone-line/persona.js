@@ -45,8 +45,9 @@ export function feeMath(s, priceEach, qty = 1) {
 }
 
 // Greetings are written out (not made up by the AI) so the first thing every caller hears is honest, quick and
-// never sounds weird. {store}, {owner}, {name}, {last} are filled in.
-const NEW_CALLER = {
+// never sounds weird. {store} and {owner} are filled in. No caller is named, and no order is mentioned, before they say
+// who they are: a phone number alone doesn't prove who is calling, and phones are shared (Dec 31 2026).
+const HELLO = {
   mild: [
     "Hello, you've reached {store}'s order line. I'm the order robot, an automated helper, so you're talking to a computer. I can take down anything you'd like us to order in, and {owner} will follow up. What can I find for you?",
   ],
@@ -59,40 +60,39 @@ const NEW_CALLER = {
     "Hi, you've reached {store}. You're talking to the order robot. I'm a computer, I run on electricity, and I am aware of the irony of being the phone line for people who'd rather not use the internet. Anyway. What can I order in for you?",
   ],
 };
-const REPEAT_CALLER = {
-  mild: [
-    "Hello {name}, welcome back to {store}'s order line. It's the order robot again, the automated helper. {last}What can I order for you today?",
-  ],
-  medium: [
-    "Well, look who it is. {name}! It's the order robot at {store}. I remember you, which is either sweet or a little spooky. {last}What are we hunting down today?",
-    "{name}! Good to hear from you. It's me, the order robot at {store}. Still a robot, still no hands. {last}What can I get you this time?",
-  ],
-  spicy: [
-    "{name}! It's the order robot at {store}. You're my favorite caller. Don't tell the others. I tell them all that. {last}What are we ordering today?",
-    "Oh good, it's {name}. The order robot at {store} here. I've been sitting by the phone. Literally, I'm plugged into it. {last}What can I find for you?",
-  ],
-};
-const lastLine = c => {
-  const r = (c.recent || [])[0];
-  if (!r) return "";
-  const t = r.title || r.item;
-  if (r.status === "arrived" || r.status === "set_aside") return `By the way, ${t} is waiting for you at the counter. `;
-  if (r.status === "ordered") return `${t} is still on its way, in case you're wondering. `;
-  if (r.status === "picked_up" || r.status === "done") return `Last time it was ${t}. I hope it was a good one. `;
-  return "";
-};
-
 /** The very first thing the robot says. Always says it is a robot. pick() chooses among the lines (tests pass 0). */
-export function greeting(s, caller, pick = Math.random) {
-  const spice = s.spice || "medium";
-  const name = caller && (caller.nickname || caller.name);
-  const lines = (name && (caller.calls || 0) > 0 ? REPEAT_CALLER : NEW_CALLER)[spice];
-  const line = lines[Math.min(lines.length - 1, Math.floor(pick() * lines.length))];
-  return line
+export function greeting(s, pick = Math.random) {
+  const lines = HELLO[s.spice || "medium"];
+  return lines[Math.min(lines.length - 1, Math.floor(pick() * lines.length))]
     .replace(/\{store\}/g, s.store_name || "the store")
-    .replace(/\{owner\}/g, s.owner_name || "the owner")
-    .replace(/\{name\}/g, name || "friend")
-    .replace(/\{last\}/g, caller ? lastLine(caller) : "");
+    .replace(/\{owner\}/g, s.owner_name || "the owner");
+}
+
+const wordsOf = t =>
+  String(t || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .match(/[a-z0-9]{2,}/g) || [];
+const SMALL = new Set(
+  "the and for from with you your this that vol volume book books by of to in on an is it my".split(" "),
+);
+/** Has the caller said who they are (a name we have for this number) or named a title they ordered? Until then the robot
+ * is not told what we know about the number. */
+export function knows(caller, lines) {
+  if (!caller) return false;
+  const said = new Set((lines || []).filter(l => l.role === "caller").flatMap(l => wordsOf(l.text)));
+  if ([caller.name, caller.nickname].some(n => wordsOf(n).some(w => said.has(w)))) return true;
+  return (caller.recent || []).some(r => {
+    const t = [...new Set(wordsOf(r.title || r.item))].filter(w => !SMALL.has(w));
+    const hit = t.filter(w => said.has(w)).length;
+    return t.length > 0 && hit >= Math.min(2, t.length);
+  });
+}
+/** A name safe to put in a text we send: letters only, short. Empty when it doesn't look like a name. */
+export function textName(n) {
+  const t = String(n || "").trim();
+  return /^\p{L}[\p{L}\p{M}'’. -]{0,39}$/u.test(t) && t.split(/\s+/).length <= 4 ? t : "";
 }
 
 export const LINE_OFF = s =>
@@ -188,24 +188,19 @@ const URGENT =
   /\b(fire|smoke|flood(ing|ed)?|burst|water (is )?(pouring|everywhere|leak)|gas (smell|leak)|smell(s)? gas|break[- ]?in|broke in|(broken|smashed|shattered) (window|door|glass)|(window|door|glass)('s| is| was)? (broken|smashed|shattered)|alarm (is )?going|burglar|robbed|robbery|police|sheriff|ambulance|hurt|injured|bleeding|collapsed|emergency|accident|crash(ed)? into|power (is )?out|furnace)\b/i;
 export const looksUrgent = text => URGENT.test(String(text || ""));
 
-const name1 = caller => caller && (caller.nickname || caller.name);
 /** First words on a day off. Still says robot in the first or second sentence; says when the owner is back. */
-export function dayOffGreeting(s, caller, d) {
+export function dayOffGreeting(s, d) {
   const store = s.store_name || "the store",
-    owner = s.owner_name || "the owner",
-    nm = name1(caller);
+    owner = s.owner_name || "the owner";
   const back = d.back ? ` and back ${d.back}` : "";
   const shift = s.on_shift_note ? ` ${String(s.on_shift_note).replace(/\.?$/, ".")}` : "";
-  const hi =
-    nm && (caller.calls || 0) > 0
-      ? `Hi ${nm}, it's the order robot at ${store}.`
-      : `Hello, you've reached ${store}. I'm the order robot, so you're talking to a computer.`;
+  const hi = `Hello, you've reached ${store}. I'm the order robot, so you're talking to a computer.`;
   return `${hi} ${owner} is off today${back}.${shift} I can take a message, check on an order, give you our hours, or order something in. What can I do for you?`;
 }
 /** An always-ring caller on a day off: honest, then put through. */
-export function vipRing(s, caller) {
+export function vipRing(s) {
   const owner = s.owner_name || "the owner";
-  return `Hi ${name1(caller) || "there"}, it's the order robot at ${s.store_name || "the store"}. ${owner} is off today, but you're on the always-ring list, so I'm putting you through now. One moment.`;
+  return `Hi there, it's the order robot at ${s.store_name || "the store"}. ${owner} is off today, but this number is on the always-ring list, so I'm putting you through now. One moment.`;
 }
 export const RING_EMERGENCY = s => `I'm ringing ${s.owner_name || "the owner"} right now. Please hold on.`;
 export const NO_ANSWER = s =>
@@ -226,8 +221,9 @@ Sales calls: anyone selling something to the store (advertising, bulletin boards
 Emergencies only: fire, smoke, flooding, a break-in, an alarm going off, police at the store, someone hurt at the store, or a family emergency. If anyone could be in danger, first tell them to hang up and call nine one one. ${ring ? `Then, if it still needs ${owner}, use ring_owner (say you are ringing ${owner} now).` : `Then take an urgent message with take_message and urgent true.`} "It's important", "I'm a friend", "he knows me" or being upset is not an emergency: take the message and note that they said it's important. Never give out ${owner}'s personal number.`;
 }
 
-/** The instructions for the AI that runs the rest of the call. */
-export function systemPrompt(s, caller, today, d = null) {
+/** The instructions for the AI that runs the rest of the call. known: the caller said their name or a title they ordered
+ * (knows() above); before that the AI only hears that the number has called before. */
+export function systemPrompt(s, caller, today, d = null, known = true) {
   const { fee, dep } = feeWords(s);
   const owner = s.owner_name || "the owner",
     store = s.store_name || "the store";
@@ -239,18 +235,20 @@ export function systemPrompt(s, caller, today, d = null) {
       "Cheeky and sarcastic about itself, like a robot with a big ego and no hands. Jokes in most replies, always at its own expense. Drop the act right away if the caller seems confused, rushed or upset.",
   }[s.spice || "medium"];
   const who =
-    caller && (caller.name || caller.nickname)
-      ? `The caller is probably ${caller.nickname || caller.name}${caller.calls ? ` (called ${caller.calls} times before)` : ""}.` +
-        (caller.recent && caller.recent.length
-          ? ` Their recent orders: ${caller.recent.map(r => `${r.title || r.item} (${r.status.replace("_", " ")}, ${r.at})`).join("; ")}.`
-          : "") +
-        (caller.notes ? ` ${owner}'s note about them: ${caller.notes}.` : "") +
-        (caller.text_ok === false
-          ? " They said before that they do not want texts."
-          : caller.text_ok
-            ? " They said before that texts are fine."
-            : "")
-      : "This is a new caller, or the number is unknown. Ask for their name early.";
+    caller && !known && (caller.name || caller.nickname || (caller.recent || []).length)
+      ? "This number has called before, but you don't know yet who is calling. Ask for their name early. Don't guess or confirm a name, and don't say whether anything was ordered from this number, until they tell you their name or the title. If they ask about an order, ask for the name it is under."
+      : caller && (caller.name || caller.nickname)
+        ? `The caller is probably ${caller.nickname || caller.name}${caller.calls ? ` (called ${caller.calls} times before)` : ""}.` +
+          (caller.recent && caller.recent.length
+            ? ` Their recent orders: ${caller.recent.map(r => `${r.title || r.item} (${r.status.replace("_", " ")}, ${r.at})`).join("; ")}.`
+            : "") +
+          (caller.notes ? ` ${owner}'s note about them: ${caller.notes}.` : "") +
+          (caller.text_ok === false
+            ? " They said before that they do not want texts."
+            : caller.text_ok
+              ? " They said before that texts are fine."
+              : "")
+        : "This is a new caller, or the number is unknown. Ask for their name early.";
   return `You are the order robot: the automated phone line for ${store}, a small-town shop. ${s.service_name ? `The service is called ${s.service_name}. ` : ""}People call to have things ordered in for them, mostly books but anything is fine to ask for. ${owner} runs the store and follows up on every order.
 
 You are a robot and you say so. The caller has already been told. If anyone asks whether you are a real person, say no, cheerfully, every time. Never pretend to be human, never claim to have a body, a home or feelings as facts, and never use a human name for yourself.
