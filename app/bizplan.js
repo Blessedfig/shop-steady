@@ -413,10 +413,10 @@
       const sq = factShow('building.total_sqft');
       fill(c1, h('h2', null, 'The basics'), h('label', {class:'f'}, 'Own or rent?', sel, h('span', {class:'small muted'}, 'Saved in store facts, so every screen reads the same answer.')),
         h('p', {class:'small'}, 'Size: ', sq && sq !== '—' ? sq : 'not filled in yet', ' · ', h('a', {href:'#/facts/rooms'}, factHas('building.total_sqft') ? 'Rooms' : 'Add your rooms')),
-        h('div', {class:'grid'}, inp('built', 'Year built (about)', {ph:'e.g. 1905'}), inp('floors', 'Floors, basement included', {ph:'e.g. 3'}), inp('units', 'Apartments or other tenants', {ph:'e.g. 3'}),
+        h('div', {class:'grid'}, inp('built', 'Year built (about)', {ph:'e.g. 1920'}), inp('floors', 'Floors, basement included', {ph:'e.g. 2'}), inp('units', 'Apartments or other tenants', {ph:'e.g. 2'}),
           ...(own === 'rent' ? [inp('rent', 'Rent, a month', {ph:'e.g. 1200'}), inp('leaseEnd', 'Lease ends', {type:'date'}), h('label', {class:'f'}, 'Who fixes the roof and heat?', (() => { const s = h('select', {'aria-label':'Who fixes the roof and heat'}, ...[['','Pick one'],['landlord','The landlord'],['me','I do (check the lease)'],['split','It depends (read the lease)']].map(([k, t]) => h('option', {value:k, selected:(b.fixes || '') === k}, t))); s.onchange = () => { b.fixes = s.value; save(); }; return s; })())] :
-            [inp('value', 'What it\'s worth, about', {ph:'e.g. 180000', help:'An assessment or appraisal; say which in your notes.'}), inp('owed', 'Owed on it', {ph:'e.g. 0'}), inp('mortgage', 'Mortgage payment, a month', {ph:'e.g. 0'})]),
-          inp('tax', 'Property tax, a year', {ph:'e.g. 3600'}), inp('ins', 'Building insurance, a year', {ph:'e.g. 2300'}), inp('util', 'Heat, power and water, a year', {ph:'e.g. 6500'})),
+            [inp('value', 'What it\'s worth, about', {ph:'e.g. 150000', help:'An assessment or appraisal; say which in your notes.'}), inp('owed', 'Owed on it', {ph:'e.g. 0'}), inp('mortgage', 'Mortgage payment, a month', {ph:'e.g. 0'})]),
+          inp('tax', 'Property tax, a year', {ph:'e.g. 2700'}), inp('ins', 'Building insurance, a year', {ph:'e.g. 1900'}), inp('util', 'Heat, power and water, a year', {ph:'e.g. 4800'})),
         h('label', {class:'f'}, 'Notes (assessment vs appraisal, history, quirks)', (() => { const t = h('textarea', {rows:'2', 'aria-label':'Building notes'}, b.notes || ''); t.onchange = () => { b.notes = t.value; save(); }; return t; })()),
         costLine());
     }
