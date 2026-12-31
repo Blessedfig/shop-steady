@@ -446,6 +446,7 @@
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try {
       const was = localStorage.getItem(WHO);
+      if (A.demoLeft){ A.demoLeft = false; await forget(); } // what the demo once left on this device (shell.js)
       if (was && was !== me){
         const keep = unsent(), n = Object.keys(keep).length;
         await forget();
@@ -515,7 +516,7 @@
   }
   // Round 56 (zv255, council r119 item 8): "send it from Supabase" meant nothing to an owner, and nobody could get in.
   // Plain words, Try again, and a message the owner can text them. The Supabase pointer sits behind a small line.
-  const appUrl = () => location.origin + location.pathname;
+  const appUrl = () => A.storeLink(); // with the store code, so a new phone opens this store
   const inviteText = (email, name) => 'Hi'+(name ? ' '+String(name).split(' ')[0] : '')+', I added you to our store app.\n'
     +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
   function inviteTrouble(email, name, retry, onDone){
@@ -613,13 +614,13 @@
         h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
           h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
-            if (!confirm('Remove '+m.email+'? They will not be able to sign in.')) return;
+            if (!confirm('Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
             // Wave 3 (zv272): the removal is saved on the server before "Removed" shows; until then the button says so.
             const b = e.currentTarget; b.disabled = true; b.textContent = 'Removing…';
             let error; try { ({error} = await sb.rpc('remove_member', {p_email:m.email})); } catch(x){ error = {message:'Could not reach the server. Check the internet and try again.'}; }
             if (error){ b.disabled = false; b.textContent = 'Remove'; return toast('Not removed: '+error.message); }
             loginOff(m.email); A.route();
-            A.undoToast('Removed: '+m.email+' can no longer sign in. Did they leave the store? Mark it on Team (This person left) to end their PIN too.', () => { location.hash = '#/team'; }, 12000, 'Open Team'); }},'Remove')))));
+            A.undoToast('Removed: '+m.email+' can no longer sign in. Their tablet PIN ends too, if their Team card has this email. Did they leave the store? Mark it on Team (This person left), and change any door or alarm code they may know (Door codes).', () => { location.hash = '#/team'; }, 15000, 'Open Team'); }},'Remove')))));
     });
   }
   A.register({id:'logins', name:'Team logins', what:'Who can sign in and at what level; invite people by email.', tiers:['owner'], views:{logins:{t:'Team logins', ic:'🔑', render:logins}}});

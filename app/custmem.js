@@ -205,7 +205,7 @@
     return 'Hi '+first(c.n)+', it\'s '+A.site().name+'. '+(s ? 'Want us to order the next '+s.s+' for you?' : 'Anything you\'d like us to order in for you?')+' Reply STOP and we won\'t send these.'; };
   // The mailing list: only people who said yes, as CSV for whatever newsletter tool the store uses.
   function mailList(){ return custs().filter(c => { const k = peek(c.id); return k.mail && k.mail.ok; }).map(c => { const k = peek(c.id);
-    return [c.n, c.email || '', c.phone || '', k.mail.how || 'email', k.mail.ok].map(x => '"'+String(x).replace(/"/g,'""')+'"').join(','); }); }
+    return [c.n, c.email || '', c.phone || '', k.mail.how || 'email', k.mail.ok].map(x => /^\+?[\d ().-]+$/.test(x) ? x : A.csvCell(x)).join(','); }); } // csvCell: nothing typed in a name can run as a formula; a phone number stays as it is
   function profileCard(c, k){
     const p = prof(k), box = h('div',{class:'card'}, h('h2',null,'Reading profile'));
     if (!p.ok){

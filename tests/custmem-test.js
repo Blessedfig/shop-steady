@@ -50,6 +50,7 @@ const A = {
   D: { BUSINESS_TYPES: { bookstore: { modules: [] } } },
   demo: false,
   site: () => ({ name: 'Test Store' }),
+  csvCell: s => String(s), // the app's own guard is checked in safe-words-test.js
 };
 const ctx = {
   window: { SSApp: A },
