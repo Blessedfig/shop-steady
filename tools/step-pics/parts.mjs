@@ -42,3 +42,17 @@ export const room = (inner, h = 330) => rect(30, 22, 540, h - 44, FLOOR, { strok
 // Two cards side by side: the right way with a tick, the wrong way with a cross.
 export const yesNo = (yes, no, h = 300) => svg(h, [card(14, 14, 280, h - 28, yes + tick(246, 34)), card(306, 14, 280, h - 28, no + cross(246, 34)), dot(48, 48, 1), dot(340, 48, 2)]);
 export const bubble = (x, y, w, rows, tail = 60, o = {}) => { const h = 26 + rows.length * 34; return rect(x, y, w, h, o.fill || '#fff', { r: 18, stroke: PINE, sw: 3 }) + path(`M${x + tail},${y + h - 2} l4,26 l26,-26 Z`, o.fill || '#fff', { stroke: PINE, sw: 3 }) + rect(x + tail + 1, y + h - 6, 28, 5, o.fill || '#fff') + rows.map((r, i) => text(x + w / 2, y + 40 + i * 34, r, { font: SANS, size: 27, weight: 600, anchor: 'middle' })).join(''); };
+
+// ---------- people, papers and words, used by the safety and customer lessons ----------
+export const mid = (x, y, s, o = {}) => words(x, y, s, { anchor: 'middle', ...o });
+const SKIN = '#C99B77';
+// Seen from above: shoulders, head, and a small nose that shows which way they face (0 = up the page, turning clockwise).
+export const top = (x, y, turn = 0, color = '#2F4A6B') => at(x, y, `<ellipse cx="0" cy="4" rx="32" ry="15" fill="${color}"/><path d="M-6,-13 L0,-24 L6,-13 Z" fill="${SKIN}"/><circle cx="0" cy="0" r="16" fill="${SKIN}" stroke="#7A5530" stroke-width="2"/>`, turn);
+// Seen from the front. mood: 1 smile, 0 calm, -1 upset. brows lifts the eyebrows; lean tips the head.
+export const face = (x, y, o = {}) => { const { r = 56, mood = 1, color = '#2F4A6B', brows = 0, lean = 0, look = 0 } = o; return path(`M${x - r * 1.5},${y + r * 2.1} q0,${-r * 1.05} ${r * 1.5},${-r * 1.05} q${r * 1.5},0 ${r * 1.5},${r * 1.05} Z`, color) + rect(x - r * 0.22, y + r * 0.75, r * 0.44, r * 0.4, SKIN) + at(x, y, `<circle cx="0" cy="0" r="${r}" fill="${SKIN}"/>` + path(`M${-r},${-r * 0.1} q${r * 0.1},${-r} ${r},${-r} q${r * 0.9},0 ${r},${r} q${-r * 0.5},${-r * 0.5} ${-r},${-r * 0.5} q${-r * 0.5},0 ${-r},${r * 0.5} Z`, '#5B3B22') + [-1, 1].map(d => `<circle cx="${d * r * 0.36 + look * r * 0.1}" cy="${r * 0.02}" r="${r * 0.08}" fill="${INK}"/>` + path(`M${d * r * 0.36 - r * 0.15},${-r * 0.2 - brows * r * 0.14 + (mood < 0 ? -d * r * -0.07 : 0)} l${r * 0.3},${mood < 0 ? d * -r * 0.14 : 0}`, 'none', { stroke: INK, sw: r * 0.07 })).join('') + path(mood > 0 ? `M${-r * 0.36},${r * 0.36} q${r * 0.36},${r * 0.38} ${r * 0.72},0` : mood < 0 ? `M${-r * 0.3},${r * 0.55} q${r * 0.3},${-r * 0.3} ${r * 0.6},0` : `M${-r * 0.24},${r * 0.45} h${r * 0.48}`, 'none', { stroke: INK, sw: r * 0.08 }), lean); };
+// Speech with its dot: rows of words, w wide. The tail sits `tail` in from the left.
+export const say = (x, y, w, rows, n, o = {}) => bubble(x, y, w, rows, o.tail ?? 60, o) + (n ? dot(x + 10, y + 6, n) : '');
+// A filled-in form or note: a printed title, then [label, handwriting] rows.
+export const form = (x, y, w, title, rows, o = {}) => rect(x, y, w, 62 + rows.length * 46, '#FFFDF6', { stroke: EDGE }) + words(x + 22, y + 42, title, { size: 29, fill: PINE }) + rows.map(([a, b], i) => words(x + 22, y + 88 + i * 46, a, { weight: 600 }) + text(x + (o.at || 170), y + 88 + i * 46, b, { font: HAND, size: 29, fill: '#2F4A6B' })).join('');
+export const phoneSays = (x, y, a, b, w = 136) => rect(x, y, w, 190, INK, { r: 16 }) + rect(x + 7, y + 16, w - 14, 156, '#fff', { r: 6 }) + mid(x + w / 2, y + 86, a, { size: 25 }) + (b ? mid(x + w / 2, y + 120, b, { size: 25 }) : '');
+export const shelfTop = (x, y, w, h) => rect(x, y, w, h, WOOD, { r: 3 });

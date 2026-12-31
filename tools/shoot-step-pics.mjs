@@ -25,7 +25,8 @@ await page.waitForFunction(() => window.SSApp && document.querySelector('main .v
 
 // Frame what sits between two elements, put the dots on, and save it as webp.
 async function shot(name, first, last, dots) {
-  await page.evaluate(() => document.querySelectorAll('.toast, nav, .bottom, .tabbar, .fab').forEach(e => { e.style.visibility = 'hidden'; }));
+  // bars that float over the page would cover the part being shot
+  await page.evaluate(() => document.querySelectorAll('body *').forEach(e => { if (/fixed|sticky/.test(getComputedStyle(e).position)) e.style.visibility = 'hidden'; }));
   const a = page.locator(first).first(), z = page.locator(last).last();
   await a.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 120));
   await page.waitForTimeout(200);
@@ -100,4 +101,23 @@ await page.evaluate(() => { const S = window.SSApp.state(); S.tier = 'owner'; Ob
 await page.waitForSelector('main [data-scan]');
 await page.locator('main [data-scan]').fill('Winter Birds'); await page.waitForTimeout(300);
 await shot('damage-find', 'main [data-scan]', 'main a.item[href="#/damage/shot1"]', [['main [data-scan]', 'right'], ['main a.item[href="#/damage/shot1"]', 'right']]);
+
+// ---------- Going downstairs ----------
+const go = async hash => { await page.evaluate(h => { location.hash = h; window.scrollTo(0, 0); }, hash); await page.waitForTimeout(700); };
+await go('#/downstairs');
+const DOWN = 'main button:has-text("Going downstairs")';
+await shot('down-start', 'main .card h2', DOWN, [['main .card select', 'right'], [DOWN, 'right']]);
+await page.locator(DOWN).click(); await page.waitForTimeout(400);
+const UP = 'main button:has-text("I\'m back up")';
+await shot('down-up', 'main .card h2', UP, [[UP, 'right']]);
+await page.locator(UP).click();
+
+// ---------- A theft in Write-offs ----------
+await go('#/taxlog');
+await page.locator('main button:has-text("Write-off or giveaway")').click(); await page.waitForTimeout(300);
+await page.locator('main select[name=why]').selectOption('stolen');
+await page.locator('main input[name=item]').fill('3 art books, report 26-04417');
+await page.locator('main input[name=qty]').fill('3'); await page.locator('main input[name=cost]').fill('20.50');
+await page.locator('main input[name=cost]').blur();
+await shot('theft-log', 'main label:has(select[name=why])', 'main label:has(input[name=cost])', [['main select[name=why]', 'right'], ['main input[name=item]', 'right'], ['main input[name=cost]', 'right']]);
 await browser.close();
