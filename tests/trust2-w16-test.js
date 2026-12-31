@@ -138,7 +138,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/week/' + wk, 5000);
   const w0 = await page.locator('main').innerText();
   // anchor 9 (a04): Jordan's shift later on Saturday is not worked yet: planned pay on its own row, not in Labor
-  ok(/Planned pay \(not yet worked\)\s+\$150\.96/.test(w0) && !/uses scheduled pay/.test(w0), '5. start: Jordan\'s shift still to come is "Planned pay (not yet worked)"');
+  // fixw36 (anchor 24, a08): Sam (clock-ins earlier this week) keeps planned pay for their 2-7 PM shift too:
+  // Jordan 8 h x $17 + Sam 5 h x $13.50 = $203.50, + 11% employer taxes = $225.89
+  ok(/Planned pay \(not yet worked\)\s+\$225\.89/.test(w0) && !/uses scheduled pay/.test(w0), '5. start: Jordan\'s and Sam\'s shifts still to come are "Planned pay (not yet worked)"');
   // Jordan's pay typed in Expenses for the week
   await page.evaluate(w => { const S = SSApp.state(); S.exp.push({ id: 'w16p', site: S.site, date: '2026-12-24', cat: 'Payroll', amt: 200, payee: 'Jordan', note: 'Paycheck', status: 'ok' }); SSApp.save(true); }, wk);
   await go('#/week/' + wk, 5000);
