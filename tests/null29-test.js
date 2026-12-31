@@ -52,6 +52,28 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     }
   }
   ok(!bad.length, 'no "? x : null" passed straight to append and friends (it prints "null"): ' + bad.join(', '));
+  // Dec 31 (r01, r04): Today's sales printed "null": paperLine() returned null into v.append(). A function in the same
+  // file that can return null, handed straight to append and friends, is the same mistake (use A.add).
+  const bad2 = [];
+  for (const f of fs.readdirSync(path.join(ROOT, 'app')).filter(f => f.endsWith('.js'))) {
+    const s = fs.readFileSync(path.join(ROOT, 'app', f), 'utf8'), nullFns = new Set(), fre = /function (\w+)\s*\([^)]*\)\s*\{/g; let fm;
+    while ((fm = fre.exec(s))) { let i = fre.lastIndex, d = 0; for (; i < s.length; i++) { if (s[i] === '{') d++; else if (s[i] === '}') { if (!d) break; d--; } }
+      // its own body only (inner functions and arrow bodies cut out, roughly)
+      const body = s.slice(fre.lastIndex, i).replace(/function\s*\w*\s*\([^)]*\)\s*\{[\s\S]*?\n\s*\}/g, '').replace(/=>\s*\{[\s\S]*?\}/g, '');
+      if (/return null;/.test(body)) nullFns.add(fm[1]); }
+    const re = /\.(append|replaceChildren|prepend|after|before)\(/g; let m;
+    while ((m = re.exec(s))) {
+      let i = m.index + m[0].length, d = 0, start = i, q = null, esc = false;
+      const chk = (a, b) => { const c = /^(\w+)\([^()]*\)$/.exec(s.slice(a, b).trim()); if (c && nullFns.has(c[1])) bad2.push(f + ':' + s.slice(0, m.index).split('\n').length + ' ' + c[0]); };
+      for (; i < s.length; i++) { const c = s[i];
+        if (q) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === q) q = null; }
+        else if (c === '/' && s[i + 1] === '/') { const e = s.indexOf('\n', i); i = e < 0 ? s.length : e; }
+        else if ('\'"`'.includes(c)) q = c; else if ('([{'.includes(c)) d++;
+        else if (')]}'.includes(c)) { if (!d) { chk(start, i); break; } d--; }
+        else if (c === ',' && !d) { chk(start, i); start = i + 1; } }
+    }
+  }
+  ok(!bad2.length, 'no function that can return null passed straight to append and friends: ' + bad2.join(', '));
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

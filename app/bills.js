@@ -359,6 +359,9 @@
     const a = findOrMake(r.acct);
     Object.assign(a, r.set, { updated: today(), from: 'email' }); // a past-due flag stays until "I paid" clears it
   }
+  // the bill's own day of the month: a.dueDay (31) while a short month pinned a.due to its last day, else a.due's day
+  const dueDayOf = a =>
+    +a.dueDay > +a.due.slice(8, 10) && A.addMonths(a.due, 0, +a.dueDay) === a.due ? +a.dueDay : +a.due.slice(8, 10);
   // one line in the cash forecast per account with a due date
   function syncForecast() {
     const c = C(),
@@ -379,6 +382,7 @@
         amt: amt0,
         every: a.every === 'month' ? 'month' : 'once',
         next: a.due < today() ? today() : a.due,
+        day: dueDayOf(a), // Dec 31 (r04): the 31st stays the 31st
         fromBills: true,
       });
     });
@@ -640,9 +644,9 @@
       if (+a.min && x >= +a.min) {
         a.min = a.every === 'month' ? null : Math.max(0, +a.min - x);
         if (a.every === 'month' && a.due) {
-          const d = new Date(a.due + 'T12:00:00');
-          d.setMonth(d.getMonth() + 1);
-          a.due = isoDay(d);
+          // Dec 31 (r04): Jan 31 -> Feb 28 -> Mar 31 (a.dueDay keeps the 31st while a short month pins it)
+          a.dueDay = dueDayOf(a);
+          a.due = A.addMonths(a.due, 1, a.dueDay);
         } else if (a.every !== 'month') a.due = a.min ? a.due : '';
       }
       syncForecast();

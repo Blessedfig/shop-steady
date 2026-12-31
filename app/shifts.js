@@ -3501,7 +3501,7 @@
       const viaOf = (via, dev) => via === 'phone' ? DEV[dev] || '📱 own login' : VIA[via];
       const viaText = p => { const a = viaOf(p.via, p.dev), b = p.out && viaOf(p.outVia, p.via === 'phone' ? p.dev : null); return a || b ? ' · '+(a || '?')+(b && b !== a ? ', out by '+b : '') : ''; };
       pinsPaint(v);
-      top.append(addMissed(tsPick, tsPickDay)); tsPick = tsPickDay = null;
+      A.add(top, addMissed(tsPick, tsPickDay)); tsPick = tsPickDay = null;
       // Asks to fix a manager's own time: waiting, and those answered in the last week.
       const wk7 = new Date(Date.now() - 7*864e5).toISOString(), oks = okList().filter(o => !o.done || o.doneAt > wk7);
       if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,(oks.some(o => o.late) ? 'Waiting for an OK (' : 'Waiting for the owner\'s OK (')+okWaiting().length+')'),

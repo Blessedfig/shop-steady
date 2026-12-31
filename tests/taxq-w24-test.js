@@ -159,6 +159,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   await store('');
   await go('#/money', 6000);
   const ask = page.locator('main .setaside .stfreqask');
+  await ask.locator('.stfreqchange').click().catch(() => {}); // fixw40: the choices sit behind Change
   const at = (await ask.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   // fixw30 (a05, a06): quarterly is the labelled guess until picked
   ok(/^How often does Wisconsin have you file sales tax\? We guessed (quarterly|monthly: at your pace, about \$[\d,]+ sales tax a quarter; Wisconsin has you file monthly from \$1,201 a quarter)\. Your permit letter says: Monthly Quarterly Twice a year Yearly$/.test(at) /* fixw33: monthly over the state's line */, '7. "' + at + '"');

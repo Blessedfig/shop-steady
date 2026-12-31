@@ -139,6 +139,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     await go('#/money', 9000);
     const send = flat(await page.locator('main .head .headsend').first().innerText().catch(() => ''));
     ok(/Do you file sales tax every month\? Yes · No, change/.test(send), '2. headline guess: "' + send.slice(0, 220) + '"');
+    await page.locator('main .stfreqask .stfreqchange').first().click(); // fixw40: the choices sit behind Change
     const ask = flat(await page.locator('main .stfreqask').first().innerText());
     ok(/We guessed monthly: at your pace, about \$[\d,]+ sales tax a quarter; Texas has you file monthly from \$1,500 a quarter\. Your permit letter says: Monthly Quarterly Yearly/.test(ask), '2. why, and the one-tap question: "' + ask + '"');
     await shot('owner-w33-texas', 'main .stfreqask');

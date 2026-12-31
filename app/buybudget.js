@@ -301,7 +301,7 @@
       const p = calc(); view.p = p;
       const pct = n => (p.budget > 0 ? Math.max(0, Math.min(100, (n / p.budget) * 100)) : 0);
       const df = debtFree(debts(), { holdback: p.holdback, paydown: p.paydown });
-      const when = n => { if (n == null) return 'needs extra paydown'; if (!n) return 'now'; const d = new Date(today() + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+      const when = n => { if (n == null) return 'needs extra paydown'; if (!n) return 'now'; const d = new Date(A.addMonths(today(), n) + 'T12:00:00'); return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
       view.df = df; view.when = when;
       put(money1, h('h2', null, 'This month\'s buying money: ' + whole(p.budget)),
         h('div', { class: 'grid g2' }, h('div', { class: 'stat' }, h('b', null, whole(Math.min(p.reserved, p.budget))), h('span', null, 'restock money')),
