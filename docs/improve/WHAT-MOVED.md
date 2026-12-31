@@ -192,3 +192,4 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 
 ## Dec 28 (anchor 24)
 - Need a decision? (owner): the Going away form (I'm away, dates, who's in charge, Reach you for, number) moved to its own page, #/away/going ("Set it up" / "Change or end it" where the form was). It now has an "Away from" date. Also linked from People, Owner duties, Could it run without you? and Ask.
+- Today > Your next steps / Get set up (only for a store marked "Not open yet"): "Connect Shopify" moved near the end of the list and reads "Connect Shopify before your first sale". The Start here card leads with Quick start, not Connect Shopify, for those stores.
