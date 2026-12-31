@@ -74,6 +74,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const tb = await sat.locator('button.shifttell').allInnerTexts();
     ok(tb.some(t => /Tell Alex/.test(t)) && tb.some(t => /Tell Sam/.test(t)), '2. after Give to Sam: both Tell buttons stay: ' + tb.join(' | '));
     const bar = page.locator('main .tellbar');
+    // fixw39: while both shift Tells are on screen the bar steps aside; read it scrolled away from the shift
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
     ok(await bar.count() === 1 && /Not told yet: Alex, Sam/.test(await bar.innerText()), '2. the bottom bar says who is not told: ' + (await bar.count() ? await bar.innerText() : 'none'));
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(200);
     const bb = await bar.boundingBox();

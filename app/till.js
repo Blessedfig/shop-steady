@@ -1196,7 +1196,9 @@
       }
       const SH = window.SSShifts;
       const outNow = () => !!(SH && SH.clockedIn && !SH.clockedIn(me.n) && A.VIEWS.clock);
-      const clockHere = () => {
+      const clockHere = e => {
+        // fixw39 (anchor 27, a08): more than 15 minutes before their shift, ask first (Clock in / Not yet)
+        if (e && e.currentTarget && A.earlyAsk && A.earlyAsk(e.currentTarget, () => clockHere())) return;
         // Dec 27 (a12): the clock says "Saved" only once the time is saved (or that it was NOT)
         const r = A.clockInNow ? A.clockInNow(' Your hours count from now.') : 'Clock in on the clock page.';
         if (!r) return A.route();
