@@ -295,7 +295,7 @@
   const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
     'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-helpwho','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
     'shop-steady-jot-first','shop-steady-learnthis-hide','shop-steady-setup-hidden','stube-store','stube-device','stube-quickstart-hidden','ss-stay-signed-in','ss-last-active',
-    'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login']);
+    'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login','ss-demo-left']);
   // Read from Shopify or a receipt and never shared as an area, but still the store's numbers.
   const LOCAL = ['sales','receiptReads','receiptsLocal','ownrec','booksLocal','aiDemo','okDemo','bizDemo','papersDemo','shopify'];
   const pending = () => { try { return JSON.parse(localStorage.getItem('shop-steady-photoq') || '[]') || []; } catch(e){ return []; } };
@@ -323,6 +323,7 @@
     await new Promise(ok => { try { const r = indexedDB.deleteDatabase('shop-steady-sync'); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e){ ok(); } });
     await dropPhotos(o && o.drop ? [] : pending());
     if (o && o.drop) await clearStore('shop-steady-count', 'kv', []); // the product list a removed person loaded
+    A.demoLeft = false; try { localStorage.removeItem('ss-demo-left'); } catch(e){} // last: until here, closing the app halfway means start over
   }
   // Take this device's copy off. drop: this person was removed from the store, so their unsent changes go too; otherwise
   // only what they changed and had not sent is kept aside until the same person signs in here again.
@@ -331,7 +332,7 @@
   const wipe = o => wiping || (wiping = (async () => { try {
     let was = null; try { was = localStorage.getItem(WHO); } catch(e){}
     if (!sb) try { base = await IDB.all(); } catch(e){ base = {}; }
-    const keep = !was || (o && o.drop) ? {} : unsent();
+    const keep = !was || A.demoLeft || (o && o.drop) ? {} : unsent(); // what the old demo left (shell.js) is nobody's change
     await forget(o);
     if (was) setAside(was, keep, !!(o && o.drop));
     try { localStorage.removeItem(WHO); } catch(e){}
@@ -446,7 +447,7 @@
     try { base = await IDB.all(); } catch(e){ base = {}; }
     try {
       const was = localStorage.getItem(WHO);
-      if (A.demoLeft){ A.demoLeft = false; await forget(); } // what the demo once left on this device (shell.js)
+      if (A.demoLeft) await forget(); // what the demo once left on this device (shell.js)
       if (was && was !== me){
         const keep = unsent(), n = Object.keys(keep).length;
         await forget();

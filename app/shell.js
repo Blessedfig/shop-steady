@@ -252,8 +252,20 @@
   // sync.js start() clears the rest of it.
   const oldDemo = () => { try { return !localStorage.getItem('shop-steady-who') && !Object.keys(JSON.parse(localStorage.getItem('shop-steady-sync') || '{}') || {}).length; } catch(e){ return false; } };
   const startedOver = () => Object.values(S.inv || {}).some(l => Array.isArray(l) && l.filter(x => x && (SAMPLE_CODES.has(String(x.isbn || '')) || SAMPLE_CODES.has(String(x.sku || '')))).length > 2);
-  let demoLeft = !demo && startedOver();
-  if (!demo && scrubSamples(S)){ demoLeft = demoLeft || oldDemo(); if (demoLeft) S = fresh(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+  // The mark stays on the device until sync.js forget() has taken the leftovers off: closed halfway, opened offline or
+  // signed out in between, the app must not take what is left for changes someone made. Without room for the mark,
+  // nothing is written, so the next start finds the same leftovers.
+  const DEMOLEFT = 'ss-demo-left';
+  let demoLeft = false; try { demoLeft = !demo && !!localStorage.getItem(DEMOLEFT); } catch(e){}
+  if (demoLeft) S = fresh();
+  else if (!demo){
+    const over = startedOver(), n = scrubSamples(S), only = (over || n) && oldDemo();
+    demoLeft = over || !!only;
+    // Nobody ever signed in to it: what was typed there is still in the demo. (Over a real copy it can't be told apart: it goes.)
+    if (only) try { const L = window.STUBE && window.STUBE.raw, k = 'demo:' + KEY; if (L && !window.STUBE.other && !L.getItem(k)) L.setItem(k, L.getItem(KEY)); } catch(e){}
+    if (demoLeft) S = fresh();
+    if (demoLeft || n) try { if (demoLeft) localStorage.setItem(DEMOLEFT, '1'); localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  }
   // save(true) stores on this device only; a plain save() also tells sync.js to send the change to the server.
   // If this device's storage is full the write fails: say so plainly (once a minute at most) instead of silently
   // losing it; the change still goes to the server when signed in, and sync.js stops trusting this device's copy.
