@@ -191,4 +191,5 @@ Everyday buttons that moved or were renamed, and why. Keep this list short; only
 - Today > Start here: "Store trial" (screen-use counts and trial targets) moved to Settings > This store. Links to it from other screens still work.
 
 ## Dec 28 (anchor 24)
+- Schedule (manager): each day's "Close <day>" button sits at the far right of the day's last row, away from "+ <day> shift"; "+ Note" (a day note staff see) is on the left of that row.
 - Need a decision? (owner): the Going away form (I'm away, dates, who's in charge, Reach you for, number) moved to its own page, #/away/going ("Set it up" / "Change or end it" where the form was). It now has an "Away from" date. Also linked from People, Owner duties, Could it run without you? and Ask.
