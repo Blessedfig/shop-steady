@@ -223,7 +223,8 @@
         // order never puts "Who: Anyone" before this row's name (it read as the row above)
         : h('p', {class:'up-saferow', 'data-task':t.id, role:'group', 'aria-label':t.t}, h('b', null, t.t), ' ', h('span', {class:'chip calm up-you'}, 'You'), h('span', {class:'up-who'}, ' · Who: ' + whoSay(t.who) + '. '), h('a', {href:'#/upkeep/' + t.id}, 'How ›'),
           // fixw34 (anchor 22, a10, a12): a bare "Done" was tapped for the row above. The button names its own check.
-          h('span', {class:'row up-safebtns'}, h('span', {class:'small up-yours'}, 'You can do this one:'), h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done: ' + t.t),
+          // fixw42 (b02): "You can do this one:" read on into the next row's name, so it names its own check too
+          h('span', {class:'row up-safebtns'}, h('span', {class:'small up-yours'}, 'You can do this one: ' + t.t + '.'), h('button', {type:'button', class:'btn sm', 'aria-label':'Done: ' + t.t, onclick:e => { markDone(t); redo(e); }}, 'Done: ' + t.t),
             h('button', {type:'button', class:'btn quiet sm', 'aria-label':'Leave for the owner: ' + t.t, onclick:e => { markLeft(t); redo(e); }}, 'Leave for the owner: ' + t.t))))),
       due.some(t => !mineTo(t) && !leftText(x, t)) && !(act && leftToday()) ? h('p', {class:'small muted' + (act ? ' up-above' : '')}, act ? noneOn() + ' is on the clock: do yours, and tap Leave for the owner on the others.' : 'The ones for a shift lead or owner are not yours tonight.') : null); }
   // Undo on a Done for 2 minutes, for the person who did it (or a manager), at a level that may do it

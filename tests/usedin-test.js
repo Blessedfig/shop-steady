@@ -101,7 +101,7 @@ ok(csv.length === 2 && csv[1][9] === 'U9780140449136G' && csv[1][11] === 3 && cs
     // nothing knows it: set aside as possibly novel, with the reason
     await ctx.route('https://openlibrary.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"docs":[]}' }));
     await box.fill('9780000000002'); await box.press('Enter'); await page.waitForSelector('#ub-draft input[aria-label="Title"]');
-    ok(/Nothing knows this one/.test(await txt()), tag + ': an unknown ISBN is flagged as possibly rare, not a dead end');
+    ok(/Not found/.test(await txt()) && /Set it aside for the owner/.test(await txt()) && !/worth a lot/.test(await txt()), tag + ': an unknown ISBN is set aside for the owner, not called rare');
     await page.locator('#ub-draft input[aria-label="Title"]').fill('Odd Leather Atlas');
     await page.getByRole('radio', { name: 'Fair' }).click();
     await page.getByLabel('What made you stop on this one?').fill('leather spine, no price anywhere');

@@ -143,7 +143,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await pick('Did they buy it here?', 'Yes'); await pick('How is it?', 'Looks read'); await pick('When did they buy it?', 'Longer ago');
     await pick('Proof they bought it here?', 'No receipt');
     const t = (await page.locator('main .away .regsteps').first().textContent()).replace(/\s+/g, ' ');
-    ok(!/Sell them a gift card/.test(t) && /Give them a gift card for \$18\.00 \(no money taken: it is their store credit\)\. Put the item back in stock/.test(t), '5. "Give them a gift card for $18.00 (no money taken…). Put the item back in stock" (' + t.slice(0, 200) + ')');
+    // fixw42 (b02): with no receipt the box is the sticker price, so the gift card adds the store's sales tax
+    const want = await page.evaluate(() => { const r = +SSApp.salesTax() || 0; return '$' + (Math.round(18 * (100 + r)) / 100).toFixed(2); });
+    ok(!/Sell them a gift card/.test(t) && t.includes('Give them a gift card for ' + want + ' (no money taken: it is their store credit). Put the item back in stock'), '5. "Give them a gift card for ' + want + ' (no money taken…). Put the item back in stock" (' + t.slice(150, 400) + ')');
   });
 
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');

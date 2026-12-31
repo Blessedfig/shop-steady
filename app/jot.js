@@ -663,7 +663,8 @@
       // Round 23 (zv123, council r38): name and phone on the hold itself, so it can be found and they can be called
       hn = h('input', { type: 'text', maxlength: '80', 'aria-label': 'Hold for (name)', autocomplete: 'off' }),
       hp = h('input', { type: 'tel', maxlength: '120', 'aria-label': 'Their phone or email', autocomplete: 'off' });
-    const noPh = h('input', { type: 'checkbox' });
+    const noPh = h('input', { type: 'checkbox' }),
+      longSay = h('span', { class: 'small holdlong', role: 'status', hidden: true });
     const el = h(
       'div',
       { class: 'msg', role: 'status', hidden: true, 'data-keepopen': keepKey || 'hold' },
@@ -684,7 +685,8 @@
           hp,
           h('label', { class: 'checkrow small' }, noPh, " They won't give one"),
         ),
-        h('label', { class: 'f' }, 'Hold until', until),
+        // fixw42 (b02): the hold limit warning sits under the date itself, as soon as the date passes it
+        h('label', { class: 'f' }, 'Hold until', until, longSay),
         h('label', { class: 'f' }, 'Deposit taken ($)', dep),
       ),
       note,
@@ -803,14 +805,6 @@
           (o.needBy
             ? 'Read from what you typed: check the date. '
             : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
-            (long
-              ? +dep.value > 0
-                ? // round 28 (zv145): the warning stayed after the deposit was typed
-                  "Past the store's " + max + '-day hold limit, with a deposit: OK. '
-                : "That date is past the store's " +
-                  max +
-                  '-day hold limit: ask for a deposit, or a shorter date, or ask the owner. '
-              : '') +
             (+dep.value > 0
               ? 'Deposit read as $' +
                 (+dep.value).toFixed(2) +
@@ -833,8 +827,18 @@
             : null,
         ];
         note.replaceChildren(...parts.filter(Boolean));
+        longSay.hidden = !long;
+        longSay.textContent = !long
+          ? ''
+          : +dep.value > 0
+            ? // round 28 (zv145): the warning stayed after the deposit was typed
+              "Past the store's " + max + '-day hold limit, with a deposit: OK.'
+            : "That date is past the store's " +
+              max +
+              '-day hold limit: ask for a deposit, or a shorter date, or ask the owner.';
       };
       until.onchange = say;
+      until.oninput = say;
       dep.oninput = say;
       say();
       el.hidden = false;
