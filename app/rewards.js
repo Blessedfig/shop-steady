@@ -33,8 +33,8 @@
 
   const SAMPLE = {
     program: {
-      name: 'Fig Rewards',
-      store_name: 'The Blessed Fig Tree',
+      name: 'Lantern Rewards',
+      store_name: 'Lantern Row Books',
       on_air: true,
       points_per_dollar: 1,
       welcome_points: 50,

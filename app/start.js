@@ -67,7 +67,7 @@
       // Store-type words (Dec 24): the example name fits the kind picked ("Main Street Books" only for a bookstore)
       const phFor = id => { const t = D.BUSINESS_TYPES[id] || {}, p = (t.words || {}).place || 'shop';
         return t.base === 'bookstore' || id === 'bookstore' ? 'Main Street Books' : 'Main Street ' + p.charAt(0).toUpperCase() + p.slice(1); };
-      const name = h('input',{type:'text',maxlength:'60',value:one.name != null ? one.name : !here.named || (/Blessed Fig|Upstairs stays/.test(here.name) && !A.demo) ? '' : here.name,placeholder:phFor(type),'aria-label':'Business name'});
+      const name = h('input',{type:'text',maxlength:'60',value:one.name != null ? one.name : !here.named || (D.SITES.some(x => x.name === here.name) && !A.demo) ? '' : here.name,placeholder:phFor(type),'aria-label':'Business name'});
       name.addEventListener('input', () => { one.name = name.value; });
       // What do you run? Grouped by family (biztypes-data.js), with an honest tag on kinds still in their starter version.
       // Wave 10 (zv337, zv333): the tiles are shared with Today's setup card (setup.js); the pick is checked and said
@@ -300,7 +300,8 @@
   A.quickStartLeft = () => { askShop(); return isOwner() && !A.storeSetUp() ? {step:Q().step || 0, of:STEPS.length} : null; };
   A.ownerStart = v => {
     if (!A.quickStartLeft()) return false;
-    if (!window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
+    // fixp1: not in the demo, where it only flashed while the page was still loading (See it as leads there)
+    if (!A.demo && !window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),
       h('p',null,'Five short steps, about 5 minutes. Skip anything and come back to it later.'), h('a',{class:'btn',href:'#/start'},'Start')));
     v.append(h('p',{class:'small'}, h('button',{class:'linkbtn',type:'button',onclick:() => { try { localStorage.setItem(HIDE, S().site); } catch(e){} A.route(); }},'Already set up? Hide the quick start')));
     return true;
