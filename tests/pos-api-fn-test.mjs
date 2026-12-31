@@ -76,9 +76,9 @@ r = await call({ action: 'stock', q: 'spy family' });
 ok(r.j.items.length === 1 && r.j.items[0].here === 0 && /Spy x Family/.test(r.j.items[0].title), 'stock by words: Spy x Family, 0 here');
 
 // ---------- quote from spoken words ----------
-r = await call({ action: 'quote', text: 'she wants the first wandering inn by christmas, used is fine, for Heidi', list: 24.99 });
+r = await call({ action: 'quote', text: 'she wants the first wandering inn by christmas, used is fine, for Nora', list: 24.99 });
 const Q = r.j;
-ok(r.status === 200 && Q.isbn === '9781982143695' && Q.said.usedOk && Q.said.name === 'Heidi' && /^\d{4}-12-2[2-5]$/.test(Q.needBy), 'spoken ask -> ISBN from Open Library, used OK, name, needed-by Christmas');
+ok(r.status === 200 && Q.isbn === '9781982143695' && Q.said.usedOk && Q.said.name === 'Nora' && /^\d{4}-12-2[2-5]$/.test(Q.needBy), 'spoken ask -> ISBN from Open Library, used OK, name, needed-by Christmas');
 ok(Q.options.length >= 2 && Q.options.every(o => 'ship' in o && 'charge' in o && 'fit' in o), 'every option has shipping, a price to charge and in-time');
 ok(Q.options.some(o => o.used), 'used sellers listed because used is fine');
 ok(Q.price >= 24.99 && Math.abs(Q.deposit - Q.price / 2) < 0.01, 'price never under list; deposit = store setting (50%)');
@@ -87,14 +87,14 @@ r = await call({ action: 'quote', text: 'red rising by pierce brown', isbn: '978
 ok(r.j.shelf && r.j.shelf.here === 2 && r.j.list === 18.99, 'already on the shelf: count shown, list price from Shopify');
 
 // ---------- save ----------
-r = await call({ action: 'save', req: { title: 'The Wandering Inn', isbn: '9781982143695', name: 'Heidi', contact: '715-555-0100', price: 24.99, deposit: 12.5, said: Q.readBack.text, agreed: true, pick: { id: 'faire', t: 'Faire', cost: 13.49 } } });
+r = await call({ action: 'save', req: { title: 'The Wandering Inn', isbn: '9781982143695', name: 'Nora', contact: '715-555-0100', price: 24.99, deposit: 12.5, said: Q.readBack.text, agreed: true, pick: { id: 'faire', t: 'Faire', cost: 13.49 } } });
 const wants = DB.app_docs.find(x => x.key === 'wants');
 ok(r.j.ok && wants.version === 8 && wants.data.list[0].title === 'The Wandering Inn' && wants.data.list[0].status === 'request' && wants.data.list[0].via === 'Shopify POS' && wants.data.list[0].by === 'POS staff 42' && wants.data.list[1].id === 'old', 'save: request on top of the shared list, version bumped, staff id not name, old items kept');
 ok((await call({ action: 'save', req: {} })).status === 400, 'save without a title: 400');
 ok((await call({ action: 'nope' })).status === 400, 'unknown action: 400');
 DB.app_docs.find(x => x.key === 'wants').data.list.forEach(x => { x.site = x.site || 'main'; });
 r = await call({ action: 'summary' });
-ok(r.j.open.length === 1 && r.j.open[0].title === 'The Wandering Inn' && r.j.open[0].name === 'Heidi' && !('contact' in r.j.open[0]), 'summary for the admin page: open requests, no phone numbers');
+ok(r.j.open.length === 1 && r.j.open[0].title === 'The Wandering Inn' && r.j.open[0].name === 'Nora' && !('contact' in r.j.open[0]), 'summary for the admin page: open requests, no phone numbers');
 
 // ---------- special-order tracker + alarm ----------
 r = await call({ action: 'plan' });
@@ -158,7 +158,7 @@ r = await call({ action: 'save', req: { title: 'Dune Messiah', declined: true, w
 ok(DB.app_docs.find(d => d.key === 'wants').data.list.find(x => x.id === r.j.id).why === 'other', 'No thanks: unknown reason becomes other');
 
 // desk station: the counter asks, the desk answers, the counter gets only its own answers back
-r = await call({ action: 'desk-ask', kind: 'ok', text: 'Heidi (715) 555-0142 wants The Wandering Inn, $24.99 at 46%', device: 'Counter iPad' });
+r = await call({ action: 'desk-ask', kind: 'ok', text: 'Nora (715) 555-0142 wants The Wandering Inn, $24.99 at 46%', device: 'Counter iPad' });
 ok(r.status === 200 && r.j.id, 'desk-ask saves a question and returns its id');
 const deskDoc = () => DB.app_docs.find(d => d.key === 'posdesk').data;
 const asked = deskDoc().list.find(a => a.id === r.j.id);

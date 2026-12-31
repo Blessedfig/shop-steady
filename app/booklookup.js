@@ -1,5 +1,5 @@
 // Fast book lookup for "Order a book for a customer": one box in, the right book out, in seconds, with no chat AI.
-// Christian, Dec 11 2026, after a regular texted "Richard Kadrey. Sandman Slim book 18": "I want to show how fast I can
+// Christian, Dec 11 2026: "I want to show how fast I can
 // order in books for you and have a price ready later. And so easy my untrained staff could do it." Then: "it takes some
 // time some times, can the app do it faster and specialized?" and "This needs to be something we can offer easy and cheap".
 //

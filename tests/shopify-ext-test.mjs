@@ -43,7 +43,7 @@ ok((await call(async () => 't', {}, async () => { throw new Error('offline'); })
 const got = await call(async () => 'tok', {action:'stock'}, async (url, o) => ({ ok: true, status: 200, json: async () => ({ items: [], auth: o.headers.Authorization }) }));
 ok(got.auth === 'Bearer tok', 'sends Shopify\'s token as Bearer');
 ok(tileLine({ red: 1, amber: 2, open: [1, 2, 3] }) === '1 needs you now, 2 to check' && tileLine({ red: 0, amber: 0, open: [1] }) === '1 open, all on track' && /start to pickup/.test(tileLine({ error: 'x' })), 'tile words: alarms first, else open count');
-ok(/deposit \$10\.00 not paid/.test(orderLine({ name: 'Heidi', price: 20, deposit: 10, paid: false, stage: 'request' })) && /Faire #A1/.test(orderLine({ from: 'Faire', ref: 'A1', stage: 'ordered', due: '2026-12-22' })), 'order line: who, price, deposit paid or not, seller and order number');
+ok(/deposit \$10\.00 not paid/.test(orderLine({ name: 'Nora', price: 20, deposit: 10, paid: false, stage: 'request' })) && /Faire #A1/.test(orderLine({ from: 'Faire', ref: 'A1', stage: 'ordered', due: '2026-12-22' })), 'order line: who, price, deposit paid or not, seller and order number');
 ok(NEXT.ordered[0][0] === 'here' && NEXT.here.some(n => n[0] === 'told') && !NEXT.done && !NEXT.request.some(n => n[0] === 'ordered'), 'next steps per stage; nothing after pickup; ordering waits for the owner');
 ok((await call(async () => 't', {}, fake(400, {error:'waiting for the owner\'s OK', code:'needs-ok'}))).error.includes('OK it in the app'), 'a refusal with a code gets its own words');
 // return guide
@@ -68,7 +68,7 @@ ok(sr[0].title === 'Dune' && sr[0].exact && sr[0].price === 18.99 && hereWords(s
 sr = stockRows(prods, 'dune');
 ok(sr[0].title === 'Dune Messiah' && hereWords(sr[0]) === '2 here' && hereWords({ here: null }) === 'not counted', 'stock check: in-stock first when typed; untracked says so');
 // Send to desk: the iPad keeps what it asked until "Got it"; only new answers pop up once
-let dp = deskAdd([], { id: 'a', kind: 'ok', text: 'Wandering Inn for Heidi at 46%?' });
+let dp = deskAdd([], { id: 'a', kind: 'ok', text: 'Wandering Inn for Nora at 46%?' });
 dp = deskAdd(dp, { id: 'b', kind: 'stuck', text: 'gift card' });
 ok(deskWaiting(dp) === 2 && deskAnswered(dp).length === 0, 'desk: two asks waiting');
 let dm = deskMerge(dp, [{ id: 'a', status: 'answered', answer: 'Yes, go ahead', by: 'Christian' }, { id: 'b', status: 'open' }, { id: 'zzz', status: 'answered', answer: 'x' }]);

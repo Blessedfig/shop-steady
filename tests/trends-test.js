@@ -102,7 +102,7 @@ rows = run({
   onOrder: [
     { t: 'Steel Ball Run, Vol. 8 (HC)', qty: 2, ven: 'Faire', order: 'ABC', date: '2026-11-07', state: 'waiting' },
   ],
-  partial: [{ ven: 'Faire', order: 'J6SNZFYWYF', brand: 'Simon & Schuster', date: '2026-11-07', known: 5, size: 76 }],
+  partial: [{ ven: 'Faire', order: 'TESTORD789', brand: 'Simon & Schuster', date: '2026-11-07', known: 5, size: 76 }],
 });
 const jo = by(rows, "JoJo's Bizarre Adventure: Part 7--Steel Ball Run");
 ok(

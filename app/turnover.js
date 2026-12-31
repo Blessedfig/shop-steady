@@ -1,6 +1,5 @@
-// Turnover between guests (#/turnover), for rental and service locations. Christian, Dec 6 2026, after texting Angelika
-// (who cleans the upstairs short-term rentals): there was no written checklist, her know-how lived in her head, and he had
-// to drag the supply list out of her over text ("We need Pledge." "And a mop."). "See how I have to ask for this? How do
+// Turnover between guests (#/turnover), for rental and service locations. Christian, Dec 6 2026, after finding
+// there was no written checklist for cleaning a rental, and the supply list came together one text at a time. "See how I have to ask for this? How do
 // we pay for and scan in the costs and what we get?" ... "Let's build it around how these situations work."
 //
 // So the app asks at the moment the work happens:

@@ -354,7 +354,6 @@
         ['Bought an existing business that had employees? Its UI account may pass to you.','Ask DWD; it changes your rate.']],
       copy:['legal_name','ein','street','city','zip'],
       url:'https://dwd.wisconsin.gov/uitax/', urlT:'WI DWD: UI tax',
-      example:'The first store on this app had an unemployment account in 2023 and 2024, when it had two part-time staff.',
       src:['ui']},
     {id:'wcomp', stage:'hire', lv:'state', who:'WI DWD (you buy it from an insurer)', ic:'🩹', t:'Buy worker\'s compensation insurance', kind:'do', show:hires,
       why:'If someone gets hurt at work, it pays their medical bills and lost wages instead of you. Wisconsin requires it from the day you have 3 employees, or once one is paid $500 in a quarter, and fines businesses without it.',

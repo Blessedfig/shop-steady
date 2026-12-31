@@ -1,6 +1,6 @@
 // "Order a book for a customer": one book, one customer, while they are still standing at the counter.
-// Christian, Dec 5 2026, after a customer asked for "A Tale of Two Rivers" (a small-press Schiffer hardcover) and then
-// declined because about a week was too slow: "We need an auto request for this."
+// Christian, Dec 5 2026, after a sale was lost because about a week
+// was too slow: "We need an auto request for this."
 //   1. When do they need it? Asked FIRST, because speed decided that sale.
 //   2. What did they ask for? Type it, paste the text from a screenshot of a search (on a phone, press and hold the text in
 //      the photo and Copy), scan the barcode, or (optional, AI) send the photo and the app reads the titles off it.
@@ -323,7 +323,7 @@
   const SHIP_EACH = { prh: 0, faire: 0, ssd: 0, hbg: 0, scholastic: 0, bookazine: 2, direct: 6 };
 
   // ---------- what was said at the counter ----------
-  // "she wants the third wandering inn by christmas, used is fine, for Heidi" -> {ask, needBy, usedOk, name, newOnly}
+  // "she wants the third wandering inn by christmas, used is fine, for Nora" -> {ask, needBy, usedOk, name, newOnly}
   // Works on spoken words (dictation has no punctuation) and on typed notes. today = 'YYYY-MM-DD'.
   const MONTHS = [
     'january',
@@ -434,7 +434,7 @@
       out.needBy = iso(d);
       out.needWords = k;
     } else if (cut(/\b(?:no rush|whenever|no hurry)\b/i)) out.needWords = 'no rush';
-    // who it's for (a name the customer gave), "for Heidi", "name is Heidi", "it's for Max"
+    // who it's for (a name the customer gave), "for Nora", "name is Nora", "it's for Max"
     if (
       (m = cut(
         /\b(?:(?:her|his|their|the) name is|name'?s|for|it'?s for)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b(?!\s+(?:book|series|volume))/,
@@ -3342,7 +3342,7 @@
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // ---------- paid pay links order themselves ----------
-  // Christian, Dec 11 2026, after texting a regular a pay link: "Tell him you will automatically order it when he
+  // Christian, Dec 11 2026: "Tell him you will automatically order it when he
   // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
   // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).

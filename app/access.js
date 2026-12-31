@@ -86,8 +86,7 @@
     ],
     ['online', 'Wi-Fi', 'shared', '', "A staff Wi-Fi apart from the register's is best."],
     ['key', 'Front door and back door keys', '', '', ''],
-    // Christian, Dec 11: no alarm, a door code downstairs, plus codes upstairs and for the rental rooms that staff
-    // never get. One line per door, who knows it; never the code itself.
+    // One line per door, who knows it; never the code itself.
     [
       'code',
       'Store door code',

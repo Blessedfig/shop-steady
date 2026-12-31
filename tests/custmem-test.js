@@ -76,13 +76,13 @@ ok(!!C, 'custmem.js loads and exposes SSCustMem');
 const plan = C.planImport(fs.readFileSync(path.join(FX, 'sheet.csv'), 'utf8'));
 ok(
   !plan.err && plan.people.length === 3,
-  'Sheet: 3 people (the repeat row merges into Justin) (' + (plan.err || plan.people.length) + ')',
+  'Sheet: 3 people (the repeat row merges into Owen) (' + (plan.err || plan.people.length) + ')',
 );
-const justin = plan.people.find(p => p.n === 'Justin Example'),
+const owen = plan.people.find(p => p.n === 'Owen Example'),
   pat = plan.people.find(p => p.n === 'Pat Sample'),
   lee = plan.people.find(p => p.n === 'Lee Test');
 ok(
-  justin.add.likes.includes('Junji Ito') && justin.add.aka.includes('Black Butler guy') && justin.add.pref === 'text',
+  owen.add.likes.includes('Junji Ito') && owen.add.aka.includes('Black Butler guy') && owen.add.pref === 'text',
   'Repeat rows merge; nickname and "Text" are understood',
 );
 ok(
@@ -103,7 +103,7 @@ ok(
   r2.added === 0 && r2.merged === 3 && state.people.customers.s1.length === 3,
   'Importing again merges, never doubles',
 );
-const J = state.people.customers.s1.find(c => c.n === 'Justin Example');
+const J = state.people.customers.s1.find(c => c.n === 'Owen Example');
 const P = state.people.customers.s1.find(c => c.n === 'Pat Sample');
 ok(
   C.M().cards[P.id].owes[0].status === 'check' && /old unpaid to check: 1/.test(C.summary(P)),
@@ -112,8 +112,8 @@ ok(
 ok(C.M().cards[J.id].notes.filter(n => /Prefers a text/.test(n.t)).length === 1, "...and doesn't repeat notes");
 C.card(J.id).watch.push({ id: 'w1', t: 'Black Butler 4', at: '2026-12-04', status: 'waiting' });
 const top = q => (C.search(q)[0] || { c: {} }).c.n;
-ok(top('justin') === 'Justin Example', 'Search by first name');
-ok(top('black butlr') === 'Justin Example', 'Search by a book, with a typo');
+ok(top('owen') === 'Owen Example', 'Search by first name');
+ok(top('black butlr') === 'Owen Example', 'Search by a book, with a typo');
 ok(top('foraging') === 'Pat Sample', 'Search by group');
 ok(top('0102') === 'Pat Sample', 'Search by the last digits of a phone number');
 ok(top('monte cristo') === 'Pat Sample', "Search by what they haven't paid for");
@@ -131,7 +131,7 @@ ok(
   'Sensitive guard: health and card numbers out, ISBNs and reading interests fine',
 );
 ok(
-  (C.whoFrom('Justin wants Black Butler 5') || {}).n === 'Justin Example' && !C.whoFrom('Someone wants a book'),
+  (C.whoFrom('Owen wants Black Butler 5') || {}).n === 'Owen Example' && !C.whoFrom('Someone wants a book'),
   'A quick note finds its customer from the first word',
 );
 ok(

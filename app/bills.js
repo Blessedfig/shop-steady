@@ -1,7 +1,5 @@
 // Bills and accounts (#/bills): every lender, card and vendor the store owes, on one screen, with the official place
-// to log in and pay. Christian, Dec 4 2026: "I need to pay off some of my Amazon bill but I think it's US Bank, and I
-// want that kind of payment login stuff in the app." He wasn't sure who even held the card. That's the first thing
-// this screen answers.
+// to log in and pay. Owners often aren't sure who even holds a card. That's the first thing this screen answers.
 // Each account shows:
 //   - who holds it (the issuer, e.g. the Amazon business card is a U.S. Bank card) and the official sign-in or pay page
 //   - the balance, the minimum and the due date, read from the lender's emails when you paste them, or typed in

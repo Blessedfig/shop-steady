@@ -321,8 +321,8 @@ window.SSUpkeepData = (function(){
     {id:'snowkit', area:'outside', t:'Stock the winter kit: shovel, ice melt, extra mats', every:365, season:[10,11], who:'lead', guide:'winter', src:['oshawinter']}
   ];
 
-  // ---------- Turnover: cleaning a rental between guests (Christian and Angelika, Dec 6 2026) ----------
-  // Angelika cleans the upstairs short-term rentals; there was no written checklist. Order follows the guides above:
+  // ---------- Turnover: cleaning a rental between guests (Dec 6 2026) ----------
+  // Order follows the guides above:
   // air out and look first, start laundry first (longest step), then high to low and clean to dirty, bathroom after the
   // rooms, floors last, then reset, restock and the "anything low?" question that feeds the supply list.
   // Each step: [id, room, what to do, why, guide (a lesson id) or null, sources]. by = who said it (the owner's own reasons).
@@ -350,7 +350,7 @@ window.SSUpkeepData = (function(){
     ['final', 'reset', 'Last look from the door: does it look like the listing photos? Take a photo of each room.', 'After-photos show the unit was ready, if a guest ever says it wasn\'t.', null, ['airbnb']],
     ['low', 'reset', 'Anything low, broken or left behind? Tell the app before you leave.', 'So the owner buys it before the next turnover, and nobody has to ask.', null, []]
   ].map(([id, room, t, why, guide, src]) => ({id, room, t, why, guide, src}));
-  // What a unit needs on hand. kit = the cleaner's kit; guest = what the guest uses up. (Angelika, Dec 6: Pledge, a mop.)
+  // What a unit needs on hand. kit = the cleaner's kit; guest = what the guest uses up.
   const SUPPLIES = {
     kit:['All-purpose cleaner', 'Disinfectant spray or wipes', 'Glass cleaner', 'Furniture polish (Pledge)', 'Toilet bowl cleaner', 'Scrub brush and toilet brush',
       'Microfiber cloths', 'Mop and bucket', 'Broom and dustpan', 'Vacuum bags or filters', 'Gloves', 'Trash bags', 'Laundry detergent'],

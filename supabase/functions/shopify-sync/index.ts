@@ -296,7 +296,7 @@ Deno.serve(async req => {
   }
 
   // ---------- a customer's pay link for a special order (anyone at the desk) ----------
-  // body: { action:"paylink", title:"In the Devil Wind", author, isbn, price: 20, note:"Special order for Dan, in ~Dec 22-26" }
+  // body: { action:"paylink", title:"In the Devil Wind", author, isbn, price: 20, note:"Special order for Ana, in ~Dec 22-26" }
   // Christian, Dec 11 2026: "order it for him with a payment receipt he needs to fill". A Shopify draft order with one
   // custom line (taxable, no shipping: picked up at the store) and its checkout link, which the person texts or emails
   // to the customer. Shopify works out the tax. Needs the write_draft_orders permission (connect Shopify again once).
@@ -477,7 +477,7 @@ Deno.serve(async req => {
   }
 
   // ---------- add a checked-in box to Shopify's counts (manager or owner, one press per box) ----------
-  // body: { action:"receive", box:"<arrival or Receiving id>", ref:"Faire H93VJCM52C", lines:[{code:"978...", qty:3}] }
+  // body: { action:"receive", box:"<arrival or Receiving id>", ref:"Faire ABCD123456", lines:[{code:"978...", qty:3}] }
   // Only stock someone counted in the app arrives here. Each box + title is logged in stock_adds, so a second press
   // (or a retry) never adds twice; Shopify's own idempotency key and changeFromQuantity check guard the same thing there.
   if (action === "receive") {

@@ -1295,7 +1295,7 @@
   // ---------- Report a damaged or short shipment ----------
   // #/damage finds where a title came from (scan or type it), #/damage/<shipment> walks one claim:
   // what is wrong, photos, replace or refund, that vendor's window and steps, ready-to-paste text, then tracks the outcome.
-  // Worked example (Dec 4 2026): 2 dirty copies of The Screwtape Letters from HarperCollins via Faire, carton 1 of 2.
+  // Worked example: 2 dirty copies from HarperCollins via Faire, carton 1 of 2.
   const WHY = {
     dirty: 'dirty or stained',
     crushed: 'crushed or bent',

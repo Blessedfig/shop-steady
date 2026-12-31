@@ -56,7 +56,7 @@
     });
     lines.sort((a, b) => TIER[a.tier].n - TIER[b.tier].n || (b.core ? 1 : 0) - (a.core ? 1 : 0) || b.sold - a.sold || String(a.title).localeCompare(String(b.title)));
     const sales30 = r2(sales * k30 * adj), cogs30 = r2(cogsNew * k30 * adj), gross = r2((sales - cogsAll) * k30 * adj);
-    // debt first (Christian, Dec 11: "with this order still paying down my debt"): the loan's automatic share of sales
+    // debt first: the loan's automatic share of sales
     // (Shopify Capital) and the extra paydown come out of what the store kept; only past that does it eat into restock
     const holdback = r2(sales30 * Math.max(0, Math.min(100, +input.holdPct || 0)) / 100), paydown = r2(Math.max(0, +input.debtPay || 0));
     const debtOut = r2(holdback + paydown), keptAfterDebt = r2(gross - debtOut);

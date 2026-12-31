@@ -69,13 +69,13 @@ let r = B.readBill(fx('faire-due-soon.txt'), REF);
 ok(
   r.length === 1 &&
     r[0].acct === 'faire' &&
-    r[0].set.dueSoon === 1642.06 &&
+    r[0].set.dueSoon === 1200.5 &&
     r[0].set.due === '2026-12-02' &&
     r[0].set.autopay === 'on',
-  'Faire due soon: $1,642.06, next due Dec 2, charged automatically',
+  'Faire due soon: $1,200.50, next due Dec 2, charged automatically',
 );
 r = B.readBill(fx('faire-overdue.txt'), '2026-12-04');
-ok(r[0] && r[0].set.pastDue === 846.6 && r[0].set.status === 'paused', 'Faire overdue: $846.60, ordering paused');
+ok(r[0] && r[0].set.pastDue === 500 && r[0].set.status === 'paused', 'Faire overdue: $500.00, ordering paused');
 r = B.readBill(fx('amazon-invoice.txt'), REF);
 ok(
   r[0] && r[0].acct === 'amazon-credit' && r[0].set.invoice === '100A-AAAA-B2CD' && r[0].set.due === '2026-12-14',

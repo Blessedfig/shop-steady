@@ -1,6 +1,5 @@
 // Rental money (#/stays) and Each business side by side (#/lines). Christian, Dec 6 2026: "for the money from the rental
-// air bnb coming in can we feed the info the expenses of each other service together". He has 3 short-term rental units
-// above the bookstore (hosting on Airbnb and Vrbo since Nov 2026); Angelika cleans them; turnover supplies are already
+// air bnb coming in can we feed the info the expenses of each other service together". Turnover supplies are already
 // logged as expenses tagged to a unit (turnover.js, receiptread.js).
 //
 // What it does:

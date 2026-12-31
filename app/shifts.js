@@ -2358,7 +2358,7 @@
     return {done:L.filter((t,i) => !stepOff(t) && tickId(done, part, i)).length, total:L.filter(t => !stepOff(t)).length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
   // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept here: it goes in Door codes (doors.js).
-  // Not every store has an alarm (Christian, Dec 11: "it's just a door code downstairs"), so the fields say "if any".
+  // Not every store has an alarm, so the fields say "if any".
   const OPEN_F = [['key','How you get in: which door, key or door code (where the key is, or who has it)'],['panel','Alarm: where the panel is and how many seconds you have, or "No alarm"'],
     ['code','How you get any code (never the code itself here: it goes in Door codes)'],['text','Who to text if something is wrong, and their number'],
     ['solo','If you can\'t get in (or an alarm goes off)']];
