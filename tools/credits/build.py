@@ -136,24 +136,36 @@ def write_site(data):
     T = data['totals']
     stat = lambda n, t: '        <div class="stat"><b>%s</b><span class="small muted">%s</span></div>' % (format(n, ','), t)
     top = [g for g in data['guidance'] if g.get('site')]
+    # Thread count can be newer than the message count: it takes one call to read, the messages take hundreds.
+    later = json.load(open(os.path.join(HERE, 'site-totals.json')))
+    if later['asOf'] <= data['asOf']:
+        later = {'threads': T['threads'], 'asOf': data['asOf']}
+    short = lambda d: datetime.date.fromisoformat(d).strftime('%b %-d')
+    span = ', %s to %s' % (short(data['from']), short(data['asOf']))
     html = '\n'.join([
         '',
         '    <p>Downtown Stube was built by %s, the owner of an independent bookstore, directing an AI helper one ask and one decision at a time. Every rule the app follows came from him and the shop floor.</p>' % esc(data['who']),
         '      <div class="stats">',
-        stat(T['prompts'], 'prompts he wrote'),
-        stat(T['decisions'], 'decisions he made'),
-        stat(T['threads'], 'pieces of work he started'),
+        stat(T['prompts'], 'prompts he wrote' + span),
+        stat(T['decisions'], 'decisions he made' + span),
+        stat(later['threads'], 'pieces of work started by ' + short(later['asOf'])),
         '      </div>',
         '    <h3>The guidance behind every screen</h3>',
         '    <ul class="ticks">',
         *['      <li><b>%s:</b> %s</li>' % (esc(g['t']), esc(g['s'])) for g in top],
         '    </ul>',
-        '    <p class="small muted">Counted from the project\'s message log, %s to %s, by a script (never typed by hand). %s rules and ideas in all; see them all on the app\'s Credits screen.</p>' % (nice_day(data['from']), nice_day(data['asOf']), T['guidance']),
+        '    <p class="small muted">Prompts and decisions are counted from the project\'s message log for the first stretch, %s to %s, by a script. Pieces of work are counted through %s. %s rules and ideas in all; see them all on the app\'s Credits screen.</p>' % (nice_day(data['from']), nice_day(data['asOf']), nice_day(later['asOf']), T['guidance']),
         '    '])
     s = s[:a] + html + s[b:]
     open(path, 'w').write(s)
     print('updated index.html credits section')
 
 
+def site_only():
+    """Refill the website block from the data file already in the app, without touching app/."""
+    s = open(os.path.join(ROOT, 'app', 'credits-data.js')).read()
+    write_site(json.loads(s[s.index('window.SSCreditsData = ') + len('window.SSCreditsData = '):].strip().rstrip(';')))
+
+
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/credits/raw')
+    site_only() if sys.argv[1:] == ['--site'] else main(sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/credits/raw')
