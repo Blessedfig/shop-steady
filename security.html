@@ -1,27 +1,32 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Security | Downtown Stube</title>
-<meta name="description" content="How Downtown Stube keeps a small shop's staff, customer and money records safe, and what it does not do yet.">
-<style>
-:root{--bg:#F2F5F0;--ink:#1A2A22;--muted:#56675E;--sky:#1B4332;--line:#D8E0DA}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1.05rem/1.6 "Segoe UI",system-ui,sans-serif}
-.wrap{max-width:880px;margin:0 auto;padding:2rem 16px}
-h1{font-size:2rem;line-height:1.2}
-a{color:var(--sky)}
-.btn{display:inline-block;background:var(--sky);color:#fff;border-radius:99px;padding:.8rem 1.3rem;text-decoration:none;font-weight:700;min-height:48px;box-sizing:border-box}
-nav a{margin-right:1rem}
-footer{border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
-h2{font-size:1.3rem;margin-top:2rem}
-li{margin:.35rem 0}
-</style>
+<meta name="description" content="How Downtown Stube keeps a bookstore's staff, customer and money records safe, and what it does not do yet.">
+<link rel="canonical" href="https://blessedfig.github.io/shop-steady/security.html">
+<meta name="theme-color" content="#1B4332">
+<link rel="icon" type="image/png" href="app/icons/icon-192.png?v=lit">
+<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png?v=lit">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Work+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<header class="wrap"><nav aria-label="Main"><a href="./">Home</a><a href="features.html">Features</a><a href="get-app.html">Get the app</a><a href="app/">Staff sign-in</a></nav></header>
-<main class="wrap">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Downtown Stube</a>
+    <nav aria-label="Main"><a href="features.html">Features</a><a href="./#pricing">Pricing</a><a href="./#story">Our story</a><a href="app/#/home">Sign in</a></nav>
+    <a class="btn primary" href="app/?demo#/home">Try the demo</a>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+<div class="wrap text-page">
+<span class="eyebrow">Security</span>
 <h1>How we keep your shop's records safe</h1>
 <p>Downtown Stube holds your schedules, time clock, customers, special orders and cash logs. Here is how that information is protected, in plain words, and what isn't finished yet.</p>
 
@@ -50,7 +55,7 @@ li{margin:.35rem 0}
 
 <h2>Your data is yours</h2>
 <ul>
-<li>The owner can download the store's records, photos and papers in one file at any time, from Setup. Passwords, PINs and the keys to other services are left out. No request, no fee.</li>
+<li>The owner can download the store's records, photos and papers in one file at any time, from Settings. Passwords, PINs and the keys to other services are left out. No request, no fee.</li>
 <li>Cancel any time. There is no contract.</li>
 <li>If Downtown Stube ever shuts down, we will give at least 90 days' notice so you can download everything first.</li>
 </ul>
@@ -66,18 +71,33 @@ li{margin:.35rem 0}
 <h2>If something goes wrong</h2>
 <ul>
 <li>If we learn that your records were exposed, we will tell you as soon as we can, and no later than Wisconsin's 45-day limit for notifying affected people.</li>
-<li>To report a security problem, email the address under Contact on our home page.</li>
+<li>To report a security problem, email <a href="mailto:owner@theblessedfigtree.com?subject=Security">owner@theblessedfigtree.com</a>.</li>
 </ul>
 
 <h2>Not done yet</h2>
 <p>Downtown Stube is in private testing. Before other shops join, we are finishing:</p>
 <ul>
-<li>Daily hosted database backups on paid hosting, in addition to the owner's own download.</li>
+<li>Backups for new stores. Our own store gets a locked copy every night, kept for 35 days. That has to become part of setting up every store.</li>
 <li>A public status page.</li>
 <li>Terms of service and a data processing agreement reviewed by a lawyer.</li>
 </ul>
 <p>Please don't enter real customer data in the demo.</p>
+</div>
 </main>
-<footer class="wrap"><nav aria-label="Footer"><a href="./">Home</a><a href="privacy.html">Privacy</a><a href="security.html">Security</a><a href="accessibility.html">Accessibility</a></nav></footer>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="stack">
+        <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Downtown Stube</a>
+        <p>Staff, stock and money in one app for independent bookstores. Made in Antigo, Wisconsin.</p>
+      </div>
+      <nav aria-label="Product"><h2>Product</h2><a href="features.html">Features</a><a href="./#pricing">Pricing</a><a href="app/?demo#/home">Live demo</a><a href="get-app.html">Get the app</a><a href="comics.html">Free comics and lessons</a><a href="ripple.html">What a raise really costs</a></nav>
+      <nav aria-label="Company"><h2>Company</h2><a href="./#story">Our story</a><a href="why-downtown.html">Why downtown</a><a href="know-how.html">Why nobody taught you this</a><a href="./#credits">How it was built</a><a href="./#tech">For tech people</a><a href="mailto:owner@theblessedfigtree.com?subject=Downtown%20Stube">Contact</a></nav>
+      <nav aria-label="Legal"><h2>Help and legal</h2><a href="app/#/home">Sign in</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="security.html" aria-current="page">Security</a><a href="accessibility.html">Accessibility</a></nav>
+    </div>
+    <p class="fine">© 2026 Downtown Stube, in private testing. Business and legal notes in the app are best readings, not legal, tax or financial advice.</p>
+  </div>
+</footer>
 </body>
 </html>

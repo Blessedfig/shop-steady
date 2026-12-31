@@ -2,91 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex">
 <title>Page not found | Downtown Stube</title>
 <meta name="description" content="This page could not be found.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1B4332">
 <link rel="icon" type="image/png" href="/shop-steady/app/icons/icon-192.png?v=lit">
+<link rel="apple-touch-icon" href="/shop-steady/app/icons/apple-touch-icon.png?v=lit">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Work+Sans:wght@400;500;600;700;800&display=swap">
-<style>
-
-/* Same tokens as the main site (Core Design Workbook): sky on white, rounded type, color held back for meaning. */
-:root{
-  --bg:#F2F5F0; --surface:#FFFFFF; --ink:#1A2A22; --muted:#56675E; --line:#D8E0DA; --line-strong:#7D9187;
-  --pine:#1B4332; --pine-soft:#E4EEE7; --night:#E4EEE7;
-  --calm:#2E7D5B; --calm-soft:#E6F2EC; --amber:#9A5B0F; --amber-soft:#FBF1E2; --sun:#F2C14E;
-  --display:"Work Sans","Segoe UI",system-ui,sans-serif;
-  --body:"Work Sans","Segoe UI",system-ui,sans-serif;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121915; --surface:#1A231E; --ink:#E8EEEA; --muted:#A7B5AD; --line:#2E3A33; --line-strong:#73897D;
-  --pine:#9FD3B5; --pine-soft:#1E3027; --night:#1B2A22;
-  --calm:#7CC9A3; --calm-soft:#1B3129; --amber:#F2C14E; --amber-soft:#2E2414; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#121915; --surface:#1A231E; --ink:#E8EEEA; --muted:#A7B5AD; --line:#2E3A33; --line-strong:#73897D;
-  --pine:#9FD3B5; --pine-soft:#1E3027; --night:#1B2A22;
-  --calm:#7CC9A3; --calm-soft:#1B3129; --amber:#F2C14E; --amber-soft:#2E2414; color-scheme:dark}
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.5 var(--body)}
-img,svg{max-width:100%}
-.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1,h2,h3{font-family:var(--display);line-height:1.12;text-wrap:balance;margin:0}
-h1{font-size:clamp(2rem,5vw,3rem);font-weight:800;letter-spacing:-.02em}
-h2{font-size:clamp(1.45rem,3vw,1.9rem);font-weight:800}
-h3{font-size:1.15rem;font-weight:800}
-p{margin:0;max-width:65ch}
-a{color:var(--pine)}
-:focus-visible{outline:3px solid var(--pine);outline-offset:2px}
-.eyebrow{font:700 1rem/1.2 var(--display);color:var(--pine)}
-.lede{font-size:1.15rem;color:var(--muted)}
-.muted{color:var(--muted)}
-.small{font-size:.93rem}
-
-.top{border-bottom:1px solid var(--line);background:var(--surface)}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding-block:.8rem}
-.brand{min-height:48px;font:700 1.15rem/1 var(--display);display:flex;align-items:center;gap:.6rem;color:var(--ink);text-decoration:none}
-.brand-mark{width:30px;height:30px;border-radius:50%;background:var(--pine);flex:none}
-.top nav{display:flex;gap:1.1rem;flex-wrap:wrap;font-size:.95rem}
-.top nav a{color:var(--muted);text-decoration:none;min-height:48px;display:inline-flex;align-items:center}
-.top nav a:hover{color:var(--ink)}
-main{padding-block:2.5rem 3.5rem}
-article{display:grid;gap:1.6rem;max-width:72ch}
-article section{display:grid;gap:.6rem}
-article ul{margin:0;padding-left:1.2rem;display:grid;gap:.4rem}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.2rem}
-.note{background:var(--amber-soft);border-radius:12px;padding:.8rem 1rem}
-footer{border-top:1px solid var(--line);padding-block:1.5rem;font-size:.9rem;color:var(--muted)}
-footer nav{display:flex;gap:1rem;flex-wrap:wrap}
-footer a{min-height:48px;display:inline-flex;align-items:center}
-.skip{position:absolute;left:-999px;top:0;z-index:2000;background:#1B4332;color:#fff;padding:.7rem 1rem;border-radius:0 0 12px 0;font-weight:700}.skip:focus{left:0}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
-
-/* Supper Club header and wordmark (same as site.css) */
-.top{background:#1B4332;border-bottom:4px solid #F2C14E}
-.top .brand{color:#F2C14E}
-.brand{font:400 1.35rem/1 "Shrikhand",Georgia,serif;letter-spacing:.01em}
-.top nav a{color:#DCE8E0}
-.top nav a:hover{color:#FFFFFF}
-.top nav a.demo{background:#F2C14E;color:#1B4332;padding:0 1em;border-radius:12px;font-weight:800}
-.brand-mark{background:#1B4332 url(/shop-steady/assets/brand/open-sign.png) center/cover no-repeat;border-radius:7px;box-shadow:0 0 0 1px rgba(242,193,78,.55);width:30px;height:30px}
-h1{font-family:"Shrikhand",Georgia,serif;font-weight:400;letter-spacing:0}
-.lost{display:block;width:100%;max-width:520px;height:auto;border-radius:18px;margin:1rem 0}
-</style>
+<link rel="stylesheet" href="/shop-steady/site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/shop-steady/"><span class="brand-mark" aria-hidden="true"></span>Downtown Stube</a>
-    <nav aria-label="Main"><a href="/shop-steady/features.html">Features</a><a href="/shop-steady/#pricing">Pricing</a><a href="/shop-steady/#story">Our story</a><a href="/shop-steady/app/#/home">Sign in</a><a class="demo" href="/shop-steady/app/?demo#/home">Try the demo</a></nav>
+    <nav aria-label="Main"><a href="/shop-steady/features.html">Features</a><a href="/shop-steady/#pricing">Pricing</a><a href="/shop-steady/#story">Our story</a><a href="/shop-steady/app/#/home">Sign in</a></nav>
+    <a class="btn primary" href="/shop-steady/app/?demo#/home">Try the demo</a>
   </div>
 </header>
-<main id="main" tabindex="-1"><div class="wrap">
-<article>
-<header><span class="eyebrow">Page not found</span><h1>We couldn't find that page</h1></header>
+<main id="main" tabindex="-1">
+<div class="wrap text-page">
+<span class="eyebrow">Page not found</span>
+<h1>We couldn't find that page</h1>
 <img class="lost" src="/shop-steady/assets/art/notfound.svg" alt="" width="1536" height="1024">
 <p>The link may be old, or the address may have a typo. These will get you back on track:</p>
 <ul>
@@ -94,8 +35,22 @@ h1{font-family:"Shrikhand",Georgia,serif;font-weight:400;letter-spacing:0}
 <li><a href="/shop-steady/app/?demo#/home">Try the live demo</a></li>
 <li><a href="/shop-steady/app/#/home">Sign in to your store</a></li>
 </ul>
-</article>
-</div></main>
-<footer><div class="wrap"><nav aria-label="Footer"><a href="/shop-steady/">Home</a><a href="/shop-steady/privacy.html">Privacy</a><a href="/shop-steady/terms.html">Terms</a><a href="/shop-steady/security.html">Security</a><a href="/shop-steady/accessibility.html">Accessibility</a></nav>Downtown Stube is in private testing.</div></footer>
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="stack">
+        <a class="brand" href="/shop-steady/"><span class="brand-mark" aria-hidden="true"></span>Downtown Stube</a>
+        <p>Staff, stock and money in one app for independent bookstores. Made in Antigo, Wisconsin.</p>
+      </div>
+      <nav aria-label="Product"><h2>Product</h2><a href="/shop-steady/features.html">Features</a><a href="/shop-steady/#pricing">Pricing</a><a href="/shop-steady/app/?demo#/home">Live demo</a><a href="/shop-steady/get-app.html">Get the app</a><a href="/shop-steady/comics.html">Free comics and lessons</a><a href="/shop-steady/ripple.html">What a raise really costs</a></nav>
+      <nav aria-label="Company"><h2>Company</h2><a href="/shop-steady/#story">Our story</a><a href="/shop-steady/why-downtown.html">Why downtown</a><a href="/shop-steady/know-how.html">Why nobody taught you this</a><a href="/shop-steady/#credits">How it was built</a><a href="/shop-steady/#tech">For tech people</a><a href="mailto:owner@theblessedfigtree.com?subject=Downtown%20Stube">Contact</a></nav>
+      <nav aria-label="Legal"><h2>Help and legal</h2><a href="/shop-steady/app/#/home">Sign in</a><a href="/shop-steady/privacy.html">Privacy</a><a href="/shop-steady/terms.html">Terms</a><a href="/shop-steady/security.html">Security</a><a href="/shop-steady/accessibility.html">Accessibility</a></nav>
+    </div>
+    <p class="fine">© 2026 Downtown Stube, in private testing. Business and legal notes in the app are best readings, not legal, tax or financial advice.</p>
+  </div>
+</footer>
 </body>
 </html>

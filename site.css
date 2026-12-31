@@ -29,6 +29,7 @@ h1,h2,h3{font-family:var(--display);line-height:1.12;text-wrap:balance;margin:0}
 h1{font-size:clamp(2.1rem,5.4vw,3.4rem);font-weight:800;letter-spacing:-.02em}
 h2{font-size:clamp(1.55rem,3.4vw,2.2rem);font-weight:800;letter-spacing:-.01em}
 h3{font-size:1.15rem;font-weight:800}
+h2.h3{font-size:1.15rem;letter-spacing:0}
 p{margin:0;max-width:65ch}
 a{color:var(--pine)}
 :focus-visible{outline:3px solid var(--pine);outline-offset:2px}
@@ -211,6 +212,8 @@ h1{font-family:var(--script);font-weight:400;letter-spacing:0}
 /* Phones: the main action is full width and 56px tall, within thumb reach (Fitts). */
 @media (max-width:560px){
   .hero .row .btn,.cta .row .btn{width:100%;min-height:56px}
+  .hero{padding-top:1.5rem}
+  .hero .stack{gap:.9rem}
 }
 /* Illustrations. Brand placeholders ship as SVG; tools/make-art.mjs swaps in GPT art (WebP). */
 .art{margin:0;border-radius:18px;overflow:hidden;background:var(--pine-soft);border:1px solid var(--line)}
@@ -262,7 +265,7 @@ footer .brand{color:var(--ink)}
 footer .fine{font-size:.85rem;border-top:1px solid var(--line);padding-top:1rem;margin-top:.5rem;max-width:none}
 @media (max-width:760px){.foot-grid{grid-template-columns:1fr 1fr}.foot-grid > .stack{grid-column:1 / -1}}
 @media (min-width:761px){.proof ul{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;font-size:.92rem}}
-footer nav a{min-height:40px}
+footer nav a{min-height:48px}
 /* Extras grid: picture cards */
 .extras .card{display:grid;gap:.5rem;align-content:start}
 .extras .art{aspect-ratio:3/2;margin-bottom:.25rem}
@@ -271,12 +274,13 @@ footer nav a{min-height:40px}
 /* Feature label legend */
 .legend{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
 .legend li{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.legend li,.text-page ul,ul.ticks{min-width:0}
 .legend .tag{min-width:8.5rem;text-align:center}
 .legend li:first-child .tag{background:transparent;border:1px dashed var(--line);color:var(--muted)}
 /* Home: the five areas, each card a link */
 .areas a.card{display:grid;gap:.4rem;align-content:start;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
 .areas a.card:hover{border-color:var(--pine);transform:translateY(-2px)}
-.areas a.card:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.areas a.card:focus-visible{outline:3px solid var(--pine);outline-offset:2px}
 .areas .more{font:700 .95rem/1.2 var(--display);color:var(--brandy);text-decoration:underline;text-underline-offset:3px}
 .areas p{margin:0}
 .credits{margin-top:.5rem}
@@ -315,6 +319,25 @@ footer nav a{min-height:40px}
   .legend .tag{min-width:7.2rem;flex:none}
   .areas a.card{gap:.25rem;padding:1rem 1.1rem}
 }
+
+/* Large text and narrow screens: the header wraps instead of pushing the page sideways */
+.top .wrap{grid-template-columns:auto minmax(0,1fr) auto}
+.top nav{flex-wrap:wrap}
+@media (max-width:760px){.top .wrap{display:flex;flex-wrap:wrap;justify-content:space-between}.top nav{flex:1 0 100%;order:3}.top .brand{flex:1 1 8rem;min-width:0}.top .btn{max-width:100%}}
+h1,h2,h3{overflow-wrap:break-word}
+body{overflow-wrap:break-word}
+a[href^="mailto:"]{overflow-wrap:anywhere}
+.stack,.text-page,.card{grid-template-columns:minmax(0,1fr)}
+.foot-grid > *{min-width:0}
+#ripple select{width:100%;min-width:0}
+select,input{max-width:100%}
+
+/* Plain reading pages: security, privacy, terms, accessibility, 404 */
+.text-page{padding-block:clamp(2rem,5vw,3.5rem);display:grid;gap:.9rem;justify-items:start}
+.text-page > *{max-width:70ch}
+.text-page h2{margin-top:1.4rem;font-size:clamp(1.3rem,2.6vw,1.6rem)}
+.text-page ul{margin:0;padding-left:1.2rem;display:grid;gap:.5rem}
+.text-page .lost{width:100%;max-width:520px;height:auto;border-radius:18px}
 
 /* Comics and free lessons (comics.html, Dec 31 2026). The comic is always on cream paper, in light and dark mode. */
 .cx-hero{padding-block:clamp(1.75rem,4vw,3rem) clamp(1.25rem,3vw,2rem)}
