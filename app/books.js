@@ -1084,6 +1084,12 @@
     } catch (e) {
       salesErr = e.message || String(e);
     }
+    // Two or more places: Shopify's sales and stock value cover all of them, so they count once, at the first place
+    // (A.shopHere). Elsewhere: what was typed for that place, and a line that says so.
+    const shopIn = A.shopHere(site),
+      shopAway = !shopIn && sales.length > 0,
+      invHere = shopIn ? inv : inv.filter(r => r.kind === 'count');
+    if (!shopIn) sales = [];
     const ys = String(y),
       rate = Y.rate != null ? +Y.rate : defaultRate();
     const exp = (S().exp || []).filter(x => x.date && x.date.startsWith(ys) && counted(x) && inSite(x));
@@ -1174,15 +1180,17 @@
       openK = opened ? opened.slice(0, 7) : '',
       preOpen = months.filter(m => m.k < openK).length;
     const salesTotal = months.reduce((a, m) => a + (m.sales || 0), 0),
-      monthsMissing = months.filter(m => m.sales == null && m.k <= isoDay(new Date()).slice(0, 7) && m.k >= openK);
+      monthsMissing = months.filter(
+        m => !shopAway && m.sales == null && m.k <= isoDay(new Date()).slice(0, 7) && m.k >= openK,
+      );
     // inventory: Dec 31 of last year and this year (a count beats the automatic Shopify value)
     const near = d => {
-      const at = inv.filter(r => r.as_of === d);
+      const at = invHere.filter(r => r.as_of === d);
       return at.find(r => r.kind === 'count') || at.find(r => r.kind === 'owner') || at[0] || null;
     };
     const begSnap = near(y - 1 + '-12-31'),
       endSnap = near(y + '-12-31'),
-      latest = inv.find(r => r.as_of.startsWith(ys)) || null;
+      latest = invHere.find(r => r.as_of.startsWith(ys)) || null;
     // w32 (a02): Jan 1 is last year's Dec 31 when that was typed on last year's page
     const prevEnd = Y.begInv != null ? null : (await DB.year(y - 1).catch(() => ({}))).endInv;
     const beg =
@@ -1316,6 +1324,7 @@
       monthsMissing,
       preOpen,
       salesErr,
+      shopAway,
       shopSynced,
       beg,
       end,
@@ -1672,6 +1681,7 @@
           ? h(
               'p',
               { class: 'msg' },
+              c.shopAway ? A.shopElse() + ' ' : '',
               'No sales are in the app for ' +
                 y +
                 ' yet, so "profit" below is only your costs, shown as a loss. Connect Shopify, or type your sales on Today\'s sales (or import them below), and it becomes real. ',
@@ -1739,6 +1749,7 @@
               h('a', { href: '#/books', onclick: toMonths }, 'Type it here ›'),
             )
           : null,
+        c.shopAway && !noSales ? h('p', { class: 'small shopaway' }, A.shopElse()) : null,
         c.salesErr ? h('p', { class: 'small' }, '⚠ Shopify sales could not be read: ' + c.salesErr) : null,
         // Dec 27 (a02): the rate and the due days fold under the numbers, so Sales by month comes right after
         h(

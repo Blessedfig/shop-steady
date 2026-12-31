@@ -89,8 +89,13 @@
     return shopSeen === false;
   };
   const shopCache = {};
-  // The days Shopify has sales for, and their total, from `from` up to `to`.
+  // The days Shopify has sales for, and their total, from `from` up to `to`. With two or more places, Shopify's sales
+  // count at the first (A.shopHere): elsewhere none, and `away` holds the days it has there.
   async function shopDays(from, to) {
+    const all = await shopAll(from, to);
+    return A.shopHere(S().site) ? all : { net: 0, days: new Set(), away: all.days };
+  }
+  async function shopAll(from, to) {
     const out = { net: 0, days: new Set() };
     if (A.demo) {
       if (!demoShop()) return out;
@@ -297,7 +302,7 @@
       start = day1 > from ? day1 : from,
       // Dec 27 (a04): days marked "Closed that day" (or closed in the store's hours) are not missing
       gone = shutDay,
-      dset = new Set(ty.map(x => x.d).concat([...sh.days])),
+      dset = new Set(ty.map(x => x.d).concat([...(sh.away || sh.days)])),
       open = [];
     for (let d = start; d <= end; d = addDays(d, 1)) if (dset.has(d) || !gone(d)) open.push(d);
     const of = open.length,
@@ -371,6 +376,7 @@
       returns: r2(ty.reduce((a, x) => a + (+x.refunds || 0) + (+x.returned || 0), 0)),
       tips: r2(ty.reduce((a, x) => a + (+x.tips || 0), 0)),
       shopDays: sh.days.size,
+      shopAway: !!(sh.away && sh.away.size),
       spent,
       grid,
       costs,
@@ -583,7 +589,7 @@
         };
         return p.append(
           (yy === y ? 'This year so far: ' + whole(c.salesTotal) : 'Last ' + mName + ': ' + whole(mm.sales)) +
-            ' sales · ',
+            (A.liveSites().length > 1 ? ' sales, all stores together · ' : ' sales · '),
           h('a', { href: '#/books', onclick: go }, 'Tax year ›'),
         );
       }
@@ -914,6 +920,7 @@
             'p',
             { class: 'small' },
             m.src ? srcLine(m) + ' ' : '',
+            m.shopAway ? A.shopElse() + ' ' : '',
             spentLine(m),
             m.rent
               ? [
@@ -1503,7 +1510,7 @@
     ul.append(salesLi);
     c.ready = shopDays(from, to).then(sh => {
       const site = S().site,
-        have = new Set([...sh.days].concat(typed(from, to, site).map(x => x.d))),
+        have = new Set([...(sh.away || sh.days)].concat(typed(from, to, site).map(x => x.d))),
         opened = A.books && A.books.openedFor ? A.books.openedFor(+from.slice(0, 4)) : (S().tax || {}).opened,
         day1 = opened || [...have].sort()[0] || from,
         miss = [];
@@ -6727,7 +6734,9 @@
           h(
             'p',
             { class: 'msg' },
-            'Shopify is connected: the days it has come from Shopify and never count twice. Type a day here only if Shopify missed it, like a second register or a day before you connected.',
+            A.shopHere(S().site)
+              ? 'Shopify is connected: the days it has come from Shopify and never count twice. Type a day here only if Shopify missed it, like a second register or a day before you connected.'
+              : A.shopElse(),
           ),
         );
     });
