@@ -84,3 +84,12 @@ Never commit the key.
 - Label rule: "Coming next" also covers things that run only in our own store, like the Shopify POS buttons.
 - Every claim was checked in the demo or the code on main. Work waiting in other branches is left out.
 - Audience (Christian, Dec 31): made for retail stores, bookstores first. Lead with bookstores everywhere; other retail is "next".
+
+## Comics and free lessons, December 31
+
+- `comics.html` holds one ten-panel comic and two short lessons. It is linked from the home page and the footer, not the header
+  (rule 1). Styles start with `cx-` at the end of `site.css`; pictures are in `assets/comics/`.
+- Balloons are real text on top of the art, so they stay sharp, translate and read aloud. Crowded panels get a second, squarer
+  picture for phones (`p1s.webp`), so no balloon covers a face.
+- The lesson sits in one line right under the comic, then the plain steps. Every new comic needs both.
+- Comic words were checked by several AIs (December 31). Change the wording only with Christian's OK.
