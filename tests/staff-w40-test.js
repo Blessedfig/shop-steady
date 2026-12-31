@@ -69,7 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const r1 = (await page.locator('main .list a.item', { hasText: 'Ingram' }).first().innerText()).replace(/\s+/g, ' ');
     await go('#/checkin', 'manager');
     const r2 = (await page.locator('main a.item', { hasText: 'Ingram' }).first().innerText()).replace(/\s+/g, ' ');
-    const want = 'Counted at the front desk by Max Ruiz, a manager finishes it · 3 items counted';
+    const want = 'Counted at the front desk by Max Ruiz, ready to finish · 3 items counted'; // fixp2: a manager reads "ready to finish"
     ok(r1.includes(want) && r2.includes(want) && !/of 0/.test(r1), '1. Receiving and Check in a delivery agree (' + r1 + ' | ' + r2 + ')');
     await shot('staff-w40-receiving');
   });

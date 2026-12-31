@@ -70,7 +70,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await sc.fill('9780000000998'); await sc.press('Enter'); await page.waitForTimeout(1500);
     const l = (await ship('w42s')).lines.find(x => x.code === '9780000000998') || {};
     ok(l.got === 1 && !l.t, '2. not found: the line keeps the ISBN with no made-up title');
-    ok(/Unknown item/.test(await row('9780000000998').innerText()), '2. not found: Unknown item with its ISBN');
+    // fixp2 (b04): never a bare "Unknown item": the ISBN, "no title yet", and a box to type it
+    ok(/ISBN 9780000000998 \(no title yet: type it\)/.test(await row('9780000000998').innerText()) && await row('9780000000998').locator('input.rcvtitle').count() === 1, '2. not found: "ISBN … (no title yet: type it)" with a title box');
     await page.evaluate(() => { const x = SSApp.state().receiving.find(s => s.id === 'w42s'); x.lines = x.lines.filter(l => l.code !== '9780000000998'); SSApp.save(true); });
   });
 
@@ -146,7 +147,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 5b. settled: the credit line goes ----------
   await step('5b', async () => {
     await go('#/damage/w42s', 'manager');
-    for (let i = 0; i < 2; i++) { await page.locator('main button', { hasText: 'Credit or refund received' }).first().click(); await page.waitForTimeout(500); }
+    // fixp2 (b04): the claim sent is one card; its answer covers every line in it
+    await page.locator('main .sentclaim button', { hasText: 'Credit or refund received' }).first().click(); await page.waitForTimeout(500);
+    ok((await ship('w42s')).claims.every(c => c.outcome && c.outcome.k === 'credited'), '5. one answer for the claim settles both lines');
     await go('#/shipment/w42s', 'manager');
     ok(!/Credit pending/.test(await main()), '5. settled: no credit pending on the shipment');
     await go('#/expenses', 'manager');
@@ -170,7 +173,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.evaluate(() => { const S = SSApp.state(); S.receiving.push({ id: 'w42d', site: S.site, ven: 'Ingram', ref: 'PO-10', at: '2026-12-30', status: 'done', doneAt: '2026-12-30T17:00:00.000Z',
       lines: [{ id: 'ld', code: '9780385550369', t: '', qty: 1, got: 1, bad: 0 }], charges: [], by: 'Owner' }); SSApp.save(true); });
     await go('#/shipment/w42d', 'lead');
-    await page.waitForFunction(() => !/Looking up the title/.test(document.querySelector('main').innerText), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => !/looking up the title/i.test(document.querySelector('main').innerText), null, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(300);
     const l = (await ship('w42d')).lines[0];
     ok(l.t === '' && !l.a, '6. checked-in shipment: the looked-up title is not written to the line (' + JSON.stringify(l.t) + ')');
