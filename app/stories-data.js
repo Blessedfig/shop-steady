@@ -8,7 +8,7 @@
 //   - verdict: 'agree' (textbook and owners say the same), 'conflict' (they clash), 'depends' (both right, in different situations).
 //   - Link each entry to the lessons (basics-data.js ids) and training courses (training.js ids) it backs up.
 //   - Re-check sources when you add or change an entry and update `checked`.
-// Margot speaks for the textbook view, Augustus for the owners' (mentor ids from basics-data.js).
+// Veronica speaks for the textbook view, Augustus for the owners' (mentor ids from basics-data.js).
 (function () {
   const CHECKED = '2026-12-02';
   const STORIES = {

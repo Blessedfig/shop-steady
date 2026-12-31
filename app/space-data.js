@@ -234,11 +234,11 @@
     links:[['Your space','#/space'],['Try a change','#/trial'],['How you compare','#/compare']],
     sources:['https://booknetcanada.ca/blog/2025/05/05/canadian-book-buyers-in-2024/','https://flora.insead.edu/fichiersti_wp/inseadwp2008/2008-51.pdf','https://www.access-board.gov/ada/chapter/ch04/'],
     unsure:['Almost all the hard numbers come from supermarkets and libraries; no one has measured layout changes in a small bookstore. Read effect sizes as direction, not a promise.']};
-  // Sitcom cold open (reuses the drawn, QA-checked still sitcom-findout-1: Margot as a customer, Sam guessing, June coaching).
+  // Sitcom cold open (reuses the drawn, QA-checked still sitcom-findout-1: Veronica as a customer, Sam guessing, June coaching).
   const SC = window.SSSitcomData;
   if (SC) SC.SCENES['lesson:space'] = {ep:'Volume Three', trope:'The customer who asks twice', scenes:[
     {at:'now', title:'Cold open', art:'sitcom-findout-1',
-      feel:{margot:'customer, patient and amused: purse on her arm, gesturing a book shape with her hands', sam:'guessing too fast: already pulling a thick book off the shelf', june:'coaching from behind the counter: open palm toward Margot, eyebrow raise'},
+      feel:{margot:'customer, patient and amused: purse on her arm, gesturing a book shape with her hands', sam:'guessing too fast: already pulling a thick book off the shelf', june:'coaching from behind the counter: open palm toward Veronica, eyebrow raise'},
       say:[['margot','Where\'s volume three? I\'ve asked twice now.', 25], ['sam','Somewhere between two and four!', 55], ['june','A sign could have told her that before she asked.', 80]],
       numbers:{head:'About a third of book sales are decided inside the store. That is the part your layout moves.',
         rows:[['good','Sales a layout can move (about 1 in 3)',50000],['bad','Sales planned before they walked in',101000]],

@@ -271,6 +271,20 @@
     }
   }
 
+  // Shopify connected = the first step is done (Christian, Dec 28: Today still said "Connect Shopify" after he had).
+  // The answer comes from the database, so it is remembered on this device and Today redraws once when it changes.
+  const SHOP = 'stube-shopify-connected';
+  let shopAsked = 0;
+  const shopOn = () => { try { return localStorage.getItem(SHOP) === S().site; } catch(e){ return false; } };
+  function askShop(){
+    if (A.demo || !A.sb || !isOwner() || Date.now() - shopAsked < 60000) return;
+    shopAsked = Date.now();
+    A.sb.rpc('shopify_status').then(({data, error}) => { if (error) return;
+      const on = !!(data && data.connected); if (on === shopOn()) return;
+      try { if (on) localStorage.setItem(SHOP, S().site); else localStorage.removeItem(SHOP); } catch(e){ return; }
+      if (/^#?\/?(home)?$/.test(location.hash)) A.route();
+    }, () => {});
+  }
   // Today: "Start here" until quick start is done or hidden
   const HIDE = 'stube-quickstart-hidden';
   const hidden = () => { try { return localStorage.getItem(HIDE) === S().site; } catch(e){ return false; } };
@@ -278,12 +292,12 @@
   // then the hand-over (step 2 of 2). Today keeps only a quiet "I'm already set up" link here.
   // A store that is clearly already running (signed in, with its owner or a helper on the team, or Shopify sales coming in)
   // counts as set up: no "Start here" for an owner who has been running it for years (Christian, Dec 9: "a lot for opening").
-  const running = () => !A.demo && (ownerOnTeam() || A.teamNow().some(p => p.tier !== 'owner' && real(p)) || !!(S().sales && Object.keys(S().sales).length));
+  const running = () => !A.demo && (shopOn() || ownerOnTeam() || A.teamNow().some(p => p.tier !== 'owner' && real(p)) || !!(S().sales && Object.keys(S().sales).length));
   // storeRunning: already running before this app (so skip "Start here" and the big hand-over card);
   // storeSetUp: that, or quick start finished (then the hand-over is step 2 of 2).
   A.storeRunning = () => !!(hidden() || running());
   A.storeSetUp = () => !!(Q().done || A.storeRunning());
-  A.quickStartLeft = () => isOwner() && !A.storeSetUp() ? {step:Q().step || 0, of:STEPS.length} : null;
+  A.quickStartLeft = () => { askShop(); return isOwner() && !A.storeSetUp() ? {step:Q().step || 0, of:STEPS.length} : null; };
   A.ownerStart = v => {
     if (!A.quickStartLeft()) return false;
     if (!window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),

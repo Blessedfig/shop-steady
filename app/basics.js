@@ -52,6 +52,13 @@
       h('div',{class:'gprog-bar'}, h('span',{style:'width:'+Math.round(d / Math.max(1, n) * 100)+'%'})),
       h('span',{class:'small'}, all ? '🎉 Done. You now know more about this than most new owners.' : d ? d+' of '+n+' done. Come back any time; your ticks are saved.' : n+' small steps, about '+l.min+' minutes. Tick each one as you go.'));
   }
+  // Example pictures under a step (Christian, Dec 29: "Just having the checkboxes isn't good enough. We need to have
+  // representations of things."). A step carries pics:[{src, alt, cap, key}]: src is a drawing in art/steps (made by
+  // tools/draw-step-pics.mjs), and key explains the numbered dots in it, as real text people can read at any size.
+  const stepPics = o => (o.pics || []).map(p => h('figure',{class:'step-pic'},
+    h('figcaption',{class:'small'}, p.cap),
+    h('img',{src:'art/steps/'+p.src+'.svg', alt:p.alt, loading:'lazy', onerror:e => e.target.remove()}),
+    h('ol',{class:'small step-key'}, p.key.map(k => h('li',null, k)))));
   function stepList(l){
     const done = doneOf(l.id);
     return h('ol',{class:'gsteps'}, l.steps.map((st, i) => {
@@ -61,7 +68,7 @@
       cb.addEventListener('change', () => { done[k] = cb.checked; li.classList.toggle('done', cb.checked); A.save(true);
         const bar = li.closest('.bas-lesson') && li.closest('.bas-lesson').querySelector('.gprog'); if (bar) bar.replaceWith(progressBar(l));
         if (cb.checked && finished(l)) A.toast('🎉 '+l.t+': done!'); });
-      li.append(h('label',{class:'gstep'}, cb, h('span',null, o.t)));
+      li.append(h('label',{class:'gstep'}, cb, h('span',null, o.t)), ...stepPics(o));
       if (o.href) li.append(h('a',{class:'small bas-go', href:o.href}, 'Open it in the app →'));
       // optional extras (learnkit.js): fill it in here, show me, and a playtest note
       const tick = () => { if (!cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change')); } };
@@ -149,7 +156,7 @@
   function table(t){ return h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl small'}, h('thead',null, h('tr',null, t[0].map(c => h('th',null,c)))), h('tbody',null, t.slice(1).map(r => h('tr',null, r.map(c => h('td',null,c))))))); }
   // the lesson as plain text, for the "Ask about this" assistant
   function lessonText(l){
-    const st = o => typeof o === 'string' ? o : o.t;
+    const st = o => typeof o === 'string' ? o : [o.t, ...(o.pics || []).flatMap(p => p.key)].join(' ');
     return [l.now, ...(l.short || []), 'Steps:', ...(l.steps || []).map((o, i) => (i+1)+'. '+st(o)), ...(l.numbers || []).map(([k, v]) => k+': '+v),
       l.pro ? 'When to get a professional: '+l.pro : '', ...(l.unsure || []).map(x => 'Not confirmed: '+x),
       ...(l.deep || []).map(d => d.t+': '+(d.p || []).join(' ')+(d.list ? ' '+d.list.join('; ') : ''))].filter(Boolean).join('\n'); }

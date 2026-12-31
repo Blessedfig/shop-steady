@@ -85,7 +85,8 @@ ok(csv.length === 2 && csv[1][9] === 'Q2612170423' && csv[1][17] === 'Q261217042
     ok(await page.getByLabel('What is it').inputValue() === 'Brass oil lamp, 1920s style' && await page.getByRole('radio', { name: 'Antique' }).getAttribute('aria-checked') === 'true' &&
       await page.getByLabel('Weight in pounds').inputValue() === '2.4' && /Marked: "P&A MFG CO"/.test(await page.getByLabel('Details').inputValue()), tag + ': photo fills name, kind, weight, details');
     ok(/Weight is a guess/.test(await txt()) && /eBay sold listings/.test(await txt()) && /Check by hand/.test(await txt()), tag + ': says the weight is a guess, what to check, where to compare prices');
-    ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'oo-price'), tag + ': cursor goes to Price');
+    // the app moves the cursor a moment after the fill shows, so wait for it (a busy machine can check too soon)
+    ok(await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'oo-price', null, { timeout: 5000 }).then(() => true, () => false), tag + ': cursor goes to Price');
     if (OUT && tag === 'phone') await page.screenshot({ path: path.join(OUT, 'oneoff-0-photo-fill-phone.png'), fullPage: true });
     await page.getByLabel('What is it').fill('Brass oil lamp, 1920s');
     await page.getByLabel('Price', { exact: true }).fill('45');

@@ -592,6 +592,13 @@ details.card.needs summary{cursor:pointer;min-height:44px;display:flex;align-ite
 .gstep{display:flex;gap:.65rem;align-items:flex-start;cursor:pointer}
 .gstep span::before{content:counter(gs) '. ';font-weight:700;color:var(--brandy)}
 .gtick{width:1.5rem;height:1.5rem;flex:none;margin:.05rem 0 0;accent-color:var(--calm)}
+/* example pictures under a lesson step (basics.js stepPics); the numbers match the dots in the drawing */
+.step-pic{margin:.35rem 0 .25rem;display:grid;gap:.45rem;max-width:520px}
+.step-pic figcaption{font-weight:700;color:var(--pine)}
+.step-pic img{width:100%;height:auto;display:block;border-radius:12px}
+.gsteps .step-key{list-style:none;counter-reset:sk;margin:0;padding:0;display:grid;gap:.35rem}
+.gsteps .step-key li{counter-increment:sk;display:grid;grid-template-columns:1.5rem 1fr;gap:.5rem;align-items:start;font-size:.88rem}
+.gsteps .step-key li::before{content:counter(sk);width:1.4rem;height:1.4rem;border-radius:50%;background:var(--brandy);color:#fff;font-weight:800;font-size:.8rem;display:grid;place-items:center}
 .gcode-row{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 .gcode-row .gcode{flex:1 1 14rem;margin:0}
 .gprog{display:grid;gap:.3rem;background:var(--sky-soft);border-radius:12px;padding:.6rem .75rem}

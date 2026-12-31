@@ -126,7 +126,7 @@
       ] },
   ];
   R.TRACKS.week = { t: 'Run the store in a week', unit: 'Day', days: DAYS.map(d => ({ t: d.t, get intro() { return d.pass ? 'To pass: ' + d.pass : ''; }, tasks: d.tasks })) };
-  const WHO = { june: 'June', roscoe: 'Roscoe', augustus: 'Augustus', margot: 'Margot', walt: 'Walt', sam: 'Sam' };
+  const WHO = { june: 'June', roscoe: 'Roscoe', augustus: 'Augustus', margot: 'Veronica', walt: 'Walt', sam: 'Sam' };
 
   // ---------- plan data ----------
   const wk = p => {
