@@ -50,9 +50,11 @@ P2=(as_pg psql -h "$DIR" -p 54329 -U postgres -d onepaste -v ON_ERROR_STOP=1 -q 
 "${P2[@]}" -c 'create extension if not exists pgcrypto with schema public' >/dev/null
 "${P2[@]}" < "$HERE/sql/stub-supabase.sql" >/dev/null
 for f in setup sync private-areas staff-safety ask morning-run; do "${P2[@]}" < "$SB/$f.sql" >/dev/null 2>&1 || { echo "FAIL one-paste base: $f.sql"; exit 1; }; done
-for round in 1 2; do
+for round in 1 2 3; do
   if ! out=$("${P2[@]}" < "$SB/go-live-everything.sql" 2>&1 >/dev/null); then echo "FAIL round $round: go-live-everything.sql"; echo "$out" | grep -v NOTICE | head -8; exit 1; fi
   echo "ok round $round: go-live-everything.sql (one paste)"
+  # the next round, and every one after, runs over Shopify changes of every kind
+  "${P2[@]}" -c "insert into public.shopify_changes (kind, variant_id, new_value) select k, 1, 'x' from unnest(array['cost','vendor','stock','barcode','price','type','tracked']) k"
 done
 "${P2[@]}" < "$HERE/sql/privacy-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"
 "${P2[@]}" < "$HERE/sql/papers-test.sql" | grep -v "^ *[{(-]\|set_config\|^$"

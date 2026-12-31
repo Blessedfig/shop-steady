@@ -52,6 +52,20 @@ do $$ declare w text; was jsonb := public.t_doc('shifts'); k text; begin
   perform public.t_set('mgr', 'shifts', '{away,main}', '[{"id":"n1","who":"Max","pid":"m1","date":"2026-12-23","why":"sick","hours":80}]'); perform public.t_is(public.t_row('shifts', '{away,main}', 'n1') ->> 'hours', '8', 'a manager changed their own paid hours'); perform public.t_is(public.t_row('shifts', '{away,main}', 'n3'), null, 'a manager''s own unpaid day could not be undone');
 end $$;
 
+-- the reply says when the shared copy is not what was sent, with the truth in it
+do $$ declare d jsonb; r jsonb; begin
+  perform public.t_be('mgr'); d := public.t_doc('shifts'); d := jsonb_set(d, '{openNote,main}', '"Lights first"');
+  perform public.t_is(public.save_doc_kept('shifts', d, public.t_ver('shifts')), jsonb_build_object('v', public.t_ver('shifts')), 'saved as sent');
+  r := public.save_doc_kept('shifts', jsonb_set(d, '{away,main}', '[{"id":"k1","who":"Max","pid":"m1","date":"2026-12-23","why":"sick","hours":8}]'), public.t_ver('shifts'));
+  perform public.t_is(concat_ws(' ', r ->> 'kept', (r #>> '{data,away,main}')::jsonb @> '[{"id":"k1","hoursAsk":8}]', (r ->> 'v')::bigint = public.t_ver('shifts')), 'true t t', 'own paid hours that wait');
+  perform public.t_is(public.save_doc_kept('shifts', d, 1), jsonb_build_object('v', -public.t_ver('shifts')), 'someone saved first');
+  perform public.t_be('kay'); r := public.save_doc_kept('shifts', jsonb_set((select data from public.read_docs(array['shifts'])), '{openNote,main}', '"Mine"'), public.t_ver('shifts')); perform public.t_is(concat_ws(' ', r ->> 'kept', r #>> '{data,openNote,main}'), 'true Lights first', 'a note that is a manager''s');
+  perform public.t_is(public.t_try($q$select public.save_doc_kept('pay', '{}', 0)$q$), 'manager-only', 'an area staff can''t save'); perform public.t_be('stranger'); perform public.t_is(public.t_try($q$select public.save_doc_kept('shifts', '{}', 0)$q$), 'not-member', 'not on the team');
+end $$;
+-- an answer never holds what this login may not see
+select public.t_put('inv', '{"main":[{"id":"i1","t":"Book","price":10,"cost":6}]}');
+do $$ declare r jsonb; begin perform public.t_be('kay'); r := public.save_doc_kept('inv', '{"main":[{"id":"i1","t":"Book","price":10,"cost":1}]}', public.t_ver('inv')); perform public.t_is(r - 'v', '{"kept":true,"data":{"main":[{"id":"i1","t":"Book","price":10}]}}'::jsonb, 'a cost in the answer'); end $$;
+
 -- ---------- 2. the cash drawer ----------
 select public.t_put('till', jsonb_build_object('trained', '{}'::jsonb, 'vouched', '{"Lee":{"by":"Olive"}}'::jsonb, 'sites', jsonb_build_object('main', jsonb_build_object('float', 150, 'allow', 5, 'cap', 300, 'mode', 'full',
   'sessions', jsonb_build_array(jsonb_build_object('id','s2','who','Kay','inAt',public.t_ago(200),'inTotal',150,'closeAt',public.t_ago(5),'outTotal',240,'expected',250,'diff',-10,'left',150,'toSafe',90),
@@ -101,6 +115,14 @@ do $$ declare r jsonb; begin
   perform public.t_set('mgr', 'handbook', '{main,stuck,0,p}', '"555-0102"'); perform public.t_set('owner', 'handbook', '{main,awayLog,0,seen}', 'true'); perform public.t_is(public.t_doc('handbook', '{main,stuck,0,p}')::text || public.t_doc('handbook', '{main,awayLog,0,seen}'), '"555-0102"true', 'a manager and the owner still can');
 end $$;
 
+-- 1,000 new ones in one save: 200 go in, and none the owner hasn't looked at yet are pushed out, now or after the next save
+do $$ declare a jsonb; i int; begin
+  perform public.t_set('owner', 'handbook', '{main,awayLog}', (select jsonb_agg(jsonb_build_object('id', 'o' || g, 'at', '1', 'by', 'Kay', 'sit', 'refund', 'amt', g, 'seen', g > 5)) from generate_series(1, 210) g));
+  for i in 1..3 loop perform public.t_set('kay', 'handbook', '{main,awayLog}', (select jsonb_agg(jsonb_build_object('id', 'x' || i || '-' || g, 'by', 'Kay', 'amt', 1)) from generate_series(1, 1000) g) || public.t_doc('handbook', '{main,awayLog}')); end loop;
+  a := public.t_doc('handbook', '{main,awayLog}');
+  perform public.t_is((select count(*)::int from jsonb_array_elements(a) x where x.value ->> 'id' in ('o1','o2','o3','o4','o5')), 5, 'decisions not looked at were pushed out'); perform public.t_is(jsonb_array_length(a), 605, 'how many are kept');
+end $$;
+
 -- ---------- 4. pay changed by a manager ----------
 do $$ declare b jsonb; r jsonb; begin
   -- the app's own way: one line, not two
@@ -117,6 +139,20 @@ do $$ declare b jsonb; r jsonb; begin
   perform public.t_set('mgr', 'pay', '{people,l1}', null); perform public.t_is(public.t_doc('pay', '{people,l1,rate}'), '17'::jsonb, 'someone fell off the list');
   perform public.t_set('mgr', 'pay', '{people,p3}', '{"rate":13}'); perform public.t_is(public.t_doc('pay', '{people,p3}'), '{"rate":13}'::jsonb, 'a first rate');
   perform public.t_set('owner', 'pay', '{people,p3}', '{"rate":14}'); perform public.t_is(public.t_doc('pay', '{people,p3}'), '{"rate":14}'::jsonb, 'the owner''s own change');
+end $$;
+
+select public.t_put('pay', '{"people":{"p1":{"rate":16,"email":"kay@test.local"},"p2":{"rate":15,"email":"lee@test.local"},"p4":{"rate":16,"hist":[{"rate":14,"from":""},{"rate":16,"from":"2026-01-01"}]},"m1":{"rate":20,"email":"mgr@test.local"}}}');
+do $$ declare r jsonb; begin
+  -- a line with nothing changed can't make the next change look like an undo
+  perform public.t_set('mgr', 'pay', '{people,p1,log}', '[{"at":"X1","by":"Max","was":40,"now":16,"mgr":true,"prev":{"rate":40}}]'); perform public.t_set('mgr', 'pay', '{people,p1,rate}', '40'); r := public.t_doc('pay', '{people,p1,log,0}');
+  perform public.t_is(concat_ws(' ', r ->> 'was', r ->> 'now', r ->> 'mgr', r ? 'undone'), '16 40 true f', 'told about 16 to 40');
+  -- a rate that was cleared and then set again is a change too
+  perform public.t_set('mgr', 'pay', '{people,p2,rate}', null); perform public.t_set('mgr', 'pay', '{people,p2,rate}', '99'); r := public.t_doc('pay', '{people,p2,log}');
+  perform public.t_is(concat_ws(' ', r #>> '{0,was}', r #>> '{0,now}', r #>> '{1,was}', r #>> '{1,now}'), '0 99 15 0', 'told about the new rate');
+  -- the history is what pay goes by, so the line says that rate
+  perform public.t_set('mgr', 'pay', '{people,p4,hist}', '[{"rate":14,"from":""},{"rate":16,"from":"2026-01-01"},{"rate":50,"from":"2026-02-01"}]'); r := public.t_doc('pay', '{people,p4,log,0}'); perform public.t_is(concat_ws(' ', r ->> 'was', r ->> 'now', r ->> 'from'), '16 50 2026-02-01', 'told about the history');
+  perform public.t_set('mgr', 'pay', '{people,p4,hist}', '[{"rate":14,"from":""},{"rate":16,"from":"2026-01-01"}]'); perform public.t_is(public.t_doc('pay', '{people,p4,log}') #> '{0}' ? 'undone', true, 'put back');
+  perform public.t_set('mgr', 'pay', '{people,p4,hist}', '[{"rate":16,"from":""}]'); r := public.t_doc('pay', '{people,p4,log,0}'); perform public.t_is(concat_ws(' ', r ->> 'was', r ->> 'now'), '14 16', 'the higher rate from the start');
 end $$;
 
 -- ---------- 5. costs not shown, and social posts ----------
@@ -139,6 +175,9 @@ do $$ begin
   perform public.t_set('kay', 'social', '{posts,0,status}', '"posted"'); perform public.t_is(public.t_doc('social', '{posts,0}') ->> 'status', 'posted', 'marked as posted');
   perform public.t_set('kay', 'social', '{posts,0,caption}', '"Free books"'); perform public.t_is(public.t_doc('social', '{posts,0}') ->> 'status', 'waiting', 'words changed after the OK');
   perform public.t_set('lee', 'social', '{posts,3}', '{"id":"s4","site":"main","by":"Lee","status":"approved","okBy":"Lee (no OK needed)","caption":"Hi"}'); perform public.t_is(concat_ws(' ', public.t_row('social', '{posts}', 's4') ->> 'status', public.t_row('social', '{posts}', 's4') ->> 'okBy'), 'approved Lee (no OK needed)', 'someone the owner lets post');
+  -- moved to a store where they may not post without an OK: it waits; at their own store they can reword it, in their own name
+  perform public.t_set('lee', 'social', '{posts,3}', '{"id":"s4","site":"stays","by":"Lee","status":"approved","okBy":"Lee (no OK needed)","caption":"New words"}'); perform public.t_is(concat_ws(' ', public.t_row('social', '{posts}', 's4') ->> 'status', public.t_row('social', '{posts}', 's4') ->> 'site'), 'waiting stays', 'moved to another store');
+  perform public.t_set('lee', 'social', '{posts,4}', '{"id":"s5","site":"main","by":"Max","status":"approved","okBy":"Max","caption":"Hi"}'); perform public.t_is(public.t_row('social', '{posts}', 's5') ->> 'okBy', 'Lee (no OK needed)', 'who said it was fine');
   perform public.t_set('mgr', 'social', '{posts,1,status}', '"approved"'); perform public.t_is(public.t_doc('social', '{posts,1,status}'), '"approved"'::jsonb, 'a manager OKs it');
 end $$;
 
@@ -161,6 +200,8 @@ end $$;
 select public.t_be('');
 insert into public.vendors (id, name, notes) values ('00000000-0000-0000-0000-0000000000b1', 'Test Books', 'Call on Mondays'), ('00000000-0000-0000-0000-0000000000b2', 'Test Gifts', null);
 insert into public.vendor_discounts (vendor_id, product_class, discount) values ('00000000-0000-0000-0000-0000000000b1', 'trade', 0.4), ('00000000-0000-0000-0000-0000000000b1', 'manga', 0.45);
+insert into public.catalog_titles (item_key, title) values ('sku:t1', 'One'), ('sku:t2', 'Two'), ('sku:t3', 'Three');
+insert into public.vendor_offers (vendor_id, item_key, unit_cost) select '00000000-0000-0000-0000-0000000000b1', x, 4.5 from unnest(array['sku:t1','sku:t2','sku:t3']) x; insert into public.vendor_mail (source_id, vendor_id, kind, received_at) values ('t-mail', '00000000-0000-0000-0000-0000000000b1', 'reply', now());
 insert into public.vendor_docs (name, body, vendor_ids) values ('Terms', 'Net 30', '{00000000-0000-0000-0000-0000000000b1}');
 do $$ declare t0 timestamptz := now(); begin
   perform public.t_be('mgr');
@@ -171,6 +212,10 @@ do $$ declare t0 timestamptz := now(); begin
   perform public.t_be('owner'); perform public.t_is((select count(*)::int from public.vendor_changes()) >= 4, true, 'the owner sees what changed'); delete from public.vendors where name = 'Test Books';
   perform public.t_is(public.vendor_put_back(t0) >= 4, true, 'the owner puts them back');
   perform public.t_is((select v.notes || v.status || (select string_agg(d.product_class || d.discount, ' ' order by d.product_class) from public.vendor_discounts d where d.vendor_id = v.id) from public.vendors v where v.name = 'Test Books'), 'Call on MondaysApplyingmanga0.4500 trade0.4000', 'as they were');
+  perform public.t_be(''); perform public.t_is((select count(*) || ' ' || sum(unit_cost) from public.vendor_offers where vendor_id = '00000000-0000-0000-0000-0000000000b1') || ' ' || (select count(*) from public.vendor_mail where source_id = 't-mail'), '3 13.50 1', 'its price list and emails too');
+  -- putting back once more leaves a newer price alone
+  update public.vendor_offers set unit_cost = 5 where item_key = 'sku:t1'; perform public.t_be('owner'); perform public.vendor_put_back(t0); perform public.t_is((select count(*)::int from public.vendor_changes(1000) where tbl in ('vendor_offers','vendor_mail')), 0, 'one line per vendor in the list');
+  perform public.t_be(''); perform public.t_is((select unit_cost from public.vendor_offers where item_key = 'sku:t1' and vendor_id = '00000000-0000-0000-0000-0000000000b1'), 5.00, 'a newer price');
 end $$;
 
 -- ---------- 8. rows put back from a backup ----------
