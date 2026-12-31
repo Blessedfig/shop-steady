@@ -21,7 +21,7 @@ const row = () => (window.SSApp.state().shifts.away.main || [])[0];
 (async () => {
   for (const role of ['manager', 'owner']) {
     const put = [];
-    const changes = [{ at: day + 'T10:00:00.123456Z', who: 'mo@t.local', tbl: 'vendors', op: 'update', ref: 'v1', name: 'Acme Books' }];
+    const changes = [{ at: day + 'T10:00:00.123456Z', who: 'mo@t.local', tbl: 'vendors', op: 'update', ref: 'v1', name: 'Acme Books', changed: [{ f: 'terms', was: 'Net 30', now: null }, { f: 'default_discount', was: '0.4600', now: '0.4000' }, { f: 'setup_steps' }] }];
     const x = await open(
       {
         roles: { 'a@t.local': role },
@@ -45,10 +45,13 @@ const row = () => (window.SSApp.state().shifts.away.main || [])[0];
     } else {
       ok(/asks for 8/.test(t), 'A. the owner sees what is asked');
       ok(/Mo Reed asks for 8.*paid time off/.test(JSON.stringify(await p.evaluate(() => SSAreas.needs.flatMap(f => f() || []).map(n => n.t)))), 'A. and it is under Needs you');
+      ok(await p.evaluate(() => /Asked of you \(1\)/.test(SSApp.askedCard().textContent) && /Paid time off: 8/.test(SSApp.askedCard().textContent)), 'A. and counted in Asked of you');
       await pay.click();
       const r = await p.evaluate(row);
       ok(r.hours === 8 && r.hoursAsk === undefined, 'A. yes makes it paid: ' + JSON.stringify(r));
-      ok(/Acme Books/.test(await go('#/safety')), 'B. a vendor change is listed');
+      const v = await go('#/safety');
+      ok(/Acme Books/.test(v), 'B. a vendor change is listed');
+      ok(/Terms: was "Net 30", then empty/.test(v) && /Discount: was 46%, then 40%/.test(v) && /Setup steps changed/.test(v), 'B. and says what it changed');
       await p.locator('.vendorback button', { hasText: 'Put this back' }).click();
       await p.waitForTimeout(500);
       ok(put.length === 1 && put[0].p_ref === 'v1' && put[0].p_since === changes[0].at, 'B. put back, from that moment: ' + JSON.stringify(put));

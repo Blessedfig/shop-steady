@@ -6,7 +6,8 @@
 //   D. two stores in two tabs: a switch in one never changes the other, not even after a reload
 //   E. a device with only Quick notes on it asks before it changes store
 //   F. the invite text for a store with a code carries the code
-const {open, ok, end, session} = require('./helpers-signedin.js');
+//   G. the home store's emailed link opens the home store on a device last used for another one
+const {open, ok, end, session, HOME} = require('./helpers-signedin.js');
 const A20 = 'a'.repeat(20), mk = {code:'maple-42', url:`https://${A20}.supabase.co`, key:'sb_publishable_maplemaple'};
 const frag = e => { const s = session(e); return '#access_token=' + s.access_token + '&refresh_token=' + s.refresh_token + '&expires_in=3600&expires_at=' + s.expires_at + '&token_type=bearer&type=magiclink'; };
 const docs = () => ({setup:{version:1, data:{main:{name:'Fig', quick:{done:true}, type:'retail'}}}});
@@ -50,6 +51,12 @@ const docs = () => ({setup:{version:1, data:{main:{name:'Fig', quick:{done:true}
   // F
   ok(await q.evaluate(() => { const t = SSApp.inviteText('kit@t.local', 'Kit'); return t.includes('/app/?store=maple-42') && t.includes('kit@t.local'); }), 'F. the invite text carries the store code');
   ok(await p.evaluate(() => /\/app\/\n/.test(SSApp.inviteText('kit@t.local', 'Kit'))), 'F. the home store\'s stays plain'); await q.close();
+
+  // G
+  const homeFrag = e => { const s = session(e), t = s.access_token.split('.'); t[1] = Buffer.from(JSON.stringify(Object.assign(JSON.parse(Buffer.from(t[1], 'base64url')), {iss:`https://${HOME}.supabase.co/auth/v1`}))).toString('base64url'); return frag(e).replace(s.access_token, t.join('.')); };
+  await clear(); await p.evaluate(m => { localStorage.setItem('stube-store', JSON.stringify(m)); localStorage.setItem('store:maple-42:shop-steady-v1', '{}'); }, mk); await p.goto(x.APP + homeFrag('sam@t.local')); await p.waitForURL(/store\.html/).catch(() => {}); await p.waitForTimeout(500);
+  ok(/store\.html/.test(p.url()) && /set up for another store/.test(await p.innerText('main')), 'G. the home store\'s emailed link on a device last used for another store asks before it changes store');
+  await p.click('#f button').catch(() => {}); ok(await asks() && await p.evaluate(() => STUBE.code) === 'home', 'G. then the link opens the home store, not the last one');
 
   // E
   await clear(); await p.goto(x.APP + 'jot.html#k=' + '0a'.repeat(18)); await p.waitForTimeout(300); await p.goto(x.APP + 'jot.html?store=maple-42#k=' + '0b'.repeat(18)); await p.waitForURL(/store\.html/); await p.waitForTimeout(600);

@@ -193,14 +193,44 @@
   // the same thing, and say so.
   async function clockHeld(was, snap, mark){
     const S = A.state(), {data:row, error} = await readOne('shifts'); if (error || mark !== epoch || !row.data) return;
+    if (!clockSay(was, snap, row.data)) return; // everything went straight in
+    S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
+  }
+  function clockSay(was, snap, there){
     const rows = (x, f) => Object.values((x && x[f]) || {}).flatMap(l => Array.isArray(l) ? l.filter(isObj) : []);
     const old = new Set(rows(was, 'punches').map(p => JSON.stringify(p))), sent = rows(snap, 'punches').filter(p => p.id != null && !old.has(JSON.stringify(p)));
-    const known = new Set([...rows(was, 'pendOK'), ...rows(snap, 'pendOK')].map(o => o.id + '|' + o.in + '|' + o.out)), there = new Set(rows(row.data, 'punches').map(p => p.id));
-    const waits = rows(row.data, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
-    if (!waits && !sent.some(p => !p.out && !there.has(p.id))) return; // everything went straight in
-    S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
+    const known = new Set([...rows(was, 'pendOK'), ...rows(snap, 'pendOK')].map(o => o.id + '|' + o.in + '|' + o.out)), got = new Set(rows(there, 'punches').map(p => p.id));
+    const waits = rows(there, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
+    if (!waits && !sent.some(p => !p.out && !got.has(p.id))) return false;
     // Dec 27: a clock-in the card is waiting on says it there (shifts.js confirmIn), once
     if (!(A.clockQuiet && sent.some(p => A.clockQuiet(p.id)))) toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
+    return true;
+  }
+  // Saves one area. save_doc_kept (supabase/secure.sql) also says when the shared copy is not what was sent, because the
+  // database kept part of it as it was, and gives that copy back. Until the store's database has it, save_doc is used.
+  let keptSave = null;
+  async function saveArea(k, data, at){
+    const args = {p_key:k, p_data:data, p_base:at};
+    if (keptSave !== false){
+      const r = await sb.rpc('save_doc_kept', args), v = !r.error && r.data && r.data.v;
+      if (v){ keptSave = true; return {data:v, exact:true, there:r.data.kept && r.data.data ? {data:r.data.data, version:v} : null}; }
+      if (r.error && !/could not find the function|schema cache|does not exist/i.test(r.error.message || '')) return r;
+      keptSave = false;
+    }
+    return sb.rpc('save_doc', args);
+  }
+  // What only a manager's (3) or the owner's (4) sign-in can change. Put back by the database: say so, never leave "Removed"
+  // or "Saved" standing. Everything else it changes (a stamp, a clock time waiting for an OK) is said where it is shown.
+  const bySite = (d, keys) => Object.fromEntries(Object.entries(isObj(d) ? d : {}).filter(([, v]) => isObj(v)).map(([s, v]) => [s, keys.map(f => v[f])]));
+  const LOCKED = {shifts:[['the schedule', 3, d => d.sched], ['the closed days', 3, d => d.closed], ['Opening alone', 3, d => d.openNote], ['who was out sick or off', 3, d => d.away]],
+    handbook:[['who to call when stuck', 3, d => bySite(d, ['stuck'])], ['the owner\'s limits', 4, d => bySite(d, ['away'])]],
+    till:[['the drawer settings', 3, d => bySite(d.sites, ['float', 'cap', 'allow', 'mode'])], ['who was already trained', 4, d => d.vouched]],
+    pay:[['the pay schedule', 4, d => d.period]]};
+  function sayKept(k, was, sent, there){
+    const role = RANK[A.loginRole || A.myRole] || 1, get = (f, d) => f(isObj(d) ? d : {});
+    const L = (LOCKED[k] || []).filter(([, min, f]) => { if (role >= min) return false; const [b, l] = trim(get(f, was), get(f, sent)); if (empty(b) && empty(l)) return false;
+      const [x, y] = trim(get(f, was), get(f, there)); return empty(x) && empty(y); });
+    if (L.length) toast('Not changed: '+L.map(x => x[0]).join(' and ')+'. It takes '+(L.some(x => x[1] > 3) ? 'the owner' : 'a manager')+', signed in on their own phone.');
   }
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
@@ -215,7 +245,7 @@
         for (let tries = 0; tries < 4; tries++){
           status('Saving…');
           const snap = clone(S[k]);
-          const {data:nv, error} = await sb.rpc('save_doc', {p_key:k, p_data:snap, p_base:ver[k] || 0});
+          const {data:nv, error, exact, there} = await saveArea(k, snap, ver[k] || 0);
           if (mark !== epoch) return;
           if (error && REFUSED.test(error.message || '')){
             // the database said no to this change (supabase/secure.sql): put the shared copy back on this device so it
@@ -242,8 +272,12 @@
             bad = bad || (k + ': ' + error.message); break;
           }
           if (error) throw error;
-          if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; IDB.put(k, snap); sentAny = true;
-            if (k === 'shifts' && !same((was || {}).punches, snap.punches)) await clockHeld(was || {}, snap, mark);
+          if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; sentAny = true;
+            const punched = k === 'shifts' && !same((was || {}).punches, snap.punches);
+            if (there){ // what this device shows is what is there (anything typed since stays)
+              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); sayKept(k, was, snap, there.data); if (punched) clockSay(was || {}, snap, there.data); }
+            IDB.put(k, base[k]);
+            if (punched && !exact) await clockHeld(was || {}, snap, mark);
             break; }
           // someone else saved first: get theirs, merge, try again
           const {data:row, error:e2} = await readOne(k);
@@ -376,6 +410,9 @@
       if (role === 'staff') ['shifts','inv','receiving','usedin','oneoff','intake'].forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
       if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
     }
+    // Receipts someone below manager logged before they had a way out (taxlog.js handIn): in the shared tax area a manager checks them
+    if (off.includes('exp')){ const had = new Set((base.exp || []).map(x => x.id)), L = (S.exp || []).filter(x => x && x.status === 'pending' && !had.has(x.id));
+      if (L.length){ const t = S.tax = S.tax || {}, ids = new Set((t.exp || []).map(x => x.id)); t.exp = (t.exp || []).concat(L.filter(x => !ids.has(x.id))); } }
     if (off.length){ off.forEach(k => { delete S[k]; delete ver[k]; delete base[k]; }); if (!S.inv) S.inv = {}; if (!S.exp) S.exp = []; saveVer(); A.save(true); await IDB.del(off); }
     // Asked side by side: one at a time these were some 16 waits on the server before the first screen could show.
     // Nothing is read or sent until every answer is in (pull and push wait for `ready`).

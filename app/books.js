@@ -1088,7 +1088,12 @@
     // (A.shopHere). Elsewhere: what was typed for that place, and a line that says so.
     const shopIn = A.shopHere(site),
       shopAway = !shopIn && sales.length > 0,
-      invHere = shopIn ? inv : inv.filter(r => r.kind === 'count');
+      invHere = shopIn ? inv : [],
+      // A stock count, typed or Shopify's, has no place on it: it covers the store, so it counts once, at the first place too
+      stockAway =
+        !shopIn && (inv.length || Y.begInv != null || Y.endInv != null)
+          ? { v: 0, src: 'the store’s stock counts once, at ' + A.shopName(), away: true }
+          : null;
     if (!shopIn) sales = [];
     const ys = String(y),
       rate = Y.rate != null ? +Y.rate : defaultRate();
@@ -1194,7 +1199,8 @@
     // w32 (a02): Jan 1 is last year's Dec 31 when that was typed on last year's page
     const prevEnd = Y.begInv != null ? null : (await DB.year(y - 1).catch(() => ({}))).endInv;
     const beg =
-      Y.begInv != null
+      stockAway ||
+      (Y.begInv != null
         ? { v: +Y.begInv, src: 'you typed it' }
         : prevEnd != null && prevEnd !== ''
           ? { v: +prevEnd, src: 'from your Dec 31, ' + (y - 1) + ' count', prev: true }
@@ -1213,15 +1219,16 @@
                     : '0 (opened ' + (opened ? A.fmtDate(opened) : 'in ' + y) + ')',
                   opened: true,
                 }
-              : null;
+              : null);
     const end =
-      Y.endInv != null
+      stockAway ||
+      (Y.endInv != null
         ? { v: +Y.endInv, src: 'you typed it' }
         : endSnap
           ? { v: +endSnap.value_cost, src: endSnap.kind === 'count' ? 'your Dec 31 count' : 'Shopify value on Dec 31' }
           : latest
             ? { v: +latest.value_cost, src: 'latest value (' + A.fmtDate(latest.as_of) + '), so far', soFar: true }
-            : null;
+            : null);
     const wo = (S().writeoffs || []).filter(x => x.date && x.date.startsWith(ys) && counted(x) && inSite(x));
     const woCost = g => wo.filter(x => WO[x.why] === g).reduce((a, x) => a + (x.qty || 1) * (+x.cost || 0), 0);
     const promo = woCost('promo'),

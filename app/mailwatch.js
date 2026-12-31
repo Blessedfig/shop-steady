@@ -529,7 +529,7 @@
                   : 'Email to check: ' + summary(asks[0].r).slice(0, 120),
               href: '#/mailwatch',
               area: 'money',
-              urgent: true,
+              first: true,
             },
           ],
     );

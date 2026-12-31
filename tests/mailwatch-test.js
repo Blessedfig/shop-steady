@@ -161,6 +161,13 @@ const stay = { id: 's1', code: 'HMTEST1234', kind: 'stay', guest: 'Pat Example',
     await p.evaluate(() => SSAreas.needsList().some(x => /^3 emails to check/.test(x.t) && x.href === '#/mailwatch')),
     'the list of what needs you says they are waiting',
   );
+  ok(
+    await p.evaluate(() => {
+      const L = SSAreas.needsList();
+      return L.slice(0, L.filter(x => x.first).length).some(x => /^3 emails to check/.test(x.t));
+    }),
+    'at the top, before the everyday things',
+  );
   await p.evaluate(() => {
     location.hash = '#/mailwatch';
   });

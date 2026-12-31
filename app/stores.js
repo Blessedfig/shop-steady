@@ -33,7 +33,11 @@
     // A link to one of the app's pages that opens this same store on any device: link('jot.html').
     link:p => { const u = new URL(p || './', location.href); u.hash = ''; u.search = other ? '?store=' + code : ''; return u.href; }};
 
-  const want = (new URLSearchParams(location.search).get('store') || '').toLowerCase();
+  // An emailed sign-in link of the home store has no ?store= in it (adding one could keep the email from sending people
+  // here at all), but the sign-in it holds says which database made it. On a device last used for another store it opens home.
+  const fromHome = () => { try { const t = new URLSearchParams(location.hash.slice(1)).get('access_token').split('.')[1];
+    return String(JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/'))).iss || '').startsWith(cfg.supabaseUrl.replace(/\/$/, '') + '/'); } catch(e){ return false; } };
+  const want = (new URLSearchParams(location.search).get('store') || (other && shows && fromHome() ? 'home' : '')).toLowerCase();
   if (!demo && want && want !== code && page !== 'store.html'){
     STUBE.hold = true; window.DESK_CONFIG = {};
     location.replace('store.html?store=' + encodeURIComponent(want) + '&to=' + encodeURIComponent(page) + location.hash);
