@@ -246,7 +246,7 @@
     if (A.noReceipt && A.viewOn('away') && /\b(no|without( a| the)?|lost( the| their| her| his)?|forgot( the| their| her| his)?|didn'?t keep( the)?) receipts?\b/.test(s) && !/\b(we|you|the store|store) (buy|trade)\b/.test(s)){
       const r = A.noReceipt();
       return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter ? ' ('+A.STARTER_SAY.replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
-        acts:[['Open it with "No receipt" picked', r.go]].concat(A.viewOn('needowner') ? [['I need the owner','#/needowner']] : [])}; }
+        acts:[['Open it with "No receipt" picked', r.go]].concat(A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [])}; }
     if (A.VIEWS.rules && A.viewOn('rules') && (/\b(change|edit|write|add|update|set|make|fix|remove|delete)\b[^?.!]{0,30}\b(rules?|polic(y|ies))\b/.test(s) || /\b(store|shop) rules?\b|\b(where|find|see|read|list)\b[^?.!]{0,20}\brules\b/.test(s))){
       const mgr = A.RANK[S().tier] >= A.RANK.manager;
       return {t:mgr ? 'Store rules has every rule with its why.\n1. To change one, tap Edit under it.\n2. To add one, use Write your own rule at the bottom.'
@@ -284,7 +284,7 @@
       const loc = !sure && A.askLocal && A.askLocal(q);
       // council r61: a "maybe" match is never the answer: say there's no rule yet, put it on the owner's list, offer it as related
       if (loc && loc.maybe){ if (A.knowAsk) A.knowAsk(q);
-        return {t:'Nothing is written about this yet, so don\'t guess. It\'s on the owner\'s list now. If a customer is waiting, say: '+(A.SAFE_SAY || '"Let me check with the owner and get back to you."'), acts:(toOwner.length ? toOwner : [['I need the owner','#/needowner']]).concat(loc.href ? [['Maybe related (not an answer): '+loc.t, loc.href]] : [])}; }
+        return {t:'Nothing is written about this yet, so don\'t guess. It\'s on the owner\'s list now. If a customer is waiting, say: '+(A.SAFE_SAY || '"Let me check with the owner and get back to you."'), acts:(toOwner.length ? toOwner : needLinks(q)).concat(loc.href ? [['Maybe related (not an answer): '+loc.t, loc.href]] : [])}; }
       if (loc){ const m = /^#\/away\/(\w+)$/.exec(loc.href || ''), sit = m && A.situationInfo && A.situationInfo(m[1]);
         const viaRule = sit && sit.kind === 'rule' && ruleReply(sit);
         return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }
@@ -309,8 +309,11 @@
     if (!A.demo && A.sb && A.viewOn('ask') && (!A.ai || A.ai.ready())) return askAI(q);
     return {t:'I don\'t know that one yet. '+(A.demo ? 'Once you\'re signed in, I can look it up in the store\'s own records.' : 'A manager will, and if it\'s something people ask a lot, it belongs in "How this store runs".'),
       acts:A.knowAsk && A.viewOn('knowhow') ? [['Ask the owner to write it down', () => { A.knowAsk(q); toast('Sent. The owner sees it under Asked of you on Today, and the answer lands in How we do it here.'); }], ['How this store runs','#/handbook']]
-        : (toOwner.length ? toOwner : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']])};
+        : (toOwner.length ? toOwner : S().tier === 'owner' ? screenHits(q) : [['I need the owner','#/needowner']]).concat([['How this store runs','#/handbook']])};
   }
+  // fixw40 (r01, r06): the owner is never told to use "I need the owner". They get the screens that fit instead.
+  const ownerLinks = q => { const hs = screenHits(q || ''); return hs.length ? hs : [['How this store runs','#/handbook']]; };
+  const needLinks = q => S().tier === 'owner' ? ownerLinks(q) : [['I need the owner','#/needowner']];
   // Wave 5 (council r123 B12): screens whose name or how-to line shares words with the question, best first.
   function screenHits(q){
     const qw = words(q); if (!qw.length) return [];
@@ -330,7 +333,7 @@
     const calls = hb ? hb.contacts.filter(c => c.name) : [];
     const lines = ['If anyone could get hurt, or there\'s fire, gas or water near power: call 911 first.'];
     if (calls.length) lines.push('Who to call: '+calls.map(c => c.role+' '+c.name).join(' · '));
-    return {t:lines.join('\n'), list:hits, acts:[['I need the owner','#/needowner']]};
+    return {t:lines.join('\n'), list:hits, acts:needLinks(rest)};
   }
   function customerReply(){
     const acts = [['They want '+A.words().a+' we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
@@ -342,7 +345,8 @@
     try {
       const now = new Date();
       const {data, error} = await A.sb.functions.invoke('ask', {body:{messages:msgs, site:S().site, today:now.toDateString()+' '+now.toTimeString().slice(0,5)}});
-      if (error){ const r = await A.fnErr('ask', error, {}); return {t:'I couldn\'t look that up just now ('+r.msg+').', acts:[['I need the owner','#/needowner']]}; }
+      if (error){ const r = await A.fnErr('ask', error, {}), own = S().tier === 'owner';
+        return {t:'I couldn\'t look that up just now ('+r.msg+').'+(own ? ' These screens may have it:' : ''), acts:own ? ownerLinks(q).concat(A.ai && A.ai.settingHref ? [['AI help setting', A.ai.settingHref]] : []) : needLinks(q)}; }
       return {t:data.answer, ai:true};
     } catch(e){ return {t:'I couldn\'t reach the store\'s records. Try again in a minute.'}; }
   }
@@ -361,12 +365,15 @@
   }
 
   // ---------- drawing ----------
+  // fixw40 (r06): an answer's link always goes there: the sheet closes, and a link to the screen you are on redraws it.
+  function goLink(e){ const href = e.currentTarget.getAttribute('href') || ''; if (!/^#\//.test(href)) return;
+    e.preventDefault(); if (sheet && !sheet.hidden) closeSheet(); if (location.hash === href) A.route(); else location.hash = href; }
   function bubble(m){
     if (m.who === 'me') return h('div',{class:'bub me'}, m.t);
     const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, m.t);
     const row = h('div',{class:'junerow'}, m.as ? faceOf(m.as) : null, h('div',{class:'junebody'}, m.as ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
     const body = row.lastChild;
-    const hits = () => (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href}, x.label || 'Go') : null)));
+    const hits = () => (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href,onclick:goLink}, x.label || 'Go') : null)));
     if (!m.actsFirst) hits();
     if (m.acts && m.acts.length) body.append(h('div',{class:'row'}, m.acts.map(([label, act, cls], i) => typeof act === 'function' && act.href
       // a link that also sets something up first (Wave 6 no-receipt: the return questions with "No receipt" picked)
@@ -374,7 +381,7 @@
       : typeof act === 'function'
       ? h('button',{class:'btn sm'+(i ? ' quiet' : ''),type:'button',onclick:act}, label)
       : act && act.say ? h('button',{class:'btn ghost sm',type:'button',onclick:() => m.say && m.say(act.say)}, label)
-      : h('a',{class:'btn sm'+(i ? ' ghost' : '')+(cls ? ' '+cls : ''),href:act}, label))));
+      : h('a',{class:'btn sm'+(i ? ' ghost' : '')+(cls ? ' '+cls : ''),href:act,onclick:goLink}, label))));
     if (m.actsFirst) hits();
     return row;
   }
@@ -435,7 +442,7 @@
     setTimeout(placeFab, 0);
     const input = h('input',{type:'text',maxlength:'500',placeholder:'Ask the app, like "what\'s next?"','aria-label':'Ask the app',enterkeyhint:'send',autocomplete:'off'});
     return h('form',{class:'askline',role:'search','aria-label':'Ask the app','data-noscan':'',onsubmit:e => { e.preventDefault(); const q = input.value.trim(); input.value = ''; input.blur(); openSheet(q || null); }},
-      h('span',{class:'askline-ic','aria-hidden':'true'},'?'), input, h('button',{class:'askline-go',type:'submit','aria-label':'Ask'},'→'));
+      h('span',{class:'askline-ic','aria-hidden':'true'},'?'), input, h('button',{class:'askline-go',type:'submit','aria-label':'Ask',onmousedown:e => document.activeElement === input && e.preventDefault()},'→'));
   }
   function openSheet(q){
     freshFor();
@@ -446,7 +453,7 @@
     }
     const where = curView(), VI = A.VIEWS[where] || {};
     const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
-    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle'},'Ask the app'), h('span',{class:'small muted'},'The app answers. To reach the owner, use I need the owner.')),
+    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle'},'Ask the app'), h('span',{class:'small muted'}, S().tier === 'owner' ? 'The app answers from your store\'s own screens.' : 'The app answers. To reach the owner, use I need the owner.')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input');

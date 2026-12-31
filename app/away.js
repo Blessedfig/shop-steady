@@ -541,7 +541,13 @@
       h('div',{class:'grid g2'}, R.SITUATIONS.filter(s => s[3] === 'limit').map(s => h('label',{class:'f'}, s[5], h('input',{type:'number',min:'0',name:s[4],value:String(a.lim[s[4]])})))),
       h('label',{class:'f'},'Closing early', h('select',{name:'early'}, [['ask','Ask the person in charge first'],['yes','They can decide (safety or no cover)'],['no','Stay open on posted hours']].map(([k, t]) => h('option',{value:k,selected:a.lim.early === k}, t)))),
       h('button',{class:'btn sm',type:'submit'},'Save limits'));
-    f.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(f); R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0)); a.lim.early = String(d.get('early')); a.limAt = new Date().toISOString(); A.save(); toast('Saved'); A.route(); });
+    f.addEventListener('submit', e => { e.preventDefault(); if (!isOwner()) return toast('Only the owner can change these.'); const d = new FormData(f);
+      // fixw40 (r09): each changed limit shows in Changes, in words ("Refunds up to: $50.00 → $75.00")
+      const was = Object.assign({}, a.lim), EARLY = {ask:'ask first', yes:'they can decide', no:'stay open'}, said = [];
+      R.SITUATIONS.filter(s => s[3] === 'limit').forEach(s => { a.lim[s[4]] = Math.max(0, +d.get(s[4]) || 0); if (+was[s[4]] !== a.lim[s[4]]) said.push(s[5]+': '+fmtLim(s[4], was[s[4]])+' → '+fmtLim(s[4], a.lim[s[4]])); });
+      a.lim.early = String(d.get('early')); if (was.early !== a.lim.early) said.push('Closing early: '+(EARLY[was.early] || was.early)+' → '+EARLY[a.lim.early]); a.limAt = new Date().toISOString();
+      if (said.length) a.log = (Array.isArray(a.log) ? a.log : []).concat([{at:a.limAt, by:A.me(), t:'Changed your limits: '+said.join('; ')}]).slice(-50);
+      A.save(); toast(said.length ? 'Saved' : 'Saved (nothing changed)'); A.route(); });
 
     const w = h('form',{class:'card grid'}, h('h2',null, awayNow() ? '🌙 You\'re away' : 'Going away?'),
       h('p',{class:'small muted'},'A newborn, a sick day, a trip, or a manager out: switch this on and everyone sees who\'s in charge and that the app answers first.'),

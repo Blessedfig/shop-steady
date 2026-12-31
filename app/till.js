@@ -2270,47 +2270,16 @@
                   ),
                   // Dec 27 anchor 12 (a06): a count-out that already has the counter's note is one tap: Reviewed
                   isMgr() && toReview(x, st.allow) && ownCount(countNames(x)) ? ownWait() : null,
-                  isMgr() && toReview(x, st.allow) && (x.outNote || x.staffNote) && !ownCount(countNames(x))
-                    ? h(
-                        'button',
-                        {
-                          class: 'btn sm outreviewed',
-                          type: 'button',
-                          onclick: () => {
-                            const at = new Date().toISOString();
-                            x.reviewed = { by: actor().n, at };
-                            x.note = 'Reviewed by ' + actor().n + ', ' + A.fmtTime(at); // w25 (a05, a06): the date once
-                            A.save();
-                            toast('Reviewed. It is off Today, and kept here with your name.');
-                            A.route();
-                          },
-                        },
-                        'Reviewed',
-                      )
-                    : null,
+                  // fixw40 (r02): one review action. It saves the typed words (if any), marks it reviewed and says so.
                   isMgr() && toReview(x, st.allow) && !ownCount(countNames(x))
-                    ? h(
-                        'form',
-                        {
-                          class: 'row',
-                          onsubmit: e => {
-                            e.preventDefault();
-                            const t = String(new FormData(e.target).get('n') || '').trim(),
-                              at = new Date().toISOString();
-                            x.note = 'Reviewed by ' + actor().n + (t ? ': ' + t : ', ' + A.fmtTime(at));
-                            A.save();
-                            A.route();
-                          },
+                    ? reviewForm(
+                        t => {
+                          const at = new Date().toISOString();
+                          x.reviewed = Object.assign({ by: actor().n, at }, t ? { why: t } : {});
+                          x.note = 'Reviewed by ' + actor().n + (t ? ': ' + t : ', ' + A.fmtTime(at)); // w25 (a05, a06): the date once
                         },
-                        h('input', {
-                          type: 'text',
-                          name: 'n',
-                          maxlength: '140',
-                          // anchor 19 (a05): empty and optional; the counter's note stays on its own line
-                          'aria-label': 'What happened',
-                          placeholder: 'What happened, if anything to add (optional)',
-                        }),
-                        h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
+                        !!(x.outNote || x.staffNote),
+                        'outreviewed',
                       )
                     : null,
                 ),
@@ -3708,27 +3677,9 @@
         ? h(
             'div',
             { class: 'latereview' },
-            f.note
-              ? h(
-                  'button',
-                  {
-                    class: 'btn sm',
-                    type: 'button',
-                    onclick: () => {
-                      f.src.reviewed = { by: actor().n, at: new Date().toISOString(), why: '' };
-                      A.save();
-                      toast('Reviewed. It is off Today, and kept here with your name.');
-                      A.route();
-                    },
-                  },
-                  'Reviewed',
-                )
-              : null,
             reviewForm(t => {
               f.src.reviewed = Object.assign({ by: actor().n, at: new Date().toISOString() }, t ? { why: t } : {});
-              A.save();
-              A.route();
-            }),
+            }, !!f.note),
           )
         : null,
       lateFixForm(f),
@@ -3795,25 +3746,38 @@
   // A count past the limit, looked at: a few words, kept with the name (clears it from Today's Needs you).
   // w25 (a05): with a note already written, "Mark reviewed" said "Fill in What happened first".
   // anchor 19 (a05): the box started with the counter's note, so the review repeated it. It starts empty and is optional.
-  const reviewForm = save =>
-    h(
-      'form',
-      {
-        class: 'row',
-        onsubmit: e => {
-          e.preventDefault();
-          save(String(new FormData(e.target).get('n') || '').trim());
-        },
-      },
-      h('input', {
+  // fixw40 (r02): typing words then "Mark reviewed" gave no message, and the one-tap "Reviewed" sat beside it. Now one
+  // button: "Reviewed" when the count already has a note and the box is empty, "Mark reviewed" once words are typed.
+  // Either way it saves the words, marks it reviewed and confirms. ownCount still hides it on a manager's own count.
+  const reviewForm = (save, hasNote, cls) => {
+    const inp = h('input', {
         type: 'text',
         name: 'n',
         maxlength: '140',
         'aria-label': 'What happened',
         placeholder: 'What happened, if anything to add (optional)',
       }),
-      h('button', { class: 'btn sm', type: 'submit' }, 'Mark reviewed'),
+      lab = () => (hasNote && !inp.value.trim() ? 'Reviewed' : 'Mark reviewed'),
+      btn = h('button', { class: 'btn sm' + (cls ? ' ' + cls : ''), type: 'submit' }, lab());
+    inp.addEventListener('input', () => (btn.textContent = lab()));
+    return h(
+      'form',
+      {
+        class: 'row reviewform',
+        onsubmit: e => {
+          e.preventDefault();
+          const t = inp.value.trim().slice(0, 140);
+          save(t);
+          A.save();
+          inp.value = '';
+          toast('Reviewed' + (t ? ', with your note' : '') + '. It is off Today, and kept here with your name.');
+          A.route();
+        },
+      },
+      inp,
+      btn,
     );
+  };
   function drawerLog(v) {
     v.append(
       head(

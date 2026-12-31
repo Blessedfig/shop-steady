@@ -296,7 +296,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     const box = page.locator('main form:has(input[aria-label="What happened"])').first();
     const v = await box.locator('input').inputValue();
     ok(v === '', '9. review box starts empty ("' + v + '")');
-    await box.locator('button', { hasText: 'Mark reviewed' }).click();
+    // fixw40 (r02): one review button; with the counter's note already there and the box empty it says "Reviewed"
+    await box.locator('button[type=submit]').click();
     await page.waitForTimeout(800);
     const n = await page.evaluate(() => {
       const s = SSApp.state();

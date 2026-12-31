@@ -200,7 +200,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
     await page.waitForTimeout(500);
     const lag2 = await page.locator('main input[name=lag]').inputValue(),
       say2 = flat(await page.locator('main .lagstays').innerText().catch(() => ''));
-    ok(+lag2 > 0 && /Payday moved to \d+ days after the period ends because Gusto/.test(say2), '4. Gusto needs more days: says why (' + lag2 + ', ' + say2 + ')');
+    // fixw40 (r09): a payday guessed from past pay is never moved quietly: it stays and asks "Use N days?"
+    ok(lag2 === '0' && /Gusto needs 4 business days.*Use \d+ days\?/.test(say2), '4. Gusto needs more days: asks first, number kept (' + lag2 + ', ' + say2 + ')');
   });
 
   // ---------- 5. Form 940 ----------

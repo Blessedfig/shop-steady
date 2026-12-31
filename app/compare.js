@@ -620,41 +620,27 @@
         ),
       );
     else if (!(me.cur && me.cur.shopSynced))
+      // fixw40 (r02, r09): no developer steps or the app's own name here. Setup steps live on the Shopify screen.
       box.append(
         h(
           'div',
           { class: 'card cmpwarn' },
-          h('h2', null, "Shopify isn't sending sales yet"),
-          h(
-            'p',
-            null,
-            "Until it is, sales and margins come only from what's typed or imported on Tax year. Two steps turn it on (owner, about 5 minutes):",
-          ),
-          h(
-            'ol',
-            null,
-            h(
-              'li',
-              null,
-              'In Supabase, open the SQL editor and run ',
-              h('code', null, 'supabase/server-access.sql'),
-              " once. It lets the app's server read and save your Shopify data.",
-            ),
-            h(
-              'li',
-              null,
-              'In the Shopify Dev Dashboard, open the Downtown Stube app, Settings, and allow bulk queries (it asks for your passkey). Then press Connect on ',
-              h('a', { href: '#/shopify' }, 'Shopify'),
-              '.',
-            ),
-          ),
-          helpNew()
+          A.usesShopify && !A.usesShopify()
             ? h(
                 'p',
-                { class: 'small muted' },
-                'Why it matters: every number below gets better by itself once sales and costs flow in, with no typing.',
+                null,
+                h('b', null, 'Sales come from what you type. '),
+                'Type them on ',
+                h('a', { href: '#/books' }, 'Tax year'),
+                '.',
               )
-            : null,
+            : h(
+                'p',
+                null,
+                h('b', null, "Shopify isn't connected yet. "),
+                'Until it is, sales come from what you type. ',
+                h('a', { class: 'btn ghost sm', href: '#/shopify' }, 'Connect'),
+              ),
         ),
       );
 

@@ -47,6 +47,7 @@
   function setSched(x) {
     const s = S();
     s.pay = s.pay || {};
+    const was = s.pay.period ? Object.assign({}, s.pay.period) : null;
     const f = FREQ[x.freq] ? x.freq : 'biweekly';
     s.pay.period = {
       freq: f,
@@ -58,6 +59,19 @@
       ok: isOwner(),
     };
     delete s.payPer;
+    // fixw40 (r09): a schedule change shows in Changes, in words
+    const now = s.pay.period,
+      say = o => FREQ[o.freq] + ', from ' + short(o.anchor) + ', payday ' + o.lag + ' days after',
+      t =
+        !was || !was.anchor
+          ? 'Set the pay schedule: ' + say(now)
+          : say(was) !== say(now)
+            ? 'Changed the pay schedule: ' + say(was) + ' → ' + say(now)
+            : '';
+    if (t)
+      s.pay.setLog = (Array.isArray(s.pay.setLog) ? s.pay.setLog : [])
+        .concat([{ at: new Date().toISOString(), by: A.me ? A.me() : '', t }])
+        .slice(-50);
     A.save();
   }
   const isSet = () => !!sched().anchor;

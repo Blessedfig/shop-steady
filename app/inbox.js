@@ -375,6 +375,12 @@
         ),
       );
     }
+    // fixw40 (r09): the owner's setting changes: limits (this store), payroll service and pay schedule (owner only)
+    ((((s.handbook || {})[site] || {}).away || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/away', 'settings'));
+    if (S().tier === 'owner') {
+      (((s.payroll || {}).settings || {}).log || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
+      ((s.pay || {}).setLog || []).forEach(e => add(e.at, e.by, e.t, '#/payrollsetup', 'settings'));
+    }
     (((s.handbook || {})[site] || {}).rules || []).forEach(
       r => r && !r.draft && add(r.at, r.by, 'Wrote a store rule: ' + r.rule, '#/rules', 'rules'),
     );
