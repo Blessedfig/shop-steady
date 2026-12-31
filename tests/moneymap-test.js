@@ -312,7 +312,10 @@ ok(
     await shot('7-quick-close');
     await page.locator('.qenv').fill('150');
     await page.getByLabel('Cash sales on the register ($)').fill('180');
-    ok((await page.locator('.quicksay').innerText()).trim() === '', tag + ': no live over/short while counting (security rule)');
+    ok(
+      (await page.locator('.quicksay').innerText()).trim() === '',
+      tag + ': no live over/short while counting (security rule)',
+    );
     const shut = page.getByRole('button', { name: 'Drawer closed and locked' });
     await shut.click();
     await shut.click();
