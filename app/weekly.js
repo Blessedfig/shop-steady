@@ -455,7 +455,7 @@
     if (!st && !(et >= 1)) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'+by(incD)), rateSay+'.');
     if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'), ': '+money(inc)+' income tax'+by(incD)+rateSay+'.'+plus);
     return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'),
-      ': '+money(st)+' sales tax collected (not yours'+by(stD)+')'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+by(incD)+rateSay : '')+'.'+plus);
+      ': '+money(st)+' sales tax collected (not yours'+(stD || !(D && D.stDayKnown) || D.stDayKnown() ? by(stD) : '; due date: see your permit letter')+')'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+by(incD)+rateSay : '')+'.'+plus);
   }
   // Dec 27 anchor 18 (a01): one "Free to spend" figure first (Left over less bills due and the income tax set-aside, the
   // same parts as Money's headline), the parts under it. Sales tax is not in Left over, so it is not taken off again.

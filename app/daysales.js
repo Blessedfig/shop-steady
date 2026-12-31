@@ -681,12 +681,15 @@
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
   let toTax = false,
     toEstAmt = false;
-  let stPayWant = null;
+  let stPayWant = null,
+    toPast = false;
   let toClose = false; // Anchor 10 (a07): #/money/close (Today's "Close November") opens Last month at the Close card
   function monthCard(v) {
     if (!isMgr()) return;
     if (A.param() === 'close' && isOwner()) monthBack = toClose = true;
     stSome = A.param() === 'stbefore' && isOwner();
+    // fixw40 (r11): #/money/pastq (Today's "Tell us which past taxes you paid") opens at the past-tax questions
+    toPast = A.param() === 'pastq' && isOwner();
     // w33 (a07): #/money/stpay.<period start> (Today's "I paid Q3 2026 ›") opens that period's I paid form
     stPayWant = isOwner() && /^stpay\.\d{4}-\d\d-\d\d$/.test(A.param()) ? A.param().slice(6) : null;
     // w32 (a05): #/money/estamt ("Type the real amount") opens the amounts form for payments sent outside the app
@@ -2163,8 +2166,9 @@
   // state, not answered yet: the money is held to the end of that month, and no due date is shown.
   // Wave 10 (council r127 A): the state's own day only where it was read on that state's site (A.salesDueDay, facts.js).
   // Anchor 15: twice a year only where the state table says that day holds for it too (facts.js DUE half)
+  const ownDay = () => (((S().duties || {})[S().site] || {}).a || {}).salesDay || '';
   const stDay = () =>
-    (((S().duties || {})[S().site] || {}).a || {}).salesDay ||
+    ownDay() ||
     (stFreq() === 'half' && !(A.salesDueHalf && A.salesDueHalf()) ? null : A.salesDueDay && A.salesDueDay()) ||
     null;
   // The filing period that holds day t: from, to (the day after), due (stDay of the next month; a weekend moves on).
@@ -2174,11 +2178,15 @@
       m = +t.slice(5, 7) - 1,
       len = f === 'month' ? 1 : f === 'year' ? 12 : f === 'half' ? 6 : 3,
       sm = f === 'month' ? m : f === 'year' ? 0 : Math.floor(m / len) * len,
-      raw = isoOf(
-        day && day !== 'last'
-          ? new Date(y, sm + len, Math.min(+day, new Date(y, sm + len + 1, 0).getDate()))
-          : new Date(y, sm + len + 1, 0),
-      );
+      // fixw40 (r01): a yearly return on the state's own day (Minnesota: Feb 5), unless the owner picked a day
+      yd = f === 'year' && !ownDay() && A.salesDueYear ? A.salesDueYear() : '',
+      raw = yd
+        ? y + 1 + '-' + yd
+        : isoOf(
+            day && day !== 'last'
+              ? new Date(y, sm + len, Math.min(+day, new Date(y, sm + len + 1, 0).getDate()))
+              : new Date(y, sm + len + 1, 0),
+          );
     return {
       from: isoOf(new Date(y, sm, 1)),
       to: isoOf(new Date(y, sm + len, 1)),
@@ -2683,6 +2691,8 @@
       'div',
       { class: 'yrask' },
       h('b', null, 'Were your past taxes filed and paid?'),
+      // fixw40 (r11): the filing schedule first, so the sales tax periods below are the ones you really filed
+      askSt.length && !stFreq() && !stNone() ? h('p', { class: 'small yrfreq' }, freqGuess()) : '',
       h(
         'p',
         { class: 'small muted' },
@@ -3674,7 +3684,10 @@
         h(
           'td',
           null,
-          stDay() ? A.fmtDate(p.due) + (stFreq() ? '' : ' (guess)') : '?',
+          // fixw40 (r01): no day for this state: the permit letter has it, never a made-up date
+          stDay()
+            ? A.fmtDate(p.due) + (stFreq() ? '' : ' (guess)')
+            : h('span', { class: 'muted' }, 'See your permit letter'),
           // anchor 19 (a01): the weekend reason shows with a guessed schedule too (Ohio's 23rd on a Saturday)
           stDay() && !p.paid && p.due >= t ? h('span', { class: 'muted stmoved' }, movedSay(p)) : '',
           // anchor 17 (a05, a07): no "overdue" before the filing schedule is picked; once picked, plainly "late"
@@ -4357,7 +4370,7 @@
       'a',
       {
         class: 'askbefore',
-        href: '#/money',
+        href: '#/money/pastq',
         onclick: here
           ? e => {
               const d = document.querySelector('main .catchtop');
@@ -4427,6 +4440,10 @@
         top.replaceChildren(yrAskCard(askSt, askEst, redo));
         top.hidden = false;
         holdDone(top, 'catchtop');
+        if (toPast) {
+          toPast = false;
+          setTimeout(() => top.isConnected && top.scrollIntoView({ block: 'start' }), 300);
+        }
         return box.replaceChildren(noData(), estChange(redo), yrSaid(redo));
       }
       if (top) {
@@ -5223,7 +5240,7 @@
         const n = owedMemo && owedMemo.site === S().site ? owedMemo : null;
         if (!n || (m && n.unAmt === m.unAmt && n.unList.length === m.unList.length)) return;
         const want = n.unList.length && n.unAmt >= 1 ? unText(n) + ' ›' : '';
-        document.querySelectorAll('main .needlist a[href="#/money"] > span:first-child').forEach(sp => {
+        document.querySelectorAll('main .needlist a[href="#/money/pastq"] > span:first-child').forEach(sp => {
           if (!/^(Taxes: some past payments|Tell us which past taxes)/.test(sp.textContent)) return;
           if (want) sp.textContent = want;
           else sp.closest('li').remove();
@@ -5247,7 +5264,7 @@
       if (m ? m.unList.length && m.unAmt >= 1 : ask.length)
         out.push({
           t: m ? unText(m) + ' ›' : WAIT,
-          href: '#/money',
+          href: '#/money/pastq',
           area: 'money',
         });
       if (un.length)
@@ -5265,7 +5282,9 @@
           area: 'money',
         });
       // fixw34 (a04): a period that is over shows from 30 days before its due date, with its own I paid form
-      if (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), st.ended ? 30 : 10))
+      // fixw40 (r07, r11): due within 7 days: at the top of Needs you, with a guessed schedule too (said so)
+      const soon = st.amt > 0 && st.dayKnown && st.due <= addDays(today(), 7);
+      if (soon || (st.amt > 0 && st.chosen && st.dayKnown && st.due <= addDays(today(), st.ended ? 30 : 10)))
         out.push({
           t:
             'Sales tax' +
@@ -5274,10 +5293,15 @@
             money(st.amt) +
             ' to the state by ' +
             A.fmtDate(st.due) +
-            ' (not your money)' +
+            ' (' +
+            [st.due === today() && 'today', !st.chosen && 'schedule is our guess', 'not your money']
+              .filter(Boolean)
+              .join('; ') +
+            ')' +
             (st.ended ? '. File and mark paid ›' : ''),
           href: st.ended ? '#/money/stpay.' + st.from : '#/duties',
           area: 'money',
+          first: soon,
         });
       return out;
     });
@@ -6797,7 +6821,10 @@
     stPeriod,
     stPeriods,
     stFreq,
-    stDueOn: d => stPeriod(d, stFreqUse()).due, // fixw38 (a01): the due day of the sales tax collected on day d
+    // fixw38 (a01): the due day of the sales tax collected on day d. fixw40 (r01): '' when the state's day is not known
+    // (no made-up end-of-month date on Weekly)
+    stDueOn: d => (stDay() ? stPeriod(d, stFreqUse()).due : ''),
+    stDayKnown: () => !!stDay(),
     stFreqUse, // fixw36: the schedule in use (the owner's pick, else the kept guess): one for every screen
     storeTaxPct,
     taxOwed,

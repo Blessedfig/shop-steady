@@ -33,6 +33,11 @@
   // Wave 2 (zv264): in-home steps and house-cleaning costs only for service store types; shops get shop words.
   const svc = () => ((A.btype && A.btype()) || {}).base === 'services';
   const inHome = () => svc() && !!T().home;
+  // fixw40 (r01): the workers' comp note names Wisconsin only for a Wisconsin store
+  const wcSay = t =>
+    /Wisconsin/.test(t) && A.taxState && !A.taxState().wi
+      ? 'Your state sets when it is required; many states need it from the first employee. Price depends on payroll and job type.'
+      : t;
   const qsFor = () =>
     D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
       svc() || !/clean a kitchen/.test(q[1])
@@ -135,7 +140,7 @@
             'tbody',
             null,
             D.INSURANCE_RETAIL.map(r =>
-              h('tr', null, h('td', null, h('b', null, r[0])), h('td', null, r[1]), h('td', null, r[2])),
+              h('tr', null, h('td', null, h('b', null, r[0])), h('td', null, r[1]), h('td', null, wcSay(r[2]))),
             ),
           ),
         ),
@@ -384,7 +389,7 @@
                   h('td', null, h('b', null, r[0])),
                   h('td', null, '$' + r[1].toLocaleString()),
                   h('td', null, r[2]),
-                  h('td', null, r[3]),
+                  h('td', null, wcSay(r[3])),
                 ),
               ),
             ),

@@ -70,7 +70,8 @@ const ok = (c, m) => {
   ok(/Minnesota state rate\s*6\.875%/.test(t), 'lesson: Minnesota state rate 6.875% from the state table');
   ok(!/Wisconsin|ST-12|5\.5%|Department of Revenue|My Tax Account/.test(t), 'lesson: no Wisconsin, ST-12, 5.5% or DOR for a Minnesota store');
   ok(!/printed price/.test(t), 'lesson: no "books with a printed price" for a salon');
-  ok(/Set by your state|Your state sets the due dates/.test(t), 'lesson: no due date the app has not read for Minnesota');
+  // fixw40 (r01): Minnesota's day is now read on its own site (facts.js DUE): the 20th
+  ok(/In Minnesota, most returns are due by the 20th of the month after the period ends/.test(t), "lesson: Minnesota's own due day (read on its site)");
   await shot('1-lesson-mn');
   await page.evaluate(async () => {
     await SSApp.facts.set('business.state', 'WI');

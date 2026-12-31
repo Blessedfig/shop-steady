@@ -8,7 +8,15 @@ The pay check in `app/shifts.js` (`payOk`) asks before saving pay below these. C
 | Wisconsin minimum wage | $7.25 an hour | https://dwd.wisconsin.gov/er/labor-standards/wages-deductions/minimum-wage ("Rates as of 7/24/09") | confirmed |
 | Wisconsin opportunity wage | $5.90 an hour, under 20, first 90 consecutive days of the job or until they turn 20, whichever comes first | same DWD page | confirmed |
 
-No other state's minimum is in the app yet. Other states get the federal figure and "many states set a higher one".
+Dec 31, 2026 (fixw40, r01): five states' minimums are in `app/facts.js` (MINW, `A.stateMinWage`, `A.minWageSay`), shown on the hiring true-cost page with "Your city may be higher". Every other state gets the federal figure and "many states and some cities are higher, so check yours".
+
+| State | rate | official source | note |
+|---|---|---|---|
+| Wisconsin | $7.25 | https://dwd.wisconsin.gov/er/labor-standards/wages-deductions/minimum-wage | same as federal |
+| Texas | $7.25 | https://twc.texas.gov/jobseekers/texas-minimum-wage-law ("The federal minimum wage is $7.25 per hour") | Texas adopts the federal rate |
+| Illinois | $15.00 | https://labor.illinois.gov/mwl ("$15.00 per hour for workers 18 years of age and older") | no 2027 change on the page |
+| Minnesota | $11.41 (2026), $11.87 from Jan 1, 2027 | https://www.dli.mn.gov/campus-connect/minimum-wage-2026 and https://dli.mn.gov/news/minimum-wage-rate-adjusted-inflation-jan-1-2027 ("$11.87 an hour for all employers in the state") | one rate for all employers |
+| Ohio | $11.40 from Jan 1, 2027 | https://dam.assets.ohio.gov/image/upload/com.ohio.gov/DICO/WageAndHour/2027_Minumum_Wage_Poster.pdf ("A Minimum Wage of $11.40 per hour"; employers grossing under $419,000 pay the federal rate) | the 2026 rate was not read on an official page, so before Jan 1, 2027 the app names only the 2027 rate |
 Add a state only after reading it on that state's own labor site, and list it here.
 
 # Payroll tax due dates: sources
