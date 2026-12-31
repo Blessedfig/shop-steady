@@ -370,6 +370,11 @@ footer nav a{min-height:40px}
   .cx-pan{min-height:var(--m,var(--h))}
   .cx-b{font-size:18px;padding:4px 11px 5px}
   .cx-w1{top:21%!important}
+  .cx-moral a{display:flex}
   .cx-cap{font-size:15px;padding:5px 6px}
 }
+@media (min-width:701px) and (max-width:900px){.cx-b{font-size:16px;padding:4px 10px 5px}}
+@media (min-width:701px){.cx-w8{--op:70% 100%!important}}
+@media (min-width:1000px){.cx-w9{left:26%!important;top:3%!important;--t:14%!important}}
+@media (max-width:380px){.cx-trio .cx-cap{font-size:13px;padding:6px 4px}.cx-b{font-size:15px;padding:3px 9px 4px}.cx-b svg{width:18px;height:22px}}
 @media (max-width:560px){.cta .row .btn{width:100%}}
