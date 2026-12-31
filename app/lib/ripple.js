@@ -1161,14 +1161,14 @@
       intro:
         'Shopify Capital, a bank loan or a line of credit. See what it really costs, what part is a write-off, and how much of every sale it takes while you pay it back.',
       sliders: [
-        ['amount', 'Amount you get', 500, 150000, 500, 14000, '$'],
+        ['amount', 'Amount you get', 500, 150000, 500, 10000, '$'],
         [
           'fee',
           'Fixed fee or total interest',
           0,
           30000,
           10,
-          1638,
+          870,
           '$',
           'Shopify Capital shows a fixed fee; for a bank loan, the total interest',
         ],
@@ -1178,11 +1178,11 @@
           0,
           40,
           1,
-          25,
+          17,
           '%',
           'Shopify Capital "remittance rate". 0 for a regular monthly payment',
         ],
-        ['sales', 'Your sales a month', 500, 150000, 500, 12000, '$'],
+        ['sales', 'Your sales a month', 500, 150000, 500, 9200, '$'],
         ['pay', 'Or: fixed monthly payment', 0, 20000, 25, 0, '$', 'Bank loans'],
       ],
       calc(v, s) {
