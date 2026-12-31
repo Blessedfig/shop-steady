@@ -321,4 +321,127 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.safekeep_status() from public, anon;
 grant execute on function public.safekeep_status() to authenticated;
 
+-- 6. Vendors: only the owner removes one, and changes can be put back (Dec 31) -----------------------------------------
+-- A vendor takes its discounts and price list with it, so removing a vendor or its papers through the web is the owner's.
+-- The app has no such button; a manager still removes a single discount line and changes everything else.
+create or replace function public.vendor_owner_removes() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user in ('anon', 'authenticated') and public.my_role() is distinct from 'owner' then
+    raise exception 'owner-only' using hint = 'Set the vendor to Not using instead, or ask the owner to remove it.'; end if;
+  return old;
+end $$;
+-- What a vendor, discount, alias or paper said before a person changed or removed it, for 90 days
+create table if not exists public.vendor_before (
+  id  bigint generated always as identity primary key,
+  at  timestamptz not null default now(),
+  who text not null,
+  tbl text not null,
+  op  text not null,
+  ref text not null,
+  was jsonb not null
+);
+create index if not exists vendor_before_at on public.vendor_before (at);
+alter table public.vendor_before enable row level security;
+revoke all on public.vendor_before from public, anon, authenticated;
+create or replace function public.vendor_keep() returns trigger language plpgsql security definer set search_path = public as $$
+declare o jsonb := to_jsonb(old);
+begin
+  if coalesce(auth.jwt() ->> 'email', '') = '' or (tg_op = 'UPDATE' and o - array['updated_at','updated_by'] = to_jsonb(new) - array['updated_at','updated_by']) then return null; end if;
+  insert into public.vendor_before (who, tbl, op, ref, was) values (public.actor(), tg_table_name, lower(tg_op), coalesce(o ->> 'id', o ->> 'shopify_vendor'), o);
+  delete from public.vendor_before where at < now() - interval '90 days';
+  return null;
+end $$;
+revoke all on function public.vendor_keep() from public, anon, authenticated;
+do $$
+declare t text;
+begin
+  foreach t in array array['vendors','vendor_docs'] loop
+    execute format('drop trigger if exists a_owner_removes on public.%I', t);
+    execute format('create trigger a_owner_removes before delete on public.%I for each row execute function public.vendor_owner_removes()', t);
+  end loop;
+  foreach t in array array['vendors','vendor_discounts','vendor_aliases','vendor_docs'] loop
+    execute format('drop trigger if exists zz_keep on public.%I', t);
+    execute format('create trigger zz_keep after update or delete on public.%I for each row execute function public.vendor_keep()', t);
+  end loop;
+end $$;
+
+-- 7. Rows put back from a backup exactly as they were saved (Dec 31) -----------------------------------------------------
+-- For the restore tool (server key only). Keeps the numbers the database gave, skips columns it works out itself, replaces a
+-- row with the same key, then moves the table's counters past the highest number. The table's own triggers rest meanwhile, so
+-- no row is re-stamped, no message goes out and no price is worked out again; the change log gets one line per call.
+-- Shared areas (app_docs) keep theirs: what was there stays as an undo copy, and the version only goes up, so phones notice.
+create or replace function public.restore_rows(p_table text, p_rows jsonb) returns integer
+language plpgsql security definer set search_path = public as $$
+declare tbl oid; pk text[]; cols text[]; sets text; ks text[]; part jsonb; n int := 0; m int; c record; was text; trg text[] := '{}'; t text; hi bigint; cur bigint; more text;
+begin
+  select k.oid into tbl from pg_class k where k.relnamespace = 'public'::regnamespace and k.relname = p_table and k.relkind in ('r','p');
+  if tbl is null or not has_table_privilege('service_role', tbl, 'INSERT') then raise exception 'unknown-table'; end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' or exists (select 1 from jsonb_array_elements(p_rows) x where jsonb_typeof(x.value) <> 'object') then raise exception 'rows-not-a-list'; end if;
+  select array_agg(a.attname::text) into pk from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey) where i.indrelid = tbl and i.indisprimary;
+  if pk is null then raise exception 'no-key'; end if;
+  if p_table = 'app_docs' then was := coalesce(current_setting('stube.restoring', true), ''); perform set_config('stube.restoring', 'on', true);
+  else
+    select coalesce(array_agg(g.tgname::text), '{}') into trg from pg_trigger g where g.tgrelid = tbl and not g.tgisinternal and g.tgenabled <> 'D';
+    foreach t in array trg loop execute format('alter table public.%I disable trigger %I', p_table, t); end loop;
+  end if;
+  -- rows with the same columns go together; a column a row doesn't have gets its usual value
+  for ks, part in select z.k, jsonb_agg(z.v) from (select x.value v, (select array_agg(j order by j) from jsonb_object_keys(x.value) j) k from jsonb_array_elements(p_rows) x) z group by z.k loop
+    select array_agg(a.attname::text order by a.attnum) into cols from pg_attribute a where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped and a.attgenerated = '' and a.attname = any(ks);
+    if cols is null or not pk <@ cols then raise exception 'key-missing'; end if;
+    select string_agg(case when p_table = 'app_docs' and x = 'version' then 'version = greatest(excluded.version, r.version + case when r.data is distinct from excluded.data then 1 else 0 end)' else format('%1$I = excluded.%1$I', x) end, ', ') into sets from unnest(cols) x where not x = any(pk);
+    execute format('insert into public.%I as r (%s) overriding system value select %s from jsonb_populate_recordset(null::public.%I, $1) on conflict (%s) do %s', p_table,
+      (select string_agg(quote_ident(x), ', ') from unnest(cols) x), (select string_agg(quote_ident(x), ', ') from unnest(cols) x), p_table, (select string_agg(quote_ident(x), ', ') from unnest(pk) x),
+      case when sets is null then 'nothing' else 'update set ' || sets end) using part;
+    get diagnostics m = row_count; n := n + case when sets is null then jsonb_array_length(part) else m end;
+  end loop;
+  if p_table = 'app_docs' then
+    update public.app_docs_history h set pinned = true where h.why = 'restore' and not h.pinned and h.key in (select x.value ->> 'key' from jsonb_array_elements(p_rows) x)
+      and h.id = (select max(y.id) from public.app_docs_history y where y.key = h.key);
+    perform set_config('stube.restoring', was, true);
+  else
+    foreach t in array trg loop execute format('alter table public.%I enable trigger %I', p_table, t); end loop;
+  end if;
+  -- the counters, never backward
+  for c in select a.attname::text col, pg_get_serial_sequence(format('public.%I', p_table), a.attname) sq from pg_attribute a where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped
+           union all select 'po_number', 'public.po_number_seq' where p_table = 'purchase_orders' and to_regclass('public.po_number_seq') is not null loop
+    if c.sq is null then continue; end if;
+    more := case when c.col = 'po_number' then $q$max(substring(po_number from '^PO-(\d{1,15})$')::bigint)$q$ else format('max(%I)', c.col) end;
+    execute format('select %s from public.%I', more, p_table) into hi;
+    execute format('select case when is_called then last_value else last_value - 1 end from %s', c.sq) into cur;
+    if hi > cur then perform setval(c.sq, hi); end if;
+  end loop;
+  -- last, so a change log put back doesn't share a number with this line
+  if p_table <> 'app_docs' then perform public.audit_write(p_table, 'restore', null, null, null, null, n || ' rows put back'); end if;
+  return n;
+end $$;
+revoke all on function public.restore_rows(text, jsonb) from public, anon, authenticated;
+grant execute on function public.restore_rows(text, jsonb) to service_role;
+
+-- The owner's list of vendor changes, and putting them back as they were at a time (all, or one vendor, discount or paper).
+-- What was added since stays. Putting back can itself be put back.
+create or replace function public.vendor_changes(p_limit int default 200)
+returns table (at timestamptz, who text, tbl text, op text, ref text, name text) language sql stable security definer set search_path = public as $$
+  select b.at, b.who, b.tbl, b.op, b.ref, coalesce(b.was ->> 'name', b.was ->> 'shopify_vendor', b.was ->> 'product_class') from public.vendor_before b
+   where public.my_role() = 'owner' order by b.id desc limit least(greatest(coalesce(p_limit, 200), 1), 1000) $$;
+create or replace function public.vendor_put_back(p_since timestamptz, p_ref text default null) returns integer
+language plpgsql security definer set search_path = public as $$
+declare b record; n int := 0; now_is jsonb;
+begin
+  if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
+  if p_since is null then raise exception 'say-when'; end if;
+  for b in select * from (select distinct on (x.tbl, x.ref) x.* from public.vendor_before x where x.at >= p_since and (p_ref is null or x.ref = p_ref or x.was ->> 'vendor_id' = p_ref) order by x.tbl, x.ref, x.id) y
+           order by y.tbl <> 'vendors', y.id loop
+    begin
+      execute format('select to_jsonb(r) from public.%I r where r.%I::text = $1', b.tbl, case when b.tbl = 'vendor_aliases' then 'shopify_vendor' else 'id' end) into now_is using b.ref;
+      if now_is is not distinct from b.was then continue; end if;
+      perform public.restore_rows(b.tbl, jsonb_build_array(b.was));
+      if now_is is not null then insert into public.vendor_before (who, tbl, op, ref, was) values (public.actor(), b.tbl, 'put back', b.ref, now_is); end if;
+      n := n + 1;
+    exception when unique_violation or foreign_key_violation then null; end; -- the name was used again, or its vendor is really gone
+  end loop;
+  return n;
+end $$;
+revoke all on function public.vendor_changes(int), public.vendor_put_back(timestamptz, text) from public, anon;
+grant execute on function public.vendor_changes(int), public.vendor_put_back(timestamptz, text) to authenticated;
+
 select public.safekeep_status() is null as owner_only_ok;
