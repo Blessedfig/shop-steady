@@ -35,7 +35,6 @@ and the Supper Club brand. This file is the audit from November 2026, the rules 
 | Jump links (#pricing, #story) landed under the sticky desktop header | Fitts | `scroll-margin-top` on sections |
 | Brandy orange (a brand color) wasn't used anywhere | Aesthetic-usability | Section labels are brandy |
 
-Not changed on purpose: the privacy page (being rewritten in the legal-check pull request) and page footers (other open pull requests edit them).
 
 ## Making the pictures
 
@@ -81,6 +80,11 @@ Never commit the key.
 - Length limits, after the page broke rule 4 (31 Dec: Features was 29 phone screens with 96 cards): three cards per area on
   Features, everything else in that area's folded list, new things first. A new feature goes in the fold unless it beats one
   of the three. Home stays under 16 phone screens. Measure at 390 px before opening a pull request.
+- Phones: the first main button on Home must show without scrolling (390 × 844), with the short promise above it and the list below it.
+- Every page uses `site.css` and the same header and footer. `tests/site-pages-test.js` checks that, plus dead links and titles,
+  so change the header or footer on all of them at once.
+- The order recording downloads only when it scrolls into view, and folded parts open when a link points at them (`assets/open-hash.js`).
+- Say where "View as" is: on a phone it sits under Menu.
 - Label rule: "Coming next" also covers things that run only in our own store, like the Shopify POS buttons.
 - Every claim was checked in the demo or the code on main. Work waiting in other branches is left out.
 - Audience (Christian, Dec 31): made for retail stores, bookstores first. Lead with bookstores everywhere; other retail is "next".
