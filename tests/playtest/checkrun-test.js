@@ -32,7 +32,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   t = await go('trends', 2500);
   ok(!/\nnull\n/.test('\n' + t + '\n'), 'What will sell shows no stray "null"');
   ok(!/Sales: Shopify, last 28 days/.test(t), 'What will sell no longer claims Shopify sales when none came in');
-  // 3 money door + tax year + year-end
+  // 3 money door + tax year + year-end. Wave 11: the lived store now has a year of typed sales (books-seed.js), so
+  // first check they show, then take them out on this device to check the no-sales wording.
+  t = await go('money', 2500);
+  ok(/Sales you typed or brought in: \d+ days/.test(t), 'Money shows the seeded days of sales');
+  await page.evaluate(() => { const S = SSApp.state(); (S.cashflow[S.site] || {}).days = {}; SSApp.save(true); });
+  await go('home');
   t = await go('money', 2500);
   ok(/No sales are in the app yet/.test(t) && !/Profit so far about -/.test(t), 'Money: no negative "profit" when sales are missing');
   await page.screenshot({ path: OUT + '/money.png', fullPage: true });

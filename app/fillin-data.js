@@ -81,6 +81,7 @@
       shortOther:['Every purchase you log lands on its tax line the day you log it, with the receipt beside it. Sales are the days you type or ring up. By January the accountant\'s file is mostly done.',
         'It also tells you during the year what a purchase really costs after the write-off, so you decide with the true number.'],
       good:[['Receipts attached', 'Every purchase over a few dollars'], ['Months filled in', 'All twelve, from Shopify or the import']],
+      goodNoShop:[['Receipts attached', 'Every purchase over a few dollars'], ['Months filled in', 'All twelve, from the days you type']],
       deep:['A write-off you can\'t prove is a write-off you may lose. A record made the same day, with the receipt, is the strongest proof you can have.'],
       theme:'records'},
 
@@ -115,7 +116,8 @@
 
     payroll: {t:'Payroll', sources:[['team','People and pay rates'], ['clock','Hours worked']],
       tip:'Pay runs from the time clock, so the hours, the pay and the taxes all match.',
-      short:['When you run the store alone, this stays empty, and that is right: owners of a one-person LLC take draws, not payroll. The day you hire, it is ready.'],
+      short:['Pay from the clock hours is pay people can check. Save each run by payday, and the books and the tax lines fill themselves.'],
+      shortSolo:['When you run the store alone, this stays empty, and that is right: owners of a one-person LLC take draws, not payroll. The day you hire, it is ready.'],
       good:[['Pay runs', 'On the same day each period'], ['Payroll taxes', 'Set aside the day you pay']],
       deep:['Withheld payroll taxes are held in trust for the government, and the owner can be personally on the hook. Running pay from real hours keeps it clean.'],
       theme:'payrolltax'},

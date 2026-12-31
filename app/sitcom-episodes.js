@@ -43,6 +43,7 @@
               ]
             ],
             "note": "The LLC wall only holds if the business has its own bank account and its own records, and its annual report is filed.",
+            "wi": true,
             "src": [
               [
                 "The Hartford small-business claims study, Dec 2025",
@@ -221,6 +222,7 @@
               ]
             ],
             "note": "Example using Wisconsin's 5% state rate plus a 0.5% county tax. Interest and the collection fee are from the Wisconsin DOR.",
+            "wi": true,
             "src": [
               [
                 "Wisconsin DOR: interest and fees on late tax",
@@ -513,6 +515,7 @@
               ]
             ],
             "note": "Example for a single-member LLC owner: 22% federal income tax, about 5.3% Wisconsin and the 15.3% self-employment tax. Your rates may differ.",
+            "wi": true,
             "src": [
               [
                 "IRS: self-employment tax",
@@ -1154,6 +1157,7 @@
               ]
             ],
             "note": "Example: 7.65% Social Security and Medicare, federal and Wisconsin unemployment tax, and workers' comp at about $1 per $100 of pay.",
+            "wi": true,
             "src": [
               [
                 "National Safety Council: workers' comp costs",
@@ -1220,6 +1224,7 @@
               ]
             ],
             "note": "Example consultant rate. The Wisconsin Small Business Development Center offers no-cost one-on-one advising.",
+            "wi": true,
             "src": [
               [
                 "Wisconsin SBDC",

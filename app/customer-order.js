@@ -1,7 +1,6 @@
 // Take a customer order (#/neworder) and the buttons that move each book along (used on "Where is it?", trace.js).
 // Christian, Dec 24 2026: "I ordered it in, it's going to go through, it's going to be good."
-// The order that taught this: a customer paid for used books as one nameless "custom sale" with the tax added twice,
-// the books then sat in a seller's basket, one copy sold to someone else, and nobody told the customer it was late.
+// What this prevents: books paid for with no name on the sale, or left in a seller's basket and never ordered.
 // So every book on an order is its own line, and each line always has one next step until it is in their hands:
 //   - an order can't be saved without a name, a way to reach them, the books and a needed-by answer
 //   - "I ordered it" needs the seller's order number (or who took the phone order); a basket is not an order

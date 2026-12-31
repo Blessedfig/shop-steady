@@ -236,10 +236,10 @@ const ok = (c, m) => {
 
   // ---------- D. schedule: closed day and Day picker ----------
   await go('#/schedule');
-  await page.waitForSelector('main form select[name=date]');
+  await page.waitForSelector('main form input[name=rep]');
   ok(
-    (await page.locator('main form select[name=date]').inputValue()) === T,
-    'Add a shift: the Day starts on today, not last Sunday',
+    (await page.locator('main form input[name=rep]:checked').evaluateAll(l => l.map(b => b.value).join(','))) === '',
+    'Add a shift: no day is ticked until you tick one (w23)',
   );
   // mark the last day of this week that is today or later closed
   const target = await page.evaluate(() => {
@@ -255,7 +255,7 @@ const ok = (c, m) => {
   await page.waitForSelector('main .covered');
   const dayCard = () => page.locator('main .grid.g3 > .card').nth(6);
   ok(
-    /nobody yet/.test(await page.locator('main .covered').innerText()),
+    /Nobody yet/.test(await page.locator('main .covered').innerText()),
     'with nobody on the last day, the coverage line says so',
   );
   await dayCard().locator('button.closetoggle').click();
@@ -269,13 +269,13 @@ const ok = (c, m) => {
   ok(
     /Closed: /.test(cov) &&
       !new RegExp(
-        (await page.evaluate(d => SSApp.fmtDate(d).replace(/, \d{4}$/, ''), target)) + '[^:]*: nobody yet',
+        'Nobody yet:[^.]*' + (await page.evaluate(d => SSApp.fmtDate(d).replace(/, \d{4}$/, ''), target)),
       ).test(cov.split('Closed:')[0]),
     'the coverage line skips it and names it as closed (' + cov + ')',
   );
   ok(
-    /\(closed\)/.test(await page.locator('main form select[name=date] option').nth(6).innerText()),
-    'the Day picker marks it (closed)',
+    /\(closed\)/.test(await page.locator('main form fieldset.repeaton label').nth(6).innerText()),
+    'the day boxes mark it (closed)',
   );
   await shot('w4-schedule-closed');
   await dayCard().locator('button.closetoggle').click();

@@ -106,7 +106,9 @@ ok(H.weigh({ post: post(1, 'A', 'x', { serious: 'harass' }), fit: 'against', cos
 
   await write('The manager keeps touching me', { to: 'owner', anon: true });
   t = await txt();
-  ok(/straight to a person/.test(t) && /Equal Rights Division/.test(t) && !/weighed against/.test(t), 'harassment goes to a person, with offices outside the store, and is not weighed');
+  // Dec 27 (a12): the offices fold under "Outside offices that can help ›"
+  const offices = await page.locator('main .card.warn details.outsideoffices').textContent().catch(() => '');
+  ok(/straight to a person/.test(t) && /Outside offices that can help/.test(t) && /Equal Rights Division/.test(offices) && !/weighed against/.test(t), 'harassment goes to a person, with offices outside the store (folded), and is not weighed');
   await shot('3-staff-serious');
   await page.click('main button:text-is("Send it")');
   await page.waitForTimeout(500);

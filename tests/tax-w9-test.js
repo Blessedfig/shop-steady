@@ -43,7 +43,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!ts.wi && !ts.picked && ts.name === 'your state', 'another store with no state saved is "your state", not Wisconsin');
   await page.evaluate(() => SSApp.facts.set('business.state', 'MN'));
   const src = fs.readFileSync(path.join(ROOT, 'app/shifts.js'), 'utf8');
-  ok(/Federal law doesn\\'t require it \(check your state\\'s rule\)/.test(src) && /the federal rule; check your state\\'s rule/.test(src), 'Schedule and Timesheets have a federal line for other states');
+  // w33 (a09): the two-weeks-notice paragraph on Schedule is gone; Timesheets keeps its federal line
+  ok(!/Wisconsin doesn\\'t require it/.test(src) && /the federal rule; check your state\\'s rule/.test(src), 'Timesheets has a federal line for other states (no Wisconsin-only notice line on Schedule)');
   for (const v of ['#/schedule', '#/timesheets']) { await go(v, 1800); const t = await page.locator('main').textContent(); ok(!/Wisconsin/.test(t), v + ': no Wisconsin for a Minnesota store'); }
   await page.evaluate(() => SSApp.facts.set('business.state', 'WI'));
   await go('#/timesheets', 1800);
@@ -57,11 +58,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('.qs .row .btn:has-text("Next")').click(); await page.waitForTimeout(400);
   ok(await page.evaluate(() => SSApp.taxState().picked) === false && await page.locator('select[aria-label="State the store is in"]').count() === 1, 'Next without a state stays on the step');
   await sel.selectOption('MN'); await page.waitForTimeout(200);
-  const sug = await page.locator('.qs .taxsuggest').innerText();
-  ok(/Minnesota's state rate is 6\.875%\. Your city or county may add to it/.test(sug), 'Minnesota: suggests 6.875% and says local tax may add (' + sug + ')');
+  // fixw15 (a01): in Quick start the state rate is words only (no one-tap state-only rate)
+  const sug = await page.locator('.qs label:has(input[aria-label="Sales tax rate (%), optional"])').innerText();
+  ok(/Minnesota: state 6\.875% \+ your county or city/.test(sug), 'Minnesota: names 6.875% and says local tax adds (' + sug + ')');
   ok((await rates()).one === null, 'the suggestion is not saved by itself');
   if (OUT) await page.locator('.qs').screenshot({ path: path.join(OUT, 'tax-w9-quickstart.png') });
-  await page.locator('.qs .taxsuggest button').click();
   await page.locator('input[aria-label="Sales tax rate (%), optional"]').fill('7.875');
   await page.locator('.qs .row .btn:has-text("Next")').click(); await page.waitForTimeout(800);
   let r = await rates();
@@ -109,17 +110,25 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => SSApp.taxSuggest(() => {})) === null, 'a state whose rate we are not sure of gets no suggestion');
 
   // ---------- 4. due date line ----------
-  await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); SSApp.setStoreTax(6.875); });
+  // w25 (a01): due days show once the filing schedule is picked
+  await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); SSApp.setStoreTax(6.875); const S0 = SSApp.state(); S0.duties = S0.duties || {}; S0.duties[S0.site] = S0.duties[S0.site] || {}; S0.duties[S0.site].a = Object.assign({}, S0.duties[S0.site].a, { salesTax: 'quarter' }); SSApp.save(true); });
   await go('#/money', 2800);
-  const dep = page.locator('.setaside a[href*="revenue.state.mn.us"]');
-  ok(await dep.count() === 1 && /Minnesota's tax department/.test(await dep.innerText()), 'Money: links to Minnesota\'s own tax site for the due date');
-  ok(!/Texas, want it by the 20th/.test(await page.locator('.setaside').innerText()), 'no guessed due-date rule');
+  // fixw40 (r01): Minnesota's day is now read on its own site (the 20th): the date and its source show
+  const dep = page.locator('.setaside a[href*="revenue.state.mn.us/sales-tax-return-filing-due-dates"]');
+  const sa4 = await page.locator('.setaside').innerText();
+  ok(await dep.count() === 1 && /Minnesota's tax site/.test(await dep.innerText()) && /Jan 20, 2027/.test(sa4), 'Money: Minnesota\'s due day (Jan 20, 2027) with its own tax site as the source');
+  ok(!/Texas, want it by the 20th/.test(sa4), 'no guessed due-date rule');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'tax-w9-money.png') });
+  // a state with a tax site but no checked day: "check Iowa's site, then pick the day on Owner duties"
+  await page.evaluate(() => SSApp.facts.set('business.state', 'IA'));
+  await go('#/money', 2800);
+  const ia = page.locator('.setaside a[href*="revenue.iowa.gov"]');
+  ok(await ia.count() === 1 && /Iowa's site/.test(await ia.innerText()), 'Money: no checked day: links to Iowa\'s own tax site');
   await page.locator('.setaside a:has-text("Pick the day on Owner duties")').click(); await page.waitForTimeout(1500);
   ok(/#\/duties\/answers/.test(await page.evaluate(() => location.hash)) && /What day of the next month is your sales tax due\?/.test(await txt()), 'the Owner duties link opens Your answers with the due-day question');
   await page.evaluate(() => SSApp.facts.set('business.state', 'AK'));
   await go('#/money', 2800);
-  ok(/Due date: confirm with your state's tax department, then pick the day on Owner duties\./.test(await page.locator('.setaside').innerText()), 'a state with no known site: "confirm with your state\'s tax department"');
+  ok(/Due day: check your state's site, then pick the day on Owner duties\./.test(await page.locator('.setaside').innerText()), 'a state with no known site: "check your state\'s site"');
 
   // ---------- 5. Business details ----------
   await page.evaluate(async () => { await SSApp.facts.set('business.state', 'MN'); const S = SSApp.state(); S.bizDemo = Object.assign({}, S.bizDemo || {}, { state: '' }); SSApp.save(true); });

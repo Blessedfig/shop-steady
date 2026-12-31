@@ -28,7 +28,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.waitForFunction(() => window.SSApp && document.querySelector('main .view'));
   await page.waitForFunction(() => SSApp.allLoaded && SSApp.allLoaded() && SSApp.books && SSApp.daySales && SSApp.facts, null, { timeout: 20000 });
   const txt = () => page.locator('main').innerText();
-  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); };
+  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); }; // fixw38: folded parts
   const setYear = (y, f) => page.evaluate(async ([y, src]) => { const Y = await SSApp.books.DB.year(y); new Function('Y', 'site', src)(Y, SSApp.state().site); await SSApp.books.DB.saveYear(y, Y); }, [y, f]);
   await page.evaluate(() => { if (SSApp.setHelpLevel) SSApp.setHelpLevel('expert');
     const S = SSApp.state();
@@ -41,8 +41,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await setYear(2026, "Y.salesTypedBy = { [site]: Object.fromEntries(" + JSON.stringify(MONTHS) + ".map(m => ['2026-' + m, 30000])) }; Y.stockTypedBy = { [site]: Object.fromEntries(" + JSON.stringify(MONTHS) + ".map(m => ['2026-' + m, 18000])) }; delete Y.taxTypedBy;");
 
   // ---------- 1. opening day ----------
-  let d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { amount: d.amount, missed: d.missed.map(x => x.q), ask: d.askOpen.length }; });
-  ok(d.amount > 0 && d.missed.join() === '1,2,3' && !d.ask, 'an older store (the sample) still names Apr, Jun and Sep as missed (' + JSON.stringify(d) + ')');
+  let d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { amount: d.amount, missed: d.notRec.map(x => x.q), ask: d.askOpen.length }; });
+  ok(d.amount > 0 && d.missed.join() === '1,2,3' && !d.ask, 'an older store (the sample) still names Apr, Jun and Sep, as not recorded yet (' + JSON.stringify(d) + ')');
   await page.evaluate(() => { const S = SSApp.state(); S.tax = Object.assign({}, S.tax, { opened: '2026-12-22' }); SSApp.save(true); });
   d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { amount: d.amount, missed: d.missed.length, ask: d.askOpen.length }; });
   ok(d.missed === 0 && d.ask === 0, 'opened Dec 22: no payment before it is named as missed (' + JSON.stringify(d) + ')');
@@ -62,16 +62,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   if (OUT) await page.locator('main .taxdue').first().screenshot({ path: path.join(OUT, 'tax-w8-askopen.png') });
   await page.locator('.taxopen input[type=date]').fill('2026-03-02');
   await page.locator('.taxopen button').click(); await page.waitForTimeout(1500);
-  d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { missed: d.missed.map(x => x.q).join(), opened: SSApp.state().tax.opened }; });
-  ok(d.opened === '2026-03-02' && d.missed === '1,2,3', 'opened Mar 2: Apr, Jun and Sep payments really are missed and are named (' + JSON.stringify(d) + ')');
+  d = await page.evaluate(async () => { const d = await SSApp.books.taxDue(); return { missed: d.notRec.map(x => x.q).join(), opened: SSApp.state().tax.opened }; });
+  ok(d.opened === '2026-03-02' && d.missed === '1,2,3', 'opened Mar 2: Apr, Jun and Sep payments really were due and are named (' + JSON.stringify(d) + ')');
   await page.evaluate(async () => { await SSApp.facts.set('business.year_started', null); const S = SSApp.state(); S.tax.opened = '2026-12-22'; SSApp.save(true); });
 
   // ---------- 2. the year in the heading; an earlier year shows its own payments ----------
   await go('#/books', 2200);
-  ok(await page.locator('#salesbymonth h2 select').inputValue() === '2026', 'Sales by month: the year is picked in the heading (2026)');
-  await page.locator('#salesbymonth h2 select').selectOption('2025'); await page.waitForTimeout(2500);
+  // lender2-w24 (a02): one year picker (Tax year, at the top); the heading names the year and links to it
+  ok((await page.locator('#salesbymonth h2').innerText()).trim() === 'Sales by month for 2026' && await page.locator('#salesbymonth a.bkyearlink').count() === 1, 'Sales by month: the year is in the heading (2026), with a link to the year picker');
+  await page.locator('main select.bkyear').selectOption('2025'); await page.waitForTimeout(2500);
   t = await txt();
-  ok(await page.locator('#salesbymonth h2 select').inputValue() === '2025' && /These boxes are for 2025/.test(t), 'picking 2025 there makes the boxes 2025');
+  ok((await page.locator('#salesbymonth h2').innerText()).trim() === 'Sales by month for 2025' && /These boxes are for 2025/.test(t), 'picking 2025 makes the boxes 2025');
   ok(/2025 at a glance/.test(t) && !/by Jan 15, 2027/.test(t) && !/Next estimated tax is due Jan 15, 2027/.test(t), 'the tax line follows 2025, not the 2026 bill');
   await page.evaluate(() => { SSApp.state().booksYear = 2026; SSApp.save(true); });
 
@@ -94,6 +95,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/sales/2026-12-21', 1500);
   await page.locator('input[name=total]').fill('300'); await page.locator('input[name=tax]').fill('12.5');
   await page.locator('form.card button[type=submit]').click(); await page.waitForTimeout(800);
+  // w32 (a04): Dec 21 is before the opening day (Dec 22): it asks first
+  if (await page.locator('.salesask').isVisible()) { await page.locator('.salesask button', { hasText: 'Save anyway' }).click(); await page.waitForTimeout(800); }
   day = await page.evaluate(() => SSApp.state().cashflow[SSApp.state().site].days['2026-12-21']);
   ok(day.tax === 12.5 && !day.taxEst, 'a typed sales tax is kept as typed (' + JSON.stringify(day) + ')');
 
@@ -121,7 +124,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2800);
   sa = await page.locator('.setaside').innerText();
   t = await txt();
-  ok(/Set aside for tax: can't tell yet/.test(sa) && !/set aside about \$/i.test(t), 'Money: "can\'t tell yet" with no set-aside figure anywhere on the page');
+  // Dec 27 (a01): the rough figure is the one number, labelled rough, never under "can't tell yet"
+  ok(/Put aside \$[\d,]+ for income tax (by|for) /.test(sa) && !/Set aside for tax: can't tell/.test(sa) && !/set aside about \$/i.test(t), 'Money: one rough set-aside figure, no "can\'t tell yet" above it');
   await setYear(2026, "Y.stockTypedBy = { [site]: Object.fromEntries(" + JSON.stringify(MONTHS) + ".map(m => ['2026-' + m, 18000])) };");
 
   // ---------- 6. state ----------
@@ -133,11 +137,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('input[name=total]').fill('500'); await page.waitForTimeout(200);
   ok(/can't tell yet/.test(await page.locator('.taxest').innerText()), 'the day form says "can\'t tell yet" for sales tax');
   await page.locator('form.card button[type=submit]').click(); await page.waitForTimeout(800);
+  if (await page.locator('.salesask').isVisible()) { await page.locator('.salesask button', { hasText: 'Save anyway' }).click(); await page.waitForTimeout(800); } // w32: before opening day
   day = await page.evaluate(() => SSApp.state().cashflow[SSApp.state().site].days['2026-12-19']);
   ok(day.taxAsk === true && day.tax == null, 'saved, marked to ask the rate (' + JSON.stringify(day) + ')');
   await go('#/money', 2800);
   sa = await page.locator('.setaside').innerText();
-  ok(/Set aside for tax: can't tell yet: type your sales tax rate/.test(sa) && !/Wisconsin/.test(sa) && /Taxes for Texas, no sales tax rate yet/.test(sa), 'Money: can\'t tell yet, no Wisconsin, "Taxes for Texas" (' + sa.split('\n')[0] + ')');
+  ok(/Set aside for tax: (can't tell yet: type your sales tax rate|at least \$[\d,.]+ \(some sales tax not counted: type your rate\))/.test(sa) && !/Wisconsin/.test(sa) && /Taxes for Texas, no sales tax rate yet/.test(sa), 'Money: can\'t tell yet, no Wisconsin, "Taxes for Texas" (' + sa.split('\n')[0] + ')');
   if (OUT) await page.locator('.setaside').screenshot({ path: path.join(OUT, 'tax-w8-texas.png') });
   await page.locator('.setaside .raterow input').fill('6.25'); await page.locator('.setaside .raterow button').click(); await page.waitForTimeout(2500);
   day = await page.evaluate(() => SSApp.state().cashflow[SSApp.state().site].days['2026-12-19']);

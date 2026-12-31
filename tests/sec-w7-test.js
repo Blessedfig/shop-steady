@@ -94,7 +94,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await add2.locator('input[name=n]').fill('New Clerk');
   await add2.locator('select[name=tier]').selectOption('staff');
   await add2.locator('input[name=rate]').fill('13');
-  await add2.locator('input[name=pin]').fill('5151');
+  await add2.locator('input[name=pin]').fill('2468');
   await add2.locator('button[type=submit]').click(); await page.waitForTimeout(900);
   s2 = await page.evaluate(() => { const S = SSApp.state(); return { on: S.shifts.team[S.site].some(p => p.n === 'New Clerk'), n: ((S.pay.teamOK || {})[S.site] || []).filter(o => o.kind === 'note' && /New Clerk/.test(o.t)).length }; });
   ok(s2.on && s2.n === 1, 'a staff person at a normal rate is added, and the owner gets a note');
@@ -102,7 +102,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await add3.locator('input[name=n]').fill('Rich Clerk');
   await add3.locator('select[name=tier]').selectOption('staff');
   await add3.locator('input[name=rate]').fill('30');
-  await add3.locator('input[name=pin]').fill('5252');
+  await add3.locator('input[name=pin]').fill('8642');
   await add3.locator('button[type=submit]').click(); await page.waitForTimeout(900);
   s2 = await page.evaluate(() => { const S = SSApp.state(); return { on: S.shifts.team[S.site].some(p => p.n === 'Rich Clerk') }; });
   ok(!s2.on, 'staff pay above the top staff rate waits for the owner too');

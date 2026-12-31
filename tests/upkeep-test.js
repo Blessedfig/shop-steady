@@ -100,14 +100,14 @@ const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.j
 
     // the checklist line
     await setTier('staff'); await go('#/checklists');
-    if (/Cleaning and upkeep: \d+ thing/.test(await main())) ok(label + ': Today\'s checklist says what upkeep is due'); else bad(label + ' no due line on the checklist');
+    if (/Cleaning and upkeep: \d+ thing|Safety checks due tonight/.test(await main())) /* only tonight's safety checks due: they show in the safety box */ ok(label + ': Today\'s checklist says what upkeep is due'); else bad(label + ' no due line on the checklist');
     // ---------- turnover between guests (rental location) ----------
     await setTier('staff'); await go('#/home');
     if (await p.evaluate(() => SSApp.viewOn('turnover'))) bad(label + ' turnover is on for the bookstore'); else ok(label + ': turnover is off for the store');
     await p.evaluate(() => { const s = SSApp.state(); s.site = 'stays'; SSApp.save(true); }); await go('#/home'); await go('#/turnover');
     t = await main();
     if (/Turnover between guests/.test(t) && /Start a turnover/.test(t)) ok(label + ': staff open Turnover on the rental location'); else bad(label + ' no turnover screen');
-    await p.fill('input[aria-label="Unit name"]', 'Unit B'); await p.click('button:has-text("Add")'); await p.waitForTimeout(150);
+    await p.fill('input[aria-label="Unit name"]', 'Unit B'); await p.click('main button:has-text("Add")'); await p.waitForTimeout(150);
     await p.click('button:has-text("Unit B")'); await p.waitForTimeout(200);
     t = await main();
     if (/Unit B · turnover/.test(t) && /Why: /.test(t) && /Different people, different feet/.test(t)) ok(label + ': steps show with their why'); else bad(label + ' turnover steps');

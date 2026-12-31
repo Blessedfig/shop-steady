@@ -45,7 +45,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let list = await W();
   ok(list.some(t => /Night Garden/.test(t)) && !list.some(t => /Moon Atlas/.test(t)), 'Undo takes back only the newer request; the older one stays');
   const said = (await page.locator('#toasttray').innerText());
-  ok(/Taken back\. Removed the request for Moon Atlas/.test(said) && !/nothing was saved/.test(said), 'the message says what was removed (' + said.replace(/\s+/g, ' ').slice(0, 90) + ')');
+  ok(/Request deleted: the request for Moon Atlas/.test(said) && !/nothing was saved/.test(said), 'the message says what was removed (' + said.replace(/\s+/g, ' ').slice(0, 90) + ')');
   await page.locator('#toasttray .toast button', { hasText: 'Put it back' }).click(); await page.waitForTimeout(400);
   list = await W();
   ok(list.some(t => /Moon Atlas/.test(t)) && list.some(t => /Night Garden/.test(t)), 'Put it back restores it');

@@ -32,7 +32,9 @@
       .map(x => ({id:x.id, title:'Delivery checked in', body:x.ven+(x.ref ? ' '+x.ref : '')+' is ready for you to finish.', href:'#/receiving'}))},
     drawer: {who:MGR, items:() => { if (!A.drawerOn()) return []; const st = S().till && S().till.sites && S().till.sites[site()]; if (!st || !st.sessions) return [];
       const allow = st.allow == null ? 5 : st.allow;
-      return st.sessions.filter(x => x.closeAt && Math.abs(x.diff) > allow && !x.note).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(x.diff > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(x.diff))+'.', href:'#/till'})); }},
+      const first = x => x.recountOut && x.recountOut.was != null ? x.recountOut.was - (x.recountOut.want != null ? x.recountOut.want : x.expected) : 0; // v396: a recount keeps a first count past the limit
+      const dd = x => Math.abs(x.diff) > allow || !(Math.abs(first(x)) > allow) ? x.diff : first(x), off = x => x.closeAt && Math.abs(dd(x)) > allow && !x.note;
+      return st.sessions.filter(off).map(x => ({id:x.id || x.closeAt, title:'Drawer count off', body:'A drawer closed '+(dd(x) > 0 ? 'over' : 'short')+' by '+A.money(Math.abs(dd(x)))+(x.recountOut ? ' (then recounted)' : '')+'.', href:'#/till'})); }},
     orders: {who:LEAD, items:() => (window.SSTrace && SSTrace.trouble && A.viewOn('trace') ? SSTrace.trouble() : [])
       .map(x => ({id:x.id+':'+x.verdict.code, title:'A customer order needs you', body:x.what+(x.who ? ' · '+x.who : '')+'. '+x.verdict.todo, href:'#/trace'}))
       .concat((window.SSSaleAsk && SSSaleAsk.waiting && A.viewOn('trace') ? SSSaleAsk.waiting() : []).slice(0, 3)

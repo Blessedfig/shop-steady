@@ -33,6 +33,7 @@
 --   household.sql the owner's own money area, owner only (Dec 20)
 --   team-voice.sql  what staff say to the store and the answers, in a private table (Dec 24)
 --   pins.sql      tablet PINs and logins, tightened: who sets the owner's PIN, unlocking, the level the server gives (Dec 24)
+--   doors.sql     door, alarm and safe codes: one at a time, only to people allowed that door, every look written down (Dec 26)
 begin;
 
 -- ######################################################################
@@ -4857,7 +4858,8 @@ end $$;
 -- able to make themselves the owner. Nothing is refused: what isn't theirs to change keeps its old value.
 --   staff, shift lead : people already on the list stay as they were (only the leaving-checklist mark may change). Someone new is staff.
 --   store manager     : can't make anyone owner, or change or remove an owner. Their own entry can't be taken off or renamed (a
---                       login that isn't linked is known by that name), and its old "rate" stays. A new manager needs the owner's OK
+--                       login that isn't linked is known by that name), and its old "rate" stays. Once they are marked as left, or
+--                       have a last day, only someone else can take that off. A new manager needs the owner's OK
 --                       (the app asks), so someone added or raised to manager here is a shift lead or keeps their level, unless
 --                       the list has no manager or owner yet.
 create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text[]) returns jsonb language sql immutable as $$
@@ -4873,7 +4875,8 @@ create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text
            else (case when h.np ->> 'tier' = 'owner' or (h.np ->> 'tier' = 'manager' and h.p ->> 'tier' is distinct from 'manager' and not first.yes) then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
                 - (case when h.id = any(mine) then 'rate' else '' end)
                 || case when h.id = any(mine) and h.p ? 'rate' then jsonb_build_object('rate', h.p -> 'rate') else '{}'::jsonb end
-                || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end end p
+                || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end
+                || case when h.id = any(mine) then (select coalesce(jsonb_object_agg(k, h.p -> k), '{}'::jsonb) from unnest(array['left','leaving']) k where coalesce(h.p ->> k, '') not in ('', 'false')) else '{}'::jsonb end end p
     from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h, first
    where h.np is not null or r < 3 or h.p ->> 'tier' = 'owner'
     union all
@@ -5038,7 +5041,8 @@ begin
         if mine = '{}' or s = any(mine) then mine := mine || s; else nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end if; end loop;
       foreach s in array mine loop
         if jsonb_typeof(nt -> s) is distinct from 'object' then nt := nt || coalesce((select jsonb_build_object(s, ot -> s) where ot ? s), '{}'::jsonb);
-        else nt := nt || jsonb_build_object(s, ((nt -> s) - 'rate') || coalesce((select jsonb_build_object('rate', ot #> array[s, 'rate']) where ot -> s ? 'rate'), '{}'::jsonb)); end if;
+        -- Dec 28 security read: the whole old entry stays (rate AND hist, the rate history A.rateOn reads first); only the login comes from the save
+        else nt := nt || jsonb_build_object(s, coalesce(case when jsonb_typeof(ot -> s) = 'object' then ot -> s end, '{}'::jsonb) || coalesce((select jsonb_build_object('email', nt #> array[s, 'email']) where nt -> s ? 'email'), '{}'::jsonb)); end if;
       end loop;
     end if;
     -- nobody else is linked to the owner's login: the server would take them for the owner
@@ -5046,6 +5050,8 @@ begin
         and exists (select 1 from public.desk_members m where m.role = 'owner' and m.email = lower(trim(value ->> 'email'))) loop
       nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
     new.data := new.data || jsonb_build_object('people', nt);
+    -- the pay schedule and the record of its changes are the owner's (Dec 31): a manager's save keeps both as they were
+    new.data := (new.data - 'period' - 'setLog') || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(case when jsonb_typeof(was) = 'object' then was else '{}'::jsonb end) where key in ('period', 'setLog'));
   end if;
   if new.key = 'quests' then new.data := public.quests_keep(was, new.data, r); end if;
   return new;
@@ -5421,6 +5427,22 @@ create trigger app_docs_a_unmask before update on public.app_docs for each row e
 
 select require_mfa as two_step_required, exists (select 1 from pg_trigger where tgname = 'app_docs_guard') as save_guard_on
   from public.security_settings;
+
+-- my_pay() (Dec 28; moved here from private-areas.sql so it goes live with the one paste): the signed-in person's own
+-- rate today and their rate history up to today. A raise that starts later is left out until its day.
+create or replace function public.my_pay() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', p.key,
+      'rate', coalesce((select e -> 'rate' from jsonb_array_elements(case when jsonb_typeof(p.value -> 'hist') = 'array' then p.value -> 'hist' else '[]'::jsonb end) e
+                         where coalesce(e ->> 'from', '') <= to_char(current_date, 'YYYY-MM-DD') order by coalesce(e ->> 'from', '') desc limit 1), p.value -> 'rate'),
+      'hist', (select jsonb_agg(e order by coalesce(e ->> 'from', '')) from jsonb_array_elements(case when jsonb_typeof(p.value -> 'hist') = 'array' then p.value -> 'hist' else '[]'::jsonb end) e
+                where coalesce(e ->> 'from', '') <= to_char(current_date, 'YYYY-MM-DD')))
+  from public.app_docs d, jsonb_each(coalesce(d.data -> 'people', '{}'::jsonb)) p
+  where d.key = 'pay' and public.is_desk_member()
+    and lower(p.value ->> 'email') = lower(coalesce(auth.jwt() ->> 'email', ''))
+  limit 1 $$;
+revoke all on function public.my_pay() from public, anon;
+grant execute on function public.my_pay() to authenticated;
 
 -- ######################################################################
 -- customers.sql
@@ -5921,7 +5943,7 @@ create table if not exists public.setup_applied (
 );
 alter table public.setup_applied enable row level security;
 revoke all on public.setup_applied from anon, authenticated;
-insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-24', now())
+insert into public.setup_applied (id, db_version, applied_at) values (1, '2026-12-27', now())
   on conflict (id) do update set db_version = excluded.db_version, applied_at = excluded.applied_at;
 
 -- Owner only. Says yes/no for each step; never returns a token, key or address book entry.
@@ -7756,7 +7778,7 @@ grant execute on function public.voice_board(text) to authenticated;
 -- supplier orders, team posts and the OK list, and several of those tables can't be read directly by any login. These
 -- two functions hand the OWNER every record the store has made, a page at a time. Read only; nothing is changed.
 -- Two-step sign-in still counts: my_role() is not 'owner' until it is done.
--- Never handed out: keys, tokens, PINs, who sent a team post with no name, and the app's own counters (see takeout_left_out).
+-- Never handed out: keys, tokens, PINs, door codes, who sent a team post with no name, and the app's own counters (see takeout_left_out).
 -- A new table must be added to one of the two lists; tests/sql/takeout-test.sql fails until it is.
 -- table -> columns that stay behind
 create or replace function public.takeout_tables() returns jsonb language sql immutable as $$
@@ -7771,11 +7793,11 @@ create or replace function public.takeout_tables() returns jsonb language sql im
     "rewards_ledger":[], "rewards_members":[], "rewards_pending":[], "rewards_program":[], "shipment_notices":[],
     "shopify_capital_txns":[], "shopify_changes":[], "shopify_costs":[], "shopify_customers":[], "shopify_order_lines":[],
     "shopify_orders":[], "shopify_variants":[], "social_log":[], "social_team":[], "stock_adds":[], "stock_counts":[],
-    "store_facts":[], "store_routines":[], "store_spaces":[], "team_voice":["by_email","key_hash"], "trial_codes":[], "trials":[],
+    "store_door_looks":[], "store_facts":[], "store_routines":[], "store_spaces":[], "team_voice":["by_email","key_hash"], "trial_codes":[], "trials":[],
     "vendor_aliases":[], "vendor_discounts":[], "vendor_docs":[], "vendor_mail":[], "vendor_offers":[], "vendors":[]
   }'::jsonb $$;
 create or replace function public.takeout_left_out() returns text[] language sql immutable as $$
-  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets',
+  select array['shopify_conn','social_accounts','site_settings','push_keys','push_subs','ai_pass','desk_pins','desk_pin_fails','desk_pin_sets','store_doors',
     'project_home','security_settings','setup_applied','backup_runs','app_docs_history','book_lookup_cache','product_lookups',
     'store_fact_keys','shopify_stock_seen','shopify_sync_log','ai_spend','ai_usage','ask_usage','page_assist_cap',
     'page_assist_uses','ok_seen','records_ai','rewards_join_log'] $$;
@@ -7835,8 +7857,11 @@ create policy "social photos: owner lists" on storage.objects for select to auth
 --                       its next lock is still a longer one.
 --   check_pin_level() : what level the server says a person on the team list has, for the shared tablet.
 --   check_pin()       : with a name tapped first (the tablet's normal way in), wrong PINs lock that name only, not everyone.
---                       The tablet as a whole still stops after 15 of them. A PIN typed with no name counts as before.
+--                       The tablet as a whole still stops after 15 of them. PINs typed with no name are counted apart: 5 misses
+--                       stop only those, never a tapped name.
 --   pins_who()        : who has a PIN, for any team member (ids only), so the tablet can show the names.
+--   Dec 26: set_pin() turns down an easy PIN (1111, 1234, 1212...): 'weak'. A right PIN that is easy marks that person,
+--   and pins_weak() lists them for a manager or the owner, so they can change it. A name locks for 15 minutes first.
 
 
 create or replace function public.set_member(p_email text, p_role text, p_name text default null) returns void
@@ -7910,7 +7935,25 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.pins_who(text) from public, anon;
 grant execute on function public.pins_who(text) to authenticated;
 
--- set or change a person's PIN (store manager and owner). Returns ok, bad (not 4 to 6 digits) or taken.
+-- An easy PIN: one digit again and again, a straight run up or down, or a repeated pair or three (shifts.js weakPin).
+alter table public.desk_pins add column if not exists weak boolean not null default false;
+create or replace function public.pin_weak(p text) returns boolean language sql immutable set search_path = public as $$
+  select p ~ '^(\d)\1+$' or p ~ '^(\d\d)\1+$' or p ~ '^(\d\d\d)\1$' or position(p in '01234567890') > 0 or position(p in '09876543210') > 0 $$;
+-- who has an easy PIN (ids), for a manager or the owner only: a guesser must not learn whose PIN to try first.
+-- A manager sees only the PINs they can change (shifts.js canPin): not the owner's, not another manager's, but their own.
+create or replace function public.pins_weak(p_site text) returns text[]
+language sql stable security definer set search_path = public as $$
+  select case when public.role_rank(public.my_role()) >= 3 then
+    (select coalesce(array_agg(d.person_id), '{}') from public.desk_pins d where d.site = p_site and d.weak
+       and (public.my_role() = 'owner' or not exists (select 1 from public.team_rows() t where t.site = d.site and t.id = d.person_id
+         and (t.p ->> 'tier' = 'owner' or public.person_level(t.site, t.id) = 'owner'
+              or ((t.p ->> 'tier' = 'manager' or public.person_level(t.site, t.id) = 'manager')
+                  and lower(trim(coalesce((select x.data -> 'people' -> t.id ->> 'email' from public.app_docs x where x.key = 'pay'), '')))
+                      is distinct from lower(coalesce(auth.jwt() ->> 'email', ''))))))) end $$;
+revoke all on function public.pins_weak(text) from public, anon;
+grant execute on function public.pins_weak(text) to authenticated;
+
+-- set or change a person's PIN (store manager and owner). Returns ok, bad (not 4 to 6 digits), weak (easy to guess) or taken.
 create or replace function public.set_pin(p_site text, p_person text, p_pin text) returns text
 language plpgsql security definer set search_path = public, extensions as $$
 declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); used int;
@@ -7925,18 +7968,19 @@ begin
                                     since = case when x.since < now() - interval '24 hours' then now() else x.since end returning n into used;
     if used > 60 then raise exception 'That is a lot of PIN changes for one day. Try again tomorrow, or ask the owner.'; end if;
   end if;
+  if public.pin_weak(p_pin) then return 'weak'; end if;
   if exists (select 1 from public.desk_pins d where d.site = p_site and d.person_id <> p_person
              and public.pin_matches(d.pin_hash, d.legacy, d.site, p_pin)) then return 'taken'; end if;
-  insert into public.desk_pins (site, person_id, pin_hash, legacy, updated_at)
-  values (p_site, p_person, crypt(p_pin, gen_salt('bf', 8)), false, now())
-  on conflict (site, person_id) do update set pin_hash = excluded.pin_hash, legacy = false, updated_at = now();
+  insert into public.desk_pins (site, person_id, pin_hash, legacy, updated_at, weak)
+  values (p_site, p_person, crypt(p_pin, gen_salt('bf', 8)), false, now(), false)
+  on conflict (site, person_id) do update set pin_hash = excluded.pin_hash, legacy = false, updated_at = now(), weak = false;
   return 'ok';
 end $$;
 revoke all on function public.set_pin(text, text, text) from public, anon;
 grant execute on function public.set_pin(text, text, text) to authenticated;
 
 -- One more miss on a counter. every: how many misses between locks. Each lock is twice as long as the one before (5, 10, 20...
--- minutes, up to a day), and the count starts over a day after its first miss. Returns the seconds it is locked for, or 0.
+-- minutes, up to a day; one name on the tablet starts at 15), and the count starts over a day after its first miss. Returns the seconds it is locked for, or 0.
 create or replace function public.pin_miss(p_who text, p_login text, p_every int) returns int
 language plpgsql security definer set search_path = public as $$
 declare f public.desk_pin_fails;
@@ -7947,7 +7991,7 @@ begin
     since = case when x.since < now() - interval '24 hours' then now() else x.since end
   returning * into f;
   if f.fails % p_every <> 0 then return 0; end if;
-  update public.desk_pin_fails set locked_until = now() + least(interval '24 hours', interval '5 minutes' * power(2, least(f.fails / p_every - 1, 12)))
+  update public.desk_pin_fails set locked_until = now() + least(interval '24 hours', interval '1 minute' * case when p_login is not null and p_every = 5 then 15 else 5 end * power(2, least(f.fails / p_every - 1, 12)))
    where who = p_who returning * into f;
   return ceil(extract(epoch from f.locked_until - now()));
 end $$;
@@ -7960,7 +8004,8 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.pin_wait(text[]) from public, anon, authenticated;
 
 -- A PIN with no name tapped: which person has it? {id} on a match, {id:null} on a miss, {locked:seconds} when locked.
--- Nobody can say whose misses these are, so 5 of them make the whole login wait, as before.
+-- Nobody can say whose misses these are, so 5 of them make every PIN with no name on this login wait. Names tapped first
+-- don't wait on them (Dec 28 2026: a passer-by's 5 wrong PINs under "Someone else" locked the closer's own name out).
 create or replace function public.check_pin(p_site text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare me text := lower(coalesce(auth.jwt() ->> 'email', '')); hit public.desk_pins; w int; n int;
@@ -7978,6 +8023,7 @@ begin
       update public.desk_pins set pin_hash = crypt(p_pin, gen_salt('bf', 8)), legacy = false, updated_at = now()
       where site = hit.site and person_id = hit.person_id;
     end if;
+    if not hit.weak and public.pin_weak(p_pin) then update public.desk_pins set weak = true where site = hit.site and person_id = hit.person_id; end if;
     return jsonb_build_object('id', hit.person_id);
   end if;
   w := public.pin_miss(me, null, 5);
@@ -8000,10 +8046,11 @@ begin
   perform pg_advisory_xact_lock(hashtext('desk-pin:' || me));
   select * into d from public.desk_pins x where x.site = p_site and x.person_id = p_person;
   if d.person_id is null then return public.check_pin(p_site, p_pin); end if; -- a name with no PIN: nothing to count on
-  w := public.pin_wait(array[me, whole, mine]);
+  w := public.pin_wait(array[whole, mine]); -- not me: that row counts PINs typed with no name
   if w > 0 then return jsonb_build_object('locked', w); end if;
   if coalesce(p_pin, '') ~ '^\d{4,6}$' and public.pin_matches(d.pin_hash, d.legacy, d.site, p_pin) then
     if d.legacy then update public.desk_pins set pin_hash = crypt(p_pin, gen_salt('bf', 8)), legacy = false, updated_at = now() where site = d.site and person_id = d.person_id; end if;
+    if not d.weak and public.pin_weak(p_pin) then update public.desk_pins set weak = true where site = d.site and person_id = d.person_id; end if;
     -- the right PIN for this name: the misses on it were their own typing, so they stop counting. A guesser who knows only
     -- their own PIN can wipe only the misses on their own name, which were no guesses at anyone.
     delete from public.desk_pin_fails where who = mine and since > now() - interval '24 hours' returning fails into n;
@@ -8040,6 +8087,227 @@ begin
 end $$;
 revoke all on function public.clear_pin_locks() from public, anon;
 grant execute on function public.clear_pin_locks() to authenticated;
+
+
+-- ######################################################################
+-- doors.sql
+-- ######################################################################
+-- Door codes (Dec 26 2026, app/doors.js, #/doors). Christian: staff kept forgetting the codes, and calling was the only way in.
+-- Part of go-live-everything.sql. Run after pins.sql (it uses check_pin and person_level). Running it again is safe; no code changes.
+--
+-- The codes are never in the shared areas (app_docs) that every phone keeps a copy of. They sit in one table no login can
+-- read, and come out one at a time, through door_show(), for a person who is allowed that door:
+--   door_list()   : the doors a person may open: names only, never a code. A manager or the owner also gets who may see
+--                   each one, who has looked since the code last changed, and who of those has left.
+--   door_show()   : one code. Your own linked login is enough; a shared tablet, or a login not linked on Team, needs a name
+--                   and PIN (same limits on wrong PINs as the time clock). Every look is written down.
+--   door_save()   : add or change a door (store manager and owner). A manager can't see or change an owner-only door.
+--   door_remove() : same rule.
+--   door_looks()  : who looked at what, and when (store manager and owner).
+-- An owner-only door never opens with someone else's PIN (a manager can set a clerk's PIN), only with the owner's. A person
+-- the owner names on it uses their own login, and only the login they had when the owner saved the door (a manager can
+-- point a person at another login on Team).
+-- Someone who left (Team), or whose last day has passed, gets nothing, managers included. AI apps connected to the store get nothing at all.
+-- Codes are left out of the owner's download and the nightly backup on purpose: type them in again after a restore.
+
+
+create table if not exists public.store_doors (
+  site       text not null,
+  id         text not null,
+  name       text not null,
+  kind       text not null default 'door',
+  code       text not null default '',
+  hint       text not null default '',
+  min_role   text not null default 'staff' check (min_role in ('staff','lead','manager','owner')),
+  people     text[] not null default '{}',
+  changed_at timestamptz not null default now(),
+  changed_by text,
+  primary key (site, id)
+);
+create table if not exists public.store_door_looks (
+  id     bigint generated always as identity primary key,
+  site   text not null,
+  door   text not null,
+  name   text not null,
+  person text,
+  who    text not null,
+  what   text not null check (what in ('look','change','remove')),
+  at     timestamptz not null default now()
+);
+create index if not exists store_door_looks_door on public.store_door_looks (site, door, at desc);
+-- owner-only doors: the sign-in emails of the people named, as they were when the owner saved it
+alter table public.store_doors add column if not exists logins text[] not null default '{}';
+alter table public.store_doors enable row level security;
+alter table public.store_door_looks enable row level security;
+-- no policies, and no rights: not for a login, and not for the server functions either (the AI helpers run there)
+revoke all on public.store_doors from public, anon, authenticated, service_role;
+revoke all on public.store_door_looks from public, anon, authenticated;
+
+-- Stops anyone not signed in to the store, and every connected AI app.
+create or replace function public.door_guard() returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.my_role() is null then raise exception 'not-member'; end if;
+  if auth.jwt() ->> 'client_id' is not null then raise exception 'not-for-ai'; end if;
+end $$;
+revoke all on function public.door_guard() from public, anon, authenticated;
+
+-- The person on this store's team list that the signed-in login is linked to, if they still work here.
+create or replace function public.door_self(p_site text) returns text
+language sql stable security definer set search_path = public as $$
+  select t.id from public.team_rows() t where t.site = p_site and t.id = any(public.my_people())
+     and public.person_level(t.site, t.id) is not null limit 1 $$;
+revoke all on function public.door_self(text) from public, anon, authenticated;
+
+-- A login linked to somebody who no longer works here (at this store, or anywhere). The owner's own login never counts.
+create or replace function public.door_gone(p_site text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.my_role() is distinct from 'owner' and public.my_people() <> '{}' and public.door_self(p_site) is null
+     and (public.role_rank(public.my_role()) < 3
+          or exists (select 1 from public.team_rows() t where t.site = p_site and t.id = any(public.my_people()))
+          or not exists (select 1 from public.team_rows() t where t.id = any(public.my_people()) and public.person_level(t.site, t.id) is not null)) $$;
+revoke all on function public.door_gone(text) from public, anon, authenticated;
+
+-- the sign-in emails linked to these people on Team right now
+create or replace function public.door_mails(p_people text[]) returns text[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct lower(trim(p.value ->> 'email'))), '{}') from public.app_docs d, jsonb_each(coalesce(d.data -> 'people', '{}'::jsonb)) p
+   where d.key = 'pay' and p.key = any(p_people) and coalesce(trim(p.value ->> 'email'), '') <> '' $$;
+revoke all on function public.door_mails(text[]) from public, anon, authenticated;
+
+-- p_mail: the login they came in with, or null when they came in with a PIN.
+drop function if exists public.door_ok(public.store_doors, text, text);
+create or replace function public.door_ok(d public.store_doors, p_level text, p_person text, p_mail text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.role_rank(p_level) >= public.role_rank(d.min_role), false)
+      or (coalesce(p_person = any(d.people), false) and (d.min_role <> 'owner' or coalesce(p_mail = any(d.logins), false))) $$;
+revoke all on function public.door_ok(public.store_doors, text, text, text) from public, anon, authenticated;
+
+-- p_person: given on a shared tablet, the person tapped in ('' for nobody). The list is then theirs, not the login's. The
+-- name isn't proven here, so on a login below owner it never shows an owner-only door, not even its name.
+create or replace function public.door_list(p_site text, p_person text default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me text; lv text := public.my_role(); mail text := lower(coalesce(auth.jwt() ->> 'email', '')); boss boolean; r jsonb;
+begin
+  perform public.door_guard();
+  if public.door_gone(p_site) then return '[]'::jsonb; end if;
+  if p_person is not null then
+    mail := null; lv := public.person_level(p_site, p_person);
+    if lv is null then lv := 'staff'; else me := p_person; end if;
+    if lv = 'owner' and public.my_role() is distinct from 'owner' then lv := 'manager'; end if;
+  else
+    me := public.door_self(p_site);
+  end if;
+  boss := public.role_rank(public.my_role()) >= 3 and public.role_rank(lv) >= 3;
+  select coalesce(jsonb_agg(x.j order by lower(x.name), x.id), '[]'::jsonb) into r from (
+    select d.name, d.id, jsonb_build_object('id', d.id, 'name', d.name, 'kind', d.kind, 'set', d.code <> '', 'changed', d.changed_at,
+      'fresh', d.code <> '' and me is not null
+        and exists (select 1 from public.store_door_looks l where l.site = d.site and l.door = d.id and l.person = me and l.what = 'look')
+        and not exists (select 1 from public.store_door_looks l where l.site = d.site and l.door = d.id and l.person = me and l.what = 'look' and l.at >= d.changed_at))
+      || case when boss and (d.min_role <> 'owner' or lv = 'owner') then jsonb_build_object('min', d.min_role, 'people', to_jsonb(d.people), 'hint', d.hint, 'by', d.changed_by, 'edit', true,
+        -- named on an owner-only door, but their login changed since (or they have none): the owner saves it again to let them in
+        'relink', case when d.min_role = 'owner' then (select coalesce(jsonb_agg(p), '[]'::jsonb) from unnest(d.people) p where public.door_mails(array[p]) = '{}' or not public.door_mails(array[p]) <@ d.logins) else '[]'::jsonb end,
+        'seen', (select coalesce(jsonb_agg(distinct l.who), '[]'::jsonb) from public.store_door_looks l where l.site = d.site and l.door = d.id and l.what = 'look' and l.at >= d.changed_at),
+        'gone', (select coalesce(jsonb_agg(distinct l.who), '[]'::jsonb) from public.store_door_looks l where l.site = d.site and l.door = d.id and l.what = 'look' and l.at >= d.changed_at
+                  and l.person is not null and public.person_level(d.site, l.person) is null)) else '{}'::jsonb end as j
+    from public.store_doors d where d.site = p_site and public.door_ok(d, lv, me, mail)) x;
+  return r;
+end $$;
+revoke all on function public.door_list(text, text) from public, anon;
+grant execute on function public.door_list(text, text) to authenticated;
+
+-- One code. Answers {code, hint, name}, or {need:'pin'}, {no:true}, {empty:true}, or what check_pin says about a wrong PIN.
+create or replace function public.door_show(p_site text, p_id text, p_person text default null, p_pin text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d public.store_doors; lv text; me text; c jsonb; nm text; mail text;
+begin
+  perform public.door_guard();
+  if public.door_gone(p_site) then return jsonb_build_object('no', true); end if;
+  if p_pin is not null then
+    c := case when p_person is null then public.check_pin(p_site, p_pin) else public.check_pin(p_site, p_pin, p_person) end;
+    me := c ->> 'id';
+    if me is null then return c; end if;
+    if p_person is not null and me <> p_person then return jsonb_build_object('id', null); end if;
+    lv := public.person_level(p_site, me);
+    if lv is null then return jsonb_build_object('no', true); end if; -- a PIN that outlived its person
+  elsif p_person is not null then
+    return jsonb_build_object('need', 'pin'); -- a shared tablet: a name alone opens nothing, whoever's login it is on
+  else
+    me := public.door_self(p_site); lv := public.my_role(); mail := lower(coalesce(auth.jwt() ->> 'email', ''));
+    if me is null and public.role_rank(lv) < 3 then return jsonb_build_object('need', 'pin'); end if;
+  end if;
+  select * into d from public.store_doors x where x.site = p_site and x.id = p_id;
+  if d.id is null or not public.door_ok(d, lv, me, mail) then return jsonb_build_object('no', true); end if;
+  if d.code = '' then return jsonb_build_object('empty', true); end if;
+  select t.p ->> 'n' into nm from public.team_rows() t where t.site = p_site and t.id = me limit 1;
+  insert into public.store_door_looks (site, door, name, person, who, what)
+  values (p_site, d.id, d.name, me, left(coalesce(nullif(trim(nm), ''), nullif(trim(public.my_name()), ''), auth.jwt() ->> 'email', '?'), 80), 'look');
+  return jsonb_build_object('code', d.code, 'hint', d.hint, 'name', d.name);
+end $$;
+revoke all on function public.door_show(text, text, text, text) from public, anon;
+grant execute on function public.door_show(text, text, text, text) to authenticated;
+
+-- p_code null keeps the code there is. Returns true when the code itself is new.
+create or replace function public.door_save(p_site text, p_id text, p_name text, p_kind text, p_code text, p_hint text, p_min text, p_people text[]) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare d public.store_doors; own boolean := public.my_role() is not distinct from 'owner'; fresh boolean; who text; nm text := left(trim(coalesce(p_name, '')), 60);
+begin
+  perform public.door_guard();
+  if public.role_rank(public.my_role()) < 3 or public.door_gone(p_site) then raise exception 'manager-only'; end if;
+  if coalesce(p_site, '') = '' or coalesce(p_id, '') !~ '^[A-Za-z0-9_-]{1,40}$' or nm = '' then raise exception 'Give the door a name'; end if;
+  if p_min is null or p_min not in ('staff','lead','manager','owner') then raise exception 'Pick who can see it'; end if;
+  if length(trim(coalesce(p_code, ''))) > 40 then raise exception 'That code is too long'; end if;
+  perform pg_advisory_xact_lock(hashtext('store-doors:' || p_site));
+  select * into d from public.store_doors x where x.site = p_site and x.id = p_id;
+  if not own and (p_min = 'owner' or d.min_role is not distinct from 'owner') then raise exception 'Only the owner can change an owner-only door'; end if;
+  if d.id is null and (select count(*) from public.store_doors x where x.site = p_site) >= 60 then raise exception 'That is the most doors one store can have (60)'; end if;
+  fresh := p_code is not null and trim(p_code) is distinct from coalesce(d.code, '');
+  who := left(coalesce(nullif(trim(public.my_name()), ''), auth.jwt() ->> 'email', '?'), 80);
+  insert into public.store_doors as x (site, id, name, kind, code, hint, min_role, people, logins, changed_at, changed_by)
+  values (p_site, p_id, nm, left(coalesce(nullif(p_kind, ''), 'door'), 20), trim(coalesce(p_code, '')), left(trim(coalesce(p_hint, '')), 200), p_min, coalesce(p_people, '{}'),
+    case when p_min = 'owner' then public.door_mails(p_people) else '{}' end, now(), who)
+  on conflict (site, id) do update set name = excluded.name, kind = excluded.kind, hint = excluded.hint, min_role = excluded.min_role, people = excluded.people, logins = excluded.logins,
+    code = case when fresh then excluded.code else x.code end,
+    changed_at = case when fresh then now() else x.changed_at end, changed_by = case when fresh then who else x.changed_by end;
+  if fresh then
+    insert into public.store_door_looks (site, door, name, person, who, what) values (p_site, p_id, nm, public.door_self(p_site), who, 'change');
+    delete from public.store_door_looks where at < now() - interval '400 days';
+  end if;
+  return fresh;
+end $$;
+revoke all on function public.door_save(text, text, text, text, text, text, text, text[]) from public, anon;
+grant execute on function public.door_save(text, text, text, text, text, text, text, text[]) to authenticated;
+
+create or replace function public.door_remove(p_site text, p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare d public.store_doors;
+begin
+  perform public.door_guard();
+  if public.role_rank(public.my_role()) < 3 or public.door_gone(p_site) then raise exception 'manager-only'; end if;
+  select * into d from public.store_doors x where x.site = p_site and x.id = p_id;
+  if d.id is null then return; end if;
+  if d.min_role = 'owner' and public.my_role() is distinct from 'owner' then raise exception 'Only the owner can change an owner-only door'; end if;
+  delete from public.store_doors where site = p_site and id = p_id;
+  insert into public.store_door_looks (site, door, name, person, who, what)
+  values (p_site, d.id, d.name, public.door_self(p_site), left(coalesce(nullif(trim(public.my_name()), ''), auth.jwt() ->> 'email', '?'), 80), 'remove');
+end $$;
+revoke all on function public.door_remove(text, text) from public, anon;
+grant execute on function public.door_remove(text, text) to authenticated;
+
+-- The last 100 looks and changes. A manager doesn't see the ones on a door that is the owner's alone, or was removed.
+create or replace function public.door_looks(p_site text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare own boolean := public.my_role() is not distinct from 'owner'; r jsonb;
+begin
+  perform public.door_guard();
+  if public.role_rank(public.my_role()) < 3 or public.door_gone(p_site) then raise exception 'manager-only'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('door', x.name, 'who', x.who, 'what', x.what, 'at', x.at) order by x.at desc, x.id desc), '[]'::jsonb) into r from (
+    select l.* from public.store_door_looks l left join public.store_doors d on d.site = l.site and d.id = l.door
+     where l.site = p_site and (own or d.min_role <> 'owner') order by l.at desc, l.id desc limit 100) x;
+  return r;
+end $$;
+revoke all on function public.door_looks(text) from public, anon;
+grant execute on function public.door_looks(text) to authenticated;
 
 
 commit;

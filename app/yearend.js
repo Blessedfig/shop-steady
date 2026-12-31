@@ -498,7 +498,7 @@
       thisYear = y === new Date().getFullYear();
     const out = h('div', { class: 'grid' });
     box.append(settings(), out);
-    if (allNote && A.D.SITES.length > 1)
+    if (allNote && A.liveSites().length > 1)
       box.prepend(
         h('p', { class: 'small muted' }, "Tax is yours, not one store's: this plan adds up all your stores."),
       );
@@ -675,10 +675,11 @@
         soon = goalBy - today < 62 * 864e5;
       const safe =
         P.lastTax !== '' && P.lastTax != null ? +P.lastTax * (profit + (+P.other || 0) > 150000 ? 1.1 : 1) : null;
+      const pastC = h('div', { class: 'card taxpastyr', hidden: '' }); // Dec 27 (a05): last year's line under its own year
       out.append(
         card(
           'Where you stand for ' + y,
-          B.taxHeadFor(cP),
+          B.taxHeadFor(cP, undefined, undefined, pastC),
           // Dec 10 check run: no sales in the app made this read as a loss year and "0¢ saved per $1".
           !withSales
             ? h(
@@ -706,7 +707,11 @@
             // wave 7 (zv308 F1): no bill while the supplier costs are missing
             stat(due && due.unsure ? "Can't tell yet" : usd(setAside), 'Set aside for tax (estimate)', 'warnc'),
             stat(usd(paid), 'Already paid or withheld'),
-            stat(due && due.unsure ? "Can't tell yet" : usd(owe), 'Still to pay, about', owe > 0 ? 'warnc' : 'good'),
+            stat(
+              due && due.unsure ? "Can't tell yet" : usd(owe),
+              'Still to pay for the year, about',
+              owe > 0 ? 'warnc' : 'good',
+            ),
             stat(cents(marg), 'Tax saved per $1 written off'),
           ),
           tbl(
@@ -808,6 +813,7 @@
               )
             : null,
         ),
+        pastC,
       );
 
       out.append(bigQuestion(profit, ext, now, marg));

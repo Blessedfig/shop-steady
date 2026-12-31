@@ -1,8 +1,6 @@
 // Shoplifting and a shooter: four more "Staying safe" lessons (chapter 'safe', staysafe-data.js) and their checked
 // sources (evidence topic 'emergency', round 27).
-// Christian, Dec 9 2026: kids put something in their pants; he posted a "whose kids are these?" photo, wasn't sure
-// that was the best way, and doesn't want to press charges. "Research what to do with this kind of stuff, how to
-// handle a shooter."
+// What to do when someone steals, and in an emergency (Dec 9 2026).
 //   caught      staff: the in-the-moment words when someone pockets something (offer, never chase)
 //   aftertheft  manager: the ladder after a theft (parent, report with no charges, trespass notice, civil demand,
 //               juvenile referral) and why a public photo usually backfires

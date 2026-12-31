@@ -157,7 +157,7 @@ const types = {
       if (!t.includes(w)) bad(label + ' leaving list missing "' + w + '"');
     if (!t.includes('change it: Pat left')) bad(label + ' shared login not flagged after Pat left');
     else ok(label + ': leaving list built from ticks, shared login flagged');
-    await p.locator('label.checkrow:has-text("Change the Store email password") input').click();
+    await p.locator('.checkrow:has-text("Change the Store email password") input').click();
     await p.waitForTimeout(150);
     const se = (await acc()).items.find(i => i.name === 'Store email');
     if (se.holders.includes('Pat') || (se.changed !== new Date().toISOString().slice(0, 10) && !se.changed))

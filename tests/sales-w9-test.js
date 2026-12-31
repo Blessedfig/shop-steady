@@ -1,6 +1,6 @@
 // Run: node tests/sales-w9-test.js [screenshot folder]
 // Wave 9 sales and drawer (Dec 24 playtests zv323, zv324, zv325, zv327, zv330; council r126 C), demo app on Dec 24:
-//   1. Today's sales: changing Day keeps typed numbers with the day they were typed for; going back brings them back
+//   1. Today's sales: changing Day keeps typed numbers with the day they were typed for (an empty day gets a copy); going back brings them back
 //   2. Tips: the total says "no tips", cash and card say "with tips", nothing else says it again
 //   3. "Part not taxed": the sales tax estimate (and so Money's set-aside and Tax year) leave it out
 //   4. A late drawer count asks for that day's cash sales and the starting cash, so over or short shows
@@ -39,8 +39,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.fill('main input[name=total]', '480'); await page.fill('main input[name=cash]', '170');
   await page.fill('main input[name=d]', '2026-12-22'); await page.waitForTimeout(700);
   let t = await page.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' '));
-  ok(/Not saved yet: your numbers stay with/.test(t), '1. changing Day says the numbers stay with the first day (' + t.slice(0, 90) + ')');
-  ok((await val('total')) === '' && (await val('cash')) === '' && /2026-12-22$/.test(await page.evaluate(() => location.hash)), '1. Dec 22 opens empty: nothing moved to the other day');
+  // anchor 2 (a04): an empty day takes a copy of the typed numbers (fixing the Day); the first day keeps its own
+  ok(/Your numbers came along to Dec 22/.test(t), '1. changing Day to an empty day says the numbers came along (' + t.slice(0, 90) + ')');
+  ok((await val('total')) === '480' && (await val('cash')) === '170' && /2026-12-22$/.test(await page.evaluate(() => location.hash)), '1. Dec 22 (empty) opens with a copy, not saved');
   ok(!Object.keys(await days()).length, '1. nothing saved by itself');
   await page.fill('main input[name=total]', '300');
   await page.fill('main input[name=d]', '2026-12-23'); await page.waitForTimeout(700);
@@ -59,8 +60,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 2. tips wording ----------
   t = await txt();
-  ok(/Total taken in, no tips/.test(t) && /Cash taken in, with tips/.test(t) && /Card taken in, with tips/.test(t), '2. labels: total no tips, cash and card with tips');
-  ok(!/Leave tips out|tips included|Tips are not in it/.test(t), '2. the rule is not said a second way');
+  ok(/Total, no tips/.test(t) && /How it was paid \(tips included\)\s*Cash \(\$\)[\s\S]*Card \(\$\)/.test(t), '2. labels: total no tips; cash and card under "How it was paid (tips included)" (anchor 6)');
+  ok(!/Leave tips out|Tips are not in it/.test(t) && (t.match(/tips included/g) || []).length === 1, '2. the rule is not said a second way');
 
   // ---------- 3. part not taxed ----------
   await go('#/sales/2026-12-21'); await page.waitForSelector('main input[name=total]');
@@ -94,11 +95,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 5. "agrees" only when it agrees ----------
   await page.evaluate(() => { const S = SSApp.state(); S.tier = 'manager'; const st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); location.hash = '#/till'; SSApp.route(); }); await page.waitForTimeout(600);
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(500);
   await page.evaluate(() => { const rpc = () => Promise.resolve({ data: { cash: 0, orders: 0, synced_to: new Date().toISOString() }, error: null });
     const q = { select() { return q; }, eq() { return q; }, neq() { return q; }, or() { return q; }, order() { return q; }, gte() { return q; }, lt() { return q; }, limit: () => Promise.resolve({ data: [], error: null }), then: f => Promise.resolve({ data: [], error: null }).then(f) };
     SSApp.sb = Object.assign({}, SSApp.sb || {}, { rpc, from: () => q }); SSApp.demo = false; SSApp.route(); });
   await page.waitForTimeout(600);
+  // w32 (a12): right after counting in, the count-out stays folded; open it as a person would
+  await page.evaluate(() => document.querySelectorAll('details.tillout-fold').forEach(d => (d.open = true)));
   const salesIn = page.locator('main label:has-text("Cash sales") input').first();
   const line = () => page.evaluate(() => { const p = [...document.querySelectorAll('main p')].find(x => /Shopify POS/.test(x.textContent) && /cash on/.test(x.textContent)); return p ? { t: p.textContent, warn: p.classList.contains('warn') } : null; });
   await salesIn.fill('0'); await page.waitForTimeout(150);

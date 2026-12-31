@@ -99,27 +99,30 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     S.pay = { people: { w10a: { rate: 15 }, w10b: { rate: 20 } } }; SSApp.save(true); });
   await go('#/week/2026-12-20', 1500);
   let t5 = await txt();
-  ok(/Stock bought this week \(Expenses\)\s+\$600\.00/.test(t5) && /Stock bought counts here the week you pay for it\. Tax year counts it when it sells/.test(t5), '5. stock bought: said the week paid, and Tax year when it sells');
+  ok(/Stock bought this week \(Expenses\)\s+\$600\.00/.test(t5) && /count stock the day you paid for it/.test(t5), '5. stock bought: said the week paid, and how Tax year counts it (fixw35: one sentence)');
   ok(/Other costs \(Expenses\)\s+\$700\.00\s+with rent: this week's share, \$700\.00/.test(t5), '5. rent: 7 of 31 days of $3,100 = $700, "this week\'s share" (' + (t5.match(/Other costs[^\n]*\n?[^\n]*/) || [''])[0] + ')');
-  ok(/Rent is this week's share: \$700\.00 of the \$3,100\.00 rent logged/.test(t5), '5. the note says it');
+  ok(/Rent is this week's share: \$700\.00 of the \$3,100\.00 rent (logged|for the month)/.test(t5), '5. the note says it');
   const rcpt = fs.readFileSync(path.join(ROOT, 'app/receiptread.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'app/books.js'), 'utf8');
   ok(!/'Counts when it sells, through cost of goods sold'/.test(rcpt) && /Money and the weekly summary count it the week you pay/.test(rcpt), '5. Expenses wording matches what Money and Weekly do');
 
   // ---------- 6. weekly: type hours for pay missing ----------
-  ok(/⚠ pay missing for 2 people/.test(t5), '6. pay missing for 2 people');
+  // w22 (a04): nobody has worked yet, so no "⚠ pay missing" warning; the note and the hours box stay
+  ok(!/⚠ pay missing/.test(t5) && /Pat and Lee( have hourly pay but no clock-ins or shifts this week|: not clocked in yet this week)/.test(t5), '6. no shift worked yet: no warning, the note names them (w22)');
   await page.locator('main .weekhrsbox summary').click();
   await page.locator('main input[aria-label="Hours Pat worked that week"]').fill('20');
   await shot('sales-w10-hours');
-  await page.locator('main .weekhrs', { hasText: 'Pat' }).locator('button').click(); await page.waitForTimeout(800);
+  // w31 (a03): one "Save hours" for every box
+  await page.locator('main .weekhrsbox button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(800);
   const pu = await page.evaluate(() => { const S = SSApp.state(); return S.shifts.punches[S.site].filter(p => p.pid === 'w10a'); });
   const mins = pu.reduce((a, p) => a + (new Date(p.out) - new Date(p.in)) / 60000, 0);
-  ok(pu.length === 3 && mins === 1200 && pu.every(p => p.via === 'added' && /Hours typed on the Weekly summary/.test(p.added.why) && p.in.slice(0, 10) >= '2026-12-20' && p.out < '2026-12-24'), '6. 20 h saved as added clock-ins on days that are over, marked as typed (' + pu.length + ' punches, ' + mins + ' min)');
+  ok(pu.length >= 2 && mins === 1200 && pu.every(p => p.via === 'added' && /Hours typed on the Weekly summary/.test(p.added.why) && p.in.slice(0, 10) >= '2026-12-20' && p.out < '2026-12-24'), '6. 20 h saved as added clock-ins on the week\'s sales days (w31), marked as typed (' + pu.length + ' punches, ' + mins + ' min)');
   t5 = await txt();
-  ok(/⚠ pay missing for 1 person/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
-  await page.locator('main .weekhrsbox summary').click().catch(() => {});
+  ok(/Lee(?! and)( has hourly pay but no clock-ins or shifts|: not clocked in yet this week)/.test(t5) && /Labor \(20 h\)\s+\$333\.00/.test(t5), '6. Pat now counts in labor (20 h x $15 + 11%), Lee still missing');
+  // w33: the fold now stays open after a Save (the redraw waits for the screen); open it only if it is shut
+  if (!(await page.locator('main details.weekhrsbox').evaluate(d => d.open).catch(() => false))) await page.locator('main .weekhrsbox summary').click().catch(() => {});
   await page.locator('main input[aria-label="Hours Lee worked that week"]').fill('90');
-  await page.locator('main .weekhrs', { hasText: 'Lee' }).locator('button').click(); await page.waitForTimeout(300);
-  ok(/That is more than 48 hours in the 4 days so far/.test(await toasts()), '6. more hours than the days so far is turned down');
+  await page.locator('main .weekhrsbox button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(300);
+  ok(/Lee: more than \d+ hours in the \d+ days? open so far/.test(await toasts()), '6. more hours than the days so far is turned down');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await b.close();

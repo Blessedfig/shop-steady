@@ -1,7 +1,7 @@
 // Run: node tests/pay-w4-test.js [screenshot folder]
 // Wave 4 (zv281, zv283, zv285, zv286; council r122 item 19), in the demo store:
 //   A. A sick day recorded on Timesheets shows on Pay period and in its file once, with paid sick hours in the pay.
-//   B. Wording: a manager who set the pay schedule is told "Set by you on <date>. To change it, ask the owner.";
+//   B. Wording: a manager who set the pay schedule is told "Set by you on <date>. ... To change it, ask the owner.";
 //      the owner is never told to ask the owner; a period with no hours asks "Was the time clock in use then?".
 //   C. Drawer counts: a late count shows in the list, marked late, with the expected cash and over or short when that
 //      day's cash sales were typed; the time prints once; the Show picker lists people.
@@ -90,20 +90,18 @@ const ok = (c, m) => {
   let t = await text();
   ok(/First, the pay schedule/.test(t) && !/Ask the owner/i.test(t), 'the owner is not told to ask the owner');
   await go('#/payperiod', 'manager');
-  ok(/Not sure\? Ask the owner/.test(await text()), 'a manager may ask the owner');
-  await page.selectOption('main select[name=freq]', 'biweekly');
-  await page.fill('main input[name=anchor]', plan.start);
-  await page.fill('main input[name=lag]', String(plan.lag));
-  // no clock-ins before this period, so the period to pay now is empty
+  // Dec 27 (a09): the pay schedule is the owner's call: a manager gets no picker
+  ok(/The owner hasn't set the pay schedule yet/.test(await text()) && !(await page.locator('main select[name=freq]').count()), 'a manager is told the owner sets it');
+  // a schedule a manager set before (not confirmed yet), with no clock-ins before this period
   await page.evaluate(p => {
     const S = SSApp.state();
     S.shifts.punches[S.site] = S.shifts.punches[S.site].filter(x => SSShifts.dayOf(x.in) >= p.start);
+    SSApp.payPeriods.setSched({ freq: 'biweekly', anchor: p.start, lag: p.lag });
   }, plan);
-  await page.click('main button:has-text("Save the pay schedule")');
-  await page.waitForTimeout(500);
+  await go('#/payperiod', 'manager');
   t = await page.locator('main').textContent();
-  // Wave 7 (zv311 #3): until the owner confirms it, whoever set it can still change it.
-  ok(/Set by you on .*\. Not confirmed by the owner yet: you can still change it below\./.test(t), 'the manager sees who set it and that they can still change it');
+  ok(/Set by you on .*\. Not confirmed by the owner yet\. To change it, ask the owner\./.test(t), 'the manager sees who set it and that the owner changes it');
+  ok(!(await page.locator('main button', { hasText: 'Save the pay schedule' }).count()), 'no Save the pay schedule for a manager');
   ok(!/Only the owner can change/.test(t), 'the old line is gone');
   ok(/No clock-ins in .*Was the time clock in use then\?/.test(t), 'an empty period asks if the time clock was in use');
   await go('#/payperiod', 'owner');
@@ -143,7 +141,7 @@ const ok = (c, m) => {
   const fx = await page.locator('main .card', { hasText: 'Fixes and days off' }).last().innerText();
   ok((fx.match(/Out sick /g) || []).length === 1, 'the sick day shows once in Fixes and days off');
   const row = await page.locator('main table tr', { hasText: 'Sam (sample)' }).first().innerText();
-  ok(/Sick|Out sick/.test(row) && /4 paid h/.test(row), 'the table row says sick, with paid hours (' + row.replace(/\s+/g, ' ') + ')');
+  ok(/Sick|Out sick/.test(row) && /4 h paid/.test(row), 'the table row says sick, with paid hours (' + row.replace(/\s+/g, ' ') + ')');
   ok(row.includes('$' + (4 * rate).toFixed(2)) || rate === 0, 'paid sick hours are in the pay');
   await shot('w4-pay-sick');
   const [dl] = await Promise.all([

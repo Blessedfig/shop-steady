@@ -42,7 +42,7 @@ const RPC = {
 };
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 390, height: 900 }, serviceWorkers: 'block', timezoneId: 'UTC', acceptDownloads: true });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 900 }, serviceWorkers: 'block', timezoneId: 'America/Chicago', acceptDownloads: true });
   await ctx.route('https://shop.test/**', r => { let u = new URL(r.request().url()).pathname.replace(/^\/shop-steady/, ''); if (u.endsWith('/')) u += 'index.html';
     const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': types[path.extname(f)] || 'application/octet-stream' } }); });
   await ctx.route(SUPA + '/**', async r => {
@@ -79,7 +79,8 @@ const RPC = {
 
   // 2. Recent changes: counts and store time (02:22 UTC is 8:22 PM the evening before in Central time)
   ok(/a lot was taken out of Expenses: 34 expenses removed, \$16,470\.50/.test(t), 'the change log says what was taken out, in counts and dollars');
-  ok(/Dec 24, 8:22 PM CST/.test(t) && !/2:22 AM/.test(t), 'times are store time, not UTC');
+  // Dec 27 (a05): one clock: the device's, like every other time on screen (a store device is in the store's zone)
+  ok(/Dec 24, 8:22\sPM/.test(t) && !/2:22 AM/.test(t), 'times are the store device\'s time, not UTC');
 
   // 3. Undo a wipe from the change: opens the area, the copy that change replaced, and a preview of it and of now
   await p.click('text=See it and put it back ›'); await p.waitForTimeout(800);

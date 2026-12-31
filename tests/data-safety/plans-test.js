@@ -27,6 +27,14 @@ const server = async k => ((await B.q('select data from app_docs where key=$1', 
   ok(!/Fix the roof|Roof leaks|15000/.test(mgr), 'a store manager\'s device gets none of it');
   const rd = await M.p.evaluate(async () => { const r = await SSApp.sb.rpc('read_docs', {keys:['bizplan','building','loanready']}); return JSON.stringify(r.data || r.error || null); }).catch(e => 'err ' + e.message);
   ok(!/Fix the roof|Roof leaks|15000/.test(rd), 'and the database won\'t hand it to a manager');
+  // sec w14: the lender package's "Did you file 2025? Paid with the return" answer is in 'duties' (owner only), not 'tax'
+  await O.p.evaluate(() => { const S = SSApp.state(), s = S.site; S.duties = S.duties || {}; S.duties[s] = Object.assign({}, S.duties[s], {filed:{2025:{yes:true, paid:4321}}}); SSApp.save(); });
+  await O.p.waitForTimeout(4000);
+  ok(JSON.stringify(await server('duties') || '').includes('4321') && !JSON.stringify(await server('tax') || '').includes('4321'), 'the "filed 2025" answer reached the account under duties, not tax');
+  const F = await dev('staff@test.local'); await F.p.waitForTimeout(2500);
+  ok(!JSON.stringify(await F.p.evaluate(() => [SSApp.state().duties, SSApp.state().tax])).includes('4321'), 'a Front desk device does not get the "filed 2025" answer');
+  const rf = await F.p.evaluate(async () => { const r = await SSApp.sb.rpc('read_docs', {keys:['duties']}); return JSON.stringify(r.data || r.error || null); }).catch(e => 'err ' + e.message);
+  ok(!/4321/.test(rf), 'and the database won\'t hand it to Front desk');
   await br.close(); await B.pool.end().catch(() => {});
   console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

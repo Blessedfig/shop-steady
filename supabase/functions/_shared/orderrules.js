@@ -6,7 +6,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
 // Order a customer's list (a Christmas list, a teacher's class list, a grandparent's "one book for each grandkid").
 // Christian, Dec 5 2026, after a customer's handwritten 14-kid Christmas list was sourced by hand: "We need the app
 // to do this. Without AI." So everything here is rules, lookups and the store's own data:
-//   1. Type, paste or scan the list. One line per book; "Garrett: House of Hades", an ISBN, "x2" all work.
+//   1. Type, paste or scan the list. One line per book; "Ana: House of Hades", an ISBN, "x2" all work.
 //   2. Shelf first: Shopify's count for each book (the store's synced stock, or the Shopify file from Stock count).
 //   3. Each line is Order / From shelf / Sold now / Skip. Lines on the shelf start as From shelf.
 //   4. The vendor comes from the publisher (ISBN prefix table, then the publisher name, then the person picks), by the
@@ -484,7 +484,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
   }
 
   // ---------- reading a list ----------
-  // "Garrett: House of Hades", "Garrett - Heroes of Olympus House of Hades", "9781368051712", "Red Rising by Pierce Brown",
+  // "Ana: House of Hades", "Ana - Heroes of Olympus House of Hades", "9781368051712", "Red Rising by Pierce Brown",
   // "To All the Boys x2", "JJK volume 10". A name before ":" or " - " (up to 3 words, no digits) is who it's for.
   // A pasted spreadsheet with For / ISBN / Title columns works too (the Christmas list CSV).
   function splitCsv(text) {
@@ -1197,8 +1197,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     const ta = h('textarea', {
       name: 'list',
       rows: '7',
-      placeholder:
-        "Garrett: House of Hades\nBrielle - Complete Tales and Poems of Edgar Allan Poe\n9780345539809\nMaddie: To All the Boys I've Loved Before\nGage: Jujutsu Kaisen 10",
+      placeholder: 'Ana: The Lake Road\nBen - Winter Birds\n9780000000019\nCora: Garden Year\nDad: Moon Harbor 3',
       'aria-label': 'The list, one book per line',
     });
     const cam = h('div', { class: 'camwrap' });
@@ -1941,7 +1940,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     const i = h('input', {
       type: 'text',
       maxlength: '160',
-      placeholder: "Evan: Darktail's Judgment",
+      placeholder: 'Cora: Garden Year',
       'aria-label': 'Add a book',
     });
     const f = h('form', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'submit' }, 'Add'));
@@ -2967,8 +2966,8 @@ return module.exports; })();
 const WB = (() => { const window = undefined; const module = {exports:{}}; const exports = module.exports;
   const require = p => { if (p.endsWith('listorder.js')) return LO; throw new Error('not bundled: ' + p); };
 // "Order a book for a customer": one book, one customer, while they are still standing at the counter.
-// Christian, Dec 5 2026, after a customer asked for "A Tale of Two Rivers" (a small-press Schiffer hardcover) and then
-// declined because about a week was too slow: "We need an auto request for this."
+// Christian, Dec 5 2026, after a sale was lost because about a week
+// was too slow: "We need an auto request for this."
 //   1. When do they need it? Asked FIRST, because speed decided that sale.
 //   2. What did they ask for? Type it, paste the text from a screenshot of a search (on a phone, press and hold the text in
 //      the photo and Copy), scan the barcode, or (optional, AI) send the photo and the app reads the titles off it.
@@ -3291,7 +3290,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   const SHIP_EACH = { prh: 0, faire: 0, ssd: 0, hbg: 0, scholastic: 0, bookazine: 2, direct: 6 };
 
   // ---------- what was said at the counter ----------
-  // "she wants the third wandering inn by christmas, used is fine, for Heidi" -> {ask, needBy, usedOk, name, newOnly}
+  // "she wants the third wandering inn by christmas, used is fine, for Nora" -> {ask, needBy, usedOk, name, newOnly}
   // Works on spoken words (dictation has no punctuation) and on typed notes. today = 'YYYY-MM-DD'.
   const MONTHS = [
     'january',
@@ -3402,7 +3401,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       out.needBy = iso(d);
       out.needWords = k;
     } else if (cut(/\b(?:no rush|whenever|no hurry)\b/i)) out.needWords = 'no rush';
-    // who it's for (a name the customer gave), "for Heidi", "name is Heidi", "it's for Max"
+    // who it's for (a name the customer gave), "for Nora", "name is Nora", "it's for Max"
     if (
       (m = cut(
         /\b(?:(?:her|his|their|the) name is|name'?s|for|it'?s for)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b(?!\s+(?:book|series|volume))/,
@@ -4329,24 +4328,63 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   };
   let draft = null; // the request being built on this device
   // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
-  const DKEY = 'ss-wantdraft';
+  // w29 (security): on the store tablet it is the tapped-in person's (A.personKey), and a lock clears it from the screen.
+  const DKEY = 'ss-wantdraft',
+    dkey = () => (A.personKey ? A.personKey(DKEY) : DKEY);
+  // Every saved draft key on this device (A.storeKeys works in every store; Object.keys(localStorage) only in the home one)
+  const draftKeys = () =>
+    (A.storeKeys ? A.storeKeys() : Object.keys(localStorage)).filter(
+      k => k === DKEY || (k && k.startsWith(DKEY + ':')),
+    );
+  // w31 (security): a draft past 12 hours is never used, so it is deleted (on load and on every lock), not left behind
+  const dropOld = () => {
+    try {
+      draftKeys().forEach(k => {
+        let o = null;
+        try {
+          o = JSON.parse(localStorage.getItem(k) || 'null');
+        } catch (e) {}
+        if (!fresh(o)) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  };
+  document.addEventListener('ss-lock', () => {
+    draft = null;
+    dropOld();
+  });
   const keepDraft = () => {
     try {
-      if (draft) localStorage.setItem(DKEY, JSON.stringify({ ...draft, cands: null, at: Date.now() }));
+      if (draft) localStorage.setItem(dkey(), JSON.stringify({ ...draft, cands: null, byN: A.me(), at: Date.now() }));
     } catch (e) {}
   };
   const dropDraft = () => {
     try {
-      localStorage.removeItem(DKEY);
+      localStorage.removeItem(dkey());
     } catch (e) {}
   };
+  const fresh = o => o && Date.now() - o.at < 12 * 36e5;
+  dropOld();
   const oldDraft = () => {
     try {
-      const o = JSON.parse(localStorage.getItem(DKEY) || 'null');
-      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
+      const o = JSON.parse(localStorage.getItem(dkey()) || 'null');
+      return fresh(o) && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
     } catch (e) {
       return null;
     }
+  };
+  // w29 (security): orders someone else left on this tablet with a deposit taken stay for the store, with who started
+  // them and the book only (never the customer's name, phone or words)
+  A.wantLeft = () => {
+    const out = [];
+    try {
+      draftKeys()
+        .filter(k => k !== dkey())
+        .forEach(k => {
+          const o = JSON.parse(localStorage.getItem(k) || 'null');
+          if (fresh(o) && +o.paid > 0) out.push({ title: o.title || '', paid: +o.paid, byN: o.byN || '' });
+        });
+    } catch (e) {}
+    return out;
   };
   const blankDraft = () => ({
     id: uid(),
@@ -6271,7 +6309,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // ---------- paid pay links order themselves ----------
-  // Christian, Dec 11 2026, after texting a regular a pay link: "Tell him you will automatically order it when he
+  // Christian, Dec 11 2026: "Tell him you will automatically order it when he
   // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
   // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
@@ -6532,7 +6570,7 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
 // could click to checkout. But it populates from that."
 //
 // One box, the way it is said at the counter, no commas needed:
-//   "death note all in one after god one through ten platinum end 1-5 and kuma bear 1 by christmas for Heidi"
+//   "death note all in one after god one through ten platinum end 1-5 and kuma bear 1 by christmas for Nora"
 //   1. parse()   the words -> one line per book. Rules only, no AI. "and 9" adds to the series before it, "no, he has 6"
 //                takes a volume off.
 //   2. gather()  the store's own data first, all books at once: Shopify's titles, counts and what each cost us, the vendor
@@ -6705,7 +6743,7 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
     let raw = String(text || '').replace(/\r?\n+/g, ' ; ');
     const isbns = [];
     raw = raw.replace(/\b97[89](?:[ -]?\d){10}(?!\d)|\b\d{9}[\dXx]\b/g, m => { const i = LO.isbn13(m); if (!i) return m; isbns.push(i); return ' ; \u0002' + (isbns.length - 1) + ' ; '; });
-    // "Jeremiah wants...": a name in front
+    // "Ana wants...": a name in front
     let who = '';
     raw = raw.replace(/^\s*([A-Z][a-z'’-]+(?:\s[A-Z][a-z'’-]+)?)\s+(?:wants?|needs?|is looking for|would like|asked for)\s+/, (m, n) => { if (/^(?:He|She|They|We|I|You|Who|Customer|Someone|The|This|That|Mom|Dad|Everyone)\b/.test(n)) return m; who = n; return ' '; });
     // when, used or new, who for: the same reader the one-book screen uses. It drops those words from the ask.

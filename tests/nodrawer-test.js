@@ -29,8 +29,8 @@ const MONEY = ['money', 'sales', 'receipts', 'week', 'taxyear', 'taxsum', 'cashf
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.locator('main .view').first().waitFor();
   await page.waitForFunction(() => SSApp.allLoaded() && SSApp.state().shifts && SSApp.state().shifts.v === 1, null, { timeout: 30000 });
-  const go = async (hash, tier) => { await page.evaluate(([hs, t]) => { if (t) { SSApp.state().tier = t; SSApp.save(true); } location.hash = hs; SSApp.route(); }, [hash, tier]); await page.waitForTimeout(500); return page.locator('main').innerText(); };
-  const read = async () => { const o = {}; for (const id of MONEY) if (await page.evaluate(v => !!SSApp.VIEWS[v], id)) o[id] = (await go('#/' + id, 'owner')).replace(/\s+/g, ' '); return o; };
+  const go = async (hash, tier) => { await page.evaluate(([hs, t]) => { if (t) { SSApp.state().tier = t; SSApp.save(true); } location.hash = hs; SSApp.route(); }, [hash, tier]); await page.waitForTimeout(500); await page.evaluate(() => document.querySelectorAll('main details.areamore').forEach(d => { d.open = true; })); return page.locator('main').innerText(); }; // fixw36: Money's More fold opens by itself on a drawer warning
+  const read = async () => { const o = {}; for (const id of MONEY) if (await page.evaluate(v => !!SSApp.VIEWS[v], id)) o[id] = (await go('#/' + id, 'owner')).replace(/\s+/g, ' ').replace(/ More \(\d+\) /, ' More ').replace(' 🧾 Drawer counts ', ' ').replace(/ Drawer: [^.]*\. Fix each day on Drawer counts, above\. To count today's drawer, count on Cash drawer\./, ''); return o; }; // Dec 27 (a05): Money > Cash links Drawer counts while counting is on (w28: and says what is not counted)
 
   await page.evaluate(() => { if (SSApp.setHelpLevel) SSApp.setHelpLevel('expert'); });
   await go('#/till', 'owner'); // the sample store fills in its drawer counts here

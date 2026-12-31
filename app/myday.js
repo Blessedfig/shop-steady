@@ -94,7 +94,11 @@
       );
     if (!T.minutesOf || !list.length) return null;
     const m = list.reduce(
-      (a, q) => a + (q.out ? T.minutesOf(q) : Math.max(0, Math.round((Date.now() - new Date(q.in)) / 60000))),
+      (a, q) =>
+        a +
+        (q.out || (T.staleOpen && T.staleOpen(q)) // Dec 27: open over 12 h counts 0 until fixed
+          ? T.minutesOf(q)
+          : Math.max(0, Math.round((Date.now() - new Date(q.in)) / 60000))),
       0,
     );
     return h(

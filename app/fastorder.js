@@ -5,7 +5,7 @@
 // could click to checkout. But it populates from that."
 //
 // One box, the way it is said at the counter, no commas needed:
-//   "death note all in one after god one through ten platinum end 1-5 and kuma bear 1 by christmas for Heidi"
+//   "death note all in one after god one through ten platinum end 1-5 and kuma bear 1 by christmas for Nora"
 //   1. parse()   the words -> one line per book. Rules only, no AI. "and 9" adds to the series before it, "no, he has 6"
 //                takes a volume off.
 //   2. gather()  the store's own data first, all books at once: Shopify's titles, counts and what each cost us, the vendor
@@ -178,7 +178,7 @@
     let raw = String(text || '').replace(/\r?\n+/g, ' ; ');
     const isbns = [];
     raw = raw.replace(/\b97[89](?:[ -]?\d){10}(?!\d)|\b\d{9}[\dXx]\b/g, m => { const i = LO.isbn13(m); if (!i) return m; isbns.push(i); return ' ; \u0002' + (isbns.length - 1) + ' ; '; });
-    // "Jeremiah wants...": a name in front
+    // "Ana wants...": a name in front
     let who = '';
     raw = raw.replace(/^\s*([A-Z][a-z'’-]+(?:\s[A-Z][a-z'’-]+)?)\s+(?:wants?|needs?|is looking for|would like|asked for)\s+/, (m, n) => { if (/^(?:He|She|They|We|I|You|Who|Customer|Someone|The|This|That|Mom|Dad|Everyone)\b/.test(n)) return m; who = n; return ' '; });
     // when, used or new, who for: the same reader the one-book screen uses. It drops those words from the ask.

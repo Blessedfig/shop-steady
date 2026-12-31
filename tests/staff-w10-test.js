@@ -45,16 +45,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('staff', '#/away/refund');
     ok(await page.evaluate(() => SSApp.cashRefundBlock()) === 'train', 'a clerk who is not cash-trained is blocked from the drawer ("train")');
     await answer(fullCash);
-    let t = await page.locator('main .cashfetch').innerText().catch(() => '');
-    ok(/^Get .+ to hand over the cash\.$/.test(t.trim()), 'full cash refund, not trained: one line, who to fetch: ' + t);
-    const steps = await page.locator('main .regsteps').innerText();
+    let t = await page.locator('main .cashfetch').textContent().catch(() => ''); // folded under Why? (anchor 4)
+    ok(/^Get .+ to hand over the cash, until you finish the cash training\.$/.test(t.trim()), 'full cash refund, not trained: one line, who to fetch: ' + t);
+    const steps = await page.locator('main .regsteps').textContent();
     ok(/refund it in cash/.test(steps) && !/store credit/.test(steps), 'the register steps are for a cash refund only: ' + steps);
     await shot('staff-w10-cash');
     await page.evaluate(() => { const S = SSApp.state(); S.till.trained[SSApp.me()] = new Date().toISOString(); SSApp.save(true); });
     ok(await page.evaluate(() => SSApp.cashRefundBlock()) === 'count' && /Count the drawer in first/.test(await page.evaluate(() => SSApp.refundCashSay())), 'trained but nobody counted in: count the drawer in first');
     await page.evaluate(() => { const S = SSApp.state(); delete S.till.trained[SSApp.me()]; SSApp.save(true); });
     await answer([['How is it?', 'Looks read or used']]);
-    const st2 = await page.locator('main .regsteps').innerText();
+    const st2 = await page.locator('main .regsteps').textContent();
     ok(/store credit/.test(st2) && !(await page.locator('main .cashfetch').count()), 'store credit: the store-credit steps, no cash line');
   } else ok(true, 'drawer is off in the demo: cash checks skipped');
 
@@ -66,8 +66,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   t = await main();
   ok(!/Don't give it yet/.test(t), 'no "Don\'t give it yet" next to "yours to decide"');
   await page.locator('main input[aria-label="Amount in dollars"]').fill('12'); await page.waitForTimeout(150);
-  await page.locator('main button', { hasText: 'Check and tell the owner' }).click(); await page.waitForTimeout(500);
-  ok(/Sent to the owner's list at/.test(await page.locator('main .sentok').first().innerText().catch(() => '')), 'after Check and tell the owner: "Sent to the owner\'s list at ..."');
+  await page.locator('main button', { hasText: 'Check my limit' }).click(); await page.waitForTimeout(500);
+  ok(/Sent to the owner's list at/.test(await page.locator('main .sentok').first().innerText().catch(() => '')), 'after Check my limit: "Sent to the owner\'s list at ..."');
   await shot('staff-w10-mgr');
 
   // ---------- 3. the owner's settings ----------
@@ -105,7 +105,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   card = await page.locator('#sched-cover').innerText();
   ok(/Sam is out sick today/.test(card) && !/Sam: cover|Add Sam/.test(card), 'then: who covers (Sam is not offered to cover)');
   await page.locator('#sched-cover .list button').first().click(); await page.waitForTimeout(800);
-  ok(/covers/.test(await lastToast()), 'a cover is added: ' + await lastToast());
+  ok(/covers|You're covering/.test(await lastToast()), 'a cover is added: ' + await lastToast());
   await go('manager', '#/timesheets');
   ok(await page.evaluate(d => { const i = document.querySelector('main .awayform input[type=date]'); return i && i.value === d; }, today), 'the out-sick form starts on today');
 

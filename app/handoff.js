@@ -24,6 +24,8 @@
     ['coming', 'Coming in', 'Two boxes from the distributor tomorrow morning'],
     ['odd', 'Anything odd', 'The card reader dropped twice; the back door sticks'],
     ['numbers', "Today's numbers", 'Cash sales $212.40 (14 sales); drawer balanced'],
+    // w25 (a06): a "Shift log update" saved in Notes (notes.js), shown to the next shift too. No box of its own here.
+    ['log', 'From the shift log', '', true],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
   // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the
@@ -194,12 +196,15 @@
       if (!dk) return;
       const d = {};
       f.querySelectorAll('textarea').forEach(t => t.value.trim() && (d[t.name] = t.value));
+      // Dec 27 anchor 9 (a08): "Owner only" is kept too, so a redraw never turns a private note into one for everyone
+      const to = f.querySelector('input[name=to]:checked');
+      if (to && to.value === 'owner') d._to = 'owner';
       try {
         if (Object.keys(d).length) localStorage.setItem(dk, JSON.stringify(Object.assign(d, { _at: Date.now() })));
         else localStorage.removeItem(dk);
       } catch (e) {}
     };
-    FIELDS.forEach(([k, t, ex]) =>
+    FIELDS.filter(x => !x[3]).forEach(([k, t, ex]) =>
       f.append(
         h(
           'label',
@@ -221,13 +226,13 @@
           h(
             'label',
             { class: 'checkrow' },
-            h('input', { type: 'radio', name: 'to', value: 'shift', checked: true }),
+            h('input', { type: 'radio', name: 'to', value: 'shift', checked: draft._to !== 'owner', onchange: keep }),
             h('span', null, 'Next shift (everyone who opens Today)'),
           ),
           h(
             'label',
             { class: 'checkrow' },
-            h('input', { type: 'radio', name: 'to', value: 'owner' }),
+            h('input', { type: 'radio', name: 'to', value: 'owner', checked: draft._to === 'owner', onchange: keep }),
             h('span', null, 'Owner only (the owner and you)'),
           ),
         )
@@ -261,8 +266,10 @@
         try {
           localStorage.removeItem(dk);
         } catch (e) {}
+        // fixw38 (anchor 26, a08): the confirmation comes first, before anything the next page shows
         toast(
-          "Sent to the owner only. The next shift does not see it. It shows on the owner's Today until they tap Got it.",
+          "Sent to the owner ✓ Only the owner sees it, not the next shift. It shows on the owner's Today until they tap Got it.",
+          { first: true },
         );
         A.go('home');
         return;
@@ -275,7 +282,8 @@
         localStorage.removeItem(dk);
       } catch (e) {}
       toast(
-        'Passed on. It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
+        'Passed on ✓ It shows at the top of Today for the next person until they tap Got it. Your Today shows when it is seen.',
+        { first: true },
       );
       A.go('home');
     });
@@ -322,7 +330,7 @@
       v.append(
         h(
           'div',
-          { class: 'card' },
+          { class: 'card handrecent' },
           h('h2', null, 'Recent notes'),
           h('p', { class: 'muted handnone' }, 'No notes yet.'),
         ),
@@ -331,7 +339,7 @@
       v.append(
         h(
           'div',
-          { class: 'card' },
+          { class: 'card handrecent' },
           h('h2', null, 'Recent notes'),
           past.map(n =>
             n.kind === 'owner'
@@ -366,6 +374,9 @@
           ),
         ),
       );
+    // Dec 27 anchor 11 (a12): the opening step "Check messages" opens here to read: the last notes first, the form under them
+    const rc = v.querySelector('.handrecent');
+    if (A.param && A.param() === 'read' && rc) f.before(rc);
   }
   A.handoffCard = card;
   A.handoffNotes = here; // wave 5: the ? box answers "did anyone leave me a note?" from the same list

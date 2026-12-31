@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2500);
   let t = await txt();
   const head = await page.locator('main .head .headline').innerText().catch(() => '');
-  ok(/23\s+of 24 days have no sales so far/.test(head) && /Sales missing for 23 of 24 days: connect your register or type them/.test(head), 'headline leads with the missing days (' + head.replace(/\n/g, ' / ') + ')');
+  ok((/23\s+of 24 days have no sales so far/.test(head) || /(free to spend|left over) this week so far \(Dec \d+–\d+\), only 1 day of sales typed/.test(head)) && /Sales missing for 23 of 24 days: connect your register or type them/.test(head), 'headline leads with the missing days (' + head.replace(/\n/g, ' / ') + ')');
   ok(/Sales missing for 23 of 24 days/.test(await page.locator('main .thismonth').innerText()) && !/\bShort\b/.test(await page.locator('main .thismonth').innerText()), 'card: no Short figure, it says what is missing');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'money-w9-gap.png') });
   // most days typed, some with no sales tax and no rate: the left figure says it is before sales tax
@@ -79,8 +79,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(c25.pay === 3000 && Math.abs(c25.profit - (c25.sales - c25.cogs - c25.rent - c25.pay)) < 0.01, 'payroll typed for March counts in profit (' + c25.pay + ')');
   await page.evaluate(() => { SSApp.state().booksYear = 2025; SSApp.save(true); });
   await go('#/books', 3000);
-  const jan = page.locator('input[aria-label="Rent for Jan"]'), aprNote = await page.locator('#salesbymonth tbody tr').nth(3).innerText();
-  ok(await jan.count() === 1 && await jan.getAttribute('placeholder') === 'not entered' && await page.locator('input[aria-label="Payroll for Jan"]').count() === 1 && await page.locator('input[aria-label="Other bills for Jan"]').count() === 1, 'month table: Rent, Payroll and Other bills boxes; a blank one says "not entered"');
+  // w28 (a02): months before the Mar 1 opening show "Before you opened", so the box check uses May
+  const jan = page.locator('input[aria-label="Rent for May"]'), aprNote = await page.locator('#salesbymonth tbody tr').nth(3).innerText();
+  ok(await jan.count() === 1 && await jan.getAttribute('placeholder') === 'not entered' && await page.locator('input[aria-label="Payroll for May"]').count() === 1 && await page.locator('input[aria-label="Other bills for May"]').count() === 1 && /Before you opened/.test(await page.locator('#salesbymonth tbody tr').nth(0).innerText()), 'month table: Rent, Payroll and Other bills boxes; a blank one says "not entered"');
   ok(/In Expenses: \$2,500\.00, so the box is not counted/.test(aprNote), 'April says the Expenses bill counts instead of the box');
   // Money counts a typed month too, once (this month: payroll typed, no pay from the time clock)
   await setYear(2026, "Y.billsTypedBy = { [site]: { '2026-12': 400 } };");
@@ -96,21 +97,26 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/loanpack', 3000);
   let pk = await page.locator('.lr-pack').innerText();
   ok(/Years open\s+1 year 9 months \(since Mar 1, 2025\)/.test(pk), 'years open from the opening day (' + (pk.match(/Years open[^\n]*\n?[^\n]*/) || [''])[0].replace(/\n/g, ' ') + ')');
-  ok(/Inventory at cost, Dec 31, 2025 \(you typed it\)\s+\$38,000/.test(pk) && /Inventory is from Dec 31, 2025, not Dec 24, 2026/.test(pk), 'balance sheet: the stock figure says its own date');
-  ok(/Cash flow available, 10 months/.test(pk) && /Cash flow is for 10 months of sales, not a full year/.test(pk), 'coverage says 10 months, not a year');
+  ok(/Inventory at cost, Dec 31, 2025 \(you typed it\)\s+\$38,000/.test(pk) && /4\. Balance sheet, Dec 24, 2026/.test(pk) && /Inventory is from Dec 31, 2025, not Dec 24, 2026/.test(pk), 'balance sheet: dated today (w19), the stock line says its own date');
+  ok(/Cash flow available, yearly estimate from 10 months/.test(pk) && /Cash flow is for 10 months of sales, not a full year/.test(pk), 'coverage says 10 months, scaled to a year (w18)');
   // ---------- 4. missed estimated tax ----------
-  ok(/Income tax possibly owed for 2025 \(no estimated payment recorded\)\s+\$[\d,]+/.test(pk) && /Tax possibly owed: about \$[\d,]+ income tax for 2025/.test(pk), 'package: tax possibly owed in the liabilities and debts');
-  ok(/Tax: no estimated payment recorded for 2025/.test(await page.locator('.lr-missing').innerText().catch(() => '')), 'package: the missing list names it, with "I paid it"');
+  // w16 (a02): asked first ("Record it / Still owed"); "Still owed" puts it in the package
+  ok(/Estimated tax 2025: no payment recorded for/.test(await page.locator('.lr-missing').innerText().catch(() => '')) && !/possibly owed/.test(pk), 'package: not answered yet, so asked and not a debt');
+  await page.locator('.lr-missing .lr-ask', { hasText: 'Estimated tax 2025' }).locator('button:has-text("Still owed")').click(); await page.waitForTimeout(500);
+  pk = await page.locator('.lr-pack').innerText();
+  ok(/Income tax possibly owed for 2025 \(no estimated payment recorded for [^)]+\)\s+\$[\d,]+/.test(pk) && /Tax possibly owed: about \$[\d,]+ income tax for 2025/.test(pk), 'package: tax possibly owed in the liabilities and debts');
+  ok(/Tax: no estimated payment recorded for 2025|Did you file your 2025 return/.test(await page.locator('.lr-missing').innerText().catch(() => '')), 'package: the missing list names it, with "I paid it"');
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
-  ok(await line.count() === 1 && /2025 estimated tax: no payment recorded for Apr 15, Jun 16, Sep 15 or Jan 15/.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
-  ok(await line.locator('button:has-text("I paid it")').count() === 1 && await line.locator('a[href="#/books"]').count() === 1, 'the line has "I paid it" and a link to Tax year');
+  // wave 12 (a05, a06): nothing recorded for 2025 at all: "not recorded yet", not missed
+  ok(await line.count() === 1 && /2025 estimated tax\n(?:Not recorded: |Not answered: did you pay 2025\? Due )Apr 15, Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)\./.test(await line.innerText()), 'Money home: one line for 2025 (' + (await line.innerText().catch(() => '')) + ')');
+  ok(await line.locator('button:has-text("Record it")').count() === 1 && await line.locator('a[href="#/books"]').count() === 1, 'the line has "Record it" and a link to Tax year');
   if (OUT) await line.screenshot({ path: path.join(OUT, 'money-w9-missed.png') });
   // wave 10 (zv333 #2): "I paid it" asks which payment, the day and the amount, and saves an Owner pay record each
-  await line.locator('button:has-text("I paid it")').click(); await page.waitForTimeout(300);
-  ok(await line.locator('select[aria-label="Which payment"]').count() === 1, '"I paid it" asks which payment, nothing hidden yet');
-  for (let i = 0; i < 4; i++){ const l2 = page.locator('main .taxmissedpast'); if (!await l2.count()) break;
-    if (!await l2.locator('select[aria-label="Which payment"]').count()) await l2.locator('button:has-text("I paid it")').click();
+  await line.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
+  ok(await line.locator('select[aria-label="Which payment"]').count() === 1, '"Record it" asks which payment, nothing hidden yet');
+  for (let i = 0; i < 8; i++){ const l2 = page.locator('main .taxmissedpast'); if (!await l2.count()) break;
+    if (!await l2.locator('select[aria-label="Which payment"]').count()) await l2.locator('.ipaid button').first().click();
     await l2.locator('input[aria-label="Day you paid"]').fill('2025-06-01'); await l2.locator('input[aria-label="Amount paid ($)"]').fill('100');
     await l2.locator('button:has-text("Save payment")').click(); await page.waitForTimeout(2000); }
   ok(await page.locator('main .taxmissedpast').count() === 0, 'each payment saved: the line goes away');

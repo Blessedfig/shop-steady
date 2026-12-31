@@ -179,6 +179,7 @@ const ok = (c, m) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
   await go('#/rules');
+  await page.evaluate(() => { const d = document.querySelector('main details.rulesugtopic'); if (d) d.open = true; const i = document.querySelector('main details.rulesug'); if (i) i.open = true; }); // fixw33: suggestions fold by topic
   const skip = await page.evaluate(() => {
     const s = [...document.querySelectorAll('main button')].find(x => x.textContent.trim() === 'Skip');
     return s && { cls: s.className, h: s.getBoundingClientRect().height };
@@ -216,21 +217,16 @@ const ok = (c, m) => {
   await go('#/checklists', 'staff');
   if (await closeBtn.count()) await closeBtn.click();
   await page.waitForTimeout(400);
-  const box = page.locator('main details.up-notyours');
+  // Dec 27 anchor 11 (a10): a safety check due tonight has its own row in the safety box (not a second list)
+  const box = page.locator('main .up-safety');
   if (await box.count()) {
-    if (!(await box.evaluate(x => x.open))) await box.locator('summary').first().click();
-    const row = box.locator('li', { hasText: 'smoke and CO alarms' }).first();
+    const row = box.locator('p', { hasText: 'smoke and CO alarms' }).first();
     ok((await row.count()) === 1, 'closing alone: the alarm test is on the closing list');
-    const how = row.locator('.up-how');
-    if (await how.count()) {
-      await how.locator('button').click();
-      const t = await how.innerText();
-      ok(/light flashes/.test(t) && /beeps/.test(t), 'it says what to see and hear: the light flashes and it beeps');
-      ok(/Can't hear it\?/.test(t), 'it says what to do if you can\'t hear it');
-      ok(/new battery/.test(t) && /Still nothing: tap Left for the owner/.test(t), 'it says what to do if it fails');
-      await row.scrollIntoViewIfNeeded();
-      await shot('w5-alarm');
-    } else ok(false, 'the alarm row has a "How to do it"');
+    // Dec 27 anchor 14 (a10, a12): a front desk closer has no Done on a lead check; the row says who it is left for
+    const rt = await row.innerText();
+    ok(/Who: shift lead or above/.test(rt) && (await row.locator('button', { hasText: /^Done$/ }).count()) === 0, 'the alarm row is left for a shift lead, with no Done: ' + rt.replace(/\s+/g, ' '));
+    await row.scrollIntoViewIfNeeded();
+    await shot('w5-alarm');
   } else ok(false, 'closing alone shows the lead jobs list');
 
   // ---------- D. Money: no sales yet, and last month ----------

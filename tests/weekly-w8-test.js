@@ -52,10 +52,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/This week so far/.test(t) && /Sales\s+\$2,523\.50/.test(t), 'shows this week so far with its typed sales');
   // ---- 4. dashes say why ----
   ok(/Gross margin\s+—\s+no item costs/.test(t), 'Gross margin dash says "no item costs"');
-  ok(/Gross profit\s+\$2,523\.50/.test(t), 'Gross profit is filled (sales minus stock bought)');
+  ok(/(Gross profit|Sales minus stock bought this week)\s+\$2,523\.50/.test(t), 'Gross profit is filled (sales minus stock bought)');
   // ---- 3a. paid staff, no clock-ins, no shifts: warning next to Left over ----
-  ok(/Left over\s+\$2,523\.50\s+⚠ pay missing for 1 person/.test(t), 'warning next to Left over: pay missing');
-  ok(/Pat has hourly pay but no clock-ins or shifts this week, so that pay is not in Left over/.test(t), 'the note names who and why');
+  // w22 (a04): Pat has never worked a shift, so no warning next to Left over yet; the note below names Pat
+  ok(/Left over( this week)?\s+\$2,523\.50/.test(t) && !/⚠ pay missing/.test(t), 'no warning next to Left over before anyone has worked (w22)');
+  // fixw37 (a05): in the week still going: "not clocked in yet"
+  ok(/Pat( has hourly pay but no clock-ins or shifts this week, so that pay|: not clocked in yet this week, so their pay) is not in Left over/.test(t), 'the note names who and why');
   // ---- 2. no bookstore figures for a cafe; no "running it yourself" with staff ----
   let w = await why();
   ok(w.length > 50 && !/ABACUS|46\.6|bookstore/i.test(w), 'cafe: "why" card has no bookstore figure or study');
@@ -66,7 +68,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const S = SSApp.state(); S.shifts.sched[S.site] = [{ id: 's1', date: '2026-12-21', start: '10:00', end: '16:00', who: 'Pat' }, { id: 's2', date: '2026-12-26', start: '10:00', end: '14:00', who: 'Pat' }]; SSApp.save(true); });
   await go('#/week/2026-12-20');
   t = await txt();
-  ok(/Labor \(10 h\)\s+\$183\.15\s+\$165\.00 pay \+ about \$18\.15 employer taxes\s+estimate from the schedule/.test(t), 'labor = 10 scheduled h x $16.50 + 11% (pay and employer taxes said apart), labelled "estimate from the schedule"');
+  // anchor 9 (a04): only shifts that have ended count (Thu 3 PM: Monday's 6 h); Saturday's 4 h is planned pay on its own row
+  ok(/Labor \(6 h\)\s+\$109\.89\s+\$99\.00 pay \+ about \$10\.89 employer taxes\s+estimate from the schedule/.test(t), 'labor = 6 worked scheduled h x $16.50 + 11% (pay and employer taxes said apart), labelled "estimate from the schedule"');
+  ok(/Planned pay \(not yet worked\)\s+\$73\.26/.test(t), 'Saturday\'s shift still to come: "Planned pay (not yet worked) $73.26", not in Labor');
   ok(/⚠ uses scheduled pay/.test(t) && /Pay for Pat is an estimate from the schedule/.test(t) && /Commission or other pay is not in it/.test(t), 'Left over warns; note says hourly only, no commission');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'weekly-w8-estimate.png'), fullPage: true });
   // Money: "left so far" carries the same note; only shifts up to today count

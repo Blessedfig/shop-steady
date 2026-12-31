@@ -94,6 +94,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // 7. Store rules: buttons name their rule; Save rule focuses the rule
   await go('owner', '#/rules', 1000);
+  await page.evaluate(() => { const d = document.querySelector('main details.rulesugtopic'); if (d) d.open = true; const i = document.querySelector('main details.rulesug'); if (i) i.open = true; }); // fixw33: suggestions fold by topic
   const keep = page.locator('main button', { hasText: /^Keep$/ }).first();
   const kl = await keep.getAttribute('aria-label');
   ok(/^Keep rule: .{10,}/.test(kl || ''), 'Keep carries the rule (' + kl + ')');

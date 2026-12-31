@@ -597,18 +597,18 @@
   }
 
   // ---------- a note from any screen: as fast as a scribble ----------
-  // A small "🧠 Note" button sits at the bottom left of every screen for the manager and owner. One box: "Justin wants Black
+  // A small "🧠 Note" button sits at the bottom left of every screen for the manager and owner. One box: "Owen wants Black
   // Butler 4, prefers a text". If the first words name someone already here, it goes on their card; if not, pick a name from
   // the suggestions or add them. Talk works too.
   let fab = null, sheet = null;
-  function whoFrom(text){ // "Justin wants…", "Kim: …", "for Abby …": a customer whose name starts the note
+  function whoFrom(text){ // "Owen wants…", "Kim: …", "for Abby …": a customer whose name starts the note
     const t = norm(text), list = custs().slice().sort((a, b) => b.n.length - a.n.length);
     return list.find(c => { const n = norm(c.n); return n && (t.startsWith(n+' ') || t === n); })
       || list.find(c => { const f = norm(first(c.n)); return f.length >= 3 && t.startsWith(f+' ') && custs().filter(x => norm(first(x.n)) === f).length === 1; }) || null;
   }
   function openSheet(){
     if (sheet){ sheet.remove(); sheet = null; return; }
-    const ta = h('textarea',{rows:'3',maxlength:'500','aria-label':'Quick customer note',placeholder:'Start with their name: "Justin wants Black Butler 4, text him"'});
+    const ta = h('textarea',{rows:'3',maxlength:'500','aria-label':'Quick customer note',placeholder:'Start with their name: "Owen wants Black Butler 4, text him"'});
     const who = h('p',{class:'small muted','aria-live':'polite'},'Start with their name, or pick them below.');
     const pick = h('div',{class:'list'}); let chosen = null;
     const update = () => { pick.replaceChildren(); const c = chosen || whoFrom(ta.value);

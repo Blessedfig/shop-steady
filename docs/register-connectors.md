@@ -39,6 +39,20 @@ Guide me in Shopify POS) for that store. Picking Shopify again puts back exactly
 3. Later: Clover, Lightspeed and others through a unified POS API (Chift or Apideck) instead of one connector each;
    open-source registers (Odoo POS first) only if a store asks.
 
+## Moving in from another system (app/bringin.js, built Dec 27 2026)
+
+`#/bringin` reads the CSV files other systems give an owner. What each one offers, from its own help pages that day:
+
+| System | File the owner can export | Live connection |
+|---|---|---|
+| Homebase | time cards with job and pay (CSV); no file found for the coming schedule | read-only key, All-in-One plan only, asked for in Settings > API Access. Homebase reviews each request |
+| Square | items, customers, team, time cards, sales reports (each its own CSV) | OAuth, not built: see Square above |
+| Shopify | orders, products, customers | built (shopify-sync), last 60 days of orders. Older ones need the `read_all_orders` scope: a store's own Dev Dashboard app can add it, a public app needs Shopify's approval |
+| Owner | customer list (CSV) | none found |
+
+None of them publishes its exact CSV headings, so `lib/bringin-read.js` goes by the words in a heading and the owner can
+correct a column. It has met made-up files only: check it with a real export from each before promising it to a store.
+
 ## Rules that stay the same for every connector
 
 - Never take card numbers or run our own payment processing.

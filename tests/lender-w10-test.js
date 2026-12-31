@@ -46,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const N = await page.evaluate(async () => { const n = await SSApp.capital.storeNumbers(); return { year: n.year, src: n.src, sales: n.sales, cogs: n.cogs, inv: n.inv, scaled: !!n.scaled }; });
   ok(N.year === 2025 && N.sales === 180000 && N.cogs === 98000 && N.inv === 10000 && !N.scaled, 'loan numbers: Tax year 2025 as it is, 9 months, not scaled (' + JSON.stringify(N) + ')');
   ok(/Tax year 2025 \(9 months of sales, open from Apr 1, 2025\)/.test(N.src), 'it says the months and the opening day (' + N.src + ')');
-  await page.evaluate(() => { const S = SSApp.state(), m = SSApp.capital.LR(); m.amount = 30000; m.set = { amount: true }; m.rate = 9.25; m.years = 5; m.purpose = 3; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), m = SSApp.capital.LR(); m.amount = 30000; m.set = { amount: true }; m.rate = 9.25; m.years = 5; m.purpose = 3; m.pfs = Object.assign({}, m.pfs, { living: 20000 }); SSApp.save(true); }); // w17: coverage waits for household costs
   await go('#/loanready', 3000);
   let t = await txt();
   ok(/your 46% margin/.test(t) && !/45% margin/.test(t), 'Get loan-ready: the margin is the books\' (46% after the stock count)');
@@ -55,25 +55,25 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Sales\s+\$180,000/.test(pk) && /Cost of goods sold\s+\$98,000/.test(pk) && !/Cash flow available for debt\s+\$0\b/.test(pk), 'package: sales and cost of goods from Tax year 2025, cash flow not $0');
   ok(/Inventory at cost, Dec 31, 2025[^\n]*\s+\$10,000/.test(pk), 'package: the Dec 31 stock count, not "not entered"');
   ok(/Amount\s+\$30,000/.test(pk) && /Payment at 9\.25%\s+\$[\d,]+ a month/.test(pk) && /Term asked\s+5 years/.test(pk) && !/not set yet/.test(pk), 'package: the loan set on Get loan-ready, rate and term included, no "not set yet"');
-  ok(/Coverage\s+[\d.]+x/.test(pk), 'package: coverage uses that loan');
+  ok(/Coverage[^\n\t]*\s+[\d.]+x/.test(pk), 'package: coverage uses that loan');
   if (OUT) await page.locator('.lr-pack').screenshot({ path: path.join(OUT, 'lender-w10-pack.png') });
 
   // ---------- 3. estimated tax spread over the payments due after opening ----------
   const q = await page.evaluate(async () => { const B = SSApp.books, c = await B.compute(2025, 'all'), d = B.taxDueFor(c, B.taxDates(2025)[3]);
-    return { set: Math.round(d.set), q: d.quarters.map(x => [x.q, x.before, x.suggest]), amount: d.amount, missed: d.missed.map(x => x.q) }; });
+    return { set: Math.round(d.set), q: d.quarters.map(x => [x.q, x.before, x.suggest]), total: d.total, missed: d.notRec.map(x => x.q) }; });
   const sum = q.q.reduce((a, x) => a + x[2], 0);
   ok(q.q[0][1] && q.q[0][2] === 0 && q.q.slice(1).every(x => !x[1] && x[2] > 0) && Math.abs(sum - q.set) <= 2, 'Q1 not due; Q2 to Q4 each a third, adding up to the year (' + JSON.stringify(q) + ')');
-  ok(q.missed.join() === '2,3,4' && q.amount === q.set, 'missed: Q2 to Q4; still owed: the whole year');
+  ok(q.missed.join() === '2,3,4' && q.total === q.set, 'not recorded yet: Q2 to Q4; the year so far: the whole year');
 
   // ---------- 2. "I paid it" ----------
   // a Q4 2025 payment made Jan 15 2026 but saved under 2026
   await page.evaluate(() => { SSApp.state().payroll.est = [{ id: 'w10e', y: 2026, q: 'Q4', to: 'fed', date: '2026-01-15', amt: 700 }]; SSApp.save(true); });
   await go('#/money', 3000);
   const line = page.locator('main .taxmissedpast');
-  ok(await line.count() === 1 && /Jun 16, Sep 15 or Jan 15/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments missed from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
-  await line.locator('button:has-text("I paid it")').click(); await page.waitForTimeout(300);
-  ok(await line.locator('select[aria-label="Which payment"] option').count() === 3 && await page.locator('main .taxmissedpast').count() === 1, '"I paid it" asks which of the three; none hidden');
-  await line.locator('select[aria-label="Which payment"]').selectOption({ label: 'Q4 2025, due Jan 15' });
+  ok(await line.count() === 1 && /(?:Not recorded: |Not answered: did you pay 2025\? Due )Jun 16, Sep 15, Jan 15, 2026 \(about \$[\d,]+ each\)/.test(await line.innerText()) && !/Apr 15/.test(await line.innerText()), 'Money: 2025 payments not recorded from Q2 on, not Q1 (' + (await line.innerText().catch(() => '')) + ')');
+  await line.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
+  ok(await line.locator('select[aria-label="Which payment"] option').count() === 3 && await page.locator('main .taxmissedpast').count() === 1, '"Record it" asks which of the three; none hidden');
+  await line.locator('select[aria-label="Which payment"]').selectOption({ label: 'Q4 2025, due Jan 15, 2026' });
   await page.waitForTimeout(200);
   const found = await line.innerText();
   ok(/Already recorded: \$700 on Jan 15, 2026, saved for Q4 2026/.test(found), 'it finds the payment already saved under 2026 first (' + found.replace(/\n/g, ' / ') + ')');
@@ -82,14 +82,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   let est = await page.evaluate(() => SSApp.state().payroll.est);
   ok(est.length === 1 && est[0].y === 2025 && est[0].q === 'Q4', 'moved to Q4 2025, not added twice (' + JSON.stringify(est) + ')');
   const l2 = page.locator('main .taxmissedpast');
-  ok(await l2.count() === 1 && /Jun 16 or Sep 15/.test(await l2.innerText()), 'the other two still show as missed');
-  await l2.locator('button:has-text("I paid it")').click(); await page.waitForTimeout(300);
+  // w15 (a06): still "not recorded" (asked), not called missed, after one is recorded
+  ok(await l2.count() === 1 && /(?:Not recorded: |Not answered: did you pay 2025\? Due )Jun 16, Sep 15 /.test(await l2.innerText()), 'the other two are still asked about');
+  await l2.locator('button:has-text("Record it")').click(); await page.waitForTimeout(300);
   await l2.locator('input[aria-label="Day you paid"]').fill('2025-06-13'); await l2.locator('input[aria-label="Amount paid ($)"]').fill('900');
   await l2.locator('button:has-text("Save payment")').click(); await page.waitForTimeout(2500);
   est = await page.evaluate(() => SSApp.state().payroll.est);
   ok(est.length === 2 && est[1].y === 2025 && est[1].q === 'Q2' && est[1].amt === 900 && est[1].date === '2025-06-13', 'a new payment is saved on Owner pay with its day and amount');
-  const q2 = await page.evaluate(async () => { const B = SSApp.books, c = await B.compute(2025, 'all'), d = B.taxDueFor(c, B.taxDates(2025)[3]); return { set: Math.round(d.set), amount: d.amount, missed: d.missed.map(x => x.q) }; });
-  ok(q2.missed.join() === '3' && Math.abs(q2.amount - (q2.set - 1600)) <= 1, 'totals count the payments: Q3 still missed, $1,600 less owed (' + JSON.stringify(q2) + ')');
+  const q2 = await page.evaluate(async () => { const B = SSApp.books, c = await B.compute(2025, 'all'), d = B.taxDueFor(c, B.taxDates(2025)[3]); return { set: Math.round(d.set), amount: d.total, missed: d.notRec.map(x => x.q) }; });
+  ok(q2.missed.join() === '3' && Math.abs(q2.amount - (q2.set - 1600)) <= 1, 'totals count the payments: Q3 still not recorded, $1,600 less owed (' + JSON.stringify(q2) + ')');
 
   // Owner pay for 2025: the per-payment lines add up to the year
   await page.evaluate(() => { SSApp.state().payYear = 2025; SSApp.save(true); });

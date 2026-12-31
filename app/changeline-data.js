@@ -16,6 +16,7 @@
       why:'A change you can name is a change you can check. Without a number and a date, every slow Tuesday feels like proof it failed, and every good Saturday feels like proof it worked.',
       items:[
         {id:'name', t:'Fill in "from" and "to" above (one line each is enough)'},
+        {id:'compare', t:'Not sure what to move toward? Compare a few lines first', href:'#/firststock', link:'Choosing what to sell'},
         {id:'hours', t:'Guess the hours a week the new line will take you, next to the old one'},
         {id:'number', t:'Pick the number that means it is working (for example: new books are half of sales by June)'},
         {id:'date', t:'Put the check date on the store calendar', href:'#/calendar', link:'Store calendar'},

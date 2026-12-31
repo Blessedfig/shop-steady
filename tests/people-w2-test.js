@@ -230,6 +230,8 @@ const ok = (c, m) => {
 
   // ---------- D. timesheets, cover, messages ----------
   await go('#/timesheets', 'owner');
+  // anchor 9: before anyone clocks in this week (a Sunday in the demo), Timesheets opens on last week and says so
+  if (/; showing last week\./.test(await text())) { await page.click('main button:has-text("Back to this week")'); await page.waitForTimeout(400); }
   t = await text();
   ok(/Clock-ins this week/.test(t), 'this week: "Clock-ins this week"');
   await page.click('main button:has-text("‹ Last week")');

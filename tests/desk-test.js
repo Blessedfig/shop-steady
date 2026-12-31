@@ -46,16 +46,16 @@ ok(big.list.length === 400 && big.list[0].id === 'b50', 'desk: list capped at 40
     const txt = () => page.locator('main').innerText();
     await page.evaluate(() => { const s = SSApp.state(), now = Date.now();
       s.posdesk = {list:[], names:{}};
-      SSWantBook.deskAsk(s.posdesk, {kind:'ok', text:'The Wandering Inn for Heidi: $24.99 is 46%. OK?', staff:'4242', device:'Counter iPad'}, now - 7 * 60000, 'q1');
+      SSWantBook.deskAsk(s.posdesk, {kind:'ok', text:'The Wandering Inn for Nora: $24.99 is 46%. OK?', staff:'4242', device:'Counter iPad'}, now - 7 * 60000, 'q1');
       SSWantBook.deskAsk(s.posdesk, {kind:'stuck', text:'Old paper gift card, $20. Do I take it?', staff:'4242'}, now - 60000, 'q2');
       s.posopen = {list:[{at:new Date(now).toISOString(), internet:true, printer:false, scanner:true, reader:true, drawer:true}]};
       SSApp.save(true); });
     await go('owner', '#/desk');
-    { const t = await txt(); ok(/From the counter/.test(t) && /Wandering Inn for Heidi/.test(t) && /gift card/.test(t) && /2 from the counter/.test(t) && /printer/.test(t) && !/\bundefined\b|\bNaN\b/.test(t), tag + ': desk shows both questions, the late count and the opening check'); }
+    { const t = await txt(); ok(/From the counter/.test(t) && /Wandering Inn for Nora/.test(t) && /gift card/.test(t) && /2 from the counter/.test(t) && /printer/.test(t) && !/\bundefined\b|\bNaN\b/.test(t), tag + ': desk shows both questions, the late count and the opening check'); }
     if (OUT) await page.screenshot({ path: path.join(OUT, 'desk-' + tag + '.png'), fullPage: tag === 'phone' });
-    await page.locator('.card', { hasText: 'Wandering Inn for Heidi' }).getByRole('button', { name: 'Yes, go ahead' }).click(); await page.waitForTimeout(200);
+    await page.locator('.card', { hasText: 'Wandering Inn for Nora' }).getByRole('button', { name: 'Yes, go ahead' }).click(); await page.waitForTimeout(200);
     { const s = await page.evaluate(() => SSApp.state().posdesk.list.find(x => x.id === 'q1')); ok(s.status === 'answered' && s.answer === 'Yes, go ahead', tag + ': one tap answers the counter'); }
-    ok(!/Wandering Inn for Heidi: \$24\.99 is 46%\. OK\?\n/.test((await txt()).split('Answered today')[0]) && /Answered today \(1\)/.test(await txt()), tag + ': answered question moves to Answered today');
+    ok(!/Wandering Inn for Nora: \$24\.99 is 46%\. OK\?\n/.test((await txt()).split('Answered today')[0]) && /Answered today \(1\)/.test(await txt()), tag + ': answered question moves to Answered today');
     await page.locator('.card', { hasText: 'gift card' }).locator('summary', { hasText: 'Who is this?' }).click();
     await page.locator('.card', { hasText: 'gift card' }).getByLabel('Their first name').fill('Sam');
     await page.locator('.card', { hasText: 'gift card' }).getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(150);

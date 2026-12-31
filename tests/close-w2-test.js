@@ -44,12 +44,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   err = await page.evaluate(() => SSApp.clockInNow());
   ok(!err && await openCount() === 0, 'clocking in at 8:46 PM leaves the Opening list alone (' + (err || await openCount()) + ' ticked)');
   await go('#/till');
-  const closing = page.locator('main input.closingin');
+  // Dec 27 anchor 11 (a10): one "Closing, and nobody counted in?" button instead of the box and three steps
+  const closing = page.locator('main button.closeallbtn');
   if (await closing.count()) {
-    await closing.evaluate(x => { x.closest('details') && (x.closest('details').open = true); }); await closing.check();
-    await page.fill('input[name="b20"]', '7'); await page.fill('input[name="b10"]', '1');
-    await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(300);
-    if (!(await page.evaluate(() => { const S = SSApp.state(); return (S.till.sites[S.site].sessions || []).length; }))) { await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(300); }
+    await closing.click(); await page.waitForTimeout(300);
     const ss = await page.evaluate(() => { const S = SSApp.state(); return S.till.sites[S.site].sessions.map(x => !!x.closingIn); });
     ok(ss.length === 1 && ss[0] && await openCount() === 0, 'a closing count at night does not tick the Opening list (' + JSON.stringify(ss) + ', ' + await openCount() + ')');
   } else ok(false, 'no closing-count box on Cash drawer at night');
@@ -68,21 +66,23 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await clearToasts(); await shot('close-w2-drawer-done');
 
   // ---------- 1. the lead and owner upkeep jobs open, and the closer marks them ----------
-  await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { mats: { d: '2026-11-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(); S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { mats: { d: '2026-11-01', by: 'Sample' }, filter: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
   const up = await page.evaluate(() => { const all = SSUpkeep.dueList(); return { all: all.length, staff: all.filter(o => o.t.who === 'staff').length, other: all.filter(o => o.t.who !== 'staff').map(o => o.t.id) }; });
   ok(up.staff >= 1 && up.other.length >= 1, 'demo has jobs due for staff (' + up.staff + ') and for others (' + up.other.length + ')');
   await go('#/checklists');
   const line = page.locator('main .up-dueline');
   const box = line.locator('details.up-notyours');
   ok(await box.count() === 1, 'the "more for the shift lead or owner" part is a list that opens');
-  ok(/Nobody above you is clocked in/.test(await box.locator('summary').innerText()), 'closing alone: it says nobody above you is clocked in: ' + await box.locator('summary').innerText());
+  // Dec 27 anchor 8: said once, in the safety box above when it shows, else in the summary
+  { const sm = await box.locator('summary').innerText(), sf = await page.locator('main .up-safety .up-above').count();
+    ok(sf ? /^\d+ more for the shift lead or owner\. Tap to mark each one\.$/.test(sm) : /(Nobody above you is clocked in|manager or owner is on the clock)/.test(sm), 'closing alone: it says nobody above you is clocked in, once: ' + sm); }
   await box.locator('summary').click(); await page.waitForTimeout(150);
   // wave 4 (zv284): yearly and book-a-pro jobs are left off the closing list unless due tonight
   const shown = await box.locator('li').count();
   ok(shown >= 1 && shown <= up.other.length, 'opened, it lists the jobs due tonight (' + shown + ' of ' + up.other.length + ' due)');
   up.other = await box.locator('li b').evaluateAll(bs => bs.map(b => (SSUpkeepData.TASKS.find(t => t.t === b.textContent) || {}).id));
   await clearToasts(); await shot('close-w2-lead-jobs');
-  await box.locator('li').first().locator('button:has-text("Left for the owner")').click(); await page.waitForTimeout(200);
+  await box.locator('li').first().locator('button:has-text("Leave for the owner")').click(); await page.waitForTimeout(200);
   const left = await page.evaluate(id => { const S = SSApp.state(); return S.upkeep[S.site].left[id]; }, up.other[0]);
   ok(left && left.by && left.at && left.d === '2026-12-24', 'Left for the owner keeps the name and time: ' + JSON.stringify(left));
   ok(/left for the owner by .* at /.test(await box.locator('li').first().innerText()) && await box.evaluate(d => d.open), 'the row says who left it and when, and the list stays open');
@@ -92,8 +92,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const d = await page.evaluate(id => { const S = SSApp.state(); return S.upkeep[S.site].done[id]; }, up.other[up.other.length - 1]);
     ok(d && d.by && d.at, 'Done on a lead job logs the name and time: ' + JSON.stringify(d));
   } else ok(true, 'last job is for a pro: no Done button (skipped)');
-  for (let i = 0; i < 20; i++) { const bt = page.locator('main .up-notyours button:has-text("Left for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
-  ok(/All \d+ marked ✓\. Nothing more before you leave|Lead jobs all marked; \d+ closing steps? left/.test(await page.locator('main .up-notyours summary').innerText()), 'all marked: "All N marked ✓" or "Lead jobs all marked; N closing steps left"');
+  for (let i = 0; i < 20; i++) { const bt = page.locator('main .up-notyours button:has-text("Leave for the owner")').first(); if (!await bt.count()) break; await bt.click(); await page.waitForTimeout(80); }
+  ok(/All \d+ marked: .*\. Nothing more before you leave|All \d+ lead jobs marked: .*\. \d+ closing steps? left/.test(await page.locator('main .up-notyours summary').innerText()), 'all marked: "All N marked ✓" or "All N lead jobs marked ✓. N closing steps left"');
   // a lead on the clock: read only, "Not yours"
   await page.evaluate(() => { const S = SSApp.state(), lead = S.shifts.team[S.site].find(p => p.tier === 'manager' || p.tier === 'owner' || p.tier === 'lead');
     S.shifts.punches[S.site].push({ id: 'lead', pid: lead.id, who: lead.n, in: new Date().toISOString(), out: null, brk: 0 }); SSApp.save(true); });

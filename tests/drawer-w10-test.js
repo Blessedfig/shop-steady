@@ -46,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await openSes('w10a'); await stubSb(false, 300); await go('#/till'); await page.waitForTimeout(800);
   const sv = await page.locator('main input[name="sales"]').inputValue(), said = await page.locator('main p[aria-live]').first().innerText();
   ok(sv === '', 'no register: cash sales is left empty to type (' + JSON.stringify(sv) + ')');
-  ok(!/Filled from Shopify POS|register \(Shopify POS\) says/.test(said) && /Type it from Shopify POS/.test(said), 'no register: no "Filled from" or "register says" line: ' + said);
+  ok(!/Filled from Shopify POS|register \(Shopify POS\) says/.test(said) && /Type it from (Shopify POS|the register's cash report)/.test(said), 'no register: no "Filled from" or "register says" line: ' + said);
   await page.locator('main input[name="sales"]').fill('85');
   await outF.locator('input[name="b100"]').fill('2'); await outF.locator('input[name="b20"]').fill('1'); await outF.locator('input[name="b10"]').fill('1'); await outF.locator('input[name="b5"]').fill('1');
   await clearToasts(); await outF.locator('button:text-is("Finish my drawer")').click(); await page.waitForTimeout(500);
@@ -69,6 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // a) typed right after "Start my drawer", with the register answering late
   await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; SSApp.save(true); });
   await stubSb(true, 1500); await go('#/till');
+  await page.evaluate(() => { const d = document.querySelector('main details.tillinfold'); if (d) d.open = true; }); // fixw35: after 2 PM the count-in waits in a fold
   const inF = page.locator('main form:has(button:text-is("Start my drawer"))');
   await inF.locator('input[name="b20"]').fill('7'); await inF.locator('input[name="b10"]').fill('1');
   await inF.locator('button:text-is("Start my drawer")').click();
@@ -109,11 +110,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   m = await page.locator('main').innerText();
   ok(!/555-01/.test(m) && /numbers show after you tap your name and PIN/.test(m), 'locked tablet, I need the owner: no cell numbers, and how to see them');
   await clearToasts(); await shot('drawer-w10-needowner');
-  await go('#/checklists'); await page.locator('main .seg button[data-part="open"]').first().click(); await page.waitForTimeout(400);
-  const oa = page.locator('main details.openalone'); if (await oa.count() && !(await oa.evaluate(e => e.open))) await oa.locator('summary').click();
+  // Dec 27 (a10, lock-w17): with nobody tapped in, Checklists (and Opening alone on it) waits behind "Who's working?"
+  await go('#/checklists');
   m = await page.locator('main').innerText();
-  const inputs = await page.locator('main .openalone input').evaluateAll(es => es.map(e => e.value).join(' '));
-  ok(!/555-01/.test(m) && !/555-01/.test(inputs) && /Back door key/.test(m), 'locked tablet, Opening alone: the way in shows, the numbers do not');
+  ok(!/555-01/.test(m) && /#\/kiosk/.test(page.url()) && /Who's working\?/.test(m), 'locked tablet, Checklists: Who\'s working? instead, no numbers');
   const kid = await page.evaluate(() => { const S = SSApp.state(), p = S.shifts.team[S.site].find(x => x.tier === 'staff' && !x.left); S.kioskWho = { id: p.id, n: p.n, at: Date.now() }; SSApp.save(true); return p.id; });
   await go('#/needowner');
   ok(/555-0100/.test(await page.locator('main').innerText()), 'after a PIN tap the numbers show');
@@ -121,11 +121,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 6. idle lock for a tapped-in person nobody clocked in ----------
   await go('#/schedule');
   ok(await page.evaluate(() => !!SSApp.whoNow()), 'tapped in on the store tablet');
-  await page.clock.runFor(2 * 60000);
-  ok(await page.evaluate(() => !!SSApp.whoNow()), 'still tapped in at 2 minutes (the store\'s lock time is 5)');
-  await page.clock.runFor(3 * 60000 + 6000);
+  // fixw33 (anchor 21, a10): someone not working (no clock-in) locks after 30 s with no tap, not 2 minutes
+  await page.clock.runFor(15000);
+  ok(await page.evaluate(() => !!SSApp.whoNow()), 'still tapped in at 0:15');
+  await page.clock.runFor(20000);
   const after = await page.evaluate(() => ({ who: SSApp.whoNow(), hash: location.hash, kw: SSApp.state().kioskWho }));
-  ok(!after.who && !after.kw && after.hash === '#/kiosk', 'after 5 idle minutes it locks back to "Who\'s working?": ' + JSON.stringify({ hash: after.hash, kw: !!after.kw }));
+  ok(!after.who && !after.kw && after.hash === '#/kiosk', 'not working: after 30 idle seconds it locks back to "Who\'s working?": ' + JSON.stringify({ hash: after.hash, kw: !!after.kw }));
   await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); SSApp.state().kioskWho = null; SSApp.save(true); });
   void kid;
 

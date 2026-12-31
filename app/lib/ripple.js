@@ -108,6 +108,27 @@
   const pct = (n, d) => (n * 100).toLocaleString('en-US', { maximumFractionDigits: d == null ? 1 : d }) + '%';
   const num = n => Math.round(n).toLocaleString('en-US');
   const cap = (amt, base) => Math.min(Math.max(amt, 0), base);
+  // Wave 12 (a02): Wisconsin figures only for a Wisconsin store (the store's state: SSApp.taxState, facts.js). Any other
+  // state reads "your state", and its income tax and unemployment rates stay blank (counted as 0) until the owner types them.
+  const ST = () => (window.SSApp && SSApp.taxState ? SSApp.taxState() : { wi: true, label: 'Wisconsin' });
+  // fixw40 (r01): the store's state tax department (facts.js), where its forms are; null when not known
+  const deptLink = () => {
+    const t = ST(),
+      x = window.SSApp && SSApp.stateTaxHelp && t.code ? SSApp.stateTaxHelp(t.code) : null;
+    return x && x.site
+      ? h('a', { href: x.site, target: '_blank', rel: 'noopener' }, (x.label || 'Your state') + "'s tax department ↗")
+      : null;
+  };
+  const stName = cap1 => (ST().wi ? 'Wisconsin' : cap1 ? 'Your state' : 'your state');
+  // w18 (a03): book-only lines only for a bookstore (SSApp.words, shell.js); no app = the bookstore it was written for
+  const isBook = () => !(window.SSApp && SSApp.words) || SSApp.words().isBook;
+  function forState(s) {
+    const t = ST(),
+      touched = s.touched || [];
+    if (!touched.includes('wi')) s.wi = t.wi ? DEFAULTS.wi : t.noIncome ? 0 : null;
+    if (!touched.includes('suta')) s.suta = t.wi ? DEFAULTS.suta : null;
+    return s;
+  }
   // what $1 of business expense saves in tax for an owner of a sole-member LLC (Schedule C)
   // s.combined: the owner's own rate typed on Tax year (books.js); it wins, split in the same shares.
   function taxRate(s) {
@@ -167,7 +188,20 @@
         'Pick a raise and watch it ripple: their paycheck, your payroll taxes and insurance, the tax write-off, what it really costs you, and how much more you would need to sell.',
       sliders: [
         ['raise', 'Raise per hour', 0.25, 5, 0.25, 1, '$'],
-        ['rate', 'Their pay now, per hour', RATES.minWage, 30, 0.25, 13, '$', 'Wisconsin minimum wage is $7.25'],
+        [
+          'rate',
+          'Their pay now, per hour',
+          RATES.minWage,
+          30,
+          0.25,
+          13,
+          '$',
+          // fixw40 (r01): the store's state minimum where known (facts.js A.minWageSay)
+          () =>
+            window.SSApp && SSApp.minWageSay
+              ? SSApp.minWageSay()
+              : 'The federal minimum wage is $7.25; your state may be higher',
+        ],
         [
           'hours',
           'Hours a week',
@@ -198,7 +232,17 @@
       intro:
         'A new person costs more than their wage. See the full cost, the write-off, and how much more the store has to sell to carry them.',
       sliders: [
-        ['rate', 'Hourly pay', RATES.minWage, 30, 0.25, 13, '$'],
+        [
+          'rate',
+          'Hourly pay',
+          RATES.minWage,
+          30,
+          0.25,
+          13,
+          '$',
+          // fixw40 (r01): the store's state minimum where known
+          () => (window.SSApp && SSApp.minWageSay ? SSApp.minWageSay() : ''),
+        ],
         [
           'hours',
           'Hours a week',
@@ -327,8 +371,14 @@
       t: 'Change a price',
       ic: '🏷️',
       periodic: true,
-      intro:
-        'Raise or lower a price and see how many sales you can lose, or must win, before your profit moves. Best for things you set the price on (gifts, used books, coffee), not books with a printed price.',
+      get intro() {
+        return (
+          'Raise or lower a price and see how many sales you can lose, or must win, before your profit moves.' +
+          (isBook()
+            ? ' Best for things you set the price on (gifts, used books, coffee), not books with a printed price.'
+            : '')
+        );
+      },
       sliders: [
         ['price', 'Price now', 1, 150, 0.5, 24, '$'],
         ['cost', 'What one costs you (landed)', 0.5, 100, 0.25, 12, '$'],
@@ -408,10 +458,12 @@
     );
     bits.push(
       x.suta > 0.005
-        ? 'Wisconsin unemployment ' + $$(x.suta / perDiv)
-        : 'Wisconsin unemployment $0 (only the first $14,000 is taxed, ' +
-            s.suta +
-            "%; another state: use your state's rate notice)",
+        ? stName() + ' unemployment ' + $$(x.suta / perDiv)
+        : s.suta == null
+          ? 'your state unemployment: not counted until you type its rate in Your numbers'
+          : ST().wi
+            ? 'Wisconsin unemployment $0 (only the first $14,000 is taxed, ' + s.suta + '%)'
+            : 'your state unemployment $0 (past the yearly wage cap)',
     );
     return bits.join('; ');
   }
@@ -501,7 +553,7 @@
               pct(tr.all, 1) +
               ' (federal' +
               (s.qbi ? ' after the 20% QBI deduction' : '') +
-              ', Wisconsin' +
+              (ST().wi ? ', Wisconsin' : ST().noIncome ? '' : ', state') + // fixw40 (r01)
               (s.se ? ', self-employment tax' : '') +
               ') you owe about this much less tax.',
             'save',
@@ -560,10 +612,13 @@
           ]),
         ],
         learn: [
-          'Overtime: a raise costs 1.5 times as much on any hours past 40 in a workweek (federal law and Wisconsin).',
-          'Federal unemployment (0.6%) stops after the first $7,000 a person earns in a year, and Wisconsin unemployment (' +
-            s.suta +
-            '% for a new employer) after $14,000. A raise late in the year often adds nothing there.',
+          'Overtime: a raise costs 1.5 times as much on any hours past 40 in a workweek (federal law' +
+            (ST().wi ? ' and Wisconsin).' : '; some states add more).'),
+          'Federal unemployment (0.6%) stops after the first $7,000 a person earns in a year, and ' +
+            (ST().wi
+              ? 'Wisconsin unemployment (' + s.suta + '% for a new employer) after $14,000.'
+              : "your state's after its own yearly cap.") +
+            ' A raise late in the year often adds nothing there.',
           'Your own pay as the owner (draws) is not a wage and is not deductible. Wages you pay staff are.',
           'A raise also raises holiday and paid time off pay, and the gap to anyone paid a little more. Think about the whole team.',
           'Compare it with losing the person: hiring and training someone new takes weeks of pay and your time.',
@@ -632,7 +687,10 @@
             '🦺',
             "Workers' comp insurance",
             $$(y.wc / d),
-            'Required in Wisconsin once you have 3 or more employees (or pay $500+ in a quarter). About $' +
+            (ST().wi
+              ? 'Required in Wisconsin once you have 3 or more employees (or pay $500+ in a quarter).'
+              : 'Your state sets when it is required; many states need it from the first employee.') +
+              ' About $' +
               s.wc.toFixed(2) +
               ' per $100 of pay.',
             'cost',
@@ -719,9 +777,20 @@
           ]),
         ],
         learn: [
-          "Before the first paycheck, register with your state's tax and unemployment agencies (in Wisconsin: Department of Revenue and Workforce Development) and collect a W-4, your state's form (WT-4 in Wisconsin) and an I-9. Report the new hire to your state within 20 days, or sooner if your state says so.",
-          "Wisconsin's minimum wage is $7.25. Many states and some cities are higher, so check yours. Overtime is 1.5 times past 40 hours in a workweek, and some states, like California, add daily overtime.",
-          'The unemployment taxes stop once the person passes $7,000 (federal) and $14,000 (Wisconsin) for the year.',
+          // fixw40 (r01): Wisconsin's agencies and form only for a Wisconsin store
+          ST().wi
+            ? 'Before the first paycheck, register with the Wisconsin Department of Revenue and Department of Workforce Development, and collect a W-4, a WT-4 and an I-9. Report the new hire to Wisconsin within 20 days.'
+            : [
+                "Before the first paycheck, register with your state's tax and unemployment agencies, and collect a W-4, an I-9 and your state's withholding form, if it has one. Send your state's new-hire report within 20 days, or sooner if your state says so. ",
+                deptLink(),
+              ],
+          (window.SSApp && SSApp.minWageSay
+            ? SSApp.minWageSay()
+            : 'The federal minimum wage is $7.25. Many states and some cities are higher, so check yours.') +
+            ' Overtime is 1.5 times past 40 hours in a workweek, and some states, like California, add daily overtime.',
+          'The unemployment taxes stop once the person passes $7,000 (federal) and ' +
+            (ST().wi ? '$14,000 (Wisconsin)' : "your state's limit") +
+            ' for the year.',
           'A payroll service handles withholding, deposits and filings. It is a write-off too.',
         ],
       };
@@ -1073,9 +1142,12 @@
         learn: [
           'Discounts hurt more than they look: at a 40% margin, 20% off cuts the profit on each sale in half, so you need to sell twice as many.',
           "Small price increases are often safer than they feel: most regulars don't notice $1 on a $24 gift, and you can lose a few sales and still come out ahead.",
-          'Books carry a printed price. Use price changes on sidelines, used books, events and services, and use margin (better discounts, fewer freight charges) for new books.',
-          "Wisconsin sales tax is charged on top of the price, so it doesn't change your margin.",
-        ],
+          // w18 (a03): the book line only for a bookstore; the sales tax line for any state
+          isBook()
+            ? 'Books carry a printed price. Use price changes on sidelines, used books, events and services, and use margin (better discounts, fewer freight charges) for new books.'
+            : null,
+          "Sales tax is charged on top of the price, so it doesn't change your margin.",
+        ].filter(Boolean),
       };
     },
   };
@@ -1161,14 +1233,14 @@
       intro:
         'Shopify Capital, a bank loan or a line of credit. See what it really costs, what part is a write-off, and how much of every sale it takes while you pay it back.',
       sliders: [
-        ['amount', 'Amount you get', 500, 150000, 500, 14000, '$'],
+        ['amount', 'Amount you get', 500, 150000, 500, 10000, '$'],
         [
           'fee',
           'Fixed fee or total interest',
           0,
           30000,
           10,
-          1638,
+          870,
           '$',
           'Shopify Capital shows a fixed fee; for a bank loan, the total interest',
         ],
@@ -1178,11 +1250,11 @@
           0,
           40,
           1,
-          25,
+          17,
           '%',
           'Shopify Capital "remittance rate". 0 for a regular monthly payment',
         ],
-        ['sales', 'Your sales a month', 500, 150000, 500, 12000, '$'],
+        ['sales', 'Your sales a month', 500, 150000, 500, 9200, '$'],
         ['pay', 'Or: fixed monthly payment', 0, 20000, 25, 0, '$', 'Bank loans'],
       ],
       calc(v, s) {
@@ -1605,7 +1677,8 @@
           'Borrow for something that earns it back (holiday stock that sells, equipment that saves time), not to cover a gap that will come back.',
           'Shopify Capital has no interest rate on paper, but the fee over a short payback can equal a high yearly rate.',
           'Track each payment on the Loans screen so the write-off is right.',
-          'Wisconsin and SBA micro-loans and local revolving-loan funds often cost less; ask your bank or the county economic development office.',
+          (ST().wi ? 'Wisconsin and SBA' : 'SBA') +
+            ' micro-loans and local revolving-loan funds often cost less; ask your bank or the county economic development office.',
         ],
       };
     },
@@ -1847,7 +1920,11 @@
         0.25,
         15,
         '$',
-        'Wisconsin and federal: $7.25 today. Michigan reaches $15 and Washington $17.73 on Jan 1, 2027',
+        // fixw40 (r01): the store's own state where known
+        () =>
+          (ST().wi || !(window.SSApp && SSApp.minWageSay)
+            ? 'Wisconsin and federal: $7.25 today.'
+            : 'Federal: $7.25. ' + SSApp.minWageSay()) + ' Michigan reaches $15 and Washington $17.73 on Jan 1, 2027',
       ],
       'Hiring and payroll costs',
       [
@@ -2180,9 +2257,14 @@
           ],
       learn: [
         'These are what-ifs, not predictions. People disagree about which way these rules should go; the app only shows what each would do to your numbers so you can plan for any of them.',
-        'Today in Wisconsin (checked ' +
-          FUTURE_CHECKED +
-          '): minimum wage $7.25, the same as federal and unchanged since 2009; no state paid sick leave law; no paid-leave payroll tax; no tax on automation anywhere in the US (only proposals, like one floated in the Senate in October 2026).',
+        ST().wi
+          ? 'Today in Wisconsin (checked ' +
+            FUTURE_CHECKED +
+            '): minimum wage $7.25, the same as federal and unchanged since 2009; no state paid sick leave law; no paid-leave payroll tax; no tax on automation anywhere in the US (only proposals, like one floated in the Senate in October 2026).'
+          : (window.SSApp && SSApp.minWageSay
+              ? SSApp.minWageSay()
+              : 'The federal minimum wage is $7.25. Many states and some cities are higher, so check yours.') +
+            " Check your state's paid sick leave rules too. No US tax on automation exists (only proposals, like one floated in the Senate in October 2026).",
         'Around you on January 1, 2027: Michigan $15.00, Nebraska $15.26, South Dakota $12.30, Minnesota $11.87, Ohio $11.40. Sixteen states raise their minimum that day; Washington is highest at $17.73. 18 states and DC require paid sick leave.',
         'Big changes usually phase in over a few years with months of notice. Michigan reached $15 in steps from 2025 to 2027. Running the numbers early turns a surprise into a plan.',
         'When the minimum rises, people paid a little above it usually expect a raise too, so the pay ladder stays fair. Try the Raise tab for them.',
@@ -2303,7 +2385,8 @@
           (s.itemize
             ? 'Cost removed from the business and deducted on Schedule A: saves federal income tax (about ' +
               pct(s.fed / 100, 0) +
-              '), not self-employment tax, and only on the part of your yearly gifts above 0.5% of your adjusted gross income (new in 2026). Wisconsin may give a small credit.'
+              '), not self-employment tax, and only on the part of your yearly gifts above 0.5% of your adjusted gross income (new in 2026).' +
+              (ST().wi ? ' Wisconsin may give a small credit.' : '')
             : 'Only helps if you itemize. Most owners take the standard deduction ($' +
               RATES.std.toLocaleString('en-US') +
               ' single in ' +
@@ -2387,7 +2470,10 @@
       visuals: [cmp],
       learn: [
         'Results are after tax: a loss lowers your tax at your combined rate, so a markdown below cost often still beats a write-off because cash comes back.',
-        'Wisconsin sales tax: charge it on the markdown price. A free giveaway has no sales tax for the customer. But if you bought the item tax-free to resell, you usually owe Wisconsin use tax on what you paid for it. Two exceptions: it comes free with a required purchase of a taxable item, or you donate it to a qualifying charity (keep a statement from them).',
+        (ST().wi ? 'Wisconsin sales tax' : 'Sales tax (most states)') +
+          ': charge it on the markdown price. A free giveaway has no sales tax for the customer. But if you bought the item tax-free to resell, you usually owe ' +
+          stName() +
+          ' use tax on what you paid for it. Two exceptions: it comes free with a required purchase of a taxable item, or you donate it to a qualifying charity (keep a statement from them).',
         'Damaged books from most publishers can be returned or "stripped" for credit; ask before throwing them out.',
         'Log giveaways and donations as write-offs in the app so the year-end count and the books match.',
       ],
@@ -2552,10 +2638,19 @@
     price: () => 0,
     leftover: r => r.C,
   };
+  // w18 (a03): the Wisconsin words in the proof lists, for a store in another state
+  const PROOF_OTHER = [
+    [', and Wisconsin requires pay records for 3 years.', ', and most states require pay records for years.'],
+    ['W-4 and Wisconsin WT-4', "W-4 and your state's withholding form, if it has one"],
+    ['New-hire report to Wisconsin within 20 days', 'New-hire report to your state (most give you 20 days)'],
+    ['; $600 for Wisconsin)', '; your state may differ)'],
+  ];
+  const fitProof = it =>
+    ST().wi ? it : it.map(t => (typeof t === 'string' ? PROOF_OTHER.reduce((x, [a, b]) => x.split(a).join(b), t) : t));
   function proofBox(kind, v, r, s, optKey) {
     const ok = optKey || (r.best && r.best.k),
       opt = kind === 'leftover' ? r.opts.find(o => o.k === ok) || r.best : null;
-    const items = kind === 'leftover' ? PROOF_LEFT[ok] || [] : PROOF[kind] || [];
+    const items = (kind === 'leftover' ? PROOF_LEFT[ok] || [] : PROOF[kind] || []).map(fitProof);
     if (!items.length) return null;
     const D =
         kind === 'leftover'
@@ -2628,7 +2723,7 @@
   function mount(el, opts) {
     opts = Object.assign({}, CFG, opts || {});
     const kinds = opts.only ? [opts.only] : (opts.kinds || TABS).filter(k => KINDS[k]);
-    const s = Object.assign({}, DEFAULTS, { cardFee: RATES.cardFee, itemize: false }, opts.settings || {});
+    const s = forState(Object.assign({}, DEFAULTS, { cardFee: RATES.cardFee, itemize: false }, opts.settings || {}));
     const st = opts.store || {},
       touched = new Set(s.touched || []);
     // the store's own margin and average sale win, unless the owner typed their own
@@ -2754,7 +2849,8 @@
           left.append(h('h4', { class: 'rp-group' }, row));
           return;
         }
-        const [key, label, min, max, stp, , unit, hint] = row;
+        const [key, label, min, max, stp, , unit, hint0] = row,
+          hint = typeof hint0 === 'function' ? hint0() : hint0;
         const id = uidp + '-' + kind + '-' + key,
           nid = id + '-n';
         const range = h('input', {
@@ -2929,8 +3025,11 @@
           pct(t.all, 1) +
           '): federal ' +
           pct(t.fed, 1) +
-          ', Wisconsin ' +
-          pct(t.wi, 1) +
+          (s.wi == null
+            ? t.typed
+              ? ''
+              : ', your state not counted (type its rate below)'
+            : ', ' + stName() + ' ' + pct(t.wi, 1)) +
           (s.se ? ', self-employment ' + pct(t.se, 1) : '') +
           '.' +
           (t.typed ? ' This is the rate you typed on Tax year: change it there.' : '');
@@ -3021,12 +3120,14 @@
             numIn('Average sale ($)', 'avgSale', 1, 500, 1, st.avgSale ? 'From your Shopify sales.' : null),
             numIn("Workers' comp ($ per $100 of pay)", 'wc', 0, 10, 0.05, "On your policy's declarations page."),
             numIn(
-              'Wisconsin unemployment rate (%)',
+              stName(true) + ' unemployment rate (%)',
               'suta',
               0,
               12,
               0.05,
-              'New employers start at 3.05%. DWD mails your rate each December.',
+              ST().wi
+                ? 'New employers start at 3.05%. DWD mails your rate each December.'
+                : "Your state's unemployment office mails your rate. Not counted until you type it.",
             ),
             numIn('Card fee (% of each sale)', 'cardFee', 0, 6, 0.1, null),
           ),
@@ -3034,7 +3135,18 @@
             'div',
             { class: 'rp-g2' },
             sel('Federal tax bracket', 'fed', RATES.fed),
-            sel('Wisconsin tax bracket', 'wi', RATES.wi),
+            ST().wi
+              ? sel('Wisconsin tax bracket', 'wi', RATES.wi)
+              : numIn(
+                  'Your state income tax rate (%)',
+                  'wi',
+                  0,
+                  15,
+                  0.1,
+                  ST().noIncome
+                    ? ST().label + ' has no state income tax.'
+                    : "From last year's state return. Not counted until you type it.",
+                ),
           ),
           chk(
             "I take owner's draws from a sole-member LLC (self-employment tax applies to profit, so every write-off also saves 14.1%)",
@@ -3048,7 +3160,10 @@
             { class: 'rp-fine' },
             'Estimates for learning and planning, not tax advice. ' +
               RATES.year +
-              ' federal and Wisconsin figures. Your accountant has the final numbers.',
+              (ST().wi
+                ? ' federal and Wisconsin figures.'
+                : " federal figures; your state's part is the rate you type.") +
+              ' Your accountant has the final numbers.',
           ),
         ),
       );
@@ -3075,6 +3190,7 @@
     DEFAULTS,
     AUDIT,
     taxRate,
+    forState,
     payYear,
     employerCost,
     use,

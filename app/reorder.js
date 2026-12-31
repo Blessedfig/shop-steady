@@ -343,9 +343,12 @@
         x.gone = true;
         changed++;
       });
-    st.auto.last = new Date().toISOString();
-    st.auto.lastAdded = added;
-    if (added || changed) A.save();
+    // Wave 11 (zv344 #5): a check that found nothing changes nothing, so it makes no new undo copy
+    if (added || changed) {
+      st.auto.last = new Date().toISOString();
+      st.auto.lastAdded = added;
+      A.save();
+    }
     return added;
   }
   A.reorderRefill = refill;
@@ -378,7 +381,9 @@
           { class: 'small' },
           st.auto.on
             ? "On. Every time Shopify's stock comes in, anything below its Keep in stock number is added below (lines marked Auto refill), minus copies already on order." +
-                (st.auto.last ? ' Last check ' + A.fmtTime(st.auto.last) + (n ? ': ' + n + ' new.' : '.') : '')
+                (lastRun || st.auto.last
+                  ? ' Last check ' + A.fmtTime(lastRun || st.auto.last) + (n ? ': ' + n + ' new.' : '.')
+                  : '')
             : 'Off. Turn it on to add sold-down titles here by themselves.',
         ),
         h('label', { class: 'checkrow' }, on, 'Refill from Keep in stock'),

@@ -5,7 +5,7 @@
 //      One book, scanned or typed (Dec 26, Stock check folded in): POS's own search on the iPad shows it at once if it is on
 //      the shelf, with "They want it: add to the sale". A scan never adds anything to the sale by itself.
 //   1. Say it all at once, any number of books: "after god one through ten, death note all in one, kuma bear one, by
-//      Christmas, for Heidi". Shopify doesn't let apps use the microphone, so the 🎤 on the iPad keyboard is the voice
+//      Christmas, for Nora". Shopify doesn't let apps use the microphone, so the 🎤 on the iPad keyboard is the voice
 //      path; no sound is kept, only the words. A second after the words stop, the books fill in below. A scan adds a book.
 //   2. Each book: on the shelf, or where to order it, our cost, the price and the day it gets here. The store's own books
 //      answer first; ones never carried are looked up after, while the screen already shows the rest. Tap a book to change it.

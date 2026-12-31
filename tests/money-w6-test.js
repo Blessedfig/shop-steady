@@ -32,7 +32,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   };
   await page.goto('https://shop.test/shop-steady/app/?demo#/home'); await boot();
   const txt = () => page.locator('main').innerText();
-  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); };
+  const go = async (hash, wait) => { await page.evaluate(hs => { const S = SSApp.state(); S.tier = 'owner'; SSApp.save(true); location.hash = '#/x'; location.hash = hs; }, hash); await page.waitForTimeout(wait || 1200); await page.evaluate(() => document.querySelectorAll('details.safold').forEach(d => (d.open = true))); }; // fixw38: folded parts
   const num = s => +String(s || '').replace(/[^\d.-]/g, '');
   const statFor = label => page.evaluate(l => { const s = [...document.querySelectorAll('main .stat')].find(x => x.textContent.includes(l)); return s ? s.querySelector('b').textContent : null; }, label);
   const setYear = f => page.evaluate(async src => { const Y = await SSApp.books.DB.year(2026); new Function('Y', 'site', src)(Y, SSApp.state().site); await SSApp.books.DB.saveYear(2026, Y); }, f);
@@ -73,19 +73,25 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/money', 2200);
   const due = await page.evaluate(async () => SSApp.books.taxDue());
   const sa = await page.locator('.setaside').innerText();
-  ok(/Sales tax you collected \(not yours[^)]*\): \$165\.00, \$55\.00 of it for November due Dec 31, 2026/.test(sa), 'monthly filer: Nov + Dec sales tax held, Nov due Dec 31 (' + sa.replace(/\n/g, ' ') + ')');
+  // fixw34 (a05, a06): each period with its own due day
+  ok(/Sales tax you collected \(not yours[^)]*\): \$165\.00: \$55\.00 for November 2026, due Dec 31, 2026 \+ \$110\.00 for December 2026 so far, due Feb 1, 2027/.test(sa), 'monthly filer: Nov + Dec sales tax held, Nov due Dec 31 (' + sa.replace(/\n/g, ' ') + ')');
   const incTxt = (sa.match(/Income tax for 2026: about (\$[\d,.]+)/) || [])[1];
   ok(Math.abs(num(incTxt) - due.set) < 0.01, 'income tax part is the tax headline figure (' + incTxt + ' / ' + due.set + ')');
-  ok(Math.abs(num((sa.match(/Set aside for tax: about (\$[\d,.]+)/) || [])[1]) - (165 + num(incTxt))) < 0.02, 'one set-aside: sales tax + income tax');
-  ok(/next payment due Jan 15, 2027/.test(sa), 'income tax due date shown');
+  // fixw29 (anchor 17): September has no payment answer: out of the set-aside, on its own "Not answered" line
+  const ow = await page.evaluate(async () => { const o = await SSApp.daySales.taxOwed(); return { left: o.left, sales: o.sales, incLeft: o.incLeft, back: o.backAmt, pt: SSApp.daySales.payTaxNow().amt }; });
+  ok(Math.abs(num((sa.match(/Set aside for tax: about (\$[\d,.]+)/) || [])[1]) - ow.left - ow.pt) < 0.02 && ow.sales === 165 && Math.abs(ow.left - (165 + ow.incLeft + ow.back)) < 0.02, 'one set-aside: sales tax held + income tax surely owed (' + JSON.stringify(ow) + ')');
+  ok(/Tell us which past taxes you paid \(1 sales tax month/.test(sa), 'September on its own line, not answered (fixw29)');
+  await page.waitForFunction(() => /Jan 15, 2027/.test((document.querySelector('main .taxblock') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
+  ok(/Income tax for 2026: [^\n]*about \$[\d,.]+ (for the year|so far\. [^\n]* 2026 aren't typed yet)/.test(sa) /* w23: partial when months are missing */ && /by Jan 15, 2027|due Jan 15, 2027/.test(await page.locator('main .taxblock').innerText()), 'income tax for the year, and the due date in the tax block below');
   if (OUT) await page.locator('main .thismonth').screenshot({ path: path.join(OUT, 'w6-money.png') });
   const needs = () => page.evaluate(() => SSAreas.needsList().map(x => x.t).join(' | '));
-  ok(/Sales tax: send about \$55\.00 to the state by Dec 31, 2026/.test(await needs()), 'Needs you: sales tax due in 7 days');
+  ok(/Sales tax( for [^:]+)?: send about \$55\.00 to the state by Dec 31, 2026/.test(await needs()), 'Needs you: sales tax due in 7 days');
   // the owner changes it to quarterly, here on Money: Oct-Dec is due Jan 31 (a Sunday, so Feb 1), not in 10 days
+  await page.locator('.setaside .stfreqnow .stfreqchange').click(); // fixw40: the dropdown sits behind Change
   await page.locator('.setaside select').selectOption('quarter'); await page.waitForTimeout(800);
   ok(await page.evaluate(() => SSApp.state().duties[SSApp.state().site].a.salesTax) === 'quarter', 'the choice is saved as the Owner duties answer');
   const sa2 = await page.locator('.setaside').innerText();
-  ok(/: \$165\.00, \$165\.00 of it for Q4 due Feb 1, 2027/.test(sa2), 'quarterly: Q4 held, due Feb 1 (' + sa2.replace(/\n/g, ' ') + ')');
+  ok(/: \$165\.00, \$165\.00 of it for Q4 2026 \(Oct–Dec\) due Feb 1, 2027/.test(sa2), 'quarterly: Q4 held, due Feb 1 (' + sa2.replace(/\n/g, ' ') + ')');
   ok(!/Sales tax: send/.test(await needs()), 'not in Needs you while more than 10 days away');
   await page.evaluate(() => { const S = SSApp.state(); S.cashflow[S.site].days = {}; SSApp.save(true); });
 
@@ -105,18 +111,25 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { SSApp.state().booksSite = SSApp.state().site; SSApp.save(true); });
 
   // ---------- 2. each quarter on its own ----------
+  // anchor 14 (a02): a payment whose months have no sales typed is not asked about, so every month is typed here
+  await setYear("Y.salesTypedBy = { [site]: Object.fromEntries(['01','02','03','04','05','06','07','08','09','10','11'].map(m => ['2026-' + m, 30000])) }; Y.stockTypedBy = { [site]: Object.fromEntries(['01','02','03','04','05','06','07','08','09','10','11'].map(m => ['2026-' + m, 16000])) };");
   await page.evaluate(() => { const S = SSApp.state(); S.payroll = S.payroll || {}; S.payroll.est = [{ id: 'q1', y: 2026, q: 'Q1', to: 'fed', date: '2026-04-14', amt: 500 }]; SSApp.save(true); });
+  // w15 (a06): with no record they are asked about ("not recorded"); once the owner says not paid, they are missed
+  const d1 = await page.evaluate(async () => SSApp.books.taxDue());
+  ok(d1.notRec.map(x => x.q).join() === '2,3' && !d1.missed.length, 'one Q1 payment: Q2 and Q3 not recorded, not assumed missed (' + d1.notRec.map(x => x.q) + ')');
+  await page.evaluate(() => { SSApp.state().payroll.estNo = ['2026-Q2', '2026-Q3']; SSApp.save(true); });
   const d2 = await page.evaluate(async () => SSApp.books.taxDue());
-  ok(d2.amount > 0 && d2.missed.map(x => x.q).join() === '2,3', 'one Q1 payment: Q2 and Q3 still missed (' + d2.missed.map(x => x.q) + ')');
+  ok(d2.amount > 0 && d2.missed.map(x => x.q).join() === '2,3', 'said not paid: Q2 and Q3 missed (' + d2.missed.map(x => x.q) + ')');
   ok(d2.quarters[0].paid === 500 && d2.quarters[1].paid === 0 && d2.quarters[1].suggest > 0, 'each quarter: paid or not, with a suggested amount');
   await go('#/books', 1800);
   t = await txt();
-  ok(/No payment is recorded for Jun 15 or Sep 15\. About \$[\d,]+ was due for each\. Recorded for Apr 15: \$500( of about \$[\d,]+)?\./.test(t), 'Tax year names the two missed quarters and the one paid');
+  // w19 (a05): the amounts are in the estimated tax table (Due | Estimate | Paid | Still owed)
+  ok(/Jun 15, \d{4} \(\$[\d,]+\) and Sep 15, \d{4} \(\$[\d,]+\) are past due; Q1 \d{4} is short \$[\d,]+\. Pay at/.test(t) && /Apr 15(\s+Past due since [^$]*?monthly|\s+Short \$[\d,]+( \([^)]*\))?: pay the rest\? I paid more)?\s+\$[\d,]+\s+\$500\s+—\s+\$[\d,]+/.test(t), 'Tax year names the two missed quarters and the one paid');
   await go('#/ownerpay', 2000);
   ok(await page.locator('form select[name=q]').inputValue() === 'Q4', 'Record payment starts on Q4 (the next one due)');
   t = await txt();
   ok(/Q1 due Apr 15, 2026[^\n]*paid \$500\.00/.test(t) && /Q2 due Jun 15, 2026[^\n]*no payment recorded yet, about \$[\d,.]+ was due/.test(t), 'Owner pay: Q1 paid, Q2 no payment recorded with the amount');
-  await page.evaluate(() => { SSApp.state().payroll.est = []; SSApp.save(true); });
+  await page.evaluate(() => { SSApp.state().payroll.est = []; delete SSApp.state().payroll.estNo; SSApp.save(true); });
 
   // ---------- 5. month boxes save when the page is hidden, or on the next open ----------
   await setYear("Y.salesTypedBy = { [site]: { '2026-08': 30000 } };");

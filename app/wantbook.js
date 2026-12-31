@@ -1,6 +1,6 @@
 // "Order a book for a customer": one book, one customer, while they are still standing at the counter.
-// Christian, Dec 5 2026, after a customer asked for "A Tale of Two Rivers" (a small-press Schiffer hardcover) and then
-// declined because about a week was too slow: "We need an auto request for this."
+// Christian, Dec 5 2026, after a sale was lost because about a week
+// was too slow: "We need an auto request for this."
 //   1. When do they need it? Asked FIRST, because speed decided that sale.
 //   2. What did they ask for? Type it, paste the text from a screenshot of a search (on a phone, press and hold the text in
 //      the photo and Copy), scan the barcode, or (optional, AI) send the photo and the app reads the titles off it.
@@ -323,7 +323,7 @@
   const SHIP_EACH = { prh: 0, faire: 0, ssd: 0, hbg: 0, scholastic: 0, bookazine: 2, direct: 6 };
 
   // ---------- what was said at the counter ----------
-  // "she wants the third wandering inn by christmas, used is fine, for Heidi" -> {ask, needBy, usedOk, name, newOnly}
+  // "she wants the third wandering inn by christmas, used is fine, for Nora" -> {ask, needBy, usedOk, name, newOnly}
   // Works on spoken words (dictation has no punctuation) and on typed notes. today = 'YYYY-MM-DD'.
   const MONTHS = [
     'january',
@@ -434,7 +434,7 @@
       out.needBy = iso(d);
       out.needWords = k;
     } else if (cut(/\b(?:no rush|whenever|no hurry)\b/i)) out.needWords = 'no rush';
-    // who it's for (a name the customer gave), "for Heidi", "name is Heidi", "it's for Max"
+    // who it's for (a name the customer gave), "for Nora", "name is Nora", "it's for Max"
     if (
       (m = cut(
         /\b(?:(?:her|his|their|the) name is|name'?s|for|it'?s for)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b(?!\s+(?:book|series|volume))/,
@@ -1361,24 +1361,63 @@
   };
   let draft = null; // the request being built on this device
   // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
-  const DKEY = 'ss-wantdraft';
+  // w29 (security): on the store tablet it is the tapped-in person's (A.personKey), and a lock clears it from the screen.
+  const DKEY = 'ss-wantdraft',
+    dkey = () => (A.personKey ? A.personKey(DKEY) : DKEY);
+  // Every saved draft key on this device (A.storeKeys works in every store; Object.keys(localStorage) only in the home one)
+  const draftKeys = () =>
+    (A.storeKeys ? A.storeKeys() : Object.keys(localStorage)).filter(
+      k => k === DKEY || (k && k.startsWith(DKEY + ':')),
+    );
+  // w31 (security): a draft past 12 hours is never used, so it is deleted (on load and on every lock), not left behind
+  const dropOld = () => {
+    try {
+      draftKeys().forEach(k => {
+        let o = null;
+        try {
+          o = JSON.parse(localStorage.getItem(k) || 'null');
+        } catch (e) {}
+        if (!fresh(o)) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  };
+  document.addEventListener('ss-lock', () => {
+    draft = null;
+    dropOld();
+  });
   const keepDraft = () => {
     try {
-      if (draft) localStorage.setItem(DKEY, JSON.stringify({ ...draft, cands: null, at: Date.now() }));
+      if (draft) localStorage.setItem(dkey(), JSON.stringify({ ...draft, cands: null, byN: A.me(), at: Date.now() }));
     } catch (e) {}
   };
   const dropDraft = () => {
     try {
-      localStorage.removeItem(DKEY);
+      localStorage.removeItem(dkey());
     } catch (e) {}
   };
+  const fresh = o => o && Date.now() - o.at < 12 * 36e5;
+  dropOld();
   const oldDraft = () => {
     try {
-      const o = JSON.parse(localStorage.getItem(DKEY) || 'null');
-      return o && Date.now() - o.at < 12 * 36e5 && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
+      const o = JSON.parse(localStorage.getItem(dkey()) || 'null');
+      return fresh(o) && (o.ask || o.name || o.contact || o.needBy || +o.paid > 0) ? o : null;
     } catch (e) {
       return null;
     }
+  };
+  // w29 (security): orders someone else left on this tablet with a deposit taken stay for the store, with who started
+  // them and the book only (never the customer's name, phone or words)
+  A.wantLeft = () => {
+    const out = [];
+    try {
+      draftKeys()
+        .filter(k => k !== dkey())
+        .forEach(k => {
+          const o = JSON.parse(localStorage.getItem(k) || 'null');
+          if (fresh(o) && +o.paid > 0) out.push({ title: o.title || '', paid: +o.paid, byN: o.byN || '' });
+        });
+    } catch (e) {}
+    return out;
   };
   const blankDraft = () => ({
     id: uid(),
@@ -3303,7 +3342,7 @@
     return 'mailto:' + e.to + '?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body);
   }
   // ---------- paid pay links order themselves ----------
-  // Christian, Dec 11 2026, after texting a regular a pay link: "Tell him you will automatically order it when he
+  // Christian, Dec 11 2026: "Tell him you will automatically order it when he
   // purchases it." So when a link's Shopify order shows paid, the request is approved on its own and goes on the order
   // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).

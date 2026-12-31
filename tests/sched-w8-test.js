@@ -7,6 +7,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || '';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checked').count()) await f.locator('input[name=rep]:checked').first().uncheck(); await f.locator('input[name=rep][value="' + d + '"]').check(); }; // anchor 10: the day boxes are the Day
 
 (async () => {
   let chromium; try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP browser part: no playwright'); return done(); }
@@ -31,13 +32,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const wk = await page.evaluate(() => { const t = SSApp.isoDay(new Date()), d = new Date(t + 'T12:00:00'); return SSApp.addDays(t, 7 - d.getDay()); });
   const thu = await page.evaluate(w => SSApp.addDays(w, 4), wk), fri = await page.evaluate(w => SSApp.addDays(w, 5), wk);
   const form = () => page.locator('form', { hasText: 'Add a shift' });
-  const vals = () => form().evaluate(f => ['date', 'start', 'end', 'who'].map(n => f.querySelector('[name=' + n + ']').value));
+  const vals = () => form().evaluate(f => [[...f.querySelectorAll('input[name=rep]:checked')].map(b => b.value).join(',')].concat(['start', 'end', 'who'].map(n => f.querySelector('[name=' + n + ']').value)));
   const count = () => page.evaluate(() => { const s = SSApp.state(); return s.shifts.sched[s.site].length; });
   let toastT = '';
   const lastToast = async () => { toastT = await page.evaluate(() => { const l = [...document.querySelectorAll('.toast')]; return l.length ? l[l.length - 1].textContent : ''; }); return toastT; };
 
   // 1. a refused shift keeps what was picked
-  await form().locator('select[name=date]').selectOption(thu);
+  await pickDay(form(), thu);
   await form().locator('input[name=start]').fill('07:00'); await form().locator('input[name=end]').fill('20:30');
   await form().locator('select[name=who]').selectOption('Sam (sample)');
   await form().locator('button[type=submit]').click(); await page.waitForTimeout(500); await lastToast();
@@ -52,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Saved: Sam, /.test(await form().innerText()), 'the form shows the Saved line after the redraw');
 
   // 2. open shifts count in Planned hours
-  await form().locator('select[name=date]').selectOption(fri);
+  await pickDay(form(), fri);
   await form().locator('input[name=start]').fill('12:00'); await form().locator('input[name=end]').fill('16:30');
   await form().locator('select[name=who]').selectOption('');
   await form().locator('button[type=submit]').click(); await page.waitForTimeout(600); await lastToast();
@@ -63,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // 3. the owner in Who
   const opts = await form().locator('select[name=who] option').allTextContents();
   ok(opts.some(o => /^Owner \(no wage\)$/.test(o)), 'Who lists the owner, with no wage: ' + opts.join(' | '));
-  await form().locator('select[name=date]').selectOption(wk);
+  await pickDay(form(), wk);
   await form().locator('input[name=start]').fill('09:00'); await form().locator('input[name=end]').fill('13:00');
   await form().locator('select[name=who]').selectOption('Owner');
   await form().locator('button[type=submit]').click(); await page.waitForTimeout(600);

@@ -309,6 +309,10 @@
     }
   }
 
+  // Dec 27 (security read): the label is never guessed from the words (a coworker's harassment that mentions customers
+  // must not read as a rude customer). Always the normal label.
+  const label = k => (H.SERIOUS[k] || {}).t || 'Serious';
+
   // ---------- the staff side ----------
   // What is being written survives a background redraw, and is dropped when someone else taps in on a shared tablet.
   let draft = null;
@@ -316,59 +320,67 @@
 
   function whoReads() {
     const ai = live() && A.ai && A.ai.ready();
+    // Dec 27 anchor 13 (a12): one sentence on who reads it; the rest folds under "Your rights ›"
     return h(
       'div',
       { class: 'card calm heardwho' },
-      h('h2', null, 'Before you say it: who reads this'),
-      h(
-        'ul',
-        null,
-        h(
-          'li',
-          null,
-          h('b', null, 'The store manager and the owner. '),
-          "Or pick owner only, and the manager isn't told. Coworkers and shift leads can't see it.",
-        ),
-        h(
-          'li',
-          null,
-          h('b', null, 'Your name goes with it unless you leave it off. '),
-          'Then the app keeps no name and no login with it. In a small store, people may still guess from what you say.',
-        ),
-        h(
-          'li',
-          null,
-          h('b', null, 'You are owed an answer. '),
-          "Sometimes it will be no, with the reason. After a week without one, it goes on the owner's list.",
-        ),
-        h(
-          'li',
-          null,
-          h('b', null, 'Someone in danger, harassed or not paid right? '),
-          "That goes to a person as you wrote it. They have to act on it, so they can't promise to keep it fully secret.",
-        ),
-        ai
-          ? h(
-              'li',
-              null,
-              "Claude (the app's AI) may read a post that has your name on it, to help sort it. It never gets a post without a name. The app looks for words about harm, harassment or missing pay first and keeps those posts from Claude too, but it can miss some. To be sure, leave your name off.",
-            )
-          : null,
-      ),
       h(
         'p',
-        { class: 'small' },
-        "It's fine to talk about pay and working conditions, here or with coworkers. Nothing you write here goes in your employee file by itself.",
+        null,
+        h('b', null, 'Who reads this: '),
+        "the store manager and the owner (or just the owner, if you pick that). Coworkers can't see it." +
+          (ai ? " The app's AI may help sort a post with your name on it." : ''),
       ),
       h('p', { class: 'small' }, h('b', null, 'Emergency? Call 911 first.')),
-      outside(),
+      h(
+        'details',
+        { class: 'small heardrights' },
+        h('summary', null, 'Your rights ›'),
+        h(
+          'ul',
+          null,
+          h('li', null, "Owner only means the manager isn't told. Shift leads can't see it either."),
+          h(
+            'li',
+            null,
+            h('b', null, 'Your name goes with it unless you leave it off. '),
+            'Then the app keeps no name and no login with it. In a small store, people may still guess from what you say.',
+          ),
+          h(
+            'li',
+            null,
+            h('b', null, 'You are owed an answer. '),
+            "Sometimes it will be no, with the reason. After a week without one, it goes on the owner's list.",
+          ),
+          h(
+            'li',
+            null,
+            h('b', null, 'Someone in danger, harassed or not paid right? '),
+            "That goes to a person as you wrote it. They have to act on it, so they can't promise to keep it fully secret.",
+          ),
+          ai
+            ? h(
+                'li',
+                null,
+                "Claude (the app's AI) may read a post that has your name on it, to help sort it. It never gets a post without a name. The app looks for words about harm, harassment or missing pay first and keeps those posts from Claude too, but it can miss some. To be sure, leave your name off.",
+              )
+            : null,
+        ),
+        h(
+          'p',
+          { class: 'small' },
+          "It's fine to talk about pay and working conditions, here or with coworkers. Nothing you write here goes in your employee file by itself.",
+        ),
+        outside(),
+      ),
     );
   }
-  function outside(open) {
+  // Dec 27 (a12): the serious card folds the offices too, so a rude-customer post isn't a page of phone numbers
+  function outside(open, title) {
     return h(
       'details',
-      { class: 'small', open: open || null },
-      h('summary', null, 'Is it about the owner, or not safe to say here? Offices outside the store'),
+      { class: 'small outsideoffices', open: open || null },
+      h('summary', null, title || 'Is it about the owner, or not safe to say here? Offices outside the store'),
       h(
         'ul',
         null,
@@ -398,7 +410,7 @@
       'textarea',
       {
         name: 'what',
-        rows: '5',
+        rows: '8',
         maxlength: '4000',
         required: true,
         placeholder: "Say it how you'd say it to a friend.",
@@ -578,7 +590,7 @@
             : h(
                 'p',
                 null,
-                h('b', null, H.SERIOUS[r.serious].t + '. '),
+                h('b', null, label(r.serious, d.what) + '. '),
                 "Nobody scores this or files it as an idea. They'll read exactly what you wrote. In danger right now? Call 911.",
               ),
           said,
@@ -613,7 +625,7 @@
             },
             "It isn't that kind of thing. Sort it like the rest",
           ),
-          outside(true),
+          outside(false, 'Outside offices that can help ›'),
         ),
       );
       return;
@@ -1070,7 +1082,7 @@
     A.add(
       box,
       x.serious
-        ? h('span', { class: 'chip red' }, H.SERIOUS[x.serious].t)
+        ? h('span', { class: 'chip red' }, label(x.serious, x.said))
         : h('span', { class: 'chip grey' }, (H.TOPICS[x.topic] || H.TOPICS.other).t),
       h('b', { class: 'heardtext' }, x.said),
       x.fix ? h('p', null, h('b', null, 'Their fix: '), x.fix) : null,
@@ -1557,6 +1569,11 @@
           'A rant, a worry, an idea. Say it however it comes. Every one is owed an answer.',
         ),
       );
+      // Dec 27 (a12): a rude customer needs steps now, not a form: the starter card on Need a decision?
+      if (A.VIEWS.away)
+        v.append(
+          h('p', { class: 'rudelink' }, h('a', { href: '#/away/rudeme' }, 'Rude or angry customer? What to do now ›')),
+        );
       say(v);
       const box = h('div', { class: 'grid' });
       v.append(box);

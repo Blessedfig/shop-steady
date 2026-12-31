@@ -30,7 +30,7 @@
   // ---------- state ----------
   const ST = () => { const s = S(); s.duties = s.duties && typeof s.duties === 'object' ? s.duties : {};
     const d = s.duties[s.site] = s.duties[s.site] || {};
-    d.a = d.a || {}; d.done = d.done || {}; d.dates = d.dates || {}; d.day = d.day || {}; d.off = d.off || {};
+    d.a = d.a || {}; d.done = d.done || {}; d.dates = d.dates || {}; d.day = d.day || {}; d.off = d.off || {}; d.givenTo = d.givenTo || {};
     d.mine = d.mine || []; d.todos = d.todos || []; d.seen = d.seen || {}; if (!d.since) d.since = today();
     return d; };
 
@@ -47,6 +47,9 @@
   function bizDay(iso){ let d = iso; for (let i = 0; i < 10; i++){ const w = wdOf(d); if (w !== 0 && w !== 6 && !holidays(+d.slice(0,4)).has(d)) return d; d = addDays(d, 1); } return d; }
 
   // ---------- what applies ----------
+  // Wave 11 (zv341 #2): "Anyone on payroll?" is guessed from the team list: people (not owners) with a pay rate
+  const paidStaff = () => { const pp = ((S().pay || {}).people) || {};
+    return (((S().shifts || {}).team || {})[S().site] || []).filter(p => p.tier !== 'owner' && !p.left && +((pp[p.id] || {}).rate != null ? pp[p.id].rate : p.rate) > 0).length; };
   function ctx(){
     const a = ST().a, g = ((S().govpath || {}).a) || {}, st = (S().stays || {})[S().site], units = ((S().upkeep || {})[S().site] || {}).units;
     const pay = (S().payroll || {}).settings || {}, type = (A.site && A.site().type) || '';
@@ -58,18 +61,18 @@
       entity = given || 'sole';
     const month = +(a.llcMonth || 0);
     const c = {sells:yes('sells', type === 'services' ? 'no' : 'yes'), cash:yes('cash', 'yes'), rentals:yes('rentals', rentalsGuess),
-      staff:yes('staff', g.hire === 'yes' || pay.anchor ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
+      staff:yes('staff', g.hire === 'yes' || pay.anchor || paidStaff() ? 'yes' : 'no'), food:yes('food', g.food === 'made' || type === 'cafe' ? 'yes' : 'no'),
       llc:entity === 'llc', owner:entity !== 'corp' && entity !== 'ccorp', scorp:entity === 'corp', multi:entity === 'llc' && a.owners === 'more', llcQ:month ? Math.ceil(month / 3) : 0,
       salesTax:a.salesTax || 'unsure', shopifyFiles:a.shopifyFiles || 'unsure', wi:!!(A.taxState && A.taxState().wi), entityGuess:!given};
     // the state's own day only where read on its site (facts.js); else none until the owner picks it
-    c.salesDay = a.salesDay || (A.salesDueDay ? A.salesDueDay() : '');
+    c.salesDay = a.salesDay || (A.salesDueDay && !(a.salesTax === 'half' && !(A.salesDueHalf && A.salesDueHalf())) ? A.salesDueDay() : ''); // anchor 15: twice a year only where checked
     c.building = yes('building', c.rentals ? 'yes' : 'no') || c.rentals;
     return c;
   }
   const all = () => DD.DUTIES.concat(ST().mine.map(m => Object.assign({area:'me', level:'hand', custom:true, show:() => true,
     steps:String(m.steps || '').split('\n').map(x => x.trim()).filter(Boolean), why:m.why || '', auto:'Your own duty: the app reminds you.', next:''}, m,
     m.every === 'week' ? {due:{wd:+(m.wd != null ? m.wd : 1)}} : m.every === 'month' ? {due:{md:+(m.md || 1)}} : {})));
-  const duties = () => { const c = ctx(), d = ST(); return all().filter(x => !d.off[x.id] && x.show(c)); };
+  const duties = () => { const c = ctx(), d = ST(); return all().filter(x => (!d.off[x.id] || giveBad(x.id)) && x.show(c)); }; // fixw41: a given duty nobody gets is back
   const lead = x => x.lead || {day:0, week:6, month:10, quarter:30, year:45, years:60}[x.every] || 14;
 
   // the due dates of duty x between from and to (inclusive), oldest first
@@ -105,7 +108,7 @@
   };
   function est(due, to){ const p = (S().payroll || {}).est || [], y = +due.slice(0,4), m = +due.slice(5,7);
     const [yy, q] = m === 1 ? [y - 1, 'Q4'] : [y, m <= 4 ? 'Q1' : m <= 6 ? 'Q2' : 'Q3'];
-    const x = p.find(e => e.y === yy && e.q === q && e.to === to); return x ? 'Payment recorded on Owner pay ('+A.money(x.amt)+')' : ''; }
+    const x = p.find(e => e.y === yy && e.q === q && (e.to === to || e.to === 'both')); return x ? 'Payment recorded on Owner pay ('+A.money(x.amt)+')' : ''; }
 
   const key = (x, due) => x.id+'|'+due;
   function stateOf(x, due){
@@ -131,7 +134,8 @@
         if (miss.length) out.push({x, due:miss[0], dues:miss, st:{st:'open'}, kind:'missed'});
         out.push({x, due:t0, st:stateOf(x, t0), kind:'today'}); return;
       }
-      dueDates(x, start, addDays(t0, Math.max(horizon || 0, lead(x)))).forEach(due => {
+      const s0 = d.givenTo[x.id] && start < addDays(t0, -7) ? addDays(t0, -7) : start; // fixw41: back from someone: the last week only
+      dueDates(x, s0, addDays(t0, Math.max(horizon || 0, lead(x)))).forEach(due => {
         const st = stateOf(x, due);
         if (due < t0){ if (st.st === 'open') out.push({x, due, st, kind:'missed'}); return; }
         if (due === t0) out.push({x, due, st, kind:'today'});
@@ -272,8 +276,64 @@
     if (hidden.length) v.append(h('p',{class:'small muted'}, 'Not shown, from Your answers: '+hidden.map(x => x.t).join(' · ')+'.'));
     v.append(addOwn());
   }
+  // fixw40 (r06): "Give to <person>" hands a daily or weekly duty over. It becomes that person's job on Today on its
+  // day (the weekly rhythm in handbook[site], which everyone reads, so it holds only that one duty's title and day),
+  // and it leaves the owner's list (off). Take it back undoes both.
+  // fixw41 (security read v428): who it went to, and when, is kept here (d.givenTo[duty] = {id, name, at, rid, day},
+  // owner only). The rhythm entry is only a copy anyone can edit. A copy that's gone or changed, or a person who left,
+  // is gone or can't sign in, puts the duty back on the owner's list with Take it back / Give to someone else. A copy is
+  // only made again when the owner taps Give it again on their own device.
+  const RH = () => { const s = S(); s.handbook = s.handbook || {}; const x = s.handbook[s.site] = s.handbook[s.site] || {}; x.rhythm = Array.isArray(x.rhythm) ? x.rhythm : []; return x; };
+  const teamAll = () => (((S().shifts || {}).team || {})[S().site] || []); // people who left too
+  const DAYKEY = ['sun','mon','tue','wed','thu','fri','sat'];
+  function givenOf(id){
+    const d = ST(); let g = d.givenTo[id];
+    if (!g && d.off[id] && isOwner()){ // given before fixw41: the copy is all there was, so it becomes the record
+      const r = RH().rhythm.find(x => x.duty === id && x.who), p = r && teamAll().find(q => A.samePerson(q.n, r.who));
+      if (r){ g = d.givenTo[id] = {id:p ? p.id : '', name:r.who, at:r.at || '', rid:r.id, day:r.day}; A.save(); } }
+    return g || null;
+  }
+  // {g, p, r, n (first name), why: '' ok | 'gone' | 'left' | 'nologin' | 'nocopy' | 'changed'}, or null if not given
+  function giveState(id){
+    const g = givenOf(id); if (!g) return null;
+    const p = teamAll().find(q => (g.id ? q.id === g.id : A.samePerson(q.n, g.name))), r = RH().rhythm.find(x => x.duty === id), SH = window.SSShifts;
+    const why = !p ? 'gone' : p.left || (p.leaving && p.leaving < today()) ? 'left' : SH && SH.noWayIn && SH.noWayIn(p) ? 'nologin'
+      : !r ? 'nocopy' : r.id !== g.rid || r.day !== g.day || !r.who || !A.samePerson(r.who, p.n) ? 'changed' : '';
+    return {g, p, r, n:String((p || g).n || g.name).replace(' (sample)','').split(' ')[0], why};
+  }
+  const giveBad = id => { const st = ST().givenTo[id] || ST().off[id] ? giveState(id) : null; return !!(st && st.why); };
+  const giveSay = (st, t) => ({gone:st.n+' is no longer on the team, so nobody does "'+t+'".', left:st.n+' has left, so nobody does "'+t+'".',
+    nologin:st.n+' can\'t sign in or clock in, so "'+t+'" doesn\'t reach them.', nocopy:st.n+'\'s copy of "'+t+'" is gone. Someone removed it from the weekly list.',
+    changed:st.n+'\'s copy of "'+t+'" was changed (its day or who).'})[st.why];
+  function giveTo(x, d, p){
+    const wd = d.day[x.id] != null ? +d.day[x.id] : (x.due || {}).wd, daily = x.every === 'day', hb = RH(), at = new Date().toISOString(), rid = A.uid(), day = daily ? 'daily' : DAYKEY[wd];
+    hb.rhythm = hb.rhythm.filter(r => r.duty !== x.id).concat({id:rid, t:x.t, href:x.href || '', day, who:p.n, duty:x.id, at});
+    d.givenTo[x.id] = {id:p.id, name:p.n, at, rid, day}; d.off[x.id] = true; A.save();
+    toast('Given to '+p.n+'. It shows on their Today '+(daily ? 'every day' : 'on '+WD[wd]+'s')+'.'); A.route();
+  }
+  function takeBack(x, d){ const hb = RH(); hb.rhythm = hb.rhythm.filter(r => r.duty !== x.id); delete d.off[x.id]; delete d.givenTo[x.id]; A.save(); toast('Yours again: '+x.t); A.route(); }
+  function giveBox(x, d, skip, label){
+    if (!['day','week'].includes(x.every)) return null;
+    const ppl = (A.teamNow ? A.teamNow() : []).filter(p => p.tier !== 'owner' && !p.left && !(skip && p.id === skip.id));
+    if (!ppl.length) return null;
+    return h('label',{class:'small givebox'}, (label || 'Give to')+' ', h('select',{'aria-label':(label || 'Give')+' '+x.t+' to',onchange:e => { const p = ppl.find(q => q.id === e.target.value); if (p) giveTo(x, d, p); }},
+      h('option',{value:''},'Pick someone'), ppl.map(p => h('option',{value:p.id}, p.n))));
+  }
+  // what to do about a given duty nobody gets: Take it back (one tap), Give it again (owner's own device), Give to someone else
+  function giveFix(x, d, st){
+    const again = (st.why === 'nocopy' || st.why === 'changed') && st.p;
+    return h('div',{class:'msg warn small givefix'}, h('p',null, giveSay(st, x.t), ' It\'s back on your list until you choose.'),
+      h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => takeBack(x, d)},'Take it back'),
+        again ? A.clockShared && A.clockShared() ? h('span',{class:'muted'},'Give it again from your own phone.')
+          : h('button',{class:'btn ghost sm',type:'button',onclick:() => giveTo(x, d, st.p)},'Give it again to '+st.n) : null,
+        st.why === 'nologin' && A.VIEWS.team ? h('a',{class:'btn ghost sm',href:'#/team'},'Set a PIN for '+st.n) : null,
+        giveBox(x, d, st.p, 'Give to someone else')));
+  }
+  const givenBad = () => all().map(x => ({x, st:giveState(x.id)})).filter(o => o.st && o.st.why);
+  // Only copies that still reach someone (Could it run without you?). Off the owner's device the copies are all there is.
+  A.dutiesGiven = () => RH().rhythm.filter(r => r.duty && r.who && (!isOwner() || !giveBad(r.duty)));
   function dutyCard(x, d){
-    const off = !!d.off[x.id];
+    const gs = giveState(x.id), off = !!d.off[x.id] && !(gs && gs.why), gv = gs && {who:gs.n};
     const src = (x.src || []).map(k => DD.SRC[k]).filter(Boolean);
     const dayPick = x.every === 'week' ? h('label',{class:'small'}, 'Day ', h('select',{'aria-label':'Day of the week for '+x.t, onchange:e => { d.day[x.id] = +e.target.value; A.save(); A.route(); }},
         WD.map((w, i) => h('option',{value:i, selected:(d.day[x.id] != null ? +d.day[x.id] : x.due.wd) === i}, w))))
@@ -282,13 +342,16 @@
       : x.ownDate || x.every === 'years' || (x.custom && x.every === 'year') ? dateField(x) : null;
     const next = dueDates(x, today(), addDays(today(), 400))[0];
     return h('details',{class:'dtduty'+(off ? ' off' : '')},
-      h('summary',null, h('span',null, areaOf(x.area)[1]+' ', h('b',null, x.t), off ? h('span',{class:'small muted'},' (not mine)') : next ? h('span',{class:'small muted'},' · next '+when(next)) : null), lvChip(x)),
+      h('summary',null, h('span',null, areaOf(x.area)[1]+' ', h('b',null, x.t), gv ? h('span',{class:'small muted dtgiven'},' (given to '+gv.who+(gs.why ? ': needs you' : '')+')') : off ? h('span',{class:'small muted'},' (not mine)') : next ? h('span',{class:'small muted'},' · next '+when(next)) : null), lvChip(x)),
+      gs && gs.why ? giveFix(x, d, gs) : null,
       x.why ? h('p',null, h('b',null,'Why: '), x.why) : null,
       h('p',{class:'small'}, h('b',null,'What the app does: '), x.auto || ''),
       x.next ? h('p',{class:'small'}, h('b',null,'Automate it: '), x.next) : null,
       (x.steps || []).length ? h('div',null, h('b',{class:'small'}, x.level === 'auto' ? 'If you ever do it by hand:' : 'By hand, for now:'), h('ol',{class:'small'}, x.steps.map(s => h('li',null,s)))) : null,
       h('div',{class:'row dtacts'}, dayPick, go(x),
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (off) delete d.off[x.id]; else d.off[x.id] = true; A.save(); A.route(); }}, off ? 'Turn back on' : 'Not mine'),
+        gs && gs.why ? null : gv ? h('button',{class:'btn quiet sm',type:'button',onclick:() => takeBack(x, d)}, 'Take it back from '+gv.who)
+          : h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (off) delete d.off[x.id]; else d.off[x.id] = true; A.save(); A.route(); }}, off ? 'Turn back on' : 'Not mine'),
+        gv || off ? null : giveBox(x, d),
         x.custom ? h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (!confirm('Delete your duty "'+x.t+'"?')) return; d.mine = d.mine.filter(m => m.id !== x.id); A.save(); A.route(); }},'Delete') : null),
       src.length ? h('div',{class:'small muted'}, 'Sources, checked '+A.fmtDate(DD.CHECKED)+':', h('ul',{class:'dtsrc'}, src.map(s => h('li',null, h('a',{href:s.u,target:'_blank',rel:'noopener noreferrer'}, s.t))))) : null);
   }
@@ -306,8 +369,22 @@
   function dayQuestion(){
     const ts = A.taxState ? A.taxState() : {}, x = A.stateTaxHelp ? A.stateTaxHelp(ts.code) : {}, q = 'What day of the next month is your sales tax due?';
     if (ts.wi) return q + ' (Wisconsin: the last day, or the 20th if the state calls you an early monthly filer. From its tax site, checked ' + x.dueChecked + '.)';
-    if (x.due) return q + ' (' + x.label + ': the ' + (x.due === 'last' ? 'last day' : x.due + 'th') + ', from its tax site, checked ' + x.dueChecked + '.)';
+    if (x.due) return q + ' (' + x.label + ': the ' + (x.due === 'last' ? 'last day' : nth1(x.due)) + ', from its tax site, checked ' + x.dueChecked + '.)';
     return q + ' (Confirm it with ' + (ts.picked ? x.label || ts.label : 'your state') + '\'s tax department.)';
+  }
+  const nth1 = d => d + (['', 'st', 'nd', 'rd'][+d % 100 > 10 && +d % 100 < 14 ? 0 : +d % 10] || 'th');
+  // Roadmap step 2 (a01): any day of the month, not just the four listed (Ohio: the 23rd). A day picked here or read
+  // from the state's site shows as its own button.
+  function dayOpts(opts, cur){
+    const o = opts.slice();
+    if (cur && cur !== 'last' && !o.some(x => String(x[0]) === String(cur))) o.splice(o.length - 1, 0, [String(cur), 'The ' + nth1(cur)]);
+    return o;
+  }
+  function otherDay(a){
+    const inp = h('input',{type:'number',min:'1',max:'31',step:'1',inputmode:'numeric','aria-label':'Another day of the month',style:'width:4.5rem'});
+    return h('p',{class:'small row'}, 'Another day: ', inp, ' ', h('button',{class:'btn sm',type:'button',onclick:() => {
+      const n = Math.round(+inp.value); if (!(n >= 1 && n <= 31)) return toast('Type a day from 1 to 31.');
+      a.salesDay = n === 31 ? 'last' : String(n); A.save(); toast('Saved: the ' + (n === 31 ? 'last day' : nth1(n)) + '.'); A.route(); }}, 'Save'));
   }
   function answersView(v){
     const a = ST().a, c = ctx();
@@ -317,12 +394,13 @@
       // Wave 10 (zv334 #5): an answer the owner never gave shows as a guess to confirm, not as their answer
       const guess = a[k] == null;
       const cur = a[k] != null ? a[k] : k === 'sells' ? (c.sells ? 'yes' : 'no') : k === 'rentals' ? (c.rentals ? 'yes' : 'no') : k === 'staff' ? (c.staff ? 'yes' : 'no') : k === 'building' ? (c.building ? 'yes' : 'no') : k === 'food' ? (c.food ? 'yes' : 'no') : k === 'cash' ? (c.cash ? 'yes' : 'no') : k === 'entity' ? (c.llc ? 'llc' : c.owner ? 'sole' : 'corp') : k === 'owners' ? 'one' : k === 'salesDay' ? c.salesDay : k === 'salesTax' ? c.salesTax : k === 'shopifyFiles' ? c.shopifyFiles : '';
-      const ql = k === 'salesDay' ? dayQuestion() : q, gl = guess && cur !== '' && !(k === 'entity' && c.entityGuess) ? (opts.find(o => String(o[0]) === String(cur)) || [])[1] : '';
+      const ql = k === 'salesDay' ? dayQuestion() : q, gl = guess && cur !== '' && !(k === 'entity' && c.entityGuess) ? ((k === 'salesDay' ? dayOpts(opts, cur) : opts).find(o => String(o[0]) === String(cur)) || [])[1] : '';
       const note = k === 'entity' && c.entityGuess ? 'Not answered yet. Until you say, LLC and corporation dates are left out.'
-        : gl ? (k === 'salesDay' ? 'From your state\'s tax site: ' : 'Guessed: ') + gl + '. Confirm it: tap your answer.' : '';
+        : gl ? (k === 'salesDay' ? 'From your state\'s tax site: ' : 'Guessed: ') + (k === 'staff' && cur === 'yes' && paidStaff() ? 'yes, ' + paidStaff() + (paidStaff() === 1 ? ' person' : ' people') + ' with pay rates' : gl) + '. Confirm it: tap your answer.' : '';
       v.append(h('div',{class:'card dtq'}, h('b',null, ql), note ? h('p',{class:'small dtguess'}, note) : null,
-        h('div',{class:'seg',role:'group','aria-label':ql}, opts.map(([val, l]) =>
-        h('button',{type:'button','aria-pressed':String(!(guess && note) && String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l)))));
+        h('div',{class:'seg',role:'group','aria-label':ql}, (k === 'salesDay' ? dayOpts(opts, cur) : k === 'salesTax' && A.salesFreqOk ? opts.filter(o => A.salesFreqOk(o[0]) || o[0] === a[k]) : opts).map(([val, l]) =>
+        h('button',{type:'button','aria-pressed':String(!(guess && note) && String(cur) === String(val)),onclick:() => { a[k] = val; A.save(); A.route(); }}, l))),
+        k === 'salesDay' ? otherDay(a) : null));
     });
   }
 
@@ -331,6 +409,10 @@
     v.append(head('Owner · '+A.site().name, 'Owner duties', 'The standing list of what you keep doing to run the business, the building and the taxes, plus your own to-dos. Missed ones stay until done.'));
     if (!isOwner()){ v.append(A.needLevel('owner', 'Owner duties')); return; }
     v.append(tabs(sub));
+    // fixw40 (r06): going away starts here too
+    if (A.VIEWS.away && A.viewOn('away')) v.append(h('p',{class:'small goinglink'}, 'Going away? Give daily and weekly jobs to someone under All duties, then ', h('a',{href:'#/away/going'},'pick who\'s in charge ›')));
+    // fixw41: a given duty nobody gets leads the screen, on every tab
+    const bad = givenBad(); if (bad.length) v.append(h('section',{class:'card givebad','aria-label':'Given jobs that need you'}, h('h2',null,'Given jobs that need you'), bad.map(o => giveFix(o.x, ST(), o.st))));
     if (sub === 'all') allView(v); else if (sub === 'answers') answersView(v); else agendaView(v);
   }
 
@@ -351,6 +433,9 @@
   }
   function saw(what){ const d = ST(), t = today(), l = d.seen[what] = d.seen[what] || []; if (l.includes(t)) return; l.push(t); d.seen[what] = l.slice(-14); A.save(); }
 
+  // fixw41: Needs you (owner): a given duty that no longer reaches anyone
+  if (window.SSAreas && SSAreas.needs) SSAreas.needs.push(() => { if (!isOwner() || !A.viewOn('duties')) return [];
+    return givenBad().map(o => ({t:giveSay(o.st, o.x.t), href:'#/duties', hiddenOk:true, area:'home'})); });
   A.register({id:'duties', name:'Owner duties', what:'Owner only. The standing checklist of everything the owner keeps doing (daily to yearly: deposits, receipts, bills, estimated and sales tax, licenses, rentals), with missed ones stacked until done, what ticks itself, what it would take to automate each, and the owner\'s own to-dos.', tiers:['owner'],
     views:{duties:{t:'Owner duties', ic:'📋', render:view, area:'home', group:'Start here', min:'owner'}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('duties')) t.modules.push('duties'); });

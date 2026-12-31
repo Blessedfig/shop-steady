@@ -1,3 +1,5 @@
+-- DO NOT RUN THIS FILE AGAIN after go-live: it would put back an older save_doc and read rule. Its parts live on in
+-- secure.sql and go-live-everything.sql (my_pay() moved to secure.sql Dec 28).
 -- Private areas for Downtown Stube (Supabase project "shop-steady").
 -- Run after sync.sql: Supabase > SQL Editor > New query > paste > Run. Running it again is safe.
 --

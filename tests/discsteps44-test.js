@@ -28,7 +28,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const rec = async (v, n) => {
     await page.evaluate(() => { location.hash = '#/away/discount'; SSApp.route(); }); await page.waitForTimeout(600);
     await page.fill('main input[aria-label="Discount in percent"]', v); await page.locator('main label.f', { hasText: 'Note' }).locator('input, textarea').first().fill(n);
-    await page.locator('main button', { hasText: 'Check and tell the owner' }).first().click(); await page.waitForTimeout(500);
+    await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(500);
   };
   await rec('8', 'Bent corner');
   const t = await page.locator('main .discsteps').innerText();

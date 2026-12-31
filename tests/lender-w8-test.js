@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Tax year 2025\b/.test(pk) && !/scaled/.test(pk), 'the package says Tax year 2025, not scaled');
   // ---------- 2. what is missing ----------
   let ms = await page.locator('.lr-missing').innerText().catch(() => '');
-  ok(/Before you print, these are missing/.test(ms) && /The loan: amount, what it's for, how many years, yearly rate not set yet/.test(ms), 'missing list: the loan (' + ms.split('\n').slice(0, 2).join(' / ') + ')');
+  ok(/Before you print, these are missing|Also missing/.test(ms) && /The loan: amount, what it's for, how many years, yearly rate not set yet/.test(ms), 'missing list: the loan (' + ms.split('\n').slice(0, 2).join(' / ') + ')');
   ok(/Rent: none in the books for 2025/.test(ms) && /Payroll: none in the books for 2025 and nobody on the team list/.test(ms), 'missing list: rent and payroll');
   ok(await page.locator('.lr-missing a[href="#/bizinfo"]').count() === (/Your details:/.test(ms) ? 1 : 0), 'missing owner details link to Business details');
   ok(/Coverage\s+can't tell: rent and payroll missing/.test(pk), 'coverage: "can\'t tell: rent and payroll missing"');
@@ -71,7 +71,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Pay: none in the books for 2025, so the team list and Schedule are used: about \$31,200 a year/.test(ms), 'missing list says the pay is an estimate');
   ok(loans > 0 || /Coverage\s+can't tell: loan amount not set yet/.test(pk), 'costs in, no loan: coverage "can\'t tell: loan amount not set yet"');
   // the owner sets the loan on Get loan-ready: now it is in the package
-  await page.evaluate(() => { const S = SSApp.state(), m = S.loanready[S.site]; Object.assign(m, { amount: 20000, rate: 9, years: 4, purpose: 5, set: { amount: true, rate: true, years: true, purpose: true } }); SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), m = S.loanready[S.site]; Object.assign(m, { amount: 20000, rate: 9, years: 4, purpose: 5, set: { amount: true, rate: true, years: true, purpose: true } }); m.pfs = Object.assign({}, m.pfs, { living: 20000 }); SSApp.save(true); }); // w17: coverage waits for household costs
   await go('#/loanpack', 2800);
   pk = await page.locator('.lr-pack').innerText();
   ok(/Amount\s+\$20,000/.test(pk) && /Term asked\s+4 years/.test(pk) && /Equipment or fixtures/.test(pk) && /Coverage[^\n]*\d\.\d\dx/.test(pk), 'a loan the owner set shows, with a coverage figure');
@@ -90,7 +90,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 4. month table: where Other costs and Loan payments come from ----------
   await go('#/books', 2500);
   // wave 9 (zv328 #2): rent, payroll and other bills are typed here now; loan payments still come from Loans and capital
-  ok(/Loan payments are not typed here/.test(await page.locator('#salesbymonth').innerText()), 'month table says loan payments are not typed here');
+  ok(/Loan payments are not typed here/.test(await page.locator('#salesbymonth').textContent()) /* fixw33: under "Why? ›" */, 'month table says loan payments are not typed here');
   ok(await page.locator('#salesbymonth .monthwhere a[href="#/expenses"]').count() === 1 && await page.locator('#salesbymonth tbody tr').first().locator('a[href="#/loans"]').count() === 1, 'it links to Expenses and Loans and capital');
 
   // ---------- 5. a box typed just before closing, with the owner's level late ----------
@@ -107,7 +107,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(Y['2026-08'] === 13000, 'once the owner level arrives, the box is saved (' + JSON.stringify(Y) + ')');
   ok(await page.evaluate(() => localStorage.getItem('ssMonthPending')) === '{}', 'nothing left waiting');
   const aug = page.locator('input[aria-label="Sales typed for Aug"]');
-  ok(await aug.inputValue() === '13000' && (await aug.evaluate(e => e.nextElementSibling.textContent)) === 'Saved', 'the box shows 13000 and "Saved"');
+  ok(await aug.inputValue() === '13000' && /^(✓ )?Saved$/.test(await aug.evaluate(e => e.nextElementSibling.textContent)), 'the box shows 13000 and "✓ Saved" (' + (await aug.inputValue()) + ' · ' + (await aug.evaluate(e => e.nextElementSibling.textContent)) + ')');
   if (OUT) await page.locator('#salesbymonth').screenshot({ path: path.join(OUT, 'lender-w8-months.png') });
 
   ok(!errs.length, 'No page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

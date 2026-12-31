@@ -197,7 +197,11 @@
       out.taxNote =
         'Sales tax of ' +
         usd(x.tax) +
-        " was charged on stock you resell. With a Wisconsin resale certificate (S-211) on file with this seller, you shouldn't pay it: ask them to take it off and give them the certificate for next time.";
+        ' was charged on stock you resell. With ' +
+        (A.taxState && !A.taxState().wi
+          ? "your state's resale certificate"
+          : 'a Wisconsin resale certificate (S-211)') +
+        " on file with this seller, you shouldn't pay it: ask them to take it off and give them the certificate for next time.";
     else if (x.tax)
       out.taxNote = 'The ' + usd(x.tax) + ' sales tax is part of what this cost, so it counts along with the rest.';
     return out;
@@ -241,6 +245,33 @@
     quotes: { payee: 'MAIN STREET HARDWARE', date: '', total: 'TOTAL 43.75' },
     note: '',
   };
+  // w37 (a03): reading isn't switched on for this store yet (no AI key on the server). Known from a failed read
+  // (kept on this device for the month) or, for the owner, from Finish setup's key check. Expenses then says
+  // "Photo kept as proof" instead of promising to read it.
+  const OFFKEY = 'shop-steady-rr-off',
+    ym = () => new Date().toISOString().slice(0, 7);
+  const off = () => {
+    try {
+      return localStorage.getItem(OFFKEY) === ym();
+    } catch (e) {
+      return false;
+    }
+  };
+  const setOff = on => {
+    try {
+      if (on) localStorage.setItem(OFFKEY, ym());
+      else localStorage.removeItem(OFFKEY);
+    } catch (e) {}
+  };
+  async function offCheck() {
+    if (A.demo || !A.sb || S().tier !== 'owner' || !A.golive) return off();
+    try {
+      const st = await A.golive.load(),
+        k = st && !st.sample && st.fn && st.fn.keys && st.fn.keys.ai;
+      if (k && Object.keys(k).length) setOff(Object.values(k).some(v => !v));
+    } catch (e) {}
+    return off();
+  }
   async function read(image) {
     const cats = A.expCats ? A.expCats() : A.D.EXP_CATS.slice();
     if (A.demo) {
@@ -501,6 +532,12 @@
         );
         return;
       }
+      if (!A.demo && off()) {
+        box.replaceChildren(
+          h('p', { class: 'small muted' }, "Photo kept as proof. Reading receipts isn't switched on yet: type it in."),
+        );
+        return;
+      }
       box.replaceChildren(
         h(
           'p',
@@ -524,8 +561,10 @@
             .slice(0, 118);
         }
         toast('Filled from the receipt. Check it, then save.');
+        setOff(false);
       } catch (e) {
         got = null;
+        if (/not-configured|no-key/.test(e.code || '') || /isn't switched on/.test(e.message || '')) setOff(true);
         box.replaceChildren(
           h(
             'p',
@@ -563,5 +602,5 @@
     draw();
     return { box, read: readIt, extras, record, draw };
   }
-  A.receiptReader = { attach, read, score };
+  A.receiptReader = { attach, read, score, off, offCheck };
 })();

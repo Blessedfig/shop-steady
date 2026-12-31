@@ -22,7 +22,7 @@
   const checklist = part => () => { const ch = (S().shifts || {}).checks || {}, site = S().site;
     const n = window.SSShifts && SSShifts.lists ? (SSShifts.lists()[part] || []).filter(t => !SSShifts.stepOff(t)).length : 0;
     return Object.keys(ch).some(k => k.startsWith(site+':') && Object.keys(ch[k] || {}).filter(x => x.startsWith(part)).length >= Math.max(1, n)); };
-  const lastExport = () => !!S().lastExport;
+  const lastExport = () => !!(S().lastExport || (A.lastDownload && A.lastDownload()));
   const decided = () => (S().decisions || []).some(x => x.site === S().site);
   const teamAdded = () => (((S().shifts || {}).team || {})[S().site] || []).some(p => p.tier !== 'owner' && !/\(sample\)/.test(p.n));
   const ho = step => () => !!(A.handbook && A.handbook.filled(step));
@@ -107,6 +107,7 @@
       {t:'Is this a business?', intro:'Before you sign a lease, check that the numbers can work. Most new stores that close never ran these.', tasks:[
         T('money','Write down your money picture','Your starting money, rent and costs. The app turns them into the sales you need each week.','#/handover/money',15,{auto:ho('money')}),
         T('ripple','See how prices and margins work','A $20 book might leave you $8. This shows where the rest goes.','#/ripple',15,{basic:true,visit:true,tip:'Move a slider and watch every number it touches. Nothing here is saved or spent.'}),
+        T('firststock','Choose what to sell first','Compare what you could sell, test one line, then size the first order, so a wrong guess stays small.','#/firststock',20,{auto:() => !!(A.firststock && A.firststock.started())}),
         T('decide0','Plan the decision to open','Sliders for rent, hours and stock show the break-even and the risk before you commit.','#/decide',20,{auto:decided}),
         L('property','Lease or own the building?','The lease is the biggest contract you will sign. Know what to ask before you do.',5)]},
       {t:'Money to start', intro:'How much you need, where it comes from, and how to not run out in month three.', tasks:[
@@ -190,7 +191,8 @@
   // ---------- "Do this next" ----------
   function rhythmToday(){ const hb = A.handbook && A.handbook.HB(), d = A.handbook ? A.handbook.DAYKEY[new Date().getDay()] : '';
     if (!hb) return []; hb.rhythmDone = hb.rhythmDone || {}; const today = isoDay(new Date());
-    return hb.rhythm.filter(r => (r.day === d || r.day === 'daily') && hb.rhythmDone[r.id] !== today); }
+    // fixw40 (r06): an owner duty given to someone (Owner duties > Give to) is that person's job only
+    return hb.rhythm.filter(r => (r.day === d || r.day === 'daily') && hb.rhythmDone[r.id] !== today && (!r.who || A.samePerson(r.who, A.me()))); }
   function nextUp(){
     // 1. Your plan's next job.
     const p = myPlan();
@@ -200,19 +202,32 @@
     // 1a. A new owner: quick start first (5 minutes), then the hand-over. One "Start here", never two.
     const qs = A.quickStartLeft && A.quickStartLeft();
     // A brand-new store (Christian, Dec 9): one step, connect the register; sales, stock and the store's name come in with it.
-    if (qs){ const shop = A.VIEWS.shopify && A.viewOn('shopify');
+    // w35 (a01, a04): not for a food counter, a store whose register isn't Shopify, or one that already began Quick start
+    // ("No Shopify? Set up without it"): there Quick start leads and Shopify waits as the small link
+    // fixw39 (anchor 27, a02): the other way in is an equal button beside Connect Shopify: "I use another register or paper"
+    if (qs){ const shopOn = A.VIEWS.shopify && A.viewOn('shopify'),
+        // w37 (a02): "Another register" or "nothing yet" said anywhere (the register, or Quick start's answer) counts too
+        pos = ((S().setup || {})[S().site] || {}).pos,
+        // fixw38 (a01, a03): a service, rental or "another kind of shop" with no register picked: Quick start leads, and
+        // its register step offers Shopify (not asked twice)
+        bt = (A.btype && A.btype()) || {}, ty = ((S().setup || {})[S().site] || {}).type,
+        unlikely = !!ty && !pos && ((bt.fam && bt.fam !== 'shop' && bt.fam !== 'food') || ty === 'retail' || !!(A.serviceKind && A.serviceKind())),
+        shop = shopOn && !unlikely && !(bt.fam === 'food') && !(A.usesShopify && !A.usesShopify()) && !(pos && pos !== 'shopify') && !(qs.step > 0);
+      if (!shop && shopOn) return {kind:'start', kicker:'Start here', t:'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.',
+        href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:unlikely ? null : ['Use Shopify? Connect it', '#/shopify']};
       return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',
         why:shop ? 'Your sales and stock come in by themselves, so the app knows your store from day one. About 5 minutes.' : 'Five short steps, about 5 minutes: your store, you, a helper and your register.',
-        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['No Shopify? Set up without it', '#/start'] : null}; }
+        href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['I use another register or paper', '#/start'] : null, altBtn:shop}; }
     // 1b. A store nobody has written down yet: the hand-over is the first thing to do (owner and managers).
     if (isMgr() && !plans().length && A.handbook && !A.handbook.HB().who && A.viewOn('handover') && !(A.storeRunning && A.storeRunning()))
       return {kind:'start', kicker:'Start here', t:'Set the store up so anyone can run it', why:'About 20 minutes. For taking over a store, opening a new one, or someone new joining.', href:'#/handover'};
     // 2. The checklist the time of day calls for.
     const hrs = A.handbook && A.handbook.todayHours(), now = new Date(), m = now.getHours()*60 + now.getMinutes();
-    if (A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
+    // w22 (a06): not on a day the store is closed (regular closed day or "Closed that day")
+    if (A.viewOn('checklists') && window.SSShifts && SSShifts.checkCount && !(A.storeShut && A.storeShut(A.isoDay(now)))){ const part = hrs ? (m < hrs.open + 90 ? 'open' : m > hrs.close - 60 ? 'close' : null) : (now.getHours() < 12 ? 'open' : now.getHours() >= 16 ? 'close' : null);
       // Wave 3 (zv275): a new clerk with no shift at 4 PM was told to close the store. Below manager, the closing card is
       // for whoever closes today (shifts.js); the list stays one tap away on Checklists.
-      if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', href:'#/checklists'}; } }
+      if (part && !(part === 'close' && !isMgr() && A.closingToday && !A.closingToday())){ const c = SSShifts.checkCount(part); if (c.total && c.done < c.total) return {kind:'list', kicker:part === 'open' ? 'Opening time' : 'Closing time', t:(part === 'open' ? 'Open the store' : 'Close the store')+': '+c.done+' of '+c.total+' steps done', why:'Tap each step as you go.', href:'#/checklists/'+part}; } }
     // 3. What needs you (managers and up).
     if (!A.simple() && window.SSAreas){ const n = SSAreas.needsList(); if (n.length) return {kind:'need', kicker:'Needs you', t:n[0].t, href:n[0].href, more:n.length - 1}; }
     // 3b. The most urgent gap from the "What am I missing?" checkup (basics.js), managers and up.
@@ -230,20 +245,29 @@
   // A clerk new to the store (no Cash handling or Front desk basics yet, or a first clock-in this week) gets three
   // numbered steps at the top of Home: the two courses and who to ask. A first-days plan already does this job.
   const FW = () => 'ss-firstweek-hide:'+A.me();
+  // Who a clerk asks: the owner and the first manager, by first name. Dec 27 anchor 13 (a11, a12): a stand-in name like
+  // "Store Owner" read as "Store (owner)": it says "the owner".
+  const bosses = () => { const team = (((S().shifts || {}).team || {})[S().site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
+    const stand = x => /^(store|shop|the|my|owner|manager|boss|admin|test)$/i.test(nm(x)) || /\b(owner|manager)\b/i.test(x.n || '');
+    return ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => stand(x) ? 'the '+x.tier : nm(x)+' ('+x.tier+')'); };
+  A.askWho = () => bosses().join(' or ') || 'the owner';
+  // Anchor 18 (a12): it said when, not why. The why is short: the register needs it.
+  const CASHFIRST = 'Cash training (5 min). Do this before your first shift: the register needs it';
   function firstWeek(){
     if (S().tier !== 'staff') return null;
     try { if (localStorage.getItem(FW())) return null; } catch(e){}
-    const p = myPlan(); if (p && !status(p).finished) return null;
     const me = A.me(), c = {who:me}, cash = cashOk(c), fd = trained('frontdesk')(c), site = S().site;
     const ins = (((S().shifts || {}).punches || {})[site] || []).filter(x => window.SSShifts && A.samePerson(SSShifts.whoOf(site, x), me)).map(x => x.in).sort();
+    const p = myPlan(); if (p && !status(p).finished){
+      // Dec 27 anchor 14 (a10, a12): with a first-days plan, nothing on Home said the cash training comes before the first shift
+      return A.drawerOn() && !cash && !ins.length && A.VIEWS.cashtrain && A.viewOn('cashtrain') ? h('p',{class:'msg cashfirst'}, h('a',{href:'#/cashtrain'}, CASHFIRST+' ›')) : null; }
     const recent = ins.length && Date.now() - new Date(ins[0]) < 7 * 864e5;
     if (cash && fd && !recent) return null;
-    const team = (((S().shifts || {}).team || {})[site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
-    const boss = ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => nm(x).toLowerCase() === x.tier ? 'the '+x.tier : nm(x)+' ('+x.tier+')');
+    const boss = bosses();
     const on = k => A.VIEWS[k] && A.viewOn(k);
     const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
     return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),
-      h('ol',null, A.drawerOn() ? step(cash, 'Cash handling course', '#/cashtrain', 5) : null, step(fd, 'Front desk basics', '#/course/frontdesk', 5),
+      h('ol',null, A.drawerOn() ? step(cash, cash ? 'Cash handling course' : ins.length ? 'Take the cash training' : CASHFIRST, '#/cashtrain', cash || ins.length ? 5 : 0) : null, step(fd, 'Front desk basics', '#/course/frontdesk', 5),
         h('li',null, 'Who to ask: '+(boss.length ? boss.join(' or ') : 'the owner')+'. ', on('needowner') ? h('a',{href:'#/needowner'},'I need the owner ›') : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { try { localStorage.setItem(FW(), new Date().toISOString()); } catch(e){} toast('Hidden. Training is under More on Today.'); A.route(); }},'Hide this'));
   }
@@ -373,19 +397,27 @@
   // Wave 8 (zv317, zv318): a sign-in has two keys (its email, and its team id once linked; the team id also loads a
   // moment later). A choice saved under one was "not chosen yet" under the other, so a second device asked again.
   // It is read under any of them and saved under all of them.
-  const whoKeys = () => { const tapped = A.whoNow();
-    if (tapped) return [tapped.id ? 'p' + tapped.id : String(tapped.n || '').trim().toLowerCase()];
+  // Dec 27 (a11): on the store tablet the choice is kept under the tapped person's id and name both, so a tap-in
+  // with or without the id finds it and "How much help?" is not asked again.
+  const whoKeys = () => { const tapped = A.whoNow(), nk = tapped && String(tapped.n || '').trim().toLowerCase();
+    if (tapped) return [tapped.id ? 'p' + tapped.id : '', nk].filter(Boolean);
     const out = [];
     if (!A.demo && A.myPay && A.myPay.id) out.push('p' + A.myPay.id);
     if (!A.demo && A.myEmail) out.push(fp(String(A.myEmail).trim().toLowerCase()));
     return out.length ? out : [String(A.me() || '').trim().toLowerCase()]; };
   const modes = () => { const s = S(); s.ramp = s.ramp || {}; return (s.ramp.modes = s.ramp.modes || {}); };
-  const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); return k ? all[k].m : null; };
+  // Dec 27 anchor 13 (a10, a11): the choice is also kept on this device under the person's key, so it is never asked
+  // again here even before (or without) the synced copy arriving.
+  const WHOKEY = 'shop-steady-helpwho';
+  const whoLocal = () => { try { return JSON.parse(localStorage.getItem(WHOKEY) || '{}') || {}; } catch(e){ return {}; } };
+  const myMode = () => { const all = (S().ramp || {}).modes || {}, k = whoKeys().find(x => x && all[x] && all[x].m); if (k) return all[k].m;
+    const lo = whoLocal(), j = whoKeys().find(x => x && lo[x]); return j ? lo[j] : null; };
   const shared = () => !!(A.clockShared && A.clockShared()) || !!A.whoNow();
   const localMode = () => shared() ? null : devMode();
   const chosen = () => !!(myMode() || myPlan() || localMode());
   function mode(){ const p = myPlan(); return myMode() || (p && p.mode) || localMode() || (p ? 'new' : 'expert'); }
   function setMode(m){ const p = myPlan(); if (p) p.mode = m; const at = new Date().toISOString(); whoKeys().forEach(k => { if (k) modes()[k] = {m, at}; }); A.save();
+    try { const lo = whoLocal(); whoKeys().forEach(k => { if (k) lo[k] = m; }); localStorage.setItem(WHOKEY, JSON.stringify(lo)); } catch(e){}
     if (!shared()) try { localStorage.setItem(MODEKEY, m); } catch(e){} A.route(); }
   // One line per screen: what it is for and the first thing to do. "?" shows it; guided mode shows it once by itself.
   const HELP = Object.assign({}, ...Object.entries(TIPS).map(([k, v]) => ({[k.slice(2)]:v})), {
@@ -398,7 +430,7 @@
     count:'Scan everything on the shelf, then set Shopify\'s counts to match.', pickup:'Find the customer, hand it over, tap Picked up.',
     out:'Scan or type what ran out. A manager sees it on their list.', custvoice:'Write down what a customer asked for, even if we don\'t carry it.',
     till:'Count the drawer at the start and end of your shift. The app does the math.', payroll:'Pay runs come from the time clock. Gusto or QuickBooks Payroll does the taxes.',
-    books:'The tax year in one place, tied to Shopify sales.', social:'Draft a post with a photo; the owner says OK; it goes out.',
+    books:() => 'The tax year in one place' + (!A.usesShopify || A.usesShopify() ? ', tied to Shopify sales.' : ', from the days you type.') /* w27 (a04) */, social:'Draft a post with a photo; the owner says OK; it goes out.',
     rewards:'Points on every sale, rewards customers use at the register.', events:'Log events and partners; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
     quests:'Small jobs worth points and sometimes a bonus.', storeway:'Three answers about how your store talks; every screen follows them.', cwant:'Pick the closest kind of ask and the right screen opens.', calendar:'Who works, what arrives and what is on, in one place. Managers drag shifts and see the full cost before saving.',
@@ -407,7 +439,8 @@
     bizinfo:'Your business numbers, saved once, filled into vendor forms when you click.', papers:'The papers vendors ask for (EIN letter, resale certificates, signature, storefront photos), each with why they ask. Upload once, attach anywhere.', records:'Leases, loans, insurance and tax papers, sorted.',
     importrec:'Drop a folder of papers; each file is sorted for you to check.', notes:'Write it your way; the app makes it professional.',
     taxlog:'Log mileage, receipts and write-offs as they happen.', vendorsetup:'Open a new vendor account, step by step.', catalogs:'Load vendor title lists so Title search covers them.',
-    schedule:'Your shifts and hours. No shifts? Ask the owner or a manager. Managers tap a day to change who works.', kiosk:'Turn this device into the store tablet: people clock in with a PIN.',
+    // Dec 27 (a04): the owner and managers make the shifts, so they get their own line
+    schedule:() => isMgr() ? 'Your team\'s shifts and hours. Tap a day to add or change who works.' : 'Your shifts and hours. No shifts? Ask the owner or a manager.', kiosk:() => S().tier === 'owner' ? 'Turn this device into the store tablet: people clock in with a PIN.' : 'The store tablet: tap your name and PIN to clock in or out.',
     week:'Last week\'s sales, costs and what was left over.', hr:'One file per person. Medical papers stay out of the app.',
     ask:'Ask anything about the store or the app. It answers from the store\'s own records.', alerts:'Get a notice on this device when something needs you.'
   });
@@ -415,12 +448,13 @@
   const GUIDE_OF = {papers:'s211', shopify:'shopify', productfix:'shopify', bizinfo:'ein', social:'facebook', phone:'twilio', books:'quickbooks', records:'quickbooks', importrec:'quickbooks', payroll:'quickbooks', inbox:'mailbox', orders:'orderin'};
   const BASICS_OF = {vendors:'#/vendorbasics', vendorsetup:'#/vendorbasics'};
   // Other modules add their own one-liners (basics.js: a lesson link on Loans, Expenses...). One tip system, so a screen never gets two.
-  const tipText = x => typeof x === 'string' ? x : x && x.t;
+  const tipText = x => typeof x === 'function' ? x() : typeof x === 'string' ? x : x && x.t;
   A.addScreenTips = map => { for (const k in map) HELP[k] = typeof HELP[k] === 'string' && typeof map[k] !== 'string' && !map[k].t ? HELP[k] : map[k]; };
   function explain(id){
     const VI = A.VIEWS[id] || {}, mod = VI.mod && A.D.MODULES[VI.mod], x = HELP[id];
     const box = h('div',{class:'card helpbox',role:'note'}, h('p',null, tipText(x) || (mod && mod.what) || 'This screen is part of '+(VI.t || 'the app')+'.'));
     const why = A.whyBlock && A.whyBlock(id); if (why) box.append(why);
+    const tm = A.timing && A.timing.helpLine && A.timing.helpLine(id); if (tm) box.append(tm);
     if (x && x.href) box.append(h('div',{class:'row'}, h('a',{class:'btn sm',href:x.href}, x.label || 'Learn more')));
     const g = GUIDE_OF[id] ? (() => { try { return A.guideLink ? A.guideLink(GUIDE_OF[id], 'Step-by-step guide') : A.guide ? A.guide(GUIDE_OF[id], 'Step-by-step guide') : null; } catch(e){ return null; } })() : null;
     const row = h('div',{class:'row'});
@@ -481,21 +515,30 @@
     let hit = null;
     // Only today's day or earlier: never a later day's tip (bot playtest round 2: a Day 7 tip on Day 1).
     if (p){ const st = status(p); st.days.some((x, i) => (st.cur < 0 || i <= Math.max(st.cur, st.cal - 1)) && x.left.some(t => { if (t.href && t.href !== '#/home' && (here === t.href || here.startsWith(t.href+'/'))){ hit = {t, i, st}; return true; } return false; })); }
-    const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(); if (s0[k]) return;
+    if (id === 'kiosk' && S().tier !== 'owner') return; // anchor 14 (a11): setting up the store tablet is the owner's job
+    // Anchor 14 (a11): Got it is kept for this person (here, and synced to their other devices); older device-wide marks still count
+    const k = hit ? p.id+':'+hit.t.id : 'screen:'+id, s0 = seen(), pk = whoKeys()[0] || '', mine = ((S().ramp || {}).tips || {})[pk] || {};
+    if (s0[k] || s0[pk+'|'+k] || mine[k]) return;
     const hx = id !== 'home' ? HELP[id] : null, tip = hit ? (hit.t.tip || TIPS[hit.t.href] || hit.t.why) : tipText(hx); if (!tip) return;
     const el = h('aside',{class:'coach',role:'note','aria-label':'Tip'}, h('span',{class:'coachface','aria-hidden':'true'},'💡'),
       h('div',null, h('span',{class:'coachwho'}, hit ? 'Tip · '+hit.st.tr.unit+' '+(hit.i+1)+': '+hit.t.t : 'Tip · first time here'), h('p',null, tip, !hit && hx && hx.href ? [' ', h('a',{href:hx.href}, hx.label || 'Learn more')] : null)),
-      h('button',{class:'linkbtn small',type:'button',onclick:() => { const s1 = seen(); s1[k] = 1; try { localStorage.setItem(TIPKEY, JSON.stringify(s1)); } catch(e){} el.remove(); }},'Got it'));
+      h('button',{class:'linkbtn small',type:'button',onclick:() => { const s1 = seen(); s1[pk+'|'+k] = 1; try { localStorage.setItem(TIPKEY, JSON.stringify(s1)); } catch(e){}
+        if (pk){ const r = S().ramp = S().ramp || {}, t = (r.tips = r.tips || {}); (t[pk] = t[pk] || {})[k] = 1; A.save(); } el.remove(); }},'Got it'));
     const after = view.querySelector('.crumb, .backhome, .viewbar'); if (after) after.after(el); else view.prepend(el);
   }
   // The first time Today opens on a device with no choice yet: pick how much help, like a game's first menu. One tap.
+  // w29 (a11): on a new device the Home card asked before this person's synced pick arrived, and the screen waits for a
+  // tap to redraw, so it looked asked again. Once the pick is here, an open "How much help?" card goes away by itself.
+  document.addEventListener('ss-sync', () => { try { if (chosen()) document.querySelectorAll('.modeask:not(.modedone)').forEach(c => c.remove()); } catch(e){} });
   function askMode(){
     if (chosen()) return null;
+    // w28 (a11): the first tap seemed not to take (the card stayed until a redraw). The card folds to "✓ Show me around" at once.
+    const pick = (m, t) => e => { const c = e.currentTarget.closest('.modeask'); if (c){ c.className = 'card modeask modedone'; c.replaceChildren(h('p',{role:'status'}, h('b',null,'✓ '+t))); } setMode(m); };
     return h('section',{class:'card modeask','aria-label':'How much help do you want?'}, h('h2',null,'How much help would you like?'),
       h('p',{class:'small muted'},'You can change this any time in the menu at the top.'),
       h('div',{class:'grid g2'},
-        h('button',{class:'hocard',type:'button',onclick:() => setMode('new')}, h('span',{class:'ic','aria-hidden':'true'},'🌱'), h('b',null,'Show me around'), h('span',{class:'small'},'A tip the first time each screen opens, and one clear next step.')),
-        h('button',{class:'hocard',type:'button',onclick:() => setMode('expert')}, h('span',{class:'ic','aria-hidden':'true'},'🧭'), h('b',null,'I know my way'), h('span',{class:'small'},'No tips. The "?" next to any title explains that screen when you want it.'))));
+        h('button',{class:'hocard',type:'button',onclick:pick('new', 'Show me around')}, h('span',{class:'ic','aria-hidden':'true'},'🌱'), h('b',null,'Show me around'), h('span',{class:'small'},'A tip the first time each screen opens, and one clear next step.')),
+        h('button',{class:'hocard',type:'button',onclick:pick('expert', 'I know my way')}, h('span',{class:'ic','aria-hidden':'true'},'🧭'), h('b',null,'I know my way'), h('span',{class:'small'},'No tips. The "?" next to any title explains that screen when you want it.'))));
   }
   // The starting area: while someone is on their plan, Today shows only the tools their plan has reached so far
   // (a game's first island before the world opens). Everything is one tap away under "Show the whole app".
@@ -538,6 +581,6 @@
   A.badges.ramp = () => { const p = myPlan(); if (!p) return null; const st = status(p); return st.finished ? null : {t:st.tr.unit+' '+(st.cur+1)+' of '+st.days.length, hot:true}; };
 
   A.helpLevel = mode; A.setHelpLevel = setMode; // guides.js reads this: full steps (new) or a short checklist (expert)
-  window.SSRamp = {firstWeek, fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => HELP};
+  window.SSRamp = {firstWeek, fadeOffer, FADE_AT, TRACKS, plans, add, myPlan, status, nextUp, card, mark, visit, focus, focusing, simpleLater, showAll, recap, decorate, explain, mode, setMode, askMode, tick, helpLines:() => Object.fromEntries(Object.entries(HELP).map(([k, x]) => [k, typeof x === 'function' ? x() : x]))};
   A.register({id:'handover', views:{ramp:{t:'First days', ic:'🧭', render:rampView, area:'home', group:'Start here'}}});
 })();

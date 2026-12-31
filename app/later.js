@@ -60,6 +60,7 @@
     'govpath-data.js',
     'govpath.js',
     'access.js',
+    'doors.js',
     'ownerexit.js',
     'connectai.js',
     'okdrafts.js',
@@ -184,6 +185,8 @@
     'trace.js',
     'restock.js',
     'independence.js',
+    'firststock-data.js',
+    'firststock.js',
     'changeline-data.js',
     'changeline.js',
     'trial.js',
@@ -191,6 +194,8 @@
     'runweek.js',
     'storesim.js',
     'easysetup.js',
+    'lib/bringin-read.js',
+    'bringin.js',
   ];
   window.SSLater = LATER;
   let left = LATER.length;

@@ -282,7 +282,8 @@ end $$;
 -- able to make themselves the owner. Nothing is refused: what isn't theirs to change keeps its old value.
 --   staff, shift lead : people already on the list stay as they were (only the leaving-checklist mark may change). Someone new is staff.
 --   store manager     : can't make anyone owner, or change or remove an owner. Their own entry can't be taken off or renamed (a
---                       login that isn't linked is known by that name), and its old "rate" stays. A new manager needs the owner's OK
+--                       login that isn't linked is known by that name), and its old "rate" stays. Once they are marked as left, or
+--                       have a last day, only someone else can take that off. A new manager needs the owner's OK
 --                       (the app asks), so someone added or raised to manager here is a shift lead or keeps their level, unless
 --                       the list has no manager or owner yet.
 create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text[]) returns jsonb language sql immutable as $$
@@ -298,7 +299,8 @@ create or replace function public.team_keep(ol jsonb, nl jsonb, r int, mine text
            else (case when h.np ->> 'tier' = 'owner' or (h.np ->> 'tier' = 'manager' and h.p ->> 'tier' is distinct from 'manager' and not first.yes) then (h.np - 'tier') || coalesce((select jsonb_build_object('tier', h.p -> 'tier') where h.p ? 'tier'), '{}'::jsonb) else h.np end)
                 - (case when h.id = any(mine) then 'rate' else '' end)
                 || case when h.id = any(mine) and h.p ? 'rate' then jsonb_build_object('rate', h.p -> 'rate') else '{}'::jsonb end
-                || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end end p
+                || case when h.id = any(mine) and h.p ? 'n' then jsonb_build_object('n', h.p -> 'n') else '{}'::jsonb end
+                || case when h.id = any(mine) then (select coalesce(jsonb_object_agg(k, h.p -> k), '{}'::jsonb) from unnest(array['left','leaving']) k where coalesce(h.p ->> k, '') not in ('', 'false')) else '{}'::jsonb end end p
     from (select h.p, h.i, h.id, h.nm, h.ni, case when h.np is null and r = 3 and h.id = any(mine) then h.p else h.np end np from held h) h, first
    where h.np is not null or r < 3 or h.p ->> 'tier' = 'owner'
     union all
@@ -463,7 +465,8 @@ begin
         if mine = '{}' or s = any(mine) then mine := mine || s; else nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end if; end loop;
       foreach s in array mine loop
         if jsonb_typeof(nt -> s) is distinct from 'object' then nt := nt || coalesce((select jsonb_build_object(s, ot -> s) where ot ? s), '{}'::jsonb);
-        else nt := nt || jsonb_build_object(s, ((nt -> s) - 'rate') || coalesce((select jsonb_build_object('rate', ot #> array[s, 'rate']) where ot -> s ? 'rate'), '{}'::jsonb)); end if;
+        -- Dec 28 security read: the whole old entry stays (rate AND hist, the rate history A.rateOn reads first); only the login comes from the save
+        else nt := nt || jsonb_build_object(s, coalesce(case when jsonb_typeof(ot -> s) = 'object' then ot -> s end, '{}'::jsonb) || coalesce((select jsonb_build_object('email', nt #> array[s, 'email']) where nt -> s ? 'email'), '{}'::jsonb)); end if;
       end loop;
     end if;
     -- nobody else is linked to the owner's login: the server would take them for the owner
@@ -471,6 +474,8 @@ begin
         and exists (select 1 from public.desk_members m where m.role = 'owner' and m.email = lower(trim(value ->> 'email'))) loop
       nt := jsonb_set(nt, array[s, 'email'], coalesce(ot #> array[s, 'email'], 'null'::jsonb)); end loop;
     new.data := new.data || jsonb_build_object('people', nt);
+    -- the pay schedule and the record of its changes are the owner's (Dec 31): a manager's save keeps both as they were
+    new.data := (new.data - 'period' - 'setLog') || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(case when jsonb_typeof(was) = 'object' then was else '{}'::jsonb end) where key in ('period', 'setLog'));
   end if;
   if new.key = 'quests' then new.data := public.quests_keep(was, new.data, r); end if;
   return new;
@@ -847,3 +852,19 @@ commit;
 
 select require_mfa as two_step_required, exists (select 1 from pg_trigger where tgname = 'app_docs_guard') as save_guard_on
   from public.security_settings;
+
+-- my_pay() (Dec 28; moved here from private-areas.sql so it goes live with the one paste): the signed-in person's own
+-- rate today and their rate history up to today. A raise that starts later is left out until its day.
+create or replace function public.my_pay() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', p.key,
+      'rate', coalesce((select e -> 'rate' from jsonb_array_elements(case when jsonb_typeof(p.value -> 'hist') = 'array' then p.value -> 'hist' else '[]'::jsonb end) e
+                         where coalesce(e ->> 'from', '') <= to_char(current_date, 'YYYY-MM-DD') order by coalesce(e ->> 'from', '') desc limit 1), p.value -> 'rate'),
+      'hist', (select jsonb_agg(e order by coalesce(e ->> 'from', '')) from jsonb_array_elements(case when jsonb_typeof(p.value -> 'hist') = 'array' then p.value -> 'hist' else '[]'::jsonb end) e
+                where coalesce(e ->> 'from', '') <= to_char(current_date, 'YYYY-MM-DD')))
+  from public.app_docs d, jsonb_each(coalesce(d.data -> 'people', '{}'::jsonb)) p
+  where d.key = 'pay' and public.is_desk_member()
+    and lower(p.value ->> 'email') = lower(coalesce(auth.jwt() ->> 'email', ''))
+  limit 1 $$;
+revoke all on function public.my_pay() from public, anon;
+grant execute on function public.my_pay() to authenticated;

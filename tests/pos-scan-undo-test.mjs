@@ -25,7 +25,7 @@ h = scanHits([O(1, { title: 'Birthday book for Max' }), O(2, { title: 'Emma', is
 ok(h.length === 1 && h[0].how === 'check' && h[0].o.id === 1, 'no match: offers the waiting order that has no ISBN, nothing else');
 ok(scanHits([O(2, { title: 'Emma', isbn: '9780141439587' })], { isbn: D, title: 'Dune' }).length === 0, 'no match and every order has an ISBN: nobody');
 ok(nextFor(O(1, { stage: 'request' }), true)[0][0] === 'here' && !nextFor(O(1, { stage: 'request' })).length && /All 3/.test(nextFor(O(1, { qty: 3 }), true)[0][1]), 'a scanned order offers "It came in"; the plain list keeps its first step');
-ok(matesLine([O(1, { group: 'g' }), O(2, { group: 'g' }), O(3, { group: 'g', stage: 'here' }), O(4)], O(1, { group: 'g', name: 'Heidi' })) === 'Heidi has 1 more on the way and 1 already here.', 'says what else that customer is waiting for');
+ok(matesLine([O(1, { group: 'g' }), O(2, { group: 'g' }), O(3, { group: 'g', stage: 'here' }), O(4)], O(1, { group: 'g', name: 'Nora' })) === 'Nora has 1 more on the way and 1 already here.', 'says what else that customer is waiting for');
 { const got = []; let cb; const s = { scannerData: { current: { subscribe(f) { f({ data: 'old' }); cb = f; return () => { cb = null; }; } } } };
   const off = onScan(s, x => got.push(x)); cb({ data: 'new' }); cb({ data: 'new' }); cb({}); off();
   ok(got.join() === 'new,new' && cb === null && typeof onScan(null, () => {}) === 'function', 'scanner: the last scan from an earlier screen is skipped, two copies of one book count twice'); }
@@ -48,7 +48,7 @@ const pos = async b => { const now = Math.floor(Date.now() / 1000), t = b64('{"a
   return (await fn(new Request('https://fn/x', { method: 'POST', headers: { Authorization: 'Bearer ' + t + '.' + createHmac('sha256', 's').update(t).digest('base64url') }, body: JSON.stringify(b) }))).json(); };
 const at = new Date(Date.now() - 3600000).toISOString();
 const reset = () => { DB.app_docs = [{ key: 'wants', version: 1, data: { list: [
-  { id: 'a', site: 'main', at, status: 'special', title: 'Dune', name: 'Heidi', isbn: D }, { id: 'b', site: 'main', at, status: 'request', title: 'dune', name: 'Max' }, { id: 'c', site: 'main', at, status: 'special', title: 'Dune', name: 'Pat', isbn: D2 }] } }]; };
+  { id: 'a', site: 'main', at, status: 'special', title: 'Dune', name: 'Nora', isbn: D }, { id: 'b', site: 'main', at, status: 'request', title: 'dune', name: 'Max' }, { id: 'c', site: 'main', at, status: 'special', title: 'Dune', name: 'Pat', isbn: D2 }] } }]; };
 const get = id => DB.app_docs[0].data.list.find(x => x.id === id), snap = id => { const { log: _l, ...x } = get(id); return JSON.stringify(x, Object.keys(x).sort()); };
 reset();
 let r = await pos({ action: 'scan', code: '978-0-441-01359-3' });

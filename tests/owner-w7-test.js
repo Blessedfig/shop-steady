@@ -3,7 +3,7 @@
 //      reasons, store rules), filter by days and person; "Changes while you were away: N" on Today after 2+ days;
 //      June answers "what did Max change" with the list
 //   2. "From your team" line on the owner's Today
-//   3. Backups: plain words and a Download button; tool names and paths only under "For your tech helper"
+//   3. Backups: plain words and a Download button; tool names and paths only under "For whoever set up your app"
 //   4. Team voice without its database update: a plain line and Finish setup for the owner; Recent changes in plain words
 //   5. Drawer days: a Today row; a reason-only day is "count pending" with "Remind me to count it"
 //   6. "Close the store" is not first on a day nobody clocked in; "5 more" says "Show fewer" while open
@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---------- 1. Changes ----------
   await go('#/changes'); await page.waitForTimeout(300);
   let t = await main();
-  ok(/Fixed the time for .* \(was 11:00/.test(t) && /forgot to clock in/.test(t), 'a time fix is listed with the old time and why');
+  ok(/Changed clock-in 11:00 AM → 10:00 AM for .*: forgot to clock in/.test(t), 'a time fix names the end that changed, old and new, and why');
   ok(/Added a clock-in for/.test(t) && /phone died/.test(t), 'an added clock-in is listed');
   ok(/Changed pay for .*\$15\.00 to \$16\.00/.test(t), 'a pay change is listed with old and new rate');
   ok(/Wrote you a private note/.test(t), 'a private note to the owner is listed (owner only)');
@@ -65,7 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Max/.test(t) && !/Added Lee W7/.test(t), 'Who: Max shows only Max\'s changes');
   await page.selectOption('main select[aria-label="How far back"]', '2'); await page.waitForTimeout(400);
   t = await main();
-  ok(!/Fixed the time for/.test(t) && /Changed pay for/.test(t), 'Last 2 days leaves out the older time fix');
+  ok(!/Changed clock-in/.test(t) && /Changed pay for/.test(t), 'Last 2 days leaves out the older time fix');
   await page.selectOption('main select[aria-label="How far back"]', '30'); await page.waitForTimeout(300);
   const j = await page.evaluate(async () => { const a = await SSJune.answer('what did max change'); return { t: a.t, acts: (a.acts || []).map(x => x[1]) }; });
   ok(/Max made \d+ changes?/.test(j.t) && j.acts.includes('#/changes/Max'), 'June: "what did max change" opens Changes for Max: ' + JSON.stringify(j));
@@ -148,9 +148,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/safety'); await page.waitForTimeout(600);
   const bc = () => page.locator('main .card', { has: page.locator('h2:text-is("Backups")') }).first();
   let bt = await bc().innerText();
-  ok(/Backups aren't running yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
+  ok(/The app can't back up by itself yet/.test(bt) && await bc().locator('button', { hasText: 'Download a copy now' }).count() === 1, 'no backups: one plain line and Download a copy now');
   ok(!/Supabase|GitHub|docs\/|secrets/.test(bt), 'no tool names or paths showing: ' + bt.replace(/\s+/g, ' ').slice(0, 200));
-  ok(await bc().locator('details summary', { hasText: 'For your tech helper' }).count() === 1, 'the tech steps sit under "For your tech helper"');
+  // w23 (a05): the tech steps moved off this screen, to Finish setup > For whoever set up your app (owner2-w23-test.js)
+  ok(await bc().locator('details summary', { hasText: 'For whoever set up your app' }).count() === 0 && await page.evaluate(() => (SSApp.techNotes || []).some(x => x.t === 'Nightly backups')), 'the tech steps sit under Finish setup > "For whoever set up your app"');
   const rc = await page.locator('main .card', { has: page.locator('h2:text-is("Recent changes")') }).first().innerText();
   ok(!/db:postgres|main:money\.margin_target|margin_target/.test(rc) && /Money: margin target/.test(rc) && /a setup step/.test(rc), 'Recent changes in plain words: ' + rc.replace(/\s+/g, ' ').slice(0, 220));
   ok(/a lot was taken out of Schedule and clock/.test(rc) && /See it and put it back/.test(rc), 'a big removal says what was removed, with a link');

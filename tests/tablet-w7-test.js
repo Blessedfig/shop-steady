@@ -1,11 +1,11 @@
 // Wave 7 (Dec 24, bot reports zv307, zv309, zv311, zv312): the store tablet and the time clock.
 //   1. My hours and pay on the shared tablet: both boxes start folded; "Last week" shows last week only.
-//   2. Clock out right after Clock in offers "Undo clock out"; Home says "Clocked in since" / "You worked ... ✓".
+//   2. Clock out locks the store tablet at once (Dec 27 anchor 8; it offered "Undo clock out"); Home says "Clocked in since" / "You worked ... ✓".
 //   3. The Clock page only says "Tap your PIN" when a PIN is asked for.
 //   4. Ask "when do I work" gives your own shifts and hours, not the store's hours.
 //   5. I need the owner: one tap sends, and "Sent to the owner ✓" stays under the button.
 //   6. Timesheets: who has no clock-ins this week, with "Add a missed clock-in" for that person.
-//   7. Pay period: a manager can change the schedule they set until the owner confirms it.
+//   7. Pay period: a manager gets no schedule picker; one they set before waits for the owner to confirm it.
 //   8. View as: a level above yours is hidden; picked anyway, a message says why.
 // Run: node tests/tablet-w7-test.js [screenshot folder]
 const fs = require('fs');
@@ -61,7 +61,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await go('#/myhours', 1200);
   ok(await page.locator('main details.mypay').count() === 2 && await page.locator('main details.mypay[open]').count() === 0, 'My hours and pay: both boxes start folded on the shared tablet');
   await page.locator('main details.mypay summary').nth(0).tap(); await page.locator('main details.mypay summary').nth(1).tap(); await page.waitForTimeout(200);
-  const boxes = await page.locator('main details.mypay').allInnerTexts();
+  const boxes = await page.locator('main details.mypay').evaluateAll(ds => ds.map(d => (d.closest('.card') || d).innerText)); // anchor 18: hours sit on the card, dollars in the fold
   ok(/30 min worked this week/.test(boxes[0]), 'this week: 30 min, in minutes (' + boxes[0].replace(/\s+/g, ' ').slice(0, 80) + ')');
   ok(/3(\.0+)? h worked that week/.test(boxes[1]) && !/this week|Today:/.test(boxes[1]), 'last week: its own 3 h, no "this week" or today\'s punches (' + boxes[1].replace(/\s+/g, ' ').slice(0, 80) + ')');
   await shot('tablet-w7-myhours');
@@ -74,14 +74,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let today = await page.evaluate(() => SSApp.badges._today());
   ok(/Clocked in since/.test(today) && !/No shift for you today/.test(today), 'Home: "' + today + '"');
   await go('#/kiosk', 2600); // a second clock tap within 2.5 s is ignored
-  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800);
+  await page.locator('main .kioskmain', { hasText: 'Clock out' }).tap(); await page.waitForTimeout(800); if (await page.locator('main .stepsask').count()) { await page.locator('main .stepsask button', { hasText: 'Clock out, ' }).tap(); await page.waitForTimeout(800); } // w28: closing steps not done are asked first
   const drawer = page.locator('main button', { hasText: /clock out anyway|out anyway/i });
   if (await drawer.count()) { await drawer.first().tap(); await page.waitForTimeout(800); }
   let tt = await toasts();
-  ok(/Clocked out at .*Tapped by mistake\?/.test(tt) && await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count() === 1, 'Clock out offers "Undo clock out": ' + tt);
-  await page.locator('#toasttray button', { hasText: 'Undo clock out' }).click(); await page.waitForTimeout(500);
-  const back = await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'); return S.shifts.punches[S.site].some(p => p.pid === a.id && !p.out); });
-  ok(back && /Undone\. You are still clocked in since/.test(await toasts()), 'Undo clock out: still clocked in');
+  // Dec 27 anchor 8 (a10): in store mode Clock out locks right away; no Undo on the locked tablet
+  ok(/Clocked out at .*\. Locked\./.test(tt) && (await page.locator('#toasttray button', { hasText: 'Undo clock out' }).count()) === 0 && await page.evaluate(() => !SSApp.whoNow()), 'Clock out locks the tablet at once, Undo for 10 s (fixw33): ' + tt);
+  await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'), o = S.shifts.punches[S.site].filter(p => p.pid === a.id && p.out).pop(); o.out = null; SSApp.save(true); });
   await page.evaluate(() => { const S = SSApp.state(), a = S.shifts.team[S.site].find(p => p.n === 'Alex (sample)'), o = S.shifts.punches[S.site].find(p => p.pid === a.id && !p.out); o.out = new Date().toISOString(); S.kioskWho = { id: a.id, n: a.n, at: Date.now(), since: Date.now() }; SSApp.save(true); });
   today = await page.evaluate(() => SSApp.badges._today());
   ok(/You worked .* today ✓/.test(today), 'after clock-out, Home: "' + today + '"');
@@ -121,15 +120,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(/Sam/.test(sel), 'its "Add a missed clock-in" opens with Sam picked (' + sel + ')');
   await shot('tablet-w7-timesheets');
 
-  // ---------- 7. Pay period: the setter can change it until the owner confirms ----------
+  // ---------- 7. Pay period: the owner sets and confirms the schedule ----------
   await page.evaluate(() => { const s = SSApp.state(); delete (s.pay || {}).period; if (s.payroll && s.payroll.settings) ['freq', 'anchor', 'lag'].forEach(k => delete s.payroll.settings[k]); s.tier = 'manager'; SSApp.save(true); });
+  // Dec 27 (a09): the schedule is the owner's call now: a manager gets no picker. One a manager set before still waits
+  // for the owner's OK.
   await go('#/payperiod', 1000);
-  await page.selectOption('main select[name=freq]', 'weekly').catch(() => page.selectOption('main select[name=freq]', 'biweekly'));
-  await page.fill('main input[name=anchor]', await page.evaluate(() => SSApp.addDays(SSApp.isoDay(new Date()), -new Date().getDay())));
-  await page.fill('main input[name=lag]', '5');
-  await page.click('main button:has-text("Save the pay schedule")'); await page.waitForTimeout(600);
   let t = await main();
-  ok(/you can still change it below/.test(t) && await page.locator('main button', { hasText: 'Save the pay schedule' }).count() === 1, 'the manager who set it can still change it');
+  ok(/The owner hasn't set the pay schedule yet/.test(t) && !(await page.locator('main select[name=freq]').count()), 'a manager gets no schedule picker');
+  await page.evaluate(() => SSApp.payPeriods.setSched({ freq: 'weekly', anchor: SSApp.addDays(SSApp.isoDay(new Date()), -new Date().getDay()), lag: 5 }));
+  await go('#/payperiod', 1000);
+  t = await main();
+  ok(/Not confirmed by the owner yet\. To change it, ask the owner\./.test(t) && await page.locator('main button', { hasText: 'Save the pay schedule' }).count() === 0, 'a manager\'s earlier schedule: the owner changes it');
   await page.evaluate(() => { SSApp.state().tier = 'owner'; SSApp.save(true); });
   await go('#/payperiod', 1000);
   ok(/owner to confirm/.test(await main()), 'the owner sees "owner to confirm"');
@@ -142,7 +143,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 8. View as: Owner for a tapped-in manager ----------
   await kioskOn();
   await tapIn('Jordan', '3333');
-  await page.evaluate(() => { const ts = document.getElementById('tierSel'), o = [...ts.options].find(x => x.value === 'owner'); o.disabled = false; ts.value = 'owner'; ts.dispatchEvent(new Event('change')); });
+  await page.evaluate(() => { const ts = document.getElementById('tierSel'), o = [...ts.options].find(x => x.value === 'owner') || ts.appendChild(Object.assign(document.createElement('option'), { value: 'owner' })); o.disabled = false; ts.value = 'owner'; ts.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(500);
   ok((await st()).tier === 'manager' && /You can view the app as .* or below/.test(await toasts()), 'View as Owner for a manager: stays Manager and says why: ' + await toasts());
 

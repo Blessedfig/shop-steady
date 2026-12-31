@@ -46,11 +46,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await hrs().locator('button', { hasText: 'Save hours' }).click(); await page.waitForTimeout(400);
   ok(/Hours saved/.test(await toasts()), 'Save hours says it saved: ' + await toasts());
   ok(/Mon–Fri 10 AM–6 PM/.test(await hrs().innerText()) && await page.locator('main .hohours').count() === 0, 'the hours show, and the grid closes');
-  await page.fill('main .factsay textarea', 'Sunday noon to 5pm'); await page.locator('main .factsay button', { hasText: 'Read it' }).click(); await page.waitForTimeout(200);
+  await page.fill('main .factsay textarea', 'Sunday noon to 5pm'); await page.locator('main .factsay button', { hasText: 'Read it' }).click(); await page.waitForTimeout(800); // typing also reads it again after half a second, with fresh ticks
   ok(/Sun 12 PM–5 PM/.test(await page.locator('main .factsay').innerText()), 'the own-words reader shows Sunday 12 PM to 5 PM');
   await page.locator('main .factsay input[type=checkbox]').first().uncheck();
   await page.locator('main .factsay button', { hasText: 'Save these' }).click(); await page.waitForTimeout(200);
-  ok(/Nothing saved: tick a line first/.test(await toasts()), 'Save with nothing ticked says so');
+  ok(/Nothing saved: tick a line first/.test(await toasts()), 'Save with nothing ticked says so: ' + await toasts());
 
   // ---------- 2. Quick start: a helper ----------
   await page.evaluate(() => { const S = SSApp.state(); S.setup.main = S.setup.main || {}; S.setup.main.quick = { step: 2 }; SSApp.save(true); });
@@ -61,7 +61,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.inputValue('main input[aria-label="Their name"]') === 'Riley' && await page.inputValue('main input[aria-label^="Their hourly pay"]') === '16', 'after a redraw: the typed name and pay are still there');
   await shot('setup-w5-helper');
   await page.fill('main input[aria-label^="Their PIN"]', '4826');
-  await page.locator('main button', { hasText: 'Add and go on' }).click(); await page.waitForTimeout(500);
+  await page.locator('main button', { hasText: /^Add$/ }).click(); await page.waitForTimeout(500);
   const riley = await page.evaluate(() => { const p = SSApp.teamNow().find(x => x.n === 'Riley'); return p ? ((SSApp.state().pay.people || {})[p.id] || {}).rate : null; });
   ok(riley === 16, 'Riley is on the team with $16 an hour: ' + riley);
   await page.evaluate(() => SSApp.teamAdd({ n: 'Sam', tier: 'staff', pin: '5937' }));
@@ -72,8 +72,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await row('Sam').locator('.nopay', { hasText: 'No pay yet' }).count() === 1, 'Sam has a "No pay yet" badge');
   const d0 = dialogs;
   await row('Sam').locator('button', { hasText: 'Set pay' }).click(); await page.waitForTimeout(200);
-  ok(await row('Sam').locator('.paybox input').count() === 1 && dialogs === d0, 'Set pay opens a box on the card, no pop-up');
-  await row('Sam').locator('.paybox input').fill('15.5'); await row('Sam').locator('.paybox button[type=submit]').click(); await page.waitForTimeout(400);
+  ok(await row('Sam').locator('.paybox label.f input').count() === 1 && dialogs === d0, 'Set pay opens a box on the card, no pop-up');
+  await row('Sam').locator('.paybox label.f input').fill('15.5'); await row('Sam').locator('.paybox button[type=submit]').click(); await page.waitForTimeout(400);
   ok(/\$15\.50\/h/.test(await row('Sam').innerText()) && await row('Sam').locator('.nopay').count() === 0, 'saved: Sam shows $15.50/h and the badge is gone');
   ok(/Pay saved for Sam/.test(await toasts()), 'and it says so');
 

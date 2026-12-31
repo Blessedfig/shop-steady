@@ -11,6 +11,10 @@
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
   const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
+  // Wave 11 (zv344 #5, #7): the app's own bookkeeping (screen counts, timings, guide ticks). They still sync, but are not
+  // offered in Undo a wipe and don't count as changes waiting to send.
+  const SYSTEM = ['trial','timing','guideDone'];
+  A.SYSTEM_AREAS = SYSTEM;
   // Dec 8: guideDone/guideReports (ticks and "this step changed" reports on the how-to guides), trends (what you
   // told What will sell) and the owner's compare/checkup answers used to stay on the device they were typed on.
   // Only a store manager or the owner can read or save these (supabase/private-areas.sql): staff phones never get them.
@@ -115,6 +119,14 @@
     if (OWNER_ONLY.includes(k) && role !== 'owner') return false;
     return shareable(k); }
   const waiting = () => sb ? SHARED.filter(mine).length : 0;
+  // Wave 11 (zv344 #7): what the offline line counts: the records changed, not every area a save touched
+  const idsOf = (d, out = {}, at = '', depth = 0) => { if (!d || typeof d !== 'object' || depth > 5) return out;
+    if (Array.isArray(d)) d.forEach(x => isObj(x) && x.id != null ? (out[at+'#'+x.id] = JSON.stringify(x)) : idsOf(x, out, at, depth + 1));
+    else Object.keys(d).forEach(k => idsOf(d[k], out, at+'.'+k, depth + 1));
+    return out; };
+  const changedRecs = (a, b) => { const x = idsOf(a), y = idsOf(b); return new Set([...Object.keys(x), ...Object.keys(y)].filter(k => x[k] !== y[k])).size; };
+  const changes = () => { if (!sb) return 0; const S = A.state();
+    return SHARED.filter(k => !SYSTEM.includes(k) && mine(k)).reduce((n, k) => n + Math.max(1, changedRecs(base[k], S[k])), 0); };
   // Council r56: an open "A hold?"-style box (data-keepopen) also waits, so a background sync never redraws under it.
   // Round 44 (zv210, council r91): a waiting redraw fired 300 ms after a box lost focus, which is right after a tap on
   // the form's button, and wiped the warning that tap had just shown. It now also waits 1.5 s after the last tap or key.
@@ -187,7 +199,8 @@
     const waits = rows(row.data, 'pendOK').some(o => !o.done && !known.has(o.id + '|' + o.in + '|' + o.out) && sent.some(p => p.id === o.pu));
     if (!waits && !sent.some(p => !p.out && !there.has(p.id))) return; // everything went straight in
     S.shifts = adopt(S.shifts, merge(snap, S.shifts, row.data)); base.shifts = clone(row.data); ver.shifts = row.version; IDB.put('shifts', base.shifts);
-    toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
+    // Dec 27: a clock-in the card is waiting on says it there (shifts.js confirmIn), once
+    if (!(A.clockQuiet && sent.some(p => A.clockQuiet(p.id)))) toast(waits ? 'punch-wait' : 'punch-time-device'); // not there and not waiting: a start time still to come
   }
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
@@ -218,7 +231,8 @@
               const mineNow = clone(S[k]); mineNow.punches = clone(row.data.punches || {});
               S[k] = adopt(S[k], merge(base[k], mineNow, row.data)); S[k].punches = clone(row.data.punches || {});
               base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
-              toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
+              const quiet = A.clockQuiet && Object.values(snap.punches || {}).some(l => Array.isArray(l) && l.some(p => p && A.clockQuiet(p.id)));
+              if (!quiet) toast(/punch-time/.test(error.message) ? 'punch-time-device' : error.message); A.save(true); refresh(); continue;
             }
             S[k] = adopt(S[k], clone(row.data)); base[k] = clone(row.data); ver[k] = row.version; IDB.put(k, base[k]);
             toast(error.message); sentAny = true; break;
@@ -242,7 +256,8 @@
       saveVer(); A.save(true);
       if (stuck) throw new Error('busy');
       if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
-      status('Saved'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
+      // Dec 27 anchor 9 (a03): not the bare word "Saved", which sat in the header above every Save button
+      status('✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
       if (A.photoQueue) A.photoQueue.pump();
     } catch(e){
       if (/\bnot-member\b/.test(e.message || '') && await removedNow()) return;
@@ -264,7 +279,7 @@
     const S = A.state(), mine = RANK[A.myRole] || 1, own = A.loginRole || A.myRole;
     if ((RANK[S.tier] || 1) > (RANK[own] || 1)) S.tier = own; // on the store tablet shell.js (tapSync) lowers it further
     const ts = document.getElementById('tierSel'); if (!ts) return;
-    [...ts.options].forEach(o => { o.hidden = o.disabled = (RANK[o.value] || 1) > mine; });
+    [...ts.options].forEach(o => { if ((RANK[o.value] || 1) > mine) o.remove(); }); // anchor 10: not offered at all
   }
   const fill0 = A.fillSwitchers;
   A.fillSwitchers = function(){ fill0(); if (sb) applyRole(); };
@@ -278,9 +293,9 @@
   let epoch = 0; // goes up each time the copy is taken off, so an answer still on its way can't put it back
   // What stays: how this device is set up (store tablet, help level, scanner), never what the store's people typed or read.
   const STAYS = new Set(['shop-steady-v1','shop-steady-sync','shop-steady-parked','shop-steady-photoq','shop-steady-kiosk','shop-steady-shared','shop-steady-store-name',
-    'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
+    'shop-steady-dev','shop-steady-scan','shop-steady-mode','shop-steady-helpwho','shop-steady-tips','shop-steady-fullapp','shop-steady-uses','shop-steady-keephelp','shop-steady-fadeoffer','shop-steady-alerts',
     'shop-steady-jot-first','shop-steady-learnthis-hide','shop-steady-setup-hidden','stube-store','stube-device','stube-quickstart-hidden','ss-stay-signed-in','ss-last-active',
-    'ss-fillin-folded','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login']);
+    'ss-fillin-folded','ss-why-seen','ss-plancal-hidden','ss-heard-order','ss-sim','ss_region','ss-tablet-login']);
   // Read from Shopify or a receipt and never shared as an area, but still the store's numbers.
   const LOCAL = ['sales','receiptReads','receiptsLocal','ownrec','booksLocal','aiDemo','okDemo','bizDemo','papersDemo','shopify'];
   const pending = () => { try { return JSON.parse(localStorage.getItem('shop-steady-photoq') || '[]') || []; } catch(e){ return []; } };
@@ -471,7 +486,7 @@
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
-  A.sync = {waiting, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
+  A.sync = {waiting, changes, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
     // send what is waiting now (used before signing out); waits for a save already on its way
     flush: async () => { if (!sb) return 0; clearTimeout(timer); for (let i = 0; i < 3 && (busy || waiting()); i++){ try { await busyDone; if (waiting()) await push(); } catch(e){} if (!busy && waiting() && lastErr) break; } return waiting(); },
     clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }, tag};
@@ -505,18 +520,19 @@
     +'1. Open this link: '+appUrl()+'\n2. Type this email: '+email+'\n3. Tap "Email me a sign-in code" and type the code from your email.\nSave the link on your home screen.';
   function inviteTrouble(email, name, retry, onDone){
     const card = h('section',{class:'card soft invitetrouble',role:'alert','aria-label':'Invite did not go out'},
-      // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the tech helper fold.
+      // Wave 9 (zv325 #8, zv330 #3): one plain line and the copy button first; server words only in the "For whoever set up your app" fold.
       h('h2',null,'The invite email didn\'t go out'),
-      h('p',null,'Copy the invite link and send it yourself. ', h('span',{class:'small muted'}, email+' is added. Nothing is lost.')),
+      // w23 (a01, a06): one plain line; the server detail is under Finish setup > For whoever set up your app
+      h('p',null,'Copy this link and open it on the tablet instead, or send it to them. ', h('span',{class:'small muted'}, email+' is added. Nothing is lost.')),
       h('div',{class:'row'},
         h('button',{class:'btn sm',type:'button',onclick:e => A.copy(inviteText(email, name), e.target)},'Copy the invite link'),
         h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; const r = await (retry ? retry() : sendInvite(email)); e.target.disabled = false;
           if (r && r.ok){ card.remove(); if (kept && kept.el === card) kept = null; toast(r.existed ? 'They already have a login and can sign in now.' : 'Invite sent to '+email); } else toast('It still didn\'t go out. Copy the invite link and send it yourself.'); }},'Try the email again'),
-        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')),
-      h('details',{class:'small muted techfold'}, h('summary',null,'For your tech helper'),
-        h('p',null,'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)));
+        h('button',{class:'btn quiet sm',type:'button',onclick:() => { if (kept && kept.el === card) kept = null; card.remove(); if (onDone) onDone(); }}, onDone ? 'Go on' : 'Close')));
     return card;
   }
+  (A.techNotes = A.techNotes || []).push({t:'When an invite email does not go out', body:() => h('p',{class:'small'},
+    'The invite-member function did not answer. Check it is deployed, or invite the address under Authentication > Users. ', A.SUPA ? h('a',{href:A.SUPA.users(),target:'_blank',rel:'noopener'},'Open Users') : null)});
   async function sendInvite(email){
     try { const r = await sb.functions.invoke('invite-member', {body:{email}}); return r.error ? {error:r.error.message} : {ok:true, existed:!!(r.data && r.data.existed)}; }
     catch(e){ return {error:String(e)}; }
@@ -544,6 +560,10 @@
       if (String(e.email || e.wasEmail || '').toLowerCase() === em){ p.loginOff = d;
         // Wave 3 (zv272): Team still said "Clocks in on own phone" after the login was removed here.
         if (String(e.email || '').toLowerCase() === em){ e.wasEmail = e.email; delete e.email; } } })); A.save(); } catch(e){} }
+  // fixw38 (a01): a Front desk login already made for the store tablet (named like "Store tablet"), for Store mode's
+  // first step. Owner only (list_members checks); null when it can't tell.
+  A.deskLogin = async () => { if (!sb) return null; try { const {data, error} = await sb.rpc('list_members'); if (error) return null;
+    return (data || []).find(m => m.role === 'staff' && /tablet|front ?desk|counter|kiosk/i.test(String(m.name || '') + ' ' + String(m.email || ''))) || false; } catch(e){ return null; } };
   A.loginFacts = loginFacts; A.makeLogin = makeLogin; A.inviteTrouble = inviteTrouble; A.showInviteTrouble = showInviteTrouble; A.inviteText = inviteText;
   A.sendInvite = email => sb ? sendInvite(email) : Promise.resolve({error:'offline'});
   // Wave 7 (zv306 #2, zv305 #3): who added each login and when, its last clock-in from a phone, and a flag on a login

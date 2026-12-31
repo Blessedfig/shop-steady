@@ -130,6 +130,13 @@
     current = v;
     const task = SCREENS[v];
     if (!task || task === 'overhead' || A.demo || !enabled()) return;
+    if (IN_HELP.has(v)) return; // w33 (a09): on Schedule the line lives in the "?" box (helpLine)
+    // Anchor 18 (a03, a12): the same long line on every screen. Once per person (on this device), then a small ⏱ link.
+    const k = A.personKey ? A.personKey('ss-timingseen:'+A.me()) : 'ss-timingseen';
+    // a redraw of that first screen (a sync) keeps it for 10 minutes, so it isn't gone before it is read
+    let seen = false; try { const was = String(localStorage.getItem(k) || '').split('|');
+      if (!was[0]) localStorage.setItem(k, v+'|'+Date.now()); else seen = was[0] !== v || Date.now() - (+was[1] || 0) > 6e5; } catch(e){}
+    if (seen) return view.append(h('p',{class:'small muted timingnote timingmini'}, h('a',{href:'#/timingwhy','aria-label':'This screen is timed (no names). Why?'},'⏱')));
     view.append(h('p',{class:'small muted timingnote'}, '⏱ This screen also times how long the task takes, to find slow steps. The timing has no names on it (your name only shows where you did the work, like any record). ', h('a',{href:'#/timingwhy'},'Why?')));
   }
 
@@ -228,5 +235,9 @@
       timeback:{t:'Time back', ic:'⌛', render:backView, min:'owner', area:'home', group:'Start here'},
       timingwhy:{t:'Why screens are timed', ic:'⏱️', render:whyView, hidden:true}}});
   Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.modules && !t.modules.includes('timing')) t.modules.push('timing'); });
-  A.timing = {decorate(view, v){ try { decorate(view, v); } catch(e){ console.error(e); } }, unit(n){ try { unit(n); } catch(e){ console.error(e); } }, compute};
+  // w33 (a09): "⏱ This screen also times…" sat on Schedule between the week and the shifts. There it is in "?".
+  const IN_HELP = new Set(['schedule']);
+  const helpLine = v => IN_HELP.has(v) && SCREENS[v] && SCREENS[v] !== 'overhead' && !A.demo && enabled()
+    ? h('p',{class:'small muted timingnote timinghelp'}, '⏱ This screen also times how long the task takes, to find slow steps. The timing has no names on it. ', h('a',{href:'#/timingwhy'},'Why?')) : null;
+  A.timing = {helpLine, decorate(view, v){ try { decorate(view, v); } catch(e){ console.error(e); } }, unit(n){ try { unit(n); } catch(e){ console.error(e); } }, compute};
 })();
