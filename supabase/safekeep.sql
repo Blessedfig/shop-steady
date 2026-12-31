@@ -330,7 +330,7 @@ begin
     raise exception 'owner-only' using hint = 'Set the vendor to Not using instead, or ask the owner to remove it.'; end if;
   return old;
 end $$;
--- What a vendor, discount, alias or paper said before a person changed or removed it, for 90 days
+-- What a vendor, discount, alias, price list or supplier email said before a person changed or removed it, for 90 days
 create table if not exists public.vendor_before (
   id  bigint generated always as identity primary key,
   at  timestamptz not null default now(),
@@ -352,6 +352,19 @@ begin
   return null;
 end $$;
 revoke all on function public.vendor_keep() from public, anon, authenticated;
+-- A vendor's price list and emails go with it. They can be long, so they are kept a few thousand lines to a row, only then.
+create or replace function public.vendor_keep_list() returns trigger language plpgsql security definer set search_path = public as $$
+declare t text;
+begin
+  if coalesce(auth.jwt() ->> 'email', '') = '' then return old; end if;
+  foreach t in array array['vendor_offers','vendor_mail'] loop
+    execute format('insert into public.vendor_before (who, tbl, op, ref, was) select public.actor(), %1$L, ''delete'', $1 || '':'' || z.k, jsonb_agg(z.j) from (select to_jsonb(r) j, (row_number() over () - 1) / 5000 k from public.%1$I r where r.vendor_id = $1) z group by z.k', t) using old.id;
+  end loop;
+  return old;
+end $$;
+revoke all on function public.vendor_keep_list() from public, anon, authenticated;
+drop trigger if exists b_keep_list on public.vendors;
+create trigger b_keep_list before delete on public.vendors for each row execute function public.vendor_keep_list();
 do $$
 declare t text;
 begin
@@ -418,20 +431,26 @@ revoke all on function public.restore_rows(text, jsonb) from public, anon, authe
 grant execute on function public.restore_rows(text, jsonb) to service_role;
 
 -- The owner's list of vendor changes, and putting them back as they were at a time (all, or one vendor, discount or paper).
--- What was added since stays. Putting back can itself be put back.
+-- A vendor that was removed comes back with its discounts, price list and supplier emails. What was added since stays. Putting back can itself be put back.
 create or replace function public.vendor_changes(p_limit int default 200)
 returns table (at timestamptz, who text, tbl text, op text, ref text, name text) language sql stable security definer set search_path = public as $$
   select b.at, b.who, b.tbl, b.op, b.ref, coalesce(b.was ->> 'name', b.was ->> 'shopify_vendor', b.was ->> 'product_class') from public.vendor_before b
-   where public.my_role() = 'owner' order by b.id desc limit least(greatest(coalesce(p_limit, 200), 1), 1000) $$;
+   where public.my_role() = 'owner' and b.tbl not in ('vendor_offers','vendor_mail') order by b.id desc limit least(greatest(coalesce(p_limit, 200), 1), 1000) $$;
 create or replace function public.vendor_put_back(p_since timestamptz, p_ref text default null) returns integer
 language plpgsql security definer set search_path = public as $$
 declare b record; n int := 0; now_is jsonb;
 begin
   if public.my_role() is distinct from 'owner' then raise exception 'owner-only'; end if;
   if p_since is null then raise exception 'say-when'; end if;
-  for b in select * from (select distinct on (x.tbl, x.ref) x.* from public.vendor_before x where x.at >= p_since and (p_ref is null or x.ref = p_ref or x.was ->> 'vendor_id' = p_ref) order by x.tbl, x.ref, x.id) y
+  for b in select * from (select distinct on (x.tbl, x.ref) x.* from public.vendor_before x where x.at >= p_since and (p_ref is null or x.ref = p_ref or x.was ->> 'vendor_id' = p_ref or split_part(x.ref, ':', 1) = p_ref) order by x.tbl, x.ref, x.id) y
            order by y.tbl <> 'vendors', y.id loop
     begin
+      if b.tbl in ('vendor_offers','vendor_mail') then -- only the lines that are gone; a newer price stays
+        execute format('select coalesce(jsonb_agg(x.value), ''[]''::jsonb) from jsonb_array_elements($1) x where not exists (select 1 from public.%I r where %s)', b.tbl,
+          case when b.tbl = 'vendor_mail' then 'r.id::text = x.value ->> ''id'' or r.source_id = x.value ->> ''source_id''' else 'r.vendor_id::text = x.value ->> ''vendor_id'' and r.item_key = x.value ->> ''item_key'') and exists (select 1 from public.catalog_titles c where c.item_key = x.value ->> ''item_key''' end) into now_is using b.was;
+        if now_is <> '[]'::jsonb then perform public.restore_rows(b.tbl, now_is); end if;
+        continue;
+      end if;
       execute format('select to_jsonb(r) from public.%I r where r.%I::text = $1', b.tbl, case when b.tbl = 'vendor_aliases' then 'shopify_vendor' else 'id' end) into now_is using b.ref;
       if now_is is not distinct from b.was then continue; end if;
       perform public.restore_rows(b.tbl, jsonb_build_array(b.was));
