@@ -562,13 +562,13 @@
         key:['What is left after stock, pay and bills. The week before is beside it.']}]
     ],
     loans:[
-      ['List every', {src:'loan-list', cap:'An example list', alt:'What we owe: store card $2,140 at 24 percent, open; advance $9,000 with a $1,100 fee, ends in July; freezer loan $6,200 at 8 percent, ends 2029.',
+      ['List every', {src:'loan-list', cap:'An example list', alt:'What we owe: store card $1,850 at 22 percent, open; advance $9,000 with a $1,100 fee, ends in July; freezer loan $6,200 at 8 percent, ends 2029.',
         key:['What you still owe today.', 'The rate, or the fee.', 'When the last payment is.']}],
-      ['Work out', {src:'loan-in.webp', cap:'Put your numbers in', alt:'The loan sliders with $24,000 as the amount you get and $2,088 as the fixed fee.', from:'lib/ripple.js', says:['Fixed fee or total interest'],
+      ['Work out', {src:'loan-in.webp', cap:'Put your numbers in', alt:'The loan sliders with $10,000 as the amount you get and $870 as the fixed fee.', from:'lib/ripple.js', says:['Fixed fee or total interest'],
         key:['What you were given.', 'The fee on the offer.']}],
-      ['Work out', {src:'loan-rate.webp', cap:'Then read this', alt:'You get $24,000 and pay back $26,088. Taking 17 percent of sales, that works out to roughly 30 percent a year.', from:'lib/ripple.js', says:['That works out to roughly '],
+      ['Work out', {src:'loan-rate.webp', cap:'Then read this', alt:'You get $10,000 and pay back $10,870. Taking 17 percent of sales, that works out to roughly 30 percent a year.', from:'lib/ripple.js', says:['That works out to roughly '],
         key:['Look for “a year.” Now you can compare it with a bank loan.']}],
-      ['Pay off', {src:'loan-order', cap:'Highest rate first', alt:'Extra money goes to the store card at 24 percent first, then the line of credit at 13 percent, then the equipment loan at 8 percent.',
+      ['Pay off', {src:'loan-order', cap:'Highest rate first', alt:'Extra money goes to the store card at 22 percent first, then the line of credit at 13 percent, then the equipment loan at 8 percent.',
         key:['Everything extra goes here until it is gone.', 'Then this one.', 'This one costs the least, so it can wait.']}],
       ['Before signing', {src:'loan-read', cap:'The words to look for', alt:'A made-up loan agreement with four parts marked: the owner personally guarantees payment, secured by all stock and equipment, a 3 percent charge if paid off early, and one missed payment makes the full balance due.',
         key:['Personal guarantee: you owe it, not only the store.', 'Collateral: what they can take.', 'Prepayment penalty: a charge for paying early.', 'What happens if you miss one.']}],

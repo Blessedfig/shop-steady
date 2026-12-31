@@ -139,7 +139,7 @@ await page.waitForTimeout(1500); // the sales come in a moment after the page
 await shot('week-left', left, left, [[left, 'left']], 2);
 await go('#/loans');
 const slide = async (label, n) => { const f = page.locator(M(`.rp-sl:has-text("${label}") input[type=number]`)).first(); await f.fill(n); await f.blur(); await page.waitForTimeout(200); };
-await slide('Amount you get', '24000'); await slide('Fixed fee or total interest', '2088'); await slide('Share of daily', '17'); await slide('Your sales a', '22000');
+await slide('Amount you get', '10000'); await slide('Fixed fee or total interest', '870'); await slide('Share of daily', '17'); await slide('Your sales a', '9200');
 await shot('loan-in', M('.rp-sl:has-text("Amount you get")'), M('.rp-sl:has-text("Fixed fee")'), [[M('.rp-sl:has-text("Amount you get") input[type=number]'), 'right'], [M('.rp-sl:has-text("Fixed fee") input[type=number]'), 'right']]);
 await shot('loan-rate', M('.rp-say') + ' >> nth=0', M('.rp-say') + ' >> nth=0', [[M('.rp-say'), 'right']]);
 await go('#/books');
