@@ -180,7 +180,8 @@
   const actOk = a => { const ak = a && (a.href.match(/^#\/([a-z]+)/) || [])[1]; return a && (A.listed(ak) || (a.hiddenOk && A.viewOn(ak))) ? a : null; }; // hiddenOk: a screen with no tile
   function headEl(x){
     const act = actOk(x.act), act2 = actOk(x.act2), link = actOk(x.link);
-    return h('div',{class:'headline'}, x.n ? h('span',{class:'bignum'+(x.wait ? ' adding' : '')}, x.n) : null, x.label ? h('span',{class:'biglabel'}, x.label) : null,
+    // fixp9 (p21): the big figure and its label are the page's heading, so a screen reader can jump to them
+    return h('div',{class:'headline'}, x.n || x.label ? h('span',{class:'headfact',role:'heading','aria-level':'1'}, x.n ? h('span',{class:'bignum'+(x.wait ? ' adding' : '')}, x.n) : null, x.n && x.label ? ' ' : null, x.label ? h('span',{class:'biglabel'}, x.label) : null) : null,
       x.line2 ? h('span',{class:'biglabel line2',style:'display:block'}, x.line2) : null, // w32: a second line, label size
       x.note ? x.note() : null, x.how ? x.how() : null, // fixw35: a note next to the figure, and its "How we got this ›" fold
       link ? h('span',{class:'small headlink'}, ' (', h('a',{href:link.href}, link.t), ')') : null, x.sub || x.teach ? h('p',{class:'small muted'}, x.sub || '', x.teach ? [' ', h('span',{class:'teach'}, x.teach)] : null) : null, // p2: teach = how-to words Expert tucks behind "?"

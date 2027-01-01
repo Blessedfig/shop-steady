@@ -699,7 +699,7 @@
         }
       },
     });
-    const res = h('div', { class: 'list gcfound', 'aria-live': 'polite' });
+    const res = h('div', { class: 'list gcfound' }); // fixp9 (p21): read out in short words (A.srSay below), not the whole list
     // fixp5 (p14): after Find (a tap, not a redraw) the answer comes into view and its heading gets the focus
     const show = go => {
       const f = find(
@@ -747,6 +747,14 @@
             ? h('p', { class: 'small' }, 'More than one card: check the number with them.')
             : '',
       );
+      if (go === true && A.srSay)
+        A.srSay(
+          f.length === 1
+            ? 'Found 1 card: ' + f[0].no + ', ' + money(bal(f[0])) + '.'
+            : f.length
+              ? top.textContent + '.'
+              : 'Not found.',
+        );
       if (go === true)
         setTimeout(() => {
           res.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1659,6 +1667,13 @@
     const why = h('input', { type: 'text', autocomplete: 'off', maxlength: '200', 'aria-label': 'Why' });
     const op = openMgr === c.id;
     openMgr = '';
+    // fixp9 (p21): "Add their name ›" lands on the Name box, not the top of the page
+    if (op)
+      setTimeout(() => {
+        if (!who.isConnected) return;
+        who.scrollIntoView({ block: 'center' });
+        who.focus({ preventScroll: true });
+      }, 80);
     return h(
       'details',
       { class: 'card gcmgr', open: op ? '' : null },

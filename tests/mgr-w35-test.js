@@ -120,7 +120,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // a long FYI closing note: none
     await page.locator('main input.fyibox').check(); await page.waitForTimeout(200);
     ok(await page.locator('main .readyans').count() === 0, '8. ticking Just so you know hides it');
-    await page.locator('main input.fyibox').uncheck();
+    await page.locator('main input[name=askhow][value=plain]').check(); // fixp9: a radio choice now (Answer when you can)
     await box.fill('Closing notes: Sam out sick Wed and Kayla covers, filled the week from last week, the drawer was three dollars short and I counted twice, the cookbook return waits for you, sign is fixed');
     await box.dispatchEvent('input'); await page.waitForTimeout(1300);
     ok(await page.locator('main .readyans').count() === 0, '8. a long note with one passing topic word gets no suggestion');

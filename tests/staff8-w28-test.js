@@ -204,7 +204,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const pick = async (q, a) => { await page.locator('main .seg[aria-label="' + q + '"] button', { hasText: a }).first().click(); await page.waitForTimeout(150); };
     await pick('Did they buy it here?', 'Yes'); await pick('How is it?', 'Like new'); await pick('When did they buy it?', 'In the last'); await pick('Proof they bought it here?', 'Receipt'); await pick('How did they pay?', 'Cash');
     const c = await page.locator('main .retchosen').innerText().catch(() => '');
-    ok(/Your answers: Cash · receipt · like new · last \d+ days/.test(c), '9. the result repeats the answers (' + c + ')');
+    ok(/Your answers: Bought here: yes · Condition: like new · When: last \d+ days · Proof: receipt · Paid: cash/.test(c), '9. the result repeats the answers (' + c + ')');
     const ys = await page.locator('main .seg button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top + scrollY)).join(','));
     await pick('How did they pay?', 'Card'); await pick('How is it?', 'Looks read');
     const ys2 = await page.locator('main .seg button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top + scrollY)).join(','));

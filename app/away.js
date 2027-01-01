@@ -272,16 +272,20 @@
         : over ? 'Over your limit: send it to the owner.' : !st.lim ? line+'. The owner set no limit, so ask them first.' : (cashNow ? '' : 'You can do this. ')+line+(st.lim && !amt ? (/,/.test(line) ? ',' : '')+' if it\'s '+fmtLim('refund', st.lim)+' or less' : '')+'.')), ' ',
         how === 'full' && fit.except && !ban && !over ? 'First check the store rule above: some things get no refund. ' : '',
         // fixw38 (anchor 26, a08): over the limit, Send is right here at once (it writes the decision down, as Check does)
-        noRef(how) ? 'Say it kindly, as below.' : over ? h('span',null, overSay(amt, st.lim)+'.', logged || !st.check ? '' : [' ', h('button',{class:'btn sm sendnext',type:'button',onclick:() => st.check()},'Send to the owner ›')]) // anchor 11 (a08): once logged, the one status line is just above
+        noRef(how) ? 'Say it kindly, as below.' : over ? h('span',null, overSay(amt, st.lim)+'.', logged || !st.check ? '' : [' ', h('button',{class:'btn sm sendnext',type:'button',onclick:() => st.check(),'aria-label':'Send to the owner. Next: add their phone, then send'},'Send to the owner ›')]) // anchor 11 (a08): once logged, the one status line is just above
         : how === 'full' && !q.paid ? 'Next: tap How did they pay?' : amt ? (st.lim && how !== 'ask' ? 'Inside your '+fmtLim('refund', st.lim)+' limit. ' : '')+'Next: tap Check my limit.'
         : h('span',null,'Next: ', typeIt(st.noRec() ? 'type the price on the sticker above' : 'type the total on the receipt above'), ' and tap Check.'), cashNow ? h('b',{class:'cashfetch'},' '+cashNow) : ''); };
     if (st.amt) st.amt.addEventListener('input', pinSay);
     st.pinSay = pinSay;
     // w28 (a11): the answers picked, repeated in the result in short words ("Cash · receipt · like new")
-    const SHORT = {paid:{cash:'Cash', card:'Card', gift:'Gift card'}, rec:{yes:'receipt', gift:'gift receipt', no:'no receipt'}, cond:{new:'like new', used:'looks used'}, when:{in:'last '+days+' days', old:'longer ago'}};
+    const SHORT = {ban:{no:'no', yes:'yes'}, here:{yes:'yes', unsure:'not sure', else:'somewhere else'}, paid:{cash:'cash', card:'card', gift:'gift card'}, rec:{yes:'receipt', gift:'gift receipt', no:'no receipt'}, cond:{new:'like new', used:'looks used'}, when:{in:'last '+days+' days', old:'longer ago'}};
     // fixw38 (anchor 26, a11): the line sits right above Check my limit, and updates on every tap
-    const chosenEl = h('p',{class:'small retchosen',hidden:true});
-    const chosen = () => { const t = ['paid','rec','cond','when'].filter(k => q[k]).map(k => SHORT[k][q[k]]).join(' · '); chosenEl.hidden = !t; chosenEl.replaceChildren(h('b',null,'Your answers: '), t); };
+    // fixp9 (p21, screen reader): every question in order, each with its name ("Bought here: yes · Paid: card"), and the
+    // line keeps its space from the start, so Check doesn't move down after the first tap.
+    const SQ = [['ban','Rule excludes it'],['here','Bought here'],['cond','Condition'],['when','When'],['rec','Proof'],['paid','Paid']].filter(([k]) => ban || k !== 'ban');
+    const chosenEl = h('p',{class:'small retchosen'});
+    const chosen = () => { const any = SQ.some(([k]) => q[k]); chosenEl.style.visibility = any ? '' : 'hidden';
+      chosenEl.replaceChildren(h('b',null,'Your answers:'), ' '+SQ.map(([k, l]) => l+': '+(q[k] ? SHORT[k][q[k]] : 'not yet')).join(' · ')); };
     // and the space under the questions only grows, so what is below doesn't jump while tapping
     const hold = () => requestAnimationFrame(() => { if (out.isConnected && out.offsetHeight > (parseFloat(out.style.minHeight) || 0)) out.style.minHeight = out.offsetHeight+'px'; });
     const say = () => { sayNow(); hold(); };
@@ -331,7 +335,7 @@
       ...Q.map(([k, t, opts], qi, all, qid = 'retq'+(++retIds)+'-'+k) => h('div',{class:'seg',role:'group','aria-label':t,'aria-labelledby':qid}, h('h3',{class:'small segq',id:qid}, t),
         opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now(); retSave(); if (st.changed) st.changed();
           e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say();
-          if (!was && !pin.hidden) setTimeout(() => { pin.scrollIntoView({block:'nearest', behavior:'smooth'}); out.focus({preventScroll:true}); }, 30); }}, lab)))));
+          if (!was && !pin.hidden) setTimeout(() => pin.scrollIntoView({block:'nearest', behavior:'smooth'}), 30); }}, lab))))); // fixp9 (p21): the focus stays on the answer tapped (it jumped to the result, so the next answer was the wrong one)
     // Dec 27 anchor 9 (a08, 2 rounds): the answer grew above the amount box, so a typed amount or note landed on the
     // wrong thing. The questions stay above; the answer line and its details go under the Check button (st.res).
     st.res = [pin, out]; st.rule = rule; st.chosenEl = chosenEl;
@@ -391,6 +395,9 @@
       // fixp4 (p10): a line of customers: once a return is done, one tap empties the form for the next one
       const nextRet = hide => key !== 'refund' ? null : h('button',{class:'btn sm retnext',type:'button',hidden:hide || null,onclick:() => { retKeep = null; retDrop(); delete lastRes[id]; delete amtDrafts[id]; delete phoneDrafts['sit:'+id];
         box.querySelectorAll('input').forEach(i => { i.value = ''; }); A.route(); setTimeout(() => window.scrollTo(0, 0), 30); }}, 'Next return');
+      // fixp9 (p21): the verdict is read out in short words (a status box drawn new was not read), and over the limit it
+      // says it is not sent yet (Send to the owner › only opens the phone box)
+      const verdictSay = entry => { const b = A.srSay && out.querySelector('.msg b'); if (b) A.srSay(b.textContent.trim()+(entry.ok || entry.sent || noRef(entry.how) ? '' : ' Not sent yet. Add their phone if they\'ll leave it, then tap Send.')); };
       const showRes = entry => { const v = entry.amt, ok = entry.ok, n = entry.note || '', cin = countedIn(entry);
         // Wave 6 (zv300 #6): once a cash refund is in a finished drawer count, Undo would make that count wrong
         const undo = cin ? h('span',{class:'small muted refundcounted'}, 'In the drawer count of '+hm(cin.closeAt)+', so it can\'t be undone here. A manager can correct the count on Drawer counts.') : h('button',{class:'btn quiet sm',type:'button',onclick:e => { takeBack(entry); chkSet(); if (rh.pinSay) rh.pinSay(); e.currentTarget.replaceWith(h('span',{class:'small',role:'status'},'Undone. The owner sees it was taken back.')); }}, 'Not doing it? Undo this '+(entry.amt ? fmtLim(key, entry.amt)+' ' : '')+'('+hm(entry.at)+')');
@@ -418,7 +425,7 @@
               const askd = e2.how === 'ask' ? (e2.stop ? ' asked. The store rule says '+e2.stop+'.' : ' asked. The store rule doesn\'t decide this one.') : ' asked, over the '+fmtLim(key, L)+' limit.';
               const q = t+': '+fmtLim(key, v)+askd+' Not given yet.'+(e2.ans ? ' ('+e2.ans+')' : '')+(n2 ? ' Note: '+n2 : '')+(e2.phone ? ' Customer: '+e2.phone : '');
               A.ownerAsk(q, true); const k = A.knowMine && A.knowMine().find(a => a.q === ('TODAY: '+q).slice(0, 1200)); if (k) e2.askId = k.id;
-              A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(); touched = false; chkSet();
+              A.save(); showRes(e2); if (rh.pinSay) rh.pinSay(); touched = false; chkSet(); if (A.srSay) A.srSay('Sent to the owner.');
               toast('Sent to the owner at '+hm(e2.sent)+(e2.phone ? ', customer phone '+e2.phone : '')+'.'); }}, awayNow() ? 'Send to the owner' : 'Send to the owner (needed today)')); })(); // anchor 10 (a08): a sign it went
         // Dec 27 anchor 12 (a11): replaceChildren writes a null as the word "null", so empty parts are left out
         // fixw38 (anchor 26, a08): a refund over the limit opens with what to do, not "not given"
@@ -467,7 +474,7 @@
           const nt = last ? last.note || '' : note.value.trim(), prev = last || HB().awayLog.find(x => x.sit === id && x.by === A.me() && !x.undone && x.amt === v && Date.now() - Date.parse(x.at) < 10 * 6e4 && (nt || x.note ? (x.note || '') === nt : (x.how || null) === (rh.v || null)))
             // Wave 12 (a11): the same amount and answer sent under a minute ago (by anyone, any note) is asked about too
             || HB().awayLog.find(x => x.sit === id && !x.undone && x.amt === v && (x.how || null) === (rh.v || null) && Date.now() - Date.parse(x.at) < 6e4);
-          const rec = again => { delete amtDrafts[id]; if (key === 'refund') retDrop(); const entry = log(Object.assign({amt:v, note:nt}, !last && v !== raw ? {sticker:raw} : {}, {ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v === 'full' && rh.paid === 'cash' && v <= L && A.cashRefundBlock && A.cashRefundBlock() ? {wait:A.cashRefundBlock()} : {}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || '', stop:rh.stop || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay();
+          const rec = again => { delete amtDrafts[id]; if (key === 'refund') retDrop(); const entry = log(Object.assign({amt:v, note:nt}, !last && v !== raw ? {sticker:raw} : {}, {ok:v <= L && rh.v !== 'ask', lim:L, how:rh.v || null, paid:rh.paid || null}, key === 'refund' && rh.v === 'full' && rh.paid === 'cash' && v <= L && A.cashRefundBlock && A.cashRefundBlock() ? {wait:A.cashRefundBlock()} : {}, key === 'refund' && rh.v ? {res:retRes(rh.v, rh.paid), ans:rh.ans || '', stop:rh.stop || ''} : {}, again ? {again:true} : {})); lastRes[id] = entry.id; showRes(entry); if (rh.pinSay) rh.pinSay(); verdictSay(entry);
             // anchor 17 (a08): over the limit, Send sat below the screen. The Send button comes into view with the verdict.
             setTimeout(() => { const sb = out.querySelector('.sendown'); out.scrollIntoView({block:'nearest'}); if (sb) sb.scrollIntoView({block:'nearest'}); out.focus({preventScroll:true}); }, 30); }; // anchor 4 (a08): the amount stays, so the answer above still matches it (a second tap is caught below)
           if (prev){ lastRes[id] = prev.id; showRes(prev);

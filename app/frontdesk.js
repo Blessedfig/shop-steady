@@ -1026,11 +1026,14 @@
     const mgr = S().tier === 'manager';
     // w23 (a08, a09): for a manager it is a note to the owner first (what changed today), not a front-desk question
     v.append(head(mgr ? 'Manager' : 'Front desk', mgr ? 'Note to the owner' : 'I need the owner', mgr ? 'Tell the owner what changed today, or ask what only they can decide.' : 'A question only the owner can answer, or a call they have to make.'));
-    const fyi = h('input',{type:'checkbox',class:'fyibox'});
+    // fixp9 (p21, screen reader): for a manager "Needed today" and "Just so you know" are one choice, not two ticks: a radio
+    // group, with "Answer when you can" to go back (staff keep the one Needed today tick)
+    const fyi = h('input',mgr ? {type:'radio',name:'askhow',value:'fyi',class:'fyibox'} : {type:'checkbox',class:'fyibox'});
+    const plain = mgr ? h('input',{type:'radio',name:'askhow',value:'plain',checked:true}) : null, howFix = () => { if (plain) plain.checked = !urg.checked && !fyi.checked; };
     const fyAsk = h('div',{class:'card soft fyask',role:'status',hidden:true});
     const qLab = mgr ? 'Your note to the owner' : 'What do you need the owner for?';
     const q = h('textarea',{rows:mgr ? '5' : '3',maxlength:'1000','data-count':'','aria-label':qLab,placeholder:mgr ? 'e.g. Sam is out sick Saturday; Lee covers. Fixed Ana\'s clock-out for Friday.' : 'e.g. Where is the key? Can I give 20% off a bent cover?'});
-    const urg = h('input',{type:'checkbox'});
+    const urg = h('input',mgr ? {type:'radio',name:'askhow',value:'today'} : {type:'checkbox'});
     // Round 23 (zv126 lost a message, zv121, zv115; council r40): what's typed is kept on this device until it is sent,
     // so opening a ready answer and coming back loses nothing.
     // Council r40: kept per person (a shared tablet doesn't show one person's draft to the next), for 8 hours.
@@ -1038,11 +1041,11 @@
     if (OK !== DK) try { const o = localStorage.getItem(OK); if (o != null){ if (localStorage.getItem(DK) == null) localStorage.setItem(DK, o); localStorage.removeItem(OK); } } catch(e){}
     const dr = (() => { try { return JSON.parse(localStorage.getItem(DK) || 'null') || askMem[DK]; } catch(e){ return askMem[DK]; } })();
     // Round 40 (zv175, zv179, zv185, zv194; council r83): a message the app wrote (a time fix) isn't "your unsent message"
-    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
+    const restored = h('p',{class:'small muted',hidden:true}, dr && dr.app ? 'Written for you: check it, then send. ' : 'Your unsent message is back. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const was = {q:q.value, urg:urg.checked}; q.value = ''; urg.checked = false; howFix(); delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} restored.hidden = true; ready.replaceChildren(); q.focus();
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
-      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back', {strict:true}); }},'Clear it'));
+      A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; howFix(); keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back', {strict:true}); }},'Clear it'));
     // fixw39 (anchor 27, a08): the "Just so you know" tick is kept with the draft too
-    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; fyi.checked = !!(mgr && dr.fyi); restored.hidden = false; }
+    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; fyi.checked = !!(mgr && dr.fyi); howFix(); restored.hidden = false; }
     const keep = () => { askMem[DK] = q.value.trim() ? {q:q.value, urg:urg.checked, fyi:mgr && fyi.checked, at:Date.now()} : null;
       try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify(askMem[DK])); else localStorage.removeItem(DK); } catch(e){} };
     // Council r57: the start time is picked, not typed; "__" stays until it is.
@@ -1089,7 +1092,7 @@
           return h('details',{class:'card soft'}, h('summary',null, h('span',{'aria-hidden':'true'}, x.ic+' '), x.t),
             r ? A.stepsEl(r.t) : null, h('a',{class:'small',href:'#/away/'+x.id},'Open the full answer (limits and buttons) ›')); }))] : [])); };
     q.addEventListener('input', () => { keep(); clearTimeout(rt); rt = setTimeout(showReady, 1000); });
-    if (mgr) fyi.addEventListener('change', showReady);
+    if (mgr) [urg, fyi, plain].forEach(x => x.addEventListener('change', () => { keep(); showReady(); })); // a radio's change fires only on the one picked
     if (q.value) showReady();
     fixShown(); whoShown(); if (!whoRow.hidden && !whoSel.value) setTimeout(() => whoSel.focus({preventScroll:false}), 50); else if (!startRow.hidden) setTimeout(() => startAt.focus({preventScroll:false}), 50);
     // fixw35 (a09): the sent line said "My questions" while the list was titled "My notes and questions". One title for both.
@@ -1131,8 +1134,8 @@
     // so everything moved under the mouse and a click meant for "Needed today" wiped the message. It now sits under Send.
     v.append(h('div',{class:'card'}, h('label',{class:'f'},qLab, q), addChg,
       whoRow, startRow, endRow,
-      h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)')),
-      mgr ? h('label',{class:'checkrow'}, fyi, h('span',null,'Just so you know (no answer needed)')) : null,
+      (mgr ? x => h('div',{role:'radiogroup','aria-label':'How soon?',class:'askhow'}, x, h('label',{class:'checkrow'}, fyi, h('span',null,'Just so you know (no answer needed)')), h('label',{class:'checkrow'}, plain, h('span',null,'Answer when you can'))) : x => x)(
+        h('label',{class:'checkrow'}, urg, h('span',null,'Needed today (a customer is waiting, or it\'s money or safety)'))),
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:e => { if (nopin() && !WHO.test(q.value)){ whoShown(); whoSel.focus(); return notSent(pickFrom().length ? 'Pick your name first.' : 'Everyone already clocked out today. Ask the owner or a manager.'); }
         if (/I (started|stopped) at __/.test(q.value)){ fixShown(); startRow.hidden = false; const endOnly = both() && !/I started at __/.test(q.value); (endOnly ? endAt : startAt).focus();
           return notSent(/I started at __/.test(q.value) ? 'Pick your real start time first.' : 'Pick the time you stopped first.'); }
@@ -1142,12 +1145,12 @@
         // w33 (a09): a "just so you know" note that asks something ("Can you cover Sat?") went out as FYI. Ask once, here.
         // fixw39 (anchor 27, a08): the choice was easy to miss. The note stays saved as a draft, Send says "Choose one first",
         // and the two choices come into view with the first one focused.
-        if (fy && /\?/.test(q.value) && fyAsk.dataset.ok !== q.value){ const go = e.currentTarget, send = ans => { fyAsk.dataset.ok = q.value; if (ans) fyi.checked = false; keep(); fyAsk.hidden = true; go.textContent = 'Send to the owner'; go.click(); };
+        if (fy && /\?/.test(q.value) && fyAsk.dataset.ok !== q.value){ const go = e.currentTarget, send = ans => { fyAsk.dataset.ok = q.value; if (ans){ fyi.checked = false; howFix(); } keep(); fyAsk.hidden = true; go.textContent = 'Send to the owner'; go.click(); };
           keep(); go.textContent = 'Choose one first';
           fyAsk.replaceChildren(h('p',{class:'small'}, h('b',null,'This has a question: want an answer?'), ' Your note is kept until you choose.'), h('div',{class:'row'},
             h('button',{class:'btn sm fyaskyes',type:'button',onclick:() => send(true)},'Ask for an answer'), h('button',{class:'btn ghost sm fyaskno',type:'button',onclick:() => send(false)},'Send as FYI')));
           fyAsk.hidden = false; fyAsk.scrollIntoView({block:'nearest'}); fyAsk.querySelector('button').focus({preventScroll:true});
-          const back = () => { if (!fyAsk.hidden){ fyAsk.hidden = true; go.textContent = 'Send to the owner'; } }; q.addEventListener('input', back, {once:true}); fyi.addEventListener('change', back, {once:true}); return; }
+          const back = () => { if (!fyAsk.hidden){ fyAsk.hidden = true; go.textContent = 'Send to the owner'; } }; q.addEventListener('input', back, {once:true}); [urg, plain].forEach(x => x && x.addEventListener('change', back, {once:true})); return; }
         let ok = false; try { ok = A.ownerAsk(fy ? 'FYI: '+q.value.trim().replace(/^FYI:\s*/i, '') : q.value, urg.checked && !fy, false, nopin() ? {tablet:true, noPin:true} : fy ? {fyi:true} : null); } catch(e){ console.error(e); return notSent('Something went wrong. Try again, or text the owner.'); }
         if (!ok) return notSent('Write the question first.'); clearTimeout(rt); sentAt = Date.now(); delete askMem[DK]; try { localStorage.removeItem(DK); } catch(e){} A.route();
         // Round 35 (zv174, zv170; council r76): after the fix nothing said what to do next, so people made a 0-minute punch.
@@ -1167,7 +1170,7 @@
     // fixp7 (p18): your own waiting question, sorted out without the owner: one tap closes it (Undo for 10 minutes).
     // Not a time fix, stop time or day off: those wait for the owner's OK.
     const solvedBtn = a => a.done || a.fyi || a.off || /^(?:TODAY: )?TIME FIX:|I stopped at \d/.test(a.q || '') ? null
-      : h('button',{class:'btn quiet sm solvedme',type:'button',onclick:() => { Object.assign(a, {done:'reply', reply:SOLVED, repliedBy:String(A.me() || '').replace(' (sample)', ''), repliedAt:new Date().toISOString()}); A.save(); toast('Closed: the owner sees you solved it. Undo is next to it.'); A.route(); }},'Solved it myself');
+      : h('button',{class:'btn quiet sm solvedme',type:'button','aria-label':'Solved it myself: '+String(a.q || '').replace(/^TODAY: /, '').slice(0, 80) /* fixp9 (p21): which question */,onclick:() => { Object.assign(a, {done:'reply', reply:SOLVED, repliedBy:String(A.me() || '').replace(' (sample)', ''), repliedAt:new Date().toISOString()}); A.save(); toast('Closed: the owner sees you solved it. Undo is next to it.'); A.route(); }},'Solved it myself');
     // fixp6 (p13): a refund ask replaced by a store credit ask folds under the new one
     const mine0 = A.knowMine ? A.knowMine().slice(0, 10) : [], rpBy = new Map();
     if (A.awayAskReplaced) mine0.forEach(a => { const n = A.awayAskReplaced(a.id); if (n && mine0.some(b => b.id === n)) rpBy.set(a.id, n); });

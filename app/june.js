@@ -292,7 +292,11 @@
       const wantsOwner = new RegExp('\\b(ask|text|call|tell|check with|message)\\b[^?.!]{0,12}\\b(owner|boss'+bossNames.map(n => '|'+n).join('')+')\\b').test(s);
       const leadOwner = (r, sit) => { if (!r || !wantsOwner || !A.needOwnerDraft) return r;
         return Object.assign({}, r, {acts:[askOwnerAct(sit)].concat(r.acts.filter(a => a[0] !== 'Ask the owner'))}); };
-      const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t);
+      // fixp9 (p21): "look up a gift card by name" got only the register's order history. With Gift cards on, the app's
+      // own list leads (by number; managers also by name), then the rule.
+      const giftFirst = sit => sit.id === 'giftcard' && A.VIEWS.gift && A.viewOn('gift') ? 'This app keeps the store\'s gift cards and store credit. Look it up first: Gift card or store credit > Look up a card, by '+(A.RANK[S().tier] >= A.RANK.manager ? 'number or name' : 'number')+'. Not there? Then:\n' : '';
+      const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t), gf = giftFirst(sit);
+        if (gf) return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+gf+(st.steps.length ? st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t), acts:[['Look up a card','#/gift'], ['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])};
         return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
           acts:[['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])}; };
       const rr = sure && leadOwner(ruleReply(top), top);
@@ -386,9 +390,14 @@
   // fixw40 (r06): an answer's link always goes there: the sheet closes, and a link to the screen you are on redraws it.
   function goLink(e){ const href = e.currentTarget.getAttribute('href') || ''; if (!/^#\//.test(href)) return;
     e.preventDefault(); if (sheet && !sheet.hidden) closeSheet(); if (location.hash === href) A.route(); else location.hash = href; }
+  // fixp9 (p21, screen reader): numbered steps in an answer are a real list ("list, 5 items"), not one long paragraph
+  function stepText(t){ const ls = String(t == null ? '' : t).split('\n'); if (ls.filter(l => /^\d+\. /.test(l)).length < 2) return t;
+    const out = []; let ol = null;
+    ls.forEach((l, i) => { if (/^\d+\. /.test(l)){ if (!ol) out.push(ol = h('ol',{class:'bubsteps'})); ol.append(h('li',null,l)); } else { ol = null; out.push(l+(i < ls.length - 1 && !/^\d+\. /.test(ls[i + 1] || '') ? '\n' : '')); } });
+    return out; }
   function bubble(m){
     if (m.who === 'me') return h('div',{class:'bub me'}, m.t);
-    const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, m.t);
+    const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, stepText(m.t));
     const row = h('div',{class:'junerow'}, m.as ? faceOf(m.as) : null, h('div',{class:'junebody'}, m.as ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
     const body = row.lastChild;
     const hits = () => (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href,onclick:goLink}, x.label || 'Go') : null)));
@@ -436,7 +445,7 @@
     const wrap = h('div',{class:'todayhelp'});
     if (x){
       const clear = x.kind === 'clear', acts = [];
-      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : x.go || ['Go', h('span',{class:'sr'}, ': '+x.t)]));
+      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href,'aria-label':clear || x.go ? null : 'Go: '+String(x.t).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')}, clear ? 'How this store runs' : x.go || ['Go', h('span',{class:'sr'}, ': '+x.t)])); // fixp9 (p21): read "Go: Open the store", not "Go : Open"
       if (x.kind === 'plan') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this'));
       if (x.kind === 'rhythm') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }}, 'Done'));
       const why = clear ? x.why : [x.why, x.min ? 'About '+x.min+' minutes.' : '', x.more ? 'Then '+x.more+' more after this.' : ''].filter(Boolean).join(' ');

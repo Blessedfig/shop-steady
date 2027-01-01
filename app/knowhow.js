@@ -575,7 +575,7 @@
   // Wave 2 (zv265): with nothing waiting the card was gone, and a manager could not find where staff questions land.
   // Wave 6 (zv302 #2, council r124 B12): the empty line was folded under More on Today, so "nothing waiting" looked the
   // same as "looking in the wrong place". It now always sits near the top of Today, with 0 too.
-  const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',null,'✋ Asked of you: 0 waiting'), ownFixLine(),
+  const emptyCard = () => h('div',{class:'card soft askedempty'}, h('b',{role:'heading','aria-level':'2'},'✋ Asked of you: 0 waiting'), /* fixp9 (p21): a heading to jump to */ ownFixLine(),
     h('p',{class:'small muted'}, h('span',{class:'teach'},'Staff questions, time fixes and time-off asks show here, for the owner and managers. '), h('a',{href:'#/asked'},'Open Asked of you ›')));
   const setupFirst = () => S().tier === 'owner' && A.quickStartLeft && A.quickStartLeft(); // a brand-new store: setup leads
   const okWaiting = () => [A.okRows, A.drawerOKRows, A.teamOKRows].some(f => f && f().length); // wave 6 roles: owner OKs
