@@ -158,7 +158,11 @@
     ['guest', '🛏️', 'Guests', 'manager'],
     ['todo', '🧭', 'My to-dos', 'owner'],
   ];
-  const layersHere = () => LAYERS.filter(l => !l[3] || (l[3] === 'owner' ? isOwner() : isMgr()));
+  // fixp8 (p19): a store with no rentals has no Guests to show or hide
+  const rentals = () =>
+    !!(A.VIEWS.stays && A.viewOn('stays')) || !!(((S().stays || {})[S().site] || {}).inc || []).length;
+  const layersHere = () =>
+    LAYERS.filter(l => (!l[3] || (l[3] === 'owner' ? isOwner() : isMgr())) && (l[0] !== 'guest' || rentals()));
   const LKEY = 'ss-plancal-hidden';
   const hiddenLayers = () => {
     try {

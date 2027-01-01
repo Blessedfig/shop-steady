@@ -317,10 +317,14 @@
   // Now a list: each one "This store" / "Not the store's", a Save, Undo, and what it changed in the week's left over.
   // fixw36 (a07): ym ('2026-12') lists only that month's, so December's never show under November's spending
   const strayOpen = {};
+  const expTwin = x => { const k = y => String(y.payee || y.note || '').trim().toLowerCase(), t = Date.parse(x.date);
+    return (S.exp || []).find(y => y !== x && !y.notStore && +y.amt === +x.amt && k(y) && k(y) === k(x) && Math.abs(Date.parse(y.date) - t) <= 7 * 864e5) || null; };
   function strayLine(note, ym){ const st = strayExp().filter(x => !ym || String(x.date).startsWith(ym)); if (!st.length || S.tier !== 'owner') return null;
     const tot = st.reduce((t, x) => t + (+x.amt || 0), 0), md = d => fmtDate(d).replace(/, \d{4}$/, '');
     const list = h('div',{class:'straylist',hidden:true}, h('p',{class:'small muted'}, 'Pick one for each, then Save. "Not the store\'s" keeps it on record, out of every store\'s totals.'),
-      h('ul',{class:'setuplist'}, st.map(x => h('li',null, h('span',null, md(x.date)+' · '+(x.payee || x.note || x.cat || 'Expense')+(x.payee && x.note ? ' ('+x.note+')' : '')+' · '+money(+x.amt || 0)),
+      // fixp8 (p19): who typed each one, and a likely copy (same amount and payee or note within 7 days) is flagged
+      h('ul',{class:'setuplist'}, st.map(x => h('li',null, h('span',null, md(x.date)+' · '+(x.payee || x.note || x.cat || 'Expense')+(x.payee && x.note ? ' ('+x.note+')' : '')+' · '+money(+x.amt || 0)+(x.by ? ' · by '+String(x.by).replace(/ \(sample\)$/, '') : '')),
+        expTwin(x) ? h('span',{class:'small warn straytwin',style:'display:block'}, 'Maybe typed twice: same amount and payee on '+md(expTwin(x).date)+'.') : null,
         h('div',{class:'row',role:'radiogroup','aria-label':'Whose is it?'}, h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'here'}), ' This store'), ' ',
           h('label',{class:'small'}, h('input',{type:'radio',name:'stray-'+x.id,value:'not'}), ' Not the store\'s (personal or another business)'))))),
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => sortStray(st, list)},'Save')));

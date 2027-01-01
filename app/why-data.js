@@ -232,6 +232,7 @@
     gift:['A gift card or store credit is money the customer already has with you. Keeping each balance here means the right amount every time, used a bit at a time, with no guessing from paper.', 'cash'],
     openshop:['Most trouble in a new store comes from doing a step too early: a lease before the numbers, stock bought on terms before it sells. One path in order, with a "when not to" for each stage, keeps the big money for last.', 'decisions'],
     giftlist:['Unused cards are money the store owes, not income. One list says how much, how old, and who can still spend it.', 'cash'],
+    moneyweek:['Money that leaves the store when you are not there is where small losses hide. One list a week, looked over in 15 minutes, catches a mistake while people still remember it.', 'cash'],
     impact:['Proof that the store matters to the town, for grants, the city and the paper.', 'community'],
     social:['Posts keep the store in people\'s week between visits.', 'community'],
     socialhub:['Posting, answering and checking what worked usually means five apps and five logins, so it slips. One screen shows what went out this week, who is waiting for an answer and what to post next, and only the person the owner picked has to look.', 'community'],

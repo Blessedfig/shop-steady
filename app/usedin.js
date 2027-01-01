@@ -701,21 +701,37 @@
         t.n ? h('p',null, t.n + ' visit' + (t.n === 1 ? '' : 's') + ' · ' + bookWord(t.books) + ' taken · ' + money(t.cash) + ' cash · ' + money(t.credit) + ' store credit' + (t.donated ? ' · ' + bookWord(t.donated) + ' donated' : ''))
           : h('p',{class:'muted small'}, 'No buying visits yet this month.'),
         t.pct != null ? h('p',{class:'small'}, 'On average we paid ' + t.pct + '% of our sticker price.') : null));
-      if (A.giftOwedCard) v.append(A.giftOwedCard()); // feature 3: the real store credit list (gift.js), balances used a bit at a time
+      // fixp8 (p19): the card is null when no used-book credit was ever given; appending null printed "null"
+      const oc = A.giftOwedCard && A.giftOwedCard(); if (oc) v.append(oc); // feature 3: the real store credit list (gift.js), balances used a bit at a time
     }
-    const rows = V.filter(x => !waiting(x)).slice(0, 80);
+    // fixp8 (p19): store credit given on Gift cards for "Bought books as a lot" is a buy too: it joins this list (the buy
+    // record), marked "from Give store credit". The credit itself stays on the Gift cards list (gift.js keeps it).
+    const lots = mgr ? lotRows() : [];
+    const rows = V.filter(x => !waiting(x)).concat(lots).sort((a, b) => String(b.day).localeCompare(String(a.day)) || String(b.at).localeCompare(String(a.at))).slice(0, 80);
     v.append(h('div',{class:'card ub-visits'}, h('h2',null, mgr ? 'Every visit' : 'Your visits'),
-      rows.length ? rows.map(x => { const c = x.cost || {};
+      rows.length ? rows.map(x => { if (x.lot) return lotItem(x); const c = x.cost || {};
         const deal = backOf(x) ? 'taken back before the owner answered' : x.status === 'no' ? 'the owner said no' : x.deal === 'donation' ? 'donation' : x.deal === 'credit' ? 'store credit' + (scOf(x) ? ' ' + scOf(x) : '') + (mgr && c.credit ? ' ' + money(c.credit) : '') : 'cash' + (mgr && c.cash ? ' ' + money(c.cash) : '');
         return h('div',{class:'item'}, h('b',null, A.fmtDate(x.day) + (mgr && c.seller ? ' · ' + c.seller : '') + (mgr && c.phone ? ' · ' + c.phone : '')),
           h('span',{class:'small'}, [bookWord(x.taken) + (x.brought > x.taken ? ' of ' + x.brought + ' looked at' : ''), deal, 'by ' + x.by].join(' · ')),
           x.what ? h('span',{class:'small muted', style:'display:block'}, x.what) : null); })
-        : h('p',{class:'muted small'}, mgr ? 'No visits yet. Record one under Price used books, step 6.' : 'You haven\'t recorded a buying visit yet.')));
+        // fixp8 (p19): the step's number changes with what is on screen (buy-p7), so it is named, not numbered
+        : h('p',{class:'muted small'}, mgr ? 'No visits yet. Record one on Price used books: "Buying these from someone? Record the visit".' : 'You haven\'t recorded a buying visit yet.')));
     if (mgr){ const ts = A.taxState ? A.taxState() : {}, src = window.SSGovData && SSGovData.SRC && SSGovData.SRC.secondhand;
       v.append(h('p',{class:'small ub-record'}, h('b',null,'Buy records: '), 'Check whether your city requires a buy record (secondhand dealer rules). This list is that record: seller, day and what you bought. ',
         ts.wi && src ? [h('a',{href:src.u, target:'_blank', rel:'noopener'}, src.t), ': books aren\'t on Wisconsin\'s list; discs, games and electronics are.'] : 'Your city or county clerk can tell you.')); }
   }
 
+  // fixp8 (p19): store credit for books bought as a lot (Gift cards > Give store credit), not undone or typed by mistake.
+  // The seller's name is in the private area (custmem, manager and owner logins only), like the credit list shows it.
+  function lotRows(){
+    const s = S(), L = (((s.gift || {})[s.site] || {}).cards || []), nm = ((s.custmem || {})[s.site] || {}).gcc || {};
+    return L.filter(c => c.from === 'lot' && c.kind === 'credit' && !(c.hist || []).some(x => x.void || x.mistake))
+      .map(c => ({lot:true, id:c.id, day:c.day || '', at:c.at || '', no:c.no, amt:+c.amt || 0, by:c.by || '', note:c.note || '', seller:(nm[c.id] || {}).n || ''}));
+  }
+  const lotItem = x => h('div',{class:'item ub-lot'}, h('b',null, A.fmtDate(x.day) + (x.seller ? ' · ' + x.seller : '')),
+    h('span',{class:'small'}, ['books bought as a lot', 'store credit ' + (x.no ? x.no + ' ' : '') + money(x.amt), 'by ' + x.by, 'from Give store credit'].join(' · ')),
+    x.note ? h('span',{class:'small muted', style:'display:block'}, x.note) : null,
+    h('a',{class:'small', href:'#/gift/' + x.id}, 'Open the store credit ›'));
   A.register({id:'usedbooks', name:'Price used books', what:'Scan a used book, tap its condition, get a price, print barcode stickers on plain label sheets or a thermal printer, and send the pile to Shopify. Valuable-looking books wait for the owner.', tiers:['staff','lead','manager','owner'],
     views:{usedin:{t:'Price used books', ic:'🏷️', render:view, area:'stock', group:'Shelves'}}});
   if (A.addScreenTips) A.addScreenTips({usedin:'Scan the ISBN, tap the condition, check the price, Add to the pile. Buying them from someone? Step 6 records the visit: the books you take, the seller and the deal (cash, store credit or donation). Print the stickers, then a manager sends the pile to Shopify. Every visit is under Buying from the public (#/usedin/visits).'});
