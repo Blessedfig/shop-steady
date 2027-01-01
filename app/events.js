@@ -579,7 +579,7 @@
     return h(
       'details',
       { class: 'evaddc small' },
-      h('summary', null, 'Add phone or email'),
+      h('summary', { 'aria-label': 'Add phone or email for ' + s.n }, 'Add phone or email'), // fixp9 (p21): named per person
       h('div', { class: 'row' }, i, h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save')),
     );
   }
@@ -622,8 +622,7 @@
             return h(
               'li',
               { class: 'evrow' },
-              h('b', null, s.n),
-              qtyOf(s) > 1 ? ' ×' + qtyOf(s) : '',
+              h('b', null, s.n + (qtyOf(s) > 1 ? ' ×' + qtyOf(s) : '')),
               c && (c.ph || c.em) ? h('span', { class: 'small muted' }, ' · ' + (c.ph || c.em)) : null,
               see && !(c && (c.ph || c.em)) ? addContact(s) : null,
               h(
@@ -672,7 +671,7 @@
                       h('input', {
                         type: 'checkbox',
                         checked: !!s.got,
-                        'aria-label': s.n + ' picked up the book',
+                        'aria-label': s.n + ' has the book',
                         onchange: e => {
                           s.got = e.target.checked;
                           A.save();
@@ -717,6 +716,7 @@
                       {
                         class: 'linkbtn small',
                         type: 'button',
+                        'aria-label': 'Remove ' + s.n, // fixp9 (p21): "Remove, Remove, Remove" on a screen reader
                         onclick: () => {
                           x.signups = list.filter(y => y.id !== s.id);
                           const out = Object.assign({}, s, { gone: { by: A.me(), at: new Date().toISOString() } });
@@ -822,11 +822,19 @@
       if (c && keep) evc()[s.id] = /@/.test(c) ? { em: c } : { ph: c };
       tally('sign-up');
       A.save();
-      const after = headcount(x);
+      const after = headcount(x),
+        kept = keep ? contactOf(s.id) : null; // fixp9 (p21): say whether a phone or email was kept (read back, not assumed)
       toast(
         'Added ' +
           nm +
           (qty > 1 ? ' ×' + qty : '') +
+          (keep
+            ? kept && kept.ph
+              ? ', phone saved'
+              : kept && kept.em
+                ? ', email saved'
+                : ', no phone or email'
+            : '') +
           '. ' +
           after +
           (x.cap ? ' of ' + x.cap : '') +
@@ -1328,7 +1336,7 @@
       return h(
         'details',
         { class: 'card evlater' },
-        h('summary', null, h('b', null, 'How did it go?'), ' (after the event)'),
+        h('summary', null, h('b', { role: 'heading', 'aria-level': '2' }, 'How did it go?'), ' (after the event)'), // fixp9 (p21)
         f,
       );
     return f;
@@ -1595,7 +1603,12 @@
         h(
           'details',
           { class: 'card evnew', open: id === 'plan' },
-          h('summary', null, h('b', null, '+ Plan an event ahead'), ' (sign-ups, reminders, copies to order)'),
+          h(
+            'summary',
+            null,
+            h('b', { role: 'heading', 'aria-level': '2' }, '+ Plan an event ahead'), // fixp9 (p21): a heading to jump to
+            ' (sign-ups, reminders, copies to order)',
+          ),
           plannedLine(),
           planForm(null),
         ),

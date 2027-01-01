@@ -133,7 +133,7 @@
     if (A.usualBills) A.usualBills().forEach(u => add({kind:'info', due:u.due < t0 ? t0 : u.due, from:'Bills (a guess)', href:'#/expenses',
       tap:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({date:t0, amt:u.last, payee:u.payee, cat:u.cat, covers:u.due.slice(0, 7), from:'usual'})); } catch(e){} },
       t:'Usually due: '+u.name+' around '+A.fmtDate(u.due).replace(/, \d{4}$/, '')+' (last '+whole(u.last)+')', sub:'A guess from Expenses. Paid it? Tap to log it.',
-      acts:onBills ? [h('a',{class:'btn ghost sm',href:'#/bills'},'Add it on Bills')] : []}));
+      acts:onBills ? [h('a',{class:'btn ghost sm',href:'#/bills','aria-label':'Add '+u.name+' on Bills'},'Add it on Bills')] : []})); // fixp9 (p21): named per bill for a screen reader
     // room bookings
     const st = (S().stays || {})[S().site];
     if (st && isMgr()) (st.inc || []).filter(r => (r.kind || 'stay') === 'stay' && !r.cancelled && r.checkIn && r.checkOut >= t0).forEach(r => {
@@ -252,7 +252,7 @@
     v.append(h('section',{class:'card glsec','aria-label':'Runs by itself'}, h('h2',null,'Runs by itself'),
       h('ul',{class:'glauto'}, automations().filter(Boolean).map(([what, state, note, href]) => h('li',null,
         h('span',{class:'chip '+(state === 'On' ? 'calm' : /Waiting|Stopped/.test(state) ? 'amber' : 'grey')}, state),
-        h('span',null, h('b',null, what), h('span',{class:'small muted'}, ' '+note), href ? [' ', h('a',{class:'small',href},'Open')] : null)))),
+        h('span',null, h('b',null, what), h('span',{class:'small muted'}, ' '+note), href ? [' ', h('a',{class:'small',href,'aria-label':'Open '+what},'Open')] : null)))), // fixp9 (p21): four links all read "Open"
       h('p',{class:'small muted'}, 'The app reads and reminds. It never pays, orders, texts or changes Shopify without your tap.')));
   }
 

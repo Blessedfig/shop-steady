@@ -275,7 +275,7 @@
   function card(){
     let x; try { x = nextUp(); } catch(e){ console.error(e); return null; }
     if (!x) return null;
-    const go = x.href && x.href !== '#/home' ? h('a',{class:'btn nextgo',href:x.href}, x.kind === 'clear' ? 'How this store runs' : ['Go', h('span',{class:'sr'}, ': '+x.t)]) : null;
+    const go = x.href && x.href !== '#/home' ? h('a',{class:'btn nextgo',href:x.href,'aria-label':x.kind === 'clear' ? null : 'Go: '+String(x.t).replace(EMO, '')}, x.kind === 'clear' ? 'How this store runs' : ['Go', h('span',{class:'sr'}, ': '+x.t)]) : null;
     const el = h('section',{class:'card nextup'+(x.kind === 'clear' ? ' calm' : ''),'aria-label':'Do this next'},
       h('span',{class:'nextkick'}, x.kicker), h('h2',{class:'nexttitle'}, x.t), x.why ? h('p',{class:'nextwhy'+(x.teach ? ' teach' : '')}, x.why) : null,
       h('div',{class:'row'}, go,
@@ -510,6 +510,10 @@
       const m = n && n.nodeType === 3 && EMO.exec(n.data); if (!m || !n.data.slice(m[0].length).trim()) return;
       n.replaceWith(h('span',{class:'emo'}, h('span',{'aria-hidden':'true'}, m[0]), n.data.slice(m[0].length))); }); }
   A.emoHide = emoHide;
+  // fixp9 (p21): one quiet status line for screen readers, for a result that shows without a page change ("Found 1 card").
+  // Short words only; the screen keeps the full answer.
+  A.srSay = t => { let el = document.getElementById('srsay'); if (!el){ el = h('div',{id:'srsay',class:'sr',role:'status','aria-live':'polite'}); document.body.append(el); }
+    el.textContent = ''; setTimeout(() => { el.textContent = String(t || '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim(); }, 60); };
   if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body){ let todo = new Set();
     new MutationObserver(ms => { const was = todo.size; ms.forEach(m => m.addedNodes.forEach(n => { const el = n.nodeType === 1 ? n : n.parentElement; if (el) todo.add(el); }));
       if (!was && todo.size) queueMicrotask(() => { const all = todo; todo = new Set(); all.forEach(el => { if (el.isConnected) emoHide(el.nodeType === 1 && !el.matches(EMO_SEL) && el.closest(EMO_SEL) || el); }); });
