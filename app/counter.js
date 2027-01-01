@@ -71,6 +71,7 @@
     // fixp12 (p27): the store's own lessons for this job (knowhow.js), right under the title
     { const k = A.knowOn && A.knowOn(id), hd = k && view.querySelector('.head'); if (k){ if (hd) hd.after(k); else view.prepend(k); } }
     const ids = (B.learnAt || {})[id]; if (!ids) return;
+    if (id === 'oneoff' && A.param && A.param() === 'line') return; // fixp13 (p27): a gift line is not buying used books
     if (id === 'away' && A.param && A.param()) return; // anchor 10 (a11): a refund opened with the day-off lesson; one topic shows none
     const ls = ids.map(k => B.lessons[k]).filter(l => l && forMe(l)); if (!ls.length) return;
     const l = ls[0], expert = A.helpLevel && A.helpLevel() === 'expert', faded = !expert && A.helpFaded && A.helpFaded();

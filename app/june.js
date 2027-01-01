@@ -267,16 +267,22 @@
       if (/\b(monthly|sales|month'?s?)\b[^?.!]{0,20}\b(goal|target)s?\b|\b(goal|target)s?\b[^?.!]{0,25}\b(month|sales)\b|\bhow are we doing on\b[^?.!]{0,15}\bgoal\b/.test(s)){
         if (!mg) return {t:'The monthly goal is set by the owner or a manager, on Money.', acts:[]};
         const x = /\b(set|make|add|change|create|new)\b/.test(s) ? null : await A.daySales.goalNow().catch(() => null);
-        if (!x) return {t:'🎯 Set a monthly goal on Money: type a sales goal (and, if you like, a share for one department, like Gifts & cards 20%). Money and Today then show "January: $X of $Y".', acts:[['🎯 Set the goal','#/money/goal']]};
+        if (!x) return {t:'🎯 Set a monthly goal on Money: type a sales goal (and, if you like, a share, like Gifts & cards 20% or Everything but Books 20%). Money and Today then show "January: $X of $Y".', acts:[['🎯 Set the goal','#/money/goal']]};
         return {t:'🎯 '+A.daySales.goalText(x).join('\n')+(x.pace && x.g.amt ? '\nAt this pace: about '+A.money(x.pace).replace(/\.\d\d$/, '')+' by the end of '+x.name+'.' : ''), acts:[['🎯 Money','#/money/goal']]}; }
       if (/\b(non-?book|sidelines?|gifts?( side| and cards)?|department|food and drink|snacks?)\b[^?.!]{0,30}\b(sales|sold|sell|share|percent|%)\b|\bsales by department\b/.test(s) && !/\btax(ed|es)?\b/.test(s)){
         if (!mg) return {t:'Sales by department are for the owner and managers, on Money.', acts:[]};
-        const t0 = A.isoDay(new Date()), ds = A.daySales.deptSum(t0.slice(0, 8) + '01', A.addDays(t0, 1), S().site);
+        const t0 = A.isoDay(new Date()), ly = /\blast year\b/.test(s) ? +t0.slice(0, 4) - 1 : +((s.match(/\b(20\d\d)\b/) || [])[1] || 0);
+        // fixp13 (p27): "last year" (or a year) reads that year: the daily split or the year totals typed on Tax year
+        if (ly){ const dy = A.daySales.deptYearAny && A.daySales.deptYearAny(ly, S().site);
+          if (!dy) return {t:'📊 No department split was typed for '+ly+'. On Tax year ('+ly+'), type the year\'s totals by department from your register\'s yearly report.', acts:A.RANK[S().tier] >= A.RANK.owner ? [['📒 Tax year','#/books']] : []};
+          const bk = dy.rows.find(x => x.id === 'books'), nb = Math.round((dy.tot - (bk ? bk.amt : 0)) * 100) / 100;
+          return {t:'📊 '+ly+(dy.year ? ', from the year totals you typed:\n' : ', on the '+dy.days+(dy.days === 1 ? ' day' : ' days')+' split by department:\n')+dy.rows.map(x => x.n+' '+A.money(x.amt)+' ('+x.share+'%)').join(' · ')+(bk ? '\nNot books: '+A.money(nb)+' ('+(dy.tot > 0 ? Math.round(1000 * nb / dy.tot) / 10 : 0)+'%).' : ''), acts:A.RANK[S().tier] >= A.RANK.owner ? [['📒 Tax year','#/books']] : []}; }
+        const ds = A.daySales.deptSum(t0.slice(0, 8) + '01', A.addDays(t0, 1), S().site);
         if (!ds) return {t:'📊 No split by department typed this month yet. On Today\'s sales, open "Split by department (optional)" under the total and type Books, Gifts & cards and Food & drink from your register\'s report.', acts:[['💵 Today\'s sales','#/sales']]};
         const bk = ds.rows.find(x => x.id === 'books'), nb = Math.round((ds.tot - (bk ? bk.amt : 0)) * 100) / 100;
-        return {t:'📊 This month, on the '+ds.days+(ds.days === 1 ? ' day' : ' days')+' split by department:\n'+ds.rows.map(x => x.n+' '+A.money(x.amt)+' ('+x.share+'%)').join(' · ')+(bk ? '\nNot books: '+A.money(nb)+' ('+(ds.tot > 0 ? Math.round(1000 * nb / ds.tot) / 10 : 0)+'%).' : ''), acts:[['💵 Money','#/money']]}; }
+        return {t:'📊 This month ('+new Date().toLocaleString('en-US', { month: 'long' })+'), on the '+ds.days+(ds.days === 1 ? ' day' : ' days')+' split by department:\n'+ds.rows.map(x => x.n+' '+A.money(x.amt)+' ('+x.share+'%)').join(' · ')+(bk ? '\nNot books: '+A.money(nb)+' ('+(ds.tot > 0 ? Math.round(1000 * nb / ds.tot) / 10 : 0)+'%).' : ''), acts:[['💵 Money','#/money']]}; }
       if (/\b(snacks?|candy|soda|pop|food|drinks?|candles?|gift cards?)\b[^?.!]{0,30}\btax(ed|able|es)?\b|\btax(ed|able)?\b[^?.!]{0,30}\b(snacks?|candy|soda|food|drinks?)\b/.test(s) && A.taxDiffer)
-        return {t:'🧾 '+A.taxDiffer().textContent.replace(/\s*\S+'s tax site ›$|\s*Your state's tax site ›$/, '')+'\nRing it up with the right tax setting on each product, and check your register\'s tax settings once.', acts:A.viewOn('pricecheck') ? [['🧾 Price and tax check','#/pricecheck']] : []}; }
+        return {t:'🧾 '+A.taxDiffer({own:true}).textContent.replace(/\s*\S+'s tax site ›$|\s*Your state's tax site ›$/, '')+'\nRing it up with the right tax setting on each product, and check your register\'s tax settings once.', acts:A.viewOn('pricecheck') ? [['🧾 Price and tax check','#/pricecheck']] : []}; }
     // fixp10 (p22 #2): "which used books sold" can't be known here: the register sends totals, not titles
     if (/\bused[- ]?books?\b/.test(s) && /\b(sold|sell[- ]?through|selling)\b/.test(s) && !/\b(sold|sell\w*) (it |them |books )?(to )?(us|the store)\b|\bto sell\b/.test(s))
       return {t:'📚 The app can\'t see which used books sold: '+(A.usesShopify && A.usesShopify() ? 'Shopify sends sales in as totals, not titles.\nTo see them, open Shopify\'s "Sales by product" report and search "used".' : 'the register keeps that, not the app.\nTo see them, open your register\'s sales by item report.')

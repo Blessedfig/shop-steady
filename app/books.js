@@ -3593,10 +3593,8 @@
         const pastC = overview(box, c);
         monthly(box, c);
         // fixp12 (p27): the year's sales by department with a margin per department, when the split was typed
-        const dc =
-          A.daySales &&
-          A.daySales.deptCard &&
-          A.daySales.deptCard(c.y + '-01-01', c.y + 1 + '-01-01', String(c.y), c.site);
+        // fixp13 (p27): a past year with no split says so and takes year totals (daysales.js deptYearCard)
+        const dc = A.daySales && A.daySales.deptYearCard && A.daySales.deptYearCard(c.y, c.site);
         if (dc) box.append(dc);
         box.append(pastC);
         cogsCard(box, c);

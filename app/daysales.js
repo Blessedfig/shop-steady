@@ -1058,7 +1058,7 @@
         // fixp12 (p27): the split by department and the monthly goal, when typed or set (the goal box for managers too)
         {
           const dc = deptCard(m.from, back ? today().slice(0, 8) + '01' : addDays(today(), 1), name);
-          const gc = back ? null : goalCard(true);
+          const gc = goalCard(true); // fixp13 (p27): the goal stays when Money opens on last month
           [dc, gc].forEach(x => x && (x.classList.remove('card'), x.classList.add('inmonth'), c.append(x)));
         }
         if (isOwner() && A.books && A.books.taxDue) {
@@ -6270,12 +6270,19 @@
     return Array.isArray(l) && l.length ? l : DEPT0();
   };
   // What is taxed differently, in plain words, with the state's tax site (facts.js). Food, candy, soda, gift cards.
-  A.taxDiffer = () => {
+  // fixp13 (p27): own:true puts the store's own department Taxed ticks first (Ring up a sale, Ask), when it set them
+  A.taxDiffer = o => {
     const ts = A.taxState ? A.taxState() : { picked: false },
-      site = ts.picked && A.stateTaxHelp ? A.stateTaxHelp(ts.code).site : null;
+      site = ts.picked && A.stateTaxHelp ? A.stateTaxHelp(ts.code).site : null,
+      mine = ((S().cashflow || {})[S().site] || {}).depts,
+      own =
+        o && o.own && Array.isArray(mine) && mine.length
+          ? 'In this store: ' + mine.map(x => x.n + (x.tax === false ? ' not taxed' : ' taxed')).join(' · ') + '. '
+          : '';
     return h(
       'p',
       { class: 'small taxdiffer' },
+      own ? h('b', null, own) : null,
       ts.wi
         ? 'Taxed differently in Wisconsin: plain food (like a bag of coffee beans) is not taxed; candy, soda and food made to eat here are taxed. Gift cards are not taxed when sold, only what they buy. '
         : "Some things are taxed differently: in many states plain food is not taxed while candy and soda are. Gift cards are not taxed when sold. Check your state's rules" +
@@ -6330,8 +6337,85 @@
       dept: true,
     };
   };
-  function deptCard(from, to, title, site) {
-    const s = deptSum(from, to, site);
+  // fixp13 (p27): a past year with no daily split can keep year totals typed from the register's annual report:
+  // cashflow[site].deptYear[y] = {id: amount}. Same shape as deptSum; the daily split wins when there is one.
+  const deptYearOf = (y, site) => (((S().cashflow || {})[site || S().site] || {}).deptYear || {})[y] || null;
+  function deptYearSum(y, site) {
+    const v = deptYearOf(y, site);
+    if (!v || !Object.values(v).some(a => +a > 0)) return null;
+    const L = deptsOf(site || S().site),
+      rows = L.map(d => {
+        const amt = r2(+v[d.id] || 0);
+        return { id: d.id, n: d.n, tax: d.tax, m: d.m, amt, gross: d.m != null ? r2((amt * d.m) / 100) : null };
+      }),
+      tot = r2(rows.reduce((a, x) => a + x.amt, 0));
+    rows.forEach(x => (x.share = tot > 0 ? Math.round((1000 * x.amt) / tot) / 10 : 0));
+    const known = rows.filter(x => x.gross != null),
+      gross = r2(known.reduce((a, x) => a + x.gross, 0)),
+      base = r2(known.reduce((a, x) => a + x.amt, 0));
+    return { rows, tot, gross, pct: base > 0 ? Math.round((1000 * gross) / base) / 10 : null, days: 0, of: 0, year: y };
+  }
+  const deptYearAny = (y, site) => deptSum(y + '-01-01', y + 1 + '-01-01', site) || deptYearSum(y, site);
+  // Tax year: the daily split, or for a past year the typed year totals, or a box per department to type them
+  function deptYearCard(y, site) {
+    const daily = deptSum(y + '-01-01', y + 1 + '-01-01', site);
+    if (daily) return deptCard(null, null, String(y), site, daily);
+    site = site && site !== 'all' ? site : S().site;
+    if (y >= +today().slice(0, 4)) return null;
+    const ys = deptYearSum(y, site),
+      v = deptYearOf(y, site) || {},
+      L = deptsOf(site),
+      msg = h('span', { class: 'small', role: 'status' }),
+      ins = L.map(d =>
+        h('input', { type: 'text', inputmode: 'decimal', name: 'dy_' + d.id, value: v[d.id] ? String(v[d.id]) : '' }),
+      ),
+      save = () => {
+        const out = {};
+        for (let i = 0; i < L.length; i++) {
+          const t = ins[i].value.trim(),
+            a = t === '' ? 0 : A.amt(t);
+          if (Number.isNaN(a) || a < 0) return toast(L[i].n + ': numbers only, like 12000.');
+          if (a > 0) out[L[i].id] = r2(a);
+        }
+        const c = box(site);
+        c.deptYear = c.deptYear || {};
+        if (Object.keys(out).length) c.deptYear[y] = out;
+        else delete c.deptYear[y];
+        A.save();
+        msg.textContent = 'Saved ✓';
+        toast(Object.keys(out).length ? y + ' department totals saved.' : y + ' department totals taken off.');
+        A.route();
+      },
+      boxes = isOwner()
+        ? h(
+            'details',
+            { class: 'deptyear', open: !ys || null },
+            h('summary', null, ys ? 'Change ' + y + "'s totals" : 'Type ' + y + "'s totals by department"),
+            h(
+              'p',
+              { class: 'small muted' },
+              "Sales before tax for the whole year, from your register's yearly sales by department (or product type) report.",
+            ),
+            L.map((d, i) => h('label', { class: 'f' }, d.n + ' ($)', ins[i])),
+            h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Save'), msg),
+          )
+        : null;
+    if (ys) {
+      const c = deptCard(null, null, String(y), site, ys);
+      if (boxes) c.append(boxes);
+      return c;
+    }
+    if (!isOwner()) return null;
+    return h(
+      'div',
+      { class: 'card deptcard' },
+      h('h2', null, 'Sales by department, ' + y),
+      h('p', { class: 'small' }, 'No department split was typed for ' + y + '.'),
+      boxes,
+    );
+  }
+  function deptCard(from, to, title, site, s0) {
+    const s = s0 || deptSum(from, to, site);
     if (!s) return null;
     const pc = n => (n == null ? '' : n + '%');
     return h(
@@ -6371,10 +6455,12 @@
         'Margin from your departments: about ' +
           money(s.gross) +
           (s.pct != null ? ' (' + s.pct + '% of these sales)' : '') +
-          '. Split typed on ' +
-          plural(s.days, 'day') +
-          (s.of > s.days ? ' of ' + s.of : '') +
-          ', sales before tax. ',
+          (s.year
+            ? '. Typed as year totals, sales before tax. '
+            : '. Split typed on ' +
+              plural(s.days, 'day') +
+              (s.of > s.days ? ' of ' + s.of : '') +
+              ', sales before tax. '),
         h('a', { href: '#/sales/depts' }, 'Departments and margins ›'),
       ),
     );
@@ -6541,8 +6627,11 @@
       m = await thisMonth(false).catch(() => null),
       sales = m ? r2(m.sales || 0) : 0,
       ds = deptSum(first, addDays(t, 1), S().site),
-      dr = g.dept && ds ? ds.rows.find(x => x.id === g.dept) : null,
-      dn = (deptsOf(S().site).find(x => x.id === g.dept) || {}).n || '',
+      // fixp13 (p27): 'not:<id>' = everything but that department ("Not books")
+      nid = String(g.dept || '').startsWith('not:') ? g.dept.slice(4) : null,
+      dr = g.dept && ds ? ds.rows.find(x => x.id === (nid || g.dept)) : null,
+      dn0 = (deptsOf(S().site).find(x => x.id === (nid || g.dept)) || {}).n || '',
+      dn = nid && dn0 ? 'Not ' + dn0.toLowerCase() : dn0,
       last = +new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate(),
       day = +t.slice(8, 10),
       have = typed(t, addDays(t, 1), S().site).length ? day : day - 1, // today counts once it is typed
@@ -6553,7 +6642,15 @@
       sales,
       pace,
       dn,
-      share: dr ? dr.share : g.dept && ds ? 0 : null,
+      share: nid
+        ? ds
+          ? Math.round(10 * (100 - (dr ? dr.share : 0))) / 10
+          : null
+        : dr
+          ? dr.share
+          : g.dept && ds
+            ? 0
+            : null,
       days: ds ? ds.days : 0,
     };
   }
@@ -6578,6 +6675,13 @@
         'select',
         { name: 'goaldept' },
         h('option', { value: '' }, 'No department goal'),
+        L.length > 1
+          ? h(
+              'option',
+              { value: 'not:' + L[0].id, selected: g && g.dept === 'not:' + L[0].id ? '' : null },
+              'Everything but ' + L[0].n,
+            )
+          : null,
         L.map(x => h('option', { value: x.id, selected: g && g.dept === x.id ? '' : null }, x.n)),
       ),
       pct = h('input', { type: 'text', inputmode: 'decimal', name: 'goalpct', value: g && g.pct ? String(g.pct) : '' }),
@@ -8016,6 +8120,8 @@
     net,
     deptsOf, // fixp12 (p27): departments, their sums, the card for Money and Tax year, the goal
     deptSum,
+    deptYearCard, // fixp13 (p27): Tax year's department card, with year totals for a past year
+    deptYearAny,
     deptCard,
     goalNow,
     goalText,

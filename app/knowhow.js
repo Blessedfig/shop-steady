@@ -49,6 +49,8 @@
   const ready = () => all().filter(x => x.status === 'ready' && (x.steps || []).length).concat(routineItems());
   const byId = id => KH().items.find(x => x.id === id) || (/^r:/.test(id) ? routineItems().find(x => x.id === id) : null);
   const visibleTo = x => RANK[S().tier] >= RANK[x.for || 'staff'];
+  // fixp13 (p27): "Between guests (rentals)" only for a rental or service place (or a lesson already filed there)
+  const areasFor = cur => KD().AREAS.filter(a => a[0] !== 'rental' || cur === 'rental' || btypeId() === 'services' || (A.viewOn && A.viewOn('turnover')));
   const areaOf = id => (KD().AREAS.find(a => a[0] === id) || ['', '📝', 'Other']);
   const btypeId = () => (A.btype && A.btype().id) || '';
   const ALL = () => KD().STARTERS.concat(A.D.TYPE_JOBS || []);
@@ -154,8 +156,15 @@
   // A ready item is also a store routine, so checklists, the handbook, the schedule and June all read the same row.
   // Before facts.sql runs on a live store (A.facts.ready() false), the 'knowhow' doc is the only copy.
   const W2R = {during:'daily', asneeded:'as_needed'};
+  // fixp13 (p27): a place from the starter list ("front") is not a room of the store facts (those ids are uuids):
+  // the server refused the whole save ("Something in that entry doesn't fit"). Only a real room goes as the room; any
+  // other place goes as words. The id is picked before the save, so the routine counts as this lesson meanwhile
+  // (it showed "2 ready for the team" for one lesson while the save was on its way).
+  const roomOf = z => { try { return z && A.facts.spaces && A.facts.spaces().some(y => y.id === z) ? z : ''; } catch(e){ return ''; } };
   async function toFacts(x){ if (!factsOn() || !A.facts.saveRoutine || !isMgr() || x.status !== 'ready') return;
-    try { const id = await A.facts.saveRoutine({id:x.rid, site:x.site, title:x.t, when:W2R[x.when] || x.when, role:x.for || 'staff', where:x.where, area:x.area, why:x.why,
+    const zone = roomOf(x.where && x.where.zone), where = {zone, text:(zone ? (x.where.text || '') : placeName(x.where)).slice(0, 200)};
+    if (!x.rid){ x.rid = crypto.randomUUID ? crypto.randomUUID() : A.uid(); A.save(); }
+    try { const id = await A.facts.saveRoutine({id:x.rid, site:x.site, title:x.t, when:W2R[x.when] || x.when, role:x.for || 'staff', where, area:x.area, why:x.why,
       steps:(x.steps || []).map(text => ({text})), check:x.check, whatif:x.whatif, photo:x.photo, active:true, source:x.src || 'typed'});
       if (id && x.rid !== id){ x.rid = id; A.save(); } } catch(e){ console.error(e); toast('Saved here. The shared store record will catch up: '+e.message); } }
   async function dropFacts(x){ if (x.rid && factsOn() && A.facts.removeRoutine && isMgr()) try { await A.facts.removeRoutine(x.rid); } catch(e){ console.error(e); } }
@@ -367,7 +376,7 @@
       opt ? h('button',{class:'btn quiet',type:'button',onclick:() => go(step + 1)},'Skip') : null);
     if (step === 0){
       const tIn = h('input',{type:'text',name:'t',maxlength:'70',required:true,value:x ? x.t : s ? s[2] : '','aria-label':'What it is called'});
-      const area = h('select',{'aria-label':'Part of the day'}, KD().AREAS.map(([aid, ic, t]) => h('option',{value:aid,selected:(x ? x.area : s ? s[1] : 'counter') === aid}, ic+' '+t)));
+      const area = h('select',{'aria-label':'Part of the day'}, areasFor(x ? x.area : s ? s[1] : '').map(([aid, ic, t]) => h('option',{value:aid,selected:(x ? x.area : s ? s[1] : 'counter') === aid}, ic+' '+t)));
       const box = h('textarea',{rows:'7','aria-label':'The steps',placeholder:s ? 'For example: '+s[4] : 'Say it like you\'d tell someone standing next to you.'}, x ? (x.steps || []).join('\n') : '');
       const f = h('form',{class:'card grid'}, s ? h('p',null, h('b',null, s[3])) : null, h('label',{class:'f'},'What it\'s called', tIn), h('label',{class:'f'},'Part of the day', area),
         h('label',{class:'f'}, x || s ? 'The steps' : 'How do you do it? The steps', box), h('p',{class:'small muted'}, KD().ASK[0][2]), h('div',{class:'row'}, mic(box)), nav());
@@ -401,7 +410,7 @@
   function talk(v){
     v.append(h('a',{class:'small',href:'#/teach'},'← Teach your store'), head('Teach your store', 'Talk one job through', 'Say it the way you\'d show someone standing next to you: what you do, why, where things are, and what to do if it goes wrong. The app sorts it; you check it next.'));
     const tIn = h('input',{type:'text',maxlength:'70','aria-label':'What the job is called',placeholder:'e.g. Opening the store'});
-    const area = h('select',{'aria-label':'Part of the day'}, KD().AREAS.map(([aid, ic, t]) => h('option',{value:aid}, ic+' '+t)));
+    const area = h('select',{'aria-label':'Part of the day'}, areasFor('').map(([aid, ic, t]) => h('option',{value:aid}, ic+' '+t)));
     const box = h('textarea',{rows:'9','aria-label':'Talk it through',placeholder:'e.g. Come in the back door and turn on the lights by the middle door. Then flip the sign to Open. We do it in that order because nobody should walk into a dark store. The bags are under the counter. If the register won\'t turn on, unplug it for ten seconds.'});
     let photo = '';
     const ph = h('div');
