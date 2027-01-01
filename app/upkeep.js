@@ -25,8 +25,9 @@
     x.done = x.done || {}; x.hist = x.hist || {}; x.every = x.every || {}; x.off = x.off || {}; x.left = x.left || {}; return x; };
   const peek = () => ((S().upkeep || {})[S().site]) || {done:{}, hist:{}, every:{}, off:{}, left:{}};
   const WHO = {staff:'Anyone', lead:'Shift lead', manager:'Manager', owner:'Owner', pro:'Book a pro'};
-  const tasks = () => U.TASKS.filter(t => U.fits(t, kind()));
-  const guides = () => U.GUIDES.filter(g => U.fits(g, kind()));
+  const suits = x => !A.suits || A.suits({only:Array.isArray(x.only) ? x.only : null, not:x.not});
+  const tasks = () => U.TASKS.filter(t => U.fits(t, kind()) && suits(t));
+  const guides = () => U.GUIDES.filter(g => U.fits(g, kind()) && suits(g));
   const fmt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return d; } };
   const stat = (t, x) => U.status(t, ((x.done || {})[t.id] || {}).d || null, today(), (x.every || {})[t.id]);
   // due or late tasks this person can see, most late first
@@ -135,6 +136,7 @@
     const draw = () => {
       const x = peek(), out = [], MAX = 5, yours = mineMode ? dueList(x).filter(o => mineTo(o.t)) : [];
       const due = dueList(x).filter(o => !yours.includes(o));
+      if (A.noCounter && A.noCounter()) out.push(h('p', {class:'small muted'}, 'The building jobs are for your own office or supply room. No building? Take them off below, or skip them: they are never on the crew\'s checklist.'));
       out.push(h('h2', null, 'Due now'));
       out.push(due.length ? h('div', {class:'grid'}, due.slice(0, MAX).map(o => taskRow(o.t, x, redraw)))
         : h('p', {class:'msg small'}, '✓ Nothing due. The building\'s in good shape.'));
@@ -248,7 +250,9 @@
   const redo = e => { const old = e.target.closest('.up-safety'), act = !higherOn(), nb = old && safetyBox(dueList(), act); if (!old) return;
     const hs = {}; old.querySelectorAll('[data-task]').forEach(r => { hs[r.dataset.task] = Math.max(r.offsetHeight, parseFloat(r.style.minHeight) || 0); });
     old.replaceWith(nb || ''); if (nb) nb.querySelectorAll('[data-task]').forEach(r => { const hh = hs[r.dataset.task]; if (hh && r.offsetHeight < hh) r.style.minHeight = hh + 'px'; }); };
-  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep')) return null;
+  // Work done at the client's place (cleaning, lawn): the crew's closing list had smoke alarms, exits and extinguishers of a
+  // building nobody closes (k05-k08). The schedule stays on #/upkeep for a company with its own shop or office.
+  A.upkeepDueLine = part => { if (!A.viewOn || !A.viewOn('upkeep') || (A.noCounter && A.noCounter())) return null;
     // Dec 27 anchor 11 (a10): a safety check due tonight is in the safety box only, not counted again below it
     const inBox = t => part === 'close' && t.area === 'safety', all = dueList().filter(o => !(inBox(o.t) && tonight(o)));
     const n = isMgr() ? all.length : all.filter(o => mineTo(o.t)).length;
@@ -300,7 +304,7 @@
     box.refresh = () => { head.textContent = sum(); }; // shifts.js calls it when a closing step is ticked
     draw(); line.append(box); return line; };
 
-  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('upkeep')) return [];
+  if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || (A.noCounter && A.noCounter()) || !A.viewOn || !A.viewOn('upkeep')) return [];
     const safety = dueList().filter(o => o.t.area === 'safety' && o.s.late > 7);
     return safety.length ? [{t:safety.length + ' safety check' + (safety.length > 1 ? 's' : '') + ' overdue (alarms, extinguishers, exits)', href:'#/upkeep', area:'home'}] : []; });
 

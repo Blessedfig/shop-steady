@@ -1106,7 +1106,7 @@
                     const t = S().till;
                     t.paperCloses = t.paperCloses || [];
                     t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site });
-                    if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                    if (A.drawerTick) A.drawerTick('close', me.n);
                     A.save();
                     e.target.disabled = true;
                     e.target.textContent =
@@ -1149,7 +1149,7 @@
                       const t = S().till;
                       t.paperCloses = t.paperCloses || [];
                       t.paperCloses.push({ at: new Date().toISOString(), who: me.n, site: S().site, uncounted: true });
-                      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+                      if (A.drawerTick) A.drawerTick('close', me.n);
                       A.save();
                       e.target.disabled = true;
                       e.target.textContent = 'Done: the owner sees the drawer is in the safe, not counted';
@@ -1573,7 +1573,7 @@
               inJust = { id: st.sessions[st.sessions.length - 1].id, at: Date.now() };
               outJumped = true;
               // Wave 2 (zv267): a closing count (nobody counted in that day) is not an opening step done.
-              if (A.autoTick) A.autoTick('open', /drawer in|count .*\bin\b/i, me.n);
+              if (A.drawerTick) A.drawerTick('open', me.n);
               dropDraft(inDraft);
               A.save();
               toast(
@@ -2109,7 +2109,7 @@
             st.floatAt = o.closeAt; // everything was counted, the money left behind too
             dropDraft('ss-till-out-' + o.id);
             justFinished = o.id;
-            if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+            if (A.drawerTick) A.drawerTick('close', me.n);
             // leave the float for the next shift; the rest goes to the safe in a deposit envelope
             o.left = Math.min(tot, st.float);
             o.toSafe = r2(tot - o.left);
@@ -2678,7 +2678,7 @@
       st.sessions.push(o);
       if (later.length) st.outLater = (st.outLater || []).filter(x => !later.includes(x));
       justFinished = o.id;
-      if (A.autoTick) A.autoTick('close', /drawer out|count .*\bout\b/i, me.n);
+      if (A.drawerTick) A.drawerTick('close', me.n);
       A.save();
       A.route();
     });

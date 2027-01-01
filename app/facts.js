@@ -130,6 +130,12 @@
       .sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.title).localeCompare(b.title)); }
   // Opening and closing checklists are the routines marked open / close, in order. Before facts.sql, the old list.
   const hasChecklist = () => ready() && store().routines.some(x => x.site === site0() && (x.when === 'open' || x.when === 'close'));
+  // k (Jan 1 2027, blocker): a how-to marked "Ready for the team" is a routine too (knowhow.js), and that one row hid the
+  // whole built-in list. A how-to is told apart by its link from Teach your store, or by its own steps. ownSteps: the store
+  // has written this list itself (a step taken off counts). If not, shifts.js shows the built-in steps plus the how-tos,
+  // so a store this already happened to gets its list back with nothing to repair.
+  const isHowTo = x => (x.steps || []).length > 0 || ((S().knowhow || {}).items || []).some(k => k && k.rid === x.id);
+  const ownSteps = part => ready() && store().routines.some(x => x.site === site0() && x.when === part && !isHowTo(x));
   function checklist(part){
     if (hasChecklist()) return routines({when:part}).map(x => x.title);
     const l = legacyChecklist(); return l ? (l[part] || []).slice() : null;
@@ -143,6 +149,9 @@
       if (old){ used.add(old.id); return old.active !== false && old.sort === i ? null : saveRoutine(Object.assign({}, old, {active:true, sort:i})); }
       return saveRoutine({site:site0(), title:t, when:part, role:'staff', sort:i, source:'typed'}); });
     all.filter(x => !used.has(x.id) && x.active !== false).forEach(x => jobs.push(saveRoutine(Object.assign({}, x, {active:false}))));
+    // none of the store's own steps left: the saved list says so for everyone (staff never receive switched-off rows), or
+    // the built-in steps would come back
+    if (titles.every(t => all.some(x => isHowTo(x) && norm(x.title) === norm(t)))){ const sh = S().shifts || (S().shifts = {}); sh.lists = sh.lists || {}; sh.lists[site0()] = Object.assign({}, sh.lists[site0()], {[part]:[]}); A.save(); }
     await Promise.all(jobs.filter(Boolean));
   }
 
@@ -837,7 +846,7 @@
     if (!ar && fee == null && !who) return '';
     return 'Our local delivery: ' + [ar, fee == null ? '' : +fee === 0 ? 'free' : A.money(+fee) + ' fee', who].filter(Boolean).join(' · ') + '. Orders and the fee go through Shopify.'; };
   A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, closedKeys, closedDay, setClosedDays, weekFor, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
-    routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
+    routines, saveRoutine, removeRoutine, checklist, ownSteps, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
   A.floorZones = floorZones;
   A.register({id:'facts', name:'Store facts', what:'Everything about your store told once (rooms and sizes, hours, place, margin target, routines) and reused by every screen.', tiers:['staff','lead','manager','owner'],
     views:{facts:{t:'Store facts', ic:'🧱', render:view, min:'lead', area:'settings', group:'This store'}}});
