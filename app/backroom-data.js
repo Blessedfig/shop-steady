@@ -415,7 +415,7 @@
       ['20% of U.S. microbusiness owners (five or fewer workers) took no vacation days in the past 12 months; another 21% took a week or less (1,004 owners, May 2014).', 'Sam\'s Club/Gallup Microbusiness Tracker, 2014', 'https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx', 'some']],
     links:[['Phone orders: Day off','#/phone'],['Need a decision?','#/away']],
     sources:['https://www.frontiersin.org/articles/10.3389/fpsyg.2016.02072/full','https://pure.eur.nl/en/publications/mental-health-of-entrepreneurs-and-daily-recovery-experiences/','https://news.gallup.com/poll/172889/one-five-microbusiness-owners-took-no-vacation-last-year.aspx'],
-    unsure:['The small-town part (everyone wants the owner, the opening rush of goodwill, years of being watched) is this store\'s owner\'s own experience in one Wisconsin town; no study we checked measures it, and it may differ in your town.',
+    unsure:['The small-town part (everyone wants the owner, the opening rush of goodwill, years of being watched) is the experience of the owner who built this app, in one Wisconsin town; no study we checked measures it, and it may differ in your town.',
       'The detachment studies are mostly about employees; the one owner study is French and done by survey, so it shows a link, not proof that days off cause less burnout.',
       'Which calls count as an emergency is this store\'s rule, not a law.']}
   };

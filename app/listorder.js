@@ -342,13 +342,15 @@
   };
   // Never: Ingram (store rule), and remainder/overstock sellers (customer orders are new copies only).
   const BLOCK = [
-    [/ingram/i, "The store doesn't buy from Ingram."],
+    [/ingram/i, "The store doesn't buy from Ingram.", "Ingram isn't one of the suppliers this app orders from yet."],
     [/book ?outlet|bookoutlet/i, 'Book Outlet sells remainders and overstock. Customer orders are new copies only.'],
     [/hamilton ?book|daedalus/i, 'Remainder seller. Customer orders are new copies only.'],
   ];
+  // Not buying from Ingram is the home store's own choice, so another store is told only what the app can do.
+  const otherStore = () => !!(typeof window !== 'undefined' && window.STUBE && window.STUBE.other);
   const blocked = name => {
     const m = BLOCK.find(([re]) => re.test(String(name || '')));
-    return m ? m[1] : '';
+    return m ? (m[2] && otherStore() ? m[2] : m[1]) : '';
   };
 
   // settings: {target, channels:{id:{open, off, lead, why}}}
@@ -428,8 +430,12 @@
     });
     return out;
   }
+  // Approved with this vendor on "Order a book for a customer" (wantbook.js approve): the owner has seen the other ways,
+  // the cost and the date, and the customer was told them. Picking another vendor afterwards starts the checks again.
+  const agreed = l => !!l.okCh && l.okCh === l.ch;
+  const leadOf = (l, set) => (agreed(l) && l.okLead != null ? l.okLead : leadFor(set, l.ch, l.g));
   // earlier vendors that still need a look before buying from this one
-  const unchecked = (l, set) => trail(l, set).filter(x => x.before && x.state === 'open');
+  const unchecked = (l, set) => (agreed(l) ? [] : trail(l, set).filter(x => x.before && x.state === 'open'));
   const r2 = n => Math.round(n * 100 + 1e-6) / 100;
   // Price that reaches the margin target, rounded up to the cent (Christmas sheet: $10.11 cost -> $20.22 at 50%).
   // The margin target is a store fact (facts.js, 'money.margin_target'), shared with every screen that prices orders.
@@ -862,6 +868,7 @@
     routeOf,
     chan,
     leadFor,
+    leadOf,
     costOf,
     marginOf,
     priceFor,
@@ -1407,7 +1414,7 @@
                         m.cost == null ? '' : m.cost.toFixed(2),
                         m.price ? m.price.toFixed(2) : '',
                         pct(m.margin),
-                        l.do === 'order' ? arrival(l.placedOn || x.at, leadFor(st, l.ch, l.g), '').at : '',
+                        l.do === 'order' ? arrival(l.placedOn || x.at, leadOf(l, st), '').at : '',
                         l.ref || '',
                       ];
                     }),
@@ -1459,6 +1466,7 @@
     ['skip', 'Skip'],
   ];
   function lineCard(x, l) {
+    if (!l.g) reroute(l); // a line made on another screen has no publisher group yet
     const st = set(),
       mg = marginOf(l, st),
       c = chan(st, l.ch),
@@ -1587,7 +1595,7 @@
           ? 'Not on the shelf (Shopify: 0' + (l.shelfFrom === 'not in Shopify' ? ', not in the store yet' : '') + ')'
           : l.shelfNames
             ? 'Several matches in Shopify: ' + l.shelfNames.join('; ')
-            : 'Shelf count unknown: add the ISBN, or glance at the shelf.';
+            : 'Shelf count unknown: ' + (l.isbn ? '' : 'add the ISBN, or ') + 'glance at the shelf.';
     card.append(h('p', { class: 'small' }, '📚 ' + shelfTxt));
     if (!l.placed) {
       const seg = h(
@@ -1680,11 +1688,18 @@
             ((GROUPS[l.g] || {}).also ? ' (' + GROUPS[l.g].also + ')' : '') +
             (l.gHow ? ', from the ' + l.gHow : '') +
             '. ' +
-            (r.skipped.length ? r.skipped.map(s => chan(st, s.id).t + ' skipped: ' + s.why).join('; ') + '. ' : '') +
+            (r.skipped.length && !agreed(l)
+              ? r.skipped.map(s => chan(st, s.id).t + ' skipped: ' + s.why).join('; ') + '. '
+              : '') +
             (c.note || ''),
         ),
       );
-      card.append(trailBox(l, save));
+      // bought where the owner already said yes: the other vendors are there to look at, not a list to clear first
+      card.append(
+        agreed(l)
+          ? h('details', null, h('summary', { class: 'small' }, 'Other places to buy it'), trailBox(l, save))
+          : trailBox(l, save),
+      );
       const waitFor = r.skipped.filter(y => !blocked(chan(st, y.id).t) && y.id !== l.ch)[0];
       if (waitFor)
         card.append(
@@ -1729,7 +1744,7 @@
       );
     }
     // arrival
-    const ar = arrival(l.placedOn || today(), leadFor(st, l.ch, l.g), x.needBy);
+    const ar = arrival(l.placedOn || today(), leadOf(l, st), x.needBy);
     const fitTxt =
       { ok: 'in time', tight: "arrives the day it's needed: tight", late: 'LATE for ' + A.fmtDate(x.needBy) }[ar.fit] ||
       '';
@@ -1744,7 +1759,7 @@
           ' (' +
           c.t +
           ' usually ' +
-          leadFor(st, l.ch, l.g) +
+          leadOf(l, st) +
           ' days)',
       ),
     );
@@ -1857,7 +1872,7 @@
             '. Tap Look, then Has it or Not there.',
         ),
       );
-    else box.append(hint('Every vendor before this one has an answer, so nothing was skipped.'));
+    else if (!agreed(l)) box.append(hint('Every vendor before this one has an answer, so nothing was skipped.'));
     return box;
   }
   function priceRow(l, mg, st, save) {
@@ -2241,7 +2256,7 @@
             contacts: [],
             orderRef: ref,
             fromList: x.id + ':' + l.id,
-            expect: arrival(d, leadFor(st, k, l.g), '').at,
+            expect: arrival(d, k === l.ch ? leadOf(l, st) : leadFor(st, k, l.g), '').at,
           });
     });
     paidOnto(x, c);
@@ -2435,7 +2450,7 @@
       ),
     );
     const hv = hint(
-      "Each vendor below is one order. Open vendors are ready now; the rest wait (Faire until the bill is paid, new accounts until they're approved). Lines warn you when the book is already on order somewhere.",
+      'Each vendor below is one order. Open vendors are ready now; the rest wait until you have an open account there. Lines warn you when the book is already on order somewhere.',
     );
     if (hv) v.append(hv);
     (A.tobuyTop || []).forEach(f => {
@@ -2717,7 +2732,7 @@
     });
     const ta = h('textarea', {
       rows: '4',
-      placeholder: 'Paste a sheet with ISBN, Title, Qty and Route or Vendor columns (the Dec 4 restock sheet works)',
+      placeholder: 'Paste a sheet with ISBN, Title, Qty and Route or Vendor columns',
       'aria-label': 'Paste a sheet',
     });
     const fi = h('input', { type: 'file', accept: '.csv,.tsv,.txt', 'aria-label': 'Sheet file' });
@@ -2838,7 +2853,8 @@
           Object.entries(ROUTES)
             .map(([g, r]) => GROUPS[g].t + ' → ' + r.map(k => chan(st, k).t.replace(/ \(.*\)$/, '')).join(', then '))
             .join(' · ') +
-          '. Never Ingram; never Book Outlet or other remainder sellers.',
+          (otherStore() ? '. Never' : '. Never Ingram; never') +
+          ' Book Outlet or other remainder sellers.',
       ),
     );
     Object.keys(CHANNELS).forEach(k => {

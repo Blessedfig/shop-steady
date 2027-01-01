@@ -279,7 +279,7 @@
       guided:[['Airbnb and Vrbo, as marketplace providers, collect Wisconsin\'s 5% sales tax and county tax on bookings through them.','They must collect the city room tax on those bookings too. You collect and file both on bookings you take yourself.'],
         ['Under 66.0615 a city\'s room tax is collected by whoever collects the state sales tax.','Ask the clerk exactly who files for platform bookings.']],
       url:'https://www.revenue.wi.gov/DOR%20Publications/pb219.pdf', urlT:'WI DOR: short-term lodging',
-      unsure:['Antigo\'s room tax is 6% on the state\'s list; confirm it with the clerk-treasurer. The city\'s new-business checklist says overnight lodging needs a Room Tax Permit.'],
+      unsure:['Room tax is set by each city, village or town: ask the clerk for your rate and if you need a room tax permit.'],
       src:['lodging','airbnbTax','antigo']},
     {id:'dealer', stage:'sell', lv:'state', who:'WisDOT Dealer and Agent Section', ic:'🚗', t:'Get a motor vehicle dealer license', kind:'do', show:a => a.type === 'cars',
       why:'Buying even one car to resell needs a license in Wisconsin. The license is also what gets you dealer plates and auction access, so it is the business, not just a permit.',

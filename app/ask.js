@@ -349,6 +349,137 @@
     const k = Object.keys(WORDS).find(w => new RegExp('\\b' + w.replace('-', '[- ]?') + 's?\\b', 'i').test(q));
     return k ? { say: () => WORDS[k] } : null;
   };
+  // The first-day questions, matched as a whole so one word can't send them elsewhere ("clock out" found "we ran out of
+  // supplies", "did I make money today" found "make something right"). v: the screen it opens; no: what someone hears
+  // who can't open that screen. The Ask box on Today (june.js) checks these before the store-rule guesses.
+  const rank = () => A.RANK[S().tier] || 0;
+  const DAY = [
+    {
+      re: /\b(?:customers?|someone|somebody|kid|child|person|man|woman|lady|guy|coworker|employee|he|she|they)\b[^?]{0,15}\b(?:hurt|injured|fell|fainted)\b(?!.*\bfeelings?\b)/,
+      v: 'away',
+      go: 'hurt',
+      urgent: true,
+      say: () =>
+        'If it could be serious, or you are not sure, call 911 first. Then open this: what to do, step by step.',
+    },
+    {
+      re: /^(?:(?:how|where) (?:do|can|should) (?:i|we|you) |i (?:need|want|have) to |can i )?(?:clock|punch)[- ]?(?:me )?(?:in|out)(?: (?:and|or) (?:clock )?(?:in|out))?(?: (?:now|here|for (?:today|lunch|the day)))?$|^time ?clock$|\b(?:take|start|end) (?:a |my )?(?:meal |lunch )?break$/,
+      v: 'clock',
+      say: () =>
+        'On the store tablet, open Clock in or out, type your PIN, then tap Clock in or Clock out. For a meal break, tap Start meal break, and End break when you are back. No PIN yet? The owner or a manager sets it on Team.',
+    },
+    {
+      re: /\b(?:do|happen\w*|on|planned|plan|ready|scheduled) (?:for )?tomorrow$|^(?:what'?s|what is|whats) tomorrow$/,
+      v: 'schedule',
+      say: () =>
+        "Schedule shows who works tomorrow. Dates and events are on Calendar. Each morning, Today's checklist has the opening steps.",
+    },
+    {
+      re: /\bwhen (?:am|do|will) i (?:be )?(?:work|working|scheduled|on)\b/,
+      v: 'schedule',
+      say: () => 'Your shifts are on Schedule.',
+    },
+    {
+      re: /^(?:how (?:do|can|should) (?:i|we|you) |help me )?(?:open|close)(?: up)?(?: (?:the|my) (?:store|shop))?(?: (?:today|tonight|up|for the (?:day|night)|in the morning|at night))*$|\b(?:opening|closing) (?:check)?(?:list|steps|jobs)\b/,
+      v: 'checklists',
+      say: () =>
+        'Checklists has the opening and the closing steps, in order. Tick each one as you go. The owner or a manager can change the steps there.',
+    },
+    {
+      re: /^(?:did|do|does|are|am|is|have|has|will) (?:i|we|the store|the shop|my store|my shop)\b[^?]{0,20}\b(?:mak(?:e|ing)|made|los(?:e|ing)|lost|turn(?:ing)?|earn(?:ing|ed)?)\b[^?]{0,12}\b(?:money|profit)\b|\bhow much (?:money|profit) (?:did|do|have|are|am) (?:i|we)\b|\b(?:what'?s|what is|show me) (?:my|our|the) profit\b/,
+      v: 'money',
+      min: 'owner',
+      say: () =>
+        "Money shows what came in, what went out and what is left so far this month. For one day, Today's sales shows what you took in. One day's sales are not profit yet: the books, rent and pay come out of them.",
+      no: 'The owner keeps track of what the store makes. Ask them.',
+    },
+    {
+      re: {
+        test: q =>
+          /\b(?:how much|what|how many|how well)\b[^?]{0,12}\bdid (?:we|the store|the shop) (?:sell|make|take in|bring in|do)\b|\b(?:yesterday|last week)'?s sales\b|\bsales (?:for |from )?(?:yesterday|last week)\b/.test(
+            q,
+          ) ||
+          (rank() >= A.RANK.owner && /\bhow much did i (?:sell|make|take in|bring in) (?:today|yesterday)\b/.test(q)),
+      },
+      v: 'sales',
+      min: 'manager',
+      say: () =>
+        "Open Today's sales. It has each day's total, today's and earlier ones. A day with no number yet? Type the total from your register there.",
+      no: "The owner and managers see the store's sales. Ask one of them.",
+    },
+    {
+      re: /\bcustomer (?:wants|needs|asked for|is looking for|is asking for) (?:a |an |this |the )?(?:book|title|item|game|thing|something)\b(?: (?:that )?(?:we|i) (?:don'?t|do not) (?:have|carry|stock)| we'?re out of| (?:not|isn'?t) (?:here|in stock|on the shelf))|\b(?:order|get) (?:in )?(?:a |an |one )?(?:book|title|item|game) (?:in )?for (?:a|the|my|this) customer\b|^(?:how (?:do|can) (?:i|we) )?(?:do |take |place |make |start )?(?:a |an )?(?:special|customer) order$/,
+      v: 'wantbook',
+      or: 'neworder',
+      say: () =>
+        "Type what they want and when they need it. Take their name and phone number too, so you can tell them when it's in.",
+    },
+    {
+      re: /\b(?:add|invite|set ?up|enter|put in)\b[^?]{0,16}\b(?:employees?|staff(?: member| person)?|workers?|clerks?|cashiers?|managers?|team(?: ?member| ?mate)?s?|new hires?|helpers?)$/,
+      v: 'team',
+      min: 'manager',
+      say: () =>
+        'Add them on Team: their name, their level and a PIN. With the PIN they can clock in on the store tablet. Their shifts go on Schedule.',
+      no: 'The owner or a manager adds people, on Team. Ask one of them.',
+    },
+    {
+      re: /\bpay (?:my |the |our |an? )?(?:employees?|staff|team|workers?|clerks?|people)$|^(?:how (?:do|can) (?:i|we) )?(?:run|do) payroll$/,
+      v: 'payroll',
+      min: 'owner',
+      say: () =>
+        'Payroll works out the pay from the hours they clocked. Check the hours first on Timesheets, then open Payroll.',
+      no: 'The owner runs payroll. Ask them.',
+    },
+    {
+      re: /^(?:how (?:do|can|should) (?:i|we|you) )?count (?:in |out |down )?(?:the |my |our )?(?:cash )?(?:drawer|till|register|cash)(?: (?:in|out|down))?$|^(?:where (?:do|can) (?:i|we) )?count (?:the )?money$/,
+      v: 'till',
+      say: () =>
+        'Open Cash drawer. Count in when the day starts and count out when it ends: type how many of each bill and coin, and the app adds them up. New to it? Cash training shows how, in about 5 minutes.',
+    },
+    {
+      re: /^(?:how (?:do|can|should) (?:i|we|you) )?(?:take|accept|run|charge) (?:a |an |the |their )?(?:credit |debit |bank )?cards?(?: payments?)?$/,
+      v: 'ringup',
+      say: () => {
+        const R = A.ringSteps;
+        return (
+          (R ? 'On the register: ' + R.start[2] + ' Then tap Card, and the customer taps or inserts it.' : '') +
+          ' All the steps are on Ring up a sale.'
+        ).trim();
+      },
+    },
+    {
+      re: /^(?:how (?:do|can|should) (?:i|we|you) |where (?:do|can) (?:i|we) )?(?:add|enter|put in) (?:a |an |my |some |new |the )*(?:books?|products?|items?|stock|inventory|titles?)(?: (?:to|in|into) (?:the |my |our )?(?:store|shop|app|system|stock|inventory))?$/,
+      v: 'inventory',
+      min: 'manager',
+      say: () => 'Inventory is the list of what you sell, with how many you have. Add each book or item there.',
+      no: 'A manager or the owner keeps the stock list. To find something for a customer, look it up on the register or check the shelf.',
+    },
+    {
+      re: /\b(?:forgot|forget|lost|reset|change|don'?t (?:know|remember))\b (?:my |the )?(?:app )?password$/,
+      say: () =>
+        'For this app: on the sign-in screen, type your email and tap Email me a sign-in code. No password needed. Once you are in, the Password button at the top sets a new one. On the store tablet you use your PIN, not a password.',
+    },
+  ];
+  const canSee = k => !!(k && A.VIEWS[k] && A.viewOn(k));
+  const everyday = q => {
+    const s = String(q || '')
+        .toLowerCase()
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\s?.!]+$/, '')
+        .trim(),
+      x = DAY.find(y => y.re.test(s));
+    if (!x) return null;
+    const view = [x.v, x.or].find(canSee);
+    if (x.min && rank() < A.RANK[x.min]) return { t: '', say: () => x.no };
+    if (x.v && !view) return null; // that screen is off for this store: let the other answers try
+    return {
+      t: view ? A.VIEWS[view].t : '',
+      href: view ? '#/' + view + (x.go ? '/' + x.go : '') : '',
+      say: x.say,
+      urgent: !!x.urgent,
+    };
+  };
+  A.askEveryday = everyday;
   // Round 30 (zv154 flyers -> "Tap Checkout", round 29 zv147 used comics -> refunds; council r61): a "can they / do we"
   // question about something the store has no rule for was answered from one word in it ("register", "store credit").
   // Those come back marked maybe: the screens say "no rule for this yet, sent to the owner" first, and the how-to only
@@ -356,6 +487,8 @@
   const POLICY =
     /\b(?:can|may|could|is it ok(?:ay)?|are (?:we|they) allowed to|should (?:we|i))\b[^?.!]{0,50}?\b(?:leave|put up|post|hang|bring|eat|drink|smoke|vape|film|record|park|borrow|lend|advertise|sell (?:their|his|her|my)|trade|donate|plug|sleep|nurse|sit)(?:s|ing)?\b|\bdo (?:we|you|they) (?:buy|trade|sell|carry|allow|let|do consign|consign|take donations)\b|\b(?:are|is) (?:customers?|people|kids|they|someone|anyone) allowed to\b|\b(?:what'?s|what is) (?:our|the|the store'?s) (?:policy|rule)\b|\bpolicy (?:on|about|for)\b/i;
   const howto = q => {
+    const day = everyday(q);
+    if (day) return day;
     const l = word(q) || HOWTO.find(x => x.re.test(q));
     // a store-rule answer (pets, filming, holds…) is the answer to a policy question; only how-tos become maybe.
     // Wave 5: the refund answer is not a rule about the asked thing ("do we buy used comics… store credit?").

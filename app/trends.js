@@ -120,7 +120,7 @@
       const comingQty = coming.reduce((a, l) => a + (+l.qty || 0), 0);
       const pub = x.pub || '', through = (x.keep && x.keep.through) || (routes[pub] || {}).via || '';
       const route = Object.assign({via:through || 'Find a vendor in Title search', status:'unknown'}, routes[pub] || {});
-      if (x.keep && x.keep.through){ route.via = x.keep.through; route.status = /faire/i.test(x.keep.through) ? (routes.VIZ || {}).status || 'unknown' : /prh/i.test(x.keep.through) ? 'open' : /pending/i.test(x.keep.through) ? 'pending' : route.status; }
+      if (x.keep && x.keep.through){ route.via = x.keep.through; route.status = /faire/i.test(x.keep.through) ? (routes.VIZ || {}).status || 'unknown' : /prh/i.test(x.keep.through) ? (window.STUBE && window.STUBE.other ? 'check' : 'open') : /pending/i.test(x.keep.through) ? 'pending' : route.status; }
       const maybe = /faire/i.test(route.via) ? (input.partial || []).filter(p => !p.brand || !pub || /simon|s&s|viz/i.test(p.brand) && pub === 'VIZ' || /hachette|yen/i.test(p.brand) && /Yen|Ize/.test(pub)) : [];
       rows.push({series:x.series, aka:x.aka || [], pub, score, conf, keep, other, start:x.start || 'Vol. 1', why, store:Math.round(store), outside:Math.round(outside),
         sold, asks:st.asks, likes:st.likes, onKeep:x.keep ? {v1:+x.keep.v1 || 0, other:+x.keep.other || 0, tier:x.keep.tier} : null,
@@ -143,7 +143,9 @@
   function input(sales){
     const k = K(), open = k ? k.openLines() : {lines:[], partial:[]}, d = D(), t = T();
     const since = A.addDays(today(), -120);
-    return {now:today(), outside:d.SERIES, sources:d.SOURCES, routes:d.ROUTES, charts:t.charts,
+    // another store may have no account with a publisher yet: "Check a vendor", never "Can order today"
+    const routes = !(window.STUBE && window.STUBE.other) ? d.ROUTES : Object.fromEntries(Object.entries(d.ROUTES).map(([k, r]) => [k, Object.assign({}, r, {status:'check'})]));
+    return {now:today(), outside:d.SERIES, sources:d.SOURCES, routes, charts:t.charts,
       keep:(S().keep || []).filter(x => x.site === site()), sales:sales || [],
       wants:(((S().wants || {}).list) || []).filter(w => w.site === site() && String(w.at || '').slice(0, 10) >= since).map(w => ({text:w.text, at:w.at})),
       likes:t.likes.split(/\n/).map(s => s.trim()).filter(Boolean), onOrder:open.lines, partial:open.partial, outsideScale:+t.outsideScale || 1};

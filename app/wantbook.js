@@ -1693,9 +1693,7 @@
         'div',
         { class: 'card' },
         h('h2', null, '1. When do they need it?'),
-        hint(
-          'Ask this first. A week can be fine for one customer and a lost sale for another (Dec 5: a customer said no because a week was too slow).',
-        ),
+        hint('Ask this first. A week can be fine for one customer and a lost sale for another.'),
         h(
           'div',
           { class: 'seg', role: 'group', 'aria-label': 'Needed by' },
@@ -2549,6 +2547,17 @@
     }
     if (!d.title && d.parsed) d.title = d.parsed.title;
   }
+  // Which how-to opens the account for a publisher's books (guides-data.js); a wholesaler for the rest.
+  const ACCOUNT_GUIDE = {
+    prh: 'prh',
+    viz: 'ss',
+    ss: 'ss',
+    yen: 'hachette',
+    hachette: 'hachette',
+    scholastic: 'scholastic',
+    harper: 'harper',
+    macmillan: 'macmillan',
+  };
   function compareCard(d, redraw) {
     const set = loSet(),
       opts = options({
@@ -2717,6 +2726,26 @@
         tbl.append(row);
       });
     card.append(tbl);
+    // A new store with no supplier account sees Amazon on top, and nothing said there is a better way.
+    const G = (window.SSGuideData || {}).guides || {},
+      acct = ACCOUNT_GUIDE[LO.groupOf(d.isbn, d.pub).g] || 'bookazine';
+    if (
+      isMgr() &&
+      window.STUBE &&
+      window.STUBE.other &&
+      G[acct] &&
+      !Object.values(set.channels || {}).some(c => c && c.open)
+    )
+      card.append(
+        h(
+          'p',
+          { class: 'small' },
+          'No account with a publisher or wholesaler yet? With one, a book usually costs you less than on Amazon. ',
+          h('a', { href: '#/guide/' + acct }, 'Open an account: ' + G[acct].name + ' ›'),
+          ' · ',
+          h('a', { href: '#/vendorbasics' }, 'How vendor accounts work ›'),
+        ),
+      );
     if (r.noneInTime && d.needBy)
       card.append(
         h(
@@ -3456,6 +3485,8 @@
       ),
     );
   }
+  const daysFrom = (a, b) =>
+    Math.max(0, Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5));
   // Approved -> a one-book customer list on "Order a customer's list", with the vendor and prices filled in.
   function approve(x, self, quiet) {
     const s = S();
@@ -3482,6 +3513,10 @@
       costTyped: p.cost != null ? p.cost : null,
       usedOk: !!p.used,
       cond: p.used ? p.cond || 'used' : '',
+      // what was agreed at the counter stands: this vendor, this price, this many days
+      okCh: LO.CHANNELS[ch] ? ch : '',
+      okLead: p.at ? daysFrom(A.isoDay(new Date(x.at)), p.at) : null,
+      underOk: p.cost != null && !!x.price,
       note:
         (p.t ? 'Picked at the counter: ' + p.t : '') +
         (x.paidAt ? (p.t ? '. ' : '') + 'Paid by pay link' + (x.payOrder ? ' (Shopify ' + x.payOrder + ')' : '') : ''),
@@ -3497,6 +3532,7 @@
       lines: [line],
       fromWant: x.id,
     };
+    Object.assign(line, { g: LO.groupOf(line.isbn, line.pub).g, gHow: LO.groupOf(line.isbn, line.pub).how });
     m.lists.push(list);
     x.status = self ? 'buying' : 'special';
     x.list = list.id;
@@ -3574,6 +3610,7 @@
                 t: '🚨 ' + red + ' customer order' + (red === 1 ? '' : 's') + ' paid or overdue but not ordered',
                 href: '#/wantbook',
                 area: 'stock',
+                first: true,
               },
             ]
           : [],
@@ -3583,6 +3620,7 @@
                 t: n + ' customer book request' + (n === 1 ? '' : 's') + ' waiting for your OK',
                 href: '#/wantbook',
                 area: 'stock',
+                first: true, // a person is waiting on the owner: above chores and checklists
               },
             ]
           : [],
