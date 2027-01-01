@@ -444,4 +444,61 @@
   A.offline = { queued, held, notSent, reach, label, tally, where: () => 'this ' + dev(), count, items: () => items().slice(), word: () => (queued() ? WORD() : '') };
   watch();
   paint();
+
+  // ---------- Talk buttons ----------
+  // In most browsers talking is turned into words on the internet, and with none the browser may never answer, so a button
+  // stayed on "Listening…" for good. Every screen's Talk button goes through here: no answer, it lets go and says to type.
+  // It still tries when offline, because some phones turn speech into words by themselves.
+  (function talk() {
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition,
+      P = Rec && Rec.prototype;
+    if (!P || typeof P.start !== 'function' || typeof P.addEventListener !== 'function' || P.ssTalk) return;
+    const start = P.start;
+    let said = 0; // one message, also when a screen starts listening again by itself
+    const say = m => {
+      if (Date.now() - said < 8000) return;
+      said = Date.now();
+      setTimeout(() => A.toast(m), 0); // after the screen's own message, so this one stays
+    };
+    const typeIt = 'Type it instead, or use the microphone on your keyboard.';
+    P.ssTalk = true;
+    P.start = function () {
+      const r = this;
+      if (!r.ssWatch) {
+        const w = (r.ssWatch = { t: 0 });
+        w.wait = ms => {
+          clearTimeout(w.t);
+          w.t = setTimeout(() => {
+            say((navigator.onLine === false ? 'Talking needs the internet here. ' : 'Talking is not working right now. ') + typeIt);
+            w.ended = false;
+            try {
+              r.abort();
+            } catch (e) {
+              // it never started
+            }
+            // a browser that says nothing at all: tell the screen it is over, so its button comes back
+            setTimeout(() => {
+              if (w.ended) return;
+              r.dispatchEvent(Object.assign(new Event('error'), { error: 'network' }));
+              r.dispatchEvent(new Event('end'));
+            }, 400);
+          }, ms);
+        };
+        ['start', 'audiostart', 'soundstart', 'speechstart'].forEach(n => r.addEventListener(n, () => (r.continuous ? clearTimeout(w.t) : w.wait(20000))));
+        r.addEventListener('result', () => clearTimeout(w.t));
+        r.addEventListener('error', e => {
+          clearTimeout(w.t);
+          if (e.error === 'network') say('Talking needs the internet here. ' + typeIt);
+          else if (!r.continuous && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) say('The microphone is blocked. Allow it in the browser. ' + typeIt);
+        });
+        r.addEventListener('end', () => {
+          w.ended = true;
+          clearTimeout(w.t);
+        });
+      }
+      const out = start.apply(r, arguments);
+      r.ssWatch.wait(navigator.onLine === false ? 6000 : 20000); // online: time to read and allow the microphone question
+      return out;
+    };
+  })();
 })();
