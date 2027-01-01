@@ -79,7 +79,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const rec = await page.evaluate(() => { const r = SSApp.state().receiving.find(x => x.ven === 'Ingram' && x.surprise); return r ? [r.boxes, r.boxOn, r.lines.length] : null; });
   ok(rec && rec[0] === 3 && rec[1] === 2 && rec[2] === 1, '2. the count is kept on the delivery (boxes 3, on box 2), nothing else changed: ' + JSON.stringify(rec));
   await page.locator('main .boxcount button', { hasText: 'Next box' }).click(); await page.waitForTimeout(300);
-  ok(/Last box/.test(await page.locator('main .boxcount').innerText()) && await page.locator('main .boxcount button').count() === 0, '2. on the last box: "Last box", no Next box');
+  ok(/Last box/.test(await page.locator('main .boxcount').innerText()) && await page.locator('main .boxcount button:visible').count() === 0, '2. on the last box: "Last box", no Next box');
   await shot('staff6-checkin');
 
   // ---------- 3. refund waiting on the owner ----------

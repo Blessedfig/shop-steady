@@ -134,16 +134,118 @@
     custs().forEach(c => (peek(c.id).watch||[]).forEach(w => { if (w.status !== 'waiting') return; const it = inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)); if (it) out.push({c, w, it}); }));
     return out;
   }
-  function tellText(c, what){ return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n))+', it\'s '+A.site().name+'. '+what+' is in! We\'re holding it at the counter for you.'; }
-  function tellRow(c, w, what){
-    const t = tellText(c, what), sms = c.phone && c.updates !== false ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
+  function tellText(c, what, many){ return (A.storeWay ? A.storeWay.greet(c.n) : 'Hi '+first(c.n))+', it\'s '+A.site().name+'. '+what+(many ? ' are in! We\'re holding them' : ' is in! We\'re holding it')+' at the counter for you.'; }
+  function tellRow(c, w, what, onTold, many){
+    const t = tellText(c, what, many), sms = c.phone && c.updates !== false ? 'sms:'+c.phone.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent(t) : null,
       mail = c.email && c.updates !== false ? 'mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('It\'s in')+'&body='+encodeURIComponent(t) : null;
-    const told = () => { w.status = 'told'; w.told = today(); w.toldBy = A.me(); A.save(); toast(first(c.n)+' told'); A.route(); };
+    const told = () => { if (onTold) onTold(); else { w.status = 'told'; w.told = today(); w.toldBy = A.me(); logStep(w, 'told'); const hd = w.t && holdFor(c, w); if (hd) holdTold(hd.x, hd.v); } A.save(); toast('Told '+first(c.n)); A.route(); };
     return h('div',{class:'row'},
       sms ? h('a',{class:'btn sm',href:sms,onclick:told},'Text '+first(c.n)) : null, mail ? h('a',{class:'btn ghost sm',href:mail,onclick:told},'Email') : null,
       h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(t, e.target) : null},'Copy message'),
       h('button',{class:'btn quiet sm',type:'button',onclick:told}, sms || mail ? 'Told them' : 'Told them in person'));
   }
+
+  // fixp11 (p26): a watch item keeps a dated record: It's in, Told them, Picked up, No longer needed (who and when)
+  const STEP = {in:'In', told:'Told', picked:'Picked up', done:'No longer needed'};
+  function logStep(w, s){ (w.log = w.log || []).push({s, at:today(), by:A.me()}); }
+  function watchStep(w, s){ w.status = s; if (s === 'in') w.inAt = today(); if (s === 'picked') w.pickedAt = today(); if (s === 'done') w.doneAt = today(); logStep(w, s); }
+
+  // ---------- series holds (standing orders), fixp11 (p26) ----------
+  // "Hold every new volume" for a regular who collects a series. Who and their phone stay in this private area; the
+  // shared Keep in stock row gets only a count and the volume numbers waiting (r.held), so the front desk can say
+  // "2 are held for customers" at check-in and Series on the shelf can say "Held for 2 regulars", with no names.
+  // A hold: {id, cust, series, has (the last volume they have), keepId, at, by, listed:{vol: day}, told:{vol: day}, log}
+  const KS = () => window.SSKeep;
+  function holds(){ const m = M(); m.holds = m.holds || []; return m.holds; }
+  const holdsOf = id => holds().filter(x => x.cust === id && !x.off);
+  const hasOf = t => { const ns = String(t == null ? '' : t).match(/\d{1,3}/g); return ns ? Math.max(...ns.map(Number)) : 0; };
+  function keepRow(series, make){
+    const s = S(); s.keep = s.keep || [];
+    const mine = s.keep.filter(x => x.site === site()), K = KS();
+    let r = mine.find(x => norm(x.series) === norm(series)) || (K ? mine.find(x => K.seriesMatch(x.series, series) && K.seriesMatch(series, x.series)) : null);
+    if (!r && make){ r = {id:uid(), site:site(), series:clean(series), v1:0, other:0, tier:'Carry', why:'series hold for a regular', through:'', reviewed:today(), by:A.me(), holdOnly:true}; s.keep.push(r); }
+    return r || null;
+  }
+  function mirror(){
+    (S().keep || []).filter(r => r.site === site()).forEach(r => {
+      const L = holds().filter(x => !x.off && x.keepId === r.id);
+      if (!L.length){ delete r.held; return; }
+      const v = {}; L.forEach(x => { const n = String((+x.has || 0) + 1); v[n] = (v[n] || 0) + 1; });
+      r.held = {n:L.length, v};
+    });
+  }
+  function holdAdd(custId, series, has){
+    series = clean(series); if (!series || !byId(custId)) return null;
+    const r = keepRow(series, true), same = holdsOf(custId).find(x => x.keepId === r.id);
+    if (same) return same;
+    const x = {id:uid(), cust:custId, series:r.series, has:Math.max(0, +has || 0), keepId:r.id, at:today(), by:A.me(), listed:{}, told:{}, log:[{s:'on', at:today(), by:A.me()}]};
+    holds().push(x); mirror(); A.save(); return x;
+  }
+  function holdStop(x){ x.off = today(); (x.log = x.log || []).push({s:'off', at:today(), by:A.me()}); mirror(); A.save(); }
+  // "has" moves up when they are told a volume is in; the profile's "Collects (has 1-12)" follows when it is a plain number or range
+  // fixp12 (p26): It's in / Picked up on a watch item moves the hold on too (s: 'in' | 'picked'), without a Told date
+  function holdTold(x, v, s){
+    if (!s || s === 'told'){ x.told = x.told || {}; x.told[v] = today(); }
+    x.has = Math.max(+x.has || 0, v); (x.log = x.log || []).push({s:s || 'told', v, at:today(), by:A.me()});
+    const p = (peek(x.cust).prof || {}), e = (p.collects || []).find(y => norm(y.s) === norm(x.series) || (KS() && KS().seriesMatch(y.s, x.series)));
+    if (e){ const m = /^\s*(\d{1,3})\s*(?:-\s*\d{1,3})?\s*$/.exec(e.have || ''); if (!e.have) e.have = String(x.has); else if (m) e.have = (/-/.test(e.have) ? m[1]+'-' : '')+x.has; }
+    mirror();
+  }
+  // the volume each hold is waiting for, when it is known to be out or coming (the keep row's "next volume", or the shelf)
+  function holdsDue(keepId, top){
+    const r = (S().keep || []).find(y => y.id === keepId), nx = r && r.next && r.next.vol !== '' && r.next.vol != null ? +r.next.vol : -1, hi = Math.max(nx, +top || 0);
+    return holds().filter(x => !x.off && x.keepId === keepId).map(x => ({x, v:(+x.has || 0) + 1})).filter(o => o.v <= hi && !(o.x.listed || {})[o.v]);
+  }
+  // Check-in: which of these titles (and ISBNs) are for a customer? Series + volume number, or the whole title.
+  const isbnIn = t => (String(t || '').replace(/[\s-]/g, '').match(/97[89]\d{10}/) || [])[0] || '';
+  function watchHit(want, title, code){
+    const K = KS(), ib = isbnIn(want); if (ib && digits(code) === ib) return true;
+    if (!title) return false;
+    const wv = K ? K.volOf(want) : null;
+    if (wv != null && K) return K.volOf(title) === wv && K.seriesMatch(want, title) > 0;
+    return norm(want) === norm(title) || covers(want, title);
+  }
+  // fixp12 (p26): a line with only an ISBN takes its title from the running order list (read only), so a hold still matches
+  const titleOf = l => { if (l.t) return String(l.t); const d = digits(l.code), LO = window.SSListOrder;
+    const q = d.length >= 10 && LO && LO.ui ? LO.ui.Q().find(y => digits(y.isbn) === d && y.title) : null; return q ? q.title : ''; };
+  // the hold a watch item's title belongs to (series + a volume past what they have)
+  function holdFor(c, w){ const K = KS(), v = K ? K.volOf(w.t) : null; if (v == null) return null;
+    const x = holdsOf(c.id).find(y => v > (+y.has || 0) && K.seriesMatch(y.series, w.t)); return x ? {x, v} : null; }
+  function arrivals(lines){
+    const K = KS(), out = [], seen = new Set(), push = o => { const k = o.kind+'|'+o.x.id+'|'+o.v; if (!seen.has(k)){ seen.add(k); out.push(o); } };
+    (lines || []).filter(l => (l.got || 0) > Math.min(l.bad || 0, l.got || 0)).forEach(l => {
+      const t = titleOf(l), v = K && t ? K.volOf(t) : null;
+      if (v != null) holds().forEach(x => { if (x.off || v <= (+x.has || 0) || (x.told || {})[v] || !K.seriesMatch(x.series, t)) return; const c = byId(x.cust); if (c) push({c, kind:'hold', x, v, t}); });
+      custs().forEach(c => (peek(c.id).watch || []).forEach(w => { if ((w.status === 'waiting' || w.status === 'in') && watchHit(w.t, t, l.code)) push({c, kind:'watch', x:w, v, t:t || w.t}); }));
+    });
+    return out;
+  }
+  // any level: a count from the shared keep rows only (no names)
+  function heldIn(lines){
+    const K = KS(); if (!K) return 0; const rows = (S().keep || []).filter(r => r.site === site() && r.held && r.held.v);
+    let n = 0; (lines || []).forEach(l => { const t = titleOf(l), v = t ? K.volOf(t) : null; if (v == null) return;
+      const r = rows.find(y => K.seriesMatch(y.series, t)); if (!r) return;
+      const w = Object.entries(r.held.v).filter(([nv]) => +nv <= v).reduce((a, [, c]) => a + c, 0), good = (l.got || 0) - Math.min(l.bad || 0, l.got || 0);
+      n += Math.min(w, good); });
+    return n;
+  }
+  // the told step for a match (a hold moves up, a watch item records it)
+  const toldFor = m => () => { if (m.kind === 'hold') holdTold(m.x, m.v); else { m.x.status = 'told'; m.x.told = today(); m.x.toldBy = A.me(); logStep(m.x, 'told'); } };
+  function arrivalCard(lines){
+    if (!isMgr()) return null;
+    const L = arrivals(lines); if (!L.length) return null;
+    const who = [...new Set(L.map(m => m.c.id))], nm = who.length === 1 ? L[0].c.n : who.length+' customers';
+    return h('div',{class:'card soft custarrive',role:'status'}, h('h2',null, L.length+(L.length === 1 ? ' of these is' : ' of these are')+' for '+nm+': put '+(L.length === 1 ? 'it' : 'them')+' on the hold shelf and text them'),
+      // one text per customer, naming every book of theirs in this box
+      h('div',{class:'list'}, who.map(id => { const M = L.filter(m => m.c.id === id), c = M[0].c;
+        return h('div',{class:'item'}, h('b',null, c.n), M.map(m => h('span',{class:'small',style:'display:block'}, m.t+(m.kind === 'hold' ? ' (series hold)' : ' (asked to hear)'))),
+          tellRow(c, M[0].x, M.map(m => m.t).join(' and '), () => M.forEach(m => toldFor(m)()), M.length > 1), h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Their card ›')); })),
+      h('p',{class:'small muted'},'You send it from the store\'s phone. Told them marks it, with the date.'));
+  }
+  // Done checking in (a manager or the owner): watch items that came in are marked In
+  function arrivedIn(lines, from){ if (!isMgr()) return 0; const L = arrivals(lines);
+    L.forEach(m => { if (m.kind === 'watch' && m.x.status === 'waiting'){ watchStep(m.x, 'in'); if (from) m.x.log[m.x.log.length - 1].from = from; } });
+    if (L.length) A.save(); return L.length; }
 
   // ---------- reading profile + keeping in touch (Christian, Dec 24 2026: "we should do it to a degree") ----------
   // A light profile, only after the customer says OK: what they collect and already own, formats, what's not for them,
@@ -189,7 +291,10 @@
     if ((k.owes||[]).some(x => !DONE.includes(x.status))) keep.owes = k.owes.filter(x => !DONE.includes(x.status));
     if (k.shopId) keep.shopId = k.shopId;
     keep.forgot = today();
-    m.cards[c.id] = keep; c.likes = ''; c.notes = ''; A.save();
+    m.cards[c.id] = keep; c.likes = ''; c.notes = '';
+    // security read v461: the series they collect is a memory too; its holds go, and the count on Keep in stock follows
+    if (holds().some(x => x.cust === c.id)){ m.holds = m.holds.filter(x => x.cust !== c.id); mirror(); }
+    A.save();
   }
   // Time to check in: they said yes to news, their last order finished 30+ days ago, and nothing of theirs is open.
   // A list to call or text by hand, never an automatic send.
@@ -214,7 +319,8 @@
           h('span',{class:'small muted'}, 'Until they do, only their orders and contact are kept.')));
       return box;
     }
-    const add = (f, t, extra) => { const r = profileAdd(c.id, {[f]: [extra ? Object.assign({}, extra) : t]}); if (!r.ok){ toast(r.why === 'sensitive' ? SENS_MSG : 'Not saved'); return false; } A.route(); return true; };
+    const add = (f, t, extra) => { const r = profileAdd(c.id, {[f]: [extra ? Object.assign({}, extra) : t]}); if (!r.ok){ toast(r.why === 'sensitive' ? SENS_MSG : 'Not saved'); return false; }
+      A.route(); toast('Added to '+({collects:'Collects', fmt:'Prefers', no:'Not for them', gifts:'Buys for'})[f]+': '+clean(extra ? extra.s || extra.who : t)); return true; }; // fixp12 (p26)
     const row = (label, list, show, del, input) => h('div',null, h('p',{class:'small'}, h('b',null,label+': '), list.length ? list.map(x => h('span',{class:'chip'}, show(x), ' ', h('button',{class:'linkbtn small',type:'button','aria-label':'Remove '+show(x),onclick:()=>{ del(x); A.save(); A.route(); }},'×'))) : h('span',{class:'muted'},'nothing yet')), input);
     const sIn = h('input',{type:'text',maxlength:'80','aria-label':'Series they collect',placeholder:'Series, e.g. JoJo Phantom Blood'}), hIn = h('input',{type:'text',maxlength:'40','aria-label':'Volumes they have',placeholder:'They have, e.g. 1-3, 5'});
     const fIn = h('input',{type:'text',maxlength:'60','aria-label':'Format they prefer',placeholder:'e.g. hardcover, color, omnibus'});
@@ -224,6 +330,7 @@
     box.append(
       h('p',{class:'small muted'}, 'They said OK on '+A.fmtDate(p.ok)+(p.okBy ? ' ('+p.okBy+')' : '')+'. What they read, what they own, who they buy for: nothing else.'),
       row('Collects', p.collects, x => x.s+(x.have ? ' (has '+x.have+')' : ''), x => p.collects = p.collects.filter(y => y !== x), h('div',{class:'quickjot'}, sIn, hIn, btn(()=>{ if (!sIn.value.trim()) return sIn.focus(); add('collects', null, {s:sIn.value, have:hIn.value}); }))),
+      holdLine(c, p),
       row('Prefers', p.fmt, x => x, x => p.fmt = p.fmt.filter(y => y !== x), h('div',{class:'quickjot'}, fIn, btn(()=>{ if (!fIn.value.trim()) return fIn.focus(); add('fmt', fIn.value); }))),
       row('Not for them', p.no, x => x, x => p.no = p.no.filter(y => y !== x), h('div',{class:'quickjot'}, nIn, btn(()=>{ if (!nIn.value.trim()) return nIn.focus(); add('no', nIn.value); }))),
       row('Buys for', p.gifts, x => x.who+(x.has ? ' (has '+x.has+')' : ''), x => p.gifts = p.gifts.filter(y => y !== x), h('div',{class:'quickjot'}, gIn, ghIn, btn(()=>{ if (!gIn.value.trim()) return gIn.focus(); add('gifts', null, {who:gIn.value, has:ghIn.value}); }))),
@@ -243,6 +350,36 @@
          c.phone ? h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ k.mail = {ok:today(), how:'text', by:A.me()}; A.save(); toast('On the text list'); A.route(); }},'Yes, by text') : null,
          !c.email && !c.phone ? h('span',{class:'small muted'},'Add a phone or email below first.') : null]));
     return box;
+  }
+
+  // fixp11 (p26): "Collects" was only a label. Each series gets "Hold every new volume"; Series on the shelf is one tap away.
+  function holdLine(c, p){
+    const on = holdsOf(c.id), K = KS(), heldFor = s => on.find(x => norm(x.series) === norm(s) || (K && K.seriesMatch(x.series, s) && K.seriesMatch(s, x.series)));
+    return h('div',{class:'row custholds'}, p.collects.map(x => { const hd = heldFor(x.s);
+        return hd ? h('span',{class:'chip calm'}, '✓ Holding every new '+hd.series+' · next vol '+((+hd.has || 0) + 1))
+          : h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ const y = holdAdd(c.id, x.s, hasOf(x.have)); if (!y) return toast('Not saved');
+            toast('Holding every new '+y.series+' for '+first(c.n)+', from vol '+((+y.has || 0) + 1)+'. It shows on Series on the shelf.'); A.route(); }}, 'Hold every new volume of '+x.s); }),
+      A.viewOn && A.viewOn('series') ? h('a',{class:'linkbtn small',href:'#/series'},'Series on the shelf ›') : null);
+  }
+  // the holds on a customer card, under "Tell them when it's in"
+  function holdList(c){
+    const L = holdsOf(c.id); if (!L.length) return null;
+    return h('div',{class:'list custholdlist'}, L.map(x => { const last = Object.keys(x.told || {}).map(Number).sort((a, b) => b - a)[0];
+      return h('div',{class:'item'}, h('b',null, x.series+': every new volume'), h('span',{class:'small muted'}, ' · has '+(+x.has || 0)+', next vol '+((+x.has || 0) + 1)+(last != null ? ' · told about vol '+last+' '+A.fmtDate(x.told[last]) : '')+' · since '+A.fmtDate(x.at)),
+        h('button',{class:'linkbtn small',type:'button',onclick:()=>{ holdStop(x); A.route(); A.undoToast ? A.undoToast('Stopped holding '+x.series+' for '+first(c.n)+'.', () => { delete x.off; x.log.push({s:'on', at:today(), by:A.me()}); mirror(); A.save(); A.route(); }) : toast('Stopped'); }},'Stop holding')); }));
+  }
+  // one row of "Tell them when it's in": its steps, and the dated record
+  function watchRow(c, w, inv){
+    const it = w.status === 'waiting' ? inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t)) : null, go = s => () => { watchStep(w, s);
+      const hd = s !== 'done' && holdFor(c, w); if (hd){ holdTold(hd.x, hd.v, s); }
+      A.save(); toast(w.t+': '+STEP[s]+(hd ? '. '+hd.x.series+' hold moves on to vol '+(hd.v + 1) : '')); A.route(); };
+    const rec = [['Asked', w.at]].concat(w.log ? w.log.map(x => [STEP[x.s] || x.s, x.at, x.by]) : w.told ? [['Told', w.told, w.toldBy]] : []).map(([t, d, by]) => t+' '+A.fmtDate(d)+(by ? ' ('+by+')' : '')).join(' · ');
+    return h('div',{class:'item'}, h('b',null,w.t), h('span',{class:'small muted'}, rec),
+      it ? h('span',{class:'chip calm'},'On the shelf: '+it.t+' ('+it.have+')') : null,
+      w.status === 'in' || it ? tellRow(c, w, it ? it.t : w.t) : null,
+      h('div',{class:'row'}, w.status === 'waiting' ? h('button',{class:'btn ghost sm',type:'button',onclick:go('in')},'It\'s in') : null,
+        w.status === 'told' || w.status === 'in' ? h('button',{class:'btn ghost sm',type:'button',onclick:go('picked')},'Picked up') : null,
+        h('button',{class:'linkbtn small',type:'button',onclick:go('done')},'No longer needed')));
   }
 
   // ---------- one search box ----------
@@ -344,7 +481,7 @@
     if (!c){ v.append(head('Customers', 'Customer memory'), h('div',{class:'card'}, 'That customer isn\'t here anymore. ', h('a',{href:'#/whois'},'Find someone else'))); return; }
     migrate(c); const k = card(c.id);
     v.append(head('Customer memory · '+A.site().name, c.n, summary(c) || 'Nothing to remember yet. Add a note below.'));
-    v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')));
+    v.append(h('div',{class:'row'}, h('a',{class:'linkbtn small',href:'#/whois'},'← Find someone else')), (A.owedCustLine && A.owedCustLine(c.n)) || ''); // fixp15 (p34): invoices
     // traits: one tap each
     // VIP (Dec 18 2026: "You guys get the VIP treatment"): a star so their asks are never dropped. It lists them first under
     // VIPs on Who's this?, puts a star on their name, and an open order of theirs shows on the owner's list sooner.
@@ -392,12 +529,12 @@
     wIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addW(); } });
     const inv = ((S().inv || {})[site()]) || [];
     v.append(h('div',{class:'card'}, h('h2',null,'Tell them when it\'s in'),
-      h('div',{class:'list'}, k.watch.filter(w => w.status === 'waiting').map(w => { const it = inv.find(x => (+x.have||0) > 0 && covers(w.t, x.t));
-        return h('div',{class:'item'}, h('b',null,w.t), h('span',{class:'small muted'}, 'Asked '+A.fmtDate(w.at)), it ? [h('span',{class:'chip calm'},'On the shelf: '+it.t+' ('+it.have+')'), tellRow(c, w, it.t)] : null,
-          h('button',{class:'linkbtn small',type:'button',onclick:()=>{ w.status = 'done'; A.save(); A.route(); }},'No longer needed')); })),
+      holdList(c),
+      h('div',{class:'list'}, k.watch.filter(w => ['waiting','in','told'].includes(w.status)).map(w => watchRow(c, w, inv))),
       h('div',{class:'quickjot'}, wIn, h('button',{class:'btn sm',type:'button',onclick:addW},'Add')),
-      k.watch.some(w => w.status === 'told') ? h('p',{class:'small muted'}, 'Told: '+k.watch.filter(w => w.status === 'told').map(w => w.t+' ('+A.fmtDate(w.told)+')').join(' · ')) : null,
-      h('p',{class:'small muted'},'When a box with it comes in, "Are my orders all in?" and Today remind you. You text them; the app never sends anything on its own.')));
+      k.watch.some(w => w.status === 'picked' || (w.status === 'done' && w.log)) ? h('details',{class:'small'}, h('summary',null,'Done ('+k.watch.filter(w => w.status === 'picked' || (w.status === 'done' && w.log)).length+')'),
+        h('p',{class:'small muted'}, k.watch.filter(w => w.status === 'picked' || (w.status === 'done' && w.log)).map(w => w.t+': '+(w.log || []).map(x => (STEP[x.s] || x.s)+' '+A.fmtDate(x.at)+(x.by ? ' ('+x.by+')' : '')).join(', ')).join(' · '))) : null,
+      h('p',{class:'small muted'},'When a box with it is checked in, Done checking in shows who it\'s for. A series hold goes on the order list from Series on the shelf. You text them; the app never sends anything on its own.')));
     // likes
     const lIn = h('input',{type:'text',maxlength:'80','aria-label':'Something they like',placeholder:'A series, author, genre or format'});
     const addL = () => { const t = lIn.value.trim(); if (!t) return lIn.focus(); if (sensitive(t)){ toast(SENS_MSG); return; } k.likes.push({id:uid(), t}); A.save(); A.route(); };
@@ -645,6 +782,9 @@
   // ---------- hooks into the rest of the app ----------
   A.custWatchMatch = title => isMgr() ? watchMatch(title) : [];
   A.custTellRow = tellRow;
+  // fixp11 (p26): series holds and arrivals (names only for a manager or the owner; heldIn is a count from Keep in stock)
+  A.custArrivalCard = arrivalCard; A.custArrivedIn = arrivedIn; A.custHeldIn = heldIn;
+  A.custHolds = {holds:() => isMgr() ? holds() : [], add:holdAdd, stop:holdStop, due:holdsDue, told:holdTold, mirror, byId};
   A.custLink = c => isMgr() && A.viewOn && A.viewOn('whois') ? h('a',{class:'linkbtn small',href:'#/regular/'+encodeURIComponent(c.id)},'Memory card') : null;
   window.SSCustMem = {profileAdd, profOk, profText, forget, checkins, checkText, mailList, vipWaiting, whoFrom, prefOf, placeFab, search, planImport, runImport, parseCsv, guessCols, sensitive, watchMatch, shelfHits, summary, near, card, M};
 

@@ -68,6 +68,9 @@
         const vn = h('textarea',{name:'notes',rows:'2',maxlength:'600'}, x.notes);
         const f = h('form',{class:'grid g2'},
           h('label',{class:'f'},'Status', h('select',{name:'status'}, STATUS.map(s => h('option',{selected:s===x.status},s)))),
+          // fixp13 (p30): these two could only be typed when adding a vendor
+          h('label',{class:'f'},'What you buy there', h('input',{type:'text',name:'covers',value:x.covers || '',maxlength:'160'})),
+          h('label',{class:'f'},'How to order', h('input',{type:'text',name:'how',value:x.how || '',maxlength:'100'})),
           h('label',{class:'f'},'Lead time (days)', h('input',{type:'number',name:'lead',min:'0',value:String(x.lead||'')})),
           h('label',{class:'f'},'Rep or contact name', h('input',{type:'text',name:'contact',value:x.contact,maxlength:'60'})),
           h('label',{class:'f'},'Contact email', h('input',{type:'email',name:'email',value:x.email,maxlength:'80'})),
@@ -76,7 +79,7 @@
           h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'local',checked:!!x.local}), 'Local or regional supplier (counts in the community impact report)'),
           h('label',{class:'f'},'Notes', vn), A.polishButton ? A.polishButton(vn, {kind:'vendor', about:x.name}) : null,
           h('button',{class:'btn sm',type:'submit'},'Save'));
-        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['status','contact','email','phone','min','notes'].forEach(k => x[k] = String(d.get(k)||'').trim()); x.lead = +d.get('lead')||0; x.local = !!d.get('local'); A.save(); toast('Saved'); A.route(); });
+        f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f); ['status','covers','how','contact','email','phone','min','notes'].forEach(k => x[k] = String(d.get(k)||'').trim()); x.lead = +d.get('lead')||0; x.local = !!d.get('local'); A.save(); toast('Saved'); A.route(); });
         card.append(h('details',null, h('summary',null,'Edit'), f));
       }
       v.append(card);

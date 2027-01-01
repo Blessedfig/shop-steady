@@ -58,7 +58,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await tapIn('Jordan', '3333');
   ok((await st()).tier === 'manager', 'the manager tapped in');
   await go('#/team', 1500);
-  const row = n => page.locator('main .item', { hasText: n }).first();
+  const row = n => page.locator('main .item').filter({ has: page.locator(':scope > b', { hasText: n }) }).first(); // p14: other rows now say "Only the owner changes…"
   ok(await row('Owner').locator('button', { hasText: /PIN/ }).count() === 0 && await page.locator('main button[aria-label="Change PIN for Owner"], main button[aria-label="Set a PIN for Owner"]').count() === 0, 'no PIN button on the owner\'s row for a manager');
   ok(await row('Alex (sample)').locator('button', { hasText: /PIN/ }).count() === 1, 'a manager can still set a staff PIN');
   ok(await row('Jordan (sample)').locator('button', { hasText: /PIN/ }).count() === 1, 'a manager can change their own PIN');

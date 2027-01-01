@@ -220,7 +220,7 @@ const ok = (c, m) => {
 
   // ---------- C. hiring words for a bookstore ----------
   await go('#/hire', 'owner');
-  await page.getByRole('button', { name: '🗂️ Full' }).click();
+  await page.getByRole('button', { name: 'Full', exact: true }).click();
   await page.waitForTimeout(200);
   t = await page.locator('main').textContent();
   ok(/Bookstore|bookstore/.test(await page.evaluate(() => SSApp.btype().name + SSApp.btype().base)), 'the demo store is a bookstore');

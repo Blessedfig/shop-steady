@@ -26,6 +26,10 @@
     ['numbers', "Today's numbers", 'Cash sales $212.40 (14 sales); drawer balanced'],
     // w25 (a06): a "Shift log update" saved in Notes (notes.js), shown to the next shift too. No box of its own here.
     ['log', 'From the shift log', '', true],
+    // fixp7 (p17): "Tell the team ›" after a Store rule is saved (referee.js). No box of its own here.
+    ['rule', 'New store rule', '', true],
+    // fixp9 (p22): "Tell the team ›" on a planned event (events.js). No box of its own here.
+    ['soon', 'Coming up', '', true],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
   // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the
@@ -52,12 +56,54 @@
       FIELDS.filter(([k]) => n[k]).map(([k, t]) => h('p', null, h('b', null, t + ': '), n[k])),
     );
   }
+  // fixp8 (p17): a note that is only a new store rule (Tell the team) stacks on its own on Today until Got it, so a
+  // later shift note doesn't push it out. Shift notes work as before.
+  // fixp9 (p22): an event's "Coming up" note stacks the same way
+  const ruleOnly = n => !!(n.rule || n.soon) && FIELDS.every(([k]) => k === 'rule' || k === 'soon' || !n[k]);
   // the newest note from someone else that this person hasn't marked as seen (within 3 days)
   function unseen() {
     const me = who(),
       cut = Date.now() - 3 * 864e5;
-    return here().find(n => n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me]) || null;
+    return here().find(n => !ruleOnly(n) && n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me]) || null;
   }
+  // new store rules from someone else not marked seen (within 14 days), oldest first
+  const rulesUnseen = () => {
+    const me = who(),
+      cut = Date.now() - 14 * 864e5;
+    return here()
+      .filter(n => ruleOnly(n) && n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me])
+      .reverse();
+  };
+  const gotIt = n =>
+    h(
+      'button',
+      {
+        class: 'btn sm',
+        type: 'button',
+        onclick: () => {
+          n.seen = n.seen || {};
+          n.seen[who()] = new Date().toISOString();
+          A.save();
+          A.route();
+        },
+      },
+      'Got it',
+    );
+  const ruleCard = n =>
+    h(
+      'div',
+      { class: 'card handoff handrule', role: 'note' },
+      h('h2', null, n.rule ? '📌 New store rule' : '📅 Coming up'),
+      h('p', { class: 'small muted' }, n.by + ' · ' + A.fmtTime(n.at)),
+      n.rule ? h('p', null, n.rule) : null,
+      n.soon ? h('p', null, n.soon) : null,
+      h(
+        'div',
+        { class: 'row' },
+        gotIt(n),
+        n.rule ? h('a', { class: 'btn ghost sm', href: '#/rules' }, 'All store rules') : null,
+      ),
+    );
   // Wave 1 (zv260, council r119 item 1): the writer never saw it on Today (it's for the next person), so it looked lost.
   // The writer now sees their own newest note's state on Today: waiting, or who saw it and when, until they tap OK.
   const seenBy = n => Object.keys(n.seen || {}).filter(x => x !== n.by);
@@ -73,7 +119,9 @@
     const by = seenBy(n);
     return by.length
       ? '✓ Seen by ' + by.map(x => x + ' (' + A.fmtTime(n.seen[x]) + ')').join(', ')
-      : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
+      : A.offline && A.offline.notSent('handoff', n.id) // pass 3 (p05)
+        ? 'Not sent yet: saved on ' + A.offline.where() + '. It goes to the next shift when the signal is back.'
+        : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
   }
   function ownerCard(x) {
     return h(
@@ -102,6 +150,15 @@
     );
   }
   function card() {
+    const rs = rulesUnseen().map(ruleCard),
+      one = card1();
+    if (!rs.length) return one;
+    const fr = document.createDocumentFragment();
+    fr.append(...rs);
+    if (one) fr.append(one);
+    return fr;
+  }
+  function card1() {
     const o = ownerUnseen();
     if (o) return ownerCard(o);
     const n = unseen();
@@ -392,6 +449,14 @@
     A.save();
     return n;
   };
+  // fixp12 (p26): Notes' "For the owner" saves the same "Owner only" note (a manager). False when this login can't.
+  A.ownerNote = t => {
+    if (!canPrivate() || !String(t || '').trim()) return false;
+    const n = { id: A.uid(), site: S().site, at: new Date().toISOString(), by: who(), log: String(t).slice(0, 400) };
+    SN().unshift(Object.assign(n, { kind: 'owner', text: textOf(n), when: n.at.slice(0, 10) }));
+    A.save();
+    return true;
+  };
   A.register({
     id: 'handoff',
     name: 'Note for the next shift',
@@ -404,6 +469,10 @@
   });
   A.badges.handoff = () => {
     const n = ownerUnseen() || unseen();
-    return n ? { t: 'New note', hot: true } : null;
+    return n
+      ? { t: 'New note', hot: true }
+      : rulesUnseen().length
+        ? { t: rulesUnseen()[0].rule ? 'New store rule' : 'Coming up', hot: true }
+        : null;
   };
 })();

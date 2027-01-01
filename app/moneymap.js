@@ -196,13 +196,26 @@
     const s = S(),
       out = [],
       book = ((years[ym.slice(0, 4)] || {}).months || []).find(x => x.k === ym);
-    const add = (d, amt, from, to, t) => amt > 0 && out.push({ d, amt: r2(amt), from, to, t, app: true });
-    if (book && book.sales) add(ym + '-01', book.sales, 'in:sales', main, 'Sales this month, before sales tax');
+    const add = (d, amt, from, to, t, lab) => amt > 0 && out.push({ d, amt: r2(amt), from, to, t, app: true, lab });
+    // fixp1 (p03): "Shopify sales" only when the month's sales all came from Shopify (typed ones are just "Sales")
+    const shopOnly = book && book.synced > 0 && !book.days && book.typed == null;
+    if (book && book.sales)
+      add(
+        ym + '-01',
+        book.sales,
+        'in:sales',
+        main,
+        'Sales this month, before sales tax',
+        shopOnly ? 'Shopify sales' : IN.sales,
+      );
     const typed = M().moves.filter(v => v.d.startsWith(ym));
     const twice = (k, amt, d) =>
       typed.some(v => v.to === 'out:' + k && cents(v.amt) === cents(amt) && apart(v.d, d) <= 4);
     (s.exp || [])
-      .filter(x => x.site === s.site && String(x.date).startsWith(ym))
+      // fixp1 (p03 #13): owner draws only for the owner
+      .filter(
+        x => x.site === s.site && String(x.date).startsWith(ym) && (s.tier === 'owner' || EXPENSE[x.cat] !== 'you'),
+      )
       .forEach(x => {
         const k = EXPENSE[x.cat] || 'bills';
         if (!twice(k, x.amt, x.date)) add(x.date, +x.amt, main, 'out:' + k, x.payee || x.cat);
@@ -218,6 +231,15 @@
           add(p.d, +p.amt, main, 'out:debt', a.name);
         }),
     );
+    // fixp1 (p03): staff pay from the time clock that no pay run in Expenses covers yet (Money and Tax year count it)
+    if (book && book.pay > 0)
+      add(
+        ym + '-01',
+        book.pay,
+        main,
+        'out:payroll',
+        'Staff pay from the time clock (wages and employer taxes, not in Expenses yet)',
+      );
     if (book && book.loanPaid && !loans)
       add(ym + '-01', book.loanPaid, main, 'out:debt', 'Loan payments (Loans and capital)');
     (((s.stays || {})[s.site] || {}).inc || [])
@@ -245,6 +267,7 @@
           g.amt = r2(g.amt + f.amt);
           g.by[f[other]] = r2((g.by[f[other]] || 0) + f.amt);
           g.list.push(f);
+          if (f.lab) g.label = f.lab;
         });
       return Object.values(by).sort((a, b) => (a.k === 'ask') - (b.k === 'ask') || b.amt - a.amt);
     };
@@ -339,7 +362,8 @@
       cushion = n.cushion,
       f = A.cashForecast({ bank: have });
     if (!f) return { have, taxes, now: null };
-    const isTax = e => e.t === 'Sales tax' || e.t === 'Estimated income tax (estimate)',
+    // fixp1 (p03): every tax event (sales tax "Sales tax, Q4 2026", income tax "(rough)" too), by its own mark
+    const isTax = e => !!e.tax,
       soon = f.events.filter(e => e.d < addDays(today(), 30)),
       dueTax = total(soon.filter(isTax)),
       due = total(soon.filter(e => !isTax(e))),
@@ -347,7 +371,8 @@
     const still = r2(have - due - taxGap - cushion); // not one more sale this month
     const taxLater = total(f.events.filter(isTax)),
       sales = n.sales > 0 ? A.cashForecast({ bank: have + Math.min(taxes, taxLater) }).low90 : null,
-      calm = sales ? r2(sales.bal - cushion) : null; // sales as usual, 90 days, restocking included
+      calm = sales ? r2(sales.bal - cushion) : null, // sales as usual, 90 days, restocking included
+      seasonMos = f.seasonMos || [];
     return {
       have,
       spend,
@@ -360,6 +385,8 @@
       dueTax,
       taxGap,
       still,
+      soon,
+      seasonMos,
       calm,
       low: sales,
       now: calm == null ? still : Math.min(calm, have),
@@ -383,7 +410,7 @@
       ROW = 32,
       TOP = 22;
     const fold = (list, name) => {
-      const rows = list.map(x => ({ label: name(x.k), amt: x.amt, by: x.by }));
+      const rows = list.map(x => ({ label: x.label || name(x.k), amt: x.amt, by: x.by }));
       if (rows.length <= 7) return rows;
       const rest = rows.slice(6),
         by = {};
@@ -634,7 +661,7 @@
         null,
         h('h3', null, t),
         list.length
-          ? list.map(g => reason(g, isIn ? inName(g.k) : OUT[g.k] || OUT.ask, sum, isIn))
+          ? list.map(g => reason(g, isIn ? g.label || inName(g.k) : OUT[g.k] || OUT.ask, sum, isIn))
           : h('p', { class: 'small muted' }, 'Nothing on file.'),
       );
     card.append(
@@ -665,6 +692,26 @@
     return card;
   }
 
+  // fixp1 (p03): what is behind "Bills and pay due in 30 days" (and the taxes), each with its day
+  function dueList(soon, tax, held) {
+    const l = (soon || []).filter(e => !!e.tax === tax);
+    if (!l.length) return null;
+    const md = d => (d === today() ? 'today' : A.fmtDate(d).replace(/, \d{4}$/, ''));
+    return h(
+      'li',
+      { class: 'cfdue' + (tax ? ' cftax' : '') },
+      h(
+        'ul',
+        { class: 'small' },
+        l.map(e =>
+          h('li', null, md(e.d) + ' · ' + (e.pay ? 'Staff pay (with employer taxes)' : e.t) + ': ' + usd(e.amt)),
+        ),
+        tax && held > 0
+          ? h('li', { class: 'muted' }, usd(held) + ' already set aside in a tax account comes off.')
+          : null,
+      ),
+    );
+  }
   // ---------- the other cards ----------
   function freeCard() {
     const f = free();
@@ -699,7 +746,10 @@
             ? 'What you could move or spend today and still pay the next 30 days, even with no sales.'
             : 'What you could move or spend today and stay above your ' +
               usd(f.cushion) +
-              ' cushion for 90 days, if sales stay as usual.',
+              ' cushion for 90 days, if sales ' +
+              (f.seasonMos && f.seasonMos.length
+                ? 'match last year\u2019s ' + f.seasonMos.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.'
+                : 'stay as usual.'),
       ),
       !f.bills && !example
         ? h(
@@ -731,7 +781,9 @@
           f.saved ? line('Savings', f.saved) : null,
           f.cash ? line('Cash not in the bank yet', f.cash) : null,
           line('Bills and pay due in 30 days', f.due, '-'),
-          f.taxGap ? line('Taxes due in 30 days not set aside', f.taxGap, '-') : null,
+          dueList(f.soon, false),
+          f.taxGap || f.dueTax ? line('Taxes due in 30 days not set aside', f.taxGap, '-') : null,
+          f.dueTax ? dueList(f.soon, true, f.taxes) : null,
           line('Your cushion', f.cushion, '-'),
           h('li', null, h('b', null, 'Left if sales stopped'), h('b', null, usd(f.still))),
         ),
@@ -1434,7 +1486,7 @@
             null,
             isOwner()
               ? 'Give the person who orders a set amount each month. They see what is left, not the rest of this page.'
-              : 'The owner hasn’t set an amount for ordering stock yet. Ask before placing an order.',
+              : 'The owner hasn’t set how much you may order each month without asking. Ask before placing an order.',
           ),
     );
     if (isOwner() && !example) {
@@ -1448,8 +1500,19 @@
           value: String(k.given || 0),
           'aria-label': 'Stock money each month, dollars',
         }),
+        // fixp13 (p30): the same amount as a box, in plain words: "<manager> may order up to $X a month without asking"
+        box = h('input', {
+          type: 'number',
+          min: '0',
+          step: '10',
+          inputmode: 'numeric',
+          class: 'mmstockbox',
+          value: k.given ? String(k.given) : '',
+          'aria-label': 'May order up to, dollars a month',
+        }),
         out = h('b', null),
         say = h('p', { class: 'small' });
+      const mgrs = (A.teamNow ? A.teamNow() : []).filter(p => p.tier === 'manager').map(p => p.n);
       const draw = () => {
         out.textContent = usd(r.value) + ' a month';
         const extra = Math.max(0, +r.value - k.used),
@@ -1462,14 +1525,34 @@
             '.'
           : 'Add your accounts first to see what this does to your cash.';
       };
-      r.addEventListener('input', draw);
+      r.addEventListener('input', () => {
+        box.value = r.value;
+        draw();
+      });
+      box.addEventListener('change', () => {
+        const n = Math.max(0, Math.round(A.amt ? A.amt(box.value) || 0 : +box.value || 0));
+        cashDoc().stockMoney = { amt: n, by: A.me(), at: today() };
+        A.save();
+        toast('Saved: ' + usd(n) + ' a month without asking.');
+        A.route();
+      });
       r.addEventListener('change', () => {
         cashDoc().stockMoney = { amt: +r.value, by: A.me(), at: today() };
         A.save();
         A.route();
       });
       draw();
-      card.append(h('label', { class: 'f' }, h('span', null, 'Set it: ', out), r), say);
+      card.append(
+        h(
+          'label',
+          { class: 'f mmstockline' },
+          (mgrs.length === 1 ? mgrs[0] : 'Your manager') + ' may order up to $',
+          box,
+          ' a month without asking.',
+        ),
+        h('label', { class: 'f' }, h('span', null, 'Or slide: ', out), r),
+        say,
+      );
     }
     card.append(
       h(

@@ -50,6 +50,8 @@
   function problem(k, v){
     const f = F[k]; if (!f) return 'The app doesn\'t know a fact called ' + k + '.';
     if (v == null) return null;
+    // fixp1: a "where is it" fact never keeps a safe or door code (only where things are, and who can get them)
+    if (f.nocode && typeof v === 'string' && /\b(code|combo|combination|pin)\s*(is|=|:)?\s*\d|\b\d{1,2}\s*-\s*\d{1,2}\s*-\s*\d{1,2}\b|\d{4,}/i.test(v)) return 'That looks like a code. Write only where things are and who can get them.';
     if (f.kind === 'text') return typeof v === 'string' && v.length <= 400 ? null : f.t + ' takes words (400 letters at most).';
     if (['number','sqft','money','percent'].includes(f.kind)){
       if (typeof v !== 'number' || !isFinite(v)) return f.t + ' takes a number.';
@@ -272,6 +274,33 @@
   // Other states: the tax department's site (DOR) is the link.
   const LOOKUP = {MN:'https://www.revenue.state.mn.us/sales-tax-rate-calculator', TX:'https://gis.cpa.texas.gov/search/',
     OH:'https://thefinder.tax.ohio.gov/', WI:'https://revenue.wi.gov/Pages/FAQS/pcs-county.aspx'};
+  // fixp4 (p11): the S-211 is Wisconsin's resale certificate. Any other state reads "resale certificate" (its own form).
+  // Text only, for vendor guides, papers and What it takes; links stay as written.
+  const RESALE = [[/\s*\((?:(?:in|for) )?Wisconsin[:,]? (?:form |your )?S-211\)/g, ''], [/\(Wisconsin S-211\)/g, '(your state\'s form)'],
+    [/ The S-211 is Wisconsin's\./g, ''], [/Resale cert \(S-211\)/g, 'Resale certificate'], [/(resale certificate) \(S-211\)/gi, '$1'],
+    [/\bWisconsin seller's permit\b/g, 'seller\'s permit'], [/\bS-211E?\b/g, 'resale certificate']];
+  A.resaleSay = s => typeof s !== 'string' || taxState().wi || !/S-211|Wisconsin seller's/.test(s) ? s : RESALE.reduce((t, [a, b]) => t.replace(a, b), s);
+  A.resaleFix = o => taxState().wi ? o : (function fix(x){ return typeof x === 'string' ? A.resaleSay(x) : Array.isArray(x) ? x.map(fix)
+    : x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fix(v)])) : x; })(o);
+  // fixp5 (p11): a lesson (and its comic numbers) for a store outside Wisconsin: its own state's rate and tax department
+  // in place of Wisconsin's 5% and the S-211 page, then the resale words above. Wisconsin and lessons with no S-211 stay.
+  const WI211 = 'https://www.revenue.wi.gov/DORForms/s-211-inst.pdf';
+  A.resaleLesson = o => {
+    const ts = taxState();
+    if (ts.wi || !/S-211/.test(JSON.stringify(o) || '')) return o;
+    const nm = ts.picked && US[ts.code] ? US[ts.code] : '', b = BASE[ts.code] || 0, site = DOR[ts.code] || '';
+    const rate = b ? nm + '\'s ' + b + '%' : 'a 5%', dol = '$' + Math.round((b || 5) * 10);
+    const SAY = [[/Wisconsin's 5% state sales tax/g, rate + ' sales tax' + (b ? '' : ' (example)')], [/Wisconsin state sales tax/g, (nm || 'Your state') + ' sales tax'],
+      [/^5%: on a \$1,000 order, \$50/, (b || 5) + '%: on a $1,000 order, ' + dol], [/^In Wisconsin, every sale is taxable until proven otherwise\. /, 'Most states tax every sale until the buyer proves otherwise. '],
+      [/^Example: Wisconsin's 5% state rate on a \$1,000 order \(county tax can add more\)\..*$/, 'Example: ' + rate + ' state rate on a $1,000 order (local tax can add more). Your state sets when the vendor must have the certificate.'],
+      [/^A complete certificate received within 90 days of the sale relieves the seller of the tax$/, 'Your state sets it: ask its tax department'],
+      [/^Wisconsin DOR: S-211 instructions$/, (nm || 'Your state') + '\'s tax department']];
+    const fix = x => typeof x === 'string' ? (x === WI211 ? site || x : A.resaleSay(SAY.reduce((t, [a, r]) => t.replace(a, r), x)))
+      : Array.isArray(x) ? (x.length === 3 && typeof x[2] === 'number' && /Wisconsin's 5%/.test(x[1]) ? [x[0], fix(x[1]), Math.round((b || 5) * 10)]
+        : x.filter(e => !(typeof e === 'string' && /Wisconsin Department of Revenue/.test(e))).map(fix).filter(e => !(e && Array.isArray(e.list) && !e.list.length && !e.p)))
+      : x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'ev' ? (v || []).filter(e => !/S-211/.test(e[0])) : fix(v)])) : x;
+    return fix(o);
+  };
   A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code], n = NOTES[code] || {};
     return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '', lookup:LOOKUP[code] || null,
       due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };
@@ -466,10 +495,10 @@
 
   // ---------- "Where this is used" ----------
   // Wave 8 (zv317): only tools this store has on (no "Order a book for a customer" in a fabric shop)
-  function usedBy(k){ return (FD.USED[k] || []).filter(v => A.VIEWS[v] && (!A.viewOn || A.viewOn(v))).map(v => ({id:v, t:A.VIEWS[v].t, ic:A.VIEWS[v].ic})); }
+  function usedBy(k){ const at = (FD.USEAT || {})[k] || {}; return (FD.USED[k] || []).filter(v => A.VIEWS[v] && (!A.viewOn || A.viewOn(v))).map(v => ({id:v, t:at[v] ? at[v][1] : A.VIEWS[v].t, ic:A.VIEWS[v].ic, href:at[v] ? at[v][0] : '#/'+v})); }
   function usedLine(k, here){
     const u = usedBy(k).filter(x => x.id !== here); if (!u.length) return null;
-    return h('p',{class:'small muted factused'}, h('span',{'aria-hidden':'true'},'🔗 '), 'Also used by ', u.map((x, i) => [i ? (i === u.length - 1 ? ' and ' : ', ') : '', A.viewOn(x.id) ? h('a',{href:'#/'+x.id}, x.t) : x.t]), '. Change it once and they all follow.');
+    return h('p',{class:'small muted factused'}, h('span',{'aria-hidden':'true'},'🔗 '), 'Also used by ', u.map((x, i) => [i ? (i === u.length - 1 ? ' and ' : ', ') : '', A.viewOn(x.id) ? h('a',{href:x.href}, x.t) : x.t]), '. Change it once and they all follow.');
   }
 
   // ---------- showing values ----------
@@ -613,6 +642,13 @@
     else if ((m = /\b(?:we|i)\s+(?:rent|lease)\b/i.exec(t))) add('building.ownership', 'rent', m[0]);
     if ((m = /\b(?:in|inside)\s+(?:the\s+)?downtown/i.exec(t))) add('business.downtown', 'yes', m[0]);
     if ((m = /\bhistoric\s+(?:building|district)/i.exec(t))) add('building.historic', 'yes', m[0]);
+    // fixp14 (p31): "We deliver within 5 miles for $5, Sam drives Saturdays" (local delivery the store does itself)
+    if (/\bdeliver(?:s|y|ies|ing)?\b/i.test(t)){
+      if ((m = /\b(?:within|up to|inside)\s+(\d{1,3}(?:\.\d)?)\s*(miles?|mi\b|km\b|kilometers?)/i.exec(t))) add('delivery.area', 'Within ' + m[1] + ' ' + (/^k/i.test(m[2]) ? 'km' : +m[1] === 1 ? 'mile' : 'miles') + ' of the store', m[0]);
+      if ((m = /\bfree\s+(?:local\s+)?delivery\b|\bdeliver\w*\b[^.$]{0,40}?\bfree\b/i.exec(t))) add('delivery.fee', 0, m[0]);
+      else if ((m = /\bdeliver\w*\b[^.$]{0,40}?\b(?:for|costs?|is|fee(?: is| of)?)\s*\$\s*(\d{1,3}(?:\.\d{2})?)|\$\s*(\d{1,3}(?:\.\d{2})?)\s*(?:for\s+)?(?:local\s+)?deliver/i.exec(t))) add('delivery.fee', +(m[1] || m[2]), m[0]);
+      if ((m = /\b([A-Z][a-z]+)\s+(?:drives|delivers|does (?:the )?deliver(?:y|ies))\b(?:\s+(?:on\s+|every\s+)?(\b(?:[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at|[Ss]un)[a-z]*(?:\s*(?:,|and|&)\s*(?:[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at|[Ss]un)[a-z]*)*))?/.exec(t)))
+        add('delivery.who', m[1] + (m[2] ? ' drives on ' + m[2].replace(/\b[a-z]/g, c => c.toUpperCase()) : ' drives'), m[0]); }
     return out;
   }
 
@@ -625,7 +661,7 @@
     function read(){
       const found = parse(ta.value); res.replaceChildren();
       if (!ta.value.trim()) return;
-      if (!found.length){ res.append(h('p',{class:'small'},'Nothing the app recognizes yet. Try a size ("the front room is 20 by 30"), hours ("open Monday to Friday 10 to 6") or a margin ("50% margin").')); return; }
+      if (!found.length){ res.append(h('p',{class:'small'},'Nothing the app recognizes yet. Try a size ("the front room is 20 by 30"), hours ("open Monday to Friday 10 to 6"), a margin ("50% margin") or delivery ("we deliver within 5 miles for $5").')); return; }
       const ticks = found.map(x => { const cb = h('input',{type:'checkbox', checked:true}); const ok = x.key ? canWrite(x.key) : canEditPlaces();
         if (!ok) cb.checked = cb.disabled = true;
         return {x, cb, row:h('label',{class:'checkrow'}, cb, h('span',null, h('b',null, x.key ? F[x.key].t + ': ' : 'New room: '), x.key ? show(x.key, x.val) : x.space.name + ', ' + x.space.len + ' × ' + x.space.wid + ' ft = ' + x.space.sqft.toLocaleString() + ' sq ft (' + FD.SPACE_USES[x.space.use].t.toLowerCase() + ')',
@@ -743,7 +779,7 @@
         const book = A.words().isBook, lbl = !book && f.tAny ? f.tAny : f.t, help = !book && f.helpAny ? f.helpAny : f.help;
         card.append(h('div',{class:'factrow'}, h('div',{class:'factline'}, h('span',{class:'factlbl'}, lbl), value, act),
           h('p',{class:'small muted factmeta'}, where && x.src === 'linked' ? ['🔗 Changed on ', h('a',{href:link}, (A.VIEWS[lid].area === 'settings' || lid === 'setup' ? 'Settings › ' : '') + where)] : SRCTXT[x.src] || '', x.at && x.src !== 'linked' ? ' · ' + A.fmtDate(String(x.at).slice(0, 10)) : '',
-            u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:'#/' + y.id}, y.t) : y.t])] : null),
+            u.length ? [' · 🔗 Used by ', u.map((y, i) => [i ? ', ' : '', A.viewOn(y.id) ? h('a',{href:y.href}, y.t) : y.t])] : null),
           help && helpNew() && !f.linked ? h('p',{class:'small factmeta'}, help) : null, slot)); });
       if (keys.includes('hours.week')) card.append(closedRow(draw));
       v.append(card);
@@ -796,6 +832,10 @@
   };
 
   A.storeShut = d => closedDay(d) || !!((((S().shifts || {}).closed || {})[S().site] || {})[d] || (((S().duties || {})[S().site] || {}).shut || {})[d]);
+  // fixp14 (p31): the store's local delivery in one line, for the Online orders guide and Ask the app ('' when not told)
+  A.deliveryLine = () => { if (!ready()) return ''; const ar = get('delivery.area'), fee = get('delivery.fee'), who = get('delivery.who');
+    if (!ar && fee == null && !who) return '';
+    return 'Our local delivery: ' + [ar, fee == null ? '' : +fee === 0 ? 'free' : A.money(+fee) + ' fee', who].filter(Boolean).join(' · ') + '. Orders and the fee go through Shopify.'; };
   A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, closedKeys, closedDay, setClosedDays, weekFor, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
     routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
   A.floorZones = floorZones;

@@ -419,6 +419,36 @@
 
   // ---------- looking a code up ----------
   const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  // fixp2 (b04): a title typed (or found) on any of this store's shipment lines is its own answer for that code, so a
+  // book typed once shows by name everywhere after (receiving, claims, the next delivery). Read only: nothing is saved.
+  function typedTitle(raw) {
+    const c = clean(raw),
+      i = isbnOf(c);
+    if (!c) return '';
+    for (const x of S().receiving || []) {
+      if (x.site !== S().site) continue;
+      const l = (x.lines || []).find(l => l.t && l.code && (norm(l.code) === c || (i && norm(l.code) === i)));
+      if (l) return l.t;
+    }
+    return '';
+  }
+  // the store's lists first, then the book lists (booklookup.js: Google Books, Open Library) when they answer
+  async function bookTitle(raw) {
+    const r = await lookup(raw).catch(() => null);
+    if (r && r.title) return r;
+    const BL = window.SSBookLookup,
+      i = isbnOf(raw);
+    const b =
+      i && BL && BL.byIsbn
+        ? await within(
+            BL.byIsbn(i).catch(() => null),
+            8000,
+          )
+        : null;
+    if (b && b.title) return { code: clean(raw), isbn: i, title: b.title, author: b.author || '', from: 'books' };
+    // fixp3 (p07): down = the book lists gave no answer (no internet to them), not "they don't know it"
+    return Object.assign({}, r, { down: !!(i && BL && BL.isbnDown && BL.isbnDown(i)) });
+  }
   async function lookup(raw) {
     const code = clean(raw),
       isbn = isbnOf(code),
@@ -446,6 +476,7 @@
         if (ci) Object.assign(out, { title: ci.t, vendor: ci.vendor || '', onhand: ci.onhand, from: 'shopify' });
       } catch (e) {}
     }
+    if (!out.title && typedTitle(code)) Object.assign(out, { title: typedTitle(code), from: 'typed' });
     if (!out.title && (isbn || code.length >= 6) && !A.demo && A.sb) {
       try {
         const r = await within(A.sb.rpc('search_titles', { p_q: isbn || code, p_limit: 1, p_qty: 1 }), 5000);
@@ -836,6 +867,8 @@
     camera,
     photo,
     lookup,
+    bookTitle,
+    typedTitle,
     take,
     beep,
     clean,

@@ -150,6 +150,7 @@
       v.append(A.needLevel('manager', 'This check'));
       return;
     }
+    const chargeNow = () => ((((S().handbook || {})[S().site] || {}).away || {}).charge || '').trim();
     const sc = score(),
       p = sc.total ? sc.done / sc.total : 0,
       [verdict, line] = VERDICT(p);
@@ -170,8 +171,9 @@
           ? h(
               'p',
               { class: 'small goinglink' },
-              'Going away? ',
-              h('a', { href: '#/away/going' }, "Pick who's in charge ›"),
+              // fixp13 (p30): once someone is picked, this says who instead of asking again
+              chargeNow() ? chargeNow() + ' is in charge when you are away. ' : 'Going away? ',
+              h('a', { href: '#/away/going' }, chargeNow() ? 'Change ›' : "Pick who's in charge ›"),
             )
           : null,
       ),

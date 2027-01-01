@@ -10,7 +10,10 @@
   const A = window.SSApp, E = window.SSEvidence; if (!A || !E) return;
   const {h, head} = A;
   const lessonOf = key => { const B = window.SSBasicsData; return key.indexOf('lesson:') === 0 && B ? B.lessons[key.slice(7)] : null; };
-  const back = key => { const l = lessonOf(key); return E.backing(key, l ? {ev:l.ev, ch:l.ch} : {}); };
+  // fixp5 (p11): Wisconsin's S-211 findings are not shown to a store in another state (its own form differs)
+  const notWI = b => !(A.taxState && !A.taxState().wi && b.agree && b.agree.some(f => /S-211/.test(f.claim + f.src))) ? b
+    : Object.assign({}, b, {agree:b.agree.filter(f => !/S-211/.test(f.claim + f.src))});
+  const back = key => { const l = lessonOf(key); return notWI(E.backing(key, l ? {ev:l.ev, ch:l.ch} : {})); };
   const chip = b => h('span',{class:'chip '+b.cls}, b.label);
   const gradeChip = f => h('span',{class:'chip '+(f.grade === 'solid' || f.grade === 'some' ? 'calm' : 'grey')+' small'}, E.grade[f.grade] || f.grade);
   const finding = f => h('li',null, f.claim, ' ', h('a',{href:f.url, target:'_blank', rel:'noopener'}, f.src), ' ', gradeChip(f),

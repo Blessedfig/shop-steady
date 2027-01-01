@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(await page.locator('button[data-sit="notours"]').isVisible(), 'searching "signature" finds A package that isn\'t for the store');
   await page.locator('button[data-sit="notours"]').click(); await page.waitForTimeout(500);
   let t = await text();
-  ok(/Don't sign for it unless the owner has said staff may/.test(t) && /Follow this\. It.s the standard way/.test(t), 'starter answer: don\'t sign unless the owner said so, marked for the owner to confirm');
+  ok(/Don't sign for it unless the owner has said staff may/.test(t) && !/hasn.t written their own rule/.test(t), 'starter answer: don\'t sign unless the owner said so (staff see no "no rule yet" line, fixp1)');
   await shot('nomatch19-notours');
   // Something else with a question nothing covers
   await page.evaluate(() => { location.hash = '#/away/other'; SSApp.route(); }); await page.waitForTimeout(500);

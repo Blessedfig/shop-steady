@@ -234,7 +234,7 @@ const ok = (c, m) => {
   await page.waitForTimeout(500);
   const shut1 = await page.evaluate(() => !!((SSApp.state().shifts.closed || {})[SSApp.state().site] || {})['2026-12-28']);
   ok(
-    /^Close the store on Mon Dec 28\? Its 1 shift stays on the schedule and still counts until you remove it\.$/.test(dialogs[0] || '') && !shut1,
+    /^Close the store on Mon Dec 28\? Shifts that day: \S+ \d+[ap]m to \d+[ap]m\. It stays on the schedule and still counts until you remove it\.$/.test(dialogs[0] || '') && !shut1,
     'Mark closed asks first; No keeps it open (' + dialogs[0] + ')',
   );
   answer = true;

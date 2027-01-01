@@ -23,8 +23,44 @@
   const WEEKS = 4.33,
     PAYROLL = 1 + (A.PAYROLL_TAX_STD || 0.11); // payroll taxes and insurance on top of wages: about 11% for a small shop (one share, shell.js)
 
+  // fixp4 (p11): a store that isn't open yet. Opening costs are not one write-off: stock counts as it sells, a
+  // deposit comes back, equipment is often spread out, and costs before opening have a first-year limit. So this kind
+  // shows no write-off figure, only the cash it takes, the sales that cover costs and pay, and what is deducted when.
+  const notOpen = () => !!(A.openShop && A.openShop.notSelling && A.openShop.notSelling());
   // kinds: the fields each one asks for, the questions to think about, and the math
   const KINDS = {
+    open: {
+      t: 'Open a store',
+      ic: '🗝️',
+      fields: [
+        ['stock', 'Opening stock ($)', 0],
+        ['fixtures', 'Shelves, fixtures and register ($)', 0],
+        ['deposit', 'Rent deposit ($)', 0],
+        ['before', 'Other costs before opening: signs, permits, ads, training ($)', 0],
+        ['monthly', 'Monthly costs once open: rent, bills, staff ($)', 0],
+        ['pay', 'Pay for yourself each month, after tax ($)', 0],
+        ['rate', 'Your tax rate on profit (%)', 20],
+        ['margin', 'Gross margin (%)', 40],
+      ],
+      math: x => {
+        const rate = Math.min(90, Math.max(0, +x.rate || 0)) / 100,
+          // pay after tax needs more profit before tax
+          pay = (+x.pay || 0) / (1 - rate),
+          need = x.margin > 0 ? ((+x.monthly || 0) + pay) / (x.margin / 100) : 0;
+        return {
+          monthly: 0,
+          oneTime: (+x.stock || 0) + (+x.fixtures || 0) + (+x.deposit || 0) + (+x.before || 0),
+          need,
+          pay,
+        };
+      },
+      ask: [
+        'How many months could you live with slow sales before the money runs out?',
+        'Who covers the store the days you are sick or away?',
+        'Which costs could wait until after opening (fixtures, a second register)?',
+        'What will tell you by week 12 that it is working? Pick a sales number.',
+      ],
+    },
     hire: {
       t: 'Hire someone',
       ic: '🧑‍💼',
@@ -259,6 +295,21 @@
     const kd = KINDS[k],
       m = kd.math(x),
       out = [];
+    if (k === 'open') {
+      out.push(['Cash it takes before the first sale', money(m.oneTime)]);
+      if (x.pay) out.push(['Profit before tax for your pay', money(m.pay) + ' a month at ' + (+x.rate || 0) + '%']);
+      out.push(['Sales that cover costs and your pay', money(m.need) + ' a month']);
+      // fixp5 (p11): the week figure comes from the same rule as "Can I afford it?" (openshop.js afford), with the
+      // basis named, so the two pages never show two unlabeled break-evens for the same boxes
+      const wk = p => {
+        const f = A.openShop && A.openShop.afford;
+        return f ? f({ mo: x.monthly, pay: p, margin: x.margin }).week : m.need / WEEKS;
+      };
+      const taxed = x.pay > 0 && +x.rate > 0;
+      out.push(['That is about', money(wk(m.pay)) + ' a week' + (taxed ? ' (your pay after tax)' : '')]);
+      if (taxed) out.push(['With your pay before tax', money(wk(+x.pay)) + ' a week, as on "Can I afford it?"']);
+      return out;
+    }
     if (m.oneTime) out.push(['Up-front', money(m.oneTime)]);
     if (k === 'hire') {
       out.push(['Monthly cost with payroll taxes', money(m.monthly)]);
@@ -283,6 +334,46 @@
     return out;
   }
 
+  function start(k) {
+    const kd = KINDS[k];
+    const x = {
+      id: uid(),
+      site: S().site,
+      at: isoDay(new Date()),
+      by: A.me(),
+      kind: k,
+      title: kd.t,
+      nums: {},
+      options: '',
+      pros: '',
+      cons: '',
+      status: 'open',
+    };
+    (kd.fields || []).forEach(([f, , d]) => (x.nums[f] = d));
+    if (k === 'hire' || k === 'hours') {
+      const r = avgRate();
+      if (r) x.nums.rate = r;
+    }
+    if (k === 'open') {
+      // the startup budget and "Can I afford it?" boxes on Opening a bookstore, where typed (owner only)
+      const o = (A.openShop && A.openShop.data && A.openShop.data()) || {},
+        b = o.bud || {},
+        n = (...ks) => ks.reduce((a, q) => a + (+b[q] || 0), 0);
+      Object.assign(x.nums, {
+        stock: n('stock'),
+        fixtures: n('fixtures', 'pos'),
+        deposit: n('deposit'),
+        before: n('build', 'signs', 'ins', 'legal', 'other'),
+        monthly: +o.mo || 0,
+        pay: +o.pay || 0,
+        margin: o.margin != null ? +o.margin : A.words && A.words().isBook ? 46.6 : 40,
+      });
+    }
+    D().unshift(x);
+    A.save();
+    return x.id;
+  }
+
   function list(v) {
     v.append(
       head(
@@ -304,38 +395,27 @@
           A.sqlLinks('hr.sql'),
         ),
       );
+    // fixp4 (p11): #/decide/open (Opening a bookstore) opens this store's "Open a store" plan, or starts one
+    if (A.param() === 'open') {
+      const had = here().find(x => x.kind === 'open' && x.status !== 'dropped');
+      A.crumbHop = Date.now(); // fixp5 (p11): the back link stays "← Opening a bookstore" (areas.js)
+      location.replace('#/decision/' + (had ? had.id : start('open')));
+      return;
+    }
+    // "Open a store" leads while the store isn't open, and is left out once it sells
+    const kinds = Object.entries(KINDS).filter(([k]) => k !== 'open' || notOpen());
     v.append(
       h(
         'div',
         { class: 'grid g3' },
-        Object.entries(KINDS).map(([k, kd]) =>
+        kinds.map(([k, kd]) =>
           h(
             'button',
             {
               class: 'tile',
               type: 'button',
               onclick: () => {
-                const x = {
-                  id: uid(),
-                  site: S().site,
-                  at: isoDay(new Date()),
-                  by: A.me(),
-                  kind: k,
-                  title: kd.t,
-                  nums: {},
-                  options: '',
-                  pros: '',
-                  cons: '',
-                  status: 'open',
-                };
-                (kd.fields || []).forEach(([f, , d]) => (x.nums[f] = d));
-                if (k === 'hire' || k === 'hours') {
-                  const r = avgRate();
-                  if (r) x.nums.rate = r;
-                }
-                D().unshift(x);
-                A.save();
-                location.hash = '#/decision/' + x.id;
+                location.hash = '#/decision/' + start(k);
               },
             },
             h('span', { class: 'ic', 'aria-hidden': 'true' }, kd.ic),
@@ -408,6 +488,35 @@
       ),
     );
   }
+
+  // fixp4 (p11): what is deducted when, for opening costs. Plain words, no dollar figure (the rules have limits and
+  // choices an accountant makes). No source for the exact limits was checked in the app, so it says "ask your accountant".
+  const whenDeducted = () =>
+    h(
+      'div',
+      { class: 'card' },
+      h('h2', null, 'What is deducted when (rough guide)'),
+      h(
+        'ul',
+        { class: 'small' },
+        [
+          ['Opening stock', 'not deducted when you buy it. It counts as it sells (and at your year-end count).'],
+          ['Shelves, fixtures and register', 'equipment. Often spread over several years, sometimes all in year one.'],
+          ['Rent deposit', 'not an expense. You get it back when you leave.'],
+          [
+            'Costs before you open (ads, training, signs, permits)',
+            'only part counts in the first year; the rest is spread over many years.',
+          ],
+          ['Once open', 'rent, pay and bills count in the month you pay them.'],
+        ].map(([a, b]) => h('li', null, h('b', null, a + ': '), b)),
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        'So the cash above is not "really" less after tax in year one. Not tax advice: ask your accountant which of your costs count, and when. ',
+        A.viewOn && A.viewOn('openshop') ? h('a', { href: '#/openshop/afford' }, 'Can I afford it? ›') : null,
+      ),
+    );
 
   function one(v) {
     const x = D().find(d => d.id === A.param());
@@ -509,11 +618,14 @@
         h(
           'p',
           { class: 'small muted' },
-          'Estimates only: payroll taxes and insurance counted as about 11% on top of wages. Your accountant can give exact numbers.',
+          x.kind === 'open'
+            ? 'Rough guide for planning. Type your own tax rate: your accountant can give yours.'
+            : 'Estimates only: payroll taxes and insurance counted as about 11% on top of wages. Your accountant can give exact numbers.',
         ),
       );
       draw();
       v.append(nc);
+      if (x.kind === 'open') v.append(whenDeducted());
       if (x.kind === 'hire')
         loadSales().then(() => {
           if (avgDay) draw();

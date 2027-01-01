@@ -131,7 +131,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await shot('mgr3-w22-cover');
   await go('#/home');
   // w27 (a08): Today names last week's same day with times ("Probably working today"), in place of "Usually here"
-  ok(/Alex worked 10am to 3pm last [A-Z][a-z]+day\.|Last week: Alex [^.;]*10am to 3pm/.test(await page.locator('main').innerText().catch(() => '')), '5. Today\'s "Nobody on the schedule" line names who probably works');
+  ok(/Alex worked 10am to 3pm last [A-Z][a-z]+day\.|Usually here \(from last week\): Alex [^.;]*10am to 3pm/.test(await page.locator('main').innerText().catch(() => '')), '5. Today\'s "Nobody on the schedule" line names who probably works');
 
   // ---------- 6. labels ----------
   await set(() => { const s = SSApp.state(); s.shifts.punches[s.site] = []; SSApp.save(true); });

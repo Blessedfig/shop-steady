@@ -107,6 +107,10 @@
     const end = addDays(wk, 7);
     return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && !SKIP_EXP.includes(x.cat) && !spread(x)).reduce((a, x) => a + (+x.amt || 0), 0);
   }
+  // fixp1 (p03): an owner draw is cash out, not a cost, and staff never see it. fixp12 (p28): never in Left over either
+  const DRAW = 'Owner draw or personal';
+  const draws = wk => { const end = addDays(wk, 7);
+    return (S().exp || []).filter(x => x.site === S().site && x.date >= wk && x.date < end && x.cat === DRAW && !spread(x)).reduce((a, x) => a + (+x.amt || 0), 0); };
   // Anchor 9 (a03, a04): an expense can say the month it covers (x.covers, "2027-01"; else its own month). Rent, and a
   // bill marked for another month, spread over the days of the month covered, never before the opening day.
   // Anchor 15: Money and Tax year's months count it in that month too; the tax return counts it when paid.
@@ -180,7 +184,7 @@
     a.same = b.same = true;
   }
   async function week(wk){
-    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), o = other(wk) + rent.amt;
+    const pe = payExp(wk), s = await sales(wk), l = labor(wk, null, null, pe.skip), rent = rentShare(wk), dr = S().tier === 'owner' ? draws(wk) : 0, o = other(wk) - draws(wk) + rent.amt;
     if (pe.amt){ l.exp = pe; l.cost += pe.amt; }
     // Only typed sales (no Shopify lines): there are no item costs, so stock bought that week (Expenses) stands in for them.
     if (s && s.typedNet && !s.shopLines){ const end = addDays(wk, 7);
@@ -197,7 +201,7 @@
       // for labor % (Christmas, closed Sundays). It is not saved as closed: Money, the Close card and the drawer log keep their rules.
       const sh = window.SSShifts, worked = new Set(((((S().shifts || {}).punches) || {})[S().site] || []).filter(p => p.in).map(p => sh && sh.dayOf ? sh.dayOf(p.in) : String(p.in).slice(0, 10)).filter(d => d >= wk && d < addDays(wk, 7)));
       for (let d = wk; d < addDays(wk, 7) && (d < t || (d === t && have.has(d))); d = addDays(d, 1)) if (!have.has(d) && A.daySales.openDay(d) && (!worked.size || worked.has(d))){ s.salesMiss = (s.salesMiss || 0) + 1; (s.missDays = s.missDays || []).push(d); } }
-    return {wk, s, l, o, rent, gross, left: s ? gross - l.cost - o : null};
+    return {wk, s, l, o, rent, gross, dr, left: s ? gross - l.cost - o : null};
   }
   // w31 (a05): a week and the week before on one yardstick (align). The Weekly summary, Today and Money all use this,
   // so one week never has two Left overs.
@@ -253,7 +257,8 @@
         // fixw38 (a01): Today's sales shows the day's products with tax in; here they are before tax, so each says which
         split2 ? r('· Products (before tax)', sh(m(a.s && prodOf(a.s)), m(b.s && prodOf(b.s)))) : null,
         split2 ? r(A.untaxedName && A.untaxedName() ? '· ' + A.untaxedName() + ' (not taxed)' : A.words().kind === 'services' ? '· Services (part not taxed)' : '· Part not taxed', sh(m(unt(a)), m(unt(b)))) : null,
-        r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
+        // fixp14 (p31): typed sales have no order count, so the row only showed a dash: it shows when Shopify sent a count
+        (a.s && a.s.orders) || (b.s && b.s.orders) ? r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')) : null,
         r(a.same ? 'Cost of items sold (estimate, both weeks)' : a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold' + (split2 ? ' (products only)' : ''), sh(estC(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
         a.same ? r('Stock bought (Expenses), not taken off above', sh(m(a.s && a.s.bought), m(b.s && b.s.bought))) : null,
         // w33 (a03): with stock bought standing in for item costs, say what the row really is
@@ -265,6 +270,8 @@
         a.l.plan > 0 ? row('Planned pay (not yet worked)', [m(a.l.plan), h('br'), h('span',{class:'small muted plansplit'}, A.payTax(a.l.plan)+' (estimate)'), h('br'), h('span',{class:'small muted planpay'},'shifts still to come; not in Labor or Left over')], '—') : null,
         r('Labor as % of sales', sh(lp(a), lp(b)), true),
         row('Other costs (Expenses)', a.rent.amt ? [m(a.o), h('br'), h('span',{class:'small muted rentshare'},'with rent: '+(a.rent.part ? 'the '+a.rent.spans+' share' : 'this week\'s share')+', '+money(a.rent.amt))] : m(a.o), m(b.o)),
+        // fixp12 (p28 #1): owner draws are cash out, not a cost: their own row, not in Left over (owner only: dr)
+        a.dr > 0 || b.dr > 0 ? row('Owner draws (not a cost)', [m(a.dr), h('br'), h('span',{class:'small muted drawrow'},'cash you took out; not in Left over')], m(b.dr)) : null,
         noShop ? r('Left over', ['—', h('span',{class:'small muted'},'—')], true) : h('tr',null, h('td',null, h('b',null, now ? 'Left over this week' : 'Left over'), a.rent.amt || b.rent.amt ? [h('br'), h('span',{class:'small muted leftrent'},'(rent counted as this week\'s share)')] : null), h('td',null, tag(left(a), a)), h('td',{class:'muted'}, tag(est(h('b',null,m(b.left)), b), b)))));
   }
   // A made-up week, only behind a tap and labelled, so the rows make sense before your own numbers come in.
@@ -323,8 +330,8 @@
     // Wave 7 (zv313 #3, zv310 #2): returns and tips from the typed days, on their own (never taken off twice)
     // Anchor 10 (a08): how people paid, from the cash and card typed on Today's sales (tips are in them)
     // Dec 27 (a06): cash + card is more than Sales; say what is in it (sales tax, refunds, tips) on those days
-    const cc = (a.s && a.s.cc) || {}, ccIn = [cc.tax > 0 && money(cc.tax)+' sales tax', cc.refunds + cc.returned > 0 && money(cc.refunds + cc.returned)+' refunds', cc.tips > 0 && money(cc.tips)+' tips'].filter(Boolean);
-    if (a.s && a.s.ccDays) out.push('How people paid this week: cash '+money(a.s.typedCash)+' · card '+money(a.s.typedCard)+(a.s.ccDays < a.s.typedDays || a.s.shopLines ? ' ('+a.s.ccDays+(a.s.ccDays === 1 ? ' day' : ' days')+' with cash and card typed)' : '')+'.'
+    const cc = (a.s && a.s.cc) || {}, ccIn = [cc.tax > 0 && money(cc.tax)+' sales tax', cc.refunds + cc.returned > 0 && money(cc.refunds + cc.returned)+' refunds', cc.tips > 0 && money(cc.tips)+' tips', cc.gcSold > 0 && money(cc.gcSold)+' gift cards sold (not sales)'].filter(Boolean);
+    if (a.s && a.s.ccDays) out.push('How people paid this week: cash '+money(a.s.typedCash)+' · card '+money(a.s.typedCard)+(a.s.typedGc ? ' · gift cards '+money(a.s.typedGc) : '')+(a.s.ccDays < a.s.typedDays || a.s.shopLines ? ' ('+a.s.ccDays+(a.s.ccDays === 1 ? ' day' : ' days')+' with cash and card typed)' : '')+'.'
       +(ccIn.length ? ' Customers paid '+money(a.s.typedCash + a.s.typedCard)+' (includes '+ccIn.join(', ').replace(/, ([^,]*)$/, ' and $1')+').' : ''));
     if (a.s && a.s.typedRet) out.push('Refunds and returns on the typed days: '+money(a.s.typedRet)+'. They are already taken out of the sales above.');
     // Anchor 8 (a04): tips are pay too: the total to hand out and report (the split per person waits on the owner)
@@ -450,12 +457,17 @@
       rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money, where rent counts in full)' : ' (this week\'s part: '+Math.round(r * 100)+'% of this week\'s left over, your Tax year rate)';
     // fixw38 (a01): each amount with its due date, as Money says them
     const end = [addDays(a.wk, 6), isoDay(new Date())].sort()[0], D = A.daySales, B = A.books;
-    const stD = st && D && D.stDueOn ? D.stDueOn(end) : '', incD = inc && B && B.nextTaxDate ? (B.nextTaxDate(end) || {}).date : '';
+    // fixp10 (p24): sales tax is due by the month it was collected in (Dec 27-31 is due with December, Feb 1 for a
+    // monthly filer, not with January's Mar 1). A week across two months names both.
+    const stMos = st && D && D.typed ? [...new Set(D.typed(a.wk, addDays(end, 1), S().site).filter(x => +x.tax > 0).map(x => x.d.slice(0, 8)+'01'))].sort() : [],
+      stDs = stMos.map(m => D.stDueOn(m)).filter(Boolean), stMo = m => new Date(m+'T12:00:00').toLocaleString('en-US', {month:'short'});
+    const stD = !(st && D && D.stDueOn) ? '' : stMos.length ? stDs[stDs.length - 1] || '' : D.stDueOn(end), incD = inc && B && B.nextTaxDate ? (B.nextTaxDate(end) || {}).date : '';
     const by = d => d ? ', due '+mdy(d) : '';
+    const stBy = () => stDs.length > 1 && stDs.length === stMos.length && new Set(stDs).size > 1 ? ', due '+stMos.map((m, i) => mdy(stDs[i])+' for '+stMo(m)).join(', ') : by(stD);
     if (!st && !(et >= 1)) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'+by(incD)), rateSay+'.');
     if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'), ': '+money(inc)+' income tax'+by(incD)+rateSay+'.'+plus);
     return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'),
-      ': '+money(st)+' sales tax collected (not yours'+(stD || !(D && D.stDayKnown) || D.stDayKnown() ? by(stD) : '; due date: see your permit letter')+')'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+by(incD)+rateSay : '')+'.'+plus);
+      ': '+money(st)+' sales tax collected (not yours'+(stD || !(D && D.stDayKnown) || D.stDayKnown() ? stBy() : '; due date: see your permit letter')+')'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+by(incD)+rateSay : '')+'.'+plus);
   }
   // Dec 27 anchor 18 (a01): one "Free to spend" figure first (Left over less bills due and the income tax set-aside, the
   // same parts as Money's headline), the parts under it. Sales tax is not in Left over, so it is not taken off again.
@@ -551,7 +563,7 @@
   function paidSince(a){
     const t = isoDay(new Date()), end = addDays(a.wk, 6);
     if (end >= t) return '';
-    const l = (S().exp || []).filter(x => x.site === S().site && x.date > end && x.date <= t && +x.amt >= 1).sort((x, y) => x.date < y.date ? -1 : 1);
+    const l = (S().exp || []).filter(x => x.site === S().site && x.date > end && x.date <= t && +x.amt >= 1 && (S().tier === 'owner' || x.cat !== DRAW)).sort((x, y) => x.date < y.date ? -1 : 1);
     if (!l.length) return '';
     const say = x => whole(+x.amt)+' '+(x.cat === RENT ? 'rent' : x.payee || String(x.cat || 'expense').toLowerCase())+' on '+mdy(x.date);
     return h('p',{class:'alsoowe weeksince'}, 'You also paid '+l.slice(0, 2).map(say).join(' and ')+(l.length > 2 ? ' and '+(l.length - 2)+' more' : '')+' after this week ended.');
@@ -682,7 +694,7 @@
     // Dec 27 (a06, a08): no register sending sales in: one line on what today has so far
     const sf = A.daySales && A.daySales.soFar ? await A.daySales.soFar().catch(() => null) : null;
     if (!s || !s.lines || !(s.net > 0)){
-      if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
+      if (sf && !sf.typed && !(A.quickStartLeft && A.quickStartLeft())) return A.expertOn && A.expertOn() ? {n:'', label:g+'.', teach:sf.t, act:{t:sf.link[0], href:sf.link[1]}} : {n:'', label:g+'.', sub:sf.t, act:{t:sf.link[0], href:sf.link[1]}};
       // zv299 #4: no yesterday yet, but today typed in on Today's sales: show that, the same number Money shows
       const t = A.daySales ? A.daySales.typed(today, addDays(today, 1), A.state().site) : [], n = t.reduce((a, x) => a + x.net, 0);
       // fixw34 (a01): "$817 in sales today" when the register took $860: the money taken in first, then the part that is yours
@@ -695,6 +707,8 @@
     if (wk && wk.lines && wk.net > 0){ const pct = Math.round((s.net - wk.net) / wk.net * 100);
       vs = Math.abs(pct) < 3 ? 'About the same as last '+day : (pct > 0 ? 'Up ' : 'Down ')+Math.abs(pct)+'% from last '+day+' ('+whole(wk.net)+')'; }
     // Anchor 9 (a05): the register tape has sales tax in it; this is the net figure the books use, so say so
+    // p2 (p07): Expert tucks the how-to words behind a "?" (the numbers stay)
+    if (A.expertOn && A.expertOn()) return {n:whole(s.net), label:'in sales yesterday', sub:(vs ? vs+'. ' : '')+(sf && sf.typed ? sf.t+' ' : '')+g+'.', teach:'Sales without the tax.'+(sf && !sf.typed ? ' '+sf.t : '')};
     return {n:whole(s.net), label:'in sales yesterday', sub:'Sales without the tax. '+(vs ? vs+'. ' : '')+(sf ? sf.t+' ' : '')+g+'.'};
   }
   // Mondays (Christian, Dec 6): Today leads with how last week really went, next to the week before, one tap to the details.

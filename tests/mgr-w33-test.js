@@ -207,7 +207,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/Scheduled today: Alex/.test(r2) && !/Sales/.test(r2), '9. without a sales word, no sales line');
     await page.evaluate(() => { SSApp.state().tier = 'staff'; });
     const r3 = await page.evaluate(async () => (await SSJune.answer('who is working today and how much have we sold')).t);
-    ok(!/Alex|on the clock| h /.test(r3), '9. staff: no names or hours (' + r3 + ')');
+    // pass 13 (p29): staff see who is working today by name (Today's team), still no hours, clock times or sales
+    ok(!/on the clock| h |Sales/.test(r3) && !/\d(:\d\d)? ?(AM|am|PM|pm)/.test(r3), '9. staff: no hours, times or sales (' + r3 + ')');
     await go('#/people', 'manager');
     ok(/Working today: Alex/.test(await page.locator('main .workingline').innerText().catch(() => '')), '10. People shows who is scheduled today');
     await shot('mgr-w33-people');

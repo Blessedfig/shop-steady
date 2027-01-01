@@ -17,11 +17,13 @@
   // Expert = the short checklist and where each answer is; the full walkthrough stays one tap away.
   // The setting itself lives with each person's first-days plan (ramp.js: A.helpLevel / A.setHelpLevel); 'new' until it loads.
   // A guide you have opened often enough fades to the short version by itself (ramp.js A.helpFaded).
-  const level = () => A.helpLevel && A.helpLevel() === 'expert' ? 'expert' : A.helpFaded && A.helpFaded() && /^#\/guide\//.test(location.hash) ? 'expert' : 'new';
+  // fixp15 (p31 #6): "Not chosen yet" opens the beginner steps (ramp.js mode() says expert when nothing is chosen)
+  let picked = false; // tapped here, even where the choice can't be kept for a person (a shared device)
+  const level = () => A.helpLevel && A.helpLevel() === 'expert' && (picked || !A.helpChosen || A.helpChosen()) ? 'expert' : A.helpFaded && A.helpFaded() && /^#\/guide\//.test(location.hash) ? 'expert' : 'new';
   function levelSwitch(onChange){
     if (!A.setHelpLevel) return null;
     const mk = (l, t) => h('button',{type:'button', class:'gseg'+(level() === l ? ' on' : ''), 'aria-pressed':String(level() === l),
-      onclick:e => { e.preventDefault(); if (l === 'new' && A.helpFaded && A.helpFaded()) return A.keepHelp(null, true); A.setHelpLevel(l); onChange && onChange(); }}, t);
+      onclick:e => { e.preventDefault(); if (l === 'new' && A.helpFaded && A.helpFaded()) return A.keepHelp(null, true); picked = true; A.setHelpLevel(l); onChange && onChange(); }}, t);
     const seg = h('div',{class:'gsegs', role:'group', 'aria-label':'How much help'}, mk('new','🌱 New to this'), mk('expert','⚡ I know this'));
     return A.helpFaded && A.helpFaded() && A.helpLevel() !== 'expert' && /^#\/guide\//.test(location.hash) ? h('div',null, seg, A.fadeNote()) : seg;
   }
@@ -115,20 +117,30 @@
   // ---------- one guide ----------
   function docChips(needs){
     return h('div',{class:'row gneeds'}, needs.map(k => { const d = G[k]; if (!d) return null;
-      return h('a',{class:'chip', href:'#/guide/'+k, title:d.what}, (d.ic || '📄')+' '+d.short); }));
+      return h('a',{class:'chip', href:'#/guide/'+k, title:d.what}, (d.ic || '📄')+' '+(A.resaleSay ? A.resaleSay(d.short) : d.short)); }));
   }
   // the guide as plain text, for the "Ask about this" assistant
   function guideText(g){
     const st = o => typeof o === 'string' ? o : o.t;
     return [g.what, ...(g.fields || []).map(([f, w]) => 'The form asks for '+f+': '+w), 'Steps:', ...(g.steps || []).map((o, i) => (i+1)+'. '+st(o)),
-      ...(g.more || []).map(m => m.t+': '+(m.steps || []).map(st).join(' ')+(m.p ? ' '+m.p : '')), ...(g.expect || []), g.keep || '', ...(g.unsure || []).map(x => 'Not confirmed: '+x)].filter(Boolean).join('\n'); }
+      ...(g.more || []).map(m => m.t+': '+(m.steps || []).map(st).join(' ')+(m.p ? ' '+m.p : '')), ...(g.always || []).map(m => m.t+': '+m.p), ...(g.expect || []), g.keep || '', ...(g.unsure || []).map(x => 'Not confirmed: '+x)].filter(Boolean).join('\n'); }
   function body(g, opts){
     opts = opts || {};
+    // fixp4 (p11): the S-211 is Wisconsin's: another state's store reads "resale certificate" (facts.js A.resaleFix)
+    const wiForm = g.id === 's211' && A.taxState && !A.taxState().wi;
+    if (A.resaleFix && !wiForm) g = A.resaleFix(g);
     const r = opts.role || myRole(), expert = level() === 'expert', fullBox = h('div',{class:'gbody'}), full = {append:(...xs) => fullBox.append(...xs.flat(9).filter(x => x != null && x !== false))};
     const out = h('div',{class:'gbody gbody-root'});
+    if (wiForm){ const ts = A.taxState(), x = A.stateTaxHelp && ts.code ? A.stateTaxHelp(ts.code) : {};
+      out.append(h('div',{class:'msg'}, 'This guide is for Wisconsin\'s form. ' + (ts.picked ? ts.label : 'Your state') + ' has its own resale certificate: get it from ' + (ts.picked ? ts.label + '\'s' : 'your state\'s') + ' tax department. ',
+        x.site ? ext(x.site, (x.label || 'Your state') + '\'s tax department') : 'Or ask your accountant.')); }
     if (g.what && !expert) out.append(h('p',{class:'small'}, g.what));
+    // fixp14 (p31): a guide can add one line from the store's own facts (online: the local delivery area, fee and driver)
+    { const lv = g.live && g.live(); if (lv) out.append(h('p',{class:'msg small glive'}, lv)); }
     const part = expert && r !== 'customer' ? (partFor(g, r) ? h('p',{class:'small'}, h('b',null,'Your part: '), partFor(g, r)) : null) : yourPart(g, r);
     if (part) out.append(part);
+    // fixp14: what the app does and doesn't do stays in sight at every help level and for every job (not in the fine print)
+    (g.always || []).forEach(x => out.append(h('h3',null, x.t), h('p',{class:'small galways'}, x.p)));
     // the guide's comic still (sitcom-guides.js), on the guide's own page only
     const still = opts.page && A.sitcomAt ? A.sitcomAt('guide:'+g.id, 'now') : null; if (still) out.append(still);
     if (r === 'customer') return out; // customers see their part only
@@ -152,7 +164,8 @@
     const extra = expert ? h('div') : null, more = expert ? {append:(...xs) => extra.append(...xs.flat(9).filter(x => x != null && x !== false))} : full;
     if (g.fields && g.fields.length) full.append(h('h3',null,'Where each answer is'),
       h('table',{class:'tbl small gfields'}, h('thead',null, h('tr',null, h('th',null,'The box asks for'), h('th',null,'Where to find it'))),
-        h('tbody',null, g.fields.map(([f, w]) => h('tr',null, h('td',null, f), h('td',null, w))))));
+        h('tbody',null, g.fields.map(([f, w]) => h('tr',null, h('td',null, f), h('td',null, w,
+          /^Years in business/.test(f) && A.openShop && A.openShop.notSelling() ? h('div',{class:'muted'}, 'Not open yet: pick the lowest choice and write "new store, opening soon" where they let you.') : null))))));
     if (g.steps && g.steps.length) full.append(h('h3',null, expert ? 'Quick steps' : g.stepsTitle || 'Step by step'), stepList(g.steps, g, 's', expert));
     (g.more || []).forEach((m, j) => full.append(h('h3',null, m.t), m.steps ? stepList(m.steps, g, 'm'+j+'-', expert) : '', m.p && !expert ? h('p',{class:'small'}, m.p) : '', expert ? null : pic(m)));
     if (expert){ (g.steps || []).concat(...(g.more || []).map(m => m.steps || [])).forEach(st => { if (st && (st.path || st.form || st.svg)) more.append(h('p',{class:'small'}, st.t), pic(st)); });

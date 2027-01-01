@@ -642,6 +642,9 @@
         key:['Never throw these out.', 'Receipts, bank papers, sales reports.', 'Hours, pay and payroll taxes.', 'Keep these as long as you own the thing, then 4 more years.']}]
     ],
     hiring:[
+      // fixp15 (p33 #2): the EIN and the posters
+      ['Get your free', {src:'pap-ein', cap:'The letter the IRS sends', alt:'A sketch of an IRS letter marked CP 575 with the store name and a blank EIN.',
+        key:['Look for CP 575 or 147C.', 'The store\'s legal name.', 'Your EIN: two numbers, a dash, seven more.']}],
       ['Get a', {src:'hire-comp', cap:'Which comes first', alt:'The policy starts March 1. The first shift is March 3.',
         key:['Call the agent before you set the first day.', 'Nobody works before the policy starts.']}],
       ['Register with', {src:'hire-reg', cap:'Two offices, two sign-ups', alt:'The Department of Revenue handles withholding, income tax held from paychecks. DWD handles unemployment insurance, which you pay, not your staff.',
@@ -650,6 +653,8 @@
         key:['Look at the real ID yourself.', 'Says how much federal tax to take out.', 'The same for Wisconsin.']}],
       ['Report the', {src:'hire-report', cap:'Count the days', alt:'First day March 3. Report by March 23, 20 days later.',
         key:['The day they start.', 'The last day to report. The first week is easier to remember.']}],
+      ['Put up the', {src:'hire-posters', cap:'Two sets of posters', alt:'Two posters on a back-room wall. Federal: minimum wage, job safety, fair hiring. State: minimum wage, unemployment, fair employment.',
+        key:['Free from the US Department of Labor.', 'Free from your state\'s labor department.']}],
       ['Set up payroll', {src:'payroll-setup.webp', cap:'The first two boxes', alt:'The Payroll screen: Who pays your team, with a list to pick from, and pay every two weeks.', from:'payroll.js', says:['Set up pay periods', 'Who pays your team?', 'How often you pay'],
         key:['Who runs payroll for you.', 'How often you pay.']}]
     ],
@@ -1583,7 +1588,7 @@
     'glass-s':390, 'greet-end':270, 'greet-face':320, 'greet-hand':270, 'greet-pace':340, 'greet-turn':300, 'gv-date':212, 'gv-ein':262,
     'gv-letter':320, 'gv-local':220, 'gv-permit':262, 'gv-pick':244, 'gv-state':198, 'hand-coming.webp':340, 'hand-odd.webp':814, 'hand-open.webp':134,
     'hand-promise.webp':340, 'hand-todo.webp':340, 'help-bring':362, 'help-notes':262, 'help-score':186, 'help-who':254, 'hire-comp':208, 'hire-forms':300,
-    'hire-reg':236, 'hire-report':208, 'hm-back':212, 'hm-boxes':262, 'hm-dip':304, 'hm-free':262, 'hw-months':190, 'hw-papers':222,
+    'hire-posters':230, 'hire-reg':236, 'hire-report':208, 'hm-back':212, 'hm-boxes':262, 'hm-dip':304, 'hm-free':262, 'hw-months':190, 'hw-papers':222,
     'hw-save':232, 'hw-two':236, 'in-back':288, 'in-check.webp':816, 'in-count':240, 'in-tell':186, 'in-top.webp':912, 'inc-dates':180,
     'inc-four':280, 'inc-proof':420, 'inc-total':344, 'ins-ask':480, 'ins-build':350, 'ins-page':362, 'ins-peak':440, 'ins-renew':208,
     'iv-answers':286, 'iv-check':256, 'iv-five':262, 'iv-same':256, 'iv-score':264, 'kids-alone':290, 'kids-ask':290, 'kids-bag':290,

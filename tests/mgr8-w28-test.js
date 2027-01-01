@@ -164,7 +164,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await step('7', async () => {
     await set(() => { const s = SSApp.state(); s.voice = s.voice || {}; s.voice.staff = [{ id: 'w28v', kind: 'idea', what: 'More chairs by the window', by: 'Sam (sample)', site: s.site, at: new Date().toISOString() }]; const st = s.setup[s.site] = s.setup[s.site] || {}; st.quick = Object.assign(st.quick || {}, { done: true }); SSApp.save(true); });
     await go('#/home', 'owner');
-    const line = page.locator('main .teamline a.inboxline');
+    const line = page.locator('main .glinbox a.inboxline');
     ok(await line.count() === 1 && /^Inbox: \d+ new$/.test(await line.innerText()), '7. "Inbox: N new" at the top: ' + (await line.innerText().catch(() => '')));
     await line.click(); await page.waitForTimeout(500);
     const card = page.locator('#inboxcard');
@@ -173,7 +173,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(y > -5 && y < 844, '7. the Inbox is in view (top at ' + Math.round(y) + ')');
     await set(() => { const s = SSApp.state(); s.voice.staff = []; s.staffnotes = []; s.notes = []; SSApp.save(true); });
     await go('#/home', 'owner');
-    ok(/^Inbox: (no messages|nothing new)$/.test(await line.innerText()), '7. with nothing new: ' + await line.innerText());
+    ok((await line.count()) === 0, '7. with nothing new: no Inbox count (fixp9: zero counts left out of Waiting on you)');
   });
 
   // ---------- 9. Open the store on a closed day ----------

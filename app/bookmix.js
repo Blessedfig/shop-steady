@@ -275,10 +275,16 @@
       const p = h('input',{type:'number', min:'0', max:'100', value:'10', style:'width:5em', 'aria-label':'Aim percent for a new ' + ax.t.toLowerCase()});
       box.append(h('form',{class:'row', onsubmit:e => { e.preventDefault(); const l = name.value.trim(); if (!l) return; if (rows.some(r => norm(r.l) === norm(l))) return toast('Already in your aim');
         rows.push({l, p:+p.value || 0}); if (ax.id === 'view' && !set.views.some(v => norm(v) === norm(l))) set.views.push(l); save(); }}, name, dl, p, h('span',null,'%'), h('button',{class:'btn sm', type:'submit'}, 'Add')));
-      if (ax.id === 'view') box.append(h('p',{class:'small muted'}, 'Pick labels from the Fig Tree manga guide\'s lenses (start typing) or type your own. They\'re your store\'s labels: the app only counts them. A viewpoint you tag books with but leave out of the aim still shows in the numbers.'));
+      if (ax.id === 'view' && !newStore()) box.append(h('p',{class:'small muted'}, 'Pick labels from the Fig Tree manga guide\'s lenses (start typing) or type your own. They\'re your store\'s labels: the app only counts them. A viewpoint you tag books with but leave out of the aim still shows in the numbers.'));
     }
     return box;
   }
+  // fixp4 (p11): a store not open yet has no orders or Shopify: the aim splits its opening stock budget instead
+  const newStore = () => !!(A.openShop && A.openShop.notSelling && A.openShop.notSelling());
+  function openingCard(){ const stock = +(((A.openShop.data && A.openShop.data()) || {}).bud || {}).stock || 0, rows = mySet().targets.cat.filter(r => +r.p > 0);
+    return h('div',{class:'card'}, h('p',null, h('b',null,'Not open yet? '), 'Set your aim below (say 30% new fiction, 20% kids, 15% used). Once you order, this page counts what you really buy.'),
+      stock && rows.length ? h('ul',{class:'small'}, rows.map(r => h('li',null, r.l + ' ' + r.p + '%: about ' + A.money(stock * r.p / 100) + ' of your ' + A.money(stock) + ' opening stock'))) :
+        h('p',{class:'small muted'}, stock ? 'Add categories to your aim to split your ' + A.money(stock) + ' opening stock.' : 'Type your opening stock on the startup budget and this splits it by your aim. ', stock ? null : h('a',{href:'#/openshop/budget'},'Startup budget ›'))); }
   async function view(v){
     v.append(head('Stock · ' + A.site().name, 'Your book mix', 'What share of your ordering goes to each category, book age and viewpoint, next to what you aimed for. Fill in tags as you go.'));
     if (!can()){ v.append(h('div',{class:'card'}, 'A shift lead, manager or owner sees the book mix.')); return; }
@@ -288,13 +294,15 @@
     const days = h('select',{'aria-label':'Orders from the last'}, [[30,'30 days'],[90,'90 days'],[180,'6 months'],[365,'year']].map(([d, t]) => h('option',{value:String(d), selected:set.days === d}, t)));
     days.addEventListener('change', () => { set.days = +days.value; memo = null; A.save(); A.route(); });
     const m = current();
-    v.append(h('div',{class:'card'}, h('div',{class:'row'}, h('label',{class:'small'}, 'Orders from the last ', days)),
+    if (newStore() && !m.total) v.append(openingCard());
+    else v.append(h('div',{class:'card'}, h('div',{class:'row'}, h('label',{class:'small'}, 'Orders from the last ', days)),
       h('p',null, m.total ? h('b',null, m.total + ' copies ordered') : 'No orders in the order log for this period yet.', m.total ? ' (every vendor, from the order log). Percentages count only the copies that have a value for that view.' : ' Orders come from Are my orders all in? and Email watch.'),
       !hasAim() ? h('p',{class:'small'}, isMgr() ? 'No aim set yet. Set one below: say 30% manga, 20% kids... The numbers show either way.' : 'No aim set yet. A manager or the owner sets it.') : null,
       h('p',{class:'small muted'}, 'Nothing is ordered here. The aim never changes a quantity, a price or the 50% margin rule on customer orders, and the already-ordered guard still runs on every reorder.')));
     const shelfBox = h('div'); v.append(shelfBox);
+    const fresh = newStore() && !m.total;
     const paint = shelf => { shelfBox.replaceChildren(...AXES.map(ax => axisTable(ax, m, shelf)),
-      shelf ? h('p',{class:'small muted'}, shelf.src === 'shopify' ? 'On the shelf: Shopify\'s on-hand count today.' : 'On the shelf: this app\'s inventory list' + (isMgr() && !A.demo ? ' (Shopify\'s own counts appear once supabase/bookmix.sql has run).' : '.')) : ''); };
+      shelf && !fresh ? h('p',{class:'small muted'}, shelf.src === 'shopify' ? 'On the shelf: Shopify\'s on-hand count today.' : 'On the shelf: this app\'s inventory list' + (isMgr() && !A.demo ? ' (Shopify\'s own counts appear once supabase/bookmix.sql has run).' : '.')) : ''); };
     paint(null);
     loadShelf().then(sh => { const sm = mix(sh.rows, tags(), set.targets, nowYear(), cats()); sm.src = sh.from; paint(sm); }).catch(() => {});
 
@@ -307,6 +315,7 @@
     m.rows.slice().sort((a, b) => b.q - a.q).forEach(r => { const k = norm(isVolume(r.it.title) ? seriesOf(r.it.title) : r.it.title); if (seen.has(k)) return; seen.add(k);
       if (!r.p.cat || r.p.catSrc === 'guess' || !r.p.age || (viewLabels().length && !r.p.views.length)) todo.push(r); });
     todo.slice(0, 12).forEach(r => q.append(tagForm(r.it.title, r.it.isbn, r.p, () => A.route())));
+    if (fresh) return; // nothing ordered before opening: tagging starts with the first order
     if (!todo.length) q.append(h('p',null, m.total ? 'Everything ordered in this period is tagged. 🎉' : 'Nothing to tag yet.'));
     const add = h('input',{type:'text', maxlength:'160', placeholder:'Title or series', 'aria-label':'Tag a title or series'});
     const slot = h('div');

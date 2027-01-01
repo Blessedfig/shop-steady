@@ -73,8 +73,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('[aria-label="What do they want"]').fill('Lonesome Dove, Friday');
   await page.locator('[aria-label="Customer name (optional)"]').fill('Gene Larsen');
   await page.locator('[aria-label="Phone or email (optional)"]').fill('715-555-0188');
-  await page.locator('main button', { hasText: /^Save/ }).first().click(); await page.waitForTimeout(300);
-  await page.locator('main button:visible', { hasText: /^Save as a hold$/ }).click(); await page.waitForTimeout(500);
+  // pass 7/8: Hold chosen with name and phone typed: Save saves it at once (no second "Save as a hold")
+  await page.locator('main button', { hasText: /^Save/ }).first().click(); await page.waitForTimeout(500);
   const w3 = await page.evaluate(() => SSApp.state().wants.list[0]);
   ok(w3.hold && w3.name === 'Gene Larsen' && w3.contact === '715-555-0188', 'hold mode saves a hold with name and phone');
   // Store policies job: the owner hasn't written it

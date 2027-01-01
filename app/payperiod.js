@@ -147,7 +147,13 @@
   }
   const lastPeriod = () => periodOf(addDays(periodOf(today()).start, -1));
   // Until payday has passed, the period to pay is the one that just ended; after that, the one running now.
-  const duePeriod = () => (today() <= payday(lastPeriod()) ? lastPeriod() : periodOf(today()));
+  // fixp4 (p09): a period whose payday was yesterday stays the one to pay while nothing says it was paid (Jan 1 opened
+  // Jan 1-15 with Dec 16-31, paid on the 31st, not marked yet)
+  const duePeriod = () => {
+    const L = lastPeriod(),
+      pd = payday(L);
+    return today() <= pd || (pd >= addDays(today(), -1) && !paidOut(L, pd)) ? L : periodOf(today());
+  };
 
   // ---------- the numbers for one period ----------
   const X = () => S().shifts || {};
@@ -908,7 +914,11 @@
               ? h(
                   'p',
                   { class: 'small' },
-                  "This week's hours are in the next pay period, " +
+                  // fixp4 (p09): "the next" only when it is the next one (an earlier open period said it too)
+                  "This week's hours are in " +
+                    (periodOf(addDays(per.end, 1)).start === periodOf(today()).start
+                      ? 'the next pay period, '
+                      : 'a later pay period, ') +
                     short(periodOf(today()).start) +
                     ' to ' +
                     short(periodOf(today()).end) +

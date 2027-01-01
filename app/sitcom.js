@@ -33,7 +33,7 @@
       balloons(sc.say, sc.cap), pic,
       sc.after && sc.after.length ? h('div',{class:'sc-after'}, sc.after.map(([who, t]) => h('p',null, h('b',{class:'sc-'+who}, name(who)+': '), t))) : null,
       // w18 (a03): Wisconsin-only numbers ("wi": true) show only to a Wisconsin store
-      sc.numbers && !(sc.numbers.wi && A.taxState && !A.taxState().wi) ? numbers(sc.numbers) : null,
+      sc.numbers && !(sc.numbers.wi && A.taxState && !A.taxState().wi) ? numbers(A.resaleLesson ? A.resaleLesson(sc.numbers) : sc.numbers) : null,
       sc.learn ? h('figcaption',{class:'sc-learn'}, h('span',{class:'sc-learn-ic','aria-hidden':'true'}, '💡'),
         h('div',null, h('b',null,'What this means for you'), h('p',null, sc.learn), sc.step ? h('a',{class:'small', href:'#sc-step-'+sc.step, onclick:e => { e.preventDefault(); goStep(sc.step); }}, 'Go to step '+sc.step+' →') : null)) : null);
   }

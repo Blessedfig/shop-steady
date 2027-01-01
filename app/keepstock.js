@@ -78,7 +78,7 @@
     });
     if (!best) return null;
     const v = volOf(title),
-      keep = v === 1 || v === null ? +best.v1 || 0 : +best.other || 0;
+      keep = v === 1 || v === null || (v === 0 && best.zero) ? +best.v1 || 0 : +best.other || 0;
     return { row: best, vol: v, keep };
   }
 
@@ -416,6 +416,15 @@
       v.append(h('div', { class: 'card' }, 'A shift lead, manager or owner sets the keep-in-stock numbers.'));
       return;
     }
+    // p5 (p12): Series on the shelf sits far down the Stock tiles; one link from the screen that holds the series
+    if (A.listed && A.listed('series'))
+      v.append(
+        h(
+          'p',
+          { class: 'small' },
+          h('a', { href: '#/series' }, '📚 Series on the shelf: gaps and what to order, volume by volume ›'),
+        ),
+      );
     const list = mine()
       .slice()
       .sort((a, b) => (a.tier === b.tier ? 0 : a.tier === 'Core' ? -1 : 1) || a.series.localeCompare(b.series));
@@ -464,6 +473,7 @@
                 h('b', null, x.series),
                 x.why ? h('div', { class: 'small muted' }, x.why) : null,
                 x.through ? h('div', { class: 'small muted' }, 'Order through ' + x.through) : null,
+                x.zero ? h('div', { class: 'small muted' }, 'Vol 0 keeps the vol 1 number too.') : null,
               ),
               h('td', null, num(x, 'v1', 'Vol 1 to keep')),
               h('td', null, num(x, 'other', 'Other volumes to keep')),
@@ -477,10 +487,25 @@
                     class: 'linkbtn small',
                     type: 'button',
                     onclick: () => {
-                      if (!confirm('Stop keeping ' + x.series + ' in stock?')) return;
-                      S().keep = K().filter(y => y !== x);
+                      // p12: a slip on Remove has a way back
+                      const all = K(),
+                        at = all.indexOf(x);
+                      S().keep = all.filter(y => y !== x);
                       A.save();
                       A.route();
+                      A.undoToast(
+                        'Stopped keeping ' + x.series + ' in stock.',
+                        () => {
+                          const now = K();
+                          if (now.some(y => y === x || (x.id && y.id === x.id))) return;
+                          now.splice(Math.min(Math.max(at, 0), now.length), 0, x);
+                          A.save();
+                          A.route();
+                        },
+                        10000,
+                        'Undo',
+                        { strict: true },
+                      );
                     },
                   },
                   'Remove',

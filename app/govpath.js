@@ -206,6 +206,8 @@
       h('p',{class:'small'}, 'Below are only the federal steps. For the state steps (forming an LLC, a sales tax permit, hiring), use ' + x.label + '\'s own offices:'),
       h('ul',{class:'small'},
         dor ? h('li',null, h('a',Object.assign({href:dor}, ext), x.label + ' tax department ↗'), ': sales tax permit and filing.') : null,
+        // fixp5 (p11): the resale certificate each vendor asks for, for any state
+        h('li',null, 'Resale certificate: your state\'s form, one for each vendor. ', h('a',{href:'#/papers/s211'}, 'Business papers ›')),
         h('li',null, h('a',Object.assign({href:SOS[x.code] || SBA}, ext), SOS[x.code] ? x.label + ' Secretary of State ↗' : 'Find your state\'s business office (SBA) ↗'), ': form an LLC and check a name.')),
       h('p',{class:'small muted'}, 'Never pay a website to file for you. The official pages end in .gov or are linked from one.'));
   }

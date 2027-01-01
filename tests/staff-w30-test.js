@@ -74,8 +74,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/checklists', 'staff');
     await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
     const so = page.locator('main .stillon').first(), st = (await so.innerText().catch(() => '')).trim();
-    ok(st === "Someone's clock-in from an earlier day is still open. The owner has been told. Not yours: nothing to do.", '1. front desk: one line with no name or time ("' + st + '")');
-    ok(!new RegExp(first(P.n2)).test(st) && !/Sat|12:02/.test(st) && await so.locator('button').count() === 0, '1. no name, no day, no button');
+    // fixp14 (p32): front desk no longer sees even the no-name line; the owner is still told by itself
+    ok(st === '' && !/earlier day is still open/.test(await page.locator('main').innerText()), '1. front desk: no line about it ("' + st + '")');
     const asks = () => page.evaluate(() => SSApp.knowAsksAbout(a => a.stillPid === 'w30old').map(a => ({ q: a.q, auto: a.auto })));
     let A1 = await asks();
     ok(A1.length === 1 && A1[0].auto === true && new RegExp("^TIME FIX: " + first(P.n2) + "'s clock-in from Sat Dec 26, 12:02 PM is still open\\. Seen by " + first(P.n) + ' \\(told by the app\\)\\.').test(A1[0].q), '1. the owner is told by itself (' + (A1[0] || {}).q + ')');
@@ -192,12 +192,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---------- 8. timing line once per person ----------
   await step('8', async () => {
+    await page.evaluate(() => SSApp.setHelpLevel('new')); // p2: Expert gets the small ⏱ link from the start (expert-p2-test)
     const r = await page.evaluate(() => { const was = SSApp.demo; SSApp.demo = false; Object.keys(localStorage).filter(k => k.startsWith('ss-timingseen')).forEach(k => localStorage.removeItem(k));
       const one = v => { const d = document.createElement('div'); SSApp.timing.decorate(d, v); const p = d.querySelector('.timingnote'); return p ? [p.textContent, p.classList.contains('timingmini'), (p.querySelector('a') || {}).getAttribute ? p.querySelector('a').getAttribute('href') : ''] : null; };
       const a = one('checkin'), a2 = one('checkin'), b2 = one('pickup'); SSApp.demo = was; return [a, a2, b2]; });
     ok(r[0] && /This screen also times how long the task takes/.test(r[0][0]) && !r[0][1], '8. the first timed screen shows the whole line');
     ok(r[1] && !r[1][1], '8. a redraw of that same screen keeps it (so it can be read)');
-    ok(r[2] && r[2][1] && r[2][0].trim() === '⏱' && r[2][2] === '#/timingwhy', '8. the next screen: a small ⏱ link to Why (' + JSON.stringify(r[2]) + ')');
+    ok(r[2] && r[2][1] && /^⏱(Why this screen is timed)?$/.test(r[2][0].trim()) && r[2][2] === '#/timingwhy', '8. the next screen: a small ⏱ link to Why (' + JSON.stringify(r[2]) + ')');
   });
 
   // ---------- 9. Clock out now (PIN) on the tablet's checklist; Recount wording ----------

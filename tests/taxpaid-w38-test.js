@@ -235,7 +235,8 @@ const num = s => +String(s).replace(/[^\d.]/g, '');
     const o = await SSApp.daySales.taxOwed();
     return Math.round(o.left + SSApp.daySales.payTaxNow().amt);
   });
-  ok(/^Move \$[\d,]+ to taxes this week$/.test(mv) && Math.abs(num(mv) - o3) <= 1, '3. one boxed line: "' + mv + '" (' + o3 + ')');
+  // fixp4 (p09): the box also says what is in it ("= sales tax $X + income tax $Y")
+  ok(/^Move \$[\d,]+ to taxes this week( = .+)?$/.test(mv) && Math.abs(num(mv.split(' = ')[0]) - o3) <= 1, '3. one boxed line: "' + mv + '" (' + o3 + ')');
   ok(!(await page.locator('main .setaside details.safold').evaluate(d => d.open)) && (await page.locator('main .setaside .safold .samain').count()) === 1, '3. how it adds up is folded under it');
   ok(/\$[\d,.]+ sales tax not paid \+ \$[\d,.]+ 2026 income tax not in those \+ \$[\d,.]+ payroll taxes = \$[\d,.]+ still to set aside/.test(parts), '3. every part named in plain words: "' + parts + '"');
   ok(!/up to \$/.test(sa) && /past taxes not answered yet/.test(sa), '3. no "up to $X" before an answer: ' + (sa.match(/.{60}up to \$.{40}/) || [''])[0]);

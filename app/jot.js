@@ -174,7 +174,9 @@
     if (!s.text) return null;
     // Round 42-43 (zv199, zv203; council r89): the typed verb stayed in the title ("order Iron Flame", "Hold Babel").
     // A lowercase "order"/"get" goes ("order of the phoenix" stays); a hold's "Hold" goes (its chip says hold).
-    const bare = s.text.replace(/^(?:please\s+)?(?:order|get)\s+(?!of\b)(?=\S)/, '');
+    const bare = s.text
+      .replace(/^(?:please\s+)?(?:order|get)\s+(?!of\b)(?=\S)/, '')
+      .replace(/^special order\s*[:–-]\s*(?=\S)/i, ''); // fixp4 (p10)
     if (bare.trim()) s.text = bare;
     if (extra && extra.hold) {
       const nh = s.text.replace(/^hold\s+(?=\S)/i, '');
@@ -280,6 +282,11 @@
           .slice(0, Math.max(0, 1000 - keep.length)),
       );
     }
+    if (A.offline)
+      A.offline.label(
+        extra && extra.hold ? 'Hold' : 'Request',
+        extra && extra.hold ? '' : s.text.split(/\s+/).slice(0, 3).join(' '),
+      ); // pass 3 (p05)
     A.save();
     if (kiosk()) tabSaved(W()[0].id);
     // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
@@ -591,7 +598,8 @@
             : h('a', { class: 'linkbtn mysavedlink', href: '#/jot/mine' }, 'Saved by you today'),
           t.querySelector('button'),
         );
-        t.insertBefore(document.createTextNode('. '), t.querySelector('button'));
+        // fixp5 (p14): no lone "." between the two links (it sat on a line of its own with big text)
+        t.insertBefore(document.createTextNode(' '), t.querySelector('button'));
       }
       return t;
     } else toast(msg);
@@ -600,6 +608,21 @@
   // "special order" were missed). Shared by the box on Today and the "More room" page.
   const MD =
     /\$\s?\d|\b(deposit|dep|pd|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+  // fixp4 (p10): "Special order: The Wager" has no deposit or date, so the ask says what it did see
+  const MDONLY =
+    /\$\s?\d|\b(deposit|dep|pd|paid|prepaid|pre-paid|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+  const mdSay = (el, v) => {
+    const p = el.querySelector('p');
+    if (p)
+      p.replaceChildren(
+        ...(MDONLY.test(v)
+          ? [h('b', null, 'Looks like a deposit or a date. '), 'The order form keeps those; a plain note does not.']
+          : [
+              h('b', null, 'Looks like a special order. '),
+              'The order form keeps the price and deposit; a plain note does not.',
+            ]),
+      );
+  };
   // Round 22 (zv120, council r34): a hold is a book on our shelf, kept behind the counter. It was saved as an order.
   const HOLD =
     /\b(hold|holding|held (?:till|til|until|for)|keep (?:it |this |them )?(?:till|til|until) |put (it |this |them )?(aside|back)|set (it |this |them )?aside|save (it|this|them) for|until payday|till payday)\b/i;
@@ -608,6 +631,7 @@
       m = r && /up to (\d+) days?/i.exec(r.t);
     return m ? +m[1] : 3;
   };
+  A.holdDays = holdDays;
   // Round 25 (zv131): "the hobbit hold til fri" was saved as the title. The hold words go; the book stays.
   // Council r46: only a lowercase command at the start or end goes ("The Hold Steady", "Hold Me Closer" stay).
   const HW =
@@ -615,6 +639,7 @@
   const holdTitle = t => {
     const o = String(t || '');
     const c = o
+      .replace(/^\s*hold\s*:\s*(?=\S)/i, '') // fixp1 (p02): "Hold: Piranesi" is the command with a colon
       .replace(/^\s*Hold(?=\s+(?:The|A|An|My|Our|This|That)\b)\s*/, '') // round 26: "Hold The Night Circus" (zv135)
       .replace(/[\s,:;-]*\b(?:until|till|by)\s*$/i, '') // a date word left behind once the date was read
       .replace(new RegExp('^\\s*' + HW + '\\b[\\s,:;-]*'), '')
@@ -663,10 +688,13 @@
       // Round 23 (zv123, council r38): name and phone on the hold itself, so it can be found and they can be called
       hn = h('input', { type: 'text', maxlength: '80', 'aria-label': 'Hold for (name)', autocomplete: 'off' }),
       hp = h('input', { type: 'tel', maxlength: '120', 'aria-label': 'Their phone or email', autocomplete: 'off' });
-    const noPh = h('input', { type: 'checkbox' });
+    const noPh = h('input', { type: 'checkbox' }),
+      longSay = h('span', { class: 'small holdlong', role: 'status', hidden: true });
     const el = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': keepKey || 'hold' },
+      // fixp3 (p06): the form is not a live region (it was read out whole); one short line is
+      { class: 'msg', hidden: true, 'data-keepopen': keepKey || 'hold' },
+      h('p', { class: 'sr', role: 'status' }, 'Hold form open'),
       h(
         'p',
         null,
@@ -677,14 +705,15 @@
         'div',
         { class: 'grid g2' },
         h('label', { class: 'f' }, 'Name', hn),
+        // fixp2 (p06): the tick box has its own label, not inside the phone's (a screen reader read both as one)
         h(
-          'label',
-          { class: 'f' },
-          'Phone or email',
-          hp,
+          'div',
+          { class: 'holdph' },
+          h('label', { class: 'f' }, 'Phone or email', hp),
           h('label', { class: 'checkrow small' }, noPh, " They won't give one"),
         ),
-        h('label', { class: 'f' }, 'Hold until', until),
+        // fixw42 (b02): the hold limit warning sits under the date itself, as soon as the date passes it
+        h('label', { class: 'f' }, 'Hold until', until, longSay),
         h('label', { class: 'f' }, 'Deposit taken ($)', dep),
       ),
       note,
@@ -695,9 +724,9 @@
         h(
           'button',
           {
-            class: 'btn sm',
+            class: 'btn sm holdsave',
             type: 'button',
-            onclick: () => {
+            onclick: function saveHold(again) {
               const [t, n, c] = vals(),
                 o = orderFrom(t, n, c),
                 max = holdDays(),
@@ -717,46 +746,60 @@
                 .replace(new RegExp('\\s*\\bfor\\s+' + esc + '\\b', 'i'), ' ')
                 .replace(/\s+/g, ' ')
                 .trim();
-              const s = add(ttl, nm2, ph2, {
-                hold: true,
-                holdUntil: u,
-                ...(paid > 0 ? { paid } : {}),
-                // council r52: cash taken after count-out sits in an envelope; the owner's list says so
-                ...(paid > 0 && A.afterCountOut && A.afterCountOut() ? { envelope: true } : {}),
-                ...(!ph2 ? { noContact: true } : {}),
-              });
+              // fixp1 (p02): a second customer got a hold on the same last copy with no word. Asked first.
+              const held = again === true || !A.heldElse ? [] : A.heldElse({ text: ttl, name: nm2, contact: ph2 });
+              if (held.length)
+                return A.undoToast(
+                  A.heldSay(held) + ' Hold another copy only if we have one.',
+                  () => saveHold(true),
+                  15000,
+                  'We have another copy: hold it',
+                );
+              // fixp3 (p06): one message for the save (it was "Saved: …" and then "Hold saved …", both read out)
+              const said = sv =>
+                'Hold saved: ' +
+                sv.text.slice(0, 60) +
+                (sv.name ? ' · for ' + sv.name : '') +
+                (sv.contact ? ' · ' + sv.contact : '') +
+                (u ? ' · until ' + A.fmtDate(u) : '') +
+                '. Put it behind the counter with a slip: name, phone, hold-until date.' +
+                (long
+                  ? paid > 0
+                    ? " Longer than the store's " + max + ' days, with a deposit: OK.'
+                    : " That is longer than the store's " + max + ' days: ask for a deposit, or ask the owner.'
+                  : '') +
+                (paid > 0
+                  ? ' Ring the $' +
+                    paid.toFixed(2) +
+                    ' on the register as a deposit (Ring up a sale > Take a deposit).' +
+                    (A.afterCountOut ? A.afterCountOut() : '')
+                  : ''); // the message's own end names Customer pickup (sayUndo)
+              const both = two && twoBox.checked;
+              const s = add(
+                ttl,
+                nm2,
+                ph2,
+                {
+                  hold: true,
+                  holdUntil: u,
+                  ...(o.whenSaid ? { said: o.whenSaid } : {}),
+                  ...(paid > 0 ? { paid } : {}),
+                  // council r52: cash taken after count-out sits in an envelope; the owner's list says so
+                  ...(paid > 0 && A.afterCountOut && A.afterCountOut() ? { envelope: true } : {}),
+                  ...(!ph2 ? { noContact: true } : {}),
+                },
+                both ? () => '' : said,
+              );
               if (!s) return;
-              if (two && twoBox.checked)
+              if (both)
                 add(
                   two.order,
                   nm2,
                   ph2,
                   { pair: W()[0].id },
-                  s2 =>
-                    'Also saved the order: ' +
-                    s2.text.slice(0, 60) +
-                    ' for ' +
-                    nm2 +
-                    '. Find both under Customer pickup.',
+                  s2 => said(s) + ' Also saved the order: ' + s2.text.slice(0, 60) + '.',
                 );
               el.hidden = true;
-              toast(
-                'Hold saved' +
-                  (u ? ' until ' + A.fmtDate(u) : '') +
-                  '. Put it behind the counter with a slip: name, phone, hold-until date.' +
-                  (long
-                    ? paid > 0
-                      ? " Longer than the store's " + max + ' days, with a deposit: OK.'
-                      : " That is longer than the store's " + max + ' days: ask for a deposit, or ask the owner.'
-                    : '') +
-                  (paid > 0
-                    ? ' Ring the $' +
-                      paid.toFixed(2) +
-                      ' on the register as a deposit (Ring up a sale > Take a deposit).' +
-                      (A.afterCountOut ? A.afterCountOut() : '')
-                    : '') +
-                  ' Find it under Customer pickup.',
-              );
               after();
             },
           },
@@ -769,7 +812,12 @@
       const [t, n, c] = vals(),
         o = orderFrom(t, n, c),
         max = holdDays();
-      until.value = o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
+      let usedMax = false;
+      [note, longSay].forEach(x => (x.style.minHeight = ''));
+      const short = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      // fixp6 (p14): the hold page shows the date box before Save; a date changed there comes along
+      const pick = vals()[3];
+      until.value = pick || o.needBy || (A.addDays ? A.addDays(localToday(), max) : '');
       // Round 39 (zv189, zv185; council r81): "hold Spy x Family 12 for Theo til Saturday" left the name empty. A hold is
       // for someone, so a capitalised name after "for" is the name (not a title word like "for Book Club").
       const forName = (() => {
@@ -795,46 +843,66 @@
       hp.value = o.contact || c || '';
       dep.value = o.paid ? String(o.paid) : '';
       const say = () => {
-        const long = until.value && A.addDays && until.value > A.addDays(localToday(), max);
+        const long = until.value && A.addDays && until.value > A.addDays(localToday(), max),
+          // fixp1 (p02): "Tuesday = Jan 5", read from the words, while the date is still that day
+          said = o.daySaid && until.value === o.needBy ? o.daySaid + ' = ' + short(o.needBy) : '';
+        if (usedMax && A.addDays && until.value !== A.addDays(localToday(), max)) usedMax = false;
         // Round 25 (zv131, council r46): the store's hold rule shows before saving, while the customer is still here,
         // with a one-tap way back to the limit.
         // round 26 (zv135): replaceChildren writes a bare null as the word "null"; only real parts go in
         const parts = [
-          (o.needBy
-            ? 'Read from what you typed: check the date. '
-            : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
-            (long
-              ? +dep.value > 0
-                ? // round 28 (zv145): the warning stayed after the deposit was typed
-                  "Past the store's " + max + '-day hold limit, with a deposit: OK. '
-                : "That date is past the store's " +
-                  max +
-                  '-day hold limit: ask for a deposit, or a shorter date, or ask the owner. '
-              : '') +
+          (said
+            ? said + ': check the date. '
+            : pick && until.value === pick
+              ? 'Check the date. '
+              : o.needBy
+                ? 'Read from what you typed: check the date. '
+                : 'No date typed: the store keeps holds up to ' + max + ' days. ') +
             (+dep.value > 0
               ? 'Deposit read as $' +
                 (+dep.value).toFixed(2) +
                 ': check it.' +
                 (A.afterCountOut ? A.afterCountOut() : '')
               : 'No deposit read. Took one? Type it.'),
-          long && A.addDays
+          // fixp1 (p02): the button used to vanish once tapped, the buttons below moved up, and the next tap
+          // landed on "No, it's an order". It stays the same size, used.
+          (long || usedMax) && A.addDays
             ? h(
                 'button',
                 {
                   class: 'btn quiet sm holdmax',
                   type: 'button',
+                  disabled: !long,
                   onclick: () => {
+                    // the text above the buttons gets shorter: its room is kept, so nothing below moves
+                    const hs = [note, longSay].map(x => x.offsetHeight);
                     until.value = A.addDays(localToday(), max);
+                    usedMax = true;
                     say();
+                    [note, longSay].forEach((x, i) => (x.style.minHeight = hs[i] + 'px'));
                   },
                 },
-                'Use the ' + max + '-day limit',
+                long ? 'Use the ' + max + '-day limit' : max + '-day limit used ✓',
               )
             : null,
         ];
         note.replaceChildren(...parts.filter(Boolean));
+        longSay.hidden = !long && !usedMax;
+        longSay.textContent = !long
+          ? usedMax
+            ? 'Set to ' + short(until.value) + ', the ' + max + '-day limit.'
+            : ''
+          : +dep.value > 0
+            ? // round 28 (zv145): the warning stayed after the deposit was typed
+              "Past the store's " + max + '-day hold limit, with a deposit: OK.'
+            : (said ? said + ', past the ' : "That date is past the store's ") +
+              max +
+              '-day ' +
+              (said ? 'limit' : 'hold limit') +
+              ': ask for a deposit, or a shorter date, or ask the owner.';
       };
       until.onchange = say;
+      until.oninput = say;
       dep.oninput = say;
       say();
       el.hidden = false;
@@ -899,17 +967,22 @@
       /\b(deposit|paid|prepaid|pre-paid)\b/i.test(v) &&
       ((near && (near[1] || near[2])) || (amts.length === 1 ? amts[0].replace(/[^\d.]/g, '') : null));
     const m = v.match(/\bin (\d+) (days?|weeks?)\b/i),
-      wd = v.match(/\b(?:by|next|until|till|on) (mon|tues|wednes|thurs|fri|satur|sun)day\b/i),
+      // fixp1 (p02): "pick up Tuesday" was not read, so the hold got the 3-day date while the words said Tuesday
+      wd = v.match(
+        /\b(?:by|next|until|till|on|(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))(?: on| by| next)?) (mon|tues|wednes|thurs|fri|satur|sun)day\b/i,
+      ),
       md = v.match(
         /\b(?:by|until|till|on|for)?\s?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b|\b(?:by|until|till|on) (\d{1,2})\/(\d{1,2})\b/i,
       ),
       today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, not UTC
-    let needBy = m && A.addDays ? A.addDays(today, +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
+    let daySaid = '',
+      needBy = m && A.addDays ? A.addDays(today, +m[1] * (/week/i.test(m[2]) ? 7 : 1)) : '';
     if (!needBy && /\btomorrow\b/i.test(v) && A.addDays) needBy = A.addDays(today, 1);
     if (!needBy && wd && A.addDays) {
       const want = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(wd[1].toLowerCase()),
         now = new Date(today + 'T12:00:00').getDay();
       needBy = A.addDays(today, (want - now + 7) % 7 || 7);
+      daySaid = wd[1].charAt(0).toUpperCase() + wd[1].slice(1).toLowerCase() + 'day';
     }
     if (!needBy && md) {
       const mo = md[1]
@@ -943,8 +1016,19 @@
         /,?\s*(?:needs?|needed|wants? it)?(?:\s+it\b)?\s*(?:(?:by|until|till) next|by|next|until|till) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
         '',
       )
+      // fixp1 (p02): "pick up by Mon" left "pick up" in the title; the words are kept on the hold as what they said
+      .replace(
+        /,?\s*(?:(?:will|to|can|they'll|she'll|he'll)\s+)?(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))(?: on| next)? (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi,
+        '',
+      )
+      .replace(/,?\s*(?:(?:will|to|can)\s+)?pick(?:s|ing)?[\s-]?up\s*$/i, '')
       .replace(
         /,?\s*(?:needs?|needed|wants? it)?(?:\s+it\b)?\s*(?:by|until|till) (?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})\b/gi,
+        '',
+      )
+      // fixp4 (p10): "…for Jo, pick up tomorrow" left ", pick up" in the title
+      .replace(
+        /,?\s*(?:(?:will|to|can|they'll|she'll|he'll)\s+)?(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))\s+tomorrow\b/gi,
         '',
       )
       .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|until|till)?\s*tomorrow\b/gi, '')
@@ -953,6 +1037,7 @@
         '',
       ) // round 26 (zv137)
       .replace(/\.{2,}/g, '.')
+      .replace(/^\s*special order\s*[:–-]\s*/i, '') // fixp4 (p10): "Special order: The Wager" kept the colon
       .replace(/\s*special order\b/i, '')
       .replace(/,?\s*(?:until|till|on|by) (?:pay ?day|next pay ?check)\b/gi, '')
       .replace(/[\s,.;-]+$/, '')
@@ -983,6 +1068,7 @@
       paid: paid ? +paid : null,
       needBy,
       need: needBy ? 'date' : '',
+      ...(daySaid ? { daySaid, whenSaid: wd[0] } : {}),
     };
   }
   A.orderFrom = orderFrom;
@@ -1120,10 +1206,10 @@
     );
     const ask = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': 'md-today' },
+      { class: 'msg', hidden: true, 'data-keepopen': 'md-today' }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'Looks like a deposit or a date. '),
         'The order form keeps those; a plain note does not.',
       ),
@@ -1151,10 +1237,10 @@
     const DS = /\b\d{1,2}\s?(?:%|percent)(?:\s?off)?|\b(?:a )?discount\b|\$\d+(?:\.\d\d)? off\b/i;
     const askDisc = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true },
+      { class: 'msg', hidden: true }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'A discount? '),
         'The discount card says how much you can give on your own and tells the owner.',
       ),
@@ -1191,10 +1277,10 @@
       /\b(refund\w*|money back)\b|\b(return|exchange)\s+(it|this|that|them|a book|the book|for)\b|\bwants? to (return|exchange)\b|\b(a|make a) return\b/i; // not "The Return of the King"
     const askRefund = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true },
+      { class: 'msg', hidden: true }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'A refund or return? '),
         'Those have their own card: it checks what you can do on your own and tells the owner.',
       ),
@@ -1232,8 +1318,13 @@
     const GC = /\bgift ?(card|certificate)s?\b/i;
     const askGift = h(
       'div',
-      { class: 'msg giftask', role: 'status', hidden: true },
-      h('p', null, h('b', null, 'A gift card? '), 'Selling one, or checking what is left on one, has its own steps.'),
+      { class: 'msg giftask', hidden: true }, // fixp3: only the first line is read out
+      h(
+        'p',
+        { role: 'status' },
+        h('b', null, 'A gift card? '),
+        'Selling one, or checking what is left on one, has its own steps.',
+      ),
       h(
         'div',
         { class: 'row' },
@@ -1305,6 +1396,7 @@
       if (A.startWant && A.viewOn('wantbook') && MD.test(box.value) && !plainOk) {
         const s = split(box.value);
         if (s.text) {
+          mdSay(ask, box.value);
           ask.hidden = false;
           return ask.querySelector('button').focus();
         }
@@ -1571,10 +1663,10 @@
     let plainOk = false;
     const ask = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': 'md-page' },
+      { class: 'msg', hidden: true, 'data-keepopen': 'md-page' }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'Looks like a deposit or a date. '),
         'The order form keeps those; a plain note does not.',
       ),
@@ -1607,9 +1699,24 @@
         ),
       ),
     );
+    // fixp6 (p14): "when they will pick it up" had no date box until after Save. In hold mode it is here from the
+    // start, filled from the typed words (or the store's hold limit) until it is changed by hand.
+    const until0 = holdMode ? h('input', { type: 'date', 'aria-label': 'Hold until' }) : null,
+      until0Box = holdMode ? h('label', { class: 'f holdfirst' }, 'Hold until', until0) : '';
+    if (until0) {
+      const guess = () => {
+        if (until0.dataset.set) return;
+        const nb = orderFrom(what.value, name.value, contact.value).needBy;
+        until0.value = nb || (A.addDays ? A.addDays(A.isoDay(new Date()), holdDays()) : '');
+      };
+      guess();
+      what.addEventListener('input', guess);
+      // fixp7 (p18): a date typed in (input) counts as set by hand too, not only a picked one (change)
+      ['input', 'change'].forEach(ev => until0.addEventListener(ev, () => (until0.dataset.set = '1')));
+    }
     let holdNo = false;
     const askHold = holdAsk(
-      () => [what.value, name.value, contact.value],
+      () => [what.value, name.value, contact.value, until0 && until0.dataset.set ? until0.value : ''],
       () => {
         what.value = '';
         pgDrop();
@@ -1625,11 +1732,26 @@
     const save = () => {
       if ((holdMode || HOLD.test(what.value)) && !holdNo && !plainOk && what.value.trim()) {
         ask.hidden = true;
-        return askHold.show();
+        if (until0) until0Box.hidden = true; // the hold form below has the same date
+        askHold.show();
+        // fixp7 (p18): Hold was already picked and the name and phone are typed: save it now, no second "Save as a hold".
+        // The form still stays when there is something to check: a date past the store's limit, a deposit, or two asks.
+        const q = x => askHold.querySelector(x),
+          sv =
+            holdMode &&
+            name.value.trim() &&
+            contact.value.trim() &&
+            !q('.holdmax:not([disabled])') &&
+            !(+(q('input[aria-label^="Deposit"]') || {}).value > 0) &&
+            q('.twoask').hidden &&
+            q('.holdsave');
+        if (sv) sv.click();
+        return;
       }
       holdNo = false;
       askHold.hidden = true;
       if (A.startWant && A.viewOn('wantbook') && !kiosk() && MD.test(what.value) && !plainOk) {
+        mdSay(ask, what.value);
         ask.hidden = false;
         return ask.querySelector('button').focus();
       }
@@ -1714,6 +1836,7 @@
         pgNote,
         what,
         h('div', { class: 'grid g2' }, name, contact),
+        until0Box,
         // council r94: the same customer's same book, named before saving
         A.dupHint
           ? (() => {
@@ -1766,6 +1889,7 @@
     const mineGate =
       !kiosk() && A.pinGate && (mineToday.length || A.param() === 'mine') ? A.pinGate('Saved by you today') : null;
     if (mineGate) v.append(mineGate);
+    const mineOf = x => h('span', { class: 'sr' }, ': ' + x.text + (x.name ? ', for ' + x.name : ''));
     if (mineToday.length && !kiosk() && !mineGate)
       v.append(
         h(
@@ -1790,9 +1914,11 @@
                     { class: 'small muted' },
                     ' · ' +
                       A.fmtTime(x.at) +
-                      (isReq(x)
-                        ? ' · in Customer pickup'
-                        : " · on the owner's list to sort (you can still see it here)"),
+                      (A.offline && A.offline.notSent('wants', x.id) // pass 3 (p05)
+                        ? ' · saved on ' + A.offline.where() + ', not sent yet'
+                        : isReq(x)
+                          ? ' · in Customer pickup'
+                          : " · on the owner's list to sort (you can still see it here)"),
                   ),
                 ),
                 ' ',
@@ -1804,14 +1930,14 @@
                       {
                         class: 'btn ghost sm minefix',
                         type: 'button',
-                        'aria-label': 'Fix ' + x.text,
                         onclick: e => {
-                          const li = e.target.closest('li');
+                          const li = e.currentTarget.closest('li');
                           li.append(A.reqEdit(x, () => A.route()));
-                          e.target.remove();
+                          e.currentTarget.remove();
                         },
                       },
                       'Fix',
+                      mineOf(x), // fixp3 (p06): which one, in words inside the button
                     )
                   : '',
                 ' ',
@@ -1820,7 +1946,6 @@
                   {
                     class: 'btn ghost sm',
                     type: 'button',
-                    'aria-label': 'Remove ' + x.text,
                     onclick: () => {
                       const L = W(),
                         i = L.findIndex(y => y.id === x.id && y.status === 'new');
@@ -1842,6 +1967,7 @@
                     },
                   },
                   'Remove',
+                  mineOf(x),
                 ),
               ),
             ),
@@ -1889,7 +2015,6 @@
                           {
                             class: 'btn ghost sm',
                             type: 'button',
-                            'aria-label': 'Remove ' + sayOf(x),
                             onclick: () => {
                               const L = W(),
                                 i = L.findIndex(y => y.id === x.id && y.status === 'new');
@@ -1911,6 +2036,7 @@
                             },
                           },
                           'Remove',
+                          h('span', { class: 'sr' }, ': ' + sayOf(x)), // fixp3 (p06): in words inside the button
                         ),
                   ),
                 ),
@@ -2088,7 +2214,7 @@
             }),
             'Open the app on this screen on this device (for a phone kept at the counter).',
           ),
-          h('a', { class: 'small', href: '#/home' }, 'Go to Home'),
+          h('a', { class: 'small tapa', href: '#/home' }, 'Go to Home'),
         ),
       );
     // preventScroll: a redraw (sync, a save) must not pull someone who scrolled down back to the box at the top.
@@ -2709,5 +2835,17 @@
   if (firstOn() && !kioskDev && (!location.hash || location.hash === '#/' || location.hash === '#/home'))
     location.replace('#/jot');
   A.jotSplit = split; // for tests
+  // fixp4 (p10): requests and special orders saved today that still need a call (Pass on today's numbers)
+  // fixp5 (p14): a hold sits behind the counter until picked up: no call to make, so it is not counted
+  // fixp11 (p25 #9): an order saved for the owner's order list said "Not needed. The owner will see it": not counted
+  A.jotCallsToday = () =>
+    here().filter(
+      x =>
+        (x.status === 'new' || x.status === 'special') &&
+        x.via !== 'order request' &&
+        !x.hold &&
+        x.contact &&
+        new Date(x.at).toDateString() === new Date().toDateString(),
+    ).length;
   A.jotAdd = add; // other screens save a request here when they can't finish (wantbook.js: lookup down)
 })();

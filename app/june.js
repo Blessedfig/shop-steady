@@ -84,6 +84,27 @@
       .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
   A.helpSearch = search; // Ask uses the same search when the store runs without AI (fact ai.help)
+  // fixp10 (p24 #5): the month a question names ("December", "Dec 2025", "last month", "this month") as 'YYYY-MM',
+  // the latest one that is not in the future; null when none is named. "may" only as "in May" or "May 2026".
+  const MONS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+  function monthAsked(s){
+    const t = A.isoDay(new Date()), y = +t.slice(0, 4), mo = +t.slice(5, 7);
+    if (/\blast month\b/.test(s)) return A.addDays(t.slice(0, 8) + '01', -1).slice(0, 7);
+    if (/\bthis month\b|\bso far this month\b/.test(s)) return t.slice(0, 7);
+    const x = s.match(/\b(?:(in|for|of|during|since|from) )?(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b\.?(?:,? (20\d\d))?/);
+    if (!x || (x[2] === 'may' && !x[1] && !x[3])) return null;
+    const k = MONS.indexOf(x[2].slice(0, 3)) + 1, yr = x[3] ? +x[3] : k <= mo ? y : y - 1;
+    return yr + '-' + String(k).padStart(2, '0');
+  }
+  const monthName = mk => new Date(mk + '-15T12:00:00').toLocaleString('en-US', {month:'long'})+(mk.slice(0, 4) === A.isoDay(new Date()).slice(0, 4) ? '' : ' '+mk.slice(0, 4));
+  const HOWTO = /\bhow (do|to|can|should) (i|we|you)\b|\bwhat do i do\b/;
+  function evMonthSay(g, mk){
+    const nm = monthName(mk), L = g.ev.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (!L.length) return '🎤 No events logged in '+nm+'.'+(g.plans ? ' '+g.plans+(g.plans === 1 ? ' planned one was' : ' planned ones were')+' not logged: open it on Events and fill in "How did it go?".' : '');
+    return '🎤 Events in '+nm+': '+L.length+' logged · '+g.people+' came'+(g.copies ? ' · '+g.copies+(g.copies === 1 ? ' copy' : ' copies')+' sold' : '')+'.\n'
+      +L.slice(0, 6).map(x => A.fmtDate(x.date).replace(/, \d{4}$/, '')+' '+x.title+': '+(x.people || 0)+' came'+(x.copiesSold ? ', '+x.copiesSold+(x.copiesSold === 1 ? ' copy' : ' copies') : '')).join('\n')+(L.length > 6 ? '\n…and '+(L.length - 6)+' more.' : '')
+      +'\n'+(g.sales > 0 ? 'Sales typed at them: '+A.money(g.sales)+'.' : 'No sales were typed for them ("Sales at the event" is optional on How it went), so the app can\'t say what they earned.')
+      +(g.raised > 0 ? ' Raised for a cause: '+A.money(g.raised)+'.' : '')+(g.plans ? '\n'+g.plans+' more planned, not logged yet.' : ''); }
   const DAYN = d => (A.handbook ? A.handbook.DAYS : []).find(x => x[0] === d);
   function hoursReply(){
     const hrs = A.handbook && A.handbook.hoursOf(); if (!hrs) return {t:'Nobody has written the hours down yet.', acts:A.RANK[S().tier] >= 3 ? [['Add the hours','#/handover/hours']] : []};
@@ -116,11 +137,77 @@
     return 'Sales today: on the register until close.'+(last ? ' Last typed day: '+A.fmtDate(last.d)+', '+A.money(last.net)+'.' : '');
   }
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
+  // fixp14 (p32): a clerk alone typed "i think someone put a book in their bag" and got "Not sure", then a special-order
+  // lesson. Theft, a yelling customer and "I'm shaken" (A.safeTopic, away.js) get the safety steps first, the right
+  // lesson, and the owner. "Shaken" gets kind words, never wage or insurance lessons.
+  function safeReply(q){
+    const k = A.safeTopic && A.safeTopic(q); if (!k) return null;
+    const owner = A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [], away = A.VIEWS.away && A.viewOn('away'), txt = A.textOwnerSay ? A.textOwnerSay() : '';
+    if (k === 'shaken') return {t:'Sorry. That sounds hard. You did nothing wrong.\n1. Take a minute in the back if you can. Breathe slowly.\n2. Tell the owner what happened. You don\'t have to handle it alone.'+(txt ? '\n'+txt : '')
+      +'\n3. Write down what happened while you remember it.\nIf you feel unsafe, call 911.', acts:(away ? [['😣 Rough moment with a customer','#/away/rudeme']] : []).concat(owner)};
+    const sid = k === 'creep' ? 'uncomfortable' : k, sit = A.situationInfo && A.situationInfo(sid), r = sit && A.situationRule(sid); if (!r) return null; // fixp15 (p32 #3)
+    const st = A.splitSteps(r.t), body = st.steps.length ? (st.intro ? st.intro.replace(/[:.]\s*$/, '')+':\n' : '')+st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t;
+    const L = window.SSBasicsData && SSBasicsData.lessons, les = k === 'theft' && A.VIEWS.lesson && L && L.caught ? [['The '+(L.caught.min || 3)+'-minute lesson','#/lesson/caught']] : [];
+    // the rest of the question ("…and wants a refund") keeps its own answer, one tap away
+    const also = away && /\b(refund|return|exchange|money back)/i.test(q) ? A.situationInfo('refund') : null;
+    return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
+      acts:(away ? [['Open the full answer','#/away/'+sid]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
+  }
+  const INV_CUST = /\b(make|send|create|write|draw up|print|email|schools?|library|libraries|customers?|church|district|fair|club|teachers?|class|tax[- ]?exempt)\b/,
+    INVOICE = { test: q => /\b(net[- ]?(10|15|30|45|60|90)( days?)?|(owes?|owed|owing) (us|the store)|accounts? receivable|bill (the|a|our) (school|library|customer|district))\b/.test(q)
+      || (/\b(invoic\w*|purchase orders?|p\.?o\.? (number|#|no\.?))\b/.test(q) && INV_CUST.test(q)) };
+  // fixp15 (p31 #3): online orders in the last 7 days, from Shopify's orders (Checkout marks them Online). Managers and the owner.
+  async function onlineCount(){
+    const no = {t:'Shopify isn\'t connected, so no online orders are counted yet. Once it is, Checkout marks each order Online or In store. The app can\'t tell pickup from delivery.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
+    if (A.RANK[S().tier] < A.RANK.manager) return {t:'The owner and managers see online orders on Checkout. Pickup and delivery happen in Shopify.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
+    if (A.demo || !A.sb) return no;
+    const d0 = A.isoDay(new Date()), from = A.addDays(d0, -6);
+    try { const r = await A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).gte('day', A.addDays(d0, -59)).lte('day', d0).limit(5000);
+      if (r.error || !(r.data || []).length) return no;
+      const wk = await A.sb.from('shopify_orders').select('total,source').eq('cancelled', false).eq('source', 'web').gte('day', from).lte('day', d0).limit(5000); if (wk.error) return no;
+      const L = wk.data || [], sum = L.reduce((a, o) => a + (Number(o.total) || 0), 0);
+      return {t:(L.length ? L.length+' online order'+(L.length === 1 ? '' : 's')+' in the last 7 days, '+A.money(sum)+' taken (with tax).' : 'No online orders in the last 7 days.')+' Pickup and delivery aren\'t told apart here: Shopify has that.', acts:A.viewOn('checkout') ? [['Checkout', '#/checkout']] : []};
+    } catch(e){ return no; } }
+  const ONLINE = /\b(online (orders?|store|shop|sales?|ordering)|orders? (placed |made )?online|(buy|order|ordering|shop|shopping|bought|ordered) online|pick ?-?ups? in[- ]store|in[- ]store pick ?-?ups?|curbside|local deliver(y|ies)|we deliver\b|deliver (books |orders |it |them )?to (customers|people|their homes?|homes?)|deliver(y|ies) (area|zone|radius|fee|charge)s?|(ship|shipping) (orders )?to customers|e-?commerce)\b/;
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
+    // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
+    // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
+    // fixp15 (p31 #2, #3): "who on my staff gets told" and "how many online orders this week" get a sentence, not links
+    const onl = ONLINE.test(s) || (/\b(online|web ?site|shopify)\b/.test(s) && /\borders?\b/.test(s));
+    if (onl && /\b(who|staff|team|employees?)\b/.test(s) && /\b(told|tell|notif\w*|alert\w*|emails?|knows?|hears?)\b/.test(s))
+      return {t:'Shopify emails the people on its staff list for new orders (in Shopify: Settings › Notifications › Staff notifications › Add recipient). This app doesn\'t alert anyone about online orders.', acts:[['Online orders, pickup and delivery', '#/guide/online']]};
+    if (onl && /\b(online|web ?site)\b/.test(s) && /\b(how many|count|number of|earn\w*|made|brought in|total)\b/.test(s)) return onlineCount();
+    if (ONLINE.test(s) && !/\b(products?|listings?|publish\w*|rules?|photos?)\b/.test(s)){ const dl = A.deliveryLine ? A.deliveryLine() : '';
+      return {t:'Online orders, pickup in store and local delivery happen in Shopify, not in this app. The owner sets them up in Shopify (Settings › Shipping and delivery: Pickup in store, Local delivery), including the delivery area and fee.'
+        + '\nThis app counts Shopify online orders in sales once Shopify is connected. It does not list them in Customer pickup: that list is for special orders and holds made here.' + (dl ? '\n' + dl : ''),
+        acts:[['Online orders, pickup and delivery', '#/guide/online']].concat(A.viewOn('pickup') ? [['Customer pickup', '#/pickup']] : [])}; }
+    // fixp15 (p34): "make an invoice for the school, 647.40 net 30" got a cash count-back. Invoices, net terms and purchase
+    // orders (a customer paying the store later) go to Owed to us, before any change counting.
+    if (INVOICE.test(s) && !/\b(vendors?|suppliers?|publishers?|distributors?|ingram|we owe|packing slip|receiv\w*|check(ing)? (it |them )?in)\b/.test(s)){
+      const exAct = /\btax[- ]?exempt|\bexemption\b|\bs-?211\b/.test(s) && A.viewOn('away') ? [['Tax-exempt customer', '#/away/taxexempt']] : [];
+      if (A.viewOn('owed')) return {t:'Owed to us keeps what schools, libraries and others owe the store on terms (net 30, a purchase order).\n1. Add who, what for, the amount, their PO number and when it is due.\n2. Tick Tax-exempt if they gave you the form.\n3. Print or copy the invoice and send it.\n4. Tap Mark paid when the money comes.',
+        acts:[['Owed to us', '#/owed'], ['Add what someone owes', '#/owed/new']].concat(exAct)};
+      return {t:'Invoices and paying later (net 30, a purchase order) are for the manager or the owner. Write down who it is for, what they want, their purchase order number and how to reach them, and pass it on.', acts:exAct.concat(toOwner)}; }
+    if (S().tier === 'owner' && A.viewOn('yearpack') && /\b(accountant|cpa|bookkeeper|year[- ]?end (package|packet|pack|papers))\b/.test(s) && /\b(send|give|package|packet|pack|everything|files?|ready|needs?|wants?|year[- ]?end|papers)\b/.test(s)) return {t:'Year-end for your accountant: one list of what is done and what is missing for the year, and one download (zip) to send yourself.', acts:[['📦 Year-end for your accountant', '#/yearpack']]}; // fixp12 (p28)
+    // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
+    if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }
+    // fixp11 (p24): "How did event nights do in December?" got the next planned one. A month named (not a how-to): that
+    // month's logged events from "How it went" (managers and the owner).
+    { const mk0 = monthAsked(s), past = mk0 && (mk0 < A.isoDay(new Date()).slice(0, 7) || /\b(did|went|came|was|were)\b/.test(s)),
+        g = past && A.eventsIn && A.eventAsk && A.eventAsk.re.test(q) && !HOWTO.test(s) ? A.eventsIn(mk0) : null;
+      if (g) return {t:evMonthSay(g, mk0), acts:[['Open Events', '#/events']].concat(A.viewOn('impact') ? [['Community impact report', '#/impact']] : [])}; }
+    if (A.eventAsk && A.eventAsk.re.test(q)) return {t:A.eventAsk.say(), acts:[['Open '+A.eventAsk.t(), A.eventAsk.href()]]}; // fixp8 (p20): events before "check" or "sign"
+    // p2 (p07): "expert mode" found Store mode. Expert, less help, beginner, more help: the help level, with one tap to switch.
+    if (A.setHelpLevel && /\bexpert( mode)?\b|\b(less|fewer|more) (help|tips|hand-?holding)\b|\bbeginner( mode)?\b|\bi know my way\b|\bshow me around\b|\bhelp level\b/.test(s) && !/\b(tax|taxes|account\w*|lawyer|hire|hiring|pricing|appraisal)\b/.test(s)){
+      const ex = A.expertOn ? A.expertOn() : A.helpLevel() === 'expert', to = ex ? ['new', 'Show me around'] : ['expert', 'Expert (less help)'];
+      const unset = A.helpChosen && !A.helpChosen(); // fixp3 (p07): the same words as the Help menu
+      return {t:'Help level now: '+(ex ? 'I know my way (Expert: less help)' : unset ? 'Not chosen yet (showing everything)' : 'Show me around')+'.\nExpert tucks tips and how-to lines behind a small "?", lets you pin tiles to Today, and adds keys on a computer (press ? to see them).\nShow me around gives a tip the first time each screen opens.\nChange it any time: Help, in the menu at the top.',
+        acts:[['Switch to '+to[1], () => { A.setHelpLevel(to[0]); toast('Help: '+to[1]+'.'); }]]}; }
     // Round 19 (zv109): "the card reader restarted mid-sale, what do I do" got "Close the store". Only a short ask means "what's next".
     const words = s.split(/\s+/).filter(Boolean).length;
     // Council r25: a topic in the question (reader, refund...) always beats the generic what's-next.
@@ -128,7 +215,7 @@
     if (words <= 6 && /\b(what'?s next|what (do|should) i do|what now|next step|where do i start|i'?m lost)\b/.test(s) && !topic()) return nextReply();
     // Round 20 (zv114, council r30): "$50 cash for an $18.25 book" got "not sure". Two amounts and a cash word: work it out.
     { const am = (q.match(/\$?\d+(?:\.\d{1,2})?/g) || []).map(x => +x.replace('$', '')).filter(n => n > 0 && n < 10000);
-      if (A.changeFor && am.length === 2 && /\b(change|cash|paid|pays|paying|gave|gives|hand(s|ed)?|bill|owe)\b/.test(s) && !/\b(refund\w*|discount|deposit|return\w*|off|percent|limit|split|half|each)\b|%/.test(s)){
+      if (A.changeFor && am.length === 2 && /\b(change|cash|paid|pays|paying|gave|gives|hand(s|ed)?|bill|owe)\b/.test(s) && !/\b(refund\w*|discount|deposit|return\w*|off|percent|limit|split|half|each|invoic\w*)\b|\bnet[- ]?\d+\b|%/.test(s)){
         const g = Math.max(...am), t = Math.min(...am), r = A.changeFor(t, g); A.changePre = {t, g};
         const acts = A.viewOn('ringup') ? [['🧮 Open the change helper','#/ringup/change'], ['Other way round? (total '+A.money(g)+')', () => { A.changePre = {t:g, g:t}; location.hash = '#/ringup/change'; A.route(); }]] : [];
         if (r && r.change != null) return {t:'Change: '+A.money(r.change)+'\n(Total '+A.money(t)+', they handed you '+A.money(g)+'.)'+(r.change ? '\nGive: '+r.parts.join(', ')+'.' : '\nIt\'s exact: no change.')
@@ -159,6 +246,7 @@
         // Anchor 20 (a09): "who is working now and hours this week" got only Schedule. "Now", "clocked in" or "hours" is
         // answered from the People numbers; a day ahead without any of those is Schedule's.
         const nowQ = /\b(now|right now|currently|on the clock|clocked in|hours)\b/.test(s);
+        if (!mgr && A.teamTodayText && !/\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s)) return {t:A.teamTodayText(), acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []}; // fixp13 (p29): today's team
         if ((!nowQ && /\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s)) || !mgr) return {t:'Who works when is on Schedule.', acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []};
         const on = window.SSShifts && SSShifts.onClock ? [...new Set(SSShifts.onClock().map(p => p.n.replace(' (sample)','')))] : [], N = A.peopleNums ? A.peopleNums() : null;
         // w33 (a06): "who is working today and how much have we sold" got only the clock. Today's schedule too, and the
@@ -169,6 +257,10 @@
           acts:[['👥 People','#/people']].concat(ts, A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : [], sold && A.viewOn('sales') ? [['Today\'s sales','#/sales']] : [])}; }
       if (ts.length && /\bhow (many|much) hours\b|\bhours (worked|this week|last week)\b|\b(team|staff|their|his|her)(?:'s)? hours\b/.test(s))
         return {t:'Everyone\'s hours, week by week, are on Timesheets.', acts:ts}; }
+    // fixp11 (p25 #2): "does the gift card expire / work online / give cash back": the owner's gift card rules (gift.js)
+    if (A.giftRules && A.viewOn('gift') && /\bgift ?cards?\b/.test(s) && (/\b(expir\w*|online|web ?site|internet|events?|cash (back|out)|change back|good for|use (it|them) for|used for)\b/.test(s) || /\b(return|refund)\w* (a |the |their |my )?gift ?cards?\b|\bgift ?cards?\b[^?.]{0,20}\b(returned|refunded|refundable|returnable)\b/.test(s))){
+      const g = A.giftRules(s);
+      return {t:'🎁 '+g.hit.join('.\n')+'.'+(g.ok ? '' : '\n(Starter rules: the owner hasn\'t checked them yet.)')+'\nAll the rules are under Sell a new gift card.', acts:[['🎁 Gift card or store credit','#/gift/new']].concat(S().tier === 'owner' ? [['Change the rules','#/giftlist/rules']] : [])}; }
     // w24 (a06, a08): "we were closed on Christmas, how do I tell it" got nothing useful; "sales today" got the deposit rule
     if (/\bclosed\b/.test(s) && /\b(tell|mark\w*|log|record|missing|were closed|christmas|thanksgiving|holiday|new year'?s|easter|that day|all day)\b/.test(s) && !/\b(drawer|safe|door|alarm)\b/.test(s)) return closedReply(s);
     if (/\bsales (so far )?(for )?today\b|\b(sold|made|taken|took in|brought in) (so far )?today\b|\btoday'?s sales\b(?!.*\b(share|send|tell)\b)/.test(s) && !/\b(share|send)\b/.test(s)) return salesTodayReply();
@@ -183,7 +275,7 @@
     if (A.VIEWS.away && A.viewOn('away') && S().tier === 'owner' && /\b(vacation|trip|week off|weeks off|days off|going away|go away|be away|away for|out of town|leave the store|honeymoon)\b/.test(s))
       return {t:'Going away? Pick who\'s in charge and the dates. Staff see it at the top of Today, and the app answers them the way you set it up.', acts:[['Going away','#/away/going'], ['Your limits','#/away']]};
     if (A.VIEWS.away && A.viewOn('away') && (/\b(owner|boss)('?s)?\b.*\b(away|gone|out|off|not here)\b|^need a decision|\bcan i (give|do|refund|discount|close|comp)\b(?!.*\b(number|phone|cell|address)\b)|\b(close early|called in sick)\b/.test(s)))
-      return {t:(A.awayNow && A.awayNow() ? 'The owner is away, and already decided a lot of this. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask. Not on the list? Send it to the owner.', acts:[['Need a decision?','#/away']].concat(toOwner, [['Store rules','#/rules']])};
+      return {t:(A.awayLine && A.awayLine() ? A.awayLine()+'Over a limit it\'s still the owner\'s call. ' : '')+'Tap what\'s going on: inside the owner\'s limits the answer is yes, and over them I\'ll tell you who to ask. Not on the list? Send it to the owner.', acts:[['Need a decision?','#/away']].concat(toOwner, [['Store rules','#/rules']])};
     // Wave 5 (zv290, zv292, zv294; council r123 B12): handoff notes and store rules got a customer answer from one word
     // ("coworker", "leave", "change"). They are app screens, so they are answered here first.
     if (A.VIEWS.handoff && A.viewOn('handoff') && /\b(notes?|hand-?offs?)\b/.test(s) && /\b(shift|coworkers?|co-workers?|anyone|anybody|someone|somebody|left me|for me|next person|last person|hand-?offs?)\b/.test(s)){
@@ -205,6 +297,88 @@
     if (A.RANK[S().tier] >= A.RANK.manager && A.VIEWS.kiosk && (/\b(lock|set up|turn)\b[^?.!]{0,30}\b(tablet|ipad|counter|device|screen)\b|\bstore mode\b|\bkiosk\b/.test(s) ||
       /\b(hide|hidden|private|keep (it |them )?(away|out of sight))\b[^?.!]{0,40}\b(money|numbers|sales|profit|pay|books|stuff|screens?)\b|\b(leav\w*|put|set|give|hand)\b[^?.!]{0,20}\b(tablet|ipad|device)\b[^?.!]{0,30}\b(counter|staff|employees?|clerks?)\b/.test(s) || /\b(staff|employees?|clerks?|team|workers?|kids?)\b[^?.!]{0,25}\b(can'?t|cannot|not|don'?t|won'?t)\b[^?.!]{0,15}\bsee\b[^?.!]{0,25}\b(money|numbers|sales|profit|pay|books)\b/.test(s)))
       return {t:'🔢 Store mode locks this device for the counter.\n1. On the counter tablet, open Store mode and tap Make this the store tablet.\n2. Staff tap their PIN: they see only their own work, never Money, pay or profit.\n3. To leave it, an owner or manager types their PIN.', acts:[['🔢 Store mode','#/kiosk']]};
+    // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
+    // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
+    if (S().tier !== 'owner' && A.viewOn('notes') && /\b(leave|send|write|give|tell)\b[^?.!]{0,25}\bowner\b[^?.!]{0,15}\b(a )?(note|summary|message)\b|\b(note|summary|message) (to|for) the owner\b/.test(s)) return {t:'📝 A note for the owner:\n1. Open Notes and write it.\n2. Tick "For the owner". It shows on the owner\'s Today.', acts:[['📝 Notes','#/notes']]}; // fixp12 (p26)
+    // fixp11 (p26): "standing order", "subscription", "series hold", "pull list" got "Not sure". They mean a series hold.
+    if (A.words && A.words().isBook && (/\bstanding orders?\b|\bseries holds?\b|\bpull ?lists?\b|\bhold (every|each|all)( the)?( new)? (volume|vol|issue|book)s?\b/.test(s) || (/\bsubscri\w*/.test(s) && /\b(manga|comics?|series|volumes?|vols?|customers?|regulars?)\b/.test(s)))){
+      const m3 = A.RANK[S().tier] >= A.RANK.manager;
+      return {t:m3 ? '📌 Series hold (a standing order): every new volume of a series, held for one regular.\n1. Open their card on Who\'s this?. Under Collects, tap "Hold every new volume of …". Or on Series on the shelf, open the series and tap "Hold every new volume for a customer".\n2. When the next volume is set or shows on the shelf, tap "Add N to the order list for holds" there.\n3. When the box comes in, Done checking in shows who it\'s for. Put it on the hold shelf and tap Text them.'
+        : '📌 Series holds are set by a manager or the owner. When a box comes in, Done checking in says how many are held: set those aside for the hold shelf. A manager texts the customer.',
+        acts:m3 ? [['🙋 Who\'s this?','#/whois']].concat(A.viewOn('series') ? [['📚 Series on the shelf','#/series']] : []) : A.viewOn('checkin') ? [['📦 Check in a delivery','#/checkin']] : []}; }
+    // fixp12 (p27): margin math ("what price for 50% margin on a $9.25 cost", keystone), the monthly goal, non-book
+    // sales this month, and "are snacks taxed" (the Money goal card and the department split on Today's sales)
+    { const cost = (s.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:cost|wholesale|each|a piece|apiece)?/) || s.match(/\b(?:costs?|cost me|paid|wholesale)\s*(?:is|of|at)?\s*\$?\s?(\d+(?:\.\d+)?)/) || [])[1],
+        pm = (s.match(/(\d+(?:\.\d+)?)\s?%\s*(?:gross )?margin|margin (?:of )?(\d+(?:\.\d+)?)\s?%/) || []).slice(1).find(Boolean), key = /\bkeystone\b|\bdouble (the )?cost\b/.test(s);
+      if (cost && (pm || key) && /\b(price|charge|sell|retail|shelf|what|how much)\b/.test(s)){
+        const c = +cost, m = key ? 50 : +pm;
+        if (m > 0 && m < 100){ const p = Math.round(c / (1 - m / 100) * 100) / 100;
+          return {t:'🏷️ Price for a '+m+'% margin on a '+A.money(c)+' cost: '+A.money(p)+'.\nPrice = cost ÷ (1 − margin). '+A.money(c)+' ÷ '+(1 - m / 100).toFixed(2).replace(/0$/, '')+' = '+A.money(p)+'. You keep '+A.money(p - c)+' a piece.'+(m === 50 ? '\nThat is keystone: twice the cost.' : '\nKeystone (twice the cost) would be '+A.money(c * 2)+'.'),
+            acts:A.viewOn('oneoff') ? [['🎁 New gift line','#/oneoff/line']] : []}; } }
+      const mg = A.RANK[S().tier] >= A.RANK.manager && A.daySales && A.daySales.goalNow;
+      if (/\b(monthly|sales|month'?s?)\b[^?.!]{0,20}\b(goal|target)s?\b|\b(goal|target)s?\b[^?.!]{0,25}\b(month|sales)\b|\bhow are we doing on\b[^?.!]{0,15}\bgoal\b/.test(s)){
+        if (!mg) return {t:'The monthly goal is set by the owner or a manager, on Money.', acts:[]};
+        const x = /\b(set|make|add|change|create|new)\b/.test(s) ? null : await A.daySales.goalNow().catch(() => null);
+        if (!x) return {t:'🎯 Set a monthly goal on Money: type a sales goal (and, if you like, a share, like Gifts & cards 20% or Everything but Books 20%). Money and Today then show "January: $X of $Y".', acts:[['🎯 Set the goal','#/money/goal']]};
+        return {t:'🎯 '+A.daySales.goalText(x).join('\n')+(x.pace && x.g.amt ? '\nAt this pace: about '+A.money(x.pace).replace(/\.\d\d$/, '')+' by the end of '+x.name+'.' : ''), acts:[['🎯 Money','#/money/goal']]}; }
+      if (/\b(non-?book|sidelines?|gifts?( side| and cards)?|department|food and drink|snacks?)\b[^?.!]{0,30}\b(sales|sold|sell|share|percent|%)\b|\bsales by department\b/.test(s) && !/\btax(ed|es)?\b/.test(s)){
+        if (!mg) return {t:'Sales by department are for the owner and managers, on Money.', acts:[]};
+        const t0 = A.isoDay(new Date()), ly = /\blast year\b/.test(s) ? +t0.slice(0, 4) - 1 : +((s.match(/\b(20\d\d)\b/) || [])[1] || 0);
+        // fixp13 (p27): "last year" (or a year) reads that year: the daily split or the year totals typed on Tax year
+        if (ly){ const dy = A.daySales.deptYearAny && A.daySales.deptYearAny(ly, S().site);
+          if (!dy) return {t:'📊 No department split was typed for '+ly+'. On Tax year ('+ly+'), type the year\'s totals by department from your register\'s yearly report.', acts:A.RANK[S().tier] >= A.RANK.owner ? [['📒 Tax year','#/books']] : []};
+          const bk = dy.rows.find(x => x.id === 'books'), nb = Math.round((dy.tot - (bk ? bk.amt : 0)) * 100) / 100;
+          return {t:'📊 '+ly+(dy.year ? ', from the year totals you typed:\n' : ', on the '+dy.days+(dy.days === 1 ? ' day' : ' days')+' split by department:\n')+dy.rows.map(x => x.n+' '+A.money(x.amt)+' ('+x.share+'%)').join(' · ')+(bk ? '\nNot books: '+A.money(nb)+' ('+(dy.tot > 0 ? Math.round(1000 * nb / dy.tot) / 10 : 0)+'%).' : ''), acts:A.RANK[S().tier] >= A.RANK.owner ? [['📒 Tax year','#/books']] : []}; }
+        const ds = A.daySales.deptSum(t0.slice(0, 8) + '01', A.addDays(t0, 1), S().site);
+        if (!ds) return {t:'📊 No split by department typed this month yet. On Today\'s sales, open "Split by department (optional)" under the total and type Books, Gifts & cards and Food & drink from your register\'s report.', acts:[['💵 Today\'s sales','#/sales']]};
+        const bk = ds.rows.find(x => x.id === 'books'), nb = Math.round((ds.tot - (bk ? bk.amt : 0)) * 100) / 100;
+        return {t:'📊 This month ('+new Date().toLocaleString('en-US', { month: 'long' })+'), on the '+ds.days+(ds.days === 1 ? ' day' : ' days')+' split by department:\n'+ds.rows.map(x => x.n+' '+A.money(x.amt)+' ('+x.share+'%)').join(' · ')+(bk ? '\nNot books: '+A.money(nb)+' ('+(ds.tot > 0 ? Math.round(1000 * nb / ds.tot) / 10 : 0)+'%).' : ''), acts:[['💵 Money','#/money']]}; }
+      if (/\b(snacks?|candy|soda|pop|food|drinks?|candles?|gift cards?)\b[^?.!]{0,30}\btax(ed|able|es)?\b|\btax(ed|able)?\b[^?.!]{0,30}\b(snacks?|candy|soda|food|drinks?)\b/.test(s) && A.taxDiffer)
+        return {t:'🧾 '+A.taxDiffer({own:true}).textContent.replace(/\s*\S+'s tax site ›$|\s*Your state's tax site ›$/, '')+'\nRing it up with the right tax setting on each product, and check your register\'s tax settings once.', acts:A.viewOn('pricecheck') ? [['🧾 Price and tax check','#/pricecheck']] : []}; }
+    // fixp10 (p22 #2): "which used books sold" can't be known here: the register sends totals, not titles
+    if (/\bused[- ]?books?\b/.test(s) && /\b(sold|sell[- ]?through|selling)\b/.test(s) && !/\b(sold|sell\w*) (it |them |books )?(to )?(us|the store)\b|\bto sell\b/.test(s))
+      return {t:'📚 The app can\'t see which used books sold: '+(A.usesShopify && A.usesShopify() ? 'Shopify sends sales in as totals, not titles.\nTo see them, open Shopify\'s "Sales by product" report and search "used".' : 'the register keeps that, not the app.\nTo see them, open your register\'s sales by item report.')
+        +'\nWhat you bought is on Buying from the public.', acts:A.viewOn('usedin') ? [['📚 Buying from the public','#/usedin/visits']] : []};
+    const mgr2 = A.RANK[S().tier] >= A.RANK.manager, mk = monthAsked(s), mkNow = A.isoDay(new Date()).slice(0, 7);
+    // fixp9 (p22): "how much did I spend buying used books this month" got the staff how-to on sellers. An owner or
+    // manager gets the month's number from Buying from the public (visits and lot credits); staff go on to the how-to.
+    // fixp10 (p24): the month asked ("in December"), not always this one
+    // fixp11 (p24): "used books in December" (a month named, not a how-to) is the same question
+    if (A.usedMonth && mgr2 && /\bused[- ]?books?\b/.test(s) && (/\b(spen[dt]|spending|bought|buy|buys|paid|cost|total|how much did)\b/.test(s) || (mk && !HOWTO.test(s))) && !/\bhow much (will|do|should) (you|we|i) pay\b/.test(s)){
+      const m1 = mk || mkNow, t = A.usedMonth(m1) || {n:0}, nm = monthName(m1);
+      return {t:t.n ? '📚 Used books bought in '+nm+': '+A.money(t.cash)+' cash · '+A.money(t.credit)+' store credit ('+t.n+(t.n === 1 ? ' visit' : ' visits')+').\nCash buys are in Expenses; store credit is owed until it is spent.'
+        : '📚 No used-book buys recorded in '+nm+(m1 === mkNow ? ' yet' : '')+'. Each one is recorded on Price used books ("Record the visit").', acts:[['📚 Buying from the public','#/usedin/visits']]}; }
+    // fixp10 (p22 #1, p24 #5): gift cards and store credit: what the store owes, or the credit given in a month, from the
+    // Gift cards list's own totals. One customer's card ("on this card") is the look-up, below.
+    const giftQ = /\bgift ?cards?\b|\bstore credits?\b/.test(s) && !/\b(this|her|his|their|my|a|one|the customer'?s?) (gift )?card\b|\bcard number\b|\blook ?up\b/.test(s);
+    if (giftQ && mk && /\b(give|gave|given|giving|issued|hand(ed)? out)\b/.test(s) && /\bstore credits?\b/.test(s)){
+      const g = mgr2 && A.giftCreditIn ? A.giftCreditIn(mk) : null;
+      if (!g) return {t:'Store credit totals are for managers and the owner. Ask a manager.', acts:A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : []};
+      return {t:'🎁 Store credit given in '+monthName(mk)+': '+A.money(g.sum)+' ('+g.n+(g.n === 1 ? ' credit' : ' credits')+')'+(g.ret.n ? ', '+A.money(g.ret.sum)+' of it for returns ('+g.ret.n+')' : '')+'.\nTaken-back credits are left out. Each one is on Gift cards and store credit.',
+        acts:A.viewOn('giftlist') ? [['🎁 Gift cards and store credit','#/giftlist']] : []}; }
+    if (giftQ && /\b(owe|owed|owing|unused|unspent|outstanding|sitting|liabilit(y|ies)|not (been |yet )?used|total|all together|altogether)\b/.test(s)){
+      const g = mgr2 && A.giftOwedNow ? A.giftOwedNow() : null;
+      if (!g) return {t:'The total owed on gift cards is for managers and the owner. To check one card: Gift card or store credit > Look up a card.', acts:A.viewOn('gift') ? [['🎁 Look up a card','#/gift']] : []};
+      return {t:'🎁 Owed on gift cards and store credit: '+A.money(g.sum)+' ('+g.n+(g.n === 1 ? ' card' : ' cards')+').\nGift cards '+A.money(g.gift.sum)+' · Store credit '+A.money(g.credit.sum)+(g.reg ? ' · Sold on the register (not numbered) '+A.money(g.reg) : '')+'.'
+        +(g.old.n ? '\nUnused 1 year or more: '+A.money(g.old.sum)+' ('+g.old.n+')'+(g.old3.n ? ' · 3 years or more: '+A.money(g.old3.sum)+' ('+g.old3.n+')' : '')+'.' : '')
+        +'\nIt is money you owe customers, not income, until they use it.', acts:A.viewOn('giftlist') ? [['🎁 Gift cards and store credit','#/giftlist']] : []}; }
+    // fixp10 (p24 #5): "December sales", "how much did we sell last month", "refunds in December": Money's own month
+    // figures (A.daySales.month, the same sum as Money > Last month). Managers and the owner; staff are told where.
+    const salesQ = /\b(sell|sold|sales|revenue|we made|(did|do) we make|take in|took in|brought in|spent|spend|profit|left over|refunds?|returns?|refunded)\b/.test(s) && !/\bsales tax\b|\bhow (do|to|can|should) (i|we|you)\b|\b(type|enter|record|log|add)\b|\bspen[dt] on\b|\b(gift ?cards?|store credits?|used[- ]?books?|events?|rules?|polic(y|ies))\b/.test(s);
+    if (salesQ && (mk || /\bhow much did we (sell|make|take in|spend)\b/.test(s))){
+      const m1 = mk || mkNow, nm = monthName(m1), retQ = /\b(refunds?|returns?|refunded)\b/.test(s) && !/\b(sell|sold|sales)\b/.test(s);
+      if (!mgr2 || !A.daySales || !A.daySales.month) return {t:'Sales totals are for the owner and managers, on Money. Ask a manager.', acts:A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : []};
+      if (m1 > mkNow) return {t:nm+' hasn\'t started yet.', acts:[['💵 Money','#/money']]};
+      const m = await A.daySales.month(m1).catch(() => null), last = m1 === A.addDays(mkNow + '-01', -1).slice(0, 7);
+      const go = m1 === mkNow ? [['💵 Money','#/money']] : last && A.daySales.showLast ? [['💵 Money: '+nm.replace(/ \d{4}$/, ''), Object.assign(() => { A.daySales.showLast(); location.hash = '#/money'; A.route(); }, {href:'#/money'})]]
+        : A.viewOn('books') ? [['🧮 Tax year, by month','#/books']] : [['💵 Money','#/money']];
+      if (!m) return {t:'Money couldn\'t add up '+nm+' just now. Open it to see.', acts:go};
+      const ret = m.returns ? 'Refunds and returns: '+A.money(m.returns)+', already taken out of Sales in.' : 'No refunds typed for '+nm+'.';
+      if (retQ) return {t:'↩️ '+nm+': '+ret, acts:go};
+      const out = m.left, spent = 'Spent '+A.money(m.spent + m.pay);
+      return {t:'💵 '+nm+(m1 === mkNow ? ' so far' : '')+', from Money:\n'+(!m.src ? 'No sales in for '+nm+'. '+spent+'.'
+        : 'Sales in '+A.money(m.sales)+' · '+spent+(m.gap ? '.\nSales missing for '+m.gap.miss+' of '+m.gap.of+' days, so no Left figure yet.' : ' · '+(out >= 0 ? 'Left ' : 'Short ')+A.money(Math.abs(out))+(m.cogsEst ? ' (estimate)' : '')+'.'))
+        +(m.returns ? '\n'+ret : ''), acts:go}; }
     // w23 (a03): "how much should I set aside for taxes" gets the set-aside number from Money, with the link to it (owner)
     if (/\b(set|put|keep|save)( it)? (aside|away)\b[^?.!]{0,30}\btax(es)?\b|\btax(es)?\b[^?.!]{0,30}\b(set|put|keep|save) (aside|away)\b|\bhow much\b[^?.!]{0,20}\b(save|keep)\b[^?.!]{0,20}\btax(es)?\b/.test(s)){
       if (S().tier !== 'owner' || !A.daySales || !A.daySales.taxOwed || !A.books) return {t:'Tax money is the owner\'s job. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
@@ -212,6 +386,12 @@
       if (!o || !o.known || o.st.unknown) return {t:'Money works out what to set aside once your sales and sales tax rate are in. I won\'t guess a number.', acts:go};
       return {t:'Set aside about '+A.money(o.left)+' for tax.\n'+A.money(o.sales)+' sales tax not paid + '+A.money(o.inc)+' income tax for '+o.d.y+(o.paid > 0 ? ' − '+A.money(o.paid)+' estimated tax paid' : '')+'.'
         +(o.hi - o.lo >= 1 ? '\nIf your earlier payments were made: '+A.money(o.lo)+' · if not: '+A.money(o.hi)+'. Answer the questions on Money to be sure.' : ''), acts:go}; }
+    // fixp4 (p09): "how much can I take home this month" got "Not sure". The owner gets Money's safe-to-take line.
+    if (/\b(take home|take out|pay myself|draw|take for myself|keep for myself)\b/.test(s) && /\b(how much|can i|safe|should i|much)\b/.test(s) && !/\b(tax(es)?|bills?)\b[^?.!]{0,10}\b(take out|draw)\b/.test(s)){
+      if (S().tier !== 'owner' || !A.daySales || !A.daySales.safeTake) return {t:'What the owner takes out is the owner\'s call. I won\'t guess a number.', acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []};
+      const t = await A.daySales.safeTake().catch(() => null);
+      if (!t) return {t:'Owner pay works it out once last month\'s sales are in. I won\'t guess a number.', acts:[['Owner pay','#/ownerpay']]};
+      return {t:A.daySales.safeSay(t)+'\nA rough guide, not a rule. The cushion is the bills and staff pay in Can I pay my bills?', acts:[['Owner pay','#/ownerpay'],['Can I pay my bills?','#/cashflow']]}; }
     // Dec 27 (a07): "close last month", "month end" open the Close <Month> card on Money > Last month (owner only).
     if (/\b(close|closing)( out)? (the |last |this |my )?(month|books)\b|\bmonth[- ]end\b/.test(s)){
       const nm = new Date(A.addDays(A.isoDay(new Date()).slice(0, 8) + '01', -1) + 'T12:00:00').toLocaleString('en-US', {month:'long'});
@@ -248,7 +428,7 @@
     // Wave 6 (zv298 #3): a return with no receipt gets the short rule right here, and a button with "No receipt" picked.
     if (A.noReceipt && A.viewOn('away') && /\b(no|without( a| the)?|lost( the| their| her| his)?|forgot( the| their| her| his)?|didn'?t keep( the)?) receipts?\b/.test(s) && !/\b(we|you|the store|store) (buy|trade)\b/.test(s)){
       const r = A.noReceipt();
-      return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter ? ' ('+A.STARTER_SAY.replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
+      return {t:'↩️ A return with no receipt\n'+r.rule+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? ' ('+A.STARTER_SAY.replace(/^It's /, 'This is ')+')' : '')+'\n'+r.steps.map((x, k) => (k + 1)+'. '+x).join('\n'),
         acts:[['Open it with "No receipt" picked', r.go]].concat(A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [])}; }
     if (A.VIEWS.rules && A.viewOn('rules') && (/\b(change|edit|write|add|update|set|make|fix|remove|delete)\b[^?.!]{0,30}\b(rules?|polic(y|ies))\b/.test(s) || /\b(store|shop) rules?\b|\b(where|find|see|read|list)\b[^?.!]{0,20}\brules\b/.test(s))){
       const mgr = A.RANK[S().tier] >= A.RANK.manager;
@@ -277,8 +457,12 @@
       const wantsOwner = new RegExp('\\b(ask|text|call|tell|check with|message)\\b[^?.!]{0,12}\\b(owner|boss'+bossNames.map(n => '|'+n).join('')+')\\b').test(s);
       const leadOwner = (r, sit) => { if (!r || !wantsOwner || !A.needOwnerDraft) return r;
         return Object.assign({}, r, {acts:[askOwnerAct(sit)].concat(r.acts.filter(a => a[0] !== 'Ask the owner'))}); };
-      const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t);
-        return {t:sit.ic+' '+sit.t+(r.starter ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
+      // fixp9 (p21): "look up a gift card by name" got only the register's order history. With Gift cards on, the app's
+      // own list leads (by number; managers also by name), then the rule.
+      const giftFirst = sit => sit.id === 'giftcard' && A.VIEWS.gift && A.viewOn('gift') ? 'This app keeps the store\'s gift cards and store credit. Look it up first: Gift card or store credit > Look up a card, by '+(A.RANK[S().tier] >= A.RANK.manager ? 'number or name' : 'number')+'. Not there? Then:\n' : '';
+      const ruleReply = sit => { const r = sit && A.situationRule(sit.id); if (!r) return null; const st = A.splitSteps(r.t), gf = giftFirst(sit);
+        if (gf) return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+gf+(st.steps.length ? st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t), acts:[['Look up a card','#/gift'], ['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])};
+        return {t:sit.ic+' '+sit.t+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro ? st.intro.replace(/:$/, '')+':\n' : '')+st.steps.map((x, k) => (k + 1)+'. '+x).join('\n') : r.t),
           acts:[['Open the full answer','#/away/'+sit.id]].concat(r.starter ? ownRule(sit) : [])}; };
       const rr = sure && leadOwner(ruleReply(top), top);
       if (rr) return rr;
@@ -371,9 +555,14 @@
   // fixw40 (r06): an answer's link always goes there: the sheet closes, and a link to the screen you are on redraws it.
   function goLink(e){ const href = e.currentTarget.getAttribute('href') || ''; if (!/^#\//.test(href)) return;
     e.preventDefault(); if (sheet && !sheet.hidden) closeSheet(); if (location.hash === href) A.route(); else location.hash = href; }
+  // fixp9 (p21, screen reader): numbered steps in an answer are a real list ("list, 5 items"), not one long paragraph
+  function stepText(t){ const ls = String(t == null ? '' : t).split('\n'); if (ls.filter(l => /^\d+\. /.test(l)).length < 2) return t;
+    const out = []; let ol = null;
+    ls.forEach((l, i) => { if (/^\d+\. /.test(l)){ if (!ol) out.push(ol = h('ol',{class:'bubsteps'})); ol.append(h('li',null,l)); } else { ol = null; out.push(l+(i < ls.length - 1 && !/^\d+\. /.test(ls[i + 1] || '') ? '\n' : '')); } });
+    return out; }
   function bubble(m){
     if (m.who === 'me') return h('div',{class:'bub me'}, m.t);
-    const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, m.t);
+    const b = h('div',{class:'bub bot'+(m.as ? ' mentor' : '')}, stepText(m.t));
     const row = h('div',{class:'junerow'}, m.as ? faceOf(m.as) : null, h('div',{class:'junebody'}, m.as ? h('span',{class:'junewho'}, nameOf(m.as)) : null, b));
     const body = row.lastChild;
     const hits = () => (m.list || []).forEach(x => body.append(h('div',{class:'junehit'}, h('b',null,x.t), x.body ? h('span',{class:'small'}, x.body) : null, x.href ? h('a',{class:'btn ghost sm',href:x.href,onclick:goLink}, x.label || 'Go') : null)));
@@ -421,7 +610,7 @@
     const wrap = h('div',{class:'todayhelp'});
     if (x){
       const clear = x.kind === 'clear', acts = [];
-      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href}, clear ? 'How this store runs' : x.go || ['Go', h('span',{class:'sr'}, ': '+x.t)]));
+      if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href,'aria-label':clear || x.go ? null : 'Go: '+String(x.t).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')}, clear ? 'How this store runs' : x.go || ['Go', h('span',{class:'sr'}, ': '+x.t)])); // fixp9 (p21): read "Go: Open the store", not "Go : Open"
       if (x.kind === 'plan') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this'));
       if (x.kind === 'rhythm') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }}, 'Done'));
       const why = clear ? x.why : [x.why, x.min ? 'About '+x.min+' minutes.' : '', x.more ? 'Then '+x.more+' more after this.' : ''].filter(Boolean).join(' ');
@@ -429,7 +618,7 @@
       wrap.append(h('section',{class:'card nextup'+(clear ? ' calm' : ''),'aria-label':'Next up'},
         h('span',{class:'nextkick'}, clear ? 'All caught up' : (x.kicker || 'Next up')),
         h('h2',{class:'nexttitle'}, clear ? 'Nothing waiting right now' : x.t),
-        why ? h('p',{class:'nextwhy'}, why) : '',
+        why ? h('p',{class:'nextwhy'+(x.teach ? ' teach' : '')}, why) : '',
         pr ? h('div',{class:'nextbar'}, h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+Math.round(100*pr.done/pr.all)+'%'})), h('a',{href:'#/ramp',class:'small'}, pr.done+' of '+pr.all+' done')) : '',
         acts.length ? h('div',{class:'row'}, acts, x.alt ? h('a',{class:x.altBtn ? 'btn ghost nextalt' : 'nextalt small',href:x.alt[1]}, x.alt[0]) : '') : ''));
     }
@@ -456,10 +645,11 @@
     }
     const where = curView(), VI = A.VIEWS[where] || {};
     const pn = panel(where === 'home' ? 'home' : 'screen', () => [{who:'june', t:(VI.t && where !== 'home' ? 'You\'re on '+VI.t+'. ' : '')+'What do you need?'}]);
-    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle'},'Ask the app'), h('span',{class:'small muted'}, S().tier === 'owner' ? 'The app answers from your store\'s own screens.' : 'The app answers. To reach the owner, use I need the owner.')),
+    sheet.replaceChildren(h('div',{class:'chat-head'}, h('div',null, h('b',{tabindex:'-1',class:'sheettitle',role:'heading','aria-level':'2'},'Ask the app'), h('span',{class:'small muted'}, S().tier === 'owner' ? 'The app answers from your store\'s own screens.' : 'The app answers. To reach the owner, use I need the owner.')),
       h('button',{class:'btn quiet sm',type:'button',onclick:closeSheet,'aria-label':'Close'},'Close')), pn.el);
     sheet.hidden = false; if (fab) fab.hidden = true;
     const inp = sheet.querySelector('input');
+    // fixp2 (p06): the focus lands on the sheet's heading ("Ask the app"), read as a heading
     // Anchor 2 (a11): after Enter on Today's ask line the focus fell to the page, so a screen reader heard nothing.
     // It moves into the sheet, and the sheet's status line reads the answer out.
     if (typeof q === 'string' && q){ sheet.querySelector('.sheettitle').focus({preventScroll:true}); pn.say(q); } else if (inp && matchMedia('(pointer:fine)').matches) inp.focus();

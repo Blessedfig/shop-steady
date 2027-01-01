@@ -38,6 +38,8 @@
 
   // ---------- who sees what ----------
   const forMe = l => myRank() >= (RANK[l.who] || 3) || !!(l.roles && l.roles[S().tier]);
+  // fixp15 (p32 #2): the theft note lives on Need a decision? (hint + gentle check); Incidents if that screen is off
+  const goTo = href => /^#\/away\//.test(href) && !(A.VIEWS.away && A.viewOn && A.viewOn('away')) ? '#/incidents' : href;
   const artImg = (id, alt) => { const src = id && D.art(id); return src ? h('img',{class:'gart', src, alt:alt || '', loading:'lazy', onerror:e => e.target.remove()}) : null; };
 
   // ---------- progress (ticks), kept on this device ----------
@@ -62,15 +64,17 @@
     h('ol',{class:'small step-key'}, p.key.map(k => h('li',null, k)))));
   function stepList(l){
     const done = doneOf(l.id);
+    // fixp15 (p33 #2): a step added later carries its own key (k), so ticks saved as s0, s1... stay on their steps
+    let n = 0;
     return h('ol',{class:'gsteps'}, l.steps.map((st, i) => {
-      const o = typeof st === 'string' ? {t:st} : st, k = 's'+i;
+      const o = typeof st === 'string' ? {t:st} : st, k = o.k || 's'+(n++);
       const li = h('li',{class:done[k] ? 'done' : ''});
       const cb = h('input',{type:'checkbox', class:'gtick', checked:!!done[k], 'aria-label':'Done: '+o.t});
       cb.addEventListener('change', () => { done[k] = cb.checked; li.classList.toggle('done', cb.checked); A.save(true);
         const bar = li.closest('.bas-lesson') && li.closest('.bas-lesson').querySelector('.gprog'); if (bar) bar.replaceWith(progressBar(l));
         if (cb.checked && finished(l)) A.toast('🎉 '+l.t+': done!'); });
       li.append(h('label',{class:'gstep'}, cb, h('span',null, o.t)), ...stepPics(l, o));
-      if (o.href) li.append(h('a',{class:'small bas-go', href:o.href}, 'Open it in the app →'));
+      if (o.href) li.append(h('a',{class:'small bas-go', href:goTo(o.href)}, 'Open it in the app →'));
       // optional extras (learnkit.js): fill it in here, show me, and a playtest note
       const tick = () => { if (!cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change')); } };
       const act = A.stepActions && A.stepActions('lesson:'+l.id, k, tick); if (act) li.append(act);
@@ -174,7 +178,7 @@
     // Gem first (Christian, Dec 6): the point in one line, the steps, one comic strip. Everything else, every bit of
     // the depth, sits one tap below under "Tell me more"; nothing is cut.
     const scene = at => A.sitcomAt && A.sitcomAt('lesson:'+l.id, at), put = (at, into) => { const n = scene(at); if (n) (into || out).append(n); };
-    const part = l.roles && l.roles[S().tier];
+    const lp = A.lessonParts && A.lessonParts[l.id], part = (lp && lp(S().tier)) || (l.roles && l.roles[S().tier]); // fixp6: a part that follows a store setting
     if (myRank() < (RANK[l.who] || 3)) {
       out.append(h('div',{class:'bas-now'}, h('span',{class:'bas-now-ic','aria-hidden':'true'}, l.ic), h('div',null, h('b',null,'Why it matters now'), h('p',null, l.now))));
       put('now');
@@ -229,14 +233,21 @@
         other === 'neutral' ? 'Show the plain version' : 'Show the ' + R.REGIONS[other].name.split(':')[0] + ' version')));
   }
 
+  // fixp12 (p28 #7): a store that doesn't ring up in Shopify isn't told to use Shopify's sales tax report
+  const SHOPW = [[/Shopify's sales tax report/g, 'your register\'s sales tax report'], [/Shopify sales tax reports/g, 'Your register\'s sales tax reports'], [/Shopify collects the tax at the register/g, 'Your register collects the tax']];
+  const noShop = l => { if (!l || (((S().setup || {})[S().site] || {}).pos !== 'none' && (!A.usesShopify || A.usesShopify()))) return l; // daysales.js demoShop's rule
+    const fix = x => typeof x === 'string' ? SHOPW.reduce((t, [re, w]) => t.replace(re, w), x) : Array.isArray(x) ? x.map(fix) : x && typeof x === 'object' && typeof x.t === 'string' ? Object.assign({}, x, {t:fix(x.t)}) : x;
+    return Object.assign({}, l, {short:fix(l.short), steps:fix(l.steps), proof:fix(l.proof)}); };
   function lessonView(v){
-    const l = L[A.param()];
+    const l = noShop(A.resaleLesson ? A.resaleLesson(L[A.param()]) : L[A.param()]); // fixp5 (p11): not Wisconsin: own state's forms
     v.append(h('a',{class:'small', href:'#/basics'},'← How business works'));
     if (!l){ v.append(h('div',{class:'card'},'That lesson was not found.')); return; }
     seen(l.id);
     v.append(head('How business works', l.ic+' '+l.t, '')); regionLine(v, l.id); const mn = A.storeWay && A.storeWay.moneyNote(l.id); if (mn) v.append(mn); const pic = artImg(l.id, ''); if (pic) v.append(pic); v.append(lessonBody(l));
     const ids = Object.keys(L).filter(k => forMe(L[k])), i = ids.indexOf(l.id), next = L[ids[i+1]];
-    if (next) v.append(h('a',{class:'card bas-next', href:'#/lesson/'+next.id}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, next.ic+' '+next.t)));
+    // fixp15 (p32 #4): not "If someone starts shooting" right after a theft: the lesson's own next step
+    const nl = l.next && L[l.next] && forMe(L[l.next]) ? L[l.next] : null, nx = nl ? ['#/lesson/'+nl.id, nl.ic+' '+nl.t] : l.nextDo ? [goTo(l.nextDo[1]), l.nextDo[0]] : next ? ['#/lesson/'+next.id, next.ic+' '+next.t] : null;
+    if (nx) v.append(h('a',{class:'card bas-next', href:nx[0]}, h('span',{class:'small muted'},'Next, when you\'re ready'), h('b',null, nx[1])));
   }
 
   // ---------- the "What am I missing?" checkup ----------

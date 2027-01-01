@@ -75,7 +75,7 @@ ok(I.corrections({type:'Hardcover in dust jacket', aiGuess:{fields:{type:{value:
     ok(/Usually not worth research time/.test(await txt()), tag + ': an ex-library copy says it is usually not worth the time');
     await page.getByLabel('Book type', { exact: true }).selectOption({ label: 'Hardcover in dust jacket' }); await page.waitForTimeout(100);
     ok(/Watch for: Married jacket/.test(await txt()), tag + ': the type shows its traps');
-    await page.getByRole('button', { name: '📸 Copyright page' }).click(); await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Copyright page', exact: true }).click(); await page.waitForTimeout(300);
     ok(await page.locator('#bi-photos img').count() === 1, tag + ': the photo is saved with the book');
     await set('Title', 'The Hobbit'); await set('Author', 'J.R.R. Tolkien'); await set('Year', 'c. 1937'); await set('Number line', '10 9 8 7 6 5 4 3 2');
     await page.getByLabel('First edition?', { exact: true }).selectOption('Yes'); await page.waitForTimeout(100);
@@ -87,7 +87,7 @@ ok(I.corrections({type:'Hardcover in dust jacket', aiGuess:{fields:{type:{value:
     ok(/Suggested price: \$120/.test(await txt()), tag + ': suggested price $120 from the comps');
     ok(!/Final price/.test(await txt()) && !/We paid/.test(await txt()), tag + ': staff don\'t set the final price or see the cost box');
     await page.getByLabel('Why flag it').fill('jacket looks too bright');
-    await page.getByRole('button', { name: '🚩 Flag for the owner' }).click(); await page.waitForTimeout(200);
+    await page.getByRole('button', { name: 'Flag for the owner', exact: true }).click(); await page.waitForTimeout(200);
     if (OUT && tag === 'phone') await page.screenshot({ path: path.join(OUT, 'intake-1-list-phone.png'), fullPage: true });
     // owner
     await go('owner', '#/intake');

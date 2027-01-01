@@ -23,7 +23,7 @@ const BOOK = /\bbooks?\b|\bISBN\b|special order/i;
   page.on('pageerror', e => errs.push(e.message));
   await page.goto('https://shop.test/shop-steady/app/?demo#/home');
   await page.waitForFunction(() => window.SSApp && SSApp.words && SSApp.allLoaded() && document.querySelector('main .view'));
-  const setType = t => page.evaluate(t => { const S = SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].type = t; delete S.mods[S.site]; SSApp.save(true); }, t);
+  const setType = t => page.evaluate(t => { const S = SSApp.state(); S.setup[S.site] = S.setup[S.site] || {}; S.setup[S.site].type = t; delete S.mods[S.site]; /* the demo store's own name says Books: give a non-book shop its own name */ SSApp.D.SITES.forEach(x => { if (x.id === S.site) x.name = t === 'bookstore' ? 'Lantern Row Books' : 'Lantern Row Shop'; }); SSApp.save(true); }, t);
   const go = async (hash, tier) => { await page.evaluate(([h, t]) => { SSApp.state().tier = t || 'staff'; location.hash = h; SSApp.route(); }, [hash, tier]); await page.waitForTimeout(300); };
   // what someone reads on the screen: its text plus the hints inside its boxes
   const seen = () => page.evaluate(() => { const m = document.querySelector('main');
