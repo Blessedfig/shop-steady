@@ -195,6 +195,11 @@
       'You never have to say no or yes on the spot.',
       'The owner picks which causes to give to, and nothing is promised by accident.',
       'Not a discipline rule.'],
+    // fixp13 (p29): snow on a book club day. The card under it (shifts.js A.weatherCard) has the words and the lists.
+    ['weather', 'Safety', 'An event changed or cancelled because of the weather: 1. Check with the person in charge or the owner first. 2. Write one sentence on what is changing. 3. Put it on the door and on Facebook. 4. Tell everyone it touches: people signed up, customers with a hold, and the team still to come. 5. Write it here so the owner sees it.',
+      'One clear sentence, told the same way to everyone, means fewer calls and nobody driving in for nothing.',
+      'People remember how a store handled a snow day. Telling them early keeps them coming back.',
+      'Not a discipline rule.'],
     ['lockout', 'Safety', 'Can\'t get in (key, lockbox or code won\'t work): don\'t force anything. Text the owner and the manager (numbers on Opening alone, which you can read on your phone from outside), and wait somewhere safe. Put an "Opening soon" note on the door if you have one.',
       'Being locked out is never your fault, and you have a next step.',
       'A forced door costs a lock and a day; a late opening costs an hour.',
@@ -273,6 +278,7 @@
     ['sick', '🤒', 'I\'m sick, or someone called in', 'rule', 'callin', ''],
     ['upset', '😠', 'A customer is upset', 'rule', 'upset', ''],
     ['early', '🌨️', 'Close early (weather, nobody to cover)', 'close', 'early', ''],
+    ['weather', '❄️', 'Event changed or cancelled (weather)', 'rule', 'weather', ''], // fixp13 (p29)
     ['vendor', '📦', 'A vendor or rep is here, or a delivery is wrong', 'ask', '', ''],
     ['money', '💵', 'The drawer is off, or a money question', 'rule', 'drawer', ''],
     ['hurt', '🚑', 'Someone got hurt, fire, break-in, or a threat', 'emergency', '', ''],

@@ -195,6 +195,7 @@
         // Anchor 20 (a09): "who is working now and hours this week" got only Schedule. "Now", "clocked in" or "hours" is
         // answered from the People numbers; a day ahead without any of those is Schedule's.
         const nowQ = /\b(now|right now|currently|on the clock|clocked in|hours)\b/.test(s);
+        if (!mgr && A.teamTodayText && !/\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s)) return {t:A.teamTodayText(), acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []}; // fixp13 (p29): today's team
         if ((!nowQ && /\b(tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next|this week|weekend)\b/.test(s)) || !mgr) return {t:'Who works when is on Schedule.', acts:A.VIEWS.schedule ? [['📅 Schedule','#/schedule']] : []};
         const on = window.SSShifts && SSShifts.onClock ? [...new Set(SSShifts.onClock().map(p => p.n.replace(' (sample)','')))] : [], N = A.peopleNums ? A.peopleNums() : null;
         // w33 (a06): "who is working today and how much have we sold" got only the clock. Today's schedule too, and the

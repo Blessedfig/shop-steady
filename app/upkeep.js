@@ -14,7 +14,7 @@
   const {h, head, toast, isoDay} = A;
   const S = () => A.state();
   const RANK = {staff:1, lead:2, manager:3, owner:4};
-  const rank = () => RANK[S().tier] || 1;
+  const rank = () => Math.max(RANK[S().tier] || 1, A.inChargeMe && A.inChargeMe() ? RANK.lead : 1); // fixp13 (p29): named in charge today: the lead's jobs
   const isMgr = () => rank() >= 3;
   // the store tablet: the person tapped in on "Who's working?" decides, not the tablet's login (wave 6)
   const tabMgr = () => { if (!A.sharedTablet || !A.sharedTablet()) return isMgr(); const kw = A.whoNow && A.whoNow();

@@ -580,6 +580,16 @@
   A.alsoForCustomer = x => allWants().filter(y => custMatch(x, y) && !A.titlesAlike(x, y));
   // Round 23 (zv125): one with money on it or a hold is listed even with no name, so it can be found and fixed.
   const savedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.status === 'new' && (x.name || x.contact || +x.paid > 0 || x.hold));
+  // fixp13 (p29): a snow day: every hold still on the shelf, and one tap to call or text its customer, with "Told them"
+  // kept on the hold (who and when) so the next shift knows. The weather card uses it (shifts.js A.weatherCard); the
+  // hold rows on Customer pickup can too (order-list-fixes/lead-p13-hold-contact.patch). Anyone who sees the hold sees its phone.
+  A.holdsToday = () => savedReqs().filter(x => x.hold && (!x.holdUntil || x.holdUntil >= isoToday()));
+  A.holdContact = (x, text, redraw) => { const ph = String(x.contact || '').replace(/[^\d+]/g, ''), f = String(x.name || 'them').split(' ')[0];
+    const ok = !/@/.test(x.contact || '') && ph.replace(/\D/g, '').length >= 7, t = x.told && x.told.at;
+    const mark = () => { x.told = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Marked: '+f+' was told.'); if (redraw) redraw(); };
+    return h('span',{class:'row holdcontact'}, ok ? [h('a',{class:'btn ghost sm',href:'tel:'+ph},'Call '+f), h('a',{class:'btn ghost sm',href:'sms:'+ph+(text ? '?&body='+encodeURIComponent(text) : '')},'Text '+f)] : null,
+      t ? h('span',{class:'small muted holdtold'}, '✓ Told '+A.fmtDate(t.slice(0, 10)).replace(/, \d{4}$/, '')+', '+A.fmtTime(t)+' by '+String(x.told.by || 'someone').replace(' (sample)',''))
+        : h('button',{class:'btn quiet sm holdtoldbtn',type:'button','aria-label':'Told them: '+(x.name || 'the customer'),onclick:mark},'Told them')); };
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h(x.hold ? 'h3' : 'b',x.hold ? {class:'hb inl'} : null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
     x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,

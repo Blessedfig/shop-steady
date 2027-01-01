@@ -233,7 +233,7 @@
   // What only a manager's (3) or the owner's (4) sign-in can change. Put back by the database: say so, never leave "Removed"
   // or "Saved" standing. Everything else it changes (a stamp, a clock time waiting for an OK) is said where it is shown.
   const bySite = (d, keys) => Object.fromEntries(Object.entries(isObj(d) ? d : {}).filter(([, v]) => isObj(v)).map(([s, v]) => [s, keys.map(f => v[f])]));
-  const LOCKED = {shifts:[['the schedule', 3, d => d.sched], ['the closed days', 3, d => d.closed], ['Opening alone', 3, d => d.openNote], ['who was out sick or off', 3, d => d.away]],
+  const LOCKED = {shifts:[['the schedule', 3, d => d.sched], ['the closed days', 3, d => d.closed], ['Opening alone', 3, d => d.openNote], ['who was out sick or off', 3, d => d.away], ['who is in charge today', 3, d => d.charge]],
     handbook:[['who to call when stuck', 3, d => bySite(d, ['stuck'])], ['the owner\'s limits', 4, d => bySite(d, ['away'])]],
     till:[['the drawer settings', 3, d => bySite(d.sites, ['float', 'cap', 'allow', 'mode'])], ['who was already trained', 4, d => d.vouched]],
     pay:[['the pay schedule', 4, d => d.period]]};

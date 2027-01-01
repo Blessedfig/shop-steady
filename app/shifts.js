@@ -1129,7 +1129,8 @@
       mgr && canAdd && !target && free.length ? h('div',{class:'row covertimes'}, h('label',{class:'f'},'Cover from', h('input',{type:'time',name:'cfrom',value:coverAt.start,oninput:e => { coverAt.start = e.target.value; coverAt.typed = true; reCover(e); }})),
         h('label',{class:'f'},'To', h('input',{type:'time',name:'cto',value:coverAt.end,oninput:e => { coverAt.end = e.target.value; coverAt.typed = true; reCover(e); }})), coverAt.from ? h('span',{class:'small muted'}, coverAt.from) : null) : null,
       free.length ? h('div',{class:'list'}, free.map(p => h('div',{class:'item'}, h('b',null, p.n), h('span',{class:'small muted'}, WS[workState(p)] || 'Not working today'),
-        mgr && canAdd ? h('button',{class:'btn sm',type:'button',onclick:() => add(p)}, target ? p.n.replace(' (sample)','')+': cover '+tShort(target.start)+' to '+tShort(target.end) : h('span',{class:'coveradd','data-n':bareN(p.n)}, coverSay(bareN(p.n), base))) : null)))
+        mgr && canAdd ? h('button',{class:'btn sm',type:'button',onclick:() => add(p)}, target ? p.n.replace(' (sample)','')+': cover '+tShort(target.start)+' to '+tShort(target.end) : h('span',{class:'coveradd','data-n':bareN(p.n)}, coverSay(bareN(p.n), base))) : null,
+        coverAsk(p, base, mgr && canAdd ? add : null))))
         // Dec 27 (a08): a manager reading "call the manager on duty" is told to call themselves
         : h('p',{class:'muted'},'Everyone is already working today. '+(!bossHere() ? 'Call the owner or the manager on duty.' : S().tier === 'owner' ? 'Ask someone to come in early or stay late.' : 'Ask someone to come in early or stay late, or call the owner.')),
       mgr && (target || sickWho) ? h('div',{class:'row'}, h('button',{class:'btn quiet sm nocover',type:'button',onclick:noOne},'No one yet')) : null,
@@ -1630,6 +1631,7 @@
           up.length ? h('p',{style:'font-size:1.25rem;font-weight:700;margin:.2rem 0'}, shiftText(up[0])) : h('p',null,'Nothing scheduled yet. Your manager adds shifts here.'),
           up.length && dayNote(up[0].date) ? h('p',{class:'daynote'}, h('b',null,'Note: '), dayNote(up[0].date)) : null, // fixw42 (b04)
           up.length > 1 ? h('p',{class:'small muted'}, 'After that: '+up.slice(1,4).map(noteText).join(' · ')) : null));
+        if (runsDay() && !cover) A.add(v, teamCard()); // fixp13 (p29): whoever runs the day sees today's team, one tap from cover
         v.append(nav);
         const wkList = sched().filter(s => s.who === mine && s.date >= wk && s.date < addDays(wk,7)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
         v.append(h('div',{class:'card'}, wkList.length ? h('div',{class:'list'}, wkList.map(s => h('div',{class:'item'}, h('b',null, dayName(s.date)),
@@ -1676,6 +1678,7 @@
       });
       v.append(grid);
       if (isMgr() && !cover) grid.before(h('p',{class:'small'}, h('a',{href:'#/schedule/cover',onclick:e => { e.preventDefault(); wkSet(null); location.hash = '#/schedule/cover'; }},'Someone called in sick? See who could cover today ›')));
+      if (isMgr() && !cover && days.includes(today())) grid.before(chargePick()); // fixp13 (p29): who runs today
       if (!isMgr()){ { const o = phoneOnly('Change the schedule'); if (o) grid.before(o); } v.append(myWeek(wk)); return; }
       // add a shift. The Day starts on the last shift's next day, or today (not last Sunday) in this week (zv286).
       const pickDay = days.includes(lastShift.date) ? lastShift.date : openDays(days).find(d => d >= today()) || days.find(d => d >= today()) || days[0];
@@ -3851,5 +3854,101 @@
     const up = sched().filter(s => s.who === me && s.date >= today()).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start)).slice(0, 3);
     return (up.length ? 'Your next shifts: '+up.map(noteText).join(' · ')+'.' : 'No shifts for you on the schedule yet. Your manager adds them.')
       +'\nYou worked '+hm(hoursOf(weekHours(S().site, weekStart(today())), activeP() || (A.myRole && A.myPay && team().find(p => p.id === A.myPay.id)) || {n:me}))+' this week so far.'; };
+  // ---------- fixp13 (p29): a short-staffed day, for whoever runs it ----------
+  // "In charge today": a manager or the owner names who runs the day (shifts.charge[site][day]). The database keeps it a
+  // manager's, like the schedule (secure.sql). While the owner is away, their own pick on Going away counts too.
+  const charges = () => { const x = X(); x.charge = x.charge || {}; return (x.charge[S().site] = x.charge[S().site] || {}); };
+  const chargeOf = d => { const c = ((((S().shifts || {}).charge) || {})[S().site] || {})[d]; if (c && c.n) return c;
+    const aw = (((S().handbook || {})[S().site] || {}).away) || {}; return d === today() && aw.charge && A.awayNow && A.awayNow() ? {n:aw.charge, away:true} : null; };
+  const meP = () => activeP() || (sharedDevice() ? null : mePerson());
+  const chargeMe = () => { const c = chargeOf(today()), p = meP(); return !!(c && p && (c.pid ? c.pid === p.id : A.samePerson(c.n, p.n))); };
+  const runsDay = () => (A.RANK[(activeP() || {}).tier || S().tier] || 1) >= A.RANK.lead || chargeMe();
+  A.inChargeMe = () => !!ready2() && chargeMe(); // upkeep.js: the lead's jobs are theirs today
+  // till.js: who else to text when the owner can't answer: a manager working now, else who is in charge today
+  A.dutyWho = () => { if (!ready2()) return ''; const me = meP(), not = p => !(me && (p.id === me.id || A.samePerson(p.n, me.n)));
+    const m = active().filter(p => /^(in|sent)$/.test(workState(p))).find(p => MGR.includes(p.tier) && p.tier !== 'owner' && not(p)), c = chargeOf(today());
+    return m ? bareN(m.n).split(' ')[0]+' (manager, working now)' : c && !chargeMe() ? bareN(c.n).split(' ')[0]+' (in charge today)' : ''; };
+  const OUTSAY = {sick:'called out sick', off:'time off', other:'out today'};
+  const hmNow = () => { const t = new Date(); return pad(t.getHours())+':'+pad(t.getMinutes()); };
+  const shiftSay = s => { const p = person(s.who), w = workState(p); return w ? workSay(p) : s.start > hmNow() ? 'starts '+tShort(s.start) : s.end <= hmNow() ? 'did not clock in' : 'not in yet'; };
+  function teamDay(){ const d = today(), L = sched().filter(s => s.date === d).sort((a, b) => a.start.localeCompare(b.start)), on = L.filter(s => s.who), gaps = L.filter(s => !s.who);
+    const outs = away().filter(r => r.date === d && !gaps.some(s => s.out && A.samePerson(s.out.who, awayName(r))));
+    return {d, on, gaps, outs, extra:active().filter(p => workState(p) && !on.some(s => A.samePerson(s.who, p.n)))}; }
+  const onNames = T => [...new Set(T.on.map(s => bareN(s.who)))];
+  // a call-out goes through the schedule (a manager's sign-in); anyone else tells a manager, words ready
+  const tellOut = () => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:'Calling out today: ___. Who covers?', urg:true, at:Date.now(), app:true})); } catch(e){} };
+  // Today's team: who is scheduled, who is in, who called out. Below shift lead (and not in charge): names only.
+  function teamCard(){ const T = teamDay(), c = chargeOf(T.d);
+    if (!runsDay()){ const n = onNames(T); return n.length ? h('p',{class:'small teamtoday'}, h('b',null,'Working today: '), n.join(', ')+'.'+(c ? ' In charge: '+bareN(c.n)+'.' : '')) : null; }
+    if (bossHere() && !T.outs.length && !T.gaps.length && !c) return null; // a manager's Working today line says the rest
+    const rows = [...T.on.map(s => h('li',null, h('b',null,bareN(s.who)), ' '+tShort(s.start)+' to '+tShort(s.end)+' · '+shiftSay(s)+(s.out || s.coverFor ? ' (covering for '+bareN(s.out ? s.out.who : s.coverFor)+')' : ''))),
+      ...T.gaps.map(s => h('li',{class:'teamgap'}, h('b',null,'Open '+tShort(s.start)+' to '+tShort(s.end)), s.out ? ' · '+bareN(s.out.who)+' '+(OUTSAY[s.out.why] || 'out') : ' · nobody yet')),
+      ...T.outs.map(r => h('li',null, h('b',null,awayName(r)), ' · '+(OUTSAY[r.why] || 'out'))),
+      ...T.extra.map(p => h('li',null, h('b',null,bareN(p.n)), ' · '+workSay(p)+' (no shift today)'))];
+    const sch = A.viewOn('schedule');
+    return h('div',{class:'card teamtoday'}, h('h2',null,'Today\'s team'),
+      c ? h('p',{class:'small'}, h('b',null,'In charge today: '), chargeMe() ? 'you. The shift lead\'s jobs on the checklist are yours today.' : bareN(c.n)+'.') : null,
+      rows.length ? h('ul',{class:'teamlist'}, rows) : h('p',{class:'small muted'},'Nobody on today\'s schedule yet.'), T.on.length ? null : usualLine(T.d),
+      h('div',{class:'row'}, isMgr() && sch ? h('a',{class:'btn sm markout',href:'#/schedule/cover'},'Mark a call-out') : null, sch ? h('a',{class:'btn ghost sm',href:'#/schedule/cover'},'Who could cover ›') : null),
+      isMgr() ? null : phoneOnly('Mark a call-out') || h('p',{class:'small muted'}, 'Someone called out? A manager marks it on the schedule. ',
+        A.viewOn('needowner') ? h('a',{href:'#/needowner',onclick:tellOut},'Tell '+(A.askWho ? A.askWho() : 'the owner')+' ›') : null)); }
+  A.teamToday = () => ready2() && A.viewOn('schedule') ? teamCard() : null;
+  // Ask the app "who is working today" (june.js), from the same card
+  A.teamTodayText = () => { if (!ready2()) return ''; const T = teamDay(), c = chargeOf(T.d), ch = c ? 'In charge today: '+bareN(c.n)+'.' : '';
+    if (!runsDay()) return [onNames(T).length ? 'Working today: '+onNames(T).join(', ')+'.' : 'Nobody is on today\'s schedule.', ch].filter(Boolean).join(' ');
+    return [ch, T.on.length ? 'Scheduled: '+T.on.map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)+' ('+shiftSay(s)+')').join(', ')+'.' : 'Nobody is on today\'s schedule.',
+      T.gaps.length ? 'Open: '+T.gaps.map(s => tShort(s.start)+' to '+tShort(s.end)+(s.out ? ' ('+bareN(s.out.who)+' '+(OUTSAY[s.out.why] || 'out')+')' : '')).join(', ')+'.' : '',
+      T.outs.length ? 'Out: '+T.outs.map(r => awayName(r)+' ('+(OUTSAY[r.why] || 'out')+')').join(', ')+'.' : '',
+      T.extra.length ? 'Also working: '+T.extra.map(p => bareN(p.n)+' ('+workSay(p)+')').join(', ')+'.' : ''].filter(Boolean).join('\n'); };
+  // Schedule: a manager names today's lead (with Undo); the person is offered a Tell like a new shift
+  function chargePick(){ const d = today(), c = chargeOf(d), cur = c && !c.away ? c : null;
+    const sel = h('select',{name:'charge','aria-label':'In charge today'}, h('option',{value:''}, c && c.away ? bareN(c.n)+' (from Going away)' : '(nobody named)'),
+      active().filter(p => p.tier !== 'owner').map(p => h('option',{value:p.id,selected:cur && cur.pid === p.id ? true : null}, bareN(p.n))));
+    sel.onchange = () => { const C = charges(), was = C[d], p = team().find(x => x.id === sel.value);
+      if (p) C[d] = {n:p.n, pid:p.id, by:A.me(), at:new Date().toISOString()}; else delete C[d];
+      Object.keys(C).forEach(k => { if (k < addDays(d, -30)) delete C[k]; });
+      schedLog(p ? bareN(p.n)+' is in charge on '+fmtDay(d) : 'Nobody named in charge on '+fmtDay(d)); if (p) tellOffer(p.n, 'You\'re in charge '+tellDay(d)+': Today\'s team is on your Today screen.', d); A.save(); A.route();
+      A.undoToast(p ? bareN(p.n)+' is in charge today. They see Today\'s team and the shift lead\'s jobs.' : 'Nobody is named in charge today.', () => { const C2 = charges(); if (was) C2[d] = was; else delete C2[d]; A.save(); A.route(); toast('Put back.'); }); };
+    return h('p',{class:'small chargepick'}, h('label',null, h('b',null,'In charge today: '), sel), ' ', h('span',{class:'muted'},'They see who is in, who called out, and the shift lead\'s jobs.')); }
+  // Who could cover: tap to text or call (phones as this person already sees them: HR files for managers and the owner,
+  // the who-to-call list for everyone else), and "Sam said yes" asks a manager to add the shift (or adds it)
+  const phoneFor = p => { const hr = bossHere() && (((S().hr || {}).people || {})[p.id] || {}).phone;
+    const c = !hr && ((((S().handbook || {})[S().site] || {}).contacts) || []).find(x => x && x.phone && A.samePerson(x.name, p.n));
+    return String(hr || (c && c.phone) || '').replace(/[^\d+]/g, ''); };
+  function coverAsk(p, b, addIt){ if (!runsDay() || (A.sharedTablet && A.sharedTablet() && !A.whoNow())) return null;
+    const ph = phoneFor(p), f = bareN(p.n).split(' ')[0], span = b && b.start && b.end ? tShort(b.start)+' to '+tShort(b.end) : 'a shift';
+    const t = 'Hi '+f+', can you cover '+span+' today at '+A.site().name+'? Let me know. Thanks!';
+    const yes = () => { if (addIt) return addIt(p);
+      if (!A.ownerAsk || !A.ownerAsk(bareN(p.n)+' said yes to cover '+span+' today. Please add the shift on the schedule.', true, false, {quiet:true})) return;
+      toast('Sent to '+(A.askWho ? A.askWho() : 'the owner')+': '+f+' said yes. A manager adds the shift.'); };
+    return h('span',{class:'row coverask'}, ph.replace(/\D/g, '').length >= 7 ? [h('a',{class:'btn ghost sm covertext',href:'sms:'+ph+'?&body='+encodeURIComponent(t)},'Text '+f), h('a',{class:'btn ghost sm',href:'tel:'+ph},'Call '+f)]
+      : h('span',{class:'small muted'},'No phone for '+f+' in the app.'), addIt || isMgr() ? null : h('button',{class:'btn quiet sm coveryes',type:'button',onclick:yes}, f+' said yes')); }
+  // Need a decision? > Event changed or cancelled (weather) (away.js): the words, then everyone to tell, one tap each.
+  // The words typed stay per person and go on ss-lock (the away.js pattern).
+  let wx = null;
+  document.addEventListener('ss-lock', () => { wx = null; });
+  A.weatherCard = () => { const k = A.personKey ? A.personKey('wx') : 'wx', evs = A.evTodayPeople ? A.evTodayPeople() : [], store = A.site().name, me = bareN(meName() || '').split(' ')[0];
+    if (!wx || wx.k !== k) wx = {k, t:(evs.length ? evs[0].t+' today is cancelled' : 'We are closing early today')+' because of the weather.'};
+    const door = h('p',{class:'wxdoor'}), said = h('p',{class:'small wxsay'}), w = () => wx.t.trim() || '(what is changing)';
+    const say = () => { door.textContent = store+': '+w()+' Stay safe, and thank you!'; said.textContent = 'On the phone: "Hi, this is '+(me || '(your name)')+' at '+store+'. '+w()+' We\'re sorry for the trouble."'; };
+    const box = h('input',{type:'text',maxlength:'160',name:'wxwhat',value:wx.t,'aria-label':'What is changing',oninput:e => { wx.t = e.target.value; say(); }}); say();
+    const text = n => 'Hi '+String(n || '').split(' ')[0]+', this is '+store+'. '+w();
+    const mgr = isMgr(), c = chargeOf(today()), who = c && !chargeMe() ? bareN(c.n) : A.askWho ? A.askWho() : 'the owner';
+    const evPart = evs.length ? evs.map(e => h('div',{class:'wxev'}, h('p',{class:'small'}, h('b',null, e.t+(e.start ? ' '+tShort(e.start) : '')+': '), e.L.length ? e.L.reduce((a, s) => a + (s.q || 1), 0)+' signed up.' : 'nobody signed up in the app.'),
+        mgr ? h('ul',{class:'wxlist'}, e.L.map(s => h('li',null, h('b',null,s.n), ' ', s.ph ? h('a',{class:'btn ghost sm',href:'sms:'+s.ph+'?&body='+encodeURIComponent(text(s.n)+' We\'re sorry!')},'Text '+s.n.split(' ')[0]) : h('span',{class:'small muted'},'no phone'))))
+          : e.L.length ? h('p',{class:'small muted'}, 'Their phones are with managers and the owner: ask '+who+' to text them.') : null))
+      : h('p',{class:'small muted'}, 'No event in the app today. A group you know of (a book club)? Call or text the person who runs it.');
+    const holds = A.holdsToday ? A.holdsToday() : [], redraw = () => A.route();
+    const team = runsDay() ? sched().filter(s => s.date === today() && s.who && s.end > hmNow() && !(meP() && A.samePerson(s.who, meP().n))) : [];
+    return h('div',{class:'card soft wxcard'},
+      h('label',{class:'f'},'1. What is changing? (one sentence)', box),
+      h('p',{class:'small'}, h('b',null,'2. Check with '+who+' before you cancel or close.')),
+      h('p',{class:'small'}, h('b',null,'3. Door and Facebook note:')), door, h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(door.textContent, e.currentTarget) : null},'Copy the note')), said,
+      h('p',{class:'small'}, h('b',null,'4. People signed up')), evPart,
+      h('p',{class:'small'}, h('b',null,'5. Customers with a hold'+(holds.length ? ' ('+holds.length+')' : ''))),
+      holds.length ? h('ul',{class:'wxlist'}, holds.map(x => h('li',null, h('b',null, String(x.text || '').replace(/^hold\s+(?=\S)/i, '')), ' · '+(x.name || 'no name'), ' ', A.holdContact ? A.holdContact(x, text(x.name)+' Your hold is still here for you.', redraw) : null)))
+        : h('p',{class:'small muted'},'No holds waiting.'),
+      team.length ? [h('p',{class:'small'}, h('b',null,'6. Your team still to come today')), h('ul',{class:'wxlist'}, team.map(s => { const p = person(s.who), ph = p ? phoneFor(p) : '';
+        return h('li',null, h('b',null,bareN(s.who)), ' '+tShort(s.start)+' to '+tShort(s.end)+' ', ph.replace(/\D/g, '').length >= 7 ? h('a',{class:'btn ghost sm',href:'sms:'+ph+'?&body='+encodeURIComponent(text(s.who))},'Text '+bareN(s.who).split(' ')[0]) : null); }))] : null); };
   if (A.demo && !ready2()) ensure().then(() => { if (A.simple() && /^#\/(home)?$|^$/.test(location.hash)) A.route(); });
 })();
