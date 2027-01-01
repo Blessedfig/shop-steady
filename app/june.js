@@ -137,11 +137,28 @@
     return 'Sales today: on the register until close.'+(last ? ' Last typed day: '+A.fmtDate(last.d)+', '+A.money(last.net)+'.' : '');
   }
   // The answer to one message: instant when the app knows it, else the Ask assistant (signed in), else an honest "don't know".
+  // fixp14 (p32): a clerk alone typed "i think someone put a book in their bag" and got "Not sure", then a special-order
+  // lesson. Theft, a yelling customer and "I'm shaken" (A.safeTopic, away.js) get the safety steps first, the right
+  // lesson, and the owner. "Shaken" gets kind words, never wage or insurance lessons.
+  function safeReply(q){
+    const k = A.safeTopic && A.safeTopic(q); if (!k) return null;
+    const owner = A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [], away = A.VIEWS.away && A.viewOn('away'), txt = A.textOwnerSay ? A.textOwnerSay() : '';
+    if (k === 'shaken') return {t:'Sorry. That sounds hard. You did nothing wrong.\n1. Take a minute in the back if you can. Breathe slowly.\n2. Tell the owner what happened. You don\'t have to handle it alone.'+(txt ? '\n'+txt : '')
+      +'\n3. Write down what happened while you remember it.\nIf you feel unsafe, call 911.', acts:(away ? [['😣 Rough moment with a customer','#/away/rudeme']] : []).concat(owner)};
+    const sit = A.situationInfo && A.situationInfo(k), r = sit && A.situationRule(k); if (!r) return null;
+    const st = A.splitSteps(r.t), body = st.steps.length ? (st.intro ? st.intro.replace(/[:.]\s*$/, '')+':\n' : '')+st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t;
+    const L = window.SSBasicsData && SSBasicsData.lessons, les = k === 'theft' && A.VIEWS.lesson && L && L.caught ? [['The '+(L.caught.min || 3)+'-minute lesson','#/lesson/caught']] : [];
+    // the rest of the question ("…and wants a refund") keeps its own answer, one tap away
+    const also = away && /\b(refund|return|exchange|money back)/i.test(q) ? A.situationInfo('refund') : null;
+    return {t:sit.ic+' '+sit.t+(k === 'rudeme' ? '\nSorry that happened. You did nothing wrong.' : '')+(r.starter && A.RANK[S().tier] >= A.RANK.manager ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+body+(txt ? '\n'+txt : ''),
+      acts:(away ? [['Open the full answer','#/away/'+k]] : []).concat(les, owner, also ? [['Also: '+also.t,'#/away/'+also.id]] : [])};
+  }
   async function answer(q){
     const s = q.toLowerCase(), here = A.VIEWS[curView()] ? curView() : 'home';
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     if (S().tier === 'owner' && A.viewOn('yearpack') && /\b(accountant|cpa|bookkeeper|year[- ]?end (package|packet|pack|papers))\b/.test(s) && /\b(send|give|package|packet|pack|everything|files?|ready|needs?|wants?|year[- ]?end|papers)\b/.test(s)) return {t:'Year-end for your accountant: one list of what is done and what is missing for the year, and one download (zip) to send yourself.', acts:[['📦 Year-end for your accountant', '#/yearpack']]}; // fixp12 (p28)
     // fixp1 (p01): "declined but they say the money was taken": check Orders first, before any decline steps (ask.js)
     if (A.askCharged && A.askCharged(q) && A.askLocal){ const l = A.askLocal(q); if (l) return {t:l.say(), acts:[['Open Stuck? on Ring up a sale', l.href]].concat(toOwner)}; }

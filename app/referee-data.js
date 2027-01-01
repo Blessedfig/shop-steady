@@ -63,7 +63,7 @@
       'You know the first steps without having to think.',
       'Minutes matter, and a store that acts fast keeps families\' trust.',
       'Not a discipline rule.'],
-    ['theft', 'Safety', 'You think someone is taking something: stay friendly and safe. Never block, grab, chase, search or accuse anyone. Walk over and offer help ("Can I ring that up for you?"); that alone stops most of it. If they leave, let them go. Write down what was taken, the time and what they looked like, and tell the owner. Any threat or weapon: step away and call 911.',
+    ['theft', 'Safety', 'You think someone is taking something: stay friendly and safe. 1. Never block, grab, chase, search or accuse anyone. 2. Walk over and offer help ("Can I ring that up for you?"); that alone stops most of it. 3. If they leave, let them go. 4. Write down what was taken, the time and what they looked like, and tell the owner. 5. Any threat or weapon: step away and call 911.',
       'Nobody expects you to be a guard. Your safety comes first.',
       'A book is replaceable; a wrong accusation or an injury is not.',
       'Not a discipline rule.'],
