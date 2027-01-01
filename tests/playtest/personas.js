@@ -3657,6 +3657,13 @@ Object.assign(module.exports, {
   p14: {port:48250, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p14', clock:'10:00', group:'book', bigText:true,
     who:'Walt, 68, retired teacher working two days a week at the bookstore; uses the phone with the largest text size and reading glasses; slow, careful, easily flustered by small buttons.',
     week:['Clock in and open.','Sell a gift card and let someone spend one.','Save a hold for a regular.','Look up whether a book is in.','Count the drawer out.']},
+  // Jan 1 pass 6 angles: p15 author event night, p16 used-book buy day.
+  p15: {port:48251, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p15', clock:'16:30', group:'book',
+    who:'Rosa, 33, bookstore events manager running an author signing tonight: 40 sign-ups, a book club the week after, and a children\'s story time on Saturday.',
+    week:['Plan the signing: sign-ups, books needed, reminders.','Check people in and sell the author\'s books at the event.','Log how it went and what sold.','Set up next week\'s book club with copies for members.','Put story time on the schedule and tell staff.']},
+  p16: {port:48252, email:'staff@test.local', device:tablet, seed:'lived', db:'pt_p16', clock:'11:00', group:'book',
+    who:'Marcus, 24, clerk on the store tablet on a Saturday when three people bring boxes of used books to sell, one wants cash, one store credit, one is a regular who brings books every month.',
+    week:['Look through a box and make an offer.','Pay one in cash and one in store credit, following the store rules.','Tell the regular what the store will not take and why.','Put the bought books on the shelf list.','Count the drawer after paying out cash.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
