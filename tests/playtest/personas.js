@@ -3699,6 +3699,13 @@ Object.assign(module.exports, {
   p26: {port:48262, email:'mgr@test.local', device:tablet, seed:'lived', db:'pt_p26', clock:'09:30', group:'book',
     who:'Sam, 33, manager running Saturday kids story time (sign-ups, copies to order) and keeping a manga regular\'s series on hold each month.',
     week:['Plan next Saturday\'s story time and order copies.','Take sign-ups from parents on the phone.','Set up a regular customer\'s monthly manga series holds.','Check which series volumes came in and tell the customer.','Leave the owner a short summary.']},
+  // Jan 1 pass 12 angles: p27 owner growing the gift and snack side of the bookstore, p28 owner's year-end hand-off to the accountant.
+  p27: {port:48263, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p27', clock:'14:00', group:'book',
+    who:'Grace, 44, owns the bookstore and wants the non-book side (cards, candles, snacks, plush) to be a fifth of sales this year.',
+    week:['See how the non-book side sold last year and what it earns.','Set prices and margins for a new candle line from a wholesale order.','Decide shelf space and what to drop.','Teach staff what is taxed differently (snacks, gift cards).','Set a monthly goal and see progress.']},
+  p28: {port:48264, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p28', clock:'10:00', group:'book',
+    who:'Hal, 60, owner getting the 2026 books ready for the accountant in the first week of January: sales tax, payroll forms, gift card liability, stock value, owner draws.',
+    week:['Find everything the accountant asks for in one place.','Check 2026 sales tax was filed and paid by month.','Get what the store owes on gift cards and store credit at Dec 31.','Get stock value at year end and what was written off.','Send the accountant a package and note what is missing.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
