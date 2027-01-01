@@ -5388,14 +5388,18 @@ begin
       elsif r = 2 then q := q || jsonb_build_object('site', p -> 'site'); end if;
       ps := public.list_of(p -> 'signups'); po := public.list_of(p -> 'out'); qo := public.list_of(q -> 'out');
       -- the sign-ups as sent, and the ones left out: put back in their place below store manager, else moved to "out".
-      -- Front desk's of the ones already there keep everything but "Paid?", "Has the book", "Here" and the copies wanted.
+      -- Front desk's of the ones already there keep everything but "Paid?", "Has the book", "Here" and the copies wanted,
+      -- and the head count ("qty") on one they took or at an event they run.
       -- One sign-up per id; ones without an id pair up by what they say, so sending a list again never makes it longer.
       with a as (select distinct on (k) * from (select value v, i, coalesce('i:' || (value ->> 'id'), 'j:' || value::text || '#' || row_number() over (partition by value order by i)) k
              from jsonb_array_elements(ps) with ordinality s(value, i) where jsonb_typeof(value) = 'object') z order by k, i),
            b as (select distinct on (k) * from (select value v, i, coalesce('i:' || (value ->> 'id'), 'j:' || value::text || '#' || row_number() over (partition by value order by i)) k
              from jsonb_array_elements(public.list_of(q -> 'signups')) with ordinality x(value, i) where jsonb_typeof(value) = 'object') z order by k, i),
            m as (select a.v av, b.v bv, coalesce(b.i::numeric, a.i - 0.5) ord from a full join b using (k))
-      select coalesce(jsonb_agg(case when bv is null then av when r = 1 and av is not null then (av - array['paid','got','here','want']) || (select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(bv) f where (f.key in ('paid','got','here') and jsonb_typeof(f.value) in ('boolean','string','null') or f.key = 'want' and jsonb_typeof(f.value) = 'number') and length(f.value::text) <= 40) else bv end order by ord)
+      select coalesce(jsonb_agg(case when bv is null then av when r = 1 and av is not null then (av - array['paid','got','here','want']) || (select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb) from jsonb_each(bv) f where (f.key in ('paid','got','here') and jsonb_typeof(f.value) in ('boolean','string','null') or f.key = 'want' and jsonb_typeof(f.value) = 'number'
+                 -- the head count: whoever runs the event, or took that sign-up (security read v461)
+                 or f.key = 'qty' and f.value::text ~ '^[1-9][0-9]{0,2}$' and (lower(trim(regexp_replace(coalesce(p ->> 'run', ''), '\s+', ' ', 'g'))) = any(coalesce(names, '{}'))
+                   or lower(trim(regexp_replace(coalesce(av ->> 'by', ''), '\s+', ' ', 'g'))) = any(coalesce(names, '{}')))) and length(f.value::text) <= 40) else bv end order by ord)
                filter (where bv is not null or r < 3), '[]'::jsonb),
              coalesce(jsonb_agg(av || jsonb_build_object('gone', gone) order by ord) filter (where bv is null and r = 3), '[]'::jsonb)
         into qs, ps from m;

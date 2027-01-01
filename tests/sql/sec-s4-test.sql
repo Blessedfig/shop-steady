@@ -144,6 +144,15 @@ do $$ declare w text; was jsonb; e jsonb; begin
   perform public.t_set('kay', 'events', '{0,signups}', e || '[{"n":"Di"}]'); perform public.t_set('kay', 'events', '{0,title}', '"x"'); perform public.t_set('desk', 'events', '{0,signups,0,paid}', '"no"');
   perform public.t_is(jsonb_array_length(public.t_doc('events', '{0,signups}')), 4, 'a sign-up with no id');
   perform public.t_put('events', jsonb_set(public.t_doc('events'), '{0,signups}', e));
+  -- the head count (v461): front desk changes it on a sign-up they took, or at an event they run, never on another's
+  perform public.t_put('events', jsonb_set(jsonb_set(public.t_doc('events'), '{0,signups,0,by}', '"Kay"'), '{0,signups,1,by}', '"Lee"'));
+  perform public.t_set('kay', 'events', '{0,signups,0,qty}', '3'); perform public.t_set('kay', 'events', '{0,signups,1,qty}', '4');
+  perform public.t_is(concat_ws(' ', public.t_doc('events', '{0,signups,0,qty}') #>> '{}', coalesce(public.t_doc('events', '{0,signups,1,qty}') #>> '{}', '-')), '3 -', 'the head count on their own sign-up only');
+  perform public.t_set('kay', 'events', '{0,signups,0,qty}', '-2'); perform public.t_set('kay', 'events', '{0,signups,0,qty}', '"9"');
+  perform public.t_is(public.t_doc('events', '{0,signups,0,qty}') #>> '{}', '3', 'a head count that is not a plain number');
+  perform public.t_put('events', jsonb_set(public.t_doc('events'), '{0,run}', '"Kay"')); perform public.t_set('kay', 'events', '{0,signups,1,qty}', '4');
+  perform public.t_is(public.t_doc('events', '{0,signups,1,qty}') #>> '{}', '4', 'the head count at an event they run');
+  perform public.t_put('events', jsonb_set(public.t_doc('events') #- '{0,run}', '{0,signups}', e));
   -- how it went: only from the person who runs it, and only its own boxes
   perform public.t_set('kay', 'events', '{0}', public.t_doc('events', '{0}') || '{"plan":false,"people":9}');
   perform public.t_is(concat_ws(' ', public.t_doc('events', '{0,plan}'), public.t_doc('events', '{0,people}')), 'true', 'Front desk logged an event someone else runs');

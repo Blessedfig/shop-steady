@@ -283,7 +283,10 @@
     if ((k.owes||[]).some(x => !DONE.includes(x.status))) keep.owes = k.owes.filter(x => !DONE.includes(x.status));
     if (k.shopId) keep.shopId = k.shopId;
     keep.forgot = today();
-    m.cards[c.id] = keep; c.likes = ''; c.notes = ''; A.save();
+    m.cards[c.id] = keep; c.likes = ''; c.notes = '';
+    // security read v461: the series they collect is a memory too; its holds go, and the count on Keep in stock follows
+    if (holds().some(x => x.cust === c.id)){ m.holds = m.holds.filter(x => x.cust !== c.id); mirror(); }
+    A.save();
   }
   // Time to check in: they said yes to news, their last order finished 30+ days ago, and nothing of theirs is open.
   // A list to call or text by hand, never an automatic send.
