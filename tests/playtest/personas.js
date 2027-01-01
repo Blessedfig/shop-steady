@@ -3727,6 +3727,13 @@ Object.assign(module.exports, {
   p34: {port:48270, email:'mgr@test.local', device:tablet, seed:'lived', db:'pt_p34', clock:'10:15', group:'book',
     who:'Priya, 41, store manager; a local school wants 60 copies of a class novel, tax-exempt, paid by purchase order in 30 days.',
     week:['Price the order and check the margin.','Handle the tax-exempt form so no sales tax is charged.','Order the books and track them.','Invoice the school and track the 30-day payment.','Tell the owner and close it out when paid.']},
+  // Jan 1 pass 16 angles: p35 manager running an off-site book fair, p36 owner planning spring buying from last year's sales.
+  p35: {port:48271, email:'mgr@test.local', device:phone, seed:'lived', db:'pt_p35', clock:'08:10', group:'book',
+    who:'Leo, 33, store manager taking 300 books and a card reader to a Saturday school book fair across town, with one clerk.',
+    week:['Plan what to bring and who goes.','Take books out of the store and know what left.','Sell at the fair and take cards and cash.','Bring back what did not sell and count it.','See what the fair earned after the school\'s share.']},
+  p36: {port:48272, email:'owner@test.local', device:phone, seed:'lived', db:'pt_p36', clock:'21:00', group:'book',
+    who:'Nadia, 47, owner planning spring buying: which sections and series sold last year, what sat, and how much she can spend.',
+    week:['See last year\'s best and worst sellers by section.','Find books that sat for months.','Decide a spring buying budget she can afford.','Build the spring order by vendor.','Set a reminder to check in 60 days.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
