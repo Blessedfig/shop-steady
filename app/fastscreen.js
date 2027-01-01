@@ -1175,6 +1175,7 @@
           one = {
             item: (l.title || l.ask) + (l.isbn ? ' (' + l.isbn + ')' : '') + (used ? ', used' : ''),
             price: l.price,
+            key: l.key,
           };
         return [
           l.order
@@ -1221,10 +1222,18 @@
     return s.wants;
   };
   const toTill = off =>
-    h('button', { class: 'btn', type: 'button', disabled: off, onclick: () => send() }, 'Send to the register');
-  function send() {
+    h(
+      'button',
+      { class: 'btn', type: 'button', disabled: off, onclick: e => send(e.currentTarget) },
+      'Send to the register',
+    );
+  function send(b, meant) {
     const no = ans.totals.get ? missing() : '';
     if (no) return toast(no);
+    const CO = window.SSCustomerOrder,
+      x = draft(),
+      dup = meant || !CO || !CO.already ? [] : CO.already(x);
+    if (dup.length) return askFirst(x, dup, () => send(b, true), b);
     const w = wantsDoc();
     w.till = (w.till || []).concat(
       FO.tillEntry(L.asks(r), ans, {
@@ -1264,11 +1273,15 @@
       'Pay on their phone: ' + (part ? money(t.deposit) + ' deposit' : money(t.total) + ' plus tax'),
     );
   };
-  async function payByPhone(full, b) {
+  // meant: they already have this book coming, and said yes to another copy
+  async function payByPhone(full, b, meant) {
     const no = missing();
     if (no) return toast(no);
     const x = draft(),
-      own = ownCopies(),
+      CO = window.SSCustomerOrder,
+      dup = meant || !CO.already ? [] : CO.already(x);
+    if (dup.length) return askFirst(x, dup, () => payByPhone(full, b, true), b);
+    const own = ownCopies(),
       now = talkNo;
     b.disabled = true;
     const link = await window.SSPayLink.make(x, full);
@@ -1287,6 +1300,29 @@
     clear();
     A.route();
     window.scrollTo(0, 0);
+  }
+  // Before a link is made or it goes to the register: the first order, and do they want another? A change to the order redraws this away.
+  function askFirst(x, dup, go, b) {
+    const row = b.closest('.row'),
+      card = window.SSCustomerOrder.askTwice(
+        dup,
+        x.items.length,
+        () => {
+          card.remove();
+          go();
+        },
+        bad => {
+          bad.forEach(i => {
+            const k = x.items[i].key;
+            d.fix[k] = Object.assign({}, d.fix[k], { off: true });
+          });
+          A.route();
+        },
+      );
+    if (row.nextSibling && row.nextSibling.matches && row.nextSibling.matches('.card.warn')) row.nextSibling.remove();
+    row.after(card);
+    card.scrollIntoView({ block: 'center' });
+    card.focus({ preventScroll: true });
   }
   // What is still waiting there, so a sent order is never out of sight
   function tillCard() {
