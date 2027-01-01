@@ -105,7 +105,10 @@
       return;
     }
     const spot = h('div', { class: 'bringspot', 'aria-live': 'polite' });
-    v.append(doneCard() || '', fileCard(spot), spot, howCard(), oldHoursCard() || '');
+    v.append(doneCard() || '', fileCard(spot), spot, howCard());
+    const old = oldHoursCard();
+    if (old && old.open) spot.before(old);
+    else if (old) v.append(old);
     if (src) draw(spot);
   }
 
@@ -283,6 +286,18 @@
   const line = (...x) => h('p', { class: 'small' }, ...x);
   const badLine = n =>
     n ? line(plural(n, 'row') + ' could not be read and ' + (n === 1 ? 'is' : 'are') + ' left out.') : null;
+  // One gentle line when the file's sales tax rate isn't the store's
+  const rateLine = s => {
+    const f = R.taxRate(s),
+      own = A.salesTax ? A.salesTax() : null;
+    return f == null || own == null || Math.abs(f - own) < 0.1
+      ? null
+      : line(
+          'Sales tax in this file works out to ' + f + '%. Your store is set to ' + own + '%. If yours looks wrong, ',
+          h('a', { href: '#/facts' }, 'check it in Store facts'),
+          '.',
+        );
+  };
   const sampleOf = (list, row) => [
     h(
       'ul',
@@ -603,7 +618,16 @@
           h('b', null, plural(fresh.length, 'item') + ' to add.'),
           here ? ' ' + here + ' already here, left as they are.' : '',
         ),
-        ...sampleOf(fresh, x => x.t + ' · ' + A.money(x.price) + ' · ' + (x.blank ? 'no count' : x.have + ' on hand')),
+        ...sampleOf(
+          fresh,
+          x =>
+            x.t +
+            (x.a ? ', ' + x.a : '') +
+            ' · ' +
+            A.money(x.price) +
+            ' · ' +
+            (x.blank ? 'no count' : x.have + ' on hand'),
+        ),
         used ? line(plural(used, 'item') + ' marked used.') : null,
         noCost ? line(noCost) : null,
         blank
@@ -620,6 +644,7 @@
         below ? line(plural(below, 'item') + ' with a count below zero, set to 0.') : null,
         twice ? line(plural(twice, 'row') + ' repeating an item, left out.') : null,
         badLine(bad),
+        rateLine(s),
         line('Counts are only as right as the old system’s. Count a shelf or two after.'),
         saveButton('Add to Inventory', () => {
           const ids = fresh.map(x => {
@@ -642,6 +667,7 @@
             if (book) it.isbn = x.code;
             else if (x.code) it.barcode = x.code;
             if (x.tax === false) it.tax = false;
+            if (x.a) it.a = x.a;
             inv().push(it);
             return it;
           });
@@ -742,6 +768,7 @@
             )
           : null,
         badLine(x.bad),
+        rateLine(s),
         line('Next, Today’s sales checks for days it already has and asks about sales tax. You save it there.'),
         h(
           'button',
@@ -873,6 +900,31 @@
       ? null
       : h('p', { class: 'small bringlink' }, ask + ' ', h('a', { href: '#/bringin' }, act + ' ›'));
 
+  // Timesheets and Pay period, a week or period with hours brought in: who worked, said as a record. Never pay owed here.
+  A.bringHours = (from, end) => {
+    if (A.demo || A.RANK[S().tier] < A.RANK.manager) return null;
+    const who = Object.values(oldHours())
+      .map(x => ({
+        n: x.n,
+        h: Object.keys(x.d)
+          .filter(d => d >= from && d <= end)
+          .reduce((a, d) => a + x.d[d], 0),
+      }))
+      .filter(x => x.h > 0)
+      .sort((a, b) => a.n.localeCompare(b.n));
+    if (!who.length) return null;
+    const el = h(
+      'p',
+      { class: 'small msg bringhours' },
+      h('b', null, 'Brought in from your old system: '),
+      who.map(x => x.n + ' ' + A.fmtHrs(x.h * 60)).join(', ') + '. ',
+      'This is a record only. It is not in the hours or pay below. ',
+      isOwner() ? h('a', { href: '#/bringin/hours' }, 'See the old hours ›') : '',
+    );
+    return { who, el };
+  };
+  A.hasOldHours = () => A.RANK[S().tier] >= A.RANK.manager && Object.keys(oldHours()).length > 0;
+
   // The hours kept from the old system, by person, with the days as a download.
   function oldHoursCard() {
     const box = oldHours(),
@@ -907,7 +959,7 @@
       );
     return h(
       'details',
-      { class: 'card' },
+      { class: 'card oldhours', open: A.param && A.param() === 'hours' ? '' : null },
       h('summary', null, h('b', null, 'Old hours you brought in')),
       h('ul', { class: 'small plainlist' }, list.map(row)),
       h('button', { class: 'btn ghost sm', type: 'button', onclick: get }, 'Download them (.csv)'),

@@ -74,7 +74,7 @@
 
     const tb = h('tbody');
     list.forEach(it => tb.append(h('tr',null,
-      h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, it.a || '', it.isbn ? ' · ISBN '+it.isbn : (it.sku ? ' · '+it.sku : ''), it.tax === false ? ' · no sales tax' : '', it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
+      h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, [it.a, it.isbn ? 'ISBN '+it.isbn : it.sku, it.tax === false ? 'no sales tax' : ''].filter(Boolean).join(' · '), it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
       h('td',null, h('span',{class:'chip '+(it.src==='consign'?'amber':it.src==='used'?'grey':'')}, {stock:'New',used:'Used',consign:'Consignment',supply:'Supply'}[it.src]||it.src)),
       h('td',null, A.notCounted(it) ? h('span',{class:'muted'},'not counted') : String(it.have), isLow(it) ? h('span',{class:'chip amber'},'low') : null),
       h('td',null, String(reorder(it, days))),

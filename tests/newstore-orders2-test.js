@@ -177,6 +177,162 @@ const ok = (c, m) => {
   const sel = await p.getByLabel('Buy from').evaluate(x => x.selectedOptions[0].textContent);
   ok(/Prime \/ fastest/.test(sel), 'B. same seller words as the clerk saw: ' + sel);
   ok(t.includes(day), 'B. same day as the clerk saw');
+
+  // ---------- C. the owner's own request goes straight to the order list ----------
+  await p.evaluate(() => {
+    localStorage.removeItem('ss-wantdraft');
+    SSApp.state().wants.list = [];
+    SSApp.save();
+  });
+  await go('#/wantbook');
+  await p.evaluate(() => {
+    const A = SSApp;
+    A.state().tier = 'owner';
+    A.startWant({
+      ask: 'The Women',
+      isbn: '9781250178633',
+      title: 'The Women',
+      author: 'Kristin Hannah',
+      pub: "St. Martin's Press",
+      list: 30,
+      name: 'Marge Hill',
+      contact: '715-555-0188',
+      needBy: A.addDays(A.isoDay(new Date()), 14),
+    });
+  });
+  await p.waitForTimeout(700);
+  const offer = await p.getByLabel('Offer').locator('option').allTextContents();
+  ok(
+    offer.length > 0 && !offer.some(x => /Faire/.test(x)),
+    'C. Faire is not offered without an account: ' + offer.join(', '),
+  );
+  ok(!/Recommended[^]*order minimum/.test(await main()), 'C. nothing with a minimum is recommended');
+  await p.getByRole('button', { name: 'They want it: save and order' }).click();
+  await p.waitForTimeout(700);
+  ok(
+    /#\/listorder\//.test(await p.evaluate(() => location.hash)),
+    "C. the owner's own request opens on the order list",
+  );
+  ok(
+    await p.evaluate(() => !SSApp.state().wants.list.some(x => x.status === 'request')),
+    'C. and never waits for their own OK',
+  );
+
+  // ---------- D. customer cards without Shopify ----------
+  await p.evaluate(() => {
+    SSApp.setRegister('other');
+    SSApp.save();
+  });
+  const cust = await p.evaluate(() => SSApp.peopleData().customers[SSApp.state().site][0].id);
+  ok(
+    !/Shopify/.test(await main2('#/regular/' + encodeURIComponent(cust))),
+    'D. another register: no Shopify on a customer card',
+  );
+
+  // ---------- E. old hours ----------
+  const old = await p.evaluate(async () => {
+    const A = SSApp,
+      was = A.demo;
+    A.demo = false;
+    await A.bringStaff.ready();
+    Object.assign(A.bringStaff.hours(), {
+      'gwen tully': { n: 'Gwen Tully', d: { '2026-12-14': 6.5, '2026-12-15': 5 }, p: {} },
+    });
+    const r = A.bringHours('2026-12-13', '2026-12-19'),
+      none = A.bringHours('2026-12-20', '2026-12-26'),
+      t = A.state().tier;
+    A.state().tier = 'staff';
+    const clerk = A.bringHours('2026-12-13', '2026-12-19');
+    A.state().tier = t;
+    const ask = await SSJune.answer('where are my old Homebase hours');
+    A.demo = was;
+    return {
+      t: r && r.el.textContent,
+      link: r && !!r.el.querySelector('a[href="#/bringin/hours"]'),
+      none,
+      clerk,
+      ask: JSON.stringify(ask),
+    };
+  });
+  ok(
+    /Gwen Tully 11\.5 h|Gwen Tully 11 h 30/.test(old.t) && /record only/.test(old.t) && old.link,
+    'E. the week says the hours brought in: ' + old.t,
+  );
+  ok(old.none === null && old.clerk === null, 'E. only for weeks it covers, never for a clerk');
+  ok(/bringin\/hours/.test(old.ask), 'E. Ask finds them');
+
+  // ---------- F. schedule ----------
+  const wk = await p.evaluate(async () => {
+    const A = SSApp,
+      s = A.state(),
+      site = s.site;
+    if (A.bringStaff) await A.bringStaff.ready();
+    const who = s.shifts.team[site].find(x => x.tier === 'staff').n,
+      day = A.isoDay(new Date()),
+      sun = A.addDays(day, 7 - new Date(day + 'T12:00:00').getDay()),
+      mon = A.addDays(sun, 1),
+      lbl = new Date(day + 'T12:00:00')
+        .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+        .replace(',', '');
+    s.shifts.sched[site] = [{ id: 'x2', date: mon, start: '09:45', end: '16:15', who }];
+    s.shifts.tell = {};
+    s.shifts.tellWk = { [site]: { [sun]: { at: new Date().toISOString(), by: 'x' } } };
+    A.save(true);
+    sessionStorage.setItem(
+      'ss-tellq',
+      JSON.stringify({ site, x: {}, q: [{ who, lines: ['You work ' + lbl + ', 9:45 AM to 4:15 PM.'] }] }),
+    );
+    return { who, sun };
+  });
+  await p.reload();
+  await p.locator('main .view').first().waitFor();
+  await go('#/schedule');
+  await p.locator('main button', { hasText: /^›$/ }).first().click();
+  await p.waitForTimeout(400);
+  await p.getByRole('button', { name: 'Tell everyone their new shifts' }).first().click();
+  await p.waitForTimeout(500);
+  const sch = await main();
+  const sent = await p.evaluate(() => (SSApp.state().shifts.tell[SSApp.state().site] || []).map(n => n.text));
+  ok(
+    sent.some(t => /9:45 AM to 4:15 PM/.test(t) && /You work|you work/.test(t)) && sent.some(t => /week of/.test(t)),
+    'F. both notes went: ' + sent.join(' | '),
+  );
+  ok(!/Not told yet/.test(sch), 'F. Tell everyone sends every shift the card listed');
+
+  // ---------- G. reading a Square item file ----------
+  const read = await p.evaluate(() => {
+    const R = SSBringRead,
+      csv = d =>
+        'Token,Item Name,Variation Name,SKU,GTIN,Description,Price,Tax - Sales Tax (5.5%)\nT1,The Hobbit,Regular,,9780547928227,' +
+        d +
+        ',14.99,Y\nT2,Gift card,Regular,GC,,Any amount,25.00,N',
+      a = R.read(csv('J.R.R. Tolkien'), 'catalog.csv', '2027-01-02'),
+      b = R.read(csv('Large print edition'), 'catalog.csv', '2027-01-02');
+    return {
+      items: R.items(a).items.map(x => [x.a || '', x.tax === false]),
+      left: R.leftOut(a).map(i => a.heads[i]),
+      leftB: R.leftOut(b).map(i => b.heads[i]),
+      b: R.items(b).items[0].a || '',
+      rate: R.taxRate(a),
+      sales: R.taxRate(
+        R.read(
+          'Date,Net Sales,Tax\n12/1/2026,370.86,20.40\n12/2/2026,319.07,17.55\n12/3/2026,395.86,21.77\n12/4/2026,286.99,15.78',
+          'sales.csv',
+          '2027-01-02',
+        ),
+      ),
+    };
+  });
+  ok(
+    read.items[0][0] === 'J.R.R. Tolkien' && !read.left.includes('Description'),
+    'G. an author in Description is kept',
+  );
+  ok(
+    read.items[1][1] && !read.items[0][1] && read.items[1][0] === '',
+    'G. the tax column is read: N means no sales tax',
+  );
+  ok(read.b === '' && read.leftB.includes('Description'), 'G. a description that is no name is left out, and said');
+  ok(read.rate === 5.5 && read.sales === 5.5, 'G. the rate a file works on: ' + read.rate + ', ' + read.sales);
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'All passed');

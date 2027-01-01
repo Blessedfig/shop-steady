@@ -829,8 +829,11 @@
     const bk = /^refund\.(\w+)$/.exec(A.param() || ''), be = bk && HB().awayLog.find(x => x.id === bk[1] && !x.undone && A.samePerson(x.by, A.me()));
     if (bk && bk[0] !== lastParam){ lastParam = bk[0]; if (be){ pick = 'refund'; jump = true; lastRes.refund = be.id; } }
     const prm = A.param(); if (!bk && prm && prm !== lastParam && R.SITUATIONS.some(x => x[0] === prm)){ pick = prm; jump = true; retKeep = prm === 'refund' && retPre ? retPre : null; retPre = null; } if (!bk) lastParam = prm;
-    v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
-      : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
+    // Round 2 (ruth): "the way the owner set it up" before the owner set anything. Starter limits are called that, and the owner is told where to change them.
+    const set0 = !!a.limAt;
+    v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+(set0 ? 'Tap what\'s going on; the app answers the way the owner set it up.' : 'Tap what\'s going on; the app answers with starter limits for now.')
+      : set0 ? 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.' : 'Tap what\'s going on, so you don\'t have to wait for anyone. The limits are starter ones until the owner sets their own.'));
+    if (!set0 && isOwner()) v.append(h('p',{class:'small starterlim'}, 'These are starter limits, not yours yet. ', h('button',{class:'linkbtn',type:'button',onclick:() => { const c = [...v.querySelectorAll('form.card h2')].find(x => x.textContent === 'Your limits'); if (!c) return; const d = c.closest('details'); if (d) d.open = true; c.scrollIntoView({block:'start'}); }},'Change them under Your limits ›')));
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
     const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; retDrop(); A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
     const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…',autocomplete:'off'});

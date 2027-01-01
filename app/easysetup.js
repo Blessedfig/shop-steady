@@ -25,6 +25,8 @@
   // These depend on the store, so they start unticked: a new owner says yes to each one on purpose.
   const YOUR_CALL = ['bathroom', 'giftwrap', 'check', 'job', 'coupon', 'cod', 'holds', 'returns', 'agecontent'];
   // Rules worded for one kind of store or one state are left out where they would be wrong.
+  // steps for a register with a screen and an online store: unticked for a store that has neither (ruth, a plain cash register)
+  const COMPUTER = ['registerdown', 'webreturn'];
   function ruleList(rules, have, skipped, o) {
     return rules
       .filter(r => !have.includes(r[0]) && !(skipped || {})[r[0]])
@@ -37,7 +39,8 @@
         you: r[3],
         store: r[4],
         broken: r[5],
-        on: !YOUR_CALL.includes(r[0]),
+        on: !YOUR_CALL.includes(r[0]) && !(o.till && COMPUTER.includes(r[0])),
+        on0: !(o.till && COMPUTER.includes(r[0])),
       }));
   }
   const weekOf = (days, from, to) => Object.fromEntries(DAYS.map(([d]) => [d, days.includes(d) ? [from, to] : null]));
@@ -121,7 +124,7 @@
         t: picked.length + ' store rules, each with the reason',
         line: 'Late, sick, drawer counts, an upset customer, an injury, a dead register. Your team gets your answer, not a guess.',
         // only the ones stores differ on are left (they start unticked): not a "0 store rules" line to set up
-        already: rules.every(r => YOUR_CALL.includes(r.sid)),
+        already: rules.every(r => YOUR_CALL.includes(r.sid) || !r.on0),
         done: 'Your store rules are written.',
         ready: () => (picked.length ? '' : 'Tick at least one rule, or untick this line.'),
         run: async () => {
@@ -244,7 +247,7 @@
       head(
         'Owner · ' + A.site().name,
         'Set it up for me',
-        'Two quick answers, then one tap puts in the rules a working store runs on. You can change or undo any of it.',
+        'A quick answer or two, then one tap puts in the rules a working store runs on. You can change or undo any of it.',
       ),
     );
     if (!isOwner()) return v.append(A.needLevel('owner', 'Setting up the store'));
@@ -254,6 +257,7 @@
     const rules = R
       ? ruleList(R.RULES, have, hb.rulesSkip, {
           books: books(),
+          till: !!(A.registerPicked && A.registerPicked() && A.usesShopify && !A.usesShopify()),
           // wave 10 (zv331 #3): Wisconsin rules only for a store saved as in Wisconsin (no default state)
           state: A.taxState && A.taxState().wi ? 'WI' : '',
         })
@@ -477,8 +481,9 @@
           h('span', null, h('span', { class: 'muted' }, r.area + ': '), r.rule),
         );
       };
-      const yes = rules.filter(r => !YOUR_CALL.includes(r.sid)),
-        call = rules.filter(r => YOUR_CALL.includes(r.sid));
+      const mine = r => YOUR_CALL.includes(r.sid) || !r.on0,
+        yes = rules.filter(r => !mine(r)),
+        call = rules.filter(mine);
       return h(
         'details',
         { class: 'small' },
@@ -495,7 +500,15 @@
     function drawOurs(st) {
       const rows = supplied(st);
       ours.replaceChildren(
-        h('h2', null, otherStore() || A.demo ? 'We already connected these' : 'What the app runs on'),
+        h(
+          'h2',
+          null,
+          otherStore() || A.demo
+            ? rows.every(r => r.ok)
+              ? 'We already connected these'
+              : 'What comes with the app'
+            : 'What the app runs on',
+        ),
         h(
           'p',
           { class: 'small muted' },
@@ -596,7 +609,6 @@
   });
   if (A.addScreenTips)
     A.addScreenTips({
-      easysetup:
-        'Answer the two questions, untick what you don’t want, then tap Set it all up. Undo is on the same screen.',
+      easysetup: 'Answer what it asks, untick what you don’t want, then tap Set it all up. Undo is on the same screen.',
     });
 })();

@@ -260,6 +260,9 @@
           && !(A.books && A.books.notOpenYet && A.books.notOpenYet()); // fixw42 (b03): not open yet: Quick start leads
       if (!shop && shopOn) return {kind:'start', kicker:'Start here', t:'Get your store running', why:'Five short steps, about 5 minutes: your store, you, a helper and your register.',
         href:'#/start', go:qs.step > 0 ? 'Go on' : 'Start', alt:unlikely ? null : ['Use Shopify? Connect it', '#/shopify']};
+      // Round 2 (carla, dev): a store on Square, or with no register, met "Connect Shopify" first. Ask which one; no choice leads.
+      if (shop && !pos && A.registerPicked && !A.registerPicked() && A.registerSay) return {kind:'start', kicker:'Start here', t:'Which register do you use?', why:'What rings up your sales. You can change it later.', href:'#/start', go:'Start',
+        choices:[['Shopify', '#/shopify', () => A.registerSay('shopify')], ['Another register or paper', '#/start', () => A.registerSay('other')], ['None yet', '#/start', () => A.registerSay('none')]]};
       return {kind:'start', kicker:'Start here', t:shop ? 'Connect Shopify' : 'Get your store running',
         why:shop ? 'Your sales and stock come in by themselves, so the app knows your store from day one. About 5 minutes.' : 'Five short steps, about 5 minutes: your store, you, a helper and your register.',
         href:shop ? '#/shopify' : '#/start', go:shop ? 'Connect Shopify' : 'Start', alt:shop ? ['I use another register or paper', '#/start'] : null, altBtn:shop,

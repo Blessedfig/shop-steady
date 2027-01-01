@@ -126,7 +126,7 @@
       toast(r.title ? 'Item filled in: '+r.title : 'Code filled in. Add the title.'); it.focus(); }
     // special order quote
     const qf = h('form',{class:'card grid'}, h('h2',null,'Special order'),
-      h('label',{class:'f'},'Customer', h('select',{name:'c'}, list.map(c => h('option',{value:c.id},c.n)))),
+      h('label',{class:'f'},'Customer', h('select',{name:'c',required:true}, h('option',{value:''},'Pick a customer'), list.map(c => h('option',{value:c.id},c.n)))),
       h('label',{class:'f'},'Item (title, ISBN or product)', h('input',{type:'text',name:'item',required:true,maxlength:'120'})),
       h('div',{class:'row'}, A.scanner.camButton(code => soScan(code), soCam, {once:true, camText:'📷 Scan the book'}), h('span',{class:'small muted'},'or scan it with the barcode scanner')), soCam,
       findRow(() => qf.querySelector('[name=item]').value),
@@ -142,7 +142,7 @@
     qf.addEventListener('input', () => { const d = new FormData(qf), cost = +d.get('cost'); if (!(cost > 0)) return;
       const q = quote(cost, +d.get('ship')||0); out().textContent = 'Charge '+money(q.price)+' · margin '+Math.round(q.m*100)+'% · you make '+money(q.profit)+' · '+depositTip(q.price, !!d.get('noret')); });
     qf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(qf), c = list.find(x => x.id === d.get('c')), q = quote(+d.get('cost'), +d.get('ship')||0);
-      if (!c) return toast('Add the customer first (bottom of this page)');
+      if (!c) return toast(list.length ? 'Pick the customer first' : 'Add the customer first (bottom of this page)');
       c.orders.push({id:uid(), at:isoDay(new Date()), item:String(d.get('item')).trim(), ven:d.get('ven'), cost:+d.get('cost'), ship:+d.get('ship')||0, price:q.price, status:'To order',
         noret:!!d.get('noret'), paid:Math.round((+d.get('paid')||0)*100)/100, when:{'To order':isoDay(new Date())}, contacts:[], orderRef:String(d.get('oref')||'').trim()}); A.save(); toast('Special order saved for '+c.n); A.route(); });
     v.append(waitingCard(list), qf);
