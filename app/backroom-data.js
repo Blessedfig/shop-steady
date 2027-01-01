@@ -683,7 +683,7 @@
     drawerlog:'Pick a person or Everyone. Each shift shows count-in, count-out, over or short and notes. Correct a count adds a line; the first number stays.',
     productfix:'Product data problems found in Shopify, with a fix for each. Nothing changes until you say OK.',
     checkout:'Every Shopify sale as it rings up. Payments stay in Shopify.',
-    hire:'Hire step by step: pick how formal, then follow the steps from posting to first day.',
+    hire:() => /^#\/hire\/price/.test(location.hash) ? 'Type how long the house takes and what you pay. The list shows how the price is worked out. Then compare it with what you bring in an hour now.' : 'Hire step by step: pick how formal, then follow the steps from posting to first day.',
     jot:'Type what the customer wants, their name and number. Read it back to them.',
     wants:'Everything customers asked for. Order it, or tell them we can\'t.',
     phone:'Orders the phone robot took, with deposits. Check each before it\'s ordered.',

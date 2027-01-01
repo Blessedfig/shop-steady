@@ -98,7 +98,7 @@
   cleaning: {ic:'🧽', name:'Home or office cleaning', fam:'away', base:'services', depth:'full', gov:'cleaning',
     tiers:{staff:'Cleaner', lead:'Crew lead', manager:'Manager', owner:'Owner'},
     words:{thing:'cleaning', things:'cleanings', place:'business', ready:'we\'re all done at your place', job:'job'},
-    hide:BOOKISH.concat(NO_SHELF, NO_COUNTER), titles:Object.assign({units:'Houses you clean', turnover:'Clean a house'}, AWAY_TITLES, {jot:'Someone wants a cleaning'}), hideViews:AWAY_OFF,
+    hide:BOOKISH.concat(NO_SHELF, NO_COUNTER, 'staymoney'), titles:Object.assign({units:'Houses you clean', turnover:'Clean a house'}, AWAY_TITLES, {jot:'Someone wants a cleaning'}), hideViews:AWAY_OFF,
     checklists:{
       open:['Check today\'s jobs: address, time, crew and any notes from the customer', 'Load the car: vacuums, mops, cloths, the right products for each house', 'Keys and entry codes for today\'s houses', 'Text the first customer you\'re on the way'],
       close:['Take done photos of each room before you leave a house', 'Lock up and put the key back where the customer said', 'Wash the cloths and mop heads; restock the caddies', 'Write down any damage, breakage or customer request the same day', 'Note supplies that are running low']},

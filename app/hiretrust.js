@@ -34,10 +34,15 @@
   const svc = () => ((A.btype && A.btype()) || {}).base === 'services';
   const inHome = () => svc() && !!T().home;
   // fixw40 (r01): the workers' comp note names Wisconsin only for a Wisconsin store
+  // kinds3 (k06): with 3 on the team it still said "once you have 3 or more"
+  const crewN = () =>
+    (((S().shifts || {}).team || {})[S().site] || []).filter(p => !p.left && p.tier !== 'owner').length;
   const wcSay = t =>
     /Wisconsin/.test(t) && A.taxState && !A.taxState().wi
       ? 'Your state sets when it is required; many states need it from the first employee. Price depends on payroll and job type.'
-      : t;
+      : /Wisconsin/.test(t) && crewN() >= 3
+        ? 'You have ' + crewN() + ' employees, so Wisconsin requires it now. ' + t
+        : t;
   const qsFor = () =>
     D.QUESTIONS.filter(q => q[0] !== 'home' || inHome()).map(q =>
       svc() || !/clean a kitchen/.test(q[1])
@@ -793,10 +798,46 @@
   // ---------- main screen ----------
   // kinds2 (k05, k06): "what should I charge for a weekly house?" had no answer in the app. A worksheet from the owner's own
   // pay figures: people x hours (and driving), x the true hourly cost, + supplies, + what the owner wants to keep.
-  // Owner only (it shows pay). Nothing is saved. Route: #/hire/price
+  // Owner only (it shows pay). What is typed stays on this device, but never the pay rate. Route: #/hire/price
   const priceFits = () => svc() && !!A.noCounter && A.noCounter();
   const pv = { people: 2, hours: 2, drive: 20, rate: '', comp: '', supplies: 5, keep: 20 };
+  const PVKEY = () => 'ss-pricejob-' + S().site;
+  let pvFor = '';
+  // kinds3 (k06): a reload put $133 back to $95
+  const pvLoad = () => {
+    if (pvFor === S().site) return;
+    pvFor = S().site;
+    try {
+      const d = JSON.parse(localStorage.getItem(PVKEY()) || '{}');
+      ['people', 'hours', 'drive', 'comp', 'supplies', 'keep'].forEach(k => {
+        if (d[k] != null && String(d[k]).length < 12) pv[k] = d[k];
+      });
+    } catch (e) {}
+  };
+  const pvSave = () => {
+    try {
+      const d = Object.assign({}, pv);
+      delete d.rate;
+      localStorage.setItem(PVKEY(), JSON.stringify(d));
+    } catch (e) {}
+  };
+  // What an hour of work brings in now: the last 4 weeks' sales over the hours clocked in them (null: too little to say)
+  const earnsNow = () => {
+    const H = window.SSShifts,
+      D2 = A.daySales;
+    if (!H || !H.weekHours || !D2 || !D2.typed) return null;
+    const t = new Date();
+    t.setDate(t.getDate() - t.getDay() - 28);
+    const from = A.isoDay(t);
+    let min = 0;
+    for (let i = 0; i < 4; i++)
+      min += Object.values(H.weekHours(S().site, A.addDays(from, i * 7))).reduce((a, m) => a + (+m || 0), 0);
+    const sales = D2.typed(from, A.addDays(from, 28), S().site).reduce((a, x) => a + (+x.net || 0), 0);
+    return min >= 600 && sales > 0 ? sales / (min / 60) : null;
+  };
   function priceCard(v) {
+    pvLoad();
+    const nowHr = earnsNow();
     const P = window.SSShifts && SSShifts.plan,
       rates =
         P && S().shifts
@@ -821,6 +862,7 @@
           value: String(pv[k]),
           oninput: e => {
             pv[k] = e.target.value;
+            pvSave();
             draw();
           },
         }),
@@ -883,6 +925,17 @@
           ),
           h('li', null, 'Keeping ' + keep + '% of the price for insurance, your own pay and profit: ' + m(price) + '.'),
         ),
+        nowHr
+          ? h(
+              'p',
+              { class: 'small pricenow' + (price / hrs < nowHr * 0.8 ? ' warnc' : '') },
+              h('b', null, 'This price is ' + m(price / hrs) + ' for each hour of work. '),
+              'The last 4 weeks brought in about ' + m(nowHr) + ' an hour (sales divided by hours clocked).',
+              price / hrs < nowHr * 0.8
+                ? ' This is well under that. Raise it, or check that all the hours were clocked.'
+                : '',
+            )
+          : null,
         h(
           'p',
           { class: 'small muted' },

@@ -176,7 +176,8 @@
   const isOwner = () => S().tier === 'owner';
   const X = site => { const s = S(); site = site || s.site; s.stays = s.stays || {}; const x = s.stays[site] = s.stays[site] || {};
     x.inc = x.inc || []; x.map = x.map || {}; x.units = x.units || []; x.alloc = x.alloc || []; x.imports = x.imports || []; x.sales = x.sales || {}; x.rates = x.rates || (!A.taxState || A.taxState().wi ? {state:5, county:0.5, city:''} : {state:'', county:'', city:''}); x.split = x.split || 'nights'; return x; };
-  const turnUnits = () => (((S().upkeep || {})[S().site]) || {}).units || [];
+  // kinds3 (k05): a cleaning company's customers are not rental units; only a house marked as a rental is
+  const turnUnits = () => ((((S().upkeep || {})[S().site]) || {}).units || []).filter(u => !(A.isHome && A.isHome(u)));
   const units = () => { const x = X(), all = x.units.slice(); turnUnits().forEach(u => { if (!all.includes(u)) all.push(u); }); return all; };
   const pct = n => Math.round((n || 0) * 100) + '%';
   const whole = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString();

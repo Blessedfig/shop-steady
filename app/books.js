@@ -4999,7 +4999,7 @@
               '.'
             : supSay() + '. Next estimated tax is due ' + when + '.'
         : amount == null
-          ? 'Next estimated tax is due ' + when + '. Add your sales to see how much.'
+          ? 'Next estimated tax is due ' + when + '. Add your ' + c.y + ' sales to see how much.'
           : amount > 0 && !opened && askOpen.length
             ? gapSay +
               'Next payment: about ' +
