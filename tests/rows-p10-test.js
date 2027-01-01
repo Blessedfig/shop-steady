@@ -149,10 +149,9 @@ const done = () => {
     await page.locator('main .chkbtn').click();
     await page.waitForTimeout(400);
     ok(/Not sent yet\./.test(await sr()), 'B. the verdict is read out once (' + (await sr()) + ')');
-    ok((await page.locator('main .retpin').getAttribute('aria-live')) === 'off', 'B. the line above Check stays quiet right after Check');
+    // fixp12 (p21): the line above Check is no live region at all (new rule lines are read through SSApp.srSay)
+    ok((await page.locator('main .retpin[role], main .retpin[aria-live]').count()) === 0, 'B. the line above Check is not a live region');
     ok((await page.locator('main .awayres [role=status]').count()) === 0, 'B. the verdict box is not a second status');
-    await page.waitForTimeout(1700);
-    ok((await page.locator('main .retpin').getAttribute('aria-live')) === null, 'B. the line above Check speaks again later');
     await clearRet();
   });
 

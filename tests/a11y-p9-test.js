@@ -141,7 +141,8 @@ const done = () => {
     ok(/^Over your .* limit: send it to the owner\..* Not sent yet\./.test(await sr()), 'E. "Not sent yet" is read out (' + (await sr()) + ')');
     await page.locator('main button.sendown').click();
     await page.waitForTimeout(400);
-    ok((await sr()) === 'Sent to the owner.', 'E. after Send: "Sent to the owner."');
+    // fixp12 (p21): one message for Send: the pop-up "Sent to the owner at …" (the read-out line no longer repeats it)
+    ok((await sr()) === '' && /Sent to the owner at /.test(await page.locator('#toasttray').innerText()), 'E. after Send: one message, "Sent to the owner at …"');
     await clearRet();
   });
 

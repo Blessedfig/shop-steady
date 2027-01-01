@@ -86,16 +86,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.fill('main .awayres input[type=tel]', '715-555-0199');
   await page.locator('main button', { hasText: 'Send to the owner (needed today)' }).click(); await page.waitForTimeout(500);
   const sent = page.locator('main .sentowner');
-  ok(await sent.count() === 1 && /^✓ Sent to the owner at 10:03 AM \(needed today\)\. Customer: 715-555-0199\. Their answer shows here\.$/.test((await sent.innerText()).trim()), 'right there: "Sent to the owner at 10:03 AM ... Their answer shows here." (' + (await sent.count() ? await sent.innerText() : 'none') + ')');
+  ok(await sent.count() === 1 && /^✓ Sent to the owner at 10:03 AM \(needed today\)\. Customer: phone on file\. Their answer shows here\.$/.test((await sent.innerText()).trim()), 'right there: "Sent to the owner at 10:03 AM ... Their answer shows here." (' + (await sent.count() ? await sent.innerText() : 'none') + ')');
   const e = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog.find(x => x.sit === 'refund' && x.amt === 25.32); });
-  ok(e && e.sent && e.phone === '715-555-0199' && e.askId, 'the saved decision (not the old copy) has the send, the phone and the owner question');
+  ok(e && e.sent && e.hasPh && (await page.evaluate(id => { const S = SSApp.state(); return ((((S.custmem || {})[S.site] || {}).gcc || {})[id] || {}).ph || ''; }, e && e.id)) === '715-555-0199' && e.askId, 'the saved decision (not the old copy) has the send, the phone and the owner question');
   const ask = await page.evaluate(id => (SSApp.knowAsksAbout(a => a.id === id)[0] || {}).q || '', e && e.askId);
-  ok(/^TODAY: A customer wants a refund or return: \$25\.32 asked, over the \$25\.00 limit\. Not given yet\./.test(ask) && /Customer: 715-555-0199/.test(ask), 'the owner gets it as needed today, with the phone');
+  ok(/^TODAY: A customer wants a refund or return: \$25\.32 asked, over the \$25\.00 limit\. Not given yet\./.test(ask) && /Customer phone on file\./.test(ask) && !/555/.test(ask), 'the owner gets it as needed today, with the phone (fixp12: the number in the private area, not the words)');
   ok(/32¢ over/.test(await pin()) && !/Next:/.test(await pin()) && await page.locator('main .awayres .sentok').count() === 0, 'one status line: the line says over, only the box above says sent: ' + (await pin()));
   await shot('staff-w15-sent');
   await go('staff', '#/away');
   let row = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
-  ok(/customer 715-555-0199/.test(row) && /Waiting for the owner: \$25\.32 cash refund \(over your limit\)/.test(row) && /sent 10:03 AM/.test(row), 'the decision row keeps the phone and "needed today": ' + row.replace(/\s+/g, ' ').slice(0, 200));
+  ok(/customer phone on file/.test(row) && !/555-0199/.test(row) && /Waiting for the owner: \$25\.32 cash refund \(over your limit\)/.test(row) && /sent 10:03 AM/.test(row), 'the decision row keeps the phone and "needed today": ' + row.replace(/\s+/g, ' ').slice(0, 200));
   // the owner answers under Asked of you
   await page.evaluate(id => { const a = SSApp.knowAsksAbout(x => x.id === id)[0]; Object.assign(a, { reply: 'Yes, give it back in cash.', repliedBy: 'Owner', repliedAt: new Date().toISOString(), done: 'reply' }); SSApp.save(true); }, e.askId);
   await go('staff', '#/away');

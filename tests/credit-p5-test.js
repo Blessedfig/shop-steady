@@ -116,7 +116,8 @@ const done = () => {
     ok(!(await gift()).some(x => x.kind === 'credit'), 'A. over the limit: no store credit made');
     const L = await log();
     const e = L.find(x => x.sit === 'refund' && x.how === 'credit' && x.amt === 64.19);
-    ok(e && e.ok === false && e.lim === 25 && e.sent && e.phone === '608-555-0142', "A. on the owner's list: store credit $64.19 asked, over the $25 limit, sent");
+    // fixp12 (p21): the phone is kept in the private customer area (custmem gcc, by the ask's id), not on the line
+    ok(e && e.ok === false && e.lim === 25 && e.sent && !e.phone && e.hasPh && (await page.evaluate(id => { const S = SSApp.state(); return ((((S.custmem || {})[S.site] || {}).gcc || {})[id] || {}).ph || ''; }, e && e.id)) === '608-555-0142', "A. on the owner's list: store credit $64.19 asked, over the $25 limit, sent");
     const a = (await asks()).find(x => e && x.id === e.askId);
     ok(a && /^TODAY: A customer wants a refund or return: \$64\.19 store credit asked, over the \$25\.00 limit\. Not given yet\./.test(a.q), 'A. a needed-today ask to the owner, like a refund (' + (a ? a.q.slice(0, 90) : 'none') + ')');
     const t = flat(await page.locator('main .gcasked').innerText());

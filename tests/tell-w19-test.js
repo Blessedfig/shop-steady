@@ -170,13 +170,13 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   await page.locator('main button', { hasText: 'Send to the owner (needed today)' }).click(); await page.waitForTimeout(500);
   const ent = await page.evaluate(() => { const S = SSApp.state(); return S.handbook[S.site].awayLog.find(x => x.sit === 'refund' && x.amt === 40); });
   const askQ = await page.evaluate(id => (SSApp.knowAsksAbout(a => a.id === id)[0] || {}).q || '', ent && ent.askId);
-  ok(/Note: Gift, cover torn/.test(askQ) && /Customer: 715-555-0142/.test(askQ), 'the owner\'s ask has the note and the phone: ' + askQ);
+  ok(/Note: Gift, cover torn/.test(askQ) && /Customer phone on file\./.test(askQ) && !/555/.test(askQ), 'the owner\'s ask has the note and says a phone is on file (fixp12: no number in its words): ' + askQ);
   await go('#/needowner', 'staff');
-  ok(/Note: Gift, cover torn[\s\S]*Customer: 715-555-0142/.test(await main()), 'the sender sees both under My questions');
+  ok(/Note: Gift, cover torn[\s\S]*Customer phone on file/.test(await main()) && !/555-0142/.test(await main()), 'the sender sees both under My questions (no number below manager)');
   await go('#/away', 'owner');
   ok(await page.locator('main .retphone', { hasText: '715-555-0142' }).count() === 1, 'the owner\'s list of decisions shows the phone');
   await go('#/away', 'manager');
-  ok(await page.locator('main .retphone').count() === 0, 'a manager\'s copy of that list does not');
+  ok(await page.locator('main .retphone', { hasText: '715-555-0142' }).count() === 1, 'a manager\'s copy shows it too (fixp12 (p21): managers call back as well)');
 
   // ---------- 8. Let it out ----------
   await page.evaluate(() => { SSApp.myName = 'Kayla'; });
