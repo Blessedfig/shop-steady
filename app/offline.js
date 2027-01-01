@@ -6,31 +6,66 @@
 //                      its time and has Try now; "All sent ✓" once the last one goes; an app opened from this phone's own
 //                      copy with no connection says "Showing what this phone last saw".
 //   Clock out, Finish my drawer and the drawer result get one line while something waits (it turns green once sent).
-// Only labels and times are kept (shop-steady-offq), never what was typed. It comes off with the rest at sign-out (sync.js).
+// Only labels and times are kept (shop-steady-offq), never what was typed (on someone's own phone, a request keeps its
+// first 3 words). It comes off with the rest at sign-out (sync.js).
+// Pass 3 (p05 again): the first save after the signal drops said "Sent" before it failed: those words change once it
+// fails (unsay). Screens name what they save (A.offline.label); A.offline.notSent(area, id) lets a line say "not sent
+// yet". Stuck after the signal came back: the sign-in is renewed (shell.js A.renewSignIn) and a read that works sends now.
 (function () {
   const A = window.SSApp;
   if (!A) return;
   const { h } = A;
   const KEY = 'shop-steady-offq';
   const on = () => !!(A.sb && !A.demo && A.sync);
-  const queued = () => on() && (navigator.onLine === false || A.sync.failing());
+  // pass 3 (p05): sync.js says "Saving…" (not failing) while it tries again, which can take 30 s with no signal (renewing a
+  // sign-in), so the banner went away. A failure counts until a send works or nothing waits.
+  let bad = false;
+  const syncTxt = () => ((document.querySelector('.syncst') || {}).textContent || '').trim();
+  const failing = () => {
+    if (A.sync.failing()) bad = true;
+    else if (bad && (!A.sync.changes() || !/^Saving/.test(syncTxt()))) bad = false;
+    return bad;
+  };
+  const queued = () => on() && (navigator.onLine === false || failing());
   const dev = () => (A.sharedTablet && A.sharedTablet() ? 'tablet' : 'phone');
   const WORD = () => 'Saved on this ' + dev() + '. Sends when the signal is back.';
 
   // ---------- the toast words ----------
   const CLAIM = /^✓?\s*(?:Sent|Passed on|Saved|Test sent)\b.*?(?:[.!]|\s*✓)(?=\s|$)\s*/;
+  // pass 3 (p05): "Stop time sent to the owner." and "✓ Today's numbers passed on." say it later in the first sentence
+  const CLAIM2 = /^[^.!✓]*?\b(?:sent|passed on)\b[^.!]*?(?:[.!]|\s*✓)(?=\s|$)\s*/i;
+  let said = []; // claims shown while nothing looked wrong: the first save after the signal drops, before it fails
   function savedWord(t) {
     t = String(t == null ? '' : t);
-    if (!queued()) return t;
+    const kept = /this (device|phone|tablet)|kept here|signal is back|NOT saved|not saved|not sent/i.test(t);
+    if (!queued()) {
+      if (on() && !kept && (CLAIM.test(t) || CLAIM2.test(t))) said = said.filter(x => Date.now() - x.at < 20000).concat({ t, at: Date.now() });
+      return t;
+    }
     note(t);
-    if (/this (device|phone|tablet)|kept here|signal is back|NOT saved|not saved/i.test(t)) return t;
+    if (kept) return t;
+    t = t.replace(/gets a ping now/, 'gets a ping once it sends');
     let m = /^Saved:\s*/.exec(t);
     if (m) return WORD() + ' ' + t.slice(m[0].length);
     m = /^(Clocked (?:in|out)\b[^.!]*[.!])\s*/.exec(t);
     if (m) return m[1] + ' ' + WORD() + ' ' + t.slice(m[0].length);
-    m = CLAIM.exec(t);
+    m = CLAIM.exec(t) || CLAIM2.exec(t);
     if (m) return t.length > m[0].length ? WORD() + ' ' + t.slice(m[0].length) : WORD();
     return t;
+  }
+  // the save just failed: those words change where they still show (a message, a line on the screen)
+  function unsay() {
+    const L = said.filter(x => Date.now() - x.at < 20000);
+    said = [];
+    document.querySelectorAll('#toasttray .toast').forEach(el => {
+      const s = [...el.childNodes].find(n => n.nodeType === 3 || n.tagName === 'SPAN'),
+        x = s && L.find(y => s.textContent.trim() === (A.plain ? A.plain(y.t) : y.t).trim());
+      if (x) s.textContent = savedWord(x.t) + (s.nodeType === 3 ? ' ' : '');
+    });
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // never redraw under someone typing
+    A.keepTyped = true;
+    A.route();
   }
 
   // ---------- what waits: one item per save ----------
@@ -58,9 +93,11 @@
       else localStorage.removeItem(KEY);
     } catch (e) {}
   };
+  // pass 3 (p05): not the page's heading ("Good afternoon, Kayla"): the part of the app, in plain words
   const pageName = () => {
-    const t = document.querySelector('main h1');
-    return ((t && t.textContent) || 'A change').trim().slice(0, 40);
+    const v = (/^#\/([\w-]+)/.exec(location.hash) || [])[1] || 'home',
+      t = A.VIEWS && A.VIEWS[v] && A.VIEWS[v].t;
+    return 'A change on ' + String(t || 'Home').replace(/^[^\w]+/, '').slice(0, 30);
   };
   // what a toast says the save was (never the words typed)
   const LABELS = [
@@ -72,13 +109,19 @@
     [/owner/i, 'Note to the owner'],
   ];
   let lastToast = null,
+    named = null, // A.offline.label() from the screen that saves: "Tick: Clock out", "Stop time 5:10 PM"
     prevC = 0; // what waited before the first item here
+  // words: a short title (the first 3 words of a request). Kept only on someone's own phone, never on a shared tablet.
+  function label(kind, words, anyDevice) {
+    const w = String(words || '').trim();
+    named = { l: w && (anyDevice || dev() === 'phone') ? kind + ': ' + w.slice(0, 40) : kind, at: Date.now() };
+  }
   function note(t) {
     const hit = LABELS.find(([re]) => re.test(t));
     if (!hit) return;
     lastToast = { l: hit[1], at: Date.now() };
     const it = items()[items().length - 1];
-    if (it && !it.fix && Date.now() - it.at < 3000) {
+    if (it && !it.fix && it.p === location.hash && Date.now() - it.at < 3000) {
       it.l = hit[1];
       it.fix = 1;
       keep();
@@ -96,7 +139,8 @@
         now = Date.now();
       // one tap can save more than once: same page within 4 seconds is the same thing
       if (last && last.p === page && now - last.at < 4000) return;
-      const t = lastToast && now - lastToast.at < 1500 ? lastToast.l : '';
+      const t = named && now - named.at < 1500 ? named.l : lastToast && now - lastToast.at < 1500 ? lastToast.l : '';
+      named = null;
       if (!L.length && before > 0) L.push({ at: now, p: '', l: 'Changes from earlier', n: before, fix: 1 }); // made before this list started
       L.push({ at: now, p: page, l: t || pageName(), fix: t ? 1 : 0 });
       L.splice(0, L.length - 30);
@@ -124,7 +168,7 @@
     tryMsg = '';
   const fresh = () => {
     const s = document.querySelector('.syncst');
-    if (s && /Up to date/.test(s.textContent) && !A.sync.failing()) seenOk = true;
+    if (s && /Up to date/.test(s.textContent) && !failing()) seenOk = true;
     return seenOk;
   };
   const stamp = at => (A.clockAt ? A.clockAt(new Date(at).toISOString()) : new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
@@ -136,14 +180,14 @@
       return;
     }
     const off = navigator.onLine === false,
-      failing = A.sync.failing(),
+      fails = failing(),
       n = count(),
       stale = !fresh();
-    if (!off && !failing && n) {
+    if (!off && !fails && n) {
       bar.hidden = true; // sending as usual
       return;
     }
-    if (!off && !failing) {
+    if (!off && !fails) {
       if (had) allSentAt = Date.now();
       had = 0;
       open = false;
@@ -187,10 +231,14 @@
         : null;
     bar.replaceChildren(h('span', null, words.filter(Boolean).join(' ') + ' '), see || '', box || '');
   }
+  // pass 3 (p05): back online, saves were still turned down for a minute ("permission denied"): the sign-in had run
+  // out while offline and the sign-in library waits a minute after a failed renewal. shell.js renews it now.
+  const renew = () => Promise.resolve(A.renewSignIn ? A.renewSignIn() : 0).catch(() => {});
   function tryNow() {
     tryMsg = 'Trying…';
     paint();
-    Promise.resolve(A.sync.push())
+    renew()
+      .then(() => A.sync.push())
       .catch(() => {})
       .then(() => {
         tryMsg = A.sync.changes() ? 'Still not sent. It keeps trying by itself.' : '';
@@ -204,13 +252,13 @@
   };
 
   // ---------- a line by Clock out and Finish my drawer while something waits ----------
-  const SPOT = /^(Clock out|Finish my drawer)/;
+  const SPOT = /^(Clock out|Finish my drawer|Send my stop time)/; // pass 3 (p05): the checklist's Clock out step too
   let green = 0;
   function lines() {
     const main = document.getElementById('main');
     if (!main) return;
     const n = count(),
-      wait = n > 0 && (navigator.onLine === false || A.sync.failing() || !fresh());
+      wait = n > 0 && (navigator.onLine === false || failing() || !fresh());
     if (wait) green = -1;
     else if (green === -1) {
       green = n ? 0 : Date.now(); // it just went: green for half a minute
@@ -231,6 +279,7 @@
     if (!say) return;
     const spots = [...main.querySelectorAll('button')].filter(b => SPOT.test((b.textContent || '').trim()) && b.offsetParent !== null);
     main.querySelectorAll('.tillresult').forEach(c => spots.push(c.querySelector('h2') || c));
+    main.querySelectorAll('.checkrow').forEach(r => /\bclock out\b/i.test(r.textContent) && r.offsetParent !== null && spots.push(r));
     spots.forEach(b => {
       const at = b.parentNode && b.parentNode.classList && b.parentNode.classList.contains('row') ? b.parentNode : b;
       if (at.nextElementSibling && at.nextElementSibling.classList.contains('offwait')) return;
@@ -257,20 +306,61 @@
     if (!on()) return;
     [1500, 5000].forEach(ms =>
       setTimeout(() => {
-        if (navigator.onLine !== false && A.sync.changes()) A.sync.push();
+        if (navigator.onLine !== false && A.sync.changes()) renew().then(() => A.sync.push());
       }, ms),
     );
   }
   window.addEventListener('online', back);
   window.addEventListener('offline', paint);
-  document.addEventListener('ss-sync', paint);
+  // pass 3 (p05): some phones and tablets never send the online/offline events: look every 3 seconds too
+  let wasOn = navigator.onLine !== false;
+  setInterval(() => {
+    const now = navigator.onLine !== false;
+    if (now === wasOn) return;
+    wasOn = now;
+    if (now) back();
+    else paint();
+  }, 3000);
+  // a save just failed: what said "Sent" a moment ago says where it really is; a sign-in that ran out is renewed
+  let wasQ = false,
+    renewAt = 0;
+  document.addEventListener('ss-sync', () => {
+    const q = queued();
+    if (q && !wasQ && said.length) unsay();
+    wasQ = q;
+    if (q && navigator.onLine !== false && Date.now() - renewAt > 10000) {
+      renewAt = Date.now();
+      renew();
+    }
+    paint();
+  });
+  // pass 3 (p05): "Can't reach the server" stayed long after the signal came back (sync.js waits longer after each failed
+  // try, up to 2 minutes). While sending fails: renew the sign-in and read once, after 15 s, then 30 s, then each minute;
+  // a read that works sends right away.
+  let probeAt = 0,
+    probeGap = 15000;
+  setInterval(() => {
+    if (!on() || !failing() || !A.sync.changes()) return (probeGap = 15000), (probeAt = Date.now());
+    if (navigator.onLine === false || /^Saving/.test(syncTxt()) || document.visibilityState === 'hidden' || Date.now() - probeAt < probeGap) return;
+    probeAt = Date.now();
+    probeGap = Math.min(60000, probeGap * 2);
+    renew()
+      .then(() => A.sync.pull())
+      .then(
+        () => A.sync.push(),
+        () => {},
+      );
+  }, 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && on() && navigator.onLine !== false && A.sync.changes()) setTimeout(() => A.sync.push(), 800);
   });
   window.addEventListener('hashchange', later);
 
   Object.assign(A, { savedWord, netbar, onSaved: saved });
-  A.offline = { queued, count, items: () => items().slice(), word: () => (queued() ? WORD() : '') };
+  // notSent(area, id): the signal is out and this record is only on this device (a line on the screen says "not sent yet")
+  const notSent = (k, id) => queued() && !!id && !!A.sync.onServer && !A.sync.onServer(k, id);
+  const held = () => queued() && count() > 0;
+  A.offline = { queued, held, notSent, label, where: () => 'this ' + dev(), count, items: () => items().slice(), word: () => (queued() ? WORD() : '') };
   watch();
   paint();
 })();

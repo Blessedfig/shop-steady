@@ -280,6 +280,11 @@
           .slice(0, Math.max(0, 1000 - keep.length)),
       );
     }
+    if (A.offline)
+      A.offline.label(
+        extra && extra.hold ? 'Hold' : 'Request',
+        extra && extra.hold ? '' : s.text.split(/\s+/).slice(0, 3).join(' '),
+      ); // pass 3 (p05)
     A.save();
     if (kiosk()) tabSaved(W()[0].id);
     // Say back exactly what was kept, so a rushed person at the counter can trust it (bot playtest, Dec 9).
@@ -1837,9 +1842,11 @@
                     { class: 'small muted' },
                     ' · ' +
                       A.fmtTime(x.at) +
-                      (isReq(x)
-                        ? ' · in Customer pickup'
-                        : " · on the owner's list to sort (you can still see it here)"),
+                      (A.offline && A.offline.notSent('wants', x.id) // pass 3 (p05)
+                        ? ' · saved on ' + A.offline.where() + ', not sent yet'
+                        : isReq(x)
+                          ? ' · in Customer pickup'
+                          : " · on the owner's list to sort (you can still see it here)"),
                   ),
                 ),
                 ' ',

@@ -73,7 +73,9 @@
     const by = seenBy(n);
     return by.length
       ? '✓ Seen by ' + by.map(x => x + ' (' + A.fmtTime(n.seen[x]) + ')').join(', ')
-      : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
+      : A.offline && A.offline.notSent('handoff', n.id) // pass 3 (p05)
+        ? 'Not sent yet: saved on ' + A.offline.where() + '. It goes to the next shift when the signal is back.'
+        : 'Waiting: nobody has opened Today since. It stays at the top of their Today until they tap Got it.';
   }
   function ownerCard(x) {
     return h(
