@@ -107,10 +107,12 @@
   // back to the same check as "Someone else"; only a request that never reached the server stops here.
   const netFail = r => (typeof navigator !== 'undefined' && navigator.onLine === false) || r.status === 0 || r.error instanceof TypeError ||
     /failed to fetch|fetch failed|networkerror|network request|load failed|timed? ?out|aborted/i.test((r.error && r.error.message) || '');
+  // With bad wifi a request can hang: 12 seconds with no answer counts as no internet.
+  const inTime = q => Promise.race([q, new Promise((ok, no) => setTimeout(() => no(new TypeError('timed out')), 12000))]);
   async function askPin(pin, pick){
-    if (pick){ let r; try { r = await A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin, p_person:pick.id}); } catch(e){ r = {error:e}; }
+    if (pick){ let r; try { r = await inTime(A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin, p_person:pick.id})); } catch(e){ r = {error:e}; }
       if (!r.error || netFail(r)) return r; }
-    return A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin});
+    return inTime(A.sb.rpc('check_pin', {p_site:S().site, p_pin:pin}));
   }
   // Wave 11 (zv345 #1): the demo never locked. 5 wrong PINs for one name in 15 minutes lock it for 15 minutes here too
   // (the database does this when signed in), and the owner hears of it.
@@ -133,7 +135,7 @@
       if (weakPin(pin)) p.pinWeak = true;
       return {p}; }
     let r; try { r = await askPin(pin, pick); } catch(e){ r = {error:e}; }
-    if (r.error && netFail(r)) return {msg:'Could not check the PIN. The store tablet needs internet.'};
+    if (r.error && netFail(r)) return {net:true, msg:'No internet right now, so PINs can\'t be checked.'};
     if (r.error) return {msg:'Could not check the PIN: '+String(r.error.message || r.error.code || 'the store\'s database said no').slice(0, 80)+'. '+(pick ? 'Use Someone else, or ask a manager.' : 'Ask a manager.')};
     const d = r.data || {};
     if (d.locked && pick && 'id' in d) lockNote(pick); // this miss locked it ('id' is there only on the miss itself)
@@ -689,7 +691,7 @@
       go.replaceWith(pinPad(async pin => {
         await ensure(); const {p, msg, lvl} = await findByPin(pin);
         if (!p) return toast(msg);
-        tapIn(p, lvl); A.save(true); A.route();
+        tapIn(p, lvl); offMine(p); A.save(true); A.route();
       }, 'Enter your PIN')); }}, 'Show it (PIN)');
     box.append(go, h('p',{class:'small muted'},'No PIN? Ask a manager to set one on the Team screen, or open this on your own phone.'));
     return box;
@@ -3007,6 +3009,85 @@
   const loginMgr = () => !!loginLvl();
   const ownPinBtn = () => h('button',{class:'btn sm ownpinbtn',type:'button',onclick:async e => { const at = e.currentTarget;
     if (await mgrPinStep(at, () => A.route(), loginLvl(), true)) A.route(); }},'Owner or manager: set your PIN');
+  // ---------- no internet on the store tablet: a start or stop time is written down ----------
+  // A PIN is checked by the database only (nothing on the device could be used to guess one), so with no wifi nobody could
+  // clock in here. Now the time is written down with the name picked, marked "PIN not checked". It is not a clock-in and
+  // counts nowhere until the person types their PIN here with the internet back, or a manager OKs it (the owner, for a
+  // manager's own). {id, pid, n, kind:'in'|'out', at}; it comes off the list once it is settled.
+  const offClock = () => { const o = X().offClock; return (o && o[S().site]) || []; };
+  const offDrop = ids => { const x = X(); x.offClock = Object.assign({}, x.offClock, {[S().site]:offClock().filter(w => !ids.includes(w.id))}); };
+  const offFirst = n => String(n || '').replace(' (sample)','').split(' ')[0];
+  function offWrite(p, kind){
+    const L = offClock().filter(w => w.pid === p.id), last = L[L.length - 1];
+    if (last && last.kind === kind && Date.now() - Date.parse(last.at) < 6e4) return toast('That time is already written down.'); // two taps
+    const w = {id:uid(), pid:p.id, n:p.n, kind, at:new Date().toISOString()}, x = X();
+    x.offClock = Object.assign({}, x.offClock, {[S().site]:offClock().concat([w])});
+    if (A.offline) A.offline.label(kind === 'in' ? 'Start time' : 'Stop time', clockT(w.at), true);
+    A.save(); A.route();
+    A.undoToast(offFirst(p.n)+' '+(kind === 'in' ? 'started' : 'stopped')+' at '+clockT(w.at)+'. Written down on this tablet, PIN not checked yet.', () => { offDrop([w.id]); A.save(); A.route(); }, 15000);
+  }
+  // Turns one person's written-down times into clock-ins. by: who OK'd them (null: the person's own PIN).
+  // Gives back the times that could not be placed (a stop with no start): those need a person to look.
+  function offSettle(p, by){
+    const L = offClock().filter(w => w.pid === p.id).sort((a, b) => a.at < b.at ? -1 : 1), done = [], left = [];
+    const why = 'Written down on the store tablet with no internet';
+    const rank = {staff:1, lead:2, manager:3, owner:4}[A.demo ? 'owner' : A.loginRole] || 1;
+    let old = null; // a start from over 16 hours ago never goes straight in: with its stop it waits for an OK
+    L.forEach(w => {
+      const open = punches().find(pu => !pu.out && !notOff(pu) && mine(pu, p) && pu.in <= w.at && Date.parse(w.at) - Date.parse(pu.in) < 16*36e5);
+      if (w.kind === 'in'){
+        if (open || punches().some(pu => mine(pu, p) && pu.in <= w.at && pu.out && pu.out > w.at)) return done.push(w.id); // on the clock then already
+        const pu = Object.assign({id:uid(), pid:p.id, who:p.n, in:w.at, out:null, brk:0}, stamp('tablet'), {wrote:1}, by ? {via:'added', added:{by, at:new Date().toISOString(), why}} : {});
+        if (!by && rank > 2 && Date.now() - Date.parse(w.at) > 16*36e5) old = {id:uid(), kind:'add', pid:p.id, who:p.n, in:w.at, out:null, why, by:p.n, at:new Date().toISOString(), late:true};
+        else punches().push(pu);
+        if (old && old.in === w.at) okList().push(old);
+        return done.push(w.id); }
+      if (old && !old.out && old.in < w.at){ old.out = w.at; return done.push(w.id); }
+      if (!open) return left.push(w);
+      const b = onBreak(open); if (b) b.e = w.at;
+      if (by && !open.added) (open.edits = open.edits || []).push({at:new Date().toISOString(), by, was:{in:open.in, out:null}, why});
+      open.out = w.at; open.outVia = by ? 'added' : 'tablet'; if (!A.demo && A.myEmail) open.outBy = A.myEmail;
+      done.push(w.id);
+    });
+    if (done.length){ offDrop(done); A.save(); }
+    return {n:done.length, left};
+  }
+  // The right PIN was typed: what this person wrote down while offline is theirs now.
+  function offMine(p){
+    if (!offClock().some(w => w.pid === p.id)) return;
+    const r = offSettle(p, null); if (r.n) toast(offFirst(p.n)+', '+(r.n === 1 ? 'the time' : 'the '+r.n+' times')+' you wrote down with no internet '+(r.n === 1 ? 'is' : 'are')+' in your hours now.');
+  }
+  const offSay = w => (w.kind === 'in' ? 'Started ' : 'Stopped ')+(dayOf(w.at) === today() ? '' : dayName(dayOf(w.at))+' ')+clockT(w.at);
+  // The box under the PIN pad. pick(): the name tapped. Names only and no hours: anyone at the counter can see this tablet.
+  // can: PINs can be checked again, so only what still waits for a PIN shows.
+  function offBox(pick, can){
+    const list = () => { const L = offClock(); return L.length ? h('ul',{class:'small offclocklist'}, L.map(w => h('li',null, h('b',null, offFirst(w.n)), ': '+offSay(w)+' · PIN not checked yet'))) : null; };
+    if (can) return h('div',{class:'card soft offclock'}, h('p',{class:'small'}, h('b',null,'Written down with no internet. '), 'Is one yours? Type your PIN and it goes in your hours.'), list());
+    const ppl = active().slice().sort((a, b) => a.n.localeCompare(b.n)), p0 = pick && pick();
+    const sel = h('select',{'aria-label':'Who'}, h('option',{value:''},'Pick your name'), ppl.map(p => h('option',{value:p.id,selected:p0 && p0.id === p.id || null}, shared(S().site, p.n) ? tellApart(p) : p.n.replace(' (sample)',''))));
+    const go = kind => () => { const p = ppl.find(x => x.id === sel.value); if (!p) return toast('Pick your name first.'); offWrite(p, kind); };
+    const box = h('div',{class:'card warn offclock',role:'region','aria-label':'Write down your time'}, h('h2',null,'No internet? Write down your time'),
+      h('p',null,'Your PIN can\'t be checked right now. Pick your name and tap one. The time is kept on this tablet.'),
+      h('label',{class:'f'},'Who', sel),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:go('in')},'I\'m starting now'), h('button',{class:'btn ghost',type:'button',onclick:go('out')},'I\'m stopping now')),
+      h('p',{class:'small muted'},'It goes in your hours when you type your PIN here with the internet back, or when a manager OKs it.'),
+      list());
+    box.pick = p => { sel.value = p ? p.id : ''; };
+    return box;
+  }
+  // For a manager or the owner (Asked of you, Timesheets): one row per person.
+  function offRows(){
+    const by = {}; offClock().forEach(w => (by[w.pid] = by[w.pid] || []).push(w));
+    return Object.entries(by).map(([pid, L]) => { const p = team().find(x => x.id === pid), nm = String(L[0].n).replace(' (sample)',''), own = p && selfPunch({pid:p.id, who:p.n}), ok = S().tier === 'owner' || (isMgr() && !own && !(p && MGR.includes(p.tier)));
+      return h('li',{class:'okrow offclockrow'}, h('span',{class:'small muted'}, nm+' · store tablet, no internet, PIN not checked'),
+        h('p',null, L.slice().sort((a, b) => a.at < b.at ? -1 : 1).map(offSay).join(', ')+'. Were they here?'),
+        ok ? h('div',{class:'row'}, p ? h('button',{class:'btn sm',type:'button',onclick:() => { const me = (A.me && A.me()) || 'Owner', r = offSettle(p, me);
+              toast(r.left.length ? 'A stop time at '+clockT(r.left[0].at)+' has no start. Add the whole time on Timesheets, then turn this one down.' : 'OK\'d. It counts in '+nm+'\'s hours now.'); A.route(); }},'OK it') : null,
+            h('button',{class:'btn ghost sm',type:'button',onclick:() => { const was = L.slice(); offDrop(L.map(w => w.id)); A.save(); A.route();
+              A.undoToast('Turned down. '+nm+'\'s hours stay as they were.', () => { const x = X(); x.offClock = Object.assign({}, x.offClock, {[S().site]:offClock().concat(was)}); A.save(); A.route(); }, 15000); }},'Turn down'))
+          : h('span',{class:'chip amber'},'Waiting for the owner\'s OK')); });
+  }
+
   // once: the Front desk "Clock in or out" tile on a tablet. Same PIN pad, but the device does not stay in store mode.
   function kiosk(v, once){
     // Dec 10 check run: opening Store mode used to turn this device into the store tablet at once, so an owner who
@@ -3047,11 +3128,15 @@
         // Wave 6 (zv293, Christian: "Build it next"): "Who's working?" A big tile per person (on today's
         // schedule first), then Someone else. Tap your name, then your PIN; the pad below takes any PIN too.
         let pick = null;
+        // no internet: the way to write a time down shows by itself, and after a PIN that could not be checked
+        const offAt = h('div'), offShow = () => { offAt.replaceChildren(offBox(() => pick)); offAt.scrollIntoView({block:'nearest'}); };
+        if (onServer() && navigator.onLine === false) offAt.append(offBox(() => pick)); else if (offClock().length) offAt.append(offBox(null, true));
         const pad = pinPad(async pin => {
-          const {p, msg, lvl} = await findByPin(pin, pick);
+          const {p, msg, lvl, net} = await findByPin(pin, pick);
+          if (net){ offShow(); toast(msg+' Write down your time below.'); return; }
           if (!p) return toast(msg);
           if (pick && p.id !== pick.id) return toast('That PIN is not '+pick.n.replace(' (sample)','').split(' ')[0]+'\'s. Try again.');
-          tapIn(p, lvl); A.save(); const back = !once && A.lockBack ? A.lockBack(p.id) : ''; // anchor 10 (a10): back where the auto-lock found them
+          tapIn(p, lvl); offMine(p); A.save(); const back = !once && A.lockBack ? A.lockBack(p.id) : ''; // anchor 10 (a10): back where the auto-lock found them
           if (back) location.hash = back; else A.route();
           if (lvl === null && MGR.includes(p.tier)) toast('The store\'s database could not confirm your level, so manager screens stay locked here. Ask the owner to check your login under Team logins.');
         }, 'Enter your PIN');
@@ -3062,6 +3147,7 @@
         if (tiles) tiles.append(...active().concat([null]).map(p => h('div',{class:'whotile whoph'+(p ? '' : ' else'),'aria-hidden':'true'}, h('b',null, p ? '\u00a0' : 'Someone else'), h('span',{class:'small'}, p ? '\u00a0' : 'Type your PIN'))));
         const choose = (bt, p) => { pick = p; tiles.querySelectorAll('.whotile').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
           pad.setLabel(p ? p.n.replace(' (sample)','').split(' ')[0]+': your PIN' : 'Enter your PIN');
+          if (offAt.firstChild && offAt.firstChild.pick) offAt.firstChild.pick(p);
           if (pad.scrollIntoView) pad.scrollIntoView({block:'nearest'}); };
         // fixw38 (anchor 26, a11): on a second device the keys showed first and taps landed wrong. The keys wait for the
         // names (4 s at most), holding their space.
@@ -3088,7 +3174,7 @@
             (() => { const bt = h('button',{class:'whotile else',type:'button','aria-pressed':'false',onclick:() => choose(bt, null)}, h('b',null,'Someone else'), h('span',{class:'small'},'Type your PIN')); return bt; })());
           if (h0 && tiles.offsetHeight > h0 + 2) pad.pause(700); // more names than blanks: the keys moved, so a tap in flight is dropped
         });
-        v.append(h('div',{class:'card kioskcard'}, tiles, pad));
+        v.append(h('div',{class:'card kioskcard'}, tiles, pad), offAt);
         // Bot playtest round 2 (Dec 10): "a PIN nobody gave me". Say where it comes from, every time.
         // Wave 2 (zv270): "No PIN yet?" was plain text. Now a button that opens what to do, with the time fix in it.
         const help = h('div',{class:'small nopinhelp',id:'nopinhelp',hidden:true},
@@ -3324,7 +3410,7 @@
       : canOK(o) ? h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:() => okDecide(o, true)},'OK it'), h('button',{class:'btn ghost sm',type:'button',onclick:() => okDecide(o, false)},'Turn down'))
       : h('span',{class:'chip amber'}, o.late && !isMgr() ? 'Waiting for the owner or a manager to OK it' : 'Waiting for the owner\'s OK'));
   // For Asked of you (knowhow.js): the rows this person can OK.
-  A.okRows = () => isMgr() && S().shifts && S().shifts.v === 1 ? okWaiting().filter(canOK).map(okRow).concat(hoursRows()) : [];
+  A.okRows = () => isMgr() && S().shifts && S().shifts.v === 1 ? offRows().concat(okWaiting().filter(canOK).map(okRow), hoursRows()) : [];
   // Wave 7 (zv305 #1, #2): team changes for the owner, kept with pay (managers and the owner only). A note (a PIN change
   // for a manager or the owner, anyone a manager added) has Seen. A new manager, or pay above the top staff rate, added
   // by a manager waits for the owner's OK and is not on the team until then.
@@ -3680,6 +3766,7 @@
       A.add(top, addMissed(tsPick, tsPickDay)); tsPick = tsPickDay = null;
       // Asks to fix a manager's own time: waiting, and those answered in the last week.
       const wk7 = new Date(Date.now() - 7*864e5).toISOString(), oks = okList().filter(o => !o.done || o.doneAt > wk7);
+      const offs = offRows(); if (offs.length) top.append(h('div',{class:'card okcard offokcard'}, h('h2',null,'Written down with no internet'), h('p',{class:'small muted'},'The store tablet could not check a PIN then. These count only after an OK, or once the person types their PIN.'), h('ul',{class:'asklist'}, offs)));
       if (oks.length) top.append(h('div',{class:'card okcard'}, h('h2',null,(oks.some(o => o.late) ? 'Waiting for an OK (' : 'Waiting for the owner\'s OK (')+okWaiting().length+')'),
         h('p',{class:'small muted'},'These count in pay only after an OK. A manager\'s own time needs the owner. A late or doubled time from someone\'s device can be OK\'d by the owner or a manager: ask them first if it looks off.'), h('ul',{class:'asklist'}, oks.map(okRow))));
       const recRow = p => h('div',{class:'item','data-pu':p.id}, h('b',null,whoOf(S().site, p)), notOff(p) ? null : flagOf(p) ? h('span',{class:'chip amber'}, flagOf(p)) : null, p.added ? h('span',{class:'chip'},'Added') : null, h('span',{class:'small muted'}, A.fmtTime(p.in)+' to '+(p.out ? A.fmtTime(p.out) : 'still clocked in')+brkText(p)+viaText(p), gone(p)),
