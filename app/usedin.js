@@ -501,7 +501,7 @@
       if (v(cr) != null) x.credit = Math.min(100, v(cr)) / 100; [['buyMax', bm], ['dayMax', dm], ['staffMax', sm]].forEach(([k, i]) => { if (v(i) != null) x[k] = v(i); });
       U().set.tmp = x; A.save(); toast('Saved: ' + (x.name || 'special rules') + ', ' + shortDay(x.from) + ' to ' + shortDay(x.to) + '. The usual rules come back by themselves after ✓'); A.route(); };
     box.append(hint('Blank boxes keep the usual rule. After the last day the usual rules are back by themselves. Staff see the rule in force when someone sells books. Cash $0 a visit and a day = store credit only.'),
-      when ? h('p',{class:'small ub-tmpwhen'}, when) : null,
+      when ? h('p',{class:'small ub-tmpwhen'}, when) : '',
       h('div',{class:'grid small'}, h('label',null,'Name ', name), h('label',null,'First day ', from), h('label',null,'Last day ', to),
         h('label',null,'Store credit: ', cr, ' % of our price'), h('label',null,'Cash per visit $ ', bm), h('label',null,'Cash a day each $ ', dm), h('label',null,'Staff can price up to $ ', sm)),
       own ? h('div',{class:'row'}, h('button',{class:'btn sm', type:'button', onclick:save}, 'Save these dates'),
@@ -659,7 +659,7 @@
         h('label',null,'Phone (optional) ', text('phone', 'Seller\'s phone (optional)', {type:'tel', maxlength:'30', autocomplete:'off'})),
         h('label',null,'Day ', day)),
       h('p',{class:'small muted'}, 'Bought by ' + A.me() + '. The seller\'s name and what was paid are seen only by managers and the owner.'),
-      h('h3',null,'The deal'), deal, co ? h('p',{class:'small ub-conly'}, isOwner() ? 'You set buying to store credit only (cash $0 a visit and a day). You can still pay cash yourself.' : 'The owner set buying to store credit only.') : null,
+      h('h3',null,'The deal'), deal, co ? h('p',{class:'small ub-conly'}, isOwner() ? 'You set buying to store credit only (cash $0 a visit and a day). You can still pay cash yourself.' : 'The owner set buying to store credit only.') : '',
       h('div',{class:'row'}, amtLab, offerBtn, fromLab), heldSay, trainSay, limLine, h('div',{class:'row'}, save), visitsLink());
     redo();
     return box;
