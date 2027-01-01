@@ -161,6 +161,18 @@ const go = (io, x) => FO.answer(ISBN, io, Object.assign({ today: DAY, set: OPEN 
   o = await orders();
   ok(o.every(y => y.status === 'Ordered' && y.orderRef === 'HB-1'), 'the order number makes both ordered');
   ok(await page.evaluate(i => SSApp.state().listorders[SSApp.state().site].seen[i].ch.amazon.cost === 18, ISBN), 'the Amazon price is remembered');
+  // the same ask again: not saved in one tap, the form opens with the first order on it
+  await page.evaluate(() => (location.hash = '#/home'));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => (location.hash = '#/fast'));
+  await page.getByLabel('What do they want').fill(said);
+  await page.waitForSelector('.sellers');
+  await page.getByLabel('Phone or email').fill('555-0100');
+  await page.getByLabel('Phone or email').blur();
+  await page.waitForTimeout(300);
+  await yes();
+  await page.waitForSelector('form .card.warn');
+  ok(/#\/neworder/.test(page.url()) && /Pat already has these/.test(await txt()) && /order HB-1/.test(await txt()) && (await orders()).length === 2, 'the same order again asks first and shows order HB-1');
   ok(!errs.length, 'no errors ' + errs.join(' | '));
   await b.close();
   console.log(fails ? fails + ' failed' : 'all passed');
