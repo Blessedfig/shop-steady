@@ -340,6 +340,8 @@ nav.side a.settings{margin-top:1rem;border-top:1px solid var(--line);border-radi
 @media (max-width:640px){
   body:not(.simple):not(.kiosk) nav.side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:29;background:var(--surface);border-top:1px solid var(--line);border-bottom:0;padding-bottom:max(.3rem,env(safe-area-inset-bottom));box-shadow:0 -6px 18px -12px rgba(20,50,35,.45)}
   body:not(.simple):not(.kiosk) main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+  /* fixp14 (p31): a button scrolled into view (focus, Tab, a tap after typing) stops above the area tabs, not under them */
+  html{scroll-padding-bottom:calc(140px + env(safe-area-inset-bottom))}
   body:not(.simple):not(.kiosk) .fab,body:not(.simple):not(.kiosk) .notefab{bottom:calc(76px + env(safe-area-inset-bottom))}
   .fab,.notefab{padding:.45rem .85rem;min-height:44px;font-size:.9rem}
   body.simple main{padding-bottom:110px}

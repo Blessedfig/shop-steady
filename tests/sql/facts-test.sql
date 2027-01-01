@@ -15,12 +15,18 @@ select public.fact_set('main', 'building.ownership', '"own"');
 -- fixp1: the front desk facts (typing a card in, where the spare change is)
 select public.fact_set('main', 'money.card_by_hand', '"no"');
 select public.fact_set('main', 'money.change_where', '"Rolls in the office drawer"');
+-- fixp14 (p31): local delivery the store does itself (area, fee, who drives), told in one sentence on Store facts
+select public.fact_set('main', 'delivery.area', '"Within 5 miles of the store"');
+select public.fact_set('main', 'delivery.fee', '5');
+select public.fact_set('main', 'delivery.who', '"Sam drives on Saturdays"');
 do $$ begin
   begin perform public.fact_set('main', 'money.margin_target', '"half"'); raise exception 'took words for a percent'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
   begin perform public.fact_set('main', 'money.margin_target', '1.5'); raise exception 'took 150%% margin'; exception when others then if sqlerrm !~ 'fact-range' then raise; end if; end;
   begin perform public.fact_set('main', 'money.card_by_hand', '"sometimes"'); raise exception 'took an unknown card choice'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
   begin perform public.fact_set('main', 'building.ownership', '"maybe"'); raise exception 'took an unknown choice'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
   begin perform public.fact_set('main', 'hours.week', '{"mon":["10","6pm"]}'); raise exception 'took bad hours'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
+  begin perform public.fact_set('main', 'delivery.fee', '"five"'); raise exception 'took words for a delivery fee'; exception when others then if sqlerrm !~ 'fact-type' then raise; end if; end;
+  begin perform public.fact_set('main', 'delivery.fee', '-5'); raise exception 'took a negative delivery fee'; exception when others then if sqlerrm !~ 'fact-range' then raise; end if; end;
   begin perform public.fact_set('main', 'made.up', '1'); raise exception 'took an unknown fact'; exception when others then if sqlerrm !~ 'fact-unknown' then raise; end if; end;
   begin insert into public.store_facts (site, key, val) values ('main','business.city','"x"'); raise exception 'wrote the table directly'; exception when insufficient_privilege then null; end;
 end $$;
@@ -53,6 +59,8 @@ do $$ declare r jsonb := public.facts_read(); begin
   if not exists (select 1 from jsonb_array_elements(r->'facts') x where x->>'key' = 'hours.week') then raise exception 'staff should read open hours'; end if;
   if exists (select 1 from jsonb_array_elements(r->'facts') x where x->>'key' in ('money.margin_target','owner.hours_per_week')) then raise exception 'staff read a private fact'; end if;
   if (select count(*) from jsonb_array_elements(r->'facts') x where x->>'key' in ('money.card_by_hand','money.change_where')) <> 2 then raise exception 'staff should read the card and spare-change facts'; end if;
+  if (select count(*) from jsonb_array_elements(r->'facts') x where x->>'key' like 'delivery.%') <> 3 then raise exception 'staff should read the local delivery facts'; end if;
+  begin perform public.fact_set('main', 'delivery.fee', '0'); raise exception 'staff changed the delivery fee'; exception when others then if sqlerrm !~ 'manager-only' then raise; end if; end;
   if jsonb_array_length(r->'spaces') <> 4 or jsonb_array_length(r->'routines') <> 1 then raise exception 'staff should see rooms and routines: %', r; end if;
   begin perform public.fact_set('main', 'business.city', '"Elsewhere"'); raise exception 'staff wrote a fact'; exception when others then if sqlerrm !~ 'manager-only' then raise; end if; end;
   begin perform public.space_save('{"site":"main","name":"Mine"}'); raise exception 'staff added a room'; exception when others then if sqlerrm !~ 'manager-only' then raise; end if; end;

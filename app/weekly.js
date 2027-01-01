@@ -257,7 +257,8 @@
         // fixw38 (a01): Today's sales shows the day's products with tax in; here they are before tax, so each says which
         split2 ? r('· Products (before tax)', sh(m(a.s && prodOf(a.s)), m(b.s && prodOf(b.s)))) : null,
         split2 ? r(A.untaxedName && A.untaxedName() ? '· ' + A.untaxedName() + ' (not taxed)' : A.words().kind === 'services' ? '· Services (part not taxed)' : '· Part not taxed', sh(m(unt(a)), m(unt(b)))) : null,
-        r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')),
+        // fixp14 (p31): typed sales have no order count, so the row only showed a dash: it shows when Shopify sent a count
+        (a.s && a.s.orders) || (b.s && b.s.orders) ? r('Orders', sh(a.s && a.s.orders ? String(a.s.orders) : '—', b.s && b.s.orders ? String(b.s.orders) : '—')) : null,
         r(a.same ? 'Cost of items sold (estimate, both weeks)' : a.s && a.s.cogsFrom === 'exp' && !a.s.cogsEst ? 'Stock bought this week (Expenses)' : 'Cost of items sold' + (split2 ? ' (products only)' : ''), sh(estC(m(a.s && a.s.cogs), a), est(m(b.s && b.s.cogs), b))),
         a.same ? r('Stock bought (Expenses), not taken off above', sh(m(a.s && a.s.bought), m(b.s && b.s.bought))) : null,
         // w33 (a03): with stock bought standing in for item costs, say what the row really is

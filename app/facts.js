@@ -642,6 +642,13 @@
     else if ((m = /\b(?:we|i)\s+(?:rent|lease)\b/i.exec(t))) add('building.ownership', 'rent', m[0]);
     if ((m = /\b(?:in|inside)\s+(?:the\s+)?downtown/i.exec(t))) add('business.downtown', 'yes', m[0]);
     if ((m = /\bhistoric\s+(?:building|district)/i.exec(t))) add('building.historic', 'yes', m[0]);
+    // fixp14 (p31): "We deliver within 5 miles for $5, Sam drives Saturdays" (local delivery the store does itself)
+    if (/\bdeliver(?:s|y|ies|ing)?\b/i.test(t)){
+      if ((m = /\b(?:within|up to|inside)\s+(\d{1,3}(?:\.\d)?)\s*(miles?|mi\b|km\b|kilometers?)/i.exec(t))) add('delivery.area', 'Within ' + m[1] + ' ' + (/^k/i.test(m[2]) ? 'km' : +m[1] === 1 ? 'mile' : 'miles') + ' of the store', m[0]);
+      if ((m = /\bfree\s+(?:local\s+)?delivery\b|\bdeliver\w*\b[^.$]{0,40}?\bfree\b/i.exec(t))) add('delivery.fee', 0, m[0]);
+      else if ((m = /\bdeliver\w*\b[^.$]{0,40}?\b(?:for|costs?|is|fee(?: is| of)?)\s*\$\s*(\d{1,3}(?:\.\d{2})?)|\$\s*(\d{1,3}(?:\.\d{2})?)\s*(?:for\s+)?(?:local\s+)?deliver/i.exec(t))) add('delivery.fee', +(m[1] || m[2]), m[0]);
+      if ((m = /\b([A-Z][a-z]+)\s+(?:drives|delivers|does (?:the )?deliver(?:y|ies))\b(?:\s+(?:on\s+|every\s+)?(\b(?:[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at|[Ss]un)[a-z]*(?:\s*(?:,|and|&)\s*(?:[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at|[Ss]un)[a-z]*)*))?/.exec(t)))
+        add('delivery.who', m[1] + (m[2] ? ' drives on ' + m[2].replace(/\b[a-z]/g, c => c.toUpperCase()) : ' drives'), m[0]); }
     return out;
   }
 
@@ -654,7 +661,7 @@
     function read(){
       const found = parse(ta.value); res.replaceChildren();
       if (!ta.value.trim()) return;
-      if (!found.length){ res.append(h('p',{class:'small'},'Nothing the app recognizes yet. Try a size ("the front room is 20 by 30"), hours ("open Monday to Friday 10 to 6") or a margin ("50% margin").')); return; }
+      if (!found.length){ res.append(h('p',{class:'small'},'Nothing the app recognizes yet. Try a size ("the front room is 20 by 30"), hours ("open Monday to Friday 10 to 6"), a margin ("50% margin") or delivery ("we deliver within 5 miles for $5").')); return; }
       const ticks = found.map(x => { const cb = h('input',{type:'checkbox', checked:true}); const ok = x.key ? canWrite(x.key) : canEditPlaces();
         if (!ok) cb.checked = cb.disabled = true;
         return {x, cb, row:h('label',{class:'checkrow'}, cb, h('span',null, h('b',null, x.key ? F[x.key].t + ': ' : 'New room: '), x.key ? show(x.key, x.val) : x.space.name + ', ' + x.space.len + ' × ' + x.space.wid + ' ft = ' + x.space.sqft.toLocaleString() + ' sq ft (' + FD.SPACE_USES[x.space.use].t.toLowerCase() + ')',
@@ -825,6 +832,10 @@
   };
 
   A.storeShut = d => closedDay(d) || !!((((S().shifts || {}).closed || {})[S().site] || {})[d] || (((S().duties || {})[S().site] || {}).shut || {})[d]);
+  // fixp14 (p31): the store's local delivery in one line, for the Online orders guide and Ask the app ('' when not told)
+  A.deliveryLine = () => { if (!ready()) return ''; const ar = get('delivery.area'), fee = get('delivery.fee'), who = get('delivery.who');
+    if (!ar && fee == null && !who) return '';
+    return 'Our local delivery: ' + [ar, fee == null ? '' : +fee === 0 ? 'free' : A.money(+fee) + ' fee', who].filter(Boolean).join(' · ') + '. Orders and the fee go through Shopify.'; };
   A.facts = {get, info, has, set, ready, problem, parse, show, hoursText, closedKeys, closedDay, setClosedDays, weekFor, spaces, saveSpace, removeSpace, floorZones, shelfFeet, setShelfFeet, sectionFor,
     routines, saveRoutine, removeRoutine, checklist, setChecklist, usedBy, usedLine, canWrite, canEditPlaces, start, pull, flush, migrate, editor};
   A.floorZones = floorZones;
