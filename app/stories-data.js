@@ -13,6 +13,7 @@
   const CHECKED = '2026-12-02';
   const STORIES = {
     community: {
+      only: ['bookstore'],
       ic: '📚',
       t: 'Can a small bookstore beat Amazon?',
       verdict: 'conflict',
@@ -73,6 +74,7 @@
     },
 
     goodjobs: {
+      boss: true,
       ic: '🧑‍🤝‍🧑',
       t: 'Should you staff as lean as possible?',
       verdict: 'conflict',

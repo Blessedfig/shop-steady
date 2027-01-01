@@ -43,15 +43,15 @@
         T('open1','Open the store with the checklist','Doing the opening once yourself shows you what the team does every morning.','#/checklists',15,{auto:checklist('open')}),
         T('team1','See who works when','Know your people by name before you change anything.','#/schedule',5,{visit:true})]},
       {t:'Stock and vendors', tasks:[
-        T('reorder','See what needs reordering','The reorder list is built from what sold. Empty shelves are lost sales you never see.','#/inventory',10,{visit:true}),
+        T('reorder','See what needs reordering','The reorder list is built from what sold. Empty shelves are lost sales you never see.','#/inventory',10,{not:['nocounter'],visit:true}),
         T('vendors','Learn how each vendor takes orders','Every vendor works differently: a website, an email to a rep, Faire. This is the list.','#/vendors',10,{visit:true}),
         T('order1','Build one order','Start one order from the reorder list. It waits as a draft until you send it.','#/orders',15,{visit:true}),
-        T('receive1','Check in a delivery','Counting boxes against the packing slip is how you catch short or damaged shipments in time to claim them.','#/receiving',10,{visit:true}),
-        T('scanday','Run a scan-in day with a new person','Counting the store section by section teaches a new person where everything lives, and fixes the numbers your reorder list is built from.','#/count',240,{visit:true})]},
+        T('receive1','Check in a delivery','Counting boxes against the packing slip is how you catch short or damaged shipments in time to claim them.','#/receiving',10,{not:['nocounter'],visit:true}),
+        T('scanday','Run a scan-in day with a new person','Counting the store section by section teaches a new person where everything lives, and fixes the numbers your reorder list is built from.','#/count',240,{not:['nocounter','cafe'],visit:true})]},
       {t:'Customers', tasks:[
         T('so','Take the special orders course','Ordering a book in for someone is the quickest way to win a regular.','#/course/specialorders',4,{basic:true,auto:trained('specialorders')}),
         T('asked','Read what customers asked for','The things people asked for and you didn\'t have are your next best sellers.','#/voicesum',5,{visit:true}),
-        T('rewards','See the rewards program','Regulars who earn points come back more often.','#/rewards',5,{visit:true}),
+        T('rewards','See the rewards program','Regulars who earn points come back more often.','#/rewards',5,{not:['nocounter'],visit:true}),
         T('close1','Close the store with the checklist','Closing is where money and keys go missing. Do it once yourself.','#/checklists',15,{auto:checklist('close')})]},
       {t:'Money', tasks:[
         T('cash','Pass the cash training','So you can check a drawer count, and spot when one is off.','#/cashtrain',5,{auto:cashOk}),
@@ -72,11 +72,11 @@
         T('team1','See the schedule','Know who works when, and who is short on hours.','#/schedule',5,{visit:true}),
         T('cash','Pass the cash training','You will check everyone\'s drawer counts.','#/cashtrain',5,{auto:cashOk})]},
       {t:'Stock and vendors', tasks:[
-        T('reorder','See what needs reordering','Built from what sold, so you order what actually moves.','#/inventory',10,{visit:true}),
+        T('reorder','See what needs reordering','Built from what sold, so you order what actually moves.','#/inventory',10,{not:['nocounter'],visit:true}),
         T('vendors','Learn how each vendor takes orders','A website, a rep, Faire: each one is different.','#/vendors',10,{visit:true}),
         T('ordering','Take the ordering course','Minimums, terms and when to order for the holidays.','#/course/ordering',4,{basic:true,auto:trained('ordering')}),
-        T('scanday','Run a scan-in day with a new person','Each new person counts a few sections: they learn the store, and Shopify\'s numbers get fixed.','#/count',240,{visit:true}),
-        T('receive1','Check in a delivery','Catch short or damaged boxes while you can still claim them.','#/receiving',10,{visit:true})]},
+        T('scanday','Run a scan-in day with a new person','Each new person counts a few sections: they learn the store, and Shopify\'s numbers get fixed.','#/count',240,{not:['nocounter','cafe'],visit:true}),
+        T('receive1','Check in a delivery','Catch short or damaged boxes while you can still claim them.','#/receiving',10,{not:['nocounter'],visit:true})]},
       {t:'Your team', tasks:[
         T('training','See who has finished which training','Gaps here are the mistakes you will see at the counter.','#/training',5,{visit:true}),
         T('times','Look over this week\'s timesheets','Missed punches are easier to fix the same week.','#/timesheets',5,{visit:true}),
@@ -107,7 +107,7 @@
         T('buy','Plan one order with the buying budget','What sold comes back first, then new stock.','#/buybudget',15,{visit:true}),
         T('order1','Place one order, owner watching','The first one together; after that, alone.','',20)]},
       {t:'Deliveries', tasks:[
-        T('receive1','Check in a delivery','Catch short or damaged boxes while you can still claim them.','#/receiving',15,{visit:true})]},
+        T('receive1','Check in a delivery','Catch short or damaged boxes while you can still claim them.','#/receiving',15,{not:['nocounter'],visit:true})]},
       {t:'Cash and deposits', tasks:[
         T('cash','Pass the cash training','The manager checks everyone\'s drawer counts.','#/cashtrain',5,{auto:cashOk}),
         T('deposit','Check the envelopes and log a deposit','Cash waiting for the bank is the easiest money to lose.','#/safe',15,{visit:true})]},
@@ -120,17 +120,17 @@
         T('runday','Run a whole day with the owner only on call','Do what "Do this next" says, all day. Write down each time you had to call.','#/home',0),
         T('talk','Talk over the two weeks','What went well, what still goes to the owner, and when you check in.','',20)]}
     ]},
-    staff: {t:'First days at the counter', unit:'Day', days:[
+    staff: {get t(){ return A.noCounter() ? 'First days on the job' : 'First days at the counter'; }, unit:'Day', days:[
       {t:'Welcome', tasks:[
         T('handbook','Read "How this store runs"','Hours, how we open and close, and the regulars to greet by name.','#/handbook',10,{auto:c => !!c.plan.done.handbook}),
         T('fd','Front desk basics','The everyday counter jobs, in 5 minutes.','#/course/frontdesk',5,{basic:true,auto:trained('frontdesk')}),
         T('cash','Cash handling','Pass it and the cash drawer opens for you.','#/cashtrain',5,{auto:cashOk}),
         T('open1','Open the store with someone','Tap each step on the checklist as you go.','#/checklists',15,{auto:checklist('open')})]},
-      {t:'The counter', tasks:[
+      {get t(){ return A.noCounter() ? 'The job' : 'The counter'; }, tasks:[
         T('pos','The register','Ringing up cash and card sales on the register.','#/course/pos',3,{auto:trained('pos')}),
         T('svc','Customer service','How we greet, help and say no kindly.','#/course/service',4,{basic:true,auto:trained('service')}),
         T('so','Special orders and pickups','Ordering a book in for someone, and handing it over.','#/course/specialorders',4,{auto:trained('specialorders')}),
-        T('checkin','Check in a delivery','Count the boxes against the slip and tap what came.','#/checkin',10,{visit:true})]},
+        T('checkin','Check in a delivery','Count the boxes against the slip and tap what came.','#/checkin',10,{not:['nocounter'],visit:true})]},
       {t:'On your own', tasks:[
         T('oc','Opening and closing','The order matters at close: money, then doors, then alarm.','#/course/openclose',3,{auto:trained('openclose')}),
         T('safety','Safety','What to do if something goes wrong.','#/course/safety',3,{auto:trained('safety')}),
@@ -163,19 +163,19 @@
         T('vb','Learn how vendor accounts work','Terms, minimums, discounts and returns, in plain words.','#/vendorbasics',10,{basic:true,visit:true}),
         T('pick','Pick your vendors','Tick the ones you will use and how each one takes orders.','#/handover/vendors',15,{auto:ho('vendors')}),
         T('faire','Open a Faire account','Gifts and goods from small makers, with easy first orders.','#/guide/faire',15,{guide:'faire',auto:guideDone('faire')}),
-        T('titles','Search titles across your vendors','One search, with cost, stock and your margin.','#/titles',10,{visit:true,tip:'Type a title, an author or scan a barcode. Each vendor\'s cost and your margin show side by side.'})]},
+        T('titles','Search titles across your vendors','One search, with cost, stock and your margin.','#/titles',10,{only:['bookstore'],visit:true,tip:'Type a title, an author or scan a barcode. Each vendor\'s cost and your margin show side by side.'})]},
       {t:'Set up the shop', intro:'The systems that run every day.', tasks:[
-        T('shopify','Connect Shopify (your register)','Sales and stock flow into the app by themselves.','#/shopify',20,{guide:'shopify',visit:true}),
+        T('shopify','Connect Shopify (your register)','Sales and stock flow into the app by themselves.','#/shopify',20,{not:['nocounter'],guide:'shopify',visit:true}),
         T('hours','Set your hours and weekly rhythm','Order days, deposit days, delivery days: the app reminds you on the day.','#/handover/hours',10,{auto:ho('hours')}),
         T('oc','Write your opening and closing lists','Your team taps through these every day.','#/handover/openclose',10,{auto:ho('openclose')}),
-        T('scan','Set up a barcode scanner','Checking in and counting go five times faster.','#/scanner',10,{visit:true})]},
+        T('scan','Set up a barcode scanner','Checking in and counting go five times faster.','#/scanner',10,{not:['nocounter'],visit:true})]},
       {t:'Your team', intro:'Hiring is the biggest money decision a small store makes. Take it slowly.', tasks:[
         T('hire','Think through your first hire','The real cost of a part-timer, with taxes, and the sales it takes to cover it.','#/decide',15,{auto:decided}),
         L('hiring','What the law asks of a first hire','Workers\' comp, unemployment insurance and the paperwork, in order.',5),
         T('team','Add your team: link each login and set a PIN','Linked people clock in with one tap on their own phone; the PIN works on the store tablet.','#/team',10,{auto:teamAdded}),
         T('payroll','Set up payroll','Gusto or QuickBooks Payroll does the withholding and filing. This connects it.','#/payrollsetup',15,{visit:true})]},
       {t:'Open the doors', intro:'You are ready. These make the first weeks feel good.', tasks:[
-        T('rewards','Turn on store rewards','Points from day one turn first visits into regulars.','#/rewards',10,{visit:true}),
+        T('rewards','Turn on store rewards','Points from day one turn first visits into regulars.','#/rewards',10,{not:['nocounter'],visit:true}),
         T('social','Make your first social post','Tell the town you are open. A photo of the front door is enough.','#/social',10,{visit:true}),
         T('event','Plan an opening event','Small towns show up for a ribbon cutting and cookies.','#/events',10,{visit:true}),
         L('records','What records to keep, and for how long','A shoebox of receipts is fine if you know which ones matter.',5),
@@ -200,6 +200,13 @@
     if (v === 'guide' || v === 'vendorbasics') return !!A.VIEWS[v] && A.viewOn(v); return !!A.VIEWS[v] && A.viewOn(v); };
   // Tasks shown for a plan: drop the ones this store can't do (a module switched off, a guide not installed).
   // A guide this build doesn't have yet (or a vendor-basics page) stays on the plan as a plain tick, without the Go button.
+  // Jan 1 2027 (k04, k08, k12): a task fits the kind of business (only / not, A.suits), a course this kind doesn't have
+  // drops off, and a course task reads by the name this kind sees ("First days behind the counter").
+  const fits = t => { if (!A.suits(t)) return false; const c = /^#\/course\/([a-z]+)$/.exec(t.href || ''); return !(c && A.courseName && !A.courseName(c[1])); };
+  const COUNTER = 'The everyday counter jobs, in 5 minutes.', FDNAME = () => (A.courseName && A.courseName('frontdesk')) || 'Front desk basics';
+  // no store to open or close: the same checklists start and finish the day
+  const AWAYT = {open1:'Start the day with the checklist', close1:'Finish the day with the checklist', close0:'Finish the day with someone'};
+  const named = t => A.noCounter() && AWAYT[t.id] ? Object.assign({}, t, {t:AWAYT[t.id]}) : t.href !== '#/course/frontdesk' || FDNAME() === 'Front desk basics' ? t : Object.assign({}, t, {t:FDNAME(), why:t.why === COUNTER ? 'Your everyday jobs, in 5 minutes.' : t.why});
   const live = t => { if (!t.lesson || !A.basicsLesson) return t; try { const l = A.basicsLesson(t.lesson); return l ? Object.assign({}, t, {why:l.now || t.why, min:l.min || t.min}) : t; } catch(e){ return t; } };
   // fixp13: the owner's own steps (p.extra [{id, day, t}]) and skipped ones (p.skip {task id: true}) on a plan
   const ownSteps = (p, i) => (Array.isArray(p.extra) ? p.extra : []).filter(x => x.day === i).map(x => T(x.id, x.t, p.track === 'handoff' ? 'Added by the owner.' : 'Added for this store.', '', 0, {own:true}));
@@ -208,7 +215,7 @@
     return sc.length > 0 && sc.every(s => String(s.start) >= '12:00'); };
   const CLOSE_WITH = T('close0','Close the store with someone','Your shifts start in the afternoon, so you learn the closing list first. Tap each step as you go.','#/checklists',15,{auto:checklist('close')});
   const shiftFit = (p, t) => t.id === 'open1' && p.track === 'staff' && lateOnly(p) ? CLOSE_WITH : t;
-  const tasksOf = (p, day, i) => day.tasks.map(t => shiftFit(p, t)).concat(i == null ? [] : ownSteps(p, i)).filter(t => !(p.skip || {})[t.id]).map(live).map(t => /^#\/(guide|vendorbasics)\b/.test(t.href) && !canOpen(t.href) ? Object.assign({}, t, {href:'', auto:t.visit ? null : t.auto, visit:false}) : t).filter(t => canOpen(t.href) && !(t.basic && p.mode === 'expert'));
+  const tasksOf = (p, day, i) => day.tasks.map(t => shiftFit(p, t)).concat(i == null ? [] : ownSteps(p, i)).filter(t => !(p.skip || {})[t.id] && fits(t)).map(live).map(named).map(t => /^#\/(guide|vendorbasics)\b/.test(t.href) && !canOpen(t.href) ? Object.assign({}, t, {href:'', auto:t.visit ? null : t.auto, visit:false}) : t).filter(t => canOpen(t.href) && !(t.basic && p.mode === 'expert'));
   function ctx(p){ return {who:p.who, plan:p}; }
   const isDone = (p, t) => { if (p.done[t.id]) return true; try { return !!(t.auto && t.auto(ctx(p))); } catch(e){ return false; } };
   function status(p){
@@ -314,7 +321,7 @@
     const on = k => A.VIEWS[k] && A.viewOn(k);
     const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
     return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),
-      h('ol',null, A.drawerOn() ? step(cash, cash ? 'Cash handling course' : ins.length ? 'Take the cash training' : CASHFIRST, '#/cashtrain', cash || ins.length ? 5 : 0) : null, step(fd, 'Front desk basics', '#/course/frontdesk', 5),
+      h('ol',null, A.drawerOn() ? step(cash, cash ? 'Cash handling course' : ins.length ? 'Take the cash training' : CASHFIRST, '#/cashtrain', cash || ins.length ? 5 : 0) : null, step(fd, FDNAME(), '#/course/frontdesk', 5),
         h('li',null, 'Who to ask: '+(boss.length ? boss.join(' or ') : 'the owner')+'. ', on('needowner') ? h('a',{href:'#/needowner'},'I need the owner ›') : null)),
       h('button',{class:'linkbtn small',type:'button',onclick:() => { try { localStorage.setItem(FW(), new Date().toISOString()); } catch(e){} toast('Hidden. Training is under More on Today.'); A.route(); }},'Hide this'));
   }

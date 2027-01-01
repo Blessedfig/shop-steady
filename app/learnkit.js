@@ -554,10 +554,17 @@
   };
 
   // ---------- Simple steps: one plain step at a time ----------
+  // the short and simple versions in this kind's words (a bookstore's stay as written)
+  const own = x => {
+    if (!x || !A.plainLine || A.words().isBook) return x;
+    const say = y =>
+      typeof y === 'string' ? A.plainLine(y) : y && y.t ? Object.assign({}, y, { t: A.plainLine(y.t) }) : y;
+    return Object.assign({}, x, { exec: x.exec && x.exec.map(say), simple: x.simple && x.simple.map(say) });
+  };
   A.learnHas = key => !!D[key];
   A.learnSimpleOn = key => !!(D[key] && D[key].simple && O().simple[key]);
   A.learnSwitch = (key, redraw) => {
-    const x = D[key];
+    const x = own(D[key]);
     if (!x || !x.simple) return null;
     const on = !!O().simple[key];
     const set = v => {
@@ -581,7 +588,7 @@
     );
   };
   A.learnSimple = (key, title, tick) => {
-    const x = D[key],
+    const x = own(D[key]),
       steps = x.simple,
       pos = O().pos;
     const out = h('div', { class: 'card lk-simple' });
@@ -642,7 +649,7 @@
     );
   }
   A.learnEnd = (key, title, text) => {
-    const x = D[key] || {};
+    const x = own(D[key]) || {};
     return h(
       'div',
       { class: 'grid lk-end' },

@@ -149,8 +149,9 @@
     return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.',
       act:ds.length ? null : {t:'Plan your first decision', href:'#/decide'}}; };
   HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
-    const done = ids.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
-    return {n:done+' of '+ids.length, label:'lessons done', teach:'Each one is 30 seconds on top, and as deep as you want below.'}; }; // fixp3: Expert tucks it
+    const shown = A.lessonForMe ? ids.filter(A.lessonForMe) : ids; // the count is of the lessons this person sees (kind and level)
+    const done = shown.filter(id => { const p = A.basicsProgress && A.basicsProgress(id); return p && p.total && p.done >= p.total; }).length;
+    return {n:done+' of '+shown.length, label:'lessons done', teach:'Each one is 30 seconds on top, and as deep as you want below.'}; }; // fixp3: Expert tucks it
   // w18 (a03): the sales tax rate is one line here too, with a link to the box next to the state (Business details)
   HEAD.settings = () => { const r = A.storeTax ? A.storeTax() : null;
     return {n:A.site().name, label:'', sub:A.btype().name + '. Sales tax rate: ' + (r == null ? 'not set yet' : r + '%') + '.', act:VIEWS.bizinfo ? {t:r == null ? 'Set the sales tax rate' : 'Change the sales tax rate', href:'#/bizinfo/rate'} : null}; }; // w35 (a03): the rate box alone
@@ -206,6 +207,8 @@
   const AREA_SAY = {settings:{kiosk:'Store tablet (Store mode)'}};
   function groupTiles(sc, area){
     const wrap = h('div',{class:'areagroups'}), say = Object.assign({}, TILE_SAY, AREA_SAY[area] || {});
+    // k03: Expert hid every way to How business works while the top still counted its lessons: one plain link stays
+    if (area === 'learn' && A.expertOn && A.expertOn() && A.viewOn('basics')) wrap.append(h('p',{class:'learnplain'}, h('a',{href:'#/basics'}, VIEWS.basics.t+' ›')));
     for (const g in sc) if (forMe(sc[g]).length) wrap.append(h('section',{class:'areagroup','aria-label':g}, h('h2',null,g), tileGrid(sc[g], say)));
     return wrap;
   }

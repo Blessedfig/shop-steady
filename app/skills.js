@@ -48,6 +48,31 @@
         "You couldn't finish something: put it in the Note for the next shift instead of staying late.",
       ],
     ],
+    // k08: work done at the customer's place (cleaning, lawn, contractor) has its own two jobs instead of the counter's
+    [
+      'job',
+      'Do a full job',
+      ['checklists', 'schedule'],
+      'The same order every time means you finish on time and nothing gets missed.',
+      'A job done right the first time is a client who stays and tells a neighbor.',
+      [
+        'You are running late: tell the next client and your boss before the time, not after.',
+        'Something broke: stop, take a photo, tell your boss right away. Never hide it or fix it yourself.',
+        'You cannot finish: say what is left and why, so your boss can tell the client.',
+      ],
+    ],
+    [
+      'clientcare',
+      'Look after a client',
+      ['away'],
+      'Asking what matters first means you spend your time on the thing they will check.',
+      'Most complaints are about one thing nobody asked about.',
+      [
+        'They ask for extra work: be kind, and let your boss say the price and the time.',
+        'They are unhappy: listen, say sorry, and tell your boss the same day. Never promise money back yourself.',
+        'You find money or something private: leave it where it is and tell your boss.',
+      ],
+    ],
     [
       'drawer',
       'Cash drawer',
@@ -150,7 +175,31 @@
     ],
   ];
   // A store that doesn't count a cash drawer isn't asked to sign anyone off on it.
-  const tasks = () => TASKS.filter(t => t[0] !== 'drawer' || A.drawerOn());
+  // Which jobs fit which kind of business (A.suits, shell.js); nothing listed = every kind.
+  const SHOP = { not: ['nocounter'] };
+  const AWAY = { only: ['nocounter'] };
+  const FITS = {
+    opening: SHOP,
+    closing: SHOP,
+    job: AWAY,
+    clientcare: AWAY,
+    returns: { not: ['nocounter', 'cafe'] },
+    receiving: SHOP,
+    specialorders: SHOP,
+  };
+  const tasks = () =>
+    TASKS.filter(t => (t[0] !== 'drawer' || A.drawerOn()) && A.suits(FITS[t[0]])).map(t =>
+      A.words().isBook ? t : ownTask(t),
+    );
+  // A line about finding a book by its cover is a bookstore's; everyone else gets the plain version.
+  const PLAIN = {
+    "The customer only remembers part of the title: write down every clue (cover color, author, what it's about); the owner can find it.":
+      "The customer isn't sure of the exact name: write down every clue (the maker, the color, where they saw it); the owner can find it.",
+    "It's out of print or very slow: say so honestly and offer to look for a used copy.":
+      "It's not made any more or very slow: say so honestly and offer something close.",
+  };
+  const ownTask = t =>
+    t.map((x, i) => (i === 5 ? x.map(y => A.ownWords(PLAIN[y] || y)) : i === 3 || i === 4 ? A.ownWords(x) : x));
   const view = A.VIEWS;
   const personName = () => A.me();
   const mine = who => (K().people[who] = K().people[who] || {});

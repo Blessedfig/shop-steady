@@ -101,15 +101,18 @@
     try { rec.start(); } catch(_){}
   }
   const stopVoice = () => { handsFree = false; try { if (rec) rec.abort(); } catch(_){} try { speechSynthesis.cancel(); } catch(_){} };
+  // The order guide opens the store's own book-order screen; other kinds take an order in the app (#/neworder)
+  const guides = () => A.words().isBook ? P.GUIDES : P.GUIDES.filter(g => g.id !== 'order');
   function goCommand(text, out){
     const m = P.matchCommand(text);
-    if (!m) { out.textContent = 'Heard "' + text + '". Try: gift card, return, check out, look up, order a book.'; speak('Sorry, try saying gift card, return, check out, or look up.'); return; }
+    if (!m) { out.textContent = 'Heard "' + text + '". Try: gift card, return, check out, look up' + (A.words().isBook ? ', order a book.' : '.'); speak('Sorry, try saying gift card, return, check out, or look up.'); return; }
     if (!m.guide) { const msg = 'Use the ' + m.tile + ' tile on the Shopify POS home screen.'; out.textContent = msg; speak(msg); return; }
+    if (m.guide.id === 'order' && !A.words().isBook && A.viewOn('neworder')) { location.hash = '#/neworder'; return; }
     run = null; location.hash = '#/posguide/' + m.guide.id;
   }
   function askBox(){
     const out = h('p',{class:'small', 'aria-live':'polite'});
-    const inp = h('input',{type:'text', placeholder:'Like: gift card, return, order a book for a guest', 'aria-label':'What do you need?'});
+    const inp = h('input',{type:'text', placeholder:A.words().isBook ? 'Like: gift card, return, order a book for a guest' : 'Like: gift card, return, discount', 'aria-label':'What do you need?'});
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && inp.value.trim()){ e.preventDefault(); goCommand(inp.value, out); } });
     const mic = h('button',{class:'btn', type:'button', onclick:() => { out.textContent = 'Listening…'; listen(t => { inp.value = t; goCommand(t, out); }, () => { if (out.textContent === 'Listening…') out.textContent = ''; }); }}, '🎤 Say what you need');
     return h('div',{class:'card'}, h('h2',null,'What do you need?'), h('div',{class:'row'}, canHear ? mic : '', inp,
@@ -126,7 +129,7 @@
       h('li',null,'Already partway in? Tap "Where are you?" and pick what your screen shows.'),
       h('li',null,'After a return or exchange, "Done right?" reads the order back from Shopify and checks it.'))));
     v.append(askBox());
-    v.append(h('div',{class:'list'}, ...P.GUIDES.map(g => h('a',{class:'item', href:'#/posguide/' + g.id, style:'display:block;text-decoration:none;color:inherit'},
+    v.append(h('div',{class:'list'}, ...guides().map(g => h('a',{class:'item', href:'#/posguide/' + g.id, style:'display:block;text-decoration:none;color:inherit'},
       h('b',{style:'font-size:1.1rem'}, g.ic + ' ' + g.t), h('span',{class:'small muted', style:'display:block'}, g.when)))));
     v.append(checkCard(null));
     if (isMgr()) v.append(h('p',{class:'small'}, h('a',{href:'#/stuckmap'}, '📍 Where people get stuck'), ' · ', h('a',{href:'#/posguide/settings'}, 'Settings')));
@@ -267,4 +270,6 @@
     views:{posguide:{t:'Guide me (Shopify POS)', ic:'🧭', render, area:'home', group:'Run the shift'},
       stuckmap:{t:'Where people get stuck', ic:'📍', render:mapView, min:'manager', area:'people', group:'Training and files'}}});
   if (A.addScreenTips) A.addScreenTips({posguide:'Pick a register job. Do each step in Shopify POS, then tap Next. Stuck? "Where are you?" or "I\'m stuck".', stuckmap:'Which register jobs people finish and where they get stuck. No names.'});
+  // No counter, no register (cleaning, lawn, contractor): the register guide and the how-to for ringing up wait until turned on
+  Object.values(A.D.BUSINESS_TYPES).forEach(t => { if (t.fam === 'away' && (t.hide || []).includes('till')) t.hideViews = (t.hideViews || []).concat('posguide', 'ringup', 'scanner'); });
 })();
