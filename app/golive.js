@@ -32,7 +32,9 @@
         if (r.error){ const s = r.error.context && r.error.context.status; st.fnErr = s === 404 ? 'not-deployed' : (r.error.message || 'error'); }
         else st.fn = r.data;
       } catch(e){ st.fnErr = 'not-deployed'; }
-      cache = st; loading = null; return st;
+      // No connection is not "not done": nothing is kept, so the next look asks again.
+      st.off = !st.db && !st.fn && A.netFail({message:st.dbErr});
+      cache = st.off ? null : st; loading = null; return st;
     })();
     return loading;
   }
@@ -121,9 +123,10 @@
       box.replaceChildren();
       const list = steps(st).filter(x => !tech(x)), techList = steps(st).filter(tech), n = list.filter(x => x.done !== true).length;
       const techLeft = techList.filter(x => x.done !== true).length;
+      if (st.off) box.append(A.offCard({what:'Checking your setup', by:'nothing to do. Steps that are done stay done, and the store works without this screen.', retry:async () => draw(await load(true))}));
       if (st.sample) box.append(h('p',{class:'small muted'},'Sample: in your store this screen checks the real database and keys.'));
       box.append(h('div',{class:'card'+(n ? '' : ' ok')},
-        h('h2',null, n ? n+' step'+(n > 1 ? 's' : '')+' left for you' : 'All set for you.'),
+        h('h2',null, st.off ? 'Your steps' : n ? n+' step'+(n > 1 ? 's' : '')+' left for you' : 'All set for you.'),
         !n && techLeft ? h('p',{class:'small'},'Whoever set up your app still has '+techLeft+' step'+(techLeft > 1 ? 's' : '')+' (below). The store works without them.') : null,
         ours() ? h('p',{class:'small'}, 'The database, updates and AI are already set up for you. You need no account for any of them.') : null,
         // w30 (a01): one plain line on where records live (sync.js saves them on the server; the server keeps no backups)
@@ -138,7 +141,7 @@
           h('summary',null, h('span',{'aria-hidden':'true'}, mark+' '), h('b',null,(i+1)+'. '+x.t),
             h('span',{class:'sr'}, x.done === true ? ' (done)' : x.done === null ? ' (can\'t check yet)' : ' (to do)')));
         if (x.done === true) d.append(h('p',{class:'small muted'},'Done.'));
-        else { if (x.done === null) d.append(h('p',{class:'small muted'},ours() ? 'We can\'t check this one right now.' : 'This one can be checked once the first step for whoever set up your app is done.')); d.append(x.body()); }
+        else { if (x.done === null) d.append(h('p',{class:'small muted'},st.off ? 'Can\'t check this one without the internet.' : ours() ? 'We can\'t check this one right now.' : 'This one can be checked once the first step for whoever set up your app is done.')); d.append(x.body()); }
         return d;
       };
       list.forEach((x, i) => box.append(stepCard(x, i)));
@@ -165,7 +168,7 @@
     if (!live() || !realOwner() || A.myRole !== 'owner') return;
     if (A.quickStartLeft && A.quickStartLeft()) return; // w36 (a02): one count on Today: the quick start's step first
     const slot = h('div'); v.append(slot);
-    load().then(st => { const n = left(st); if (!n) return;
+    load().then(st => { const n = st.off ? 0 : left(st); if (!n) return;
       slot.append(h('div',{class:'card qsstart'}, h('h2',null,'Finish setup: '+n+' step'+(n > 1 ? 's' : '')+' left'),
         h('p',null,'A few one-time steps only you can do.'),
         h('div',{class:'row'}, h('a',{class:'btn',href:'#/golive'},'Show me')))); }, () => {});

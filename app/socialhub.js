@@ -182,7 +182,7 @@
     const box = h('div',{class:'card'}, h('h2',null,'Your accounts'));
     if (!cards.length) box.append(hint(can().controls ? 'Add your accounts under Owner controls below, and each gets an Open button here.' : 'The owner hasn\'t added the store\'s accounts yet.'));
     else box.append(h('div',{class:'grid g3'}, cards));
-    if (!conn.length && can().controls) box.append(hint(live() && notSetUp ? 'Live followers, posts and comments aren\'t set up yet. Ask your helper (whoever set up the app) to connect Facebook once. Everything else here works now.' : live() ? 'Live followers, posts and comments show here once Facebook, Instagram or Pinterest is connected (Social posts › Accounts, for whoever set up the app). Messages always open in Meta\'s inbox: Meta only lets apps it has reviewed read them.' : 'In the live app, connected accounts show their followers, posts and comments here.'));
+    if (!conn.length && can().controls) box.append(hint(feedErr ? 'Live followers, posts and comments didn\'t load this time. Open each account to look.' : live() && notSetUp ? 'Live followers, posts and comments aren\'t set up yet. Ask your helper (whoever set up the app) to connect Facebook once. Everything else here works now.' : live() ? 'Live followers, posts and comments show here once Facebook, Instagram or Pinterest is connected (Social posts › Accounts, for whoever set up the app). Messages always open in Meta\'s inbox: Meta only lets apps it has reviewed read them.' : 'In the live app, connected accounts show their followers, posts and comments here.'));
     return box;
   }
 
@@ -205,6 +205,8 @@
       btn.disabled = true; btn.textContent = 'Sending…';
       const r = await A.sb.functions.invoke('social-feed', {body:{site:site(), action:'reply', network:c.net, comment_id:c.id, message:m}});
       btn.disabled = false; btn.textContent = 'Reply';
+      // the answer got lost on the way back: it may be up already, so never just "try again"
+      if (r.error && A.netFail(r.error) && navigator.onLine !== false) return toast('No answer came back. Look at the post on ' + NETS[c.net].t + ' before you tap Reply again: it may be there already.');
       if (r.error) return A.fnToast('social-feed', r.error);
       if (!r.data || !r.data.ok) return toast('Didn\'t send: ' + ((r.data && r.data.error) || 'try again'));
       toast('Answered on ' + NETS[c.net].t); letGo(); };
@@ -283,7 +285,7 @@
     if (!A.website || !A.viewOn('website')) return null;
     const c = A.website.web(), st = A.website.status();
     if (!st && c.url) A.website.check().then(() => { const el = document.getElementById('webcard'); if (el && el.isConnected) el.replaceWith(websiteCard()); });
-    const line = !c.url ? 'No website yet? Start with one simple page made from your store facts.' : !st ? 'Checking the website…' : (st.up ? '✅ Up' : '⚠️ Not answering') + (st.json && st.json.notice && st.json.notice.text ? ' · Notice: ' + st.json.notice.text : ' · No notice at the top');
+    const line = !c.url ? 'No website yet? Start with one simple page made from your store facts.' : !st ? 'Checking the website…' : (st.up ? '✅ Up' : st.status === 'unknown' ? '❔ Couldn\'t check from here' : '⚠️ Not answering') + (!st.json ? '' : st.json && st.json.notice && st.json.notice.text ? ' · Notice: ' + st.json.notice.text : ' · No notice at the top');
     return h('div',{class:'card',id:'webcard'}, h('h2',null,'🌐 Your website'), h('p',{class:'small'}, line),
       h('div',{class:'row'}, h('a',{class:'btn sm',href:'#/website'}, can().site ? 'Change the website' : 'Website status'), c.url ? h('a',{class:'btn ghost sm',href:c.url,target:'_blank',rel:'noopener'},'Open it') : null));
   }
@@ -304,7 +306,7 @@
     // the team
     const team = h('div',{class:'list'});
     const save = async m => { A.save(); if (live() && m.email){ const r = await A.sb.rpc('social_team_set', {p_site:site(), p_email:m.email, p_on:true, p_can_reply:!!m.reply});
-      if (r.error) toast(/does not exist/.test(r.error.message) ? 'Run supabase/social-hub.sql once so their phone can load live numbers' : r.error.message); } };
+      if (r.error) toast(/does not exist/.test(r.error.message) ? 'Run supabase/social-hub.sql once so their phone can load live numbers' : A.netFail(r.error) ? 'No internet: their phone doesn\'t have this yet. Tick it again when you\'re back online.' : r.error.message); } };
     x.team.forEach(m => {
       const rep = h('input',{type:'checkbox',checked:!!m.reply}); rep.addEventListener('change', () => { m.reply = rep.checked; save(m); });
       const po = h('input',{type:'checkbox',checked:!!m.post}); po.addEventListener('change', () => { m.post = po.checked; save(m); });
@@ -315,7 +317,9 @@
         h('label',{class:'checkrow small'}, po, 'Their posts skip the OK and go straight to Ready to go out'),
         h('label',{class:'checkrow small'}, wb, 'May change the website (home page order and the line at the top)'),
         h('button',{class:'linkbtn small',type:'button',onclick:async () => { x.team.splice(x.team.indexOf(m), 1); A.save();
-          if (live() && m.email) await A.sb.rpc('social_team_set', {p_site:site(), p_email:m.email, p_on:false, p_can_reply:false}); A.route(); }},'Take them off'))));
+          if (live() && m.email){ const r = await A.sb.rpc('social_team_set', {p_site:site(), p_email:m.email, p_on:false, p_can_reply:false});
+            // no connection: their login can still answer, so they stay on the list until the server has it
+            if (r.error && A.netFail(r.error)){ x.team.push(m); A.save(); toast('No internet, so ' + m.who + ' is still on. Try again when you\'re back online.'); } } A.route(); }},'Take them off'))));
     });
     const who = h('input',{type:'text',maxlength:'80',list:'shWho',placeholder:'Name as they sign in, or pick','aria-label':'Person'});
     const dl = h('datalist',{id:'shWho'});

@@ -36,7 +36,17 @@
         const s = e.results[0][0].transcript;
         $('what').value = ($('what').value ? $('what').value + ' ' : '') + s;
       };
+      // no internet: the browser may never answer, so the button lets go by itself
+      const quiet = setTimeout(() => {
+        try {
+          r.abort();
+        } catch (e) {
+          // it never started
+        }
+        r.onend();
+      }, 20000);
       r.onend = r.onerror = () => {
+        clearTimeout(quiet);
         b.textContent = '🎙️ Talk';
         b.disabled = false;
         $('what').focus();

@@ -101,7 +101,7 @@
       const row = {endpoint:sub.endpoint, p256dh:enc(sub.getKey('p256dh')), auth:enc(sub.getKey('auth')), kinds, device:(navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'this device'};
       const {error:e2} = await A.sb.from('push_subs').upsert(row, {onConflict:'endpoint'}); if (e2) throw e2;
       put(KEY, Object.assign(prefs(), {push:kinds})); toast('Phone alerts are on, even with the app closed.'); A.route();
-    } catch(e){ console.error(e); toast('Could not turn on phone alerts yet. The store\'s setup may not be finished (Settings > Finish setup).'); }
+    } catch(e){ console.error(e); toast(A.netFail(e) ? 'No internet, so phone alerts are not on yet. Try again when you\'re back online.' : 'Could not turn on phone alerts yet. The store\'s setup may not be finished (Settings > Finish setup).'); }
   }
   // This device stops getting phone alerts: its row is deleted while the sign-in still works, and the browser drops the
   // address, so even a row that could not be deleted leads nowhere (push-send removes those). Also run at sign-out, so
