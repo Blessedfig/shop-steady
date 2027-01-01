@@ -925,13 +925,25 @@
     seen = {}, // items on screen now, by key
     before = {}; // each moved item's saved date
   const shownWeek = () => from || weekStart(today());
-  window.addEventListener('hashchange', () => {
+  window.addEventListener('hashchange', e => {
     if (!/^#\/calendar/.test(location.hash)) {
+      // fixp17 (p40 #10): planned changes are kept in this tab when you look elsewhere; say so once on the way out
+      if (TRIAL && changes() && /#\/calendar/.test((e && e.oldURL) || ''))
+        toast(plural(changes(), 'planned change') + ' kept on the Master calendar, not saved yet. Save them there.');
       from = null;
       sheet = null;
       sales = raise = 0;
     }
   });
+  // fixp17 (p40 #2): a reload or closing the tab lost "Trying 3 changes" with no word: the browser asks first
+  window.addEventListener('beforeunload', e => {
+    if (TRIAL && TRIAL.site === S().site && changes()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  // a store tablet's next person doesn't inherit someone's planned moves
+  document.addEventListener('ss-lock', () => clearTrial());
   function redraw() {
     if (!root || !root.isConnected) return;
     ytdFor = '';
@@ -1033,6 +1045,7 @@
             h('b', null, DOW[dow(d)]),
             ' ' + +d.slice(8),
             P().isClosed(d) ? h('small', null, ' closed') : null,
+            dayFlag(d) ? h('small', { class: 'pcflag' }, ' ' + dayFlag(d)) : null,
           ),
         ),
       ),
@@ -1112,6 +1125,7 @@
             null,
             d === today() ? 'Today, ' + shortDay(d) : shortDay(d),
             P().isClosed(d) ? h('span', { class: 'chip grey' }, 'Closed') : null,
+            dayFlag(d) ? h('span', { class: 'chip calm pcflag' }, dayFlag(d)) : null,
             k && k.byDay[d] ? h('span', { class: 'pcdaycost' }, money(k.byDay[d])) : null,
           ),
           its.map(itemChip),
@@ -1152,6 +1166,7 @@
             },
             String(+d.slice(8)),
           ),
+          dayFlag(d) ? h('small', { class: 'pcflag' }, dayFlag(d)) : null,
           its.slice(0, room).map(itemChip),
           its.length > room ? h('small', null, '+' + (its.length - room) + ' more') : null,
           on ? h('small', { class: 'pcon' }, on + ' working') : null,
@@ -1283,7 +1298,8 @@
         was = cost(wk, P().sched()),
         c = A.cashNumbers ? A.cashNumbers() : { sales: 0, restockPct: 55 },
         bills = gather(wk, addDays(wk, 7)).items.reduce((a, x) => a + (x.layer === 'bill' ? +x.amt || 0 : 0), 0),
-        usual = c.sales * (1 + sales / 100),
+        ly = lastYearWeek(wk), // fixp17 (p40 #6): a holiday week reads last year's same week, not a usual week
+        usual = (ly ? ly.net : c.sales) * (1 + sales / 100),
         need = PC.salesNeeded(k.total + bills, c.restockPct),
         left = usual * (1 - c.restockPct / 100) - k.total - bills;
       const line = (label, now, then, hint) =>
@@ -1358,7 +1374,12 @@
                 null,
                 'Sales needed to cover people' + (bills ? ', bills' : '') + ' and restocking: ',
                 h('b', null, money(need)),
-                '. A usual week brings in about ' + money(usual) + ', so labor is ',
+                ly
+                  ? '. The same week last year brought in about ' +
+                      money(usual) +
+                      (sales ? ' (with your what-if)' : '') +
+                      ', so labor is '
+                  : '. A usual week brings in about ' + money(usual) + ', so labor is ',
                 h('b', null, Math.round((k.total / usual) * 100) + '%'),
                 ' of sales and ',
                 h('b', null, left >= 0 ? money(left) + ' is left' : 'you are ' + money(-left) + ' short'),
@@ -1586,6 +1607,22 @@
           }),
           seg('Month', month, () => (mode = 'month')),
         ),
+        // fixp17 (p40 #6): next November was 11 taps of › away
+        h(
+          'label',
+          { class: 'pcjump small' },
+          'Jump to ',
+          h('input', {
+            type: 'date',
+            'aria-label': 'Jump to a date',
+            onchange: e => {
+              const d = e.target.value;
+              if (!isDay(d)) return;
+              from = month ? d.slice(0, 8) + '01' : weekStart(d);
+              redraw();
+            },
+          }),
+        ),
         !month && !narrow()
           ? h(
               'div',
@@ -1620,6 +1657,9 @@
       sheet ? (sheet.item ? itemSheet() : shiftSheet()) : null,
       isMgr() && !month ? costPanel() : null,
       isMgr() ? positionsCard() : null,
+      isMgr() && A.viewOn('season')
+        ? h('p', null, h('a', { href: '#/season' }, 'Last holiday season: busiest weeks, days and hours ›'))
+        : null,
       isLead()
         ? h(
             'p',
@@ -1649,6 +1689,398 @@
     if (isMgr() && A.loadShopSales) A.loadShopSales();
     return window.SSShifts.ensure().then(redraw);
   }
+  // ---------- Last holiday season (#/season) ----------
+  // fixp17 (p40 #1, #6): planning next Nov–Dec starts from last year's: sales by week and weekday for Nov 15 to Dec 31,
+  // the 10 busiest days, the same weeks the year before, and who was on the clock by hour (time clock punches).
+  // Sales come from Shopify's days when connected, else the days typed on Today's sales. Owner and managers.
+  const SEASON_FROM = '-11-15',
+    SEASON_TO = '-12-31';
+  const fourthThu = y => {
+    const d = new Date(y, 10, 1, 12);
+    return y + '-11-' + pad(1 + ((4 - d.getDay() + 7) % 7) + 21);
+  };
+  // fixp17 (p40 #6): the retail days a store plans around, flagged on the Master calendar
+  const FLAGS = ['Thanksgiving', 'Black Friday', 'Small Business Saturday'];
+  const dayFlag = d => {
+    const t = /-11-2[2-9]$|-11-30$|-12-01$/.test(d) ? retailTag(d) : '';
+    return FLAGS.includes(t) ? t : '';
+  };
+  // the retail days a bookstore plans around
+  function retailTag(d) {
+    const y = +d.slice(0, 4),
+      tg = fourthThu(y);
+    if (d === tg) return 'Thanksgiving';
+    if (d === addDays(tg, 1)) return 'Black Friday';
+    if (d === addDays(tg, 2)) return 'Small Business Saturday';
+    if (d === y + '-12-24') return 'Christmas Eve';
+    return A.holidayName ? A.holidayName(d) : '';
+  }
+  const salesCache = {},
+    shopHad = new Set(); // the days that came from Shopify, to name the source
+  // {day: sales} from `from` up to (not including) `to`: Shopify's days, then typed days Shopify doesn't have
+  async function daySales(from, to) {
+    const key = S().site + from + to;
+    if (salesCache[key] && Date.now() - salesCache[key].at < 120000) return salesCache[key].out;
+    const out = {},
+      D = A.daySales;
+    if (A.demo) {
+      if (D && D.demoShop && D.demoShop())
+        for (let d = from; d < to; d = addDays(d, 1)) {
+          const n = A.demoSales(d, addDays(d, 1)).net;
+          if (n) ((out[d] = n), shopHad.add(d));
+        }
+    } else if (A.sb && (!A.shopHere || A.shopHere(S().site))) {
+      try {
+        const r = await A.sb
+          .from('shopify_order_lines')
+          .select('day,net')
+          .gte('day', from)
+          .lt('day', to)
+          .eq('cancelled', false)
+          .limit(50000);
+        (r.data || []).forEach(x => {
+          const d = String(x.day).slice(0, 10);
+          out[d] = (out[d] || 0) + (+x.net || 0);
+          shopHad.add(d);
+        });
+      } catch (e) {}
+    }
+    if (D && D.typed)
+      D.typed(from, to, S().site).forEach(x => {
+        if (out[x.d] == null && +x.net) out[x.d] = +x.net;
+      });
+    salesCache[key] = { at: Date.now(), out };
+    return out;
+  }
+  const seasonYear = () => {
+    const t = today(),
+      y = +t.slice(0, 4);
+    return t >= y + SEASON_TO ? y : y - 1;
+  };
+  // people on the clock, by hour of the day, over the season's worked days (from the time clock)
+  function clockByHour(from, to) {
+    const SH = window.SSShifts,
+      hrs = {},
+      days = new Set(),
+      most = {};
+    P()
+      .punches()
+      .forEach(p => {
+        if (!p.in || !p.out || (SH.staleOpen && SH.staleOpen(p))) return;
+        const a = new Date(p.in),
+          b = new Date(p.out),
+          d = SH.dayOf(p.in);
+        if (d < from || d >= to || !(b > a) || b - a > 16 * 36e5) return;
+        days.add(d);
+        for (let t = new Date(a); t < b; t = new Date(t.getTime() + 15 * 6e4)) {
+          const hh = t.getHours(),
+            k = d + ' ' + hh;
+          hrs[hh] = (hrs[hh] || 0) + 0.25;
+          most[k] = (most[k] || 0) + 0.25;
+        }
+      });
+    const top = {};
+    Object.entries(most).forEach(([k, n]) => {
+      const hh = +k.split(' ')[1];
+      top[hh] = Math.max(top[hh] || 0, Math.round(n));
+    });
+    return {
+      days: days.size,
+      rows: Object.keys(hrs)
+        .map(Number)
+        .sort((x, y) => x - y)
+        .map(hh => ({ hh, avg: hrs[hh] / days.size, most: top[hh] || 0 })),
+    };
+  }
+  const hourSay = hh => (hh % 12 || 12) + (hh < 12 ? ' AM' : ' PM');
+  async function seasonView(v) {
+    v.append(
+      head(
+        A.site().name,
+        'Last holiday season',
+        'Nov 15 to Dec 31: which weeks, weekdays and days were busiest, and how many people were on the clock. Start next season’s plan here.',
+      ),
+    );
+    if (!isMgr())
+      return v.append(A.needLevel ? A.needLevel('manager', 'Last holiday season') : h('p', null, 'For managers.'));
+    const y = seasonYear(),
+      from = y + SEASON_FROM,
+      to = addDays(y + SEASON_TO, 1),
+      wait = h('p', { class: 'muted' }, 'Adding up ' + y + '…');
+    v.append(wait);
+    await window.SSShifts.ensure();
+    const [now, before] = await Promise.all([
+      daySales(addDays(weekStart(from), 0), to),
+      daySales(addDays(weekStart(from), -364), addDays(to, -364)),
+    ]);
+    wait.remove();
+    const days = Object.keys(now)
+        .filter(d => d >= from && d < to)
+        .sort(),
+      nShop = days.filter(d => shopHad.has(d)).length,
+      src = nShop ? (nShop < days.length ? 'Shopify and typed days' : 'Shopify') : 'the days typed on Today’s sales';
+    if (!days.length) {
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'No sales for Nov 15 to Dec 31, ' + y + ' yet'),
+          h(
+            'p',
+            null,
+            'Type last season’s days on Today’s sales (or their month totals on Tax year) and this fills in. ' +
+              (A.usesShopify && A.usesShopify() ? 'Shopify’s days come in once it is connected.' : ''),
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            A.viewOn('sales') ? h('a', { class: 'btn ghost', href: '#/sales' }, 'Today’s sales') : null,
+          ),
+        ),
+      );
+    } else {
+      const total = days.reduce((a, d) => a + now[d], 0);
+      // weeks (Sunday to Saturday), each beside the same week a year earlier (364 days back: same weekdays)
+      const wkRows = [];
+      for (let wk = weekStart(from); wk < to; wk = addDays(wk, 7)) {
+        const ds = [...Array(7)].map((_, i) => addDays(wk, i)).filter(d => d >= from && d < to),
+          sum = ds.reduce((a, d) => a + (now[d] || 0), 0),
+          had = ds.filter(d => now[d] != null).length,
+          prev = ds.map(d => before[addDays(d, -364)]).filter(x => x != null),
+          ly = prev.reduce((a, x) => a + x, 0);
+        wkRows.push({ wk, ds, sum, had, ly: prev.length ? ly : null });
+      }
+      const top = wkRows.reduce((m, r) => Math.max(m, r.sum), 0) || 1;
+      const bar = n => h('span', { class: 'pcsbar', style: 'width:' + Math.round((n / top) * 100) + '%' });
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'By week, ' + y),
+          h(
+            'p',
+            { class: 'small muted' },
+            money(total) + ' over ' + plural(days.length, 'day') + ' with sales, from ' + src + '.',
+          ),
+          h(
+            'div',
+            { class: 'tablewrap', tabindex: '0', role: 'region', 'aria-label': 'Sales by week' },
+            h(
+              'table',
+              { class: 't pcseason' },
+              h(
+                'thead',
+                null,
+                h('tr', null, h('th', null, 'Week of'), h('th', null, 'Sales'), h('th', null, 'Same week ' + (y - 1))),
+              ),
+              h(
+                'tbody',
+                null,
+                wkRows.map(r =>
+                  h(
+                    'tr',
+                    null,
+                    h(
+                      'td',
+                      null,
+                      A.fmtDate(r.ds[0]).replace(/, \d{4}$/, '') +
+                        (r.ds.length < 7 ? ' (' + r.ds.length + ' days)' : ''),
+                    ),
+                    h('td', null, r.had ? [money(r.sum), bar(r.sum)] : '—'),
+                    h(
+                      'td',
+                      null,
+                      r.ly != null
+                        ? money(r.ly) +
+                            (r.had && r.ly
+                              ? ' (' +
+                                (r.sum >= r.ly ? '+' : '−') +
+                                Math.abs(Math.round(((r.sum - r.ly) / r.ly) * 100)) +
+                                '%)'
+                              : '')
+                        : '—',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // weekdays
+      const wd = [...Array(7)].map(() => ({ n: 0, sum: 0 }));
+      days.forEach(d => {
+        wd[dow(d)].n++;
+        wd[dow(d)].sum += now[d];
+      });
+      const avgTop = Math.max(...wd.map(x => (x.n ? x.sum / x.n : 0))) || 1;
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'By weekday'),
+          h(
+            'table',
+            { class: 't pcseason' },
+            h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', null, 'Average day'), h('th', null, 'Days'))),
+            h(
+              'tbody',
+              null,
+              [1, 2, 3, 4, 5, 6, 0].map(i =>
+                h(
+                  'tr',
+                  null,
+                  h('td', null, DOW[i]),
+                  h(
+                    'td',
+                    null,
+                    wd[i].n
+                      ? [
+                          money(wd[i].sum / wd[i].n),
+                          h('span', {
+                            class: 'pcsbar',
+                            style: 'width:' + Math.round((wd[i].sum / wd[i].n / avgTop) * 100) + '%',
+                          }),
+                        ]
+                      : '—',
+                  ),
+                  h('td', null, String(wd[i].n)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // the 10 busiest days
+      const best = days
+        .slice()
+        .sort((a, b) => now[b] - now[a])
+        .slice(0, 10);
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', null, 'The 10 busiest days'),
+          h(
+            'ol',
+            { class: 'pcbest' },
+            best.map(d => {
+              const tag = retailTag(d),
+                ly = before[addDays(d, -364)];
+              return h(
+                'li',
+                null,
+                h('b', null, shortDay(d)),
+                ' ' +
+                  money(now[d]) +
+                  (tag ? ' · ' + tag : '') +
+                  (ly != null ? ' · same weekday ' + (y - 1) + ': ' + money(ly) : ''),
+              );
+            }),
+          ),
+        ),
+      );
+    }
+    // on the clock, by hour
+    const ck = clockByHour(from, to);
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'People on the clock, by hour'),
+        ck.days
+          ? [
+              h(
+                'p',
+                { class: 'small muted' },
+                'From the time clock, over ' +
+                  plural(ck.days, 'day') +
+                  ' someone clocked in. Average at once, and the most at once.',
+              ),
+              h(
+                'table',
+                { class: 't pcseason' },
+                h('thead', null, h('tr', null, h('th', null, 'Hour'), h('th', null, 'Average'), h('th', null, 'Most'))),
+                h(
+                  'tbody',
+                  null,
+                  ck.rows.map(r =>
+                    h(
+                      'tr',
+                      null,
+                      h('td', null, hourSay(r.hh)),
+                      h('td', null, (Math.round(r.avg * 10) / 10).toString()),
+                      h('td', null, String(r.most)),
+                    ),
+                  ),
+                ),
+              ),
+            ]
+          : h('p', { class: 'small muted' }, 'Nobody clocked in on the app between Nov 15 and Dec 31, ' + y + '.'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Sales by hour are in ' +
+            (A.usesShopify && A.usesShopify()
+              ? 'Shopify (Analytics › Reports › Sales by hour).'
+              : 'your register’s sales-by-hour report.') +
+            ' Put the two side by side to see where you were short.',
+        ),
+      ),
+    );
+    v.append(
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, 'Plan next season'),
+        h(
+          'p',
+          { class: 'small' },
+          'On the Master calendar, the weeks from Nov 15 to Dec 31 use the same week last year as their sales, so “Can the week carry it?” reads the holiday weeks, not a usual week.',
+        ),
+        h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/calendar' }, 'Master calendar')),
+      ),
+    );
+  }
+  // the same week a year ago (364 days back), for a shown week in the holiday season: {net, n} or null (and a load)
+  const LY = {};
+  function lastYearWeek(wk) {
+    const m = addDays(wk, 3).slice(5);
+    if (!(m >= '11-08' && m <= '12-31') && !(m <= '01-03')) return null;
+    if (LY[wk] === undefined) {
+      LY[wk] = null;
+      daySales(addDays(wk, -364), addDays(wk, -357))
+        .then(o => {
+          const L = Object.values(o);
+          LY[wk] = L.length >= 4 ? { net: L.reduce((a, x) => a + x, 0), n: L.length } : false;
+          if (LY[wk] && root && root.isConnected && shownWeek() === wk) redrawBoard();
+        })
+        .catch(() => (LY[wk] = false));
+    }
+    return LY[wk] || null;
+  }
+  A.register({
+    id: 'season',
+    name: 'Last holiday season',
+    what: 'Nov 15 to Dec 31 of last year: sales by week and weekday, the 10 busiest days, the same weeks the year before, and people on the clock by hour. Managers and the owner.',
+    tiers: ['manager', 'owner'],
+    views: {
+      season: { t: 'Last holiday season', ic: '🎄', render: seasonView, hidden: true, min: 'manager', area: 'home' },
+    },
+  });
+  Object.values((A.D && A.D.BUSINESS_TYPES) || {}).forEach(t => {
+    if (t.modules && !t.modules.includes('season')) t.modules.push('season');
+  });
+  if (window.SSWhy)
+    Object.assign(SSWhy.screens, {
+      season: [
+        'Last year’s busy days are the best guess for this year’s. Staffing from them beats guessing a holiday bump.',
+        'decisions',
+      ],
+    });
+  if (A.addScreenTips)
+    A.addScreenTips({ season: 'Read the weeks first, then the 10 busiest days. Plan shifts on the Master calendar.' });
+
   // Turning a tablet switches between the grid and the day list.
   window.matchMedia('(max-width:760px)').addEventListener('change', () => redraw());
 

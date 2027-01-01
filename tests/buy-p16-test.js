@@ -192,7 +192,9 @@ const ok = (c, m) => {
     ok(!(await need()).length, 'F. a manager never sees it');
     await page.clock.setFixedTime(new Date('2027-01-01T11:00:00'));
     await go('#/home', 'manager');
-    ok(/Private reminders are the owner/.test((await ask('remind me in 60 days to check spring sales')).t), 'F. manager: the calendar instead');
+    // fixp17 (p38 #5): a store manager now gets their own reminder (My reminders), never the owner's to-dos
+    const mr = await ask('remind me in 60 days to check spring sales');
+    ok(/Remind you on Mar 2/.test(mr.t) && mr.acts.some(a => a[1] === '#/myremind'), 'F. manager: their own reminder, not the owner\'s');
   });
 
   await step('G', async () => {

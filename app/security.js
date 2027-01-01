@@ -44,6 +44,20 @@
     return d;
   }
 
+  // fixp17 (p38 #7): the calculator started at $150,000 while the store's own sales said about $330,000. It starts from
+  // the store's own last 12 months (typed days and Shopify's days) when there are 2+ weeks of them, and says which.
+  let own = null, ownFor = '', ownP = Promise.resolve(null);
+  async function ownSales(){
+    const D = A.daySales; if (!D || !D.typed || (A.RANK[S().tier] || 0) < A.RANK.manager) return null;
+    const t = A.isoDay(new Date()), from = A.addDays(t, -365), shop = D.shopDays ? await D.shopDays(from, t).catch(() => null) : null;
+    const typed = D.typed(from, t, S().site, shop ? shop.days : null), days = typed.map(x => x.d).concat(shop ? [...shop.days] : []).sort();
+    if (days.length < 14) return null;
+    const total = typed.reduce((a, x) => a + (+x.net || 0), 0) + (shop ? +shop.net || 0 : 0),
+      span = Math.max(1, Math.round((new Date(t + 'T12:00:00') - new Date(days[0] + 'T12:00:00')) / 864e5));
+    if (!(total > 0)) return null;
+    const yr = span >= 350 ? total : total / span * 365, src = shop && shop.days.size ? (typed.length ? 'Shopify and typed sales' : 'Shopify') : 'the sales typed here';
+    return {sales:Math.round(yr / 1000) * 1000, say:(span >= 350 ? 'Your last 12 months' : 'Your ' + days.length + ' days of sales, made into a year') + ', from ' + src + '.'};
+  }
   // ---------- 1. What theft costs you ----------
   function costCard(){
     const m = mine(), box = h('div',{class:'grid'});
@@ -52,7 +66,9 @@
       return h('label',{class:'f'}, label, inp, hint ? h('span',{class:'small muted'}, hint) : null); };
     const out = h('div',{class:'sec-out', 'aria-live':'polite'});
     const v = k => +(m[k] != null ? m[k] : DEF[k]);
-    const DEF = {sales:150000, rate:1.5, gm:45, net:5};
+    const key = S().site + S().tier;
+    if (ownFor !== key){ ownFor = key; own = null; ownP = ownSales().catch(() => null); ownP.then(x => { own = x; if (x && m.sales == null && location.hash === '#/security') A.route(); }).catch(() => {}); }
+    const DEF = {sales:own ? own.sales : 150000, rate:1.5, gm:45, net:5};
     function draw(){
       const sales = v('sales'), rate = v('rate') / 100, gm = v('gm') / 100, net = v('net') / 100;
       const retail = sales * rate, cost = retail * (1 - gm), need = net > 0 ? cost / net : null;
@@ -68,14 +84,14 @@
     }
     const x = expert();
     box.append(h('div',{class:'sec-inputs'},
-      num('Sales a year', 'sales', DEF.sales, '1000', m.salesFrom || (x ? null : 'Type yours, or it fills in from How you compare.')),
+      num('Sales a year', 'sales', DEF.sales, '1000', m.sales == null ? (own ? own.say : 'Not known yet: $150,000 is a starting guess. Type yours.') : m.salesFrom || (x ? null : 'Type yours, or it fills in from How you compare.')),
       num('Shrink, % of sales', 'rate', DEF.rate, '0.1', x ? null : 'From your count. Not counted yet? 1.5% is the industry figure.'),
       num('Gross margin %', 'gm', DEF.gm, '1', x ? null : 'Left of a sale after what you paid for it.'),
       num('Profit margin %', 'net', DEF.net, '0.5', x ? null : 'Left after every bill. Many small shops: 2% to 10%.')), out);
     draw();
     // Fill sales and margin from How you compare once, if the owner hasn't typed them.
-    if (m.sales == null && A.compare && A.compare.gather){
-      A.compare.gather(new Date().getFullYear()).then(g => { if (!g || !g.sales || mine().sales != null) return;
+    if (m.sales == null && !own && A.compare && A.compare.gather){
+      ownP.then(o => o ? null : A.compare.gather(new Date().getFullYear())).then(g => { if (!g || !g.sales || mine().sales != null) return;
         m.sales = Math.round(g.sales); if (g.gm && m.gm == null) m.gm = Math.round(g.gm); m.salesFrom = g.sample ? 'Sample store numbers (demo).' : 'From How you compare (' + ((g.so.sales || {}).from || 'your sales') + ').';
         A.save(true); if (location.hash === '#/security') A.route(); }).catch(() => {});
     }
