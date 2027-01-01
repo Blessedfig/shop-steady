@@ -148,10 +148,10 @@
       if (r.checkOut === t0) add({kind:'do', due:t0, from:'Bookings', href:A.VIEWS.turnover ? '#/turnover' : '#/glance', t:'Turnover today: '+where+(r.outAt ? ' after '+r.outAt+' check-out' : ''), acts:todo});
     });
     // fixp8 (p19): what the store owes on gift cards and store credit (money to keep), one line (gift.js list)
-    const G = window.SSGift, cards = (((S().gift || {})[S().site] || {}).cards || []);
-    if (G && G.owedOn && isMgr() && A.viewOn('giftlist') && cards.length){ const o = G.owedOn(cards, t0);
-      if (o.sum >= 0.01) add({kind:'info', due:t0, from:'Gift cards', href:'#/giftlist', t:'Owed on gift cards and store credit: '+whole(o.sum),
-        sub:[o.gift.n ? o.gift.n+' gift card'+(o.gift.n === 1 ? '' : 's')+' '+whole(o.gift.sum) : '', o.credit.n ? o.credit.n+' store credit'+(o.credit.n === 1 ? '' : 's')+' '+whole(o.credit.sum) : ''].filter(Boolean).join(' · ')+'. Customers can still spend it.'}); }
+    // fixp10 (p24): A.giftOwedOn adds gift cards sold on the register with no number (Today's sales)
+    if (A.giftOwedOn && isMgr() && A.viewOn('giftlist')){ const o = A.giftOwedOn(t0), rg = o && o.reg && o.reg.sum >= 0.01 ? o.reg.sum : 0;
+      if (o && o.sum >= 0.01) add({kind:'info', due:t0, from:'Gift cards', href:'#/giftlist', t:'Owed on gift cards and store credit: '+whole(o.sum),
+        sub:[o.gift.n ? o.gift.n+' gift card'+(o.gift.n === 1 ? '' : 's')+' '+whole(o.gift.sum - rg) : '', rg ? whole(rg)+' sold on the register (not numbered)' : '', o.credit.n ? o.credit.n+' store credit'+(o.credit.n === 1 ? '' : 's')+' '+whole(o.credit.sum) : ''].filter(Boolean).join(' · ')+'. Customers can still spend it.'}); }
     // fixp8 (p19): store events in the next 7 days, one line (events.js plans)
     if (A.modOn && A.modOn('events')){ const ev = (S().events || []).filter(x => x && x.plan && x.site === S().site && x.date >= t0 && x.date <= addDays(t0, 7))
         .sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
@@ -337,6 +337,10 @@
       const r = add('ex:'+x.id, x.at, day, 'Expense: '+(x.payee || x.cat || 'no payee')+(x.cat && x.payee ? ' ('+x.cat+')' : '')+(A.siteLive(x.site) ? '' : ' · no store yet'), x.amt,
         x.by || (sam ? 'Sample' : x.at ? 'You' : 'No name kept'), '#/expenses', [day !== x.date ? 'dated '+A.fmtDate(x.date).replace(/, \d{4}$/, '') : '', x.note ? String(x.note).slice(0, 80) : ''].filter(Boolean).join(' · '));
       if (r && !x.by && x.at && !sam) r.me = true; }); // only the owner's expenses have a time and no name
+    // fixp10 (p24): refunds typed on Today's sales (the register's own), one row per day
+    const D = A.daySales;
+    if (D && D.typed) D.typed(from, addDays(today(), 1), site).forEach(e => { if (+e.refunds > 0)
+      add('ds:'+e.d, e.at, e.d, 'Refunds on the register', e.refunds, e.by || 'Today\'s sales', '#/sales/'+e.d); });
     return out.sort((a, b) => (b.at || b.day+'T12').localeCompare(a.at || a.day+'T12'));
   }
   // not reviewed yet, this week and last week (what the screen offers)
@@ -345,10 +349,12 @@
   function mwView(v){
     v.append(head('Money · '+A.site().name, 'Money this week', 'Every refund decision, store credit, gift card, paid-out, used-book buy and expense (yours too). Look them over, tick Reviewed.'));
     if (S().tier !== 'owner'){ v.append(A.needLevel('owner', 'Money this week')); return; }
-    const t0 = today(), w0 = wkStart(t0), lw = addDays(w0, -7), all = moves(lw), r = revd();
+    // fixp10 (p24): "Whole month" for last month too (closing the month), so the list reaches back to its 1st
+    const t0 = today(), w0 = wkStart(t0), lw = addDays(w0, -7), m1 = addDays(t0.slice(0, 8)+'01', -1).slice(0, 8)+'01', m0 = t0.slice(0, 8)+'01',
+      all = moves(m1 < lw ? m1 : lw), r = revd(), mName = new Date(m1+'T12:00:00').toLocaleString('en-US', {month:'long'});
     // opens on last week while it still has rows to look over and this week has none (the Monday review)
     if (!mwSt.wk) mwSt.wk = !all.some(x => x.day >= w0 && !r[x.id]) && all.some(x => x.day < w0 && !r[x.id]) ? 'last' : 'this';
-    const inWk = x => mwSt.wk === 'last' ? x.day >= lw && x.day < w0 : x.day >= w0;
+    const inWk = x => mwSt.wk === 'month' ? x.day >= m1 && x.day < m0 : mwSt.wk === 'last' ? x.day >= lw && x.day < w0 : x.day >= w0;
     const people = all.reduce((L, x) => L.some(p => same(p, x.who)) ? L : L.concat(x.who), []).sort();
     if (mwSt.who && !people.some(p => same(p, mwSt.who))) mwSt.who = '';
     // fixp9 (p19): the owner's own rows (expenses, cards) can be hidden with one tick
@@ -356,7 +362,8 @@
     const hideTick = all.some(x => inWk(x) && isMine(x)) || mwSt.hide ? h('label',{class:'small mwhide'}, h('input',{type:'checkbox', checked:mwSt.hide || null, onchange:e => { mwSt.hide = e.target.checked; A.route(); }}), ' Hide mine') : null;
     const wkSel = h('select',{'aria-label':'Which week', onchange:e => { mwSt.wk = e.target.value; A.route(); }},
       h('option',{value:'this', selected:mwSt.wk === 'this' || null}, 'This week (from '+A.fmtDate(w0).replace(/, \d{4}$/, '')+')'),
-      h('option',{value:'last', selected:mwSt.wk === 'last' || null}, 'Last week ('+A.fmtDate(lw).replace(/, \d{4}$/, '')+' to '+A.fmtDate(addDays(w0, -1)).replace(/, \d{4}$/, '')+')'));
+      h('option',{value:'last', selected:mwSt.wk === 'last' || null}, 'Last week ('+A.fmtDate(lw).replace(/, \d{4}$/, '')+' to '+A.fmtDate(addDays(w0, -1)).replace(/, \d{4}$/, '')+')'),
+      h('option',{value:'month', selected:mwSt.wk === 'month' || null}, 'Whole month: '+mName));
     const whoSel = h('select',{'aria-label':'Who', onchange:e => { mwSt.who = e.target.value; A.route(); }}, h('option',{value:''}, 'Everyone'), people.map(p => h('option',{value:p, selected:(mwSt.who && same(p, mwSt.who)) || null}, p)));
     const left = () => rows.filter(x => !revd()[x.id]).length, sum = h('p',{class:'small mwsum', 'aria-live':'polite'});
     const say = () => { sum.textContent = rows.length ? rows.length+' money move'+(rows.length === 1 ? '' : 's')+' · '+(left() ? left()+' not reviewed yet' : 'all reviewed ✓') : ''; };
@@ -365,16 +372,21 @@
     const list = h('ul',{class:'list mwlist'}, rows.map(x => { const tick = h('input',{type:'checkbox', checked:!!r[x.id] || null, 'aria-label':'Reviewed: '+x.what});
       const li = h('li',{class:'item mwrow'+(r[x.id] ? ' muted' : ''), 'data-id':x.id},
         h('div',{class:'row', style:'justify-content:space-between;align-items:baseline'}, h('b',null, x.what), x.amt ? h('b',{class:'mwamt'}, A.money(x.amt)) : null),
-        h('span',{class:'small'}, [x.who, A.fmtDate(x.day).replace(/, \d{4}$/, '')+(x.at ? ' '+(A.clockAt ? A.clockAt(x.at) : A.fmtTime(x.at)) : ''), x.sub].filter(Boolean).join(' · ')),
+        h('span',{class:'small'}, [x.who, whenSay(x), x.sub].filter(Boolean).join(' · ')),
         h('div',{class:'row'}, h('label',{class:'small'}, tick, ' Reviewed'), h('a',{class:'small', href:x.href}, 'Open ›')));
       tick.addEventListener('change', () => { const R2 = REV(); if (tick.checked) R2[x.id] = t0; else delete R2[x.id]; prune(R2); A.save(); li.classList.toggle('muted', tick.checked); say(); });
       return li; }));
     say();
     v.append(h('div',{class:'card'}, h('div',{class:'row'}, h('label',{class:'f'}, 'Week', wkSel), h('label',{class:'f'}, 'Who', whoSel), hideTick), sum,
-      rows.length ? list : h('p',{class:'muted'}, (mwSt.who ? mwSt.who+': no' : 'No')+' money moves '+(mwSt.wk === 'last' ? 'last week.' : 'this week yet.')),
+      rows.length ? list : h('p',{class:'muted'}, (mwSt.who ? mwSt.who+': no' : 'No')+' money moves '+(mwSt.wk === 'month' ? 'in '+mName+'.' : mwSt.wk === 'last' ? 'last week.' : 'this week yet.')),
       rows.length > 1 ? h('button',{class:'btn ghost sm', type:'button', onclick:() => { const R2 = REV(); rows.forEach(x => { R2[x.id] = R2[x.id] || t0; }); prune(R2); A.save(); A.route(); toast('All '+rows.length+' marked reviewed.'); }}, 'Mark all '+rows.length+' reviewed') : null,
       h('p',{class:'small muted'}, 'Reviewed ticks are yours only. Each row opens its own record, where a mistake is fixed.')));
   }
+  // fixp10 (p24): "Ruth · Dec 23 9:02 AM" mixed a card's date with the time it was typed (Jan 1). Typed on another
+  // day: "typed Jan 1 9:02 AM, for Dec 23".
+  const md = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+  function whenSay(x){ const tm = x.at ? ' '+(A.clockAt ? A.clockAt(x.at) : A.fmtTime(x.at)) : '', typed = x.at ? isoDay(new Date(x.at)) : '';
+    return typed && typed !== x.day ? 'typed '+md(typed)+tm+', for '+md(x.day) : md(x.day)+tm; }
   // ticks older than 60 days go, so the list stays small
   const prune = R2 => { const cut = addDays(today(), -60); Object.keys(R2).forEach(k => { if (R2[k] < cut) delete R2[k]; }); };
 

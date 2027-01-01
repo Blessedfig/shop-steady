@@ -163,7 +163,8 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
 
   // ---------- 9. sales tax "Yes, all of 2026" stays on the list ----------
   await page.evaluate(() => (document.querySelector('main details.stlist').open = true));
-  const yy = page.locator('main .styryes button', { hasText: 'Yes, all of 2026 sales tax was paid' });
+  // fixp10 (p24): the button names the months it covers (November is not due yet on Dec 27)
+  const yy = page.locator('main .styryes button', { hasText: 'Yes, January to October 2026 sales tax was paid' });
   ok((await yy.count()) === 1, '9. the year button is on the sales tax list');
   await yy.click();
   await page.waitForTimeout(7000);

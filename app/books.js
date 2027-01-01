@@ -3304,7 +3304,21 @@
         ['Pay', 'From the time clock, with employer taxes', f(m.pay), 'Only pay not already under Spending'],
         // fixp4 (p09): gift cards and store credit still owed at month end (a debt, not income)
         ...(gc
-          ? [['Owed', 'Gift cards and store credit on ' + end, f(gc.sum), gc.n + ' with money left; owed, not income']]
+          ? [
+              [
+                'Owed',
+                'Gift cards and store credit on ' + end,
+                f(gc.sum),
+                gc.n +
+                  ' with money left' +
+                  // fixp10 (p24): cards sold on the register (no number) are in the total, and on their own line
+                  (gc.reg && gc.reg.sum > 0 ? ' + ' + f(gc.reg.sum) + ' sold on the register' : '') +
+                  '; owed, not income',
+              ],
+              ...(gc.reg && gc.reg.sum > 0
+                ? [['Owed', 'of it: sold on the register (not numbered)', f(gc.reg.sum), "From Today's sales"]]
+                : []),
+            ]
           : []),
         [],
         ['Date', 'Paid to', 'Category', 'Amount', 'Schedule C line', 'Note'],
@@ -4875,10 +4889,12 @@
       assumed: Math.round(quarters.reduce((a, x) => a + (x.assumed || 0), 0) * 100) / 100,
       assumedN: quarters.filter(x => x.noAmt).length,
       paidFull,
+      // fixp10 (p24): each at its share to the cent (x.exact, what "marked paid" freezes), not rounded to the dollar:
+      // three rounded shares left Money's "income tax $1,605" $2 off the Jan 15 payment's $1,607
       paidIf: notRec.length
         ? taxPaid(
             c,
-            notRec.reduce((a, x) => a + (+x.suggest || 0), 0),
+            notRec.reduce((a, x) => a + (+x.exact || 0), 0),
           )
         : paidFull,
       amount: shown,

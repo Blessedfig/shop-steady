@@ -163,8 +163,55 @@
         !(c.hist || []).some(x => x.void) &&
         +c.amt > 0,
     );
+  // fixp10 (p24 PAYING-BLOCKER): gift cards sold on the register and typed on Today's sales ("Gift cards sold",
+  // cashflow days e.gcSold) came out of sales but were owed nowhere. The register keeps no numbers, so they are one
+  // unnumbered balance ("Sold on the register"). The rule, one day at a time, up to and including day d:
+  //   - cards on this list that start that day are taken to be some of the register's cards (the counter sells a card
+  //     here and rings it up on the register too; a paper card typed in with that date was sold that day), so only
+  //     what the register sold beyond them is added: max(0, gcSold - those cards)
+  //   - "Paid with gift card or store credit" (gcPaid) beyond the list's own uses that day (dayAct) was paid with an
+  //     unnumbered card, so it comes off: max(0, gcPaid - list uses)
+  //   - the balance never goes below 0 (cards sold before the first typed day aren't known)
+  // same: days where the register's figure is exactly the list's cards (nothing unnumbered that day).
+  const listSold = (cards, day) =>
+    r2(
+      (cards || [])
+        .filter(
+          c =>
+            c.kind !== 'credit' &&
+            c.day === day &&
+            (c.from === 'sold' || (c.from === 'paper' && !undated(c))) &&
+            !removedLine(c) &&
+            !(c.hist || []).some(x => x.void),
+        )
+        .reduce((a, c) => a + (+c.amt || 0), 0),
+    );
+  const regOn = (cards, days, d) => {
+    let sum = 0,
+      sold = 0,
+      used = 0;
+    const list = [],
+      same = [];
+    Object.keys(days || {})
+      .filter(k => k <= d && days[k] && (+days[k].gcSold > 0 || +days[k].gcPaid > 0))
+      .sort()
+      .forEach(k => {
+        const e = days[k],
+          app = listSold(cards, k),
+          s = r2(Math.max(0, (+e.gcSold || 0) - app)),
+          u = r2(Math.max(0, (+e.gcPaid || 0) - dayAct(cards, k).used));
+        if (+e.gcSold > 0 && s < 0.005 && app > 0) same.push({ d: k, amt: r2(+e.gcSold) });
+        if (s > 0) list.push({ d: k, reg: r2(+e.gcSold), app, s });
+        sold += s;
+        used += u;
+        sum = Math.max(0, sum + s - u);
+      });
+    return { sum: r2(sum), sold: r2(sold), used: r2(used), days: list, same };
+  };
   const api = {
     bal,
+    regOn,
+    listSold,
     undated,
     lateOn,
     norm,
@@ -438,11 +485,24 @@
   }
   // Used-book buying's "Store credit owed" card (usedin.js visits page): the real list now.
   // fixp4 (p09): "Owed on Dec 31: $X" for the month close, the list and the month download (managers and owner)
+  // fixp10 (p24): plus gift cards sold on the register with no number (regOn, the rule is there): sum holds both, cards
+  // is the list's part, reg the register's. A.giftOwed() is the same for today (Ask the app, the month close).
+  const daysHere = () => ((S().cashflow || {})[S().site] || {}).days || {};
+  A.giftRegOn = d => (isMgr() ? regOn(((S().gift || {})[S().site] || {}).cards || [], daysHere(), d) : null);
   A.giftOwedOn = d => {
     if (!isMgr()) return null;
-    const L = ((S().gift || {})[S().site] || {}).cards || [];
-    return L.length ? owedOn(L, d) : null;
+    const L = ((S().gift || {})[S().site] || {}).cards || [],
+      rg = A.giftRegOn(d);
+    if (!L.length && !(rg.sum > 0)) return null;
+    const o = owedOn(L, d);
+    return Object.assign(o, {
+      cards: o.sum,
+      sum: r2(o.sum + rg.sum),
+      gift: { n: o.gift.n, sum: r2(o.gift.sum + rg.sum) },
+      reg: rg,
+    });
   };
+  A.giftOwed = d => A.giftOwedOn(d || A.isoDay(new Date()));
   // fixp8 (p17): paper cards typed in after month end `end` with no date on them count from their typing day, so the
   // month-end figure leaves them out. One line asks; the owner's "Yes, count them" saves owedFrom on each (the database
   // keeps a card as first saved below the owner's login, so only the owner answers).
@@ -1784,6 +1844,59 @@
     );
   }
 
+  // fixp10 (p24): "Sold on the register (not numbered): $X", and the days it comes from in a fold (regOn's rule)
+  function regLine(rg) {
+    const day = d => A.fmtDate(d).replace(/, \d{4}$/, '');
+    if (!(rg.sum > 0) && !rg.same.length) return null;
+    return h(
+      'div',
+      { class: 'small gcreg' },
+      rg.sum > 0
+        ? h(
+            'p',
+            null,
+            h('b', null, 'Sold on the register (not numbered): ' + money(rg.sum)),
+            '. From "Gift cards sold" on Today\'s sales, less what unnumbered cards paid. ',
+            h('a', { href: '#/sales' }, "Today's sales ›"),
+          )
+        : null,
+      h(
+        'details',
+        null,
+        h('summary', null, 'Which days ›'),
+        h(
+          'ul',
+          null,
+          rg.days.map(x =>
+            h(
+              'li',
+              null,
+              day(x.d) +
+                ': ' +
+                money(x.reg) +
+                ' on the register' +
+                (x.app > 0 ? ', ' + money(x.app) + ' of it on this list' : '') +
+                ' → ' +
+                money(x.s) +
+                ' not numbered',
+            ),
+          ),
+          rg.same.map(x =>
+            h(
+              'li',
+              null,
+              day(x.d) + ': ' + money(x.amt) + ' on the register is the cards on this list (counted once).',
+            ),
+          ),
+        ),
+        h(
+          'p',
+          { class: 'muted' },
+          "A card on this list that starts on a day is taken as one of that day's register cards, so it counts once.",
+        ),
+      ),
+    );
+  }
   // ---------- managers and the owner: the whole list (#/giftlist, Money > Cash) ----------
   let listNo = false;
   function listView(v) {
@@ -1796,6 +1909,7 @@
       open = all.filter(c => bal(c) > 0),
       gone = all.filter(c => bal(c) <= 0 && !removedLine(c)),
       o = owed(all),
+      rg = A.giftRegOn(today()) || { sum: 0, days: [], same: [] }, // fixp10 (p24): sold on the register, no number
       old = open.filter(c => idle(c, today())),
       ts = A.taxState ? A.taxState() : {};
     v.append(head('Money · ' + A.site().name, 'Gift cards and store credit', null));
@@ -1824,8 +1938,14 @@
         h(
           'h2',
           null,
-          'Owed on gift cards and store credit: ' + money(o.sum) + ' (' + o.n + (o.n === 1 ? ' card)' : ' cards)'),
+          'Owed on gift cards and store credit: ' +
+            money(r2(o.sum + rg.sum)) +
+            ' (' +
+            o.n +
+            (o.n === 1 ? ' card' : ' cards') +
+            (rg.sum > 0 ? ' + register cards)' : ')'),
         ),
+        regLine(rg),
         (() => {
           const ob = owedBy(all);
           return ob.gift.n && ob.credit.n
@@ -1844,7 +1964,7 @@
         // fixp4 (p09): the last month-end's figure, for the books
         (() => {
           const me = addDaysIso(today().slice(0, 8) + '01', -1),
-            oe = owedOn(all, me);
+            oe = A.giftOwedOn(me) || owedOn(all, me);
           return h(
             'div',
             { class: 'small gcmonthend' },
@@ -1889,7 +2009,11 @@
           : null,
         open.length
           ? h('div', { class: 'list' }, open.map(row))
-          : h('p', { class: 'muted small' }, 'Nothing owed. New cards show here.'),
+          : h(
+              'p',
+              { class: 'muted small' },
+              (rg.sum > 0 ? 'No numbered cards owed.' : 'Nothing owed.') + ' New cards show here.',
+            ),
       ),
     );
     {

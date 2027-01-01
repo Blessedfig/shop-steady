@@ -755,6 +755,7 @@
       .catch(() => {});
   }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
+  let monthPicked = false; // fixp10 (p24): Money has opened once (its first opening may pick last month)
   let toTax = false,
     toEstAmt = false;
   let stPayWant = null,
@@ -775,6 +776,10 @@
       monthBack = false;
       toTax = true;
     }
+    // fixp10 (p24): the 1st to the 5th, Money opens on last month until its close is done ("Nothing in yet this month"
+    // on Jan 1 hid December). Once, until the page reloads: a tap on This month stays.
+    else if (!monthPicked && closeDue(5)) monthBack = true;
+    monthPicked = true;
     const c = h('div', { class: 'card thismonth' });
     // w31 (a06): a worked day with no sales, said right under the headline (Money is short by that day)
     workedSay().forEach(x =>
@@ -1477,6 +1482,8 @@
       gap: !!m.gap,
       est: !!m.cogsEst, // Left is the profit estimate (stock counted when it sells), as on the close card
       amt: Math.max(0, Math.floor(m.left - tax - cush - drawn)),
+      // fixp10 (p24): the next estimated tax payment (Money's "Jan 15 payment"), named beside the set-aside
+      next: o && o.d && o.d.amount > 0 && o.d.date ? { amt: o.d.amount, date: o.d.date } : null,
     };
   }
   const safeSay = t =>
@@ -1507,7 +1514,10 @@
             A.fmtDate(end).replace(/, \d{4}$/, '') +
             ': ' +
             money(g.sum) +
-            ' (owed to customers, not income). ',
+            ' (owed to customers, not income' +
+            // fixp10 (p24): gift cards sold on the register (Today's sales) are owed too, with no number
+            (g.reg && g.reg.sum > 0 ? '; ' + money(g.reg.sum) + ' of it sold on the register, not numbered' : '') +
+            '). ',
           h('a', { href: '#/giftlist' }, 'See them'),
         )
       : '';
@@ -1551,6 +1561,26 @@
               'p',
               { class: 'small' },
               say.slice(0, cut) + say.slice(cut) + ' ',
+              // fixp10 (p24): $2,105 here and "Jan 15 payment $1,607" on Money are two different things: say which
+              t.tax > 0 && t.rate
+                ? 'The ' +
+                    whole(t.tax) +
+                    ' is ' +
+                    Math.round(t.rate * 100) +
+                    '% of ' +
+                    t.name +
+                    "'s " +
+                    (t.est ? 'profit' : 'left') +
+                    ', kept for income tax. It is not a bill' +
+                    (t.next
+                      ? ': the next estimated tax payment is ' +
+                        whole(t.next.amt) +
+                        ', due ' +
+                        A.fmtDate(t.next.date).replace(/, \d{4}$/, '') +
+                        ' (a share of the whole year, on Money).'
+                      : '.') +
+                    ' '
+                : '',
               'The cushion is the bills and pay in ',
               h('a', { href: '#/cashflow' }, 'Can I pay my bills?'),
               t.cu && !t.cu.bills ? ' (no bills typed there yet, so only staff pay)' : '',
@@ -1909,7 +1939,8 @@
   // w32 (a01, a04): this month opens Today's sales (one day at a time); past months keep Tax year
   const typeIn = back => {
     if (!back)
-      return [' ', h('a', { class: 'typein', href: '#/sales' }, 'Type them in'), ', and this shows what is left.'];
+      // fixp10 (p24): the whole sentence is the link, so a reader that skips links never reads ". , and this…"
+      return [' ', h('a', { class: 'typein', href: '#/sales' }, 'Type them in, and this shows what is left.')];
     if (!isOwner() || !A.books || !A.books.toMonths) return ' Type them in, and this shows what is left.';
     const d = new Date(today().slice(0, 8) + '01T12:00:00');
     if (back) d.setMonth(d.getMonth() - 1);
@@ -1920,9 +1951,8 @@
       h(
         'a',
         { class: 'typein', href: '#/books', onclick: e => A.books.toMonths(e, 'Sales typed for ' + mon, y) },
-        'Type them in',
+        'Type them in, and this shows what is left.',
       ),
-      ', and this shows what is left.',
     ];
   };
   const noSalesTxt = (back, name) =>
@@ -3887,7 +3917,21 @@
                 );
               },
             },
-            'Yes, all of ' + y + ' sales tax was paid',
+            // fixp10 (p24): December not due yet is not in it: "Yes, January to November 2026 sales tax was paid"
+            (() => {
+              const last = l.reduce((a, p) => (p.to > a ? p.to : a), ''),
+                first = l.reduce((a, p) => (!a || p.from < a ? p.from : a), ''),
+                mon = d => new Date(d + 'T12:00:00').toLocaleString('en-US', { month: 'long' });
+              return last && (last < y + 1 + '-01-01' || first > y + '-01-01')
+                ? 'Yes, ' +
+                    (mon(first) === mon(addDays(last, -1))
+                      ? mon(first)
+                      : mon(first) + ' to ' + mon(addDays(last, -1))) +
+                    ' ' +
+                    y +
+                    ' sales tax was paid'
+                : 'Yes, all of ' + y + ' sales tax was paid';
+            })(),
           ),
           ' ',
         ];
@@ -6153,6 +6197,31 @@
         g = taxGuess(x, pct),
         ts = A.taxState ? A.taxState() : { wi: true, label: 'Wisconsin' };
       tb.placeholder = g ? g.toFixed(2) : '';
+      // fixp10 (p24): a saved day with its own sales tax, reopened: when gift cards sold, refunds or the part not taxed
+      // change, the old tax no longer fits. Worked out again at that day's own rate (old tax x new taxed part / old),
+      // and asked, never changed by itself.
+      const base = o => (+o.total || 0) - (+o.refunds || 0) - (+o.untaxed || 0) - (+o.gcSold || 0),
+        was = e && e.tax > 0 && !e.taxEst && !noTax.checked && A.amt(tb.value) === +e.tax ? +e.tax : null,
+        nb = base(x),
+        now = was != null && base(e) > 0 && nb >= 0 && Math.abs(nb - base(e)) >= 0.01 ? r2((was * nb) / base(e)) : null;
+      if (now != null && Math.abs(now - was) >= 0.01) {
+        taxSay.replaceChildren(
+          'Tax was ' + money(was) + ' for the old totals; now about ' + money(now) + '. ',
+          h(
+            'button',
+            {
+              class: 'btn sm ghost taxredo',
+              type: 'button',
+              onclick: () => {
+                tb.value = now.toFixed(2);
+                tb.dispatchEvent(new Event('input', { bubbles: true }));
+              },
+            },
+            'Use the new one',
+          ),
+        );
+        return;
+      }
       taxSay.textContent = noTax.checked
         ? 'No sales tax taken out: all of it counts as sales.'
         : tb.value !== '' || !(x.total > 0)
@@ -7340,6 +7409,36 @@
     const B = window.SSBasicsData;
     if (B) B.learnAt = Object.assign(B.learnAt || {}, { sales: ['cash'] });
   });
+  // fixp10 (p24): one month's close numbers for other screens (Ask the app): mk 'YYYY-MM'. Sales, spent and left only
+  // for this month and last month (Money's own sum); refunds, register gift cards and gift cards owed at its end for any
+  // month. Managers and the owner; null for others.
+  A.monthClose = async mk => {
+    if (!isMgr() || !/^\d{4}-\d\d$/.test(mk || '')) return null;
+    const t = today(),
+      first = t.slice(0, 8) + '01',
+      back = mk === addDays(first, -1).slice(0, 7),
+      from = mk + '-01',
+      to = addDays(from, 32).slice(0, 8) + '01',
+      end = addDays(to, -1) < t ? addDays(to, -1) : t,
+      ty = typed(from, to, S().site),
+      m = back || mk === t.slice(0, 7) ? await thisMonth(back).catch(() => null) : null,
+      rg = A.giftRegOn ? A.giftRegOn(end) : null;
+    return {
+      k: mk,
+      name: monthName(mk),
+      closed: !!closedOf()[mk],
+      sales: m ? m.sales : null,
+      spent: m ? r2(m.spent + m.pay) : null,
+      left: m ? m.left : null,
+      estimate: !!(m && m.cogsEst),
+      refunds: r2(ty.reduce((a, x) => a + (+x.refunds || 0), 0)), // typed on Today's sales
+      refundDays: ty.filter(x => +x.refunds > 0).map(x => ({ d: x.d, amt: +x.refunds })),
+      giftSold: r2(ty.reduce((a, x) => a + (+x.gcSold || 0), 0)), // "Gift cards sold" typed on Today's sales
+      giftRegSold: rg ? r2(rg.days.filter(x => x.d.startsWith(mk)).reduce((a, x) => a + x.s, 0)) : 0,
+      giftOwedEnd: A.giftOwedOn ? A.giftOwedOn(end) : null, // {sum, cards, reg:{sum}, gift, credit} at `end`
+      used: A.usedMonth ? A.usedMonth(mk) : null,
+    };
+  };
   A.daySales = {
     typed,
     net,

@@ -190,6 +190,9 @@ const done = () => {
   // ---------- E. Money ----------
   await step('E', async () => {
     await go('#/money', 'owner');
+    // fixp10 (p24): on Jan 4 Money opens on December (its close is not done); this line is January's
+    const tm = page.locator('main .thismonth .seg button', { hasText: 'This month' });
+    if ((await tm.getAttribute('aria-pressed')) !== 'true') await tm.click();
     await page.waitForSelector('main .usedbuyline', { timeout: 8000 });
     const l = page.locator('main .usedbuyline a');
     ok(/^Used books bought: \$9\.00 cash · \$40\.00 store credit \(2 visits\) ›$/.test(flat(await l.innerText())) && (await l.getAttribute('href')) === '#/usedin/visits', 'E. Money has the used-book buying line');

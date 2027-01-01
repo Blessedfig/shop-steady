@@ -127,7 +127,7 @@ const done = () => { console.log(fails ? fails + ' FAILED' : 'ALL PASS'); proces
   const o5 = await page.evaluate(async () => {
     SSApp.state().payroll.est = [{ id: 'q1', y: 2026, q: 'Q1', to: 'fed', amt: 300, date: '2026-04-10', at: '2026-04-10T12:00:00Z' }];
     const a = await SSApp.daySales.taxOwed(), l = a.d.notRec;
-    SSApp.books.estSave(l, l, l.map(x => x.suggest));
+    SSApp.books.estSave(l, l, l.map(x => x.exact)); // fixp10 (p24): each at its share to the cent, as the form fills it
     SSApp.save(true);
     const z = await SSApp.daySales.taxOwed();
     return { lo: a.lo, after: z.left, n: l.length, nr: z.d.notRec.length };

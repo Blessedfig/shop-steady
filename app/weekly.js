@@ -454,12 +454,17 @@
       rateSay = capped ? ' (all that '+a.wk.slice(0, 4)+' income tax still needs, from Money, where rent counts in full)' : ' (this week\'s part: '+Math.round(r * 100)+'% of this week\'s left over'+(a.dr > 0 ? ' before your owner draw' : '')+', your Tax year rate)';
     // fixw38 (a01): each amount with its due date, as Money says them
     const end = [addDays(a.wk, 6), isoDay(new Date())].sort()[0], D = A.daySales, B = A.books;
-    const stD = st && D && D.stDueOn ? D.stDueOn(end) : '', incD = inc && B && B.nextTaxDate ? (B.nextTaxDate(end) || {}).date : '';
+    // fixp10 (p24): sales tax is due by the month it was collected in (Dec 27-31 is due with December, Feb 1 for a
+    // monthly filer, not with January's Mar 1). A week across two months names both.
+    const stMos = st && D && D.typed ? [...new Set(D.typed(a.wk, addDays(end, 1), S().site).filter(x => +x.tax > 0).map(x => x.d.slice(0, 8)+'01'))].sort() : [],
+      stDs = stMos.map(m => D.stDueOn(m)).filter(Boolean), stMo = m => new Date(m+'T12:00:00').toLocaleString('en-US', {month:'short'});
+    const stD = !(st && D && D.stDueOn) ? '' : stMos.length ? stDs[stDs.length - 1] || '' : D.stDueOn(end), incD = inc && B && B.nextTaxDate ? (B.nextTaxDate(end) || {}).date : '';
     const by = d => d ? ', due '+mdy(d) : '';
+    const stBy = () => stDs.length > 1 && stDs.length === stMos.length && new Set(stDs).size > 1 ? ', due '+stMos.map((m, i) => mdy(stDs[i])+' for '+stMo(m)).join(', ') : by(stD);
     if (!st && !(et >= 1)) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(inc)+' income tax'+by(incD)), rateSay+'.');
     if (!st) return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'), ': '+money(inc)+' income tax'+by(incD)+rateSay+'.'+plus);
     return h('p',{class:'small weektax'}, h('a',{href:'#/money/setaside'}, 'Set aside about '+money(all)+' for this week'),
-      ': '+money(st)+' sales tax collected (not yours'+(stD || !(D && D.stDayKnown) || D.stDayKnown() ? by(stD) : '; due date: see your permit letter')+')'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+by(incD)+rateSay : '')+'.'+plus);
+      ': '+money(st)+' sales tax collected (not yours'+(stD || !(D && D.stDayKnown) || D.stDayKnown() ? stBy() : '; due date: see your permit letter')+')'+(a.s.taxAsk ? ', some days have no sales tax typed' : '')+(inc ? ' + '+money(inc)+' income tax'+by(incD)+rateSay : '')+'.'+plus);
   }
   // Dec 27 anchor 18 (a01): one "Free to spend" figure first (Left over less bills due and the income tax set-aside, the
   // same parts as Money's headline), the parts under it. Sales tax is not in Left over, so it is not taken off again.
