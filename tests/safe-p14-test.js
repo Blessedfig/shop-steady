@@ -222,11 +222,17 @@ const done = () => {
     );
   const outOf = id => page.evaluate(id => (SSApp.state().shifts.punches[SSApp.state().site].find(p => p.id === id) || {}).out || null, id);
   await step('F', async () => {
-    await page.evaluate(k => {
-      SSApp.state().shifts.checks[k] = {};
-      SSApp.state().handbook[SSApp.state().site].awayLog = SSApp.state().handbook[SSApp.state().site].awayLog.filter(x => x.sit !== 'theft');
-      SSApp.save(true);
-    }, key);
+    await page.evaluate(
+      ([k, P]) => {
+        const S = SSApp.state();
+        S.shifts.checks[k] = {};
+        S.handbook[S.site].awayLog = S.handbook[S.site].awayLog.filter(x => x.sit !== 'theft');
+        // fixp18 (p41 #3): the closing list at clock-out is for the closer only: today's last shift is theirs
+        S.shifts.sched[S.site] = (S.shifts.sched[S.site] || []).concat([{ id: 'p14close', date: SSApp.isoDay(new Date()), start: '10:00', end: '17:00', who: P.n }]);
+        SSApp.save(true);
+      },
+      [key, P],
+    );
     await clockIn('p14f');
     await kiosk(true, { id: P.id, n: P.n });
     await page.clock.fastForward(3000);

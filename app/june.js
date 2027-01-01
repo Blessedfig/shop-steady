@@ -309,6 +309,8 @@
     { const u = reviewReply(s) || teamReply(s); if (u) return u; } // fixp17 (p37): a bad review, or a note to the whole team
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     { const u = A.fairAsk && A.fairAsk(q); if (u) return u; } // fixp16 (p35): a book fair or other off-site sale, before buying books
+    { const u = A.teenAsk && A.teenAsk(s, A.myBand ? A.myBand() : ''); if (u) return u; } // fixp18 (p41): work rules at 14-17, with or without AI
+    { const u = staffBasics(s); if (u) return u; } // fixp18 (p41 #7): payday and who to ask, from the app's own records
     if (/^\s*(please |can you |could you )?(remind me|set (a |me a )?reminder)\b/.test(s)) return remindReply(q, s); // fixp16 (p36 #6)
     if (SHRINK.test(s)) return shrinkReply(); // fixp17 (p38 #3)
     if (SEASON(s) && A.VIEWS.season && A.viewOn('season')) return {t:'📅 Last holiday season (Nov 15 to Dec 31): sales by week and weekday, the 10 busiest days, the same weeks the year before, and who was on the clock by hour.', acts:[['Last holiday season', '#/season']]}; // fixp17 (p40 #1)
@@ -652,6 +654,21 @@
       return {k, s:qw.filter(w => tw.includes(w)).length * 2 + qw.filter(w => !tw.includes(w) && bw.includes(w)).length}; })
       .filter(r => r.s >= 2).sort((a, b) => b.s - a.s).slice(0, 3).map(r => [A.VIEWS[r.k].ic+' '+A.VIEWS[r.k].t, '#/'+r.k]);
   }
+  // fixp18 (p41 #7): "when is payday" and "who do I ask if I'm not sure" got "Full answers isn't switched on". The app knows both.
+  const PAYQ = /\bpay ?days?\b|\bwhen (do|will|am|are) (i|we) (get(ting)? )?paid\b|\bget paid\b|\b(my |next |first )?pay ?checks?\b/;
+  const WHOQ = /\bwho (do|should|can|would) i (ask|talk to|go to|call|text|tell)\b|\bwho(?:'s| is) (in charge|my (boss|manager|supervisor))\b|\bwho to ask\b/;
+  function staffBasics(s){ const mine = A.VIEWS.myhours ? [['My hours and pay','#/myhours']] : [];
+    if (PAYQ.test(s) && !/\b(run|payroll|deposit|taxes?|941|gusto|employees?|staff|team)\b/.test(s)){ const P = A.payPeriods, t0 = A.isoDay(new Date());
+      if (!P || !P.isSet || !P.isSet()) return {t:'The pay schedule isn\'t in the app yet, so I can\'t say when payday is. Ask '+(A.askWho ? A.askWho() : 'the owner')+'.', acts:mine};
+      const day = d => new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
+      const cur = P.periodOf(t0), back = new Date(cur.start+'T12:00:00'); back.setDate(back.getDate() - 1);
+      const prev = P.periodOf(A.isoDay(back)), x = P.payday(prev) >= t0 ? prev : cur, pd = P.payday(x);
+      return {t:(pd === t0 ? 'Payday is today' : 'Next payday: '+day(pd))+', for work from '+day(x.start)+' to '+day(x.end)+'.\nYour hours so far are on My hours and pay. Taxes come out first, so the check is less than hours x rate.', acts:mine}; }
+    if (WHOQ.test(s) && S().tier !== 'owner'){ const now = A.dutyWho ? A.dutyWho() : '';
+      return {t:'Ask '+(A.askWho ? A.askWho() : 'the owner')+'.'+(now ? ' Here now: '+now+'.' : '')+'\nNot sure and it can wait? Send it on I need the owner: the answer comes back there. "Let me find out" is always fine to say to a customer.',
+        acts:A.viewOn('needowner') ? [['I need the owner','#/needowner']] : []}; }
+    return null; }
+  A.askBasics = q => { const s = String(q || '').toLowerCase(); return (A.teenAsk && A.teenAsk(s, A.myBand ? A.myBand() : '')) || staffBasics(s); }; // ask.js
   function nextReply(){ const R = window.SSRamp, x = R && R.nextUp(); if (!x) return {t:'Nothing waiting. Nice.'};
     return {t:(x.kicker ? x.kicker+': ' : '')+x.t+(x.why ? '\n'+x.why : ''), acts:x.href && x.href !== '#/home' ? [['Go', x.href]] : []}; }
   function screenReply(id){ const R = window.SSRamp, line = R && R.helpLines ? R.helpLines()[id] : null, VI = A.VIEWS[id] || {};

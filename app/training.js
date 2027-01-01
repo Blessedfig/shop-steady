@@ -66,7 +66,7 @@
       ['Emergencies', 'Know where the first aid kit, fire extinguisher and exits are. In a fire, get everyone out and call 911 from outside.', "In a real emergency nobody thinks clearly. Knowing where things are before you need them is the whole trick.", "Minutes matter in a fire or an injury, and so does being able to show you trained people."],
       ['Slips and lifting', 'Clean up spills right away or block them off. Lift boxes with your legs, and split heavy boxes instead of straining.', "A hurt back can follow you for years. Splitting a box costs one minute.", "Injuries cost the store in workers' comp, coverage and short shifts."],
       ['Report it', 'Tell a manager about any injury, even a small one, the same day.', "Telling someone the same day makes it simple for workers' comp to cover you if a small cut turns into something bigger.", "Reporting late can complicate a claim, and the store needs to know about hazards to fix them."],
-      ['Working alone', 'Text the store\'s check-in person when you open and when you lock up. Greet everyone who comes in, keep the drawer low, and know where the panic button is.', "When you're alone, the real danger is that nobody knows to come. Ten seconds of texting fixes that.", "A staff member who is safe alone is a store that can stay open with one person on."],
+      ['Working alone', 'Text the store\'s check-in person when you open and when you lock up. Greet everyone who comes in, keep the drawer low, and know where the panic button is. Under 18? Work alone or lock up only with the owner\'s OK.', "When you're alone, the real danger is that nobody knows to come. Ten seconds of texting fixes that.", "A staff member who is safe alone is a store that can stay open with one person on."],
       ['Going downstairs', 'Tap Going downstairs before you take anyone to the basement or a back room. Keep a stranger in front of you, your phone on you, and bring the book up if you are not comfortable.', "If you're not back up when the timer ends, your phone asks if you're OK and can text your person. And bringing a book up is always allowed.", "The back rooms are part of the store. Using them safely keeps them that way."],
       ['Kids and closed rooms', 'Never be alone with a child in the basement or a closed room. Bring the parent along, or bring the book up. Doors stay open.', "This rule protects you from a claim you could never disprove, as much as it protects the child.", "One accusation, true or not, can close a small store."],
       ['Someone pockets something', 'Walk over friendly and offer: "Want me to ring that up, or should I put it back?" If they run, let them go. Never grab, block a door, chase or search. Write down what, when, who and which way, and tell the person in charge.', "You never have to catch anyone. A friendly way out ends most of it, and nobody gets hurt over a book.", "Chasing and grabbing is how clerks get hurt and the wrong person gets stopped; the note and the camera clip are what get the item back."],
@@ -94,7 +94,18 @@
       ['Returns', 'Owner: write your return rule here (for example, receipt within 30 days for store credit).'],
       ['Dress and phones', 'Owner: what to wear, and when phones are fine.'],
       ['Calling in', 'Owner: who to call and how early if you are sick or late.']],
-      quiz:[]}
+      quiz:[]},
+    // fixp18 (p41): what the law says at 14 to 17 (facts.js A.teenFacts, checked Jan 2027). Seen by a worker marked under
+    // 18 on Team (their own age) and by managers and the owner. Built when opened, so it follows the store's state.
+    {id:'teen', ic:'🎒', t:'Working at 14 to 17', for:'staff', min:3, minors:true,
+      get lessons(){ const b = (A.myBand && A.myBand()) || '', f = A.teenFacts ? A.teenFacts(b || '16-17') : null; if (!f) return [];
+        const y = A.teenFacts('14-15'), o = A.teenFacts('16-17');
+        return [['Your hours', (b ? f.hrs.join(' ') : 'At 14 or 15: '+y.hrs.join(' ')+' At 16 or 17: '+o.hrs.join(' '))+(f.brk ? ' '+f.brk : ''), 'Knowing your limits means you can say "I can\'t stay that late" without feeling bad. The law is on your side.', 'Child labor fines land on the store, even for one late shift.'],
+          ['Jobs you can\'t do', f.jobs.map((t, i) => (i+1)+'. '+t).join(' '), 'These machines hurt young workers every year. Saying no to one is always right.', 'One injury to a minor can bring fines and an inspection.'],
+          ['Permits, working alone, and asking', (b ? f.permit : 'At 14 or 15: '+y.permit+' At 16 or 17: '+o.permit)+' Work alone or lock up only with the owner\'s OK. '+f.ask+' ('+f.checked+'.)', 'Nobody expects you to know the law. Asking first keeps you safe.', 'A quick question is cheaper than a mistake.']]; },
+      get quiz(){ return [['You are 16 and the box compactor is full. What do you do?', ['Run it','Leave it and tell a manager','Empty it'], 1],
+        ['You are not sure a job is OK for your age. What do you do?', ['Do it anyway','Ask the owner first','Go home'], 1]]
+        .concat(A.teenMeal && A.teenMeal() ? [['You are 17 and work 7 hours today. What do you get?', ['Nothing extra','A 30-minute meal break, free of work','Time and a half'], 1]] : []); }}
   ];
   const CASH = {id:'cash', ic:'💵', t:'Cash handling', for:'staff', min:5, link:'#/cashtrain'};
   // Read-only guide in the How-to area (guides.js): how buying wholesale works, with an "At the counter" line for new staff.
@@ -109,7 +120,7 @@
   const courses = () => { const t = TR(), type = A.btype && A.btype().id;
     return [...(A.drawerOn() ? [CASH] : []), ...(A.guideData ? [VENDORS] : []), ...(hasCues() ? [CUES] : []), ...(hasKnow() ? [KNOW] : []), ...BUILT.map(c => t.edits[c.id] ? {...c, ...t.edits[c.id], edited:true} : c), ...t.custom]
       .filter(c => !c.types || !type || c.types.includes(type)); };
-  const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner());
+  const visible = c => !TR().hidden[c.id] && RANK[S().tier] >= RANK[c.for || 'staff'] && !(c.ownerFirst && !c.edited && !isOwner()) && !(c.minors && !isMgr() && !(A.myBand && A.myBand()));
   // A pass is saved under the name used that day: the login ("Kayla Berg") on a phone, the team name ("Kayla") on the
   // tablet. A pass on someone's own phone never showed for the manager (stress test, Dec 24), so both count as theirs.
   const passIn = (o, n) => { if (!o) return null; if (o[n]) return o[n]; const k = Object.keys(o).find(x => o[x] && A.samePerson(x, n)); return k ? o[k] : null; };
@@ -192,7 +203,7 @@
     if (!names.length) return h('div',{class:'card'}, h('h2',null,'Who has finished'), h('p',{class:'small muted'},'Add your team on the Team screen and their progress shows here.'));
     return h('div',{class:'card'}, h('h2',null,'Who has finished'), h('div',{style:'overflow-x:auto'}, h('table',{class:'tbl'},
       h('thead',null, h('tr',null, h('th',null,''), all.map(c => h('th',{class:'small'}, c.t)))),
-      h('tbody',null, names.map(p => h('tr',null, h('td',null,p.n), all.map(c => h('td',null, RANK[p.tier] < RANK[c.for || 'staff'] ? '' : passed(c, p.n) ? '✓' : '·'))))))));
+      h('tbody',null, names.map(p => h('tr',null, h('td',null,p.n), all.map(c => h('td',null, RANK[p.tier] < RANK[c.for || 'staff'] || (c.minors && !p.under16 && p.band !== '16-17') ? '' : passed(c, p.n) ? '✓' : '·'))))))));
   }
 
   function course(v){

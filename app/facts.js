@@ -210,6 +210,44 @@
     return {nm, t:'Check '+nm+'\'s rules for 16 and 17 year olds (hours, late nights, breaks)'+(TEEN_AGENCY[st.code] ? ', set by the '+TEEN_AGENCY[st.code] : '')+'.',
       u:'https://www.dol.gov/agencies/whd/state/child-labor'}; };
   A.teenLink = () => { const r = A.teenRule(); return A.h('a',{href:r.u,target:'_blank',rel:'noopener',class:'teenlink'}, r.nm+'\'s rules for minors\' hours ›'); };
+  // fixp18 (p41, a 16-year-old's first week): what the law says at 14-15 and 16-17, in plain words. Checked Jan 2027 on:
+  // Wisconsin DWD "Hours and Times of Day Minors May Work" (ERD-9212-P), DWD Work Permits page, DWD Index of Prohibited
+  // Work, 2017 Wisconsin Act 11 (no permit at 16+), and US DOL YouthRules "When and where is your teen allowed to work?".
+  // Outside Wisconsin only the federal rules are said, with the state's own page one tap away. band: '14-15' or '16-17'.
+  const TEEN_SRC = {wi:'https://dwd.wisconsin.gov/dwd/publications/erd/pdf/erd-9212-p.pdf', fed:'https://www.dol.gov/agencies/whd/youthrules'};
+  A.teenFacts = band => { const st = taxState(), wi = st.wi, nm = st.picked ? st.label : 'your state', y = band === '14-15';
+    const hrs = y ? ['Only between 7 AM and 7 PM (9 PM from June 1 to Labor Day), never during school hours.',
+        'Up to 3 hours on a school day and 18 in a school week. Up to 8 hours on other days and 40 in other weeks.'+(wi ? ' At most 6 days a week.' : '')]
+      : [wi ? 'No hour limits at 16 or 17, but never during school hours when you have to be in school.' : 'Federal law sets no hour limits at 16 or 17. '+nm+' may have its own.',
+        wi ? 'Work after 11 PM? You need 8 hours off before your next shift.' : null].filter(Boolean);
+    const brk = wi ? 'Working more than 6 hours in a row? You get a 30-minute meal break, free of work.' : null;
+    const permit = y ? (wi ? 'You need a work permit before you start. A parent applies online with Wisconsin DWD.' : 'You may need a work permit: check '+nm+'\'s rules.')
+      : wi ? 'No work permit needed at 16 or 17 in Wisconsin.' : 'Some states want a permit at 16 or 17: check '+nm+'\'s rules.';
+    const jobs = ['Never run or empty a cardboard baler or box compactor.', 'No driving for work'+(y ? '.' : ' (at 17, only short daytime trips the owner OKs).'), 'No power saws or meat slicers.']
+      .concat(y ? ['No ladders, no cooking or baking, and no power machines (a vacuum is fine).'] : []);
+    return {wi, nm, hrs, brk, permit, jobs, ask:'Not sure a job is OK for your age? Ask the owner before you do it. "Let me check first" is always fine.',
+      checked:'Checked Jan 2027'+(wi ? ' (Wisconsin DWD and US Department of Labor)' : ' (US Department of Labor)'), u:wi ? TEEN_SRC.wi : TEEN_SRC.fed}; };
+  // The meal break rule (Wisconsin: 30 minutes, free of work, past 6 hours in a row) applies to every minor there
+  A.teenMeal = () => taxState().wi;
+  // "Working at 16 or 17": the card on the teen's own screens (folded), and the same words for the training lesson
+  A.teenCard = (band, open) => { if (!band) return null; const f = A.teenFacts(band), ul = L => h('ul',{class:'small'}, L.map(t => h('li',null,t)));
+    return h('details',{class:'card soft teencard',open:open || null}, h('summary',null, h('b',null,'Working at '+(band === '14-15' ? '14 or 15' : '16 or 17')+': your rules')),
+      h('p',{class:'small'}, h('b',null,'Hours: ')), ul(f.hrs), f.brk ? h('p',{class:'small'}, h('b',null,'Meal break: '), f.brk) : null,
+      h('p',{class:'small'}, h('b',null,'Work permit: '), f.permit), h('p',{class:'small'}, h('b',null,'Jobs you can\'t do under 18: ')), ul(f.jobs),
+      h('p',{class:'small'}, h('b',null,'Working alone or locking up: '), 'only with the owner\'s OK.'),
+      h('p',{class:'small'}, f.ask), h('p',{class:'small muted'}, f.checked+'. ', h('a',{href:f.u,target:'_blank',rel:'noopener'},'The rules ›'), f.wi ? null : [' · ', A.teenLink()])); };
+  // Ask the app, with or without AI: "how late can I work", "what jobs can't I do at 16", "do I need a work permit".
+  // band: the asker's own (shifts.js A.myBand), or '' (both ages are said).
+  const TEENQ = /\bwork(ing)? permits?\b|\bchild labou?r\b|\bunder (18|eighteen)\b|\b(i'?m|i am|at|age|aged) 1[4-7]\b|\b1[4-7][- ]?(years?|yrs?)[- ]?old\b|\bminors?\b.*\b(work|job|hours?|shift|allowed)\b|\bhow late can i (work|stay)\b|\bschool nights?\b|\bteens?\b.*\b(work|job|hours?|rules?|allowed)\b/;
+  A.teenAsk = (s, band) => { if (!TEENQ.test(s)) return null; const one = b => A.teenFacts(b), acts = A.VIEWS.course ? [['Lesson: Working at 14 to 17', '#/course/teen']] : [];
+    const age = (s.match(/\b1([4-7])\b/) || [])[1], b = band || (age ? (+age >= 6 ? '16-17' : '14-15') : '');
+    let t;
+    if (/\bpermit\b/.test(s)) t = b ? one(b).permit : 'At 14 or 15: '+one('14-15').permit+'\nAt 16 or 17: '+one('16-17').permit;
+    else if (/\b(job|jobs|tasks?|do|allowed|can'?t|cannot|not allowed)\b/.test(s) && !/\b(late|hours?|night)\b/.test(s)) t = 'Under 18, the law says:\n'+one(b || '16-17').jobs.map((x, i) => (i+1)+'. '+x).join('\n')+'\nWorking alone or locking up: only with the owner\'s OK.';
+    else { const f = b ? [[one(b), '']] : [[one('14-15'), 'At 14 or 15'], [one('16-17'), 'At 16 or 17']];
+      t = f.map(([x, lab]) => (lab ? lab+': ' : '')+x.hrs.join(' ')).join('\n')+(one(b || '16-17').brk ? '\n'+one(b || '16-17').brk : ''); }
+    const f0 = one(b || '16-17');
+    return {t:t+'\n'+f0.ask+'\n('+f0.checked+'.)', acts}; };
 
   // Wave 9 (zv323, zv324; council r126 A): one sales tax rate per store, read by every screen (customer orders, Ring
   // up a sale, Money, Today's sales, Set it up for me). Saved in the three places older screens kept it, so they agree.

@@ -127,7 +127,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---------- 5 + 6. clock out with a refund waiting and closing not started ----------
   await page.evaluate(() => { const S = SSApp.state(); S.handbook = S.handbook || {}; const hb = S.handbook[S.site] = S.handbook[S.site] || {}; hb.awayLog = hb.awayLog || [];
     hb.awayLog.unshift({ id: 'w17ref', at: new Date().toISOString(), by: 'Alex (sample)', sit: 'refund', seen: false, amt: 80, ok: false, how: 'full', sent: new Date().toISOString() });
-    S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { smoke: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} }; SSApp.save(true); });
+    S.upkeep = S.upkeep || {}; S.upkeep[S.site] = { done: { smoke: { d: '2026-10-01', by: 'Sample' } }, hist: {}, every: {}, off: {}, left: {} };
+    // fixp18 (p41 #3): the closing list at clock-out is for the closer only: Alex has today's last shift, to closing
+    S.shifts.sched[S.site] = (S.shifts.sched[S.site] || []).concat([{ id: 'w17close', date: SSApp.isoDay(new Date()), start: '12:00', end: '18:00', who: 'Alex (sample)' }]); SSApp.save(true); });
   const safe = () => page.evaluate(() => { const el = SSApp.upkeepDueLine && SSApp.upkeepDueLine('close'); const s = el && el.querySelector('.up-safety'); return s ? s.innerText : ''; });
   const safeIn = await safe();
   ok(await page.evaluate(() => !!SSApp.refundWaiting('Alex (sample)')), 'the refund counts as waiting on the owner');

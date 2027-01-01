@@ -356,7 +356,7 @@
   // Dec 27 anchor 9 (a11): also a closing list only part done, and this person's drawer not counted out yet.
   let leftOpen = null; // {id, at, rf, close, drawer}
   function leftNote(per, self){ const rf = !!(A.refundWaiting && A.refundWaiting(per.n)), c = checkCount('close');
-    const closer = partNow() === 'close' && closesNow(per) && !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
+    const closer = closerNow(per) && !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
     const close = !!(closer && c.total && c.done < c.total), drawer = !!(A.tillHolds && A.tillHolds(per.n, self));
     // Dec 27 anchor 13 (a11): opening steps not touched at all, with nobody else on: one line, never a stop
     const o = checkCount('open'), alone = !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
@@ -507,10 +507,18 @@
     return 'Break started. Tap End break when you are back.';
   }
   // fixp15 (p32 #7): the rules were a wall of text over the On break card; they fold under it now.
-  const brkRules = () => h('details',{class:'small brkrules'}, h('summary',null,'Break rules ›'), h('p',null,'30 minutes or more is unpaid only if you do no work (in Wisconsin, you must also be free to leave the store); shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.'));
+  const brkRules = per => h('details',{class:'small brkrules'}, h('summary',null,'Break rules ›'), h('p',null,'30 minutes or more is unpaid only if you do no work (in Wisconsin, you must also be free to leave the store); shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.'),
+    bandOf(per) && A.teenMeal && A.teenMeal() ? h('p',{class:'teenbrk'},'Under 18: working more than 6 hours in a row, you get a 30-minute meal break, free of work (Wisconsin law).') : null); // fixp18 (p41)
   // fixp15 (p32 #1): the database never drops a running break (secure.sql breaks_keep), so Undo ends it at its own start:
   // 0 minutes, marked undo, never shown or counted. "Taken off" only once the save is back.
   const brkSeen = p => (p.breaks||[]).filter(b => !b.undo);
+  // fixp18 (p41): a minor on the clock 5 hours in a row (since clock-in or a break of 30 minutes or more) gets a gentle
+  // line before the 6-hour point where Wisconsin wants a 30-minute meal break. Never a stop.
+  const mealNudge = (per, open) => { if (!bandOf(per) || !open || open.out || onBreak(open) || staleOpen(open) || !A.teenMeal || !A.teenMeal()) return null;
+    const since = Math.max(+new Date(open.in), ...brkSeen(open).filter(b => b.e && brkMin(b, open) >= 30).map(b => +new Date(b.e))), m = Math.floor((Date.now() - since) / 6e4);
+    if (m < 300) return null;
+    return h('p',{class:'msg mealnudge',role:'note'}, m >= 360 ? 'You have worked over 6 hours in a row. Under 18 you get a 30-minute meal break: take it now, and tell a manager if you can\'t.'
+      : 'You have worked '+A.fmtHrs(m)+' in a row. Under 18, take your 30-minute meal break before 6 hours (Wisconsin law). Tap Start meal break.'); };
   // fixp14 (p32): a tap meant for something else started a meal break, and only a line far down said so. The message
   // at the top has Undo (1 minute): the break is taken off as if never started.
   function breakTap(per){ const o = openPunch(per), was = o && onBreak(o), msg = breakToggle(per), b = !was && o && onBreak(o);
@@ -601,6 +609,14 @@
     return new Date().getHours() >= 15 || (!!last && d.some(s => s.who === per.n && s.end === last)); };
   // Dec 27 anchor 12 (a10, a12): not only for closers. Anyone untrained sees a small badge from clock-in on.
   // w28 (a10): on tonight's schedule as the last shift: "You close tonight" (closing 'tonight'), not "may"
+  // fixp18 (p41 #3): clocking out at 3:50 PM showed the whole closing list to a clerk who wasn't closing. The closing steps
+  // at clock-out are for the closer only: the last shift of the day, a shift (or now) within an hour of closing time, or
+  // with no schedule and no hours written down, 5 PM or later. "I'm not closing today" says so for this person today.
+  const notClosing = {};
+  const closerNow = per => { if (!per || notClosing[per.id] === today()) return false;
+    const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), d = new Date(), m = d.getHours()*60 + d.getMinutes();
+    if (hr && hr.close != null) return m >= hr.close - 60 || sched().some(s => s.date === today() && s.who === per.n && tmin(s.end) >= hr.close - 60);
+    return closesTonight(per) || (!sched().some(s => s.date === today()) && d.getHours() >= 17); };
   const closesTonight = per => { const d = sched().filter(s => s.date === today()), last = d.reduce((m, s) => s.end > m ? s.end : m, ''); return !!last && d.some(s => s.who === per.n && s.end === last); };
   // fixw39 (anchor 27, a08): "Clock in now" 39 minutes before a 9 AM shift said nothing. More than 15 minutes before
   // today's next shift (and not inside one), ask once, right under the button. Never blocks: Clock in still clocks in.
@@ -625,7 +641,7 @@
     // Wave 7 (zv309 #3): the message said 11:00 while the card said 11:01 (the time was taken when the card was drawn).
     const act = (fn, msg) => () => { if (!tapOnce()) return; const err = fn(); if (err) return toast(err); toast(typeof msg === 'function' ? msg() : msg); A.route(); };
     const saving = open && pendIn[open.id], sent = !open && sentSay(per), status = saving ? 'Clocking in… saving your time' : open ? (br ? 'On break since '+clockT(br.s) : 'Clocked in since '+sinceText(open)) : sent || 'You are clocked out';
-    const sub = [todayMin ? hrs(todayMin)+' h today' : '', sch.length ? (shiftLabel() || 'Your shift: ')+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
+    const sub = [todayMin ? A.fmtHrs(todayMin)+' today' : '', sch.length ? (shiftLabel() || 'Your shift: ')+sch.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : ''].filter(Boolean).join(' · ');
     const old = open && staleOpen(open);
     const btns = old ? stopAsk(per, open, 'phone') : h('div',{class:'row myclock-btns'},
       open ? h('button',{class:'btn'+(big ? ' big' : ''),type:'button','data-outfor':per.id,onclick:() => { if (tapOnce()) outTap(per, 'phone', btns); }},'Clock out')
@@ -636,7 +652,7 @@
       h('div',{class:'myclock-top'}, h('span',{class:'ic','aria-hidden':'true'}, saving || sent ? '⏳' : open ? (br ? '☕' : '🟢') : '⏱️'),
         h('div',null, h('h2',{class:'myclock-st'}, status), h('div',{class:'small muted'}, sub || per.n.replace(' (sample)','')+(exampleShift() ? ' · an example person' : ' · signed in as you')))),
       // fixp5 (p14): a turned-down clock-in says so at the top of the card, above Clock in (it was below, off screen)
-      refusedBox(per), btns, br ? brkRules() : null, open && !old && closesNow(per) ? stillOn(per.n) : null, sent ? stopSend(per, 'card') : null, open ? null : leftBox(per));
+      refusedBox(per), btns, mealNudge(per, open), br ? brkRules(per) : null, open && !old && closesNow(per) ? stillOn(per.n) : null, sent ? stopSend(per, 'card') : null, open ? null : leftBox(per));
     // On your own phone the way out is Sign out (the next person signs in as themselves).
     const signOut = document.getElementById('signOut');
     if (!open && big) btns.after(notYou(per, h('button',{class:'linkbtn notyou',type:'button',onclick:() => { if (signOut && A.sb && !A.demo) signOut.click(); else toast('Sign out (in the menu), then sign in as yourself. No login of your own? Ask a manager.'); }},'Sign out')));
@@ -823,7 +839,7 @@
   // The schedule refuses shifts that break these; the person is marked "Under 16" on the Team screen.
   // Wave 9 (zv330 #2): "16 or 17" is kept as an age band (p.band). The app has no rules for that age yet, in any state,
   // so it only says to check the state's rules (TEENNOTE) and checks nothing.
-  const TEENNOTE = () => (A.teenRule ? A.teenRule().t : 'Check your state\'s rules for 16 and 17 year olds (hours, late nights, breaks).')+' The schedule does not check them.';
+  const TEENNOTE = () => (A.teenRule ? A.teenRule().t : 'Check your state\'s rules for 16 and 17 year olds (hours, late nights, breaks).')+(A.teenMeal && A.teenMeal() ? ' Saving a shift reminds you about meal breaks and late nights.' : ' The schedule does not check them.'); // fixp18
   const toMin = t => { const [a,b] = String(t||'0:0').split(':').map(Number); return a*60 + (b||0); };
   function laborDay(y){ const d = new Date(y, 8, 1); while (d.getDay() !== 1) d.setDate(d.getDate()+1); return isoDay(d); }
   const schoolDay = d => { const x = new Date(d+'T12:00:00'), m = x.getMonth(), w = x.getDay(); return w >= 1 && w <= 5 && (m >= 8 || m <= 4); };
@@ -839,6 +855,23 @@
     if (weekMin > (school ? 18 : 40)*60) return p.n+' is under 16: at most '+(school ? '18 hours in a school week' : '40 hours a week')+'.';
     return '';
   }
+  // fixp18 (p41): the age band ('14-15' from Under 16, '16-17') and, in Wisconsin, reminders that never block a save:
+  // a shift over 6 hours needs a 30-minute meal break free of work (all minors); at 16-17, after a shift past 11 PM,
+  // 8 hours off before the next one (DWD ERD-9212-P, checked Jan 2027). The under-16 limits above still refuse.
+  const bandOf = p => !p || p.tier === 'owner' ? '' : p.under16 ? '14-15' : p.band === '16-17' ? '16-17' : '';
+  const lateEnd = s => tmin(s.end) > 23*60 || tmin(s.end) <= tmin(s.start);
+  function teenWarn(p, sh, list){ const b = bandOf(p); if (!b || !A.teenMeal || !A.teenMeal()) return [];
+    const n = bareN(p.n).split(' ')[0], out = [];
+    if (shiftMin(sh) > 360) out.push(n+' is under 18: a shift over 6 hours needs a 30-minute meal break, free of work (Wisconsin law).');
+    if (b === '16-17'){ const mine = list.filter(x => x.who === p.n && x.id !== sh.id), endAt = s => (lateEnd(s) && tmin(s.end) <= tmin(s.start) ? addDays(s.date, 1) : s.date)+'T'+s.end;
+      const gap = (a, c) => (new Date(c.date+'T'+c.start) - new Date(endAt(a))) / 36e5;
+      const bad = mine.find(x => x.date === addDays(sh.date, -1) && lateEnd(x) && gap(x, sh) < 8) || (lateEnd(sh) && mine.find(x => x.date === addDays(sh.date, 1) && gap(sh, x) < 8));
+      if (bad) out.push(n+' works past 11 PM: 16 and 17 year olds need 8 hours off before the next shift (Wisconsin law).'); }
+    return out; }
+  const teenSay = (who, dates) => { const p = who && person(who); if (!bandOf(p)) return '';
+    const L = [...new Set([].concat(...sched().filter(s => s.who === p.n && (dates || []).includes(s.date)).map(s => teenWarn(p, s, sched()))))];
+    return L.length ? ' '+L.join(' ') : ''; };
+  A.myBand = () => { if (!ready2()) return ''; const p = activeP() || (A.myRole ? mePerson() : person(meName())); return bandOf(p); };
 
   // ---------- hours and pay ----------
   function weekHours(site, wk){ // worked minutes per person for the week starting wk, from time clock punches
@@ -982,6 +1015,23 @@
   document.addEventListener('ss-lock', () => { payOpen = ''; });
   window.addEventListener('hashchange', () => { payOpen = ''; });
   // byWeek ('this' | 'last'): My hours shows two weeks, so a time fix shows on its own week only (older ones on last week)
+  // fixp18 (p41 #5): each day's times for the week (date, in, out, hours), folded; payday from the pay schedule; and, in
+  // the first month, why the first check is less than hours x rate
+  function dayByDay(me, wk){ const L = punches().filter(pu => mine(pu, me) && dayOf(pu.in) >= wk && dayOf(pu.in) <= addDays(wk, 6)).sort((a, b) => a.in.localeCompare(b.in));
+    if (!L.length) return '';
+    return h('details',{class:'small daybyday'}, h('summary',null,'Day by day ('+L.length+(L.length === 1 ? ' clock-in' : ' clock-ins')+')'),
+      h('ul',null, L.map(pu => h('li',null, DOW[new Date(dayOf(pu.in)+'T12:00:00').getDay()]+' '+A.fmtDate(dayOf(pu.in)).replace(/, \d{4}$/,'')+': in '+clockT(pu.in)
+        +(pu.out ? ', out '+clockT(pu.out)+' · '+A.fmtHrs(minutesOf(pu)) : staleOpen(pu) ? ', no clock-out (0 h until it is fixed)' : ', still clocked in')
+        +(unpaidMin(pu) ? ' (after a '+unpaidMin(pu)+' min unpaid break)' : '')))));
+  }
+  function payLine(me, wk){ const P = A.payPeriods; if (!me || me.tier === 'owner') return '';
+    const pd = P && P.isSet && P.isSet() ? [...new Set([wk, addDays(wk, 6)].map(d => P.payday(P.periodOf(d))))] : [];
+    const first = punches().filter(pu => mine(pu, me)).map(pu => pu.in).sort()[0], isNew = first && Date.now() - new Date(first) < 35*864e5;
+    const st = A.taxState ? A.taxState() : {wi:true, noIncome:false};
+    return h('div',{class:'small payline'}, pd.length || wk === weekStart(today()) ? h('p',null, pd.length ? 'Payday for these hours: '+pd.map(d => DOW[new Date(d+'T12:00:00').getDay()]+' '+A.fmtDate(d).replace(/, \d{4}$/,'')).join(' and ')+'.' : 'Payday: ask the owner (no pay schedule in the app yet).') : null,
+      isNew ? h('p',{class:'muted firstcheck'}, 'Your first check will be less than hours x rate: taxes come out first (Social Security and Medicare, 7.65%, plus federal'+(st.noIncome ? '' : ' and '+(st.wi ? 'Wisconsin' : 'state'))+' income tax if you earn enough). Your pay stub lists each one.') : null); }
+  // fixp18 (p41 #6): an empty week with hours worked says so, not "No shifts this week"
+  const wkWorked = (wk, n) => { const p = person(n); return p ? hoursOf(weekHours(S().site, wk), p) : 0; };
   function myWeek(wk, byWeek){
     const cur = wk === weekStart(today()), wkName = 'Your hours and pay: '+(cur ? 'this week' : 'week of '+A.fmtDate(wk).replace(/, \d{4}$/,''));
     const act = activeP(), signedIn = !!A.myRole && !act, me = act || (signedIn ? (A.myPay && team().find(p => p.id === A.myPay.id)) : person(whoAmI()));
@@ -999,7 +1049,8 @@
         return td.length ? h('p',{class:'small mytoday'}, 'Today: '+td.map(pu => 'in '+clockT(pu.in)+bk(pu)+(pu.out ? ', out '+clockT(pu.out) : ', still clocked in')).join(' · ')) : ''; })(),
       // fixw37 (a06): a manager or the owner said these hours look right
       (() => { const o = hrsOkOf(wk, addDays(wk, 6)); const sd = d => A.fmtDate(d).replace(/, \d{4}$/,'');
-        return o ? h('p',{class:'small hrsokline'}, '✓ '+hrsOkSay(o, me)+(o.from === wk && o.to === addDays(wk, 6) ? '' : ' (hours for '+sd(o.from)+' to '+sd(o.to)+')')) : ''; })()];
+        return o ? h('p',{class:'small hrsokline'}, '✓ '+hrsOkSay(o, me)+(o.from === wk && o.to === addDays(wk, 6) ? '' : ' (hours for '+sd(o.from)+' to '+sd(o.to)+')')) : ''; })(),
+      dayByDay(me, wk), payLine(me, wk)];
     // Wave 5 (zv293 #2, council r123 #5): on a shared device the next person may be looking. Pay waits for a
     // tap, and the card doesn't promise "only you can see this".
     // Anchor 18 (a11): hours were hidden too, so checking that a clock-in counted took a tap. Hours show; only dollars wait.
@@ -1028,6 +1079,7 @@
       // Wave 7 (zv307 #1): on the shared tablet both boxes start folded; pay shows after "Show my pay".
       [[wk, 'This week'], [addDays(wk, -7), 'Last week']].forEach(([w, t]) => { const c = myWeek(w, w === wk ? 'this' : 'last'), h2 = c.querySelector('h2');
         if (h2) h2.textContent = t+': hours and pay'; v.append(c); });
+      A.add(v, A.teenCard && A.teenCard(bandOf(me))); // fixp18 (p41): their own age band only
       if (sharedDevice()) v.append(h('div',{class:'row'}, h('button',{class:'btn ghost',type:'button',onclick:() => A.lockNow()},'Done: lock the tablet')));
     });
   }
@@ -1038,7 +1090,8 @@
   const NOTICE_DAYS = 7, REST_HOURS = 10, noticeSaid = new Set(); // w33 (a09): only under a week's notice, said softly
   // Anchor 17 (a09): the short-notice line showed for Kayla's Saturday but not Sam's Tuesday (a repeat-days add, or Sam
   // already named once). Now every new or changed shift inside 14 days says it, once per person and day.
-  const noticeSay = (who, dates, changed) => { const p = who && person(who); if (!p || p.tier === 'owner' || (A.samePerson && A.samePerson(who, A.me()))) return '';
+  const noticeSay = (who, dates, changed) => noticeSay0(who, dates, changed)+teenSay(who, dates); // fixp18: and a minor's reminders
+  const noticeSay0 = (who, dates, changed) => { const p = who && person(who); if (!p || p.tier === 'owner' || (A.samePerson && A.samePerson(who, A.me()))) return '';
     const d0 = new Date(isoDay(new Date())+'T12:00:00'), L = dates.filter(d => changed || !noticeSaid.has(p.n+'|'+d)).map(d => Math.round((new Date(d+'T12:00:00') - d0) / 864e5)).filter(n => n >= 0 && n < NOTICE_DAYS);
     if (!L.length) return ''; dates.forEach(d => noticeSaid.add(p.n+'|'+d)); const n = Math.min(...L);
     // w31 (a04): a shift starting today said "Only 1 day's notice". (a09): the line came after every save: a shift that
@@ -1669,8 +1722,8 @@
         const wkList = sched().filter(s => s.who === mine && s.date >= wk && s.date < addDays(wk,7)).sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
         v.append(h('div',{class:'card'}, wkList.length ? h('div',{class:'list'}, wkList.map(s => h('div',{class:'item'}, h('b',null, dayName(s.date)),
           h('span',{class:'small muted'}, tShort(s.start)+' to '+tShort(s.end)+' · '+hrs(shiftMin(s))+' h'+(s.pos ? ' · '+s.pos : '')),
-          dayNote(s.date) ? h('span',{class:'small daynote'}, h('b',null,'Note: '), dayNote(s.date)) : null))) : h('p',{class:'muted'},'No shifts this week.')));
-        v.append(myWeek(wk), offAskCard()); return;
+          dayNote(s.date) ? h('span',{class:'small daynote'}, h('b',null,'Note: '), dayNote(s.date)) : null))) : h('p',{class:'muted'}, wkWorked(wk, mine) ? 'Nothing scheduled that week. You worked '+A.fmtHrs(wkWorked(wk, mine))+': the days are below.' : 'No shifts this week.')));
+        v.append(myWeek(wk), offAskCard()); A.add(v, A.teenCard && A.teenCard(bandOf(person(mine)))); return;
       }
       v.append(nav);
       if (isMgr()){ const tc = tellCard(wk); if (tc) v.append(tc); A.add(v, tellWkCard(wk)); }
@@ -2510,6 +2563,7 @@
     const own = S().tier === 'owner', ownerNm = (team().find(p => p.tier === 'owner') || {}).n, ask = ownerNm && !/^(the )?owner$/i.test(bareN(ownerNm).trim()) ? bareN(ownerNm) : 'the owner';
     if (!has) box.append(h('p',{class:'small notfilled'}, own ? 'Write this once so anyone can open alone: how they get in (key or door code), any alarm, how they get the code, who to text.'
       : bossHere() ? 'The owner hasn\'t filled this in yet. Ask '+ask+'.' : 'The owner hasn\'t filled this in yet. Ask '+ask+'. Don\'t open alone without it: text the owner or a manager now, and tap "I need the owner" so it gets written down.'));
+    if (A.myBand && A.myBand()) box.append(h('p',{class:'small teenalone'},'Under 18: open or close alone only with the owner\'s OK.')); // fixp18 (p41 #2)
     if (A.VIEWS.doors && A.viewOn('doors')) box.append(h('p',null, h('a',{class:'btn ghost sm doorslink',href:'#/doors'},'🔑 Forgot the code? Door codes')));
     { const o = !pinHide() && phoneOnly('Change these'); if (o) box.append(o); }
     if (isMgr() && !pinHide()){ const ins = OPEN_F.map(([k, t]) => h('label',{class:'f'}, t, h('input',{maxlength:'200',value:n[k] || ''}))), save = h('button',{class:'btn sm',type:'button',onclick:() => { all[S().site] = Object.fromEntries(OPEN_F.map(([k], i) => [k, ins[i].querySelector('input').value.trim()]));
@@ -2875,7 +2929,7 @@
   function stepsOpen(per){ const alone = !punches().some(p => !p.out && p.pid !== per.id && !staleOpen(p));
     const key = S().site+':'+today(), done = X().checks[key] || {};
     const began = Object.keys(done).some(k => k.startsWith('close') && done[k] && !done[k].auto && done[k].by && A.samePerson(done[k].by, per.n));
-    if (!(began || partNow() === 'close' && closesNow(per)) || !alone) return [];
+    if (!(began || closerNow(per)) || !alone) return [];
     return (lists().close || []).map((t, i) => [t, i]).filter(([t, i]) => !stepOff(t) && !tickId(done, 'close', i) && !/\bclock out\b/i.test(t) && !leftToday(t)); }
   // fixp14 (p32): a save or sync redrew the screen and the list folded away mid-close; rows vanished and moved. The same
   // list (with its ✓ Done / ↷ marks) goes back under the person's Clock out button (data-outfor) after a redraw, until
@@ -2901,7 +2955,8 @@
       if (own.tagName === 'A') own.setAttribute('aria-label', own.textContent.replace(' ›', '')+': '+t); // fixw36 (a12): each button names its step
       r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button','aria-label':'Leave for the owner: '+t,onclick:left},'Leave for the owner'))); return r; };
     const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'Tap Done or Leave for the owner, then clock out.'),
-      ...L.map(row), h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { const w = held.where; stepsHeld = null; box.remove(); after(w); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => { stepsHeld = null; box.remove(); }},'Not yet')));
+      ...L.map(row), h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { const w = held.where; stepsHeld = null; box.remove(); after(w); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => { stepsHeld = null; box.remove(); }},'Not yet')),
+      h('button',{class:'linkbtn small notclosing',type:'button',onclick:() => { notClosing[per.id] = today(); const w = held.where; stepsHeld = null; box.remove(); after(w); }},'I\'m not closing today'));
     const held = stepsHeld = {per, box, where, at:Date.now()};
     where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
   }
@@ -3173,7 +3228,7 @@
         // only asks.
         open && !staleOpen(open) ? h('div',{class:'row kioskbreak'}, h('button',{class:'btn ghost',type:'button',onclick:()=>{
           if (!onBreak(open) && Date.now() - Date.parse(open.in) < 5000) return toast('You just clocked in. Tap Start meal break again in a moment if you really want a break.');
-          breakTap(p); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null, open && onBreak(open) ? brkRules() : null);
+          breakTap(p); A.route(); }}, onBreak(open) ? 'End break' : 'Start meal break')) : null, open && onBreak(open) ? brkRules(p) : null, mealNudge(p, open));
       v.append(card);
       // Dec 27 anchor 10 (a11): the first-week card and "How much help?" were only on ← Home, not here after the PIN
       const fw = !once && sharedDevice() && window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null;
@@ -3836,7 +3891,7 @@
     if (bad) return {err:bad}; sched().push(s); schedLog('Added a shift for '+bareN(p.n)+' '+tShort(s.start)+' to '+tShort(s.end)+' on '+fmtDay(s.date), 'add', s.id); A.save(); return {s}; };
 
   // What the master calendar (plancal.js) plans with: the saved schedule, the team, and the same rules as above.
-  window.SSShifts.plan = {sched, team, active, person, punches, rateOf, minorProblem, restProblem, overlapOf, pastLast, isClosed, openDays};
+  window.SSShifts.plan = {sched, team, active, person, punches, rateOf, minorProblem, teenWarn, teenSay, bandOf, restProblem, overlapOf, pastLast, isClosed, openDays};
 
   // Front desk tiles: checklist progress, the next shift, who is on the clock (shell.js badges).
   const ready2 = () => S().shifts && S().shifts.v === 1;

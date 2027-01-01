@@ -109,11 +109,13 @@
       e.missing.length ? h('ul',null, e.missing.map(c => h('li',null, (c.ok === null ? '? ' : '○ ')+c.t))) : null,
       h('p',{class:'small muted'},'From skill levels, the time clock and the HR file. A raise for a step not reached yet has nothing to point to, so it reads as a favor. Say what\'s missing instead.'));
   }
+  // fixp18 (p41 #2): for someone under 18 (and managers, who plan it), a step that means working alone says it needs the owner's OK
+  const teenAlone = t => /\balone\b/i.test(t || '') && ((A.myBand && A.myBand()) || isMgr()) ? h('span',{class:'small teenalone'},' Under 18: only with the owner\'s OK.') : null;
   function stepsCard(){
     const L = steps(), mgr = isMgr();
     const c = h('div',{class:'card'}, h('h2',null,'How raises are earned'),
       h('p',{class:'small muted'},'The same steps for everyone. Reach a step and keep it up, and the raise comes at the next review, if the store\'s numbers can carry it.'),
-      h('ol',null, L.map(s => h('li',null, h('b',null, s.t+': '), s.note || '', h('span',{class:'small muted'}, [s.tasks ? ' · '+s.tasks+' tasks alone' : '', s.teach ? ' · teaches '+s.teach : '', s.ontime ? ' · '+s.ontime+'% on time' : '', s.weeks ? ' · '+s.weeks+' weeks' : ''].join(''))))));
+      h('ol',null, L.map(s => h('li',null, h('b',null, s.t+': '), s.note || '', teenAlone(s.note), h('span',{class:'small muted'}, [s.tasks ? ' · '+s.tasks+' tasks alone' : '', s.teach ? ' · teaches '+s.teach : '', s.ontime ? ' · '+s.ontime+'% on time' : '', s.weeks ? ' · '+s.weeks+' weeks' : ''].join(''))))));
     if (A.skills && A.VIEWS.skills) c.append(h('a',{class:'btn ghost sm',href:'#/skills'},'See your skill levels'));
     if (mgr){ const f = h('form',{class:'grid'}, L.map((s, i) => h('fieldset',{class:'grid g2'}, h('legend',null, 'Step '+(i+1)),
         h('label',{class:'f'},'Name', h('input',{name:'t'+i,value:s.t,maxlength:'30'})), h('label',{class:'f'},'What it looks like', h('input',{name:'note'+i,value:s.note||'',maxlength:'120'})),
