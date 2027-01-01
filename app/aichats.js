@@ -188,7 +188,7 @@
         h('li',null, h('b',null,'Give it your store card. '), 'Paste this into that place\'s instructions, so answers fit your store and end with lines you can paste here:',
           h('pre',{class:'aichat-prompt'}, card), h('button',{class:'btn ghost sm', type:'button', onclick:e => A.copy ? A.copy(card, e.target) : null}, 'Copy the store card')),
         h('li',null, h('b',null,'Ask business questions in this shape. '), 'Fill in the goal. Tested side by side, the bare question got generic ideas and a coupon that broke the margin rule; this shape got stated assumptions, marked guesses and the math on every discount.',
-          h('ul',{class:'grid'}, AD.ASK_PARTS.map(([k, x]) => h('li',null, h('b',null, k + ': '), x))),
+          h('ul',{class:'grid'}, AD.ASK_PARTS.map(([k, x]) => h('li',null, h('b',null, k + ': '), A.words && !A.words().isBook ? x.replace('[books, gifts]', '[what you sell most, everything else]') : x))),
           h('pre',{class:'aichat-prompt'}, ask), h('button',{class:'btn ghost sm', type:'button', onclick:e => A.copy ? A.copy(ask, e.target) : null}, 'Copy the question shape')),
         h('li',null, h('b',null,'End useful chats with the summary prompt '), '(above), and paste the answer here.'),
         h('li',null, h('b',null,'Export every 3 months '), 'and drop the new file here. Chats you already looked at are marked.'),

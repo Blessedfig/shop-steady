@@ -201,10 +201,10 @@
     return [
       ['Vendor emails: ship notices, cancellations, declined cards', ...mail],
       // Wave 5 (zv294, council 11): only a store with rentals (Rental money on) reads Airbnb emails
-      A.VIEWS.stays && A.viewOn('stays') ? ['Room bookings from Airbnb emails', mail[0] === 'On' ? 'On' : mail[0], mail[0] === 'On' ? 'Same inbox reader as vendor emails' : mail[1], mail[2]] : null,
+      A.VIEWS.stays && A.viewOn('stays') && !(A.noCounter() && A.hasRental && !A.hasRental()) ? ['Room bookings from Airbnb emails', mail[0] === 'On' ? 'On' : mail[0], mail[0] === 'On' ? 'Same inbox reader as vendor emails' : mail[1], mail[2]] : null,
       ['Bill due dates and reminders', accts ? 'On' : 'Nothing to watch yet', accts ? accts+' account'+(accts > 1 ? 's' : '')+' with a due date' : 'Add a card or vendor on Bills', '#/bills'],
-      ['Which box is whose', A.viewOn('allin') ? 'On' : 'Off', 'Matches each box to waiting special orders', '#/allin'],
-      ['Shopify counts', 'Your tap', 'Changes only when you press "Add to Shopify" on a counted box', '#/allin']
+      A.noCounter() ? null : ['Which box is whose', A.viewOn('allin') ? 'On' : 'Off', 'Matches each box to waiting special orders', '#/allin'],
+      A.noCounter() || (A.ownStock && A.ownStock()) ? null : ['Shopify counts', 'Your tap', 'Changes only when you press "Add to Shopify" on a counted box', '#/allin']
     ];
   }
 

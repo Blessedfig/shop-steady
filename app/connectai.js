@@ -12,6 +12,8 @@
   const A = window.SSApp; if (!A) return;
   const {h, head, toast, isoDay} = A;
   const S = () => A.state();
+  // the data file loads before the kind of business is known, so its book examples are swapped here (round 3)
+  const ownAsk = q => /dragon books/.test(q) ? 'Which customers are waiting for a call back?' : /Wings of Fire/.test(q) ? 'What did we note for today?' : /Chainsaw Man/.test(q) ? 'Add two of ' + (A.words().kind === 'food' ? 'the oat milk' : 'what is running low') + ' to the reorder list.' : q;
   const T = () => window.SSConnectAI || {APPS:{}, TRY:[], CAN:{}, SERVER:() => ''};
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const LEVEL = {staff:'Front desk', lead:'Shift lead', manager:'Store manager', owner:'Owner'};
@@ -127,7 +129,7 @@
 
   function tryCard(){
     const C = T(), card = h('div',{class:'card'}, h('h2',null,'Things to ask'));
-    card.append(h('ul',null, C.TRY.filter(([r]) => r <= rank()).map(([, q]) => h('li',null, '"' + q + '"'))),
+    card.append(h('ul',null, C.TRY.filter(([r]) => r <= rank()).map(([r, q]) => [r, A.words && !A.words().isBook ? ownAsk(q) : q]).map(([, q]) => h('li',null, '"' + q + '"'))),
       h('p',{class:'small muted'}, 'What your level\'s AI can do: ' + (C.CAN[rank()] || '')));
     return card;
   }

@@ -495,11 +495,11 @@
   const HELP = Object.assign({}, ...Object.entries(TIPS).map(([k, v]) => ({[k.slice(2)]:v})), {
     home:'The one thing to do next is at the top. Below it are the everyday jobs.',
     money:'How the store is doing, in one number up top. Tap a tile for the detail.', people:'Schedule, time clock, pay and training for the team.',
-    stock:'What is on the shelves, what to reorder, and who you buy from.', grow:'Customers, plans and decisions.',
+    stock:() => A.noCounter() ? 'Supplies, what to reorder, and who you buy from.' : 'What is on the shelves, what to reorder, and who you buy from.', grow:'Customers, plans and decisions.',
     handbook:'Read it top to bottom once: ten minutes. Anything wrong or missing? Tell a manager, or tap Edit if you are one.',
     ramp:'A few short jobs a day. Each ticks itself off when you do it in the app.', handover:'Set the store up once, so anyone can run it within days.',
     shopify:'Connect once and sales, stock and vendors come in every 15 minutes.', titles:'One search across every vendor: cost, stock and your margin side by side.',
-    count:'Scan everything on the shelf, then set Shopify\'s counts to match.', pickup:'Find the customer, hand it over, tap Picked up.',
+    count:() => A.ownStock && A.ownStock() ? 'Count what is on the shelf, then set the app\'s counts to match.' : 'Scan everything on the shelf, then set Shopify\'s counts to match.', pickup:'Find the customer, hand it over, tap Picked up.',
     out:'Scan or type what ran out. A manager sees it on their list.', custvoice:'Write down what a customer asked for, even if we don\'t carry it.',
     till:'Count the drawer at the start and end of your shift. The app does the math.', payroll:'Pay runs come from the time clock. Gusto or QuickBooks Payroll does the taxes.',
     books:() => 'The tax year in one place' + (!A.usesShopify || A.usesShopify() ? ', tied to Shopify sales.' : ', from the days you type.') /* w27 (a04) */, social:'Draft a post with a photo; the owner says OK; it goes out.',

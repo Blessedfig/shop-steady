@@ -69,5 +69,5 @@
   A.register({id:'voice', name:'Customer and team voice', what:'Log what customers ask for or pass on, hear staff out (rants, ideas, worries, weekly check-ins, name optional), answer each one with a reason, and see what keeps coming up.', tiers:['staff','lead','manager','owner'],
     views:{custvoice:{t:'Customer notes', ic:'🗣️', render:customers}, teamvoice:{t:'Team voice', ic:'💬', render:v => A.heard.render(v)}, voicesum:{t:'Voice summary', ic:'📊', render:summary, min:'manager'}}});
   A.ownerHooks.push(v => { const open = here(V().staff).filter(x => x.status==='open').length + A.heard.current().filter(x => x.status==='open').length, asked = here(V().cust).filter(x => x.kind==='asked' && x.at >= addDays(isoDay(new Date()),-7)).length;
-    v.append(h('div',{class:'card'}, h('h2',null,'Voice this week'), h('p',null, asked+' customer requests for things we don\'t carry · '+open+' team posts waiting for an answer'), h('a',{href:'#/voicesum'},'See the summary'))); });
+    v.append(h('div',{class:'card'}, h('h2',null,'Voice this week'), h('p',null, asked+' customer requests for things we don\'t '+(A.noCounter() ? 'offer' : 'carry')+' · '+open+' team posts waiting for an answer'), h('a',{href:'#/voicesum'},'See the summary'))); });
 })();

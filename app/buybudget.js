@@ -162,7 +162,9 @@
   const month = () => today().slice(0, 7);
   // money already spent or promised on stock this month: orders placed from the running order list, plus any you type
   function committedNow() {
-    const placed = (U() ? U().Q() : []).filter(x => x.placed && String(x.on || '').slice(0, 7) === month() && +x.cost > 0).reduce((a, x) => a + +x.cost * (+x.qty || 1), 0);
+    const placed = (U() ? U().Q() : []).filter(x => x.placed && String(x.on || '').slice(0, 7) === month() && +x.cost > 0).reduce((a, x) => a + +x.cost * (+x.qty || 1), 0)
+      // own stock list: orders marked on Inventory (they wait in Receiving)
+      + (!A.words().isBook && A.ownStock && A.ownStock() ? (S().receiving || []).filter(x => x.site === site() && String(x.at || '').slice(0, 7) === month()).reduce((a, x) => a + (x.lines || []).reduce((b, l) => b + (+l.cost || 0) * (+l.qty || 0), 0), 0) : 0);
     const typed = (B().committed || []).filter(c => String(c.on || '').slice(0, 7) === month());
     return { placed: r2(placed), typed, total: r2(placed + typed.reduce((a, c) => a + (+c.amt || 0), 0)), payNow: r2(typed.filter(c => c.pay === 'now').reduce((a, c) => a + (+c.amt || 0), 0)) };
   }
@@ -228,7 +230,44 @@
     return { min: own.min != null ? +own.min : k.min != null ? k.min : +c.min || 0, ship: own.ship != null ? +own.ship : k.ship != null ? k.ship : +c.ship || 0,
       freeAlways: !!k.freeAlways, note: k.note || (/^faire:/.test(key) && !own.min && !own.ship ? FAIRE_NOTE : '') };
   }
+  // Round 3 (k01, k02, k09, k10): a café and a game shop got publisher boxes, Faire minimums and a book margin. A store that
+  // keeps its own stock list sees one page: the money, what to buy back first (the same numbers Inventory suggests), what is left.
+  // pure: items [{t, q, cost, price, sold, vendor, pack}] and money -> each with fit (how many the money covers).
+  function spendFirst(items, money) {
+    let left = Math.max(0, +money || 0);
+    const list = items.slice().sort((a, b) => b.sold - a.sold || String(a.t).localeCompare(String(b.t))).map(x => {
+      if (!(x.cost > 0)) return Object.assign({}, x, { fit: null });
+      const pack = x.pack > 1 ? x.pack : 1, fit = Math.min(x.q, Math.floor((left + 1e-9) / x.cost / pack) * pack);
+      left = r2(left - fit * x.cost); return Object.assign({}, x, { fit }); });
+    return { list, left, need: r2(items.reduce((a, x) => a + (x.cost > 0 ? x.q * x.cost : 0), 0)) };
+  }
+  PURE.spendFirst = spendFirst;
+  function ownView(v) {
+    const inv = ((S().inv || {})[site()] || []).filter(x => x && x.t && x.src !== 'consign' && x.src !== 'used'), sold = inv.filter(x => A.sold30(x) > 0), sm = A.stockMoney && A.stockMoney();
+    if (!inv.length) { v.append(h('div', { class: 'card' }, h('p', null, 'Nothing in your stock list yet. Add what you sell, with what each costs you, and this page says what to buy back first.'), h('a', { class: 'btn', href: '#/inventory' }, 'Open Inventory'))); return; }
+    const cogs = r2(sold.reduce((a, x) => a + A.sold30(x) * (+x.cost || 0), 0)), did = committedNow().total, set = !!(sm && sm.set), money = set ? Math.max(0, sm.left) : r2(Math.max(0, cogs - did));
+    const items = A.toReorder().map(x => ({ it: x, t: x.t, q: A.orderQty(x), cost: +x.cost || 0, price: +x.price || 0, sold: A.sold30(x), vendor: x.vendor || '', pack: +x.pack || 1 }));
+    const r = spendFirst(items, money), mar = x => +x.price > 0 && +x.cost > 0 ? 1 - x.cost / x.price : null;
+    const sv = sold.filter(x => mar(x) != null), rev = sv.reduce((a, x) => a + A.sold30(x) * x.price, 0), usual = rev > 0 ? Math.round((1 - sv.reduce((a, x) => a + A.sold30(x) * x.cost, 0) / rev) * 100) : null;
+    const b = B(), floor = b.floor != null ? +b.floor : usual == null ? null : Math.max(0, Math.round(usual / 2));
+    const noCost = sold.filter(x => !(+x.cost > 0)).length;
+    v.append(h('div', { class: 'card ownbudget' }, h('h2', null, whole(money) + (set ? ' left to spend on stock this month' : ' to spend on stock')),
+      h('p', { class: 'small' }, set ? (S().tier === 'owner' ? 'You set ' : 'The owner set ') + whole(sm.given) + ' for the month, and ' + whole(sm.used) + ' is used. ' : 'What sold in the last 30 days cost you ' + whole(cogs) + '. ' + (did ? 'Less ' + whole(did) + ' ordered this month. ' : '') + 'Putting that back keeps the shelf as it is, and what you earned on top stays yours.',
+        set ? h('a', { href: '#/moneymap' }, 'See it ›') : S().tier === 'owner' && A.VIEWS.moneymap && A.viewOn('moneymap') ? [' ', h('a', { href: '#/moneymap' }, 'Set your own amount ›')] : ''),
+      !sold.length ? h('p', { class: 'small muted' }, 'No sales yet, so the number is $0. Sales rung up in this app fill it in.') : null, noCost ? h('p', { class: 'small muted' }, noCost + (noCost === 1 ? ' item that sold has' : ' items that sold have') + ' no cost typed, so the real number is higher. ', h('a', { href: '#/inventory' }, 'Type it ›')) : null));
+    const row = x => h('li', null, h('b', null, x.q + ' × ' + x.t), (x.cost > 0 ? ' · ' + A.money(x.q * x.cost) : ' · no cost typed') + (x.sold ? ' · sold ' + x.sold + ' in 30 days' : ' · none sold in 30 days') + (x.vendor ? ' · ' + x.vendor : ''),
+      x.fit != null && x.fit < x.q ? h('span', { class: 'chip amber' }, x.fit ? 'money for ' + x.fit + ' now' : 'wait') : null,
+      floor != null && mar(x) != null && Math.round(mar(x) * 100) < floor ? h('span', { class: 'chip amber' }, 'keeps ' + Math.round(mar(x) * 100) + '%: check the price') : null);
+    v.append(h('div', { class: 'card' }, h('h2', null, 'Buy back first'), items.length ? [h('p', { class: 'small muted' }, 'Best sellers first, ' + whole(r.need) + ' in all. The amounts are the ones on Inventory.' + (r.need > money ? ' That is ' + whole(r.need - money) + ' more than you have, so the last ones wait.' : '')), h('ul', { class: 'list' }, r.list.map(row))] : h('p', null, 'Nothing to reorder right now.'),
+      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/inventory' }, 'See the sums and order on Inventory'))));
+    const slow = inv.filter(x => x.src !== 'supply' && +x.have > 0 && +x.cost > 0 && !(x.at && x.at > A.addDays(today(), -30)) && +x.have / (A.sold30(x) / 30) > 180), tied = slow.reduce((a, x) => a + x.have * x.cost, 0);
+    v.append(h('div', { class: 'card' }, h('h2', null, whole(r.left) + ' left for something new'), h('p', { class: 'small' }, r.left > 0 ? 'Try a few of one new thing. Order more once it sells.' : 'Nothing is left after the best sellers. New things can wait for next month.'),
+      sold.length && tied > 0 ? h('p', { class: 'small' }, whole(tied) + ' is sitting in ' + slow.length + (slow.length === 1 ? ' item' : ' items') + ' that ' + (slow.length === 1 ? 'has' : 'have') + ' more than 6 months of stock. Marking those down frees money to buy with. ', h('a', { href: '#/inventory' }, 'See them under Not moving ›')) : null,
+      usual != null ? h('p', { class: 'small muted' }, 'On what sells you keep about ' + usual + '% of the price after what it cost you. ', h('label', null, 'Mark items that keep less than ', h('input', { type: 'number', min: '0', max: '90', step: '1', value: String(floor), style: 'width:4.5em', 'aria-label': 'Mark items that keep less than this percent', onchange: e => { const n = Math.round(+e.target.value); if (e.target.value === '') delete B().floor; else if (n >= 0 && n <= 90) B().floor = n; A.save(); A.route(); } }), '%')) : null));
+  }
   async function view(v) {
+    if (!A.words().isBook && A.ownStock && A.ownStock()) { v.append(head('Stock · ' + A.site().name, 'Buying budget', 'What you can spend on stock, and what to buy back first.'));
+      if (!isMgr()) v.append(h('div', { class: 'card' }, 'A manager or the owner plans the buying money.')); else ownView(v); return; }
     v.append(head('Stock · ' + A.site().name, 'Buying budget', 'What sold comes back first. Then you see what is left to spend on new stock, and what that spending really does.'));
     if (!isMgr()) { v.append(h('div', { class: 'card' }, 'A manager or the owner plans the buying money.')); return; }
     // The owner's set amount for the month (moneymap.js) leads: it is a limit, the rest of this screen is a suggestion.

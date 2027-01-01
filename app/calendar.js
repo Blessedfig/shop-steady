@@ -226,7 +226,9 @@
         'label',
         { class: 'checkrow' },
         h('input', { type: 'checkbox', name: 'promote', checked: !!x.promote }),
-        'Ask the team to post about it (shows as a quest the week before)',
+        A.noCounter()
+          ? 'Remind the team to post about it the week before'
+          : 'Ask the team to post about it (shows as a quest the week before)',
       ),
       h(
         'div',
@@ -495,7 +497,7 @@
     v.append(
       head(
         'Today · ' + A.site().name,
-        'Store calendar',
+        A.noCounter() ? 'Calendar' : 'Store calendar',
         A.noCounter()
           ? "What's coming up: customer visits, closed days, meetings and deadlines."
           : "What's coming up at the store: events, visits, deliveries, closed days and meetings.",

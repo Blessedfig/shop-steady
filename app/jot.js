@@ -167,6 +167,9 @@
     }
     // Round 39 (zv187, council r81): "Lady wants The Book of Hope" lost "The Book". Only a lowercase lead-in goes.
     t = t.replace(/^(?:[Tt]he book|[Aa] book called|book)\s+/, '').replace(/[\s,.;-]+$/, '');
+    // round 3 (k09, k12): "the game Harbor Lights" is filed under H, not "the game"; "The Game of Life" stays whole
+    if (A.suits && A.suits({ only: ['games'] }))
+      t = t.replace(/^(?:the|a) (?:(?:board|card) )?game (?:called )?(?!of\b)(?=\S)/, '');
     return { text: t, name: n, contact: c, ...(guess ? { guess } : {}), ...(ask ? { ask } : {}) };
   }
 
@@ -1992,7 +1995,11 @@
           'div',
           { class: 'card soft mysaved' },
           h('h2', null, 'Saved by you today (' + mineToday.length + ')'),
-          h('p', { class: 'small muted' }, 'Saved one by mistake? Remove it here until someone picks it up.'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'Saved one by mistake? Remove it here' + (A.noCounter() ? '.' : ' until someone picks it up.'),
+          ),
           h(
             'ul',
             { class: 'list' },
@@ -2262,7 +2269,18 @@
         h(
           'p',
           { class: 'card soft small savedwhere' },
-          h('b', null, reqs.length + (reqs.length === 1 ? ' order or hold saved. ' : ' orders and holds saved. ')),
+          h(
+            'b',
+            null,
+            reqs.length +
+              (A.noCounter()
+                ? reqs.length === 1
+                  ? ' request saved. '
+                  : ' requests saved. '
+                : reqs.length === 1
+                  ? ' order or hold saved. '
+                  : ' orders and holds saved. '),
+          ),
           'Nothing more to do here: they wait under ',
           h('a', { href: '#/pickup' }, PK() + ' › Saved requests'),
           '.',

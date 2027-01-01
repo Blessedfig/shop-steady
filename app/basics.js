@@ -98,7 +98,7 @@
   const stepPics = (l, o) => picsOf(l, o).map(p => h('figure',{class:'step-pic'},
     h('figcaption',{class:'small'}, p.cap),
     h('img',{src:window.SSStepPics.file(p), alt:p.alt, ...window.SSStepPics.box(p), loading:'lazy', onerror:e => e.target.remove()}),
-    h('ol',{class:'small step-key'}, p.key.map(k => h('li',null, k)))));
+    h('ol',{class:'small step-key'}, p.key.map(k => h('li',null, A.ownWords ? A.ownWords(k) : k)))));
   function stepList(l){
     const done = doneOf(l.id);
     // fixp15 (p33 #2): a step added later carries its own key (k), so ticks saved as s0, s1... stay on their steps

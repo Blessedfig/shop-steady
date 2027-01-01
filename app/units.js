@@ -26,6 +26,8 @@
   // are for a place marked as a rental. Other businesses keep the rental sheet.
   const homes = () => !!(A.suits && A.suits({only:['nocounter'], not:['stays']}));
   const isHome = u => homes() && !(u && u.kind === 'rental');
+  // round 3: a cleaning company's rental jobs show once one of its houses is marked as a rental, or it has rental money
+  A.hasRental = () => peek().units.some(n => infoOf(n).kind === 'rental') || ((((S().stays || {})[S().site] || {}).inc) || []).length > 0;
   A.cleansHomes = homes; A.isHome = name => isHome(peek().info[name]);
   // The client's name, phone and price: managers and the owner only, in the private customer area (like gift.js gcc);
   // a crew login never receives it. The sheet itself (address, day, pets) is for the crew.

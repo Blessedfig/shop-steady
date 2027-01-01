@@ -1091,7 +1091,9 @@
       head(
         'Ordering',
         'Where is it?',
-        'Type any scrap: a title, a name, a phone or order number. A misspelling is fine.',
+        A.words().isBook
+          ? 'Type any scrap: a title, a name, a phone or order number. A misspelling is fine.'
+          : 'Type any scrap: an item, a name, a phone or order number. A misspelling is fine.',
       ),
     );
     v.append(h('p', null, h('a', { class: 'btn', href: '#/neworder' }, '+ Take a customer order')));
@@ -1309,8 +1311,9 @@
   });
   if (A.addScreenTips)
     A.addScreenTips({
-      trace:
-        'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
+      trace: () =>
+        (A.words().isBook ? 'Type a title, a name or a number. ' : 'Type an item, a name or a number. ') +
+        'Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
     });
   // "Orders all in?" already warns about paid-not-ordered and cancelled orders, so this adds the other broken promises.
   const elsewhere = x => ['paid', 'cancelled'].includes(x.verdict.code);

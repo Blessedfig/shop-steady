@@ -158,9 +158,12 @@
     ['guest', '🛏️', 'Guests', 'manager'],
     ['todo', '🧭', 'My to-dos', 'owner'],
   ];
+  const hasRental = () => !!(A.hasRental && A.hasRental());
   // fixp8 (p19): a store with no rentals has no Guests to show or hide
+  // round 3 (k05, k07): a cleaning company only has guests once it keeps a rental here
   const rentals = () =>
-    !!(A.VIEWS.stays && A.viewOn('stays')) || !!(((S().stays || {})[S().site] || {}).inc || []).length;
+    !!(A.VIEWS.stays && A.viewOn('stays') && !(A.noCounter() && !hasRental())) ||
+    !!(((S().stays || {})[S().site] || {}).inc || []).length;
   const layersHere = () =>
     LAYERS.filter(l => (!l[3] || (l[3] === 'owner' ? isOwner() : isMgr())) && (l[0] !== 'guest' || rentals()));
   const LKEY = 'ss-plancal-hidden';

@@ -658,10 +658,10 @@
     neworder:() => { const W = A && A.words ? A.words() : {isBook:true}, end = ' Ring up the price before tax; the register adds the tax.';
       return W.kind === 'food' ? 'One line per item: flavor or kind and how many. Then the day and time they pick it up, any allergies, their name and a number.' + end
         : 'One line per ' + W.thing + ', with a name, a way to reach them and the day they need it.' + (A && A.site && A.site().type === 'games' ? ' Preorder? Write the day it comes out.' : '') + end; },
-    trace:'Type a title, a name or a number. Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
+    trace:() => (!A || !A.words || A.words().isBook ? 'Type a title, a name or a number.' : 'Type an item, a name or a number.')+' Read the one sentence, do the Next line, and tell the customer only what is in quotes.',
     allin:'Paste vendor emails (ship notices, confirmations, cancellations). The top line tells you if everything is in; below it, only what needs you, with claim dates.',
     expenses:'Add the receipt photo as proof, type the amount and category, then Add expense.',
-    keepstock:'Set how many of each series to keep. Reorders use these numbers.',
+    keepstock:() => !A || !A.words || A.words().isBook ? 'Set how many of each series to keep. Reorders use these numbers.' : 'Set how many of each item to keep. Reorders use these numbers.',
     buybudget:'Top: this month\'s buying money from real sales. Restock what sold comes first, then each vendor\'s box to free shipping; the rest is free for new stock.',
     reinvest:'Type what you can spend; the list fills top down: manga vol 1 and 2, refills, new volumes in series you carry, then categories to grow. Tick and put them on the running order list.',
     bookmix:'What share of your orders goes to each category, book age and viewpoint, next to your aim. Tag books as you go; blanks are fine.',

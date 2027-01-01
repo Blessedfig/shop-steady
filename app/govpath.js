@@ -234,6 +234,6 @@
   }
 
   A.govpathNext = () => { try { if (!isOwner() || !G().a.type) return null; const s = steps().find(x => !finished(x)); return s ? {t:s.t, href:'#/govpath'} : null; } catch(e){ return null; } };
-  A.register({id:'govpath', name:'Start or register a business', what:'The federal, state, county and city paperwork for your kind of business (bookstore, café, cleaning, used cars, short-term rentals), in order, with the official forms, your details ready to copy, and renewal dates. Nothing is filed for you.', tiers:['owner'],
+  A.register({id:'govpath', name:'Start or register a business', what:'The federal, state, county and city paperwork for your kind of business, in order, with the official forms, your details ready to copy, and renewal dates. Nothing is filed for you.', tiers:['owner'],
     views:{govpath:{t:'Start or register a business', ic:'🏛️', render:main, min:'owner', area:'settings', group:'This store'}}});
 })();

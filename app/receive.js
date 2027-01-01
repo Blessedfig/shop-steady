@@ -2027,7 +2027,10 @@
         h(
           'p',
           { class: 'small muted teach' },
-          'Tip: the shipping label often names the real sender and the order number (PO). A box "From HarperCollins" can still be a Faire order: the PO matches the Faire order.',
+          'Tip: the shipping label often names the real sender and the order number (PO).' +
+            (A.words().isBook
+              ? ' A box "From HarperCollins" can still be a Faire order: the PO matches the Faire order.'
+              : ' The name on the box can differ from the site you ordered on: match the PO.'),
         ),
       ),
     );
