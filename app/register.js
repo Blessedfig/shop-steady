@@ -186,6 +186,10 @@
   // Anchor 19 (a11): "the register" meant nothing to a new clerk. Named when it is Shopify POS; otherwise "your register".
   // fixw36 (anchor 24, a06, a08): picked by the owner (here or in Quick start). Until then no screen names Shopify POS.
   A.registerPicked = () => !!KINDS[R().set.kind];
+  // k09, k11 (Jan 1 2027): until a register is picked the app reads as Shopify, so a new game shop was sent to "Load your
+  // Shopify files" and had no way to add a game. Outside a bookstore the app's own stock list is offered unless the owner
+  // picked Shopify POS.
+  A.ownStock = () => !A.words().isBook && !(A.registerPicked() && kind() === 'shopify');
   A.regSay = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the register (the POS app you ring sales on)' : 'your register');
   // fixw34 (anchor 22, a11): where a refund is done, with the app named first: Shopify only for Shopify stores
   A.regApp = () => (!A.registerPicked() ? 'the register' : kind() === 'shopify' ? 'the Shopify POS app (the register)' : 'your register');

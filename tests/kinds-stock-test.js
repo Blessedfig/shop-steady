@@ -99,7 +99,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.locator('main .suglines summary').first().click();
   const sug = () => page.locator('main .sugbody').innerText();
   ok(/12 × Whole milk/.test(await sug()) && /14 × Paper cups/.test(await sug()), 'f. milk covers 4 days, cups 14');
-  ok(/sells about 3 a day/.test(await sug()), 'f. it says what sells a day');
+  ok(/Sells about 3 a day/.test(await sug()), 'f. it says what sells a day');
   await page.locator('main .card', { has: page.locator('.sugbody') }).locator('input').first().fill('20');
   ok(/20 × Paper cups/.test(await sug()) && /12 × Whole milk/.test(await sug()), 'f. the order changes as you type');
   await page.getByLabel('Days to cover for Whole milk, gallon').fill('2'); await page.keyboard.press('Tab'); await page.waitForTimeout(100);

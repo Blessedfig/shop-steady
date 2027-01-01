@@ -387,6 +387,8 @@
   function orderRisks(){
     const sp = openSpecials(), cancels = here().filter(n => n.kind === 'cancel' && !n.done), out = {paid:[], late:[], cancelled:[], noref:[]};
     sp.forEach(x => { const o = x.o, age = o.at ? days(o.at, today()) : 0;
+      // round 2 (k02, k10): made here, or not needed for weeks: on its list, not a mistake
+      if (o.status === 'To order' && window.SSTrace && SSTrace.calm){ const it = {stage:'asked', basket:o.basket, ven:o.ven, needBy:o.needBy}; if ((SSTrace.madeHere(it) && !(o.needBy && o.needBy < today())) || SSTrace.calm(it, today())) return; }
       if (o.status === 'To order'){ if ((+o.paid || 0) > 0) out.paid.push(Object.assign({age}, x)); else if (age >= 3) out.late.push(Object.assign({age}, x)); return; }
       const ref = normRef(o.orderRef), at = (o.when && o.when.Ordered) || o.at || '';
       const hit = cancels.find(n => (ref && (normRef(n.order) === ref || normRef(n.po) === ref)) ||

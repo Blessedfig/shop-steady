@@ -136,11 +136,15 @@
     // w24 (a09): a manager's Note to the owner, one tap from People
     const note = isMgr() && !isOwner() ? {t:'Note to the owner', href:'#/needowner', hiddenOk:true} : null;
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };
-  HEAD.stock = () => { const low = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length, val = inv().reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
+  const lowNow = () => A.words().isBook || !A.stockLow ? inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length : A.stockLow().length;
+  HEAD.stock = () => { const own = A.ownStock && A.ownStock() && A.stockOwn ? A.stockOwn() : null, all = own || inv(), low = lowNow(), val = all.reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
     // fixp2 (b04): after a delivery "0 items in the app yet" read as if the check-in was lost. Counts live in Shopify.
     const day = isoDay(new Date()), on = (t, d) => !!t && (d ? isoDay(new Date(t)) : String(t).slice(0,10)) === day;
     const inToday = (S().receiving || []).filter(x => x.site === site() && (on(x.doneAt, 1) || on(x.desk && x.desk.at, 1) || on(x.arrivedAt))).reduce((a, x) => a + (x.lines || []).reduce((b, l) => b + (l.got || 0), 0), 0);
     if (!inv().length && inToday && shopReg()) return {n:String(inToday), label:(A.words && A.words().isBook ? (inToday === 1 ? 'book' : 'books') : (inToday === 1 ? 'item' : 'items'))+' checked in today', sub:'Counts live in Shopify, not in the app.', act:{t:'See deliveries', href:A.RANK[S().tier] >= A.RANK.lead ? '#/receiving' : '#/checkin'}};
+    // round 2 (k09): one-off items count too, and "Add a game" comes first in a shop that keeps its stock here
+    if (own && !all.length) return {n:'0', label:'items in the app yet', sub:'Add what you sell, with what each costs you.', act:{t:A.site().type === 'games' ? 'Add a game or item' : 'Add an item', href:'#/inventory/add'}};
+    if (own) return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:all.length + (all.length === 1 ? ' item' : ' items') + ' in stock here, worth ' + money(val) + ' at cost.'};
     if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
     return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
@@ -161,7 +165,7 @@
   // The hand-over is a 20-minute job: for a store that's already running it waits in this list, not as the big card.
   needs.push(() => { const hb = A.handbook && A.handbook.HB(); return isOwner() && hb && !hb.who && A.viewOn('handover') && A.storeRunning && A.storeRunning()
     ? [{t:'Write down how the store runs, so anyone can step in (20 minutes)', href:'#/handover', area:'settings'}] : []; });
-  needs.push(() => { const n = inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length; return n ? [{t:n+' item'+(n>1?'s':'')+' below the reorder point', href:'#/inventory', area:'stock'}] : []; });
+  needs.push(() => { const n = lowNow(); return n ? [{t:n+' item'+(n>1?'s':'')+(A.words().isBook ? ' below the reorder point' : ' running low: see what to order'), href:'#/inventory', area:'stock'}] : []; });
   needs.push(() => { const n = (S().requests || []).filter(r => r.site === site() && r.status === 'open').length; return n ? [{t:n+' "we\'re out of" note'+(n>1?'s':'')+' from the counter', href:'#/out', area:'stock'}] : []; });
   needs.push(() => { const n = (S().receiving || []).filter(x => x.site === site() && x.status !== 'done').length; return n ? [{t:n+' shipment'+(n>1?'s':'')+' not checked in yet', href:'#/receiving', area:'stock'}] : []; });
   // Anchor 9 (a05): count-outs over or short now join till.js's one "Drawer: ..." line

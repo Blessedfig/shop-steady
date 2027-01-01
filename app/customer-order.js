@@ -283,7 +283,7 @@
           ) +
           ' with tax. '
         : paid
-          ? 'Deposit paid ' + usd(paid / 100) + '. '
+          ? 'Deposit paid ' + usd(paid / 100) + '. ' + leftSay(orders, taxPct, paid)
           : 'Nothing paid yet. ') +
       (need
         ? 'You need ' +
@@ -295,6 +295,23 @@
       "We'll text you when " +
       (orders.length > 1 ? 'they are' : 'it is') +
       (food() ? ' ready.' : ' in.')
+    );
+  }
+  // k02, k10: a deposit text left out the tax, the total and what is still due
+  function leftSay(orders, taxPct, paid) {
+    const t = checkCharge(
+      orders.map(o => o.price),
+      taxPct,
+      0,
+    );
+    if (!orders.every(o => cents(o.price) > 0) || cents(t.due) <= paid) return '';
+    return (
+      'The total is ' +
+      usd(t.due) +
+      (t.tax ? ' with tax' : '') +
+      ', so ' +
+      usd(t.due - paid / 100) +
+      ' is due at pickup. '
     );
   }
   function hereText(store, c, here, coming) {

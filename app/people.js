@@ -79,6 +79,9 @@
   function vendorsView(v){
     v.append(head('Buying · '+A.site().name, 'Vendors', 'Who you buy from, how to order, terms and lead times. Keep account numbers and passwords out of here: use your password manager.'));
     const list = vendors(), book = A.words().isBook;
+    // round 2 (k10): "No vendors yet" while Inventory orders from two of them
+    { const s0 = S(), have = new Set(list.map(x => String(x.name || '').trim().toLowerCase())), used = book || A.demo ? [] : [...new Set((((s0.inv || {})[s0.site]) || []).map(i => String(i.vendor || '').trim()).filter(Boolean))].filter(n => !have.has(n.toLowerCase()));
+      if (used.length) v.append(h('div',{class:'card soft stockvendors'}, h('p',null, h('b',null, 'Your stock list orders from: '), used.slice(0, 8).join(', ') + '. Add ' + (used.length === 1 ? 'it' : 'them') + ' below so how to order and how long it takes are written down.'))); }
     if (!list.length) v.append(h('div',{class:'card soft novendors'}, h('p',null, 'No vendors yet. Add the places you buy from below: who they are, how you order and how long it takes.')));
     list.forEach(x => {
       const card = h('div',{class:'card'}, h('div',{class:'row'}, h('h2',null,x.name), h('span',{class:'chip '+(x.status==='Active'?'calm':x.status==='Not using'?'grey':'amber')}, x.status)),

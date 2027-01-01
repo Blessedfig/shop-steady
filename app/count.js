@@ -106,7 +106,8 @@
   let CAT = null; // {items:{key:{handle,sku,t,vendor,onhand}}, codes:{code:key}, inv:{hdr,rows}|null, location}
   const emptyCat = () => ({ items: {}, codes: {}, inv: null, location: '' });
   async function loadCat() {
-    if (CAT) return CAT;
+    if (own()) return (ownCat(), CAT);
+    if (CAT && !CAT.own) return CAT;
     try {
       CAT = (await IDB.get('catalog')) || emptyCat();
     } catch (e) {
@@ -131,6 +132,33 @@
       saveCat();
     }
     return CAT;
+  }
+  // Round 2 (k09, k10): with no Shopify the count had nothing to compare with. The app's own stock list stands in.
+  const own = () => !!(A.ownStock && A.ownStock());
+  const ownItems = () => (A.state().inv || {})[S().site] || [];
+  function ownCat() {
+    CAT = Object.assign(emptyCat(), { own: true });
+    ownItems().forEach((it, i) => {
+      if (!it || it.src === 'used') return;
+      const k = it.sku || it.isbn || it.barcode || 'n' + i;
+      CAT.items[k] = { sku: it.sku || '', t: it.t, vendor: '', onhand: Math.max(0, +it.have || 0), it };
+      [it.sku, it.isbn, it.barcode].filter(Boolean).forEach(x => (CAT.codes[norm(x)] = k));
+    });
+  }
+  function ownUpdate(zero) {
+    const { counts } = resolve(),
+      ch = Object.entries(CAT.items).filter(([k, x]) => (counts[k] || zero) && (counts[k] || 0) !== x.onhand),
+      was = ch.map(([, x]) => [x.it, x.it.have]);
+    if (!ch.length) return toast('Nothing to change.');
+    if (zero && !confirm('Items nobody counted will be set to 0. Is the whole store counted?')) return;
+    ch.forEach(([k, x]) => (x.it.have = counts[k] || 0));
+    A.save();
+    A.route();
+    A.undoToast(ch.length + (ch.length === 1 ? ' count' : ' counts') + ' updated on your stock list', () => {
+      was.forEach(([it, n]) => (it.have = n));
+      A.save();
+      A.route();
+    });
   }
   const saveCat = () =>
     IDB.set('catalog', CAT).catch(() =>
@@ -341,7 +369,7 @@
     if (error) toast('The product list could not be shared with the other phones: ' + error.message);
   }
   async function fetchCat() {
-    if (!shared() || Object.keys(CAT.items).length) return false;
+    if (CAT.own || !shared() || Object.keys(CAT.items).length) return false;
     const { data: row } = await A.sb.from('app_docs').select('data').eq('key', 'catalog').maybeSingle();
     if (!row || !row.data || !row.data.items) return false;
     row.data.items.forEach(([k, t, vendor]) => {
@@ -454,8 +482,10 @@
     v.append(
       head(
         'Stock · ' + A.site().name,
-        'Count and sync with Shopify',
-        "Scan what you actually have, on as many phones as you like, then send Shopify the real numbers. Anything you don't find can be set to 0.",
+        own() ? 'Stock count' : 'Count and sync with Shopify',
+        own()
+          ? 'Count what you actually have, on as many phones as you like, then put the real numbers on your stock list.'
+          : "Scan what you actually have, on as many phones as you like, then send Shopify the real numbers. Anything you don't find can be set to 0.",
       ),
     );
     const wait = h('p', { class: 'muted' }, 'Loading…');
@@ -496,7 +526,20 @@
       });
     read(pf, loadProducts);
     read(inf, loadInventory);
-    if (isMgr)
+    if (CAT.own && !nItems)
+      v.append(
+        h(
+          'div',
+          { class: 'card' },
+          h('p', null, 'Your stock list is empty, so there is nothing to compare a count with yet.'),
+          h(
+            'a',
+            { class: 'btn', href: '#/inventory/add' },
+            A.site().type === 'games' ? 'Add a game or item' : 'Add an item',
+          ),
+        ),
+      );
+    if (isMgr && !CAT.own)
       v.append(
         h(
           'details',
@@ -571,7 +614,11 @@
       const t = title(l.code);
       if (t) return '✓ ' + t + ' · ' + c.raw[l.code] + ' scanned';
       return nItems
-        ? '⚠ ' + l.code + ' is not in Shopify. Set it aside to add later.'
+        ? '⚠ ' +
+            l.code +
+            (CAT.own
+              ? ' is not on your stock list. Set it aside to add later.'
+              : ' is not in Shopify. Set it aside to add later.')
         : '✓ ' + l.code + ' · ' + c.raw[l.code] + ' scanned';
     };
     const status = h('p', { class: 'msg big', 'aria-live': 'polite' }, lastLine());
@@ -662,7 +709,11 @@
     const q = h('input', {
       type: 'search',
       autocomplete: 'off',
-      placeholder: nItems ? 'Type part of the name, e.g. mug, fig jam, pen' : 'Load the Shopify files first',
+      placeholder: nItems
+        ? 'Type part of the name, e.g. mug, fig jam, pen'
+        : CAT.own
+          ? 'Your stock list is empty'
+          : 'Load the Shopify files first',
       'aria-label': 'Find an item by name',
       disabled: !nItems,
     });
@@ -728,7 +779,16 @@
                 ),
               );
             })
-          : [h('p', { class: 'small muted' }, 'Nothing matches. Set it aside and add it in Shopify later.')]),
+          : [
+              h(
+                'p',
+                { class: 'small muted' },
+                CAT.own
+                  ? 'Nothing matches. Set it aside. '
+                  : 'Nothing matches. Set it aside and add it in Shopify later.',
+                CAT.own && isMgr ? h('a', { href: '#/inventory/add' }, 'Add it to your stock list ›') : null,
+              ),
+            ]),
       );
     });
     v.append(
@@ -739,7 +799,9 @@
         h(
           'p',
           { class: 'small muted' },
-          "For food, pens, statues, cards and anything else without a code. Tap +1 for each one you count. Tip: Shopify's Multi Barcode Labels app can print labels so next time they scan.",
+          CAT.own
+            ? 'For anything without a code. Tap +1 for each one you count.'
+            : "For food, pens, statues, cards and anything else without a code. Tap +1 for each one you count. Tip: Shopify's Multi Barcode Labels app can print labels so next time they scan.",
         ),
         q,
         hits,
@@ -833,7 +895,8 @@
           h(
             'li',
             null,
-            'Each person opens this page on their phone, types their section, and scans. No Shopify files needed on the phones.',
+            'Each person opens this page on their phone, types their section, and scans.' +
+              (CAT.own ? '' : ' No Shopify files needed on the phones.'),
           ),
           h(
             'li',
@@ -886,7 +949,8 @@
           ),
         ),
       );
-    if (isMgr)
+    if (isMgr && CAT.own) v.append(ownReview(counts, unknown, tb, diffs, missing, counted));
+    if (isMgr && !CAT.own)
       v.append(
         h(
           'div',
@@ -979,30 +1043,7 @@
             {
               class: 'btn quiet sm',
               type: 'button',
-              onclick: () => {
-                if (
-                  !confirm(
-                    shared()
-                      ? "Start a new count for everyone? All phones' scans for this count are cleared."
-                      : 'Clear all scans on this device, including added phones?',
-                  )
-                )
-                  return;
-                c.raw = {};
-                c.merged = [];
-                c.last = null;
-                c.n = 0;
-                c.done = [];
-                if (shared()) {
-                  const sc = SC();
-                  sc.round = Math.random().toString(36).slice(2, 10);
-                  sc.devices = {};
-                  c.round = sc.round;
-                }
-                A.save();
-                toast('Count cleared');
-                A.route();
-              },
+              onclick: newCount,
             },
             'Start a new count (clears scans)',
           ),
@@ -1010,7 +1051,7 @@
       );
     // step 4: where each product comes from
     const vendors = [...new Set(items.map(([, it]) => it.vendor).filter(Boolean))].sort();
-    if (vendors.length && isMgr) {
+    if (vendors.length && isMgr && !CAT.own) {
       const per = {};
       items.forEach(([, it]) => {
         if (it.vendor) per[it.vendor] = (per[it.vendor] || 0) + 1;
@@ -1046,6 +1087,95 @@
         ),
       );
     }
+  }
+
+  function newCount() {
+    const c = C();
+    if (
+      !confirm(
+        shared()
+          ? "Start a new count for everyone? All phones' scans for this count are cleared."
+          : 'Clear all scans on this device, including added phones?',
+      )
+    )
+      return;
+    c.raw = {};
+    c.merged = [];
+    c.last = null;
+    c.n = 0;
+    c.done = [];
+    if (shared()) {
+      const sc = SC();
+      sc.round = Math.random().toString(36).slice(2, 10);
+      sc.devices = {};
+      c.round = sc.round;
+    }
+    A.save();
+    toast('Count cleared');
+    A.route();
+  }
+  function ownReview(counts, unknown, tb, diffs, missing, counted) {
+    const c = C(),
+      n = diffs.filter(([k]) => counts[k]).length;
+    return h(
+      'div',
+      { class: 'card owncount' },
+      h('h2', null, 'Check the differences'),
+      !counted
+        ? h('p', { class: 'muted' }, 'Count something first. Then this compares it with your stock list.')
+        : h(
+            'p',
+            null,
+            (n
+              ? n + (n === 1 ? ' count is' : ' counts are') + ' different from your stock list. '
+              : 'What you counted matches your stock list. ') +
+              (missing.length
+                ? missing.length + ' on the list ' + (missing.length === 1 ? 'was' : 'were') + ' not counted.'
+                : ''),
+          ),
+      counted && diffs.length
+        ? h(
+            'div',
+            { class: 'tablewrap', tabindex: '0', role: 'region', 'aria-label': 'Differences' },
+            h(
+              'table',
+              { class: 't' },
+              h(
+                'thead',
+                null,
+                h('tr', null, ...['Item', 'Stock list', 'Counted', 'Change'].map(t => h('th', null, t))),
+              ),
+              tb,
+            ),
+          )
+        : null,
+      h(
+        'label',
+        { class: 'checkrow' },
+        h('input', {
+          type: 'checkbox',
+          checked: c.zeroMissing,
+          onchange: e => {
+            c.zeroMissing = e.target.checked;
+            A.save();
+          },
+        }),
+        'Set anything nobody counted to 0 (only after counting the whole store)',
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          { class: 'btn', type: 'button', disabled: !counted, onclick: () => ownUpdate(c.zeroMissing) },
+          'Update my stock list',
+        ),
+        h('button', { class: 'btn quiet sm', type: 'button', onclick: newCount }, 'Start a new count (clears scans)'),
+      ),
+      Object.keys(unknown).length
+        ? h('p', { class: 'small' }, 'Codes not on your stock list: ' + Object.keys(unknown).slice(0, 10).join(', '))
+        : null,
+    );
   }
 
   // ---------- scan-in day (the count as an onboarding ritual) ----------
@@ -1196,7 +1326,13 @@
             { class: 'small' },
             h('li', null, 'Go left to right, top shelf to bottom, the way people read.'),
             h('li', null, "Anything in the wrong section: put it on the cart, don't scan it here."),
-            h('li', null, 'A beep means it counted. A low buzz means it is not in Shopify: set it aside.'),
+            h(
+              'li',
+              null,
+              'A beep means it counted. A low buzz means it is not ' +
+                (CAT && CAT.own ? 'on your stock list' : 'in Shopify') +
+                ': set it aside.',
+            ),
           ),
           h('p', { class: 'small muted' }, n.toLocaleString() + ' scanned in this section so far.'),
           h('label', { class: 'f' }, 'One thing you noticed (optional)', note),
@@ -1260,7 +1396,8 @@
         h(
           'p',
           { class: 'msg' },
-          'Every section is counted. A manager can now check the differences below and update Shopify.',
+          'Every section is counted. A manager can now check the differences below and update ' +
+            (CAT && CAT.own ? 'your stock list.' : 'Shopify.'),
         ),
       );
     const fin = secs.filter(x => done[x.n]);
@@ -1337,7 +1474,7 @@
 
   A.countCatalog = async () => {
     await loadCat();
-    if (!Object.keys(CAT.items).length) await fetchCat().catch(() => {});
+    if (!CAT.own && !Object.keys(CAT.items).length) await fetchCat().catch(() => {});
     return CAT;
   }; // used by Receiving
   A.normCode = norm;

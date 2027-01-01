@@ -287,6 +287,7 @@
   async function reorderCard(){
     const card = h('details',{class:'card'}, h('summary',null, h('b',null,'Reorder suggestions')));
     let data;
+    if (A.ownStock && A.ownStock() && A.stockLow) return ownLow(card);
     try { data = await rpc('reorder_suggestions', {p_min:1}); } catch(e){ card.append(h('p',{class:'small muted'}, /reorder_suggestions|schema cache|shopify/.test(e.message) ? 'Needs the Shopify link and the latest catalog.sql.' : e.message)); return card; }
     if (!data.length){ card.append(h('p',{class:'small muted'},'Nothing selling is down to 1 or fewer right now (items already on an order are left out).')); return card; }
     card.querySelector('summary').append(' · ' + data.reduce((a,g) => a + g.items.length, 0) + ' items');
@@ -303,6 +304,13 @@
     card.append(h('p',{class:'small muted'},'Suggested quantity is what sold in 30 days, up to 5. Change it on the order.'));
     return card;
   }
+
+  // Round 2 (k02): "nothing is down to 1" while Inventory showed four items low. With the app's own list, both read it.
+  function ownLow(card){ const L = A.stockLow();
+    card.querySelector('summary').append(' · ' + (L.length ? L.length + ' running low' : 'nothing running low'));
+    if (L.length) card.append(h('ul',{class:'list'}, L.slice(0, 40).map(it => h('li',null, h('b',null, it.t), ' · ' + (+it.have || 0) + ' on hand, keep at least ' + it.min + (A.orderQty(it) ? ' · order ' + A.orderQty(it) : '') + (it.vendor ? ' from ' + it.vendor : '')))));
+    card.append(h('p',{class:'small'}, h('a',{href:'#/inventory'}, 'See the sums, change them or download the order on Inventory ›')));
+    return card; }
 
   // Every purchase by ISBN, from orders made here and shipments checked in from any site.
   async function historyView(v){

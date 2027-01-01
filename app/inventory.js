@@ -29,31 +29,44 @@
   // restaurant things that go off start at 4.
   const FRESH = /\b(dairy|milk|cream|half and half|yogurt|eggs?|produce|fruit|berries|lettuce|greens|salad|fresh|bakery|pastr\w*|bread|bagels?|croissants?|muffins?|sandwich\w*|deli|meat|fridge|refrigerated)\b/i;
   const fresh = it => !isBk() && A.words().kind === 'food' && FRESH.test((it.cat || '') + ' ' + (it.t || '')) && !/powder|canned|shelf[- ]stable|frozen|paper|lids?\b/i.test((it.cat || '') + ' ' + (it.t || ''));
+  // Jan 1 2027, round 2 (k02): 18 gallons on top of 7 read "covers 4 days". Spare on top of food that spoils is waste, so for
+  // fresh food "keep at least" is a floor, not an extra; everywhere else the line says every part of the sum.
   const coverOf = (it, days) => +it.cover > 0 ? +it.cover : fresh(it) ? Math.min(4, days) : days;
   const perDaySay = it => { const n = sold30(it) / 30; return !n ? 'none sold in 30 days' : 'sells about ' + (n >= 1 ? Math.round(n * 10) / 10 + ' a day' : Math.round(n * 70) / 10 + ' a week'); };
   // Reorder suggestion for one item. daysCover = how many days of sales the order should cover after it arrives.
   function reorder(it, daysCover){
     if (it.src === 'used' || it.src === 'consign') return 0;
     const perDay = sold30(it) / 30;
-    const need = perDay * ((it.lead || 0) + coverOf(it, daysCover)) + (it.min || 0) - (it.have || 0);
+    const use = perDay * ((+it.lead || 0) + coverOf(it, daysCover)), floor = +it.min || 0;
+    const need = (fresh(it) ? Math.max(use, floor) : use + floor) - (it.have || 0);
     const pack = it.pack || 1;
     return need > 0 ? Math.ceil(need / pack) * pack : 0;
   }
+  // At or below "keep at least": one rule for Inventory, the Stock tile and Reorder suggestions (round 2, k02: three screens,
+  // three answers). A bookstore's Inventory keeps counting a title at 0 with no number set.
+  const isLow = it => it.src !== 'used' && (isBk() || +it.min > 0) && (+it.have || 0) <= (+it.min || 0);
+  A.stockLow = () => items().filter(it => it && isLow(it));
+  A.sold30 = sold30;
+  A.orderQty = it => reorder(it, S().cover || 14);
   // Consignment: what the store owes the consignor for a sale (split = consignor share).
   const owed = (it, salePrice) => +(salePrice * (it.split || 0)).toFixed(2);
 
   // fixw22 (a03): a store with no Shopify adds its products here, in the shape Ring up a sale reads (sku, price, tax).
+  const addSay = () => isBk() ? 'Add a product' : A.site().type === 'games' ? 'Add a game or item' : 'Add an item';
   function addForm(){
-    const f = h('form',{class:'grid', style:'margin-top:.5rem'});
+    let okLoss = ''; // the name and prices already warned about: a second tap on Add keeps them
+    const f = h('form',{class:'grid', style:'margin-top:.5rem'}), warn = h('div',{role:'alert'});
     const box = (n, lab, at) => h('label',{class:'f'}, lab, h('input', Object.assign({name:n}, at)));
     const num = {type:'number', step:'0.01', min:'0', inputmode:'decimal', style:'max-width:9em'};
-    f.append(h('h3',null,'Add a product'), box('t', 'Name', {type:'text', maxlength:'120', required:true}),
+    f.append(h('h3',null, addSay()), box('t', 'Name', {type:'text', maxlength:'120', required:true}),
       box('have', 'How many you have now', Object.assign({}, num, {step:'1', inputmode:'numeric'})), // k09: an item added here started at 0 with no way to say so
-      box('cost', 'What it costs you ($)', num), box('price', 'Price ($)', Object.assign({required:true}, num)),
+      box('cost', 'What it costs you ($)', num), box('price', A.words().kind === 'food' ? 'Price, if you sell it as it is ($)' : 'Price ($)', A.words().kind === 'food' ? num : Object.assign({required:true}, num)),
       h('label',{class:'f'}, 'Taxed?', h('select',{name:'tax'}, h('option',{value:'y'},'Yes, charge sales tax'), h('option',{value:'n'},'No sales tax on it'))),
-      h('button',{class:'btn', type:'submit'}, 'Add'));
+      warn, h('button',{class:'btn', type:'submit'}, 'Add'));
     f.addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(f), t = String(fd.get('t') || '').trim(), price = +fd.get('price'), cost = fd.get('cost');
       if (!t) return toast('Type the name.'); if (!(price >= 0)) return toast('Type the price.');
+      if (cost !== '' && price > 0 && +cost > price && okLoss !== t + '|' + cost + '|' + price){ okLoss = t + '|' + cost + '|' + price;
+        return warn.replaceChildren(h('p',{class:'msg err'}, 'You\'d lose ' + money(+cost - price) + ' on each one. Check the two numbers. Right as they are? Tap Add again.')); }
       const it = {sku:'P' + Date.now().toString(36).toUpperCase(), t:t.slice(0, 120), cat:'', have:Math.max(0, Math.round(+fd.get('have') || 0)), min:0, sold30:0, cost:cost === '' ? null : Math.max(0, +cost || 0), price:Math.round(price * 100) / 100, vendor:'', lead:0, src:'stock'};
       if (fd.get('tax') === 'n') it.tax = false;
       items().push(it); A.save(); toast(t + ' added'); A.route(); });
@@ -64,7 +77,10 @@
   function oneOffs(){ const L = (((S().oneoff || {})[S().site] || {}).lines || []).filter(l => !(l.status === 'sent' && A.usesShopify && A.usesShopify())); if (!L.length || !A.viewOn('oneoff')) return null;
     const n = L.reduce((a, l) => a + (+l.qty || 1), 0);
     return h('p',{class:'card small oneoffline'}, h('b',null, n + ' one-off item' + (n === 1 ? '' : 's') + ', ' + money(L.reduce((a, l) => a + (+l.price || 0) * (+l.qty || 1), 0)) + ' at full price. '),
-      'They are on their own list and not in the numbers here. ', h('a',{href:'#/oneoff'}, 'See them ›')); }
+      A.ownStock && A.ownStock() ? 'They are counted in the numbers here. Tags and photos are on their own list. ' : 'They are on their own list and not in the numbers here. ', h('a',{href:'#/oneoff'}, 'See them ›')); }
+  // Round 2 (k09): in a shop that keeps its stock here, one-off items count with the rest (rows, tile, money in stock).
+  const ownOneOffs = () => A.ownStock && A.ownStock() && A.viewOn('oneoff') ? (((S().oneoff || {})[S().site] || {}).lines || []).map(l => ({t:l.title, sku:l.code, cat:l.cat || '', have:+l.qty || 1, min:0, cost:l.cost == null ? null : +l.cost, price:+l.price || 0, src:'oneoff'})) : [];
+  A.stockOwn = () => items().concat(ownOneOffs()); // the Stock tile counts the same list
   // k10 (Jan 1 2027): what is sitting on the shelf, and the money in it. Only from real sales numbers: with none, it says so.
   function notMoving(list){
     const any = list.some(it => sold30(it) > 0), box = h('details',{class:'card notmoving'}, h('summary',null, h('b',null,'Not moving')));
@@ -76,47 +92,53 @@
       h('ul',{class:'list'}, slow.slice(0, 40).map(x => h('li',null, h('b',null, x.it.t), ' · ' + x.it.have + ' on hand · ' + perDaySay(x.it) + (x.tied ? ' · ' + money(x.tied) + ' tied up' : '')))),
       slow.length > 40 ? h('p',{class:'small muted'}, 'And ' + (slow.length - 40) + ' more.') : '');
     return box; }
+  // Round 2 (k10): cash stuck in sealed boxes, and the budget that helps was switched off with nothing pointing to it.
+  function budgetLine(value){
+    if (isBk() || !['manager', 'owner'].includes(S().tier) || !A.VIEWS.buybudget || !(value > 0) || !items().some(it => sold30(it) > 0)) return null;
+    const on = A.viewOn('buybudget'); if (!on && S().tier !== 'owner') return null;
+    return h('p',{class:'small budgetline'}, 'You have ' + money(value) + ' in stock now. Before you order more: ', h('a',{href:'#/buybudget'}, on ? 'Buying budget: what you can spend ›' : 'Buying budget is off. See it and turn it on ›')); }
   function inventory(v){
     v.append(head('Stock · '+A.site().name, 'Inventory and reorders', 'What you have, what is running low, and a suggested order per vendor.'+(A.demo ? ' Demo: made-up stock.' : '')));
     const days = S().cover || 14;
-    const list = items();
+    const list = items(), singles = ownOneOffs();
     // A real store with nothing in yet: no wall of zeros, just what fills it (the card above, fillin.js) and the
     // two ways in (Christian, Dec 9 2026). The demo's made-up stock never shows in a real store (shell.js).
-    if (!list.length && !A.demo){
+    if (!list.length && !singles.length && !A.demo){
       // Wave 5 (zv287): a store with another register sees its own way in, not Shopify and book words
-      const shop = !A.usesShopify || A.usesShopify(), cnt = A.VIEWS.count && A.viewOn('count');
+      const shop = A.ownStock ? !A.ownStock() && A.usesShopify() : true, cnt = A.VIEWS.count && A.viewOn('count');
       v.append(h('div',{class:'card'}, h('h2',null,'No stock in the app yet'),
         h('p',null, shop ? (isBk() ? 'Your titles' : 'Your items') + ', counts and costs come in from Shopify once it is connected, and stay in step every 15 minutes. No Shopify? Count a shelf and add what you find.'
-          : 'Add the products you sell, with what each costs you.' + (cnt ? ' Or count a shelf and add what you find.' : '')),
+          : 'Add the products you sell, with what each costs you.' + (cnt && isBk() ? ' Or count a shelf and add what you find.' : '')),
         shop ? null : addForm(),
-        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : A.VIEWS.bringin && S().tier === 'owner' ? h('a',{class:'btn',href:'#/bringin'},'Bring in a list from another system') : null, cnt ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null)));
-      const o0 = oneOffs(); if (o0) v.append(o0);
+        h('div',{class:'row'}, shop ? h('a',{class:'btn',href:'#/shopify'},'Connect Shopify') : A.VIEWS.bringin && S().tier === 'owner' ? h('a',{class:'btn',href:'#/bringin'},'Bring in a list from another system') : null, cnt && (shop || isBk()) ? h('a',{class:'btn ghost',href:'#/count'},'Count a shelf') : null,
+          !shop && !A.registerPicked() && A.viewOn('shopify') ? h('a',{class:'btn ghost',href:'#/shopify'},'I use Shopify: connect it') : null)));
       return;
     }
-    const low = list.filter(it => it.have <= it.min && it.src !== 'used');
-    const value = list.reduce((t,it) => t + it.have * (it.cost || 0), 0);
+    const low = list.filter(isLow);
+    const value = list.concat(singles).reduce((t,it) => t + it.have * (it.cost || 0), 0), noCost = list.concat(singles).filter(it => it.have > 0 && it.cost == null).length;
     v.append(h('div',{class:'grid g3'},
-      h('div',{class:'card stat'}, h('b',null,String(list.length)), h('span',null, isBk() ? 'titles and items' : 'items')),
+      h('div',{class:'card stat'}, h('b',null,String(list.length + singles.length)), h('span',null, isBk() ? 'titles and items' : 'items')),
       h('div',{class:'card stat warnc'}, h('b',null,String(low.length)), h('span',null,'at or below minimum')),
-      h('div',{class:'card stat good'}, h('b',null,money(value)), h('span',null,'stock at cost'))));
+      h('div',{class:'card stat good'}, h('b',null,money(value)), h('span',null,'stock at cost' + (!isBk() && noCost ? ' (' + noCost + ' with no cost typed)' : '')))));
+    if (A.ownStock && A.ownStock()) v.append(h('details',{class:'card addstock',open:A.param && A.param() === 'add' ? '' : null}, h('summary',null, h('b',null, addSay())), addForm()));
     const oo = oneOffs(); if (oo) v.append(oo);
 
     const tb = h('tbody');
-    list.forEach(it => tb.append(h('tr',null,
+    list.concat(singles).forEach(it => tb.append(h('tr',null,
       h('td',null, h('b',null,it.t), h('div',{class:'small muted'}, it.a || '', it.isbn ? ' · ISBN '+it.isbn : (it.sku ? ' · '+it.sku : ''), it.tax === false ? ' · no sales tax' : '', it.isbn && !isbnOk(it.isbn) ? h('span',{class:'chip amber'},'check ISBN') : null)),
-      h('td',null, h('span',{class:'chip '+(it.src==='consign'?'amber':it.src==='used'?'grey':'')}, {stock:'New',used:'Used',consign:'Consignment',supply:'Supply'}[it.src]||it.src)),
-      h('td',null, String(it.have), it.have <= it.min && it.src !== 'used' ? h('span',{class:'chip amber'},'low') : null),
-      h('td',{'data-k':'sug'}, String(reorder(it, days))),
+      h('td',null, !isBk() && it.src === 'stock' ? it.cat || '—' : h('span',{class:'chip '+(it.src==='consign'?'amber':it.src==='used'?'grey':'')}, {stock:'New',used:'Used',consign:'Consignment',supply:'Supply',oneoff:'One-off'}[it.src]||it.src)),
+      h('td',null, String(it.have), it.src !== 'oneoff' && isLow(it) ? h('span',{class:'chip amber'},'low') : null),
+      h('td',it.src === 'oneoff' ? {} : {'data-k':'sug'}, it.src === 'oneoff' ? '—' : String(reorder(it, days))),
       h('td',null, it.price ? money(it.price) : '—'))));
     v.append(h('div',{class:'card'}, h('h2',null,'Stock'),
       h('div',{class:'tablewrap',tabindex:'0',role:'region','aria-label':'Stock table'},
-        h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Item'),h('th',null,'Type'),h('th',null,'On hand'),h('th',null,'Suggested order'),h('th',null,'Price'))), tb))));
+        h('table',{class:'t'}, h('thead',null,h('tr',null,h('th',null,'Item'),h('th',null, isBk() ? 'Type' : 'Kind'),h('th',null,'On hand'),h('th',null,'Suggested order'),h('th',null,'Price'))), tb))));
 
     // suggested orders grouped by vendor, downloadable as CSV for the distributor's order form. k02: it shows what sells a
     // day and each item's own days, and the numbers change as you type (they waited for a tap outside the box).
     const body = h('div',{class:'sugbody'});
     const now = () => S().cover || 14, sync = []; // sync: fills each line again in place, so the box being typed in stays
-    const cells = () => [...tb.children].forEach((tr, i) => { const c = tr.querySelector('[data-k=sug]'); if (c) c.textContent = String(reorder(list[i], now())); });
+    const cells = () => [...tb.children].forEach((tr, i) => { const c = tr.querySelector('[data-k=sug]'); if (c && list[i]) c.textContent = String(reorder(list[i], now())); });
     const draw = () => { const days = now(), open = new Set([...body.querySelectorAll('details[open]')].map(d => d.dataset.v)), byVendor = {};
       cells(); body.replaceChildren(); sync.length = 0;
       list.forEach(it => { if (reorder(it, days)) (byVendor[it.vendor || ''] = byVendor[it.vendor || ''] || []).push(it); });
@@ -125,10 +147,17 @@
         const its = byVendor[ven], rows = () => its.map(it => [it.isbn || it.sku || '', it.t, reorder(it, now()), it.cost]).filter(r => r[2]), say = h('div',{class:'small muted'});
         const sum = () => { const r = rows(); say.textContent = r.length + (r.length === 1 ? ' line' : ' lines') + ' · about ' + money(r.reduce((t, x) => t + x[2] * (x[3] || 0), 0)) + ' at cost'; };
         sum(); sync.push(sum);
-        const line = it => { const b = h('b'), put = () => { b.textContent = reorder(it, now()) + ' × ' + it.t; }; put(); sync.push(put);
-          return h('li',null, b, ' · ' + perDaySay(it) + ', ' + (+it.have || 0) + ' on hand. Covers ',
-            h('input',{type:'number',min:'1',max:'90',inputmode:'numeric',value:String(coverOf(it, days)),style:'width:4.5em','aria-label':'Days to cover for ' + it.t,
-              oninput:e => { const n = Math.round(+e.target.value); if (!(n > 0)) return; it.cover = Math.min(90, n); A.save(true); cells(); sync.forEach(f => f()); }, onchange:() => A.save()}), ' days.'); };
+        // the whole sum, so the days and the number always agree; each part can be changed here
+        const line = it => { const b = h('b'), cost = h('span'), why = h('div',{class:'small muted sugwhy'});
+          const put = () => { const q = reorder(it, now()), cov = coverOf(it, now()), lead = +it.lead || 0, spare = +it.min || 0, have = +it.have || 0, d = sold30(it) / 30, n = x => Math.round(x * 10) / 10;
+            b.textContent = q + ' × ' + it.t; cost.textContent = +it.cost > 0 ? ' · ' + money(q * it.cost) : ' · no cost typed';
+            const sale = n(d * cov), onWay = n(d * lead), need = fresh(it) ? Math.max(d * (cov + lead), spare) : d * (cov + lead) + spare;
+            why.textContent = perDaySay(it).replace(/^./, x => x.toUpperCase()) + ', ' + have + ' on hand. ' + (d ? 'Need ' + sale + ' for ' + cov + ' day' + (cov === 1 ? '' : 's') + (lead ? ' + ' + onWay + ' while you wait ' + lead + ' day' + (lead === 1 ? '' : 's') + ' for delivery' : '') : 'Need 0 for sales') +
+              (fresh(it) ? (spare > d * (cov + lead) ? ', but never under ' + spare : '') : spare ? ' + ' + spare + ' spare' : '') + ' = ' + n(need) + ', less ' + have + ' on hand' + (+it.pack > 1 ? ', in packs of ' + it.pack : '') + '.'; };
+          put(); sync.push(put);
+          const nb = (k, lab, val, min, al) => h('label',null, lab + ' ', h('input',{type:'number',min:String(min),max:k === 'min' ? '999' : '90',inputmode:'numeric',value:String(val),style:'width:4.5em','aria-label':al + it.t,
+            oninput:e => { const x = Math.round(+e.target.value); if (e.target.value === '' || !(x >= min)) return; it[k] = Math.min(k === 'min' ? 999 : 90, x); A.save(true); cells(); sync.forEach(f => f()); }, onchange:() => A.save()}));
+          return h('li',null, b, cost, why, h('div',{class:'row small'}, nb('cover', 'Days to cover', coverOf(it, days), 1, 'Days to cover for '), nb('lead', 'Delivery days', +it.lead || 0, 0, 'Delivery days for '), nb('min', fresh(it) ? 'Never under' : 'Spare', +it.min || 0, 0, 'Spare to keep for '))); };
         body.append(h('div',{class:'item'}, h('b',null,ven || 'No vendor set'), say,
           h('details',{class:'small suglines','data-v':ven,open:open.has(ven) || null}, h('summary',null,'What to order, and why'), h('ul',{class:'list'}, its.map(line))),
           h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:()=>download('order-'+(ven || 'no-vendor').replace(/\W+/g,'-').toLowerCase()+'-'+isoDay(new Date())+'.csv','text/csv',toCsv([isBk() ? ['ISBN or SKU','Title','Quantity','Unit cost'] : ['SKU','Item','Quantity','Unit cost'], ...rows()]))},'Download order (.csv)'))));
@@ -138,9 +167,9 @@
       h('label',{class:'f'},'Cover this many days of sales after the order arrives',
         h('input',{type:'number',min:'1',max:'90',value:String(days),oninput:e => { if (!(+e.target.value > 0)) return; S().cover = Math.min(90, Math.max(1, Math.round(+e.target.value))); A.save(true); draw(); },
           onchange:e => { if (!(+e.target.value > 0)){ S().cover = 14; e.target.value = '14'; draw(); } A.save(); }})),
-      list.some(fresh) ? h('p',{class:'small muted'}, 'Food that goes off quickly starts at 4 days. Change any item\'s days under its vendor.') : null, body));
+      list.some(fresh) ? h('p',{class:'small muted'}, 'Food that goes off quickly starts at 4 days. Change any item\'s days under its vendor.') : null, budgetLine(value), body));
     v.append(notMoving(list));
-    if (!A.demo && A.usesShopify && !A.usesShopify()) v.append(h('details',{class:'card'}, h('summary',null,'Add a product'), addForm()));
+    if (!A.demo && A.usesShopify && !A.usesShopify() && !(A.ownStock && A.ownStock())) v.append(h('details',{class:'card'}, h('summary',null,'Add a product'), addForm()));
     if (A.demo || list.some(i => i.src === 'consign')) v.append(h('p',{class:'small muted'},'Consignment example: selling "'+((list.find(i=>i.src==='consign')||{}).t || (isBk() ? 'a consigned book' : 'a consigned item'))+'" at '+money(20)+' means the consignor is owed '+money(owed(list.find(i=>i.src==='consign')||{split:0.6},20))+' at the next payout.'));
   }
 

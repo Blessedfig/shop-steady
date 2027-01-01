@@ -553,6 +553,66 @@
       if (r.why) msg.append(h('p', { class: 'small muted' }, r.why));
     };
     sayRead();
+    // round 2 (k11): with no paperwork and the photo reader off, a line could only be made by typing a barcode
+    const handLine = () => {
+      const inp = (lab, o) => h('input', Object.assign({ 'aria-label': lab }, o)),
+        num = { type: 'number', min: '0', step: '1', inputmode: 'numeric', style: 'width:5em' },
+        t = inp('Name of the item', { type: 'text', maxlength: '120', autocomplete: 'off' }),
+        q = inp('How many were ordered', num),
+        g = inp('How many came', num),
+        c = inp(
+          'What each one costs',
+          Object.assign({}, num, { step: '0.01', inputmode: 'decimal', style: 'width:6em' }),
+        );
+      return h(
+        'details',
+        { class: 'card handline' },
+        h('summary', null, h('b', null, '+ Add a line by hand')),
+        h(
+          'form',
+          {
+            class: 'grid',
+            onsubmit: e => {
+              e.preventDefault();
+              if (!t.value.trim()) {
+                t.focus();
+                return toast('Type its name.');
+              }
+              fresh();
+              x.lines.push({
+                id: uid(),
+                code: '',
+                t: t.value.trim(),
+                a: '',
+                qty: Math.round(+q.value) || 0,
+                cost: showCost && c.value !== '' ? +c.value : null,
+                price: null,
+                got: Math.round(+g.value) || 0,
+                bad: 0,
+                quote: '',
+                check: +q.value > 0 ? '' : NOT_ON,
+              });
+              if (+g.value > 0 && x.status === 'ordered') {
+                x.status = 'arrived';
+                x.arrivedAt = x.arrivedAt || isoDay(new Date());
+              }
+              A.save();
+              toast(t.value.trim() + ' added');
+              A.route();
+            },
+          },
+          h('label', { class: 'f' }, 'Name', t),
+          h(
+            'div',
+            { class: 'row' },
+            h('label', null, 'Ordered ', q),
+            h('label', null, 'Came ', g),
+            showCost ? h('label', null, 'Cost each $ ', c) : null,
+          ),
+          h('button', { class: 'btn sm', type: 'submit' }, 'Add this line'),
+        ),
+      );
+    };
     const readFile = async file => {
       if (!file) return;
       const id = x.id;
@@ -662,6 +722,7 @@
           ),
         ),
       );
+    if (x.status !== 'done') v.append(handLine());
     // check in by scanning
     const cat = await (A.countCatalog ? A.countCatalog().catch(() => null) : null);
     const titleOf = code => {
@@ -888,6 +949,7 @@
           });
         paint();
         const named = l.t || typedT(l.code);
+        let nm = null;
         tb.append(
           h(
             'tr',
@@ -895,7 +957,7 @@
             h(
               'td',
               null,
-              h(
+              (nm = h(
                 'div',
                 null,
                 named ||
@@ -905,8 +967,16 @@
                         looking.has(norm(l.code)) ? ' (looking up the title…)' : ' (' + noTitleWhy(l.code) + ')',
                       ]
                     : h('i', null, 'No title or code yet')),
-              ),
-              !named && l.code && (x.status !== 'done' || can(MGR)) ? titleIn(x, l) : null,
+              )),
+              // k11: "(no title yet: type it)" stayed after the title was typed
+              !named && l.code && (x.status !== 'done' || can(MGR))
+                ? titleIn(x, l, () => {
+                    fresh();
+                    const t = lineOf(l).t;
+                    if (t) nm.textContent = t;
+                    redraw();
+                  })
+                : null,
               h('div', { class: 'small muted' }, [named ? l.code : '', l.a].filter(Boolean).join(' · ')),
               chk,
               l.quote ? h('div', { class: 'small muted' }, '“' + l.quote + '”') : null,
@@ -950,12 +1020,17 @@
         got = x.lines.reduce((a, l) => a + (l.got || 0), 0),
         bad = x.lines.reduce((a, l) => a + (l.bad || 0), 0),
         cost = x.lines.reduce((a, l) => a + (l.qty || l.got || 0) * (l.cost || 0), 0),
+        gotCost = x.lines.reduce((a, l) => a + (l.got || 0) * (l.cost || 0), 0),
         extra = x.charges.reduce((a, c) => a + (c.amount || 0), 0);
       // fixp2 (p07): "7 of 0 received" when nothing was ordered
       return (
         (exp ? got + ' of ' + exp + ' received' : got ? got + ' received (not on an order)' : 'Nothing received yet') +
         (bad ? ' · ' + bad + ' damaged' : '') +
-        (showCost && cost ? ' · goods ' + money(cost) + (extra ? ' + ' + money(extra) + ' shipping and fees' : '') : '')
+        (showCost && cost
+          ? (!book() && exp && gotCost !== cost
+              ? ' · billed ' + money(cost) + ', received ' + money(gotCost)
+              : ' · goods ' + money(cost)) + (extra ? ' + ' + money(extra) + ' shipping and fees' : '')
+          : '')
       );
     };
     const tot = h('p', { class: 'small' }, '');
@@ -1061,7 +1136,7 @@
       );
     }
     if (x.status === 'done' && x.claimBy) v.append(claimCard(x));
-    if (x.status === 'done' && (!A.usesShopify || A.usesShopify() || book()))
+    if (x.status === 'done' && (!A.usesShopify || (A.usesShopify() && !(A.ownStock && A.ownStock())) || book()))
       v.append(
         h(
           'div',
@@ -1522,7 +1597,13 @@
     );
   };
   function stockCard(x) {
-    if (!A.usesShopify || A.usesShopify() || !A.VIEWS.inventory || !A.viewOn('inventory')) return null;
+    if (
+      !A.usesShopify ||
+      (A.usesShopify() && !(A.ownStock && A.ownStock())) ||
+      !A.VIEWS.inventory ||
+      !A.viewOn('inventory')
+    )
+      return null;
     const good = l => Math.max(0, (l.got || 0) - (l.bad || 0)),
       left = x.lines.filter(l => good(l) > 0 && !l.stocked),
       known = left.filter(stockItem),
@@ -1546,6 +1627,7 @@
       'div',
       { class: 'card stockin' },
       h('h2', null, 'Your stock list'),
+      h('p', null, h('b', null, 'Inventory hasn’t changed yet.'), ' Add what came in:'),
       n
         ? h(
             'div',
@@ -1629,6 +1711,8 @@
     );
   }
   function finish(x, toExp) {
+    // a missing item was noted on a box with no slip: everything else that came was expected, not extra
+    if (x.missNoted) x.lines.forEach(l => (l.qty = l.qty || l.got || 0));
     x.lines = x.lines.filter(l => l.got || l.qty || l.bad || l.cost > 0); // fixp3 (p07): 0-copy lines not on the order go
     x.status = 'done';
     x.doneAt = new Date().toISOString();
@@ -2101,7 +2185,7 @@
         : 'arrived ' + (WHY[c.why] || 'damaged') + ' in') +
       ' the shipment delivered ' +
       A.fmtDate(deliveredOn(x)) +
-      (x.ref ? ', order ' + x.ref : '') +
+      (x.ref ? ', order ' + x.ref : book() ? '' : ', order number ________') +
       (c.box ? ' (' + c.box + ')' : '') +
       '. ' +
       (c.why === 'missing'
@@ -2253,6 +2337,25 @@
         r.how.map(t => h('li', null, say(t))),
       ),
       h('p', { class: 'small' }, say(r.wants[want])),
+      // k11: the steps ask for the order number and the text had none
+      !x.ref && !book()
+        ? h(
+            'form',
+            {
+              class: 'row claimref',
+              onsubmit: e => {
+                e.preventDefault();
+                const n = String(new FormData(e.target).get('ref') || '').trim();
+                if (!n) return toast('Type the number from the slip or invoice.');
+                x.ref = n;
+                A.save();
+                A.route();
+              },
+            },
+            h('label', null, 'Order or invoice number ', h('input', { type: 'text', name: 'ref', maxlength: '60' })),
+            h('button', { class: 'btn ghost sm', type: 'submit' }, 'Put it in the claim'),
+          )
+        : null,
       h('pre', { class: 'small', style: 'white-space:pre-wrap' }, text),
       h(
         'div',
