@@ -3664,6 +3664,13 @@ Object.assign(module.exports, {
   p16: {port:48252, email:'staff@test.local', device:tablet, seed:'lived', db:'pt_p16', clock:'11:00', group:'book',
     who:'Marcus, 24, clerk on the store tablet on a Saturday when three people bring boxes of used books to sell, one wants cash, one store credit, one is a regular who brings books every month.',
     week:['Look through a box and make an offer.','Pay one in cash and one in store credit, following the store rules.','Tell the regular what the store will not take and why.','Put the bought books on the shelf list.','Count the drawer after paying out cash.']},
+  // Jan 1 pass 7 angles: p17 new owner taking over with old paper gift certificates, p18 shift lead closing alone.
+  p17: {port:48253, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p17', clock:'09:00', group:'book',
+    who:'Grace, 52, just bought this bookstore from the retiring owner; she inherited a shoebox of handwritten gift certificates, store credit slips, and an events binder, and wants it all in the app in week one.',
+    week:['Type in the old paper gift certificates and credit slips.','Find out how much the store owes on cards and credit.','Set the store rules for returns, buying used books and gift cards.','Move the events binder into the app.','Tell the staff what changed.']},
+  p18: {port:48254, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p18', clock:'19:30', group:'book',
+    who:'Jordan, 27, clerk closing alone on a Friday night: a late gift card sale, one return, a customer hold, then the closing checklist and drawer count.',
+    week:['Sell a gift card right before close.','Handle a return with a receipt.','Save a hold for pickup tomorrow.','Do the closing checklist.','Count the drawer out and pass on the numbers.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as
