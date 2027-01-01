@@ -1738,3 +1738,25 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
 /* links and Undo inside a message: 44px tall each, with room between them */
 .toast .linkbtn{display:inline-flex;align-items:center;min-height:44px;margin:.2rem .3rem;padding:.3rem .4rem;vertical-align:middle}
 a.tapa{display:inline-flex;align-items:center;min-height:44px}
+/* fixp6 (p14, 160% text): a chip that would not wrap made the checklist wider than the phone, so the quiz button and
+   the steps were cut mid-word. The list keeps to the card's width and long words and buttons wrap. */
+.cl-steps{grid-template-columns:minmax(0,1fr)}
+.cl-steps .chip,.cl-train .btn,.cl-progress .btn{white-space:normal;max-width:100%}
+.cl-steps .checkrow span,.cl-train .btn{overflow-wrap:anywhere;min-width:0}
+/* the "count again" message after Finish is a warning: amber, like a warning card (no over/short while counting) */
+.msg.outsay.warn{background:var(--amber-soft);border:1px solid #E9C995}
+/* nested boxes on a phone: padding stays the same in pixels when the text is bigger, so the words get the room */
+@media (max-width:560px){
+  .card{padding:min(1.2rem,20px)}
+  .card .card{padding:min(1.2rem,14px)}
+  .card .msg{padding:min(.75rem,12px) min(.9rem,14px)}
+  .cl-steps .checkrow{padding:min(.55rem,9px) min(.75rem,12px)}
+}
+/* fixp6 (p14): the gift card result box: Done is the big button; Undo is a small link below it that asks first */
+.gcbtns{display:grid;gap:.4rem}.gcbtns>.row{gap:.5rem;align-items:center}
+.gcundorow{margin:.2rem 0 0;padding-top:.4rem;border-top:1px dashed var(--line);display:grid;gap:.4rem}
+.gcundorow .linkbtn{min-height:44px;justify-self:start;padding:0 .2rem}
+.gcundorow .row{gap:.5rem}
+/* fixp6 (p14): the first-time tip's "Got it" and the small ⏱ link are full-size tap targets */
+.coach .linkbtn{min-height:44px;min-width:64px;padding:.4rem .8rem}
+.timingmini a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}

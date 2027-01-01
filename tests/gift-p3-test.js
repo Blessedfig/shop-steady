@@ -177,6 +177,7 @@ const ok = (c, m) => {
     await page.waitForTimeout(400);
     ok(/take \$5\.00 off as a custom discount or a payment named "Store credit SC-/.test(await txt()) && !/gift card payment/.test(await txt()), 'G. store credit use says "take $5.00 off … named Store credit SC-…" (fixp4)');
     await page.locator('main .gcdone .gcundo').click(); // fixp5: Undo sits in the green box, not a toast
+    await page.locator('main .gcdone .gcundoyes').click(); // fixp6: it asks first
     await page.waitForTimeout(400);
     await page.getByLabel("This sale's total, with tax ($)").fill('5');
     await page.getByRole('button', { name: 'Use $5.00' }).click();
