@@ -329,6 +329,149 @@ async function morning() {
   ok((await orders())[0].status === 'Picked up', 'picked up');
   await page.click('button:has-text("Undo")');
   ok((await orders())[0].status === 'Customer told', 'a wrong tap can be taken back');
+
+  // the same person, the same book, twice (playtest, Jan 1)
+  const fillIn = async (n, contact, item) => {
+    await page.evaluate(() => (location.hash = '#/home'));
+    await page.waitForFunction(() => !document.querySelector('input[name=need]'));
+    await page.evaluate(() => (location.hash = '#/neworder'));
+    await page.fill('input[name=n]', n);
+    await page.fill('input[name=contact]', contact);
+    await page.locator('input[name=item]').first().fill(item);
+    await page.check('input[name=norush]');
+  };
+  const count = n =>
+    page.evaluate(
+      k =>
+        SSApp.peopleData()
+          .customers[SSApp.state().site].filter(x => x.n === k)
+          .flatMap(x => x.orders).length,
+      n,
+    );
+  const warned = () => page.locator('form .card.warn', { hasText: 'already has' });
+  await fillIn('Jo Madeup', '555-010-2222', 'Tin Robot Vol. 2');
+  await save();
+  await page.waitForSelector('text=Saved for Jo Madeup');
+  ok((await count('Jo Madeup')) === 1, 'a first order saves with no question');
+  await fillIn('Jo Madeup', '555-010-2222', 'Tin Robot Vol. 2');
+  await save();
+  ok(/asked for on .*not ordered yet/.test(await warned().innerText()), 'the same again, not ordered yet: it says so');
+  await page.evaluate(() => {
+    const o = SSApp.peopleData().customers[SSApp.state().site].find(x => x.n === 'Jo Madeup').orders[0];
+    Object.assign(o, { status: 'Ordered', ven: 'Big House', orderRef: '700200', paid: 5 });
+    o.when.Ordered = SSApp.isoDay(new Date());
+    SSApp.save(true);
+  });
+  await fillIn('jo madeup', '(555) 010-2222', 'tin robot, volume 2: The Spring');
+  await save();
+  const said = await warned().innerText();
+  ok(
+    /Jo Madeup already has this one/.test(said) && /ordered from Big House on .*order 700200.*\$5\.00 paid/.test(said),
+    'already ordered: who from, when, the number and what was paid: ' + said.replace(/\s+/g, ' '),
+  );
+  await shot('7-twice');
+  await save();
+  ok((await count('Jo Madeup')) === 1, 'tapping Save again does not slip a second one through');
+  await warned().getByRole('button', { name: 'No, don’t save it' }).click();
+  await page.waitForFunction(() => location.hash === '#/trace');
+  ok((await count('Jo Madeup')) === 1, 'not wanted: nothing is saved');
+  await fillIn('Jo Madeup', '555-010-2222', 'Tin Robot Vol. 2');
+  await page.click('button:has-text("+ Another")');
+  await page.locator('input[name=item]').nth(1).fill('Paper Moon Street');
+  await save();
+  await warned().getByRole('button', { name: 'No, take that one off' }).click();
+  ok(
+    (await page.locator('input[name=item]').count()) === 1 &&
+      (await page.locator('input[name=item]').first().inputValue()) === 'Paper Moon Street',
+    'only the repeated book comes off the order',
+  );
+  await save();
+  await page.waitForSelector('text=Saved for Jo Madeup');
+  await fillIn('Jo Madeup', '555-010-2222', 'Tin Robot Vol. 2');
+  await save();
+  await warned().getByRole('button', { name: 'Yes, add another copy' }).click();
+  await page.waitForSelector('text=Saved for Jo Madeup');
+  ok((await count('Jo Madeup')) === 3, 'a second copy on purpose is one tap');
+  // what does and doesn't count as the same
+  const asks = await page.evaluate(() => {
+    const s = SSApp.state(),
+      cs = SSApp.peopleData().customers[s.site],
+      o = (id, item, status) => ({ id, item, status, at: '2026-12-20', price: 9, when: {} });
+    cs.push({
+      id: 'dx',
+      n: 'Lee Pretend',
+      phone: '555-010-3333',
+      orders: [
+        o('d1', 'Star Cadets Vol. 0', 'Ordered'),
+        o('d2', 'Dune', 'Arrived'),
+        o('d3', 'Old Lighthouse', 'Picked up'),
+        o('d4', 'Blue Kite (9780000000019)', 'To order'),
+        o('d5', 'Saga of Salt: Part One', 'To order'),
+        o('d6', 'The Farmer by Ann Oak', 'To order'),
+        o('d7', 'Lost Map', 'Not coming'),
+      ],
+    });
+    (s.wants = s.wants || { list: [] }).list.push({
+      id: 'dw',
+      site: s.site,
+      name: 'Lee Pretend',
+      contact: '555-010-3333',
+      title: 'Green Door',
+      status: 'new',
+      at: new Date().toISOString(),
+    });
+    const hit = (item, contact, n) =>
+      SSCustomerOrder.already({
+        n: n || 'Lee Pretend',
+        contact: contact === undefined ? '555-010-3333' : contact,
+        items: [{ item }],
+      }).length;
+    return {
+      yes: [
+        hit('Star Cadets 0'),
+        hit('Dune by F. Herbert'),
+        hit('Blue Kite: a novel'),
+        hit('Something else 978-0-00-000001-9'),
+        hit('Farmer'),
+        hit('Green Door'),
+        hit('Dune', ''),
+        hit('Dune', 'lee@example.com'),
+        hit('Dune', '5550103333', 'Leigh Pretend'),
+      ],
+      no: [
+        hit('Star Cadets Vol. 1'),
+        hit('Star Cadets'),
+        hit('Dune Messiah'),
+        hit('Old Lighthouse'),
+        hit('Lost Map'),
+        hit('Blue Kite 9780000000026'),
+        hit('Saga of Salt: Part Two'),
+        hit('The Farmer by Bo Reed'),
+        hit('Dune', '555-010-4444'),
+        hit('Dune', '555-010-4444', 'Lee'),
+        hit('Dune', '', 'Lee'),
+      ],
+    };
+  });
+  ok(
+    asks.yes.every(n => n === 1),
+    'found: volume 0, subtitles, ISBN, requests, a new email, a misheard name: ' + asks.yes,
+  );
+  ok(
+    asks.no.every(n => n === 0),
+    'left alone: other volumes, finished orders, another author, another person: ' + asks.no,
+  );
+  // heard at the counter: the filled-in form says it straight away
+  await page.evaluate(() =>
+    SSCustomerOrder.start({
+      n: 'Lee Pretend',
+      contact: '555-010-3333',
+      norush: true,
+      items: [{ item: 'Dune', price: 9 }],
+    }),
+  );
+  await warned().waitFor();
+  ok(/here, and they have not been told yet/.test(await warned().innerText()), 'a book that is here says so');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok(wide <= 0, 'nothing runs off a phone screen');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
