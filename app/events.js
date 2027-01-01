@@ -910,11 +910,12 @@
                   ? h(
                       'select',
                       {
-                        class: 'evpaid',
+                        class: 'evpaid' + (bookShop() ? '' : ' evtight'),
                         'aria-label': 'Paid? ' + s.n,
                         onchange: e => {
                           s.paid = e.target.value;
                           A.save();
+                          A.keepTyped = true; // round 3 (k10): a name half typed below was wiped
                           stay(e.target, () => A.route()); // Jan 1 2027 (k10, k11): the paid count at the top waited for the next change
                           toast(s.n + ': ' + PAID[s.paid]);
                         },
@@ -1268,6 +1269,30 @@
                     .replace(PAIDTAG.trim(), '')
                     .trim(),
                 ),
+                // round 3 (k10, k11): a walk-in added twice could only be taken off in the first seconds
+                !deskLogin()
+                  ? h(
+                      'button',
+                      {
+                        class: 'linkbtn small evwalkoff',
+                        type: 'button',
+                        onclick: () => {
+                          const at = x.walk.indexOf(w);
+                          x.walk = x.walk.filter(y => y.id !== w.id);
+                          A.save();
+                          A.route();
+                          A.undoToast('Walk-in removed.', () => {
+                            const y = here().find(z => z.id === x.id);
+                            if (y) (y.walk = y.walk || []).splice(Math.max(0, at), 0, w);
+                            A.save();
+                            A.route();
+                          });
+                        },
+                      },
+                      'Remove',
+                      sr(': ' + (w.n || 'walk-in')),
+                    )
+                  : null,
               ),
             ),
           )
@@ -1594,6 +1619,58 @@
       ),
     );
   }
+  // Round 3 (k10, k11): closing the night said nothing about the people still not marked paid, and the night's own
+  // result had to be worked out by hand.
+  const paidQty = x =>
+    going(x)
+      .filter(s => s.paid === 'yes')
+      .reduce((a, s) => a + qtyOf(s), 0) + (x.walk || []).filter(walkPaid).reduce((a, w) => a + qtyOf(w), 0);
+  function unpaidLine(x) {
+    if (bookShop() || !(x.price > 0)) return null;
+    const names = going(x)
+        .filter(s => s.paid !== 'yes')
+        .map(s => s.n + (s.paid === 'door' ? ' (at the door)' : ''))
+        .concat((x.walk || []).filter(w => !walkPaid(w)).map(w => w.n || 'a walk-in')),
+      L = names.slice(0, 6).join(', ') + (names.length > 6 ? ' and ' + (names.length - 6) + ' more' : '');
+    return names.length
+      ? h(
+          'p',
+          { class: 'msg warn small evunpaid' },
+          h('b', null, 'Not marked paid: ' + names.length + '. '),
+          L + '. Did they come and pay? Mark them Paid under Sign-ups. No-shows can stay as they are.',
+        )
+      : null;
+  }
+  function nightLine(x) {
+    if (!gameShop() || !can(['manager', 'owner']) || !(x.price > 0)) return null;
+    const p = h('p', { class: 'small evresult', role: 'status' }),
+      num = (f, k, or) => {
+        const el = f && f.elements[k],
+          n = el && el.value.trim() ? (A.amt ? A.amt(el.value) : +el.value) : or;
+        return n > 0 ? n : 0;
+      },
+      say = f => {
+        const inn = paidQty(x) * x.price,
+          sales = num(f, 'sales', 0),
+          prize = num(f, 'prize', 0);
+        p.replaceChildren(
+          h('b', null, 'The night: ' + money(inn + sales - prize) + '. '),
+          'Entries paid ' + money(inn) + ' + other sales ' + money(sales) + ' − prizes ' + money(prize) + '. ',
+          h(
+            'span',
+            { class: 'muted' },
+            'Leave entries out of Sales, or they count twice. Before the cost of what you sold.',
+          ),
+        );
+      };
+    setTimeout(() => {
+      const f = p.closest('form');
+      if (!f) return;
+      say(f);
+      f.addEventListener('input', () => say(f));
+    }, 0);
+    return p;
+  }
   // fixp6 (p15): a logged event opens again here, with its numbers to change (it used to vanish with its sign-ups)
   function afterCard(x) {
     if (!logOk(x) || x.date > today()) return null;
@@ -1668,6 +1745,8 @@
         'Raised or given to a cause ($)',
         h('input', { type: 'number', name: 'raised', min: '0', step: '0.01', value: String(x.raised || 0) }),
       ),
+      unpaidLine(x),
+      nightLine(x),
       // fixp7 (p15): the log's note starts empty; the plan's notes show above it
       planNote ? h('p', { class: 'small muted evplannote' }, 'Plan notes: ' + planNote) : null,
       h(
@@ -1998,6 +2077,9 @@
   }
   function planRow(x, base) {
     const n = headcount(x),
+      shop = bookShop(),
+      taken = n + (shop ? 0 : walkCount(x)),
+      waits = shop ? 0 : waitList(x).reduce((a, s) => a + qtyOf(s), 0),
       // fixp9 (p20): today's logged event stays on Event sign-ups with its number
       done = !x.plan ? ' · Logged: ' + (x.people || 0) + ' came' + (logOk(x) ? ' (change it) ›' : ' ›') : '';
     return h(
@@ -2009,7 +2091,11 @@
         { class: 'small muted' },
         (x.endDate ? spanSay(x) : dayName(x.date)) +
           (x.start ? ' ' + tShort(x.start) : '') +
-          (x.kind === 'sale' && !n ? '' : ' · ' + n + (x.cap ? ' of ' + x.cap : '') + ' signed up') + // fixp10 (p22)
+          (x.kind === 'sale' && !n
+            ? ''
+            : ' · ' + taken + (x.cap ? ' of ' + x.cap : '') + (taken > n ? ' places taken' : ' signed up')) + // fixp10 (p22)
+          (!shop && x.cap && taken >= x.cap ? ' · Full' : '') +
+          (waits ? ' · ' + waits + ' waiting' : '') + // round 3 (k10)
           (done || (lastDay(x) < today() ? ' · How did it go? Log it ›' : ' ›')),
       ),
     );

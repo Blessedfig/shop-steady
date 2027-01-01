@@ -358,6 +358,8 @@
         (/already has/.test(dup) ? '' : dup),
     );
     nameFix(id, s, shown);
+    const tell = A.soonTell && shown && shown.append && A.soonTell(W()[0]);
+    if (tell) shown.append(' ', tell);
     return s;
   }
   // council r97: a name read from lowercase words can be taken back in one tap, and a maybe-name is asked, never guessed.
@@ -1636,6 +1638,9 @@
       placeholder: 'Phone or email (optional)',
       'aria-label': 'Phone or email (optional)',
     });
+    // Round 3: "We don't have it: take a request" on Customer wants (frontdesk.js) brings what was searched
+    if (A.jotPre && Date.now() - A.jotPre.at < 6e4) what.value = String(A.jotPre.t || '').slice(0, 400);
+    A.jotPre = null;
     // Round 45 (zv213, council r93): a half-typed request was lost on leaving this page (Home, Back). It is kept per
     // person for 8 hours and comes back with a note and a Clear; a save, a hold or the order form clears it.
     const pgKey = 'ss-jot-page-' + A.me();

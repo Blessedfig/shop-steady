@@ -457,6 +457,26 @@
       ),
     );
   }
+  // Round 3 (k07): a house booked every 2 weeks gave no sign of when its visits run out
+  function goesOn(t) {
+    const last = {};
+    here().forEach(x => {
+      if (x.rep && x.date >= t && !(last[x.rep] && last[x.rep].date >= x.date)) last[x.rep] = x;
+    });
+    const L = Object.values(last).sort((a, b) => a.date.localeCompare(b.date));
+    return L.length
+      ? h(
+          'details',
+          { class: 'small calgoes', open: L.length < 4 ? true : null },
+          h('summary', null, h('b', null, 'Repeating visits')),
+          h(
+            'ul',
+            null,
+            L.map(x => h('li', null, x.t + ': visits go on to ' + dayName(x.date) + '. Add more below before then.')),
+          ),
+        )
+      : null;
+  }
   function byDay(list) {
     const wrap = h('div', { class: 'list calendar' });
     let last = '';
@@ -497,7 +517,7 @@
         { class: 'card' },
         h('h2', null, 'Coming up'),
         ahead.length
-          ? byDay(ahead)
+          ? [goesOn(t), byDay(ahead)]
           : h(
               'p',
               { class: 'muted' },

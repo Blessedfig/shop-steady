@@ -455,7 +455,8 @@
     code.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add('out'); } });
     v.append(h('div',{class:'card'}, code, found, h('div',{class:'row'}, A.scanner.camButton(fill, camBox, {once:true})), camBox, h('label',{class:'checkrow'}, asked, 'A customer asked for it'),
       h('div',{class:'row'}, big('Out', () => add('out')), big('Running low', () => add('low'), 'quiet'))));
-    const mine = REQ().filter(r => r.site === S().site && r.status === 'open').slice(0, 15);
+    const mine = REQ().filter(r => r.site === S().site && r.status === 'open').slice(0, 15)
+      .concat((A.askedSupplies ? A.askedSupplies() : []).slice(-15).map(s => ({t:s.item+' (asked at '+(s.unit || 'a house')+(s.status === 'ok' ? ', OK to buy' : '')+')', kind:'low'}))); // round 3 (k08): tapped low at the end of a cleaning
     if (mine.length) v.append(h('div',{class:'card'}, h('h2',null,'Already on the list'), h('ul',null, mine.map(r => h('li',null, (r.t || r.code)+' · '+(r.kind === 'out' ? 'out' : 'low')+(r.asked ? ' · customer asked' : ''))))));
     const carried = A.scanner.take(); if (carried) fill(carried);
     setTimeout(() => code.focus(), 50);
@@ -507,6 +508,14 @@
   Object.defineProperty(A, 'REG_LOOKUP', {configurable:true, get:() => A.words().isBook ? 'On the register: tap Search at the top, type the title, then tap the book: it shows how many are in stock.'
     : 'On the register: tap Search at the top, type the '+A.words().name+', then tap the '+A.words().thing+': it shows how many are in stock.'});
   A.haveLine = it => it.t+(it.a ? ' · '+it.a : '')+': '+((+it.have || 0) > 0 ? (+it.have)+' in stock' : '0 in stock on the list: check the shelf once')+(it.cat ? ' · '+it.cat : '')+(it.price ? ' · '+A.money(+it.price) : '');
+  // Round 3 (k09, k12): a shop with no order screen was told to "take their name and number" with nowhere to write it. What was
+  // searched goes with them to the request.
+  const takeReq = (q, cap) => A.viewOn('jot') ? h('a',{class:'takereq',href:'#/jot',onclick:() => { A.jotPre = {at:Date.now(), t:q}; }}, cap ? 'We don\'t have it: take a request' : 'take a request') : cap ? 'Take their name and number' : 'take their name and number';
+  // due today or tomorrow and only on a list: one tap tells the manager. The name and phone stay on the request.
+  A.soonTell = x => { if (!x || x.hold || !x.needBy || A.words().isBook || LEAD.includes(S().tier) || !A.ownerAsk || !A.addDays || x.needBy < isoToday() || x.needBy > A.addDays(isoToday(), 1)) return null;
+    if (x.toldMgr) return h('p',{class:'small muted soontold'},'✓ Sent to the manager at '+A.fmtTime(x.toldMgr)+'.');
+    const b = h('button',{class:'btn sm soontell',type:'button',onclick:() => { if (!A.ownerAsk((x.needBy === isoToday() ? 'Wanted TODAY: ' : 'Wanted TOMORROW: ')+String(x.text || '').slice(0, 200)+'. Can we do it? The name and phone are on Customer pickup.', true, false, {quiet:true})) return;
+      x.toldMgr = new Date().toISOString(); A.save(); b.replaceWith(A.soonTell(x)); toast('Sent. Don\'t promise it until they answer.'); }},'Send it to the manager now'); return b; };
   function haveBox(){
     const w = A.words(), wantOrder = w.dontHave+': order it';
     // w28 (a11): fast typing then Enter read as a scanner, which put the box back to empty. Its own Enter searches (data-scan).
@@ -519,10 +528,10 @@
       const r = live && live.length ? live : A.haveIt(t), any = (live && live.length) || ((S().inv || {})[S().site] || []).length || live;
       const src = live && live.length ? 'From the register\'s stock count'+A.haveAsOf(live) : 'From the store\'s stock list';
       out.replaceChildren(!any ? h('div',null, h('p',{class:'small'},'The app can\'t see how many we have yet (the owner can turn that on). Check on '+(A.regSay ? A.regSay() : 'the register')+' instead:'),
-          h('ol',{class:'small'}, h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'Take their name and number', '.')))
+          h('ol',{class:'small'}, h('li',null, A.REG_LOOKUP), h('li',null,'Walk to the section and check the shelf.'), h('li',null,'Not there? ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : takeReq(q.value.trim(), true), '.')))
         : r.length ? h('div',null, h('ul',{class:'list'}, r.map(it => h('li',null, h('b',null,it.t), h('span',{class:'small'}, A.haveLine(it).slice(it.t.length))))),
             h('p',{class:'small muted'}, src+', not a live count: it can be a few copies off. Walk to the section and check the shelf.'+(r.length > 1 ? ' More than one match: ask which edition or volume.' : '')))
-        : h('div',null, h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : 'take their name and number', '.'),
+        : h('div',null, h('p',{class:'small'},'Not in our stock list. Check the shelf once, then: ', A.viewOn('wantbook') ? h('a',{href:'#/wantbook',onclick:e => { if (A.startWant && q.value.trim()){ e.preventDefault(); A.startWant({ask:q.value.trim(), fromQuick:false}); } }},wantOrder) : takeReq(q.value.trim(), !A.words().isBook), '.'),
             live && A.haveLiveStale() ? h('p',{class:'small warn'},'The register\'s stock list was last updated '+A.fmtDate(A.haveLiveStale().slice(0, 10))+', so it may be out of date. '+A.REG_LOOKUP) : null));
       // fixp11 (p25 #8): once read out, the hidden copy goes, so the steps aren't there twice
       said.textContent = flat(out); clearTimeout(said.t); said.t = setTimeout(() => { said.textContent = ''; }, 5000); };
@@ -613,6 +622,11 @@
   function bookCal(x){ const addr = bitOf(x, 'Address'), often = bitOf(x, 'How often'), wk = /every (\d|other) ?weeks?|every week|weekly|every month|monthly/i.exec(often);
     const rep = !wk ? '' : /other|2/.test(wk[0]) ? '2' : /4|month/i.test(wk[0]) ? '4' : '1';
     A.calPre = {at:Date.now(), t:(x.name || 'New customer')+(A.suits({only:['cleaning']}) ? ', cleaning' : ', job'), kind:'job', date:x.needBy && x.needBy >= isoToday() ? x.needBy : '', note:[addr, often].filter(Boolean).join(' · ').slice(0, 300), rep}; location.hash = '#/calendar/list'; }
+  // round 3 (k05, k07): the house sheet starts from the booking: address, how often, and (managers only) name, phone, price
+  const EVERYW = {'1':'Every week', '2':'Every 2 weeks', '4':'Every 4 weeks'};
+  function bookHouse(x){ if (!A.makeHouse || !A.suits({only:['cleaning']}) || !A.viewOn('units') || !x.name) return null; const often = bitOf(x, 'How often'), price = /\$\s?\d[\d,]*(?:\.\d\d)?/.exec(bitOf(x, 'Price') || String(x.text || ''));
+    const rep = /once a month|every month|monthly/i.test(often) ? 'Once a month' : EVERYW[/other|\b2\b/.test(often) && /week/i.test(often) ? '2' : /\b4\b/.test(often) ? '4' : /weekly|every week/i.test(often) ? '1' : ''] || '';
+    const r = A.makeHouse({who:x.name, phone:/@/.test(x.contact || '') ? '' : x.contact, address:bitOf(x, 'Address'), every:rep, price:price ? price[0] : ''}); if (r) x.house = r.name; return r; }
   const bookedReqs = () => ((S().wants && S().wants.list) || []).filter(x => x.site === S().site && x.bookedAt && x.status === 'done').sort((a, b) => a.bookedAt < b.bookedAt ? 1 : -1);
   function bookedCard(t, dg, redraw){ const all = bookedReqs(), L = all.filter(x => !t || [x.name, x.text].some(y => String(y || '').toLowerCase().includes(t)) || (dg.length >= 3 && String(x.contact || '').replace(/\D/g, '').includes(dg)));
     if (!L.length) return null;
@@ -622,6 +636,7 @@
           h('div',{class:'small'}, [addr, often].filter(Boolean).join(' · ') || x.text), addr || often ? h('div',{class:'small muted'}, x.text) : null,
           h('div',{class:'small muted'}, 'Booked '+A.fmtDate(String(x.bookedAt).slice(0, 10))+(x.bookedBy ? ' by '+String(x.bookedBy).replace(' (sample)', '').split(/[ @]/)[0] : '')),
           h('div',{class:'row'}, LEAD.includes(S().tier) && A.viewOn('calendar') ? h('button',{class:'btn ghost sm',type:'button',onclick:() => bookCal(x)},'Put a visit on the calendar') : null,
+            x.house && A.viewOn('units') && (((S().upkeep || {})[S().site] || {}).units || []).includes(x.house) ? h('a',{class:'btn ghost sm',href:'#/units/'+encodeURIComponent(x.house)},'House sheet ›') : null,
             h('button',{class:'linkbtn small',type:'button',onclick:() => { const was = [x.bookedAt, x.bookedBy]; x.status = 'new'; delete x.bookedAt; delete x.bookedBy; A.save(); redraw(); A.undoToast('Back under New jobs to book.', () => { x.status = 'done'; [x.bookedAt, x.bookedBy] = was; A.save(); redraw(); }); }},'Not booked after all'))); }))); }
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h(x.hold ? 'h3' : 'b',x.hold ? {class:'hb inl'} : null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
@@ -631,6 +646,7 @@
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'}, A.words().isBook || x.hold ? 'needed soon' : x.needBy < isoToday() ? 'past the day they asked for' : x.needBy === isoToday() ? 'due today' : A.addDays && x.needBy === A.addDays(isoToday(), 1) ? 'due tomorrow'+(waitKind() === 'shop' ? ': don\'t promise it yet' : '') : 'needed soon') : null,
     A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate of: '+A.reqTitle(A.sameCustomer(x)[0])+(A.sameCustomer(x).length > 1 ? ' +'+(A.sameCustomer(x).length - 1)+' more' : ''),
       act ? h('button',{class:'linkbtn small',type:'button',onclick:() => { A.sameCustomer(x).forEach(y => { x.notDup = (x.notDup || []).concat(y.id); y.notDup = (y.notDup || []).concat(x.id); }); A.save(); act.redraw(); }},' · Not the same') : null) : null,
+    A.soonTell(x),
     act ? reqActions(x, act) : null)));
   // Round 14 re-test (Dec 19, council r5): 3 of 3 new hires were stuck on a saved request: no late deposit, no "it's
   // here", no amount owed. Staff can now add or fix the deposit and hand it over; both can be undone. Ordering it
@@ -707,8 +723,8 @@
         h('button',{class:'btn sm bookedbtn',type:'button',onclick:() => { const was = x.status; Object.assign(x, {status:'done', bookedAt:new Date().toISOString(), bookedBy:A.me()}); A.save(); act.redraw();
           // k07 (Jan 1 2027): a booked customer vanished. They stay under Booked here, and the calendar opens filled in.
           // The phone stays on the request: the calendar gets the name, the address and how often.
-          const cal = LEAD.includes(S().tier) && A.viewOn('calendar'); if (cal) bookCal(x);
-          A.undoToast('Booked: '+(x.name || String(x.text || '').slice(0, 30))+'. '+(cal ? 'Pick the day below and save. ' : 'A manager puts the day on the calendar. ')+'They stay under Booked on Customer requests.', () => { x.status = was; delete x.bookedAt; delete x.bookedBy; A.calPre = null; A.save(); cal ? A.route() : act.redraw(); }, 10000); }}, 'Booked', sr()),
+          const cal = LEAD.includes(S().tier) && A.viewOn('calendar'), hs = bookHouse(x); if (hs) A.save(); if (cal) bookCal(x);
+          A.undoToast('Booked: '+(x.name || String(x.text || '').slice(0, 30))+'. '+(cal ? 'Pick the day below and save. ' : 'A manager puts the day on the calendar. ')+(hs ? (hs.made ? 'House sheet started: ' : 'House sheet: ')+hs.name+'. ' : '')+'They stay under Booked on Customer requests.', () => { if (hs && hs.made && A.dropHouse) A.dropHouse(hs.name); delete x.house; x.status = was; delete x.bookedAt; delete x.bookedBy; A.calPre = null; A.save(); cal ? A.route() : act.redraw(); }, 10000); }}, 'Booked', sr()),
         h('button',{class:'btn ghost sm reqeditbtn',type:'button',onclick:edit},'Fix name, phone or what they need', sr()),
         h('button',{class:'linkbtn small',type:'button',onclick:remove},'Mistake or saved twice? Remove', sr())) :
       h('div',{class:'row'},

@@ -1317,9 +1317,11 @@
       },
       'Give store credit',
     );
-    if (d.gave) out.append(gaveBox() || '');
     // Jan 1 2027 (k11): "Give a prize" on an event (events.js) fills in who, why and which event; the amount is typed here
     const pre = A.giftPre && Date.now() - A.giftPre.at < 10 * 6e4 ? A.giftPre : null;
+    // round 3 (k10): the second prize opened with the first one's "Saved" box still on it
+    if (pre && !pre.seen) d.gave = null;
+    if (d.gave) out.append(gaveBox() || '');
     if (pre) {
       if (![...why.options].some(o => o.value === pre.from))
         why.append(h('option', { value: pre.from }, FROM[pre.from]));

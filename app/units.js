@@ -32,6 +32,22 @@
   const canPriv = () => isMgr() && (A.demo || !A.sb || (RANK[A.loginRole || A.myRole] || 0) >= 3);
   const priv = name => canPriv() ? ((((S().custmem || {})[S().site] || {}).houses || {})[name] || {}) : {};
   const setPriv = (name, v) => { if (!canPriv()) return; const s = S(), c = s.custmem = s.custmem || {}, m = c[s.site] = c[s.site] || {}; m.houses = m.houses || {}; if (v) m.houses[name] = v; else delete m.houses[name]; };
+  // Round 3 (k05, k07): "Booked" on a customer request (frontdesk.js) starts the house sheet, so nothing is typed twice. The
+  // name, phone and price go in the private part. A sheet that is already there is only filled where it is empty.
+  A.makeHouse = o => { if (!homes() || !isMgr() || !o || !o.who) return null; const x = X(), key = z => String(z || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const same = x.units.find(n => o.address && key((x.info[n] || {}).address) === key(o.address)), last = String(o.who).trim().split(/\s+/).pop(); let nm = same || last + ' house';
+    for (let i = 2; !same && x.units.includes(nm); i++) nm = last + ' house ' + i;
+    const old = x.info[nm] || {}; if (!x.units.includes(nm)) x.units.push(nm);
+    x.info[nm] = R.clean(Object.assign({}, old, {name:nm, address:old.address || o.address || '', every:old.every || o.every || ''}));
+    if (canPriv()){ const p = priv(nm); setPriv(nm, {who:p.who || o.who, phone:p.phone || o.phone || '', price:p.price || o.price || ''}); }
+    return {name:nm, made:!same}; };
+  A.dropHouse = name => { const x = X(); x.units = x.units.filter(n => n !== name); delete x.info[name]; setPriv(name, null); };
+  // the calendar form filled in from the sheet; everyone sees the calendar, so no phone, price or customer name goes with it
+  const toCal = u => { const e = String(u.every || ''), rep = /every week/i.test(e) ? '1' : /2 weeks/i.test(e) ? '2' : /4 weeks/i.test(e) ? '4' : '', m = /\b(\d{1,2})(?::(\d\d))?\s*([ap])?m?\b/i.exec(u.day || '');
+    const hr = m ? +m[1] + (m[3] ? (/p/i.test(m[3]) && +m[1] < 12 ? 12 : /a/i.test(m[3]) && +m[1] === 12 ? -12 : 0) : +m[1] < 7 ? 12 : 0) : 99;
+    const wd = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].findIndex(d => new RegExp('\\b' + d, 'i').test(u.day || '')); let date = '';
+    if (wd >= 0){ const d = new Date(); d.setDate(d.getDate() + ((wd - d.getDay() + 7) % 7 || 7)); date = isoDay(d); }
+    A.calPre = {at:Date.now(), t:u.name + ', cleaning', kind:'job', date, time:hr < 24 ? String(hr).padStart(2, '0') + ':' + (m[2] || '00') : '', note:[u.address, e].filter(Boolean).join(' · ').slice(0, 300), rep}; location.hash = '#/calendar/list'; };
   const fmt = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch(e){ return d; } };
   const SRC = k => R.SRC[k] || U.SRC[k];
   const lvl = l => { const L = R.LEVELS[l] || R.LEVELS.best; return h('span', {class:'chip un-lvl un-' + l, title:L[2]}, L[0] + ' ' + L[1]); };
@@ -114,6 +130,7 @@
   function homeView(body, u){
     const card = (t, ...kids) => h('div', {class:'card'}, h('h2', null, t), ...kids), p = priv(u.name), out = [];
     out.push(h('div', {class:'row noprint'}, h('a', {class:'btn quiet sm', href:'#/units'}, '← All houses'), h('a', {class:'btn sm', href:'#/turnover'}, '🧽 Clean this house: the steps'),
+      isMgr() && A.viewOn('calendar') ? h('button', {type:'button', class:'btn quiet sm un-cal', onclick:() => toCal(u)}, '📅 Put on the calendar') : null,
       h('button', {type:'button', class:'btn quiet sm', onclick:() => window.print()}, '🖨️ Print this sheet')));
     const rows = [], put = (a, b) => b && rows.push(line(a, b));
     put('Address', u.address ? h('a', {href:'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(u.address), target:'_blank', rel:'noopener'}, u.address) : '');

@@ -214,29 +214,33 @@
   // ---------- Incident and trespass log ----------
   const KINDS = {minor:'Under 18 in the 18+ area', smoke:'Smoking or drugs inside', unruly:'Unruly or threatening', theft:'Theft or suspected theft',
     trespass:'Came back after being told not to', pushback:'Harassment, vandalism or threats against the store',
-    broke:'Something broke in a client\'s home', sick:'Customer got sick', temp:'Equipment or temperature problem', other:'Something else'};
+    hurt:'Someone got hurt', broke:'Something broke in a client\'s home', sick:'Customer got sick', temp:'Equipment or temperature problem', other:'Something else'};
   // k03, k06 (Jan 1 2027): a café and a cleaning company had no kind that fit, and "Under 18 in the 18+ area" was picked
   // for everyone. Each business sees its own kinds first, nothing is picked, and the new ones say what to do now.
-  const KIND_FOR = {minor:{only:['bookstore']}, broke:{only:['nocounter']}, sick:{only:['cafe']}, temp:{only:['cafe']}};
+  const KIND_FOR = {hurt:{not:['bookstore']}, minor:{only:['bookstore']}, broke:{only:['nocounter']}, sick:{only:['cafe']}, temp:{only:['cafe']}};
   const kindsHere = () => { const L = Object.keys(KINDS).filter(k => A.suits(KIND_FOR[k]));
     return L.filter(k => KIND_FOR[k] && k !== 'minor').concat(L.filter(k => !KIND_FOR[k] || k === 'minor')); };
   // The local health department: dhs.wisconsin.gov/foodborne (report suspected food poisoning to it). Cold food 41°F or
   // colder: FDA Food Code, already on the café's What it takes page.
+  // When to call OSHA (8 hours for a death; 24 hours for a hospital stay, amputation or eye loss): https://www.osha.gov/report
   const KIND_NOW = {
+    hurt:['Bad injury, or not sure? Call 911 first.', 'Stay with them. Bleeding: press hard with a clean cloth and keep pressing.', 'Get the first aid kit. Move them only if it isn\'t safe where they are.', 'Tell the manager now, even if it seems small.', 'Then write down what happened here, while you remember.'],
     broke:['Stop and take a photo before you clean it up.', 'Tell the manager now, today at the latest.', 'The manager calls the client the same day. Don\'t promise to pay or replace it yourself.', 'Keep the pieces until the manager says.'],
     sick:['Be kind. Don\'t guess the cause and don\'t argue.', 'Write down what they ate or drank, the day and time, and a phone number if they offer it.', 'Set the same food aside, marked "Do not use". Don\'t throw it out yet.', 'Tell the manager now. The manager calls the local health department for what to do next.'],
     temp:['Take the temperature and write it down with the time.', 'Move cold food to a fridge that reads 41°F or colder.', 'Not sure how long it was warm? Don\'t serve it. Set it aside and ask the manager.', 'Put a note on the machine so nobody uses it, and tell the manager now.']};
 
   // k06 (round 2): the owner was told to "call the manager or the owner". What the person in charge does next.
   const KIND_BOSS = {
+    hurt:['911 first if it is bad or you are not sure.', 'Fix or block off what hurt them, and take a photo.', 'Was it someone who works here? Call your workers\' compensation insurance today.', 'A worker who dies: call OSHA within 8 hours. A worker who stays in the hospital, or loses a body part or an eye: within 24 hours. 1-800-321-6742.', 'Was it a customer? Call your insurance agent today. Don\'t promise to pay.'],
     broke:['Call the customer today, before they find it. Say what happened and that you will make it right.', 'See it or get a photo, and agree: repair, replace or pay. Get a price first.', 'More than you want to pay? Ask your insurance agent before you promise anything.', 'Put what you agreed in a text or email, and keep the receipt.', 'Come back here and mark it settled.'],
     sick:['Ask kindly what they had, when, and when they felt sick. Don\'t say it was your food, and don\'t say it wasn\'t.', 'Set the same food aside, marked "Do not use", and check today\'s fridge readings on Checklists.', 'Call your local health department and do what they say.', 'Anyone on the team sick too? They go home.'],
     temp:['Move cold food to a fridge that reads 41°F or colder.', 'Decide on the food: the steps are in the full answer below.', 'Put a note on the machine and call for the repair.', 'Write the next good reading on Checklists.']};
-  const BOSS_LINK = {broke:['#/away/brokehome', 'What to say to the customer ›'], temp:['#/away/coolwarm', 'The cooler is too warm: the full answer ›']};
+  const BOSS_LINK = {hurt:['#/away/hurt', 'Someone got hurt: the steps ›'], broke:['#/away/brokehome', 'What to say to the customer ›'], temp:['#/away/coolwarm', 'The cooler is too warm: the full answer ›']};
   // k03, k06 (round 2): a broken lamp asked what the person looked like. Each of these kinds asks its own questions; the
   // ones about a person (looks, told to leave, police) stay for the rest. [key, label, type, managers only].
   const SETTLED = {'':'Not settled yet', repaired:'Repaired', replaced:'Replaced', paid:'Paid them', insurance:'With the insurance', none:'They asked for nothing'};
   const KIND_F = {
+    hurt:[['client', 'Who got hurt (name, and if they work here)', 'text'], ['item', 'What got hurt, like left hand', 'text'], ['place', 'Where it happened', 'text'], ['aid', 'What was done (first aid, 911, went home)', 'text']],
     broke:[['client', 'Which customer or house', 'house'], ['address', 'Address', 'text', 1], ['item', 'What broke', 'text'], ['cost', 'What it costs to fix or replace, in $', 'money', 1], ['settled', 'Settled?', 'settled', 1]],
     sick:[['item', 'What they ate or drank', 'text'], ['ate', 'When they had it (day and time)', 'text'], ['felt', 'When they started to feel sick', 'text'], ['phone', 'Their phone number, if they gave it', 'tel', 1]],
     temp:[['item', 'Which fridge or machine', 'text'], ['temp', 'What it read, in °F', 'text']]};
@@ -248,7 +252,7 @@
         : h('input', Object.assign({type:type === 'money' ? 'number' : type === 'tel' ? 'tel' : 'text', maxlength:'160', value:val}, type === 'money' ? {min:'0', step:'0.01', inputmode:'decimal'} : {}, type === 'house' ? {list:'inc-houses'} : {}));
       if (type === 'house') el.addEventListener('change', () => { if (f.address && !f.address.value) f.address.value = houseAddr(el.value.trim()); });
       return h('label', {class:'f'}, label, el); });
-    if (f.client) els.push(h('datalist', {id:'inc-houses'}, houses().map(n => h('option', {value:n}))));
+    if (k === 'broke') els.push(h('datalist', {id:'inc-houses'}, houses().map(n => h('option', {value:n}))));
     return {els, read:() => { const o = {}; Object.entries(f).forEach(([key, el]) => { const x = el.value.trim(); if (x) o[key] = key === 'cost' ? Math.max(0, +x || 0) : x; }); return o; }}; }
   const moreSay = r => { const m = r.more || {}; return (KIND_F[r.kind] || []).filter(([key]) => m[key] != null && m[key] !== '' && key !== 'settled').map(([key, label]) => label.replace(/,? in \$$|, if they gave it$| \(day and time\)$/, '') + ': ' + (key === 'cost' ? '$' + (+m[key]).toFixed(2) : m[key])).join(' · '); };
   const whenSay = r => A.fmtDate(r.date || String(r.at || '').slice(0, 10)) + (r.at ? ', ' + A.clockAt(r.at) : r.time ? ', ' + r.time : '');
@@ -265,10 +269,10 @@
 
     // quick report (anyone)
     const now = h('div',{class:'card soft incnow',role:'status',hidden:true});
-    const own = h('div',{class:'grid inc-own'}), person = h('div',{class:'grid inc-person'}); let kf = kindFields('');
+    const own = h('div',{class:'grid inc-own'}), person = h('div',{class:'grid inc-person'}); let kf = kindFields(''), more0 = null;
     const kindSel = h('select',{name:'kind', required:true, onchange:e => { const k = e.target.value, L = (isMgr() && KIND_BOSS[k]) || KIND_NOW[k], lk = BOSS_LINK[k]; now.hidden = !L;
       now.replaceChildren(...(L ? [h('b',null,'Do this now'), h('ol',null, L.map(t => h('li',null,t))), lk && A.VIEWS.away && A.viewOn('away') ? h('a',{class:'small', href:lk[0]}, lk[1]) : ''] : []));
-      kf = kindFields(k); own.replaceChildren(...kf.els, k === 'sick' && !isMgr() ? h('p',{class:'small muted'}, 'They gave a phone number? Hand it to the manager, don\'t type it here.') : ''); person.hidden = !!KIND_F[k]; }},
+      kf = kindFields(k, more0); own.replaceChildren(...kf.els, k === 'sick' && !isMgr() ? h('p',{class:'small muted'}, 'They gave a phone number? Hand it to the manager, don\'t type it here.') : ''); person.hidden = !!KIND_F[k]; }},
     h('option',{value:''}, 'Pick one'), kindsHere().map(k => h('option',{value:k}, KINDS[k])));
     const rf = h('form',{class:'card grid'}, h('h2',null, isMgr() ? 'Add to the log' : 'Tell a manager what happened'),
       h('label',{class:'f'}, 'What kind', kindSel), now, own,
@@ -279,7 +283,18 @@
     if (isMgr()) person.append(h('label',{class:'f'}, 'What they look like (for the "get a manager" list)', h('input',{type:'text', name:'desc', maxlength:'120', placeholder:'e.g. tall man, gray beard, red Packers jacket'})),
       h('label',{class:'checkrow'}, h('input',{type:'checkbox', name:'toldLeave'}), 'Told them not to come back (adds them to the list above)'),
       h('label',{class:'f'}, 'Police report number (if called)', h('input',{type:'text', name:'report', maxlength:'40'})));
-    rf.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(rf), now = new Date();
+    // Round 3 (k05): a half-typed report was lost on leaving the page. Kept per person, in this tab only, for 8 hours; on the
+    // store tablet only the person who typed it gets it back.
+    const dk = 'ss-incdraft:' + site() + ':' + String((A.me && A.me()) || ''), drop = () => { try { sessionStorage.removeItem(dk); } catch(e){} };
+    const keep = () => { const o = {at:Date.now(), kind:kindSel.value, more:kf.read(), f:{}}; ['what', 'desc', 'report'].forEach(k => { if (rf.elements[k]) o.f[k] = rf.elements[k].value; }); if (rf.elements.toldLeave) o.told = rf.elements.toldLeave.checked;
+      if (!o.kind && !Object.values(o.f).some(x => x.trim())) return drop(); try { sessionStorage.setItem(dk, JSON.stringify(o)); } catch(e){} };
+    rf.addEventListener('input', keep); rf.addEventListener('change', keep);
+    let dr = null; try { dr = JSON.parse(sessionStorage.getItem(dk) || 'null'); } catch(e){}
+    if (dr && Date.now() - dr.at > 8 * 36e5){ drop(); dr = null; }
+    if (dr && A.me && A.me()){ if (dr.kind && kindsHere().includes(dr.kind)){ kindSel.value = dr.kind; more0 = dr.more; kindSel.dispatchEvent(new Event('change')); more0 = null; }
+      Object.entries(dr.f || {}).forEach(([k, x]) => { if (rf.elements[k]) rf.elements[k].value = x; }); if (rf.elements.toldLeave) rf.elements.toldLeave.checked = !!dr.told;
+      rf.firstChild.after(h('p',{class:'small inckept',role:'status'}, 'Your half-typed report is back. ', h('button',{class:'linkbtn small',type:'button',onclick:() => { drop(); A.route(); }},'Start over'))); }
+    rf.addEventListener('submit', e => { e.preventDefault(); drop(); const d = new FormData(rf), now = new Date();
       const rec = {id:uid(), date:today(), time:now.toTimeString().slice(0, 5), kind:d.get('kind'), what:String(d.get('what') || '').trim(), by:A.me ? A.me() : '', at:now.toISOString()}, more = kf.read(), ppl = !KIND_F[rec.kind]; // what was typed about a person goes only with a kind that asks it
       if (Object.keys(more).length) rec.more = more;
       if (isMgr()){ rec.desc = ppl ? String(d.get('desc') || '').trim() : ''; rec.toldLeave = ppl && !!d.get('toldLeave'); rec.report = ppl ? String(d.get('report') || '').trim() : '';

@@ -137,6 +137,8 @@
       const x = peek(), out = [], MAX = 5, yours = mineMode ? dueList(x).filter(o => mineTo(o.t)) : [];
       const due = dueList(x).filter(o => !yours.includes(o));
       if (A.noCounter && A.noCounter()) out.push(h('p', {class:'small muted'}, 'The building jobs are for your own office or supply room. No building? Take them off below, or skip them: they are never on the crew\'s checklist.'));
+      const how = () => out.push(h('h2', null, 'How to clean it'), h('p', {class:'small muted'}, 'The methods professional custodians use, a couple of minutes each. Tap one for the steps.'), h('div', {class:'grid g2 up-guides'}, guides().map(guideCard)));
+      const crew = !!(A.noCounter && A.noCounter()); if (crew) how(); // round 3: the crew came for the guides, under a page of building jobs
       out.push(h('h2', null, 'Due now'));
       out.push(due.length ? h('div', {class:'grid'}, due.slice(0, MAX).map(o => taskRow(o.t, x, redraw)))
         : h('p', {class:'msg small'}, '✓ Nothing due. The building\'s in good shape.'));
@@ -146,9 +148,7 @@
       if (fresh.length) out.push(h('details', {class:'card up-new'}, h('summary', null, h('b', null, 'Not started yet'), h('span', {class:'small muted'}, ' · ' + fresh.length)),
         h('p', {class:'small'}, 'Tap Done the next time each one gets done. From then on the app keeps the dates and tells you when it\'s due again.'),
         h('div', {class:'grid'}, fresh.map(t => taskRow(t, x, redraw, 'upn-')))));
-      out.push(h('h2', null, 'How to clean it'));
-      out.push(h('p', {class:'small muted'}, 'The methods professional custodians use, a couple of minutes each. Tap one for the steps.'));
-      out.push(h('div', {class:'grid g2 up-guides'}, guides().map(guideCard)));
+      if (!crew) how();
       out.push(h('h2', null, 'The schedule'));
       out.push(h('p', {class:'small muted'}, 'Everything the building needs and how often. Tap one to see how, log it, ' + (isMgr() ? 'or change how often it\'s done here.' : 'or find the steps.')));
       const all = tasks().filter(t => !(x.off || {})[t.id]);

@@ -385,7 +385,7 @@ window.SSUpkeepData = (function(){
     look:['Walk through every room before you touch anything. Photo anything already broken or stained.', 'A photo taken first shows it was like that when you came in.'],
     trash:['Empty the trash cans the client asked you to. New bags in.', 'Papers near a desk may not be trash. Not sure? Leave it and ask.'],
     dishes:['Dishes in the sink: wash them or load the dishwasher, if the client asked for that.', 'Leave the cupboards closed. A dish put away in the wrong spot is a phone call later.'],
-    appliances:['Wipe the microwave inside, the stovetop and the outside of the fridge and other appliances.', 'Their food stays where it is. The inside of the fridge is an extra only the client can ask for.'],
+    appliances:['Wipe the microwave inside, the stovetop and the outside of the fridge and other appliances. Inside the oven only if it is on their extras list.', 'Their food stays where it is. The inside of the fridge or oven is an extra only the client can ask for.'],
     counters:null, dust:null,
     beds:['Make the beds. Change the sheets only if the client left clean ones out.', 'Going through closets to look for sheets is not part of the job.'],
     touch:['Wipe the light switches, door handles and remotes. Leave the thermostat as it is set.', 'These are the most-touched spots in a home.'],

@@ -125,7 +125,9 @@
         T('handbook','Read "How this store runs"','Hours, how we open and close, and the regulars to greet by name.','#/handbook',10,{auto:c => !!c.plan.done.handbook}),
         T('fd','Front desk basics','The everyday counter jobs, in 5 minutes.','#/course/frontdesk',5,{basic:true,auto:trained('frontdesk')}),
         T('cash','Cash handling','Pass it and the cash drawer opens for you.','#/cashtrain',5,{auto:cashOk}),
-        T('open1','Open the store with someone','Tap each step on the checklist as you go.','#/checklists',15,{auto:checklist('open')})]},
+        T('open1','Open the store with someone','Tap each step on the checklist as you go.','#/checklists',15,{auto:checklist('open')}),
+        T('safety','Safety','What to do if something goes wrong in a customer\'s home.','#/course/safety',3,{only:['cleaning'],auto:trained('safety')}), // round 3: before the first house, not on day 3
+        T('drinks','Make the drinks with someone beside you','Watch each one once, then make it from the store\'s own recipe card. Ask for help any time.','#/knowhow',20,{only:['cafe']})]},
       {get t(){ return A.noCounter() ? 'The job' : 'The counter'; }, tasks:[
         T('pos','The register','Ringing up cash and card sales on the register.','#/course/pos',3,{auto:trained('pos')}),
         T('svc','Customer service','How we greet, help and say no kindly.','#/course/service',4,{basic:true,auto:trained('service')}),
@@ -133,7 +135,7 @@
         T('checkin','Check in a delivery','Count the boxes against the slip and tap what came.','#/checkin',10,{not:['nocounter'],visit:true})]},
       {t:'On your own', tasks:[
         T('oc','Opening and closing','The order matters at close: money, then doors, then alarm.','#/course/openclose',3,{auto:trained('openclose')}),
-        T('safety','Safety','What to do if something goes wrong.','#/course/safety',3,{auto:trained('safety')}),
+        T('safety','Safety','What to do if something goes wrong.','#/course/safety',3,{not:['cleaning'],auto:trained('safety')}),
         T('policies','Store policies','Returns, holds and discounts, the way this store does them.','#/course/policies',3,{auto:trained('policies')}),
         T('close1','Close the store with the checklist','Your first close. Take your time.','#/checklists',15,{auto:checklist('close')})]}
     ]},

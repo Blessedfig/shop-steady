@@ -92,7 +92,7 @@
       h('p', null, h('b', null, t.home ? 'Anything broken or damaged?' : 'Anything broken or left behind?')), issue,
       h('div', {class:'row'}, h('button', {type:'button', class:'btn', onclick:e => finish(e.currentTarget, () => {
         const x = X(), T = x.turns.find(z => z.id === t.id), items = [...low].concat(other.value.trim() ? [other.value.trim()] : []);
-        T.end = now(); T.by = T.by || who(); T.low = items; T.issue = issue.value.trim(); T.doneN = Object.keys(T.done || {}).length; T.n = stepsFor(T.unit, T.home).length;
+        T.end = now(); T.by = T.by || who(); T.low = items; T.issue = issue.value.trim(); { const L = stepsFor(T.unit, T.home).filter(s => s.id !== 'low'); T.n = L.length; T.doneN = L.filter(s => (T.done || {})[s.id]).length; } // round 3: the last line has no tick box, so 15 of 16 was the most
         const added = ask(x.supplies, items, T.unit, who(), isoDay(new Date()), A.uid);
         if (items.length && A.lowTick) A.lowTick(items.join(', ')); A.save(true); sayPut(savedEl, ''); toast((t.home ? 'Cleaning done' : 'Turnover done') + (added.length ? '. ' + added.length + ' on the supply list' : '') + '. Thank you!'); redraw(); })}, t.home ? 'Finish cleaning' : 'Finish turnover')), leftBox);
   }
@@ -119,7 +119,7 @@
     return card;
   }
   function turnCard(t, redraw){
-    const all = stepsFor(t.unit, t.home), n = all.length, d = all.filter(s => (t.done || {})[s.id]).length, info = infoOf(t.unit);
+    const all = stepsFor(t.unit, t.home).filter(s => s.id !== 'low'), n = all.length, d = all.filter(s => (t.done || {})[s.id]).length, info = infoOf(t.unit);
     const card = h('div', {class:'card'}, h('h2', null, t.unit + (t.home ? ' · house cleaning' : ' · turnover')),
       h('p', {class:'small muted'}, 'Started ' + fmtT(t.start) + ' by ' + t.by + ' · ' + d + ' of ' + n + ' done'),
       savedEl, h('div', {class:'gprog' + (d === n ? ' all' : '')}, h('div', {class:'gprog-bar'}, h('span', {style:'width:' + Math.round(d / n * 100) + '%'}))));
@@ -205,6 +205,11 @@
   A.expSaved = x => { const b = pending(); if (!b) return; const list = X().supplies, items = list.filter(s => b.ids.includes(s.id));
     x.unit = expFill(items).unit; x.supplies = b.ids.slice(); bought(list, b.ids, x); delete S().upkeepBuy; };
 
+  // Round 3 (k08): a cleaning still going had nothing on Today to get back to it
+  if (window.SSAreas) SSAreas.needs.push(() => { const t = homes() && A.viewOn('turnover') && open(); if (!t || !(isMgr() || A.samePerson(t.by, who()))) return [];
+    const L = stepsFor(t.unit, t.home).filter(s => s.id !== 'low'); return [{first:!isMgr(), t:'Cleaning ' + t.unit + ': ' + L.filter(s => (t.done || {})[s.id]).length + ' of ' + L.length + ' done' + (isMgr() ? ' (' + t.by + ')' : '. Keep going'), href:'#/turnover', area:'home'}]; });
+  // supplies asked for at a house and not bought yet, for "Supplies are low" (frontdesk.js): one list, not two
+  A.askedSupplies = () => homes() ? peek().supplies.filter(s => ['asked', 'ok'].includes(s.status)) : [];
   // Things that need you: supplies asked for, and a turnover that found something broken or left behind
   if (window.SSAreas) SSAreas.needs.push(() => { if (!isMgr() || !A.viewOn || !A.viewOn('turnover')) return [];
     const x = peek(), out = [], n = x.supplies.filter(s => s.status === 'asked').length;
