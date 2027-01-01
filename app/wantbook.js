@@ -183,6 +183,22 @@
         ),
       );
     };
+    // not offered, and no date promised, when the account isn't open or one book can't be ordered alone
+    const openOr = (c, min, cost, shop) =>
+      !c.open
+        ? { open: false, why: c.why || 'account not open' }
+        : LO.tooSmall(set, min, cost)
+          ? {
+              open: false,
+              wait: true,
+              why:
+                'needs an order of $' +
+                min +
+                ' or more' +
+                (shop ? ' from ' + shop : '') +
+                ", so one book can't go alone",
+            }
+          : { open: true, why: '' };
     const route = (set.routes && set.routes[g]) || LO.ROUTES[g] || LO.ROUTES.other;
     route.forEach(id => {
       if (id === 'amazon' || id === 'ebay' || id === 'abebooks') return; // added below, with their own rules
@@ -191,8 +207,10 @@
       // Faire: that publisher's own Faire shop (discount and order minimum differ by shop), unless the owner set Faire's.
       const fs = id === 'faire' && LO.FAIRE_SHOP ? LO.FAIRE_SHOP[g] : null,
         ownOff = ((set.channels || {}).faire || {}).off != null;
+      const mineMin = LO.ownAccounts(set) ? ((set.channels || {}).faire || {}).min : null, // a new store's own number wins
+        fmin = fs && mineMin != null ? +mineMin : fs && fs.min;
       const c = fs
-        ? Object.assign({}, c0, { off: ownOff ? c0.off : fs.off, min: fs.min, t: 'Faire (' + fs.shop + ' shop)' })
+        ? Object.assign({}, c0, { off: ownOff ? c0.off : fs.off, min: fmin, t: 'Faire (' + fs.shop + ' shop)' })
         : c0;
       const cost =
         typed[id] != null ? typed[id] : c.off != null && list ? Math.round(list * (1 - c.off) * 100) / 100 : null;
@@ -203,16 +221,16 @@
         typed[id] != null ? 'typed' : c.off != null ? Math.round(c.off * 100) + '% off list' : '',
         LO.leadFor(set, id, g),
         {
-          open: !!c.open,
-          why: c.open ? '' : c.why || 'account not open',
+          ...openOr(c, +c.min || 0, cost, fs && fs.shop),
           min: +c.min || 0,
-          note: fs
-            ? 'One book rides along with the next ' +
-              fs.shop +
-              ' order on Faire ($' +
-              fs.min +
-              ' minimum), unless you fill the order now.'
-            : c.note || '',
+          note:
+            fs && fmin
+              ? 'One book rides along with the next ' +
+                fs.shop +
+                ' order on Faire ($' +
+                fmin +
+                ' minimum), unless you fill the order now.'
+              : c.note || '',
         },
       );
     });
@@ -236,8 +254,7 @@
           typed.faire != null ? 'typed' : 'about ' + Math.round((c.off || 0) * 100) + '% off list (check Faire)',
           press.faire.lead,
           {
-            open: !!c.open,
-            why: c.open ? '' : c.why || 'account not open',
+            ...openOr(c, press.faire.min, cost, press.t),
             min: press.faire.min,
             note: press.faire.note,
           },
@@ -1355,7 +1372,7 @@
     const m = (s.listorders[s.site] = s.listorders[s.site] || { lists: [], set: { target: 0.5, channels: {} } });
     m.set = m.set || { target: 0.5, channels: {} };
     m.set.channels = m.set.channels || {};
-    return m.set;
+    return LO.ui && LO.ui.mySet ? LO.ui.mySet(m.set) : m.set;
   };
   let draft = null; // the request being built on this device
   // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
@@ -2630,6 +2647,8 @@
           'No new copy anywhere? It may be out of print. Ask if used is OK, then tick the box for the used sellers.',
         ),
       );
+    const askAcct = LO.ui && LO.ui.askAccounts ? LO.ui.askAccounts(redraw) : null;
+    if (askAcct) card.append(askAcct);
     const tbl = h('div', { class: 'list' });
     opts
       .slice()
@@ -2669,7 +2688,9 @@
                 ]
                   .filter(Boolean)
                   .join(' · ')
-              : 'Not open: ' + o.why,
+              : o.wait
+                ? o.why.replace(/^n/, 'N') + '. Give a date once that order is placed.'
+                : 'Not open: ' + o.why,
           ),
         );
         if (o.open && (o.typeIt || o.quote || o.src === 'typed')) {
@@ -2722,7 +2743,8 @@
               o.press ? 'Their retailer page ↗' : 'Look ↗',
             ),
           );
-        if (o.note) row.append(h('span', { class: 'small muted' }, o.note));
+        if (o.note && !o.wait && (o.open || !LO.ownAccounts(set)))
+          row.append(h('span', { class: 'small muted' }, o.note));
         tbl.append(row);
       });
     card.append(tbl);
@@ -2734,6 +2756,8 @@
       window.STUBE &&
       window.STUBE.other &&
       G[acct] &&
+      !askAcct &&
+      !(set.have || []).length &&
       !Object.values(set.channels || {}).some(c => c && c.open)
     )
       card.append(
@@ -3232,11 +3256,16 @@
     A.save();
     draft = null;
     dropDraft();
+    // The owner said yes at the counter: nobody else's OK to wait for. A pay link still waits for the payment.
+    if (status === 'request' && isMgr() && !x.pay && !(o && o.id === 'direct' && o.email))
+      return approve(x, false, false, savedSay(x));
     toast(
       status === 'declined'
         ? 'Saved as declined: ' + REASONS[x.why]
         : isMgr()
-          ? 'Saved. Approve it below to order.' + savedSay(x)
+          ? (x.pay
+              ? 'Saved. It goes on the order list when they pay, or when you tap OK below.'
+              : 'Saved. Tap OK below to put it on the order list.') + savedSay(x)
           : 'Sent to the owner for an OK.' + savedSay(x),
       { mood: status === 'declined' ? 'worried' : 'happy' },
     );
@@ -3308,7 +3337,7 @@
           h(
             'div',
             { class: 'row' },
-            h('button', { class: 'btn sm', type: 'button', onclick: () => approve(x) }, 'Approve and order'),
+            h('button', { class: 'btn sm', type: 'button', onclick: () => approve(x) }, 'OK, put it on the order list'),
             p.id === 'direct' && p.email
               ? h('a', { class: 'btn quiet sm', href: mailto(x) }, 'Email the publisher')
               : null,
@@ -3370,7 +3399,7 @@
   }
   // ---------- paid pay links order themselves ----------
   // When a link's Shopify order shows paid, the request is approved on its own and goes on the order
-  // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
+  // list (the same as tapping OK), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
   const autoOn = () => {
     const m = (S().listorders || {})[S().site];
@@ -3488,7 +3517,7 @@
   const daysFrom = (a, b) =>
     Math.max(0, Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5));
   // Approved -> a one-book customer list on "Order a customer's list", with the vendor and prices filled in.
-  function approve(x, self, quiet) {
+  function approve(x, self, quiet, more) {
     const s = S();
     s.listorders = s.listorders || {};
     const m = (s.listorders[s.site] = s.listorders[s.site] || { lists: [], set: { target: 0.5, channels: {} } });
@@ -3509,6 +3538,7 @@
       price: x.price || null,
       forWho: x.name || '',
       ch: LO.CHANNELS[ch] ? ch : 'amazon',
+      okT: p.t || '',
       chPicked: true,
       costTyped: p.cost != null ? p.cost : null,
       usedOk: !!p.used,
@@ -3541,11 +3571,11 @@
     A.save();
     if (quiet) return list;
     if (self || !A.viewOn('listorder')) {
-      toast('Approved: place the order, then type the order number.', { mood: 'proud' });
+      toast('Place the order, then type the order number.' + (more || ''), { mood: 'proud' });
       A.route();
       return;
     }
-    toast('On the order list. Place it, then type the order number.', { mood: 'celebrating' });
+    toast('On the order list. Place it, then type the order number.' + (more || ''), { mood: 'celebrating' });
     A.go('listorder/' + list.id);
   }
   function declinesCard() {

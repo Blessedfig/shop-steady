@@ -212,7 +212,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       open: true,
       sheet: 'list',
       site: q => 'https://www.faire.com/search?q=' + encodeURIComponent(q),
-      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API.",
+      note: "Order on faire.com from the publisher's Faire shop.",
     },
     ssd: {
       t: 'Simon & Schuster (direct)',
@@ -347,22 +347,33 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
   };
   // Never: Ingram (store rule), and remainder/overstock sellers (customer orders are new copies only).
   const BLOCK = [
-    [/ingram/i, "The store doesn't buy from Ingram."],
+    [/ingram/i, "The store doesn't buy from Ingram.", "Ingram isn't one of the suppliers this app orders from yet."],
     [/book ?outlet|bookoutlet/i, 'Book Outlet sells remainders and overstock. Customer orders are new copies only.'],
     [/hamilton ?book|daedalus/i, 'Remainder seller. Customer orders are new copies only.'],
   ];
+  // Not buying from Ingram is the home store's own choice, so another store is told only what the app can do.
+  const otherStore = () => !!(typeof window !== 'undefined' && window.STUBE && window.STUBE.other);
   const blocked = name => {
     const m = BLOCK.find(([re]) => re.test(String(name || '')));
-    return m ? m[1] : '';
+    return m ? (m[2] && otherStore() ? m[2] : m[1]) : '';
   };
 
   // settings: {target, channels:{id:{open, off, lead, why}}}
-  const chan = (set, id) =>
-    Object.assign(
-      { id },
-      CHANNELS[id] || { t: id, off: null, lead: 7, open: true, sheet: 'list' },
-      ((set && set.channels) || {})[id] || {},
-    );
+  // The accounts ticked above are the home store's own. Another store has an account only when its owner ticks it here
+  // or marks it Active on Vendors (set.have, kept by mySet below so the register's server copy knows it too).
+  const ACCOUNTS = ['prh', 'ssd', 'hbg', 'scholastic', 'faire', 'bookazine'];
+  const ownAccounts = set => !!(set && Array.isArray(set.have)) || otherStore();
+  const chan = (set, id) => {
+    const own = ((set && set.channels) || {})[id] || {},
+      c = Object.assign({ id }, CHANNELS[id] || { t: id, off: null, lead: 7, open: true, sheet: 'list' }, own);
+    if (ACCOUNTS.includes(id) && ownAccounts(set)) {
+      if (own.open == null) c.open = ((set && set.have) || []).includes(id);
+      if (!c.open && !c.why) c.why = 'no account yet';
+    }
+    return c;
+  };
+  // A new store has no regular order for one book to ride along with, so under a minimum it can't be ordered alone.
+  const tooSmall = (set, min, cost) => ownAccounts(set) && +min > 0 && !(+cost >= +min);
   function leadFor(set, id, g) {
     const c = chan(set, id);
     const own = ((set && set.channels) || {})[id];
@@ -433,8 +444,14 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     });
     return out;
   }
+  // Approved with this vendor on "Order a book for a customer" (wantbook.js approve): the owner has seen the other ways,
+  // the cost and the date, and the customer was told them. Picking another vendor afterwards starts the checks again.
+  const agreed = l => !!l.okCh && l.okCh === l.ch;
+  // the words the counter saw ("Amazon (Prime / fastest shipping)"), so the order page names the same thing
+  const soldBy = (l, set) => (agreed(l) && l.okT) || chan(set, l.ch).t;
+  const leadOf = (l, set) => (agreed(l) && l.okLead != null ? l.okLead : leadFor(set, l.ch, l.g));
   // earlier vendors that still need a look before buying from this one
-  const unchecked = (l, set) => trail(l, set).filter(x => x.before && x.state === 'open');
+  const unchecked = (l, set) => (agreed(l) ? [] : trail(l, set).filter(x => x.before && x.state === 'open'));
   const r2 = n => Math.round(n * 100 + 1e-6) / 100;
   // Price that reaches the margin target, rounded up to the cent (Christmas sheet: $10.11 cost -> $20.22 at 50%).
   // The margin target is a store fact (facts.js, 'money.margin_target'), shared with every screen that prices orders.
@@ -688,6 +705,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
   function totals(lines, set) {
     let cost = 0,
       sales = 0,
+      more = 0, // sales on lines whose cost isn't typed yet: in the sales figure, out of the margin
       unknown = 0;
     lines
       .filter(l => l.do === 'order' || l.do === 'shelf' || l.do === 'sold')
@@ -703,12 +721,13 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         }
         if (mg.cost == null || !mg.price) {
           unknown++;
+          more += (mg.price || 0) * n;
           return;
         }
         cost += mg.cost * n;
         sales += mg.price * n;
       });
-    return { cost: r2(cost), sales: r2(sales), margin: sales ? (sales - cost) / sales : null, unknown };
+    return { cost: r2(cost), sales: r2(sales), margin: sales ? (sales - cost) / sales : null, unknown, more: r2(more) };
   }
   // A line that names no book yet ("two more", "dad book", "something for my niece"). Dec 19 2026 counter lesson: a paid
   // list ended with "two more + dad book" that nobody pinned down before the customer left, so it could not be ordered.
@@ -866,7 +885,10 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     groupOf,
     routeOf,
     chan,
+    ownAccounts,
+    tooSmall,
     leadFor,
+    leadOf,
     costOf,
     marginOf,
     priceFor,
@@ -911,9 +933,58 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     m.lists = m.lists || [];
     m.set = m.set || { target: 0.5, channels: {} };
     m.set.channels = m.set.channels || {};
+    mySet(m.set);
     return m;
   }
   const set = () => L().set;
+  // Another store's vendor list counts as well: Active (or approved) there means it has the account.
+  function mySet(st) {
+    if (!otherStore() || !isMgr()) return st;
+    const vs = ((S().people || {}).vendors || {})[site()] || [];
+    st.have = ACCOUNTS.filter(k =>
+      vs.some(v => /^(Active|Approved)/.test(v.status || '') && key4(v.name) === key4(CHANNELS[k].t)),
+    );
+    return st;
+  }
+  const key4 = t =>
+    String(t || '')
+      .toLowerCase()
+      .replace(/\(.*$/, '')
+      .replace(/[^a-z]/g, '');
+  // Asked once, where the first order is made. Nothing to ask when an account is already known.
+  function askAccounts(done) {
+    const st = set();
+    if (
+      !otherStore() ||
+      !isMgr() ||
+      st.asked ||
+      st.have.length ||
+      ACCOUNTS.some(k => (st.channels[k] || {}).open != null)
+    )
+      return null;
+    const ticks = ACCOUNTS.map(k => ({ k, i: h('input', { type: 'checkbox' }) }));
+    const keep = () => {
+      st.asked = today();
+      ticks
+        .filter(x => x.i.checked)
+        .forEach(x => (st.channels[x.k] = Object.assign({}, st.channels[x.k], { open: true, why: '' })));
+      A.save();
+      toast('Saved. Change it any time under Your ordering rules.');
+      done();
+    };
+    return h(
+      'div',
+      { class: 'card soft lo-accounts', role: 'group', 'aria-label': 'Which suppliers do you have an account with?' },
+      h('h3', null, 'Which suppliers do you have an account with?'),
+      h(
+        'p',
+        { class: 'small' },
+        'Tick only the ones already open. None yet is fine: you can still buy a copy on Amazon.',
+      ),
+      ticks.map(x => h('label', { class: 'checkrow' }, x.i, CHANNELS[x.k].t.replace(/ \(.*\)$/, ''))),
+      h('button', { class: 'btn sm', type: 'button', onclick: keep }, 'Save'),
+    );
+  }
   const customers = () => (A.peopleData ? A.peopleData().customers[site()] : []) || [];
 
   // ---------- lookups: Shopify stock (the store's synced copy), then the Shopify file, then Open Library ----------
@@ -1313,9 +1384,9 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
           'p',
           null,
           'Cost ' +
-            money(t.cost) +
+            (t.unknown && !t.cost ? 'not typed yet' : money(t.cost)) +
             ' · sales ' +
-            money(t.sales) +
+            money(t.sales + t.more) +
             ' · margin ' +
             pct(t.margin) +
             (t.unknown ? ' · ' + t.unknown + ' line' + (t.unknown === 1 ? '' : 's') + ' still need a cost' : ''),
@@ -1412,7 +1483,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
                         m.cost == null ? '' : m.cost.toFixed(2),
                         m.price ? m.price.toFixed(2) : '',
                         pct(m.margin),
-                        l.do === 'order' ? arrival(l.placedOn || x.at, leadFor(st, l.ch, l.g), '').at : '',
+                        l.do === 'order' ? arrival(l.placedOn || x.at, leadOf(l, st), '').at : '',
                         l.ref || '',
                       ];
                     }),
@@ -1464,6 +1535,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     ['skip', 'Skip'],
   ];
   function lineCard(x, l) {
+    if (!l.g) reroute(l); // a line made on another screen has no publisher group yet
     const st = set(),
       mg = marginOf(l, st),
       c = chan(st, l.ch),
@@ -1592,7 +1664,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
           ? 'Not on the shelf (Shopify: 0' + (l.shelfFrom === 'not in Shopify' ? ', not in the store yet' : '') + ')'
           : l.shelfNames
             ? 'Several matches in Shopify: ' + l.shelfNames.join('; ')
-            : 'Shelf count unknown: add the ISBN, or glance at the shelf.';
+            : 'Shelf count unknown: ' + (l.isbn ? '' : 'add the ISBN, or ') + 'glance at the shelf.';
     card.append(h('p', { class: 'small' }, '📚 ' + shelfTxt));
     if (!l.placed) {
       const seg = h(
@@ -1659,7 +1731,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         return h(
           'option',
           { value: k, selected: k === l.ch, disabled: !cc.open },
-          cc.t + (cc.open ? '' : ' (not open)'),
+          k === l.ch ? soldBy(l, st) : cc.t + (cc.open ? '' : ownAccounts(st) ? ' (no account yet)' : ' (not open)'),
         );
       }),
     );
@@ -1685,11 +1757,18 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
             ((GROUPS[l.g] || {}).also ? ' (' + GROUPS[l.g].also + ')' : '') +
             (l.gHow ? ', from the ' + l.gHow : '') +
             '. ' +
-            (r.skipped.length ? r.skipped.map(s => chan(st, s.id).t + ' skipped: ' + s.why).join('; ') + '. ' : '') +
+            (r.skipped.length && !agreed(l)
+              ? r.skipped.map(s => chan(st, s.id).t + ' skipped: ' + s.why).join('; ') + '. '
+              : '') +
             (c.note || ''),
         ),
       );
-      card.append(trailBox(l, save));
+      // bought where the owner already said yes: the other vendors are there to look at, not a list to clear first
+      card.append(
+        agreed(l)
+          ? h('details', null, h('summary', { class: 'small' }, 'Other places to buy it'), trailBox(l, save))
+          : trailBox(l, save),
+      );
       const waitFor = r.skipped.filter(y => !blocked(chan(st, y.id).t) && y.id !== l.ch)[0];
       if (waitFor)
         card.append(
@@ -1734,7 +1813,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       );
     }
     // arrival
-    const ar = arrival(l.placedOn || today(), leadFor(st, l.ch, l.g), x.needBy);
+    const ar = arrival(l.placedOn || today(), leadOf(l, st), x.needBy);
     const fitTxt =
       { ok: 'in time', tight: "arrives the day it's needed: tight", late: 'LATE for ' + A.fmtDate(x.needBy) }[ar.fit] ||
       '';
@@ -1747,9 +1826,9 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
           A.fmtDate(ar.at) +
           (fitTxt ? ', ' + fitTxt : '') +
           ' (' +
-          c.t +
+          soldBy(l, st) +
           ' usually ' +
-          leadFor(st, l.ch, l.g) +
+          leadOf(l, st) +
           ' days)',
       ),
     );
@@ -1862,7 +1941,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
             '. Tap Look, then Has it or Not there.',
         ),
       );
-    else box.append(hint('Every vendor before this one has an answer, so nothing was skipped.'));
+    else if (!agreed(l)) box.append(hint('Every vendor before this one has an answer, so nothing was skipped.'));
     return box;
   }
   function priceRow(l, mg, st, save) {
@@ -2018,7 +2097,11 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         h(
           'div',
           { class: 'row' },
-          h('b', null, c.t),
+          h(
+            'b',
+            null,
+            lines.length && lines.every(l => soldBy(l, st) === soldBy(lines[0], st)) ? soldBy(lines[0], st) : c.t,
+          ),
           h(
             'span',
             { class: 'small muted' },
@@ -2246,7 +2329,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
             contacts: [],
             orderRef: ref,
             fromList: x.id + ':' + l.id,
-            expect: arrival(d, leadFor(st, k, l.g), '').at,
+            expect: arrival(d, k === l.ch ? leadOf(l, st) : leadFor(st, k, l.g), '').at,
           });
     });
     paidOnto(x, c);
@@ -2440,7 +2523,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       ),
     );
     const hv = hint(
-      "Each vendor below is one order. Open vendors are ready now; the rest wait (Faire until the bill is paid, new accounts until they're approved). Lines warn you when the book is already on order somewhere.",
+      'Each vendor below is one order. Open vendors are ready now; the rest wait until you have an open account there. Lines warn you when the book is already on order somewhere.',
     );
     if (hv) v.append(hv);
     (A.tobuyTop || []).forEach(f => {
@@ -2722,7 +2805,7 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
     });
     const ta = h('textarea', {
       rows: '4',
-      placeholder: 'Paste a sheet with ISBN, Title, Qty and Route or Vendor columns (the Dec 4 restock sheet works)',
+      placeholder: 'Paste a sheet with ISBN, Title, Qty and Route or Vendor columns',
       'aria-label': 'Paste a sheet',
     });
     const fi = h('input', { type: 'file', accept: '.csv,.tsv,.txt', 'aria-label': 'Sheet file' });
@@ -2839,16 +2922,20 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       h(
         'p',
         { class: 'small muted' },
-        'Routing by publisher: ' +
+        (otherStore()
+          ? 'Where the app looks first for each publisher, once you have the account: '
+          : 'Routing by publisher: ') +
           Object.entries(ROUTES)
             .map(([g, r]) => GROUPS[g].t + ' → ' + r.map(k => chan(st, k).t.replace(/ \(.*\)$/, '')).join(', then '))
             .join(' · ') +
-          '. Never Ingram; never Book Outlet or other remainder sellers.',
+          (otherStore() ? '. Never' : '. Never Ingram; never') +
+          ' Book Outlet or other remainder sellers.',
       ),
     );
     Object.keys(CHANNELS).forEach(k => {
       const c = chan(st, k),
         own = (st.channels[k] = st.channels[k] || {});
+      const acct = otherStore() && ACCOUNTS.includes(k);
       const open = h('input', { type: 'checkbox', checked: !!c.open });
       open.addEventListener('change', () => {
         own.open = open.checked;
@@ -2921,17 +3008,28 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
         h(
           'div',
           { class: 'item' },
-          h('label', { class: 'checkrow' }, open, h('b', null, c.t), ' account open'),
           h(
-            'div',
-            { class: 'row' },
-            h('label', { class: 'f' }, 'Discount off list (%)', off),
-            h('label', { class: 'f' }, 'Days to arrive', lead),
-            h('label', { class: 'f' }, 'Order minimum ($)', min),
-            h('label', { class: 'f' }, 'Free shipping at ($)', ship),
+            'label',
+            { class: 'checkrow' },
+            open,
+            h('b', null, c.t),
+            !otherStore() ? ' account open' : acct ? ' I have an account' : ' we buy here',
           ),
-          c.open ? null : why,
-          k === 'faire'
+          acct && !c.open
+            ? null
+            : h(
+                'div',
+                { class: 'row' },
+                h('label', { class: 'f' }, 'Discount off list (%)', off),
+                h('label', { class: 'f' }, 'Days to arrive', lead),
+                h('label', { class: 'f' }, 'Order minimum ($)', min),
+                h('label', { class: 'f' }, 'Free shipping at ($)', ship),
+              ),
+          c.open || (acct && !own.why) ? null : why,
+          acct && c.open && own.off == null && c.off != null
+            ? h('p', { class: 'small muted' }, 'This discount is a typical one. Type the one on your own invoice.')
+            : null,
+          k === 'faire' && !(acct && !c.open)
             ? h(
                 'p',
                 { class: 'small muted' },
@@ -2945,13 +3043,13 @@ const LO = (() => { const window = undefined; const module = {exports:{}}; const
       h(
         'p',
         { class: 'small muted' },
-        "What this can't do by itself: Amazon Business and eBay prices change daily and have no public price feed for a store's own business price, so you type them. Faire has no ordering API. PRH stock shows here once the PRH data feed is set up (Title search). Everything else is the store's own data and these rules: no AI.",
+        "What this can't do by itself: Amazon Business and eBay prices change daily and have no public price feed for a store's own business price, so you type them. Orders on Faire are placed on faire.com. PRH stock shows here once the PRH data feed is set up (Title search). Everything else is the store's own data and these rules: no AI.",
       ),
     );
     return box;
   }
 
-  window.SSListOrder.ui = { Q, set: () => set(), gather, placeBatch, chan: k => chan(set(), k) };
+  window.SSListOrder.ui = { Q, askAccounts, mySet, set: () => set(), gather, placeBatch, chan: k => chan(set(), k) };
   A.register({
     id: 'listorder',
     name: 'Customer list orders',
@@ -3173,6 +3271,22 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         ),
       );
     };
+    // not offered, and no date promised, when the account isn't open or one book can't be ordered alone
+    const openOr = (c, min, cost, shop) =>
+      !c.open
+        ? { open: false, why: c.why || 'account not open' }
+        : LO.tooSmall(set, min, cost)
+          ? {
+              open: false,
+              wait: true,
+              why:
+                'needs an order of $' +
+                min +
+                ' or more' +
+                (shop ? ' from ' + shop : '') +
+                ", so one book can't go alone",
+            }
+          : { open: true, why: '' };
     const route = (set.routes && set.routes[g]) || LO.ROUTES[g] || LO.ROUTES.other;
     route.forEach(id => {
       if (id === 'amazon' || id === 'ebay' || id === 'abebooks') return; // added below, with their own rules
@@ -3181,8 +3295,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       // Faire: that publisher's own Faire shop (discount and order minimum differ by shop), unless the owner set Faire's.
       const fs = id === 'faire' && LO.FAIRE_SHOP ? LO.FAIRE_SHOP[g] : null,
         ownOff = ((set.channels || {}).faire || {}).off != null;
+      const mineMin = LO.ownAccounts(set) ? ((set.channels || {}).faire || {}).min : null, // a new store's own number wins
+        fmin = fs && mineMin != null ? +mineMin : fs && fs.min;
       const c = fs
-        ? Object.assign({}, c0, { off: ownOff ? c0.off : fs.off, min: fs.min, t: 'Faire (' + fs.shop + ' shop)' })
+        ? Object.assign({}, c0, { off: ownOff ? c0.off : fs.off, min: fmin, t: 'Faire (' + fs.shop + ' shop)' })
         : c0;
       const cost =
         typed[id] != null ? typed[id] : c.off != null && list ? Math.round(list * (1 - c.off) * 100) / 100 : null;
@@ -3193,16 +3309,16 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         typed[id] != null ? 'typed' : c.off != null ? Math.round(c.off * 100) + '% off list' : '',
         LO.leadFor(set, id, g),
         {
-          open: !!c.open,
-          why: c.open ? '' : c.why || 'account not open',
+          ...openOr(c, +c.min || 0, cost, fs && fs.shop),
           min: +c.min || 0,
-          note: fs
-            ? 'One book rides along with the next ' +
-              fs.shop +
-              ' order on Faire ($' +
-              fs.min +
-              ' minimum), unless you fill the order now.'
-            : c.note || '',
+          note:
+            fs && fmin
+              ? 'One book rides along with the next ' +
+                fs.shop +
+                ' order on Faire ($' +
+                fmin +
+                ' minimum), unless you fill the order now.'
+              : c.note || '',
         },
       );
     });
@@ -3226,8 +3342,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           typed.faire != null ? 'typed' : 'about ' + Math.round((c.off || 0) * 100) + '% off list (check Faire)',
           press.faire.lead,
           {
-            open: !!c.open,
-            why: c.open ? '' : c.why || 'account not open',
+            ...openOr(c, press.faire.min, cost, press.t),
             min: press.faire.min,
             note: press.faire.note,
           },
@@ -4345,7 +4460,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     const m = (s.listorders[s.site] = s.listorders[s.site] || { lists: [], set: { target: 0.5, channels: {} } });
     m.set = m.set || { target: 0.5, channels: {} };
     m.set.channels = m.set.channels || {};
-    return m.set;
+    return LO.ui && LO.ui.mySet ? LO.ui.mySet(m.set) : m.set;
   };
   let draft = null; // the request being built on this device
   // Kept on this device too, so a reload or a wifi blink mid-order loses nothing (round 4: the whole order was wiped).
@@ -4683,9 +4798,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
         'div',
         { class: 'card' },
         h('h2', null, '1. When do they need it?'),
-        hint(
-          'Ask this first. A week can be fine for one customer and a lost sale for another (Dec 5: a customer said no because a week was too slow).',
-        ),
+        hint('Ask this first. A week can be fine for one customer and a lost sale for another.'),
         h(
           'div',
           { class: 'seg', role: 'group', 'aria-label': 'Needed by' },
@@ -5539,6 +5652,17 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     }
     if (!d.title && d.parsed) d.title = d.parsed.title;
   }
+  // Which how-to opens the account for a publisher's books (guides-data.js); a wholesaler for the rest.
+  const ACCOUNT_GUIDE = {
+    prh: 'prh',
+    viz: 'ss',
+    ss: 'ss',
+    yen: 'hachette',
+    hachette: 'hachette',
+    scholastic: 'scholastic',
+    harper: 'harper',
+    macmillan: 'macmillan',
+  };
   function compareCard(d, redraw) {
     const set = loSet(),
       opts = options({
@@ -5611,6 +5735,8 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           'No new copy anywhere? It may be out of print. Ask if used is OK, then tick the box for the used sellers.',
         ),
       );
+    const askAcct = LO.ui && LO.ui.askAccounts ? LO.ui.askAccounts(redraw) : null;
+    if (askAcct) card.append(askAcct);
     const tbl = h('div', { class: 'list' });
     opts
       .slice()
@@ -5650,7 +5776,9 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 ]
                   .filter(Boolean)
                   .join(' · ')
-              : 'Not open: ' + o.why,
+              : o.wait
+                ? o.why.replace(/^n/, 'N') + '. Give a date once that order is placed.'
+                : 'Not open: ' + o.why,
           ),
         );
         if (o.open && (o.typeIt || o.quote || o.src === 'typed')) {
@@ -5703,10 +5831,33 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
               o.press ? 'Their retailer page ↗' : 'Look ↗',
             ),
           );
-        if (o.note) row.append(h('span', { class: 'small muted' }, o.note));
+        if (o.note && !o.wait && (o.open || !LO.ownAccounts(set)))
+          row.append(h('span', { class: 'small muted' }, o.note));
         tbl.append(row);
       });
     card.append(tbl);
+    // A new store with no supplier account sees Amazon on top, and nothing said there is a better way.
+    const G = (window.SSGuideData || {}).guides || {},
+      acct = ACCOUNT_GUIDE[LO.groupOf(d.isbn, d.pub).g] || 'bookazine';
+    if (
+      isMgr() &&
+      window.STUBE &&
+      window.STUBE.other &&
+      G[acct] &&
+      !askAcct &&
+      !(set.have || []).length &&
+      !Object.values(set.channels || {}).some(c => c && c.open)
+    )
+      card.append(
+        h(
+          'p',
+          { class: 'small' },
+          'No account with a publisher or wholesaler yet? With one, a book usually costs you less than on Amazon. ',
+          h('a', { href: '#/guide/' + acct }, 'Open an account: ' + G[acct].name + ' ›'),
+          ' · ',
+          h('a', { href: '#/vendorbasics' }, 'How vendor accounts work ›'),
+        ),
+      );
     if (r.noneInTime && d.needBy)
       card.append(
         h(
@@ -6193,11 +6344,16 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     A.save();
     draft = null;
     dropDraft();
+    // The owner said yes at the counter: nobody else's OK to wait for. A pay link still waits for the payment.
+    if (status === 'request' && isMgr() && !x.pay && !(o && o.id === 'direct' && o.email))
+      return approve(x, false, false, savedSay(x));
     toast(
       status === 'declined'
         ? 'Saved as declined: ' + REASONS[x.why]
         : isMgr()
-          ? 'Saved. Approve it below to order.' + savedSay(x)
+          ? (x.pay
+              ? 'Saved. It goes on the order list when they pay, or when you tap OK below.'
+              : 'Saved. Tap OK below to put it on the order list.') + savedSay(x)
           : 'Sent to the owner for an OK.' + savedSay(x),
       { mood: status === 'declined' ? 'worried' : 'happy' },
     );
@@ -6269,7 +6425,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
           h(
             'div',
             { class: 'row' },
-            h('button', { class: 'btn sm', type: 'button', onclick: () => approve(x) }, 'Approve and order'),
+            h('button', { class: 'btn sm', type: 'button', onclick: () => approve(x) }, 'OK, put it on the order list'),
             p.id === 'direct' && p.email
               ? h('a', { class: 'btn quiet sm', href: mailto(x) }, 'Email the publisher')
               : null,
@@ -6331,7 +6487,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
   }
   // ---------- paid pay links order themselves ----------
   // When a link's Shopify order shows paid, the request is approved on its own and goes on the order
-  // list (the same as Approve and order), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
+  // list (the same as tapping OK), marked paid. If its vendor has an order minimum (Faire's HarperCollins shop:
   // $200), it says so: it waits for that order. The owner can switch this off (Settings below, owner only).
   const autoOn = () => {
     const m = (S().listorders || {})[S().site];
@@ -6446,8 +6602,10 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       ),
     );
   }
+  const daysFrom = (a, b) =>
+    Math.max(0, Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5));
   // Approved -> a one-book customer list on "Order a customer's list", with the vendor and prices filled in.
-  function approve(x, self, quiet) {
+  function approve(x, self, quiet, more) {
     const s = S();
     s.listorders = s.listorders || {};
     const m = (s.listorders[s.site] = s.listorders[s.site] || { lists: [], set: { target: 0.5, channels: {} } });
@@ -6468,10 +6626,15 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       price: x.price || null,
       forWho: x.name || '',
       ch: LO.CHANNELS[ch] ? ch : 'amazon',
+      okT: p.t || '',
       chPicked: true,
       costTyped: p.cost != null ? p.cost : null,
       usedOk: !!p.used,
       cond: p.used ? p.cond || 'used' : '',
+      // what was agreed at the counter stands: this vendor, this price, this many days
+      okCh: LO.CHANNELS[ch] ? ch : '',
+      okLead: p.at ? daysFrom(A.isoDay(new Date(x.at)), p.at) : null,
+      underOk: p.cost != null && !!x.price,
       note:
         (p.t ? 'Picked at the counter: ' + p.t : '') +
         (x.paidAt ? (p.t ? '. ' : '') + 'Paid by pay link' + (x.payOrder ? ' (Shopify ' + x.payOrder + ')' : '') : ''),
@@ -6487,6 +6650,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
       lines: [line],
       fromWant: x.id,
     };
+    Object.assign(line, { g: LO.groupOf(line.isbn, line.pub).g, gHow: LO.groupOf(line.isbn, line.pub).how });
     m.lists.push(list);
     x.status = self ? 'buying' : 'special';
     x.list = list.id;
@@ -6495,11 +6659,11 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
     A.save();
     if (quiet) return list;
     if (self || !A.viewOn('listorder')) {
-      toast('Approved: place the order, then type the order number.', { mood: 'proud' });
+      toast('Place the order, then type the order number.' + (more || ''), { mood: 'proud' });
       A.route();
       return;
     }
-    toast('On the order list. Place it, then type the order number.', { mood: 'celebrating' });
+    toast('On the order list. Place it, then type the order number.' + (more || ''), { mood: 'celebrating' });
     A.go('listorder/' + list.id);
   }
   function declinesCard() {
@@ -6564,6 +6728,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 t: '🚨 ' + red + ' customer order' + (red === 1 ? '' : 's') + ' paid or overdue but not ordered',
                 href: '#/wantbook',
                 area: 'stock',
+                first: true,
               },
             ]
           : [],
@@ -6573,6 +6738,7 @@ const WB = (() => { const window = undefined; const module = {exports:{}}; const
                 t: n + ' customer book request' + (n === 1 ? '' : 's') + ' waiting for your OK',
                 href: '#/wantbook',
                 area: 'stock',
+                first: true, // a person is waiting on the owner: above chores and checklists
               },
             ]
           : [],
@@ -7069,7 +7235,7 @@ const FO = (() => { const window = undefined; const module = {exports:{}}; const
         const pub = l.group && !l.isbn ? (LO.GROUPS[l.group] || {}).t : l.pub;
         const opts = WB.options({ isbn: l.isbn, pub, title: l.title || l.ask, list: l.list, today: ctx.today, needBy: ctx.needBy || '', set, typed, usedOk: ctx.usedOk });
         const all = opts.map(o => { const s = (l.stock || {})[stockId(o.id)]; return Object.assign(o, { stock: s ? Object.assign({ old: ageOf(s.on, ctx.today) > stockDays(s.r) }, s) : null, was: (l.was || {})[o.id] || null }); }), open = all.filter(o => o.open);
-        l.closed = all.filter(o => !o.open).map(o => ({ id: o.id, t: o.t, cost: o.cost, margin: o.margin, at: o.at, why: o.why }));
+        l.closed = all.filter(o => !o.open).map(o => ({ id: o.id, t: o.t, cost: o.cost, margin: o.margin, at: o.at, why: o.why, wait: !!o.wait }));
         l.options = open.map(o => ({ id: o.id, t: o.t, cost: o.cost, ship: o.ship, margin: o.margin, ok: o.ok, at: o.at, fit: o.fit, used: !!o.used, typeIt: !!o.typeIt, min: o.min || 0, site: o.site || '', note: o.note || '', email: o.email || '', phone: o.phone || '', stock: o.stock, was: o.was, charge: WB.chargeFor(o, l.list, target) }));
         // "Don't offer to get them if they aren't on the publisher site": a seller known not to have it is never picked for them
         const said = o => (o.stock && !o.stock.old ? o.stock.r : ''), able = open.filter(o => !/^(no|oop)$/.test(said(o))), soon = able.filter(o => said(o) !== 'late');

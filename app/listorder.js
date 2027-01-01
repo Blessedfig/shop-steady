@@ -207,7 +207,7 @@
       open: true,
       sheet: 'list',
       site: q => 'https://www.faire.com/search?q=' + encodeURIComponent(q),
-      note: "Order on faire.com from the publisher's Faire shop. Faire has no ordering API.",
+      note: "Order on faire.com from the publisher's Faire shop.",
     },
     ssd: {
       t: 'Simon & Schuster (direct)',
@@ -354,12 +354,21 @@
   };
 
   // settings: {target, channels:{id:{open, off, lead, why}}}
-  const chan = (set, id) =>
-    Object.assign(
-      { id },
-      CHANNELS[id] || { t: id, off: null, lead: 7, open: true, sheet: 'list' },
-      ((set && set.channels) || {})[id] || {},
-    );
+  // The accounts ticked above are the home store's own. Another store has an account only when its owner ticks it here
+  // or marks it Active on Vendors (set.have, kept by mySet below so the register's server copy knows it too).
+  const ACCOUNTS = ['prh', 'ssd', 'hbg', 'scholastic', 'faire', 'bookazine'];
+  const ownAccounts = set => !!(set && Array.isArray(set.have)) || otherStore();
+  const chan = (set, id) => {
+    const own = ((set && set.channels) || {})[id] || {},
+      c = Object.assign({ id }, CHANNELS[id] || { t: id, off: null, lead: 7, open: true, sheet: 'list' }, own);
+    if (ACCOUNTS.includes(id) && ownAccounts(set)) {
+      if (own.open == null) c.open = ((set && set.have) || []).includes(id);
+      if (!c.open && !c.why) c.why = 'no account yet';
+    }
+    return c;
+  };
+  // A new store has no regular order for one book to ride along with, so under a minimum it can't be ordered alone.
+  const tooSmall = (set, min, cost) => ownAccounts(set) && +min > 0 && !(+cost >= +min);
   function leadFor(set, id, g) {
     const c = chan(set, id);
     const own = ((set && set.channels) || {})[id];
@@ -433,6 +442,8 @@
   // Approved with this vendor on "Order a book for a customer" (wantbook.js approve): the owner has seen the other ways,
   // the cost and the date, and the customer was told them. Picking another vendor afterwards starts the checks again.
   const agreed = l => !!l.okCh && l.okCh === l.ch;
+  // the words the counter saw ("Amazon (Prime / fastest shipping)"), so the order page names the same thing
+  const soldBy = (l, set) => (agreed(l) && l.okT) || chan(set, l.ch).t;
   const leadOf = (l, set) => (agreed(l) && l.okLead != null ? l.okLead : leadFor(set, l.ch, l.g));
   // earlier vendors that still need a look before buying from this one
   const unchecked = (l, set) => (agreed(l) ? [] : trail(l, set).filter(x => x.before && x.state === 'open'));
@@ -689,6 +700,7 @@
   function totals(lines, set) {
     let cost = 0,
       sales = 0,
+      more = 0, // sales on lines whose cost isn't typed yet: in the sales figure, out of the margin
       unknown = 0;
     lines
       .filter(l => l.do === 'order' || l.do === 'shelf' || l.do === 'sold')
@@ -704,12 +716,13 @@
         }
         if (mg.cost == null || !mg.price) {
           unknown++;
+          more += (mg.price || 0) * n;
           return;
         }
         cost += mg.cost * n;
         sales += mg.price * n;
       });
-    return { cost: r2(cost), sales: r2(sales), margin: sales ? (sales - cost) / sales : null, unknown };
+    return { cost: r2(cost), sales: r2(sales), margin: sales ? (sales - cost) / sales : null, unknown, more: r2(more) };
   }
   // A line that names no book yet ("two more", "dad book", "something for my niece"). Dec 19 2026 counter lesson: a paid
   // list ended with "two more + dad book" that nobody pinned down before the customer left, so it could not be ordered.
@@ -867,6 +880,8 @@
     groupOf,
     routeOf,
     chan,
+    ownAccounts,
+    tooSmall,
     leadFor,
     leadOf,
     costOf,
@@ -913,9 +928,58 @@
     m.lists = m.lists || [];
     m.set = m.set || { target: 0.5, channels: {} };
     m.set.channels = m.set.channels || {};
+    mySet(m.set);
     return m;
   }
   const set = () => L().set;
+  // Another store's vendor list counts as well: Active (or approved) there means it has the account.
+  function mySet(st) {
+    if (!otherStore() || !isMgr()) return st;
+    const vs = ((S().people || {}).vendors || {})[site()] || [];
+    st.have = ACCOUNTS.filter(k =>
+      vs.some(v => /^(Active|Approved)/.test(v.status || '') && key4(v.name) === key4(CHANNELS[k].t)),
+    );
+    return st;
+  }
+  const key4 = t =>
+    String(t || '')
+      .toLowerCase()
+      .replace(/\(.*$/, '')
+      .replace(/[^a-z]/g, '');
+  // Asked once, where the first order is made. Nothing to ask when an account is already known.
+  function askAccounts(done) {
+    const st = set();
+    if (
+      !otherStore() ||
+      !isMgr() ||
+      st.asked ||
+      st.have.length ||
+      ACCOUNTS.some(k => (st.channels[k] || {}).open != null)
+    )
+      return null;
+    const ticks = ACCOUNTS.map(k => ({ k, i: h('input', { type: 'checkbox' }) }));
+    const keep = () => {
+      st.asked = today();
+      ticks
+        .filter(x => x.i.checked)
+        .forEach(x => (st.channels[x.k] = Object.assign({}, st.channels[x.k], { open: true, why: '' })));
+      A.save();
+      toast('Saved. Change it any time under Your ordering rules.');
+      done();
+    };
+    return h(
+      'div',
+      { class: 'card soft lo-accounts', role: 'group', 'aria-label': 'Which suppliers do you have an account with?' },
+      h('h3', null, 'Which suppliers do you have an account with?'),
+      h(
+        'p',
+        { class: 'small' },
+        'Tick only the ones already open. None yet is fine: you can still buy a copy on Amazon.',
+      ),
+      ticks.map(x => h('label', { class: 'checkrow' }, x.i, CHANNELS[x.k].t.replace(/ \(.*\)$/, ''))),
+      h('button', { class: 'btn sm', type: 'button', onclick: keep }, 'Save'),
+    );
+  }
   const customers = () => (A.peopleData ? A.peopleData().customers[site()] : []) || [];
 
   // ---------- lookups: Shopify stock (the store's synced copy), then the Shopify file, then Open Library ----------
@@ -1315,9 +1379,9 @@
           'p',
           null,
           'Cost ' +
-            money(t.cost) +
+            (t.unknown && !t.cost ? 'not typed yet' : money(t.cost)) +
             ' · sales ' +
-            money(t.sales) +
+            money(t.sales + t.more) +
             ' · margin ' +
             pct(t.margin) +
             (t.unknown ? ' · ' + t.unknown + ' line' + (t.unknown === 1 ? '' : 's') + ' still need a cost' : ''),
@@ -1662,7 +1726,7 @@
         return h(
           'option',
           { value: k, selected: k === l.ch, disabled: !cc.open },
-          cc.t + (cc.open ? '' : ' (not open)'),
+          k === l.ch ? soldBy(l, st) : cc.t + (cc.open ? '' : ownAccounts(st) ? ' (no account yet)' : ' (not open)'),
         );
       }),
     );
@@ -1757,7 +1821,7 @@
           A.fmtDate(ar.at) +
           (fitTxt ? ', ' + fitTxt : '') +
           ' (' +
-          c.t +
+          soldBy(l, st) +
           ' usually ' +
           leadOf(l, st) +
           ' days)',
@@ -2028,7 +2092,11 @@
         h(
           'div',
           { class: 'row' },
-          h('b', null, c.t),
+          h(
+            'b',
+            null,
+            lines.length && lines.every(l => soldBy(l, st) === soldBy(lines[0], st)) ? soldBy(lines[0], st) : c.t,
+          ),
           h(
             'span',
             { class: 'small muted' },
@@ -2849,7 +2917,9 @@
       h(
         'p',
         { class: 'small muted' },
-        'Routing by publisher: ' +
+        (otherStore()
+          ? 'Where the app looks first for each publisher, once you have the account: '
+          : 'Routing by publisher: ') +
           Object.entries(ROUTES)
             .map(([g, r]) => GROUPS[g].t + ' → ' + r.map(k => chan(st, k).t.replace(/ \(.*\)$/, '')).join(', then '))
             .join(' · ') +
@@ -2860,6 +2930,7 @@
     Object.keys(CHANNELS).forEach(k => {
       const c = chan(st, k),
         own = (st.channels[k] = st.channels[k] || {});
+      const acct = otherStore() && ACCOUNTS.includes(k);
       const open = h('input', { type: 'checkbox', checked: !!c.open });
       open.addEventListener('change', () => {
         own.open = open.checked;
@@ -2932,17 +3003,28 @@
         h(
           'div',
           { class: 'item' },
-          h('label', { class: 'checkrow' }, open, h('b', null, c.t), ' account open'),
           h(
-            'div',
-            { class: 'row' },
-            h('label', { class: 'f' }, 'Discount off list (%)', off),
-            h('label', { class: 'f' }, 'Days to arrive', lead),
-            h('label', { class: 'f' }, 'Order minimum ($)', min),
-            h('label', { class: 'f' }, 'Free shipping at ($)', ship),
+            'label',
+            { class: 'checkrow' },
+            open,
+            h('b', null, c.t),
+            !otherStore() ? ' account open' : acct ? ' I have an account' : ' we buy here',
           ),
-          c.open ? null : why,
-          k === 'faire'
+          acct && !c.open
+            ? null
+            : h(
+                'div',
+                { class: 'row' },
+                h('label', { class: 'f' }, 'Discount off list (%)', off),
+                h('label', { class: 'f' }, 'Days to arrive', lead),
+                h('label', { class: 'f' }, 'Order minimum ($)', min),
+                h('label', { class: 'f' }, 'Free shipping at ($)', ship),
+              ),
+          c.open || (acct && !own.why) ? null : why,
+          acct && c.open && own.off == null && c.off != null
+            ? h('p', { class: 'small muted' }, 'This discount is a typical one. Type the one on your own invoice.')
+            : null,
+          k === 'faire' && !(acct && !c.open)
             ? h(
                 'p',
                 { class: 'small muted' },
@@ -2956,13 +3038,13 @@
       h(
         'p',
         { class: 'small muted' },
-        "What this can't do by itself: Amazon Business and eBay prices change daily and have no public price feed for a store's own business price, so you type them. Faire has no ordering API. PRH stock shows here once the PRH data feed is set up (Title search). Everything else is the store's own data and these rules: no AI.",
+        "What this can't do by itself: Amazon Business and eBay prices change daily and have no public price feed for a store's own business price, so you type them. Orders on Faire are placed on faire.com. PRH stock shows here once the PRH data feed is set up (Title search). Everything else is the store's own data and these rules: no AI.",
       ),
     );
     return box;
   }
 
-  window.SSListOrder.ui = { Q, set: () => set(), gather, placeBatch, chan: k => chan(set(), k) };
+  window.SSListOrder.ui = { Q, askAccounts, mySet, set: () => set(), gather, placeBatch, chan: k => chan(set(), k) };
   A.register({
     id: 'listorder',
     name: 'Customer list orders',
