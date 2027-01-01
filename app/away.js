@@ -473,6 +473,7 @@
       // fixp1 (p02): typing a card in follows the owner's Store fact; low on change shows where the rolls are and
       // one tap to tell the manager.
       if (key === 'registerdown' && A.byHandLine) box.append(A.byHandLine());
+      if (key === 'buyused' && A.usedNoBuyEl && A.viewOn('usedin')) box.append(A.usedNoBuyEl()); // fixp6 (p16): what we don't buy + the buying screen
       if (key === 'declined' && A.cardByHand && A.cardByHand() === 'no' && !r) box.append(h('p',{class:'small byhand'}, h('b',null,'Typing a card in: '), 'the owner says no. Cash, another card, or hold the items.'));
       if (key === 'lowchange') box.append(h('div',{class:'lowchange'}, A.changeWhere ? A.changeWhere() : null, A.needOwnerDraft && !boss && A.viewOn('needowner') ? h('p',null, h('button',{class:'btn ghost',type:'button',onclick:() => A.needOwnerDraft(NEED_CHANGE, true)},'Tell the manager: need change')) : null));
       // Round 37 (zv182, council r78): the money topic had nothing for a cash sale after the count-out.
