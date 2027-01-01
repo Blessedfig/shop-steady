@@ -1592,6 +1592,44 @@
         });
       return out;
     });
+  // fixp5 (p13): nothing showed rent coming up when nobody had added it on Bills. A repeat bill is guessed from Expenses:
+  // the same payee (or category) paid in 2 of the last 3 months within 3 days of the same day of the month. Only a guess,
+  // and only for the next 7 days; anything already on Bills with a due date, payroll and stock orders are left out.
+  const SKIPCAT = ['Payroll', 'Payroll taxes', 'Inventory purchases', 'Food and ingredients', 'Owner draw or personal'];
+  A.usualBills = () => {
+    const t0 = today(),
+      k0 = t0.slice(0, 7),
+      mk = i => isoDay(new Date(+k0.slice(0, 4), +k0.slice(5, 7) - 1 + i, 1, 12)).slice(0, 7),
+      last3 = [mk(-1), mk(-2), mk(-3)],
+      day = x => +x.date.slice(8, 10),
+      key = x => String(x.payee || (SKIPCAT.includes(x.cat) ? '' : x.cat) || '').trim(),
+      known = accounts()
+        .filter(a => a.due)
+        .map(a => String(a.who || a.name).toLowerCase()),
+      groups = {};
+    (S().exp || [])
+      .filter(x => x.site === S().site && x.date && +x.amt > 0 && !x.notStore && key(x))
+      .forEach(x => (groups[key(x).toLowerCase()] = groups[key(x).toLowerCase()] || []).push(x));
+    const out = [];
+    Object.entries(groups).forEach(([k, L]) => {
+      if (known.includes(k)) return;
+      const old = L.filter(x => last3.includes(x.date.slice(0, 7)));
+      let best = null;
+      old.forEach(x => {
+        const n = new Set(old.filter(y => Math.abs(day(y) - day(x)) <= 3).map(y => y.date.slice(0, 7))).size;
+        if (n >= 2 && (!best || n > best.n)) best = { d: day(x), n };
+      });
+      if (!best) return;
+      const on = m =>
+        m + '-' + String(Math.min(best.d, new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate())).padStart(2, '0');
+      const paid = L.some(x => x.date.slice(0, 7) === k0 && Math.abs(day(x) - best.d) <= 3);
+      const due = paid || on(k0) < addDays(t0, -3) ? on(mk(1)) : on(k0);
+      if (due > addDays(t0, 7)) return;
+      const last = L.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+      out.push({ name: key(last), due, last: +last.amt });
+    });
+    return out.sort((a, b) => a.due.localeCompare(b.due));
+  };
   if (A.addScreenTips)
     A.addScreenTips({
       bills:

@@ -1102,17 +1102,23 @@
       : on.pinHid && A.pinHideNote ? h('div',{class:'card soft'}, A.pinHideNote()) : null; // wave 10 (zv336 #4)
     if (textCard && !mgr) v.append(textCard); // a manager's note box leads; the number goes under it
     // w23 (a08, a09): the app fills the note from what it knows changed today (shifts, time fixes, time off); they edit it
-    const chg = () => (A.todayChanges ? A.todayChanges() : []);
+    // fixp5 (p13): money goes in too (decisions, store credit, expenses someone other than the owner logged); since: a day
+    const chg = since => { const d = since || isoDay(new Date()), sf = S().site, mny = A.money || (n => '$'+(+n || 0).toFixed(2)), nm = b => A.samePerson(b, A.me()) ? '' : ' ('+String(b).replace(' (sample)', '').split(/[ @]/)[0]+')';
+      return [...(A.todayChanges ? A.todayChanges(since) : []), ...(A.awayDecided ? A.awayDecided(d) : []),
+        ...(A.giftCreditSince ? A.giftCreditSince(d) : []).filter(c => !/^rt-/.test(c.id || '')).map(c => 'Store credit given: '+mny(+c.amt)+(c.no ? ' ('+c.no+')' : '')+(c.from ? ', '+String(c.from).toLowerCase() : '')),
+        ...(S().exp || []).filter(x => x.by && x.site === sf && String(x.at || x.date) && isoDay(new Date(x.at || x.date+'T12:00:00')) >= d).map(x => 'Expense: '+mny(+x.amt)+' '+(x.payee || x.cat)+nm(x.by))]; };
     // w24 (a08, a09): the first tap looked like nothing. The button says "Adding…" at once (and waits for the schedule
     // to finish loading), then the grouped lines go in the box.
-    const addChg = mgr ? h('button',{class:'btn ghost sm addchg',type:'button',onclick:e => { const b = e.currentTarget, t0 = Date.now(); b.disabled = true; b.textContent = 'Adding…';
+    const addBtn = (since, label) => h('button',{class:'btn ghost sm addchg'+(since ? ' addsince' : ''),type:'button',onclick:e => { const b = e.currentTarget, t0 = Date.now(); b.disabled = true; b.textContent = 'Adding…';
       const run = () => { if (!A.todayChanges && Date.now() - t0 < 4000) return setTimeout(run, 200);
-        const fin = () => { b.disabled = false; b.textContent = "Add today's changes"; const L = chg();
-          if (!L.length) return toast('Nothing changed today in the app yet. Type your note.');
-          const add = 'Today: '+L.join('; ')+'.';
+        const fin = () => { b.disabled = false; b.textContent = label; const L = chg(since);
+          if (!L.length) return toast(since ? 'Nothing changed in the app since then. Type your note.' : 'Nothing changed today in the app yet. Type your note.');
+          const add = (since ? 'Since '+A.fmtDate(since).replace(/, \d{4}$/, '') : 'Today')+': '+L.join('; ')+'.';
           q.value = q.value.trim() ? q.value.trim()+'\n'+add : add; keep(); q.focus(); toast('Added. Check it and change anything before you send.'); };
         window.SSShifts && SSShifts.ensure ? SSShifts.ensure().then(fin, fin) : fin(); };
-      setTimeout(run, 30); }},"Add today's changes") : null;
+      setTimeout(run, 30); }}, label);
+    const awayD = mgr && A.awayFrom ? A.awayFrom() : '', addChg = mgr ? h('div',{class:'row'}, addBtn('', "Add today's changes"),
+      awayD && awayD < isoDay(new Date()) ? addBtn(awayD, 'Add everything since '+A.fmtDate(awayD).replace(/, \d{4}$/, '')) : null) : null;
     const staffBits = [h('p',{class:'small'}, 'Forgot to clock in? ', h('button',{class:'linkbtn startfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.startFixText('') + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'Ask the owner to fix my start time'),
         ' · ', h('button',{class:'linkbtn dayfixlink',type:'button',onclick:() => { if (!/TIME FIX/.test(q.value)) q.value = A.dayFixText() + (q.value.trim() ? '\n' + q.value : ''); keep(); fixShown(); whoShown(); startAt.focus(); }},'My time is wrong today')),
       h('p',{class:'small rudelink'}, h('a',{href:'#/away/rudeme'},'Rude or angry customer? What to do now ›'))]; // anchor 10 (a12): where she looked first

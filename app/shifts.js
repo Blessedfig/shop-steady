@@ -1305,8 +1305,13 @@
     if (pinHere) setTimeout(() => { const m = document.querySelector('main .view') || document.getElementById('main'); if (!m || m.querySelector('.noclockline[data-pid="'+p.id+'"]') || m.querySelector('button.pinoffer[data-pid="'+p.id+'"]')) return; // one PIN button per person (a row's own one counts)
       const row = noClockOne(p); if (row){ row.classList.add('noclocktop'); m.prepend(row); } }, 400);
     return tt; };
-  function tellSend(q){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
-    A.route(); tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.'); }
+  function tellSend(q, copied){ const text = tellText(q.lines, q.extra); tellPost(q.who, text, textDays(q.lines.join(' '))); tellQ = tellQ.filter(x => x !== q); delete tellX[q.who]; keepQ(); A.save();
+    A.route(); const said = () => tellSaid(q.who, text, 'Sent to '+bareN(q.who)+'. It shows at the top of their Today until they tap Got it.');
+    if (!copied) return said(); try { navigator.clipboard.writeText(tellShow(text)).then(() => toast('Copied. Paste it in a text to '+bareN(q.who).split(' ')[0]+'.'), said); } catch(e){ said(); } } // copy failed: the words to copy, as before
+  // fixp5 (p13): "Tell Sam" for someone with no login read as sent. Said plainly before the tap, with Copy and a text link
+  // (Tell still keeps the note for the store tablet).
+  const tellNoLog = (q, linky) => { const p = person(q.who); if (!p || reaches(p)) return null; const fn = bareN(q.who).split(' ')[0];
+    return h('span',{class:'small tellnolog'}, h('b',null, fn+' has no login: copy this and text it. '), h('button',{class:(linky ? 'linkbtn small' : 'btn ghost sm')+' tellcopy','data-who':q.who,type:'button',onclick:() => tellSend(q, true)}, 'Copy for '+fn), ' ', smsTo(p, tellSay(q)), ' '); };
   // a save's message with its Tell button right there (the card at the top of Schedule may be out of view)
   // undo (anchor 10): the toast has Undo too, next to Tell
   // fixw36 (a08): "Kayla gets: …" read as sent while the panel said "Not told yet". Say it is a draft until Tell.
@@ -1348,7 +1353,7 @@
       tellQ.length ? [h('p',null, h('b',null,'Tell them in the app? '), 'They see a note at the top of Today until they tap Got it.'),
         tellQ.map(q => { const pv = tellPrev(q.who, tellSay(q));
           return [pv, h('div',{class:'row tellrow'}, h('input',{type:'text',class:'tellextra',maxlength:'120',value:q.extra || tellX[q.who] || '',placeholder:'Add a line: Sure, enjoy!','aria-label':'Add a line for '+bareN(q.who)+' (optional)',oninput:e => { q.extra = tellX[q.who] = e.target.value; keepQ(); pv.lastChild.textContent = tellSay(q); }}),
-          h('button',{class:'btn sm tellbtn',type:'button',onclick:() => tellSend(q)}, 'Tell '+bareN(q.who)))]; }),
+          tellNoLog(q), h('button',{class:'btn sm tellbtn',type:'button',onclick:() => tellSend(q)}, 'Tell '+bareN(q.who)))]; }),
         h('p',{class:'small muted'},'The line is optional. Keep health details out.'),
         h('div',{class:'row'}, h('button',{class:'btn quiet sm',type:'button',onclick:() => { tellQ = []; tellX = {}; keepQ(); A.route(); }},'Not now'))] : null,
       sent.length ? h('details',{class:'small tellsent'}, h('summary',null,'Notes for this week ('+sent.length+')'),
@@ -1410,7 +1415,7 @@
         : h('button',{class:'btn sm tellbarbtn',type:'button',onclick:() => wkOn ? tellWeek(wk) : tellAll()}, wkOn ? 'Tell everyone their new shifts' : who.length > 1 ? 'Tell them' : 'Tell '+who[0])); };
   // w30 (a09): a Tell button stays on each changed shift until that person is told (a Give to no longer hides it)
   const tellBtns = s => [...new Set([s.who, s.out && s.out.who, s.coverFor].filter(Boolean))].map(n => tellQ.find(q => q.who === n && q.lines.some(l => l.includes(tellDay(s.date))))).filter(Boolean)
-    .map(q => h('span',{class:'small'}, h('q',{class:'muted tellq'}, tellSay(q)), ' ', h('button',{class:'linkbtn small shifttell',type:'button','data-who':q.who,onclick:() => tellSend(q)}, 'Tell '+bareN(q.who).split(' ')[0]+' ›')));
+    .map(q => h('span',{class:'small'}, h('q',{class:'muted tellq'}, tellSay(q)), ' ', tellNoLog(q, true), h('button',{class:'linkbtn small shifttell',type:'button','data-who':q.who,onclick:() => tellSend(q)}, 'Tell '+bareN(q.who).split(' ')[0]+' ›')));
   const tellWkCard = wk => !tellWks()[wk] ? null : h('div',{class:'card soft tellwk'}, h('p',null, h('b',null,'New shifts this week. '), 'Staff see them now, but nobody was told.'), wkPrev(wk),
     h('button',{class:'btn sm tellall',type:'button',onclick:() => tellWeek(wk)},'Tell everyone their new shifts'));
   // the person's own notes: the one tapped in on a shared device, else this login's person
@@ -3675,8 +3680,9 @@
     const run = ds.every((d, i) => !i || d === addDays(ds[i-1], 1));
     return run && ds.length > 2 ? dw(ds[0])+'–'+dw(ds[ds.length - 1]) : ds.map(dw).join('/'); };
   const spanSay = s => tShort(s.start)+'–'+tShort(s.end);
-  A.todayChanges = () => { if (!isMgr() || !S().shifts || S().shifts.v !== 1) return [];
-    const d0 = today(), me = A.me && A.me(), byMe = (at, by) => at && dayOf(at) === d0 && by && me && A.samePerson(by, me), log = ((X().log || {})[S().site] || []).filter(l => byMe(l.at, l.by)).reverse();
+  // fixp5 (p13): since (a day): everything from that day on, for "Add everything since …" while the owner is away
+  A.todayChanges = since => { if (!isMgr() || !S().shifts || S().shifts.v !== 1) return [];
+    const d0 = since && since < today() ? since : today(), inR = at => at && dayOf(at) >= d0 && dayOf(at) <= today(), me = A.me && A.me(), byMe = (at, by) => inR(at) && by && me && A.samePerson(by, me), log = ((X().log || {})[S().site] || []).filter(l => byMe(l.at, l.by)).reverse();
     const cur = id => sched().find(x => x.id === id), made = new Set(log.filter(l => /^(add|cover|give)$/.test(l.k)).map(l => l.id));
     const groups = new Map(), covers = [], rest = [];
     log.forEach(l => { const sh = l.id && cur(l.id);
@@ -3694,7 +3700,7 @@
     covers.forEach(sh => { const o = sh.out || {who:sh.coverFor, why:'sick'}; said.push({who:o.who, date:sh.date});
       out.push(bareN(o.who)+' '+(OFFWORD[o.why] || 'out')+' '+tellDay(sh.date)+', '+bareN(sh.who)+' covers '+spanSay(sh)); });
     out.push(...rest);
-    away().filter(r => byMe(r.at, r.by)).forEach(r => { const nm = awayName(r), t = nm+' '+(OFFWORD[r.why] || 'out')+' '+tellDay(r.date);
+    away().filter(r => byMe(r.at, r.by) || (since && r.why === 'sick' && inR(r.at))).forEach(r => { /* since: every sick call */ const nm = awayName(r), t = nm+' '+(OFFWORD[r.why] || 'out')+' '+tellDay(r.date);
       if (said.some(k => k.date === r.date && (k.who === r.who || A.samePerson(bareN(k.who), nm)))) return;
       if (r.why === 'off' && log.some(l => l.t.indexOf('Approved time off for '+nm) === 0)) return; out.push(t); });
     punches().forEach(p => (p.edits || []).filter(e => byMe(e.at, e.by)).forEach(e => out.push('Fixed '+bareN(whoOf(S().site, p))+'\'s '+(e.was && !e.was.out && p.out ? 'clock-out' : 'time')+' '+tellDay(dayOf(p.in))+(e.why ? ' ('+e.why+')' : ''))));
@@ -3704,12 +3710,12 @@
     punches().filter(p => p.asked && (!p.out || p.out === p.in) && byMe(p.asked.at, p.asked.by)).forEach(p => out.push((p.asked.copied ? 'Copied a question for '+bareN(whoOf(S().site, p))+' about when they left ' : 'Asked '+bareN(whoOf(S().site, p))+' when they left ')+tellDay(dayOf(p.in))+' (no answer yet)'));
     // the drawer: counted in, and the result of the count-out (after it is finished, never while counting)
     const st = (((S().till || {}).sites || {})[S().site] || {}).sessions || [], mineT = n => n && me && A.samePerson(n, me);
-    st.forEach(x => { if (mineT(x.who) && x.inAt && dayOf(x.inAt) === d0 && x.inTotal != null && !x.closeAt) out.push('Drawer counted in: '+money(x.inTotal));
+    st.forEach(x => { if (mineT(x.who) && x.inAt && dayOf(x.inAt) === today() && x.inTotal != null && !x.closeAt) out.push('Drawer counted in: '+money(x.inTotal));
       // fixw35 (a08): a count-out someone else finished today is named (it was left out, and the $3 short typed by hand)
-      if (x.closeAt && dayOf(x.closeAt) === d0 && x.diff != null) out.push('Drawer counted out'+(mineT(x.closedBy) || !x.closedBy ? '' : ' by '+bareN(x.closedBy))+': '+(Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff))+(x.diff > 0 ? ' over' : ' short'))); });
+      if (x.closeAt && inR(x.closeAt) && x.diff != null) out.push('Drawer counted out'+(mineT(x.closedBy) || !x.closedBy ? '' : ' by '+bareN(x.closedBy))+': '+(Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff))+(x.diff > 0 ? ' over' : ' short'))); });
     // fixw35 (a08): a refund sent to the owner today and not answered yet
     const asks = [...(A.knowMine ? A.knowMine() : []), ...(A.askedOpen ? A.askedOpen() : [])];
-    asks.filter(a => !a.done && a.at && dayOf(a.at) === d0 && /A customer wants a refund or return:/.test(a.q || '')).forEach(a => { const m = /refund or return: (\$[\d,.]+) asked/.exec(a.q);
+    asks.filter(a => !a.done && inR(a.at) && /A customer wants a refund or return:/.test(a.q || '')).forEach(a => { const m = /refund or return: (\$[\d,.]+) asked/.exec(a.q);
       out.push('Refund waiting for the owner\'s OK'+(m ? ': '+m[1] : '')); });
     return [...new Set(out)]; };
   window.SSShifts = {todayPlan:() => ready2() ? sched().filter(s => s.date === today() && s.who).sort((a, b) => a.start.localeCompare(b.start)).map(s => bareN(s.who)+' '+tShort(s.start)+' to '+tShort(s.end)) : [], meName:() => meName(), teamNames:() => [...new Set(active().map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), staffNames:() => [...new Set(active().filter(p => p.tier !== 'owner').map(p => p.n.replace(' (sample)','')))].sort((a, b) => a.localeCompare(b)), openNote:() => { const n = Object.assign({}, ((X() || {}).openNote || {})[S().site] || {}); if (n.text && pinHide()){ delete n.text; n.pinHid = true; } return n; }, openNoteMissing:() => { const n = ((X() || {}).openNote || {})[S().site] || {}; return !OPEN_F.some(([k]) => n[k]); }, ensure, startSentSay:name => { const p = team().find(q => A.samePerson(q.n, name)) || (myClockOn() && name === A.me() ? mePerson() : null), st = startSent(p); return st ? 'Your start time ('+st+') is with the owner. Your hours are safe.' : ''; }, clockRefused:name => !!(inRefused && (A.samePerson(inRefused.n, name) || (myClockOn() && (mePerson() || {}).id === inRefused.pid)) && Date.now() - inRefused.at < 2*36e5), clockedIn:name => { const me = mePerson(); if (me && openPunch(me)) return true; return punches().some(p => !p.out && A.samePerson(whoOf(S().site, p), name)); }, outToday:outAtToday, weekHours, awayOf, dayMins, rangeMins, rangePay, missedOut, payDays, weekPay, hoursOf, keyOf, whoKey, awayFor, sharedNames, unclear, giveTo, splitName, tellApart, payFor, hashPin, minutesOf, staleOpen, notOff, whoOf, dayOf, lists:() => baseLists(), checkCount:p => checkCount(p || partNow()),

@@ -127,6 +127,9 @@
           sub:a.autopay === 'on' ? 'AutoPay is on. Just make sure the money is there.' : ''}); });
       (c.billNotes || []).filter(x => !x.done).forEach(x => add({kind:'problem', from:'Bills', href:'#/bills', t:x.t || 'A payment was declined', sub:x.note || ''}));
     }
+    // fixp5 (p13): repeat bills guessed from Expenses (bills.js), said as a guess
+    if (A.usualBills) A.usualBills().forEach(u => add({kind:'info', due:u.due < t0 ? t0 : u.due, from:'Bills (a guess)', href:A.VIEWS.bills && A.viewOn('bills') ? '#/bills' : '#/expenses',
+      t:'Usually due: '+u.name+' around '+A.fmtDate(u.due).replace(/, \d{4}$/, '')+' (last '+whole(u.last)+')', sub:'A guess from Expenses. Add it on Bills to get a reminder.'}));
     // room bookings
     const st = (S().stays || {})[S().site];
     if (st && isMgr()) (st.inc || []).filter(r => (r.kind || 'stay') === 'stay' && !r.cancelled && r.checkIn && r.checkOut >= t0).forEach(r => {

@@ -479,6 +479,9 @@
     const L = cards().filter(c => c.kind === 'credit' && c.day === today() && !(c.hist || []).some(x => x.void));
     return { n: L.length, sum: r2(L.reduce((a, c) => a + (+c.amt || 0), 0)) };
   };
+  // fixp5 (p13): store credit given from a day on (not taken back), for the note to the owner ("Add everything since")
+  A.giftCreditSince = d =>
+    cards().filter(c => c.kind === 'credit' && c.day >= d && c.day <= today() && !(c.hist || []).some(x => x.void));
 
   // The return was taken back (away.js Undo): what is left on its store credit comes off too. Returns what to say.
   A.giftTakeBack = entry => {
