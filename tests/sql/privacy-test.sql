@@ -184,6 +184,7 @@ begin
   select data into d from public.read_docs(array['hr']);
   d := jsonb_set(d, '{people,pm,phone}', '"555-0199"');
   d := jsonb_set(d, '{people,pm,reviews}', (d -> 'people' -> 'pm' -> 'reviews') || '[{"id":"r1","grow":"I am ready"},{"id":"r9","grow":"self"}]');
+  d := jsonb_set(d, '{people,pm,reviews,0,grow}', '"the best year"'); -- and rewriting the one they were shown
   d := jsonb_set(d, '{people,pk,onotes}', '[]') || jsonb_build_object('people', (d -> 'people') || '{"po":{"phone":"1"}}');
   d := jsonb_set(d, '{people,pk,reviews}', '[]');
   perform public.save_doc('hr', d, 1);
@@ -199,7 +200,7 @@ begin
   select data into d from public.app_docs where key = 'hr';
   if d -> 'people' -> 'po' ->> 'phone' is distinct from '555-0101' or d::text not like '%owner stuff%' then raise exception 'the owner''s file changed: %', d; end if;
   if d -> 'people' -> 'pm' ->> 'phone' is distinct from '555-0199' then raise exception 'the manager''s change was lost: %', d; end if;
-  if d::text not like '%not ready for money%' or d::text like '%I am ready%' or d::text not like '%"r9"%' or d::text not like '%private coaching%' or d -> 'people' -> 'pm' -> 'fair' is null then raise exception 'own hidden rows not kept: %', d; end if;
+  if d::text not like '%not ready for money%' or d::text like '%I am ready%' or d::text like '%"r9"%' or d::text not like '%good year%' or d::text not like '%private coaching%' or d -> 'people' -> 'pm' -> 'fair' is null then raise exception 'their own file is not as the owner had it: %', d; end if;
   if d::text not like '%raise after%' or d::text not like '%owner only about%' or d::text not like '%"c1"%' then raise exception 'owner-only notes or calls lost: %', d; end if;
   if jsonb_array_length(d -> 'people' -> 'pk' -> 'reviews') <> 0 then raise exception 'a manager''s delete of a review they see was undone: %', d; end if;
   select data into d from public.app_docs where key = 'staffnotes';
@@ -208,6 +209,41 @@ begin
   if d -> 'main' -> 'access' -> 'plan' ->> 'successor' is distinct from 'Pat 555-0103' then raise exception 'a manager changed the owner''s plan: %', d; end if;
   select data into d from public.app_docs where key = 'cashflow';
   if d -> 'main' -> 'stockMoney' ->> 'amt' is distinct from '500' or d -> 'main' ->> 'bank' is distinct from '20' then raise exception 'cashflow save wrong: %', d; end if;
+end $$;
+-- two managers (security read v465): one can't tick "shared" on the other's file, and a manager's login the team list can't
+-- place reads no manager's private reviews
+insert into public.desk_members (email, role) values ('mgr2@test.local','manager') on conflict (email) do update set role = excluded.role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"mgr2@test.local","sub":"00000000-0000-0000-0000-000000000005"}', true);
+do $$
+declare d jsonb;
+begin
+  select data into d from public.read_docs(array['hr']);
+  if d::text like '%not ready%' or d::text like '%private coaching%' then raise exception 'an unknown manager login read a manager''s private reviews: %', d; end if;
+  select data into d from public.read_docs(array['staffnotes']);
+  if d::text like '%about max%' then raise exception 'an unknown manager login read notes about a manager: %', d; end if;
+end $$;
+reset role;
+select set_config('request.jwt.claims', '{"email":"owner@test.local","sub":"00000000-0000-0000-0000-000000000002"}', true);
+update public.app_docs set data = jsonb_set(data, '{team,main}', (data #> '{team,main}') || '[{"id":"p2","n":"Uma","tier":"manager"}]'), version = version + 1 where key = 'shifts';
+update public.app_docs set data = jsonb_set(data, '{people,p2}', '{"email":"mgr2@test.local"}'), version = version + 1 where key = 'pay';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"mgr2@test.local","sub":"00000000-0000-0000-0000-000000000005"}', true);
+do $$
+declare d jsonb; v bigint;
+begin
+  select data, version into d, v from public.read_docs(array['hr']);
+  if d::text not like '%not ready%' then raise exception 'another manager should read it: %', d; end if;
+  d := jsonb_set(d, '{people,pm,reviews}', (select jsonb_agg(x || '{"shared":true}') from jsonb_array_elements(d #> '{people,pm,reviews}') x));
+  d := jsonb_set(d, '{people,pk,reviews}', '[{"id":"r7","grow":"new one","shared":true}]');
+  perform public.save_doc('hr', d, v);
+end $$;
+reset role;
+do $$
+declare d jsonb;
+begin
+  select data into d from public.app_docs where key = 'hr';
+  if exists (select 1 from jsonb_array_elements(d #> '{people,pm,reviews}') x where x.value ->> 'id' = 'r1' and x.value ? 'shared') or not exists (select 1 from jsonb_array_elements(d #> '{people,pm,reviews}') x where x.value ->> 'id' = 'r2' and x.value ->> 'shared' = 'true') or exists (select 1 from jsonb_array_elements(d #> '{people,pk,reviews}') x where x.value ? 'shared') or d::text not like '%new one%' then raise exception 'a manager changed who a review is shared with: %', d; end if;
 end $$;
 -- a shift lead doesn't read rules for managers, and its save keeps them; the owner still reads everything
 set local role authenticated;

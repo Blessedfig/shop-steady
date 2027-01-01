@@ -213,7 +213,7 @@ const types = {
     await go('#/access');
     if (await p.locator('input[aria-label="Who takes over the store"]').count())
       bad(label + ' manager sees the owner plan');
-    else ok(label + ': the owner plan is the owner\'s alone');
+    else ok(label + ": the owner plan is the owner's alone");
     // Learn this lesson shows
     t = await main();
     if (!/Learn this|Keys and access: who can get in/.test(t)) bad(label + ' no Learn this lesson on the screen');
