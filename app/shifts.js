@@ -295,6 +295,9 @@
   const regStep = () => isMgr() && !(A.books && A.books.notOpenYet && A.books.notOpenYet()) && !!(A.daySales && A.daySales.noSync && A.daySales.noSync());
   const lists = () => { const L = baseLists(); if (!regStep() || (L.close || []).some(t => REG_RE.test(t) || /\b(type|enter)\b.*\bsales\b/i.test(t))) return L;
     return {open:L.open || [], close:(L.close || []).concat([REG_STEP])}; };
+  // The register step is the owner's and managers' own, so it is never in the counts: staff saw 7 steps and the owner 8.
+  const ownStep = t => t === REG_STEP && !(baseLists().close || []).includes(t);
+  const lowHere = () => onServer() && !!A.lowLogin && A.lowLogin();
   const person = n => team().find(p => p.n === n);
   // Round 56 (zv258, council r119 item 9): someone who left stays on the list (their punches and pay are history),
   // greyed and marked "Left <date>", but out of every list of people working now.
@@ -337,8 +340,14 @@
   // opening list still showed both undone). Only a step that isn't ticked yet; the person keeps the credit.
   // The closing list's "Clock out" is the closer's. Jo leaving at midday (or while Sam was still on) ticked it under Jo's name.
   // It ticks for the last one out, in the closing part of the day or once someone began the closing list by hand.
+  // Jan 2027: on a fresh list at 2 PM Jo left before Sam came on, and Sam's list said "Clock out" was done by Jo. With posted
+  // hours it is the last hour before closing (or after); and the tick comes off as soon as anyone is on the clock again.
+  const closeSoon = () => { const h0 = A.handbook && A.handbook.todayHours && A.handbook.todayHours(), n = new Date();
+    return h0 && h0.close > h0.open ? n.getHours()*60 + n.getMinutes() >= h0.close - 60 : partNow() === 'close'; };
+  const outTickOff = () => { const done = X().checks[S().site+':'+today()]; if (!done || !punches().some(p => !p.out && !notOff(p) && !staleOpen(p))) return false;
+    const ks = Object.keys(done).filter(k => k.startsWith('close') && done[k] && done[k].auto && /\bclock out\b/i.test(done[k].t || '')); ks.forEach(k => { delete done[k]; }); return ks.length > 0; };
   const closerOut = done => !punches().some(p => !p.out && !notOff(p) && !staleOpen(p))
-    && (partNow() === 'close' || !(lists().open || []).length || Object.keys(done).some(k => k.startsWith('close') && done[k] && !done[k].auto));
+    && (closeSoon() || !(lists().open || []).length || Object.keys(done).some(k => k.startsWith('close') && done[k] && !done[k].auto));
   function autoTick(part, re, who, more){ // more: kept on the tick ({fix:true}: a time fix sent, anchor 10)
     try { const key = S().site+':'+today(), steps = lists()[part] || [], i = steps.findIndex(t => re.test(t));
       if (i < 0) return; const done = X().checks[key] = X().checks[key] || {};
@@ -353,6 +362,7 @@
     // Wave 2 (zv267): clocking in at 8:46 PM ticked the Opening list. Clock-in credits it only in the opening part of the
     // day (before 2 PM, as the checklist shows it) or when the store has no closing list. (A closing count: till.js.)
     if (partNow() === 'open' || !(lists().close || []).length) autoTick('open', /\bclock in\b/i, per.n);
+    outTickOff();
     if (A.offline) A.offline.label('Clock-in'); A.save(); return '';
   }
   // Wave 3 (zv274, council r121 #2): with your drawer still counted in, Clock out asks first (DRAWER) instead of
@@ -529,7 +539,7 @@
     return 'Break started. Tap End break when you are back.';
   }
   // fixp15 (p32 #7): the rules were a wall of text over the On break card; they fold under it now.
-  const brkRules = () => h('details',{class:'small brkrules'}, h('summary',null,'Break rules ›'), h('p',null,'30 minutes or more is unpaid only if you do no work (in Wisconsin, you must also be free to leave the store); shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.'));
+  const brkRules = () => h('details',{class:'small brkrules'}, h('summary',null,'Break rules ›'), h('p',null,'30 minutes or more is unpaid only if you do no work'+(A.taxState && A.taxState().wi ? ' (in Wisconsin, you must also be free to leave the store)' : '')+'; shorter breaks stay paid. Had to help a customer or stay put? Tell a manager, because that time may have to be paid.'));
   // fixp15 (p32 #1): the database never drops a running break (secure.sql breaks_keep), so Undo ends it at its own start:
   // 0 minutes, marked undo, never shown or counted. "Taken off" only once the save is back.
   const brkSeen = p => (p.breaks||[]).filter(b => !b.undo);
@@ -694,7 +704,7 @@
       const n = all.filter(p => ids.includes(p.id)).length;
       if (!n) return A.undoToast('Nobody has a PIN yet, so nobody could clock in here. First set PINs on the Team screen: tap a name, then type a PIN for them.', () => { location.hash = '#/team'; }, 15000, 'Open Team');
       if (!await mgrPinStep(at, () => at.click())) return;
-      if (!confirm(n+' of '+all.length+' people have a PIN. Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use.')) return;
+      if (!confirm(n+' of '+all.length+' people have a PIN. Is this a shared tablet or someone else\'s phone? It will ask for a PIN from now on, on this device only. It also signs out after 12 hours without use. For a tablet that stays at the store, use Store mode instead.')) return;
       setShared(true); A.route();
       // Round 30 (zv154): one tap with no way back took Clock out away from a volunteer. Undo right here, and a real off switch on Sign-in safety.
       A.undoToast('This device now asks for a PIN to clock in or out, and signs out after 12 hours without use. Your own phone or computer? Undo now (15 seconds, on this page). Later, a manager or the owner turns it off (Sign-in safety).', () => { setShared(false); A.route(); }, 15000, 'Undo'); }}, 'Shared tablet? Turn on PINs for this device'));
@@ -1894,11 +1904,11 @@
     if (p.left || usedLogin(em) || punches().some(q => mine(q, p) && (q.via === 'phone' || q.outVia === 'phone'))) return null;
     const nm = p.n.replace(' (sample)',''), send = onServer() && A.myRole === 'owner' && A.sendInvite;
     return h('div',{class:'inviteagain'},
-      h('p',{class:'small muted'},'No clock-in from their phone yet, so they may not have signed in. Stuck? '+(send ? 'Send the invite again, or copy' : 'Copy')+' a message to text them.'),
+      h('p',{class:'small muted'},'No clock-in from their phone yet. Signed in already? Then there is nothing to do. Can\'t get in? '+(send ? 'Send the invite again, or copy' : 'Copy')+' a message to text them.'),
       h('div',{class:'row'},
         send ? h('button',{class:'btn quiet sm',type:'button',onclick:async e => { const b = e.currentTarget; b.disabled = true;
           const r = await A.sendInvite(em); b.disabled = false;
-          if (r && r.ok) toast(r.existed ? nm+' already has a login, so no email went out. Tap Copy invite message and text it: it says how to get in with an emailed code.' : 'Invite sent again to '+em+'.');
+          if (r && r.ok) toast(r.existed ? nm+' already has a login, so no email went out. Tap Copy invite message and text it: it says how to get in with an emailed code.' : 'Invite sent again to '+em+'.', {went:true});
           else if (A.showInviteTrouble) A.showInviteTrouble(em, nm); }},'Send invite again') : null,
         A.inviteText ? h('button',{class:'btn quiet sm',type:'button',onclick:e => A.copy(A.inviteText(em, nm), e.currentTarget)},'Copy invite message') : null));
   }
@@ -2026,7 +2036,7 @@
     .map(p => ({t:'Opportunity wage ends '+fmtDay(oppLeft(p))+' for '+p.n.replace(' (sample)','')+': pay at least $7.25 from then', href:'#/team', area:'people'})));
   // w30 (a08): an owner line while Opening alone is empty (staff opening alone see only "Not filled in yet")
   if (window.SSAreas) SSAreas.needs.push(() => S().tier !== 'owner' || !active().some(p => p.tier !== 'owner') || OPEN_F.some(([k]) => (((S().shifts || {}).openNote || {})[S().site] || {})[k]) ? []
-    : [{t:'Opening alone isn\'t filled in yet: how staff get in and who they call', href:'#/checklists', area:'people'}]);
+    : [{t:'Opening alone isn\'t filled in yet: how staff get in and who they call', href:'#/checklists/open', area:'people'}]);
   // Anchor 18 (a12): a new clerk on the schedule this week who hasn't done the cash training. The owner hears before the shift.
   if (window.SSAreas) SSAreas.needs.push(() => { if (S().tier !== 'owner' || !A.drawerOn()) return [];
     const tr = (S().till || {}).trained || {}, done = n => Object.keys(tr).some(k => tr[k] && A.samePerson(k, n)), end = addDays(today(), 7);
@@ -2220,6 +2230,15 @@
         o.x.undone = {by:(A.me && A.me()) || 'owner', at:new Date().toISOString()}; A.save(); A.route(); toast('Pay put back for '+o.p.n.replace(' (sample)','')+': '+money(rateOf(o.p))+'/h.'); }},'Undo') : null))));
   }
   if (window.SSAreas) SSAreas.needs.push(() => payTold().map(o => ({t:toldSay(o), href:'#/team', area:'people'})));
+  // Jan 2027: people already paid below the state's minimum (typed before the app knew the state, or kept after its
+  // question). One line, read-only. Not on the shared tablet, where each rate waits for a tap. Tipped pay has its own rule.
+  function lowPayLine(){ if (sharedDevice()) return null; const m = A.stateMinWage && A.stateMinWage(), min = Math.max(MINW, (m && m.r) || 0), st = m && m.r > MINW;
+    const L = active().filter(p => p.tier !== 'owner' && !payOf(p).tipped && !oppLeft(p) && rateOf(p) > 0 && rateOf(p) < min); if (!L.length) return null;
+    return h('p',{class:'msg warn lowpay'}, h('b',null, 'Below '+(st ? m.label+'\'s' : 'the federal')+' minimum wage of '+money(min)+': '), L.map(p => bareN(p.n)+' ('+money(rateOf(p))+')').join(', ')+'. ',
+      st ? (m.label === 'Ohio' ? 'A store grossing under $419,000 a year may pay less. ' : 'Some teens, new hires or people who get tips may be paid less: check your state\'s labor office. ') : '', 'Tap Change pay under their name.'); }
+  // the cash quiz stops people who already know the drawer on their first day; only the owner can say so (till.js)
+  const trainedLine = () => { if (S().tier !== 'owner' || !A.drawerOn() || !A.tillTrainBadge || !A.VIEWS.cashtrain) return null;
+    return active().some(p => p.tier !== 'owner' && A.tillTrainBadge(p.n, p.tier)) ? h('p',{class:'small trainedline'}, 'Someone already knows how to count a cash drawer? ', h('a',{href:'#/cashtrain'}, 'Mark them as trained ›'), ' Otherwise they take a 5-minute quiz first.') : null; };
   const addDraft = {}; // Add someone, typed and not yet added (wave 8)
   // Dec 27 (a03): a redraw (a sync landing) emptied the PIN, so Add to team said "The PIN needs 4 to 6 digits". The PIN
   // waits in memory only (never saved) like the rest. All of it belongs to the person who typed it: it clears on the
@@ -2280,7 +2299,7 @@
       const told = payToldCard(); if (told) v.append(told);
       { const bl = A.bringLink && !active().some(p => p.tier !== 'owner') && A.bringLink('Is your team in another system?', 'Bring in the file'); if (bl) v.append(bl); }
       const gone = team().filter(p => p.left), me = activeP() || mePerson();
-      v.append(h('div',{class:'card'}, h('h2',null,'Team'), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
+      v.append(h('div',{class:'card'}, h('h2',null,'Team'), lowPayLine(), trainedLine(), h('div',{class:'list'}, active().map(p => h('div',{class:'item'},
         h('b',null,p.n), p.leaving ? h('span',{class:'chip amber'},'Leaving '+fmtDay(p.leaving)) : null, h('span',{class:'small muted'}, roleOf(p)+(rateOf(p) && !sharedDevice() ? ' · '+money(rateOf(p))+'/h' : '')),
         // Wave 8 (zv322 #6): on the shared tablet each rate waits for a tap, like "Show my pay".
         rateOf(p) && sharedDevice() ? h('details',{class:'teampay small'}, h('summary',null,'Show pay'), money(rateOf(p))+'/h'+(payNext(p) ? ' · '+payNext(p) : '')) : null,
@@ -2510,7 +2529,7 @@
     return Object.keys(done).find(k => k !== part+i && k.startsWith(part) && done[k] && done[k].t === L[i] && !(L[+k.slice(part.length)] === L[i])) || ''; }
   const freeId = (done, part, i) => { let n = i; while (done[part+n]) n += 1000; return part+n; }; // its place, or a free one when an older step's tick sits there
   function checkCount(part){ const done = (X().checks[S().site+':'+today()]) || {}, L = lists()[part] || [];
-    return {done:L.filter((t,i) => !stepOff(t) && tickId(done, part, i)).length, total:L.filter(t => !stepOff(t)).length}; }
+    return {done:L.filter((t,i) => !stepOff(t) && !ownStep(t) && tickId(done, part, i)).length, total:L.filter(t => !stepOff(t) && !ownStep(t)).length}; }
   // "Opening alone": where the key is, the alarm panel, who to text. Round 4 bots (5 of 8) got stuck at the very first
   // step because "a shift lead gives you the code" assumes a shift lead. The code itself is never kept here: it goes in Door codes (doors.js).
   // Not every store has an alarm, so the fields say "if any".
@@ -2721,18 +2740,26 @@
       h('div',{class:'row'}, h('button',{class:'btn sm',type:'button',onclick:send},'Send my stop time'),
         h('button',{class:'btn quiet sm',type:'button',onclick:() => { stopDraft = null; const b = row.nextElementSibling; if (b && b.classList.contains('cl-clockbox')) b.remove(); }},'Cancel'))); }
   let clIds = 0;
+  // Jan 2027: "until tomorrow" on a night before a closed day. The next day the posted hours say open, else "we're next open".
+  const nextOpenSay = () => { const T = A.handbook && A.handbook.todayHours; if (T) for (let i = 1; i < 8; i++){ const d = addDays(today(), i), o = T(new Date(d+'T12:00:00'));
+      if (o && o.close > o.open && !(A.storeShut && A.storeShut(d))) return i === 1 ? 'tomorrow' : new Date(d+'T12:00:00').toLocaleDateString('en-US', {weekday:'long'}); }
+    return 'we\'re next open'; };
   function checklistCard(who, noStill){ // noStill: the clock card above already says who is still on the clock
     const d = today(), key = S().site+':'+d, done = (X().checks[key] = X().checks[key] || {});
     if (regStep() && A.daySales.typed(d, addDays(d, 1), S().site).length) autoTick('close', REG_RE, who);
     // pass 3 (p05): a clock-in kept on the device and turned down later (clock looked off) kept its "Clock in" tick. The
     // tick follows the real punch: no clock-in today for that person, no tick (a time fix sent keeps it, marked fix).
-    Object.keys(done).forEach(k => { const t = done[k]; if (t && t.auto && !t.fix && /\bclock in\b/i.test(t.t || '') && !punches().some(p => dayOf(p.in) === d && (A.samePerson ? A.samePerson(p.who, t.by) : p.who === t.by))){ delete done[k]; A.save(); } });
+    // Jan 2027: a Front desk login (the store tablet's too) is not sent other people's finished hours, so Jo's "Clock in" came
+    // off when Jo went home (6/7, then 5/7). There only the login's own tick is checked.
+    const hidden = t => lowHere() && !(mePerson() && A.samePerson(mePerson().n, t.by));
+    if (outTickOff()) A.save();
+    Object.keys(done).forEach(k => { const t = done[k]; if (t && t.auto && !t.fix && !hidden(t) && /\bclock in\b/i.test(t.t || '') && !punches().some(p => dayOf(p.in) === d && (A.samePerson ? A.samePerson(p.who, t.by) : p.who === t.by))){ delete done[k]; A.save(); } });
     const L = lists(), part = partPick || partNow(), steps = L[part] || [];
     const card = h('div',{class:'card'}, h('h2',null,'Today\'s checklist'));
     const needPhoto = !!(person(who) || {}).photoProof; // on only for someone with a documented performance issue
     card.append(h('div',{class:'seg',role:'group','aria-label':'Which checklist'}, Object.keys(PARTS).map(k => { const c = checkCount(k);
       return h('button',{type:'button','data-part':k,'aria-pressed':String(k === part),class:k === part ? 'on' : null,onclick:()=>{ partPick = k; clJumpAt = 0; A.route(); }}, PARTS[k]+' '+c.done+'/'+c.total); })));
-    const c = checkCount(part), doneText = c => c.total && c.done === c.total ? 'All '+c.total+' done. Thank you!' : c.done+' of '+c.total+' done';
+    const c = checkCount(part), doneText = c => c.total && c.done === c.total ? 'All '+c.total+' done. '+(part === 'close' && steps.some((t, i) => ownStep(t) && !tickId(X().checks[key] || {}, part, i)) ? 'One more for you: today\'s sales.' : 'Thank you!') : c.done+' of '+c.total+' done';
     card.append(h('div',{class:'cl-progress'}, h('b',null, doneText(c)),
       part === 'close' && A.VIEWS.handoff && A.viewOn('handoff') ? h('a',{class:'btn ghost sm',href:'#/handoff'},'🔁 Note for the next shift') : null,
       h('span',{class:'bar','aria-hidden':'true'}, h('i',{style:'width:'+(c.total ? Math.round(100*c.done/c.total) : 0)+'%'}))));
@@ -2850,7 +2877,7 @@
       // The last-customer step carries the closing time and the words to say (round 5: a nervous closer had neither).
       const lastCust = /^last customer/i.test(task) ? (() => { const hr = A.handbook && A.handbook.todayHours && A.handbook.todayHours();
         const at = hr && hr.close != null ? ' Closes at '+tShort(String(Math.floor(hr.close/60)).padStart(2,'0')+':'+String(hr.close%60).padStart(2,'0'))+'.' : '';
-        return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until tomorrow."'); })() : null;
+        return h('span',{class:'small cl-why'}, at+' Say: "Just so you know, we close in 10 minutes. Take your time; I can ring you up whenever you\'re ready." Still here at closing? "We\'re closing up now. I can hold that for you until '+nextOpenSay()+'."'); })() : null;
       const trainB = !x && DRAWER_STEP.test(task) && !bossHere() && A.tillTrainBadge ? A.tillTrainBadge(who, (person(who) || {}).tier, part === 'close') : null; // anchor 12 (a10); fixw36: "Before close" on the closing list
       if (trainB) trainB.addEventListener('click', e => e.stopPropagation());
       // fixp2 (p06): the tick box is named by its step only, not by the links and notes after it
@@ -2924,8 +2951,11 @@
         : h('button',{class:'btn quiet sm',type:'button','aria-label':'Done: '+t,onclick:done},'Done');
       if (own.tagName === 'A') own.setAttribute('aria-label', own.textContent.replace(' ›', '')+': '+t); // fixw36 (a12): each button names its step
       r.append(h('span',{class:'row'}, own, h('button',{class:'btn quiet sm',type:'button','aria-label':'Leave for the owner: '+t,onclick:left},'Leave for the owner'))); return r; };
-    const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'Tap Done or Leave for the owner, then clock out.'),
-      ...L.map(row), h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { const w = held.where; stepsHeld = null; box.remove(); after(w); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => { stepsHeld = null; box.remove(); }},'Not yet')));
+    const box = h('div',{class:'msg warn stepsask',role:'group','aria-label':'Closing steps not done'}, // Jan 2027: Sam tapped Clock out, this box opened lower down, and Sam went home still clocked in. That comes first now.
+      h('p',{class:'big stillin'}, h('b',null, 'You are still clocked in.')),
+      h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:() => { const w = held.where; stepsHeld = null; box.remove(); after(w); }},'Clock out, '+f), h('button',{class:'btn ghost',type:'button',onclick:() => { stepsHeld = null; box.remove(); }},'Not yet')),
+      h('p',null, h('b',null, L.length+' closing step'+(L.length > 1 ? 's' : '')+' not done. '), 'You can tap Done or Leave for the owner first.'),
+      ...L.map(row));
     const held = stepsHeld = {per, box, where, at:Date.now()};
     where.after(box); setTimeout(() => box.scrollIntoView && box.scrollIntoView({block:'nearest'}), 30);
   }
@@ -3151,7 +3181,9 @@
         // some: someone (Front desk) has a PIN, so the "not set up yet" box with its own button isn't shown
         const noMgrPin = some => { exits.prepend(h('button',{class:'btn ghost',type:'button',onclick:leave},'Leave store mode (no manager PIN set yet)'));
           if (some && loginMgr()) exits.prepend(ownPinBtn()); };
+        // lib/idle.js: locked here, on a login of the lowest level, the tablet stays signed in overnight (7 days, not 12 hours)
         if (onServer()) pinIds().then(ids => { // null: can't tell, so no way out without a PIN
+          if (ids && window.SSIdle && SSIdle.storeLocked) SSIdle.storeLocked(A.sb, !S().kioskWho && team().some(p => !p.left && MGR.includes(p.tier) && ids.includes(p.id)));
           if (ids && !team().some(p => MGR.includes(p.tier) && ids.includes(p.id))) noMgrPin(team().some(p => !p.left && ids.includes(p.id)));
         }).catch(() => {});
         else if (!team().some(p => MGR.includes(p.tier) && p.pinHash)) noMgrPin(team().some(p => !p.left && p.pinHash));
