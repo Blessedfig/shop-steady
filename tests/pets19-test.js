@@ -30,7 +30,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('button[data-sit="pets"]').click(); await page.waitForTimeout(400);
   const t = await page.locator('main').innerText();
   ok(/First decide: service animal or pet/.test(t) && /Is the dog needed because of a disability\?/.test(t) && /Never ask for papers/.test(t), 'service animal: decide first, only the two questions, no papers');
-  ok(/emotional-support animal \(not a service animal under the ADA\)/.test(t) && /text the owner/.test(t) && /Follow this\. It's the standard way/.test(t), 'pet: starter, text the owner');
+  ok(/emotional-support animal \(not a service animal under the ADA\)/.test(t) && /text the owner/.test(t) && !/hasn't written their own rule/.test(t), 'pet: starter, text the owner (staff: no "no rule yet" line, fixp1)');
   await shot('pets19');
   await page.evaluate(() => { location.hash = '#/ask'; SSApp.route(); }); await page.waitForTimeout(400);
   await page.fill('textarea[aria-label="Your question"]', 'can a customer bring their dog in');

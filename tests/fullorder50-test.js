@@ -49,6 +49,18 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main button', { hasText: 'Put that back' }).first().click(); await page.waitForTimeout(400);
   x = await last();
   ok(!x.needBy && !(+x.paid > 0), '"Put that back" takes the date and deposit off again');
+  // Order a customer's list, with the extra hints off (Expert): a missing hint printed the word "null" (bot pass 11)
+  await page.evaluate(() => { const s = SSApp.state(); s.tier = 'manager'; SSApp.setHelpLevel('expert'); SSApp.save();
+    (s.listorders = s.listorders || {})[s.site] = { lists: [{ id: 'nl', cust: 'Pat Sample', at: '2027-01-01', needBy: '', lines: [
+      { id: 'a', ask: 'Tin Robot vol 13', title: 'Tin Robot vol 13', qty: 1, do: 'order', ch: 'amazon', g: 'other', checks: { prh: { r: 'no' }, faire: { r: 'no' } } },
+      { id: 'b', ask: 'Paper Moon', title: 'Paper Moon', qty: 1, do: 'sold', ch: 'amazon', g: 'other' }] }] };
+    location.hash = '#/listorder/nl'; SSApp.route(); });
+  await page.waitForSelector('text=Order sheets');
+  ok(await page.evaluate(() => SSApp.helpLevel() === 'expert' && !/\bnull\b/.test(document.querySelector('main').innerText)), 'a customer list never shows the word "null"');
+  await page.evaluate(() => { const s = SSApp.state(), l = s.listorders[s.site].lists[0].lines[0]; Object.assign(l, { g: 'viz', ch: 'faire', checks: {} }); SSApp.save(); SSApp.route(); });
+  await page.waitForSelector('text=No need to check');
+  const vz = await page.innerText('main');
+  ok(/No need to check: Penguin Random House, Hachette, Scholastic don't sell VIZ Media books\./.test(vz) && !/Check Penguin Random House/.test(vz), 'a VIZ book never asks for Penguin Random House');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

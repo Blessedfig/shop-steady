@@ -279,6 +279,35 @@ ok(
   'Ingram never appears in the trail',
 );
 
+// A publisher's own counter is asked only about the publishers it ships for (bot pass 11: a VIZ book said "check PRH")
+const ask = (g, ch, set) =>
+  L.unchecked(line({ g, ch }), set || open)
+    .map(x => x.id)
+    .join();
+ok(
+  ask('viz', 'faire') === '' && ask('yen', 'faire') === '',
+  'VIZ and Yen Press from Faire: nothing else to check first',
+);
+ok(
+  ask('viz', 'amazon') === 'faire' && ask('harper', 'amazon') === 'faire',
+  'VIZ or Harper from Amazon: only Faire first',
+);
+ok(ask('prh', 'amazon') === 'prh,faire', 'a PRH book from Amazon: PRH and Faire first, as before');
+ok(
+  ask('other', 'amazon') === 'prh,faire' && ask('', 'amazon') === 'prh,faire',
+  'publisher not known: every open vendor, as before',
+);
+const direct = { channels: { ssd: { open: true }, hbg: { open: true }, scholastic: { open: true } } };
+ok(
+  ask('viz', 'faire', direct) === 'ssd' &&
+    ask('yen', 'faire', direct) === 'hbg' &&
+    ask('scholastic', 'faire', direct) === 'scholastic',
+  'once the direct accounts open, each is asked only about its own publishers',
+);
+ok(ask('viz', 'faire', { channels: {}, routes: { viz: ['prh', 'faire'] } }) === 'prh', "the owner's own route wins");
+tr = L.trail(line({ g: 'viz', ch: 'faire', checks: { prh: { r: 'no', from: 'hand', on: '2026-12-05' } } }), open);
+ok(tr[0].state === 'no' && tr[2].state === 'na' && tr[1].state === 'closed', 'an answer already given still shows');
+
 // H. the running order list
 const sheetText = `Route,Source,ISBN,Title,Qty,Status,Note
 Faire (Hachette / S&S) — PAUSED,Counter ask Dec 3,9781974768639,"After God, Vol. 10",1,Check Faire order first,"may be on TESTORD789"

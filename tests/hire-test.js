@@ -88,13 +88,13 @@ const ok = (c, m) => {
     // B light, not in homes: job, find, insure, their
     const count = () => page.locator('main details.card.needs').count();
     ok((await count()) === 4, tag + ': light shows 4 steps (got ' + (await count()) + ')');
-    await page.getByRole('button', { name: '🏠 Yes' }).click();
+    await page.getByRole('button', { name: 'Yes', exact: true }).click();
     await page.waitForTimeout(150);
     ok((await count()) === 6, tag + ': in homes adds the trial and rules');
-    await page.getByRole('button', { name: '📋 Standard' }).click();
+    await page.getByRole('button', { name: 'Standard', exact: true }).click();
     await page.waitForTimeout(150);
     ok((await count()) === 10, tag + ': standard + homes shows 10');
-    await page.getByRole('button', { name: '🗂️ Full' }).click();
+    await page.getByRole('button', { name: 'Full', exact: true }).click();
     await page.waitForTimeout(150);
     t = await page.locator('main').textContent(); // folded steps count too
     ok(

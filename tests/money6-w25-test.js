@@ -283,7 +283,8 @@ const ok = (c, m) => {
     await go('#/home', 'owner', 3000);
     const t = flat(await text());
     ok(!/For the books \(no sales tax\)/.test(t), '7. no "For the books (no sales tax)"');
-    if (/in sales yesterday/.test(t)) ok(/in sales yesterday Sales without the tax\./.test(t), '7. "Sales without the tax"');
+    // p2: in Expert the words sit behind a "?" (still in the headline)
+    if (/in sales yesterday/.test(t)) ok(/in sales yesterday.*Sales without the tax\./.test(flat(await page.locator('main .headline').textContent())), '7. "Sales without the tax"');
   });
 
   ok(!errs.length, 'no page errors (' + errs.join(' | ') + ')');

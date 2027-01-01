@@ -20,6 +20,17 @@
     trade: ['Trade advice', 'grey'],
   };
   const ORDER_START = { margin: 45, turns: 4, hold: 30 };
+  // fixw42 (b03): a used bookstore starts from used-book numbers. Paying about 25% of the shelf price in cash, or 30-35%
+  // in store credit (ABA, abaused2018), leaves about 65% of each sale. 2 turns a year is a rough guide, not research.
+  const USED_START = { margin: 65, turns: 2, hold: 30 };
+  // A used bookstore: said so in "Kind of store, in your words", or used books priced and no new stock yet.
+  const usedBooks = () => {
+    if ((A.site() || {}).type !== 'bookstore') return false;
+    const words = String((A.facts && A.facts.get ? A.facts.get('business.store_type') : '') || ''),
+      priced = (((S().usedin || {})[S().site] || {}).lines || []).length,
+      stock = ((S().inv || {})[S().site] || []).filter(x => x && x.src !== 'used').length;
+    return /\bused\b|second-?hand|pre-?owned/i.test(words) || (priced > 0 && !stock);
+  };
 
   // Reading never writes: opening the screen must not add an empty plan to a store that never used it.
   const read = () => ((S().cashflow || {})[S().site] || {}).firstLines || {};
@@ -70,11 +81,16 @@
     const first = full - back;
     const cash = num(o.cash);
     const regular = num(o.regular);
+    // fixw42 (b03): the money you have caps the order: the same split, scaled down to fit
+    const fit = cash != null && cash < full ? cash / full : 1;
     return {
       cost,
       full,
       back,
       first,
+      fitFirst: first * fit,
+      fitBack: back * fit,
+      left: cash != null && cash >= full ? cash - full : null,
       weeks: Math.round(52 / turns),
       short: cash != null && cash < full ? full - cash : 0,
       regulars: regular ? Math.ceil(sales / regular) : null,
@@ -346,12 +362,15 @@
 
   // ---------- step 3: the first order ----------
   function orderCard(p) {
-    const o = Object.assign({}, ORDER_START, p.order || {});
+    const used = usedBooks(),
+      o = Object.assign({}, used ? USED_START : ORDER_START, p.order || {});
     const out = h('div', { role: 'status' });
     const draw = () => {
       const r = sizeOrder(o);
-      out.replaceChildren(
-        ...(r
+      out.replaceChildren(); // fixw42 (b03): A.add skips the empty lines (replaceChildren printed "null null")
+      A.add(
+        out,
+        r
           ? [
               h(
                 'table',
@@ -360,9 +379,15 @@
                   'tbody',
                   null,
                   [
-                    ['Your first order', dollars(r.first)],
-                    ['Kept back to reorder what sells', dollars(r.back)],
+                    r.short
+                      ? [
+                          'Your first order, to fit your money',
+                          dollars(r.fitFirst) + ' (cut from ' + dollars(r.first) + ')',
+                        ]
+                      : ['Your first order', dollars(r.first)],
+                    ['Kept back to reorder what sells', dollars(r.short ? r.fitBack : r.back)],
                     ['Full shelves, at your cost', dollars(r.full) + ' (about ' + r.weeks + ' weeks of sales)'],
+                    r.left != null ? ['Left from your stock money', dollars(r.left)] : null,
                     r.regulars ? ['Regular buyers you’d need', r.regulars.toLocaleString()] : null,
                   ]
                     .filter(Boolean)
@@ -386,7 +411,10 @@
                   )
                 : null,
             ]
-          : [h('p', { class: 'small muted' }, 'Type a low guess for yearly sales to see your first order.')]),
+          : [h('p', { class: 'small muted' }, 'Type a low guess for yearly sales to see your first order.')],
+        r && num(o.cash) == null
+          ? h('p', { class: 'small muted' }, 'Type the money you have for stock to see if this fits.')
+          : null,
       );
     };
     const slider = (label, key, min, max, step, format) => {
@@ -434,11 +462,19 @@
         { class: 'small muted' },
         'Order a few of many things first, and go deep only where people already asked. Then measure your shelves: if the money and the space disagree, go with the smaller one.',
       ),
-      h(
-        'p',
-        { class: 'small muted' },
-        'The sliders start at example numbers. Ask your vendors and other owners what’s normal for your kind of store.',
-      ),
+      used
+        ? h(
+            'p',
+            { class: 'small muted fs-used' },
+            'Starting guesses for a used bookstore: about 65% kept from each sale, since stores pay about 25% of the shelf price in cash or 30 to 35% in store credit (',
+            h('a', { href: 'https://bookweb.org/node/35733', target: '_blank', rel: 'noopener' }, 'ABA'),
+            '). Used stock sells slowly: 1 to 2 times a year is a rough guide, not research. Change them to your own numbers.',
+          )
+        : h(
+            'p',
+            { class: 'small muted' },
+            'The sliders start at example numbers. Ask your vendors and other owners what’s normal for your kind of store.',
+          ),
     );
   }
 

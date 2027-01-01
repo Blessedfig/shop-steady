@@ -140,7 +140,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/home', 'manager');
     // fixw37 (anchor 25, a08): last week's clock-ins are one "Last week:" line (it replaces the one-day guess)
     const pl2 = (await page.locator('main .workingline .lastwk').innerText().catch(() => '')).replace(/\s+/g, ' ');
-    ok(/^Last week: Sam Sun 10am to 3:45pm\.\s*$/.test(pl2), '3. from last week\'s clock-ins when there was no schedule: ' + pl2);
+    ok(/^Usually here \(from last week\): Sam Sun 10am to 3:45pm\.\s*$/.test(pl2), '3. from last week\'s clock-ins when there was no schedule: ' + pl2);
     ok(await page.locator('main .workingline .fromclock button').count() === 1, '3. next to the one-tap "Start this week" button');
     await shot('mgr7-w27-probably');
     await reset();

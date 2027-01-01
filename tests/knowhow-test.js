@@ -151,12 +151,13 @@ const types = {
     const it = SSApp.state().knowhow.items.find(x => x.t === 'Set up the cash drawer'),
       r = SSApp.facts.routines({}).find(y => y.id === it.rid);
     return r
-      ? { when: r.when, zone: r.where.zone, steps: r.steps.length, why: !!r.why, check: !!r.check }
+      ? { when: r.when, zone: r.where.zone, text: r.where.text, steps: r.steps.length, why: !!r.why, check: !!r.check }
       : { missing: true };
   });
   if (fx)
     ok(
-      fx.when === 'open' && fx.zone === 'safe' && fx.steps === 3 && fx.why && fx.check,
+      // fixp13: a starter place ("safe") is not a room id (the server wants a uuid there): it goes as words
+      fx.when === 'open' && !fx.zone && /safe/i.test(fx.text) && fx.steps === 3 && fx.why && fx.check,
       'Saved as a store routine too (facts.js), linked by id: ' + JSON.stringify(fx),
     );
   else console.log('INFO store facts layer not on this branch: know-how keeps its own copy');

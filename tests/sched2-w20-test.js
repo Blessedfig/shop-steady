@@ -67,6 +67,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   dismiss = false;
 
   // ---------- 2. after a save: Day stays, Who is cleared ----------
+  await page.evaluate(() => SSApp.setHelpLevel('new')); // p2: Show me around starts Who and times empty (Expert keeps them: expert-p2-test)
   await pickDay(f, '2026-12-29');
   await f.locator('input[name=start]').fill('10:00'); await f.locator('input[name=end]').fill('14:00');
   await f.locator('select[name=who]').selectOption('Alex (sample)');
@@ -82,6 +83,7 @@ const pickDay = async (f, d) => { while (await f.locator('input[name=rep]:checke
   ok((await sched()).length === 1 && dialogs.length === 0, 'a second tap saves nothing (no day ticked) instead of another Alex shift');
   dismiss = false;
 
+  await page.evaluate(() => SSApp.setHelpLevel('expert'));
   // ---------- 8. Tell has an optional line ----------
   await go('#/schedule');
   const tue = page.locator('.grid.g3 > .card').filter({ has: page.locator('h3', { hasText: /^Tue Dec 29/ }) });

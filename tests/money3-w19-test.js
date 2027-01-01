@@ -165,7 +165,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     SSApp.save(true);
   });
   await go('owner', '#/schedule', 1200);
-  const fc = page.locator('main .fromclock button');
+  const fc = page.locator('main .fromclock button', { hasText: /clock-ins/ }); // Expert's "?" for the tucked line sits in the same box
   ok(await fc.count() === 1 && /Start this week from last week's clock-ins/.test(await fc.innerText()), '7. an empty week offers "Start this week from last week\'s clock-ins"');
   await shot('w19-7-fromclock');
   await fc.click(); await page.waitForTimeout(300); await page.locator('main .fromclockask button.fromclockyes').click(); await page.waitForTimeout(900); // w25: a list first, then Add
@@ -175,7 +175,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.locator('.toast button', { hasText: 'Undo' }).first().click(); await page.waitForTimeout(800);
   ok(await page.evaluate(() => !SSApp.state().shifts.sched[SSApp.state().site].some(s => s.date >= '2026-12-27' && s.date <= '2027-01-02')), '7. Undo takes them back');
   await go('manager', '#/schedule', 1000);
-  ok(await page.locator('main .fromclock button').count() === 1, '7. a manager gets it too');
+  ok(await page.locator('main .fromclock button', { hasText: /clock-ins/ }).count() === 1, '7. a manager gets it too');
   await go('staff', '#/schedule', 1000);
   ok(await page.locator('main .fromclock').count() === 0, '7. staff do not');
   const tips = await page.evaluate(() => { const S = SSApp.state(), out = {}; for (const t of ['owner', 'staff']) { S.tier = t; const el = window.SSRamp.explain('schedule'); out[t] = el ? el.innerText : ''; } return out; });

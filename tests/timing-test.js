@@ -69,7 +69,7 @@ ok(r.total.mid < 0 && /^−/.test(T.hrs(r.total.mid)), 'if the app is slower, th
     await view('staff', '#/oldway');
     ok(/Time the old way/.test(await txt()) && (await page.locator('main .list .item').count()) === 10, tag + ': staff open "Time the old way": 10 tasks');
     await shot('1-oldway-pick-phone');
-    await page.getByRole('button', { name: '▶ Start' }).first().click(); await page.waitForTimeout(1200);
+    await page.getByRole('button', { name: 'Start', exact: true }).first().click(); await page.waitForTimeout(1200);
     ok(/Timing: Pricing and stickering/.test(await txt()), tag + ': the stopwatch runs for the picked task');
     await shot('2-oldway-running-phone');
     await page.getByRole('button', { name: 'Stop', exact: true }).click(); await page.waitForTimeout(200);

@@ -1452,7 +1452,10 @@
           live().map(s => h('option', { value: s.id, selected: siteSel() === s.id }, A.setupOf(s.id).name)),
         ),
       ),
-      A.strayLine ? A.strayLine(siteSel() === 'all' ? '' : "(not in this store's totals until moved)") : null,
+      // fixp13 (p28): only the year shown (2026 warned of 3 expenses dated 2027)
+      A.strayLine
+        ? A.strayLine(siteSel() === 'all' ? '' : "(not in this store's totals until moved)", String(curYear()))
+        : null,
       h(
         'nav',
         { class: 'row small' },
@@ -1714,7 +1717,8 @@
                 : 'Cost of goods sold',
             low ? 'warnc' : '',
           ),
-          stat(money(c.deductions), 'Other write-offs'),
+          // fixp12 (p28 #4): Tax records splits wages out of its "Other write-offs"; this one has them in, and says so
+          stat(money(c.deductions), 'Other write-offs (with wages)'),
           stat(
             money(c.profit),
             low
@@ -1725,7 +1729,13 @@
             noShelf || low ? '' : c.profit >= 0 ? 'good' : 'warnc',
           ),
           // zv287: no tax to save on a loss (the Year-end plan says 0¢ per $1 then too)
-          stat(money(c.profit < 0 ? 0 : c.deductions * c.rate), 'Tax the write-offs save (about)'),
+          // fixp11 (p24): it is the other write-offs at the rate; stock bought lowers the tax too, through profit
+          stat(
+            money(c.profit < 0 ? 0 : c.deductions * c.rate),
+            'Tax the write-offs save (about ' +
+              Math.round(c.rate * 1000) / 10 +
+              '% of Other write-offs (with wages); stock bought is not in it)',
+          ),
           // fixw38 (a02): a year the owner said is filed and settled shows as settled here too, as on Money
           filedYes(c.y) && c.y < new Date().getFullYear()
             ? stat('Settled', 'Income tax for ' + c.y + ': filed and settled (you said so)', 'good')
@@ -1746,7 +1756,10 @@
           'p',
           { class: 'small' },
           h('a', { href: '#/yearend' }, 'Year-end plan'),
-          ': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.',
+          // fixp11 (p24): a past year can't be changed by moves before Dec 31 any more
+          c.y < new Date().getFullYear()
+            ? ': what ' + c.y + "'s income tax comes to from these numbers."
+            : ': what you will owe at this pace, a monthly savings goal for the IRS, and which moves before Dec 31 really pay off.',
         ),
         c.monthsMissing.length
           ? h(
@@ -3065,12 +3078,23 @@
       debt = avg(m => m.loanPaid);
     const margin = c.shopCovered ? (c.shopCovered - c.shopCogs) / c.shopCovered : null,
       fixed = other;
-    const left = sales - stock - other - draws - debt;
+    // fixp13 (p28): owner draws are left out of the burn: one $24,000 December draw read as losing $3,801 a month
+    const left = sales - stock - other - debt,
+      drawSum = done.reduce((a, m) => a + (m.draws || 0), 0);
     const cashIn = c.Y.cash != null ? +c.Y.cash : null;
     box.append(
       card(
         'Monthly burn rate',
-        h('p', { class: 'small muted' }, 'Average of ' + done.map(m => m.n).join(', ') + '.'),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Average of ' +
+            done.map(m => m.n).join(', ') +
+            '.' +
+            (drawSum >= 0.01
+              ? ' Owner draws in those months: ' + money(drawSum) + ' (left out: you pick when to take them).'
+              : ''),
+        ),
         h(
           'div',
           { class: 'grid g3' },
@@ -3080,7 +3104,7 @@
           stat(money(sales), 'Sales per month'),
           stat(
             money(left),
-            'Cash left per month' + (draws ? ' after ' + money(draws) + ' owner draws' : ''),
+            'Cash left per month' + (draws ? ', before owner draws' : ''),
             left >= 0 ? 'good' : 'warnc',
           ),
           margin != null
@@ -3124,9 +3148,9 @@
       ),
     );
   }
-  function limits(box, c) {
-    const y = c.y,
-      L = yr(y),
+  // fixp12 (p28 #2): who needs a 1099-NEC for year y ([payee, amount] lists), for Tax year and Year-end for your accountant
+  function nec1099(y) {
+    const L = yr(y),
       ys = String(y);
     const payees = {};
     (S().exp || [])
@@ -3148,8 +3172,15 @@
         const p = (x.payee || x.note || '').trim();
         if (p) payees[p] = (payees[p] || 0) + +x.amt;
       });
-    const fed = Object.entries(payees).filter(([, v]) => v >= L.nec),
-      wi = Object.entries(payees).filter(([, v]) => v >= WI_NEC && v < L.nec);
+    return {
+      fed: Object.entries(payees).filter(([, v]) => v >= L.nec),
+      wi: Object.entries(payees).filter(([, v]) => v >= WI_NEC && v < L.nec),
+    };
+  }
+  function limits(box, c) {
+    const y = c.y,
+      L = yr(y),
+      { fed, wi } = nec1099(y);
     const big = c.rows.filter(r => r.note && /add it to the Equipment list/.test(r.note)).length;
     const row = (what, lim, you) =>
       h('tr', null, h('td', null, what), h('td', null, lim), h('td', { class: 'small' }, you || ''));
@@ -3269,7 +3300,9 @@
       x.amt += +r.x.amt;
     });
     const f = n => (+n || 0).toFixed(2),
-      tax = ((m.days && m.days.tax) || 0) + (m.tax ? m.tax.amt : 0);
+      tax = ((m.days && m.days.tax) || 0) + (m.tax ? m.tax.amt : 0),
+      end = A.addDays(A.addDays(k + '-01', 32).slice(0, 8) + '01', -1),
+      gc = site === S().site && A.giftOwedOn ? A.giftOwedOn(end) : null;
     download(
       'month-' + k + '-' + site + '.csv',
       'text/csv',
@@ -3300,6 +3333,24 @@
           '',
         ]),
         ['Pay', 'From the time clock, with employer taxes', f(m.pay), 'Only pay not already under Spending'],
+        // fixp4 (p09): gift cards and store credit still owed at month end (a debt, not income)
+        ...(gc
+          ? [
+              [
+                'Owed',
+                'Gift cards and store credit on ' + end,
+                f(gc.sum),
+                gc.n +
+                  ' with money left' +
+                  // fixp10 (p24): cards sold on the register (no number) are in the total, and on their own line
+                  (gc.reg && gc.reg.sum > 0 ? ' + ' + f(gc.reg.sum) + ' sold on the register' : '') +
+                  '; owed, not income',
+              ],
+              ...(gc.reg && gc.reg.sum > 0
+                ? [['Owed', 'of it: sold on the register (not numbered)', f(gc.reg.sum), "From Today's sales"]]
+                : []),
+            ]
+          : []),
         [],
         ['Date', 'Paid to', 'Category', 'Amount', 'Schedule C line', 'Note'],
         ...rows.map(r => [r.x.date, r.x.payee || '', r.x.cat, f(r.x.amt), r.line, r.x.note || '']),
@@ -3307,7 +3358,8 @@
     );
     return true;
   }
-  function exportsCard(box, c) {
+  // fixp12 (p28 #2): the four year files as functions, so Year-end for your accountant can put them in one zip
+  function yearFiles(c) {
     const y = c.y,
       name = siteSel() === 'all' ? 'all' : siteSel();
     const summary = async () =>
@@ -3482,6 +3534,10 @@
         ]),
       );
     };
+    return { summary, detail, assets, je };
+  }
+  function exportsCard(box, c) {
+    const { summary, detail, assets, je } = yearFiles(c);
     box.append(
       card(
         'For your accountant and QuickBooks',
@@ -3499,6 +3555,10 @@
           h('button', { class: 'btn ghost', type: 'button', onclick: je }, 'QuickBooks depreciation entry (.csv)'),
         ),
         A.guide ? A.guide('quickbooks', 'How to bring this into QuickBooks') : null,
+        // fixp12 (p28 #2): the checklist of what is done and missing, and all of these in one zip
+        A.viewOn && A.viewOn('yearpack')
+          ? h('p', null, h('a', { href: '#/yearpack' }, 'Year-end for your accountant: what is missing, and one zip ›'))
+          : null,
       ),
     );
   }
@@ -3546,13 +3606,19 @@
         // the year before's estimated tax card goes under Sales by month (Dec 27, a02)
         const pastC = overview(box, c);
         monthly(box, c);
+        // fixp12 (p27): the year's sales by department with a margin per department, when the split was typed
+        // fixp13 (p27): a past year with no split says so and takes year totals (daysales.js deptYearCard)
+        const dc = A.daySales && A.daySales.deptYearCard && A.daySales.deptYearCard(c.y, c.site);
+        if (dc) box.append(dc);
         box.append(pastC);
         cogsCard(box, c);
         linesCard(box, c);
         building(box, c);
         burn(box, c);
         limits(box, c);
-        rippleCard(box, 'Spending before December 31 to save tax?', 'purchase', { price: 2000, saves: 0 });
+        // fixp13 (p28): not for a year that is over (2026 on Jan 1 2027 said "Write it all off this year")
+        if (c.y >= new Date().getFullYear())
+          rippleCard(box, 'Spending before December 31 to save tax?', 'purchase', { price: 2000, saves: 0 });
         exportsCard(box, c);
       },
     );
@@ -4556,12 +4622,15 @@
         withSales < open &&
         !c.monthsMissing.length &&
         new Date().getMonth() < 9;
-    const pace = canStretch ? (c.profit * open) / withSales : c.profit;
+    // fixp1 (p04): a new owner's tax counts only their part of the year (no stretching a part year)
+    const own = ownShare(c),
+      pace = canStretch && own === 1 ? (c.profit * open) / withSales : c.profit * own;
     return {
       withSales,
-      canStretch,
+      canStretch: canStretch && own === 1,
       pace,
-      profit: P.mode === 'sofar' ? c.profit : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
+      own,
+      profit: P.mode === 'sofar' ? c.profit * own : P.mode === 'typed' && P.profitTyped !== '' ? +P.profitTyped : pace,
     };
   }
   // Paid so far for year y: payments recorded on Owner pay (or the total typed on Year-end plan), plus wages withheld.
@@ -4570,7 +4639,7 @@
   // quarter's share of the year's tax (the same share the payment table shows), never an amount saved as typed
   function shareOf(c) {
     const set = Math.max(0, planProfit(c).profit) * c.rate,
-      opened = openedFor(c.y),
+      opened = taxFrom(c.y),
       open = taxDates(c.y).map(x => !(opened && x.end <= opened)),
       nOpen = Math.max(1, open.filter(Boolean).length);
     return q => (open[q - 1] ? set / nOpen : 0);
@@ -4633,6 +4702,29 @@
     if (ys > 1800) return ys !== +y ? ys + '-01-01' : null;
     return A.demo ? '2022-01-01' : null;
   }
+  // fixp1 (p04): a new owner who bought a running store says the day (duties[site].ownedFrom, owner only). Taxes
+  // before it were the previous owner's: estimated tax and income tax count from that day, earlier ones are not asked.
+  const ownedFrom = () => ((S().duties || {})[S().site] || {}).ownedFrom || '';
+  const taxFrom = y => {
+    const o = openedFor(y),
+      w = ownedFrom();
+    return w && (!o || w > o) ? w : o;
+  };
+  // The part of year y's profit that is the new owner's: sales from the day they took over (by month, the first month
+  // by its days), or the months when no sales are typed. 1 when no day is set or it is before the year.
+  function ownShare(c) {
+    const w = ownedFrom(),
+      y = +c.y;
+    if (!w || w <= y + '-01-01') return 1;
+    if (w >= y + 1 + '-01-01') return 0;
+    const k = w.slice(0, 7),
+      dim = new Date(y, +w.slice(5, 7), 0).getDate(),
+      part = (dim - +w.slice(8) + 1) / dim,
+      ms = c.months || [],
+      wt = m => (m.k > k ? 1 : m.k === k ? part : 0),
+      all = ms.reduce((a, m) => a + (m.sales || 0), 0);
+    return all > 0 ? ms.reduce((a, m) => a + (m.sales || 0) * wt(m), 0) / all : ms.reduce((a, m) => a + wt(m), 0) / 12;
+  }
   // Anchor 11 (a02): months the store was open in year y, to one decimal (this year: up to this month). The month it
   // opened counts as the part it was open (opened Apr 12: 19 of 30 days), as on Get loan-ready. whole: calendar months
   // with any open day (a monthly bill like rent is paid for the whole first month).
@@ -4682,7 +4774,7 @@
       paidFull = paid,
       noSales = !(c.salesTotal > 0),
       unsure = !noSales && cogsLow(c),
-      opened = openedFor(n.y),
+      opened = taxFrom(n.y), // fixp1 (p04): or the day a new owner took over
       // wave 10 (zv333 #3): the year's tax is spread over the payments due after opening, so they add up to the year
       open = taxDates(n.y).map(x => !(opened && x.end <= opened)),
       nOpen = Math.max(1, open.filter(Boolean).length),
@@ -4819,7 +4911,10 @@
       // Anchor 12 (a02): only December typed for a store open all year read as the whole year's tax. Months gone by
       // with no sales typed (since it opened, or Jan 1) are named, and the figure says it is partial.
       tk = t.slice(0, 7),
-      unTyped = noSales || !c.monthsMissing ? [] : c.monthsMissing.filter(m => m.k < tk && m.k.startsWith(c.y + '')),
+      unTyped =
+        noSales || !c.monthsMissing
+          ? []
+          : c.monthsMissing.filter(m => m.k < tk && m.k.startsWith(c.y + '') && !(opened && m.k < opened.slice(0, 7))),
       typedMs = unTyped.length ? (c.months || []).filter(m => m.sales != null) : [],
       partSay = unTyped.length
         ? monthRun(unTyped) +
@@ -4840,10 +4935,12 @@
       assumed: Math.round(quarters.reduce((a, x) => a + (x.assumed || 0), 0) * 100) / 100,
       assumedN: quarters.filter(x => x.noAmt).length,
       paidFull,
+      // fixp10 (p24): each at its share to the cent (x.exact, what "marked paid" freezes), not rounded to the dollar:
+      // three rounded shares left Money's "income tax $1,605" $2 off the Jan 15 payment's $1,607
       paidIf: notRec.length
         ? taxPaid(
             c,
-            notRec.reduce((a, x) => a + (+x.suggest || 0), 0),
+            notRec.reduce((a, x) => a + (+x.exact || 0), 0),
           )
         : paidFull,
       amount: shown,
@@ -4923,6 +5020,12 @@
                   : 'Next estimated tax is due ' + when + '. What is paid covers it so far (estimate).',
     });
     if (partSay && amount > 0) out.text = out.text.replace(/\(estimate/, '(partial estimate') + '. ' + partSay.trim();
+    // fixp1 (p04): counted from the day a new owner took over, and said so
+    const own = ownedFrom();
+    if (own > n.y + '-01-01' && own < n.y + 1 + '-01-01') {
+      out.ownFrom = own;
+      out.text += (/[.]$/.test(out.text) ? ' ' : '. ') + 'Counted from ' + A.fmtDate(own) + ', when you took over.';
+    }
     if (catchUp && earlier > 1) {
       const nb = due.filter(x => x !== thisQ).length;
       out.catchUp = nb;
@@ -4932,6 +5035,9 @@
         (nb === 1 ? ' earlier payment has' : ' earlier payments have') +
         ' no payment saved: paying now limits the penalty.';
     }
+    // fixp5 (p11): not open yet and nothing owed: no payment date to worry about
+    if (notOpenYet() && !(out.total > 0))
+      out.text = 'No estimated income tax before you open. It starts after your first sale.';
     return out;
   }
   // fixw38 (a02): a year whose return day (Apr 15 the next year) has gone by and that is not marked filed: its rows ask
@@ -4954,6 +5060,21 @@
     const d = taxDueFor(c, taxDates(c.y)[3]);
     if (!d.opened) d.amount = d.total; // a year gone by: its return settles the whole year
     d.pastYear = true;
+    // fixp1 (p04): a year over before the new owner took over was the previous owner's: not asked, not owed
+    if (ownedFrom() >= c.y + 1 + '-01-01') {
+      Object.assign(d, {
+        settled: true,
+        notMine: true,
+        notRec: [],
+        missed: [],
+        noData: [],
+        short: [],
+        amount: 0,
+        total: 0,
+      });
+      d.text = 'For ' + c.y + ': before you owned the store. Not yours to pay.';
+      return d;
+    }
     // Dec 27 anchor 14 (a06): the owner said the year is filed and settled: nothing is past due or owed for it
     if (filedYes(c.y)) {
       Object.assign(d, { settled: true, notRec: [], missed: [], noData: [], short: [], amount: 0, total: 0 });
@@ -5482,6 +5603,27 @@
         h('summary', { style: 'display:inline' }, 'Late fees? ›'),
         who + ' an underpayment penalty, like interest, for each day it is late. Paying now stops it growing. ',
       ),
+      // fixp1 (p03): the prior-year safe harbor, next to "short", with its source
+      sh.length || days.length
+        ? h(
+            'span',
+            { class: 'small safeharbor', style: 'display:block' },
+            // fixp12 (p28 #5): "short" after paying: say what the quarter's share is measured against
+            sh.length
+              ? 'Short means less than a quarter of ' +
+                  sh[0].y +
+                  "'s estimate as it stands today, so it can grow as the year's profit grows. "
+              : '',
+            'Paid at least your whole ' +
+              ((list[0] || sh[0]).y - 1) +
+              ' tax this year, in 4 parts on time (110% if your income was over $150,000)? Then there is usually no federal penalty. ',
+            h(
+              'a',
+              { href: 'https://www.irs.gov/instructions/i2210', target: '_blank', rel: 'noopener' },
+              'IRS Form 2210 instructions',
+            ),
+          )
+        : '',
       ' Paid it already? ',
     ];
   }
@@ -5621,7 +5763,32 @@
   function splitNext(d) {
     const ts = A.taxState ? A.taxState() : {};
     if (d.unsure || d.pastYear || !(d.amount > 0) || ts.noIncome || !window.Ripple) return null;
-    const sp = incSplit(d.amount),
+    // fixp1 (p03): a payment gone by and part paid keeps its own split (an IRS payment leaves the state part short), as
+    // its row says; only the rest goes by the rate's shares. It said IRS $304 · Wisconsin $65 over rows of $22 · $347.
+    // fixp13 (p28): an earlier short payment counts only when the figure holds it (d.amount less this payment's own
+    // part). Jan 15 alone (Q1 not in it) read IRS $1,358 · Wisconsin $504 against quarters of IRS $1,534 · $328.
+    const partOf = x =>
+        !x.before && x.paid > 0 && !x.split && !x.noAmt && x.paid < x.suggest - 5 && incSplit(x.suggest),
+      left = x => x.suggest - x.paid,
+      early = (d.quarters || []).filter(x => x.past && partOf(x)),
+      thisQ = (d.quarters || []).find(x => x.q === d.q && !x.past && partOf(x)),
+      roomEarly = d.amount - (d.qAmt != null ? d.qAmt : d.amount),
+      part = (early.reduce((a, x) => a + left(x), 0) <= roomEarly + 1 ? early : []).concat(thisQ ? [thisQ] : []),
+      own = part.reduce(
+        (a, x) => {
+          const q = incSplit(x.suggest);
+          a.fed += Math.max(0, q.fed - (x.paid - x.paidSt));
+          a.st += Math.max(0, q.st - x.paidSt);
+          return a;
+        },
+        { fed: 0, st: 0 },
+      ),
+      rest = d.amount - own.fed - own.st,
+      r0 =
+        part.length && rest >= -1 ? incSplit(Math.max(0, rest)) || { fed: Math.round(Math.max(0, rest)), st: 0 } : null,
+      sp = r0
+        ? { fed: Math.round(own.fed) + r0.fed, st: Math.round(own.st) + r0.st, name: incSplit(1000).name }
+        : incSplit(d.amount),
       who = ts.wi || ts.picked ? ts.label : 'your state',
       when = A.fmtDate(d.date).replace(/, \d{4}$/, '') + ': ';
     return h(
@@ -5635,7 +5802,7 @@
             sp.name +
             ' about ' +
             usd(sp.st) +
-            ' (the same shares as your rate).'
+            (r0 ? ' (what each payment still needs).' : ' (the same shares as your rate).')
         : when + 'all of it is for the IRS; ' + who + ' income tax is not in this estimate until you type its rate. ',
       sp ? '' : h('a', { href: '#/books', onclick: toRate }, 'Type it ›'),
     );
@@ -5861,7 +6028,13 @@
       h(
         'table',
         { class: 't small', style: both ? 'font-size:.78rem' : null },
-        h('caption', { class: 'small muted', style: 'text-align:left' }, "Based on today's profit"),
+        h(
+          'caption',
+          { class: 'small muted', style: 'text-align:left' },
+          "Based on today's profit",
+          // fixp1 (p04): the payments before a new owner took over are not listed: say why
+          d.ownFrom && d.quarters.some(x => x.before) ? '. Earlier payments: before you owned it, not yours.' : '',
+        ),
         h(
           'thead',
           null,
@@ -6048,6 +6221,7 @@
               )
             : 0),
       ),
+      date: l.map(q => q.date).sort()[0] || '', // fixp1 (p04): the first one past due, for Today's date badge
       // "3 for 2025, 3 for 2026": a bare "Jan 15" could be either year's
       say:
         l.length === 1
@@ -6077,21 +6251,35 @@
                   href: '#/money',
                   area: 'money',
                   first: true,
+                  dueOn: od.date,
                 },
               ]
             : [];
       if (!owes(d, n) && n.date > A.addDays(t, 24)) return late;
+      // fixw42 (b03): not open yet, nothing owed: a calm line at the end, not a tax date at the top
+      if (!owes(d, n) && notOpenYet())
+        return late.concat([
+          {
+            t: 'No income tax to pay before you open. It starts after your first sales.',
+            href: '#/money',
+            area: 'money',
+            last: true,
+          },
+        ]);
       return late.concat([
         {
           t: d ? todayText(d) : 'Estimated tax is due ' + A.fmtDate(n.date),
           href: d && d.unsure ? (unpaidSup().length ? '#/bills' : '#/books') : '#/ownerpay',
           area: 'money',
           first: n.date <= A.addDays(t, 7), // fixw40 (r07): a tax due within 7 days leads Needs you
+          dueOn: owes(d, n) ? n.date : '', // fixp1 (p04): due today: first, with a date badge
         },
       ]);
     });
 
   A.books = {
+    ownedFrom,
+    taxFrom,
     defaultRate,
     typedFor,
     typedTax,
@@ -6147,6 +6335,8 @@
     loanMath,
     payCsv,
     monthCsv,
+    yearFiles,
+    nec1099,
     depFor,
     regular,
     treat,

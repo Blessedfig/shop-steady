@@ -113,7 +113,7 @@ const VRBO = [
     if (opts[0] === 'Shared by all units' && opts.includes('Unit C')) ok(label + ': Expenses asks which unit (or shared)'); else bad(label + ' unit box ' + opts);
     // side by side
     await go('#/lines'); t = await main();
-    if (/Every business side by side/.test(t) && /Upstairs stays/.test(t) && /The Blessed Fig Tree/.test(t) && /All together/.test(t)) ok(label + ': every location side by side'); else bad(label + ' lines ' + t.slice(0, 200));
+    if (/Every business side by side/.test(t) && /Upstairs stays/.test(t) && /Lantern Row Books/.test(t) && /All together/.test(t)) ok(label + ': every location side by side'); else bad(label + ' lines ' + t.slice(0, 200));
     if (label === 'phone'){ await clearToasts(); await p.screenshot({path:OUT + '/stays-3-lines-phone.png'}); }
     // staff never see it
     await setTier('staff'); await go('#/stays'); t = await main();

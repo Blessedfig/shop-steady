@@ -67,7 +67,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await pick('How is it?', 'Looks read'); await pick('How is it?', 'Like new'); await page.waitForTimeout(400);
     ok(await amt.inputValue() === '12.50' && await note.inputValue() === 'torn cover', '2. changing an answer keeps How much and Note');
     const ch = page.locator('main .retchosen');
-    ok(await ch.count() === 1 && /^Your answers: Cash · receipt · like new/.test((await ch.innerText()).trim()) && (await ch.locator('b').innerText()).trim() === 'Your answers:', '2. "Your answers:" in bold (' + (await ch.innerText()).trim() + ')');
+    ok(await ch.count() === 1 && /^Your answers: Bought here: yes · Condition: like new · When: last \d+ days · Proof: receipt · Paid: cash/.test((await ch.innerText()).trim()) && (await ch.locator('b').innerText()).trim() === 'Your answers:', '2. "Your answers:" in bold (' + (await ch.innerText()).trim() + ')');
     ok(await ch.evaluate(e => !!e.nextElementSibling && e.nextElementSibling.classList.contains('chkbtn')), '2. right above Check my limit');
     await shot('staff-w38-answers');
     await page.evaluate(() => { try { Object.keys(localStorage).filter(k => k.startsWith('ss-ret')).forEach(k => localStorage.removeItem(k)); } catch (e) {} });

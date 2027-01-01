@@ -35,7 +35,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.locator('main .retpin .amtnow').click(); await page.waitForTimeout(300);
   ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Amount in dollars'), '"Type the amount now" puts the cursor in the amount box');
   // round 34 (zv167, council r73): a second tap doesn't record the same refund twice, unless asked
-  const nref = () => page.evaluate(() => { const st = SSApp.state(); const hb = (st.handbook || {})[st.site] || {}; return (hb.awayLog || []).filter(x => x.sit === 'refund' && x.amt === 32).length; });
+  const nref = () => page.evaluate(() => { const st = SSApp.state(); const hb = (st.handbook || {})[st.site] || {}; return (hb.awayLog || []).filter(x => x.sit === 'refund' && (x.sticker || x.amt) === 32).length; }); // fixw42: no receipt logs sticker $32 + tax
   await page.fill('main input[aria-label="Amount in dollars"]', '32');
   const check = page.locator('main button', { hasText: 'Check my limit' }).first();
   await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); // w31: a refund's Check waits for the questions
@@ -51,7 +51,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await page.evaluate(() => document.querySelectorAll('main .away-ans .seg[role=group]').forEach(g => { if (!g.querySelector('[aria-pressed=true]')) g.querySelector('button').click(); })); 
     await page.locator('main button', { hasText: 'Check my limit' }).first().click(); await page.waitForTimeout(500); };
   await again(); ok((await nref()) === 3, 'a new note is a new refund');
-  ok(await page.locator('main button', { hasText: /Not doing it\? Undo this \$32(\.00)? \(\d/ }).count() === 1, 'the Undo names the amount and time');
+  ok(await page.locator('main button', { hasText: /Not doing it\? Undo this \$(32(\.00)?|33\.76) \(\d/ }).count() === 1, 'the Undo names the amount and time');
   await again(); ok((await nref()) === 3 && /already recorded at \d/.test(await page.locator('body').innerText()), 'the same refund after a reload is not added twice');
   ok(await page.evaluate(() => { const st = SSApp.state(); return !!(st.handbook[st.site].awayLog || []).find(x => x.again); }), '"Record it again" is marked for the owner');
   await shot('refundlim33');

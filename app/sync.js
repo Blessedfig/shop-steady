@@ -10,7 +10,7 @@
 (function(){
   const A = window.SSApp; if (!A) return;
   const {h, head, toast} = A;
-  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen']; // 'catalog' is shared separately by count.js
+  const SHARED = ['inv','exp','shifts','voice','people','notes','tax','setup','mods','scans','writeoffs','trips','pay','receiving','costs','till','safe','staffnotes','hr','decisions','requests','training','events','payroll','opps','wants','social','quests','cal','handbook','ramp','handmoney','trial','handoff','skills','cashflow','arrivals','keep','custmem','listorders','knowhow','guideDone','guideReports','trends','compare','checkup','duties','upkeep','stays','aimport','bookmix','usedin','oneoff','intake','timing','staysafe','changeline','posguide','household','bizplan','building','loanready','register','posdesk','posopen','gift']; // 'catalog' is shared separately by count.js
   // Wave 11 (zv344 #5, #7): the app's own bookkeeping (screen counts, timings, guide ticks). They still sync, but are not
   // offered in Undo a wipe and don't count as changes waiting to send.
   const SYSTEM = ['trial','timing','guideDone'];
@@ -31,8 +31,8 @@
   // The areas shared since Dec 8 wait for supabase/photos.sql (it makes compare/checkup manager-and-owner only and
   // lets the database take the new names); until it has run they stay on this device, as before.
   const LATE = ['guideDone','guideReports','trends','compare','checkup']; let lateOk = false;
-  let gateOk = false, oppsOk = false, hmOk = false, cmOk = false, stOk = false, hhOk = false, planOk = false; // Business plan, Your building, Get loan-ready wait for household.sql of Dec 20 // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
-  const shareable = k => k === 'household' ? hhOk && ownerGateOk : PLANS.includes(k) ? planOk && ownerGateOk : k === 'duties' ? dutiesOk : LATE.includes(k) ? lateOk : k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : k === 'stays' ? stOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
+  let gateOk = false, oppsOk = false, hmOk = false, cmOk = false, stOk = false, hhOk = false, planOk = false, giftOk = false; // 'gift' waits for supabase/secure.sql of Jan 1, which keeps its history and leaves names out. // Business plan, Your building, Get loan-ready wait for household.sql of Dec 20 // 'opps' waits for supabase/opportunities.sql, 'handmoney' for supabase/handover.sql, 'custmem' (customer memory) for supabase/secure.sql of Dec 4
+  const shareable = k => k === 'household' ? hhOk && ownerGateOk : PLANS.includes(k) ? planOk && ownerGateOk : k === 'duties' ? dutiesOk : LATE.includes(k) ? lateOk : k === 'opps' ? oppsOk : k === 'handmoney' ? hmOk : k === 'custmem' ? cmOk : k === 'stays' ? stOk : k === 'gift' ? giftOk : ((!GATED.includes(k) || gateOk) && (!OWNER_ONLY.includes(k) || ownerGateOk));
   const RANK = {staff:1, lead:2, manager:3, owner:4};
   const REFUSED = /\b(big-removal|punch-changed|punch-removed|punch-time)\b/; // saves the database turns down for staff (secure.sql)
   const VKEY = 'shop-steady-sync';
@@ -233,7 +233,7 @@
   // What only a manager's (3) or the owner's (4) sign-in can change. Put back by the database: say so, never leave "Removed"
   // or "Saved" standing. Everything else it changes (a stamp, a clock time waiting for an OK) is said where it is shown.
   const bySite = (d, keys) => Object.fromEntries(Object.entries(isObj(d) ? d : {}).filter(([, v]) => isObj(v)).map(([s, v]) => [s, keys.map(f => v[f])]));
-  const LOCKED = {shifts:[['the schedule', 3, d => d.sched], ['the closed days', 3, d => d.closed], ['Opening alone', 3, d => d.openNote], ['who was out sick or off', 3, d => d.away]],
+  const LOCKED = {shifts:[['the schedule', 3, d => d.sched], ['the closed days', 3, d => d.closed], ['Opening alone', 3, d => d.openNote], ['who was out sick or off', 3, d => d.away], ['who is in charge today', 3, d => d.charge]],
     handbook:[['who to call when stuck', 3, d => bySite(d, ['stuck'])], ['the owner\'s limits', 4, d => bySite(d, ['away'])]],
     till:[['the drawer settings', 3, d => bySite(d.sites, ['float', 'cap', 'allow', 'mode'])], ['who was already trained', 4, d => d.vouched]],
     pay:[['the pay schedule', 4, d => d.period]]};
@@ -244,9 +244,11 @@
     if (L.length) toast('Not changed: '+L.map(x => x[0]).join(' and ')+'. It takes '+(L.some(x => x[1] > 3) ? 'the owner' : 'a manager')+', signed in on their own phone.');
     return L.length > 0;
   }
+  // fixp8 (p20): a screen can say what the server kept as it was (events.js: "Here" ticks, walk-ins): it sets detail.said
+  const keptEv = (k, sent, there) => { const d = {k, sent, there, said:false}; try { document.dispatchEvent(new CustomEvent('ss-kept', {detail:d})); } catch(e){} return d.said; };
   async function push(){
     if (busy){ again = true; return busyDone; } busy = true;
-    let sentAny = false, stuck = '', bad = '', release; busyDone = new Promise(r => release = r);
+    let sentAny = false, stuck = '', bad = '', turned = false, release; busyDone = new Promise(r => release = r);
     clearTimeout(timer); clearTimeout(retryT);
     try {
       await whenReady();
@@ -289,7 +291,7 @@
           if (nv > 0){ const was = base[k]; ver[k] = nv; base[k] = snap; sentAny = true;
             const punched = k === 'shifts' && !same((was || {}).punches, snap.punches);
             if (there){ // what this device shows is what is there (anything typed since stays)
-              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); keptAs[k] = {ver:nv, sent:snap}; sayKept(k, was, snap, there.data); if (punched) clockSay(was || {}, snap, there.data); }
+              S[k] = adopt(S[k], merge(snap, S[k], there.data)); base[k] = clone(there.data); keptAs[k] = {ver:nv, sent:snap}; const sk = sayKept(k, was, snap, there.data), ke = keptEv(k, snap, there.data); turned = turned || sk || ke; if (punched) clockSay(was || {}, snap, there.data); }
             IDB.put(k, base[k]);
             if (punched && !exact) await clockHeld(was || {}, snap, mark);
             break; }
@@ -305,7 +307,7 @@
       if (stuck) throw new Error('busy');
       if (bad){ console.error('Not saved: ' + bad); throw new Error(bad.replace(/^\w+: /, '')); }
       // Dec 27 anchor 9 (a03): not the bare word "Saved", which sat in the header above every Save button
-      status('✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
+      status(turned ? 'Sent, but the server kept part of it as it was. See the screen.' : '✓ Up to date'); retryIn = 0; if (sentAny) refresh(); // shows the ✓ Sent marks
       if (A.photoQueue) A.photoQueue.pump();
     } catch(e){
       if (/\bnot-member\b/.test(e.message || '') && await removedNow()) return;
@@ -406,7 +408,7 @@
     let r; try { r = await sb.rpc('my_role'); } catch(e){ r = {error:e}; }
     if (r.error){
       // offline: keep the level the database gave this person last time on this device, else staff screens
-      let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)) last = x.role; } catch(e){}
+      let last = null; try { const x = JSON.parse(localStorage.getItem(ROLEKEY) || 'null'); if (x && x.who === tag(A.myEmail)){ last = x.role; if (x.id && !A.myPay) A.myPay = {id:x.id}; if (x.name && !A.myName) A.myName = x.name; } } catch(e){} // pass 2 (p05): who this login is (id and name only, never the pay), so Home keeps their clock card
       A.myRole = last || 'staff';
       if (!last) toast('Could not check your access level yet. Showing staff screens until it connects.');
       applyRole(); throw r.error;
@@ -421,7 +423,7 @@
     // Moved to a lower level since last time: also what this level reads without costs or other people's hours (it loads
     // again, masked), unless a change of their own is still waiting in it; and the facts, sales and photos kept here.
     if ((RANK[before] || 0) > (RANK[role] || 1)){
-      if (role === 'staff') ['shifts','inv','receiving','usedin','oneoff','intake'].forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
+      if (role !== 'manager') ['gift','usedin'].concat(role === 'staff' ? ['shifts','inv','receiving','oneoff','intake'] : []).forEach(k => { if (ver[k] != null && same(S[k], base[k])) off.push(k); });
       if (role !== 'manager'){ LOCAL.forEach(k => { delete S[k]; }); try { localStorage.removeItem('shop-steady-facts'); } catch(e){} await dropPhotos(pending()); }
     }
     // Receipts someone below manager logged before they had a way out (taxlog.js handIn): in the shared tax area a manager checks them
@@ -439,13 +441,14 @@
       yes('private_doc', 'opps'), yes('private_doc', 'handmoney'), yes('private_doc', 'custmem'), yes('private_doc', 'compare'),
       both(yes('owner_doc', 'household'), yes('private_doc', 'household')),
       both(yes('owner_doc', 'loanready'), yes('private_doc', 'loanready')),
-      yes('private_doc', 'stays')]); // rental money waits for supabase/rentals.sql
+      yes('private_doc', 'stays'), yes('masked_doc', 'gift')]); // rental money waits for supabase/rentals.sql
     gates.catch(() => {}); // a lost connection is thrown where the answers are used, below
     [A.myName, A.mfa, A.myPay] = await Promise.all([answer('my_name'), answer('mfa_status'), answer('my_pay')]); // my_pay: this person's own pay rate, if a manager linked their sign-in on the Team screen
+    try { localStorage.setItem(ROLEKEY, JSON.stringify({who:tag(A.myEmail), role, id:(A.myPay || {}).id, name:A.myName || undefined})); } catch(e){} // pass 2 (p05): for opening offline
     // Two-step sign-in required (supabase/secure.sql) but not finished on this login: the database treats it as staff.
     if (A.mfa && A.mfa.required && !A.mfa.done && (A.mfa.listed_role === 'owner' || A.mfa.listed_role === 'manager'))
       A.fixToast({msg:'Your '+A.tierName(A.mfa.listed_role)+' screens are locked until you turn on two-step sign-in for this login. It takes about 2 minutes.', fix:'#/safety', fixText:'Set it up'});
-    [gateOk, ownerGateOk, dutiesOk, oppsOk, hmOk, cmOk, lateOk, hhOk, planOk, stOk] = await gates;
+    [gateOk, ownerGateOk, dutiesOk, oppsOk, hmOk, cmOk, lateOk, hhOk, planOk, stOk, giftOk] = await gates;
     A.custmemShared = cmOk; A.plansShared = planOk && ownerGateOk;
     A.staysShared = stOk;
     applyRole(); ready = true;
@@ -529,8 +532,8 @@
       if (r.data == null && await removedNow()) return;
       ready = false; await init(); await pull(); A.fillSwitchers(); refresh(); };
     setInterval(() => { recheck().catch(() => {}); if (busy) return; if (document.visibilityState === 'visible') pull().then(() => waiting() && push()).catch(() => {}); else if (waiting()) push(); }, 30000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull().then(() => push()).catch(() => {}); else if (waiting()) push(); });
-    window.addEventListener('online', () => pull().then(() => push()).catch(() => push()));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ retryIn = 0; pull().then(() => push()).catch(() => {}); } else if (waiting()) push(); });
+    window.addEventListener('online', () => { retryIn = 0; pull().then(() => push()).catch(() => push()); }); // pass 2 (p05): back online sends now, not after the long wait offline built up
     window.addEventListener('pagehide', () => { if (waiting()) push(); });
   }
   // is this record (by id) on the server's copy yet? Used for the ✓ Sent marks.
@@ -539,7 +542,8 @@
     if (!seenCache[k] || seenCache[k].v !== ver[k]) seenCache[k] = {v:ver[k], s:JSON.stringify(b)};
     return seenCache[k].s.includes('"id":"'+id+'"'); }
   window.addEventListener('offline', () => status('Offline: changes are kept here and sync later', true));
-  A.sync = {waiting, changes, failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
+  // fixp9 (p20): areas: the parts with unsent changes (offline.js "Changes from earlier")
+  A.sync = {waiting, changes, areas:() => sb ? SHARED.filter(k => !SYSTEM.includes(k) && mine(k)) : [], failing:() => !!lastErr, gateOk:()=>gateOk, oppsOk:()=>oppsOk, start, merge, mergeFirst, pull:() => pull(), push, onServer, forget, wipe, dropAside:email => setAside(tag(email), {}, true),
     // send what is waiting now (used before signing out); waits for a save already on its way
     flush: async () => { if (!sb) return 0; clearTimeout(timer); for (let i = 0; i < 3 && (busy || waiting()); i++){ try { await busyDone; if (waiting()) await push(); } catch(e){} if (!busy && waiting() && lastErr) break; } return waiting(); },
     clearWho: () => { try { localStorage.removeItem(WHO); } catch(e){} }, tag};

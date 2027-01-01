@@ -110,6 +110,37 @@ begin
   if not (public.private_doc('bizplan') and public.private_doc('building') and public.private_doc('loanready')) then raise exception 'plan areas must be private'; end if;
   if not (public.private_doc('compare') and public.private_doc('checkup') and public.private_doc('stays')) then raise exception 'compare, checkup and stays must stay private'; end if;
 end $$;
+-- Jan 2 2027 (fixp12): a customer's phone on a refund ask. A Front desk login adds it to customer memory under the ask's id
+-- (cust_phone_add), can't read it back, can't change one that is there, and can't write under a gift card's id.
+reset role;
+delete from public.app_docs where key = 'custmem';
+insert into public.app_docs (key, data, version) values ('custmem', '{"main":{"gcc":{"gc1":{"n":"Pat"},"wold1":{"ph":"555-0100"}},"notes":{"x":1}}}', 3);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"desk@test.local","sub":"00000000-0000-0000-0000-000000000001"}', true);
+do $$
+declare n int;
+begin
+  if not public.cust_phone_add('main', 'wab12cd', '(608) 555-0142') then raise exception 'front desk could not add an ask''s phone'; end if;
+  if not public.cust_phone_add('main', 'wab12cd', '(608) 555-0142') then raise exception 'a phone sent twice was called lost'; end if;
+  if public.cust_phone_add('main', 'wab12cd', '608-555-0199') then raise exception 'front desk changed a phone already kept'; end if;
+  if public.cust_phone_add('main', 'wold1', '608-555-0199') then raise exception 'front desk replaced an older phone'; end if;
+  if public.cust_phone_add('main', 'gc1', '608-555-0199') then raise exception 'front desk wrote under a gift card'; end if;
+  if public.cust_phone_add('main', 'wxyz1', 'call me') or public.cust_phone_add('main', 'wxyz2', '12') then raise exception 'front desk kept something that is not a phone'; end if;
+  if public.cust_phone_add('../x', 'wxyz3', '608-555-0199') then raise exception 'odd location name accepted'; end if;
+  select count(*) into n from public.read_docs(array['custmem']);
+  if n <> 0 then raise exception 'front desk read customer memory'; end if;
+  select count(*) into n from public.app_docs where key = 'custmem';
+  if n <> 0 then raise exception 'front desk read customer memory from the table'; end if;
+end $$;
+reset role;
+do $$
+declare d jsonb;
+begin
+  select data into d from public.app_docs where key = 'custmem';
+  if d #>> '{main,gcc,wab12cd,ph}' is distinct from '(608) 555-0142' then raise exception 'the phone was not kept: %', d; end if;
+  if d #>> '{main,gcc,wold1,ph}' is distinct from '555-0100' or d #>> '{main,gcc,gc1,n}' is distinct from 'Pat' or d #>> '{main,notes,x}' is distinct from '1' then raise exception 'customer memory lost something: %', d; end if;
+  if (select version from public.app_docs where key = 'custmem') <> 4 then raise exception 'custmem version did not move once'; end if;
+end $$;
 -- Jan 2 2027 (fixp13, p30): a store manager's login doesn't get the owner's own HR file, "Owner only" notes, reviews and
 -- coaching about themselves the owner hasn't shared, notes about themselves, the owner's "If I can't run the store" plan,
 -- or the right to set their own stock money. Their saves keep all of it. Below manager: no rules marked for managers.

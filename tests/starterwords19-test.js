@@ -32,14 +32,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     if (await page.locator('button[data-sit="pricetag"]').getAttribute('aria-pressed') !== 'true') { await page.locator('button[data-sit="pricetag"]').click(); await page.waitForTimeout(500); }
     return page.locator('main').innerText(); };
   let t = await open('staff');
-  ok(/Follow this\. It's the standard way to handle this\. The owner hasn't written their own rule for it yet\./.test(t), 'staff: starter says follow this, the standard way');
+  // fixp1 (p02): the "no rule yet" line is for managers and the owner only
+  ok(!/hasn't written their own rule/.test(t), 'staff: no "the owner hasn\'t written" line');
   ok(!/Starter answer/.test(t) && !/Write the store's own rule/.test(t), 'staff: no owner talk');
   ok(/Don't sell it at \$0\. Ask the owner or a manager for the price/.test(t), 'a $0.00 price is never sold at $0: ask the owner or a manager');
   await shot('starterwords19-staff');
   t = await open('owner');
-  ok(/Write the store's own rule/.test(t), 'owner: sees where to write the store\'s own rule');
-  await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/ringup/deposit'; SSApp.route(); }); await page.waitForTimeout(400);
-  ok(/Follow these steps\. It's the standard way to handle this/.test(await page.locator('main').innerText()), 'deposit steps use the same wording');
+  ok(/Write the store's own rule/.test(t) && /Follow this\. It's the standard way to handle this\. The owner hasn't written their own rule for it yet\./.test(t), 'owner: starter says follow this, the standard way, and where to write the store\'s own rule');
+  await page.evaluate(() => { SSApp.state().tier = 'manager'; location.hash = '#/ringup/deposit'; SSApp.route(); }); await page.waitForTimeout(400);
+  ok(/Follow these steps\. It's the standard way to handle this/.test(await page.locator('main').innerText()), 'deposit steps use the same wording (manager)');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'All passed'); process.exit(fails ? 1 : 0);

@@ -5,7 +5,7 @@
 //   - Undo a wipe on a database without doc_peek: no See it / Put this back, a tech-helper line, "(not yet)" in the list.
 //   - Undo list: no system areas, plain names, "1 copy". Put this back that fails, or is cancelled, says so.
 //   - Expenses: Edit on each row, kept in the row's change log with old and new values. Removed elsewhere: nothing saved.
-//   - Offline: "Saved on this device. It goes up when you're online." and the waiting count is the records changed.
+//   - Offline: "Saved on this phone. Sends when the signal is back." (offline.js, pass 2) and the waiting count is the records changed.
 // Run: node tests/recover-w11-test.js [screenshot folder]
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -177,7 +177,7 @@ const RPC = {
   await p.selectOption('main form select[name=cat]', 'Supplies'); // fixw36: no category is picked for you
   await p.click('main form button[type=submit]'); await p.waitForTimeout(900);
   tt = await toasts();
-  ok(/^Saved on this device\. It goes up when you're online\./.test(tt), 'offline, the save says where it is: ' + tt.slice(0, 90));
+  ok(/^Saved on this phone\. Sends when the signal is back\./.test(tt), 'offline, the save says where it is: ' + tt.slice(0, 90)); // pass 2 (p05): offline.js words
   await p.evaluate(() => { SSApp.state().trial = { uses: { d: { today: Date.now() } } }; SSApp.save(true); document.dispatchEvent(new Event('ss-sync')); });
   const bar = await p.locator('#netbar').innerText(), after = await p.evaluate(() => SSApp.sync.changes());
   ok(after === before + 1 && new RegExp(' ' + after + ' changes? (is|are) waiting').test(bar), 'the waiting count goes up by one for one change, not by every area it touched (' + before + ' then ' + after + '): ' + bar);

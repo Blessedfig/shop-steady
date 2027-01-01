@@ -62,7 +62,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const rf = await page.locator('main input[name="refunds"]').inputValue(), said = await page.locator('main p[aria-live]').first().innerText();
   ok(rf === '18.99', 'after the Shopify reading, Cash refunds given keeps the logged $18.99: ' + rf);
   ok(/Refunds for older sales are not in it/.test(said) && !/after change and cash refunds/.test(said), 'the register line says what its number leaves out: ' + said);
-  ok(/Filled from 1 cash refund logged/.test(await page.locator('main .crfill').innerText()), 'and says where the refund number came from');
+  ok(/Filled from the returns saved today: 1 cash refund /.test(await page.locator('main .crfill').innerText()), 'and says where the refund number came from');
   const outF = page.locator('main form:has(button:text-is("Finish my drawer"))');
   await outF.locator('input[name="b20"]').fill('6'); await outF.locator('input[name="b10"]').fill('1'); await outF.locator('input[name="b1"]').fill('1'); await outF.locator('input[name="c1"]').fill('1');
   await outF.locator('button:text-is("Finish my drawer")').click(); await page.waitForTimeout(500);

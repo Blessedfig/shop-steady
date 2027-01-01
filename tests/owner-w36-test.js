@@ -371,7 +371,8 @@ const src = f => fs.readFileSync(path.join(ROOT, 'app', f), 'utf8');
     await page.waitForTimeout(300);
     ok((await page.locator('main details.rulesugtopic[open]').count()) === 1, '9. a topic opens under Ideas');
     await page.fill('main details.ownrule textarea[name=rule]', 'Cut fabric is not returned.');
-    await page.locator('main details.ownrule button[type=submit]').click();
+    // pass 7/8: the form now has a Save rule under the box and one in the why fold; use the first
+    await page.locator('main details.ownrule button[type=submit]').first().click();
     await page.waitForTimeout(600);
     ok(/Cut fabric is not returned\./.test(await text()), '9. a rule saves with only the rule typed');
     await shot('9-rules');

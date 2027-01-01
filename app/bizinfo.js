@@ -426,6 +426,31 @@
         keep(true);
       });
       yearIn.closest('label').after(h('label', { class: 'f' }, 'Day the store opened (if you know it)', day, said));
+      // fixp1 (p04): a new owner who bought a running store: taxes before this day were the previous owner's
+      const du = () => ((st.duties = st.duties || {})[sid] = st.duties[sid] || {}),
+        own = h('input', {
+          type: 'date',
+          max: A.isoDay(new Date()),
+          value: ((st.duties || {})[sid] || {}).ownedFrom || '',
+          'aria-label': 'New owner since',
+        }),
+        ownSaid = h('span', { class: 'small muted', 'aria-live': 'polite' });
+      own.addEventListener('change', () => {
+        const d = own.value;
+        if (d && d > A.isoDay(new Date())) return toast('That day has not happened yet.');
+        if (d) du().ownedFrom = d;
+        else delete du().ownedFrom;
+        A.save();
+        ownSaid.textContent = d
+          ? '✓ Saved. Taxes before ' + A.fmtDate(d) + " were the previous owner's: Money won't ask about them."
+          : '✓ Saved.';
+      });
+      own.addEventListener('input', e => e.stopPropagation());
+      day
+        .closest('label')
+        .after(
+          h('label', { class: 'f bizowned' }, 'Bought this store? New owner since (leave empty if not)', own, ownSaid),
+        );
     }
     // w18 (a03): the sales tax rate next to the state, the same one rate as Money > Your register (A.setStoreTax). It
     // saves by itself, like the opening day.

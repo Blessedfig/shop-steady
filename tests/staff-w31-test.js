@@ -156,6 +156,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await chk.isDisabled() && (await page.locator('main .chkneed').innerText()) === 'Answer: How did they pay?', '7. a full refund still waits for "Answer: How did they pay?"');
     await answer([['How did they pay?', 'Cash']]);
     ok(!(await chk.isDisabled()) && await page.locator('main .chkneed').isHidden(), '7. all answered: Check is on');
+    await page.evaluate(() => document.querySelectorAll('main details.retrulefold').forEach(d => { d.open = true; })); // fixp4: folded on a phone
     // 10. the register is named
     ok(/do the return on the register \(the POS app you ring sales on\)/.test(await main()), '10. refund steps: "the register (the POS app you ring sales on)"');
     await shot('staff-w31-refund');

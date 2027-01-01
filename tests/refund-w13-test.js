@@ -39,6 +39,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 1. refund: limit check before the register ----------
   await go('staff', '#/away/refund');
+  await page.evaluate(() => document.querySelectorAll('main details.retrulefold').forEach(d => { d.open = true; })); // fixp4: folded on a phone
   const steps = await page.locator('main .retorder li').allInnerTexts();
   ok(steps.length === 3 && /tap Check/.test(steps[1]) && /Over your limit/.test(steps[1]) && /Then do the return on the register/.test(steps[2]), 'steps: answer, then type the amount and Check, then the register (' + steps.map(s => s.slice(0, 30)).join(' | ') + ')');
   ok(!/register/.test(steps[1]), 'the Check step says nothing about the register');
@@ -62,7 +63,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   let a = await ask('customer was rude to me what do i do');
   ok(/A customer is rude or yelling at me/.test(a) && !/complains a coworker/.test(a), '"customer was rude to me" gets the rude-to-me answer');
   ok(/1\. Stay calm/.test(a) && /don't have to take abuse/.test(a) && /I'll have the owner call you/.test(a) && /call 911/.test(a), 'it is numbered steps: stay calm, no abuse, owner call, 911 if unsafe');
-  ok(/owner hasn't written their own rule/.test(a), 'it is marked a starter the owner confirms');
+  ok(/owner hasn't written their own rule/.test(await page.evaluate(async q => { const t0 = SSApp.state().tier; SSApp.state().tier = 'owner'; const r = (await SSJune.answer(q)).t || ''; SSApp.state().tier = t0; return r; }, 'customer was rude to me what do i do')), 'it is marked a starter the owner confirms (owner; staff see no such line, fixp1)');
   a = await ask('a customer yelled at me and called me names');
   ok(/A customer is rude or yelling at me/.test(a) && !/called in/.test(a), '"called me names" does not hit "someone called in"');
   ok(/complains a coworker was rude/.test(await ask('a customer complains my coworker was rude')), 'a complaint about a coworker still gets the coworker answer');

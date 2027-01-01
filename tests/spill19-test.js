@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const t = await page.locator('main').innerText();
   ok(t.indexOf('nobody slips') > 0 && t.indexOf('nobody slips') < t.indexOf('blot with paper towels'), 'the slip hazard comes before the books');
   ok(/don't rub/.test(t) && /pages fanned/.test(t) && /call or text the owner now/.test(t), 'blot, fan to dry, and leaks go to the owner now');
-  ok(/Follow this\. It's the standard way/.test(t), 'marked as a starter');
+  ok(!/hasn't written their own rule/.test(t), 'staff: no "no rule yet" line (fixp1: managers and the owner only)');
   await shot('spill19');
   for (const q of ['a kid spilled hot cocoa on a stack of books', 'there is a leak dripping from the ceiling']) {
     await page.evaluate(() => { location.hash = '#/ask'; SSApp.route(); }); await page.waitForTimeout(400);

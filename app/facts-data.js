@@ -40,6 +40,11 @@
     'business.zip':         {g:'business', t:'ZIP', kind:'text', see:'staff', say:['zip']},
     'business.county':      {g:'business', t:'County', kind:'text', see:'staff', say:['county']},
     'business.downtown':    {g:'business', t:'Inside the downtown district?', kind:'choice', opts:YN, see:'staff', def:'unsure', say:['downtown']},
+    // fixp14 (p31): local delivery the store does itself (Shopify takes the orders and the fee). Said once, shown on the
+    // "Online orders, pickup and delivery" guide and in Ask the app. No money logic reads these.
+    'delivery.area':        {g:'business', t:'Local delivery: where you deliver', kind:'text', see:'staff', help:'For example: within 5 miles of the store. Set the same area in Shopify so customers see it at checkout.', say:['deliver within','delivery area']},
+    'delivery.fee':         {g:'business', t:'Local delivery: fee', kind:'money', see:'staff', min:0, max:1000, help:'What a customer pays for delivery. Set the same price in Shopify. 0 means free.', say:['delivery fee']},
+    'delivery.who':         {g:'business', t:'Local delivery: who drives, and when', kind:'text', see:'staff', help:'For example: Sam drives on Saturdays.', say:['drives','delivers']},
     'business.legal':       {g:'business', t:'Legal name, EIN, seller\'s permit, SAN', tAny:'Legal name, EIN, seller\'s permit', kind:'text', see:'owner', linked:'#/bizinfo', secret:true, help:'Kept in Business details, owner only, for vendor forms.'},
 
     // ---------- building ----------
@@ -60,6 +65,10 @@
     // ---------- money ----------
     'money.margin_target':  {g:'money', t:'Margin you aim for on orders', kind:'percent', see:'lead', def:0.5, min:0, max:0.95, help:'Customer orders under this get flagged with the price that reaches it.', say:['margin']},
     'money.special_order_tiers': {g:'money', t:'Special-order pricing tiers', kind:'text', see:'lead', linked:'#/pricing'},
+    // fixp1 (p02): a dropped card reader and a drawer low on change mid-rush. Front desk steps read these.
+    'money.card_by_hand':   {g:'money', t:'Card reader down: may staff type a card in by hand on the register?', kind:'choice', opts:[['yes','Yes, with the customer there'],['no','No: cash, or hold the item'],['unsure','Not decided yet']], see:'staff', def:'unsure',
+                             help:'Shown in Ring up a sale when the reader stops. In Shopify, manual card entry must be turned on for staff.', say:['type a card in','key in a card','manual card']},
+    'money.change_where':   {g:'money', t:'Where spare coin rolls and small bills are kept, and who can get them', kind:'text', see:'staff', nocode:true, help:'For example: Rolls in the office drawer. A manager or the owner opens the safe. Never type a safe code here.', say:['spare change','coin rolls','rolls are']},
     'owner.hours_per_week': {g:'money', t:'Hours you work in the business in a usual week', kind:'number', see:'owner', min:0, max:120, help:'Used to work out what you earn per hour.', say:['i work','hours a week']},
 
     // ---------- people and vendors ----------
@@ -77,12 +86,13 @@
   // Where each fact is used: screen ids (A.VIEWS). Checked against the code by tests/facts-test.js.
   const USED = {
     'business.name':['handover','handbook','compare','website'],
-    'business.state':['okay','easysetup','compare','heading','opps','bizinfo','govpath','aichats','bizplan','website','start'],
+    'business.state':['okay','easysetup','compare','heading','opps','bizinfo','govpath','aichats','bizplan','website','start','owed'],
     'business.county':['compare','heading','opps'],
-    'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website'],
+    'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website','owed'],
     'business.downtown':['opps','bizplan'],
-    'business.street':['okay','bizinfo','govpath','website'], 'business.zip':['okay','bizinfo','govpath','website'], 'business.phone':['bizinfo','website'], 'business.website':['bizinfo'],
-    'business.store_type':['bizinfo','aichats','bizplan','website'], 'business.year_started':['bizinfo','bizplan','books','sales'],
+    'delivery.area':['facts','guide'], 'delivery.fee':['facts','guide'], 'delivery.who':['facts','guide'],
+    'business.street':['okay','bizinfo','govpath','website','owed'], 'business.zip':['okay','bizinfo','govpath','website','owed'], 'business.phone':['bizinfo','website','owed'], 'business.website':['bizinfo','owed'],
+    'business.store_type':['bizinfo','aichats','bizplan','website','firststock'], 'business.year_started':['bizinfo','bizplan','books','sales'],
     'building.ownership':['opps','building'],
     'building.historic':['opps'],
     'building.sales_floor_sqft':['compare','bizinfo'],
@@ -95,6 +105,7 @@
     'routines.close':['checklists','kiosk','handover','handbook','bizplan'],
     'money.margin_target':['listorder','tobuy','aichats'],
     'owner.hours_per_week':['heading'],
+    'money.card_by_hand':['ringup','away'], 'money.change_where':['ringup','away'],
     'people.team':['team','schedule','timesheets','bizplan'],
     'vendors.list':['vendors','checkin','listorder','bizplan'],
     'ai.help':['ask','shelf','wantbook','notes','phone','records','connectai','facts']
@@ -111,5 +122,7 @@
   const WHEN = [['open','Opening'],['close','Closing'],['daily','During the day'],['weekly','Every week'],['monthly','Every month'],['as_needed','When needed'],['season','Once a season']];
   const DAYS = [['mon','Monday'],['tue','Tuesday'],['wed','Wednesday'],['thu','Thursday'],['fri','Friday'],['sat','Saturday'],['sun','Sunday']];
   const STORED = Object.keys(FACTS).filter(k => !FACTS[k].linked && !(FACTS[k].calc && (FACTS[k].kind === 'map')));
-  window.SSFactsData = {GROUPS, FACTS, USED, SPACE_KINDS, SPACE_USES, TAX_USES, WHEN, DAYS, STORED};
+  // fixp15 (p31 #1): a screen that needs a page of its own ("#/guide" alone is "That guide was not found")
+  const ONLINE = {guide:['#/guide/online', 'Online orders guide']}, USEAT = {'delivery.area':ONLINE, 'delivery.fee':ONLINE, 'delivery.who':ONLINE};
+  window.SSFactsData = {GROUPS, FACTS, USED, USEAT, SPACE_KINDS, SPACE_USES, TAX_USES, WHEN, DAYS, STORED};
 })();

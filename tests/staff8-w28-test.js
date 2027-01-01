@@ -179,7 +179,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await go('#/checklists', 'staff');
     await page.locator('main .seg button[data-part="close"]').click(); await page.waitForTimeout(400);
     // anchor 18 (a10, a12): front desk sees no name and no button for an old clock-in; the owner is told by itself
-    ok(await page.locator('main .stillon button.stillgone').count() === 0 && await page.locator('main .stillon .stillanon').count() === 1, '7. front desk: no "Tell the owner" button, one line with no name');
+    ok(await page.locator('main .stillon button.stillgone').count() === 0 && await page.locator('main .stillon').count() === 0, '7. front desk: no "Tell the owner" button and no line (fixp14)');
     const tx = await main();
     ok(/No shift lead, manager or owner is on the clock/.test(tx) && !/Nobody above you/.test(tx), '7. "No shift lead, manager or owner is on the clock"');
     const g = await page.locator('main .up-safety [data-task]').evaluateAll(rs => rs.map(r => [r.getAttribute('role'), r.getAttribute('aria-label')]));
@@ -204,7 +204,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const pick = async (q, a) => { await page.locator('main .seg[aria-label="' + q + '"] button', { hasText: a }).first().click(); await page.waitForTimeout(150); };
     await pick('Did they buy it here?', 'Yes'); await pick('How is it?', 'Like new'); await pick('When did they buy it?', 'In the last'); await pick('Proof they bought it here?', 'Receipt'); await pick('How did they pay?', 'Cash');
     const c = await page.locator('main .retchosen').innerText().catch(() => '');
-    ok(/Your answers: Cash · receipt · like new · last \d+ days/.test(c), '9. the result repeats the answers (' + c + ')');
+    ok(/Your answers: Bought here: yes · Condition: like new · When: last \d+ days · Proof: receipt · Paid: cash/.test(c), '9. the result repeats the answers (' + c + ')');
     const ys = await page.locator('main .seg button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top + scrollY)).join(','));
     await pick('How did they pay?', 'Card'); await pick('How is it?', 'Looks read');
     const ys2 = await page.locator('main .seg button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top + scrollY)).join(','));
