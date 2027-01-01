@@ -261,7 +261,7 @@
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(card()); add(askLine()); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); add(A.pwLine && A.pwLine()); later(); return; }
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(card()); add(askLine()); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
     // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
     // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
     // Need a decision? (refund and discount limits) next to it.
@@ -275,6 +275,7 @@
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
     add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
+    if (isOwner()) add(A.openShopCard && A.openShopCard()); // feature 5: opening a new store: "Stage 3 of 8 · 11 of 40 steps" until the first sale (openshop.js)
     let list = needsList();
     if (drawerUp) list = list.filter(x => !(x.top && x.href === '#/drawerlog')); // already in the top block
     if (nx && nx.kind === 'need' && big) list = list.slice(1); // already the big card above

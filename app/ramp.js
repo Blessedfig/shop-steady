@@ -435,6 +435,7 @@
     out:'Scan or type what ran out. A manager sees it on their list.', custvoice:'Write down what a customer asked for, even if we don\'t carry it.',
     till:'Count the drawer at the start and end of your shift. The app does the math.', payroll:'Pay runs come from the time clock. Gusto or QuickBooks Payroll does the taxes.',
     books:() => 'The tax year in one place' + (!A.usesShopify || A.usesShopify() ? ', tied to Shopify sales.' : ', from the days you type.') /* w27 (a04) */, social:'Draft a post with a photo; the owner says OK; it goes out.',
+    openshop:'Every step from the idea to your first 90 days, in order. Tick each one; steps done on another screen tick themselves.',
     rewards:'Points on every sale, rewards customers use at the register.', gift:'Look up a card by number or name, use part of it, or sell a new one. The app keeps the balance.', giftlist:'Every gift card and store credit, what the store owes on them, and old unused ones.',
     events:'Plan events ahead with sign-ups and reminders, then log how it went; the impact report builds itself.',
     opps:'Grants, loans and credits that fit this store, with deadlines.', ripple:'Move a slider and see every effect a money decision has.',
