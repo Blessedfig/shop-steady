@@ -204,7 +204,7 @@
       .forEach(e => {
         (by[e.cat] = by[e.cat] || []).push(e);
       });
-    return Object.entries(by)
+    const out = Object.entries(by)
       .filter(([c]) => !have.has(c.toLowerCase()))
       .map(([c, list]) => {
         const last = list.sort((a, b) => (a.date < b.date ? 1 : -1))[0];
@@ -212,6 +212,17 @@
         while (due < today()) due = next(due, 'month', dayOf(last.date));
         return { t: c, amt: Math.round(Math.max(...list.map(e => +e.amt || 0))), every: 'month', next: due };
       });
+    // fixp5 (p11): not open yet, no bills: the monthly costs typed on Opening a bookstore, not asked for again
+    const op = A.openShop && A.openShop.notSelling() && !C().bills.length && A.openShop.data();
+    if (op && +op.mo > 0 && !out.some(b => RENT_RE.test(b.t)))
+      out.unshift({
+        t: 'Monthly costs: rent, pay, bills',
+        amt: Math.round(+op.mo),
+        every: 'month',
+        next: next(today().slice(0, 8) + '01', 'month'),
+        from: 'from your opening plan',
+      });
+    return out;
   }
   const settings = () => {
     const c = C(),
@@ -644,7 +655,7 @@
                         done();
                       },
                     },
-                    '+ ' + rent.t + ' ' + whole(rent.amt) + ' a month (from Expenses)',
+                    '+ ' + rent.t + ' ' + whole(rent.amt) + ' a month (' + (rent.from || 'from Expenses') + ')',
                   )
                 : h(
                     'a',
@@ -784,9 +795,11 @@
         h(
           'p',
           { class: 'small muted cfrentauto' },
-          'Rent: ' +
+          (rentAuto.from ? 'Monthly costs: ' : 'Rent: ') +
             whole(+rentAuto.amt || 0) +
-            ' a month, from Expenses, next due ' +
+            ' a month, ' +
+            (rentAuto.from || 'from Expenses') +
+            ', next due ' +
             A.fmtDate(rentAuto.next) +
             '. Wrong? Remove it under the bills below and add your own.',
         ),
@@ -864,7 +877,9 @@
               { class: 'small' },
               (o.tax.amount > 0 || o.tax.rough > 0
                 ? 'Counts the estimated income tax. '
-                : 'Estimated income tax is not counted yet. ') + String(o.tax.text || '').replace(/\.?$/, '. '),
+                : A.books.notOpenYet && A.books.notOpenYet()
+                  ? '' // fixp5 (p11): the text says it starts after the first sale
+                  : 'Estimated income tax is not counted yet. ') + String(o.tax.text || '').replace(/\.?$/, '. '),
               h('a', { href: '#/ownerpay' }, 'Owner pay'),
             )
           : null,
@@ -1175,7 +1190,13 @@
         ? h(
             'div',
             { class: 'cfsug' },
-            h('p', { class: 'small' }, 'From your Expenses, these look like regular bills:'),
+            h(
+              'p',
+              { class: 'small' },
+              sug.some(b => b.from)
+                ? 'These look like regular bills:'
+                : 'From your Expenses, these look like regular bills:',
+            ),
             sug.map(b =>
               h(
                 'button',
@@ -1188,7 +1209,7 @@
                     A.route();
                   },
                 },
-                '+ ' + b.t + ' ' + whole(b.amt) + ' a month',
+                '+ ' + b.t + ' ' + whole(b.amt) + ' a month' + (b.from ? ' (' + b.from + ')' : ''),
               ),
             ),
           )

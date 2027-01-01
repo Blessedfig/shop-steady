@@ -5546,7 +5546,9 @@
                               : 'Next payment due ' + A.fmtDate(d.date) + '.') +
                           ' ',
                       ]
-                    : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
+                    : A.books.notOpenYet && A.books.notOpenYet()
+                      ? 'starts after your first sale. ' // fixp5 (p11): no Jan 15 date for a store not open yet
+                      : 'unknown until sales are in. Next payment due ' + A.fmtDate(d.date) + '. ',
               d.assumedN && known && A.books.realAmt
                 ? [A.books.realAmt(d.assumedN > 1 ? 'Type the real amounts ›' : 'Type the real amount ›'), ' ']
                 : '',

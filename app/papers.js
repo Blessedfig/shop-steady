@@ -93,7 +93,11 @@
   }
   const expired = r => r.expires && r.expires < A.isoDay(new Date());
   const soon = r => r.expires && !expired(r) && r.expires <= A.addDays(A.isoDay(new Date()), 45);
-  const counted = () => P.papers.filter(p => applies(p) && !(p.credit && prepay()));
+  // fixp5 (p11): a store not open yet has no space to photograph or lease to scan: those wait, and don't count as missing
+  const SPACE = ['storefront', 'lease'];
+  const notOpen = () => !!(A.openShop && A.openShop.notSelling && A.openShop.notSelling());
+  const waits = p => SPACE.includes(p.id) && notOpen() && status(p.id) === 'missing';
+  const counted = () => P.papers.filter(p => applies(p) && !(p.credit && prepay()) && !waits(p));
   A.papersReady = () => {
     const list = counted().filter(p => status(p.id) !== 'skip');
     return { ready: list.filter(p => ['file', 'paper'].includes(status(p.id))).length, total: list.length };
@@ -359,17 +363,23 @@
       .filter(g => g.needs && g.needs.includes('s211'))
       .map(vendorOf);
   };
+  // fixp5 (p11): a store not open yet sees only vendors of its own kind (a new bookstore: book vendors, not game shops)
+  const KIND_GROUP = { bookstore: 'books', games: 'games' };
   const usedBy = id => {
-    const G = (A.guideData && A.guideData.guides) || {};
+    const G = (A.guideData && A.guideData.guides) || {},
+      grp = notOpen() && KIND_GROUP[site().type || 'bookstore'];
     return Object.values(G).filter(
-      g => (g.needs || []).includes(id) && (!g.types || !site().type || g.types.includes(site().type)),
+      g =>
+        (g.needs || []).includes(id) &&
+        (!g.types || !site().type || g.types.includes(site().type)) &&
+        !(grp && ['books', 'games'].includes(g.group) && g.group !== grp),
     );
   };
   function paperCard(p, redraw, openId) {
     p = stateP(p);
     const st = status(p.id),
       mine = (rows || []).filter(r => r.paper === p.id),
-      ic = ICON[st === 'other' ? 'file' : st];
+      ic = waits(p) ? ['–', 'grey'] : ICON[st === 'other' ? 'file' : st];
     const expert = A.helpLevel && A.helpLevel() === 'expert';
     const d = h(
       'details',
@@ -381,6 +391,7 @@
         ' ',
         h('b', null, p.ic + ' ' + p.name),
         p.credit ? h('span', { class: 'chip grey' }, prepay() ? 'not needed while you prepay' : 'for credit') : null,
+        waits(p) ? h('span', { class: 'chip grey' }, 'after you have a space') : null,
         mine.some(expired)
           ? h('span', { class: 'chip red' }, 'expired')
           : mine.some(soon)

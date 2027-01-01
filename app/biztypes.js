@@ -44,6 +44,9 @@
       p.open && p.open.length ? h('p',{class:'small muted'}, stateNote()) : null,
       t.gov ? h('p',null, h('a',{class:'btn ghost sm',href:'#/govpath'},'Every government step, in order')) : null)));
     // feature 5: someone not open yet gets the whole path, in order (openshop.js, owner only)
+    // fixp5 (p11): the owner's own kind read here ticks "Read what it takes" on the opening path, however they came
+    const kindMine = ((S().setup || {})[S().site] || {}).type;
+    if (A.openShop && A.openShop.tick && id === (D.BUSINESS_TYPES[kindMine] ? kindMine : 'bookstore')) A.openShop.tick('what');
     if (A.viewOn('openshop') && A.openShop && A.openShop.notSelling()) v.append(h('p',{class:'card'}, 'Opening one? ', h('a',{href:'#/openshop'}, (A.VIEWS.openshop || {}).t || 'Opening a bookstore'), ': every step from the idea to your first 90 days, in order.'));
     if (p.money && p.money.length){
       const rows = p.money.map(([what, num, src, url, str]) => { const s = STRENGTH[str] || STRENGTH.rough;

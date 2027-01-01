@@ -282,6 +282,25 @@
   A.resaleSay = s => typeof s !== 'string' || taxState().wi || !/S-211|Wisconsin seller's/.test(s) ? s : RESALE.reduce((t, [a, b]) => t.replace(a, b), s);
   A.resaleFix = o => taxState().wi ? o : (function fix(x){ return typeof x === 'string' ? A.resaleSay(x) : Array.isArray(x) ? x.map(fix)
     : x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fix(v)])) : x; })(o);
+  // fixp5 (p11): a lesson (and its comic numbers) for a store outside Wisconsin: its own state's rate and tax department
+  // in place of Wisconsin's 5% and the S-211 page, then the resale words above. Wisconsin and lessons with no S-211 stay.
+  const WI211 = 'https://www.revenue.wi.gov/DORForms/s-211-inst.pdf';
+  A.resaleLesson = o => {
+    const ts = taxState();
+    if (ts.wi || !/S-211/.test(JSON.stringify(o) || '')) return o;
+    const nm = ts.picked && US[ts.code] ? US[ts.code] : '', b = BASE[ts.code] || 0, site = DOR[ts.code] || '';
+    const rate = b ? nm + '\'s ' + b + '%' : 'a 5%', dol = '$' + Math.round((b || 5) * 10);
+    const SAY = [[/Wisconsin's 5% state sales tax/g, rate + ' sales tax' + (b ? '' : ' (example)')], [/Wisconsin state sales tax/g, (nm || 'Your state') + ' sales tax'],
+      [/^5%: on a \$1,000 order, \$50/, (b || 5) + '%: on a $1,000 order, ' + dol], [/^In Wisconsin, every sale is taxable until proven otherwise\. /, 'Most states tax every sale until the buyer proves otherwise. '],
+      [/^Example: Wisconsin's 5% state rate on a \$1,000 order \(county tax can add more\)\..*$/, 'Example: ' + rate + ' state rate on a $1,000 order (local tax can add more). Your state sets when the vendor must have the certificate.'],
+      [/^A complete certificate received within 90 days of the sale relieves the seller of the tax$/, 'Your state sets it: ask its tax department'],
+      [/^Wisconsin DOR: S-211 instructions$/, (nm || 'Your state') + '\'s tax department']];
+    const fix = x => typeof x === 'string' ? (x === WI211 ? site || x : A.resaleSay(SAY.reduce((t, [a, r]) => t.replace(a, r), x)))
+      : Array.isArray(x) ? (x.length === 3 && typeof x[2] === 'number' && /Wisconsin's 5%/.test(x[1]) ? [x[0], fix(x[1]), Math.round((b || 5) * 10)]
+        : x.filter(e => !(typeof e === 'string' && /Wisconsin Department of Revenue/.test(e))).map(fix).filter(e => !(e && Array.isArray(e.list) && !e.list.length && !e.p)))
+      : x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'ev' ? (v || []).filter(e => !/S-211/.test(e[0])) : fix(v)])) : x;
+    return fix(o);
+  };
   A.stateTaxHelp = code => { code = String(code || '').toUpperCase(); const d = DUE[code], n = NOTES[code] || {};
     return {base:BASE[code] != null ? BASE[code] : null, site:DOR[code] || null, label:US[code] || '', lookup:LOOKUP[code] || null,
       due:d ? d.day : null, dueUrl:d ? d.url : null, dueChecked:d ? d.checked || DUE_CHECKED : null, city:n.city || '', license:n.license || ''}; };
