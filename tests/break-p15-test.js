@@ -207,6 +207,11 @@ const done = () => {
     ok(/break [^,]+ to [^,]+ \(35 min, unpaid\)/.test(t) && /\(10 min, paid\)/.test(t) && (t.match(/break /g) || []).length === 2, 'C. My hours lists the breaks, unpaid at 30+, no undone one (' + flat(t).slice(0, 110) + ')');
     await shot('break-p15-c-myhours');
     await kiosk(false);
+    await go('#/home'); // the tablet's tap-in ends first
+    await go('#/timesheets', 'owner');
+    const ts = flat(await page.locator('main').textContent());
+    ok(/35 min unpaid break · break taken off \(started /.test(ts), 'C. Timesheets tell the manager a break was taken off (' + (ts.match(/.{30}(unpaid|paid) break.{60}/) || [ts.slice(0, 300)])[0] + ')');
+    await kiosk(false);
   });
 
   // ---------- D. the theft lesson ----------
