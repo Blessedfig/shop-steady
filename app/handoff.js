@@ -30,6 +30,8 @@
     ['rule', 'New store rule', '', true],
     // fixp9 (p22): "Tell the team ›" on a planned event (events.js). No box of its own here.
     ['soon', 'Coming up', '', true],
+    // fixp17 (p37): "Tell the whole team" (owner or manager). No box in the shift form: its own form at the top.
+    ['team', 'To the whole team', '', true],
   ];
   const why = 'Why it helps you: the next person starts knowing what you know, and nobody calls you on your day off.';
   // Wave 6 (zv302 #1, council r124 B12): a manager covering for the owner needs a private line up. "Owner only" saves the
@@ -59,7 +61,10 @@
   // fixp8 (p17): a note that is only a new store rule (Tell the team) stacks on its own on Today until Got it, so a
   // later shift note doesn't push it out. Shift notes work as before.
   // fixp9 (p22): an event's "Coming up" note stacks the same way
-  const ruleOnly = n => !!(n.rule || n.soon) && FIELDS.every(([k]) => k === 'rule' || k === 'soon' || !n[k]);
+  // fixp17 (p37): a note to the whole team stacks the same way, for 30 days, on everyone's Today until each taps Got it
+  const ruleOnly = n =>
+    !!(n.rule || n.soon || n.team) && FIELDS.every(([k]) => k === 'rule' || k === 'soon' || k === 'team' || !n[k]);
+  const boss = () => A.RANK[S().tier] >= A.RANK.manager;
   // the newest note from someone else that this person hasn't marked as seen (within 3 days)
   function unseen() {
     const me = who(),
@@ -71,7 +76,13 @@
     const me = who(),
       cut = Date.now() - 14 * 864e5;
     return here()
-      .filter(n => ruleOnly(n) && n.by !== me && new Date(n.at) > cut && !(n.seen || {})[me])
+      .filter(
+        n =>
+          ruleOnly(n) &&
+          n.by !== me &&
+          new Date(n.at) > (n.team ? Date.now() - 30 * 864e5 : cut) &&
+          !(n.seen || {})[me],
+      )
       .reverse();
   };
   const gotIt = n =>
@@ -93,8 +104,9 @@
     h(
       'div',
       { class: 'card handoff handrule', role: 'note' },
-      h('h2', null, n.rule ? '📌 New store rule' : '📅 Coming up'),
+      h('h2', null, n.team ? '📣 To the whole team' : n.rule ? '📌 New store rule' : '📅 Coming up'),
       h('p', { class: 'small muted' }, n.by + ' · ' + A.fmtTime(n.at)),
+      n.team ? h('p', { class: 'teamtext' }, n.team) : null,
       n.rule ? h('p', null, n.rule) : null,
       n.soon ? h('p', null, n.soon) : null,
       h(
@@ -110,7 +122,7 @@
   function mine() {
     const me = who(),
       cut = Date.now() - 3 * 864e5;
-    const n = here().find(x => new Date(x.at) > cut);
+    const n = here().find(x => new Date(x.at) > cut && !x.team);
     return n && n.by === me && !n.wok ? n : null;
   }
   // "View as" a lower level on your own login shows your note the way the next person sees it (nothing is marked)
@@ -164,6 +176,33 @@
     const n = unseen();
     if (!n) {
       const m = mine();
+      // fixp17 (p37): the writer's own note to the whole team: who has seen it, until they tap OK
+      const tm = here().find(x => x.team && x.by === who() && !x.wok && new Date(x.at) > Date.now() - 7 * 864e5);
+      if (!m && tm && !preview())
+        return h(
+          'div',
+          { class: 'card soft handoffmine teammine', role: 'status' },
+          h('b', null, '📣 Your note to the whole team'),
+          teamSeen(tm),
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              {
+                class: 'btn quiet sm',
+                type: 'button',
+                onclick: () => {
+                  tm.wok = new Date().toISOString();
+                  A.save();
+                  A.route();
+                },
+              },
+              'OK',
+            ),
+            h('a', { class: 'btn ghost sm', href: '#/handoff/team' }, 'See it'),
+          ),
+        );
       if (!m) return null;
       if (preview())
         return h(
@@ -228,6 +267,85 @@
       ),
     );
   }
+  // fixp17 (p37): "Tell the whole team": one note on every team member's Today until each taps Got it, and who has seen
+  // it (by the names on the team list; same names are told apart with A.samePerson). Owner and managers only.
+  const teamNames = () => (window.SSShifts && SSShifts.teamNames ? SSShifts.teamNames() : []);
+  const seenOf = (n, name) => Object.keys(n.seen || {}).find(k => A.samePerson(k, name));
+  function teamSeen(n) {
+    const all = teamNames().filter(x => !A.samePerson(x, n.by)),
+      yes = all.filter(x => seenOf(n, x)),
+      no = all.filter(x => !seenOf(n, x));
+    return h(
+      'p',
+      { class: 'small teamseen' },
+      yes.length ? '✓ Seen by ' + yes.map(x => x + ' (' + A.fmtTime(n.seen[seenOf(n, x)]) + ')').join(', ') + '. ' : '',
+      no.length
+        ? 'Not seen yet: ' + no.join(', ') + '.'
+        : yes.length
+          ? 'Everyone has seen it.'
+          : 'Nobody has seen it yet.',
+    );
+  }
+  function teamForm() {
+    const ta = h('textarea', {
+        name: 'team',
+        rows: '3',
+        maxlength: '600',
+        'aria-label': 'Note to the whole team',
+        placeholder: 'e.g. From now on, when a special order is late, we call or text the customer the same day.',
+      }),
+      sent = here()
+        .filter(n => n.team)
+        .slice(0, 3);
+    const box = h(
+      'div',
+      { class: 'card teamtell', id: 'teamtell' },
+      h('h2', null, '📣 Tell the whole team'),
+      h(
+        'p',
+        { class: 'small muted' },
+        "It shows on everyone's Today until each person taps Got it. You see who has seen it.",
+      ),
+      ta,
+      h(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          onclick: () => {
+            const t = ta.value.trim();
+            if (!t) return toast('Write the note first');
+            const n = {
+              id: A.uid(),
+              site: S().site,
+              at: new Date().toISOString(),
+              by: who(),
+              team: t.slice(0, 600),
+              seen: {},
+            };
+            n.seen[who()] = n.at;
+            L().unshift(n);
+            L().splice(60);
+            A.save();
+            toast("Sent to the whole team ✓ It stays on each person's Today until they tap Got it.", { first: true });
+            A.route();
+          },
+        },
+        'Tell the whole team',
+      ),
+      sent.map(n =>
+        h(
+          'div',
+          { class: 'item teamsent' },
+          h('span', { class: 'small muted' }, A.fmtTime(n.at) + ' · ' + n.by),
+          h('p', null, n.team),
+          teamSeen(n),
+        ),
+      ),
+    );
+    if (A.param && A.param() === 'team') setTimeout(() => ta.focus(), 50);
+    return box;
+  }
   function view(v) {
     v.append(
       head(
@@ -236,6 +354,7 @@
         'A minute at closing saves the next person (and the owner) a lot of guessing. Fill in only what applies.',
       ),
     );
+    if (boss()) v.append(teamForm());
     const f = h('form', { class: 'card grid' }, h('p', { class: 'small muted' }, why));
     // Wave 4 (zv284): the first box typed came back empty after a redraw. What is typed is kept on this device until
     // Pass it on, and put back when the page draws again.
@@ -472,7 +591,7 @@
     return n
       ? { t: 'New note', hot: true }
       : rulesUnseen().length
-        ? { t: rulesUnseen()[0].rule ? 'New store rule' : 'Coming up', hot: true }
+        ? { t: rulesUnseen()[0].team ? 'Team note' : rulesUnseen()[0].rule ? 'New store rule' : 'Coming up', hot: true }
         : null;
   };
 })();

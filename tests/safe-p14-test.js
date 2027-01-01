@@ -128,7 +128,7 @@ const done = () => {
     for (const q of ['i think someone put a book in their bag what do i do', 'shoplifter', 'someone stealing', 'a kid stole a manga', 'is that guy a thief', 'someone walked out without paying', 'he pocketed a bookmark']) {
       const r = await ask('staff', q);
       ok(/^🕵️ I think someone is stealing\n/.test(r.t) && /1\. Never block, grab, chase, search or accuse anyone\./.test(r.t) && !/Not sure/.test(r.t), 'A. "' + q + '": the theft steps first (' + flat(r.t).slice(0, 60) + ')');
-      ok(r.acts.some(a => a[1] === '#/lesson/caught' && /^The \d-minute lesson$/.test(a[0])) && !r.acts.some(a => /wantbook/.test(a[1])) && r.acts.some(a => a[1] === '#/needowner'), 'A. "' + q + '": the theft lesson + I need the owner, no special-order lesson');
+      ok(r.acts.some(a => a[1] === '#/lesson/caught' && /^Lesson: .+ \(\d min\)$/.test(a[0])) && !r.acts.some(a => /wantbook/.test(a[1])) && r.acts.some(a => a[1] === '#/needowner'), 'A. "' + q + '": the theft lesson + I need the owner, no special-order lesson');
     }
   });
 

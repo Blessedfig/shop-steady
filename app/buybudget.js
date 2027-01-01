@@ -399,7 +399,8 @@
     const knobs = () => ({ growPct: +set.grow, salesAdj: +set.adj, holdPct: +set.hold, debtPay: debtMonthly(), committed: committedNow().total, margins: rules() });
     const calc = () => { const p0 = plan(Object.assign({}, base, knobs(), { planned: 0 }));
       // money already on the running order list that isn't one of the restock lines (new volumes, test buys, special orders)
-      const planned = r2(listed.filter(x => !p0.lines.some(l => sameLine(x, l))).reduce((a, x) => a + (+x.cost > 0 ? +x.cost * (+x.qty || 1) : 0), 0));
+      // fixp17 (p36 #1): with a spring budget saved, the running order list counts against it only, not this month's money too
+      const planned = spring() ? 0 : r2(listed.filter(x => !p0.lines.some(l => sameLine(x, l))).reduce((a, x) => a + (+x.cost > 0 ? +x.cost * (+x.qty || 1) : 0), 0));
       return plan(Object.assign({}, base, knobs(), { planned })); };
     out.replaceChildren();
     const cfLink = t => h('a', { href: '#/cashflow' }, t || 'Can I pay my bills?');
@@ -495,11 +496,12 @@
         saveSpring(+amt.value); toast('Spring buying budget saved: ' + whole(+amt.value) + ' ✓'); draw(); } }, sp ? 'Save the change' : 'Save as my spring budget');
       const left = sp && ot ? r2(sp.amt - ot.total) : null;
       put(springBox, h('h2', null, sp ? 'Spring buying budget: ' + whole(sp.amt) : 'Spring buying budget'),
-        sp ? h('p', { class: 'small muted' }, 'Saved ' + A.fmtDate(sp.at) + (sp.by ? ' by ' + sp.by : '') + '. A one-time amount, apart from this month\'s money above.')
+        sp ? h('p', { class: 'small muted' }, 'Saved ' + A.fmtDate(sp.at) + (sp.by ? ' by ' + sp.by : '') + '. A one-time amount. The running order list counts against this budget, not against this month\'s money above.')
           : h('p', { class: 'small' }, 'For one big buy (spring, the holidays). Check the amount first: on ', h('a', { href: '#/cashflow', onclick: () => { A.cfBuyPre = +amt.value || null; } }, 'Can I pay my bills?'),
             ', type it as a one-time purchase and see your lowest cash point. Then save it here.'),
         ot && ot.lines ? [h('p', { class: 'bbspring-sum' }, h('b', null, 'On the running order list: ' + whole(ot.total) + (sp ? ' of ' + whole(sp.amt) : '')),
-            left == null ? '' : left < 0 ? ' · ' + whole(-left) + ' over' : ' · ' + whole(left) + ' left'),
+            left == null ? '' : left < 0 ? ' · ' + whole(-left) + ' over' : ' · ' + whole(left) + ' left',
+            sp ? '' : h('span', { class: 'small muted' }, ' (counted in this month\'s new-book money above until you save a spring budget)')),
           h('ul', { class: 'small' }, ot.groups.map(g => h('li', null, g.t + ': ' + money(g.cost) + (g.unpriced ? ' (+ ' + g.unpriced + ' not priced yet)' : '') + (g.open ? '' : ' · waiting: ' + g.why)))),
           ot.unpriced ? h('p', { class: 'small guard-line' }, '⚠ ' + ot.unpriced + ' line' + (ot.unpriced === 1 ? ' has' : 's have') + ' no cost yet, so the real total is higher.') : null,
           ot.viaList ? h('p', { class: 'small muted' }, ot.viaList + ' priced from the list price and the vendor\'s discount.') : null]
@@ -631,7 +633,9 @@
 
     // ---------- 4. what's left, and what spending it does ----------
     function drawFree(p) {
-      const m = rules().book, top = view.top || 0, freeNow = r2(Math.max(0, p.free - top)), spendMax = Math.max(0, Math.round(freeNow));
+      // fixp17 (p36 #2): one cost share. With typed sales the store's own share (stock costs 55% of sales = 45% margin) is
+      // used and named; otherwise the margin rule, named as the rule
+      const own = ty && ty.pct > 0 && ty.pct < 100, m = own ? r2(1 - ty.pct / 100) : rules().book, top = view.top || 0, freeNow = r2(Math.max(0, p.free - top)), spendMax = Math.max(0, Math.round(freeNow));
       const cf = (S().cashflow || {})[site()] || {}, cushion = cf.cushion != null ? +cf.cushion : 1000;
       let spend = set.spend == null || set.spend > spendMax ? spendMax : Math.max(0, Math.round(+set.spend));
       const sOut = h('output', null, whole(spend)), fx = h('ul', { class: 'small' }), go = h('button', { class: 'btn', type: 'button' });
@@ -640,7 +644,7 @@
         const low = A.cashLowest && cf.bank != null ? A.cashLowest(spend, today()) : null;
         sOut.textContent = whole(spend); go.textContent = 'Spend ' + whole(spend) + ' in Reorder and reinvest';
         fx.replaceChildren(
-          h('li', null, h('b', null, 'Break-even: '), 'at your ' + Math.round(m * 100) + '% margin, ' + whole(spend) + ' of books sells for about ' + whole(e.retail) + '. Sell ' + e.breakEvenShare + '% of it' +
+          h('li', null, h('b', null, 'Break-even: '), (own ? 'at your store\'s ' + Math.round(m * 100) + '% margin (stock costs ' + ty.pct + '% of sales), ' : 'at your ' + Math.round(m * 100) + '% lowest-margin rule, ') + whole(spend) + ' of books sells for about ' + whole(e.retail) + '. Sell ' + e.breakEvenShare + '% of it' +
             (e.copies ? ' (about ' + e.breakEvenCopies + ' of ' + e.copies + ' copies)' : '') + ' and the money is back; every copy after that adds to the ' + whole(e.profitIfAll) + ' you keep if all of it sells.'),
           h('li', null, h('b', null, 'If it doesn\'t sell: '), whole(spend) + ' sits on the shelf as stock, not cash. Holding stock costs roughly 20% to 30% of its cost a year (space, damage, money tied up): about ' + whole(e.holdMonth) + ' a month.' +
             (e.atRisk != null ? ' Right now ' + Math.round((slow || 0) * 100) + '% of your stock at cost hasn\'t sold in 60 days; at that rate about ' + whole(e.atRisk) + ' of this buy would still be sitting there in two months.' : '')),

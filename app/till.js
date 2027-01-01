@@ -3008,7 +3008,8 @@
       const d = new FormData(f);
       const k = String(d.get('k')),
         amt = r2(+d.get('amt'));
-      if (k === 'count' && Math.abs(amt - bal) > 0.004)
+      // fixp17 (p35 #5): the first count ever sets the start: no "Difference" line, it reads "Starting count"
+      if (k === 'count' && lastCount && Math.abs(amt - bal) > 0.004)
         sf.log.push({
           id: uid(),
           k: 'adjust',
@@ -3021,12 +3022,12 @@
         id: uid(),
         k,
         amt,
-        note: String(d.get('note') || '').trim(),
+        note: String(d.get('note') || '').trim() || (k === 'count' && !lastCount ? 'Starting count' : ''),
         at: new Date().toISOString(),
         by: me,
       });
       A.save();
-      toast('Logged');
+      toast(k === 'count' && !lastCount ? 'Logged: the starting count' : 'Logged');
       A.route();
     });
     v.append(f);
