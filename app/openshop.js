@@ -265,7 +265,7 @@
             'resale',
             'Fill in a resale certificate for each vendor',
             "So you don't pay sales tax on stock you resell.",
-            '#/govpath',
+            '#/papers/s211', // fixp5 (p11): the papers kit has every state's form; Start or register may not
             gov('s211'),
           ),
           book
@@ -280,7 +280,7 @@
           s(
             'papers',
             'Gather your business papers',
-            'EIN letter, resale certificate and storefront photos in one place. Vendors ask for them.',
+            'EIN letter and resale certificate in one place; storefront photos once you have a space. Vendors ask for them.',
             '#/papers',
           ),
         ],
@@ -531,13 +531,14 @@
   const notSelling = () => notOpen() || !anySales();
   const opening = () => isOwner() && A.viewOn('openshop') && !peek().hide && notSelling();
   const title = () => (W().isBook ? 'Opening a bookstore' : 'Opening your store');
-  A.openShopCard = () => {
+  A.openShopCard = first => {
     if (!opening()) return null;
     const p = where();
     if (!p.next) return null;
     return h(
       'div',
       { class: 'card openshop-today' },
+      first ? h('span', { class: 'eyebrow' }, 'Start here') : null, // fixp5 (p11): the one Start here while not open
       h('h2', null, title()),
       h('p', null, h('b', null, 'Stage ' + p.stage + ' of ' + p.of + ' · ' + p.done + ' of ' + p.all + ' steps')),
       h('p', null, 'Next: ' + p.next.t),
@@ -623,11 +624,12 @@
           ? h(
               'p',
               null,
-              'Your reserve covers about ' +
+              // fixp5 (p11): the reserve line alone, costs only ("Can I afford it?" counts all savings left and your pay)
+              'The reserve line alone covers about ' +
                 x.months +
                 ' month' +
                 (x.months === 1 ? '' : 's') +
-                ' of costs.' +
+                ' of costs, not counting your pay.' +
                 (x.months < 3 ? ' A common goal is 3.' : ''),
             )
           : h('p', { class: 'small muted' }, 'Type your monthly costs to see how many months the reserve covers.'),
@@ -737,7 +739,7 @@
           ? h(
               'p',
               null,
-              'That covers about ' +
+              'All of it covers about ' +
                 x.months +
                 ' month' +
                 (x.months === 1 ? '' : 's') +
@@ -752,7 +754,7 @@
               'p',
               null,
               h('b', null, 'Break-even: about ' + A.money(x.week) + ' in sales a week'),
-              ' covers your costs and your pay.',
+              ' covers your costs and your pay (before tax on your pay).',
             )
           : '',
       );
@@ -977,5 +979,11 @@
   });
   const B = window.SSBasicsData;
   if (B) B.learnAt = Object.assign(B.learnAt || {}, { openshop: ['cash', 'property', 'structure', 'insurance'] });
-  A.openShop = { stages, where, opening, notSelling, budget, data: () => peek() };
+  // fixp5 (p11): a reading step opened anywhere (not only from the path) ticks itself, owner only, while not open
+  const tick = id => {
+    if (!isOwner() || !notSelling() || (peek().tick || {})[id]) return;
+    OP().tick[id] = today();
+    A.save();
+  };
+  A.openShop = { stages, where, opening, notSelling, budget, afford, tick, data: () => peek() };
 })();

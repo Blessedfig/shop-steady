@@ -299,7 +299,15 @@
       out.push(['Cash it takes before the first sale', money(m.oneTime)]);
       if (x.pay) out.push(['Profit before tax for your pay', money(m.pay) + ' a month at ' + (+x.rate || 0) + '%']);
       out.push(['Sales that cover costs and your pay', money(m.need) + ' a month']);
-      out.push(['That is about', money(m.need / WEEKS) + ' a week']);
+      // fixp5 (p11): the week figure comes from the same rule as "Can I afford it?" (openshop.js afford), with the
+      // basis named, so the two pages never show two unlabeled break-evens for the same boxes
+      const wk = p => {
+        const f = A.openShop && A.openShop.afford;
+        return f ? f({ mo: x.monthly, pay: p, margin: x.margin }).week : m.need / WEEKS;
+      };
+      const taxed = x.pay > 0 && +x.rate > 0;
+      out.push(['That is about', money(wk(m.pay)) + ' a week' + (taxed ? ' (your pay after tax)' : '')]);
+      if (taxed) out.push(['With your pay before tax', money(wk(+x.pay)) + ' a week, as on "Can I afford it?"']);
       return out;
     }
     if (m.oneTime) out.push(['Up-front', money(m.oneTime)]);
@@ -390,6 +398,7 @@
     // fixp4 (p11): #/decide/open (Opening a bookstore) opens this store's "Open a store" plan, or starts one
     if (A.param() === 'open') {
       const had = here().find(x => x.kind === 'open' && x.status !== 'dropped');
+      A.crumbHop = Date.now(); // fixp5 (p11): the back link stays "← Opening a bookstore" (areas.js)
       location.replace('#/decision/' + (had ? had.id : start('open')));
       return;
     }

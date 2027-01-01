@@ -259,19 +259,20 @@
     add(seeAs()); // fixp1: the demo's first card (in place of Connect Shopify)
     add(A.awayPin && A.awayPin()); // fixw40 (r06): the owner is away: who's in charge leads Today for everyone (away.js)
     // fixp4 (p11): "We're not open yet": the opening path leads Today; register and Shopify steps come later
-    const osFirst = isOwner() && A.books && A.books.notOpenYet && A.books.notOpenYet() && A.openShopCard ? A.openShopCard() : null;
+    const osFirst = isOwner() && A.books && A.books.notOpenYet && A.books.notOpenYet() && A.openShopCard ? A.openShopCard(true) : null;
     add(osFirst);
     tops();
     if (isOwner() && A.siteSetupBanner) A.siteSetupBanner(v); // wave 4 (zv285): a location with no name or kind yet
     // (the one-time technical setup clicks stay under it while any are left: Shopify can't connect without them)
-    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(card()); add(askLine()); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
+    // fixp5 (p11): not open yet: the opening path is the one "Start here"; app setup waits as a quiet link
+    if (isOwner() && A.quickStartLeft && A.quickStartLeft()){ if (!A.demo) add(osFirst ? h('p',{class:'small'}, 'Setting up the app itself (register, helper): ', h('a',{href:'#/start'},'Quick start ›')) : card()); add(askLine()); add(A.workingLine && A.workingLine()); if (A.goliveCard) A.goliveCard(v); if (A.backupLine) A.backupLine(v); if (A.ownerStart) A.ownerStart(v); if (!osFirst) add(A.openShopCard && A.openShopCard()); add(A.pwLine && A.pwLine()); later(); return; }
     // w33 (a08): a manager saw the ask box on the first load, then not: notes and questions that arrive with the sync
     // (and the clock card) pushed it below the fold. For a manager it sits right under those, with
     // Need a decision? (refund and discount limits) next to it.
     const askUp = isMgr() && !isOwner(); if (askUp){ add(askLine()); if (A.viewOn('away')) add(h('p',{class:'small decideline'}, 'A refund or a discount? ', h('a',{href:'#/away'},'Need a decision? ›'), h('span',{class:'teach'},' says what you can OK.'))); }
     const cs = A.clockState ? A.clockState() : null, starting = !!(cs && !cs.in && cs.shiftToday);
     if (starting) add(cs.card(true));
-    const big = nx && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
+    const big = nx && !(osFirst && nx.kind === 'start') && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
     if (big) add(card());
     if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
     if (!askUp) add(askLine()); // one slim line to ask anything (Dec 11)
@@ -446,9 +447,11 @@
   let cameFrom = null;
   const fromArea = view => { const ev = window.event, here = location.hash;
     if (ev && ev.type === 'hashchange' && ev.oldURL){ const old = '#' + (ev.oldURL.split('#')[1] || ''), ov = (old.match(/^#\/([a-z]+)/) || [])[1] || 'home';
-      cameFrom = {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view)),
-        // fixp4 (p11): a step opened from the opening path goes back to it
-        path:ov === 'openshop' && view !== 'openshop' && A.VIEWS.openshop ? A.VIEWS.openshop.t : null}; }
+      // fixp5 (p11): a page that sends you straight on (#/decide/open -> #/decision/<id>, A.crumbHop) keeps its crumb
+      const prev = cameFrom, hop = prev && (prev.to === old || prev.to === here) && Date.now() - (A.crumbHop || 0) < 1500;
+      cameFrom = hop ? Object.assign({}, prev, {to:here}) : {to:here, hash:old, area:AREAS.find(x => x.id === ov && x.id !== areaOf(view)),
+        // fixp4 (p11): a step opened from the opening path goes back to it (fixp5: its own cards too, #/openshop/afford)
+        path:ov === 'openshop' && (view !== 'openshop' || here !== '#/openshop') && A.VIEWS.openshop ? A.VIEWS.openshop.t : null}; }
     return cameFrom && cameFrom.to === here ? cameFrom.area : null; };
   function crumb(v, view){
     if (view === 'home' || AREAS.some(a => a.id === view)) return;

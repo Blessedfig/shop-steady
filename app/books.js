@@ -4973,6 +4973,9 @@
         (nb === 1 ? ' earlier payment has' : ' earlier payments have') +
         ' no payment saved: paying now limits the penalty.';
     }
+    // fixp5 (p11): not open yet and nothing owed: no payment date to worry about
+    if (notOpenYet() && !(out.total > 0))
+      out.text = 'No estimated income tax before you open. It starts after your first sale.';
     return out;
   }
   // fixw38 (a02): a year whose return day (Apr 15 the next year) has gone by and that is not marked filed: its rows ask

@@ -35,6 +35,7 @@
   const STR = {strong:'Strong evidence', some:'Some evidence', thin:'Thin evidence'};
 
   function full(view, id, ls, l){
+    if (A.resaleLesson) l = A.resaleLesson(l); // fixp5 (p11): not Wisconsin: no S-211 in the strip's tip
     const x = learn(l.id), course = B.learnCourse && B.learnCourse[id], c = course && A.viewOn && A.viewOn('training') ? course : null;
     const box = h('details',{class:'card learnthis', 'data-lesson':l.id},
       h('summary',null, h('span',{class:'lt-ic','aria-hidden':'true'},'🎓'),
