@@ -562,14 +562,18 @@
   const loginLog = () => { const s = A.state(); s.pay = s.pay || {}; return (s.pay.logins = s.pay.logins || {}); };
   function addedBy(email){ const L = loginLog(); if (L[email]) return; L[email] = {by:(A.me && A.me()) || A.myEmail || 'The owner', at:new Date().toISOString()}; A.save(); }
   // Adding an email that already signs in used to change that person's level and name without a word (stress test, Dec 24).
-  async function hasLogin(email){ const {data} = await sb.rpc('list_members'); return (data || []).find(m => String(m.email).toLowerCase() === email) || null; }
+  // It can't look (no internet): it throws, so nobody's level is changed on a guess.
+  async function hasLogin(email){ const {data, error} = await sb.rpc('list_members'); if (error) throw error; return (data || []).find(m => String(m.email).toLowerCase() === email) || null; }
   const hadSay = m => 'Nothing changed: '+(m.name || m.email)+' already signs in as '+(NAMES()[m.role] || m.role)+'. To change their level, use the list on Team logins.';
+  // Logins are never kept on the device to send later: who may sign in has to be seen live.
+  const notAdded = e => A.netFail(e) ? 'No internet, so the login was not added. What you typed is still here: tap Add again when you\'re back online.' : e.message || 'The login was not added. Try again.';
   async function makeLogin({email, role, name}){
     email = String(email || '').trim().toLowerCase();
     if (!sb) return {error:'offline', step:'login'};
-    const had = await hasLogin(email); if (had && had.role !== (role || 'staff')) return {error:hadSay(had), step:'login'};
+    let had; try { had = await hasLogin(email); } catch(e){ return {error:notAdded(e), step:'login'}; }
+    if (had && had.role !== (role || 'staff')) return {error:hadSay(had), step:'login'};
     const {error} = await sb.rpc('set_member', {p_email:email, p_role:role || 'staff', p_name:String(name || '')});
-    if (error) return {error:error.message, step:'login'};
+    if (error) return {error:notAdded(error), step:'login'};
     if (!had) addedBy(email);
     try { const r = await sb.functions.invoke('invite-member', {body:{email}});
       if (r.error) return {error:r.error.message || 'invite', step:'invite'};
@@ -661,21 +665,21 @@
       h('button',{class:'btn',type:'submit'},'Add'));
     f.addEventListener('submit', async e => { e.preventDefault(); A.loginDraft = null; const d = new FormData(f), email = String(d.get('email')).trim().toLowerCase();
       const name = String(d.get('name')||'');
-      { const had = await hasLogin(email); if (had) return toast(hadSay(had)); }
-      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(error.message); addedBy(email); toast('Added'); return A.route(); }
+      { let had; try { had = await hasLogin(email); } catch(x){ return toast(notAdded(x)); } if (had) return toast(hadSay(had)); }
+      if (!d.get('invite')){ const {error} = await sb.rpc('set_member', {p_email:email, p_role:String(d.get('role')), p_name:name}); if (error) return toast(notAdded(error)); addedBy(email); toast('Added'); return A.route(); }
       const r = await makeLogin({email, role:String(d.get('role')), name});
       if (r.step === 'login') return toast(r.error);
       A.route();
       if (r.ok) toast(r.existed ? 'Added. They already have a login and can sign in now.' : 'Added and invited');
       else showInviteTrouble(email, name); });
     v.append(f, h('div',{class:'card'}, h('h2',null,'People with access'), list));
-    sb.rpc('list_members').then(({data, error}) => {
-      if (error) return list.replaceChildren(h('p',{class:'msg err'}, error.message));
-      list.replaceChildren(...(data || []).map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
+    A.outbox.seen('logins', async () => { const {data, error} = await sb.rpc('list_members'); if (error) throw error; return data || []; }).then(r => {
+      const data = r.data, old = r.old; // old: the list this device saw last; levels and removing wait for the internet
+      list.replaceChildren(...[old ? A.outbox.asOf(r) : null, old ? h('p',{class:'small'},'Adding, changing or removing a login needs the internet.') : null].filter(Boolean), ...data.map(m => h('div',{class:'item'}, h('b',null, m.name || m.email), m.name ? h('span',{class:'small muted'}, m.email) : null,
         loginFacts(m),
-        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
+        h('div',{class:'row'}, h('select',{'aria-label':'Level for '+m.email,disabled:old,onchange:async e=>{ const {error} = await sb.rpc('set_member', {p_email:m.email, p_role:e.target.value, p_name:m.name}); toast(error ? error.message : 'Level changed'); A.route(); }},
             Object.entries(NAMES()).map(([k,t]) => h('option',{value:k,selected:k===m.role},t))),
-          h('button',{class:'btn quiet sm',type:'button','aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
+          h('button',{class:'btn quiet sm',type:'button',disabled:old,'aria-label':'Remove '+(m.name ? m.name+' ('+m.email+')' : m.email),onclick:async e=>{ if (m.role === 'owner' && data.filter(x => x.role === 'owner').length <= 1) return toast('The store always needs an owner. Make someone else the owner first.');
             if (!confirm('Remove '+m.email+'? They will not be able to sign in, and the tablet PIN on their Team card ends too, if the card has this email.\n\nDoor and alarm codes don\'t change by themselves. If this person may know any, change those too, on Door codes.')) return;
             // Wave 3 (zv272): the removal is saved on the server before "Removed" shows; until then the button says so.
             const b = e.currentTarget; b.disabled = true; b.textContent = 'Removing…';
@@ -683,7 +687,8 @@
             if (error){ b.disabled = false; b.textContent = 'Remove'; return toast('Not removed: '+error.message); }
             loginOff(m.email); A.route();
             A.undoToast('Removed: '+m.email+' can no longer sign in. Their tablet PIN ends too, if their Team card has this email. Did they leave the store? Mark it on Team (This person left), and change any door or alarm code they may know (Door codes).', () => { location.hash = '#/team'; }, 15000, 'Open Team'); }},'Remove')))));
-    });
+    }, e => list.replaceChildren(e.offline ? A.offCard({what:'The list of who can sign in', by:'everyone who is already signed in keeps working, and the store tablet still writes down clock times. Lost a device? Remove its login from any phone that has internet.'})
+      : h('p',{class:'msg err'}, A.plain(e.message))));
   }
   A.register({id:'logins', name:'Team logins', what:'Who can sign in and at what level; invite people by email.', tiers:['owner'], views:{logins:{t:'Team logins', ic:'🔑', render:logins}}});
 })();
