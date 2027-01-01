@@ -102,7 +102,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   row = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
   ok(/The owner answered/.test(row) && /Their answer: Yes, give it back in cash\./.test(row), 'once answered, the row shows the owner\'s answer');
   await go('staff', '#/away/refund');
-  ok(/Their answer: Yes, give it back in cash\./.test(await page.locator('main .awayres').innerText()), 'and so does the result under the button');
+  // fixp17 (p39): the card opened again starts clean for the next customer; the answer stays in the line on top
+  ok(/Their answer: Yes, give it back in cash\./.test(await page.locator('main .refundwait').first().innerText()), 'and so does the line on top of the return card');
   // under $1 over, no tax rate: the cents are said plainly; far over: the plain words
   await page.evaluate(() => { SSApp.setStoreTax(null); });
   await go('staff', '#/away/refund');

@@ -1071,7 +1071,8 @@
       // Round 28 (zv144, zv140): a mis-click here wiped the whole message. It can be put back for 20 seconds.
       A.undoToast('Message cleared.', () => { q.value = was.q; urg.checked = was.urg; howFix(); keep(); restored.hidden = false; showReady(); }, 20000, 'Put it back', {strict:true}); }},'Clear it'));
     // fixw39 (anchor 27, a08): the "Just so you know" tick is kept with the draft too
-    if (dr && dr.q && Date.now() - dr.at < 8 * 36e5){ q.value = dr.q; urg.checked = !!dr.urg; fyi.checked = !!(mgr && dr.fyi); howFix(); restored.hidden = false; }
+    // fixp17 (p39): a message the app wrote for a moment (a return) is not brought back later as "your unsent message"
+    if (dr && dr.q && Date.now() - dr.at < (dr.app ? 30 * 6e4 : 8 * 36e5)){ q.value = dr.q; urg.checked = !!dr.urg; fyi.checked = !!(mgr && dr.fyi); howFix(); restored.hidden = false; }
     const keep = () => { askMem[DK] = q.value.trim() ? {q:q.value, urg:urg.checked, fyi:mgr && fyi.checked, at:Date.now()} : null;
       try { if (q.value.trim()) localStorage.setItem(DK, JSON.stringify(askMem[DK])); else localStorage.removeItem(DK); } catch(e){} };
     // Council r57: the start time is picked, not typed; "__" stays until it is.

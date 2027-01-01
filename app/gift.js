@@ -695,8 +695,10 @@
             if (res) res.querySelectorAll('.retnow').forEach(x => x.remove());
             if (chk) chk.style.display = 'none';
             if (res) res.querySelectorAll('.retnext').forEach(x => (x.hidden = false)); // fixp4: Next return
+            if (res) res.querySelectorAll('.retundo').forEach(x => x.remove()); // fixp17 (p39): Undo only under What you decided today now
             box.replaceChildren(say(c));
             toast('Made store credit ' + c.no + ' for ' + money(c.amt) + '.');
+            if (res) A.route(); // fixp17 (p39): the list below now holds this return's Undo
           },
         },
         'Make the store credit (' + money(+entry.amt) + ')',

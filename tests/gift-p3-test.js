@@ -256,17 +256,20 @@ const ok = (c, m) => {
     ok(!/Now in |Give them a gift card/.test(res), 'E. the register steps are gone (' + res.slice(0, 160) + ')');
     ok(!(await page.locator('main .chkbtn').isVisible()), 'E. Check my limit is hidden');
     ok(!/Add their name/.test(res), 'E. front desk: no "Add their name" (no name box there)');
-    const undos = (await page.locator('main .awayres button', { hasText: /Undo/ }).count()) + (await page.locator('#toasttray .toast', { hasText: cr ? cr.no : '$$$' }).locator('button', { hasText: 'Undo' }).count()); // an earlier step's toast may still sit in the tray
+    // fixp17 (p39): once the credit is made, its Undo is only under What you asked or decided today (it asks first)
+    const undos = (await page.locator('main .awayres button', { hasText: /Undo/ }).count()) * 10 + (await page.locator('main section[aria-label="What you asked or decided today"] button', { hasText: /Undo/ }).count()) + (await page.locator('#toasttray .toast', { hasText: cr ? cr.no : '$$$' }).locator('button', { hasText: 'Undo' }).count()); // an earlier step's toast may still sit in the tray
     ok(undos === 1, 'E. one Undo (' + undos + ')');
     await shot('gift-p3-3-return');
     // after a redraw it stays the same
-    await go('#/away/refund', 'staff');
+    await page.evaluate(() => SSApp.route());
+    await page.waitForTimeout(500);
     const res2 = flat(await page.locator('main .awayres').innerText());
     ok(/Done\. Store credit/.test(res2) && !/Now in /.test(res2) && !(await page.locator('main .chkbtn').isVisible()), 'E. after a redraw: still done, no register steps, no Check');
-    await page.locator('main .awayres button', { hasText: /Undo/ }).click();
+    await page.locator('main section[aria-label="What you asked or decided today"] button', { hasText: /Undo/ }).click();
+    await page.locator('main .undoask .undoyes').click();
     await page.waitForTimeout(400);
     const cr2 = (await gift()).find(x => x.id === cr.id);
-    ok(G.bal(cr2) === 0 && /taken back/.test(await txt()), 'E. the return\'s Undo takes the store credit back too ($0, kept in the history)');
+    ok(G.bal(cr2) === 0 && /taken back/i.test(await txt()), 'E. the return\'s Undo takes the store credit back too ($0, kept in the history)');
     // a manager gets "Add their name", which opens the name box, and the back link returns to the return
     await page.evaluate(() => { const S = SSApp.state(); S.handbook[S.site].awayLog = []; Object.keys(localStorage).filter(k => k.startsWith('ss-ret')).forEach(k => localStorage.removeItem(k)); SSApp.save(true); });
     await go('#/away/refund', 'manager');

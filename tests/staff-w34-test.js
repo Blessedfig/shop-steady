@@ -73,7 +73,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(/✓ Sent to the owner at .*needed today/.test(await page.locator('main .cashalone').innerText()), '2. after Send: "✓ Sent to the owner at …"');
     // Undo brings the answer line back
     await page.locator('main .awayres button', { hasText: /^Not doing it\? Undo/ }).click(); await page.waitForTimeout(300);
-    ok(await page.locator('main .retpin').isVisible(), '1. after Undo the answer line is back');
+    // fixp17 (p39): one state after Undo ("Undone" only); the answer line is back with the next change
+    ok(await page.locator('main .retundone').isVisible() && await page.locator('main .retpin').isHidden(), '1. after Undo only "Undone" shows');
+    await page.locator('main input[aria-label="Amount in dollars"]').fill('20'); await page.waitForTimeout(200);
+    ok(await page.locator('main .retpin').isVisible(), '1. a change brings the answer line back');
     // security v413: the owner's number shows only when "Reach you for" is "anything over the limits", away or not
     for (const [reach, n] of [['emergency', '21'], [null, '23'], ['none', '24'], ['over', '19']]){
       await page.evaluate(r => { const S = SSApp.state(), hb = S.handbook[S.site]; hb.awayLog = []; hb.away.phone = '(715) 555-0100'; if (r) hb.away.reach = r; else delete hb.away.reach; SSApp.save(true); }, reach);

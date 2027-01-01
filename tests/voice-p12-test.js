@@ -157,7 +157,7 @@ const done = () => {
       await nx.click();
       await page.waitForTimeout(300);
       ok((await sr()) === '', 'C. Next return clears the last message (' + (await sr()) + ')');
-    } else ok(false, 'C. Next return is there after a send');
+    } else ok(!/Sent to the owner at/.test(flat(await page.locator('main .awayres').innerText().catch(() => ''))), 'C. opened again, the card starts clean (fixp17): the old words are not there'); // fixp17 (p39)
     // the line above Check is no live region; an old read-out line empties by itself
     ok((await page.locator('main .retpin[role], main .retpin[aria-live]').count()) === 0, 'C. the rule line above Check is not a live region');
     await page.evaluate(() => SSApp.srSay('Old words.'));

@@ -71,7 +71,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => { SSApp.demo = window.__demo; SSApp.sb = window.__sb; });
   // Undo is gone once the refund is in a finished count
   await page.evaluate(() => { SSApp.state().tier = 'staff'; location.hash = '#/away/refund'; SSApp.route(); }); await page.waitForTimeout(600);
-  ok(await page.locator('main button', { hasText: /Undo/ }).count() === 0 && /In the drawer count of/.test(await page.locator('main').innerText()), 'after the count-out: no Undo, it says it is in the drawer count');
+  ok(await page.locator('main button', { hasText: /Undo/ }).count() === 0 && /in the drawer count/i.test(await page.locator('main').innerText()), 'after the count-out: no Undo, it says it is in the drawer count');  // fixp17 (p39): the card opens clean; the list says it
   await page.evaluate(() => { location.hash = '#/away/coupon'; SSApp.route(); }); await page.waitForTimeout(500);
   const dl = await page.locator('main section[aria-label="What you asked or decided today"]').innerText();
   ok(!/Undo \$18\.99/.test(dl) && /· in the drawer count/.test(dl), 'the "decided today" list has no Undo for it either: ' + dl.replace(/\s+/g, ' ').slice(0, 160));
