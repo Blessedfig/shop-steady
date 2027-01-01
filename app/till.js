@@ -1182,6 +1182,9 @@
       // they were, so it looked like starting over. Go to the result and put focus on it; the count-in waits folded.
       const fresh =
         prev && prev.closedBy === me.n && Date.now() - new Date(prev.closeAt) < 30 * 60000 && prev.toSafe != null;
+      const paidSince = prev
+        ? r2((st.held || []).filter(e => e.at > prev.closeAt).reduce((a, e) => a + (+e.amt || 0), 0))
+        : 0;
       if (fresh)
         v.append(
           h(
@@ -1221,7 +1224,18 @@
                 ? prev.left != null
                   ? h('p', { class: 'big' }, money(prev.left) + ' stays in the drawer for the next shift.')
                   : null
-                : h('p', { class: 'big' }, 'Leave all ' + money(prev.left) + ' in the drawer for the next shift.'),
+                : paidSince > 0 // fixp7 (p16): cash paid out for used books after the count-out is not in the drawer
+                  ? h(
+                      'p',
+                      { class: 'big heldsince' },
+                      money(r2(prev.left - paidSince)) +
+                        ' stays in the drawer for the next shift: ' +
+                        money(prev.left) +
+                        ' counted, less ' +
+                        money(paidSince) +
+                        ' paid out for used books since.',
+                    )
+                  : h('p', { class: 'big' }, 'Leave all ' + money(prev.left) + ' in the drawer for the next shift.'),
             prev.toSafe > 0
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
