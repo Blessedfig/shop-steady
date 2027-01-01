@@ -285,11 +285,12 @@
     if (starting) add(cs.card(true));
     const big = nx && !(osFirst && nx.kind === 'start') && (isOwner() ? ['start','plan'].includes(nx.kind) : nx.kind !== 'clear') ? nx : null; // the owner's checklist is a line in Needs you
     if (big) add(card());
+    const team = A.teamToday && A.teamToday(); if (team && A.teamFirst && A.teamFirst()) add(team); // fixp14 (p29): a call-out morning: above "A customer wants"
     if (!big && !isOwner() && A.quickJot) add(A.quickJot()); // the counter: nothing waiting, so the customer box leads
     if (!askUp) add(askLine()); // one slim line to ask anything (Dec 11)
     if (!starting && A.myClock){ const mc = A.myClock(); if (mc) v.append(mc); } // shift leads and managers: clock in from their own phone
     add(A.workingLine && A.workingLine()); // wave 9 (zv329 #5): managers and the owner see who works today (shifts.js)
-    add(A.teamToday && A.teamToday()); // fixp13 (p29): shift leads and whoever is in charge: who is in, who called out (shifts.js)
+    if (team && !team.parentNode) add(team); // fixp13 (p29): shift leads and whoever is in charge: who is in, who called out (shifts.js)
     add(A.salesBtn && A.salesBtn()); // w32 (a01, a04): no register sends sales in: "Type today's sales ›" (daysales.js)
     add(A.goalCard && A.goalCard()); // fixp12 (p27): "January: $X of $Y" once a monthly goal is set (daysales.js)
     if (isOwner() && !osFirst) add(A.openShopCard && A.openShopCard()); // feature 5: opening a new store: "Stage 3 of 8 · 11 of 40 steps" until the first sale (openshop.js)

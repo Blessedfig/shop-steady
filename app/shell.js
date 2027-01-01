@@ -539,7 +539,9 @@
     const A = window.SSApp, cs = A.clockState ? A.clockState() : null;
     let nx = null; try { nx = window.SSRamp && SSRamp.nextUp(); } catch(e){}
     const nextCard = () => window.SSJune ? SSJune.home() : window.SSRamp ? SSRamp.card() : null;
-    const jot = () => A.quickJot ? A.quickJot() : null;
+    // fixp14 (p29): a call-out morning: Today's team above "A customer wants" for whoever runs the day (shifts.js A.teamFirst)
+    const team = A.teamToday ? A.teamToday() : null, teamUp = !!(team && A.teamFirst && A.teamFirst());
+    const jot = () => { if (teamUp && !team.parentNode) add(team); return A.quickJot ? A.quickJot() : null; };
     const add = el => { if (el) v.append(el); };
     // Wave 1 (zv260, council r119): the last shift's note leads Today, above the clock and the next step (handoff.js)
     add(A.homeClockOut ? A.homeClockOut() : null); // Dec 27 anchor 11 (a11): on the clock? Clock out at the top (shifts.js)
@@ -549,11 +551,11 @@
     add(window.SSRamp && SSRamp.firstWeek ? SSRamp.firstWeek() : null);
     let mc = null;
     const starting = !!(cs && !cs.in && cs.shiftToday);
-    if (starting){ mc = cs.card(true); add(mc); if (nx && nx.kind !== 'clear') add(nextCard()); }
+    if (starting){ mc = cs.card(true); add(mc); if (teamUp) add(team); if (nx && nx.kind !== 'clear') add(nextCard()); }
     else if (nx && nx.kind !== 'clear'){ add(nextCard()); add(jot()); }
     else add(jot());
     add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
-    add(A.teamToday ? A.teamToday() : null); // fixp13 (p29): who works today; in charge today: the whole team card (shifts.js)
+    if (team && !team.parentNode) add(team); // fixp13 (p29): who works today; in charge today: the whole team card (shifts.js)
     add(A.rushRow ? A.rushRow() : null); // fixp4 (p10): Return, Gift card or credit, Hold in one row on a phone (frontdesk.js)
     const below = starting ? null : A.myClock ? A.myClock() : null; if (below) mc = below;
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first

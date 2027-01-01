@@ -260,6 +260,57 @@ do $$ declare w text; r jsonb; n bigint; begin
   foreach w in array array['nope','pg_class','vendor_directory','store_doors','vendors; drop table x'] loop perform public.t_is(public.t_try(format('select public.restore_rows(%L, %L)', w, '[]')), 'unknown-table', w); end loop;
   perform public.t_is(public.t_try($q$select public.restore_rows('vendors', '[{"name":"No key"}]')$q$), 'key-missing', 'a row without its key'); perform public.t_is(public.restore_rows('vendors', '[]'), 0, 'no rows');
 end $$;
+-- ---------- fixp14 (p29): a call-out marked by the person in charge today or a shift lead ----------
+do $$ declare d text := to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD'); tm text; was jsonb; sh jsonb; w text;
+  mk jsonb; one jsonb;
+begin
+  tm := to_char((now() at time zone 'America/Chicago')::date + 1, 'YYYY-MM-DD');
+  reset role; update public.desk_members set role = 'staff' where email = 'kay@test.local'; -- a lead again since part 9
+  perform public.t_put('shifts', jsonb_build_object('v', 1, 'team', public.t_doc('shifts', '{team}'), 'charge', jsonb_build_object('main', jsonb_build_object(d, '{"n":"Max","pid":"m1"}'::jsonb)),
+    'sched', jsonb_build_object('main', jsonb_build_array(
+      jsonb_build_object('id', 's1', 'date', d, 'start', '09:00', 'end', '17:00', 'who', 'Max'), jsonb_build_object('id', 's2', 'date', d, 'start', '12:00', 'end', '18:00', 'who', 'Lee'),
+      jsonb_build_object('id', 's3', 'date', d, 'start', '09:00', 'end', '17:00', 'who', 'Kay'), jsonb_build_object('id', 's4', 'date', tm, 'start', '09:00', 'end', '17:00', 'who', 'Lee'))),
+    'away', '{"main":[]}'::jsonb));
+  was := public.t_doc('shifts');
+  -- what the app sends: the shift stays, open, with who called out; and that day's record (hours are never kept)
+  mk := '{"why":"sick","at":"2020-01-01T00:00:00Z","by":"Someone"}';
+  -- not in charge and not a lead: nothing changes
+  foreach w in array array['kay','desk'] loop
+    perform public.t_set(w, 'shifts', '{sched,main,1}', (was #> '{sched,main,1}') || jsonb_build_object('who', null, 'out', mk || '{"who":"Lee"}'));
+    perform public.t_is(public.t_doc('shifts', '{sched}'), was -> 'sched', w || ' marked a call-out'); end loop;
+  -- a manager names Kay in charge today (a name alone, with another person's id, is not enough)
+  perform public.t_set('mgr', 'shifts', '{charge,main}', jsonb_build_object(d, '{"n":"Kay","pid":"p2"}'::jsonb));
+  perform public.t_set('kay', 'shifts', '{sched,main,1}', (was #> '{sched,main,1}') || jsonb_build_object('who', null, 'out', mk || '{"who":"Lee"}'));
+  perform public.t_is(public.t_doc('shifts', '{sched}'), was -> 'sched', 'in charge by name only');
+  perform public.t_set('mgr', 'shifts', '{charge,main}', jsonb_build_object(d, '{"n":"Kay","pid":"p1"}'::jsonb));
+  -- in charge today: Lee called out, with the day's record
+  perform public.t_be('kay'); sh := (select data from public.read_docs(array['shifts']));
+  sh := jsonb_set(sh, '{sched,main,1}', (sh #> '{sched,main,1}') || jsonb_build_object('who', null, 'out', mk || '{"who":"Lee"}'));
+  sh := jsonb_set(sh, '{away,main}', jsonb_build_array(jsonb_build_object('id', 'a1', 'who', 'Lee', 'pid', 'p2', 'date', d, 'why', 'sick', 'hours', 6, 'start', '12:00', 'end', '18:00')));
+  perform public.save_doc('shifts', sh, public.t_ver('shifts'));
+  one := public.t_doc('shifts', '{sched,main,1}');
+  perform public.t_is(concat_ws(' ', one ->> 'who', one #>> '{out,who}', one #>> '{out,why}', one #>> '{out,by}', one #>> '{out,at}' <> '2020-01-01T00:00:00Z'), 'Lee sick Kay t', 'in charge marks a call-out');
+  perform public.t_is(concat_ws(' ', public.t_row('shifts', '{away,main}', 'a1') ->> 'who', public.t_row('shifts', '{away,main}', 'a1') ->> 'pid', coalesce(public.t_row('shifts', '{away,main}', 'a1') ->> 'hours', '-'), public.t_row('shifts', '{away,main}', 'a1') ->> 'by'), 'Lee p2 - Kay', 'the day''s record, no paid hours');
+  was := public.t_doc('shifts');
+  -- never their own shift, another day, a changed time, a reason other than sick or out, or anything else on the schedule
+  perform public.t_set('kay', 'shifts', '{sched,main,2}', (was #> '{sched,main,2}') || jsonb_build_object('who', null, 'out', mk || '{"who":"Kay"}'));
+  perform public.t_set('kay', 'shifts', '{sched,main,3}', (was #> '{sched,main,3}') || jsonb_build_object('who', null, 'out', mk || '{"who":"Lee"}'));
+  perform public.t_set('kay', 'shifts', '{sched,main,0}', (was #> '{sched,main,0}') || jsonb_build_object('who', null, 'end', '12:00', 'out', mk || '{"who":"Max"}'));
+  perform public.t_set('kay', 'shifts', '{sched,main,0}', (was #> '{sched,main,0}') || jsonb_build_object('who', null, 'out', mk || '{"who":"Max","why":"off"}'));
+  perform public.t_set('kay', 'shifts', '{sched,main,0,start}', '"06:00"');
+  perform public.t_set('kay', 'shifts', '{sched,main}', (was #> '{sched,main}') || '[{"id":"s9","date":"2000-01-01","start":"09:00","end":"17:00","who":"Kay"}]'::jsonb);
+  perform public.t_is(public.t_doc('shifts', '{sched}'), was -> 'sched', 'in charge changed more than a call-out');
+  perform public.t_is(public.t_doc('shifts', '{away}'), was -> 'away', 'in charge changed other time off');
+  -- a shift lead may too; Kay can't take back the lead's mark, and her own Undo puts Lee back and takes the record away
+  perform public.t_set('lead', 'shifts', '{sched,main,0}', (was #> '{sched,main,0}') || jsonb_build_object('who', null, 'out', mk || '{"who":"Max","why":"other"}'));
+  perform public.t_is(public.t_doc('shifts', '{sched,main,0,out,by}'), '"Lou"'::jsonb, 'a shift lead marks a call-out');
+  perform public.t_set('kay', 'shifts', '{sched,main,0}', ((was #> '{sched,main,0}') - 'out') || '{"who":"Max"}');
+  perform public.t_is(public.t_doc('shifts', '{sched,main,0,who}'), 'null'::jsonb, 'in charge took back the lead''s mark');
+  sh := public.t_doc('shifts'); sh := jsonb_set(sh, '{sched,main,1}', ((sh #> '{sched,main,1}') - 'out') || '{"who":"Lee"}'); sh := jsonb_set(sh, '{away,main}', '[]');
+  perform public.t_be('kay'); perform public.save_doc('shifts', sh, public.t_ver('shifts'));
+  perform public.t_is(concat_ws(' ', public.t_doc('shifts', '{sched,main,1,who}') #>> '{}', public.t_doc('shifts', '{sched,main,1}') ? 'out', jsonb_array_length(public.t_doc('shifts', '{away,main}'))), 'Lee f 0', 'Undo by the one in charge');
+end $$;
+
 rollback;
 \o
 \echo 'Keeps check passed: time off, schedule, drawer counts, decisions, pay lines, costs, posts, logins taken away, vendors, rows put back.'

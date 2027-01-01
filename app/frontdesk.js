@@ -588,7 +588,7 @@
     const ok = !/@/.test(x.contact || '') && ph.replace(/\D/g, '').length >= 7, t = x.told && x.told.at;
     const mark = () => { x.told = {at:new Date().toISOString(), by:A.me()}; A.save(); toast('Marked: '+f+' was told.'); if (redraw) redraw(); };
     return h('span',{class:'row holdcontact'}, ok ? [h('a',{class:'btn ghost sm',href:'tel:'+ph},'Call '+f), h('a',{class:'btn ghost sm',href:'sms:'+ph+(text ? '?&body='+encodeURIComponent(text) : '')},'Text '+f)] : null,
-      t ? h('span',{class:'small muted holdtold'}, '✓ Told '+A.fmtDate(t.slice(0, 10)).replace(/, \d{4}$/, '')+', '+A.fmtTime(t)+' by '+String(x.told.by || 'someone').replace(' (sample)',''))
+      t ? h('span',{class:'small muted holdtold'}, '✓ Told '+A.fmtTime(t)+' by '+String(x.told.by || 'someone').replace(' (sample)',''))
         : h('button',{class:'btn quiet sm holdtoldbtn',type:'button','aria-label':'Told them: '+(x.name || 'the customer'),onclick:mark},'Told them')); };
   const reqLines = (reqs, act) => h('ul',{class:'list'}, reqs.slice(0, 12).map(x => h('li',null, x.hold ? h('span',{class:'chip calm'},'Hold · on our shelf') : null, x.hold ? ' ' : null, h(x.hold ? 'h3' : 'b',x.hold ? {class:'hb inl'} : null, x.hold ? String(x.text || '').replace(/^hold\s+(?=\S)/i, '') : x.text),
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.

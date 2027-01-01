@@ -112,7 +112,8 @@ const done = () => {
     const card = flat(await page.locator('main .card.teamtoday').first().innerText());
     ok(/Today's team/.test(card) && /Jordan 7am to 3pm · since/.test(card), 'A. a lead sees who is scheduled and who is in (' + card.slice(0, 120) + ')');
     ok(/Open 10am to 5pm · Sam called out sick/.test(card), 'A. the call-out shows with the open shift');
-    ok(!(await page.locator('main .teamtoday .markout').count()) && /A manager marks it on the schedule/.test(card), 'A. a lead gets no Mark a call-out (a manager sign-in writes the schedule)');
+    // fixp14 (p29): a lead marks a call-out per person ("Called out", callout-p14-test); Mark a call-out stays a manager's
+    ok(!(await page.locator('main .teamtoday .markout').count()) && /Tap Called out next to their name/.test(card), 'A. a lead gets Called out per person, not the manager\'s Mark a call-out');
     ok(/Who could cover/.test(card), 'A. Who could cover is one tap from the card');
     await shot('a-lead-today');
     await go('#/home', 'manager');

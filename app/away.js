@@ -555,7 +555,12 @@
       else if (/^(building|lockout|firstaid)$/.test(key) && on.pinHid && A.pinHideNote) box.append(A.pinHideNote()); // wave 10 (zv336 #4)
       if (key === 'lockout' && A.VIEWS.doors && A.viewOn('doors')) box.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/doors'},'🔑 Look up the code'), ' ', h('a',{class:'small',href:'#/doors/stuck-nobody'},'Nobody answers?'))); // Dec 26: codes are in Door codes
       if (key === 'lockout' && on.solo) box.append(h('p',{class:'small'}, h('b',null,'The owner wrote: '), on.solo));
-      if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule/cover'},'See who could cover')); }
+      if (id === 'sick'){ const sch = A.VIEWS.schedule && A.viewOn('schedule'); if (sch) box.append(h('a',{class:'btn ghost sm',href:'#/schedule/cover'},'See who could cover'));
+        // fixp14 (p29): the person in charge read only the sick person's steps. Theirs: mark it, find a cover, tell the owner, close early.
+        if (sch && A.runsDayMe && A.runsDayMe()) box.append(h('div',{class:'card soft chargesick'}, h('p',null, h('b',null,'Running the store today?')),
+          h('ol',{class:'small'}, h('li',null,'Mark who called out: ', h('a',{href:'#/'},'Today\'s team ›')), h('li',null,'See who could cover, and text them: ', h('a',{href:'#/schedule/cover'},'Who could cover ›')),
+            h('li',null,'Tell the owner what is open. ', A.viewOn('needowner') && A.needOwnerDraft && !isOwner() ? h('button',{class:'linkbtn',type:'button',onclick:() => A.needOwnerDraft(A.calloutSay ? A.calloutSay() : '', true)},'Write it for me ›') : null),
+            h('li',null,'Nobody can come? Close early or open late. The door note is on Who could cover.')))); }
       if (id === 'weather' && A.weatherCard) box.append(A.weatherCard()); // fixp13 (p29): the words and everyone to tell (shifts.js)
       // Round 26 (zv138, council r49; open since round 23): the wrong-change answer named a make-it-right limit with no number.
       if (id === 'wrongchange') box.append(h('p',{class:'card soft limitnum'}, h('b',null,'Make-it-right limit at this store: '+money(+lim.comp || 0)+'. '), a.limAt ? null : h('span',{class:'small muted'},'(the app\'s starting amount until the owner sets their own) '), +lim.comp > 0 ? 'Up to that, you may give it back now and write it down. More than that: don\'t pay now; take their name and number and say the drawer gets counted at close.' : 'The owner set no amount: don\'t pay now; take their name and number and tell the owner.', A.VIEWS.till && A.viewOn('till') ? h('span',null,' ', h('a',{href:'#/till'},'Cash drawer ›')) : null));

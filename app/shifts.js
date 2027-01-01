@@ -1120,11 +1120,11 @@
       list.length ? null : usualLine(d),
       // Wave 10 (zv332 #5): everyone on the team can be the one who is sick, shift today or not
       // anchor 17 (a08): after the pick, step 1 shows done and "2. Who covers?" leads
-      picked ? h('p',{class:'msg sickdone'}, h('b',null, '✓ 1. '+bareN(picked)+' is out sick today.'), h('br'), mgr ? h('b',null,'2. Who covers? ') : null, mgr ? 'Pick a person below, or tap No one yet.' : 'Pick a person below.') : null,
+      picked ? h('p',{class:'msg sickdone'}, h('b',null, '✓ 1. '+bareN(picked)+' is out sick today.'), h('br'), mgr ? h('b',null,'2. Who covers? ') : null, !free.length ? null : mgr ? 'Pick a person below, or tap No one yet.' : 'Pick a person below.') : null,
       mgr && (on.length || free.length) && !picked ? h('div',{class:'sickpick'}, h('p',{class:'small'}, h('b',null,'1. Who is sick? '), on.length ? 'Tap their name. A shift stays on the schedule, open.' : 'Tap their name. They don\'t need a shift on the schedule.'),
         h('div',{class:'row'}, on.map(s => h('button',{class:'btn sm'+(on.length === 1 ? '' : ' ghost'),type:'button',onclick:() => markOut(s, 'sick')}, s.who.replace(' (sample)','')+' is sick ('+tShort(s.start)+' to '+tShort(s.end)+')')),
           free.map(p => h('button',{class:'btn ghost sm sicknoshift',type:'button',onclick:() => sickNoShift(p)}, p.n.replace(' (sample)','')+' is sick (no shift today)')))) : null,
-      open.length && !picked ? h('p',{class:'msg'}, h('b',null, open.length === 1 ? '1 shift needs someone. ' : open.length+' shifts need someone. '), mgr ? (on.length ? '2. Who covers? ' : '')+'Pick a person below, or tap No one yet.' : 'Pick a person below.') : null,
+      open.length && !picked ? h('p',{class:'msg'}, h('b',null, open.length === 1 ? '1 shift needs someone. ' : open.length+' shifts need someone. '), !free.length ? null : mgr ? (on.length ? '2. Who covers? ' : '')+'Pick a person below, or tap No one yet.' : 'Pick a person below.') : null,
       mgr && list.length && !target && !sickWho ? h('p',{class:'small muted'},'Tap who is sick first. Their shift then goes to the person who covers, so no hours count twice.') : null,
       mgr && canAdd && !target && free.length ? h('div',{class:'row covertimes'}, h('label',{class:'f'},'Cover from', h('input',{type:'time',name:'cfrom',value:coverAt.start,oninput:e => { coverAt.start = e.target.value; coverAt.typed = true; reCover(e); }})),
         h('label',{class:'f'},'To', h('input',{type:'time',name:'cto',value:coverAt.end,oninput:e => { coverAt.end = e.target.value; coverAt.typed = true; reCover(e); }})), coverAt.from ? h('span',{class:'small muted'}, coverAt.from) : null) : null,
@@ -1132,11 +1132,27 @@
         mgr && canAdd ? h('button',{class:'btn sm',type:'button',onclick:() => add(p)}, target ? p.n.replace(' (sample)','')+': cover '+tShort(target.start)+' to '+tShort(target.end) : h('span',{class:'coveradd','data-n':bareN(p.n)}, coverSay(bareN(p.n), base))) : null,
         coverAsk(p, base, mgr && canAdd ? add : null))))
         // Dec 27 (a08): a manager reading "call the manager on duty" is told to call themselves
-        : h('p',{class:'muted'},'Everyone is already working today. '+(!bossHere() ? 'Call the owner or the manager on duty.' : S().tier === 'owner' ? 'Ask someone to come in early or stay late.' : 'Ask someone to come in early or stay late, or call the owner.')),
+        // fixp14 (p29): with shifts open in a small team nobody is left, not "everyone is working": who to reach, and the door note
+        : open.length ? noneFree() : h('p',{class:'muted'},'Everyone is already working today. '+(!bossHere() ? 'Call the owner or the manager on duty.' : S().tier === 'owner' ? 'Ask someone to come in early or stay late.' : 'Ask someone to come in early or stay late, or call the owner.')),
       mgr && (target || sickWho) ? h('div',{class:'row'}, h('button',{class:'btn quiet sm nocover',type:'button',onclick:noOne},'No one yet')) : null,
-      mgr ? null : phoneOnly('Mark who is out and who covers') || h('p',{class:'small muted'},'Ask a manager to add the person. Only managers change the schedule.'));
+      mgr ? null : phoneOnly('Mark who is out and who covers') || (free.length ? h('p',{class:'small muted'},'Ask a manager to add the person. Only managers change the schedule.') : null));
   }
 
+  // fixp14 (p29): nobody free: Call/Text the owner and the manager on duty (phones this person already sees: phoneFor), and a
+  // "Close early or open late" note for the door. Closing early stays the owner's rule (Need a decision? limits).
+  function noneFree(){ const d = today(), me = meP(), boss = active().filter(p => (p.tier === 'owner' || p.tier === 'manager') && !(me && (p.id === me.id || A.samePerson(p.n, me.n))) && !outToday(p.n))
+      .sort((a, b) => (a.tier === 'owner' ? 0 : 1) - (b.tier === 'owner' ? 0 : 1)).filter((p, i, L) => p.tier === 'owner' || L.findIndex(q => q.tier === 'manager') === i);
+    const say = outSay()+' Nobody else on the team is free. What should we do?', store = A.site().name;
+    const reach = boss.map(p => { const ph = phoneFor(p), role = p.tier === 'owner' ? 'owner' : 'manager', f0 = bareN(p.n).split(' ')[0], stand = /^(owner|manager|store|shop|the|boss)$/i.test(f0), f = stand ? 'the '+role : f0;
+      return h('li',null, h('b',null, stand ? 'The '+role : f+' ('+role+')'), ' ', ph.replace(/\D/g, '').length >= 7 ? h('span',{class:'row'}, h('a',{class:'btn ghost sm',href:'tel:'+ph},'Call '+f), h('a',{class:'btn ghost sm',href:'sms:'+ph+'?&body='+encodeURIComponent('Hi'+(stand ? '' : ' '+f)+', '+say)},'Text '+f))
+        : h('span',{class:'small muted'},'No phone for '+f+' in the app.')); });
+    const early = ((((S().handbook || {})[S().site] || {}).away || {}).lim || {}).early, own = S().tier === 'owner';
+    const door = store+': We are short on staff today, so we are closing early at ___ (or opening late at ___). Sorry for the trouble, and thank you!';
+    return h('div',{class:'nofree'}, h('p',null, h('b',null,'No one else on the team is free today.')),
+      reach.length ? h('ul',{class:'wxlist'}, reach) : null,
+      !own && A.viewOn('needowner') ? h('p',{class:'small'}, h('a',{href:'#/needowner',onclick:tellOut},'Send it to the owner in the app ›')) : null,
+      h('p',{class:'small'}, h('b',null,'Close early or open late? '), own ? 'Fill in the times, then put it on the door.' : early === 'yes' ? 'The owner lets you when nobody can cover.' : early === 'no' ? 'The owner\'s rule is to stay open on posted hours: call them first.' : 'Ask the owner first.'),
+      h('p',{class:'wxdoor'}, door), h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:e => A.copy ? A.copy(door, e.currentTarget) : null},'Copy the door note'))); }
   // Wave 10 (zv332 #5): sick today with no shift: the record on Timesheets, then who covers
   function sickNoShift(p){
     const r = {id:uid(), who:p.n, pid:p.id, date:today(), why:'sick', at:new Date().toISOString(), by:A.me && A.me()};
@@ -3868,7 +3884,13 @@
   // till.js: who else to text when the owner can't answer: a manager working now, else who is in charge today
   A.dutyWho = () => { if (!ready2()) return ''; const me = meP(), not = p => !(me && (p.id === me.id || A.samePerson(p.n, me.n)));
     const m = active().filter(p => /^(in|sent)$/.test(workState(p))).find(p => MGR.includes(p.tier) && p.tier !== 'owner' && not(p)), c = chargeOf(today());
-    return m ? bareN(m.n).split(' ')[0]+' (manager, working now)' : c && !chargeMe() ? bareN(c.n).split(' ')[0]+' (in charge today)' : ''; };
+    return m ? bareN(m.n).split(' ')[0]+' (manager, working now)' : c && !chargeMe() && !outToday(c.n) ? bareN(c.n).split(' ')[0]+' (in charge today)' : ''; };
+  // fixp14 (p29): someone who called out today (their shift marked out, or that day's record): ramp.js skips them as who to ask
+  const outToday = n => { const d = today(), p = n && person(n); return !!n && (sched().some(s => s.date === d && s.out && A.samePerson(s.out.who, n)) || away().some(r => r.date === d && (p ? awayFor(r, p) : A.samePerson(r.who, n)))); };
+  A.outTodayName = n => !!ready2() && outToday(n);
+  // who is in charge today, when it isn't you and they didn't call out: "Kayla (in charge today)" (ramp.js Your first week)
+  A.chargeWho = () => { if (!ready2()) return ''; const c = chargeOf(today()); return c && !chargeMe() && !outToday(c.n) ? bareN(c.n).split(' ')[0]+' (in charge today)' : ''; };
+  A.runsDayMe = () => !!ready2() && runsDay(); // away.js: "I'm sick, or someone called in" has a part for whoever runs the day
   const OUTSAY = {sick:'called out sick', off:'time off', other:'out today'};
   const hmNow = () => { const t = new Date(); return pad(t.getHours())+':'+pad(t.getMinutes()); };
   const shiftSay = s => { const p = person(s.who), w = workState(p); return w ? workSay(p) : s.start > hmNow() ? 'starts '+tShort(s.start) : s.end <= hmNow() ? 'did not clock in' : 'not in yet'; };
@@ -3876,13 +3898,30 @@
     const outs = away().filter(r => r.date === d && !gaps.some(s => s.out && A.samePerson(s.out.who, awayName(r))));
     return {d, on, gaps, outs, extra:active().filter(p => workState(p) && !on.some(s => A.samePerson(s.who, p.n)))}; }
   const onNames = T => [...new Set(T.on.map(s => bareN(s.who)))];
-  // a call-out goes through the schedule (a manager's sign-in); anyone else tells a manager, words ready
-  const tellOut = () => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:'Calling out today: ___. Who covers?', urg:true, at:Date.now(), app:true})); } catch(e){} };
+  // fixp14 (p29): who called out and what is open, in one sentence ("Max and Sam called out today. Open: 9am to 5pm, 12pm to 6pm.")
+  // for the owner's message and the texts. It never reads as if the person writing is the one calling out.
+  const outSay = () => { const T = teamDay(), L = [...new Set([...T.gaps.filter(s => s.out).map(s => bareN(s.out.who)), ...T.outs.map(awayName)])];
+    return (L.length ? L.join(' and ') : '___')+' called out today. Open: '+(T.gaps.length ? T.gaps.map(s => tShort(s.start)+' to '+tShort(s.end)).join(', ') : '___')+'.'; };
+  A.calloutSay = () => ready2() ? outSay() : '';
+  const tellOut = () => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:outSay(), urg:true, at:Date.now(), app:true})); } catch(e){} };
+  // fixp14 (p29): the person in charge today (their own login) or a shift lead marks a call-out from Today's team: the shift stays
+  // open, that day's record goes on Timesheets (no paid hours), and the owner is told. The database lets them do only this,
+  // today, for someone else (secure.sql callout_keep). Not on a shared tablet: the database can't tell who tapped.
+  const canMarkOut = () => { const c = chargeOf(today()); return !isMgr() && !bossHere() && !sharedDevice() && ((A.RANK[S().tier] || 1) >= A.RANK.lead || (!!c && !c.away && chargeMe())); };
+  function chargeOut(s){ const was = JSON.parse(JSON.stringify(s)), n = s.who, at = new Date().toISOString(), by = A.me && A.me(), per = !shared(S().site, n) && person(n);
+    s.out = {who:n, why:'sick', at, by}; s.who = null; let rec = null;
+    if (!away().some(r => r.date === s.date && (per ? awayFor(r, per) : r.who === n))){ rec = {id:uid(), who:n, date:s.date, why:'sick', at, by, start:s.start, end:s.end}; if (per) rec.pid = per.id; away().push(rec); }
+    A.save(); const q = outSay()+' Marked on the schedule by '+bareN(meName() || by)+'.', sent = A.ownerAsk ? A.ownerAsk(q, true, false, {quiet:true}) : false;
+    const undo = () => { restoreShift(was); if (rec) X().away[S().site] = away().filter(r => r.id !== rec.id);
+      const a = sent && A.knowMine ? A.knowMine().find(x => !x.done && x.q === ('TODAY: '+q).slice(0, 1200)) : null; if (a){ a.back = new Date().toISOString(); a.done = 'back'; }
+      A.save(); A.route(); toast('Put back: '+bareN(n)+' works '+tShort(was.start)+' to '+tShort(was.end)+' today.'+(a ? ' The message to the owner is taken back.' : '')); };
+    A.route(); A.undoToast(bareN(n)+' is marked out. The '+tShort(was.start)+' to '+tShort(was.end)+' shift is open'+(sent ? ', and the owner is told.' : '.'), undo, 20000); }
   // Today's team: who is scheduled, who is in, who called out. Below shift lead (and not in charge): names only.
   function teamCard(){ const T = teamDay(), c = chargeOf(T.d);
     if (!runsDay()){ const n = onNames(T); return n.length ? h('p',{class:'small teamtoday'}, h('b',null,'Working today: '), n.join(', ')+'.'+(c ? ' In charge: '+bareN(c.n)+'.' : '')) : null; }
     if (bossHere() && !T.outs.length && !T.gaps.length && !c) return null; // a manager's Working today line says the rest
-    const rows = [...T.on.map(s => h('li',null, h('b',null,bareN(s.who)), ' '+tShort(s.start)+' to '+tShort(s.end)+' · '+shiftSay(s)+(s.out || s.coverFor ? ' (covering for '+bareN(s.out ? s.out.who : s.coverFor)+')' : ''))),
+    const can = canMarkOut(), me = meP(), mark = s => can && !(me && A.samePerson(s.who, me.n)) ? [' ', h('button',{class:'linkbtn markedout',type:'button','aria-label':'Mark '+bareN(s.who)+' called out',onclick:() => chargeOut(s)},'Called out')] : null;
+    const rows = [...T.on.map(s => h('li',null, h('b',null,bareN(s.who)), ' '+tShort(s.start)+' to '+tShort(s.end)+' · '+shiftSay(s)+(s.out || s.coverFor ? ' (covering for '+bareN(s.out ? s.out.who : s.coverFor)+')' : ''), mark(s))),
       ...T.gaps.map(s => h('li',{class:'teamgap'}, h('b',null,'Open '+tShort(s.start)+' to '+tShort(s.end)), s.out ? ' · '+bareN(s.out.who)+' '+(OUTSAY[s.out.why] || 'out') : ' · nobody yet')),
       ...T.outs.map(r => h('li',null, h('b',null,awayName(r)), ' · '+(OUTSAY[r.why] || 'out'))),
       ...T.extra.map(p => h('li',null, h('b',null,bareN(p.n)), ' · '+workSay(p)+' (no shift today)'))];
@@ -3891,9 +3930,11 @@
       c ? h('p',{class:'small'}, h('b',null,'In charge today: '), chargeMe() ? 'you. The shift lead\'s jobs on the checklist are yours today.' : bareN(c.n)+'.') : null,
       rows.length ? h('ul',{class:'teamlist'}, rows) : h('p',{class:'small muted'},'Nobody on today\'s schedule yet.'), T.on.length ? null : usualLine(T.d),
       h('div',{class:'row'}, isMgr() && sch ? h('a',{class:'btn sm markout',href:'#/schedule/cover'},'Mark a call-out') : null, sch ? h('a',{class:'btn ghost sm',href:'#/schedule/cover'},'Who could cover ›') : null),
-      isMgr() ? null : phoneOnly('Mark a call-out') || h('p',{class:'small muted'}, 'Someone called out? A manager marks it on the schedule. ',
+      isMgr() ? null : phoneOnly('Mark a call-out') || h('p',{class:'small muted'}, can ? 'Someone called out? Tap Called out next to their name. ' : 'Someone called out? A manager marks it on the schedule. ',
         A.viewOn('needowner') ? h('a',{href:'#/needowner',onclick:tellOut},'Tell '+(A.askWho ? A.askWho() : 'the owner')+' ›') : null)); }
   A.teamToday = () => ready2() && A.viewOn('schedule') ? teamCard() : null;
+  // fixp14 (p29): on a call-out morning Today's team goes above "A customer wants" for whoever runs the day (shell.js, areas.js)
+  A.teamFirst = () => { if (!ready2() || !runsDay()) return false; const T = teamDay(); return T.outs.length > 0 || T.gaps.some(s => s.out); };
   // Ask the app "who is working today" (june.js), from the same card
   A.teamTodayText = () => { if (!ready2()) return ''; const T = teamDay(), c = chargeOf(T.d), ch = c ? 'In charge today: '+bareN(c.n)+'.' : '';
     if (!runsDay()) return [onNames(T).length ? 'Working today: '+onNames(T).join(', ')+'.' : 'Nobody is on today\'s schedule.', ch].filter(Boolean).join(' ');
