@@ -240,7 +240,9 @@
     // The first-day questions ("clock out", "did I make money today") have one plain answer each (ask.js). The store's own
     // written answer still wins when its title is about the same thing; never over someone hurt.
     { const day = A.askEveryday && A.askEveryday(q), qw = wordsOf(q);
-      if (day && (day.urgent || !search(q).some(x => x.own && wordsOf(x.t).some(w => qw.includes(w))))) return {t:day.say(), acts:day.href ? [['Open '+day.t, day.href]] : []}; }
+      // a month named, or no day at all, gets the number itself further down ("How much did we sell in December?")
+      const num = /^#\/(sales|money)$/.test((day || {}).href || '') && (monthAsked(s) || /\bhow much did we (sell|make|take in)\b(?!.*\b(today|yesterday|week)\b)/.test(s));
+      if (day && !num && (day.urgent || !search(q).some(x => x.own && wordsOf(x.t).some(w => qw.includes(w))))) return {t:day.say(), acts:day.href ? [['Open '+day.t, day.href]] : []}; }
     // Wave 7 (zv309 #1): "when i work this week how many hours" got the store's hours. "I / my" means your own schedule.
     if (/\bmy (hours|shifts?|schedule)\b|\bwhen (do |am |will )?i (work|start|on)\b|\bhow many hours (do|did|have|will) i\b|\b(do|am) i work\b/.test(s) && A.myShiftsText){
       const t = A.myShiftsText(); if (t) return {t, acts:[['My hours and pay','#/myhours']].concat(A.VIEWS.schedule ? [['My schedule','#/schedule']] : [])}; }

@@ -104,7 +104,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.click('button:has-text("Save note")'); await page.waitForTimeout(400);
   ok(/Your note: maybe gave change/.test(await txt()), 'the note saves and shows');
   // b. count-in typed wrong: checked first, then a recount; the checklist ticks itself
-  await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; SSApp.save(true); });
+  await page.evaluate(() => { const S = SSApp.state(), st = S.till.sites[S.site]; st.sessions = []; st.float = 150; delete st.floatAsk; SSApp.save(true); });
   await open('staff', '#/till');
   await page.fill('input[name="b20"]', '5'); await page.click('button:text-matches("Start my drawer|and start")'); await page.waitForTimeout(300);
   // council r109: clocked out, the first Start pauses with Clock in now; "Count without clocking in" goes on
