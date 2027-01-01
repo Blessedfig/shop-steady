@@ -101,7 +101,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await set(() => { const s = SSApp.state(); s.shifts.sched[s.site] = [{ id: 'w38c', date: '2026-12-22', start: '10:00', end: '14:00', who: 'Sam (sample)' }]; SSApp.save(true); });
     await go('#/schedule'); await notNow(); await clearToasts();
     await page.locator('main button.copylast').click(); await page.waitForTimeout(700);
-    ok(/Copied 1 shifts.*Sam can't clock in yet \(no PIN\)/.test(await toasts()), '2. Copy last week says it too: ' + (await toasts()).slice(0, 160));
+    ok(/Copied 1 shift .*Sam can't clock in yet \(no PIN\)/.test(await toasts()), '2. Copy last week says it too: ' + (await toasts()).slice(0, 160));
     // People: a shift next week
     await set(() => { const s = SSApp.state(); s.shifts.sched[s.site] = [{ id: 'w38n', date: '2027-01-05', start: '10:00', end: '14:00', who: 'Sam (sample)' }]; SSApp.save(true); });
     await go('#/people'); await page.waitForTimeout(500);

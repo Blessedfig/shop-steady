@@ -484,6 +484,13 @@
         CHECKING,
         'Order it today, or find the order and mark it.',
       );
+    if (typeof window !== 'undefined' && window.SSApp && SSApp.words && SSApp.words().kind === 'food')
+      return v(
+        'amber',
+        'Asked for' + on(it.asked) + '. Not made yet.',
+        'It is on our list. I will call you when it is ready.',
+        'Make it for the day they need it, or tell them no.',
+      ); // k04: we make it, nobody orders it in
     return v(
       'amber',
       'Asked for' + on(it.asked) + '. Not ordered yet.',

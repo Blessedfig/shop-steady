@@ -104,6 +104,7 @@
     // Parts nobody touched follow the new kind's defaults. What the owner switched on or off stays: picking a kind used to
     // wipe every switch (stress test, Dec 24).
     st.type = type;
+    if (st.planning === type) delete st.planning; // k09: set up as the kind they were planning: the planning card is done
     if (name) st.name = String(name).trim().slice(0, 60);
     A.save();
     A.fillSwitchers();

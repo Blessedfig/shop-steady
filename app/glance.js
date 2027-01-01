@@ -25,7 +25,7 @@
   const today = () => isoDay(new Date());
   const days = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00')) / 864e5);
   const whole = n => '$' + (+n || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
-  const first = n => String(n || '').trim().split(/\s+/)[0] || 'them';
+  const first = n => n ? A.hiName(n) : 'them';
   const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 

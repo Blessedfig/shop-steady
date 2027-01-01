@@ -23,6 +23,10 @@
 
   const NETS = {facebook:['Facebook','📘'], instagram:['Instagram','📸'], pinterest:['Pinterest','📌']};
   const KINDS = {arrival:'Something new on the shelf', pick:'Staff pick', event:'An event coming up', display:'A display or the shop', behind:'Behind the scenes', sale:'A sale or deal', other:'Something else'};
+  // the same kinds of post in the kind's own words: nobody cleans a shelf full of new arrivals (k08), a café's news is the menu
+  const kinds = () => A.noCounter() ? {display:'A job we finished', pick:'A tip from the crew', event:KINDS.event, behind:KINDS.behind, sale:KINDS.sale, other:KINDS.other}
+    : A.suits({only:['cafe']}) ? Object.assign({}, KINDS, {arrival:'Something new on the menu', display:'The food, the drinks or the shop'}) : KINDS;
+  const AWAY_STARTS = {display:() => 'Another job done this week. ', pick:i => 'A tip from '+first(A.me())+': '+(i || ''), behind:() => 'How we work: '};
   const STARTS = { // "Start me off": a first line to edit, never posted as is without a person reading it
     arrival:i => 'Just in: '+(i || 'something new')+'. ',
     pick:i => 'Staff pick from '+first(A.me())+': '+(i || '')+'. ',
@@ -87,11 +91,11 @@
       h('div',{class:'row'}, h('button',{class:'btn',type:'button',onclick:async()=>{ if (!A.scanner) return toast('The camera isn\'t available here');
         const d = await A.scanner.photo({max:1080, quality:0.72}); if (d){ photo = d; prev.replaceChildren(h('img',{src:d,alt:'Photo for the post'})); recheck(); } }},'📷 Take or pick a photo')),
       prev,
-      h('label',{class:'f'},'What is it?', h('select',{name:'kind'}, Object.entries(KINDS).map(([k,t]) => h('option',{value:k, selected:(editing ? editing.kind : cal ? 'event' : q && /pick/i.test(q.t) ? 'pick' : q && /behind/i.test(q.t) ? 'behind' : 'arrival') === k}, t)))),
-      h('label',{class:'f'},'The book, item or event (optional)', h('input',{type:'text',name:'item',list:'postitems',maxlength:'140',value:editing ? editing.item || '' : cal ? cal.t+' · '+window.SSCalendar.when(cal.date)+(cal.time ? ' at '+window.SSCalendar.fmtTime(cal.time) : '') : ''})), dl,
+      h('label',{class:'f'},'What is it?', h('select',{name:'kind'}, Object.entries(kinds()).map(([k,t]) => h('option',{value:k, selected:(editing ? editing.kind : cal ? 'event' : q && /pick/i.test(q.t) ? 'pick' : q && /behind/i.test(q.t) ? 'behind' : 'arrival') === k}, t)))),
+      h('label',{class:'f'},A.words().isBook ? 'The book, item or event (optional)' : A.noCounter() ? 'The job or event (optional)' : 'The item or event (optional)', h('input',{type:'text',name:'item',list:'postitems',maxlength:'140',value:editing ? editing.item || '' : cal ? cal.t+' · '+window.SSCalendar.when(cal.date)+(cal.time ? ' at '+window.SSCalendar.fmtTime(cal.time) : '') : ''})), dl,
       h('label',{class:'f'},'What you want to say', h('textarea',{name:'caption',rows:'5',maxlength:'1800',required:true,placeholder:'Two or three lines in your own words. Why would someone love it?'}, editing ? editing.caption : '')),
       h('button',{class:'linkbtn',type:'button',onclick:()=>{ const d = new FormData(f), ta = f.elements.caption; if (ta.value.trim() && !confirm('Replace what you wrote with a starting line?')) return;
-        ta.value = (STARTS[d.get('kind')] || STARTS.other)(String(d.get('item') || '').trim()); ta.focus(); }},'Start me off'),
+        ta.value = ((A.noCounter() && AWAY_STARTS[d.get('kind')]) || STARTS[d.get('kind')] || STARTS.other)(String(d.get('item') || '').trim()); ta.focus(); }},'Start me off'),
       h('div',{class:'postcheckwrap'}),
       h('fieldset',{class:'f'}, h('legend',null,'Where it should go'), onNets().map(n => h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'net_'+n,checked:editing ? editing.nets.includes(n) : true}), NETS[n][1]+' '+NETS[n][0]))),
       st().checks.length ? h('fieldset',{class:'f'}, h('legend',null,'Before you send it'), st().checks.map((c, i) => h('label',{class:'checkrow'}, h('input',{type:'checkbox',name:'chk_'+i,required:true}), c))) : null,
@@ -111,7 +115,7 @@
       if (p){ Object.assign(p, rec, {status:isOwner() || skip ? 'approved' : 'waiting', note:'', at:new Date().toISOString()}); }
       else { p = {id:uid(), site:site(), by:who, at:new Date().toISOString(), status:isOwner() || skip ? 'approved' : 'waiting', qid:q ? q.id : null, calId:cal ? cal.id : null, ...rec}; X().posts.push(p); }
       if (isOwner() || skip){ p.okBy = isOwner() ? A.me() : A.me()+' (no OK needed)'; p.okAt = new Date().toISOString(); }
-      if (q && !A.quests.recFor(p.id)) A.quests.submit(q.id, {postId:p.id, calId:p.calId, note:p.item || KINDS[p.kind], by:p.by});
+      if (q && !A.quests.recFor(p.id)) A.quests.submit(q.id, {postId:p.id, calId:p.calId, note:p.item || kinds()[p.kind] || KINDS[p.kind], by:p.by});
       const rq = A.quests && A.quests.recFor(p.id); if (rq && isOwner()) A.quests.check(rq, true);
       A.timing && A.timing.unit(1); A.save(); toast(isOwner() || skip ? 'Ready to go out' : 'Sent for OK. You\'ll see it under Quests.');
       A.go(isOwner() ? 'social' : skip && A.viewOn('socialhub') ? 'socialhub' : (A.viewOn('quests') ? 'quests' : 'post'));
@@ -129,7 +133,7 @@
     const [t, c] = CH[p.status] || ['', 'grey'];
     return h('div',{class:'item post'},
       p.photo ? h('img',{src:p.photo,alt:p.item || 'Post photo',class:'postthumb'}) : null,
-      h('div',null, h('b',null, p.item || KINDS[p.kind] || 'Post'), h('span',{class:'small muted'}, (o.mine ? '' : p.by+' · ')+A.fmtDate(p.at)+' · '+p.nets.map(n => NETS[n] ? NETS[n][0] : n).join(', ')),
+      h('div',null, h('b',null, p.item || kinds()[p.kind] || KINDS[p.kind] || 'Post'), h('span',{class:'small muted'}, (o.mine ? '' : p.by+' · ')+A.fmtDate(p.at)+' · '+p.nets.map(n => NETS[n] ? NETS[n][0] : n).join(', ')),
         h('p',{class:'small postcap'}, p.caption),
         p.boost && !o.mine ? h('p',{class:'small muted'}, '📣 Ad idea: $'+p.boost.usd+' over '+p.boost.days+' days, shown to people near the store.'+(p.boost.need ? ' It needs '+p.boost.need+' extra sale'+(p.boost.need > 1 ? 's' : '')+' to pay for itself.' : '')+' Only you can start it: once the post is up, tap Boost on it in Facebook. You see the cost there before you pay.') : null,
         h('div',{class:'row'}, h('span',{class:'chip '+c}, t), p.status === 'changes' && o.mine ? h('a',{class:'btn sm',href:'#/post/edit='+p.id},'Fix it') : null,
@@ -153,7 +157,7 @@
 
   // ---------- going out ----------
   const blobOf = data => { const [m, b] = data.split(','), bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type:(m.match(/:(.*?);/) || [])[1] || 'image/jpeg'}); };
-  const fileName = p => (p.item || KINDS[p.kind] || 'post').replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40)+'.jpg';
+  const fileName = p => (p.item || kinds()[p.kind] || KINDS[p.kind] || 'post').replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40)+'.jpg';
   async function share(p){
     const text = full(p);
     try {
@@ -170,7 +174,7 @@
   async function loadAccounts(){ if (!live()) return accounts = []; const r = await A.sb.rpc('social_accounts_list', {p_site:site()}); accounts = r.error ? [] : (r.data || []); return accounts; }
   async function postNow(p, nets, btn){
     btn.disabled = true; btn.textContent = 'Posting…';
-    const r = await A.sb.functions.invoke('social-post', {body:{site:site(), post_id:p.id, nets, caption:full(p), title:(p.item || KINDS[p.kind] || '').slice(0, 100), link:st().link || '', image:p.photo}});
+    const r = await A.sb.functions.invoke('social-post', {body:{site:site(), post_id:p.id, nets, caption:full(p), title:(p.item || kinds()[p.kind] || KINDS[p.kind] || '').slice(0, 100), link:st().link || '', image:p.photo}});
     btn.disabled = false; btn.textContent = 'Post now';
     if (r.error) return A.fnToast('social-post', r.error);
     const res = (r.data && r.data.results) || {}, bad = [];

@@ -15,6 +15,7 @@
     community: {
       only: ['bookstore'],
       ic: '📚',
+      only: ['bookstore', 'retail'], // a store that sells goods Amazon sells too
       t: 'Can a small bookstore beat Amazon?',
       verdict: 'conflict',
       strength: 'some',

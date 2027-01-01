@@ -396,8 +396,10 @@
     services:{find:'Product name, brand or barcode', quick:'What they want, their name and phone', caught:'What they want, anything you caught.',
       example:'e.g. Abby wants a bottle of the shampoo we use', orderFor:'order something for a customer', order:'Order for a customer', so:'customer order', sos:'customer orders'}
   };
+  // work done at the customer's place: the quick note is a new job, not a product to order in
+  const AWAYW = {quick:'What they need, their name and phone', caught:'What they need, and anything you caught.', example:'e.g. Abby wants the work done before the end of the month'};
   function words(){
-    const t = btype(), b0 = t.base || (t.usesIsbn ? 'bookstore' : ''), b = b0 === 'cafe' ? 'food' : KW[b0] ? b0 : 'retail', k = KW[b], tw = t.words || {};
+    const t = btype(), b0 = t.base || (t.usesIsbn ? 'bookstore' : ''), b = b0 === 'cafe' ? 'food' : KW[b0] ? b0 : 'retail', k = noCounter() ? Object.assign({}, KW[b], AWAYW, t.id === 'cleaning' ? {example:'e.g. Abby wants a deep clean before they move out'} : {}) : KW[b], tw = t.words || {};
     // retail and food say the kind's own thing (game, dish); services sell products at the counter, so "item"
     const thing = b === 'bookstore' ? 'book' : b !== 'services' && tw.thing ? tw.thing : 'item', things = b === 'bookstore' ? 'books' : b !== 'services' && tw.things ? tw.things : 'items';
     // Wave 5 (zv287): a salon says clients and services. who/whos and service/services default to customer and item.
@@ -465,7 +467,14 @@
   const setDrawer = on => { const m = S.mods[S.site] = S.mods[S.site] || {}, st = modState('till'); m.nodrawer = {on:!on}; if (on && !st.on) m.till = Object.assign({}, st, {on:true}); save(); renderNav(current); };
   const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if (DRAWER_VIEWS.includes(v) && !drawerOn()) return false; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
-  const listed = v => viewOn(v) && !!VIEWS[v] && !VIEWS[v].hidden;
+  // k08 (the app played as a cleaning company): tiles for a counter and a stock room, where the work is done at the
+  // customer's place. Only the buttons go: the screens still open from a link, a search or an old bookmark.
+  const COUNTER_ONLY = ['ringup', 'sell', 'till', 'checkin', 'gift', 'posguide', 'trace', 'downstairs', 'scan', 'fast', 'neworder', 'signups', 'refund', 'cardcheck', 'stack', 'usedin', 'oneoff'],
+    COUNTER_HOME = COUNTER_ONLY.concat(['pickup', 'cwant', 'sellus']); // a cleaner's own Home: a lead takes the requests
+  // Going downstairs is about a basement: a bookstore keeps its button, any other kind has it once a room there is one
+  const basement = () => { try { return window.SSApp.facts.spaces().some(x => (x.level != null && x.level !== '' && +x.level <= 0) || /basement|cellar|downstairs/i.test(x.name || '')); } catch(e){ return false; } };
+  const fits = (k, home) => k === 'downstairs' && !words().isBook && !basement() ? false : !noCounter() || !(home ? COUNTER_HOME : COUNTER_ONLY).includes(k);
+  const listed = v => viewOn(v) && !!VIEWS[v] && !VIEWS[v].hidden && fits(v);
 
   // The first level (Front desk) gets a simple app: a few big buttons, no side menu, no level switcher.
   // Six daily buttons; the rest wait under "More" (critique Dec 6: 17 tiles was too many for the counter).
@@ -478,7 +487,8 @@
                   ['rough','😣','Rough moment with a customer?','#/away/rudeme','away'], // anchor 14 (a11, a12): the rude-customer help, added last
                   ['signups','🎟️','Event sign-ups'], // feature 2 (Dec 31): only while an event is planned in the next 2 weeks (events.js tileGate), added last
                   ['gift','🎁','Gift card or store credit'], // feature 3 (Dec 31): gift.js, added last
-                  ['sellus','📚','Someone\'s selling us books','#/usedin/buy','usedin']]; // fixp6 (p16): step 6 of Price used books, added last
+                  ['sellus','📚','Someone\'s selling us books','#/usedin/buy','usedin'],
+                  ['unsafe','🆘','I feel unsafe','#/away/unsafe','away'], ['lowsup','🧴','Supplies are low','#/out','out']]; // fixp6 (p16): step 6 of Price used books, added last
   const SIMPLE_MORE = [['doors','🔑','Door codes'],['fast','🎤','Listen for an order'],['trace','🔎','Where is it?'],['neworder','📝','Take a customer order'],['calendar','🗓️','What\'s coming up'],['stack','📚','Price a stack'],['usedin','🏷️','Price used books'],['oneoff','🏺','Add a one-off item'],['socialhub','📣','Social media and website'],['posguide','🧭','Guide me in Shopify POS'],['cardcheck','📇','Check a rewards phone number'],['turnover','🛏️','Turnover between guests'],['teamvoice','💬','Let it out: rants and ideas'],['ask','🙋','Ask a question'],['quests','⭐','Quests and bonuses'],
                   ['training','🎓','Training'],['knowhow','🏪','How we do it here'],['skills','🪜','What I can do'],['handbook','📖','How this store runs'],['rules','⚖️','Store rules']];
   const simple = () => S.tier === 'staff';
@@ -486,7 +496,7 @@
   // SSApp.badges.pickup = () => ({t:'2 on hold', hot:true}); hot ones stand out. Empty or null shows nothing.
   const badges = {};
   // A tile can also wait for a module's own yes: SSApp.tileGate.socialhub = () => onTheTeam. No yes, no tile.
-  const tileGate = {}, menuGate = {}; // fixp3 (p08): menuGate[k] shows a front desk Menu entry its Home tile hides
+  const tileGate = {unsafe:() => noCounter(), lowsup:() => noCounter()}, menuGate = {}; // fixp3 (p08): menuGate[k] shows a front desk Menu entry its Home tile hides
   const badgeOf = k => { try { const b = badges[k] && badges[k](); return b && b.t ? b : null; } catch(e){ console.error(e); return null; } };
   const WEEKDAY = {weekday:'long', month:'long', day:'numeric'};
   // The person's first name for "Good morning, Christian". The sign-in name falls back to the email when nobody typed a
@@ -504,6 +514,11 @@
     return me ? ok(me.n) : '';
   }
   // Before the store has a name, a plain welcome: no sign-in name, no time-of-day hello (council r119 #7).
+  // k05: "St Mark church, Linda" got "Hi St". The first name only when the name is clearly one person's; anything else
+  // (a church, a school, a company, a couple, a title) is greeted by the whole name.
+  const hiName = n => { const s = String(n || '').replace(/ \(sample\)$/, '').replace(/\s+/g, ' ').trim(), w = s.split(' ');
+    return !s ? 'there' : w.length < 2 ? s : w.length > 3 || /[,&+/\d]/.test(s) || /^(st|saint|mt|the|mr|mrs|ms|mx|dr|rev|pastor|fr|sr|team|city|town|village|county)\.?$/i.test(w[0])
+      || /\b(and|of|inc|llc|ltd|co|corp|company|church|chapel|parish|ministr\w*|temple|synagogue|mosque|school|college|university|library|museum|club|group|team|center|centre|office|hotel|inn|motel|clinic|hospital|hall|bank|cafe|café|bar|grill|restaurant|shop|store|studio|salon|apartments?|properties|realty|association|society|foundation|department|dept|family)\b/i.test(s) ? s : w[0]; };
   const hello = () => { if (!site().named) return 'Welcome'; const hr = new Date().getHours(), n = firstName(); return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening')+(n ? ', '+n : ''); };
   // No name yet (signed in as the owner): one small link to add it, right under the hello.
   function nameAsk(){
@@ -530,7 +545,7 @@
     return h('a',{class:'tile big'+(cls ? ' '+cls : ''),href:href || '#/'+k,'aria-label':b ? t+', '+b.t : null}, icon(k, ic), k === 'checklists' ? h('h2',{class:'hb'},t) : h('b',null,t), // fixp3 (p06): a heading to jump to
       b ? h('span',{class:'badge'+(b.hot ? ' hot' : ''),'aria-hidden':'true'}, b.t) : null); };
   // Anchor 5 (a11): the store-mode "Hi, Sam" screen shows the main Home buttons too, the same tiles in Home's order
-  const homeTiles = ks => { const els = SIMPLE.filter(([k,,,,vk = k]) => ks.includes(k) && VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()))
+  const homeTiles = ks => { const els = SIMPLE.filter(([k,,,,vk = k]) => ks.includes(k) && fits(k, true) && VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()))
     .map(([k, ic, t, href]) => homeTile(k, ic, t, href)); return els.length ? h('div',{class:'bigtiles'}, els) : null; };
   function simpleHome(v){
     const owner = window.SSApp.myRole === 'owner' || (window.SSApp.demo && RANK[S.tier] >= RANK.owner);
@@ -578,7 +593,7 @@
     const rf = window.SSTraining && SSTraining.refreshCard ? SSTraining.refreshCard() : null; if (rf) v.append(rf); // spaced quick-check refresher (training.js)
     // On a new person's first days, buttons their plan hasn't reached yet wait under "More" (never locked).
     const later = window.SSRamp && SSRamp.simpleLater ? SSRamp.simpleLater() : null;
-    const keys = SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })())), moreKeys = SIMPLE_MORE.filter(([k]) => VIEWS[k] && viewOn(k) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()));
+    const keys = SIMPLE.filter(([k,,,,vk = k]) => fits(k, true) && VIEWS[vk] && viewOn(vk) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })())), moreKeys = SIMPLE_MORE.filter(([k]) => fits(k, true) && VIEWS[k] && viewOn(k) && (!tileGate[k] || (() => { try { return tileGate[k](); } catch(e){ return false; } })()));
     const tiles = keys.filter(([k,,,,vk = k]) => !later || !later.has(vk)).map(([k,ic,t,href]) => tile(k, ic, t, href));
     const waiting = later ? [...keys, ...moreKeys].filter(([k,,,,vk = k]) => later.has(vk)).map(([k,ic,t,href]) => tile(k, ic, t, href)) : [];
     const more = moreKeys.filter(([k]) => !later || !later.has(k)).map(([k,ic,t]) => tile(k, ic, t));
@@ -638,7 +653,7 @@
     const locked = kioskDev() && !whoNow(), gate = k => { const g = menuGate[k] || tileGate[k]; return !g || (() => { try { return g(); } catch(e){ return false; } })(); };
     // front desk: the same buttons as Home (not every screen)
     // fixp12 (p27): plus Training, so a lesson the owner made is one tap away (its Home tile stays under More)
-    const L = locked ? [] : simple() ? SIMPLE.filter(([k,,,,vk = k]) => VIEWS[vk] && viewOn(vk) && gate(k)).map(([k,ic,t,href]) => h('a',{class:'topbtn',href:href || '#/'+k}, ic+' '+t)).concat(VIEWS.training && viewOn('training') ? [h('a',{class:'topbtn',href:'#/training'},'🎓 Training')] : [])
+    const L = locked ? [] : simple() ? SIMPLE.filter(([k,,,,vk = k]) => fits(k, true) && VIEWS[vk] && viewOn(vk) && gate(k)).map(([k,ic,t,href]) => h('a',{class:'topbtn',href:href || '#/'+k}, ic+' '+t)).concat(VIEWS.training && viewOn('training') ? [h('a',{class:'topbtn',href:'#/training'},'🎓 Training')] : [])
       : [...nav.querySelectorAll('a[href^="#/"]')].filter(a => a.getAttribute('href') !== '#/home').map(a => h('a',{class:'topbtn',href:a.getAttribute('href')}, a.textContent.trim()));
     box.replaceChildren(h('a',{class:'topbtn menuhome',href:locked ? '#/kiosk' : '#/home'},'🏠 Home'), ...L); }
   // w33 (a01): the owner's or manager's Menu has the counter tablet setup; not shown on the store tablet itself
@@ -1328,7 +1343,7 @@
     return 'ss-needowner-draft:'+(id ? 'p'+id : me()); };
   // w29 (security): a draft kept on the store tablet belongs to the tapped-in person ("ss-wantdraft:p12"); elsewhere the plain key
   const personKey = base => { const w = sharedTablet() && whoNow(); return w ? base+':p'+w.id : base; };
-  window.SSApp = {D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, suits, noCounter, word, words, ownWords, stockWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
+  window.SSApp = {hiName, fits, stockWords, D, h, add, READER, STARTER_SAY, me, needOwnerKey, personKey, demoSales, state:()=>S, save, isSample, scrubSamples, toast, undoToast, toastDone, seeIt, emote, copy, site, liveSites, shopHere, shopElse, shopName, siteLive, siteGone, strayExp, strayLine, tier, btype, suits, noCounter, word, words, ownWords, tierName, setupOf, fresh, fmtDate, holidayName, fmtTime, clockAt, fmtHrs, amt, money, head, download, toIcs, toCsv, gcalUrl, outlookUrl, csvCell,
     plain, teamsPayload, chatPayload, R, VIEWS, register, viewOn, modOn:m => modState(m).on, previewFrom, listed, simple, RANK, route:()=>route(), go, isoDay, addDays, addMonths, uid, renderNav:()=>renderNav(current), fillSwitchers, netbar:()=>netbar(), param:()=>param, homeHooks, ownerHooks, badges, tileGate, menuGate, firstName, pwLine,
     storeKeys, storeLink, homeTiles, whoNow, whoMs, tierHere, lowLogin, ownPhone, drawerOn, setDrawer, tapTier, levelOf, loginIsMine, lockNow:() => lockNow(), lockBack, sharedTablet, needLevel, whyCard, fnErr, fnToast, fixToast, errToast, fnThrow, SUPA, ownerFix, sqlLinks, icon, afterAll, whenAll, laterDone, allLoaded:() => allDone, storageFull:() => full};
 

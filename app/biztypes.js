@@ -87,6 +87,7 @@
   // Today: a planner's card until they set up or let it go.
   // Shown at the top of Today, next to the quick start card (areas.js calls A.ownerStart there).
   const planCard = v => { const id = ST().planning, t = id && T()[id]; if (!t || !A.viewOn('whatittakes')) return;
+    if (ST().type === id && (ST().quick || {}).done) return; // k09: Quick start finished as this kind: nothing left to plan
     v.append(h('div',{class:'card'}, h('h2',null, (t.ic || '') + ' Planning: ' + t.name),
       h('p',null,'A normal day, what it takes to open, the money and what trips new owners, on one page.'),
       h('div',{class:'row'}, h('a',{class:'btn',href:'#/whatittakes/' + id},'See what it takes'), A.viewOn('openshop') ? h('a',{class:'btn ghost',href:'#/openshop'},'Every step to open') : null,
