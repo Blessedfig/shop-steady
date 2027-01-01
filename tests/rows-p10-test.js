@@ -184,7 +184,10 @@ const done = () => {
     await page.evaluate(() => {
       const S = SSApp.state(), L = S.handbook[S.site].awayLog, at = new Date().toISOString();
       L.unshift({ id: 'wr1', at, sent: at, by: 'Sam Clerk', sit: 'refund', amt: 42.5, ok: false, lim: 25, how: 'full', note: 'Pat Example, unopened cookbook' });
-      L.unshift({ id: 'wr2', at, sent: at, by: 'Sam Clerk', sit: 'refund', amt: 42.5, ok: false, lim: 25, how: 'credit', note: 'scuffed atlas', cust: 'Lee Sample' });
+      L.unshift({ id: 'wr2', at, sent: at, by: 'Sam Clerk', sit: 'refund', amt: 42.5, ok: false, lim: 25, how: 'credit', note: 'scuffed atlas' });
+      S.custmem = S.custmem || {};
+      const m = (S.custmem[S.site] = S.custmem[S.site] || {});
+      (m.gcc = m.gcc || {}).wr2 = { n: 'Lee Sample' };
       SSApp.save(true);
     });
     await go('#/gift', 'manager');
@@ -208,9 +211,12 @@ const done = () => {
     await box.getByRole('button', { name: 'Give store credit' }).click();
     await page.waitForTimeout(400);
     const q = await page.evaluate(() => (SSApp.knowMine ? SSApp.knowMine() : []).map(a => a.q).find(x => /store credit asked/.test(x)) || '');
-    ok(/Note: returned 2 paperbacks Customer: Max Example/.test(q), 'C. the owner\'s ask names the customer (' + q.slice(-80) + ')');
-    const e = await page.evaluate(() => SSApp.state().handbook[SSApp.state().site].awayLog.find(x => x.cust === 'Max Example'));
-    ok(!!e && !e.ok, 'C. the ask keeps the name on its log line');
+    ok(/Note: returned 2 paperbacks/.test(q) && !/Max Example/.test(q), 'C. the owner\'s ask has no name in its words, which staff receive (' + q.slice(-80) + ')');
+    const e = await page.evaluate(() => {
+      const S = SSApp.state(), x = S.handbook[S.site].awayLog.find(y => /returned 2 paperbacks/.test(y.note || '') && !y.ok);
+      return x && { cust: x.cust || '', priv: (((S.custmem || {})[S.site] || {}).gcc || {})[x.id], name: SSApp.creditCust(x.id) };
+    });
+    ok(!!e && !e.cust && e.priv && e.priv.n === 'Max Example' && e.name === 'Max Example', 'C. the name is kept in the private customer area, not on the log line (' + JSON.stringify(e) + ')');
     // staff see no names on the waiting tick
     await go('#/gift', 'staff');
     const b2 = page.locator('main details.gccredit');

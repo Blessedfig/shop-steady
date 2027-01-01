@@ -286,6 +286,9 @@
   };
   const privOf = id => (((S().custmem || {})[S().site] || {}).gcc || {})[id] || {};
   const phoneOf = id => privOf(id).ph || '';
+  // a store credit ask's customer name (gift.js keeps it under the ask's log id), managers and the owner only
+  const custOf = id => (isMgr() ? privOf(id).n || '' : '');
+  A.creditCust = custOf;
   // The name to show, managers and the owner only: a gift card's from the list, store credit's from the private area.
   const nameOf = c => (c.kind === 'credit' ? (isMgr() ? privOf(c.id).n || '' : '') : isMgr() ? c.who || '' : '');
   // Keeps a store credit holder's name (and phone) in the private area. A login that can't keep it drops it: a used-book
@@ -1035,7 +1038,7 @@
         sent = x =>
           ' (sent ' +
           hm(x.sent) +
-          (isMgr() && (x.cust || x.note) ? ', ' + String(x.cust || x.note).slice(0, 60) : '') +
+          (isMgr() && (custOf(x.id) || x.note) ? ', ' + String(custOf(x.id) || x.note).slice(0, 60) : '') +
           ')',
         saidOf = x => (x.said ? x.who + ' answered: "' + String(x.said).slice(0, 160) + '" ' : '');
       const row = (x, box) =>
@@ -1186,8 +1189,10 @@
           // over the limit (or no limit set): the return flow's path, nothing given
           if (guard() && isRet && (!L || a > L)) {
             const phone = ph.value.trim(),
-              cust = who.value.trim().slice(0, 80), // fixp10 (p21): the typed name goes to the owner too
-              e = A.creditLog({ amt: a, ok: false, lim: L, note: nt, phone, cust, sent: at }),
+              // fixp10 (p21) + security read v459: the typed name goes to the owner through the private customer area
+              // (custmem gcc, keyed by the ask's log id), never into awayLog or the ask's words, which staff receive.
+              cust = who.value.trim().slice(0, 80),
+              e = A.creditLog({ amt: a, ok: false, lim: L, note: nt, phone, sent: at }),
               q =
                 'A customer wants a refund or return: ' +
                 money(a) +
@@ -1195,8 +1200,9 @@
                 money(L) +
                 ' limit. Not given yet.' +
                 (nt ? ' Note: ' + nt : '') +
-                (cust || phone ? ' Customer: ' + [cust, phone].filter(Boolean).join(', ') : '') +
+                (phone ? ' Customer: ' + phone : '') +
                 (w ? ' (Instead of the ' + money(+w.amt) + ' refund sent at ' + hm(w.sent) + '.)' : '');
+            if (cust && canKeep()) gcc()[e.id] = { n: cust };
             if (A.ownerAsk) {
               A.ownerAsk(q, true, false, { quiet: true });
               const k = A.knowMine && A.knowMine().find(x => x.q === ('TODAY: ' + q).slice(0, 1200));

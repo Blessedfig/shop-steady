@@ -3692,6 +3692,13 @@ Object.assign(module.exports, {
   p24: {port:48260, email:'owner@test.local', device:laptop, seed:'lived', db:'pt_p24', clock:'09:00', group:'book',
     who:'Ruth, 51, owner closing the books for December after the holiday rush: gift cards sold, returns and exchanges, store credit, used-book buys and the event nights.',
     week:['See December\'s money picture and what is still owed.','Check gift cards sold in December and what the store owes on them.','Look over holiday returns and store credit given.','Check what used-book buying and events did for the month.','Decide what to take out as pay and what to set aside.']},
+  // Jan 1 pass 11 angles: p25 new hire's first Saturday alone at the counter, p26 manager running a kids' story time and a manga regular's series.
+  p25: {port:48261, email:'staff@test.local', device:phone, seed:'lived', db:'pt_p25', clock:'10:15', group:'book',
+    who:'Mia, 17, hired last week, first Saturday mostly alone at the counter; has never used the app beyond clocking in.',
+    week:['Clock in and find out what to do first.','Help a customer find a book and take a special order.','Sell a gift card and answer what it can be used for.','Handle a return she is not sure about.','Close up her part of the checklist and clock out.']},
+  p26: {port:48262, email:'mgr@test.local', device:tablet, seed:'lived', db:'pt_p26', clock:'09:30', group:'book',
+    who:'Sam, 33, manager running Saturday kids story time (sign-ups, copies to order) and keeping a manga regular\'s series on hold each month.',
+    week:['Plan next Saturday\'s story time and order copies.','Take sign-ups from parents on the phone.','Set up a regular customer\'s monthly manga series holds.','Check which series volumes came in and tell the customer.','Leave the owner a short summary.']},
 });
 // Wave 11 (roadmap step 0): the owner login is named as the persona when the persona signs in as the owner (ownerAs,
 // or the first word of `who` before a comma), else "Store Owner". run.sh and seed.js use it, so no bot is greeted as

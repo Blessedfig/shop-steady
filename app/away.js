@@ -372,6 +372,7 @@
   // credit uses the same refund limit (the owner's number, never changed here). creditWaiting: a refund still waiting for
   // the owner for this customer (same phone, or same amount sent today), or answered; creditClose: given as store credit instead.
   A.refundLim = () => +AW().lim.refund || 0;
+  const cuOf = x => (A.creditCust && x && x.id ? A.creditCust(x.id) : ''); // security read v459: the name lives in custmem (gift.js)
   A.creditLog = o => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:'refund', seen:false, how:'credit', res:'Store credit'}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); return e; };
   const dig = x => String(x || '').replace(/\D/g, '').slice(-10);
   // fixp10 (security read v453): a match by amount alone is someone else's until a person says so: only a phone match
@@ -740,7 +741,7 @@
     c.append(h('div',{class:'list'}, L.slice(0, 30).map(x => h('div',{class:'item'+(x.seen ? ' muted' : '')},
       h('span',{class:'small muted'}, A.fmtTime(x.at)+' · '+x.by+' · '+sitT(x.sit)+(x.undone ? ' · taken back (undone)' : '')+(x.again ? ' · recorded again on purpose (same amount minutes before)' : '')), h('p',null, (x.amt ? (x.ok === false && x.how !== 'ask' ? askedLine(x) : (x.ok ? '✓ ' : x.how === 'ask' ? '⚠ not given, ask the owner · ' : '⚠ over limit · ')+(x.res ? A.retLine(x) : fmtLim((R.SITUATIONS.find(s => s[0] === x.sit) || [])[4], x.amt)))+' · ' : '')+(x.note || '')),
       x.ans ? h('p',{class:'small muted retans'}, 'Their answers: '+x.ans) : null,
-      (x.phone || x.cust) && isOwner() ? h('p',{class:'small retphone'}, x.cust ? 'Customer: '+x.cust+(x.phone ? ', '+x.phone : '') : 'Customer phone: '+x.phone) : null, // Dec 27 (a11); fixp10 (p21): and the name
+      (x.phone || cuOf(x)) && isOwner() ? h('p',{class:'small retphone'}, cuOf(x) ? 'Customer: '+cuOf(x)+(x.phone ? ', '+x.phone : '') : 'Customer phone: '+x.phone) : null, // Dec 27 (a11); fixp10 (p21): and the name
       !x.seen ? h('button',{class:'linkbtn small',type:'button',onclick:() => { x.seen = new Date().toISOString(); A.save(); A.route(); }},'Seen') : null))),
       nOpen > 1 ? h('button',{class:'btn ghost sm',type:'button',onclick:() => { open.concat(ex).forEach(x => x.seen = new Date().toISOString()); A.save(); A.route(); }},'Mark all seen') : '',
       isOwner() ? h('p',{class:'small muted'},'If the same question keeps coming up, make it a store rule or raise the limit, and it stops reaching you.') : ''); // w27 (a08): the owner's tip
@@ -842,7 +843,7 @@
   A.awayDecided = d => { const rp = replaced(), by = new Map([...rp].map(([k, y]) => [y.id, k]));
     return HB().awayLog.filter(x => !x.undone && !x.gc && !rp.has(x.id) && +x.amt > 0 && x.at && isoDay(new Date(x.at)) >= d && !(x.sit === 'refund' && noRef(x.how))).reverse().map(x => {
     // fixp10 (p21): a store credit reads as one ("Store credit given: $18.00 (SC-…)"), with the customer's name when typed
-    const st = R.SITUATIONS.find(s => s[0] === x.sit) || [], who = A.samePerson(x.by, A.me()) ? '' : ' ('+String(x.by).replace(' (sample)', '').split(/[ @]/)[0]+')', nt = String(x.note || '').replace(/^Given on Gift cards:? ?/, ''), n = (x.cust ? ' · '+x.cust : '')+(nt ? ' · '+nt.slice(0, 80) : '');
+    const st = R.SITUATIONS.find(s => s[0] === x.sit) || [], who = A.samePerson(x.by, A.me()) ? '' : ' ('+String(x.by).replace(' (sample)', '').split(/[ @]/)[0]+')', nt = String(x.note || '').replace(/^Given on Gift cards:? ?/, ''), n = (cuOf(x) ? ' · '+cuOf(x) : '')+(nt ? ' · '+nt.slice(0, 80) : '');
     const what = x.sit === 'refund' ? (x.ok ? (x.how === 'credit' ? 'Store credit given: '+money(+x.amt)+(x.card ? ' ('+x.card+')' : '') : 'Refund given: '+A.retLine(x)) : (x.how === 'credit' ? 'Store credit ' : 'Refund ')+money(+x.amt)+(x.sent ? ' sent to you'+(ownerSaid(x) ? ' (answered)' : ' (waiting)') : ' over the limit, not sent')+(by.has(x.id) ? ', instead of the refund' : ''))
       : (x.sit === 'comp' ? 'Made it right' : st[2] || x.sit)+': '+fmtLim(st[4], x.amt)+(x.ok ? '' : x.sent ? ' (over the limit, sent to you)' : ' (over the limit, not given)');
     return what+who+n; }); };
