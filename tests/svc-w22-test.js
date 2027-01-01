@@ -71,6 +71,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await go('#/pricecheck');
   ok(/new books priced far from list/.test(await main()) && /Books and gifts are taxable/.test(await main()), '3. a bookstore keeps its book wording');
   await page.evaluate(() => { SSApp.setSiteType('main', 'salon'); SSApp.save(true); });
+  // round 3 (k01, k02): it reads a Shopify product list, so without Shopify it is off until the store turns it on
+  ok(await page.evaluate(() => !SSApp.viewOn('pricecheck')), '3. a salon without Shopify does not see it');
+  await page.evaluate(() => { const m = SSApp.state().mods; (m.main = m.main || {})['view:pricecheck'] = { on: true }; SSApp.save(true); });
   await go('#/pricecheck'); tx = await main();
   ok(!/\bbooks?\b/i.test(tx.replace(/Learn this:.*$/gm, '')) && /products I sell are taxable/.test(tx), '3. a salon sees no book words');
   await page.locator('main input[type=file]').setInputFiles({ name: 'p.csv', mimeType: 'text/csv', buffer: Buffer.from('Handle,Title,Vendor,Status,Variant Price,Cost per item,Variant Taxable,Variant Inventory Qty\nshampoo,Shampoo,Penguin,active,1,10,true,3\n') });

@@ -474,7 +474,7 @@
     const c = h(
       'div',
       { class: 'card' },
-      h('h2', null, 'Today at the register'),
+      h('h2', null, A.noCounter() ? "Today's money" : 'Today at the register'),
       h('p', { class: 'muted small' }, 'Checking…'),
     );
     v.append(c);

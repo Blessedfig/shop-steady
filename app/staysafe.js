@@ -255,7 +255,7 @@
 
   function incView(v){
     const x = X();
-    v.append(head('Write it down', 'Incidents and trespass', isMgr() ? 'What happened, who was asked to leave, and who isn\'t welcome back. The full log is for managers and the owner only.' : 'Who to get a manager for, and a quick way to tell them what happened.'));
+    v.append(head('Write it down', A.noCounter() ? 'Incidents' : 'Incidents and trespass', isMgr() ? 'What happened, who was asked to leave, and who isn\'t welcome back. The full log is for managers and the owner only.' : 'Who to get a manager for, and a quick way to tell them what happened.'));
     const ds = x.dontServe.filter(z => !z.until || z.until >= today());
     v.append(h('div',{class:'card'}, h('h2',null,'Please get a manager if you see'),
       ds.length ? h('div',{class:'list'}, ds.map(z => h('div',{class:'item'}, h('span',null, z.desc), h('span',{class:'small muted'}, ' · since ' + z.since),

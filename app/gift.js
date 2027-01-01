@@ -823,7 +823,10 @@
     );
     v.append(
       hint(
-        "The register (Shopify) doesn't keep gift card balances, so this app does. Use the card here first, then ring the sale on the register.",
+        (A.ownStock && A.ownStock()
+          ? 'This app keeps the balances.'
+          : "The register (Shopify) doesn't keep gift card balances, so this app does.") +
+          ' Use the card here first, then ring the sale on the register.',
       ),
     );
     // lookup

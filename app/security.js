@@ -92,15 +92,15 @@
   const hotSay = t => A.words().isBook ? t : String(t).replace(/Our read for a bookstore: .*$/, () => 'Our read for a store like yours: ' + hot()).replace(/^Manga sets, art books, gift cards: whatever your counts say goes missing\.$/, () => 'Likely ' + hot() + ' Go by what your counts say goes missing.');
   // ---------- 2. Your camera plan ----------
   function planCard(){
-    const m = mine(), done = D.places.filter(p => m.placed[p.id]).length;
-    const list = h('ul',{class:'sec-plan'}, D.places.map(p => {
+    const m = mine(), places = A.noCounter && A.noCounter() ? D.places.filter(p => !['register', 'blind', 'hot'].includes(p.id)) : D.places, done = places.filter(p => m.placed[p.id]).length; // round 3: no counter, no shelves
+    const list = h('ul',{class:'sec-plan'}, places.map(p => {
       const cb = h('input',{type:'checkbox', checked:!!m.placed[p.id], 'aria-label':p.t});
       cb.addEventListener('change', () => { m.placed[p.id] = cb.checked ? new Date().toISOString().slice(0, 10) : null; if (!cb.checked) delete m.placed[p.id]; A.save(true); A.route(); });
       return h('li',null, h('label',null, cb, ' ', h('b',null, p.t)), expert() ? null : h('div',{class:'small muted'}, hotSay(p.why), chips(p.ids)));
     }));
     const never = h('div',{class:'sec-never'}, h('p',null, h('b',null,'🚫 Never point a camera at:')), h('ul',{class:'small'}, D.never.map(n => h('li',null,n))));
     return part('plan', '📹', 'Your camera plan', 'Tick each spot once a camera covers it. Door first; if you can afford only one camera, that\'s the one.',
-      [list, never, h('p',{class:'small'}, h('a',{href:'#/lesson/cameras'}, '🎓 Cameras that actually help'), ' (4 minutes)')], {open:true, sub:done + ' of ' + D.places.length + ' covered'});
+      [list, never, h('p',{class:'small'}, h('a',{href:'#/lesson/cameras'}, '🎓 Cameras that actually help'), ' (4 minutes)')], {open:true, sub:done + ' of ' + places.length + ' covered'});
   }
 
   // ---------- 3. Trends ----------

@@ -6605,7 +6605,7 @@
     const d = h(
       'details',
       { class: 'deptsplit', open: open || null },
-      h('summary', null, 'Split by department (optional)'),
+      h('summary', null, away('Split by department (optional)', 'Split by kind of job (optional)')),
       h(
         'p',
         { class: 'small muted' },
@@ -6809,7 +6809,7 @@
       sel = h(
         'select',
         { name: 'goaldept' },
-        h('option', { value: '' }, 'No department goal'),
+        h('option', { value: '' }, away('No department goal', 'No goal for one kind of job')),
         L.length > 1
           ? h(
               'option',

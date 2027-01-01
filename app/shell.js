@@ -422,6 +422,10 @@
   const KEEP = /\b(?:from your(?: own)? books|master copy|ready to copy)\b/g, keepPut = s => s.replace(KEEP, x => '\u0001' + KEEPS.indexOf(x) + '\u0001'), keepGet = s => s.replace(/\u0001(\d)\u0001/g, (_, i) => KEEPS[+i]), KEEPS = ['from your books', 'from your own books', 'master copy', 'ready to copy'];
   // Book words in a shared lesson line, swapped for this store's words (a bookstore gets the line untouched).
   const ownWords = s => { const w = words(); if (w.isBook || typeof s !== 'string') return s;
+    // round 3: what to write down about the item, and showing it, in words that fit what the store sells
+    s = s.replace('(edition, format, volume)', w.kind === 'food' ? '(flavor, size, how many)' : forKind({games:'(the full name, which edition, base game or expansion)'}, '(size, color, how many)')).replace('wrong edition', 'wrong item').replace(/\beach series\b/g, 'each item').replace('toward the shelf or the book', 'toward the shelf or the item')
+      .replace('Volume 1 matters most: it\'s where every new reader starts. Keep it deeper than the later volumes.', 'Your best sellers matter most. Keep more of those, and fewer of everything else.').replace('Volume 1 matters most: keep it deeper.', 'Your best sellers matter most: keep more of those.').replace('Core series: 2-3 of vol 1, 1-2 of the rest. Others: 1.', 'Sells every week: enough to last until the next delivery. Others: 1 or 2.')
+      .replace(/(show (?:them|her|him) (?:the|a) book) cover-out/gi, '$1').replace(/hand it over cover-out/g, 'hand it over').replace(/(name), cover-out, /g, '$1, show it, ').replace(/is a copy that has to come back/g, 'is an item that has to come back');
     if (w.kind === 'services') s = s.replace(/\bevery shelf\b/g, 'every room'); // w37 (a03): a salon's backup tip
     if (w.who !== 'customer') s = s.replace(/\bcustomers\b/g, w.whos).replace(/\bcustomer\b/g, w.who).replace(/\bCustomers\b/g, w.Who + 's').replace(/\bCustomer\b/g, w.Who);
     return keepGet(keepPut(s).replace(/\ba book\b/g, w.a).replace(/\bbooks\b/g, w.things).replace(/\bbook\b/g, w.thing).replace(/\btitles\b/g, w.name+'s').replace(/\btitle\b/g, w.name)); };
@@ -469,7 +473,8 @@
   const DRAWER_VIEWS = ['till', 'drawerlog', 'cashtrain'];
   const drawerOn = () => modState('till').on && !(((S.mods[S.site] || {}).nodrawer || {}).on);
   const setDrawer = on => { const m = S.mods[S.site] = S.mods[S.site] || {}, st = modState('till'); m.nodrawer = {on:!on}; if (on && !st.on) m.till = Object.assign({}, st, {on:true}); save(); renderNav(current); };
-  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if (DRAWER_VIEWS.includes(v) && !drawerOn()) return false; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
+  const SHOP_ONLY = ['productfix', 'pricecheck']; // round 3 (k01, k02): these two only read a Shopify product list
+  const viewOn = v => { const m = VIEWS[v] && VIEWS[v].mod; if (!m) return true; if (SHOP_ONLY.includes(v) && window.SSApp && window.SSApp.ownStock && window.SSApp.ownStock() && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (DRAWER_VIEWS.includes(v) && !drawerOn()) return false; if ((btype().hideViews || []).includes(v) && !((S.mods[S.site] || {})['view:'+v] || {}).on) return false; if (VIEWS[v].min && (RANK[S.tier]||1) < RANK[VIEWS[v].min]) return false;
     const st = modState(m); return st.on && st.tiers.includes(S.tier); };
   // k08 (the app played as a cleaning company): tiles for a counter and a stock room, where the work is done at the
   // customer's place. Only the buttons go: the screens still open from a link, a search or an old bookmark.

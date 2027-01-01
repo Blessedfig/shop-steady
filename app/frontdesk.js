@@ -24,7 +24,7 @@
   const named = (el, t) => { el.append(h('span',{class:'sr'}, t)); return el; };
   const tip = t => h('p',{class:'small muted teach'}, t); // p2: Expert tucks it behind a "?" (expert.js)
   // fixp3 (p07): a manager or owner checking in a box is not at the front desk: the heading and slip line say so
-  const bossTier = () => ['manager','owner'].includes(S().tier), deskWord = () => bossTier() ? 'Receiving' : 'Front desk';
+  const bossTier = () => ['manager','owner'].includes(S().tier), deskHd = () => A.noCounter() ? 'Your day' : 'Front desk', deskWord = () => bossTier() ? 'Receiving' : 'Front desk';
   const titleOf = code => { const c = norm(code); const inv = (S().inv && (S().inv[S().site] || S().inv.items)) || []; const it = Array.isArray(inv) ? inv.find(x => norm(x.isbn || x.sku || x.code) === c) : null; return it ? (it.title || it.t || '') : (A.scanner && A.scanner.typedTitle ? A.scanner.typedTitle(c) : ''); }; // fixp2: or a title typed on an earlier delivery
 
   // ---------- customer pickup ----------
@@ -61,19 +61,19 @@
       // fixp1 (p02): holds sat under "Saved requests (not ordered yet)". They have their own heading.
       const act = {redraw:draw, picked:(x, d) => { done = d ? {who:x.name || 'the customer', item:x.text, d} : null; }}, held = reqs.filter(x => x.hold), notHeld = reqs.filter(x => !x.hold);
       const reqCard = [held.length ? h('div',{class:'card soft','aria-label':'On hold behind the counter'}, h('h2',{class:'hb'},'On hold behind the counter'), reqLines(held, act)) : null,
-        notHeld.length ? h('div',{class:'card soft','aria-label':A.noCounter() ? 'New jobs to book' : 'Saved requests, not ordered yet'}, h('h2',{class:'hb'}, A.noCounter() ? 'New jobs to book' : waitKind() === 'food' ? 'Saved requests (not made yet)' : 'Saved requests (not ordered yet)'), reqLines(notHeld, act)) : null,
+        notHeld.length ? h('div',{class:'card soft','aria-label':A.noCounter() ? 'New jobs to book' : 'Saved requests, not ordered yet'}, h('h2',{class:'hb'}, A.noCounter() ? 'New jobs to book' : waitKind() === 'food' ? 'Orders to make or hand over' : 'Saved requests (not ordered yet)'), reqLines(notHeld, act)) : null,
         A.noCounter() ? bookedCard(t, digits, draw) : null].filter(Boolean);
       // Council r2 Dec 17: what was just picked up stays on screen with the amount to collect (a toast alone is missed).
       const doneCard = done ? [h('div',{class:'card calm pickdone',role:'status'}, h('b',null,'✓ Picked up: '+done.item+' for '+done.who), h('p',null, done.d ? h('b',null,done.d.collect+' on the register') : 'Ring it up on the register.', done.d && done.d.note ? ' ('+done.d.note+')' : ''), h('p',{class:'small'}, h('a',{href:'#/ringup'},'How to ring up a sale ›')))] : [];
       out.replaceChildren(...doneCard, ...reqCard, ...(list.length ? list.slice(0, 20).map(c => {
         const orders = (c.orders||[]).filter(o => OPEN.includes(o.status));
         return h('div',{class:'item'}, h('b',null,c.n), c.phone ? h('span',{class:'small'},' · ', h('a',{href:'tel:'+String(c.phone).replace(/[^\d+]/g,'')}, c.phone)) : null,
-          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
+          orders.length ? h('div',{class:'list'}, orders.map(o => h('div',{class:'item'}, h('b',null,o.item), ' ', h('span',{class:'chip '+(HERE.includes(o.status) ? 'calm' : 'grey')}, waitKind() === 'food' ? (TOLD(o) ? 'Ready, told them' : HERE.includes(o.status) ? 'Ready, not told yet' : 'Not made yet') : TOLD(o) ? 'Here, on hold' : HERE.includes(o.status) ? 'Here, not told yet' : o.status === 'Ordered' ? 'On its way' : 'Not ordered yet'),
             o.price || o.paid ? h('div',{class:'small pickpay'}, h('b',null,due(o).collect), due(o).note ? ' · '+due(o).note : '') : null,
             o.needBy ? h('div',{class:'small'}, 'Needed by '+A.fmtDate(o.needBy)) : null,
             o.note ? h('div',{class:'small muted'}, 'Staff note: '+o.note) : null,
             h('div',{class:'row'},
-              !TOLD(o) ? named(big('It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast('Marked as here'); draw(); }, 'quiet'), ': '+o.item+', for '+c.n) : null,
+              !TOLD(o) ? named(big(waitKind() === 'food' ? 'It\'s ready, told them' : 'It\'s here, told them', () => { o.status = 'Arrived, customer told'; o.toldAt = new Date().toISOString(); o.toldBy = A.me(); A.save(); toast(waitKind() === 'food' ? 'Marked as ready' : 'Marked as here'); draw(); }, 'quiet'), ': '+o.item+', for '+c.n) : null,
               named(big('Picked up', () => { o.status = 'Picked up'; (o.when = o.when || {})['Picked up'] = isoDay(new Date()); o.pickedAt = new Date().toISOString(); o.pickedBy = A.me(); A.save(); done = {who:c.n, item:o.item, d:o.price || o.paid ? due(o) : null};
                 toast(done.d ? done.d.collect+' on the register'+(done.d.note ? ' ('+done.d.note+')' : '')+'.' : 'Picked up. Now ring it up on the register (Ring up a sale shows how).'); draw(); }), ': '+o.item+', for '+c.n))))) : h('p',{class:'small muted'},'Nothing waiting for them.'));
       }) : t && !reqs.length && !done ? A.noCounter() ? reqCard.length ? [] : [h('div',{class:'card soft'}, h('p',null, h('b',null,'Not found under "'+q.value.trim()+'". '), 'Try their phone number, the street, or just the last name.'),
@@ -438,7 +438,7 @@
 
   // ---------- we're out of ----------
   function out(v){
-    v.append(head('Front desk', A.noCounter() ? 'Supplies are low' : 'We\'re out of…', A.noCounter() ? 'Type what it is, like glass cleaner. Tap Out or Running low.' : A.words().isBook ? 'Scan it or type the title. Tap Out or Running low.' : 'Scan it or type the name. Tap Out or Running low.'));
+    v.append(head(deskHd(), A.noCounter() ? 'Supplies are low' : 'We\'re out of…', A.noCounter() ? 'Type what it is, like glass cleaner. Tap Out or Running low.' : A.words().isBook ? 'Scan it or type the title. Tap Out or Running low.' : 'Scan it or type the name. Tap Out or Running low.'));
     const code = h('input',{type:'text',autocomplete:'off',placeholder:'Scan, or type a title','aria-label':'Item',style:'font-size:1.2rem'});
     const found = h('p',{class:'small','aria-live':'polite'});
     // a scan (scanner anywhere on this screen, or the camera) fills the box and shows what it is
@@ -453,7 +453,7 @@
       REQ().unshift({id:uid(), site:S().site, at:new Date().toISOString(), by:A.me(), code:c, t, kind, asked:asked.checked, status:'open'});
       if (REQ().length > 300) REQ().length = 300; if (A.lowTick) A.lowTick(t || c); A.save(); code.value = ''; asked.checked = false; toast('Added. Thanks!'); A.route(); };
     code.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add('out'); } });
-    v.append(h('div',{class:'card'}, code, found, h('div',{class:'row'}, A.scanner.camButton(fill, camBox, {once:true})), camBox, h('label',{class:'checkrow'}, asked, 'A customer asked for it'),
+    v.append(h('div',{class:'card'}, code, found, A.noCounter() ? null : h('div',{class:'row'}, A.scanner.camButton(fill, camBox, {once:true})), camBox, A.noCounter() ? null : h('label',{class:'checkrow'}, asked, 'A customer asked for it'),
       h('div',{class:'row'}, big('Out', () => add('out')), big('Running low', () => add('low'), 'quiet'))));
     const mine = REQ().filter(r => r.site === S().site && r.status === 'open').slice(0, 15);
     if (mine.length) v.append(h('div',{class:'card'}, h('h2',null,'Already on the list'), h('ul',null, mine.map(r => h('li',null, (r.t || r.code)+' · '+(r.kind === 'out' ? 'out' : 'low')+(r.asked ? ' · customer asked' : ''))))));
@@ -627,7 +627,9 @@
     // Round 22 (zv120, council r34): a hold is not an order. Its date is the hold-until date; past it, back to the shelf.
     x.hold && x.holdUntil ? h('span',{class:'chip '+(x.holdUntil < new Date().toISOString().slice(0, 10) ? 'amber' : 'grey')}, (x.holdUntil < new Date().toISOString().slice(0, 10) ? 'Hold ran out ' : 'Hold until ')+A.fmtDate(x.holdUntil)) : null,
     h('span',{class:'small'}, ' · '+[x.name, x.contact].filter(Boolean).join(', ')+(x.said ? ' · they said "'+x.said+'"' : '')+(x.needBy ? ' · needed by '+A.fmtDate(x.needBy) : '')+(x.paid ? ' · $'+(+x.paid).toFixed(2)+' deposit taken' : A.noCounter() ? '' : ' · no deposit')),
-    !act && !x.hold && waitKind() !== 'shop' ? h('span',{class:'chip grey'}, WAIT[waitKind()][0]) : null,
+    !x.hold && waitKind() === 'food' ? h('span',{class:'chip '+(x.ready ? 'calm' : 'grey')}, x.ready ? 'Ready' : 'Not made yet') : !act && !x.hold && waitKind() !== 'shop' ? h('span',{class:'chip grey'}, WAIT[waitKind()][0]) : null,
+    // round 3 (k02, k04): an order made here is not made yet, then ready; the next person at the counter sees which
+    act && !x.hold && waitKind() === 'food' ? h('button',{class:'btn ghost sm',type:'button','aria-label':(x.ready ? 'Not ready after all: ' : 'It\'s ready: ')+x.text,onclick:() => { if (x.ready) delete x.ready; else x.ready = new Date().toISOString(); A.save(); act.redraw(); toast(x.ready ? 'Marked ready' : 'Marked not made yet'); }}, x.ready ? 'Not ready after all' : 'It\'s ready') : null,
     x.needBy && new Date(x.needBy+'T23:59') - Date.now() < 4*864e5 ? h('span',{class:'chip amber'}, A.words().isBook || x.hold ? 'needed soon' : x.needBy < isoToday() ? 'past the day they asked for' : x.needBy === isoToday() ? 'due today' : A.addDays && x.needBy === A.addDays(isoToday(), 1) ? 'due tomorrow'+(waitKind() === 'shop' ? ': don\'t promise it yet' : '') : 'needed soon') : null,
     A.sameCustomer && A.sameCustomer(x).length ? h('span',{class:'chip amber'},'Possible duplicate of: '+A.reqTitle(A.sameCustomer(x)[0])+(A.sameCustomer(x).length > 1 ? ' +'+(A.sameCustomer(x).length - 1)+' more' : ''),
       act ? h('button',{class:'linkbtn small',type:'button',onclick:() => { A.sameCustomer(x).forEach(y => { x.notDup = (x.notDup || []).concat(y.id); y.notDup = (y.notDup || []).concat(x.id); }); A.save(); act.redraw(); }},' · Not the same') : null) : null,
@@ -732,18 +734,19 @@
     return box;
   }
   // k12 (Jan 1 2027): "a two-player game under $30" had no door here. The questions to ask, then what the stock list has.
-  // The list keeps no players or ages, so the app filters by price only and says so.
-  function pickGame(){ const max = h('input',{type:'number',min:'1',step:'1',inputmode:'decimal',placeholder:'30','aria-label':'The most they want to spend ($)',style:'max-width:7rem'}), out = h('div',{'aria-live':'polite'});
-    const look = () => { const m = +max.value, inv = ((S().inv || {})[S().site] || []).filter(i => +i.have > 0 && +i.price > 0 && !/\b(booster|pack|sleeves?|dice|paints?|singles?|snack|drink|soda|deck ?box|playmat|brush)\b/i.test(i.t || ''));
-      if (!(m > 0)) return out.replaceChildren();
-      const L = inv.filter(i => +i.price <= m).sort((a, b) => b.price - a.price).slice(0, 8);
-      out.replaceChildren(L.length ? h('ul',{class:'list'}, L.map(i => h('li',null, h('b',null, String(i.t).replace(' (sample)', '')), ' · '+A.money(+i.price)+' · '+i.have+' in stock'))) : h('p',{class:'small'},'Nothing in the stock list at that price. Look on the shelf too: the list may not have every game.'),
-        L.length ? h('p',{class:'small muted'},'In stock at that price. The app doesn\'t know how many can play: check the side of the box.') : ''); };
-    max.addEventListener('input', look);
-    return h('details',{class:'card soft pickgame'}, h('summary',null, h('b',null,'🎲 Help me pick a game')), h('ol',{class:'small'}, h('li',null,'"How many people will play?"'), h('li',null,'"How old is the youngest?"'), h('li',null,'"How long do you want to play: 20 minutes, or the whole evening?"')),
-      h('label',{class:'f'},'The most they want to spend ($)', max), out, h('p',{class:'small'},'Show two or three, not ten. Players, age and minutes are on the side of every box. A demo copy helps them choose.')); }
+  // Round 3: players, age and minutes can be typed on a game in Inventory, so the answers to the questions narrow the list.
+  function pickGame(){ const out = h('div',{'aria-live':'polite'}), box = (ph, al) => h('input',{type:'number',min:'1',step:'1',inputmode:'numeric',placeholder:ph,'aria-label':al,style:'max-width:7rem'});
+    const max = box('30', 'The most they want to spend ($)'), pl = box('4', 'How many will play'), age = box('8', 'Age of the youngest'), mins = box('60', 'Most minutes they want to play');
+    const look = () => { if (![max, pl, age, mins].some(x => +x.value > 0) || !A.gamePicks) return out.replaceChildren();
+      const r = A.gamePicks({players:pl.value, age:age.value, minutes:mins.value, max:max.value}), line = i => h('li',null, h('b',null, String(i.t).replace(' (sample)', '')), (+i.price > 0 ? ' · '+A.money(+i.price) : '')+' · '+i.have+' in stock'+(A.gameSay(i) ? ' · '+A.gameSay(i) : ''));
+      const L = r.list.slice(0, 8), U = r.unknown.slice(0, Math.max(0, 8 - L.length));
+      out.replaceChildren(L.length ? h('ul',{class:'list'}, L.map(line)) : U.length ? '' : h('p',{class:'small'},'Nothing in the stock list fits. Look on the shelf too: the list may not have every game.'),
+        U.length ? h('div',null, h('p',{class:'small muted'}, (L.length ? 'These might fit too' : 'These might fit')+'. Check the side of the box for players, age and minutes.'), h('ul',{class:'list'}, U.map(line))) : ''); };
+    [max, pl, age, mins].forEach(x => x.addEventListener('input', look));
+    return h('details',{class:'card soft pickgame'}, h('summary',null, h('b',null,'🎲 Help me pick a game')), h('p',{class:'small'},'Ask, and type what they say. Leave out what they don\'t know.'),
+      h('div',{class:'grid g2'}, h('label',{class:'f'},'How many people will play?', pl), h('label',{class:'f'},'How old is the youngest?', age), h('label',{class:'f'},'How long do you want to play? (minutes)', mins), h('label',{class:'f'},'The most they want to spend ($)', max)), out, h('p',{class:'small'},'Show two or three, not ten. Players, age and minutes are on the side of every box. A demo copy helps them choose.')); }
   function cwant(v){
-    v.append(head('Front desk', 'Customer wants…', 'Pick the closest one.'));
+    v.append(head(deskHd(), 'Customer wants…', 'Pick the closest one.'));
     const n = savedReqs().length;
     if (n) v.append(h('p',null, h('a',{class:'btn ghost sm',href:'#/cwant',onclick:e => { e.preventDefault(); const el = document.querySelector('[aria-label="Saved requests"]'); if (el) el.scrollIntoView({block:'start'}); }}, '📋 Saved requests ('+n+') ↓')));
     // fixw39 (anchor 27, a11): "did my request save?" after a reload. Only the tapped-in (or signed-in) person's own from
@@ -1106,7 +1109,7 @@
     // Dec 27 (a09): a manager is not at the front desk, and sometimes only wants the owner to know (no answer needed)
     const mgr = S().tier === 'manager';
     // w23 (a08, a09): for a manager it is a note to the owner first (what changed today), not a front-desk question
-    v.append(head(mgr ? 'Manager' : 'Front desk', mgr ? 'Note to the owner' : 'I need the owner', mgr ? 'Tell the owner what changed today, or ask what only they can decide.' : 'A question only the owner can answer, or a call they have to make.'));
+    v.append(head(mgr ? 'Manager' : deskHd(), mgr ? 'Note to the owner' : 'I need the owner', mgr ? 'Tell the owner what changed today, or ask what only they can decide.' : 'A question only the owner can answer, or a call they have to make.'));
     // fixp9 (p21, screen reader): for a manager "Needed today" and "Just so you know" are one choice, not two ticks: a radio
     // group, with "Answer when you can" to go back (staff keep the one Needed today tick)
     const fyi = h('input',mgr ? {type:'radio',name:'askhow',value:'fyi',class:'fyibox'} : {type:'checkbox',class:'fyibox'});

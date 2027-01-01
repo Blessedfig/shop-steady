@@ -2778,6 +2778,7 @@
   const tempText = f => f.map(n => n+'°F').join(', '), tooWarm = f => (f || []).some(n => n > COLD);
   const warmBox = f => h('div',{class:'msg err cl-warm',role:'alert'}, h('b',{style:'color:var(--red)'}, 'Too warm: '+tempText(f.filter(n => n > COLD))+'. Cold food stays at 41°F or colder. This step stays open until a good reading.'),
     h('ol',{class:'small'}, (A.warmSteps ? A.warmSteps() : []).map(t => h('li',null,t))),
+    A.suits && A.suits({only:['cafe']}) && A.wasteBox ? A.wasteBox('log waste', {stock:true}) : null,
     h('a',{class:'small',href:'#/away/coolwarm'},'What to do when a cooler is warm ›'));
   const tempBox = go => { const last = tempsOf(addDays(today(), -14), today())[0], rows = h('div'), min = () => rows.children.length;
     const add = () => { const t = h('input',{type:'number',step:'0.1',inputmode:'decimal',style:'max-width:7rem'}); const l = h('label',{class:'f small'}, h('span',null,''), t); rows.append(l); name(); return t; };

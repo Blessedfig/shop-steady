@@ -37,7 +37,7 @@
   const BOOK_VIEWS = ['titles', 'catalogs', 'series'];
   // Work done at the customer's place (cleaning, lawn, contractor): nothing on shelves and no boxes to check in, so Stock
   // starts with Vendors and cameras only. Any of these opens by link, and the owner can turn it on there.
-  const SHELF_VIEWS = ['count', 'shelf', 'keepstock', 'receiving', 'damage', 'checkin', 'allin', 'orders', 'orderlog', 'restock', 'pricing', 'oneoff', 'productfix', 'onlinestore', 'buybudget', 'reinvest', 'firststock', 'changeline', 'neworder', 'fast', 'tobuy', 'trace', 'inventory'];
+  const SHELF_VIEWS = ['count', 'shelf', 'keepstock', 'receiving', 'damage', 'checkin', 'allin', 'orders', 'orderlog', 'restock', 'pricing', 'oneoff', 'productfix', 'onlinestore', 'buybudget', 'reinvest', 'firststock', 'changeline', 'neworder', 'fast', 'tobuy', 'trace', 'inventory', 'pricecheck', 'desk', 'stuckmap'];
   // Shelf tools a business without a shop floor doesn't need on day one.
   const NO_SHELF = ['count', 'keepstock', 'receiving'];
   const NO_COUNTER = ['till', 'register', 'shopify'];
@@ -47,7 +47,7 @@
   const NO_RENT = ['staymoney', 'units', 'turnover'];
   // Work done at the customer's place (k08): no basement of their own, and plain names for
   // the two lists a crew does use. The owner can turn a screen back on from the link.
-  const AWAY_OFF = ['downstairs'], AWAY_TITLES = {pickup:'Customer requests', out:'Supplies are low'};
+  const AWAY_OFF = ['downstairs'], AWAY_TITLES = {pickup:'Customer requests', out:'Supplies are low', incidents:'Incidents'};
   // Tools that only work with Shopify POS (live sync, the Shopify POS guide).
   const SHOPIFY_ONLY = ['shopify', 'posguide'];
   const TOAST = 'https://pos.toasttab.com/blog/on-the-line/how-much-do-coffee-shops-make';

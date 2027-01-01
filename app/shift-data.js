@@ -67,7 +67,7 @@
 
   clockin: {ch:'shift', ic:'⏱️', t:'Clocking in: the record is your paycheck', min:2, who:'staff',
     now:'Your pay is figured from the clock, so a missed punch can make your check wrong. You must still be paid for every hour you worked: tell a manager and they fix it. A shift you forgot to clock is a shift someone has to fix by hand, and a fix is a guess.',
-    tip:'Clock in before you start any work, even "just helping" a customer at the door, and clock out when you stop.',
+    tip:'Clock in before you start any work, even "just helping" for a minute, and clock out when you stop.',
     short:['The law asks the store to keep the hours you work each day and each week, accurately. The time clock is how it does that, and it\'s also your proof of every hour you worked.',
       'On your own phone it\'s one tap. On the store tablet you tap your PIN. Breaks are timed too: in Wisconsin a break under 30 minutes is paid.'],
     steps:['Open Clock in (or tap your PIN on the store tablet) the moment you arrive.',

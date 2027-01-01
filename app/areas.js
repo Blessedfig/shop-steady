@@ -136,21 +136,21 @@
     // w24 (a09): a manager's Note to the owner, one tap from People
     const note = isMgr() && !isOwner() ? {t:'Note to the owner', href:'#/needowner', hiddenOk:true} : null;
     return {n:String(on), label: on === 1 ? 'person on the clock' : 'people on the clock', link, sub: hsub, act:offs ? {t:'Time off asks ('+offs+')', href:'#/asked', hiddenOk:true} : note, act2:offs ? note : null}; };
-  const lowNow = () => A.words().isBook || !A.stockLow ? inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length : A.stockLow().length;
+  const lowNow = () => A.ownStock && A.ownStock() && A.toReorder ? A.toReorder().length : A.words().isBook || !A.stockLow ? inv().filter(i => (i.min || 0) > 0 && (i.have || 0) < i.min).length : A.stockLow().length;
   HEAD.stock = () => { const own = A.ownStock && A.ownStock() && A.stockOwn ? A.stockOwn() : null, all = own || inv(), low = lowNow(), val = all.reduce((t,i) => t + (i.have||0) * (i.cost||0), 0);
     // fixp2 (b04): after a delivery "0 items in the app yet" read as if the check-in was lost. Counts live in Shopify.
     const day = isoDay(new Date()), on = (t, d) => !!t && (d ? isoDay(new Date(t)) : String(t).slice(0,10)) === day;
     const inToday = (S().receiving || []).filter(x => x.site === site() && (on(x.doneAt, 1) || on(x.desk && x.desk.at, 1) || on(x.arrivedAt))).reduce((a, x) => a + (x.lines || []).reduce((b, l) => b + (l.got || 0), 0), 0);
     if (!inv().length && inToday && shopReg()) return {n:String(inToday), label:(A.words && A.words().isBook ? (inToday === 1 ? 'book' : 'books') : (inToday === 1 ? 'item' : 'items'))+' checked in today', sub:'Counts live in Shopify, not in the app.', act:{t:'See deliveries', href:A.RANK[S().tier] >= A.RANK.lead ? '#/receiving' : '#/checkin'}};
     // round 2 (k09): one-off items count too, and "Add a game" comes first in a shop that keeps its stock here
-    if (own && !all.length) return {n:'0', label:'items in the app yet', sub:'Add what you sell, with what each costs you.', act:{t:A.site().type === 'games' ? 'Add a game or item' : 'Add an item', href:'#/inventory/add'}};
+    if (own && !all.length) return {n:'0', label:'items in the app yet', sub:A.noCounter() ? 'Supplies you keep or sell, with what each costs you.' : 'Add what you sell, with what each costs you.', act:{t:A.site().type === 'games' ? 'Add a game or item' : 'Add an item', href:'#/inventory/add'}};
     if (own) return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:all.length + (all.length === 1 ? ' item' : ' items') + ' in stock here, worth ' + money(val) + ' at cost.'};
-    if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
+    if (!inv().length) return shopReg() ? {n:'0', label:'items in the app yet', sub:A.noCounter() ? 'Nothing here unless you sell products too.' : 'Bring your products and stock in from Shopify, or count the shelves.', act:{t:'Connect Shopify', href:'#/shopify'}}
       : {n:'0', label:'items in the app yet', sub:'Add the products you sell, or count the shelves.', act:A.viewOn('count') ? {t:'Count a shelf', href:'#/count'} : {t:'Open Inventory', href:'#/inventory'}};
     return {n:String(low), label: low === 1 ? 'item to reorder' : 'items to reorder', sub:'Stock on hand is worth '+money(val)+' at cost.'}; };
   HEAD.grow = () => { const ds = (S().decisions || []).filter(x => x.site === site()), open = ds.filter(x => x.status !== 'decided' && x.status !== 'done').length;
     const asked = ((S().voice && S().voice.cust) || []).filter(x => x.site === site() && x.kind === 'asked' && x.at >= addDays(isoDay(new Date()), -30)).length;
-    return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+' for things we don\'t carry in the last 30 days.',
+    return {n:String(open), label: open === 1 ? 'decision in the works' : 'decisions in the works', sub: asked+' customer request'+(asked === 1 ? '' : 's')+(A.noCounter() ? ' for things we don\'t offer' : ' for things we don\'t carry')+' in the last 30 days.',
       act:ds.length ? null : {t:'Plan your first decision', href:'#/decide'}}; };
   HEAD.learn = () => { const B = window.SSBasicsData, ids = B ? Object.keys(B.lessons || {}) : [];
     const shown = A.lessonForMe ? ids.filter(A.lessonForMe) : ids; // the count is of the lessons this person sees (kind and level)
@@ -164,7 +164,7 @@
   const needs = [];
   // The hand-over is a 20-minute job: for a store that's already running it waits in this list, not as the big card.
   needs.push(() => { const hb = A.handbook && A.handbook.HB(); return isOwner() && hb && !hb.who && A.viewOn('handover') && A.storeRunning && A.storeRunning()
-    ? [{t:'Write down how the store runs, so anyone can step in (20 minutes)', href:'#/handover', area:'settings'}] : []; });
+    ? [{t:'Write down how the '+(A.noCounter() ? 'business' : 'store')+' runs, so anyone can step in (20 minutes)', href:'#/handover', area:'settings'}] : []; });
   needs.push(() => { const n = lowNow(); return n ? [{t:n+' item'+(n>1?'s':'')+(A.words().isBook ? ' below the reorder point' : ' running low: see what to order'), href:'#/inventory', area:'stock'}] : []; });
   needs.push(() => { const n = (S().requests || []).filter(r => r.site === site() && r.status === 'open').length; return n ? [{t:n+' "we\'re out of" note'+(n>1?'s':'')+' from the counter', href:'#/out', area:'stock'}] : []; });
   needs.push(() => { const n = (S().receiving || []).filter(x => x.site === site() && x.status !== 'done').length; return n ? [{t:n+' shipment'+(n>1?'s':'')+' not checked in yet', href:'#/receiving', area:'stock'}] : []; });
@@ -395,7 +395,7 @@
     const shopStep = {t:notOpen ? 'Connect Shopify before your first sale' : 'Connect Shopify for sales and stock', href:'#/shopify', done:!!(remote && remote.shopify)};
     return [
       {t:'Quick start: store, you, a helper, your register', href:'#/start', done:!!(st && st.quick && st.quick.done)},
-      {t:'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
+      {t:A.noCounter() ? 'Hand the business over, or plan a new one' : 'Hand the store over, or plan a new one', href:'#/handover', done:!!hb.who},
       {t:'Name your store and pick its type', href:'#/setup', done:!!(st && (st.name || st.type))},
       shopReg() && !notOpen ? shopStep : null,
       {t:'Add your team, each with a PIN', href:'#/team', done:team.length > 0},
@@ -449,6 +449,7 @@
       if (id === 'people' && A.awayPin){ const p = A.awayPin(); if (p) v.append(p); } // fixw40 (r06): away now: the card, with Change or end it
       if (A.areaTop && A.areaTop[id]) try { A.areaTop[id](v); } catch(e){ console.error(e); } // Money: "This month" (daysales.js)
       v.append(tiles(id));
+      if (id === 'stock' && A.wasteStock){ const w = A.wasteStock(); if (w) v.append(...w); } // round 3 (k02): food thrown out, and the week's total
       // fixw32 (a03): Stock had no "I bought stock": one tile opens Expenses with Inventory purchases picked
       if (id === 'stock' && isMgr() && A.viewOn('expenses')){ const g = v.querySelector('.areagroups .tiles');
         if (g) g.append(h('a',{class:'tile buystock',href:'#/expenses',onclick:() => { try { sessionStorage.setItem('ss-exp-prefill', JSON.stringify({cat:'Inventory purchases', from:'stock'})); } catch(e){} }},

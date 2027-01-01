@@ -500,7 +500,8 @@
       head(
         'Stock · ' + A.site().name,
         'Keep in stock',
-        'How many of each series to keep on the shelf. Reorder suggestions use these numbers and warn you before you go past them.',
+        (A.words().isBook ? 'How many of each series' : 'How many of each item') +
+          ' to keep on the shelf. Reorder suggestions use these numbers and warn you before you go past them.',
       ),
     );
     if (!can()) {
@@ -941,7 +942,10 @@
   });
   if (A.addScreenTips)
     A.addScreenTips({
-      keepstock: 'Set how many of each series to keep. Reorders use these numbers.',
+      keepstock: () =>
+        A.words().isBook
+          ? 'Set how many of each series to keep. Reorders use these numbers.'
+          : 'Set how many of each item to keep. Reorders use these numbers.',
       orderlog: "Every order from every vendor. Open Faire orders whose full list isn't known are at the top.",
     });
   window.SSKeep = {

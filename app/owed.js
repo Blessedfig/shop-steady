@@ -668,7 +668,7 @@
   A.register({
     id: 'owed',
     name: 'Owed to us',
-    what: 'Schools, libraries and others who pay later: invoices, purchase orders, due dates, Mark paid, and tax-exempt forms on file.',
+    what: 'Customers and groups who pay later: invoices, purchase orders, due dates, Mark paid, and tax-exempt forms on file.',
     tiers: ['manager', 'owner'],
     views: {
       owed: { t: 'Owed to us', ic: '📨', render: view, area: 'money', group: "How it's going", min: 'manager' },
