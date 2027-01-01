@@ -82,6 +82,21 @@
     return [Object.keys(t.shifts), t.add, Object.keys(t.del), Object.keys(t.items)].reduce((n, l) => n + l.length, 0);
   };
   const remember = () => history.push(JSON.stringify(trial()));
+  // the Sunday of the earliest planned change (a moved, added or removed shift, or a moved item)
+  const trialWeek = () => {
+    const t = trial(),
+      byId = {};
+    P()
+      .sched()
+      .forEach(x => (byId[x.id] = x));
+    const ds = [
+      ...Object.entries(t.shifts).map(([id, x]) => x.date || (byId[id] || {}).date),
+      ...t.add.map(x => x.date),
+      ...Object.keys(t.del).map(id => (byId[id] || {}).date),
+      ...Object.values(t.items),
+    ].filter(isDay);
+    return ds.length ? weekStart(ds.sort()[0]) : '';
+  };
   function stepBack() {
     if (history.length) TRIAL = JSON.parse(history.pop());
   }
@@ -340,6 +355,23 @@
           add({ ...base, key: 'out-' + r.id, date: r.checkOut, t: who + ' leaves, ' + where, sub: 'Turnover' });
       });
   }
+  // fixp18 (p40 #7): a decision's look-back date ("You'll be reminded on Oct 1") shows on its day
+  function lookBacks(add) {
+    ((Array.isArray(S().decisions) && S().decisions) || [])
+      .filter(x => x.site === S().site && x.status === 'decided' && isDay(x.reviewAt) && !x.outcome)
+      .forEach(x =>
+        add({
+          key: 'dec-' + x.id,
+          date: x.reviewAt,
+          layer: 'todo',
+          ic: '🔁',
+          t: 'Look back: ' + (x.title || 'a decision'),
+          sub: 'Decision',
+          href: '#/decision/' + x.id,
+          fixed: 'Change the look-back date on the decision.',
+        }),
+      );
+  }
   function ownerJobs(add, from, to) {
     const D = window.SSDuties;
     if (!isOwner() || !D || !A.viewOn('duties')) return;
@@ -397,6 +429,7 @@
       a => billsAndPay(a, from, to),
       guests,
       a => ownerJobs(a, from, to),
+      a => isMgr() && lookBacks(a),
     ].forEach(read => {
       try {
         read(add);
@@ -928,9 +961,21 @@
   window.addEventListener('hashchange', e => {
     if (!/^#\/calendar/.test(location.hash)) {
       // fixp17 (p40 #10): planned changes are kept in this tab when you look elsewhere; say so once on the way out
-      if (TRIAL && changes() && /#\/calendar/.test((e && e.oldURL) || ''))
-        toast(plural(changes(), 'planned change') + ' kept on the Master calendar, not saved yet. Save them there.');
-      from = null;
+      // fixp18 (p40 #6): it names the week and links to it, and coming back opens that week (not this one)
+      const wk = TRIAL && changes() ? trialWeek() : '';
+      if (wk && /#\/calendar/.test((e && e.oldURL) || ''))
+        A.undoToast(
+          plural(changes(), 'planned change') +
+            ' kept on the Master calendar for the week of ' +
+            A.fmtDate(wk) +
+            ', not saved yet.',
+          () => {
+            location.hash = '#/calendar';
+          },
+          15000,
+          'Open that week ›',
+        );
+      from = wk && mode === 'week' ? wk : null;
       sheet = null;
       sales = raise = 0;
     }
@@ -1715,6 +1760,16 @@
     if (d === y + '-12-24') return 'Christmas Eve';
     return A.holidayName ? A.holidayName(d) : '';
   }
+  // fixp18 (p40 #5): the busiest-days list also names the last Saturday before Christmas and the day after Christmas
+  const seasonTag = d => {
+    const y = d.slice(0, 4),
+      xmas = new Date(y + '-12-25T12:00:00'),
+      sat = addDays(y + '-12-25', -((xmas.getDay() + 1) % 7 || 7));
+    return (
+      retailTag(d) ||
+      (d === sat ? 'Super Saturday (last Saturday before Christmas)' : d === y + '-12-26' ? 'Day after Christmas' : '')
+    );
+  };
   const salesCache = {},
     shopHad = new Set(); // the days that came from Shopify, to name the source
   // {day: sales} from `from` up to (not including) `to`: Shopify's days, then typed days Shopify doesn't have
@@ -1799,6 +1854,7 @@
     });
     return {
       days: days.size,
+      list: [...days].sort(),
       rows: Object.keys(hrs)
         .map(Number)
         .sort((x, y) => x - y)
@@ -1886,7 +1942,8 @@
           ly = prev.reduce((a, x) => a + x, 0);
         wkRows.push({ wk, ds, sum, had, ly: prev.length ? ly : null });
       }
-      const top = wkRows.reduce((m, r) => Math.max(m, r.sum), 0) || 1;
+      const top = wkRows.reduce((m, r) => Math.max(m, r.sum), 0) || 1,
+        noLy = wkRows.every(r => r.ly == null);
       const bar = n => h('span', { class: 'pcsbar', style: 'width:' + Math.round((n / top) * 100) + '%' });
       v.append(
         h(
@@ -1898,6 +1955,15 @@
             { class: 'small muted' },
             money(total) + ' over ' + plural(days.length, 'day') + ' with sales, from ' + src + '.',
           ),
+          noLy
+            ? h(
+                'p',
+                { class: 'small muted pcnoly' },
+                'No sales typed for ' +
+                  (y - 1) +
+                  ', so the last column is empty. Type them on Today’s sales to compare.',
+              )
+            : null,
           h(
             'div',
             { class: 'tablewrap', tabindex: '0', role: 'region', 'aria-label': 'Sales by week' },
@@ -2001,7 +2067,7 @@
             'ol',
             { class: 'pcbest' },
             best.map(d => {
-              const tag = retailTag(d),
+              const tag = seasonTag(d),
                 ly = before[addDays(d, -364)];
               return h(
                 'li',
@@ -2013,6 +2079,23 @@
                   (ly != null ? ' · same weekday ' + (y - 1) + ': ' + money(ly) : ''),
               );
             }),
+          ),
+          // fixp18 (p40 #5): Black Friday and Small Business Saturday always get a line, in the top 10 or not
+          h(
+            'p',
+            { class: 'small pcbfsbs' },
+            [1, 2]
+              .map(k => {
+                const d = addDays(fourthThu(y), k);
+                return (
+                  (k === 1 ? 'Black Friday' : 'Small Business Saturday') +
+                  ' (' +
+                  shortDay(d) +
+                  '): ' +
+                  (now[d] != null ? money(now[d]) + (best.includes(d) ? ', in the top 10' : '') : 'no sales typed')
+                );
+              })
+              .join(' · ') + '.',
           ),
         ),
       );
@@ -2031,7 +2114,9 @@
                 { class: 'small muted' },
                 'From the time clock, over ' +
                   plural(ck.days, 'day') +
-                  ' someone clocked in. Average at once, and the most at once.',
+                  ' someone clocked in (' +
+                  ck.list.map(d => A.fmtDate(d).replace(/, \d{4}$/, '')).join(', ') +
+                  '). Average at once, and the most at once.',
               ),
               h(
                 'table',
@@ -2074,7 +2159,21 @@
           { class: 'small' },
           'On the Master calendar, the weeks from Nov 15 to Dec 31 use the same week last year as their sales, so “Can the week carry it?” reads the holiday weeks, not a usual week.',
         ),
-        h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/calendar' }, 'Master calendar')),
+        h(
+          'div',
+          { class: 'row' },
+          h('a', { class: 'btn ghost', href: '#/calendar' }, 'Master calendar'),
+          // fixp18 (p40 #3): the two planning tools, one tap from here
+          A.VIEWS.ripple && A.viewOn('ripple')
+            ? [
+                h('a', { class: 'btn ghost pchours', href: '#/ripple/hours.season' }, 'Change store hours (cost)'),
+                h('a', { class: 'btn ghost pchire', href: '#/ripple/hire.seasonal' }, 'Seasonal hire cost'),
+              ]
+            : h('a', { class: 'btn ghost', href: '#/decide' }, 'Decision planner'),
+          isOwner() || isMgr()
+            ? h('a', { class: 'btn ghost pcholi', href: '#/handover/hours' }, 'Holiday hours')
+            : null,
+        ),
       ),
     );
   }

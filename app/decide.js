@@ -694,7 +694,7 @@
                   reviewAt: rv.value,
                 });
                 A.save();
-                toast("Decided. You'll be reminded on " + A.fmtDate(rv.value));
+                toast("Decided. You'll be reminded on " + A.fmtDate(rv.value) + ' (on the Master calendar too).');
                 A.route();
               },
             },

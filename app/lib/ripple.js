@@ -192,6 +192,15 @@
   const perD = (per, v) => (seasonal(v) ? { week: +v.weeks, month: +v.weeks / (52 / 12), year: 1 }[per] : PER[per]);
   const perT = (per, v) =>
     seasonal(v) ? { week: 'a working week', month: 'a working month', year: 'for the season' }[per] : PER_T[per];
+  // fixp18 (p40 #1): the wage line shows the multiplier the view really uses, so a calculator agrees with it
+  const wkX = (per, v) =>
+    seasonal(v)
+      ? { week: ' × 1 week', month: ' × 4.33 weeks (a month)', year: ' × ' + v.weeks + ' weeks (the season)' }[per]
+      : {
+          week: ' × ' + v.weeks + ' weeks ÷ 52 (a week)',
+          month: ' × ' + v.weeks + ' weeks ÷ 12 (a month)',
+          year: ' × ' + v.weeks + ' weeks',
+        }[per];
   const totalSay = (y, v) =>
     seasonal(v)
       ? $$(y.total / v.weeks) +
@@ -493,13 +502,21 @@
       ),
     );
   }
-  const tiles = (label, yearAmt) =>
+  // fixp18 (p40 #2): a seasonal cost's tiles are per working week, the season, and per month of the season (the
+  // season spread over a year read too low to plan by)
+  const tiles = (label, yearAmt, v) =>
     h(
       'div',
       { class: 'rp-tiles' },
-      ['week', 'month', 'year'].map(p =>
-        h('div', { class: 'rp-tile' }, h('span', null, label + ' ' + PER_T[p]), h('b', null, $$(yearAmt / PER[p]))),
-      ),
+      v && seasonal(v)
+        ? [
+            ['a working week', yearAmt / v.weeks],
+            ['for the season (' + v.weeks + ' weeks)', yearAmt],
+            ['a month of the season', yearAmt / (v.weeks / (52 / 12))],
+          ].map(([t, n]) => h('div', { class: 'rp-tile' }, h('span', null, label + ' ' + t), h('b', null, $$(n))))
+        : ['week', 'month', 'year'].map(p =>
+            h('div', { class: 'rp-tile' }, h('span', null, label + ' ' + PER_T[p]), h('b', null, $$(yearAmt / PER[p]))),
+          ),
     );
 
   function payrollTaxSub(x, perDiv, s) {
@@ -697,7 +714,13 @@
         $$(y.total / d) +
         ' ' +
         PT +
-        (sea ? ' (' + v.weeks + ' weeks)' : ' in the first year') +
+        (sea
+          ? per === 'week'
+            ? ' for ' + v.weeks + ' weeks'
+            : per === 'year'
+              ? ' (' + v.weeks + ' weeks)'
+              : ''
+          : ' in the first year') +
         '. After the write-off it is about ' +
         $$(real / d) +
         ', and the store needs about ' +
@@ -715,9 +738,8 @@
             $$(v.rate) +
               ' × ' +
               v.hours +
-              ' hours × ' +
-              v.weeks +
-              ' weeks' +
+              ' hours' +
+              wkX(per, v) +
               (r.p.ot ? ', ' + r.p.ot + ' of those hours at 1.5 times' : '') +
               '.',
             'cost',
@@ -830,7 +852,7 @@
             : null,
         ],
         visuals: [
-          tiles('Costs the store', y.total),
+          tiles('Costs the store', y.total, v),
           bar('Where the money goes', [
             { l: 'Wages', v: y.wages, t: 'pine' },
             { l: 'Payroll taxes', v: y.fica + y.futa + y.suta, t: 'brandy' },
@@ -1482,6 +1504,7 @@
               (v.staff === 1 ? ' person' : ' people') +
               ' × ' +
               $$(v.rate) +
+              wkX(per, v) +
               '. If this pushes anyone past 40 hours, those hours cost 1.5 times.',
             'cost',
             0,
@@ -1526,7 +1549,7 @@
           ),
         ],
         visuals: [
-          tiles('Costs the store', y.total),
+          tiles('Costs the store', y.total, v),
           bar('Each extra hour', [
             { l: 'Pay and taxes', v: y.total / (v.extra * v.weeks), t: 'pine' },
             { l: 'Profit it brings', v: r.gp / (v.extra * v.weeks), t: 'calm' },
