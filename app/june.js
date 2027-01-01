@@ -77,10 +77,12 @@
   // Dec 27 anchor 17 (a06): "hide my money stuff" got the active-shooter lesson from the one word "hide". Those answers
   // show only for clear emergency words (shooter, gun, robbery, fire...), never for a lone "hide".
   const SCARY = /\b(shoot\w*|gun|guns|weapon\w*|robb\w*|hold-?up|held up|bomb\w*|knife|stab\w*)\b/i;
+  const WEAKW = new Set('make makes making made use using charge card cards people person log keep keeps dial many need week checklist long much room nobody'.split(' '));
   function search(q){
     const qw = words(q); if (!qw.length) return [];
+    const firm = qw.filter(w => !WEAKW.has(w)); // k1: "log", "keep", "dial" alone found Mileage log, phone charging, Twilio
     const calm = !SCARY.test(q) && !/\b(fire|smoke|emergency|attack\w*|danger\w*|threat\w*|911)\b/i.test(q);
-    return corpus().filter(x => !calm || !SCARY.test(x.t)).map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
+    return corpus().filter(x => (!calm || !SCARY.test(x.t)) && (x.own || !firm.length || firm.some(w => x.tw.has(w) || x.w.has(w) || [...x.w].some(y => y.length > 3 && w.length > 3 && (y.startsWith(w) || w.startsWith(y)))))).map(x => { let s = 0; qw.forEach(w => { if (x.tw.has(w)) s += 3; else if (x.w.has(w)) s += 2; else if ([...x.w].some(y => y.startsWith(w) || w.startsWith(y))) s += 1; }); return {x, s: s / Math.sqrt(qw.length) + (x.own && s ? .5 : 0)}; })
       .filter(r => r.s >= 1.4).sort((a, b) => b.s - a.s).slice(0, 3).map(r => r.x);
   }
   A.helpSearch = search; // Ask uses the same search when the store runs without AI (fact ai.help)
@@ -174,6 +176,8 @@
     // Wave 10 (zv338 #2): when the app can't answer, the person's own words go to I need the owner, ready to send
     const toOwner = A.needOwnerDraft && A.viewOn('needowner') && S().tier !== 'owner' ? [['Send this to the owner', Object.assign(() => A.needOwnerDraft(q), {href:'#/needowner'})]] : [];
     { const u = A.emergency && A.emergency(q); if (u) return u; } // safety and scams before any word matching
+    { const u = A.firstAnswer && A.firstAnswer(q); if (u) return u; } // k1 (away.js): unsafe at a job, the kind's own topics, the owner's rules, profit, cover
+    if (/\bhelp\b[^?.!]{0,20}\b(pick|choose|find)\b[^?.!]{0,10}\bgame\b/.test(s) && A.suits && A.suits({only:['games']})) return {t:'🎲 Ask four things:\n1. How many will play?\n2. How old are they?\n3. How long do they want to play?\n4. What game did they like before?\nThen show two games, not ten, and say which one you would pick.', acts:[]};
     { const u = safeReply(q); if (u) return u; } // fixp14 (p32): theft, a yelling customer or "I'm shaken", in her own words
     // fixp14 (p31): "online orders with pickup and local delivery" got special orders, and "local delivery fee and driver" got
     // a vendor's cash-on-delivery driver. Our own online, pickup-in-store and delivery orders are Shopify's: say so plainly.
@@ -477,13 +481,13 @@
         return viaRule || {t:loc.say(), acts:loc.href ? [['Open '+loc.t, loc.href]] : []}; }
       if (all.length && !sure){ const hits = search(q).slice(0, 3);
         // Only everyday words matched a situation ("small" in "grow or stay small"): the handbook answers instead.
-        if (!(top.strong >= 1) && hits.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
+        const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
+        if (!(top.strong >= 1) && rel.length) return {t:hits.length === 1 ? 'Here\'s what I have:' : 'Here\'s what I found:', list:hits};
         // Wave 5 (council r123 B12): a weak guess is never the answer. Say "not sure" and link the closest screens first.
         // Wave 6 (zv298 #2, council r124 B13): I need the owner comes first, and guides that share no real word with the
         // question (damaged shipment, keep in stock) are left out, so the way to the owner stays on the screen.
         const close = screenHits(q).concat(all.filter(fits).map(x => [x.ic+' '+x.t, '#/away/'+x.id])).slice(0, 3);
         const need = toOwner.length ? toOwner : A.viewOn('needowner') && S().tier !== 'owner' ? [['I need the owner','#/needowner']] : [];
-        const COMMON = new Set('keep track find make take give need want know tell show help work much many like time today thing'.split(' ')), qw = wordsOf(q).filter(w => w.length > 3 && !COMMON.has(w)), rel = hits.filter(x => wordsOf(x.t).some(w => qw.includes(w)));
         return {t:'Not sure. I don\'t want to guess.'+(need.length ? ' The owner can answer it.' : '')+(close.length ? ' Closest screens:' : ''), acts:need.concat(close).slice(0, 4), list:rel, actsFirst:true}; } // anchor 17 (a06): the screens right under "Closest screens:"
     }
     if (/\b(broke|broken|leak|alarm|lock|power|internet|wifi|wi-fi|flood|emergency)\b/.test(s)) return brokenReply(q);
@@ -523,6 +527,12 @@
     return {t:lines.join('\n'), list:hits, acts:needLinks(rest)};
   }
   function customerReply(){
+    // k1: a cafe, a cleaning crew and a game shop get their own customers' questions
+    const suits = A.suits || (() => false), sit = (t, id) => [t, '#/away/'+id], ask = (t, d) => A.needOwnerDraft && S().tier !== 'owner' ? [[t, Object.assign(() => A.needOwnerDraft(d, true), {href:'#/needowner'})]] : A.viewOn('jot') ? [[t, '#/jot']] : [];
+    const mine = suits({only:['cafe']}) ? [sit('They have an allergy', 'allergy'), sit('Their drink or food is wrong', 'wrongorder')].concat(ask('They want a big order', 'A customer wants a big order: what / how many / day and time / name / phone'), [sit('They want their money back', 'refund')])
+      : suits({only:['cleaning']}) ? ask('They want a price', 'Someone wants a price: name / phone / address / rooms / how often').concat(ask('They want to move or skip a day', 'A customer wants to move or skip a day: name / which day / new day'), [sit('They aren\'t happy, or we missed something', 'missed'), sit('Something broke', 'brokehome'), sit('They want an extra room or job', 'extrawork')])
+      : suits({only:['games']}) ? [['Help them pick a game', {say:'Help a customer pick a game'}], sit('They want to sell or trade cards', 'buycards'), sit('A deposit or a preorder', 'deposit'), sit('They want to return something', 'refund'), ['They want a game we don\'t have', '#/jot']] : null;
+    if (mine) return {t:'Happy to help. What are they asking for?', acts:mine.filter(([, to]) => typeof to !== 'string' || A.viewOn(to.slice(2).split('/')[0]))};
     const acts = [['They want '+A.words().a+' we don\'t have','#/jot'], ['They\'re picking up an order','#/pickup'], ['They asked for something we don\'t carry','#/custvoice']];
     return {t:'Happy to help. What are they asking for?', acts:acts.filter(([, href]) => A.viewOn(href.slice(2)))};
   }

@@ -26,9 +26,41 @@
       weather:'weather snow snowing storm ice icy blizzard cancel cancelled canceled postpone postponed moved reschedule event', spill:'spill spilled spilt coffee cocoa tea drink soda wet water leak leaking puddle slip slippery mop', notours:'package parcel sign signature signing guest neighbor neighbour tenant upstairs rental addressed ups fedex usps amazon box'};
   // One matcher for every "what do I do?" box (round 15, council r10): word starts only ("pet" no longer finds
   // "competitor"); the title and everyday words count double, the rule text once. Ready answers, best first.
+  // Round k1 (coffee shop, cleaning, game shop): a question that clearly is one of the kind's own topics, in everyday words.
+  const KQ = {
+    allergy:{test:q => !/^\s*do (we|you) (have|carry|sell)\b/.test(q) && /\ballerg\w*|\bingredients?\b|\b(gluten|dairy|nut|peanut|lactose|egg|soy|sesame)[- ]?free\b|\b(vegan|celiac|coeliac)\b|\b(have|has|contains?|any|with|there)\b[^.?!]{0,20}\b(nuts?|peanuts?|almonds?|gluten|dairy|sesame|soy|shellfish)\b/.test(q)},
+    foodsick:/\bfood poison\w*|\b(made|making|makes|got)\b(?! sick)[^.?!]{1,25}\b(sick|ill|throw up|vomit)\b|\b(sick|ill|vomit\w*|threw up|throwing up)\b (after|from) (eating|drinking|having|our|the|a|her|his|their|my)\b/,
+    coolwarm:{test:q => { const d = (q.match(/\b(\d{2,3})\s?(?:degrees|°|f\b)/) || [])[1]; return (!d || +d > 41) && !/\b(log|checklist|form|sheet|record)\b/.test(q)
+      && /\b(cooler|fridge|refrigerator|walk-?in|freezer|reach-?in)\b/.test(q) && (!!d || /\b(warm|not cold|isn'?t cold|broken?|broke|stopp?\w*|died|quit|too hot|above|temp\w*|not working|won'?t cool)\b/.test(q)); }},
+    wrongorder:/\b(cold|wrong|burnt|burned|sour|weak|stale|gross)\b(?! brew)[^.?!]{0,15}\b(coffee|drink|latte|food|order|tea|sandwich|espresso|milk|plate)\b|\b(coffee|drink|latte|cappuccino|food|order|tea|sandwich|plate)\b[^.?!]{0,15}\b(is|was|came|too|tastes?)\b[^.?!]{0,12}\b(cold|wrong|burnt|burned|sour|stale|gross)\b|\bremake\b/,
+    sick:{test:q => FOODK() && /\bstomach (bug|flu)\b|\b(i|i'?m|i'?ve|barista|cook|server|baker|staff|employee|coworker|worker)\b[^.?!]{0,25}\b(throwing up|threw up|vomit\w*|diarrhea|sick|fever|jaundice)\b/.test(q)},
+    brokehome:{test:q => /\b(i|we|cleaner|crew|helper)\b[^.?!]{0,25}\b(broke|cracked|scratched|stained|damaged|shattered|chipped|knocked over|ruined)\b/.test(q) && !/\bbroke down\b|\b(vacuum|mop|van|truck|phone|tablet|mower)\b/.test(q)},
+    lockedout:/\b(nobody|no one|noone|not|isn'?t|aren'?t)\b[^.?!]{0,15}\bhome\b|\blocked out\b|\b(can'?t|cannot|couldn'?t) get in(?!\w)|\b(nobody|no one) answers?\b|\bkey (doesn'?t|won'?t|didn'?t) work\b/,
+    runlate:{test:q => !STAFFW.test(q) && /\b(running|be|we'?re|i'?m|are|am|arrive|an? hour|minutes?)\b[^.?!]{0,20}\blate\b(?! fees?)|\blate (to|for) (a|the|my|our|her|his|their) (job|house|home|client|customer|appointment|cleaning)\b/.test(q)},
+    extrawork:{test:q => !/\bhow (do|can|to)\b[^.?!]{0,10}\b(get|find|win)\b/.test(q) && /\b(extra|add(ed|s|ing)?|also)\b[^.?!]{0,25}\b(rooms?|work|oven|fridge|windows?|basement|garage|laundry|tasks?|clean\w*)\b|\bwhile (you'?re|we'?re|i'?m) (here|there)\b/.test(q)},
+    missed:{test:q => !/\b(clock|punch|password|pin|invoice|bill|payment|call)\b/.test(q) && /\b(we|you|i|cleaners?|crew|they) (missed|skipped|forgot|didn'?t (clean|do|get))\b|\b(not|isn'?t|un) ?happy (with|about)\b|\bcomplain\w* about (the|our) (clean\w*|work|job)\b/.test(q)},
+    openedpacks:/\bopened\b[^.?!]{0,20}\b(packs?|box(es)?|boosters?|games?|cards?)\b|\b(packs?|boosters?|games?|box(es)?|cards?)\b[^.?!]{0,25}\b(opened|already open|unsealed)\b|\bmissing (a )?(pieces?|parts?)\b|\b(return|refund)\w*\b[^.?!]{0,20}\bopen\b/,
+    buycards:{test:q => !/\b(gift|credit|debit|business|index|greeting) ?cards?\b|\bcard (reader|machine)\b|\bhow (do|should) (i|we) price\b/.test(q) && (/\btrade[- ]?ins?\b/.test(q) || (/\b(buy\w*|sell|selling|trad(e|es|ing)|worth|pay)\b/.test(q) && /\b(cards|singles?|magic|mtg|pok[eé]mon|yu-?gi-?oh|lorcana|binders?|collections?|minis|miniatures|(used|old) games?)\b/.test(q)))},
+    deposit:{test:q => /\b(pre-?orders?|deposits?)\b/.test(q) && !/\b(bank|drawer|safe|security|night|envelope|cash|shopify|online|lease|rent)\b/.test(q)}};
+  const FOODK = () => !!(A.suits && A.suits({only:['cafe']})), OUTK = () => !!(A.noCounter && A.noCounter());
+  const STAFFW = /\b(baristas?|cleaners?|servers?|cooks?|clerks?|cashiers?|employees?|staff|workers?|co-?workers?|crew member|shifts?|for work|to work)\b/;
+  // Safety steps stay under the owner's own words; any other own rule stands alone.
+  const KSAFE = ['allergy', 'foodsick', 'coolwarm', 'unsafe', 'sick'];
+  const low = q => String(q || '').toLowerCase().replace(/\u2019/g, "'");
+  const sitOf = id => R.SITUATIONS.find(x => x[0] === id);
+  const myRules = () => (A.storeRules ? A.storeRules() : []).filter(r => r && r.rule && (isMgr() || !r.mgr));
+  // The owner's own rule for a topic: the one saved from its starter, or one they wrote that is plainly about it.
+  const ownFor = (id, key) => myRules().find(r => r.sid === key) || (KQ[id] && id !== 'sick' ? myRules().find(r => !r.sid && KQ[id].test(low(r.rule))) : null) || null;
+  const sitFits = s => { if (s[6] && !(A.suits && A.suits(s[6]))) return false;
+    return !(A.suits && R.SIT_HIDE.some(([w, ids]) => ids.includes(s[0]) && A.suits(w))) || !!(s[4] && myRules().some(r => r.sid === s[4])); };
+  const SITS = () => R.SITUATIONS.filter(sitFits);
+  const ownWd = t => A.ownWords && A.words && !A.words().isBook ? A.ownWords(t) : t; // "a book" in a starter, in this kind's words
+  const starterOf = key => ownWd((R.RULES.find(x => x[0] === key) || [])[2] || '');
+  const kindSit = q => { const s = low(q); if (!s.trim()) return null; const k = Object.keys(KQ).find(id => KQ[id].test(s) && sitFits(sitOf(id)) && (id === 'sick' || sitOf(id)[6])); return k || null; };
+  A.SIT_FITS = id => { const s = sitOf(id); return !!s && sitFits(s); };
   const STOP = new Set('the and for her his she him they them our you your with what how can does did was are has have not but this that when who where why from into about there their will just its any all some get got want wants need needs customer customers someone asks asking ask inside store bring'.split(' '));
   // Round 18 (council r21): words that alone can't make a confident match ("left" found gift card balance).
-  const GENERIC = new Set('left number numbers phone receipt book books card cards item items help today money pay paid time day thing things want wants what small big new old good bad should grow stay right wrong way'.split(' '));
+  const GENERIC = new Set('left number numbers phone receipt book books card cards item items help today money pay paid time day thing things want wants what small big new old good bad should grow stay right wrong way make makes making made use using people person log keep keeps dial many week checklist'.split(' ')); // k1: "make", "people", "keep"… alone sent a question to the wrong answer
   const words = t => String(t || '').toLowerCase().split(/[^a-z0-9$.']+/).map(w => w.replace(/^[.']+|[.']+$/g, '')).filter(Boolean);
   const qwords = q => words(q).filter(w => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
   const starts = (hay, w) => hay.some(x => x.startsWith(w) || (x.length >= 4 && w.startsWith(x) && (x.length > 4 || /^e?s$/.test(w.slice(x.length))))); // plurals of 4-letter words too: "coats" (council r53) // "shoplifting" finds "shoplift"
@@ -37,11 +69,12 @@
   const FAV = /\b(phones?|charg(er|ing)|battery|outlet|plug|bags?|backpacks?|purses?|coats?|jackets?|umbrellas?|strollers?|leave|left|behind|counter(?![- ]?offer)|hold on to|keep(?! the change)|watch (my|their|her|his))\b/i; // round 26 (zv137): bag, keep, counter (not "keep the change", "counter-offer")
   // "charge" alone, or "charge my phone", is the favor; "I did not charge them" is not (CI: starters11 + needowner23)
   // Anchor 2 (a12): "called me names" found "someone called in" (sick); "rude to me" found the coworker answer.
-  const NEED = {sick:/\b(sick|ill|flu|fever|covid|vomit\w*|throw(ing|s)? up|called in|call(s|ing)? in|call(ed|s|ing)? out|no[- ]show|didn'?t show|not coming|can'?t (come|make it))\b/i,
+  const NEED = {coolwarm:{test:q => { const d = (low(q).match(/\b(\d{2,3})\s?(?:degrees|°|f\b)/) || [])[1]; return !(d && +d <= 41) && !/\blog\b/i.test(q); }}, sick:/\b(sick|ill|flu|fever|covid|vomit\w*|throw(ing|s)? up|called in|call(s|ing)? in|call(ed|s|ing)? out|no[- ]show|didn'?t show|not coming|can'?t (come|make it))\b/i,
     rude:{test:q => !/\b(me|my|i)\b/i.test(q) || (/\b(co-?workers?|staff|employees?|clerks?|cashiers?|workers?|teammates?|someone who works)\b/i.test(q) && /\b(rude|mean|attitude|complain\w*|disrespect\w*|snapp\w*)\b/i.test(q))}, favor:{test:q => FAV.test(q) || /^\s*charge\s*$/i.test(q) || /\bcharge (my|a|her|his|their|the|your) /i.test(q)}, lostchild:/\b(lost|missing|can'?t find|cannot find|wander\w*|separated|where'?s? (is )?(my|her|his|their|the) (kid|child|son|daughter))\b/i};
   function findSituations(q, min){
     const qs = qwords(q); if (!qs.length) return [];
-    return R.SITUATIONS.filter(s => s[0] !== 'other' && !(NEED[s[0]] && !NEED[s[0]].test(q))).map(s => {
+    const ks = kindSit(q);
+    return SITS().filter(s => s[0] !== 'other' && (s[0] === ks || !(NEED[s[0]] && !NEED[s[0]].test(q)))).map(s => {
       const rule = (R.RULES.find(x => x[0] === s[4]) || [])[2] || '', top = words(s[2] + ' ' + (SYN[s[0]] || '')), body = words(rule);
       const tops = qs.filter(w => starts(top, w)).length, sc = tops * 2 + qs.filter(w => !starts(top, w) && starts(body, w)).length;
       // Wave 6 (zv298, council r124 B13): two title words side by side ("gift card") count as one more specific word,
@@ -49,10 +82,12 @@
       const tw = words(s[2]).filter(w => w.length > 2 && !STOP.has(w)), qa = ' '+words(q).join(' ')+' ';
       const pair = tw.slice(1).some((w, i) => qa.includes(' '+tw[i]+' '+w+' ')) ? 1 : 0;
       const strong = qs.filter(w => !GENERIC.has(w) && starts(top, w)).length + pair; // a specific word, not "left" or "number"
-      return {id:s[0], ic:s[1], t:s[2], kind:s[3], sc, tops, strong, n:qs.length}; // n: the question's words (june.js: a weak match)
+      if (s[0] === ks) return {id:s[0], ic:s[1], t:ownWd(s[2]), kind:s[3], sc:sc + 20, tops:tops + 1, strong:strong + qs.length + 1, n:qs.length}; // k1: plainly this topic
+      return {id:s[0], ic:s[1], t:ownWd(s[2]), kind:s[3], sc, tops, strong, n:qs.length}; // n: the question's words (june.js: a weak match)
     }).filter(x => x.sc >= (min || 1) && (!(min >= 2) || x.tops)).sort((a, b) => b.sc - a.sc); // strong = a title or everyday-word hit
   }
   A.findSituations = findSituations;
+  const CREEPID = () => OUTK() ? 'unsafe' : 'uncomfortable';
   // fixp14 (p32, a clerk alone): her own words ("put a book in their bag", "customer is yelling", "I'm shaken") found
   // nothing or a business lesson. These lead every question box: 'theft', 'rudeme' or 'shaken' (null = none).
   const THEFT = /\b(steal\w*|stole|stolen|shoplift\w*|thie(f|ves)|theft|pocket(ed|ing)|walk(ed|s|ing)? out with|(left|ran|run|walked) (out )?without paying|(took|take|takes|taking)\b[^.?!]{0,30}\b(without paying|and (left|ran|walked))|(put|puts|putting|hid|hide|hiding|slipped|slip|stuffed|stuck)\b[^.?!]{0,30}\b(in|into|under|up) (their|his|her|a) (bag|pocket|backpack|purse|coat|jacket|sleeve|shirt|pants))\b/;
@@ -76,7 +111,7 @@
     ['gas', /\bsmell\w*( like| of)? gas\b|\bgas (smell|leak)|\b(huele|olor) a gas\b/],
     ['fire', /\bon fire\b(?! sale)|\b(there'?s|there is|we have|hay) (a |un )?(fire(?! ?(sale|drill|works?|extinguisher|exit))|smoke|incendio|fuego)\b|\bsmell\w* (like )?smoke\b|\b(wires?|outlet|building|store) (is |are )?(smoking|burning)\b/],
     ['danger', /\b(man|woman|guy|lady|kid|person|someone|somebody|customer|they|he|she)\b[^.?!]{0,25}\b(gun|knife)\b|\bshots? fired\b|\bactive shooter\b|\bbomb threat\b|\b(there'?s|there is|has|have|with) (a )?bomb\b|\b(being|getting|got) robbed\b|\bstabbed\b|\btiene (un |una )?(arma|pistola|cuchillo)\b/],
-    ['body', /\b(isn'?t|not|stopped|can'?t|cannot|trouble) breath\w*|\bno respira\b|\bheart attack\b|\bchest pains?\b|\bchoking\b|\boverdos\w*|\bunconscious\b|\bunresponsive\b|\bpassed out\b(?! \w*(flyers?|bookmarks?|candy|coupons?|samples?))|\bcollapsed\b|\bseizure\b|\b(having|had) a stroke\b|\bbleeding (a lot|badly|heavily|out|bad)\b|\bse (esta )?(ahoga|desmay)\w*|\binfarto\b|\bataque al corazon\b/],
+    ['body', /\ballergic reaction\b|\banaphyla\w*|\bepi-?pen\b|\b(throat|tongue|lips?|face) (is |are )?swell\w*|\b(isn'?t|not|stopped|can'?t|cannot|trouble) breath\w*|\bno respira\b|\bheart attack\b|\bchest pains?\b|\bchoking\b|\boverdos\w*|\bunconscious\b|\bunresponsive\b|\bpassed out\b(?! \w*(flyers?|bookmarks?|candy|coupons?|samples?))|\bcollapsed\b|\bseizure\b|\b(having|had) a stroke\b|\bbleeding (a lot|badly|heavily|out|bad)\b|\bse (esta )?(ahoga|desmay)\w*|\binfarto\b|\bataque al corazon\b/],
     ['call', /\b(call|dial|need|llamar?( al)?) (the )?(911|ambulance|paramedics?)\b|^\s*911\s*$|\bemergency\b(?! (exit|contact|plan|light)\w*)/]];
   const URGENT = {
     self:'You matter, and you don\'t have to handle this alone. Call or text 988 now, any hour: a real person answers, free and private. If anyone is in danger right now, call 911. If it\'s someone else, stay with them while you call.',
@@ -104,10 +139,50 @@
     return h('div',{class:'stepsans'}, r.intro ? h('p',null, h('b',null, r.intro.replace(/:$/, ''))) : null, h('ol',{class:'gsteps',style:'font-size:1.05rem;line-height:1.5'}, r.steps.map(x => h('li',null,x)))); };
   const NEED_CHANGE = 'Need change at the register (low on small bills and coins).'; // fixp1: Low on change
   // The store's own rule for a situation, else the starter (marked).
-  A.situationInfo = id => { const st = R.SITUATIONS.find(x => x[0] === id); return st ? {id:st[0], ic:st[1], t:st[2], kind:st[3]} : null; };
+  A.situationInfo = id => { const st = R.SITUATIONS.find(x => x[0] === id); return st ? {id:st[0], ic:st[1], t:ownWd(st[2]), kind:st[3]} : null; };
   A.situationRule = id => { const st = R.SITUATIONS.find(x => x[0] === id); if (!st) return null; const key = st[4] || id;
-    const mine = A.storeRules && A.storeRules().find(x => x.sid === key), start = R.RULES.find(x => x[0] === key);
-    return mine ? {t:mine.rule, starter:false} : start ? {t:start[2], starter:true} : null; };
+    const mine = ownFor(id, key), start = starterOf(key);
+    return mine ? {t:!mine.sid && KSAFE.includes(id) && /1\. /.test(start) ? mine.rule+' '+start.slice(start.indexOf('1. ')) : mine.rule, starter:false} : start ? {t:start, starter:true} : null; };
+  // Round k1: what Ask says before any word matching: someone unsafe at a customer's place, the kind's own topics, the
+  // rules the owner wrote, and three questions that one common word used to send astray (profit, cover, slow stock).
+  const UNSAFE = /\b(unsafe|not safe|(don'?t|do not) feel safe|scar(es|ed|y|ing)|afraid|creep\w*|threat\w*|grabb(ed|ing)|touch(ed|ing) me|alone with (him|her|them)|won'?t let me (leave|go|out)|block(ed|ing) the door|following me|harass\w*|naked|undress\w*)\b/;
+  A.unsafeOut = q => { const s = low(q); return OUTK() && !/\b(tax(es)?|money|price|quote|bills?|loan|payroll|scratch\w*)\b/.test(s) && (UNSAFE.test(s) || A.safeTopic(q) === 'creep'); };
+  function sitAnswer(id){
+    const s = sitOf(id), r = A.situationRule(id); if (!s || !r) return null;
+    const st = splitSteps(r.t), on = A.VIEWS.away && A.viewOn('away'), up = A.RANK[S().tier] >= A.RANK.manager;
+    return {t:s[1]+' '+ownWd(s[2])+(r.starter && up ? '\nFollow this. '+A.STARTER_SAY : '')+'\n'+(st.steps.length ? (st.intro && !r.starter ? st.intro+'\n' : '')+st.steps.map((x, i) => (i + 1)+'. '+x).join('\n') : r.t),
+      acts:(id === 'unsafe' ? [['Call 911','tel:911']] : []).concat(on ? [['Open the full answer','#/away/'+id]] : [], id === 'sick' && up && A.viewOn('schedule') ? [['Who could cover','#/schedule/cover']] : [],
+        S().tier !== 'owner' && A.viewOn('needowner') ? [['I need the owner','#/needowner']] : [], up && r.starter && A.viewOn('rules') ? [['✍️ Write the store\'s own rule','#/rules/'+(s[4] || id)]] : [])}; }
+  // A rule the owner wrote in their own words: at least two telling words of the question, and half of them, are in it.
+  function ownAnswer(q){
+    const qs = [...new Set(qwords(q).filter(w => !GENERIC.has(w)))]; if (!qs.length) return null;
+    const top = myRules().filter(r => !r.sid).map(r => ({r, n:qs.filter(w => starts(words(r.rule), w)).length})).sort((a, b) => b.n - a.n)[0];
+    if (!top || !(top.n >= 2 ? top.n * 2 >= qs.length : top.n === 1 && qs.length === 1)) return null;
+    return {t:'⚖️ The store\'s rule:\n'+top.r.rule+(top.r.reason || top.r.you ? '\nWhy: '+(top.r.reason || top.r.you) : ''), acts:A.viewOn('rules') ? [['Store rules','#/rules']] : []}; }
+  A.firstAnswer = q => { const s = low(q); if (!s.trim()) return null;
+    if (A.unsafeOut(q)) return sitAnswer('unsafe');
+    const tp = A.safeTopic(q), ks = kindSit(q);
+    if (ks && (!tp || (/^(rudeme|shaken)$/.test(tp) && !/\b(yell\w*|scream\w*|swear\w*|threat\w*|insult\w*)\b/.test(s)))) return sitAnswer(ks);
+    if (tp) return null;
+    const own = ownAnswer(q); if (own) return own;
+    const up = A.RANK[S().tier] >= A.RANK.manager, when = /\b(today|yesterday|month|year|goal|january|february|march|april|june|july|august|september|october|november|december)\b/.test(s);
+    if (!when && !/\bhow (do|can|should|to)\b|%|\$/.test(s) && (/\b(make|made|making|earn\w*|turn\w*)\b[^.?!]{0,12}\b(money|profit)\b|\b(are|am|were) (we|i) (even )?profitable\b|\bhow (did|are|is) (we|i|business|the (shop|store|cafe|café|week)) (do|doing|going|go)\b/.test(s)))
+      return up && A.viewOn('week') ? {t:'Weekly summary shows it, week by week: sales in, what was spent, and what is left. I won\'t guess a number here.', acts:[['Weekly summary','#/week'], ['Money','#/money']]}
+        : {t:'The owner and managers see that. Ask one of them.', acts:[]};
+    if (A.VIEWS.schedule && A.viewOn('schedule') && !/\bmy shift\b|\b(customers?|clients?|fees?|bills?|rent|payment|books?|dust)\b/.test(s) && ((STAFFW.test(s) && /\b(late|no[- ]?show\w*|didn'?t show|not coming|cover)\b/.test(s)) || /\b(need|find|get|who (can|could)) (a |some(one|body) to )?cover\b/.test(s)))
+      return {t:'Someone late or not coming in:\n1. Call or text them first. Are they OK?\n2. Still short? See who could cover, and text them.\n3. Nobody can? '+(S().tier === 'owner' ? 'Open late or close early, and put a note on the door.' : 'Tell the owner.'), acts:[['Who could cover','#/schedule/cover']]};
+    if (/\bhow many (people|staff|baristas?|cleaners?|servers?|clerks?)\b[^.?!]{0,15}\b(need|schedule|have on|put on)\b/.test(s) && A.VIEWS.schedule && A.viewOn('schedule'))
+      return {t:'Schedule shows who is on each day. Look at the same day last week: was it a scramble, or too quiet? Add or drop one person from there.', acts:[['Schedule','#/schedule']]};
+    const toOwn = S().tier !== 'owner' && A.viewOn('needowner') ? [['I need the owner','#/needowner']] : [];
+    if ((FOODK() || OUTK()) && /\bwhat (should|do|can) (i|we) charge\b|\bhow much (should|do|can) (i|we) charge\b|\b(what|how much) (does|do|did|will)\b[^.?!]{1,40}\bcosts? (me |us )?to (make|do|clean)\b|\bquot(e|ing) (a|the|this|for)\b|\bhow (do|should) (i|we) price\b/.test(s))
+      return up ? {t:'I won\'t guess a price. Work it out:\n'+(FOODK() ? '1. Add up what goes in it, the cup and the lid too.\n2. Add the minutes of work it takes.\n3. Add a share of the rent and bills, and something to keep.' : '1. Count the hours it will take, and the drive.\n2. Times what an hour of work costs you, pay and payroll taxes.\n3. Add supplies, gas and insurance, and something to keep.')+'\nThen check what others near you charge.', acts:[]}
+        : {t:'Prices are the owner\'s call. Don\'t guess a number. Take their name and number, and what they want.', acts:toOwn};
+    if (FOODK() && /\b(health|food) (inspect\w*|department|dept)\b|\binspect(or|ion)\b/.test(s))
+      return up ? {t:'Ask your local health department for the form its inspectors use. Put its lines on a checklist, and walk through it once a week.', acts:A.viewOn('checklists') ? [['Checklists','#/checklists']] : []}
+        : {t:'An inspector is here? Be polite, let them in, and call the manager or the owner now. Answer what you know. Don\'t guess.', acts:toOwn};
+    if (A.words && !A.words().isBook && /\b(stock|items?|inventory|products?|games?|things?)\b/.test(s) && /\b(slow|dead|stale)\b|\b(not|isn'?t|aren'?t|doesn'?t|don'?t|won'?t|never) (sell|sells|selling|moving|move)\b/.test(s))
+      return !A.viewOn('inventory') ? {t:'A manager sees that on Inventory. Tell them what you notice sitting on the shelf.', acts:[]} : {t:'Inventory shows what you have and how much of it. Look for items with a high count that you keep walking past. Mark them down, bundle them, or stop ordering them.', acts:[['Inventory','#/inventory']]};
+    return null; };
   // Big pointers to ready answers, for screens that would otherwise say "not written down yet".
   // opts.strong (round 23, council r40): only situations hit by a real topic word, not "pay"/"charge" in passing.
   A.readyAnswers = (q, n, opts) => { const hits = findSituations(q, 2).filter(x => !(opts && opts.strong) || x.strong >= 1).sort((a, b) => b.strong - a.strong || b.sc - a.sc).slice(0, n || 2); if (!hits.length) return null;
@@ -161,7 +236,7 @@
   const appCr = () => !!(A.giftRefundBtn && A.viewOn && A.viewOn('gift'));
   const crReg = v => appCr() ? 'store credit (no sale to find? Just put the item back in stock). Then tap Make the store credit below: no gift card on the register' : 'store credit or a gift card (no sale to find? '+giftSay(v)+')';
   const retNow = x => h('p',{class:'small regsteps retnow'}, h('b',null,'Now in '+(A.regApp ? A.regApp() : 'your register')+': '),
-    'Orders → find the sale → Return → '+(x.how === 'full' ? TENDER[x.paid] || 'the way they paid' : crReg(x.amt))+'.');
+    'Orders → find the sale → Return → '+(x.how === 'full' ? TENDER[x.paid] || 'the way they paid' : crReg(x.amt))+'.'+(/^food or drink/.test(x.ans || '') ? ' Don\'t put it back in stock.' : ''));
   // fixw34 (anchor 22, a11): a cash refund waits for a manager or the owner (cash training not done) and nobody who can
   // hand it over is on the clock: one tap to reach the owner, and what to say. The cash rule itself stays the owner's.
   // The owner's number is used only when they said "anything over the limits" may reach them (away or not; security v413).
@@ -249,19 +324,22 @@
     // fixw42 (b02): with no receipt the clerk has only the price sticker (before tax). The box asks for that, and the
     // credit adds the store's sales tax, unless the owner's rule says no tax ('' = the rule doesn't say: tax is added).
     const taxRule = /\b(before|without|no|minus|less|excluding|not including)\s+(sales\s+)?tax\b|\bpre-?tax\b/.test(rt) ? 'no' : /\b(with|plus|add|adds|including|incl\.?)\s+(the\s+)?(sales\s+)?tax\b|\btax included\b/.test(rt) ? 'yes' : '';
-    st.noRec = () => q.rec === 'no' && !noRef(st.v);
+    const GAMEK = () => !!(A.suits && A.suits({only:['games']})), isFood = () => FOODK() && q.item === 'food';
+    st.noRec = () => q.rec === 'no' && !noRef(st.v) && !isFood();
     st.taxRule = taxRule;
     st.credit = v => { const r = A.salesTax ? +A.salesTax() || 0 : 0; v = +v || 0;
       return !st.noRec() || !(r > 0) || taxRule === 'no' || !(v > 0) ? v : Math.round(v * (100 + r)) / 100; };
-    const Q = [...(ban ? [['ban','Is it something your rule says can\'t be returned?',[['no','No'],['yes','Yes']]]] : []),['here','Did they buy it here?',[['yes','Yes'],['unsure','Not sure'],['else','Somewhere else (Amazon, another store)']]],
-      ['cond','How is it?',[['new','Like new or unopened'],['used',book ? 'Looks read or used' : 'Looks used']]],
+    // Round k1: food is made again or refunded, never restocked; an opened pack can't be sold again
+    const Q = [...(FOODK() ? [['item','What is it?',[['food','Food or drink'],['goods','Something else (a mug, a bag of beans)']]]] : []), ...(ban ? [['ban','Is it something your rule says can\'t be returned?',[['no','No'],['yes','Yes']]]] : []),['here','Did they buy it here?',[['yes','Yes'],['unsure','Not sure'],['else','Somewhere else (Amazon, another store)']]],
+      ['cond','How is it?',[['new','Like new or unopened'],['used',book ? 'Looks read or used' : 'Looks used']].concat(GAMEK() ? [['opened','Opened packs or boxes']] : [])],
       ['when','When did they buy it?',[['in','In the last '+days+' days'],['old','Longer ago, or not sure']]],
       ['rec','Proof they bought it here?',[['yes','Receipt, or I found it under their name'],['gift','Gift receipt (it was a present)'],['no','No receipt']]],
       // Wave 5 (zv289): how they paid, so a cash refund reaches the drawer count-out
       ['paid','How did they pay?',[['cash','Cash'],['card','Card'],['gift','Gift card or store credit']]]];
     // Anchor 19 (a11): the questions still to answer before Check (none once the answer is already "no refund")
     // How they paid is asked only while it could still be a full refund (store credit doesn't need it)
-    st.left = () => { if ((ban && q.ban === 'yes') || q.here === 'else') return [];
+    st.left = () => { if (isFood()) return q.paid ? [] : ['How did they pay?'];
+      if ((ban && q.ban === 'yes') || q.here === 'else' || q.cond === 'opened') return [];
       const rest = Q.filter(([k]) => k !== 'paid' && !q[k]).map(x => x[1]), full = (q.here === 'yes' || (q.here === 'unsure' && q.rec !== 'no')) && q.cond === 'new' && q.when === 'in' && q.rec === 'yes';
       return rest.concat(!q.paid && (rest.length || full) ? ['How did they pay?'] : []); };
     // How to actually do it on the register (round 5: "it says store credit but not how").
@@ -269,7 +347,7 @@
     const how = v => h('p',{class:'small regsteps'}, h('b',null,'On the register: '), 'once Check says yes, Orders → find the sale (name, date or receipt number) → Return → pick the item → '
       + (v === 'full' ? 'refund it '+(RET_TO[q.paid] || 'the way they paid')+'.' : (appCr() ? 'refund it to store credit. No sale to find? Put the item back in stock and write why in the note above. The credit is made in this app after Check, not as a gift card on the register.' : 'refund it to store credit or a gift card. No sale to find? '+giftSay(st.amt && st.credit(st.amt.value))+', and write why in the note above.')));
     // Wave 9 (zv326 #1): the answers are saved with the decision, in short words the owner can read
-    const ANS = {ban:{no:'not an item the rule excludes', yes:'an item the store\'s rule excludes'}, here:{yes:'bought here', unsure:'not sure it was bought here', else:'bought somewhere else'}, cond:{new:'like new', used:'looks used'},
+    const ANS = {item:{food:'food or drink', goods:'not food'}, ban:{no:'not an item the rule excludes', yes:'an item the store\'s rule excludes'}, here:{yes:'bought here', unsure:'not sure it was bought here', else:'bought somewhere else'}, cond:{new:'like new', used:'looks used', opened:'opened packs'},
       when:{in:'in the last '+days+' days', old:'longer ago or not sure'}, rec:{yes:'receipt or found', gift:'gift receipt', no:'no receipt'}, paid:{cash:'paid cash', card:'paid by card', gift:'paid by gift card or store credit'}};
     // The pin: one result line, with the amount once it is typed below. Anchor 4 (a11): it leads with what you can do
     // ("You can do this" or "Over your limit: send it to the owner") and one next step; the rest is under Why? below.
@@ -307,24 +385,32 @@
     if (st.amt) st.amt.addEventListener('input', pinSay);
     st.pinSay = pinSay;
     // w28 (a11): the answers picked, repeated in the result in short words ("Cash · receipt · like new")
-    const SHORT = {ban:{no:'no', yes:'yes'}, here:{yes:'yes', unsure:'not sure', else:'somewhere else'}, paid:{cash:'cash', card:'card', gift:'gift card'}, rec:{yes:'receipt', gift:'gift receipt', no:'no receipt'}, cond:{new:'like new', used:'looks used'}, when:{in:'last '+days+' days', old:'longer ago'}};
+    const SHORT = {item:{food:'food or drink', goods:'not food'}, ban:{no:'no', yes:'yes'}, here:{yes:'yes', unsure:'not sure', else:'somewhere else'}, paid:{cash:'cash', card:'card', gift:'gift card'}, rec:{yes:'receipt', gift:'gift receipt', no:'no receipt'}, cond:{new:'like new', used:'looks used', opened:'opened packs'}, when:{in:'last '+days+' days', old:'longer ago'}};
     // fixw38 (anchor 26, a11): the line sits right above Check my limit, and updates on every tap
     // fixp9 (p21, screen reader): every question in order, each with its name ("Bought here: yes · Paid: card"), and the
     // line keeps its space from the start, so Check doesn't move down after the first tap.
-    const SQ = [['ban','Rule excludes it'],['here','Bought here'],['cond','Condition'],['when','When'],['rec','Proof'],['paid','Paid']].filter(([k]) => ban || k !== 'ban');
+    const SQ = [...(FOODK() ? [['item','What']] : []), ['ban','Rule excludes it'],['here','Bought here'],['cond','Condition'],['when','When'],['rec','Proof'],['paid','Paid']].filter(([k]) => ban || k !== 'ban'), segs = {}, asked = k => !FOODK() || k === 'item' || (q.item === 'goods' ? true : q.item === 'food' && k === 'paid');
     const chosenEl = h('p',{class:'small retchosen'});
     const chosen = () => { const any = SQ.some(([k]) => q[k]); chosenEl.style.visibility = any ? '' : 'hidden';
-      chosenEl.replaceChildren(h('b',null,'Your answers:'), ' '+SQ.map(([k, l]) => l+': '+(q[k] ? SHORT[k][q[k]] : 'not yet')).join(' · ')); };
+      chosenEl.replaceChildren(h('b',null,'Your answers:'), ' '+SQ.filter(([k]) => asked(k)).map(([k, l]) => l+': '+(q[k] ? SHORT[k][q[k]] : 'not yet')).join(' · ')); };
     // and the space under the questions only grows, so what is below doesn't jump while tapping
     const hold = () => requestAnimationFrame(() => { if (out.isConnected && out.offsetHeight > (parseFloat(out.style.minHeight) || 0)) out.style.minHeight = out.offsetHeight+'px'; });
     const say = () => { sayNow(); hold(); };
     const sayNow = () => {
+      Object.keys(segs).forEach(k => { segs[k].style.display = asked(k) ? '' : 'none'; });
       st.paid = q.paid; st.stop = ''; chosen(); if (st.recSay) st.recSay();
-      st.ans = Object.keys(ANS).filter(k => q[k] && (ban || k !== 'ban')).map(k => ANS[k][q[k]]).join(', ');
+      st.ans = Object.keys(ANS).filter(k => q[k] && asked(k) && (ban || k !== 'ban')).map(k => ANS[k][q[k]]).join(', ');
+      if (isFood()){ st.v = 'full'; pinSay(); const up = st.lim ? ' (up to '+fmtLim('refund', st.lim)+' on your own)' : '';
+        return out.replaceChildren(h('div',{class:'msg foodback'}, h('p',null, h('b',null,'First: make it again, free. '), 'Say: "I\'m sorry. I\'ll make you a new one right now." Then you\'re done here.'),
+          h('p',null, h('b',null,'They want their money back? '), 'Refund it the way they paid'+up+'. Type the amount above and tap Check my limit.'),
+          h('p',null,'Throw the old one away. Never put it back in stock.'), h('p',{class:'small'}, 'It made them sick? ', h('a',{href:'#/away/foodsick'},'Do this instead ›')))); }
       if (ban && q.ban === 'yes'){ st.v = 'rule'; pinSay(); return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: your store\'s rule says this can\'t be returned. '),
         'Say kindly: "I\'m sorry, our rule is that this can\'t be returned." Show them the rule above if they ask. Don\'t give money or store credit for it.')); }
       if (q.here === 'else'){ st.v = 'elsewhere'; pinSay(); return out.replaceChildren(h('div',{class:'msg err'}, h('b',null,'No refund: it wasn\'t bought here. '),
         'Say kindly: "I\'m sorry, we can only take back things bought here. The place you got it from can help with the return." Don\'t give money or store credit for it unless the owner\'s rule says so.')); }
+      if (q.cond === 'opened'){ const o = ownFor('openedpacks', 'openedpacks'), no = !o || /\b(no|not|never|can'?t|final)\b/i.test(o.rule); st.v = no ? 'rule' : 'ask'; pinSay();
+        return out.replaceChildren(h('div',{class:'msg err'}, h('b',null, no ? 'No refund: opened packs can\'t come back. ' : 'The store has its own rule for opened packs. '), o ? 'The store\'s rule: '+o.rule+' ' : 'Say: "I\'m sorry, once a pack is open we can\'t take it back." ',
+          'Missing pieces, or damaged from the factory? ', h('a',{href:'#/away/openedpacks'},'Do this ›'))); }
       st.v = null;
       // w23 (a08): one question left blank gave no answer and no reason. Say which one is still to answer.
       const left = Q.filter(([k]) => k !== 'paid' && !q[k]).map(x => x[1]), any = Q.some(([k]) => q[k]);
@@ -351,19 +437,20 @@
         cash ? h('p',{class:'msg warn cashfetch'}, h('b',null, cash)) : '', how(st.v)),
         // fixp15 (p32 #6): out of the fold, and I need the owner opens with the ask written
         full ? '' : h('p',{class:'small nocredit'}, 'They won\'t take store credit? Stay kind: "I understand. Let me get the owner to look at it." Then tap ', isOwner() || !A.needOwnerDraft
-          ? h('a',{href:'#/needowner'},'I need the owner') : h('button',{class:'linkbtn',type:'button',onclick:() => A.needOwnerDraft('A customer won\'t take store credit for a return'+(q.rec === 'no' ? ' (no receipt)' : '')+'. They want their money back. What should I do?')},'I need the owner'), '.'));
+          ? h('a',{href:'#/needowner'},'I need the owner') : h('button',{class:'linkbtn',type:'button',onclick:() => { const a = st.amt ? st.credit(st.amt.value) : 0, n = st.note ? st.note.value.trim() : ''; // k1 (f): the amount, the note and the answers went missing, and it wasn't marked needed today
+            A.needOwnerDraft('A customer won\'t take store credit for a return'+(q.rec === 'no' ? ' (no receipt)' : '')+'. They want their money back. What should I do?'+(a > 0 ? ' Amount: '+money(a)+'.' : '')+(st.ans ? ' It is: '+st.ans+'.' : '')+(n ? ' Note: '+n : ''), false, true); }},'I need the owner'), '.'));
     };
     // Wave 7 (zv312 #1): a closer logged a cash refund as a Paid out, so the sale stayed on the books. Register first.
     // Anchor 2 (a08): a clerk did the register step first and had given back $48 over a $25 limit. The limit check comes first.
     const order = h('ol',{class:'small retorder'}, h('li',null, r ? 'Answer the questions below. They are a guide: your store\'s rule above comes first.' : 'Answer the questions below: they say refund or store credit.'),
       h('li',null,'Type the total on the receipt and tap Check my limit. Over your limit: stop, it goes to the owner first.'),
-      h('li',null,'Check says yes? Then do the return on '+(A.regSay ? A.regSay() : 'the register')+'. That takes the sale off and puts the item back in stock. A cash refund is counted at the drawer count-out by itself: don\'t also log it as a Paid out.'));
+      h('li',null,'Check says yes? Then do the return on '+(A.regSay ? A.regSay() : 'the register')+'. That takes the sale off'+(FOODK() ? '. Food and drink never go back in stock.' : ' and puts the item back in stock.')+' A cash refund is counted at the drawer count-out by itself: don\'t also log it as a Paid out.'));
     // fixp4 (p10): at a rush on a phone the rule pushed the questions down. It folds there ("The store's rule").
     const wide = !window.matchMedia || !matchMedia('(max-width: 700px)').matches;
     const card = h('div',{class:'card soft'}, h('details',{class:'retrulefold',open:wide ? '' : null}, h('summary',null, h('b',null,'The store\'s rule')),
-      h('p',{class:'small'}, h('b',null, r ? 'Your store\'s rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : start), order),
+      h('p',{class:'small'}, h('b',null, r ? 'Your store\'s rule: ' : 'Starter rule (the owner can change it in Store rules): '), r ? r.rule : (FOODK() ? 'Food or drink: make it again, or refund it the way they paid. Anything else: ' : '')+start), order),
       // fixp3 (p06): each question is a real heading and names its answers' group
-      ...Q.map(([k, t, opts], qi, all, qid = 'retq'+(++retIds)+'-'+k) => h('div',{class:'seg',role:'group','aria-label':t,'aria-labelledby':qid}, h('h3',{class:'small segq',id:qid}, t),
+      ...Q.map(([k, t, opts], qi, all, qid = 'retq'+(++retIds)+'-'+k) => segs[k] = h('div',{class:'seg',role:'group','aria-label':t,'aria-labelledby':qid}, h('h3',{class:'small segq',id:qid}, t),
         opts.map(([v, lab]) => h('button',{type:'button','aria-pressed':String(q[k] === v),class:q[k] === v ? 'on' : null,onclick:e => { const was = !pin.hidden; q[k] = v; retKeep.at = Date.now(); retSave(); if (st.changed) st.changed();
           e.currentTarget.parentNode.querySelectorAll('button').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); say();
           if (!was && !pin.hidden) setTimeout(() => pin.scrollIntoView({block:'nearest', behavior:'smooth'}), 30); }}, lab))))); // fixp9 (p21): the focus stays on the answer tapped (it jumped to the result, so the next answer was the wrong one)
@@ -433,7 +520,7 @@
 
   // ---------- staff: tap the situation ----------
   function answerFor(sit){
-    const [id, ic, t, kind, key] = sit, a = AW(), lim = a.lim, box = h('div',{class:'card away',role:key === 'refund' ? null : 'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
+    const [id, ic, t0, kind, key] = sit, t = ownWd(t0), a = AW(), lim = a.lim, box = h('div',{class:'card away',role:key === 'refund' ? null : 'status'}, h('h2',null, h('span',{'aria-hidden':'true'}, ic+' '), t));
     const hm = s => A.clockAt(s);
     const log = (o) => { const e = Object.assign({id:'w'+uid(), at:new Date().toISOString(), by:A.me(), sit:id, seen:false}, o); HB().awayLog.unshift(e); HB().awayLog.splice(200); A.save(); return e; };
     log.topic = t; // wave 5 (zv289): "Ask the owner" under a note carries the topic over
@@ -544,7 +631,7 @@
       const rid = key === 'refund' ? 'returns' : key === 'discount' ? 'discount' : null, r = key === 'refund' ? ownRet() : rid && A.storeRules && A.storeRules().find(x => x.sid === rid);
       // fixw38: the result line's "Send to the owner ›" checks (writes it down), then the phone box and Send come into view
       rh.check = () => { if (!chk.disabled) chk.click(); else if (need.textContent) toast(need.textContent); };
-      if (key === 'refund'){ box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt})), box.children[1]); if (rh.res) need.after(...rh.res); if (rh.rule) chk.before(rh.rule); if (rh.chosenEl) chk.before(rh.chosenEl); }
+      if (key === 'refund'){ box.insertBefore(returnHelp(r, Object.assign(rh, {lim:L, amt, note})), box.children[1]); if (rh.res) need.after(...rh.res); if (rh.rule) chk.before(rh.rule); if (rh.chosenEl) chk.before(rh.chosenEl); }
       taxSay(); chkSet();
       // Round 35 (zv172, council r76): from Ring up a sale there was no way back but the browser's Back.
       if (key === 'refund'){ let fs = 0; try { fs = +sessionStorage.getItem('ss-from-sale') || 0; } catch(e){}
@@ -552,14 +639,15 @@
         if (fs) box.insertBefore(h('p',null, h('a',{class:'btn ghost sm backsale',href:'#/ringup',onclick:() => { try { sessionStorage.removeItem('ss-from-sale'); } catch(e){} }},'← Back to the sale')), box.children[1]); }
       else if (r) box.append(h('p',{class:'small'}, h('b',null,'Store rule: '), r.rule, r.you ? ' Why: '+r.you : ''));
     } else if (kind === 'rule'){
-      const r = A.storeRules && A.storeRules().find(x => x.sid === key);
+      const r = ownFor(id, key), safeOwn = r && !r.sid && KSAFE.includes(id);
       // No store rule yet: the app's starter, marked so nobody takes it for the owner's word (round 11, council item C).
       // Dec 27 anchor 11 (a12): someone was just yelled at. Their card starts kind; the "no rule yet" line is for managers up.
       // fixp1 (p02): on every card, not only that one (it showed on almost every staff answer).
       const kind = id === 'rudeme', boss = A.RANK[S().tier] >= A.RANK.manager;
       if (kind) box.append(h('p',{class:'rudekind'}, h('b',null,'Sorry that happened. You did nothing wrong.')));
       box.append(r ? h('div',null, h('p',null, h('b',null,'The store rule: '), r.rule), r.you ? h('p',{class:'small'}, h('b',null,'Why: '), r.you) : null)
-        : h('div',null, !boss ? null : h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, boss ? h('span',null,' ', h('a',{href:'#/rules/'+(key || id)},'Write the store\'s own rule ›')) : null), A.stepsEl((R.RULES.find(x => x[0] === key) || [])[2] || '')),
+        : h('div',null, !boss ? null : h('p',{class:'small muted starter-mark'}, h('b',null,'Follow this. '), A.STARTER_SAY, boss ? h('span',null,' ', h('a',{href:'#/rules/'+(key || id)},'Write the store\'s own rule ›')) : null), A.stepsEl(starterOf(key))), safeOwn ? A.stepsEl(starterOf(key)) : '', id === 'unsafe' ? h('p',null, h('a',{class:'btn',href:'tel:911'},'Call 911')) : '',
+        id === 'runlate' && A.copy ? h('button',{class:'btn ghost sm',type:'button',onclick:() => A.copy('Hi, we\'re running late today. We\'ll be there by ___. Is that still OK?')},'Copy the text to send') : '',
         h('p',{class:'small muted'}, awayNow() ? inCharge()+' is in charge today.' : ''));
       // fixp1 (p02): typing a card in follows the owner's Store fact; low on change shows where the rolls are and
       // one tap to tell the manager.
@@ -592,7 +680,7 @@
       if (id === 'online') box.append(h('div',{class:'row'}, on2('titles') ? go('#/titles','Title search') : null, go('#/away/holds','The hold rule')));
       if (id === 'job'){ box.append(jobForm(log)); return box; }
       // w29 (a12): the rough-moment box goes to the owner, so it needs words (it said "optional", then Send asked for them)
-      box.append(noteForm(log, id === 'rudeme' ? 'What happened (a few words)' : 'Write down what happened (optional)', id === 'rudeme', id === 'theft'));
+      if (id !== 'foodsick') /* on paper only: a customer's health stays out of the shared notes */ box.append(noteForm(log, id === 'rudeme' ? 'What happened (a few words)' : 'Write down what happened (optional)', id === 'rudeme', id === 'theft'));
     } else if (kind === 'close'){
       const e = lim.early;
       box.append(h('p',null, e === 'yes' ? 'Yes, you can close early when it isn\'t safe to stay open or nobody can cover. Put a sign on the door, update the hours online if you can, and write it here.'
@@ -618,8 +706,16 @@
       // (same day only, 8 hours at most).
       const show = (t, fresh) => {
         const hits = window.SSKnow && SSKnow.search ? SSKnow.search(t).slice(0, 3) : [];
-        if (fresh){ log({note:t, ok:null, asked:true}); if (A.knowAsk) A.knowAsk(t); lastAsk = {t, at:Date.now(), urgentAt:null}; }
-        const loc0 = A.askLocal && A.askLocal(t), loc = loc0 && !loc0.maybe ? loc0 : null; // the built-in answers (card reader down, a big bill, returns...)
+        // k1: "the man in this house scares me" got "No rule for exactly this yet" and a later answer. Safety steps come first,
+        // and the ask goes as needed today at once.
+        const em = A.emergency(t), uns = !em && A.unsafeOut(t), hot = uns || (em && em.id !== 'scam' && em.id !== 'self');
+        if (fresh){ log({note:t, ok:null, asked:true}); if (hot && A.ownerAsk) A.ownerAsk(t, true, false, {quiet:true}); else if (A.knowAsk) A.knowAsk(t); lastAsk = {t, at:Date.now(), urgentAt:hot && A.ownerAsk ? Date.now() : null}; }
+        const safe = em ? {t:em.t, acts:em.acts} : uns ? sitAnswer('unsafe') : null;
+        if (safe) return out.replaceChildren(h('div',{class:'msg err urgent',role:'alert'}, A.stepsEl(safe.t.replace(/\n/g, ' ')), h('div',{class:'row'}, safe.acts.filter(x => typeof x[1] === 'string').map(([l, href]) => h('a',{class:'btn',href}, l)))),
+          lastAsk.urgentAt ? h('p',{class:'small',role:'status'}, 'Sent to the owner as "needed today" at '+A.fmtTime(new Date(lastAsk.urgentAt).toISOString())+'. Don\'t wait for an answer: call.') : '',
+          h('button',{class:'btn ghost sm askdone',type:'button',onclick:() => { lastAsk = null; out.replaceChildren(); q.focus(); }},'Done with this'));
+        const ks = kindSit(t), kr = ks && sitAnswer(ks);
+        const loc0 = kr ? {say:() => kr.t, href:'#/away/'+ks, t:'the full answer'} : A.askLocal && A.askLocal(t), loc = loc0 && !loc0.maybe ? loc0 : null; // the built-in answers (card reader down, a big bill, returns...)
         const maybe = loc0 && loc0.maybe ? loc0 : null; // council r61: a "can they / do we" question only matched by one word
         const sentLine = () => h('p',{class:'small',role:'status'}, 'Sent with "needed today" at '+A.fmtTime(new Date(lastAsk.urgentAt).toISOString())+'. The owner gets it on their phone; their answer shows under I need the owner > My questions.');
         out.replaceChildren(h('p',{class:'msg ok askedsent',role:'status'}, h('b',null,A.offline && A.offline.word() ? A.offline.word()+' ' : '✓ Sent to the owner\'s list: '), '"'+t+'". Their answer shows under I need the owner > My questions.'),
@@ -832,7 +928,12 @@
     v.append(head('Today', 'Need a decision?', awayNow() ? owner()+' is away'+(backOn() ? ' until '+A.fmtDate(backOn()) : '')+'. '+(a.charge ? a.charge+' is in charge. ' : '')+'Tap what\'s going on; the app answers the way the owner set it up.'
       : 'Tap what\'s going on. The app answers the way the owner set it up, so you don\'t have to wait for anyone.'));
     // 33 situations by round 8: a word box narrows them (the grid stays whole when it is empty)
-    const grid = h('div',{class:'sit-grid',role:'group','aria-label':'What\'s going on'}, R.SITUATIONS.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; retDrop(); A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), s[2])));
+    // k1: 53 topics was a wall, most of them a bookstore's. Other kinds see the 8 they need most, then "All the others".
+    const all = SITS(), topIds = ((A.suits && R.SIT_TOP.find(([w]) => A.suits(w))) || [])[1] || null, fold = s => !!topIds && s[0] !== 'other' && !topIds.includes(s[0]);
+    const first = topIds ? topIds.map(id => all.find(s => s[0] === id)).concat(all.filter(s => s[0] === 'other')).filter(Boolean) : all;
+    const gridOf = (L, lab) => h('div',{class:'sit-grid',role:'group','aria-label':lab}, L.map(s => h('button',{type:'button','data-sit':s[0],'aria-pressed':String(pick === s[0]),onclick:() => { pick = pick === s[0] ? null : s[0]; jump = !!pick; retKeep = null; retDrop(); A.route(); }}, h('span',{'aria-hidden':'true'}, s[1]), ownWd(s[2]))));
+    const grid = gridOf(first, 'What\'s going on'), more = topIds ? h('details',Object.assign({class:'card soft allsits'}, pick && fold(R.SITUATIONS.find(x => x[0] === pick) || ['other']) ? {open:''} : {}), h('summary',null,'All the others ('+all.filter(fold).length+')'), gridOf(all.filter(fold), 'More topics')) : null;
+    const btns = () => [grid, more].filter(Boolean).flatMap(g => [...g.querySelectorAll('button[data-sit]')]);
     const find = h('input',{type:'search',placeholder:'Type a word: card, child, tax, hold…',autocomplete:'off'});
     // Everyday words for each button, and never an empty result (round 9: "dizzy" and "gift card" found nothing).
 
@@ -847,12 +948,12 @@
     const gifthint = h('p',{class:'msg gifthint', hidden:true}, h('b',null,'Selling a gift card? '), h('a',{href:'#/ringup/giftcard'},'Steps on Ring up a sale ›'), ' Checking what\'s left: the Gift card balance button below.');
     find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(), w = q.split(/\s+/).filter(x => x.length > 1); let shown = 0;
       { const u = A.emergency(find.value); urgent.hidden = !u; urgent.replaceChildren(...(u ? [h('p',null,h('b',null,u.t)), h('div',{class:'row'}, u.acts.map(([t, href]) => h('a',{class:'btn',href}, t)))] : [])); }
-      const tp = A.safeTopic(find.value), fm = tp === 'theft' || tp === 'creep' ? [] : findSituations(q), hits = new Set(fm.map(x => x.id)); if (tp) hits.add(tp === 'theft' ? 'theft' : tp === 'creep' ? 'uncomfortable' : 'rudeme'); // theft, creep: only that answer
+      const tp = A.safeTopic(find.value), fm = tp === 'theft' || tp === 'creep' ? [] : findSituations(q), hits = new Set(fm.map(x => x.id)); if (tp) hits.add(tp === 'theft' ? 'theft' : tp === 'creep' ? CREEPID() : 'rudeme'); if (A.unsafeOut(find.value)) hits.add('unsafe'); if (more) more.open = !!w.length || !!(pick && fold(R.SITUATIONS.find(x => x[0] === pick) || ['other'])); // theft, creep: only that answer
       const weak = !tp && fm.length > 0 && fm.every(x => !x.strong); // fixp15 (p32 #3): only loose matches: say Nothing found too
       // fixp14 (p32): "shoplifter", "stole", "yelling", "I'm shaken": the safety answer leads, above the buttons
       safelead.hidden = !tp; safelead.replaceChildren(...(!tp ? [] : [h('b',null, tp === 'theft' ? '🕵️ Think someone is taking something? ' : tp === 'creep' ? '🛑 Someone making you uncomfortable? ' : tp === 'rudeme' ? '😣 A customer is rude or yelling? ' : 'Shaken up? You did nothing wrong. '),
-        h('a',{href:'#/away/'+(tp === 'shaken' ? 'rudeme' : tp === 'creep' ? 'uncomfortable' : tp)}, tp === 'theft' || tp === 'creep' ? 'Safety steps first ›' : 'What to do ›')]));
-      grid.querySelectorAll('button').forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit);
+        h('a',{href:'#/away/'+(tp === 'shaken' ? 'rudeme' : tp === 'creep' ? CREEPID() : tp)}, tp === 'theft' || tp === 'creep' ? 'Safety steps first ›' : 'What to do ›')]));
+      btns().forEach(b => { const st = R.SITUATIONS.find(x => x[0] === b.dataset.sit);
         b.hidden = !!w.length && st[0] !== 'other' && !hits.has(st[0]); if (!b.hidden && st[0] !== 'other') shown++; });
       none.hidden = !w.length || (shown > 0 && !weak);
       payhint.hidden = !PAYWAY.test(q); gifthint.hidden = !/gift ?(card|cert)/.test(q);
@@ -861,15 +962,18 @@
         : [h('b',null,'Nothing found. '), (weak ? 'Nothing written for that exactly. ' : 'Nothing written for that yet. ')+'A customer asking? Say: ', A.SAFE_SAY || '"Let me check with the owner and get back to you as soon as I can."', ' Then tap ❓ Something else', ...(isOwner() ? ['.'] : [', or ', h('a',{class:'btn ghost sm',href:'#/needowner'},'I need the owner')]), ' If you feel unsafe, call 911.'])); });
     const s = pick && R.SITUATIONS.find(x => x[0] === pick);
     // Dec 27 (a11): a direct link (Return or refund) opens on that topic; the other topics fold under it.
-    const direct = !!s && pick === prm, rest = [h('label',{class:'f'}, 'Find what\'s going on', find), urgent, safelead, payhint, gifthint, none, grid];
+    const direct = !!s && pick === prm, rest = [h('label',{class:'f'}, 'Find what\'s going on', find), urgent, safelead, payhint, gifthint, none, grid, more].filter(Boolean);
     if (!direct) v.append(...rest);
     // Dec 27 anchor 14 (a11): a refund sent to the owner vanished from Return or refund. Today's sends wait on top, with the answer.
-    if (s && s[0] === 'refund') HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && A.samePerson(x.by, A.me()) && new Date(x.sent).toDateString() === new Date().toDateString()).slice(0, 3).forEach(x => {
+    const waits = []; if (s && s[0] === 'refund') HB().awayLog.filter(x => x.sit === 'refund' && x.sent && !x.undone && A.samePerson(x.by, A.me()) && new Date(x.sent).toDateString() === new Date().toDateString()).slice(0, 3).forEach(x => {
       const said = ownerSaid(x), tm = A.clockAt(x.sent);
       // fixp12 (p21): a store credit ask says store credit, and the customer (name for managers; never a number below manager)
-      v.append(h('p',{class:'msg '+(said ? 'ok' : 'warn')+' refundwait'}, h('b',null, (x.gc ? 'Given as store credit '+x.gc : said ? whoSaid(x)+' answered' : closedSay(x) ? 'Not answered by the owner' : 'Waiting on the owner')+': '+fmtLim('refund', x.amt)+(x.how === 'credit' ? ' store credit' : ' refund')+', sent '+tm+'.'), custSay(x) ? ' Customer: '+custSay(x)+'.' : '', said ? ' Their answer: '+said : closedSay(x) ? ' '+closedSay(x) : '')); });
+      waits.push(h('p',{class:'msg '+(said ? 'ok' : 'warn')+' refundwait'}, h('b',null, (x.gc ? 'Given as store credit '+x.gc : said ? whoSaid(x)+' answered' : closedSay(x) ? 'Not answered by the owner' : 'Waiting on the owner')+': '+fmtLim('refund', x.amt)+(x.how === 'credit' ? ' store credit' : ' refund')+', sent '+tm+'.'), custSay(x) ? ' Customer: '+custSay(x)+'.' : '', said ? ' Their answer: '+said : closedSay(x) ? ' '+closedSay(x) : '')); });
     // The answer opens where the eye is (zero-experience test, Dec 10: it drew far below the tapped button).
-    if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1'); v.append(ans);
+    if (s){ const ans = answerFor(s); ans.classList.add('away-ans'); ans.setAttribute('tabindex','-1');
+      // k1: it opened under all 53 topics, thousands of pixels below the tap. It opens right under the topic tapped.
+      const at = direct ? null : btns().find(b => b.dataset.sit === s[0]);
+      if (at) at.after(h('div',{class:'sit-open',style:'grid-column:1/-1;min-width:0'}, ...waits, ans)); else v.append(...waits, ans);
       if (direct) v.append(h('details',{class:'card othertopics'}, h('summary',null,'Other topics ›'), ...rest));
       // fixw37 (anchor 25, a11): after a reload and the PIN it opened past "Waiting on the owner": that line leads
       if (jump){ jump = false; const top = v.querySelector('.refundwait') || ans; setTimeout(() => { top.scrollIntoView({block:'start', behavior:'smooth'}); ans.focus({preventScroll:true}); }, 30); } }

@@ -1032,7 +1032,7 @@
     return true;
   };
   // Wave 5 (zv289 #3): another screen hands I need the owner a question to check and send (app: the app wrote it).
-  A.needOwnerDraft = (q, app) => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:String(q || ''), urg:false, at:Date.now(), app:!!app})); } catch(e){} location.hash = '#/needowner'; };
+  A.needOwnerDraft = (q, app, urg) => { try { localStorage.setItem(A.needOwnerKey(), JSON.stringify({q:String(q || ''), urg:!!urg, at:Date.now(), app:!!app})); } catch(e){} location.hash = '#/needowner'; };
   // Round 28 (zv143, council r57): a late clock-in gets fixed by the owner (staff never edit punches). The message is
   // written for them, with the date and the app's clock-in time; they pick the real start time, and it can't go with a blank.
   A.startFixText = at => 'TIME FIX: I forgot to clock in on '+new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})+'. I started at __'+(at ? ' (the app clocked me in at '+at+')' : '')+'. Please fix my start time.';

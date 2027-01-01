@@ -38,6 +38,8 @@
   A.SAFE_SAY =
     '"Good question. Let me check with the owner and get back to you as soon as I can. Can I get your name and number?"';
   const ruleSay = id => {
+    const own = A.situationRule && A.situationRule(id);
+    if (own) return own.t;
     const sit = ((window.SSReferee || {}).SITUATIONS || []).find(x => x[0] === id),
       key = (sit && sit[4]) || id,
       mine = A.storeRules && A.storeRules().find(x => x.sid === key),
@@ -413,6 +415,19 @@
       mine.push({
         role: 'assistant',
         content: urgent.t,
+        link: a ? { t: a[0], href: a[1] } : null,
+        link2: b ? { t: b[0], href: b[1] } : null,
+      });
+      draw();
+      return;
+    }
+    // k1 (away.js): unsafe at a job, this kind's own topics, the owner's own rules, profit, cover: before any word matching
+    const first = A.firstAnswer && A.firstAnswer(q);
+    if (first) {
+      const [a, b] = first.acts;
+      mine.push({
+        role: 'assistant',
+        content: first.t,
         link: a ? { t: a[0], href: a[1] } : null,
         link2: b ? { t: b[0], href: b[1] } : null,
       });
