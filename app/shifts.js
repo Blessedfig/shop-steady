@@ -2978,7 +2978,7 @@
     const lvl = A.tierName(A.loginRole), useMine = h('button',{class:'linkbtn useownlogin',type:'button',onclick:async e => { const at = e.currentTarget, go = () => { setKiosk(true); A.route(); };
       if (await mgrPinStep(at.closest('.row'), go)) go(); }},'Use my login on this tablet anyway');
     const mk = A.loginRole === 'owner' ? h('button',{class:'btn deskloginbtn',type:'button',onclick:() => { A.loginDraft = {name:'Store tablet', role:'staff'}; location.hash = '#/logins'; }},'Make a '+A.tierName('staff')+' login for it') : null;
-    const out = h('button',{class:mk ? 'btn ghost' : 'btn',type:'button',onclick:() => document.getElementById('signOut').click()},'It has one: sign me out here');
+    const out = h('button',{class:mk ? 'btn ghost' : 'btn',type:'button',onclick:() => { if (navigator.onLine === false) return toast('Stay signed in for now: signing in again needs the internet. Do this when you\'re back online.'); document.getElementById('signOut').click(); }},'It has one: sign me out here');
     v.append(head('Store mode · '+A.site().name, 'Make this the store tablet?', 'First: which login should it use?'),
       h('div',{class:'card warn ownlogin'}, h('h2',null,'⚠ This tablet has your full access right now'),
         h('p',null, h('b',null,'Please don\'t leave the store tablet signed in as '+(A.loginRole === 'owner' ? 'the owner' : 'a manager')+'. '), 'Anyone who takes it could get at '+(A.loginRole === 'owner' ? 'pay, bills and people files' : 'pay and people files')+' without a PIN.'),
