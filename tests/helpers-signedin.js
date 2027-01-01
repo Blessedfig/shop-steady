@@ -44,7 +44,7 @@ async function open(db, o){
     if (!me) return j({code:'42501', message:'permission denied for function ' + f}, 401);
     if (me.exp < nowS()) return j({code:'PGRST301', message:'JWT expired'}, 401);
     if (db.old.includes(f)) return j({code:'PGRST202', message:'Could not find the function public.' + f + ' in the schema cache'}, 404);
-    if (db.rpc[f]) return j(db.rpc[f](a, me));
+    if (db.rpc[f]){ const v = db.rpc[f](a, me); return v && v.refuse ? j({code:'P0001', message:v.refuse}, 400) : j(v); } // {refuse:'why'}: the server raised an error
     const role = db.roles[me.email] || null, k = RANK[role] || 0;
     switch (f){
       case 'is_desk_member': return j(!!role);

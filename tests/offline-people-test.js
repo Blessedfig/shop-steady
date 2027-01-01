@@ -164,11 +164,11 @@ const db = {
   ok(!db.roles['new@test.local'], 'and nothing was sent later');
 
   // Accept on an AI suggestion: nothing goes in until the server has the yes, so a second tap can't make two
-  let answered = 0;
+  let answered = 0, asked = 0;
   db.rpc = Object.assign(db.rpc || {}, {
     ai_connect_get: () => ({ on: true, cap: 'owner', suggest: true }),
     ai_drafts_list: () => (answered ? [] : [{ id: 'd1', kind: 'note', site: 'main', note_text: 'Wants a red lamp', by_name: 'Sam' }]),
-    ai_draft_decide: () => ++answered,
+    ai_draft_decide: () => { asked++; return answered ? { refuse: 'already-accepted' } : ++answered; }, // one yes only, like the real one
   });
   const notes = () => p.evaluate(() => ((SSApp.state().wants || {}).list || []).filter(x => x.text === 'Wants a red lamp').length);
   await go('#/connectai');
@@ -177,10 +177,17 @@ const db = {
   await tap('Accept');
   await p.waitForTimeout(600);
   ok((await notes()) === 0, 'bad wifi: Accept puts nothing in');
+  // the connection drops while the list is being read
   await off(false);
-  await until(async () => answered || (await tap('Accept'), await p.waitForTimeout(400), answered)); // the list may be drawing itself again just then
+  await t.ctx.route(/rpc\/ai_drafts_list/, r => r.abort());
+  await go('#/connectai');
+  ok(await until(async () => /Can't reach the server, so what's waiting/.test(await text())) && !/run the database update/.test(await text()), 'the list got no answer: it says so, with Try again');
+  await t.ctx.unroute(/rpc\/ai_drafts_list/);
+  await off(false);
+  // a redraw while the server was out of reach leaves the "needs the internet" card: its Try again brings the list back
+  await until(async () => answered || ((await tap('Accept')) || (await tap('Try again')), await p.waitForTimeout(400), answered));
   await p.waitForTimeout(600);
-  ok((await until(async () => (await notes()) === 1)) && answered === 1, 'Accept again: it goes in once');
+  ok((await until(async () => (await notes()) === 1)) && answered === 1, 'Accept again: it goes in once (' + answered + ' yes, asked ' + asked + ' times, ' + (await notes()) + ' notes)');
 
   // Talk: a browser that never answers lets go by itself
   await off(true);

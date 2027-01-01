@@ -37,7 +37,7 @@
   }
   async function drafts(){
     if (!live()) return demoData().drafts.filter(d => d.status === 'waiting' && d.site === S().site && (d.kind !== 'expense' || rank() >= 3));
-    const {data, error} = await A.sb.rpc('ai_drafts_list', {p_site:S().site}); return error ? null : (data || []);
+    const {data, error} = await A.sb.rpc('ai_drafts_list', {p_site:S().site}); return error ? (A.netFail(error) ? {off:true} : null) : (data || []);
   }
   async function decide(d, ok){
     if (!live()){ const x = demoData().drafts.find(z => z.id === d.id); if (x) x.status = ok ? 'accepted' : 'dismissed'; A.save(true); return true; }
@@ -75,6 +75,7 @@
 
   function waitingCard(list, redraw){
     const card = h('div',{class:'card'}, h('h2',null,'Waiting for you'));
+    if (list && list.off){ card.append(h('p',{class:'small muted'},'Can\'t reach the server, so what\'s waiting can\'t show right now.'), h('button',{class:'btn sm ghost',type:'button',onclick:redraw},'Try again')); return card; }
     if (list === null){ card.append(h('p',{class:'small muted'},'Couldn\'t load the suggestions. The owner may need to run the database update (Setup guide below).')); return card; }
     if (!list.length){ card.append(h('p',{class:'small muted'},'Nothing waiting. When someone\'s AI suggests a note, an order line or an expense, it shows up here first.')); return card; }
     card.append(h('p',{class:'small'},'Each one came from someone\'s AI. Check it, then Accept (it goes into the store\'s records) or Dismiss.'));
@@ -208,7 +209,7 @@
   if (window.SSAreas) SSAreas.needs.push(() => {
     if (rank() < 2) return [];
     if (!live()){ const d = S().aiDemo; waitingN = d ? d.drafts.filter(x => x.status === 'waiting' && x.site === S().site && (x.kind !== 'expense' || rank() >= 3)).length : 0; }
-    else if (waitingN === null){ waitingN = 0; drafts().then(l => { waitingN = (l || []).length; }); }
+    else if (waitingN === null){ waitingN = 0; drafts().then(l => { waitingN = (l && l.length) || 0; }); }
     return waitingN ? [{t:waitingN + ' AI suggestion' + (waitingN > 1 ? 's' : '') + ' to accept or dismiss', href:'#/connectai', area:'settings'}] : [];
   });
   window.SSConnectAIView = {apply};
