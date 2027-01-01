@@ -674,7 +674,9 @@
       longSay = h('span', { class: 'small holdlong', role: 'status', hidden: true });
     const el = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': keepKey || 'hold' },
+      // fixp3 (p06): the form is not a live region (it was read out whole); one short line is
+      { class: 'msg', hidden: true, 'data-keepopen': keepKey || 'hold' },
+      h('p', { class: 'sr', role: 'status' }, 'Hold form open'),
       h(
         'p',
         null,
@@ -735,47 +737,51 @@
                   15000,
                   'We have another copy: hold it',
                 );
-              const s = add(ttl, nm2, ph2, {
-                hold: true,
-                holdUntil: u,
-                ...(o.whenSaid ? { said: o.whenSaid } : {}),
-                ...(paid > 0 ? { paid } : {}),
-                // council r52: cash taken after count-out sits in an envelope; the owner's list says so
-                ...(paid > 0 && A.afterCountOut && A.afterCountOut() ? { envelope: true } : {}),
-                ...(!ph2 ? { noContact: true } : {}),
-              });
+              // fixp3 (p06): one message for the save (it was "Saved: …" and then "Hold saved …", both read out)
+              const said = sv =>
+                'Hold saved: ' +
+                sv.text.slice(0, 60) +
+                (sv.name ? ' · for ' + sv.name : '') +
+                (sv.contact ? ' · ' + sv.contact : '') +
+                (u ? ' · until ' + A.fmtDate(u) : '') +
+                '. Put it behind the counter with a slip: name, phone, hold-until date.' +
+                (long
+                  ? paid > 0
+                    ? " Longer than the store's " + max + ' days, with a deposit: OK.'
+                    : " That is longer than the store's " + max + ' days: ask for a deposit, or ask the owner.'
+                  : '') +
+                (paid > 0
+                  ? ' Ring the $' +
+                    paid.toFixed(2) +
+                    ' on the register as a deposit (Ring up a sale > Take a deposit).' +
+                    (A.afterCountOut ? A.afterCountOut() : '')
+                  : ''); // the message's own end names Customer pickup (sayUndo)
+              const both = two && twoBox.checked;
+              const s = add(
+                ttl,
+                nm2,
+                ph2,
+                {
+                  hold: true,
+                  holdUntil: u,
+                  ...(o.whenSaid ? { said: o.whenSaid } : {}),
+                  ...(paid > 0 ? { paid } : {}),
+                  // council r52: cash taken after count-out sits in an envelope; the owner's list says so
+                  ...(paid > 0 && A.afterCountOut && A.afterCountOut() ? { envelope: true } : {}),
+                  ...(!ph2 ? { noContact: true } : {}),
+                },
+                both ? () => '' : said,
+              );
               if (!s) return;
-              if (two && twoBox.checked)
+              if (both)
                 add(
                   two.order,
                   nm2,
                   ph2,
                   { pair: W()[0].id },
-                  s2 =>
-                    'Also saved the order: ' +
-                    s2.text.slice(0, 60) +
-                    ' for ' +
-                    nm2 +
-                    '. Find both under Customer pickup.',
+                  s2 => said(s) + ' Also saved the order: ' + s2.text.slice(0, 60) + '.',
                 );
               el.hidden = true;
-              toast(
-                'Hold saved' +
-                  (u ? ' until ' + A.fmtDate(u) : '') +
-                  '. Put it behind the counter with a slip: name, phone, hold-until date.' +
-                  (long
-                    ? paid > 0
-                      ? " Longer than the store's " + max + ' days, with a deposit: OK.'
-                      : " That is longer than the store's " + max + ' days: ask for a deposit, or ask the owner.'
-                    : '') +
-                  (paid > 0
-                    ? ' Ring the $' +
-                      paid.toFixed(2) +
-                      ' on the register as a deposit (Ring up a sale > Take a deposit).' +
-                      (A.afterCountOut ? A.afterCountOut() : '')
-                    : '') +
-                  ' Find it under Customer pickup.',
-              );
               after();
             },
           },
@@ -1172,10 +1178,10 @@
     );
     const ask = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': 'md-today' },
+      { class: 'msg', hidden: true, 'data-keepopen': 'md-today' }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'Looks like a deposit or a date. '),
         'The order form keeps those; a plain note does not.',
       ),
@@ -1203,10 +1209,10 @@
     const DS = /\b\d{1,2}\s?(?:%|percent)(?:\s?off)?|\b(?:a )?discount\b|\$\d+(?:\.\d\d)? off\b/i;
     const askDisc = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true },
+      { class: 'msg', hidden: true }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'A discount? '),
         'The discount card says how much you can give on your own and tells the owner.',
       ),
@@ -1243,10 +1249,10 @@
       /\b(refund\w*|money back)\b|\b(return|exchange)\s+(it|this|that|them|a book|the book|for)\b|\bwants? to (return|exchange)\b|\b(a|make a) return\b/i; // not "The Return of the King"
     const askRefund = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true },
+      { class: 'msg', hidden: true }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'A refund or return? '),
         'Those have their own card: it checks what you can do on your own and tells the owner.',
       ),
@@ -1284,8 +1290,13 @@
     const GC = /\bgift ?(card|certificate)s?\b/i;
     const askGift = h(
       'div',
-      { class: 'msg giftask', role: 'status', hidden: true },
-      h('p', null, h('b', null, 'A gift card? '), 'Selling one, or checking what is left on one, has its own steps.'),
+      { class: 'msg giftask', hidden: true }, // fixp3: only the first line is read out
+      h(
+        'p',
+        { role: 'status' },
+        h('b', null, 'A gift card? '),
+        'Selling one, or checking what is left on one, has its own steps.',
+      ),
       h(
         'div',
         { class: 'row' },
@@ -1623,10 +1634,10 @@
     let plainOk = false;
     const ask = h(
       'div',
-      { class: 'msg', role: 'status', hidden: true, 'data-keepopen': 'md-page' },
+      { class: 'msg', hidden: true, 'data-keepopen': 'md-page' }, // fixp3: only the first line is read out
       h(
         'p',
-        null,
+        { role: 'status' },
         h('b', null, 'Looks like a deposit or a date. '),
         'The order form keeps those; a plain note does not.',
       ),
@@ -1818,6 +1829,7 @@
     const mineGate =
       !kiosk() && A.pinGate && (mineToday.length || A.param() === 'mine') ? A.pinGate('Saved by you today') : null;
     if (mineGate) v.append(mineGate);
+    const mineOf = x => h('span', { class: 'sr' }, ': ' + x.text + (x.name ? ', for ' + x.name : ''));
     if (mineToday.length && !kiosk() && !mineGate)
       v.append(
         h(
@@ -1858,14 +1870,14 @@
                       {
                         class: 'btn ghost sm minefix',
                         type: 'button',
-                        'aria-label': 'Fix ' + x.text,
                         onclick: e => {
-                          const li = e.target.closest('li');
+                          const li = e.currentTarget.closest('li');
                           li.append(A.reqEdit(x, () => A.route()));
-                          e.target.remove();
+                          e.currentTarget.remove();
                         },
                       },
                       'Fix',
+                      mineOf(x), // fixp3 (p06): which one, in words inside the button
                     )
                   : '',
                 ' ',
@@ -1874,7 +1886,6 @@
                   {
                     class: 'btn ghost sm',
                     type: 'button',
-                    'aria-label': 'Remove ' + x.text,
                     onclick: () => {
                       const L = W(),
                         i = L.findIndex(y => y.id === x.id && y.status === 'new');
@@ -1896,6 +1907,7 @@
                     },
                   },
                   'Remove',
+                  mineOf(x),
                 ),
               ),
             ),
@@ -1943,7 +1955,6 @@
                           {
                             class: 'btn ghost sm',
                             type: 'button',
-                            'aria-label': 'Remove ' + sayOf(x),
                             onclick: () => {
                               const L = W(),
                                 i = L.findIndex(y => y.id === x.id && y.status === 'new');
@@ -1965,6 +1976,7 @@
                             },
                           },
                           'Remove',
+                          h('span', { class: 'sr' }, ': ' + sayOf(x)), // fixp3 (p06): in words inside the button
                         ),
                   ),
                 ),

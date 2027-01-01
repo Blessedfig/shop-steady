@@ -2169,7 +2169,7 @@
         ? null
         : h(
             'details',
-            { class: 'card tillout-fold' },
+            { class: 'card tillout-fold', 'aria-label': 'End of shift: count out' }, // fixp3 (p06): the fold has a name
             h(
               'summary',
               {
@@ -2177,7 +2177,7 @@
                   if (!outFold.open) setTimeout(() => outFold.scrollIntoView({ block: 'start' }), 60);
                 },
               },
-              h('b', null, 'End of shift: count out ›'),
+              h('b', null, 'End of shift: count out', h('span', { 'aria-hidden': 'true' }, ' ›')),
             ),
             outCard,
           );
@@ -3109,9 +3109,7 @@
         h(
           'ol',
           { class: 'grid' },
-          LESSONS.map(([t, b]) =>
-            h('li', null, h('b', { role: 'heading', 'aria-level': '2' }, t), h('p', { class: 'small' }, b)),
-          ), // fixp2 (p06): each topic is a heading
+          LESSONS.map(([t, b]) => h('li', null, h('h2', { class: 'hb' }, t), h('p', { class: 'small' }, b))), // fixp2 (p06): each topic is a heading (fixp3: a real one)
         ),
       ),
     );

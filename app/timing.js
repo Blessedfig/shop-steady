@@ -137,7 +137,7 @@
     let seen = false; try { const was = String(localStorage.getItem(k) || '').split('|');
       if (!was[0]) localStorage.setItem(k, v+'|'+Date.now()); else seen = was[0] !== v || Date.now() - (+was[1] || 0) > 6e5; } catch(e){}
     // p2 (p07): Expert gets the small ⏱ link from the first visit
-    if (seen || (A.expertOn && A.expertOn())) return view.append(h('p',{class:'small muted timingnote timingmini'}, h('a',{href:'#/timingwhy','aria-label':'This screen is timed (no names). Why?'},'⏱')));
+    if (seen || (A.expertOn && A.expertOn())) return view.append(h('p',{class:'small muted timingnote timingmini'}, h('a',{href:'#/timingwhy'}, h('span',{'aria-hidden':'true'},'⏱'), h('span',{class:'sr'},'Why this screen is timed'))));
     view.append(h('p',{class:'small muted timingnote'}, '⏱ This screen also times how long the task takes, to find slow steps. The timing has no names on it (your name only shows where you did the work, like any record). ', h('a',{href:'#/timingwhy'},'Why?')));
   }
 
