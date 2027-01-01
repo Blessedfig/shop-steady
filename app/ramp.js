@@ -286,7 +286,9 @@
   // "Store Owner" read as "Store (owner)": it says "the owner".
   const bosses = () => { const team = (((S().shifts || {}).team || {})[S().site] || []).filter(x => !x.left), nm = x => String(x.n || '').replace(' (sample)','').split(' ')[0];
     const stand = x => /^(store|shop|the|my|owner|manager|boss|admin|test)$/i.test(nm(x)) || /\b(owner|manager)\b/i.test(x.n || '');
-    return ['owner','manager'].map(t => team.find(x => x.tier === t)).filter(Boolean).map(x => stand(x) ? 'the '+x.tier : nm(x)+' ('+x.tier+')'); };
+    // fixp14 (p29): not a manager who called out today (shifts.js A.outTodayName)
+    const out = x => x.tier === 'manager' && A.outTodayName && A.outTodayName(x.n);
+    return ['owner','manager'].map(t => team.find(x => x.tier === t && !out(x))).filter(Boolean).map(x => stand(x) ? 'the '+x.tier : nm(x)+' ('+x.tier+')'); };
   A.askWho = () => bosses().join(' or ') || 'the owner';
   // Anchor 18 (a12): it said when, not why. The why is short: the register needs it.
   const CASHFIRST = 'Cash training (5 min). Do this before your first shift: the register needs it';
@@ -300,7 +302,7 @@
       return A.drawerOn() && !cash && !ins.length && A.VIEWS.cashtrain && A.viewOn('cashtrain') ? h('p',{class:'msg cashfirst'}, h('a',{href:'#/cashtrain'}, CASHFIRST+' ›')) : null; }
     const recent = ins.length && Date.now() - new Date(ins[0]) < 7 * 864e5;
     if (cash && fd && !recent) return null;
-    const boss = bosses();
+    const boss = bosses().concat(A.chargeWho && A.chargeWho() ? [A.chargeWho()] : []); // fixp14 (p29): and who is in charge today
     const on = k => A.VIEWS[k] && A.viewOn(k);
     const step = (done, t, href, min) => h('li',{class:done ? 'done' : null}, done ? '✓ ' : '', href && on(href.slice(2).split('/')[0]) ? h('a',{href}, t) : h('span',null,t), min ? h('span',{class:'small muted'},' · about '+min+' min') : null);
     return h('section',{class:'card firstweek','aria-label':'Your first week'}, h('h2',null,'Your first week'),

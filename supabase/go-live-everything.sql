@@ -5560,9 +5560,66 @@ create or replace function public.know_owner(ol jsonb, nl jsonb) returns jsonb l
       left join (select distinct on (value ->> 'id') value ->> 'id' id, value v from jsonb_array_elements(public.list_of(ol)) where jsonb_typeof(value) = 'object') p on p.id = x.value ->> 'id' $$;
 revoke all on function public.know_keep(jsonb, jsonb, int, text, text[], text[], text[]), public.learn_keep(jsonb, jsonb, int, text[]), public.know_owner(jsonb, jsonb) from public, anon, authenticated;
 
+-- fixp14 (p29): a call-out on a short day. Below store manager, the person in charge today (shifts.charge[site][the store's
+-- day], named with their own login's team id) or a shift lead may mark that someone else on today's schedule called out
+-- (out sick or out: the shift stays, open), and take back a mark they made themselves. That day's out record (Timesheets)
+-- comes with it, never with paid hours. Nothing else on the schedule, no other day, and never their own shift. w: the shifts
+-- area as it was; n: as sent. Returns sched and away as kept (only when something was allowed), stamped by the database.
+create or replace function public.callout_keep(w jsonb, n jsonb, r int, mine text[], names text[], me text) returns jsonb language plpgsql stable as $$
+declare s text; d text; c jsonb; os jsonb; ns jsonb; x jsonb; y jsonb; o jsonb; L jsonb; marked text[]; cleared text[]; ch boolean := false;
+  sched jsonb := case when jsonb_typeof(w -> 'sched') = 'object' then w -> 'sched' end;
+  away jsonb := case when jsonb_typeof(w -> 'away') = 'object' then w -> 'away' else '{}'::jsonb end;
+  ts constant text := to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+begin
+  if sched is null or r not in (1, 2) or jsonb_typeof(n) is distinct from 'object' then return '{}'::jsonb; end if;
+  for s in select jsonb_object_keys(sched) loop
+    d := to_char(now() at time zone public.store_tz(s), 'YYYY-MM-DD'); c := w #> array['charge', s, d];
+    if not (r = 2 or (jsonb_typeof(c) = 'object' and (c ->> 'pid' = any(mine) or (coalesce(c ->> 'pid', '') = '' and lower(trim(c ->> 'n')) = any(names))))) then continue; end if;
+    os := sched -> s; ns := n #> array['sched', s];
+    if jsonb_typeof(os) is distinct from 'array' or jsonb_typeof(ns) is distinct from 'array' then continue; end if;
+    L := '[]'::jsonb; marked := '{}'; cleared := '{}';
+    for x in select e.value from jsonb_array_elements(os) e loop
+      y := null;
+      if jsonb_typeof(x) = 'object' and x ->> 'date' = d and coalesce(x ->> 'id', '') <> '' then
+        select e.value into y from jsonb_array_elements(ns) e where jsonb_typeof(e.value) = 'object' and e.value ->> 'id' = x ->> 'id' limit 1; end if;
+      if y is null or (y - array['who','out']) is distinct from (x - array['who','out']) then null;
+      -- marked out: someone else's shift, not marked yet
+      elsif coalesce(x ->> 'who', '') <> '' and not x ? 'out' and lower(trim(x ->> 'who')) <> all(names) and coalesce(y ->> 'who', '') = ''
+          and jsonb_typeof(y -> 'out') = 'object' and y #>> '{out,who}' = x ->> 'who' and y #>> '{out,why}' in ('sick', 'other') then
+        x := x || jsonb_build_object('who', null, 'out', jsonb_build_object('who', x ->> 'who', 'why', y #>> '{out,why}', 'at', ts, 'by', me));
+        marked := marked || lower(trim(x #>> '{out,who}')); ch := true;
+      -- Undo: a mark this login made, the shift back to the same person
+      elsif coalesce(x ->> 'who', '') = '' and jsonb_typeof(x -> 'out') = 'object' and lower(trim(x #>> '{out,by}')) = any(names)
+          and y ->> 'who' = x #>> '{out,who}' and not y ? 'out' then
+        cleared := cleared || lower(trim(x #>> '{out,who}')); x := (x - 'out') || jsonb_build_object('who', x #>> '{out,who}'); ch := true;
+      end if;
+      L := L || jsonb_build_array(x);
+    end loop;
+    if marked = '{}' and cleared = '{}' then continue; end if;
+    sched := sched || jsonb_build_object(s, L);
+    -- the day's out record: a mark taken back takes its own record (made today by this login, no hours) with it
+    o := case when jsonb_typeof(away -> s) = 'array' then away -> s else '[]'::jsonb end;
+    select coalesce(jsonb_agg(e.value order by e.i), '[]'::jsonb) into L from jsonb_array_elements(o) with ordinality e(value, i)
+     where not (jsonb_typeof(e.value) = 'object' and e.value ->> 'date' = d and lower(trim(e.value ->> 'who')) = any(cleared)
+       and lower(trim(e.value ->> 'by')) = any(names) and coalesce(e.value ->> 'hours', '') in ('', '0') and not e.value ? 'hoursAsk');
+    -- a new mark adds one record for that person and day, when none is there yet; only these fields, no hours
+    select L || coalesce(jsonb_agg(z.v), '[]'::jsonb) into L from (
+      select distinct on (lower(trim(e.value ->> 'who'))) jsonb_strip_nulls(jsonb_build_object('id', left(e.value ->> 'id', 40), 'who', e.value ->> 'who',
+               'pid', (select t.id from public.team_rows() t where t.site = s and t.id = e.value ->> 'pid' and t.n = lower(trim(e.value ->> 'who'))),
+               'date', d, 'why', e.value ->> 'why', 'start', left(e.value ->> 'start', 5), 'end', left(e.value ->> 'end', 5), 'at', ts, 'by', me)) v
+        from jsonb_array_elements(case when jsonb_typeof(n #> array['away', s]) = 'array' then n #> array['away', s] else '[]'::jsonb end) e
+       where jsonb_typeof(e.value) = 'object' and e.value ->> 'date' = d and coalesce(e.value ->> 'id', '') <> '' and e.value ->> 'why' in ('sick', 'other')
+         and lower(trim(e.value ->> 'who')) = any(marked)
+         and not exists (select 1 from jsonb_array_elements(L) q where q.value ->> 'id' = e.value ->> 'id' or (q.value ->> 'date' = d and lower(trim(q.value ->> 'who')) = lower(trim(e.value ->> 'who'))))) z;
+    away := away || jsonb_build_object(s, L);
+  end loop;
+  return case when ch then jsonb_build_object('sched', sched, 'away', away) else '{}'::jsonb end;
+end $$;
+revoke all on function public.callout_keep(jsonb, jsonb, int, text[], text[], text) from public, anon, authenticated;
+
 create or replace function public.app_docs_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare r int := public.role_rank(public.my_role()); was jsonb := '{}'::jsonb; o int; n int; s text; ot jsonb; nt jsonb; mine text[]; names text[]; own jsonb; pun jsonb; ask jsonb := '{}'::jsonb; me text; em text;
+declare r int := public.role_rank(public.my_role()); was jsonb := '{}'::jsonb; o int; n int; s text; ot jsonb; nt jsonb; mine text[]; names text[]; own jsonb; pun jsonb; ask jsonb := '{}'::jsonb; me text; em text; sent jsonb;
 begin
   -- signed-in staff, shift leads and (for their own pay, time and levels) store managers; the owner, the add-only note link
   -- and timers are not limited here
@@ -5592,9 +5649,12 @@ begin
     if r < 3 then new.data := (new.data - 'opts') || coalesce((select jsonb_build_object('opts', was -> 'opts') where was ? 'opts'), '{}'::jsonb); end if;
     -- so are the schedule, its closed days and "Opening alone" (staff ask on their phone, and a manager answers), and who was out
     -- sick or off: its paid hours are pay (Dec 31); and who is in charge today (Jan 1 2027, app/shifts.js chargePick)
+    -- (fixp14: except a call-out today by the person in charge or a shift lead, callout_keep)
     if r < 3 then
+      sent := new.data;
       new.data := (new.data - array['away','closed','openNote','sched','charge']) || case when new.data ? 'sched' then '{"sched":{}}'::jsonb else '{}'::jsonb end
-        || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(was) where key in ('away','closed','openNote','sched','charge'));
+        || (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(was) where key in ('away','closed','openNote','sched','charge'))
+        || public.callout_keep(was, sent, r, mine, names, me);
     elsif new.data ? 'away' or was ? 'away' then
       ot := case when jsonb_typeof(was -> 'away') = 'object' then was -> 'away' else '{}'::jsonb end; pun := case when jsonb_typeof(new.data -> 'away') = 'object' then new.data -> 'away' else '{}'::jsonb end;
       select coalesce(jsonb_object_agg(z.k, public.away_keep(ot -> z.k, pun -> z.k, nt -> z.k, mine, names)), '{}'::jsonb) into pun from (select jsonb_object_keys(ot) k union select jsonb_object_keys(pun)) z;
