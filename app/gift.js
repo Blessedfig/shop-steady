@@ -123,7 +123,9 @@
     lot: 'Books bought as a lot', // fixp3 (p08): Give store credit
     other: 'Given by a manager',
   };
-  const hm = at => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  // fixp4 (p10): the one device-time helper (shell.js A.clockAt), like every other time on screen
+  const hm = at =>
+    A.clockAt ? A.clockAt(at) : new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const kindWord = c => (c.kind === 'credit' ? 'Store credit' : 'Gift card');
   function G() {
     const s = S();
@@ -356,8 +358,9 @@
           ? h('b', null, 'Store credit ' + c.no + ' was taken back: $0 on it now.')
           : [
               h('b', null, 'Done. Store credit ' + c.no + ': ' + money(bal(c)) + '. '),
-              'Give the customer the number ' + c.no + ' (write it on the receipt). ',
+              'Give them the number ' + c.no + ' (on their receipt or a slip). ',
               isMgr() ? h('a', { href: '#/gift/' + c.id, onclick: () => (openMgr = c.id) }, 'Add their name ›') : null,
+              slipRow(c),
             ],
       );
     if (made) return say(made);
@@ -382,6 +385,7 @@
               chk = box.closest('.away') && box.closest('.away').querySelector('.chkbtn');
             if (res) res.querySelectorAll('.retnow').forEach(x => x.remove());
             if (chk) chk.style.display = 'none';
+            if (res) res.querySelectorAll('.retnext').forEach(x => (x.hidden = false)); // fixp4: Next return
             box.replaceChildren(say(c));
             toast('Made store credit ' + c.no + ' for ' + money(c.amt) + '.');
           },
@@ -390,6 +394,49 @@
       ),
     );
     return box;
+  };
+
+  // fixp4 (p10): the number goes home with them: a text (number and balance, no name) or a printed slip
+  const slipSay = c => kindWord(c) + ' ' + c.no + ': ' + money(bal(c)) + ' to spend at ' + A.site().name + '.';
+  function printSlip(c) {
+    const w = window.open('', '_blank', 'width=380,height=480');
+    if (!w) return toast('Allow pop-ups to print the slip');
+    const d = w.document;
+    d.title = kindWord(c) + ' ' + c.no;
+    const st = d.createElement('style');
+    st.textContent =
+      'body{font:16px/1.4 sans-serif;margin:1.5em;text-align:center}b{font-size:1.6em;display:block;margin:.3em 0}';
+    d.head.append(st);
+    [
+      ['p', A.site().name],
+      ['p', kindWord(c)],
+      ['b', c.no],
+      ['p', money(bal(c)) + ' on it · ' + A.fmtDate(c.day)],
+      ['p', 'Bring this number to spend it. Keep it safe: it works like cash.'],
+    ].forEach(([t, x]) => {
+      const e = d.createElement(t);
+      e.textContent = x;
+      d.body.append(e);
+    });
+    w.focus();
+    setTimeout(() => {
+      try {
+        w.print();
+      } catch (e) {}
+    }, 250);
+  }
+  const slipRow = c =>
+    h(
+      'span',
+      { class: 'row gcslip' },
+      h('a', { class: 'btn ghost sm', href: 'sms:?&body=' + encodeURIComponent(slipSay(c)) }, 'Text it to them'),
+      h('button', { class: 'btn ghost sm', type: 'button', onclick: () => printSlip(c) }, 'Print slip'),
+    );
+  A.giftSlipRow = slipRow;
+  // fixp4 (p10): store credit given today (not taken back), for Pass on today's numbers
+  A.giftCreditToday = () => {
+    const L = cards().filter(c => c.kind === 'credit' && c.day === today() && !(c.hist || []).some(x => x.void));
+    return { n: L.length, sum: r2(L.reduce((a, c) => a + (+c.amt || 0), 0)) };
   };
 
   // The return was taken back (away.js Undo): what is left on its store credit comes off too. Returns what to say.
@@ -617,7 +664,9 @@
               'div',
               { class: 'msg', role: 'status' },
               h('b', null, 'Saved: store credit ' + c.no + ', ' + money(c.amt) + '. '),
-              'Give the customer the number ' + c.no + ' (write it on a slip or their receipt). ',
+              'Give them the number ' + c.no + ' (on their receipt or a slip). ',
+              slipRow(c),
+              ' ',
               c.from === 'lot' ? h('a', { href: '#/usedin' }, 'Price the books later ›') : null,
               c.from === 'lot' ? ' ' : null,
               h('a', { href: '#/gift/' + c.id }, 'Open it ›'),
@@ -791,6 +840,16 @@
       ),
     );
   }
+  // fixp4 (p10): Shopify POS has no checked steps for spending this app's cards, so the words say what is true and
+  // send the rest to the owner (frontdesk.js RING.credit says the same)
+  const regSay = (c, use, more) =>
+    'ring the sale, take ' +
+    money(use) +
+    ' off as a custom discount or a payment named "' +
+    (c.kind === 'credit' ? 'Store credit ' : 'Gift card ') +
+    c.no +
+    '" (ask the owner which way your register does it)' +
+    (more > 0 ? ', the rest (' + money(more) + ') in cash or card.' : '. Nothing more to take.');
   function cardView(v, c) {
     const b = bal(c),
       L = lim(),
@@ -818,10 +877,8 @@
           { class: 'msg gcdone', role: 'status' },
           h('b', null, 'Used ' + money(d.done.use) + ' at ' + hm(d.done.at) + '. Left on the card: ' + money(b) + '. '),
           h('b', null, 'On the register: '),
-          'ring up the sale as usual, take ' +
-            money(d.done.use) +
-            (c.kind === 'credit' ? ' as store credit' : ' as the gift card payment') +
-            (d.done.more > 0 ? ' and ' + money(d.done.more) + ' in cash or card.' : '.'),
+          regSay(c, d.done.use, d.done.more) + ' ',
+          h('a', { href: '#/ringup/credit' }, 'All the steps ›'),
         ),
       );
     if (b < 0)

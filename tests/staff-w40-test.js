@@ -87,6 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const grp = await page.evaluate(() => [...document.querySelectorAll('main .rulegrp')].map(g => g.querySelector('h2').textContent + ':' + (/Vintage/.test(g.textContent) ? 'Y' : 'n')).join(','));
     ok(/Returns:Y/.test(grp), '2. an old rule with no area shows under Returns (' + grp + ')');
     await go('#/away/refund', 'staff');
+    await page.evaluate(() => document.querySelectorAll('main details.retrulefold').forEach(d => { d.open = true; })); // fixp4: folded on a phone
     const top = await page.locator('main .away .card.soft p.small').first().innerText();
     ok(/^Your store's rule: Anything tagged Vintage/.test(top), '2. the Return flow shows the owner\'s rule first (' + top.slice(0, 80) + ')');
     const seg = q => page.locator('main .seg[aria-label="' + q + '"] button');
@@ -145,7 +146,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const t = (await page.locator('main .away .regsteps').first().textContent()).replace(/\s+/g, ' ');
     // fixw42 (b02): with no receipt the box is the sticker price, so the gift card adds the store's sales tax
     const want = await page.evaluate(() => { const r = +SSApp.salesTax() || 0; return '$' + (Math.round(18 * (100 + r)) / 100).toFixed(2); });
-    ok(!/Sell them a gift card/.test(t) && t.includes('Give them a gift card for ' + want + ' (no money taken: it is their store credit). Put the item back in stock'), '5. "Give them a gift card for ' + want + ' (no money taken…). Put the item back in stock" (' + t.slice(150, 400) + ')');
+    // fixp4 (p10): with the app's gift card list on, the credit is made in the app, never also a gift card on the register
+    if (await page.evaluate(() => SSApp.viewOn('gift'))) ok(!/gift card for/i.test(t) && /Put the item back in stock/.test(t) && /not as a gift card on the register/.test(t), '5. app store credit: "Put the item back in stock", no gift card on the register (' + t.slice(150, 400) + ')');
+    else ok(!/Sell them a gift card/.test(t) && t.includes('Give them a gift card for ' + want + ' (no money taken: it is their store credit). Put the item back in stock'), '5. "Give them a gift card for ' + want + ' (no money taken…). Put the item back in stock" (' + t.slice(150, 400) + ')');
   });
 
   ok(!errs.length, 'no page errors (' + errs.slice(0, 3).join(' | ') + ')');

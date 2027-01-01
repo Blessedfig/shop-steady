@@ -736,6 +736,13 @@
       'Tap Checkout and take the payment as usual (cash or card).',
       'On a store gift card, write the amount, the date and your initials. Hand it over.',
       'Write it on the owner\'s gift card list (amount, date, who bought it). Can\'t find the list? Tell the owner: "Sold a $__ gift card today."'],
+    // fixp4 (p10): paying with this app's gift card or store credit. No checked Shopify steps exist for the app's own
+    // cards, so the register step says both ways and sends the choice to the owner.
+    credit:['First, in this app: Gift card or store credit → look up the number → type the sale total → Use. It says how much the card pays.',
+      'On the register, ring the sale as usual.',
+      'Take the card\'s part off as a custom discount, or as a payment named "Store credit SC-…" (or "Gift card GC-…"). Ask the owner which way your register does it.',
+      'The rest in cash or card, as usual. The card paid it all? Nothing more to take.',
+      'The register doesn\'t know what is left on the card: this app does. Don\'t sell them a new gift card for it.'],
     // Round 6: "half cash, half card" had no steps anywhere.
     split:['Ring up the items as usual, then tap Checkout.','Tap Cash and type only the cash part (say $20), then accept it.','The register shows what is left. Tap Card for that part and the customer taps or inserts.','Only the cash part goes in the drawer.'],
     // Round 14 (Dec 19, council r6): two friends each paying half on their own card had no steps (only cash + card).
@@ -810,6 +817,13 @@
       'Take the payment as usual (cash or card).',
       'On a store gift card, write the amount, the date and your initials. Hand it over.',
       'Write it on the owner\'s gift card list (amount, date, who bought it). Can\'t find the list? Tell the owner: "Sold a $__ gift card today."'],
+    // fixp4 (p10): paying with this app's gift card or store credit. No checked Shopify steps exist for the app's own
+    // cards, so the register step says both ways and sends the choice to the owner.
+    credit:['First, in this app: Gift card or store credit → look up the number → type the sale total → Use. It says how much the card pays.',
+      'Ring the sale as usual.',
+      'Take the card\'s part off as a custom discount, or as a payment named "Store credit SC-…" (or "Gift card GC-…"). Ask the owner which way your register does it.',
+      'The rest in cash or card, as usual. The card paid it all? Nothing more to take.',
+      'The register doesn\'t know what is left on the card: this app does. Don\'t sell them a new gift card for it.'],
     split:['Ring up the items as usual.','Take the cash part first (say $20): pick cash and type only that amount.','The register shows what is left. Pick card for that part, and the customer taps or inserts.','Only the cash part goes in the drawer.'],
     twocards:['Ring up all the items as usual.',
       'Use the register\'s split payment, if it has one. Take the first person\'s part on their card.',
@@ -924,8 +938,8 @@
     const how = h('div');
     // fixp1 (p02): the "no rule yet" line is for managers and the owner; staff just follow the steps
     const starterP = () => A.RANK[A.state().tier] >= A.RANK.manager ? h('p',{class:'small starter-mark'}, h('b',null,'Follow these steps. '), A.STARTER_SAY, A.state().tier === 'owner' ? ' Owner: confirm or change them in Store rules.' : '') : null;
-    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : '💳 Paying by card'), list(RING[k]))); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
-    const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both'],['twocards','💳+💳 Two cards']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1 1 40%',onclick:()=>pick(k)}, t));
+    const pick = k => { how.replaceChildren(h('div',{class:'card'}, h('h2',null, k === 'cash' ? '💵 Paying cash' : k === 'split' ? '💵+💳 Some cash, rest on card' : k === 'twocards' ? '💳+💳 Two cards (each pays a part)' : k === 'credit' ? '🎫 Gift card or store credit' : '💳 Paying by card'), list(RING[k]), k === 'credit' && A.viewOn('gift') ? h('p',null, h('a',{class:'btn ghost sm',href:'#/gift'},'Look up the card ›')) : null)); tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
+    const tabs = [['cash','💵 Cash'],['card','💳 Card'],['split','💵+💳 Both'],['twocards','💳+💳 Two cards'],['credit','🎫 Gift card or credit']].map(([k, t]) => h('button',{class:'btn ghost',type:'button','data-k':k,'aria-pressed':'false',style:'min-height:3rem;font-size:1.05rem;flex:1 1 40%',onclick:()=>pick(k)}, t));
     v.append(h('div',{class:'card'}, h('h2',null,'1. Ring it up'), list(RING.start)),
       h('div',{class:'card'}, h('h2',{id:'ringpayq'},'2. How are they paying?'), h('div',{class:'row',role:'group','aria-labelledby':'ringpayq'}, tabs)), how,
       changeHelper(),
@@ -946,13 +960,22 @@
       shop ? h('p',{class:'small muted'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. Steps checked against Shopify\'s help pages on '+A.fmtDate(POS_CHECKED)+': ',
         POS_SRC.map(([t, u], i) => [i ? ', ' : '', h('a',{href:u,target:'_blank',rel:'noopener'}, t)]))
         : h('p',{class:'small muted ringany'}, '🎓 Counting change back: ', h('a',{href:'#/lesson/drawer'},'Cash at the counter'), '. These steps fit most registers. Button names differ, so the owner can add yours in Store rules.'));
-    pick(A.param() === 'twocards' ? 'twocards' : 'cash');
+    pick(A.param() === 'twocards' || A.param() === 'credit' ? A.param() : 'cash');
     if (A.param() === 'discount') setTimeout(() => { const d = document.getElementById('discount'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'deposit') setTimeout(() => { const d = document.getElementById('deposit'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'giftcard') setTimeout(() => { const d = document.getElementById('giftcard'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'stuck') setTimeout(() => { const d = document.getElementById('stuck'); if (d) d.scrollIntoView({block:'start'}); }, 50);
     if (A.param() === 'change') setTimeout(() => { const d = document.getElementById('change'); if (d) d.scrollIntoView({block:'start'}); }, 50);
   }
+  // fixp4 (p10): the busiest Saturday, clerk on a phone with a line: the three counter jobs in one small row near the
+  // top of Today, above the long tile list (the tiles stay where they are)
+  A.rushRow = () => {
+    if ((A.RANK[A.state().tier] || 0) >= A.RANK.manager || !window.matchMedia || !matchMedia('(max-width: 700px)').matches) return null;
+    const L = [['away', '#/away/refund', '↩️ Return'], ['gift', '#/gift', '🎫 Gift card or credit'], ['jot', '#/jot/hold', '📌 Hold']].filter(([k]) => A.VIEWS[k] && A.viewOn(k));
+    return L.length ? h('nav',{class:'row rushrow','aria-label':'Quick at the counter'}, L.map(([, href, t]) => h('a',{class:'btn ghost sm',href}, t))) : null; };
+  // fixp4 (p10): Pass on today's numbers (till.js) also says what the next shift has to follow up
+  A.rushNums = () => { const g = A.giftCreditToday ? A.giftCreditToday() : {n:0}, w = A.refundsWaitingToday ? A.refundsWaitingToday() : 0, c = A.jotCallsToday ? A.jotCallsToday() : 0, pl = (n, t) => n+' '+t+(n === 1 ? '' : 's');
+    return (g.n ? ' Store credit given: '+A.money(g.sum)+' ('+g.n+').' : '')+(w ? ' '+pl(w, 'refund')+' waiting on the owner.' : '')+(c ? ' '+pl(c, 'request')+' saved today need a call.' : ''); };
   Object.defineProperty(A, 'ringSteps', {get:ring, configurable:true}); // Ask and the tests read the same steps (this store's register)
 
 

@@ -175,7 +175,7 @@ const ok = (c, m) => {
     await tot.fill('5');
     await page.getByRole('button', { name: 'Use $5.00' }).click();
     await page.waitForTimeout(400);
-    ok(/take \$5\.00 as store credit/.test(await txt()) && !/gift card payment/.test(await txt()), 'G. store credit use says "take $5.00 as store credit"');
+    ok(/take \$5\.00 off as a custom discount or a payment named "Store credit SC-/.test(await txt()) && !/gift card payment/.test(await txt()), 'G. store credit use says "take $5.00 off … named Store credit SC-…" (fixp4)');
     await page.locator('#toasttray button', { hasText: 'Undo' }).first().click();
     await page.waitForTimeout(400);
     await page.getByLabel("This sale's total, with tax ($)").fill('5');
@@ -209,7 +209,7 @@ const ok = (c, m) => {
     const t = await txt();
     const c1 = (await gift()).find(x => x.from === 'lot');
     ok(c1 && c1.kind === 'credit' && c1.amt === 30 && /^SC-\d{4}-\d{4}$/.test(c1.no) && !c1.who, 'D. store credit made: $30, books bought as a lot, no name in the shared list');
-    ok(new RegExp('Give the customer the number ' + (c1 || {}).no).test(t) && /Price the books later ›/.test(t), 'D. says the number to give, with "Price the books later ›"');
+    ok(new RegExp('Give them the number ' + (c1 || {}).no).test(t) && /Price the books later ›/.test(t), 'D. says the number to give, with "Price the books later ›"');
     const priv = await page.evaluate(id => { const S = SSApp.state(); return { p: (((S.custmem || {})[S.site] || {}).gcc || {})[id], pub: JSON.stringify(S.gift) }; }, c1 && c1.id);
     ok(priv.p && priv.p.n === 'Lee Sample' && priv.p.ph === '555-0142' && !/Lee Sample|555-0142/.test(priv.pub), 'D. name and phone in the private area only');
     await f.getByLabel('Why').selectOption('other');
@@ -251,7 +251,7 @@ const ok = (c, m) => {
     await page.waitForTimeout(500);
     const res = flat(await page.locator('main .awayres').innerText());
     const cr = (await gift()).find(x => x.from === 'return');
-    ok(cr && new RegExp('Done\\. Store credit ' + cr.no + ': .*Give the customer the number ' + cr.no + ' \\(write it on the receipt\\)').test(res), 'E. "Done. Give the customer the number ' + (cr || {}).no + '"');
+    ok(cr && new RegExp('Done\\. Store credit ' + cr.no + ': .*Give them the number ' + cr.no + ' \\(on their receipt or a slip\\)').test(res), 'E. "Done. Give the customer the number ' + (cr || {}).no + '"');
     ok(!/Now in |Give them a gift card/.test(res), 'E. the register steps are gone (' + res.slice(0, 160) + ')');
     ok(!(await page.locator('main .chkbtn').isVisible()), 'E. Check my limit is hidden');
     ok(!/Add their name/.test(res), 'E. front desk: no "Add their name" (no name box there)');

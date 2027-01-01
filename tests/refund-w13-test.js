@@ -39,6 +39,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
 
   // ---------- 1. refund: limit check before the register ----------
   await go('staff', '#/away/refund');
+  await page.evaluate(() => document.querySelectorAll('main details.retrulefold').forEach(d => { d.open = true; })); // fixp4: folded on a phone
   const steps = await page.locator('main .retorder li').allInnerTexts();
   ok(steps.length === 3 && /tap Check/.test(steps[1]) && /Over your limit/.test(steps[1]) && /Then do the return on the register/.test(steps[2]), 'steps: answer, then type the amount and Check, then the register (' + steps.map(s => s.slice(0, 30)).join(' | ') + ')');
   ok(!/register/.test(steps[1]), 'the Check step says nothing about the register');
