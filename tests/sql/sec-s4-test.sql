@@ -185,6 +185,8 @@ do $$ declare d jsonb; begin
   perform public.t_is((select count(*) from public.app_docs where key = 'exp'), 0::bigint, 'a manager read the table around the mask');
   perform public.t_set('mgr', 'exp', '{1}', '{"id":"x3","cat":"Supplies","amt":20}'); perform public.t_set('mgr', 'exp', '{2}', '{"id":"x2","cat":"Rent","amt":1}');
   perform public.t_is(concat_ws(' ', jsonb_array_length(public.t_doc('exp')), public.t_row(public.t_doc('exp'), 'x2') ->> 'amt', public.t_row(public.t_doc('exp'), 'x3') ->> 'amt'), '3 500 20', 'a manager''s saves');
+  perform public.t_is(concat_ws(' ', coalesce(public.t_row(public.t_doc('exp'), 'x1') ->> 'by', '-'), (public.t_row(public.t_doc('exp'), 'x3') ->> 'by') <> ''), '- t', 'the owner''s expense stays without a name, a manager''s gets theirs');
+  perform public.t_save('mgr', 'exp', (select jsonb_agg(x.value - 'by') from jsonb_array_elements(public.t_doc('exp')) x)); perform public.t_is((public.t_row(public.t_doc('exp'), 'x3') ->> 'by') <> '', true, 'a name taken off an expense comes back');
   perform public.t_put('exp', public.t_doc('exp') || '[{"cat":"Owner draw or personal","amt":7}]'); perform public.t_save('mgr', 'exp', public.t_doc('exp'));
   perform public.t_is(jsonb_array_length(public.t_doc('exp')), 4, 'a draw with no id, sent back by an older phone');
   perform public.t_save('mgr', 'exp', '[]'); perform public.t_is(public.t_doc('exp')::text like '%Owner draw%', true, 'a manager''s empty list');

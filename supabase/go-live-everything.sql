@@ -6048,7 +6048,12 @@ begin
   -- the owner's draws a manager wasn't shown stay as they were; a row sent with the id of one of them doesn't replace it
   if new.key = 'exp' then
     if jsonb_typeof(old.data) = 'array' then
-      new.data := (select coalesce(jsonb_agg(x.value order by x.i), '[]'::jsonb) from jsonb_array_elements(public.list_of(new.data)) with ordinality x(value, i)
+      -- Money this week reads an expense with no name on it as the owner's own: one that comes from a manager gets their name,
+      -- and a name already there isn't taken off.
+      select coalesce(jsonb_object_agg(y.value ->> 'id', coalesce(y.value ->> 'by', '')), '{}'::jsonb) into seen from jsonb_array_elements(old.data) y where jsonb_typeof(y.value) = 'object' and y.value ->> 'id' is not null;
+      new.data := (select coalesce(jsonb_agg(case when jsonb_typeof(x.value) = 'object' and coalesce(x.value ->> 'by', '') = '' and coalesce(seen ->> (x.value ->> 'id'), '-') <> ''
+              then x.value || jsonb_build_object('by', coalesce(seen ->> (x.value ->> 'id'), nullif(public.my_name(), ''), me)) else x.value end order by x.i), '[]'::jsonb)
+          from jsonb_array_elements(public.list_of(new.data)) with ordinality x(value, i)
           where not exists (select 1 from jsonb_array_elements(old.data) y where public.draw_row(y.value) and y.value ->> 'id' = x.value ->> 'id')
             and not exists (select 1 from jsonb_array_elements(old.data) y where public.draw_row(y.value) and y.value = x.value))
         || (select coalesce(jsonb_agg(y.value order by y.i), '[]'::jsonb) from jsonb_array_elements(old.data) with ordinality y(value, i) where public.draw_row(y.value));
