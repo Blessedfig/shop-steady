@@ -130,6 +130,7 @@
     if (!touched.includes('wi')) s.wi = t.wi ? DEFAULTS.wi : t.noIncome ? 0 : null;
     if (!touched.includes('suta')) s.suta = t.wi ? DEFAULTS.suta : null;
     if (jobWord() && !touched.includes('avgSale')) s.avgSale = JOB_PRICE;
+    if (jobWord() && !touched.includes('margin')) s.margin = 100; // kinds2 (k06): no goods to buy; 42% is a shop's margin
     return s;
   }
   // kinds (k05): a cleaning or lawn business sells jobs, not $22 sales. The price of one is the owner's own; until it is
@@ -142,7 +143,7 @@
   };
   const moreSales = (n, avg) =>
     jobWord()
-      ? num(n) + ' more ' + jobWord() + 's at ' + $$(avg, false) + ' each '
+      ? num(Math.ceil(n - 1e-9)) + ' more ' + jobWord() + 's at ' + $$(avg, false) + ' each '
       : num(n) + ' more ' + $$(avg, false) + ' sales ';
   // what $1 of business expense saves in tax for an owner of a sole-member LLC (Schedule C)
   // s.combined: the owner's own rate typed on Tax year (books.js); it wins, split in the same shares.
@@ -278,7 +279,10 @@
           1,
           8,
           'hrs',
-          'Time you can spend on buying, events or marketing',
+          () =>
+            jobWord()
+              ? 'Time you can spend on quotes, new customers or your own jobs'
+              : 'Time you can spend on buying, events or marketing',
         ],
       ],
       calc(v, s, o) {
@@ -704,7 +708,10 @@
               : 'Your state sets when it is required; many states need it from the first employee.') +
               ' About $' +
               s.wc.toFixed(2) +
-              ' per $100 of pay.',
+              ' per $100 of pay' +
+              (jobWord() && !(s.touched || []).includes('wc')
+                ? ': a guess, and cleaning work may cost more. Type the rate from your policy under Your numbers, or ask your agent.'
+                : '.'),
             'cost',
             3,
           ),
@@ -735,7 +742,15 @@
               ' a month, ' +
               $$(y.total, false) +
               ' a year.' +
-              (jobWord() && v.hours > 0 ? ' About ' + $$(y.total / 52 / v.hours) + ' for each hour they work.' : ''),
+              (jobWord() && v.hours > 0
+                ? ' About ' +
+                  $$(y.total / (v.hours * v.weeks)) +
+                  ' for each hour they work (' +
+                  v.hours +
+                  ' hours × ' +
+                  v.weeks +
+                  ' weeks). Price your jobs from this, not from the wage.'
+                : ''),
             'cost total',
             4,
           ),
@@ -761,9 +776,9 @@
             '🛒',
             'Extra sales to carry them',
             $$(sales / d),
-            'At your ' +
-              s.margin +
-              '% margin: about ' +
+            (jobWord() && s.margin >= 100
+              ? 'You sell hours, not goods, so what you bill pays for them (add supplies and driving yourself): about '
+              : 'At your ' + s.margin + '% margin: about ') +
               moreSales(items / d, s.avgSale) +
               PER_T[per] +
               (o.avgDay ? ', or ' + pct(sales / 52 / (o.avgDay * 7), 1) + ' more than your average week' : '') +
@@ -776,7 +791,9 @@
                 '⏳',
                 'Your time back',
                 num((v.your * v.weeks) / PER[per]) + ' hrs',
-                'If those hours bring in sales (buying, events, marketing, special orders), each hour needs about ' +
+                (jobWord()
+                  ? 'If you use those hours to bring in work (quotes, new customers), each hour needs about '
+                  : 'If those hours bring in sales (buying, events, marketing, special orders), each hour needs about ') +
                   $$(sales / Math.max(1, v.your * v.weeks), true) +
                   ' in sales to pay for the hire.',
                 'good',
@@ -2755,7 +2772,7 @@
     const st = opts.store || {},
       touched = new Set(s.touched || []);
     // the store's own margin and average sale win, unless the owner typed their own
-    if (st.margin && !touched.has('margin')) s.margin = Math.round(st.margin);
+    if (st.margin && !jobWord() && !touched.has('margin')) s.margin = Math.round(st.margin);
     if (st.avgSale && !touched.has('avgSale')) s.avgSale = Math.round(st.avgSale);
     let kind = kinds.includes(opts.start) ? opts.start : kinds[0],
       per = 'month';
@@ -3139,11 +3156,13 @@
               'Your gross margin on sales (%)',
               'margin',
               1,
-              95,
+              100,
               1,
-              st.margin
-                ? 'From your Shopify sales and costs.'
-                : 'Sales minus what the goods cost you.' +
+              jobWord()
+                ? '100% means no goods to buy. Lower it if supplies take a real share of each job.'
+                : st.margin
+                  ? 'From your Shopify sales and costs.'
+                  : 'Sales minus what the goods cost you.' +
                     // wave 9 (zv328 #5): the bookstore range only for a bookstore
                     (window.SSApp && window.SSApp.words && !window.SSApp.words().isBook
                       ? ''

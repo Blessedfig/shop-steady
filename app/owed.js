@@ -30,6 +30,8 @@
   const shopReg = () => !A.usesShopify || A.usesShopify();
   // kinds (k05): a cleaning or lawn business has customers, not schools, and no register
   const away = (shop, out) => (A.noCounter && A.noCounter() ? out : shop);
+  // kinds2 (k05, k06): who pays later here
+  const whoPays = () => (isBook() ? 'Schools, libraries and others' : away('Groups, schools and others', 'Customers'));
   const isBook = () => !A.words || A.words().isBook !== false;
   const fact = k => {
     try {
@@ -58,6 +60,18 @@
       : 'Due ' + A.fmtDate(x.due) + (n === 0 ? ' (today)' : ' (in ' + n + (n === 1 ? ' day)' : ' days)'));
   };
   const late = () => (isMgr() ? all().filter(x => stateOf(x) === 'late') : []);
+
+  const remind = x => {
+    const st = (A.site() || {}).name || '',
+      first = String(x.who).trim(),
+      n = x.due ? days(today(), x.due) : 0;
+    return (
+      'Hi ' + first + ', this is ' + ((A.me && A.me()) || 'us').replace(' (sample)', '') + (st ? ' from ' + st : '') + '. A quick reminder: ' + money(x.amt) +
+      (x.what ? ' for ' + x.what : '') +
+      (!x.due ? ' is still open.' : n < 0 ? ' was due ' + A.fmtDate(x.due) + '.' : ' is due ' + A.fmtDate(x.due) + '.') +
+      ' If you already sent it, thank you, and please ignore this. Any questions, just ask.'
+    );
+  };
 
   // ---------- the list ----------
   function row(x, redraw) {
@@ -120,6 +134,10 @@
         { class: 'row' },
         h('a', { class: 'btn ghost sm', href: '#/owed/inv.' + x.id }, 'Invoice'),
         x.paid ? null : h('button', { class: 'btn sm', type: 'button', onclick: payForm }, 'Mark paid'),
+        // kinds2 (k06): who is late showed, with nothing to send them
+        x.paid
+          ? null
+          : h('button', { class: 'btn ghost sm owedremind', type: 'button', onclick: e => A.copy(remind(x), e.target) }, 'Copy a friendly reminder'),
         h('a', { class: 'linkbtn small', href: '#/owed/edit.' + x.id }, 'Change'),
       ),
       pay,
@@ -142,7 +160,7 @@
           'p',
           { class: 'cfbig' },
           !L.length
-            ? 'Nobody owes the store money here yet.'
+            ? away('Nobody owes the store money here yet.', 'Nobody owes you money here yet.')
             : lt.length
               ? '! ' + lt.length + ' late: ' + money(sum(lt))
               : open.length
@@ -534,7 +552,7 @@
   }
 
   function view(v) {
-    v.append(head('Money', 'Owed to us', 'Schools, libraries and others who pay later: who owes, how much, and when.'));
+    v.append(head('Money', 'Owed to us', whoPays() + ' who pay later: who owes, how much, and when.'));
     if (!isMgr()) {
       v.append(A.needLevel('manager', 'Owed to us'));
       return;
@@ -571,7 +589,7 @@
         ? h(
             'a',
             { href: '#/owed' },
-            'Owes the store ' + money(mine.reduce((a, x) => a + (+x.amt || 0), 0)) + ' (' + dueSay(mine[0]) + ') ›',
+            away('Owes the store ', 'Owes you ') + money(mine.reduce((a, x) => a + (+x.amt || 0), 0)) + ' (' + dueSay(mine[0]) + ') ›',
           )
         : h(
             'a',

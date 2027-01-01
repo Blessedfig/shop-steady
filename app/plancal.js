@@ -464,7 +464,7 @@
       ytd = earnedBefore(wk);
       ytdFor = key;
     }
-    return PC.weekCost({
+    const k = PC.weekCost({
       shifts: shifts.filter(s => s.date >= wk && s.date < addDays(wk, 7)),
       people: people(wk),
       ytd,
@@ -473,6 +473,9 @@
       wc: compRate(),
       raise: up || 0,
     });
+    // kinds2 (k07): the parts on screen added to $206.08 under a total of $206.07: the total is the parts as shown
+    k.total = ['wages', 'otExtra', 'fica', 'unemployment', 'wc'].reduce((a, x) => a + Math.round(k[x] * 100), 0) / 100;
+    return k;
   }
 
   // ---------- drag: mouse at once, a finger after a short hold (so the page still scrolls) ----------
@@ -1223,7 +1226,12 @@
     }
     const wk = shownWeek(),
       k = isMgr() ? cost(wk, planned(), raise) : null,
-      diff = k ? k.total - cost(wk, P().sched()).total : 0;
+      diff = k ? k.total - cost(wk, P().sched()).total : 0,
+      // kinds2 (k07): $206 of planned shifts was called the week's full cost with 41 clocked hours ($638) beside it
+      worked =
+        k && window.SSShifts && SSShifts.weekHours
+          ? Math.round(Object.values(SSShifts.weekHours(S().site, wk)).reduce((a, m) => a + (+m || 0), 0) / 6) / 10
+          : 0;
     bar.append(
       h(
         'div',
@@ -1232,8 +1240,18 @@
         h(
           'span',
           { class: 'small' },
-          k ? 'full cost of this week' + (Math.abs(diff) >= 0.005 ? ', ' + signed(diff) : '') : '',
+          k
+            ? (worked ? 'planned shifts' : 'full cost of this week') +
+                (Math.abs(diff) >= 0.005 ? ', ' + signed(diff) : '')
+            : '',
         ),
+        worked
+          ? h(
+              'a',
+              { class: 'small pcworked', href: '#/timesheets/wk.' + wk },
+              'Clocked so far: ' + worked + ' h. See pay ›',
+            )
+          : null,
         h('span', { class: 'small pcif' }),
       ),
     );
@@ -1324,7 +1342,15 @@
               ),
               line('Social Security and Medicare', k.fica, was.fica, 'your 7.65% on top of wages'),
               line('Unemployment taxes', k.unemployment, was.unemployment, 'highest early in the year'),
-              line("Workers' comp", k.wc, was.wc, 'about ' + money(compRate()) + ' per $100 of pay'),
+              line(
+                "Workers' comp",
+                k.wc,
+                was.wc,
+                (cashBox().compRate != null ? 'your ' : 'a guess: ') +
+                  money(compRate()) +
+                  ' per $100 of pay' +
+                  (cashBox().compRate != null ? '' : '. Type your policy’s rate under What if'),
+              ),
             ),
             h('tfoot', null, line('Full cost', k.total, was.total)),
           ),

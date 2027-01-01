@@ -791,7 +791,147 @@
   }
 
   // ---------- main screen ----------
+  // kinds2 (k05, k06): "what should I charge for a weekly house?" had no answer in the app. A worksheet from the owner's own
+  // pay figures: people x hours (and driving), x the true hourly cost, + supplies, + what the owner wants to keep.
+  // Owner only (it shows pay). Nothing is saved. Route: #/hire/price
+  const priceFits = () => svc() && !!A.noCounter && A.noCounter();
+  const pv = { people: 2, hours: 2, drive: 20, rate: '', comp: '', supplies: 5, keep: 20 };
+  function priceCard(v) {
+    const P = window.SSShifts && SSShifts.plan,
+      rates =
+        P && S().shifts
+          ? P.active()
+              .filter(p => p.tier !== 'owner' && +P.rateOf(p) > 0)
+              .map(p => +P.rateOf(p))
+          : [],
+      avg = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100) / 100 : '',
+      cf = ((S().cashflow || {})[S().site] || {}).compRate;
+    if (pv.rate === '') pv.rate = avg;
+    if (pv.comp === '') pv.comp = cf != null ? cf : 1;
+    const out = h('div', { class: 'priceout', role: 'status' });
+    const box = (k, t, hint) =>
+      h(
+        'label',
+        { class: 'f' },
+        t,
+        h('input', {
+          type: 'text',
+          name: k,
+          inputmode: 'decimal',
+          value: String(pv[k]),
+          oninput: e => {
+            pv[k] = e.target.value;
+            draw();
+          },
+        }),
+        hint ? h('span', { class: 'small muted' }, hint) : null,
+      );
+    const draw = () => {
+      const n = k => {
+          const x = A.amt(pv[k]);
+          return x == null || Number.isNaN(x) || x < 0 ? 0 : x;
+        },
+        hrs = n('people') * (n('hours') + n('drive') / 60),
+        true1 = n('rate') * (1 + (A.PAYROLL_TAX || 0.11) + n('comp') / 100),
+        cost = hrs * true1 + n('supplies'),
+        keep = Math.min(90, n('keep')),
+        price = Math.ceil(cost / (1 - keep / 100) - 1e-9),
+        m = A.money;
+      if (!(hrs > 0) || !(n('rate') > 0)) {
+        out.replaceChildren(h('p', { class: 'muted' }, 'Type the people, the hours and the hourly pay.'));
+        return;
+      }
+      const hr = Math.round(hrs * 100) / 100;
+      out.replaceChildren(
+        h('p', { class: 'big' }, h('b', null, 'About ' + m(price).replace(/\.00$/, '') + ' a visit')),
+        h(
+          'ol',
+          { class: 'small' },
+          h(
+            'li',
+            null,
+            'Paid time: ' +
+              pv.people +
+              ' × ' +
+              Math.round((n('hours') + n('drive') / 60) * 100) / 100 +
+              ' h (with driving) = ' +
+              hr +
+              ' h.',
+          ),
+          h(
+            'li',
+            null,
+            'Each hour really costs ' +
+              m(true1) +
+              ': ' +
+              m(n('rate')) +
+              ' pay, about ' +
+              Math.round((A.PAYROLL_TAX || 0.11) * 100) +
+              '% payroll taxes, and workers’ comp.',
+          ),
+          h(
+            'li',
+            null,
+            hr +
+              ' h × ' +
+              m(true1) +
+              ' + ' +
+              m(n('supplies')) +
+              ' supplies = ' +
+              m(cost) +
+              '. Below this you lose money.',
+          ),
+          h('li', null, 'Keeping ' + keep + '% of the price for insurance, your own pay and profit: ' + m(price) + '.'),
+        ),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Weekly, that is about ' +
+            m(Math.round((price * 52) / 12)).replace(/\.00$/, '') +
+            ' a month. First visits take longer: price those on their own. Sales tax, if your state taxes cleaning, goes on top.',
+        ),
+      );
+    };
+    v.append(
+      h(
+        'div',
+        { class: 'card pricejob' },
+        h('h2', null, 'Price a cleaning'),
+        box('people', 'How many people'),
+        box('hours', 'Hours in the house, each'),
+        box('drive', 'Driving there, minutes each', 'Driving between customers on the clock is paid time.'),
+        box(
+          'rate',
+          'Hourly pay ($)',
+          rates.length
+            ? 'Your team’s average. Change it if this crew is different.'
+            : 'Cleaning it yourself? Type what you would pay someone.',
+        ),
+        box('comp', 'Workers’ comp, $ per $100 of pay', cf != null ? '' : 'A guess. Your policy has the real rate.'),
+        box('supplies', 'Supplies and gas for the visit ($)', 'A starting guess: type yours.'),
+        box('keep', 'What you want to keep, % of the price', 'A starting guess: type yours.'),
+        out,
+        h('p', { class: 'small' }, h('a', { href: '#/hire' }, '← Hiring')),
+      ),
+    );
+    draw();
+  }
+  const priceLink = () =>
+    priceFits() && S().tier === 'owner'
+      ? h(
+          'p',
+          { class: 'pricelink' },
+          h('a', { href: '#/hire/price' }, 'What to charge: price a cleaning from your real pay ›'),
+        )
+      : null;
   function main(v) {
+    if (A.param() === 'price' && priceFits() && S().tier === 'owner') {
+      v.append(
+        head('Money', 'Price a cleaning', 'What one visit really costs you, and what to charge so you keep something.'),
+      );
+      priceCard(v);
+      return;
+    }
     v.append(
       head(
         'People',
@@ -803,7 +943,9 @@
       v.append(A.needLevel('manager', 'Hiring'));
       return;
     }
-    const t = T();
+    const t = T(),
+      pl = priceLink();
+    if (pl) v.append(pl);
     if (!A.demo && A.sync && A.sync.gateOk && !A.sync.gateOk())
       v.append(
         h(

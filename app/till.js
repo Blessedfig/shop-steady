@@ -178,6 +178,23 @@
   // Anchor 20 (a12): right after "Drawer started. It matches." the screen jumped to the empty count-out form. The
   // drawer just counted in keeps the count-out folded (30 minutes, or until this page is left) unless it is closing time.
   let inJust = null;
+  const offTry = {}, // the count already told once it is off, per drawer: leaving the screen no longer forgets it (kinds2, k03)
+    sameShift = {}; // kinds2 (k04): 'yes' = today's cash refund was for a sale from this same shift
+  // kinds2 (k12): following "leave $150 in the drawer" left a $100 bill as tomorrow's change
+  const bigLeft = o => {
+    const c = o.outCount;
+    if (!c || !(o.left > 0)) return '';
+    const small = r2(
+      DENOMS.filter(([k]) => k !== 'b100' && k !== 'b50').reduce((a, [k, v]) => a + (+c[k] || 0) * v, 0),
+    );
+    return o.left - small > 0.004
+      ? 'Only ' +
+          money(small) +
+          ' of the count is in small bills and coins. Swap the $50s and $100s for small bills from the safe, or tell ' +
+          (A.askWho ? A.askWho() : 'the manager') +
+          ' the drawer needs change for tomorrow.'
+      : '';
+  };
   let justFinished = null; // the shift just counted out: its result gets the focus once (round 23, zv124)
   const DENOMS = [
     ['b100', 100, '$100 bills'],
@@ -1242,6 +1259,7 @@
             prev.toSafe > 0
               ? h('p', { class: 'small muted' }, 'Write the date, the amount and your initials on the envelope.')
               : null,
+            bigLeft(prev) ? h('p', { class: 'msg small bigleft' }, bigLeft(prev)) : null,
             // fixw38 (anchor 26, a08): more than the safe-drop amount stays in the drawer: say so here
             st.cap > 0 && (prev.left || 0) > st.cap + 0.004
               ? h(
@@ -1840,7 +1858,7 @@
         warned = false,
         dupWarned = -1,
         zeroWarned = false,
-        offWarned = -1; // the register's own cash figure, when Shopify is connected
+        offWarned = offTry[o.id] != null ? offTry[o.id] : -1; // the register's own cash figure, when Shopify is connected
       // a closing count (nobody counted in) takes the whole day's register cash, from midnight
       // council r48: from midnight, or from the last shift counted out today, so nothing is counted twice
       const cashFrom = o.closingIn
@@ -2071,8 +2089,9 @@
             }
             const over = Math.abs(tot - want) > Math.max(st.allow, 0.004);
             if (over && offWarned !== tot) {
-              offWarned = tot;
-              outNote.focus();
+              offTry[o.id] = offWarned = tot;
+              const noted = !!outNote.value.trim();
+              if (!noted) outNote.focus();
               return outSay(
                 'Counted ' +
                   money(tot) +
@@ -2083,7 +2102,10 @@
                   (tot > want ? ' over' : ' short') +
                   ' (more than the ' +
                   money(st.allow) +
-                  ' limit). Count again. Same number? Add a note, then tap Finish my drawer again.',
+                  ' limit). Not finished yet: count again. Same number? ' +
+                  (noted
+                    ? 'Your note is in. Tap Finish my drawer again.'
+                    : 'Add a note, then tap Finish my drawer again.'),
               );
             }
             // council r108: past the limit the store rule asks for a note, so it is needed before Finish ("Don't know" is fine)
@@ -2225,8 +2247,64 @@
           : '';
       if (!cr.length && ngLine && !typed.has(refunds))
         refunds.closest('label').after(h('p', { class: 'small muted crfill crleft' }, ngLine.trim()));
-      if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
-        const n = r2(cr.reduce((a, x) => a + (+x.amt || 0), 0));
+      // kinds2 (k04): in a coffee shop nearly every refund is for a drink sold minutes before, so the register's cash
+      // sales already have it out. Filling the box too made a right drawer $5.27 "over". Food kinds are asked first.
+      const foodK = A.words && A.words().kind === 'food',
+        crSum = r2(cr.reduce((a, x) => a + (+x.amt || 0), 0));
+      if (foodK && cr.length && !typed.has(refunds) && amt(refunds) === 0) {
+        const put = (k, v) => {
+          sameShift[o.id] = k;
+          refunds.value = v;
+          refunds.dispatchEvent(new Event('input', { bubbles: true }));
+          draw();
+        };
+        const box = h('div', { class: 'small crfill crsame' });
+        const draw = () =>
+          box.replaceChildren(
+            h(
+              'p',
+              null,
+              money(crSum) +
+                ' cash refund' +
+                (cr.length > 1 ? 's' : '') +
+                ' today. Was it sold today, on this same shift?',
+            ),
+            h(
+              'div',
+              { class: 'row' },
+              h(
+                'button',
+                {
+                  class: 'btn sm ghost',
+                  type: 'button',
+                  'aria-pressed': String(sameShift[o.id] !== 'no'),
+                  onclick: () => put('yes', '0'),
+                },
+                'Yes: leave it out',
+              ),
+              h(
+                'button',
+                {
+                  class: 'btn sm ghost',
+                  type: 'button',
+                  'aria-pressed': String(sameShift[o.id] === 'no'),
+                  onclick: () => put('no', crSum.toFixed(2)),
+                },
+                'No, an earlier sale: count it here',
+              ),
+            ),
+            h(
+              'p',
+              { class: 'muted' },
+              "A sale and its refund on the same shift cancel out in the register's cash sales.",
+              ngLine,
+            ),
+          );
+        if (sameShift[o.id] === 'no') refunds.value = crSum.toFixed(2);
+        draw();
+        refunds.closest('label').after(box);
+      } else if (cr.length && !typed.has(refunds) && amt(refunds) === 0) {
+        const n = crSum;
         refunds.value = n.toFixed(2);
         crFilled = true;
         refunds

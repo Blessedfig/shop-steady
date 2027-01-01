@@ -256,6 +256,9 @@
   // fixw32 (a04): someone who gets tips ("Gets tips" on Change pay) may be paid a tipped wage: federal $2.13, Wisconsin
   // $2.33 (DWD), if wage + tips reach $7.25 an hour. Other states: we don't have their figure, so "check".
   function payOk(rate, nm, start, tipped){
+    // kinds2 (k01): $8.00 in Ohio went in without a word: the state's own minimum where facts.js has it from the state's site
+    const sm = A.stateMinWage && A.stateMinWage(), low = sm && sm.r > MINW && rate >= MINW && rate < sm.r;
+    if (low && !tipped) return confirm(money(rate)+'/h may be too low. '+A.minWageSay()+' If they get tips, tick Gets tips instead. Save it anyway?') ? {} : null;
     if (!(rate > 0) || rate >= MINW) return {};
     const wi = A.taxState && A.taxState().wi, until = addDays(start || today(), 90);
     // Wisconsin: $2.13 only as the tipped opportunity wage (under 20, first 90 days), else $2.33
@@ -265,6 +268,7 @@
     if (wi && rate >= OPPW) return confirm(money(rate)+'/h is below the $7.25 minimum wage. Wisconsin allows it only as the opportunity wage: under 20, in the first 90 days. Is '+nm+' under 20 and new? Then pay at least $7.25 from '+A.fmtDate(until)+', or sooner if they turn 20.') ? {opp:until} : null;
     return confirm(money(rate)+'/h is below the federal minimum wage of $7.25'+(wi ? '' : ', and many states set a higher one')+'. Save it anyway?') ? {} : null;
   }
+  const tipKind = () => ['cafe', 'diner', 'bakery', 'salon'].includes((A.site() || {}).type) || (A.words && A.words().kind === 'food'); // kinds2 (k01): asked when adding
   // Dec 28 (a09): from: the first day the new rate counts. '' (a first rate, a new person): every day. The old rate moves
   // into hist as from '' the first time, so weeks already worked keep it. A later planned change is replaced.
   const histOf = e => Array.isArray(e.hist) && e.hist.length ? e.hist : e.rate != null && +e.rate > 0 ? [{rate:+e.rate, from:''}] : [];
@@ -2374,6 +2378,7 @@
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'u16',onchange:e => { if (e.target.checked && f.elements.a1617.checked){ f.elements.a1617.checked = false; f.elements.a1617.dispatchEvent(new Event('change')); } }})), 'Under 16 (the schedule keeps to the hour limits for young workers)'),
         h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'a1617',onchange:e => { if (e.target.checked && f.elements.u16.checked){ f.elements.u16.checked = false; f.elements.u16.dispatchEvent(new Event('change')); } }})), '16 or 17 (we note it; check '+(A.teenRule ? A.teenRule().nm : 'your state')+'\'s rules for that age)', A.teenLink ? h('span',{class:'small',style:'display:block'}, A.teenLink()) : null),
         h('label',{class:'f'},'Hourly pay ($)', kept(h('input',{type:'text',name:'rate',inputmode:'decimal'}))),
+        tipKind() ? h('label',{class:'checkrow'}, kept(h('input',{type:'checkbox',name:'tipped'})), 'Gets tips (so a tipped wage is not flagged as too low)') : null,
         h('label',{class:'f'},'First day (optional)', kept(h('input',{type:'date',name:'start'}))),
         h('label',{class:'f'},'Their email (the app makes their login and emails them an invite, so they clock in with one tap on their own phone and see their own hours and pay)', kept(h('input',{type:'email',name:'em',maxlength:'120',autocomplete:'off',list:'teamLogins'}))),
         logins && logins.length ? h('datalist',{id:'teamLogins'}, logins.filter(m => !linkedTo(m.email)).map(m => h('option',{value:m.email}, m.name || ''))) : null,
@@ -2388,7 +2393,7 @@
       f.addEventListener('submit', async e => { e.preventDefault(); ferr.hidden = true; const d = new FormData(f), sent = Object.assign({}, addDraft);
         // what was typed after Add was tapped stays for the next person
         // Wave 11 (zv346 #2): the age boxes belong to the person just added, so they always clear
-        const done = () => { Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; }); delete addDraft.u16; delete addDraft.a1617; };
+        const done = () => { Object.keys(sent).forEach(k => { if (addDraft[k] === sent[k]) delete addDraft[k]; }); delete addDraft.u16; delete addDraft.a1617; delete addDraft.tipped; };
         const [tier0, ...word0] = String(d.get('tier')).split('|'), np = {id:uid(), n:String(d.get('n')).trim(), tier:tier0};
         if (word0.length) np.role = word0.join('|');
         // Shifts and hours are kept under the name: a second "Sam" got the first Sam's hours and pay (stress test, Dec 24).
@@ -2407,14 +2412,14 @@
         np.added = {by:(A.me && A.me()) || S().tier, at:new Date().toISOString()}; // wave 7: for the Changes list
         // Wave 7 (zv305 #2): a manager added a copy of themselves at $40/h. A new manager, or pay above the top staff
         // rate, waits for the owner's OK; the owner hears about anyone a manager adds.
-        const nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start);
+        const nm = np.n.replace(' (sample)',''), ok = payOk(rate, nm, np.start, !!d.get('tipped'));
         if (!ok) return bad('Change the pay, then tap Add to team.');
         const what = nm+' as '+roleOf(np)+(rate ? ' at '+money(rate)+'/h' : '');
         if (S().tier !== 'owner' && (MGR.includes(np.tier) || rate > topRate())){
           teamNote('Add '+what+'? Asked by '+(A.me ? A.me() : 'a manager').replace(' (sample)','')+'.', {kind:'add', np, rate, em, opp:ok.opp});
           A.save(); done(); A.route(); return toast('Sent to the owner. '+nm+' joins the team once the owner OKs it (a manager, or pay above the top staff rate).'); }
         team().push(np);
-        setRate(np, rate, ok); if (em) setPay(np, 'email', em); addPin = '';
+        setRate(np, rate, ok); if (d.get('tipped')) setPay(np, 'tipped', true); if (em) setPay(np, 'email', em); addPin = '';
         if (S().tier !== 'owner') teamNote(what+' was added to the team.');
         A.save();
         let L; try { L = await loginFor(np, em, logins); } catch(e2){ L = {msg:' Their login was not made ('+((e2 && e2.message) || e2)+'). Try again under Team logins.'}; }
@@ -3587,6 +3592,7 @@
       // until the owner (or, for a manager, a manager) says the hours are right.
       if (minutesOf(p) > 12*60 && !okFor(p) && !longOkOf(p) && !keptLong(p)) return {p, f:'Long: '+hrs(minutesOf(p))+' h', long:true};
       if ((p.edits || []).length || okFor(p)) return null; // already fixed, or a fix is waiting
+      if (p.typedWk) return null; // kinds2 (k01): a total typed for the week has no real clock times to check
       const m = minutesOf(p), c = closeMin(dayOf(p.in)), o = new Date(p.out), om = (dayOf(p.out) > dayOf(p.in) ? 1440 : 0) + o.getHours()*60 + o.getMinutes();
       if (m > 12*60) return null; // OK'd above
       if (c != null && om - c >= 60 && !lateOkOf(p)) return {p, f:'Clocked out '+hrs(om - c)+' h after closing'};
