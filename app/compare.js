@@ -326,7 +326,10 @@
     const invNow = ((S().inv && S().inv[S().site]) || []).reduce((s, r) => s + (+r.have || 0) * (+r.cost || 0), 0);
     // a store that opened this year had no Jan 1 stock, but 0 is not its average stock
     const beg = cur.beg && !cur.beg.opened ? cur.beg : null;
-    const avgInv = beg && cur.end ? (beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : beg ? beg.v : invNow || null;
+    // kinds2 (k02): "363.7x a year" from a stock list with $299 in it: with no count, a list that turns 60 times is not a count
+    const avgInv0 = beg && cur.end ? (beg.v + cur.end.v) / 2 : cur.end ? cur.end.v : beg ? beg.v : invNow || null,
+      tooThin = !beg && !cur.end && avgInv0 && cur.cogs / avgInv0 > 60,
+      avgInv = tooThin ? null : avgInv0;
     set(
       'turns',
       avgInv && cur.cogs ? (partYear ? (cur.cogs / haveM) * 12 : cur.cogs) / avgInv : null,
@@ -509,7 +512,10 @@
       head(
         'Money · owner only',
         'How you compare',
-        'Your year next to stores like yours, with where every number comes from. Shopify shows your own numbers; this shows what they mean.',
+        'Your year next to stores like yours, with where every number comes from. ' +
+          (!A.usesShopify || A.usesShopify()
+            ? 'Shopify shows your own numbers; this shows what they mean.'
+            : 'It shows what your numbers mean.'),
       ),
     );
     if (!isOwner()) {
@@ -1106,14 +1112,19 @@
           name: 'label',
           required: true,
           maxlength: '80',
-          placeholder: 'ABACUS stores under $500k in sales',
+          placeholder: A.words().isBook ? 'ABACUS stores under $500k in sales' : 'Stores under $500k in sales',
         }),
       ),
       h(
         'label',
         { class: 'f' },
         'Source and year',
-        h('input', { name: 'src', required: true, maxlength: '80', placeholder: 'ABA ABACUS 2025 report' }),
+        h('input', {
+          name: 'src',
+          required: true,
+          maxlength: '80',
+          placeholder: A.words().isBook ? 'ABA ABACUS 2025 report' : 'Trade group 2025 report',
+        }),
       ),
       h('button', { class: 'btn sm', type: 'submit' }, 'Add'),
     );
@@ -1139,7 +1150,11 @@
         'summary',
         null,
         h('b', null, 'Add a benchmark from your trade group'),
-        h('span', { class: 'small muted' }, ' · for example your ABACUS report'),
+        h(
+          'span',
+          { class: 'small muted' },
+          A.words().isBook ? ' · for example your ABACUS report' : ' · for example your trade group’s report',
+        ),
       ),
       h(
         'p',

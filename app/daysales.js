@@ -779,6 +779,32 @@
       .catch(() => {});
   }
   let monthBack = false; // "This month" or "Last month" on Money home (this device, until the page reloads)
+  const foodBox = m => {
+    const b = h('div', { class: 'monthfood' });
+    monthFood(m).then(x => {
+      const l = x && A.foodCostLine(x.food, x.sales, 'in ' + x.name);
+      if (l) b.append(l);
+    });
+    return b;
+  };
+  const startedNow = () => {
+    const f = today().slice(0, 8) + '01';
+    return (
+      !shopReg0() &&
+      !!typed(f, addDays(today(), 1), S().site).length &&
+      !typed(addDays(f, -1).slice(0, 8) + '01', f, S().site).length
+    );
+  };
+  const shopReg0 = () => !A.usesShopify || A.usesShopify();
+  // kinds2 (k02): what last month's food cost and sales were, for the food cost line (weekly.js A.foodCostLine)
+  async function monthFood(m) {
+    m = m || (await thisMonth(true));
+    if (!m || !m.src || m.gap) return null;
+    const food = (S().exp || [])
+      .filter(x => x.site === S().site && x.date >= m.from && x.date <= m.end && COGS_CATS.includes(x.cat))
+      .reduce((a, x) => a + (+x.amt || 0), 0);
+    return { food: r2(food), sales: m.sales, name: monthName(m.from.slice(0, 7)) };
+  }
   let monthPicked = false; // fixp10 (p24): Money has opened once (its first opening may pick last month)
   let toTax = false,
     toEstAmt = false;
@@ -802,7 +828,8 @@
     }
     // fixp10 (p24): the 1st to the 5th, Money opens on last month until its close is done ("Nothing in yet this month"
     // on Jan 1 hid December). Once, until the page reloads: a tap on This month stays.
-    else if (!monthPicked && closeDue(5)) monthBack = true;
+    // kinds2 (k01): not when this month has sales and last month has none (a store that just started typing)
+    else if (!monthPicked && closeDue(5) && !startedNow()) monthBack = true;
     monthPicked = true;
     const c = h('div', { class: 'card thismonth' });
     // w31 (a06): a worked day with no sales, said right under the headline (Money is short by that day)
@@ -1000,6 +1027,7 @@
           ),
           back ? '' : owedLine(),
           m.src ? '' : yearLine(back),
+          back && m.src && !m.gap && A.foodCostLine ? foodBox(m) : '',
           m.pay ? h('p', { class: 'small' }, spentSplit(m) + '.') : '',
           // Anchor 9 (a04): pay for a shift later today is not spent yet
           m.planPay > 0
@@ -2177,7 +2205,7 @@
       wait,
       n: wait ? 'Adding up…' : top.n,
       label: top.label,
-      note: () => (back ? [basisLine(m, true, name)] : [payWait(m), usualLine(m), basisLine(m, false)]),
+      note: () => (back ? [basisLine(m, true, name)] : [payWait(m), usualLine(m), basisLine(m, false), ownLine()]),
       how: () => howBox(m, back, name),
       act: m.wk ? { t: 'Weekly summary ›', href: '#/week/' + m.wk.wk } : undefined,
       // Dec 27 anchor 18 (a06): Today's Money tile shows the figure Money ends on (after income tax)
@@ -2283,6 +2311,16 @@
       [tax, pay && 'Staff pay here: from ' + pay + '.'].filter(Boolean).join(' '),
     );
   }
+  // kinds2 (k06): "Left" never said the owner's own pay is not taken out of it
+  const ownLine = () =>
+    isOwner() && A.words && !A.words().isBook && A.viewOn('ownerpay')
+      ? h(
+          'span',
+          { class: 'small ownline', style: 'display:block' },
+          'This is before you pay yourself. ',
+          h('a', { href: '#/ownerpay' }, 'What is safe to take ›'),
+        )
+      : null;
   // fixw35 (a03): staff with pay rates and no hours anywhere this month: their pay is not in the figure. Said next to it.
   function payWait(m) {
     const np = m.noPay && m.noPay.length && m.sales > 0 && A.noPaySay ? A.noPaySay(m.noPay, m.end, 'this month') : null;
@@ -6161,7 +6199,11 @@
   A.untaxedName = untaxedName;
   function untaxedBox(inp, l, hp) {
     const nm = untaxedName(),
-      box = inp('untaxed', nm ? nm + ', not taxed ($)' : l, nm ? 'Optional. No sales tax on this part.' : hp);
+      box = inp(
+        'untaxed',
+        nm ? nm + ', not taxed ($)' : l,
+        nm ? 'Optional. No sales tax on this part.' : foodHint() || hp,
+      );
     if (!isOwner()) return box;
     // Dec 27 (a03): a text box here, not a browser pop-up. It starts with a likely name for this kind of store.
     const guess = () => {
@@ -6232,6 +6274,14 @@
   }
   // fixw38 (a03): a service store that said its services are not taxed types Services (not taxed) and Products (taxed)
   // instead of a total and a part not taxed. Same saved numbers: total = both, untaxed = services.
+  // kinds2 (k01): a coffee shop's part not taxed is food and drink to go, in states that don't tax it
+  const foodHint = () => {
+    if (!A.words || A.words().kind !== 'food') return '';
+    const n = A.foodTaxNote && A.foodTaxNote();
+    return n
+      ? 'To-go orders go here. ' + n.t
+      : "Optional. Food and drink to go, if your state doesn't tax it (check your state's tax site).";
+  };
   const svcSplit = () => !!(A.serviceKind && A.serviceKind()) && ((S().setup || {})[S().site] || {}).svcTax === 'no';
   function splitBoxes(totL, unL) {
     const tot = totL.querySelector('input'),
@@ -6247,7 +6297,13 @@
           h('input', { type: 'text', name: n, inputmode: 'decimal', value: v }),
           hp ? h('span', { class: 'small muted' }, hp) : null,
         );
-    const sv = box('svc', nm + ' (not taxed) ($)', un.value, 'No sales tax on these.'),
+    const warn = A.serviceTaxNote && A.serviceTaxNote();
+    const sv = box(
+        'svc',
+        nm + ' (not taxed) ($)',
+        un.value,
+        warn ? warn.t + ' If that is you, tap Services taxed here.' : 'No sales tax on these.',
+      ),
       pr = box(
         'prod',
         'Products (taxed) ($)',
@@ -7656,9 +7712,12 @@
   const storeTaxPct = site => A.salesTax(site);
   // A day's sales tax at the store's rate, when the box was left empty (null: no rate to work it out).
   // Wave 9: the part not taxed (labor, classes) is left out.
+  // kinds2 (k05): $305 of services marked not taxed still said "can't tell yet": with nothing taxable, the tax is $0
   const taxGuess = (x, pct) =>
     pct == null
-      ? null
+      ? x.untaxed > 0 && (x.total || 0) - (x.refunds || 0) - x.untaxed - (x.gcSold || 0) < 0.005
+        ? 0
+        : null
       : r2((Math.max(0, (x.total || 0) - (x.refunds || 0) - (x.untaxed || 0) - (x.gcSold || 0)) * pct) / (100 + pct));
   // Wave 8 (zv319 #2): days saved with no sales tax and no rate get it worked out once a rate is typed.
   function fillAsked(site, pct) {
@@ -8260,6 +8319,7 @@
     shopOn,
     shopDays,
     thisMonth,
+    monthFood,
     // fixp10 (p24 #5): Ask the app's "December sales": Money's own month figures (managers and the owner)
     month: mk => (isMgr() ? thisMonth(false, mk) : Promise.resolve(null)),
     soFar,

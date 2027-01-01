@@ -342,6 +342,14 @@
     return (m.r == null ? m.label + '\'s minimum wage goes to ' + nx + '. Your city may be higher.'
       : m.label + '\'s minimum wage is ' + f(m.r) + (nx ? ' (' + nx + ')' : '') + '. Your city may be higher.') +
       (m.label === 'Ohio' ? ' A store grossing under $419,000 a year may pay the federal $7.25.' : ''); };
+  // kinds2 (k05, k01): what a state's own tax site says about a kind's sales, only where it was read (Jan 1, 2027).
+  // Any other state or kind: null, and the screens say to check with the state.
+  const SALE_NOTES = {
+    TX:{cleaning:{t:'Texas taxes house cleaning done by a cleaning business.', taxed:true, url:'https://comptroller.texas.gov/taxes/publications/94-111.php'}},
+    // Ohio R.C. 5739.02(B)(2); soft drinks are always taxed (a sweetened drink with no milk in it can count as one)
+    OH:{food:{t:'Ohio does not tax food taken to go. Food eaten here, and soft drinks either way, are taxed. Ask "for here or to go?"', togo:true, url:'https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/communications/information_releases/restinforelease8-14.pdf'}}};
+  A.serviceTaxNote = code => { const n = SALE_NOTES[String(code || taxState().code || '').toUpperCase()] || {}; return n[(A.site() || {}).type] || null; };
+  A.foodTaxNote = code => (SALE_NOTES[String(code || taxState().code || '').toUpperCase()] || {}).food || null;
   // The suggestion line, for a store with no saved rate. use(rate) runs only when the owner taps the button.
   A.taxSuggest = (use, code) => {
     const ts = taxState(), x = A.stateTaxHelp(code || (ts.wi ? 'WI' : ts.code));

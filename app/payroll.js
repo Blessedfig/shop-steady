@@ -4033,7 +4033,8 @@
     ready().then(() => {
       const y = +today().slice(0, 4),
         next = [...dueDates(y - 1), ...dueDates(y)].map(([q, d]) => [q, nextBizDay(d)]).find(([, d]) => d >= today());
-      if (next)
+      // kinds2 (k09): "Not open yet" said no estimated tax on Money and a Jan 15 payment here
+      if (next && !(A.books && A.books.notOpenYet && A.books.notOpenYet()))
         v.append(
           card(
             'Owner pay',
