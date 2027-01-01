@@ -2182,7 +2182,7 @@
     const rl = runLine(x);
     if (rl) v.append(rl);
     const fc = fairCard(x); // fixp16 (p35): an off-site sale: who goes, its own sales, the partner's share, books out and back
-    if (fc) v.append(fc, stockCard(x));
+    if (fc) v.append(fc, stockCard(x) || '');
     const after = afterCard(x),
       night = x.date === today(),
       // fixp6 (p15): before the start, sign-ups come first; fixp9 (p20): and on the day once it is logged (late arrivals)

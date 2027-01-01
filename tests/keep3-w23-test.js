@@ -106,7 +106,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(await t().inputValue() === '17' && await m().inputValue() === '45', '3. a picked hour and minutes are kept');
     await page.locator('main .stopask button', { hasText: 'Send my stop time' }).tap(); await page.waitForTimeout(500);
     ok(!/Pick the time you stopped first/.test(await toasts()) && await page.evaluate(() => { const S = SSApp.state(); return S.shifts.punches[S.site].find(p => p.id === 'k3open').out != null; }), '3. Send takes it: ' + await toasts());
-    await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); const S = SSApp.state(); S.kioskWho = null; S.shifts.punches[S.site] = []; SSApp.save(true); });
+    await page.evaluate(() => { localStorage.removeItem('shop-steady-kiosk'); document.body.classList.remove('kiosk'); const S = SSApp.state(); S.kioskWho = null; delete S.tapId; delete S.ownTier; /* fixp17: a tapped-in owner's tier came back, and the owner now gives any amount */ S.shifts.punches[S.site] = []; SSApp.save(true); });
 
     await go('#/away/refund', 'staff');
     for (const [g, lab] of [['Did they buy it here?', 'Yes'], ['How is it?', 'Like new'], ['When did they buy it?', 'In the last 30'], ['Proof they bought it here?', 'Receipt'], ['How did they pay?', 'Cash']])

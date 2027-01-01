@@ -91,7 +91,7 @@
     'business.city':['okay','opps','bizinfo','govpath','aichats','bizplan','website','owed'],
     'business.downtown':['opps','bizplan'],
     'delivery.area':['facts','guide'], 'delivery.fee':['facts','guide'], 'delivery.who':['facts','guide'],
-    'business.street':['okay','bizinfo','govpath','website','owed'], 'business.zip':['okay','bizinfo','govpath','website','owed'], 'business.phone':['bizinfo','website','owed'], 'business.website':['bizinfo','owed'],
+    'business.street':['okay','bizinfo','govpath','website','owed'], 'business.zip':['okay','bizinfo','govpath','website','owed'], 'business.phone':['bizinfo','website','owed','reviews'], 'business.website':['bizinfo','owed'],
     'business.store_type':['bizinfo','aichats','bizplan','website','firststock'], 'business.year_started':['bizinfo','bizplan','books','sales'],
     'building.ownership':['opps','building'],
     'building.historic':['opps'],
