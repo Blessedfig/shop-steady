@@ -7110,7 +7110,7 @@ grant execute on function public.restore_rows(text, jsonb) to service_role;
 -- changed: each field that differs from what came next (the next change, else what is there now), as {f, was, now}. A long
 -- paper, a list and the like are named without their values. A delete has none.
 drop function if exists public.vendor_changes(int);
-create function public.vendor_changes(p_limit int default 200)
+create or replace function public.vendor_changes(p_limit int default 200)
 returns table (at timestamptz, who text, tbl text, op text, ref text, name text, changed jsonb) language sql stable security definer set search_path = public as $$
   select b.at, b.who, b.tbl, b.op, b.ref, coalesce(b.was ->> 'name', b.was ->> 'shopify_vendor', b.was ->> 'product_class'),
          case when b.op <> 'delete' and n.v is not null then (
