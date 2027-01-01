@@ -1720,3 +1720,7 @@ form.inday:not(.moredays) .moredaysbtn{display:inline-block}
   body:not(.simple):not(.kiosk) .hofoot{bottom:calc(var(--navh,68px) + env(safe-area-inset-bottom))}
   body:not(.simple) nav.side a{font-size:min(.78rem,3.2vw);overflow:hidden}
 }
+/* fixp4 (p10): a busy Saturday on a phone. .btn's display beat [hidden] on "Next return"; the counter row stays small */
+.retnext[hidden]{display:none}
+.rushrow{gap:.4rem;margin:.2rem 0 .6rem}
+.rushrow .btn{flex:1 1 auto}

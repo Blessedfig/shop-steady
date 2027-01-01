@@ -538,6 +538,7 @@
     else if (nx && nx.kind !== 'clear'){ add(nextCard()); add(jot()); }
     else add(jot());
     add(window.SSJune && SSJune.askLine ? SSJune.askLine() : null); // one slim line to ask anything (Dec 11)
+    add(A.rushRow ? A.rushRow() : null); // fixp4 (p10): Return, Gift card or credit, Hold in one row on a phone (frontdesk.js)
     const below = starting ? null : A.myClock ? A.myClock() : null; if (below) mc = below;
     const aw = A.awayCard ? A.awayCard() : null; if (aw) v.append(aw); // the owner is away: who's in charge, ask the app first
     if (below) v.append(below); // clock out and breaks, under the main thing

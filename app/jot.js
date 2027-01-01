@@ -174,7 +174,9 @@
     if (!s.text) return null;
     // Round 42-43 (zv199, zv203; council r89): the typed verb stayed in the title ("order Iron Flame", "Hold Babel").
     // A lowercase "order"/"get" goes ("order of the phoenix" stays); a hold's "Hold" goes (its chip says hold).
-    const bare = s.text.replace(/^(?:please\s+)?(?:order|get)\s+(?!of\b)(?=\S)/, '');
+    const bare = s.text
+      .replace(/^(?:please\s+)?(?:order|get)\s+(?!of\b)(?=\S)/, '')
+      .replace(/^special order\s*[:–-]\s*(?=\S)/i, ''); // fixp4 (p10)
     if (bare.trim()) s.text = bare;
     if (extra && extra.hold) {
       const nh = s.text.replace(/^hold\s+(?=\S)/i, '');
@@ -605,6 +607,21 @@
   // "special order" were missed). Shared by the box on Today and the "More room" page.
   const MD =
     /\$\s?\d|\b(deposit|dep|pd|paid|prepaid|pre-paid|special order|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+  // fixp4 (p10): "Special order: The Wager" has no deposit or date, so the ask says what it did see
+  const MDONLY =
+    /\$\s?\d|\b(deposit|dep|pd|paid|prepaid|pre-paid|needed? (it )?by|in \d+ (days?|weeks?)|next (week|month)|(by|next) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+  const mdSay = (el, v) => {
+    const p = el.querySelector('p');
+    if (p)
+      p.replaceChildren(
+        ...(MDONLY.test(v)
+          ? [h('b', null, 'Looks like a deposit or a date. '), 'The order form keeps those; a plain note does not.']
+          : [
+              h('b', null, 'Looks like a special order. '),
+              'The order form keeps the price and deposit; a plain note does not.',
+            ]),
+      );
+  };
   // Round 22 (zv120, council r34): a hold is a book on our shelf, kept behind the counter. It was saved as an order.
   const HOLD =
     /\b(hold|holding|held (?:till|til|until|for)|keep (?:it |this |them )?(?:till|til|until) |put (it |this |them )?(aside|back)|set (it |this |them )?aside|save (it|this|them) for|until payday|till payday)\b/i;
@@ -1004,12 +1021,18 @@
         /,?\s*(?:needs?|needed|wants? it)?(?:\s+it\b)?\s*(?:by|until|till) (?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})\b/gi,
         '',
       )
+      // fixp4 (p10): "…for Jo, pick up tomorrow" left ", pick up" in the title
+      .replace(
+        /,?\s*(?:(?:will|to|can|they'll|she'll|he'll)\s+)?(?:pick(?:s|ing)?[\s-]?up|come(?:s|ing)? (?:in|back))\s+tomorrow\b/gi,
+        '',
+      )
       .replace(/,?\s*(?:needs?|needed|wants? it)?\s*(?:by|until|till)?\s*tomorrow\b/gi, '')
       .replace(
         /[,.;\s]*\b(?:paid nothing(?: yet)?|nothing paid(?: yet)?|no deposit(?: yet)?|not paid(?: yet)?)\b/gi,
         '',
       ) // round 26 (zv137)
       .replace(/\.{2,}/g, '.')
+      .replace(/^\s*special order\s*[:–-]\s*/i, '') // fixp4 (p10): "Special order: The Wager" kept the colon
       .replace(/\s*special order\b/i, '')
       .replace(/,?\s*(?:until|till|on|by) (?:pay ?day|next pay ?check)\b/gi, '')
       .replace(/[\s,.;-]+$/, '')
@@ -1368,6 +1391,7 @@
       if (A.startWant && A.viewOn('wantbook') && MD.test(box.value) && !plainOk) {
         const s = split(box.value);
         if (s.text) {
+          mdSay(ask, box.value);
           ask.hidden = false;
           return ask.querySelector('button').focus();
         }
@@ -1693,6 +1717,7 @@
       holdNo = false;
       askHold.hidden = true;
       if (A.startWant && A.viewOn('wantbook') && !kiosk() && MD.test(what.value) && !plainOk) {
+        mdSay(ask, what.value);
         ask.hidden = false;
         return ask.querySelector('button').focus();
       }
@@ -2775,5 +2800,13 @@
   if (firstOn() && !kioskDev && (!location.hash || location.hash === '#/' || location.hash === '#/home'))
     location.replace('#/jot');
   A.jotSplit = split; // for tests
+  // fixp4 (p10): requests and special orders saved today that still need a call (Pass on today's numbers)
+  A.jotCallsToday = () =>
+    here().filter(
+      x =>
+        (x.status === 'new' || x.status === 'special') &&
+        x.contact &&
+        new Date(x.at).toDateString() === new Date().toDateString(),
+    ).length;
   A.jotAdd = add; // other screens save a request here when they can't finish (wantbook.js: lookup down)
 })();

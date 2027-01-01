@@ -346,7 +346,8 @@
       (x.refunds ? ', cash refunds ' + money(x.refunds) : '') +
       '. Drawer ' +
       (Math.abs(x.diff) < 0.005 ? 'balanced' : money(Math.abs(x.diff)) + (x.diff > 0 ? ' over' : ' short')) +
-      '.';
+      '.' +
+      (A.rushNums ? A.rushNums() : ''); // fixp4 (p10): store credit, refunds waiting, calls to make
     const extra = h('input', {
       maxlength: '200',
       placeholder: "Last week's same day, if a manager told you",
