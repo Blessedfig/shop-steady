@@ -952,10 +952,12 @@
         A.route();
       };
       const f = figure(per);
+      const any = f.rows.some(r => r.reg || r.ot),
+        old = A.bringHours && A.bringHours(per.start, per.end); // hours from the old system: a record, not pay to run here
       const label =
         per.end >= today() && per.start <= today()
           ? 'This pay period (not over yet)'
-          : isDue
+          : isDue && !(old && !any)
             ? 'The pay period to pay now'
             : 'Pay period';
       box.append(
@@ -986,7 +988,7 @@
               ),
         ),
       );
-      const any = f.rows.some(r => r.reg || r.ot);
+      if (old) box.append(old.el);
       if (!any && per.start <= today())
         box.append(
           h(
@@ -996,7 +998,8 @@
               'p',
               null,
               h('b', null, 'No clock-ins in ' + short(per.start) + ' to ' + short(per.end) + '. '),
-              'Was the time clock in use then? If someone forgot to clock in, add the missing times on ',
+              old ? 'Those weeks were kept in your old system. ' : 'Was the time clock in use then? ',
+              'If someone forgot to clock in, add the missing times on ',
               h('a', { href: '#/timesheets' }, 'Timesheets'),
               ', or ask them to send a time fix.',
             ),

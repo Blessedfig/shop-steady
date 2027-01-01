@@ -147,6 +147,8 @@
     ['vendor', /vendor|supplier/],
     ['category', /^(category|categories|reporting category|type|product type|product category)$/],
     ['taxed', /^(taxable|variant taxable)$/],
+    ['author', /^(authors?|book author|written by)$/],
+    ['description', /^(item )?description$/],
     ['orderId', /^(transaction id|order id)$/],
     ['status', /^(financial status)$/],
     ['netSales', /^net sales$/],
@@ -203,6 +205,8 @@
     vendor: 'Vendor',
     category: 'Category',
     taxed: 'Taxed or not',
+    author: 'Author',
+    description: 'Description',
     netSales: 'Net sales',
     grossSales: 'Gross sales',
     total: 'Total',
@@ -218,6 +222,7 @@
   function meaning(heading) {
     const w = words(heading);
     if (!w) return 'skip';
+    if (/^\s*tax\s*[-\u2013]\s*\S/i.test(heading)) return 'taxed'; // Square: "Tax - Sales Tax (5.5%)", Y or N for each item
     const m = COLUMNS.find(([, re]) => re.test(w));
     return m ? m[0] : 'skip';
   }
@@ -304,7 +309,7 @@
     hours: CLOCKED,
     shifts: CLOCKED,
     items:
-      'item name token variation optionValue sku barcode price cost quantity alertOn alertAt vendor category taxed status',
+      'item name token variation optionValue sku barcode price cost quantity alertOn alertAt vendor category taxed status author',
     customers: 'name first last email phone groups notes points token',
     sales: 'date orderId status netSales grossSales total tax tip cash card refunded',
   };
@@ -317,6 +322,8 @@
       .filter(i => {
         const c = src.cols[i];
         if (c === 'never' || !src.body.some(r => r[i])) return false;
+        if (src.kind === 'items' && c === 'taxed') return false; // each tax has its own column
+        if (src.kind === 'items' && c === 'description' && !src.cols.includes('author') && bookNames(src)) return false;
         if (!uses.includes(c)) return true;
         return !MANY[src.kind] && !(src.kind === 'customers' && c === 'notes') && src.cols.indexOf(c) !== i;
       });
@@ -407,11 +414,38 @@
     return { cards: out, bad };
   }
 
+  // Square has no author column, so bookstores type the author as the description. Taken only when it reads as a name on a
+  // book's own line; any other description is left out, and the screen says so.
+  const NOT_NAME =
+    /\b(print|paperback|hardcover|hardback|edition|book|books|new|used|signed|copy|series|volume|vol|set|large|small|size|color|gift|stock|sale|special|order)\b/i;
+  const nameLike = s =>
+    s.length <= 60 &&
+    !/\d/.test(s) &&
+    !NOT_NAME.test(s) &&
+    s
+      .split(/\s*(?:,|&|\band\b)\s*/)
+      .every(n =>
+        /^[\p{Lu}][\p{L}.'\u2019-]*( (de|da|du|van|von|der|le|la|el|[\p{Lu}][\p{L}.'\u2019-]*)){1,4}$/u.test(n),
+      );
+  const isBookCode = c =>
+    /^97[89]\d{10}$|^\d{9}[\dX]$/i.test(
+      String(c || '')
+        .replace(/^'/, '')
+        .replace(/[-\s]/g, ''),
+    );
+  // true when most of the descriptions on books are names
+  function bookNames(src) {
+    const get = picker(src.cols),
+      d = src.body.filter(r => get(r, 'description') && isBookCode(get(r, 'barcode')));
+    return d.length > 0 && d.filter(r => nameLike(get(r, 'description'))).length * 2 > d.length;
+  }
   const USED = /\b(used|second ?hand|pre ?(owned|loved))\b/i;
   // "Used books", "Used - Good" and "Second-hand" are used. "New and used books" says nothing about this copy.
   const isUsed = (cat, kinds) => [cat, ...kinds].some(x => USED.test(words(x)) && !/\bnew\b/i.test(x));
   function items(src) {
     const get = picker(src.cols),
+      taxCols = src.cols.map((c, i) => (c === 'taxed' ? i : -1)).filter(i => i >= 0),
+      names = bookNames(src),
       out = [],
       seen = new Set();
     let bad = 0,
@@ -452,10 +486,29 @@
         cat: get(r, 'category').slice(0, 80),
         used: isUsed(get(r, 'category'), extra),
       };
-      if (/^(n|no|false)$/i.test(get(r, 'taxed'))) it.tax = false;
+      const taxes = taxCols.map(i => r[i]).filter(Boolean),
+        by =
+          get(r, 'author') ||
+          (names && isBookCode(code) && nameLike(get(r, 'description')) ? get(r, 'description') : '');
+      if (taxes.length && taxes.every(x => /^(n|no|false)$/i.test(x))) it.tax = false;
+      if (by) it.a = by.slice(0, 80);
       out.push(it);
     });
     return { items: out, bad, twice };
+  }
+  // The sales tax rate a file works on: the percent in an item file's tax heading, or sales tax over sales when nearly
+  // every day comes to the same rate (a store with untaxed items has no one rate to read). Null when it can't be told.
+  function taxRate(src) {
+    if (src.kind === 'items') {
+      const r = src.heads.filter((_, i) => src.cols[i] === 'taxed').map(x => /(\d+(?:\.\d+)?)\s*%/.exec(x));
+      return r.length === 1 && r[0] ? +r[0][1] : null;
+    }
+    const days = (src.kind === 'sales' ? sales(src).each : [])
+      .filter(x => x.net > 2000 && x.tax > 0)
+      .map(x => (x.tax / x.net) * 100);
+    if (days.length < 3) return null;
+    const mid = days.slice().sort((a, b) => a - b)[Math.floor(days.length / 2)];
+    return days.filter(x => Math.abs(x - mid) < 0.05).length >= days.length * 0.8 ? Math.round(mid * 100) / 100 : null;
   }
 
   // Customers and sales go to the screens that already bring those in, in the plain columns those screens read.
@@ -524,6 +577,7 @@
       money = has('cash') || has('card');
     return {
       days: list,
+      each: list.map(d => days[d]),
       minus: list.filter(d => days[d].net + days[d].tax < 0),
       bad,
       skipped,
@@ -554,6 +608,7 @@
   window.SSBringRead = {
     read,
     leftOut,
+    taxRate,
     team,
     cards,
     items,

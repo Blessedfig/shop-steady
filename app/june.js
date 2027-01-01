@@ -268,6 +268,9 @@
     // w24 (a06, a08): "we were closed on Christmas, how do I tell it" got nothing useful; "sales today" got the deposit rule
     if (/\bclosed\b/.test(s) && /\b(tell|mark\w*|log|record|missing|were closed|christmas|thanksgiving|holiday|new year'?s|easter|that day|all day)\b/.test(s) && !/\b(drawer|safe|door|alarm)\b/.test(s)) return closedReply(s);
     if (/\bsales (so far )?(for )?today\b|\b(sold|made|taken|took in|brought in) (so far )?today\b|\btoday'?s sales\b(?!.*\b(share|send|tell)\b)/.test(s) && !/\b(share|send)\b/.test(s)) return salesTodayReply();
+    // Round 2 (dev): "where are my old Homebase hours" got the store's opening hours
+    if (A.hasOldHours && A.hasOldHours() && /\bhours\b/.test(s) && /\b(old|past|previous|homebase|imported|brought|other system)\b/.test(s))
+      return {t:'The hours you brought in from your old system are kept as a record. They also show on Timesheets in the weeks they cover.', acts:(S().tier === 'owner' ? [['See the old hours','#/bringin/hours']] : []).concat([['Timesheets','#/timesheets']])};
     if (/\b(hours|open today|close today|when (do|are) we (open|close))\b/.test(s)) return hoursReply();
     // Round 18 (council r21): fixed intents first, then a Need a decision? answer only on a clear match; otherwise "not
     // sure" with the closest few. (Round 17: "dog in a vest" got Dog Man books; round 18: "what's left" got gift cards.)
@@ -615,6 +618,7 @@
     if (x){
       const clear = x.kind === 'clear', acts = [];
       if (x.href && x.href !== '#/home') acts.push(h('a',{class:'btn nextgo',href:x.href,'aria-label':clear || x.go ? null : 'Go: '+String(x.t).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')}, clear ? 'How this store runs' : x.go || ['Go', h('span',{class:'sr'}, ': '+x.t)])); // fixp9 (p21): read "Go: Open the store", not "Go : Open"
+      if (x.choices) acts.splice(0, acts.length, ...x.choices.map(c => h('a',{class:'btn ghost nextalt nextchoice',href:c[1],onclick:c[2] || null}, c[0]))); // equal choices, none of them pushed
       if (x.kind === 'plan') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { R.tick(x.plan, x.task.id, true); toast('Ticked off. On to the next one.'); A.route(); }}, x.task.href === '#/home' ? 'Done for today' : 'I did this'));
       if (x.kind === 'rhythm') acts.push(h('button',{class:'btn ghost nextdid',type:'button',onclick:() => { A.handbook.HB().rhythmDone[x.rhythm.id] = A.isoDay(new Date()); A.save(); A.route(); }}, 'Done'));
       const why = clear ? x.why : [x.why, x.min ? 'About '+x.min+' minutes.' : '', x.more ? 'Then '+x.more+' more after this.' : ''].filter(Boolean).join(' ');

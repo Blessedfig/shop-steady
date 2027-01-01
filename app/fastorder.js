@@ -484,7 +484,7 @@
         const pub = l.group && !l.isbn ? (LO.GROUPS[l.group] || {}).t : l.pub;
         const opts = WB.options({ isbn: l.isbn, pub, title: l.title || l.ask, list: l.list, today: ctx.today, needBy: ctx.needBy || '', set, typed, usedOk: ctx.usedOk });
         const all = opts.map(o => { const s = (l.stock || {})[stockId(o.id)]; return Object.assign(o, { stock: s ? Object.assign({ old: ageOf(s.on, ctx.today) > stockDays(s.r) }, s) : null, was: (l.was || {})[o.id] || null }); }), open = all.filter(o => o.open);
-        l.closed = all.filter(o => !o.open).map(o => ({ id: o.id, t: o.t, cost: o.cost, margin: o.margin, at: o.at, why: o.why }));
+        l.closed = all.filter(o => !o.open).map(o => ({ id: o.id, t: o.t, cost: o.cost, margin: o.margin, at: o.at, why: o.why, wait: !!o.wait }));
         l.options = open.map(o => ({ id: o.id, t: o.t, cost: o.cost, ship: o.ship, margin: o.margin, ok: o.ok, at: o.at, fit: o.fit, used: !!o.used, typeIt: !!o.typeIt, min: o.min || 0, site: o.site || '', note: o.note || '', email: o.email || '', phone: o.phone || '', stock: o.stock, was: o.was, charge: WB.chargeFor(o, l.list, target) }));
         // "Don't offer to get them if they aren't on the publisher site": a seller known not to have it is never picked for them
         const said = o => (o.stock && !o.stock.old ? o.stock.r : ''), able = open.filter(o => !/^(no|oop)$/.test(said(o))), soon = able.filter(o => said(o) !== 'late');

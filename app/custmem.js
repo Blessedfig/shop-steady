@@ -463,6 +463,9 @@
     });
     M().shopAt = new Date().toISOString(); A.save(); return {added, linked};
   }
+  // Round 2 (ruth): a store on another register was told about "Shopify customers" it never had. A store that picked another
+  // register sees none of it, unless Shopify customers already came in.
+  const shopHere = () => !A.usesShopify || A.usesShopify() || custs().some(c => peek(c.id).shopId);
   async function pullShopify(){
     if (!A.sb) return null; const rows = [];
     for (let from = 0; from < 20000; from += 1000){
@@ -547,19 +550,20 @@
       h('div',{class:'quickjot'}, lIn, h('button',{class:'btn sm',type:'button',onclick:addL},'Add'))));
     v.append(profileCard(c, k));
     // bought
-    const pushLabel = !k.shopId ? 'Add them to Shopify' : k.tags.length ? 'Send their groups to Shopify as tags' : '';
+    const onShop = shopHere() || !!k.shopId;
+    const pushLabel = !onShop ? '' : !k.shopId ? 'Add them to Shopify' : k.tags.length ? 'Send their groups to Shopify as tags' : '';
     const bCard = h('div',{class:'card'}, h('h2',null,'What they bought'),
       k.shopId ? h('p',{class:'small'}, 'In Shopify: '+(k.nOrders || 0)+' order'+(k.nOrders === 1 ? '' : 's')+(k.spent ? ', $'+(+k.spent).toFixed(2)+' spent' : '')+'.') : null,
       A.sb && pushLabel ? h('div',{class:'row'}, h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true;
         try { await pushShopify(c, k); toast(k.tags.length ? 'Sent to Shopify, with their groups as tags' : 'Added to Shopify'); A.route(); } catch(err){ toast('Shopify: '+err.message); e.target.disabled = false; } }}, pushLabel)) : null,
-      !k.shopId ? h('p',{class:'small muted'},'In Shopify, POS can attach them at checkout, and their purchases fill in here by themselves. Only their name, email, phone and groups go to Shopify, never your notes.') : null);
+      onShop && !k.shopId ? h('p',{class:'small muted'},'In Shopify, POS can attach them at checkout, and their purchases fill in here by themselves. Only their name, email, phone and groups go to Shopify, never your notes.') : null);
     const bList = () => k.bought && k.bought.length ? h('p',{class:'small'}, k.bought.slice(0, 30).map(x => x.t+(x.q > 1 ? ' ×'+x.q : '')+' ('+A.fmtDate(x.at)+')').join(' · '))
       : h('p',{class:'muted small'}, k.boughtAt ? 'No Shopify sales with "'+(k.shop || c.n)+'" attached yet.' : 'Not looked up yet.');
     const bBox = h('div',null, bList());
     bCard.append(bBox, h('div',{class:'row'},
       A.sb ? h('button',{class:'btn ghost sm',type:'button',onclick:async e => { e.target.disabled = true; try { await loadBought(c); bBox.replaceChildren(bList()); } catch(err){ toast('Couldn\'t read Shopify sales: '+(err.message||err)); } e.target.disabled = false; }},'Look up in Shopify') : null),
       h('p',{class:'small muted'}, 'Shows Shopify POS sales where the customer was added at checkout, under the name "'+(k.shop || c.n)+'". Different name in Shopify? Change it under Edit below.'+(A.sb ? '' : ' Shopify sales show here once you\'re signed in with Shopify connected.')));
-    v.append(bCard);
+    if (onShop || (k.bought && k.bought.length)) v.append(bCard); // another register: nothing fills this in
     // notes
     v.append(h('div',{class:'card'}, h('h2',null,'Notes'), noteBox(c),
       h('div',{class:'list'}, k.notes.map(n => h('div',{class:'item'}, h('span',null,n.t), h('span',{class:'small muted'}, A.fmtDate(String(n.at).slice(0, 10))+(n.by ? ' · '+n.by : ''), ' ',
@@ -571,7 +575,7 @@
       h('label',{class:'f'},'Also called (nicknames, how you remember them; commas between)', h('input',{type:'text',name:'aka',value:k.aka.join(', '),maxlength:'160'})),
       h('label',{class:'f'},'Phone', h('input',{type:'tel',name:'phone',value:c.phone||'',maxlength:'30'})),
       h('label',{class:'f'},'Email', h('input',{type:'email',name:'email',value:c.email||'',maxlength:'80'})),
-      h('label',{class:'f'},'Name in Shopify (if different)', h('input',{type:'text',name:'shop',value:k.shop||'',maxlength:'60'})),
+      h('label',{class:'f',hidden:!onShop && !k.shop}, 'Name in Shopify (if different)', h('input',{type:'text',name:'shop',value:k.shop||'',maxlength:'60'})),
       h('button',{class:'btn sm',type:'submit'},'Save'));
     f.addEventListener('submit', e => { e.preventDefault(); const d = new FormData(f), aka = String(d.get('aka')||'').split(',').map(x => x.trim()).filter(Boolean);
       if (aka.some(sensitive)){ toast(SENS_MSG); return; }
@@ -678,7 +682,7 @@
     const last = M().imports[M().imports.length - 1];
     return h('details',{class:'card'}, h('summary',null,'Bring in your old customer sheet'),
       h('ol',{class:'small'}, h('li',null,'In Google Sheets: File, then Download, then Comma-separated values (.csv). Or select everything and copy.'),
-        h('li',null,'Shopify customers too: Customers, then Export, then CSV for Excel.'), h('li',null,'Pick the file or paste below, check what was found, then tap Bring them in.')),
+        !shopHere() ? null : h('li',null,'Shopify customers too: Customers, then Export, then CSV for Excel.'), h('li',null,'Pick the file or paste below, check what was found, then tap Bring them in.')),
       ta, file, h('button',{class:'btn ghost sm',type:'button',onclick:read},'Read it'), out,
       last ? h('p',{class:'small muted'}, 'Last import: '+A.fmtDate(last.at.slice(0, 10))+' from '+last.from+', '+last.added+' new, '+last.merged+' updated.') : null,
       h('p',{class:'small muted'}, 'Goes only into '+A.site().name+'. Run it again any time: people already here get the new notes added, not doubled.'));
@@ -724,7 +728,7 @@
     const list = custs(), recent = list.filter(c => (peek(c.id).notes||[]).length || (c.orders||[]).length).slice(-6).reverse();
     if (recent.length) v.append(h('div',{class:'card'}, h('h2',null,'Regulars'), h('div',{class:'list'}, recent.map(c => h('a',{class:'item',href:'#/regular/'+encodeURIComponent(c.id)}, h('b',null,(peek(c.id).vip ? '⭐ ' : '')+c.n), h('span',{class:'small muted'}, summary(c)))))));
     v.append(h('p',{class:'small muted'}, list.length+' customers. Only you and your store manager see this screen.'+(A.custmemShared === false && A.sb ? ' Notes stay on this device until secure.sql has run again in Supabase (it adds customer memory to the private areas).' : '')));
-    if (A.sb){ const st = h('p',{class:'small muted'}, M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
+    if (A.sb && shopHere()){ const st = h('p',{class:'small muted'}, M().shopAt && !list.some(c => peek(c.id).shopId) ? 'No Shopify customers have come in yet.' : M().shopAt ? 'Shopify customers last brought in '+A.fmtDate(M().shopAt.slice(0, 10))+'.' : 'Shopify customers not brought in yet.');
       const go = async btn => { if (btn) btn.disabled = true; try { const r = await pullShopify(); st.textContent = 'From Shopify: '+r.added+' new, '+r.linked+' matched to people already here.'; if (r.added || r.linked) setTimeout(() => A.route(), 1200); }
         catch(err){ st.textContent = /shopify_customers|schema cache|does not exist/.test(err.message||'') ? 'Shopify customers aren\'t set up yet: run supabase/customers.sql, then connect Shopify again.' : 'Couldn\'t read Shopify customers: '+err.message; } if (btn) btn.disabled = false; };
       v.append(h('div',{class:'card'}, h('h2',null,'Shopify customers'), h('p',{class:'small'},'Customers you attach at checkout in Shopify POS come in here with what they bought. Brought in once a day when you open this screen.'),

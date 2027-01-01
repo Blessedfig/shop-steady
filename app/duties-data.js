@@ -89,7 +89,7 @@
       steps:['Open Bills and accounts.','Pay anything due this week that isn\'t on AutoPay.','Press "I paid this" so the forecast stays true.'], href:'#/bills'},
     {id:'orders', area:'store', every:'week', due:{wd:1}, t:'Order day: reorders and customers\' special orders', level:'half', show:c => c.sells,
       why:'One sitting a week means bigger orders, fewer shipping charges, and no customer\'s book forgotten.',
-      auto:'"To buy" builds one list per vendor from what sold, what\'s low and what customers asked for.', next:'Placing orders stays yours: vendors have no ordering API the app may use, and the app never buys.',
+      auto:'"To buy" builds one list per vendor from what sold, what\'s low and what customers asked for.', next:'Placing orders stays yours, on each vendor\'s own site. The app never buys.',
       steps:['Open the Running order list.','Go vendor by vendor; order on their site.','Mark each list ordered.'], href:'#/tobuy'},
     {id:'customers', area:'store', every:'week', due:{wd:2}, t:'Customers: call back, hold-shelf, special orders that are late', level:'half', show:c => c.sells,
       why:'A customer who hears from you before they have to ask comes back.',

@@ -1460,6 +1460,10 @@
       const wn = tellPost(p.n, text, dates);
       if (wn){ wn.wk = wk; (payOf(p).email ? sent : nol).push(bareN(p.n)); }
       tellQ.forEach(q => { if (q.who === p.n) q.lines = q.lines.filter(l => !(/^You work /.test(l) && days.some(d => l.includes(tellDay(d))))); }); });
+    // Round 2 (dev): the card also listed a shift outside this week ("You work Sat Jan 2"); it stayed behind as "Not told yet" next to "Sent to Gwen".
+    tellQ.forEach(q => { const more = q.lines.filter(l => /^You work /.test(l)); if (!more.length || !person(q.who)) return;
+      const n = tellPost(q.who, tellText(more), textDays(more.join(' '))), nm = bareN(q.who); q.lines = q.lines.filter(l => !more.includes(l));
+      if (n && !reaches(person(q.who))) n.untold = true; const L = reaches(person(q.who)) ? sent : nol; if (!L.includes(nm)) L.push(nm); });
     tellQ = tellQ.filter(q => q.lines.length); delete tellWks()[wk]; A.save();
     const and = L => L.length > 1 ? L.slice(0, -1).join(', ')+' and '+L[L.length - 1] : L[0];
     const msg = (sent.length ? 'Sent to '+and(sent)+'. Each sees their shifts at the top of Today until they tap Got it.' : nol.length ? '' : 'Nobody else has shifts left this week.')
@@ -1499,7 +1503,9 @@
   const myTells = () => { if (!S().shifts || S().shifts.v !== 1) return []; const per = activeP() || (sharedDevice() ? null : mePerson());
     return per ? tells().filter(n => !n.seen && n.pid === per.id) : []; };
   function myTellCard(){ const l = myTells(); if (!l.length) return null;
-    return h('div',{class:'card handoff tellmine',role:'note'}, h('h2',null,'📅 Schedule change'),
+    // a first schedule is not a change: shifts they never had a note about before
+    const firstTime = n => isWkNote(n) ? !tells().some(m => m !== n && m.pid === n.pid && m.wk === n.wk && m.wk && m.at < n.at) : /^Schedule change: you work /.test(n.text);
+    return h('div',{class:'card handoff tellmine',role:'note'}, h('h2',null, l.every(firstTime) ? '📅 Your schedule' : '📅 Schedule change'),
       l.slice(0, 3).map(n => h('div',{class:'tellnote'}, h('p',null, tellNote(n)), h('p',{class:'small muted'}, A.fmtTime(n.at)),
         h('button',{class:'btn sm',type:'button',onclick:() => { n.seen = new Date().toISOString(); A.save(); A.route(); }},'Got it'))));
   }
@@ -3495,6 +3501,8 @@
     const wkShifts = sched().filter(s => s.who && s.date >= wk && s.date < addDays(wk, 7)), ended = s => s.date < today() || (s.date === today() && tmin(s.end) > tmin(s.start) && tmin(s.end) <= nowMin);
     const none = team().filter(p => p.tier !== 'owner' && !over(p) && !hoursOf(byWho, p) && !punches().some(pu => mine(pu, p) && dayOf(pu.in) >= wk && dayOf(pu.in) < addDays(wk, 7)))
       .map(p => ({p, sh:wkShifts.filter(s => s.who === p.n && ended(s))})).filter(x => wkShifts.length ? x.sh.length : addDays(wk, 3) <= today());
+    // Round 2 (dev): hours brought in from the old system for that week are said on their own line, not as "0 h"
+    const oldH = A.bringHours && A.bringHours(wk, addDays(wk, 6)); if (oldH) for (let i = none.length - 1; i >= 0; i--) if (oldH.who.some(w => A.samePerson(w.n, none[i].p.n))) none.splice(i, 1);
     if (!none.length) return null;
     // a page can draw twice as it opens: the first 3 seconds of a visit still count as the first showing
     const key = wk+'|'+none.map(x => x.p.id).join(), again = noClockSeen.k === key && Date.now() - noClockSeen.at > 3000; if (noClockSeen.k !== key) noClockSeen = {k:key, at:Date.now()};
@@ -3628,7 +3636,7 @@
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,-7); A.route(); }},'‹ Last week'),
         h('b',null,(thisWk ? 'This week, ' : 'Week of ')+A.fmtDate(wk)),
         h('button',{class:'btn quiet sm',type:'button',onclick:()=>{ tsWk = addDays(wk,7); A.route(); }},'Next week ›'),
-        thisWk ? null : h('button',{class:'linkbtn',type:'button',onclick:()=>{ tsWk = cur; A.route(); }},'Back to this week')), lastDflt ? h('p',{class:'small muted lastdflt'}, lastDflt) : '', checkTop(checks, wk) || '', payPeriodLink() || '', noClockLine(wk, byWho) || '');
+        thisWk ? null : h('button',{class:'linkbtn',type:'button',onclick:()=>{ tsWk = cur; A.route(); }},'Back to this week')), lastDflt ? h('p',{class:'small muted lastdflt'}, lastDflt) : '', checkTop(checks, wk) || '', payPeriodLink() || '', (A.bringHours && A.bringHours(wk, addDays(wk, 6)) || {}).el || '', noClockLine(wk, byWho) || '');
       const rows = weekPay(wk, byWho);
       const outs = awayIn(wk);
       const tb = h('tbody');

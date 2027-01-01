@@ -95,7 +95,7 @@ const ok = (c, m) => {
   );
 
   await go('#/wantbook');
-  await p.getByRole('button', { name: 'Approve and order' }).click();
+  await p.getByRole('button', { name: 'OK, put it on the order list' }).click();
   await p.waitForTimeout(700);
   const t = await main();
   ok(!/undefined/.test(t), 'A. nothing on the next screen says "undefined"');

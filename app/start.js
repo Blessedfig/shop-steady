@@ -32,7 +32,7 @@
   function dots(i){
     return h('ol',{class:'qsdots','aria-label':'Step '+(i+1)+' of '+STEPS.length}, STEPS.map((t, k) =>
       h('li',{class:k < i ? 'done' : k === i ? 'here' : '', 'aria-current':k === i ? 'step' : null},
-        k < i ? h('button',{type:'button',class:'qsdot',title:'Change: '+t,'aria-label':'Change step '+(k+1)+': '+t+(k === 1 && !ownerPinSet() ? ' (no PIN yet)' : ' (done)'),onclick:() => go(k)}) : h('span',{class:'sr'}, t))));
+        k < i ? h('button',{type:'button',class:'qsdot',title:'Change: '+t,'aria-label':'Change step '+(k+1)+': '+t+(k === 1 && !ownerPinSet() ? ' (no PIN yet)' : k === 2 && !A.teamNow().some(p => p.tier !== 'owner' && real(p)) ? ' (skipped)' : ' (done)'),onclick:() => go(k)}) : h('span',{class:'sr'}, t))));
   }
   // w29 (a02): "You (done)" only once the owner is on the team with a PIN; a skipped step says so
   const ownerPinSet = () => A.teamNow().some(p => p.tier === 'owner' && real(p) && p.n !== 'Owner' && (p.pinSet || p.pinHash));
@@ -272,7 +272,7 @@
       const reg = k => { if (A.setRegister) A.setRegister(k); }; // register.js: turns the right Ring up a sale screen on
       card.append(h('h2',null,'What rings up your sales?'),
         h('div',{class:'qstypes'},
-          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify'; reg('shopify'); A.save(); location.hash = '#/shopify'; Q().step = 4; A.save(); }}, h('span',{class:'ic','aria-hidden':'true'},'🟢'), 'Shopify POS', h('span',{class:'small'},'Connect it now (2 minutes)')),
+          h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify'; reg('shopify'); A.save(); location.hash = '#/shopify'; Q().step = 4; A.save(); }}, h('span',{class:'ic','aria-hidden':'true'},'🟢'), 'Shopify POS', h('span',{class:'small'},'Connect it now (about 5 minutes)')),
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'shopify-later'; reg('shopify'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'⏳'), 'Shopify, but later'),
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('none'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧾'), 'No register yet', h('span',{class:'small'},'Cash, checks or any card reader: ring up sales in this app')),
           h('button',{type:'button',class:'qstype',onclick:() => { st.pos = 'none'; reg('other'); go(4); }}, h('span',{class:'ic','aria-hidden':'true'},'🧮'), 'Another register', h('span',{class:'small'},'The app still runs the schedule, time clock, checklists and training'))),
@@ -339,7 +339,16 @@
   // Today's "Connect Shopify" card: "Later" keeps Shopify as the register and lets Quick start lead; "another register" is kept too,
   // so the card does not come back (ramp.js, june.js).
   A.registerLater = other => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.pos = other ? 'none' : 'shopify-later'; if (A.setRegister) A.setRegister(other ? 'other' : 'shopify'); A.save(); };
+  // The first question on Today (ramp.js): 'shopify', 'other' or 'none', the same answers as step 4 of Quick start
+  A.registerSay = k => { const st = S().setup[S().site] = S().setup[S().site] || {}; st.pos = k === 'shopify' ? 'shopify' : 'none'; if (A.setRegister) A.setRegister(k); A.save(); };
+  // Round 2 (carla, dev): connecting Shopify counts as set up, so Quick start and its "Are you open yet?" never came. Asked here once.
+  const openAsk = v => { const st = (S().setup || {})[S().site] || {}, tx = S().tax || {};
+    if (A.demo || !isOwner() || !(window.STUBE && window.STUBE.other) || Q().done || !shopOn() || st.openNow || tx.opened || tx.notOpen) return;
+    const say = yes => { const s = S(), x = s.setup[s.site] = s.setup[s.site] || {}; s.tax = s.tax || {}; if (yes) x.openNow = true; else s.tax.notOpen = A.isoDay(new Date()); A.save(); A.route(); };
+    v.append(h('div',{class:'card soft openask',role:'group','aria-label':'Are you open yet?'}, h('h2',null,'Are you open yet?'), h('div',{class:'row'},
+      h('button',{class:'btn ghost',type:'button',onclick:() => say(true)},'Open now'), h('button',{class:'btn ghost',type:'button',onclick:() => say(false)},'Not open yet')))); };
   A.ownerStart = v => {
+    openAsk(v);
     if (!A.quickStartLeft()) return false;
     // fixp1: not in the demo, where it only flashed while the page was still loading (See it as leads there)
     if (!A.demo && !window.SSJune && !window.SSRamp) v.append(h('div',{class:'card qsstart'}, h('h2',null,'Start here: get your store running'),

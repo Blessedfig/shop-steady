@@ -92,6 +92,12 @@ const OUT = process.argv[2] || '',
   // ---------- C ----------
   t = await go('#/home');
   await shot('c');
+  ok(
+    /Which register do you use\?/.test(t) && (await p.locator('main .nextchoice').allInnerTexts()).join('|') === 'Shopify|Another register or paper|None yet',
+    'C. asked which register first, three equal choices',
+  );
+  await p.evaluate(() => SSApp.registerSay('shopify'));
+  t = await go('#/home');
   ok(/Connect Shopify/.test(t) && (await p.locator('main .nextlater').count()) === 1, 'C. Connect Shopify has a Later');
   await p.click('main .nextlater');
   await p.waitForTimeout(900);

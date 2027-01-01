@@ -502,8 +502,8 @@
         return h(
           'p',
           { class: 'small drawrule' },
-          t ? h('b', null, "The owner's rule: ") : '',
-          t ? t + (mine ? ' ' : ' (starter rule) ') : '',
+          t ? h('b', null, mine ? "The owner's rule: " : 'Starter rule: ') : '',
+          t ? t + ' ' : '',
           h('a', { href: '#/rules' }, t ? 'All store rules ›' : "The owner's rules ›"),
         );
       })(),
@@ -5065,6 +5065,8 @@
                   payee: '',
                   note: String(e.note || '') + ' (cash from the drawer)',
                   src,
+                  at: new Date().toISOString(), // who and when, as on Expenses (inventory.js): the owner's own has no name
+                  ...(S().tier === 'owner' ? {} : { by: (A.me && A.me()) || S().tier }),
                 });
                 if (A.closedChange) A.closedChange(day, r2(e.amt), 'expense');
                 done('Added to Expenses: ' + money(e.amt) + '.');
